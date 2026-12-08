@@ -5,6 +5,7 @@ import { useCan, useSession } from "@/lib/session";
 import { notifyApi, PlanError, type PlanId, type PlanStarted, type PlanTier, type PlanView } from "@/lib/notifyApi";
 import { PLAN_CHANGED_EVENT } from "@/lib/planLimit";
 import { OnvoPayDialog } from "./OnvoPayDialog";
+import { ContractPanel } from "./ContractPanel";
 import { Btn } from "../ui";
 import { ErrorLine } from "../connections/shared";
 import { fmtBytes } from "../nav/TrialBanner";
@@ -146,6 +147,10 @@ export function PlanBilling() {
     );
   }
 
+  // Corporativo (by contract): no card, no catalog; the direction and finance read the contract (read only).
+  if (v.billing === "contract") {
+    return <div data-testid="plan-page" className="mx-auto max-w-4xl px-5 py-6 sm:px-6"><ContractPanel /></div>;
+  }
   const inCatalog = v.catalog.some((c) => c.id === v.plan);
   const onvo = v.billing === "onvo";
   const sub = v.subscription;

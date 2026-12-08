@@ -104,7 +104,7 @@
           <a class="btn btn-ghost btn-lg" data-cta="trial" href="https://app.workforceai.es/prueba" data-i18n="cta.trial">Try it without signing up</a>
         </div>
         <p class="hero-login"><span data-i18n="hero.have">Already have an account?</span> <a data-cta="login" href="https://app.workforceai.es/login" data-i18n="cta.demo">Sign in</a></p>
-        <p class="fine hero-note" data-i18n="hero.note">Start free, no card needed. Pro is 29 USD a month and Max 99 USD; pay yearly and get two months free.</p>
+        <p class="fine hero-note" data-i18n="hero.note">For companies with departments: the Corporate plan, a tailored annual contract. For small teams: Free, Pro (29 USD a month) and Max (99 USD); pay yearly and get two months free.</p>
 
         <div class="shot-wrap">
           <figure class="window hero-shot">
@@ -459,7 +459,7 @@
             <ul data-stagger>
               <li><h4 data-i18n="st.5.t">Import data from any system</h4><p data-i18n="st.5.d">A generic API source the agents can query, data inboxes (a URL with a token that any software can send JSON, CSV or files to) and import from a link (CSV, JSON or Excel, once or on a schedule). No integrations tied to one product in this version.</p></li>
               <li><h4 data-i18n="st.6.t">OIDC single sign-on, verified domains and SCIM</h4><p data-i18n="st.6.d">Implemented in the code; not yet validated with customers.</p></li>
-              <li><h4 data-i18n="st.9.t">Plans and card payments</h4><p data-i18n="st.9.d">Free, Pro (29 USD a month) and Max (99 USD a month), paid through ONVO Pay. Tested in test mode; no real charges yet.</p></li>
+              <li><h4 data-i18n="st.9.t">Plans, contract and card payments</h4><p data-i18n="st.9.d">Corporate by annual contract (purchase order, invoice and a tailored consumption pool) for companies with departments; Free, Pro (29 USD a month) and Max (99 USD a month) paid through ONVO Pay for teams. Tested in test mode; no real charges yet.</p></li>
             </ul>
           </section>
           <section class="col col-soon reveal" aria-labelledby="col3-h">
@@ -491,6 +491,20 @@
       </div>
     </section>
 
+    <!-- PLANES -->
+    <section class="section" id="planes" aria-labelledby="planes-h">
+      <div class="wrap">
+        <div class="head reveal">
+          <h2 id="planes-h" data-i18n="plans.title">Corporate: an annual contract, tailored</h2>
+          <p class="lead" data-i18n="plans.d">The plan for companies with departments and sub-departments. It is bought with an annual contract: purchase order, invoice and payment terms, one AI consumption pool for the whole company (not a hard cap per person or team) and the limits of people, agents and departments your company needs. Finance sees the contract and the consumption in the unit it pays.</p>
+        </div>
+        <div class="actions reveal">
+          <a class="btn btn-primary btn-lg" href="mailto:info@workforceai.es?subject=Corporativo" data-i18n="plans.cta">Talk to sales</a>
+        </div>
+        <p class="fine reveal" data-i18n="plans.note">Free, Pro and Max stay available for small teams, paid by card.</p>
+      </div>
+    </section>
+
     <!-- FAQ -->
     <section class="section alt" id="faq" aria-labelledby="faq-h">
       <div class="wrap faq-wrap">
@@ -505,7 +519,7 @@
           <details><summary data-i18n="faq.q4">Can an agent approve something on its own?</summary><p data-i18n="faq.a4">No. An agent can ask for approval, but the decision is always a person's. Administrators adjust what requires approval and what each agent can do without asking.</p></details>
           <details><summary data-i18n="faq.q5">Does it replace my team?</summary><p data-i18n="faq.a5">That is not the idea. It is a support team that prepares, organizes and consults; important decisions stay with each department's managers. It does not replace a lawyer, an accountant or any other professional.</p></details>
           <details><summary data-i18n="faq.q8">What is “Try it without signing up”?</summary><p data-i18n="faq.a8">A throwaway trial account, with its own office, that stops working after 24 hours. It asks for no email: the username and password are shown once.</p></details>
-          <details><summary data-i18n="faq.q6">How much does it cost?</summary><p data-i18n="faq.a6">There is a Free plan to try it for real, no card needed: 1 USD of AI a month, 1 active project and 2 people. Pro is 29 USD a month (12 USD of AI, 5 projects, 10 people, 10 GB) and Max 99 USD a month (45 USD of AI, 20 projects, 50 people, 50 GB). Pay yearly and get two months free. The AI never spends past your plan's cap.</p></details>
+          <details><summary data-i18n="faq.q6">How much does it cost?</summary><p data-i18n="faq.a6">For a company with departments the plan is Corporate: a tailored annual contract with a purchase order, an invoice, a shared AI consumption pool and no hard cap (if you go over, the excess is invoiced or you are warned and approval is requested, as agreed). Talk to sales. For small teams there is a Free plan to try it for real, no card needed: 1 USD of AI a month, 1 active project and 10 people. Pro is 29 USD a month (12 USD of AI, 5 projects, 10 people, 10 GB) and Max 99 USD a month (45 USD of AI, 20 projects, 50 people, 50 GB). Pay yearly and get two months free. On those plans the AI never spends past the cap.</p></details>
           <details><summary data-i18n="faq.q7">Is it suitable for a company with several departments?</summary><p data-i18n="faq.a7">That is what it is built for: one office per department, with its agents and memory kept apart, approvals by managers and central administration. OIDC single sign-on, SCIM and restart recovery exist, but we hold no certifications, there is no SAML and it has not been validated with large or regulated companies.</p></details>
         </div>
       </div>

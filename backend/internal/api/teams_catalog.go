@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -116,9 +117,9 @@ type teamPreviewView struct {
 
 // agentRoom is how many more agents the office and the plan allow (-1 = no limit known).
 func (s *server) agentRoom(r *http.Request, total int) (room int, reason string) {
-	room, reason = maxAgentsPerOrg-total, "office_full"
-	if t := s.planLimits(r.Context(), s.org(r)); t.MaxAgents > 0 && t.MaxAgents-total < room {
-		room, reason = t.MaxAgents-total, "plan_limit"
+	room, reason = math.MaxInt32, "plan_limit" // no limit unless the plan or the contract sets one
+	if t := s.planLimits(r.Context(), s.org(r)); t.MaxAgents > 0 {
+		room = t.MaxAgents - total
 	}
 	return room, reason
 }
@@ -294,10 +295,6 @@ func (s *server) installTeamCatalog(w http.ResponseWriter, r *http.Request) {
 	newRoles := pre.NewRoles()
 	// the office and plan caps are checked for the whole team before anyone is hired
 	counted := s.countedAgents(r.Context(), agents) // helpers whose time is over do not count
-	if counted+len(newRoles) > maxAgentsPerOrg {
-		s.fail(w, fmt.Errorf("%w: the office is full (%d agents)", domain.ErrConflict, maxAgentsPerOrg))
-		return
-	}
 	if pl := s.planLimits(r.Context(), org); pl.MaxAgents > 0 && len(newRoles) > 0 && policy.AtLimit(counted+len(newRoles)-1, pl.MaxAgents) {
 		s.fail(w, &domain.PlanLimitError{Kind: policy.LimitAgents, Limit: pl.MaxAgents, Plan: pl.ID})
 		return

@@ -14,9 +14,6 @@ import (
 	"aiworkforce/backend/internal/roles"
 )
 
-// maxAgentsPerOrg keeps an office (and the shared open demo) readable.
-const maxAgentsPerOrg = 20
-
 // roleTemplateView is the localized catalog entry of a role template.
 type roleTemplateView struct {
 	ID                 string         `json:"id"`
@@ -133,10 +130,6 @@ func (s *server) hireFromTemplate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	total := s.hiredTotal(r) // the helpers whose time is over do not count
-	if total >= maxAgentsPerOrg {
-		s.fail(w, fmt.Errorf("%w: the office is full (%d agents)", domain.ErrConflict, maxAgentsPerOrg))
-		return
-	}
 	if t := s.planLimits(r.Context(), s.org(r)); policy.AtLimit(total, t.MaxAgents) {
 		s.fail(w, &domain.PlanLimitError{Kind: policy.LimitAgents, Limit: t.MaxAgents, Plan: t.ID})
 		return

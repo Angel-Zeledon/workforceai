@@ -45,6 +45,9 @@ func runCtl(log *slog.Logger, args []string) error {
 		return errors.New("usage: server ctl freeze|lockdown|release|audit-verify|objects-to-s3 [-org ID] [-reason TEXT]")
 	}
 	cmd := strings.ToLower(args[0])
+	if cmd == "contract-set" || cmd == "contract-show" {
+		return runCtlContract(log, cmd, args[1:])
+	}
 	fs := flag.NewFlagSet("ctl", flag.ContinueOnError)
 	cfg := config.Load()
 	org := fs.String("org", cfg.App.OrgID, "organization id")

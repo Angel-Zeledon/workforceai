@@ -6,7 +6,7 @@
 CREATE TABLE IF NOT EXISTS budget_overage_requests (
     id            TEXT NOT NULL,
     org_id        TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    scope         TEXT NOT NULL CHECK (scope IN ('department', 'agent')),
+    scope         TEXT NOT NULL CHECK (scope IN ('department', 'agent', 'contract')),
     scope_id      TEXT NOT NULL,
     label         TEXT NOT NULL DEFAULT '',
     office_id     TEXT NOT NULL DEFAULT '',

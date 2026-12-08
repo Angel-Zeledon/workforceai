@@ -40,6 +40,28 @@ type CapPolicy interface {
 	AskOverage(ctx context.Context, org string, ask OverageAsk)
 }
 
+// ContractPool is the committed AI pool of a contract for the period in force, in the model's cost (the contract's
+// currency is converted by whoever builds it). Mode is warn («se factura el excedente»: the work goes on and the
+// pool only notifies) or approve («se avisa y se pide aprobación»: new work asks for an extra amount).
+type ContractPool struct {
+	CapUSD, SpentUSD float64
+	Mode             domain.CapMode
+	PeriodStart      time.Time
+}
+
+// contractCheck is the pool check of an organization (ok=false: no contract pool). The approved extras raise it.
+func (b *Budget) contractCheck(ctx context.Context, org string) (ContractPool, float64, bool) {
+	if b.ContractPoolFor == nil {
+		return ContractPool{}, 0, false
+	}
+	p, ok := b.ContractPoolFor(ctx, org)
+	if !ok || p.CapUSD <= 0 {
+		return ContractPool{}, 0, false
+	}
+	p.Mode = domain.NormalCapMode(p.Mode)
+	return p, b.withExtra(ctx, org, domain.ScopeContract, org, p.CapUSD, p.PeriodStart), true
+}
+
 // SuggestExtra is the extra amount a request states: what the blocked call needs above the cap, at least 10 % of the
 // cap, rounded up to whole dollars (at least 1).
 func SuggestExtra(capUSD, neededUSD float64) float64 {

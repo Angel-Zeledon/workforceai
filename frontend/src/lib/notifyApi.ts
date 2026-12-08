@@ -18,7 +18,7 @@ export interface NotifyInput {
 
 export type CapState = "ok" | "warn" | "exhausted";
 /** "paid" is the legacy "no plan" of a deployment without plans (no cap, no plan limits). */
-export type PlanId = "free" | "pro" | "max" | "paid";
+export type PlanId = "free" | "pro" | "max" | "paid" | "corporate";
 export interface PlanUsage {
   plan: PlanId; hard: boolean; cap_usd: number; spent_usd: number; reserved_usd: number; estimated_usd: number;
   remaining_usd: number; percent_used: number; state: CapState; paused: boolean; operator_cap_usd?: number;
@@ -33,13 +33,21 @@ export interface PlanTier {
 export interface PlanUsed { agents: number; active_projects: number; schedules: number; seats: number; storage_bytes: number }
 /** GET /plan (backend/internal/api/plan.go). */
 /** How the plan changes: paid with ONVO Pay, PUT /plan without charging, or only by the platform's team. */
-export type PlanBillingMode = "onvo" | "self_serve" | "none";
+export type PlanBillingMode = "onvo" | "self_serve" | "none" | "contract";
 /** The ONVO subscription the plan comes from (billing "onvo"). */
 export interface PlanSubscription { subscribed: boolean; cancel_at_period_end: boolean; period_end?: string; past_due: boolean }
 export interface PlanView {
   plan: PlanId; limits: PlanTier; used: PlanUsed; usage: PlanUsage; catalog: PlanTier[]; self_serve: boolean;
   billing: PlanBillingMode; subscription?: PlanSubscription;
   /** what can be bought: "pro_monthly", "max_yearly"... */ available?: string[];
+}
+/** GET /contract (backend/internal/api/contract.go): read only, every amount in the contract's currency (never our model cost). */
+export interface ContractView {
+  active: boolean; currency: string; term_start?: string; term_end?: string;
+  pool_period: "monthly" | "annual" | ""; pool_committed: number; period_start: string; period_end: string;
+  consumed: number; remaining: number; overage: number; percent_used: number; state: "ok" | "warn" | "over";
+  overage_rule: "bill_excess" | "warn_and_approve"; billing_contact: string; po_number: string; invoice_email: string; tax_id: string;
+  payment_terms_days: number; limits: { seats: number; agents: number; departments: number; concurrency: number };
 }
 /** A subscription waiting for its first payment: ONVO's SDK pays it in the browser. */
 export interface PlanStarted { subscription_id: string; customer_id: string; publishable_key: string }
@@ -78,6 +86,8 @@ export const notifyApi = {
   planUsage: () => call<PlanUsage>("GET", "/plan/usage"),
   /** The plan, its limits, what is used of each and the catalog. */
   orgPlan: () => planCall<PlanView>("GET", "/plan"),
+  /** The contract of a Corporativo organization (contract:read: direction and the finance function). */
+  contract: () => planCall<ContractView>("GET", "/contract"),
   /** Owners only, and only when the deployment has PLAN_SELF_SERVE on (403 otherwise). */
   changePlan: (plan: PlanId) => planCall<PlanView>("PUT", "/plan", { plan }),
   /** ONVO: creates the subscription of a purchase or a plan change; the browser pays it with ONVO's SDK. */

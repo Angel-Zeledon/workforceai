@@ -13,6 +13,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/orgchart"
+	"aiworkforce/backend/internal/policy"
 )
 
 // Corporate organization model (docs/architecture/organization.md): departments, the org chart, agent job
@@ -108,6 +109,13 @@ func (s *server) createDepartment(w http.ResponseWriter, r *http.Request) {
 	if err := s.decode(w, r, &in); err != nil {
 		s.fail(w, err)
 		return
+	}
+	// The departments of the organization come from its contract (org_limits); the catalog plans set none.
+	if lim := s.planLimits(r.Context(), s.org(r)); lim.MaxDepartments > 0 {
+		if all, err := s.OrgChart.Departments(r.Context()); err == nil && policy.AtLimit(len(all), lim.MaxDepartments) {
+			s.fail(w, &domain.PlanLimitError{Kind: policy.LimitDepartments, Limit: lim.MaxDepartments, Plan: lim.ID})
+			return
+		}
 	}
 	d, err := s.OrgChart.CreateDepartment(r.Context(), in)
 	if err != nil {

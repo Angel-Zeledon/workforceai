@@ -50,6 +50,9 @@ func (s *server) onvoWebhook(w http.ResponseWriter, r *http.Request) {
 
 // planSubscribe: POST /plan/subscribe.
 func (s *server) planSubscribe(w http.ResponseWriter, r *http.Request) {
+	if !s.guardNotContract(w, r) {
+		return
+	}
 	var body struct {
 		Plan   string `json:"plan"`
 		Period string `json:"period"`
@@ -94,6 +97,9 @@ func (s *server) planConfirm(w http.ResponseWriter, r *http.Request) {
 
 // planCancel: POST /plan/cancel {"resume": false}.
 func (s *server) planCancel(w http.ResponseWriter, r *http.Request) {
+	if !s.guardNotContract(w, r) {
+		return
+	}
 	var body struct {
 		Resume bool `json:"resume"`
 	}
