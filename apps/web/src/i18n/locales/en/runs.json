@@ -395,7 +395,19 @@
     "metaDefault": "— engine default (logistic / linear) —",
     "metaHint": "Linear models usually meta-learn best; tree-based metas can overfit on small leaderboards.",
     "stackSubmit": "Start stacking",
-    "submitting": "Submitting…"
+    "submitting": "Submitting…",
+    "calibrateTitle": "Calibrate probabilities · {{model}}",
+    "calibrateDescription": "Trains a copy of this model whose probabilities match how often things really happen: of the rows it gives 70%, about 7 in 10 turn out positive. Use it when a decision reads the probability (a threshold, an expected value, a top-N list). The new model appears in this run; the ranking does not change much, the probabilities do.",
+    "calibrationMethod": "Method",
+    "calibrationMethods": {
+      "sigmoid": "Smooth curve (sigmoid)",
+      "isotonic": "Free-form steps (isotonic)"
+    },
+    "calibrationMethodHints": {
+      "sigmoid": "Safe with few rows. Good default.",
+      "isotonic": "Fits any shape; needs a few thousand rows or it overfits."
+    },
+    "calibrateSubmit": "Calibrate"
   },
   "trialKind": {
     "compare": "compare",
@@ -879,12 +891,15 @@
       "ensembled": "Ensembled from",
       "blended": "Blended from",
       "stacked": "Stacked from",
-      "derived": "Derived from"
+      "derived": "Derived from",
+      "calibrated": "Calibrated from"
     },
     "delta": "Δ",
     "sha256": "SHA-256",
     "improve": "Improve",
-    "deploy": "Deploy"
+    "deploy": "Deploy",
+    "calibrate": "Calibrate probabilities",
+    "calibrateHint": "Make its probabilities match observed rates"
   },
   "modelCardExport": {
     "title": "Model card — {{model}}",

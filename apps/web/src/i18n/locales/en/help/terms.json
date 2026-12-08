@@ -169,5 +169,10 @@
     "title": "Testing on the most recent dates",
     "body": "The model learns from the older rows and is scored on the newest ones, which it never sees. That is how it will be used: trained on the past, applied to next month. A random test mixes the same months on both sides and gives a score that is too good.",
     "example": "Train with January to September invoices, test with October to December."
+  },
+  "calibration": {
+    "title": "Calibrated probabilities",
+    "body": "A model is calibrated when its probabilities can be read as rates: of all the rows it gives 30%, about 3 in 10 really are positive. Many models rank rows well but are over- or under-confident, which matters as soon as a decision uses the number itself.",
+    "example": "A 0.8 churn score should mean that 8 in 10 such customers leave."
   }
 }

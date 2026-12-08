@@ -1075,7 +1075,9 @@
     "cv_time_column_is_target": "The date column '{{column}}' is the target. Pick the column with each row's date.",
     "cv_time_column_ignored": "A date column is set, but the validation '{{strategy}}' does not use it. Choose \"Most recent dates\" or clear the date column.",
     "cv_time_column_missing": "The date column '{{column}}' is not in this data.",
-    "cv_time_split_one_class": "The earlier dates hold a single class, so there is nothing to learn before the test period. Use a larger training share or random validation."
+    "cv_time_split_one_class": "The earlier dates hold a single class, so there is nothing to learn before the test period. Use a larger training share or random validation.",
+    "calibrate_needs_classification": "Only classification models give probabilities to calibrate.",
+    "calibrate_method_invalid": "The calibration method must be 'sigmoid' or 'isotonic'."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

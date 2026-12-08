@@ -629,6 +629,16 @@ export const runsApi = {
         status: string;
       }>(`/runs/${run_id}/trials/${trial_id}/ensemble`, body)
       .then((r) => r.data),
+  /** Calibrate a classifier's probabilities as a new trial of the same run. */
+  trialCalibrate: (run_id: string, trial_id: string, body: { method: 'sigmoid' | 'isotonic' }) =>
+    api
+      .post<{
+        action: string;
+        run_id: string;
+        source_trial_id: string;
+        status: string;
+      }>(`/runs/${run_id}/trials/${trial_id}/calibrate`, body)
+      .then((r) => r.data),
   /** Blend / Stack options for the results screen (eligibility per trial). */
   ensembleOptions: (run_id: string) =>
     api

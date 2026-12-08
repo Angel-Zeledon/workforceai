@@ -590,7 +590,7 @@ class RunOrchestrator:
             _set_slot_job(spec.slot_job_id, "succeeded" if ok else "failed")
 
     def _run_action(self, spec: TrialActionSpec) -> bool:
-        """Run a follow-on tune / ensemble action.
+        """Run a follow-on tune / ensemble / calibrate action.
 
         Returns True on success; failures are reported as a run event.
 
@@ -668,6 +668,11 @@ class RunOrchestrator:
                 output_kind = "ensembled"
                 method = params.get("method", "Bagging")
                 output_model_id = f"{spec.source_model_id or 'model'}_{str(method).lower()}"
+            elif action == "calibrate":
+                # Probabilities re-mapped to match observed rates (audit H5).
+                result = exp.calibrate_model(sources[0], **params)
+                output_kind = "calibrated"
+                output_model_id = f"{spec.source_model_id or 'model'}_calibrated"
             else:
                 raise ValueError(f"unknown action {action!r}")
 

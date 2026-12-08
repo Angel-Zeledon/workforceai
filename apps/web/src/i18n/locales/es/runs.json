@@ -395,7 +395,19 @@
     "metaDefault": "— predeterminado del motor (logístico / lineal) —",
     "metaHint": "Los modelos lineales suelen funcionar mejor como metamodelo; los basados en árboles pueden sobreajustarse con rankings pequeños.",
     "stackSubmit": "Iniciar apilamiento",
-    "submitting": "Enviando…"
+    "submitting": "Enviando…",
+    "calibrateTitle": "Calibrar probabilidades · {{model}}",
+    "calibrateDescription": "Entrena una copia de este modelo cuyas probabilidades coinciden con lo que de verdad ocurre: de las filas a las que da un 70%, unas 7 de cada 10 resultan positivas. Úsalo cuando una decisión lee la probabilidad (un umbral, un valor esperado, una lista de los N primeros). El modelo nuevo aparece en esta ejecución; el orden apenas cambia, las probabilidades sí.",
+    "calibrationMethod": "Método",
+    "calibrationMethods": {
+      "sigmoid": "Curva suave (sigmoide)",
+      "isotonic": "Escalones libres (isotónica)"
+    },
+    "calibrationMethodHints": {
+      "sigmoid": "Seguro con pocas filas. Buena opción por defecto.",
+      "isotonic": "Se adapta a cualquier forma; necesita unos miles de filas o se sobreajusta."
+    },
+    "calibrateSubmit": "Calibrar"
   },
   "trialKind": {
     "compare": "comparación",
@@ -879,12 +891,15 @@
       "ensembled": "Ensamblado a partir de",
       "blended": "Combinado a partir de",
       "stacked": "Apilado a partir de",
-      "derived": "Derivado de"
+      "derived": "Derivado de",
+      "calibrated": "Calibrado a partir de"
     },
     "delta": "Δ",
     "sha256": "SHA-256",
     "improve": "Mejorar",
-    "deploy": "Desplegar"
+    "deploy": "Desplegar",
+    "calibrate": "Calibrar probabilidades",
+    "calibrateHint": "Que sus probabilidades coincidan con lo observado"
   },
   "modelCardExport": {
     "title": "Ficha del modelo — {{model}}",

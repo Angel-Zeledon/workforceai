@@ -54,6 +54,7 @@ import { errorMessage } from '@/api/client';
 import { trialNotes } from '@/api/errors';
 import { Dialog } from '@/components/Dialog';
 import {
+  CalibrateDialog,
   EnsembleDialog,
   TuneDialog,
 } from '@/components/TrialActionDialog';
@@ -338,6 +339,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
   // ─── trial action dialogs (tune / ensemble) ────────────────────
   const [tuneOpen, setTuneOpen] = useState(false);
   const [ensembleOpen, setEnsembleOpen] = useState(false);
+  const [calibrateOpen, setCalibrateOpen] = useState(false);
 
   // ─── event log drawer ──────────────────────────────────────────
   // Same drawer the run page uses. Tune / Ensemble pop it open on
@@ -535,6 +537,16 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
                       disabled: !canRunActions,
                       onSelect: () => setEnsembleOpen(true),
                     },
+                    ...(td.task === 'classification'
+                      ? [
+                          {
+                            label: t('trialDetail.calibrate'),
+                            hint: t('trialDetail.calibrateHint'),
+                            disabled: !canRunActions,
+                            onSelect: () => setCalibrateOpen(true),
+                          },
+                        ]
+                      : []),
                   ] satisfies MenuEntry[],
                 },
               ]
@@ -825,6 +837,14 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       <EnsembleDialog
         open={ensembleOpen}
         onClose={() => setEnsembleOpen(false)}
+        onSubmitted={() => setLogOpen(true)}
+        runId={runId}
+        trialId={trialId}
+        modelLabel={friendlyName || td.model_id}
+      />
+      <CalibrateDialog
+        open={calibrateOpen}
+        onClose={() => setCalibrateOpen(false)}
         onSubmitted={() => setLogOpen(true)}
         runId={runId}
         trialId={trialId}
@@ -2767,6 +2787,8 @@ function ParentLineage({
       ? t('trialDetail.from.tuned')
       : kind === 'ensembled'
         ? t('trialDetail.from.ensembled')
+        : kind === 'calibrated'
+          ? t('trialDetail.from.calibrated')
         : kind === 'blended'
           ? t('trialDetail.from.blended')
           : kind === 'stacked'

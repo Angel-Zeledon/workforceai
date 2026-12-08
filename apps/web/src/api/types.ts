@@ -220,7 +220,7 @@ export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancell
 
 /** What kind of training event produced a Trial row.
  *  - ``compare`` — born from a compare_models / search / standalone create.
- *  - ``tuned`` / ``ensembled`` — follow-on action on one source trial.
+ *  - ``tuned`` / ``ensembled`` / ``calibrated`` — follow-on action on one source trial.
  *  - ``blended`` / ``stacked`` — follow-on action on multiple source trials.
  *  - ``manual`` — reserved for future hand-uploaded pipelines.
  */
@@ -228,6 +228,7 @@ export type TrialKind =
   | 'compare'
   | 'tuned'
   | 'ensembled'
+  | 'calibrated'
   | 'blended'
   | 'stacked'
   | 'manual';

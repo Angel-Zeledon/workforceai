@@ -169,5 +169,10 @@
     "title": "Probar con las fechas más recientes",
     "body": "El modelo aprende con las filas más antiguas y se evalúa con las más nuevas, que nunca ve. Así es como se usará: entrenado con el pasado, aplicado al mes siguiente. Una prueba al azar mezcla los mismos meses en los dos lados y da una puntuación demasiado buena.",
     "example": "Aprender con las facturas de enero a septiembre y probar con las de octubre a diciembre."
+  },
+  "calibration": {
+    "title": "Probabilidades calibradas",
+    "body": "Un modelo está calibrado cuando sus probabilidades se pueden leer como frecuencias: de todas las filas a las que da un 30%, unas 3 de cada 10 son de verdad positivas. Muchos modelos ordenan bien las filas pero se pasan o se quedan cortos de confianza, y eso importa en cuanto una decisión usa el número en sí.",
+    "example": "Una puntuación de abandono de 0,8 debería significar que 8 de cada 10 de esos clientes se van."
   }
 }

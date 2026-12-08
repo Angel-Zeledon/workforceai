@@ -27,6 +27,7 @@ import { errorMessage } from '@/api/client';
 import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText';
 import { MAX_ESTIMATORS, MIN_ESTIMATORS, clampEstimators } from './trialActionLimits';
 import { formatFixed } from '@/i18n/format';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 // ─── Tune ────────────────────────────────────────────────────────
 
@@ -248,6 +249,97 @@ export function EnsembleDialog({
           onClose={onClose}
           submitting={mut.isPending}
           submitLabel={t(`trialActions.start${method}`)}
+        />
+      </form>
+    </Dialog>
+  );
+}
+
+// ─── Calibrate (probabilities that match observed rates) ─────────
+
+const CALIBRATION_METHODS = ['sigmoid', 'isotonic'] as const;
+
+export function CalibrateDialog({
+  open,
+  onClose,
+  onSubmitted,
+  runId,
+  trialId,
+  modelLabel,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmitted?: () => void;
+  runId: string;
+  trialId: string;
+  modelLabel: string;
+}) {
+  const { t } = useTranslation('runs');
+  const uid = useId();
+  const qc = useQueryClient();
+  const [method, setMethod] = useState<(typeof CALIBRATION_METHODS)[number]>('sigmoid');
+  const mut = useMutation({
+    mutationFn: () => runsApi.trialCalibrate(runId, trialId, { method }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+      onClose();
+      onSubmitted?.();
+    },
+  });
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('trialActions.calibrateTitle', { model: modelLabel })}
+      description={t('trialActions.calibrateDescription')}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          mut.mutate();
+        }}
+      >
+        <fieldset>
+          <legend className="mb-1 flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+            {t('trialActions.calibrationMethod')}
+            <HelpTip id="terms.calibration" />
+          </legend>
+          <div className="space-y-2">
+            {CALIBRATION_METHODS.map((m) => (
+              <label
+                key={m}
+                htmlFor={`${uid}-${m}`}
+                className="flex cursor-pointer items-start gap-2 rounded-md border border-ink-200 p-2.5 text-[13px] dark:border-ink-800"
+              >
+                <input
+                  id={`${uid}-${m}`}
+                  type="radio"
+                  name={`${uid}-method`}
+                  className="mt-0.5"
+                  checked={method === m}
+                  onChange={() => setMethod(m)}
+                />
+                <span>
+                  <span className="block font-medium text-ink-900 dark:text-ink-50">
+                    {t(`trialActions.calibrationMethods.${m}`)}
+                  </span>
+                  <span className="block text-[11.5px] text-ink-500 dark:text-ink-400">
+                    {t(`trialActions.calibrationMethodHints.${m}`)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {mut.error && (
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+        )}
+        <DialogFooter
+          onClose={onClose}
+          submitting={mut.isPending}
+          submitLabel={t('trialActions.calibrateSubmit')}
         />
       </form>
     </Dialog>
