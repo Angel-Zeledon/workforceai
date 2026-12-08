@@ -157,6 +157,11 @@ type Office struct {
 	Leads      []string  `json:"leads"`
 	Members    []string  `json:"members"` // every member, leads included (General: everybody)
 	CreatedAt  time.Time `json:"created_at"`
+	// The tree: the office above ("" = top level), the level under General (1 = top level) and the readable path
+	// «Finanzas › Cuentas por pagar». Visibility is the effective one: under a private office it is private.
+	ParentID string `json:"parent_id"`
+	Depth    int    `json:"depth"`
+	Path     string `json:"path"`
 }
 
 // Rights is what a viewer may do with an agent.

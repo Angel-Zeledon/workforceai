@@ -11,7 +11,7 @@ import (
 // Limits of the department tree.
 const (
 	MaxDepartments   = 200
-	MaxDepth         = 8
+	MaxDepth         = 6 // levels under General (a department of the top level is level 1)
 	MaxNameRunes     = 80
 	MaxCostCenterLen = 32
 )
@@ -62,13 +62,13 @@ func DetectCycle(parent map[string]string) []string {
 	return nil
 }
 
-// ValidateDepartments checks a whole department set: ids and names unique (names case-insensitive),
-// parents exist, no cycle, bounded depth, sane cost centers and heads.
+// ValidateDepartments checks a whole department set: ids unique, names unique AMONG SIBLINGS (case-insensitive: two
+// «Proveedores nacionales» under different branches are normal in a large company), parents exist, no cycle, bounded depth, sane cost centers and heads.
 func ValidateDepartments(deps []Department) error {
 	if len(deps) > MaxDepartments {
 		return fmt.Errorf("too many offices (max %d)", MaxDepartments)
 	}
-	ids, names := map[string]Department{}, map[string]string{}
+	ids, names := map[string]Department{}, map[[2]string]string{}
 	for _, d := range deps {
 		if err := validateDepartmentFields(d); err != nil {
 			return err
@@ -76,9 +76,9 @@ func ValidateDepartments(deps []Department) error {
 		if _, dup := ids[d.ID]; dup {
 			return fmt.Errorf("duplicate office id %q", d.ID)
 		}
-		n := strings.ToLower(strings.TrimSpace(d.Name))
+		n := [2]string{d.ParentID, strings.ToLower(strings.TrimSpace(d.Name))}
 		if other, dup := names[n]; dup {
-			return fmt.Errorf("office name %q is already used by %q", d.Name, other)
+			return fmt.Errorf("office name %q is already used by %q at the same level", d.Name, other)
 		}
 		ids[d.ID], names[n] = d, d.ID
 	}

@@ -219,7 +219,7 @@ func (s *Service) Enable(ctx context.Context, org string, v Viewer, deptID, visi
 	if err != nil {
 		return Office{}, err
 	}
-	if !v.Admin {
+	if !v.Admin && v.UserID == "" {
 		return Office{}, forbidden("only an admin creates offices")
 	}
 	s.wmu.Lock()
@@ -245,6 +245,10 @@ func (s *Service) Enable(ctx context.Context, org string, v Viewer, deptID, visi
 	}
 	if _, ok := m.Office(deptID); ok {
 		return Office{}, fmt.Errorf("%w: %s is already an office", domain.ErrConflict, dept.Name)
+	}
+	if !v.Admin && !(dept.ParentID != "" && m.CanManage(v, dept.ParentID)) {
+		// an admin creates any office; the leader of a department creates the ones under it (the sub-departments)
+		return Office{}, forbidden("only an admin or the leader of the department above creates an office")
 	}
 	now := s.now()
 	if err := s.cfg.Store.PutOffice(ctx, org, OfficeRow{DepartmentID: deptID, Visibility: vis, CreatedBy: v.UserID, CreatedAt: now, UpdatedAt: now}); err != nil {
@@ -348,10 +352,14 @@ func (s *Service) SetVisibility(ctx context.Context, org string, v Viewer, id, v
 	if !m.CanManage(v, id) {
 		return Office{}, forbidden("only its responsible or an admin changes an office")
 	}
+	if vis == Open && m.PrivateAbove(id) != "" {
+		// the strictest visibility of the path wins: a department under a private one cannot be opened
+		return Office{}, invalid("an office under a private office cannot be opened; open the one above first")
+	}
 	if err := s.cfg.Store.PutOffice(ctx, org, OfficeRow{DepartmentID: id, Visibility: vis, CreatedBy: "", CreatedAt: o.CreatedAt, UpdatedAt: s.now()}); err != nil {
 		return Office{}, err
 	}
-	s.audit(ctx, org, v, "office.visibility", id, map[string]any{"from": o.Visibility, "to": vis})
+	s.audit(ctx, org, v, "office.visibility", id, map[string]any{"from": m.OwnVisibility(id), "to": vis})
 	return s.officeAfter(ctx, org, id)
 }
 
