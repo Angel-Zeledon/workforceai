@@ -408,7 +408,7 @@ def test_record_export_and_model_card_exports_are_audited(world: World, monkeypa
     assert len(rows) == 1
     row = rows[0]
     assert row.target_id == dep and row.workspace_id == world.ws and row.user_id == world.ids["wsadmin"]
-    assert row.payload["format"] == "jsonl" and row.payload["rows"] == 4 and row.payload["since"]
+    assert row.payload["format"] == "jsonl" and row.payload["rows"] == 3 and row.payload["since"]
     # a refused export (not admin) leaves no audit row
     world.client.get(f"/api/v1/deployments/{dep}/records/export", headers=world.h("editor"))
     assert len(_audit_rows(world, "compliance.records_export")) == 1

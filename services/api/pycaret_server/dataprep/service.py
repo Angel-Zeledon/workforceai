@@ -698,8 +698,11 @@ def _over_cap(db: Session, ds: DataSource) -> bool:
                 DataSource.workspace_id == ds.workspace_id, DataSource.kind == "derived"
             )
         ).all()
-        if (d.config or {}).get("status") == "building" and not is_stale_build(d)
+        if d.id != ds.id
+        and (d.config or {}).get("status") == "building"
+        and not is_stale_build(d)
     ]
+    busy.append(ds)  # this build was just marked building: it always counts
     busy.sort(key=lambda d: ((d.config or {}).get("queued_at") or "", d.id))
     return ds.id not in {d.id for d in busy[:cap]}
 

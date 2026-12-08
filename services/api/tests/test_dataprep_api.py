@@ -1153,6 +1153,7 @@ def test_derivation_never_names_a_source_of_another_workspace(env):
         db.add(other)
         db.flush()
         foreign = DataSource(
+            created_by=db.query(User).first().id,
             workspace_id=other.id,
             name="TOP-SECRET-NAME",
             kind="derived",
