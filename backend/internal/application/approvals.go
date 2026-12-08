@@ -30,6 +30,64 @@ type Approvals struct {
 	Observer AnomalyObserver
 	// policy (optional, D3) narrows who decides and who sees an approval by the office of its agent.
 	policy atomic.Pointer[approverBox]
+	// now is the clock of the escalation (tests inject one with SetClock); time.Now when nil.
+	now func() time.Time
+}
+
+// SetClock replaces the clock the escalation reads (before serving; tests).
+func (a *Approvals) SetClock(now func() time.Time) { a.now = now }
+
+func (a *Approvals) clock() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
+}
+
+// AuthorityPolicy is the optional part of an ApproverPolicy that says what lets a person decide an approval (the kind of
+// approver and the level, "dept_lead@0"): it is stored with the decision, the evidence an audit asks for.
+type AuthorityPolicy interface {
+	Authority(ctx context.Context, org, userID string, a domain.Approval) string
+}
+
+// LevelsPolicy is the optional part of an ApproverPolicy that knows the chain of approvers of an approval: how many
+// levels it can go through (leader, leaders above, direction). Without it an approval has a single level.
+type LevelsPolicy interface {
+	Levels(ctx context.Context, org string, a domain.Approval) int
+}
+
+// levelSpan is how long each level of the approval waits and whether it is counted in business hours (Monday to
+// Friday): the rule's own deadline; else ApprovalTimeout as plain clock time when set; else 24 business hours.
+func (a *Approvals) levelSpan(ap domain.Approval) (d time.Duration, business bool) {
+	switch {
+	case ap.DeadlineHours > 0:
+		return time.Duration(ap.DeadlineHours) * time.Hour, true
+	case a.cfg.ApprovalTimeout > 0:
+		return a.cfg.ApprovalTimeout, false
+	}
+	return policy.DefaultDeadlineHours * time.Hour, true
+}
+
+// levelStart is the instant the approval reaches level n (n = Levels is the instant it expires).
+func (a *Approvals) levelStart(ap domain.Approval, n int) time.Time {
+	d, business := a.levelSpan(ap)
+	if business {
+		return policy.AddBusiness(ap.CreatedAt, time.Duration(n)*d)
+	}
+	return ap.CreatedAt.Add(time.Duration(n) * d)
+}
+
+// EscalationLevelAt is the level the approval has reached at now (0 = the first approvers), never past its last.
+func (a *Approvals) EscalationLevelAt(ap domain.Approval, now time.Time) int {
+	top := max(ap.Levels, 1) - 1
+	d, business := a.levelSpan(ap)
+	lvl := 0
+	if business {
+		lvl = policy.EscalationLevel(ap.CreatedAt, now, d, top)
+	} else if d > 0 && now.After(ap.CreatedAt) {
+		lvl = min(int(now.Sub(ap.CreatedAt)/d), top)
+	}
+	return max(lvl, min(ap.EscalationLevel, top))
 }
 
 type approverBox struct{ p ApproverPolicy }
@@ -131,6 +189,11 @@ func (a *Approvals) Request(ctx context.Context, ap domain.Approval) (domain.App
 	ap.Status, ap.CreatedAt = domain.ApprovalPending, time.Now().UTC()
 	ap.RequiredApprovals = max(ap.RequiredApprovals, 1)
 	ap.Decisions = []domain.ApprovalDecision{}
+	ap.EscalationLevel = 0
+	if lp, ok := a.Policy().(LevelsPolicy); ok {
+		ap.Levels = lp.Levels(ctx, a.org(ctx), ap)
+	}
+	ap.Levels = max(ap.Levels, 1)
 	// decideMu: nobody can decide the approval before its "requested" entry is
 	// in the audit trail (the row is visible as soon as it is stored).
 	a.decideMu.Lock()
@@ -200,10 +263,11 @@ func (a *Approvals) Attach(ctx context.Context, id string) (domain.Approval, <-c
 	return ap, ch, nil
 }
 
-// Deadline is when a pending approval is auto-rejected. It derives from the
-// creation time, so a restart never extends (or resets) the wait.
+// Deadline is when a pending approval expires: after the deadline of its LAST level (an approval nobody answers
+// goes up one level per deadline first). It derives from the creation time, so a restart never extends (or resets)
+// the wait.
 func (a *Approvals) Deadline(ap domain.Approval) time.Time {
-	return ap.CreatedAt.Add(a.cfg.ApprovalTimeout)
+	return a.levelStart(ap, max(ap.Levels, 1))
 }
 
 // Supersede rejects a pending approval as the system because the action it
@@ -222,11 +286,16 @@ func (a *Approvals) Withdraw(ctx context.Context, id, note string) (domain.Appro
 // Wait blocks until the approval is resolved, the timeout expires (auto-reject)
 // or ctx is cancelled.
 func (a *Approvals) Wait(ctx context.Context, ch <-chan domain.Approval, id string) (domain.Approval, error) {
-	return a.WaitUntil(ctx, ch, id, time.Now().Add(a.cfg.ApprovalTimeout))
+	deadline := time.Now().Add(a.cfg.ApprovalWait())
+	if cur, err := a.store.GetApproval(ctx, a.org(ctx), id); err == nil {
+		deadline = a.Deadline(cur)
+	}
+	return a.WaitUntil(ctx, ch, id, deadline)
 }
 
-// ApprovalExpiredNote is the note of an approval nobody answered before its deadline (rejected by the system).
-const ApprovalExpiredNote = "sin respuesta: tiempo de espera agotado"
+// ApprovalExpiredNote is the note of an approval nobody answered, not even the last level, before its deadline
+// (rejected by the system). It starts with "sin respuesta": the quality and trust reports do not count it against the agent.
+const ApprovalExpiredNote = "sin respuesta: nadie la decidió a tiempo, ni siquiera el último nivel. No se hizo nada; vuelve a pedirlo o avisa a quien debe aprobarla"
 
 // WaitUntil is Wait with an absolute deadline (already past: auto-reject now).
 func (a *Approvals) WaitUntil(ctx context.Context, ch <-chan domain.Approval, id string, deadline time.Time) (domain.Approval, error) {
@@ -235,26 +304,70 @@ func (a *Approvals) WaitUntil(ctx context.Context, ch <-chan domain.Approval, id
 		return ap, nil
 	default:
 	}
-	timer := time.NewTimer(max(time.Until(deadline), 0))
-	defer timer.Stop()
-	select {
-	case ap := <-ch:
-		return ap, nil
-	case <-timer.C:
-		ap, err := a.resolve(ctx, id, domain.ApprovalRejected, ApprovalExpiredNote, "system")
-		if err != nil {
-			// Someone resolved it concurrently; use that decision.
-			select {
-			case ap2 := <-ch:
-				return ap2, nil
-			default:
+	// The approval goes up one level at each deadline without an answer; only the last deadline expires it.
+	cur, gerr := a.store.GetApproval(ctx, a.org(ctx), id)
+	reached := 0
+	if gerr == nil {
+		reached = a.EscalationLevelAt(cur, a.clock())
+		for l := cur.EscalationLevel + 1; l <= reached; l++ {
+			a.escalate(ctx, id, l)
+		}
+	}
+	for {
+		next, at := 0, deadline
+		if gerr == nil && reached+1 < max(cur.Levels, 1) {
+			if t := a.levelStart(cur, reached+1); t.Before(deadline) {
+				next, at = reached+1, t
 			}
 		}
-		return ap, err
-	case <-ctx.Done():
-		a.forget(id)
-		return domain.Approval{}, ctx.Err()
+		timer := time.NewTimer(max(time.Until(at), 0))
+		select {
+		case ap := <-ch:
+			timer.Stop()
+			return ap, nil
+		case <-timer.C:
+			if next > 0 {
+				a.escalate(ctx, id, next)
+				reached = next
+				continue
+			}
+			ap, err := a.resolve(ctx, id, domain.ApprovalRejected, ApprovalExpiredNote, "system")
+			if err != nil {
+				// Someone resolved it concurrently; use that decision.
+				select {
+				case ap2 := <-ch:
+					return ap2, nil
+				default:
+				}
+			}
+			return ap, err
+		case <-ctx.Done():
+			timer.Stop()
+			a.forget(id)
+			return domain.Approval{}, ctx.Err()
+		}
 	}
+}
+
+// escalate moves a pending approval up to level: the next approvers (the leader above, then the direction) see it in
+// "Te necesitan" and are notified, the requester is told, and the audit keeps it. It never goes back.
+func (a *Approvals) escalate(ctx context.Context, id string, level int) {
+	a.decideMu.Lock()
+	defer a.decideMu.Unlock()
+	ap, err := a.store.GetApproval(ctx, a.org(ctx), id)
+	if err != nil || ap.Status != domain.ApprovalPending || level <= ap.EscalationLevel {
+		return
+	}
+	ap.EscalationLevel = level
+	if err := a.store.UpdateApproval(ctx, a.org(ctx), ap); err != nil {
+		return
+	}
+	a.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "approval.escalated", Entity: "approval", EntityID: id, RequestID: a.requestOf(ctx, ap),
+		Details: map[string]any{"task_id": ap.TaskID, "action": ap.Action, "level": level, "levels": ap.Levels, "requested_by": ap.RequestedBy,
+			"approver_kind": ap.ApproverKind, "policy_rule": ap.PolicyRule}})
+	a.rec.Emit(ctx, Action{Type: domain.EvApprovalEscalated, AgentID: ap.AgentID, Entity: "approval", EntityID: id, SkipAudit: true,
+		Payload: map[string]any{"approval": ap, "level": level},
+		Text:    fmt.Sprintf("Nadie respondió a tiempo y la aprobación subió al siguiente nivel: %s", ap.Title)})
 }
 
 // WaitReminding is the wait of a project approval (W2): it never auto-rejects
@@ -331,6 +444,11 @@ func (a *Approvals) remind(ctx context.Context, ap domain.Approval, n int, waite
 			return // decided meanwhile
 		}
 		ap = cur
+		// a project approval never expires, but it still goes up a level at each deadline without an answer
+		if lvl := a.EscalationLevelAt(cur, a.clock()); lvl > cur.EscalationLevel {
+			a.escalate(ctx, cur.ID, lvl)
+			ap.EscalationLevel = lvl
+		}
 	}
 	a.rec.Emit(ctx, Action{Type: domain.EvApprovalReminder, AgentID: ap.AgentID, Entity: "approval", EntityID: ap.ID, SkipAudit: true,
 		Payload: map[string]any{"approval": ap, "reminder": n, "waiting_seconds": int(waited.Seconds())},
@@ -445,6 +563,12 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 	}
 	now := time.Now().UTC()
 	dec := domain.ApprovalDecision{By: actor, Role: role, Note: note, TS: now}
+	if pol, ok := a.Policy().(AuthorityPolicy); ok {
+		dec.Authority = pol.Authority(ctx, a.org(ctx), PersonID(actor), ap)
+	}
+	if ChannelFrom(ctx) == ChannelExternalSystem {
+		dec.Via, dec.ExternalRef = ChannelExternalSystem, ExternalRefFrom(ctx)
+	}
 	if substitute {
 		dec.ByName, dec.OnBehalfOf = behalf.by, behalf.of
 	}
@@ -475,6 +599,12 @@ func (a *Approvals) deny(ctx context.Context, ap domain.Approval, actor, why str
 func withChannel(ctx context.Context, d map[string]any) map[string]any {
 	if ch := ChannelFrom(ctx); ch != "" {
 		d["channel"] = ch
+		if ch == ChannelExternalSystem {
+			d["decided_from"] = "sistema externo" // shown in the audit as "decidido desde sistema externo"
+			if ref := ExternalRefFrom(ctx); ref != "" {
+				d["external_ref"] = ref
+			}
+		}
 	}
 	if b, ok := ctx.Value(behalfKey{}).(behalfInfo); ok {
 		d["decided_by_name"], d["on_behalf_of"] = b.by, b.of

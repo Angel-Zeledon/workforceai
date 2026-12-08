@@ -65,6 +65,7 @@ func (s *OrgConfig) UpdateRules(ctx context.Context, in RulesUpdate) (RulesView,
 		return RulesView{}, err
 	}
 	r := st.Rules
+	wasAllowed := r.Governance != nil && r.Governance.AllowSelfApproval
 	if in.ApprovalAmountUSD != nil {
 		if *in.ApprovalAmountUSD < 0 {
 			return RulesView{}, fmt.Errorf("%w: approval_amount_usd must be >= 0", domain.ErrInvalid)
@@ -110,10 +111,16 @@ func (s *OrgConfig) UpdateRules(ctx context.Context, in RulesUpdate) (RulesView,
 	if g := r.Governance; g != nil {
 		d["deny_actions"], d["new_recipient_requires_approval"] = g.DenyActions, g.NewRecipient
 		d["amount_tiers"], d["action_roles"], d["limits"] = len(g.AmountTiers), len(g.ActionRoles), len(g.Limits)
-		d["dual_approval"], d["forbid_self_approval"] = g.DualApproval != nil, g.ForbidSelfApproval
+		d["dual_approval"], d["requester_may_approve"] = g.DualApproval != nil, g.AllowSelfApproval
+		d["currency"], d["deadline_hours"] = g.OrgCurrency(), g.DeadlineHours
 		d["known_domains"], d["known_contacts"] = len(g.KnownDomains), len(g.KnownContacts)
 	}
 	s.Rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "system"), Action: "policy.rules_updated", Entity: "org", EntityID: org, Details: d})
+	if nowAllowed := r.Governance != nil && r.Governance.AllowSelfApproval; nowAllowed != wasAllowed {
+		// "the one who asks does not approve" is on for everybody; only the direction turns it off, and it is always on record
+		s.Rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "system"), Action: "policy.self_approval_changed", Entity: "org", EntityID: org,
+			Details: map[string]any{"requester_may_approve": nowAllowed, "separation_of_duties": !nowAllowed}})
+	}
 	return s.rulesView(r), nil
 }
 

@@ -21,6 +21,22 @@ type PublicBackend interface {
 	Report(ctx context.Context, id string) (any, error)
 }
 
+// ExternalDecision is what the company's system sends to decide a pending approval: the decision and WHO decided
+// (an e-mail address or the SCIM id of the person; they must be a valid approver of that approval).
+type ExternalDecision struct {
+	Decision    string `json:"decision"` // approve | reject
+	Note        string `json:"note"`
+	ExternalRef string `json:"external_ref"` // the system's own reference (document or ticket number)
+	Email       string `json:"email"`
+	ScimID      string `json:"scim_id"`
+}
+
+// ExternalApprovals is what the public API reads and writes about approvals; the host implements it.
+type ExternalApprovals interface {
+	Pending(ctx context.Context) (any, error)
+	Decide(ctx context.Context, id string, in ExternalDecision) (any, error)
+}
+
 type tokenCtxKey struct{}
 
 // TokenFrom returns the API token that authenticated the request.
@@ -152,5 +168,29 @@ func (h *Handler) PublicRouter(b PublicBackend) http.Handler {
 		rep, err := h.buildUsage(req)
 		reply(w, rep, err)
 	})
+	if h.Approvals != nil {
+		r.With(need(ScopeApprovalsDecide)).Get("/approvals", func(w http.ResponseWriter, req *http.Request) {
+			v, err := h.Approvals.Pending(req.Context())
+			reply(w, v, err)
+		})
+		r.With(need(ScopeApprovalsDecide)).Post("/approvals/{id}/decision", func(w http.ResponseWriter, req *http.Request) {
+			var body ExternalDecision
+			if err := h.Env.Decode(w, req, &body); err != nil {
+				h.fail(w, err)
+				return
+			}
+			id := chi.URLParam(req, "id")
+			t, _ := TokenFrom(req.Context())
+			v, err := h.Approvals.Decide(req.Context(), id, body)
+			details := map[string]any{"token_id": t.ID, "decided_from": "sistema externo", "decision": body.Decision, "external_ref": body.ExternalRef}
+			if err != nil {
+				h.audit(req, "api.approval_decision_refused", "approval", id, details)
+				h.fail(w, err)
+				return
+			}
+			h.audit(req, "api.approval_decided", "approval", id, details)
+			writeJSON(w, http.StatusOK, v)
+		})
+	}
 	return r
 }

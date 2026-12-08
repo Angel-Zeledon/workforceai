@@ -71,6 +71,9 @@ type Handler struct {
 	Directory Directory
 	// Leads (optional) lists the departments the caller leads (the leader sees the budget of their office).
 	Leads func(r *http.Request) []string
+	// Approvals (optional) lets the company's own system decide an approval through the public API (scope
+	// approvals:decide). Without it the two routes are not mounted.
+	Approvals ExternalApprovals
 }
 
 // reports is the ledger the console reads: by department it follows the real office of each agent.
