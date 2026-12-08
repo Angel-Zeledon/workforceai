@@ -11,6 +11,7 @@ import {
 } from "@/lib/xreqLogic";
 import { PageHeader } from "../nav/ui2";
 import { ErrorNote } from "../ui/ErrorNote";
+import { reasonText } from "@/lib/errors";
 import { Btn, Empty, Loading, timeAgo } from "../ui";
 
 type Tab = "mine" | "queue" | "types";
@@ -107,8 +108,8 @@ function Row({ it, focus, onChanged }: { it: XreqItem; focus: boolean; onChanged
         {it.type_title}: {it.title}
       </button>
       {it.due_at && isOpen(it.status) && <p className="mt-0.5 text-[12px] text-mute">{t("xreq.due", { date: it.due_at.slice(0, 10) })}</p>}
-      {it.status === "rejected" && it.reason && <p className="mt-1 text-[12.5px] text-ink2">{t("xreq.reason", { reason: it.reason })}</p>}
-      {it.status === "failed" && it.reason && <p className="mt-1 text-[12.5px] text-ink2">{it.reason}</p>}
+      {it.status === "rejected" && it.reason && <p className="mt-1 text-[12.5px] text-ink2">{t("xreq.reason", { reason: reasonText(it.reason) })}</p>}
+      {it.status === "failed" && it.reason && <p className="mt-1 text-[12.5px] text-ink2">{reasonText(it.reason)}</p>}
       {open && (
         <div className="mt-2 space-y-1.5 border-t border-line pt-2 text-[12.5px] text-ink2">
           {it.answers.map((a) => <p key={a.key}><span className="font-semibold text-ink">{a.label}:</span> {a.value}</p>)}
