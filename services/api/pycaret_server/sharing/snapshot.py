@@ -35,7 +35,7 @@ ALLOWED_MODEL = frozenset({"rank", "model", "kind", "recipe", "metrics", "is_bes
 ALLOWED_CHART = frozenset({"position", "kind", "model"})
 
 TASKS = frozenset({"classification", "regression", "clustering", "anomaly", "time_series"})
-KINDS = frozenset({"compare", "tuned", "ensembled", "blended", "stacked", "manual"})
+KINDS = frozenset({"compare", "tuned", "ensembled", "blended", "stacked", "manual", "calibrated"})
 
 #: Metric names that may be published (fixed vocabulary: a free name could carry a class label).
 ALLOWED_METRICS = frozenset(

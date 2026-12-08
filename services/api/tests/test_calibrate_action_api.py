@@ -105,3 +105,13 @@ def test_gains_endpoint(client) -> None:  # noqa: F811
     assert body["rows"] == body["rows_scored"] and body["groups"]
     assert body["groups"][-1]["captured"] == 1.0
     assert 0.0 <= body["calibration_gap"] <= 1.0
+
+
+def test_shared_snapshots_and_reports_name_the_calibrated_kind() -> None:
+    from pycaret_server.model_report.text import S as TEXT
+    from pycaret_server.sharing import page, snapshot
+
+    assert "calibrated" in snapshot.KINDS
+    assert page._map("en", "kinds")["calibrated"] == "Calibrated"
+    assert page._map("es", "kinds")["calibrated"] == "Calibrado"
+    assert TEXT["en"]["kind_calibrated"] == "calibrated"
