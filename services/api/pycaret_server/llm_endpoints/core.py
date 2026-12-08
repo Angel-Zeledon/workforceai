@@ -235,7 +235,7 @@ def prepare(
     )
     s = get_settings()
     ws_row = db.get(Workspace, workspace_id)
-    free = ws_row is not None and effective_plan(ws_row) == "free"
+    free = ws_row is not None and effective_plan(ws_row) in ("evaluation", "free")
     plan.max_stream_seconds = s.llm_ep_free_max_stream_seconds if free else 0
     plan.concurrency_keys = [
         ("total", s.llm_ep_max_concurrent_total),

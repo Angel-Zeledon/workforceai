@@ -44,7 +44,7 @@ def require_agency(db: Session, workspace_id: str) -> None:
             status.HTTP_402_PAYMENT_REQUIRED,
             "agency_requires_team",
             "Agency mode (clients, white-label reports and client links) is part of the "
-            "Team plan. Upgrade on the Usage & plan page.",
+            "Team plan, which this server no longer sells. Ask sales@mlflow.es for a license.",
         )
 
 

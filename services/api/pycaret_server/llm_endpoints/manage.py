@@ -57,7 +57,7 @@ def _enabled() -> None:
 def _plan_caps(db: Session, workspace_id: str) -> dict[str, Any] | None:
     """Caps of the hosted free plan, or ``None`` (paid and self-hosted)."""
     ws = db.get(Workspace, workspace_id)
-    if ws is None or effective_plan(ws) != "free":
+    if ws is None or effective_plan(ws) not in ("evaluation", "free"):
         return None
     s = get_settings()
     return {

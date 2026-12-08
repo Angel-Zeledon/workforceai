@@ -39,6 +39,7 @@ def hosted(world: World, monkeypatch) -> World:
     from pycaret_server.config import get_settings
     from pycaret_server.runs import dispatch
 
+    monkeypatch.setenv("PYCARET_LEGACY_PLANS", "true")  # Free / Pro / Team paths
     monkeypatch.setenv("PYCARET_ONVO_SECRET_KEY", "onvo_test_secret_key_x")
     monkeypatch.setenv("PYCARET_ONVO_PUBLISHABLE_KEY", "onvo_test_publishable_key_x")
     monkeypatch.setenv("PYCARET_ONVO_PRICE_ID_PRO", "cmpricepro0001")

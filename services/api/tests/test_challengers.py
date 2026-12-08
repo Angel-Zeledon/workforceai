@@ -487,6 +487,7 @@ def test_permissions(world: World, fake: FakeModels) -> None:
 def _hosted(monkeypatch) -> None:
     from pycaret_server.config import get_settings
 
+    monkeypatch.setenv("PYCARET_LEGACY_PLANS", "true")  # the retired Free plan caps
     monkeypatch.setenv("PYCARET_ONVO_SECRET_KEY", "onvo_test_secret_key_x")
     monkeypatch.setenv("PYCARET_ONVO_PUBLISHABLE_KEY", "onvo_test_publishable_key_x")
     monkeypatch.setenv("PYCARET_ONVO_PRICE_ID_PRO", "cmpricepro0001")
