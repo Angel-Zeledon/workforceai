@@ -43,7 +43,9 @@ def _promote_and_deploy(client, headers, run_id, trial) -> tuple[dict, dict, dic
 
 def test_lr_and_lr_auto_get_their_own_names_artifacts_and_answers(client) -> None:
     headers, pid = _project(client)
-    t = _train(client, headers, pid, [_entry("lr", {"mode": "base"}), _entry("lr", {"mode": "auto"})])
+    t = _train(
+        client, headers, pid, [_entry("lr", {"mode": "base"}), _entry("lr", {"mode": "auto"})]
+    )
     run_id = t["run_id"]
 
     s_base, p_base, d_base = _promote_and_deploy(client, headers, run_id, t["lr"])
@@ -72,7 +74,16 @@ def test_lr_and_lr_auto_get_their_own_names_artifacts_and_answers(client) -> Non
         assert m["recipe"]["mode"] == recipe
         assert m["trial_id"] == trial["id"] and m["run_id"] == run_id
         assert m["version"] == 1 and m["name"] == slug
-        assert set(m) == {"name", "version", "algorithm", "recipe", "trial_id", "run_id", "role", "challenger_id"}
+        assert set(m) == {
+            "name",
+            "version",
+            "algorithm",
+            "recipe",
+            "trial_id",
+            "run_id",
+            "role",
+            "challenger_id",
+        }
         assert m["role"] == "champion" and m["challenger_id"] is None
 
     # The same blocks come with the deployment and its endpoint card.
