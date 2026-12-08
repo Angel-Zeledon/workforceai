@@ -141,9 +141,7 @@ def _check_header_width(fh: Any, ds: DataSource, limits: engine.Limits) -> None:
     fh.seek(start)
     if not line:
         return
-    if len(line) >= _MAX_HEADER_BYTES and not line.endswith((b"
-", "
-")):
+    if len(line) >= _MAX_HEADER_BYTES and not line.endswith((bytes([10]), chr(10))):
         _check_width(limits.max_columns + 1, limits)
     text = line.decode("utf-8", "replace") if isinstance(line, bytes) else line
     try:
