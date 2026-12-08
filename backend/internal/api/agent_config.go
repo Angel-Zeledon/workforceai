@@ -221,7 +221,8 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			deptLimit := 0.0
 			for _, d := range bs.Departments {
-				if deptName != "" && strings.EqualFold(strings.TrimSpace(d.Department), deptName) {
+				// the department budget is keyed by the office id (names only for limits written before that change)
+				if deptName != "" && (d.Department == ea.OfficeID || strings.EqualFold(strings.TrimSpace(d.Department), deptName)) {
 					deptLimit = d.LimitUSD
 				}
 			}
