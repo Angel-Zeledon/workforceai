@@ -68,8 +68,8 @@ func TestTrialIsASampleCompanyWithItsDepartments(t *testing.T) {
 			private++
 		}
 	}
-	if private != 6 {
-		t.Fatalf("want 6 private offices besides General, got %+v", ol)
+	if private != 2 {
+		t.Fatalf("want 2 private offices (RR. HH., Legal); the other four are born open, got %+v", ol)
 	}
 	// Opening it again does not build it twice.
 	e.roles(s.AccessToken)

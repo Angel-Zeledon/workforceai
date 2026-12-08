@@ -192,11 +192,30 @@ func (m *Model) CanEnter(v Viewer, office string) bool {
 }
 
 // CanManage reports whether the viewer manages the office (members, visibility, its agents, its memory).
-func (m *Model) CanManage(v Viewer, office string) bool {
+func (m *Model) CanManage(v Viewer, office string) bool { return m.CanAdminister(v, office) }
+
+// CanAdminister reports whether the viewer administers the STRUCTURE of the office: who is in it and who leads it,
+// its positions, its agents' configuration and lifecycle, its budgets, defaults and house rules. It is the direction
+// (admins) or the leader of that office, and it is deliberately NOT membership: a private office keeps its content
+// (conversations, messages, memory, files, results) from whoever is not in it, the direction included (D3), but the
+// direction still manages its structure, otherwise a company whose departments are all private could not be run.
+// Never use it to let anyone read content: that stays with CanSeeWork / CanSeeOfficeWork.
+func (m *Model) CanAdminister(v Viewer, office string) bool {
 	if _, ok := m.byID[office]; !ok {
 		return false
 	}
 	return v.Admin || office != GeneralID && m.IsLead(v.UserID, office)
+}
+
+// CanAdministerAgent reports whether the viewer administers the structure of the office that owns the agent.
+func (m *Model) CanAdministerAgent(v Viewer, agentID string) bool {
+	return m.CanAdminister(v, m.Agent(agentID).OfficeID)
+}
+
+// CanSeeAgent reports whether the agent exists for the viewer as a piece of structure: they see its work, or they
+// administer its office. It says nothing about its content (use CanSeeWork for that).
+func (m *Model) CanSeeAgent(v Viewer, agentID string) bool {
+	return m.CanSeeWork(v, agentID) || m.CanAdministerAgent(v, agentID)
 }
 
 // Agent returns the effective access of an agent (an agent the model does not know yet belongs to General).

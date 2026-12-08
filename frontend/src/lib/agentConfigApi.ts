@@ -28,6 +28,8 @@ export interface AgentConfig {
   specialty: string;
   office_id: string;
   viewer_level: "direction" | "leader";
+  /** The agent belongs to a private department the person administers without being in it: no memory, no chats. */
+  content_sealed?: boolean;
   settings: {
     instructions: ConfigSetting<string>;
     tone: ConfigSetting<string>;

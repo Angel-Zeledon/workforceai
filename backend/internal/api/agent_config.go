@@ -69,7 +69,10 @@ type agentConfigView struct {
 	OfficeID  string `json:"office_id"`
 	// ViewerLevel is "direction" or "leader": what the person asking is for this agent.
 	ViewerLevel string `json:"viewer_level"`
-	Settings    struct {
+	// ContentSealed: the agent belongs to a private department the person administers without being in it. The
+	// screen shows its configuration but not what it remembers or talked about (the department's own people do).
+	ContentSealed bool `json:"content_sealed"`
+	Settings      struct {
 		Instructions         cfgSetting  `json:"instructions"`
 		Tone                 cfgSetting  `json:"tone"`
 		Creativity           cfgSetting  `json:"creativity"`
@@ -133,7 +136,8 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 		specialtyName = a.Role
 	}
 
-	out := agentConfigView{AgentID: a.ID, Name: a.Name, Specialty: specialtyName, OfficeID: ea.OfficeID, ViewerLevel: aud.level}
+	out := agentConfigView{AgentID: a.ID, Name: a.Name, Specialty: specialtyName, OfficeID: ea.OfficeID, ViewerLevel: aud.level,
+		ContentSealed: m != nil && !m.CanSeeWork(s.viewer(r), id)}
 	st := &out.Settings
 
 	var org application.OrgSettings

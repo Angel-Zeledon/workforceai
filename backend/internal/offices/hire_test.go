@@ -32,12 +32,16 @@ func TestCheckHire(t *testing.T) {
 	if _, err := f.svc.CheckHire(ctx, org, admin, "d-legal", AccessInput{Shares: []Share{{UserID: "u-ghost"}}}); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatalf("share with a stranger: %v", err)
 	}
-	// a private office is not revealed to an admin who is not in it
+	// a private office keeps its content from an admin who is not in it, but hiring is structure: the direction hires
+	// for it; whoever neither is in it nor administers it does not even find it
 	if _, err := f.svc.SetVisibility(ctx, org, admin, "d-sales", Private); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.CheckHire(ctx, org, admin, "d-sales", AccessInput{}); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("private office for an admin who is not in it: %v", err)
+	if o, err := f.svc.CheckHire(ctx, org, admin, "d-sales", AccessInput{}); err != nil || o != "d-sales" {
+		t.Fatalf("private office for an admin who is not in it: %q %v", o, err)
+	}
+	if _, err := f.svc.CheckHire(ctx, org, luis, "d-sales", AccessInput{}); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("private office for someone outside it: %v", err)
 	}
 	// ForgetAgent leaves no trace
 	f.store.PutAgentOffice(ctx, org, AgentOffice{AgentID: "a-new", OfficeID: "d-legal"})
