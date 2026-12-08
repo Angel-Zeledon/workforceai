@@ -61,6 +61,9 @@ type Budget struct {
 	// PositionLimits (optional) gives the monthly cap of the position an agent holds; it joins the agent's own cap and
 	// the strictest one applies (position_limits.go).
 	PositionLimits PositionLimitsFunc
+	// Caps (optional) gives the mode, the period and the approved extras of the department and agent caps
+	// (budget_modes.go). nil = monthly and every cap stops.
+	Caps CapPolicy
 }
 
 // NewBudget builds the manager. Config zero values disable the optional caps.
@@ -103,6 +106,11 @@ type Exceeded struct {
 	SpentUSD    float64            `json:"spent_usd"`
 	ReservedUSD float64            `json:"reserved_usd"`
 	NeededUSD   float64            `json:"needed_usd"` // spent + reserved + the estimate of the blocked call
+	// Mode is what the cap does when reached (department and agent caps; the others always stop).
+	Mode domain.CapMode `json:"mode,omitempty"`
+	// PeriodStart and ExtraUSD (approve mode) are the period the cap counts over and the extra amount to ask for.
+	PeriodStart time.Time `json:"period_start,omitempty"`
+	ExtraUSD    float64   `json:"extra_usd,omitempty"`
 }
 
 // Resumable reports whether raising a cap through the API can unblock it.
@@ -189,6 +197,14 @@ func agentSpend(usage []domain.UsageEntry, agentID string, since time.Time) floa
 // it. When a limit blocks the call it returns (nil, *Exceeded, nil): the caller
 // decides whether to fail or to pause. Errors are infrastructure errors.
 func (b *Budget) Reserve(ctx context.Context, requestID, agentID string, estimate float64) (*Reservation, *Exceeded, error) {
+	res, ex, err := b.reserve(ctx, requestID, agentID, estimate)
+	if ex != nil && ex.Mode == domain.CapModeApprove {
+		b.askOverage(ctx, b.org(ctx), ex) // outside the lock: the request goes to the people who approve the extra
+	}
+	return res, ex, err
+}
+
+func (b *Budget) reserve(ctx context.Context, requestID, agentID string, estimate float64) (*Reservation, *Exceeded, error) {
 	org := b.org(ctx)
 	if estimate < 0 {
 		estimate = 0
@@ -212,13 +228,14 @@ func (b *Budget) Reserve(ctx context.Context, requestID, agentID string, estimat
 		reqSpent = req.CostUSD
 	}
 	var agSpent float64
-	agCap := b.agentCap(ctx, org, caps, agentID)
+	since := b.periodStart(ctx, org)
+	agCap := b.withExtra(ctx, org, domain.ScopeAgent, agentID, b.agentCap(ctx, org, caps, agentID), since)
 	if agCap > 0 {
 		usage, err := b.store.ListUsage(ctx, org)
 		if err != nil {
 			return nil, nil, err
 		}
-		agSpent = agentSpend(usage, agentID, PeriodStart(time.Now()))
+		agSpent = agentSpend(usage, agentID, since)
 	}
 
 	type check struct {
@@ -226,16 +243,17 @@ func (b *Budget) Reserve(ctx context.Context, requestID, agentID string, estimat
 		id               string
 		cap, spent       float64
 		requestID, agent string
+		mode             domain.CapMode
 	}
 	checks := []check{
-		{domain.ScopeRequest, requestID, caps["request/"+requestID], reqSpent, requestID, agentID},
-		{domain.ScopeAgent, agentID, agCap, agSpent, requestID, agentID},
-		{domain.ScopeOrg, org, b.orgCap(ctx, org), used, requestID, agentID},
+		{domain.ScopeRequest, requestID, caps["request/"+requestID], reqSpent, requestID, agentID, domain.CapModeStop},
+		{domain.ScopeAgent, agentID, agCap, agSpent, requestID, agentID, b.capMode(ctx, org, domain.ScopeAgent, agentID)},
+		{domain.ScopeOrg, org, b.orgCap(ctx, org), used, requestID, agentID, domain.CapModeStop},
 	}
 	if dc, ok, err := b.departmentCheck(ctx, org, agentID); err != nil {
 		return nil, nil, err
 	} else if ok {
-		checks = append(checks, check{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, requestID, agentID})
+		checks = append(checks, check{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, requestID, agentID, dc.mode})
 	}
 	// The hard cap of a helper group (only for the parts, never for the joining task: it must run with what exists).
 	if hc := helperCtxFrom(ctx); hc != nil && hc.enforce && b.groups != nil {
@@ -243,7 +261,7 @@ func (b *Budget) Reserve(ctx context.Context, requestID, agentID string, estimat
 		if err != nil {
 			return nil, nil, fmt.Errorf("helper group %s: %w", hc.groupID, err) // fail closed: no cap known, no call
 		}
-		checks = append(checks, check{domain.ScopeHelperGroup, g.ID, helperCapOf(g), g.SpentUSD, requestID, agentID})
+		checks = append(checks, check{domain.ScopeHelperGroup, g.ID, helperCapOf(g), g.SpentUSD, requestID, agentID, domain.CapModeStop})
 	}
 	var keys []string
 	var blocked *Exceeded
@@ -256,10 +274,18 @@ func (b *Budget) Reserve(ctx context.Context, requestID, agentID string, estimat
 		held := b.reserved[k]
 		// Tolerance: float noise must not flip a call that fits exactly.
 		if c.spent+held+estimate > c.cap+1e-9 {
+			if c.mode == domain.CapModeWarn || (c.mode == domain.CapModeApprove && requestID != "" && reqSpent > 0) {
+				// «avisar» keeps working; in «aprobar» the request that already started is never cut (new work asks).
+				keys = append(keys, k)
+				continue
+			}
 			// Several limits may block the same call: the strictest one (least room left) is the one reported.
 			if room := c.cap - c.spent - held; blocked == nil || room < blockedRoom {
 				blocked, blockedRoom = &Exceeded{Scope: c.scope, ScopeID: c.id, RequestID: requestID, AgentID: agentID,
-					CapUSD: c.cap, SpentUSD: c.spent, ReservedUSD: held, NeededUSD: c.spent + held + estimate}, room
+					CapUSD: c.cap, SpentUSD: c.spent, ReservedUSD: held, NeededUSD: c.spent + held + estimate, Mode: c.mode, PeriodStart: since}, room
+				if c.mode == domain.CapModeApprove {
+					blocked.ExtraUSD = SuggestExtra(c.cap, blocked.NeededUSD)
+				}
 			}
 			continue
 		}
@@ -326,32 +352,38 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 		scope      domain.BudgetScope
 		id         string
 		cap, spent float64
+		mode       domain.CapMode
 	}
+	since := b.periodStart(ctx, org)
 	var ws []w
 	if c := caps["request/"+requestID]; c > 0 {
 		if r, err := b.store.GetRequest(ctx, org, requestID); err == nil {
-			ws = append(ws, w{domain.ScopeRequest, requestID, c, r.CostUSD})
+			ws = append(ws, w{domain.ScopeRequest, requestID, c, r.CostUSD, domain.CapModeStop})
 		}
 	}
-	if c := b.agentCap(ctx, org, caps, agentID); c > 0 {
+	if c := b.withExtra(ctx, org, domain.ScopeAgent, agentID, b.agentCap(ctx, org, caps, agentID), since); c > 0 {
 		if usage, err := b.store.ListUsage(ctx, org); err == nil {
-			ws = append(ws, w{domain.ScopeAgent, agentID, c, agentSpend(usage, agentID, PeriodStart(time.Now()))})
+			ws = append(ws, w{domain.ScopeAgent, agentID, c, agentSpend(usage, agentID, since), b.capMode(ctx, org, domain.ScopeAgent, agentID)})
 		}
 	}
 	if dc, ok, err := b.departmentCheck(ctx, org, agentID); err == nil && ok {
-		ws = append(ws, w{domain.ScopeDepartment, dc.name, dc.limit, dc.spent})
+		ws = append(ws, w{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, dc.mode})
 	}
 	if oc := b.orgCap(ctx, org); oc > 0 {
 		if used, err := b.OrgSpent(ctx, org); err == nil {
-			ws = append(ws, w{domain.ScopeOrg, org, oc, used})
+			ws = append(ws, w{domain.ScopeOrg, org, oc, used, domain.CapModeStop})
 		}
 	}
 	for _, x := range ws {
 		pct := x.spent / x.cap * 100
-		if pct < 80 {
+		level := warnLevel(pct)
+		if level == 0 {
 			continue
 		}
-		key := fmt.Sprintf("%s#%.6f", bkey(org, x.scope, x.id), x.cap)
+		if x.mode != domain.CapModeWarn && level > 80 {
+			level = 80 // only a cap in «avisar» mode keeps telling at 100 % and every +10 %
+		}
+		key := fmt.Sprintf("%s#%.6f#%d", bkey(org, x.scope, x.id), x.cap, level)
 		b.mu.Lock()
 		seen := b.warned[key]
 		b.warned[key] = true
@@ -364,7 +396,10 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 				"spent_usd": x.spent, "cap_usd": x.cap, "pct": math.Round(pct*10) / 10},
 			Text: fmt.Sprintf("Aviso de presupuesto: %.0f%% del tope (%s)", pct, x.scope)}
 		if x.scope == domain.ScopeDepartment {
-			act.Text = fmt.Sprintf("El departamento %s va en el %.0f%% de su presupuesto del mes ($%.2f de $%.2f).", x.id, pct, x.spent, x.cap)
+			act.Text = fmt.Sprintf("El departamento %s va en el %.0f%% de su presupuesto del periodo ($%.2f de $%.2f).", x.id, pct, x.spent, x.cap)
+			if level >= 100 && x.mode == domain.CapModeWarn {
+				act.Text = fmt.Sprintf("El departamento %s superó su presupuesto del periodo: lleva $%.2f de $%.2f (%.0f%%). El trabajo sigue.", x.id, x.spent, x.cap, pct)
+			}
 			if b.DepartmentAudience != nil {
 				act.Audience = b.DepartmentAudience(ctx, org, x.id)
 			}
@@ -538,6 +573,9 @@ type AgentBudget struct {
 	SpentUSD    float64 `json:"spent_usd"`
 	ReservedUSD float64 `json:"reserved_usd"`
 	Paused      bool    `json:"paused"`
+	// Mode and ExtraUSD: what the cap does at 100 % and the extra approved for this period (already in CapUSD).
+	Mode     domain.CapMode `json:"mode"`
+	ExtraUSD float64        `json:"extra_usd"`
 }
 
 // BudgetStatus is GET /budget.
@@ -557,6 +595,16 @@ type BudgetStatus struct {
 	// Departments (additive) is the month state of each department with a limit or with agents tagged to it.
 	Departments []DepartmentBudget `json:"departments"`
 	Pauses      []PauseInfo        `json:"pauses"`
+	// Period is the span the caps of departments and agents count over (month or fiscal year).
+	Period PeriodInfo `json:"period"`
+}
+
+// PeriodInfo is the budget period in force, as the screens show it.
+type PeriodInfo struct {
+	Kind       domain.BudgetPeriodKind `json:"kind"`
+	StartMonth int                     `json:"start_month"`
+	Start      time.Time               `json:"start"`
+	End        time.Time               `json:"end"`
 }
 
 // Status reports limits, spend, reservations and active pauses.
@@ -580,7 +628,9 @@ func (b *Budget) Status(ctx context.Context) (BudgetStatus, error) {
 	if err != nil {
 		return st, err
 	}
-	since := PeriodStart(time.Now())
+	since := b.periodStart(ctx, org)
+	per := b.period(ctx, org)
+	st.Period = PeriodInfo{Kind: per.Kind, StartMonth: per.StartMonth, Start: since, End: per.End(time.Now())}
 	st.Org.BudgetUSD, st.Org.UsedUSD = b.orgCap(ctx, org), used
 	st.Defaults.RequestCapUSD, st.Defaults.AgentCapUSD = b.cfg.RequestBudgetCapUSD, b.cfg.AgentBudgetCapUSD
 	st.Defaults.ConfirmThresholdUSD, st.Defaults.PeriodStart = b.cfg.ConfirmThresholdUSD, since
@@ -591,7 +641,9 @@ func (b *Budget) Status(ctx context.Context) (BudgetStatus, error) {
 	st.Org.ReservedUSD = b.reserved[bkey(org, domain.ScopeOrg, org)]
 	for _, a := range agents {
 		_, paused := b.pauses[bkey(org, domain.ScopeAgent, a.ID)]
-		st.Agents = append(st.Agents, AgentBudget{AgentID: a.ID, CapUSD: b.agentCap(ctx, org, caps, a.ID),
+		base := b.agentCap(ctx, org, caps, a.ID)
+		eff := b.withExtra(ctx, org, domain.ScopeAgent, a.ID, base, since)
+		st.Agents = append(st.Agents, AgentBudget{AgentID: a.ID, CapUSD: eff, ExtraUSD: eff - base, Mode: b.capMode(ctx, org, domain.ScopeAgent, a.ID),
 			SpentUSD: agentSpend(usage, a.ID, since), ReservedUSD: b.reserved[bkey(org, domain.ScopeAgent, a.ID)], Paused: paused})
 	}
 	for k, p := range b.pauses {

@@ -55,6 +55,7 @@ import (
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/agentchange"
+	"aiworkforce/backend/internal/budgetcaps"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/officetemplates"
@@ -245,6 +246,9 @@ type Deps struct {
 	Governance *GovernanceDeps
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
+	// BudgetCaps (optional) is the mode and period of the spending caps and the requests for an extra amount
+	// (budget_caps.go); nil leaves the routes off.
+	BudgetCaps *budgetcaps.Service
 	// Desk (optional) is the department help desk, «Ventanilla» (desk.go); nil leaves the routes off. DeskLibrary is
 	// the door to the published documents (used here only to name the folder).
 	Desk        *desk.Service
@@ -425,6 +429,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountV2(r)
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
+			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
 			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)

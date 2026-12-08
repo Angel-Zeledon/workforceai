@@ -5,6 +5,7 @@ import { skillTitle } from "@/lib/skillTitles";
 import { agentConfigApi, type AgentConfig, type ConfigItem, type ConfigSetting } from "@/lib/agentConfigApi";
 import { originOf, parseCapInput, spendCapAllowed, GROUP_SETTINGS, type SheetTab } from "@/lib/agentSheetLogic";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
+import { CapModeSelect, useCaps } from "../admin/BudgetCapsParts";
 
 /** «Heredado de la especialidad Abogado · Cambiar solo para este agente» / «Propio de este agente»: the origin of one setting.
  *  The change button takes the person to the section of the group that edits it (those sections are reused, not rewritten). */
@@ -100,6 +101,7 @@ export function SpendCapEditor({ id, config, onSaved }: { id: string; config: Ag
   const [raw, setRaw] = useState(() => (s && s.value.monthly_usd > 0 && !s.inherited ? String(s.value.monthly_usd) : ""));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const { caps, reload: reloadCaps } = useCaps();
   if (!s || !s.editable_by_you) return null;
   const next = parseCapInput(raw);
   const check = spendCapAllowed(s.value.monthly_usd, next, !!s.lower_only);
@@ -124,6 +126,8 @@ export function SpendCapEditor({ id, config, onSaved }: { id: string; config: Ag
       {!check.ok && raw.trim() !== "" && <p role="alert" className="mt-2 text-[12px] font-semibold text-red-600">{t(check.reason === "raise" ? "agentcfg.spend.err.raise" : "agentcfg.spend.err.invalid")}</p>}
       {!check.ok && raw.trim() === "" && check.reason === "raise" && <p role="alert" className="mt-2 text-[12px] font-semibold text-red-600">{t("agentcfg.spend.err.raise")}</p>}
       {msg && <p role="status" className="mt-2 text-[12px] text-mute">{msg}</p>}
+      <div className="mt-3 max-w-xs"><p className="mb-1 text-[12px] font-semibold">{t("capmode.atCap")}</p>
+        <CapModeSelect caps={caps} scope="agent" id={id} officeId="" onChanged={reloadCaps} /></div>
     </section>
   );
 }

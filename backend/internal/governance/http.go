@@ -58,6 +58,9 @@ type Handler struct {
 	Now      func() time.Time
 	// OnLimitChange (optional) is called after a department limit changed (wakes the calls paused on it).
 	OnLimitChange func()
+	// PeriodStart (optional) is the start of the budget period of the organization (month or fiscal year) the spend of
+	// the departments counts from; nil = the calendar month.
+	PeriodStart func(ctx context.Context, org string) time.Time
 	// Holds (optional) are the legal holds; Compliance (optional) the search and export; Delegates (optional) the
 	// administrators the owner allowed to use them.
 	Holds      *legalhold.Service
@@ -157,9 +160,17 @@ func monthStart(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
+// periodStart is where the spend of the budget period counts from.
+func (h *Handler) periodStart(ctx context.Context, org string) time.Time {
+	if h.PeriodStart != nil {
+		return h.PeriodStart(ctx, org)
+	}
+	return monthStart(h.now())
+}
+
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	org := h.Env.Org(r)
-	agents, err := h.Admin.AgentSpend(r.Context(), org, monthStart(h.now()))
+	agents, err := h.Admin.AgentSpend(r.Context(), org, h.periodStart(r.Context(), org))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -192,7 +203,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{
-		"month_start": monthStart(h.now()), "agents": agents, "departments": depts, "retention": pol,
+		"month_start": h.periodStart(r.Context(), org), "agents": agents, "departments": depts, "retention": pol,
 		"tokens_active": active, "webhooks": hooks,
 	})
 }
@@ -258,7 +269,7 @@ func (h *Handler) myDepartments(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
 		return
 	}
-	agents, err := h.Admin.AgentSpend(r.Context(), org, monthStart(h.now()))
+	agents, err := h.Admin.AgentSpend(r.Context(), org, h.periodStart(r.Context(), org))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -274,7 +285,7 @@ func (h *Handler) myDepartments(w http.ResponseWriter, r *http.Request) {
 			out = append(out, d)
 		}
 	}
-	writeJSON(w, 200, map[string]any{"month_start": monthStart(h.now()), "departments": out, "can_edit": all})
+	writeJSON(w, 200, map[string]any{"month_start": h.periodStart(r.Context(), org), "departments": out, "can_edit": all})
 }
 
 func (h *Handler) putDepartmentLimit(w http.ResponseWriter, r *http.Request) {
