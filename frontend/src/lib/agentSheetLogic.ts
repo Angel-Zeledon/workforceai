@@ -1,6 +1,6 @@
-/** The seven groups of the agent's sheet "Configurar agente" (`/agents/<id>?tab=`), one question each. Old tab names (the
+/** The eight groups of the agent's sheet "Configurar agente" (`/agents/<id>?tab=`), one question each. Old tab names (the
  *  four of before: who, where, skills, perms) and their aliases land in the right group. Pure: tests in agentSheetLogic.test.mjs. */
-export const SHEET_TABS = ["identity", "where", "knows", "decides", "responsible", "history", "lifecycle"] as const;
+export const SHEET_TABS = ["identity", "where", "knows", "decides", "intake", "responsible", "history", "lifecycle"] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];
 
 const ALIAS: Record<string, SheetTab> = {
@@ -9,6 +9,7 @@ const ALIAS: Record<string, SheetTab> = {
   office: "where", offices: "where", oficina: "where", position: "where", puesto: "where", access: "where",
   skills: "knows", skill: "knows", habilidades: "knows", sabe: "knows", folders: "knows", carpetas: "knows", conexiones: "knows", connections: "knows",
   perms: "decides", permissions: "decides", permission: "decides", permisos: "decides", can: "decides", budget: "decides", gasto: "decides", tope: "decides",
+  ficha: "intake", intake: "intake", riesgo: "intake", risk: "intake",
   responsable: "responsible", owner: "responsible",
   historial: "history", versions: "history", versiones: "history",
   pause: "lifecycle", pausa: "lifecycle", ciclo: "lifecycle",
@@ -29,6 +30,7 @@ export const GROUP_SETTINGS: Record<SheetTab, readonly string[]> = {
   where: ["position", "offices"],
   knows: ["skills", "folders", "connections"],
   decides: ["autonomy_level", "autonomy_ceiling", "permission_exceptions", "spend_cap", "house_rules"],
+  intake: [],
   responsible: ["responsible"],
   history: [],
   lifecycle: [],

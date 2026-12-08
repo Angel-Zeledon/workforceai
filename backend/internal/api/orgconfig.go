@@ -102,12 +102,16 @@ func (s *server) instantiateTemplate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	id, err := s.OrgConfig.InstantiateTemplate(r.Context(), chi.URLParam(r, "key"), body.Params, body.Locale)
+	id, reassigned, err := s.OrgConfig.InstantiateTemplateNotice(r.Context(), chi.URLParam(r, "key"), body.Params, body.Locale)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusAccepted, map[string]string{"request_id": id})
+	if reassigned == nil {
+		reassigned = []application.Reassigned{}
+	}
+	// reassigned: the steps that went to the assistant for lack of a specialist; the screen says who does them and why
+	writeJSON(w, http.StatusAccepted, map[string]any{"request_id": id, "reassigned": reassigned})
 }
 
 func (s *server) listPacks(w http.ResponseWriter, r *http.Request) {

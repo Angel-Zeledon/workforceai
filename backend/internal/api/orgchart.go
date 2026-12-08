@@ -295,6 +295,15 @@ func (s *server) applyIndustry(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if len(res.Agents) > 0 {
+		var made []domain.Agent
+		for _, id := range res.Agents {
+			if a, err := s.Store.GetAgent(r.Context(), s.org(r), id); err == nil {
+				made = append(made, a)
+			}
+		}
+		s.intakePrefill(r.Context(), s.org(r), made...)
+	}
 	out := map[string]any{"result": res, "demo_files": []string{}}
 	if in.DemoData {
 		files, derr := s.writeIndustryDemo(r, res.DemoSet, res.Locale)

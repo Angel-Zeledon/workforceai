@@ -83,6 +83,9 @@ func (o *Orchestrator) HireWithSetup(ctx context.Context, in HireInput, setup fu
 			return domain.Agent{}, err
 		}
 	}
+	if o.onHire != nil {
+		o.onHire(ctx, a)
+	}
 	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "agent.created_from_template", Entity: "agent", EntityID: a.ID,
 		Details: map[string]any{"template_id": t.ID, "template_version": t.Version, "risk_tier": t.RiskTier, "autonomy": a.Autonomy, "tools": a.Tools}})
 	text := map[string]string{"es": "Nuevo agente: ", "en": "New agent: "}[loc] + a.Name + " (" + a.Title + ")"
@@ -193,6 +196,9 @@ func (o *Orchestrator) hireForRole(ctx context.Context, role, loc string) (domai
 		return domain.Agent{}, err
 	}
 	t, _ := roles.Get(role)
+	if o.onHire != nil {
+		o.onHire(ctx, a)
+	}
 	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "agent.created_from_template", Entity: "agent", EntityID: a.ID,
 		Details: map[string]any{"template_id": t.ID, "template_version": t.Version, "risk_tier": t.RiskTier, "autonomy": a.Autonomy, "tools": a.Tools, "via": "profession"}})
 	text := map[string]string{"es": "Nuevo agente: ", "en": "New agent: "}[loc] + a.Name + " (" + a.Title + ")"

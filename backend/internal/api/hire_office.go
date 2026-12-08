@@ -12,6 +12,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/roles"
@@ -39,6 +40,11 @@ type hireBody struct {
 	// Checked before anything is created; the end date is recorded as the last step of the hire (agent_tenure.go).
 	TemporaryDays  int    `json:"temporary_days"`
 	TemporaryUntil string `json:"temporary_until"`
+	// Intake is the ficha of the new agent (purpose and the data it uses): it opens the review that lets it work for real.
+	Intake *struct {
+		Purpose string   `json:"purpose"`
+		Data    []string `json:"data"`
+	} `json:"intake"`
 
 	// last is the last step of the hire (set by the server, never by the client): when it fails the hire is undone.
 	last func(ctx context.Context, a domain.Agent) error
@@ -80,8 +86,27 @@ func (s *server) mountHireSuggestions(r chi.Router) {
 	r.With(s.can(auth.PermAgentsRead)).Get("/role-templates/{id}/suggested-skills", s.suggestedSkills)
 }
 
-// hireWithOffice validates and applies a hire with office. It writes the error answer itself and reports ok=false.
+// hireWithOffice hires and, when the body carries the ficha of the agent (purpose and data it uses), writes it right
+// away so it goes to review at once (agent_intake.go). The ficha is checked BEFORE anything is created.
 func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBody) (domain.Agent, bool) {
+	if b.Intake != nil && s.Intake != nil {
+		if _, _, err := intake.Validate(b.Intake.Purpose, b.Intake.Data); err != nil {
+			s.intakeFail(w, err)
+			return domain.Agent{}, false
+		}
+	}
+	a, ok := s.hireWithOfficeCore(w, r, b)
+	if ok && b.Intake != nil && s.Intake != nil {
+		// the hire stands even if this fails: the agent stays held with an empty ficha and the person fills it in
+		if _, err := s.Intake.Save(r.Context(), s.org(r), a.ID, s.actor(r), b.Intake.Purpose, b.Intake.Data); err != nil && s.Log != nil {
+			s.Log.Warn("intake: the ficha of a new agent could not be saved", "agent", a.ID, "err", err)
+		}
+	}
+	return a, ok
+}
+
+// hireWithOfficeCore validates and applies a hire with office. It writes the error answer itself and reports ok=false.
+func (s *server) hireWithOfficeCore(w http.ResponseWriter, r *http.Request, b hireBody) (domain.Agent, bool) {
 	ctx, org := r.Context(), s.org(r)
 	if s.Offices != nil {
 		defer s.Offices.Invalidate(org) // the new agent (or its absence, if the hire was undone) is visible at once

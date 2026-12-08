@@ -79,7 +79,7 @@ const q = (locale?: Locale) => (locale ? `?locale=${locale}` : "");
 export const orgApi = {
   templates: async (locale?: Locale) => arr<WorkflowTemplate>(await call("GET", `/workflow-templates${q(locale)}`)),
   instantiate: (key: string, params: Record<string, string>, locale?: Locale) =>
-    call<{ request_id: string }>("POST", `/workflow-templates/${encodeURIComponent(key)}/instantiate`, { params, locale }),
+    call<{ request_id: string; reassigned?: { role: string; agent_id: string; agent_name: string }[] }>("POST", `/workflow-templates/${encodeURIComponent(key)}/instantiate`, { params, locale }),
   packs: async (locale?: Locale) => arr<OnboardingPack>(await call("GET", `/onboarding/packs${q(locale)}`)),
   settings: () => call<OrgSettings>("GET", "/org/settings"),
   onboard: (body: OnboardInput) => call<OnboardResult>("POST", "/onboarding", body),

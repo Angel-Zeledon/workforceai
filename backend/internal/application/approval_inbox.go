@@ -44,6 +44,8 @@ type InboxItem struct {
 	CanDecide     bool `json:"can_decide"`
 	// Approvers (D3) are the names of the responsibles who decide an approval of an office ("Decide: <name>").
 	Approvers []string `json:"approvers,omitempty"`
+	// SelfOnly: nobody else can decide it, so the viewer who asked for it may approve it themselves leaving a reason.
+	SelfOnly bool `json:"self_only,omitempty"`
 	// OnBehalfOf (substitute approver) are the absent responsibles the viewer decides it for ("Aprobando en nombre de A").
 	OnBehalfOf []domain.OnBehalf `json:"on_behalf_of,omitempty"`
 }
@@ -154,6 +156,8 @@ type InboxInput struct {
 	// Approvers names the responsibles who decide an approval of an office.
 	Decides   func(ap domain.Approval) bool
 	Approvers func(ap domain.Approval) []string
+	// SelfOnly (optional) says the viewer is the only person who could decide ap (SoleApprover).
+	SelfOnly func(ap domain.Approval) bool
 	// OnBehalf says whom the viewer decides ap for as a substitute (optional).
 	OnBehalf func(ap domain.Approval) []domain.OnBehalf
 }
@@ -176,6 +180,9 @@ func BuildApprovalInbox(in InboxInput) ApprovalInbox {
 			it.CanDecide = in.Decides(ap)
 		} else {
 			it.CanDecide = CanDecideApproval(ap, in.Viewer, in.ViewerRole, in.ViewerCanDecide)
+		}
+		if in.SelfOnly != nil {
+			it.SelfOnly = in.SelfOnly(ap)
 		}
 		if in.Approvers != nil {
 			it.Approvers = in.Approvers(ap)

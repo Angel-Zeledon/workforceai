@@ -83,6 +83,7 @@ func (s *server) teamLocale(ctx context.Context, org string) string {
 // provisionMember sets up the agents, team and place of a person and marks the profile provisioned.
 func (s *server) provisionMember(ctx context.Context, p auth.MemberProfile) error {
 	org := p.OrgID
+	ctx = application.WithStarter(ctx)
 	loc := s.teamLocale(ctx, org)
 	if p.DepartmentID == "" && p.TeamName != "" && s.OrgChart != nil {
 		d, err := s.OrgChart.CreateDepartment(ctx, orgchart.DepartmentInput{Name: p.TeamName, Head: orgchart.Ref{Kind: orgchart.KindPerson, ID: p.UserID}})

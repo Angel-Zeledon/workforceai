@@ -71,6 +71,7 @@ type RehearsalService struct {
 	Suspects *sanitize.Suspects
 	Now      func() time.Time
 
+	hold     func(ctx context.Context, org, agentID string) (bool, error)
 	mu       sync.Mutex
 	requests map[string]bool // org/request -> runs as a rehearsal (this process)
 }
@@ -99,8 +100,30 @@ func (s *RehearsalService) MarkRequest(org, requestID string) {
 	s.requests[org+"/"+requestID] = true
 }
 
-// AgentEnabled reports the agent's switch (ErrNotFound = off). Errors are returned: callers fail closed.
+// AgentEnabled reports whether the agent works only in test: the person's switch, or a hold (a new agent whose ficha is
+// not approved yet, see SetHold). Errors are returned: callers fail closed.
 func (s *RehearsalService) AgentEnabled(ctx context.Context, org, agentID string) (bool, error) {
+	on, err := s.AgentSwitch(ctx, org, agentID)
+	if err != nil || on {
+		return on, err
+	}
+	if s != nil && s.hold != nil && agentID != "" {
+		return s.hold(ctx, org, agentID)
+	}
+	return false, nil
+}
+
+// SetHold installs the hold: an agent for which it answers true works only in test, with no real effects, exactly as
+// if its switch were on (the ficha of the agent, internal/intake). It is not a switch: a person cannot turn it off
+// here. Errors fail closed.
+func (s *RehearsalService) SetHold(h func(ctx context.Context, org, agentID string) (bool, error)) {
+	if s != nil {
+		s.hold = h
+	}
+}
+
+// AgentSwitch reports only the person's switch of the agent (ErrNotFound = off), without the hold.
+func (s *RehearsalService) AgentSwitch(ctx context.Context, org, agentID string) (bool, error) {
 	if s == nil || s.Store == nil || agentID == "" {
 		return false, nil
 	}
@@ -381,6 +404,10 @@ func recipientsIn(args map[string]any) []string {
 // SetRehearsal installs the rehearsal service (nil: off, the requests can still
 // run as rehearsals: the orchestrator then only notes what it skipped).
 func (o *Orchestrator) SetRehearsal(s *RehearsalService) { o.rehearsal = s }
+
+// SetOnHire registers what happens right after an agent is created from a template, before anybody is told: the
+// ficha of the agent is opened there (internal/intake), so a new agent works only in test until it is approved.
+func (o *Orchestrator) SetOnHire(f func(ctx context.Context, a domain.Agent)) { o.onHire = f }
 
 type rehearsalKey struct{}
 

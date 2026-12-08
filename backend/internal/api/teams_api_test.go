@@ -341,11 +341,19 @@ func TestWorkflowTemplatesTellWhichRolesTheOfficeLacksAndStillRun(t *testing.T) 
 		t.Fatalf("one template = %d %+v", c, one)
 	}
 	var req struct {
-		RequestID string `json:"request_id"`
+		RequestID  string `json:"request_id"`
+		Reassigned []struct {
+			Role    string `json:"role"`
+			AgentID string `json:"agent_id"`
+		} `json:"reassigned"`
 	}
 	if c := e.call("POST", "/api/v1/workflow-templates/new_client/instantiate", s.AccessToken,
 		map[string]any{"params": map[string]string{"client": "Grupo Alfa", "service": "asesoría"}}, &req); c != 202 {
 		t.Fatalf("instantiate = %d", c)
+	}
+	// nothing is reassigned in silence: the answer says which roles the assistant takes and who it is
+	if len(req.Reassigned) != 3 || req.Reassigned[0].Role != "sales" || req.Reassigned[0].AgentID != "assistant" {
+		t.Fatalf("reassigned = %+v", req.Reassigned)
 	}
 	var tasks []struct {
 		AgentID   string `json:"agent_id"`

@@ -19,6 +19,7 @@ import { CopiedLine, TemporaryLine } from "./TenureBits";
 import { NO_RESPONSIBLE, filterByResponsible, responsibleChoices } from "@/lib/responsibleLogic";
 import type { UnownedAgent } from "@/lib/officesLogic";
 import { ControlPlaneHeader, ControlPlaneRow, useControlPlane } from "./ControlPlane";
+import { InventoryPanel } from "./IntakeBits";
 import { RetireAgentButton, RetiredAgentsList } from "./AgentLifecycle";
 import { MoveAgentButton } from "./AgentMove";
 
@@ -79,6 +80,7 @@ export function AgentsList() {
     <div className="grid gap-4" data-testid="agent-directory">
       <ControlPlaneHeader />
       <UnownedPanel items={unowned} offices={offices.offices} onChanged={load} />
+      <InventoryPanel admin={offices.me.admin} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input type="search" data-testid="agent-directory-search" aria-label={t("ag.search")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("ag.search")} className={`${inputCls} w-full min-w-0 sm:flex-1`} />
         {(respChoices.length > 0 || entries.some((e) => e.responsible_missing)) && (

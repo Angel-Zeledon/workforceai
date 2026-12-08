@@ -313,6 +313,7 @@ func run(log *slog.Logger) error {
 	agentCatalog := wireAgentCatalog(cfg, log, pg, store, rec, employeeTests)
 	tenureSvc := wireTenure(cfg, log, pg, store, rec, cw.ctl) // temporary helpers and the origin of catalog copies
 	go tenureLoop(ctx, log, tenureSvc, store)
+	intakeSvc := wireIntake(cfg, log, pg, rec, cw.conns, rehearsalSvc, orch) // ficha of the agent: new agents work only in test until approved
 	trustSvc, trustShadow := wireTrust(cfg, log, pg, store, rec, cw.ctl, qualitySvc, employeeTests, rehearsalSvc, queries)
 	if trustSvc != nil {
 		trustObs.Bind(trustSvc)
@@ -389,7 +390,7 @@ func run(log *slog.Logger) error {
 
 	deps := api.Deps{Cfg: cfg.App, Audit: auditSvc, Outcomes: outcomesStore, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
 		Standing: standingSvc, Initiative: initiativeSvc, InitiativeScanner: initiativeScan, Watchdog: watchdog, DevilsAdvocate: devilsSvc, Rehearsal: rehearsalSvc, Debates: debatesSvc,
-		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, TrustShadow: trustShadow, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, Contracts: orgContracts, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, AgentCatalog: agentCatalog, Tenure: tenureSvc,
+		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, TrustShadow: trustShadow, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, Contracts: orgContracts, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, AgentCatalog: agentCatalog, Tenure: tenureSvc, Intake: intakeSvc,
 		Store: store, Runtime: rt, Hub: hub, Log: log, OrgConfig: orgCfg, ModelPolicy: modelPolicy, LLM: llmSvc, DocIndex: ws.docIndex, Meetings: meetingsSvc,
 		AuthEnabled: cfg.AuthEnabled, AllowedOrigins: cfg.AllowedOrigins,
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}

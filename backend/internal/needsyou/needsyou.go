@@ -39,6 +39,11 @@ const (
 	KindAgentChange = "agent_change"
 	// KindConnection: a connection whose login or key stopped working (needs_reauth) and the viewer manages it.
 	KindConnection = "connection"
+	// KindIntake: the ficha of an agent waits for its go-live approval and the viewer may decide it (the leader of the
+	// department for low risk, the direction for medium and high).
+	KindIntake = "intake"
+	// KindIntakeCard: the ficha of an agent is missing or was returned and the viewer must fill it in.
+	KindIntakeCard = "intake_card"
 	// KindExceptional: someone of Cumplimiento asked to read a private department and the viewer (a second person with
 	// Cumplimiento or Dirección de negocio) approves or rejects it.
 	KindExceptional = "exceptional"
@@ -73,6 +78,8 @@ type Item struct {
 	// Risk is the approval's risk (low|medium|high); Double a double approval (two people decide).
 	Risk    string `json:"risk,omitempty"`
 	Double  bool   `json:"double,omitempty"`
+	// SelfOnly (approval): nobody else can decide it, so the requester may approve it leaving a written reason.
+	SelfOnly bool `json:"self_only,omitempty"`
 	Urgency string `json:"urgency"`
 	// Target is the route of the UI where the item is resolved.
 	Target string `json:"target"`
@@ -125,6 +132,13 @@ func Urgency(it Item, now time.Time) string {
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}
+		return UrgencyNormal
+	case KindIntake:
+		if strings.EqualFold(it.Risk, "high") || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
+			return UrgencyHigh
+		}
+		return UrgencyNormal
+	case KindIntakeCard:
 		return UrgencyNormal
 	case KindUnowned, KindHelperEnding: // a helper about to end: someone should extend it or let it go
 		return UrgencyNormal // an agent nobody answers for: the direction should assign someone

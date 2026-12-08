@@ -35,6 +35,15 @@ func WithActor(ctx context.Context, actor string) context.Context {
 }
 
 // ActorFrom returns the actor of ctx or def.
+type starterKey struct{}
+
+// WithStarter marks a context whose hires are the starting team the platform sets up by itself (sign-up, a person's
+// profession): their fichas are registered without bothering the leader.
+func WithStarter(ctx context.Context) context.Context { return context.WithValue(ctx, starterKey{}, true) }
+
+// IsStarter reports whether the context belongs to the platform's own set-up.
+func IsStarter(ctx context.Context) bool { v, _ := ctx.Value(starterKey{}).(bool); return v }
+
 func ActorFrom(ctx context.Context, def string) string {
 	if a, ok := ctx.Value(actorKey{}).(string); ok && a != "" {
 		return a

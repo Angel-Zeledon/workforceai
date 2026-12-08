@@ -18,6 +18,8 @@ export interface NeedsYouItem {
   created_at: string;
   risk?: string;
   double?: boolean;
+  /** Nobody else can decide this approval: the person who asked for it may, leaving a reason. */
+  self_only?: boolean;
   urgency: "high" | "normal" | "low";
   /** Route of the screen where the item is resolved. */
   target: string;
@@ -85,7 +87,7 @@ export function titleRef(it: Pick<NeedsYouItem, "kind" | "title" | "proposal_kin
 
 /** The label key of a kind (unknown kinds share one). */
 export const kindKey = (kind: string) =>
-  kind === "agent_change" ? "empchg.kind" : kind === "connection" ? "mcpoauth.needs.kind" : kind === "helper_ending" ? "helper2.kind.ending" : kind === "permission_expiry" ? "evidence.needs.kind" : KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other";
+  kind === "agent_change" ? "empchg.kind" : kind === "connection" ? "mcpoauth.needs.kind" : kind === "helper_ending" ? "helper2.kind.ending" : kind === "permission_expiry" ? "evidence.needs.kind" : kind === "intake" || kind === "intake_card" ? "intake.kind" : KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other";
 
 /** The tabs: everything, then each kind with something waiting (fixed order; newer kinds after). */
 export function kindTabs(r: Pick<NeedsYouResult, "total" | "counts">): { kind: string; count: number }[] {

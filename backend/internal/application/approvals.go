@@ -134,11 +134,35 @@ func (a *Approvals) Responsible(ctx context.Context, userID string, ap domain.Ap
 	return slices.Contains(p.Approvers(ctx, a.org(ctx), ap), userID)
 }
 
+// SoleApproverPolicy is the optional part of an ApproverPolicy that knows whether anybody other than the requester
+// could decide the approval (role at least the required one, sees the work, not away without a substitute).
+type SoleApproverPolicy interface {
+	NoOtherApprover(ctx context.Context, org string, a domain.Approval) bool
+}
+
+// MinSelfApprovalNote is the shortest written justification of a requester who approves their own request.
+const MinSelfApprovalNote = 10
+
+// SoleApprover reports whether userID asked for ap, «el que pide no aprueba» applies, and nobody else could decide it:
+// then they may approve it themselves with a written justification (maker-checker exception). Dual approval is
+// never affected: two different people are still needed.
+func SoleApprover(ctx context.Context, p ApproverPolicy, org string, ap domain.Approval, userID string) bool {
+	if p == nil || ap.Status != domain.ApprovalPending || !ap.NoSelfApproval || ap.RequestedBy == "" || ap.RequestedBy != userID ||
+		max(ap.RequiredApprovals, 1) > 1 || len(ap.Decisions) > 0 {
+		return false
+	}
+	sp, ok := p.(SoleApproverPolicy)
+	return ok && sp.NoOtherApprover(ctx, org, ap)
+}
+
 // DecidesApproval is CanDecideApproval plus the office rule of p (nil: today's rules): the person must see the
 // approval and be let by the rule, and a responsible of the office decides without approvals:decide.
 func DecidesApproval(ctx context.Context, p ApproverPolicy, org string, ap domain.Approval, userID, role string, hasDecide bool) bool {
 	if p == nil || PersonID(userID) == "" {
 		return CanDecideApproval(ap, userID, role, hasDecide)
+	}
+	if SoleApprover(ctx, p, org, ap, userID) {
+		ap.NoSelfApproval = false // nobody else can decide it: the requester may, leaving a reason (see Decide)
 	}
 	if !p.Sees(ctx, org, userID, ap) {
 		return false
@@ -541,9 +565,16 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 		a.deny(ctx, ap, actor, "role_too_low")
 		return ap, fmt.Errorf("%w: this approval needs the %s role or higher", domain.ErrForbidden, ap.RequiredRole)
 	}
+	selfNoOther := false
 	if ap.NoSelfApproval && ap.RequestedBy != "" && actor == ap.RequestedBy {
-		a.deny(ctx, ap, actor, "self_approval")
-		return ap, fmt.Errorf("%w: the person who requested the action cannot approve it", domain.ErrForbidden)
+		if !SoleApprover(ctx, a.Policy(), a.org(ctx), ap, actor) {
+			a.deny(ctx, ap, actor, "self_approval")
+			return ap, fmt.Errorf("%w: the person who requested the action cannot approve it", domain.ErrForbidden)
+		}
+		if len([]rune(strings.TrimSpace(note))) < MinSelfApprovalNote {
+			return ap, fmt.Errorf("%w: nadie más puede aprobarlo, así que puedes aprobarlo tú, pero debes dejar el motivo por escrito (al menos %d letras)", domain.ErrInvalid, MinSelfApprovalNote)
+		}
+		selfNoOther = true
 	}
 	for _, d := range ap.Decisions {
 		if d.By == actor {
@@ -571,6 +602,12 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 	}
 	if substitute {
 		dec.ByName, dec.OnBehalfOf = behalf.by, behalf.of
+	}
+	if selfNoOther {
+		dec.SelfApprovedNoOther = true
+		a.rec.Audit(ctx, domain.AuditLog{Actor: actor, Action: "approval.self_approved_no_other", Entity: "approval", EntityID: id, RequestID: a.requestOf(ctx, ap),
+			Details: withChannel(ctx, map[string]any{"task_id": ap.TaskID, "action": ap.Action, "note": strings.TrimSpace(note), "flagged_for": "dirección",
+				"reason": "nadie más podía aprobarlo"})})
 	}
 	ap.Decisions = append(append([]domain.ApprovalDecision{}, ap.Decisions...), dec)
 	if len(ap.Decisions) < max(ap.RequiredApprovals, 1) {

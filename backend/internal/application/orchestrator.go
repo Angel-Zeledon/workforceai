@@ -69,6 +69,7 @@ type Orchestrator struct {
 	houseRules HouseRulesSource // "Cómo trabajamos": the instructions of the company and of the office (house_rules.go)
 
 	initiative InitiativeRaiser  // optional: failed tasks become suggestions (initiative.go)
+	onHire     func(ctx context.Context, a domain.Agent) // optional: runs when an agent is hired from a template (SetOnHire)
 	rehearsal  *RehearsalService // optional: per-agent rehearsal switch and the "would have done" log (rehearsal.go)
 	debates    DebateRunner      // optional: team debate before a flagged decision (orchestrator_debate.go)
 

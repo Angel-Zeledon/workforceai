@@ -116,9 +116,13 @@ func TestInstantiateTemplateOverHTTP(t *testing.T) {
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("status %d: %s", resp.StatusCode, raw)
 	}
-	id := decodeInto[map[string]string](t, raw)["request_id"]
+	out := decodeInto[map[string]any](t, raw)
+	id, _ := out["request_id"].(string)
 	if id == "" {
 		t.Fatal("no request id")
+	}
+	if _, ok := out["reassigned"].([]any); !ok {
+		t.Fatalf("no reassigned list (the screen says who does the steps without a specialist): %s", raw)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {

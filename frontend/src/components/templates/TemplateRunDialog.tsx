@@ -14,6 +14,8 @@ export function TemplateRunDialog({ template, onClose, onStarted }: {
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** steps that went to the assistant for lack of a specialist: the person is told who does them and why */
+  const [reassigned, setReassigned] = useState<{ role: string; agent_name: string }[] | null>(null);
   const name = trOr(template.name_key, template.name);
   const missing = template.params.some((p) => p.required && !(values[p.key] ?? "").trim());
 
@@ -23,7 +25,8 @@ export function TemplateRunDialog({ template, onClose, onStarted }: {
     try {
       const params: Record<string, string> = {};
       for (const p of template.params) { const v = (values[p.key] ?? "").trim(); if (v) params[p.key] = v; }
-      await orgApi.instantiate(template.key, params, locale);
+      const res = await orgApi.instantiate(template.key, params, locale);
+      if (res?.reassigned?.length) { setReassigned(res.reassigned); setBusy(false); return; }
       onStarted();
     } catch {
       setError(t("tpl.run.error"));
@@ -32,7 +35,15 @@ export function TemplateRunDialog({ template, onClose, onStarted }: {
   };
 
   return (
-    <Modal title={t("tpl.run.title", { name })} onClose={onClose} testid="wf-template-run" wide>
+    <Modal title={t("tpl.run.title", { name })} onClose={reassigned ? onStarted : onClose} testid="wf-template-run" wide>
+      {reassigned ? (
+        <div className="grid gap-3" data-testid="wf-template-reassigned" role="status">
+          <p className="text-sm font-semibold">{t("intake.fallback.title")}</p>
+          <p className="text-sm text-ink2">{t("intake.fallback.body", { roles: reassigned.map((r) => trOr(`role.${r.role}`, r.role)).join(", "), agent: reassigned[0].agent_name })}</p>
+          <p className="text-sm text-mute">{t("intake.fallback.hire")}</p>
+          <div className="flex justify-end"><button type="button" data-testid="wf-template-reassigned-ok" onClick={onStarted} className="min-h-10 rounded-md bg-accent px-5 py-2 text-xs font-semibold text-white">{t("intake.fallback.ok")}</button></div>
+        </div>
+      ) : <>
       <p className="mb-4 text-sm text-mute">{trOr(template.description_key, template.description)}</p>
       {template.params.length > 0 && (
         <form className="mb-5 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void start(); }}>
@@ -57,6 +68,7 @@ export function TemplateRunDialog({ template, onClose, onStarted }: {
           {busy ? t("tpl.run.starting") : t("tpl.run.start")}
         </button>
       </div>
+      </>}
     </Modal>
   );
 }

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { SHEET_TABS, GROUP_SETTINGS, resolveSheetTab, originOf, spendCapAllowed, parseCapInput } from "./agentSheetLogic.ts";
 
 test("seven groups; each name and alias lands in one, the old four tabs included", () => {
-  assert.deepEqual([...SHEET_TABS], ["identity", "where", "knows", "decides", "responsible", "history", "lifecycle"]);
+  assert.deepEqual([...SHEET_TABS], ["identity", "where", "knows", "decides", "intake", "responsible", "history", "lifecycle"]);
   for (const k of SHEET_TABS) assert.equal(resolveSheetTab(k), k);
   assert.equal(resolveSheetTab("who"), "identity");
   assert.equal(resolveSheetTab("Puesto"), "where");
