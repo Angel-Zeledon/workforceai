@@ -2671,3 +2671,32 @@ class Recommender(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Business rules. ``allow_repeat``: None = follow what the data shows (``metrics["repeat"]``),
+    # True / False = the person's choice. ``auto_refresh``: rebuild when the data source refreshes.
+    allow_repeat: Mapped[bool | None] = mapped_column(Boolean)
+    auto_refresh: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    refresh_info: Mapped[dict | None] = mapped_column(JSON)
+    catalog_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    catalog_summary: Mapped[dict | None] = mapped_column(JSON)
+
+
+class RecommenderCatalogItem(UUIDMixin, Base):
+    """One product of a recommender's optional catalogue (stock, discontinued, category, margin)."""
+
+    __tablename__ = "recommender_catalog_items"
+    __table_args__ = (UniqueConstraint("recommender_id", "item_id", name="uq_recsys_catalog_item"),)
+
+    recommender_id: Mapped[str] = mapped_column(
+        ForeignKey("recommenders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    available: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    discontinued: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    category: Mapped[str | None] = mapped_column(String(120))
+    margin: Mapped[float | None] = mapped_column(Float)

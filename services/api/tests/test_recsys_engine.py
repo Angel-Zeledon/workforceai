@@ -127,3 +127,79 @@ def test_unknown_method_refused():
     p = E.prepare(_orders(), "customer", "product")
     with pytest.raises(ValueError):
         E.build(p, method="magic")
+
+
+# ------------------------------------------------------- business rules (BA-P8)
+
+
+def _repeat_orders(n_users: int = 120, seed: int = 3) -> pd.DataFrame:
+    """Consumables: every customer buys their few staples again and again (several rows per pair)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for u in range(n_users):
+        g = u % 3
+        staples = [f"P{g * 10 + j}" for j in rng.choice(10, size=3, replace=False)]
+        for visit in range(4):
+            for p in staples:
+                rows.append({"customer": f"C{u}", "product": p, "qty": 1, "day": f"2026-0{visit + 1}-01"})
+    return pd.DataFrame(rows)
+
+
+def test_buy_again_is_detected_from_the_data():
+    assert E.prepare(_orders(), "customer", "product", "qty").repeat["detected"] is False
+    rep = E.prepare(_repeat_orders(), "customer", "product", "qty").repeat
+    assert rep["detected"] is True and rep["pair_rate"] == 1.0
+    _, metrics = E.build(E.prepare(_repeat_orders(), "customer", "product"), method="svd", k=5, factors=8)
+    assert metrics["repeat"]["detected"] is True
+
+
+def test_repeat_suggestions_can_include_what_was_bought():
+    p = E.prepare(_repeat_orders(), "customer", "product")
+    model, _ = E.build(p, method="als", k=3, factors=8, seconds=60)
+    u = model.user_index("C0")
+    bought = {model.items[j] for j in model.seen.indices[model.seen.indptr[u] : model.seen.indptr[u + 1]]}
+    _, again = model.suggest("C0", 3, exclude_seen=False)
+    assert bought & {i for i, _, _ in again}
+    _, fresh = model.suggest("C0", 3, exclude_seen=True)
+    assert not bought & {i for i, _, _ in fresh}
+
+
+def _catalog_for(model: E.Model, off=(), new=()):
+    rows = [(i, i not in off, False, f"g{int(i[1:]) // 10}", 1.0) for i in model.items]
+    rows += [(i, True, False, c, m) for i, c, m in new]
+    for i in off:
+        rows = [(a, False if a == i else b, c, d, e) for a, b, c, d, e in rows]
+    return E.Catalog.from_rows(rows)
+
+
+def test_unavailable_and_discontinued_are_never_suggested():
+    p = E.prepare(_orders(), "customer", "product", "qty")
+    model, _ = E.build(p, method="als", k=5, factors=8, seconds=60)
+    plain = [i for i, _, _ in model.suggest("C0", 30, True)[1]]
+    hide = set(plain[:3])
+    rows = [(i, i not in hide, False, None, None) for i in model.items]
+    rows[0] = (rows[0][0], rows[0][1], True, None, None)  # discontinued
+    hide.add(rows[0][0])
+    cat = E.Catalog.from_rows(rows)
+    for user in ("C0", "C1", "C2", "never-seen"):
+        got = {i for i, _, _ in model.suggest(user, 30, True, cat)[1]}
+        assert not got & hide
+    sim = {i for i, _ in model.similar("P5", 29, cat.blocked_indices(model)) or []}
+    assert not sim & hide
+
+
+def test_new_products_take_a_few_slots_ranked_by_category_and_margin():
+    p = E.prepare(_orders(), "customer", "product", "qty")
+    model, _ = E.build(p, method="als", k=5, factors=8, seconds=60)
+    # C0 is in taste group 0: its categories are g0. N_g0 should lead N_g2 despite a lower margin.
+    cat = _catalog_for(model, new=[("N_g2", "g2", 9.0), ("N_g0", "g0", 1.0), ("N_g0b", "g0", 5.0)])
+    known, items = model.suggest("C0", 10, True, cat)
+    new = [(i, src) for i, _, src in items if src == "new"]
+    assert known and len(items) == 10
+    assert [i for i, _ in new] == ["N_g0b", "N_g0"][: len(new)] and 1 <= len(new) <= 2
+    _, none = model.suggest("C0", 10, True, cat, include_new=False)
+    assert all(src != "new" for _, _, src in none)
+    # a customer we do not know still gets new products after the best sellers
+    known, items = model.suggest("never-seen", 10, True, cat)
+    assert not known and any(src == "new" for _, _, src in items)
+    assert all(model.item_index(i) is None for i, _, src in items if src == "new")

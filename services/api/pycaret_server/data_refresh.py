@@ -798,7 +798,7 @@ def run_after_refresh(
     Nothing starts for unchanged data, and nothing retrains on a held version.
     """
     settings = settings_from_spec(spec)
-    out: dict[str, Any] = {"notified": {}, "retrain": [], "rerun": [], "drift": []}
+    out: dict[str, Any] = {"notified": {}, "retrain": [], "rerun": [], "drift": [], "recommenders": []}
     if not result.changed:
         return out
     if settings["notify"] and result.schema_changes:
@@ -815,6 +815,7 @@ def run_after_refresh(
         )
     if result.held:
         return out
+    out["recommenders"] = _refresh_recommenders(db, ds)
     on = settings["on_change"]
     for dep_id in on["retrain_deployment_ids"]:
         out["retrain"].append(_start_guarded_retrain(db, ds, dep_id))
@@ -824,6 +825,18 @@ def run_after_refresh(
         for dep in linked_deployments(db, ds):
             out["drift"].append(_drift_check(db, dep["id"], user_id))
     return out
+
+
+def _refresh_recommenders(db: Session, ds: DataSource) -> list[dict[str, Any]]:
+    """Product recommenders set to follow this source learn from the new data (never raises)."""
+    try:
+        from pycaret_server.api.recommenders import refresh_recommenders_for_source
+
+        return refresh_recommenders_for_source(db, ds)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        _log.warning("recommender refresh after %s failed: %s", ds.id, type(exc).__name__)
+        return []
 
 
 def _start_guarded_retrain(db: Session, ds: DataSource, deployment_id: str) -> dict[str, Any]:

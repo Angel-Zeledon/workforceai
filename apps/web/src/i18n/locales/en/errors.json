@@ -839,6 +839,8 @@
     "recsys_name_taken": "A recommender with this name already exists. Choose another name.",
     "recsys_limit": "This workspace already has {{limit}} recommenders. Delete one first.",
     "recsys_build_busy": "Another recommender is being built in this workspace. Try again in a moment.",
+    "recsys_catalog_too_big": "The product list has more than {{limit}} products. Send a shorter list.",
+    "recsys_catalog_invalid": "Product list entry {{row}} is not usable. Each product needs an id, and the margin must be a number.",
     "recsys_too_big": "The trained recommender is too large. Use fewer customers or products.",
     "whatif_feature_not_changeable": "That column cannot be suggested as a change (protected attribute, identifier or not a model input).",
     "whatif_changes_features_count": "Mark between 1 and {{max}} different columns that may change.",

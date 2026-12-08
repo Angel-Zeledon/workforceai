@@ -26,6 +26,10 @@ EVAL_USERS = 2000
 TEST_FRACTION = 0.2
 BIG_TABLE = 100_000  # pairs; above it: fewer ALS sweeps, and ``auto`` tries ALS only
 HOLDOUT_MIN_ITEMS = 3  # customers with fewer interactions are never held out
+# Share of (customer, product) pairs bought on more than one row from which the table is
+# treated as "people buy the same product again" (consumables): suggestions then may repeat.
+REPEAT_THRESHOLD = 0.15
+NEW_SHARE = 5  # at most one slot in NEW_SHARE (min. 1) goes to products without history
 
 
 class TimeBudgetExceeded(Exception):  # noqa: N818
@@ -59,6 +63,7 @@ class Prepared:
     t: np.ndarray | None  # float64 time per pair, or None
     sampling: dict[str, Any] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    repeat: dict[str, Any] = field(default_factory=dict)
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -114,10 +119,17 @@ def prepare(
         work["v"] = 1.0
     if work.empty:
         raise DataError("recsys_too_few_interactions", "no usable rows", rows=0, minimum=MIN_INTERACTIONS)
-    agg: dict[str, str] = {"v": "sum"}
+    work["n"] = 1
+    agg: dict[str, str] = {"v": "sum", "n": "sum"}
     if "t" in work:
         agg["t"] = "max"
     g = work.groupby(["u", "i"], sort=False).agg(agg).reset_index()
+    # Do customers buy the same product again? (one pair on several rows)
+    pair_rate = float((g["n"] > 1).mean()) if len(g) else 0.0
+    repeat = {
+        "pair_rate": round(pair_rate, 4),
+        "detected": bool(pair_rate >= REPEAT_THRESHOLD),
+    }
     if value_col:
         g["v"] = np.log1p(g["v"].astype("float64"))
     else:
@@ -173,6 +185,7 @@ def prepare(
         t=g["t"].to_numpy(dtype=np.float64) if "t" in g else None,
         sampling=sampling,
         notes=notes,
+        repeat=repeat,
     )
 
 
@@ -308,20 +321,33 @@ class Model:
         total = float(max(self.seen.shape[0], 1))
         return [(self.items[j], float(self.popularity[j]) / total) for j in top if np.isfinite(score[j])]
 
-    def recommend(self, user: str, k: int, exclude_seen: bool = True) -> tuple[bool, list[tuple[str, float]]]:
-        """``(known, [(item, score)])``; an unknown customer falls back to the most popular."""
+    def recommend(
+        self,
+        user: str,
+        k: int,
+        exclude_seen: bool = True,
+        blocked: np.ndarray | None = None,
+    ) -> tuple[bool, list[tuple[str, float]]]:
+        """``(known, [(item, score)])``; an unknown customer falls back to the most popular.
+
+        ``blocked``: item indices never returned (out of stock, discontinued).
+        """
         u = self.user_index(user)
         if u is None:
-            return False, self.popular(k)
+            return False, self.popular(k, exclude=blocked)
         seen = self.seen.indices[self.seen.indptr[u] : self.seen.indptr[u + 1]]
         score = self.item_f @ self.user_f[u]
         score = score.astype(np.float64)
         if exclude_seen and len(seen):
             score[seen] = -np.inf
+        if blocked is not None and len(blocked):
+            score[blocked] = -np.inf
         top = _top(score, k)
         return True, [(self.items[j], float(score[j])) for j in top if np.isfinite(score[j])]
 
-    def similar(self, item: str, k: int) -> list[tuple[str, float]] | None:
+    def similar(
+        self, item: str, k: int, blocked: np.ndarray | None = None
+    ) -> list[tuple[str, float]] | None:
         j = self.item_index(item)
         if j is None:
             return None
@@ -330,8 +356,36 @@ class Model:
         sims = (self.item_f @ self.item_f[j]) / (self._norms * self._norms[j])
         sims = sims.astype(np.float64)
         sims[j] = -np.inf
+        if blocked is not None and len(blocked):
+            sims[blocked] = -np.inf
         top = _top(sims, k)
         return [(self.items[x], float(sims[x])) for x in top if np.isfinite(sims[x])]
+
+    def suggest(
+        self,
+        user: str,
+        k: int,
+        exclude_seen: bool = True,
+        catalog: Catalog | None = None,
+        include_new: bool = True,
+    ) -> tuple[bool, list[tuple[str, float, str]]]:
+        """Like :meth:`recommend` but honouring a catalogue, as ``(item, score, source)``.
+
+        ``source`` is ``model`` (learned), ``popular`` (customer unknown) or ``new`` (a catalogue
+        product with no purchase history, ranked by the customer's categories, then by margin).
+        """
+        blocked = catalog.blocked_indices(self) if catalog is not None else None
+        new: list[str] = []
+        if catalog is not None and include_new:
+            new = catalog.rank_new(self, user)
+        reserve = min(len(new), max(1, k // NEW_SHARE)) if new and k >= 2 else 0
+        known, recs = self.recommend(user, k - reserve, exclude_seen, blocked)
+        source = "model" if known else "popular"
+        out = [(i, s, source) for i, s in recs]
+        # Fill what the model could not (everything blocked, tiny catalogue) with new products.
+        take = max(reserve, min(len(new), k - len(out))) if new else 0
+        out += [(i, 0.0, "new") for i in new[:take]]
+        return known, out[:k]
 
     # ---------------------------------------------------------- serialisation
     def to_bytes(self) -> bytes:
@@ -360,6 +414,68 @@ class Model:
             shape=(len(users), len(items)),
         )
         return cls(users, items, z["user_f"], z["item_f"], z["popularity"], seen, str(z["method"]))
+
+
+@dataclass
+class Catalog:
+    """The optional product list of a recommender: what can be shown, and what is new.
+
+    ``off`` are products never shown (out of stock or discontinued); ``info`` carries
+    ``item -> (category, margin)``; ``listed`` are the available catalogue products.
+    """
+
+    off: set[str] = field(default_factory=set)
+    info: dict[str, tuple[str | None, float | None]] = field(default_factory=dict)
+    listed: list[str] = field(default_factory=list)
+    _blocked: dict[int, np.ndarray] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_rows(cls, rows: Any) -> Catalog:
+        """``rows``: iterable of ``(item, available, discontinued, category, margin)``."""
+        cat = cls()
+        for item, available, discontinued, category, margin in rows:
+            cat.info[item] = (category, margin)
+            if discontinued or not available:
+                cat.off.add(item)
+            else:
+                cat.listed.append(item)
+        return cat
+
+    def blocked_indices(self, model: Model) -> np.ndarray:
+        key = id(model)
+        hit = self._blocked.get(key)
+        if hit is None:
+            idx = [model.item_index(i) for i in self.off]
+            hit = np.array(sorted(j for j in idx if j is not None), dtype=np.int64)
+            self._blocked = {key: hit}
+        return hit
+
+    def new_products(self, model: Model) -> list[str]:
+        """Available catalogue products the model has never seen bought."""
+        return [i for i in self.listed if model.item_index(i) is None]
+
+    def rank_new(self, model: Model, user: str) -> list[str]:
+        new = self.new_products(model)
+        if not new:
+            return []
+        affinity: dict[str | None, float] = {}
+        u = model.user_index(user)
+        if u is not None:
+            for j in model.seen.indices[model.seen.indptr[u] : model.seen.indptr[u + 1]]:
+                c = self.info.get(model.items[j], (None, None))[0]
+                if c:
+                    affinity[c] = affinity.get(c, 0.0) + 1.0
+        crowd: dict[str | None, float] = {}
+        for j, item in enumerate(model.items):
+            c = self.info.get(item, (None, None))[0]
+            if c:
+                crowd[c] = crowd.get(c, 0.0) + float(model.popularity[j])
+
+        def key(item: str) -> tuple[float, float, float, str]:
+            c, m = self.info.get(item, (None, None))
+            return (-affinity.get(c, 0.0), -crowd.get(c, 0.0), -(m if m is not None else 0.0), item)
+
+        return sorted(new, key=key)
 
 
 def _top(score: np.ndarray, k: int) -> np.ndarray:
@@ -494,5 +610,6 @@ def build(
         "compared": {m: (r["model"] if r else None) for m, r in results.items()} if len(candidates) > 1 else None,
         "notes": list(p.notes),
         "sampling": p.sampling or None,
+        "repeat": p.repeat or None,
     }
     return model, metrics

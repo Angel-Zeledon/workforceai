@@ -839,6 +839,8 @@
     "recsys_name_taken": "Ya existe un recomendador con ese nombre. Elige otro.",
     "recsys_limit": "Este espacio de trabajo ya tiene {{limit}} recomendadores. Borra uno primero.",
     "recsys_build_busy": "Se está creando otro recomendador en este espacio de trabajo. Inténtalo de nuevo en un momento.",
+    "recsys_catalog_too_big": "La lista de productos tiene más de {{limit}} productos. Envía una lista más corta.",
+    "recsys_catalog_invalid": "La entrada {{row}} de la lista de productos no se puede usar. Cada producto necesita un identificador y el margen debe ser un número.",
     "recsys_too_big": "El recomendador entrenado es demasiado grande. Usa menos clientes o productos.",
     "whatif_feature_not_changeable": "Esa columna no se puede sugerir como cambio (atributo protegido, identificador o no es entrada del modelo).",
     "whatif_changes_features_count": "Marca entre 1 y {{max}} columnas distintas que puedan cambiar.",
