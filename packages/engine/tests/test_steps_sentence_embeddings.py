@@ -226,7 +226,10 @@ def test_feature_names_are_prefixed_with_the_column(fake_st, tmp_path):
 
 def test_compiled_pipeline_replaces_text_column_with_embeddings(fake_st, tmp_path, monkeypatch):
     monkeypatch.setenv(se.CACHE_ENV_VAR, str(tmp_path))
-    df = pd.DataFrame({"review": TEXTS, "n": [1.0, 2.0, 3.0, 4.0]})
+    # Long enough for the dtype inference to call it free text (a handful of
+    # short strings reads as a categorical column and the step skips it).
+    reviews = [f"{t} and we would happily buy it again next month" for t in TEXTS]
+    df = pd.DataFrame({"review": reviews, "n": [1.0, 2.0, 3.0, 4.0]})
     steps = [
         {
             "id": "emb",
@@ -279,7 +282,11 @@ def test_validation_rejects_model_outside_allowlist(fake_st):
     with pytest.raises(StepValidationError) as exc:
         simulate_schema(steps, ["review", "y"])
     assert exc.value.step_id == "emb"
-    assert "not in the allowed text models" in exc.value.message
+    # The catalogue marks model_name as an enum, so the generic parameter check
+    # (a coded step_param_choice) answers before the step's own allowlist check.
+    assert exc.value.code == "step_param_choice"
+    assert "model_name" in exc.value.message
+    assert "someone/ten-gigabyte-model" in exc.value.message
 
 
 def test_validation_rejects_non_string_revision(fake_st):
