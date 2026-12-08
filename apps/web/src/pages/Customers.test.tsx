@@ -203,6 +203,30 @@ describe('Customers', () => {
     );
   });
 
+  it('starts the overdue list with a 10% control group and all customers with none', async () => {
+    m.exportCsv.mockResolvedValue(new Blob(['x']));
+    const user = await analyseOrders();
+    await screen.findByText('120');
+    await user.click(screen.getByRole('tab', { name: /Overdue/ }));
+    expect(screen.getByRole('combobox', { name: 'Control group' })).toHaveValue('10');
+    await user.click(screen.getByRole('button', { name: 'Download the full list (CSV)' }));
+    await waitFor(() =>
+      expect(m.exportCsv).toHaveBeenLastCalledWith(
+        'ds-1',
+        expect.objectContaining({ kind: 'watch_list', control_percent: 10 }),
+      ),
+    );
+    await user.click(screen.getByRole('tab', { name: 'Segments' }));
+    expect(screen.getByRole('combobox', { name: 'Control group' })).toHaveValue('0');
+    await user.click(screen.getByRole('button', { name: 'Download all customers (CSV)' }));
+    await waitFor(() =>
+      expect(m.exportCsv).toHaveBeenLastCalledWith(
+        'ds-1',
+        expect.objectContaining({ kind: 'segments', control_percent: 0 }),
+      ),
+    );
+  });
+
   it('sends "prices include tax" with the VAT rate for an uploaded file', async () => {
     const user = await analyseOrders();
     await screen.findByText('120');

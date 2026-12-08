@@ -53,6 +53,9 @@ SCORED_ROWS_MAX = 20_000
 OUTCOMES_MAX_PER_CALL = 10_000
 #: Largest control group, in percent of the rows the rule acts on.
 CONTROL_PCT_MAX = 50
+#: Control group suggested for retention (churn) lists: the churn use-case template, the
+#: customer pack's churn model and its overdue list. Only a suggestion; 0 is allowed.
+RETENTION_CONTROL_PCT = 10
 #: Outcomes count for a scored row when seen within this many days after it.
 DEFAULT_WINDOW_DAYS = 90
 #: How far back acted-on ids are left out of a retrain.
@@ -105,25 +108,32 @@ def id_forms(value: str) -> tuple[str, str]:
 # ------------------------------------------------------------ control group
 
 
+def in_control(scope: str, value: Any, pct: float) -> bool:
+    """The one control-group draw of the product: a stable hash of ``scope`` + id.
+
+    A customer is in (or out of) the group on every run of every list that shares
+    the scope: batch files, scheduled lists and the customer pack's downloads.
+    """
+    share = min(float(pct), CONTROL_PCT_MAX) / 100.0
+    h = hashlib.sha256(f"{scope}|{value}".encode()).digest()
+    return int.from_bytes(h[:4], "big") / 2**32 < share
+
+
 def control_mask(
     deployment_id: str, ids: pd.Series | None, eligible: pd.Series, pct: int, seed: str
 ) -> pd.Series:
     """Rows held out on purpose: about ``pct`` % of the ``eligible`` ones.
 
-    With ids the choice is a stable hash of deployment + id, so a customer is
-    in (or out of) the control group on every run; without ids it is a random
-    draw seeded by the run.
+    With ids the choice is :func:`in_control` on the scope (``deployment_id``, or the
+    one :func:`control_scope` gives), so a customer is in (or out of) the control
+    group on every run; without ids it is a random draw seeded by the run.
     """
     out = pd.Series(False, index=eligible.index)
     if not pct or pct <= 0 or not bool(eligible.any()):
         return out
     share = min(int(pct), CONTROL_PCT_MAX) / 100.0
     if ids is not None:
-        def pick(v: str) -> bool:
-            h = hashlib.sha256(f"{deployment_id}|{v}".encode()).digest()
-            return int.from_bytes(h[:4], "big") / 2**32 < share
-
-        chosen = ids.map(pick)
+        chosen = ids.map(lambda v: in_control(deployment_id, v, pct))
     else:
         seed_int = int.from_bytes(hashlib.sha256(seed.encode()).digest()[:4], "big")
         rng = np.random.default_rng(seed_int)
@@ -131,35 +141,69 @@ def control_mask(
     return (chosen & eligible).astype(bool)
 
 
+def _training_source(db: Session, d: Deployment) -> Any:
+    """The data source ``d`` was trained on (run -> pipeline spec -> dataset), or ``None``."""
+    from pycaret_server.db import DataSource, Dataset, Pipeline, PipelineSpec
+
+    run = db.get(Run, d.run_id) if d.run_id else None
+    if run is None and d.pipeline_id:
+        pipe = db.get(Pipeline, d.pipeline_id)
+        if pipe is not None and pipe.origin_run_id:
+            run = db.get(Run, pipe.origin_run_id)
+    if run is None:
+        return None
+    ds = None
+    spec = db.get(PipelineSpec, run.pipeline_spec_id) if run.pipeline_spec_id else None
+    dataset = db.get(Dataset, spec.dataset_id) if spec is not None and spec.dataset_id else None
+    if dataset is not None and dataset.data_source_id:
+        ds = db.get(DataSource, dataset.data_source_id)
+    if ds is None and (run.snapshot or {}).get("data_source_id"):
+        ds = db.get(DataSource, run.snapshot["data_source_id"])
+    return ds
+
+
+def _pack_recipe(ds: Any) -> dict[str, Any]:
+    recipe = (ds.config or {}).get("customers_recipe") if ds is not None else None
+    return recipe if isinstance(recipe, dict) else {}
+
+
 def default_control_pct(db: Session, d: Deployment) -> int:
     """The control group suggested for the lists of ``d`` (percent; the user may set 0).
 
-    Retention cases (the churn use-case template, found through the run's
-    dataset sample) start at 10 % so the effect of acting can be measured;
-    everything else starts at 0. Never raises.
+    Retention cases start at :data:`RETENTION_CONTROL_PCT` so the effect of acting can
+    be measured: the churn use-case template (found through the run's dataset sample)
+    and the customer pack's churn model (its training table's recipe). Everything else
+    starts at 0. Never raises.
     """
-    from pycaret_server.db import DataSource, Dataset, Pipeline, PipelineSpec
     from pycaret_server.use_case_templates import control_pct_for_sample
 
     try:
-        run = db.get(Run, d.run_id) if d.run_id else None
-        if run is None and d.pipeline_id:
-            pipe = db.get(Pipeline, d.pipeline_id)
-            if pipe is not None and pipe.origin_run_id:
-                run = db.get(Run, pipe.origin_run_id)
-        if run is None:
+        ds = _training_source(db, d)
+        if ds is None:
             return 0
-        ds = None
-        spec = db.get(PipelineSpec, run.pipeline_spec_id) if run.pipeline_spec_id else None
-        dataset = db.get(Dataset, spec.dataset_id) if spec is not None and spec.dataset_id else None
-        if dataset is not None and dataset.data_source_id:
-            ds = db.get(DataSource, dataset.data_source_id)
-        if ds is None and (run.snapshot or {}).get("data_source_id"):
-            ds = db.get(DataSource, run.snapshot["data_source_id"])
-        return control_pct_for_sample((ds.config or {}).get("sample_name")) if ds is not None else 0
+        if _pack_recipe(ds).get("role") == "churn":
+            return RETENTION_CONTROL_PCT
+        return control_pct_for_sample((ds.config or {}).get("sample_name"))
     except Exception:  # noqa: BLE001
         _log.debug("default control group of deployment %s", d.id, exc_info=True)
         return 0
+
+
+def control_scope(db: Session, d: Deployment) -> str:
+    """The scope of :func:`in_control` for the lists of ``d``.
+
+    A model trained on a customer-pack table shares the scope of the pack's own
+    downloads (its orders data source), so the same customers are held out in the
+    overdue list and in the model's batch files and scheduled lists. Any other
+    deployment uses its own id. Never raises.
+    """
+    try:
+        orders = _pack_recipe(_training_source(db, d)).get("orders_source_id")
+        if orders:
+            return str(orders)
+    except Exception:  # noqa: BLE001
+        _log.debug("control scope of deployment %s", d.id, exc_info=True)
+    return d.id
 
 
 def clean_control_pct(value: Any) -> int:

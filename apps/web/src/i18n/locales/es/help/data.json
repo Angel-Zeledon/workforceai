@@ -408,7 +408,7 @@
   },
   "customersControlGroup": {
     "title": "Grupo de control",
-    "body": "Una parte al azar de la lista a la que no contactas. Siempre son los mismos clientes. Tras la campaña, compara los dos grupos (por ejemplo con \"A quién le sirve\") para ver lo que la acción añadió de verdad."
+    "body": "Una parte al azar de la lista a la que no contactas. Siempre son los mismos clientes, y los modelos creados con estos pedidos apartan a los mismos. La lista de atrasados empieza con un 10%. Tras la campaña, compara los dos grupos (por ejemplo con \"A quién le sirve\") para ver lo que la acción añadió de verdad."
   },
   "customersValueOutlook": {
     "title": "Periodo siguiente por grupo",

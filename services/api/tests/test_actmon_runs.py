@@ -366,7 +366,9 @@ def test_migration_is_the_single_head_and_reversible(tmp_path, monkeypatch) -> N
     cfg.set_main_option("script_location", str(Path(pycaret_server.__file__).parent / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     assert len(script.get_heads()) == 1
-    assert script.get_revision("f1a3c5e7b9d2").down_revision == "e8b2d4f6a1c3"
+    # Re-chained on integration (INT20b) after the recommender revisions.
+    parent = script.get_revision("f1a3c5e7b9d2").down_revision
+    assert parent == "f2a6d8c4b1e3"
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"
     monkeypatch.setenv("ALEMBIC_URL", url)
@@ -377,13 +379,13 @@ def test_migration_is_the_single_head_and_reversible(tmp_path, monkeypatch) -> N
         c.execute(sa.text("DROP INDEX IF EXISTS ix_prediction_logs_source"))
         c.execute(sa.text("ALTER TABLE prediction_logs DROP COLUMN source"))
         c.execute(sa.text("ALTER TABLE retrain_decisions DROP COLUMN action_notes"))
-    command.stamp(cfg, "e8b2d4f6a1c3")
+    command.stamp(cfg, parent)
     command.upgrade(cfg, "f1a3c5e7b9d2")
     insp = sa.inspect(engine)
     assert mine <= set(insp.get_table_names())
     assert "source" in {c["name"] for c in insp.get_columns("prediction_logs")}
     assert "action_notes" in {c["name"] for c in insp.get_columns("retrain_decisions")}
-    command.downgrade(cfg, "e8b2d4f6a1c3")
+    command.downgrade(cfg, parent)
     insp = sa.inspect(engine)
     assert not mine & set(insp.get_table_names())
     assert "source" not in {c["name"] for c in insp.get_columns("prediction_logs")}

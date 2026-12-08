@@ -1,7 +1,7 @@
 """Opt-out (suppression) list per workspace, exclusion audit and the customer's AI Act role.
 
 Revision ID: f3a9c5e1b7d2
-Revises: e8b2d4f6a1c3
+Revises: d6a4c8e1f3b5
 Create Date: 2026-12-07 10:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "f3a9c5e1b7d2"
-down_revision = "e8b2d4f6a1c3"
+down_revision = "d6a4c8e1f3b5"
 branch_labels = None
 depends_on = None
 

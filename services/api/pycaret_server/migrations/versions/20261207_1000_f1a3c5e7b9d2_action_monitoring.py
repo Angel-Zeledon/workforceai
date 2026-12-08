@@ -6,7 +6,7 @@ Adds ``prediction_logs.source`` (batch / schedule run logs), ``scored_rows``
 Reversible: downgrade drops exactly these.
 
 Revision ID: f1a3c5e7b9d2
-Revises: e8b2d4f6a1c3
+Revises: f2a6d8c4b1e3
 Create Date: 2026-12-07 10:00:00.000000+00:00
 """
 
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "f1a3c5e7b9d2"
-down_revision = "e8b2d4f6a1c3"
+down_revision = "f2a6d8c4b1e3"
 branch_labels = None
 depends_on = None
 

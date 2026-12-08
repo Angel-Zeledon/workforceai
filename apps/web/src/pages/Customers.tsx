@@ -37,6 +37,9 @@ const NET_ROLES: CustomerRole[] = ['email', 'status', 'test', 'refund', 'tax', '
 const REQUIRED: CustomerRole[] = ['customer', 'date', 'amount'];
 /** Spreadsheet and Parquet uploads are not read as orders (import them as CSV). */
 const NOT_ORDERS = new Set(['excel_upload', 'parquet_upload']);
+type ExportKind = 'segments' | 'watch_list';
+/** Control group suggested for retention lists (same as the server's RETENTION_CONTROL_PCT). */
+const RETENTION_CONTROL_PCT = 10;
 
 export function Customers() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -63,7 +66,12 @@ export function Customers() {
   const [churnDays, setChurnDays] = useState('');
   const [churnMode, setChurnMode] = useState<CustomerChurnMode>('rhythm');
   const [valueDays, setValueDays] = useState('365');
-  const [control, setControl] = useState('0');
+  // One control group per list kind. The overdue list is a retention list, so it starts at
+  // the same suggested share as churn models' lists (10 %); 0 is allowed.
+  const [control, setControl] = useState<Record<ExportKind, string>>({
+    segments: '0',
+    watch_list: String(RETENTION_CONTROL_PCT),
+  });
   const [built, setBuilt] = useState<CustomerBuildResult | null>(null);
   // Uploaded files of shops whose prices include VAT (store connections give net sales).
   const [taxIncluded, setTaxIncluded] = useState(false);
@@ -108,12 +116,12 @@ export function Customers() {
   });
 
   const download = useMutation({
-    mutationFn: async (kind: 'segments' | 'watch_list') => {
+    mutationFn: async (kind: ExportKind) => {
       const blob = await customersApi.exportCsv(sourceId, {
         mapping,
         ...days(),
         kind,
-        control_percent: Number(control) || 0,
+        control_percent: Number(control[kind]) || 0,
       });
       saveBlob(blob, kind === 'segments' ? 'customers-segments.csv' : 'customers-watch-list.csv');
     },
@@ -142,13 +150,13 @@ export function Customers() {
       />
     </label>
   );
-  const controlPicker = (
+  const controlPicker = (kind: ExportKind) => (
     <label className="flex items-center gap-2 text-[12px] text-ink-600 dark:text-ink-300">
       <WithHelp id="data.customersControlGroup">{t('customers.control.label')}</WithHelp>
       <Select
         aria-label={t('customers.control.label')}
-        value={control}
-        onChange={setControl}
+        value={control[kind]}
+        onChange={(v) => setControl((c) => ({ ...c, [kind]: v }))}
         options={['0', '10', '20'].map((v) => ({
           value: v,
           label: v === '0' ? t('customers.control.none') : t('customers.control.share', { pct: v }),
@@ -266,12 +274,12 @@ export function Customers() {
           >
             {tab === 'overview' ? <Overview data={result} /> : null}
             {tab === 'segments' ? (
-              <Segments data={result} onDownload={() => download.mutate('segments')} control={controlPicker} />
+              <Segments data={result} onDownload={() => download.mutate('segments')} control={controlPicker('segments')} />
             ) : null}
             {tab === 'abc' ? <Abc data={result} /> : null}
             {tab === 'cohorts' ? <Cohorts data={result} /> : null}
             {tab === 'watch' ? (
-              <Watch data={result} onDownload={() => download.mutate('watch_list')} control={controlPicker} />
+              <Watch data={result} onDownload={() => download.mutate('watch_list')} control={controlPicker('watch_list')} />
             ) : null}
           </Tabs>
 

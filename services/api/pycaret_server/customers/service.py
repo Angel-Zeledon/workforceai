@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import io
 from dataclasses import dataclass
 from typing import Any
@@ -202,20 +201,34 @@ MAX_CONTROL_PERCENT = 50
 def control_groups(ids: pd.Index, percent: int, salt: str) -> pd.Series:
     """``contact`` / ``control`` per customer, random but reproducible.
 
-    The draw hashes ``salt`` + customer id, so the same customer stays in the same group
-    every week (the control group is the comparison an uplift analysis needs later).
+    The product's one control-group draw (``action_monitor.in_control``) on ``salt`` (the
+    orders data source) + customer id: the same customer stays in the same group every
+    week, and models built from these orders hold out the same customers in their batch
+    files and scheduled lists (the comparison an uplift analysis needs later).
     """
-    def draw(cid: object) -> float:
-        h = hashlib.sha256(f"{salt}:{cid}".encode()).digest()
-        return int.from_bytes(h[:8], "big") / 2**64
+    from pycaret_server.action_monitor import in_control
 
-    u = pd.Series([draw(i) for i in ids], index=ids, dtype=float)
-    return pd.Series(np.where(u < percent / 100.0, "control", "contact"), index=ids)
+    picked = [in_control(salt, cid, percent) for cid in ids]
+    return pd.Series(np.where(picked, "control", "contact"), index=ids)
 
 
 def segments_csv(
     summary: pd.DataFrame, watch_only: bool = False, *, control_percent: int = 0, salt: str = ""
 ) -> str:
+    return frame_csv(segments_frame(summary, watch_only, control_percent=control_percent, salt=salt))
+
+
+def frame_csv(out: pd.DataFrame) -> str:
+    # Customer ids come from the user's file: no cell may run as a spreadsheet formula.
+    buf = io.StringIO()
+    safe_frame(out).to_csv(buf, index=False, lineterminator="\n")
+    return buf.getvalue()
+
+
+def segments_frame(
+    summary: pd.DataFrame, watch_only: bool = False, *, control_percent: int = 0, salt: str = ""
+) -> pd.DataFrame:
+    """One row per customer (``customer_id`` first), the download's columns."""
     cols = ["recency_days", "frequency", "monetary", "avg_gap_days", "r_score", "f_score", "m_score", "segment", "abc"]
     out = summary[cols].copy()
     if watch_only:
@@ -227,10 +240,7 @@ def segments_csv(
     out.insert(0, "customer_id", out.index.astype(str))
     if control_percent:
         out["group"] = control_groups(out.index, int(control_percent), salt).to_numpy()
-    # Customer ids come from the user's file: no cell may run as a spreadsheet formula.
-    buf = io.StringIO()
-    safe_frame(out).to_csv(buf, index=False, lineterminator="\n")
-    return buf.getvalue()
+    return out
 
 
 def _blocked(a: Analysis) -> None:

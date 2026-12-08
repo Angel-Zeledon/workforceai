@@ -261,7 +261,11 @@ def score_and_shape(
     if out_spec.get("control_pct"):
         eligible = in_list & (scored[rule_cols["decision"]] == "yes" if rule_cols else True)
         control = action_monitor.control_mask(
-            deployment.id, ids, eligible, int(out_spec["control_pct"]), str(time.time_ns())
+            action_monitor.control_scope(db, deployment),
+            ids,
+            eligible,
+            int(out_spec["control_pct"]),
+            str(time.time_ns()),
         )
         name = "control" if "control" not in scored.columns else "control_group"
         listed = listed.assign(**{name: control.loc[listed.index].astype(int)})

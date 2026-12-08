@@ -165,7 +165,8 @@ def test_migration_is_reversible():
     spec = importlib.util.spec_from_file_location("m", f)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert mod.down_revision == "e8b2d4f6a1c3" and callable(mod.upgrade) and callable(mod.downgrade)
+    # Re-chained on integration (INT20b) after the drivers revision.
+    assert mod.down_revision == "d6a4c8e1f3b5" and callable(mod.upgrade) and callable(mod.downgrade)
     assert json.dumps(mod.revision)
 
 

@@ -273,3 +273,42 @@ def test_retention_cases_start_with_a_control_group(world: World) -> None:  # no
     assert got["default_control_pct"] == 10
     listed = w.client.get("/api/v1/use-case-templates", headers=w.h("viewer")).json()
     assert {t["id"]: t["control_pct"] for t in listed}["churn-prediction"] == 10
+
+
+def test_customer_pack_churn_models_share_the_packs_control_group(world: World) -> None:  # noqa: F811
+    """INT20b: one control group. A model trained on a customer-pack churn table starts at
+    10 % and holds out the same customers as the pack's own overdue download."""
+    from pycaret_server.action_monitor import (
+        RETENTION_CONTROL_PCT,
+        control_scope,
+        default_control_pct,
+    )
+    from pycaret_server.db import DataSource, Deployment, Run
+    from pycaret_server.db import session as sess_mod
+
+    w = world
+    dep = _deployment(w, "pack-churn-dep", "workspace")
+    with sess_mod.session_factory() as db:
+        d = db.get(Deployment, dep)
+        assert control_scope(db, d) == d.id  # nothing behind it: its own id
+        ds = DataSource(
+            workspace_id=w.ws,
+            name="orders - churn training",
+            kind="csv_upload",
+            config={
+                "source": "customers_pack",
+                "customers_recipe": {"role": "churn", "orders_source_id": "orders-src-1"},
+            },
+            created_by=w.ids["admin"],
+        )
+        db.add(ds)
+        db.flush()
+        db.get(Run, w.run).snapshot = {"data_source_id": ds.id}
+        d.run_id = w.run
+        db.commit()
+        assert default_control_pct(db, d) == RETENTION_CONTROL_PCT == 10
+        assert control_scope(db, d) == "orders-src-1"
+        ds.config = {"customers_recipe": {"role": "value", "orders_source_id": "orders-src-1"}}
+        db.commit()
+        assert default_control_pct(db, d) == 0  # the value model is not a retention list
+        assert control_scope(db, d) == "orders-src-1"

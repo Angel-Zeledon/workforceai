@@ -1,7 +1,7 @@
 """Product recommenders trained from an interactions table.
 
 Revision ID: e4b7c9d2a6f1
-Revises: c5f1a8d3e7b9
+Revises: f3a9c5e1b7d2
 Create Date: 2026-12-07 10:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "e4b7c9d2a6f1"
-down_revision = "c5f1a8d3e7b9"
+down_revision = "f3a9c5e1b7d2"
 branch_labels = None
 depends_on = None
 

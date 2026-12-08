@@ -582,6 +582,40 @@ def test_export_with_a_control_group_over_http(env):
     assert bad.status_code == 422
 
 
+def test_pack_control_group_is_the_same_draw_as_model_lists():
+    """INT20b: one control group. The pack's download and a model's list with the same
+    scope (the orders data source) hold out exactly the same customers."""
+    from pycaret_server.action_monitor import control_mask
+
+    ids = pd.Index([f"c{i}" for i in range(2000)])
+    pack = service.control_groups(ids, 10, "orders-1") == "control"
+    model = control_mask(
+        "orders-1", pd.Series(ids), pd.Series(True, index=range(len(ids))), 10, seed="run-7"
+    )
+    assert list(pack) == list(model)
+    assert 0.07 < float(pack.mean()) < 0.13
+
+
+def test_export_leaves_out_customers_on_the_opt_out_list(env):
+    c, h, ws = env
+    src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
+    base = f"/api/v1/data-sources/{src['id']}/customers"
+    bom = chr(0xFEFF)
+
+    def ids(kind: str) -> list[str]:
+        r = c.post(f"{base}/export", json={"kind": kind}, headers=h)
+        assert r.status_code == 200, r.text
+        return [line.split(",")[0] for line in r.text.lstrip(bom).splitlines()[1:]]
+
+    before = ids("segments")
+    gone = before[0]
+    r = c.post(f"/api/v1/workspaces/{ws}/opt-outs", json={"values": [gone]}, headers=h)
+    assert r.status_code == 200, r.text
+    after = ids("segments")
+    assert gone not in after and len(after) == len(before) - 1
+    assert gone not in ids("watch_list")
+
+
 def test_tax_option_over_http_and_value_warnings_in_the_build(env):
     c, h, ws = env
     src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()

@@ -408,7 +408,7 @@
   },
   "customersControlGroup": {
     "title": "Control group",
-    "body": "A random share of the list you do not contact. The same customers stay in it every time. After the campaign, compare the two groups (for example with \"Who it works for\") to see what the action really added."
+    "body": "A random share of the list you do not contact. The same customers stay in it every time, and models built from these orders keep the same ones aside. The overdue list starts at 10%. After the campaign, compare the two groups (for example with \"Who it works for\") to see what the action really added."
   },
   "customersValueOutlook": {
     "title": "Next period by group",

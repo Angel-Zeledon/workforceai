@@ -125,7 +125,10 @@ class ExportBody(AnalyzeBody):
         le=service.MAX_CONTROL_PERCENT,
         description=(
             "Keep this share of customers (0-50 %) as a control group: a `group` column says "
-            "contact or control, the same customers every time. Compare them after the campaign."
+            "contact or control, the same customers every time, and the same ones the models "
+            "built from these orders hold out in their lists. The app suggests 10 for the "
+            "overdue list. Compare them after the campaign. People on the workspace's opt-out "
+            "list are left out of the file."
         ),
     )
 
@@ -267,9 +270,16 @@ def export(
         request, "customers-analyze", str(user.id), s.rate_limit_customers_analyze, s.rate_limit_customers_window_seconds
     )
     a = _analyse(db, ds, body, str(user.id))
-    text = service.segments_csv(
+    frame = service.segments_frame(
         a.summary, watch_only=body.kind == "watch_list", control_percent=body.control_percent, salt=ds.id
     )
+    # People who objected to marketing profiling (the workspace's opt-out list) are left out.
+    from pycaret_server.compliance import suppression
+
+    frame, _n_opted_out = suppression.filter_frame(
+        db, ds.workspace_id, frame, source="customers", columns=["customer_id"]
+    )
+    text = service.frame_csv(frame)
     fname = "customers-watch-list.csv" if body.kind == "watch_list" else "customers-segments.csv"
     return Response(
         content=text.encode("utf-8-sig"),

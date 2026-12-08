@@ -376,7 +376,11 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                     else pd.Series(True, index=preds.index)
                 )
                 control = action_monitor.control_mask(
-                    d.id, ids, eligible, int(opts["control_pct"]), b.id
+                    action_monitor.control_scope(session, d),
+                    ids,
+                    eligible,
+                    int(opts["control_pct"]),
+                    b.id,
                 )
                 preds["control"] = control.astype(int)
             out = df.copy()
