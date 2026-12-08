@@ -21,14 +21,14 @@
   "briefing": { "hour": 8, "minute": 0 },
   "i18n": {
     "es": {
-      "pack.name": "Otro tipo de negocio",
-      "pack.description": "Punto de partida prudente: casi todo pide tu aprobación mientras el equipo aprende cómo trabajas.",
-      "mem.business_type": "Negocio pequeño o mediano; el tipo de negocio aún no está definido, preguntar cuando sea relevante."
+      "pack.name": "Otro tipo de empresa",
+      "pack.description": "Punto de partida prudente: casi todo pide tu aprobación mientras los agentes aprenden cómo trabaja tu empresa.",
+      "mem.business_type": "Empresa con varios departamentos; el sector aún no está definido, preguntar cuando sea relevante."
     },
     "en": {
-      "pack.name": "Other kind of business",
-      "pack.description": "A cautious starting point: nearly everything asks for your approval while the team learns how you work.",
-      "mem.business_type": "Small or mid-sized business; the business type is not defined yet, ask when relevant."
+      "pack.name": "Other kind of company",
+      "pack.description": "A cautious starting point: nearly everything asks for your approval while the agents learn how your company works.",
+      "mem.business_type": "Company with several departments; the industry is not defined yet, ask when relevant."
     }
   }
 }

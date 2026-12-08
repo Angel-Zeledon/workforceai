@@ -87,6 +87,7 @@ export const CODE_PHRASE: Record<string, string> = {
   credential_required: "credential_required", connection_unavailable: "connection_unavailable", reauth_required: "reauth", scope_not_granted: "scope_not_granted", tool_not_granted: "scope_not_granted", not_granted: "scope_not_granted",
   not_configured: "not_configured", db_not_configured: "not_configured", vendor_integrations_disabled: "integration_off", tool_disabled: "integration_off",
   db_unreachable: "db_unreachable", db_host_not_found: "db_unreachable", db_tls_failed: "db_unreachable", unreachable: "db_unreachable",
+  connector_oauth_unsupported: "connector_oauth_unsupported", connector_offline: "connector_offline", connector_not_allowed: "connector_not_allowed", connector_unreachable: "connector_unreachable", connector_timeout: "connector_timeout", connector_no_answer: "connector_timeout", connector_unknown: "connector_unknown", connector_limit: "connector_limit",
   address_not_allowed: "address_blocked", db_address_not_allowed: "address_blocked", insecure_redirect: "address_blocked",
   db_not_found: "db_not_found", db_read_only_not_enforced: "db_write", sql_not_read_only: "db_write", sql_forbidden_function: "db_write", sql_schema_not_allowed: "db_write",
   sql_empty: "sql_invalid", sql_invalid: "sql_invalid", sql_multiple_statements: "sql_invalid", sql_too_long: "sql_invalid", sql_timeout: "sql_timeout", source_alias_required: "sql_invalid",

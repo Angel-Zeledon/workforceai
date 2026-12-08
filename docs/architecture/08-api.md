@@ -1551,6 +1551,13 @@ Un **ayudante** es una parte de un pedido; su responsable es siempre un empleado
 
 Frontend: `lib/errors.ts` (`describeError`, `errorText`, `toastError`) sobre `lib/errorsCore.ts` (clasificación pura: red, timeout, 401/403/404/409/413/415/422/423/429/5xx y el catálogo `CODE_PHRASE` código -> frase `err.c.*` en es/en/pt). Un código desconocido nunca se muestra: cae a la frase de su estado HTTP o a la genérica con "Si se repite, comparte esta referencia: {ref}" (la del backend, o una local registrada en consola). `components/ui/ErrorNote.tsx` pinta el aviso con "Reintentar"; `app/error.tsx`, `app/(app)/error.tsx` y `app/global-error.tsx` son los límites de error de React. `lib/errors.test.mjs` incluye una guarda que falla si reaparece `e.message` / `String(e)` en una pantalla.
 
+## 58. Reorganizaciones: mover un agente y fusionar departamentos (P9)
+
+- `POST /agents/{id}/move` `{to_office, position_id?, responsible_id?, pending?: "cancel"|"finish", dry_run?}`: cambia el agente de departamento. La respuesta (también con `dry_run`) dice qué se va (su configuración), qué se queda (la memoria del departamento viejo y los archivos), el puesto que libera y el que toma (respeta el cupo: `409 position_full`), quién responde antes y después (por defecto el líder del nuevo) y cuántas tareas sin empezar tiene (`pending_tasks`). Con trabajo pendiente y sin `pending:"cancel"` responde `409 pending_work`. Quién puede: la dirección, o quien lidera los dos departamentos. Un agente personal no se mueve (`personal_agent`). Auditado: `agent.moved_office`.
+- `POST /offices/{id}/merge` `{into, keep_leaders?, dry_run?}` (solo la dirección): fusiona `{id}` en `into`. La vista previa lista agentes, puestos (con el nombre nuevo si choca), personas y líderes, archivos (carpeta «De {id}»), notas, trabajo ligado al departamento, presupuesto de cada uno (se aplica el de `into`) y si tiene instrucciones (quedan como versión archivada en el historial de `into`). Al aplicar mueve todo, cierra el departamento y lo borra del organigrama. Se puede repetir si se interrumpió. Rechazos: `private_department`, `has_subdepartments`, `same_department`, `too_many`. Auditado: `office.merged`.
+- `DELETE /org/departments/{id}?into={destino}`: un departamento con agentes, personas, puestos o trabajo responde `409 destination_required` (con lo que tiene en `details`); con `into` es la misma fusión.
+- Renombrar no rompe nada ligado al id: presupuestos (846), puestos, carpetas (por `ref_id`), memoria y notas; la etiqueta de texto de los agentes se reescribe sola.
+
 
 ## 58. Pedir a otro departamento (migración 978; `internal/xreq`, `api/xreq.go`)
 

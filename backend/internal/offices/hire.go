@@ -22,8 +22,9 @@ func (s *Service) CheckHire(ctx context.Context, org string, v Viewer, officeID 
 		officeID = GeneralID
 	}
 	o, ok := m.Office(officeID)
-	if !ok || o.Visibility == Private && !m.IsMember(v.UserID, officeID) {
-		// a private office answers as if it did not exist to whoever is not in it (administrators included, D3)
+	if !ok || o.Visibility == Private && !m.IsMember(v.UserID, officeID) && !m.CanAdminister(v, officeID) {
+		// a private office answers as if it did not exist to whoever is not in it and does not administer it: its
+		// content is sealed from the direction (D3) but hiring is structure, which the direction manages
 		return "", fmt.Errorf("%w: office %s", domain.ErrNotFound, officeID)
 	}
 	if !m.CanManage(v, officeID) {

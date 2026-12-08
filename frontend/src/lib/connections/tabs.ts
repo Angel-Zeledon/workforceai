@@ -7,7 +7,7 @@ export const CONN_PAGE_TABS = ["connections", "access", "usage"] as const;
 export type ConnPageTab = (typeof CONN_PAGE_TABS)[number];
 
 /** Parts inside a tab: sections of the Conexiones page, the two views of "Quién puede usar qué", the two blocks of "Uso y límites". */
-export type ConnSection = "accounts" | "inboxes" | "links" | "databases" | "matrix" | "capabilities" | "log" | "limits";
+export type ConnSection = "accounts" | "inboxes" | "links" | "databases" | "connectors" | "matrix" | "capabilities" | "log" | "limits";
 
 export interface ConnTarget { tab: ConnPageTab; section?: ConnSection }
 
@@ -26,6 +26,9 @@ const MAP: Record<string, ConnTarget> = {
   databases: { tab: "connections", section: "databases" },
   database: { tab: "connections", section: "databases" },
   db: { tab: "connections", section: "databases" },
+  connectors: { tab: "connections", section: "connectors" },
+  connector: { tab: "connections", section: "connectors" },
+  conectores: { tab: "connections", section: "connectors" },
   // the old "Permisos por agente" and "Qué puede hacer cada agente"
   matrix: { tab: "access", section: "matrix" },
   grants: { tab: "access", section: "matrix" },

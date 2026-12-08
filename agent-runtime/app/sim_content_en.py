@@ -679,17 +679,17 @@ CHAT["handoff_yes"] = ["Perfect, I'll pass you to {other}.", "Okay, {other} take
 # ------------------------------------------------------------------ wave A professions (role templates)
 # Scripted lines of the hireable professions (backend/internal/roles/templates). They are not part of the
 # demo org; these lines only show up once an organization hires them.
-ROLE_NAMES.update({"project_manager": "Project management", "education": "Instructional design",
+ROLE_NAMES.update({"project_manager": "Project management", "education": "Training and development",
                    "data_analyst": "Data analysis", "software_engineer": "Software engineering"})
 ROLE_REASONS.update({
     "project_manager": "builds the plan, the dependencies and the critical path",
-    "education": "designs classes, assessments and teaching material",
+    "education": "designs training programs, assessments and material for the teams",
     "data_analyst": "queries and cleans the data before drawing conclusions",
     "software_engineer": "reviews code and repositories with read-only access",
 })
-CHAT["topic_labels"].update({"projects": "projects and planning", "education": "training and classes",
+CHAT["topic_labels"].update({"projects": "projects and planning", "education": "internal training",
                              "data_engineering": "queries and data quality", "software": "code and software"})
-CHAT["area"].update({"project_manager": "project plans, milestones and risks", "education": "classes, courses and assessment",
+CHAT["area"].update({"project_manager": "project plans, milestones and risks", "education": "training, internal courses and assessment",
                      "data_analyst": "queries, data quality and cohorts", "software_engineer": "code, repositories and releases"})
 CHAT["answer"].update({
     "project_manager": [
@@ -699,10 +699,10 @@ CHAT["answer"].update({
         "I can build a board with the status of each deliverable. By week or by owner?",
     ],
     "education": [
-        "Let's start from the learning goal: what should students be able to do at the end of the unit?",
-        "I'll shape it as a teaching unit: goals, weekly activities and a rubric. What level is it for?",
-        "For assessment I'd use a rubric with three levels. Do you prefer an exam or a project?",
-        "I can adapt the material to different levels. How many sessions do you have, and how long are they?",
+        "Let's start from the learning goal: what should employees be able to do at the end of the program?",
+        "I'll shape it as a training program: goals, weekly activities and a rubric. Which department and level is it for?",
+        "For assessment I'd use a rubric with three levels. Do you prefer an exam or a hands-on project?",
+        "I can adapt the material to different departments and levels. How many sessions are there, and how long are they?",
     ],
     "data_analyst": [
         "Before concluding I check data quality: nulls, duplicates and odd dates. Which table are we talking about?",
@@ -719,7 +719,7 @@ CHAT["answer"].update({
 })
 CHAT["greet_peer"].update({
     "project_manager": ["Hi. If there's a project to organize, let me know.", "Hey! Milestones are up to date."],
-    "education": ["Hi! Preparing material over here.", "Hey, any class or course, just tell me."],
+    "education": ["Hi! Preparing material over here.", "Hey, any course or internal training, just tell me."],
     "data_analyst": ["Hi. Queries ready if you need them.", "Hey! Clean data first."],
     "software_engineer": ["Hi, reviewing code over here.", "Hey! If there's a PR to look at, tell me."],
 })
@@ -752,12 +752,12 @@ ROLE_CONTENT: dict[str, dict] = {
         ["Assign an owner to the unowned deliverable.", "Ask the supplier for a committed date.", "Review the plan every Monday."],
         0.74, ["Weekly progress report"]), consults=[], tool_requests=[]),
     "education": dict(output=_o(
-        "Four-week teaching unit with goals, weekly activities, a question bank and a three-level rubric.",
-        ["Goals are aligned with the final assessment.", "Activities cover three progress levels.", "No student data was used."],
+        "Four-week training program with goals, weekly activities, a question bank and a three-level rubric.",
+        ["Goals are aligned with the final assessment.", "Activities cover three progress levels.", "No employee personal data was used."],
         {"weeks": 4, "activities": 12, "questions": 20},
         ["A project-based assessment measures goal 3 better than an exam."],
         ["Topic and level given in the request."],
-        ["Review the rubric with the lead teacher.", "Pilot one activity with a small group."],
+        ["Review the rubric with the department lead.", "Pilot one activity with a pilot team."],
         0.77, ["PDF version to share (needs approval)"]), consults=[], tool_requests=[]),
     "data_analyst": dict(output=_o(
         "Documented read-only query and cohort analysis; 3% of rows with invalid dates were excluded and reported.",

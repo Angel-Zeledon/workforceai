@@ -45,7 +45,7 @@ func cmdCustomer(c *cmdCall) (*cmdResult, *cmdFail) {
 }
 
 // matchCustomer finds the active customer a person named: its id, its exact name (ignoring case and accents), the
-// longest name the typed words start with ("/cliente Ferretería López concilia..." without a colon), or the one
+// longest name the typed words start with ("/cliente Grupo López concilia..." without a colon), or the one
 // customer whose name starts with what was typed. It returns the task text left after the name.
 func matchCustomer(c *cmdCall, cs []customers.Customer, name, task string) (customers.Customer, string, *cmdFail) {
 	notFound := fail(http.StatusBadRequest, "unknown_customer", fmt.Sprintf("No encuentro al cliente «%s».", name), fmt.Sprintf("I cannot find the customer “%s”.", name))

@@ -13,6 +13,7 @@ import (
 
 	"aiworkforce/backend/internal/catalog"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/policy"
 )
 
@@ -37,6 +38,9 @@ type OrgConfig struct {
 	Now   func() time.Time
 	// PlanLimits (optional) returns the limits of the organization's plan (policy.Catalog): its schedules.
 	PlanLimits func(ctx context.Context, org string) policy.Tier
+	// Overrides (optional) records the tone a person chose just for an agent (internal/overrides): a position or a
+	// department that changes its tone later leaves that agent alone.
+	Overrides overrides.Store
 }
 
 var _ StyleProvider = (*OrgConfig)(nil)
@@ -141,6 +145,18 @@ func (s *OrgConfig) SetAgentTone(ctx context.Context, agentID, tone string) erro
 	}
 	if err := s.Store.SetAgentTone(ctx, org, agentID, t); err != nil {
 		return err
+	}
+	if s.Overrides != nil && !overrides.IsInherited(ctx) {
+		// a person chose it just for this agent (an own value); clearing it gives the agent back to its position
+		var err error
+		if t == "" {
+			err = s.Overrides.Clear(ctx, org, agentID, overrides.SettingTone)
+		} else {
+			err = s.Overrides.Set(ctx, org, agentID, overrides.SettingTone, ActorFrom(ctx, "system"))
+		}
+		if err != nil && s.Log != nil {
+			s.Log.Warn("orgconfig: own tone not recorded", "agent", agentID, "err", err)
+		}
 	}
 	s.Rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "system"), Action: "agent.tone_set", Entity: "agent", EntityID: agentID,
 		Details: map[string]any{"tone": t}})
