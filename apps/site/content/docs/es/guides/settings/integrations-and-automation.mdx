@@ -68,6 +68,8 @@ Eventos disponibles:
 | `schedule.failed` | Falla un trabajo programado. |
 | `prediction.completed`, `prediction.failed` | Una [predicción programada](/docs/guides/deployments/scheduled-predictions/) termina o falla (cuando tiene activada la opción de webhook). |
 
+Para enviar estos eventos a Slack, Telegram, correo, Zapier, Make o n8n con una condición sobre el resultado, usa las [acciones tras una predicción](/docs/guides/deployments/actions-after-prediction/).
+
 El cuerpo es JSON con el nombre del evento, un ID de entrega, la hora y un objeto `data`. Si defines un secreto, cada solicitud lleva una firma HMAC-SHA256 del cuerpo, para que tu servicio compruebe que la llamada vino de mymlflow. La lista marca el webhook como **firmado** y guarda el secreto cifrado. La entrega es de mejor esfuerzo: mymlflow espera unos segundos a una respuesta y no reintenta, y un fallo nunca bloquea la acción que lo provocó. Revisa la columna **Disparado por última vez** para ver el último estado. Para los encabezados exactos y un ejemplo de verificación, consulta [Webhooks](/docs/api/webhooks/).
 
 ## Git

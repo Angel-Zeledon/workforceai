@@ -32,6 +32,7 @@ READ_ONLY = {
     "get_drift_report",
     "explain_run",
     "list_prediction_schedules",
+    "list_action_rules",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -40,6 +41,7 @@ REQUIRES_CONFIRM = {
     "deploy_model",
     "create_prediction_schedule",
     "run_prediction_schedule",
+    "test_action_rule",
 }
 #: The one-call developer path (act directly; preview=true describes without changing).
 DEV_PATH = {"quick_train", "deploy_best", "check_fairness"}
@@ -602,6 +604,39 @@ def test_prediction_schedule_tools():
     )
     assert ran["run_id"] == "r1"
     assert run.called
+
+
+@respx.mock
+def test_action_rules_list_and_confirmed_test():
+    listing = respx.get(f"{API}/deployments/d1/action-rules").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "r1",
+                        "name": "Churn",
+                        "enabled": True,
+                        "trigger": "prediction.completed",
+                        "condition": {"column": "p"},
+                        "destination": {"id": "x", "name": "Sales", "kind": "slack"},
+                        "last_status": "sent",
+                        "url": "must not leak",
+                    }
+                ]
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "list_action_rules", {"deployment_id": "d1"}))
+    assert listing.called and out["rules"][0]["rule_id"] == "r1"
+    assert "must not leak" not in json.dumps(out)
+    sent = respx.post(f"{API}/action-rules/r1/test").mock(
+        return_value=httpx.Response(200, json={"status": "sent", "attempts": 1, "error_code": None})
+    )
+    asked = payload(call(build_server(CFG), "test_action_rule", {"rule_id": "r1"}))
+    assert asked["status"] == "preview" and not sent.called
+    done = payload(call(build_server(CFG), "test_action_rule", {"rule_id": "r1", "confirm": True}))
+    assert done["status"] == "sent" and sent.called
 
 
 @respx.mock

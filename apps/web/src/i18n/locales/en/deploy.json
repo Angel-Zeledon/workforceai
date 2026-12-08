@@ -80,6 +80,7 @@
       "drift": "Drift",
       "retraining": "Retraining",
       "schedule": "Schedule",
+      "actions": "Actions",
       "challengers": "Challengers",
       "whatif": "What if",
       "sheets": "Sheets and Excel",
@@ -919,6 +920,222 @@
       "download": "Download",
       "exportHint": "Oldest first, up to {{max}} rows per file. Masked columns stay masked.",
       "exportError": "Could not export the records"
+    }
+  },
+  "actions": {
+    "title": "Actions",
+    "intro": "Send a message when something happens on this deployment: a scheduled prediction finishes with the rows you care about, drift appears, retraining ends or something fails. Messages go to Slack, Telegram, email, Zapier, Make, n8n or your own address.",
+    "readOnly": "You can see the rules and what was sent. Editors can change them.",
+    "new": "New action",
+    "empty": "No actions yet",
+    "emptyHint": "Create one to be told, for example, when more than 20 customers have a churn probability above 0.7.",
+    "loadError": "Could not load the actions",
+    "close": "Close",
+    "cancel": "Cancel",
+    "back": "Back",
+    "next": "Next",
+    "saveRule": "Save action",
+    "saveChanges": "Save changes",
+    "sendTest": "Send test event",
+    "testSent": "The test message was delivered.",
+    "testFailed": "The test message could not be delivered.",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this action?",
+    "deleteBody": "The rule and its delivery log are removed. Messages already sent stay where they were sent.",
+    "on": "On",
+    "off": "Off",
+    "toggle": "Turn {{name}} on or off",
+    "noDestination": "No destination",
+    "lastSent": "Last message {{when}}",
+    "neverSent": "Nothing sent yet",
+    "status": {
+      "sent": "Sent",
+      "failed": "Failed",
+      "skipped": "Skipped"
+    },
+    "kind": {
+      "webhook": "Webhook (signed)",
+      "zapier": "Zapier",
+      "make": "Make",
+      "n8n": "n8n",
+      "slack": "Slack",
+      "telegram": "Telegram",
+      "email": "Email"
+    },
+    "op": {
+      ">": "is greater than",
+      ">=": "is at least",
+      "<": "is less than",
+      "<=": "is at most",
+      "==": "is equal to",
+      "!=": "is not equal to",
+      "contains": "contains",
+      "is_empty": "is empty",
+      "not_empty": "is not empty"
+    },
+    "outcome": {
+      "promoted": "New model promoted",
+      "kept": "Current model kept",
+      "failed": "Retraining failed"
+    },
+    "sentence": {
+      "predictionColumn": "When a scheduled prediction finishes and at least {{rows}} rows have {{cond}}.",
+      "predictionRows": "When a scheduled prediction finishes with at least {{rows}} rows.",
+      "drift": "When a drift alert opens.",
+      "driftPsi": "When a drift alert opens with a PSI of at least {{psi}}.",
+      "retrain": "When a retraining decision is made.",
+      "retrainSome": "When retraining ends with: {{outcomes}}.",
+      "error": "When a scheduled prediction or schedule of this deployment fails."
+    },
+    "trigger": {
+      "prediction.completed": {
+        "title": "A scheduled prediction finished",
+        "body": "Looks at the result list and fires when enough rows match your rule."
+      },
+      "drift.alert": {
+        "title": "Drift alert",
+        "body": "The data the model sees has moved away from its training data."
+      },
+      "retrain.finished": {
+        "title": "Retraining finished",
+        "body": "A new model was promoted, the current one was kept, or retraining failed."
+      },
+      "deployment.error": {
+        "title": "Something failed",
+        "body": "A scheduled prediction or schedule of this deployment ended in error."
+      }
+    },
+    "wizard": {
+      "title": "New action",
+      "editTitle": "Edit action",
+      "step": "Step {{n}} of {{total}}: {{name}}",
+      "steps": {
+        "trigger": "When",
+        "condition": "Condition",
+        "destination": "Destination",
+        "message": "Message and test"
+      },
+      "triggerLegend": "What should start this action?",
+      "destination": "Send it to",
+      "pickDestination": "Choose a destination",
+      "noDestinations": "There are no destinations yet.",
+      "addDestination": "Add a destination",
+      "askAdmin": "Ask a workspace admin to add a destination (Slack, Telegram, email...).",
+      "name": "Name",
+      "namePlaceholder": "Customers about to leave",
+      "template": "Message (optional)",
+      "templateFields": "Fields you can use: {{fields}}",
+      "sampleRows": "Rows in the payload",
+      "sampleRowsHint": "Webhook payloads carry at most this many rows; chat messages never carry rows. The full list stays in mymlflow.",
+      "cooldown": "Minutes between messages",
+      "saved": "Action saved",
+      "testHint": "Send a made-up event through it to see the message arrive before the first real one."
+    },
+    "condition": {
+      "predictionIntro": "Fire when enough rows of the result list match. Leave the column empty to fire whenever the list has enough rows.",
+      "schedule": "Scheduled prediction",
+      "anySchedule": "Any scheduled prediction of this deployment",
+      "column": "Column",
+      "op": "Comparison",
+      "value": "Value",
+      "minRows": "At least this many rows",
+      "deliveredOnly": "The rule looks at the list the schedule delivers (after its own filter and top rows).",
+      "minPsi": "Only when PSI is at least",
+      "minPsiHint": "Leave empty to be told about every drift alert.",
+      "outcomes": "Fire on",
+      "outcomesHint": "Choose none to be told about all three.",
+      "errorIntro": "No condition needed: every failure of a scheduled prediction or schedule of this deployment fires it."
+    },
+    "issue": {
+      "minRows": "Rows must be a whole number from 1.",
+      "value": "Enter a value.",
+      "number": "This comparison needs a number.",
+      "psi": "PSI must be a number from 0.",
+      "destination": "Choose a destination.",
+      "name": "Give it a name.",
+      "template": "The message is too long (500 characters).",
+      "field": "The message uses a field that does not exist.",
+      "sample": "Rows in the payload: 0 to 10.",
+      "cooldown": "Minutes between messages: 0 to 10080."
+    },
+    "destinations": {
+      "title": "Destinations",
+      "add": "Add destination",
+      "empty": "No destinations yet. Add Slack, Telegram, email or a webhook.",
+      "people": "{{count}} people",
+      "test": "Send test",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "deleteTitle": "Delete this destination?",
+      "deleteBody": "The actions that send to it are deleted too."
+    },
+    "destination": {
+      "kind": "Type",
+      "name": "Name",
+      "url": {
+        "slack": "Slack incoming webhook address",
+        "zapier": "Zapier Catch Hook address",
+        "make": "Make webhook address",
+        "n8n": "n8n webhook address",
+        "webhook": "Address that receives the POST"
+      },
+      "publicOnly": "Only public addresses work. Private and internal addresses are blocked. The address is stored encrypted and is not shown again.",
+      "secret": "Signing secret (optional)",
+      "secretAuto": "Leave empty to generate one",
+      "secretOnce": "Copy the signing secret now. It is shown only once; use it to check that a message really comes from mymlflow.",
+      "signingSecret": "Signing secret",
+      "done": "Done",
+      "botToken": "Bot token",
+      "chatId": "Chat id or @channel",
+      "members": "Who gets the email (workspace members with a verified address)",
+      "save": "Save destination"
+    },
+    "recipe": {
+      "verify": "Check the signature on your server: HMAC-SHA256 of the raw body with your secret, compared with the X-Mlflow-Signature header.",
+      "verifyCode": "Verify in Node.js",
+      "sample": "Sample payload (what the test event sends)",
+      "zapier": {
+        "title": "Zapier setup",
+        "step1": "In Zapier create a Zap with the trigger Webhooks by Zapier, event Catch Hook.",
+        "step2": "Copy the custom webhook URL Zapier shows and paste it here.",
+        "step3": "Save, then use Send test event: Zapier receives the sample below and lets you map its fields.",
+        "step4": "Add the next step (Sheets, a CRM, email...) and publish the Zap."
+      },
+      "make": {
+        "title": "Make setup",
+        "step1": "In Make create a scenario that starts with Webhooks, Custom webhook.",
+        "step2": "Copy the webhook address Make gives you and paste it here.",
+        "step3": "Save, then Send test event so Make learns the data structure.",
+        "step4": "Add your modules after it and turn the scenario on."
+      },
+      "n8n": {
+        "title": "n8n setup",
+        "step1": "In n8n add a Webhook node, method POST, and copy its production URL.",
+        "step2": "Paste the URL here. n8n instances must be reachable from the internet.",
+        "step3": "Save, then Send test event (listen for a test event in n8n first).",
+        "step4": "Connect the next nodes. The body is in the node output under body."
+      },
+      "webhook": {
+        "title": "Generic signed webhook",
+        "step1": "Expose an HTTPS endpoint that accepts POST with a JSON body.",
+        "step2": "Paste its address here and keep the signing secret that is shown once.",
+        "step3": "Check the X-Mlflow-Signature header before trusting the body.",
+        "step4": "Answer with any 2xx code; 429 and 5xx answers are retried up to 3 times."
+      }
+    },
+    "log": {
+      "title": "Delivery log",
+      "empty": "Nothing has been sent yet.",
+      "test": "test",
+      "retry": "Retry",
+      "attempts_one": "{{count}} attempt",
+      "attempts_other": "{{count}} attempts",
+      "status": {
+        "sent": "Sent",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      }
     }
   }
 }

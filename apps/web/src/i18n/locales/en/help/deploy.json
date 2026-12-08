@@ -243,5 +243,39 @@
     "title": "Masking personal data",
     "body": "Replacing the values of a column, such as email or name, with *** before they are stored. The model still gets the real value; only the record loses it.",
     "example": "A row with email ana@example.com is stored with email ***."
+  },
+  "actionRule": {
+    "title": "Action",
+    "body": "A rule that sends a message when something happens on this deployment, for example when a scheduled prediction finds customers likely to leave. It never changes your data: it only tells someone or something."
+  },
+  "actionTrigger": {
+    "title": "Trigger",
+    "body": "The event that starts the rule: a finished scheduled prediction, a drift alert, a finished retraining or a failure."
+  },
+  "actionCondition": {
+    "title": "Condition",
+    "body": "A test on the result list. The rule only fires when at least the number of rows you choose satisfy it.",
+    "example": "probability_churn is at least 0.7, in at least 20 rows."
+  },
+  "actionDestination": {
+    "title": "Destination",
+    "body": "Where the message goes: Slack, Telegram, email, Zapier, Make, n8n or your own signed webhook. Addresses and tokens are stored encrypted and never shown again."
+  },
+  "actionSignature": {
+    "title": "Signing secret",
+    "body": "A shared password used to sign each message (HMAC-SHA256 of the body, in the X-Mlflow-Signature header). Your server recomputes it to be sure the message is genuine and unchanged."
+  },
+  "actionTemplate": {
+    "title": "Message",
+    "body": "The text sent to chat and email. Use the fields in double braces and they are filled in for you. Values are shortened and made safe; row data is never put in a chat message.",
+    "example": "Example: the rule name, then the summary, then the link."
+  },
+  "actionCooldown": {
+    "title": "Minutes between messages",
+    "body": "After a message is sent the rule stays quiet for this long, so a repeating event does not flood the channel. 0 means no pause."
+  },
+  "actionPsi": {
+    "title": "PSI",
+    "body": "Population stability index: how far a column moved from its training data. Below 0.1 is stable, 0.1 to 0.25 is a moderate move, above 0.25 is a big one."
   }
 }

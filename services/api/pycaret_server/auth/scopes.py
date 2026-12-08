@@ -129,6 +129,9 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/workspaces/{workspace_id}/clients/{client_id}/links"): frozenset({SESSION_ONLY}),
     ("PUT", "/api/v1/workspaces/{workspace_id}/clients/{client_id}/logo"): frozenset({SESSION_ONLY}),
     ("PUT", "/api/v1/workspaces/{workspace_id}/agency/logo"): frozenset({SESSION_ONLY}),
+    # Where predictions are sent (webhook / Slack / Telegram secrets): a leaked key must not add a destination.
+    ("POST", "/api/v1/workspaces/{workspace_id}/action-destinations"): frozenset({SESSION_ONLY}),
+    ("PATCH", "/api/v1/action-destinations/{destination_id}"): frozenset({SESSION_ONLY}),
 }
 
 _admin_route_cache: dict[int, bool] = {}

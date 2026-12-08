@@ -556,7 +556,7 @@ def test_webhook_is_fired_with_summary(setup, monkeypatch):
     w, dep, ds = setup
     fired = []
     monkeypatch.setattr(
-        "pycaret_server.webhooks.fire_event", lambda event, payload: fired.append((event, payload)) or 1
+        "pycaret_server.webhooks.fire_event", lambda event, payload, **kw: fired.append((event, payload)) or 1
     )
     r = w.client.post(
         f"/api/v1/workspaces/{w.ws}/webhooks",

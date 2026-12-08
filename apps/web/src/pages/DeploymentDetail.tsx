@@ -37,6 +37,7 @@ import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
+import { ActionsTab } from '@/components/actions/ActionsTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { PredictTester } from '@/components/PredictTester';
@@ -56,6 +57,7 @@ type DepTab =
   | 'sheets'
   | 'whatif'
   | 'schedule'
+  | 'actions'
   | 'monitor'
   | 'challengers'
   | 'compliance'
@@ -72,6 +74,7 @@ export function DeploymentDetail() {
       { value: 'sheets', label: t('detail.tabs.sheets') },
       { value: 'whatif', label: t('detail.tabs.whatif') },
       { value: 'schedule', label: t('detail.tabs.schedule') },
+      { value: 'actions', label: t('detail.tabs.actions') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'challengers', label: t('detail.tabs.challengers') },
       { value: 'compliance', label: t('detail.tabs.compliance') },
@@ -321,6 +324,14 @@ export function DeploymentDetail() {
               workspaceId={d.workspace_id}
               active={d.status === 'active'}
               canWrite={canWrite}
+            />
+          )}
+          {depTab === 'actions' && (
+            <ActionsTab
+              deploymentId={d.id}
+              workspaceId={d.workspace_id}
+              canWrite={canWrite}
+              isAdmin={isAdmin}
             />
           )}
           {depTab === 'sheets' && <SheetsTab deploymentId={d.id} slug={d.endpoint_slug} />}

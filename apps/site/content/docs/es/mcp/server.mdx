@@ -36,6 +36,8 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_prediction_schedules` | Lista las [predicciones programadas](/docs/guides/deployments/scheduled-predictions/) de un despliegue con su último resultado | `read` |
 | `create_prediction_schedule` | Programa las predicciones de un conjunto de datos según un calendario (la vista previa no necesita confirmación) | `write` |
 | `run_prediction_schedule` | Ejecuta ahora una predicción programada | `write` |
+| `list_action_rules` | Lista las acciones (reglas de mensajes) de un despliegue | `read` |
+| `test_action_rule` | Envía un evento de prueba por una regla de acción (pide confirmación) | `write` |
 
 No hay herramientas que eliminen nada.
 

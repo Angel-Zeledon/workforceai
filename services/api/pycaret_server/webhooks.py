@@ -49,11 +49,13 @@ MAX_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = (1.0, 3.0)
 
 
-def fire_event(event_type: str, payload: dict) -> int:
+def fire_event(event_type: str, payload: dict, *, actions: bool = True) -> int:
     """Synchronously dispatch ``event_type`` to all matching subscriptions.
 
     Returns the number of subscriptions notified. Never raises on per-row
-    delivery failures.
+    delivery failures. The action rules of the deployment (Slack, Telegram,
+    Zapier, ...) listening to this event are fed too, unless ``actions`` is
+    off (the caller feeds them itself, with more data).
     """
     workspace_id = (payload or {}).get("workspace_id")
     if not workspace_id:
@@ -75,6 +77,13 @@ def fire_event(event_type: str, payload: dict) -> int:
             _deliver(s, row, event_type, payload)
             notified += 1
         s.commit()
+    if actions:
+        try:
+            from pycaret_server.actions.dispatch import dispatch_event
+
+            dispatch_event(event_type, payload)
+        except Exception:  # noqa: BLE001 - an action must never break the event
+            _log.exception("action rules for %s failed", event_type)
     return notified
 
 

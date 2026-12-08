@@ -35,6 +35,8 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_prediction_schedules` | Lists the [scheduled predictions](/docs/guides/deployments/scheduled-predictions/) of a deployment with their last result | `read` |
 | `create_prediction_schedule` | Schedules predictions of a dataset on a timetable (the preview needs no confirmation) | `write` |
 | `run_prediction_schedule` | Runs a scheduled prediction now | `write` |
+| `list_action_rules` | Lists the actions (message rules) of a deployment | `read` |
+| `test_action_rule` | Sends a test event through an action rule (asks for confirmation) | `write` |
 
 There are no tools that delete anything.
 

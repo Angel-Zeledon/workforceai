@@ -243,5 +243,39 @@
     "title": "Enmascarar datos personales",
     "body": "Sustituir los valores de una columna, como el correo o el nombre, por *** antes de guardarlos. El modelo sigue recibiendo el valor real; solo el registro lo pierde.",
     "example": "Una fila con el correo ana@example.com se guarda con el correo ***."
+  },
+  "actionRule": {
+    "title": "Acción",
+    "body": "Una regla que envía un mensaje cuando pasa algo en este despliegue, por ejemplo cuando una predicción programada encuentra clientes con probabilidad de irse. Nunca cambia tus datos: solo avisa a alguien o a algo."
+  },
+  "actionTrigger": {
+    "title": "Disparador",
+    "body": "El suceso que inicia la regla: una predicción programada terminada, una alerta de deriva, un reentrenamiento terminado o un fallo."
+  },
+  "actionCondition": {
+    "title": "Condición",
+    "body": "Una prueba sobre la lista de resultados. La regla solo se activa cuando al menos el número de filas que elijas la cumplen.",
+    "example": "probability_churn es al menos 0,7, en al menos 20 filas."
+  },
+  "actionDestination": {
+    "title": "Destino",
+    "body": "Adónde va el mensaje: Slack, Telegram, correo, Zapier, Make, n8n o tu propio webhook firmado. Las direcciones y los tokens se guardan cifrados y no se vuelven a mostrar."
+  },
+  "actionSignature": {
+    "title": "Secreto de firma",
+    "body": "Una contraseña compartida con la que se firma cada mensaje (HMAC-SHA256 del cuerpo, en la cabecera X-Mlflow-Signature). Tu servidor la recalcula para asegurarse de que el mensaje es auténtico y no se ha modificado."
+  },
+  "actionTemplate": {
+    "title": "Mensaje",
+    "body": "El texto que se envía al chat y al correo. Usa los campos entre dobles llaves y se rellenan solos. Los valores se acortan y se hacen seguros; los datos de las filas nunca van en un mensaje de chat.",
+    "example": "Ejemplo: el nombre de la regla, luego el resumen y luego el enlace."
+  },
+  "actionCooldown": {
+    "title": "Minutos entre mensajes",
+    "body": "Tras enviar un mensaje la regla se calla este tiempo, para que un suceso repetido no inunde el canal. 0 significa sin pausa."
+  },
+  "actionPsi": {
+    "title": "PSI",
+    "body": "Índice de estabilidad de la población: cuánto se movió una columna respecto a sus datos de entrenamiento. Por debajo de 0,1 es estable, de 0,1 a 0,25 es un cambio moderado y por encima de 0,25 es grande."
   }
 }
