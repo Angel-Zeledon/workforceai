@@ -74,7 +74,7 @@ def test_bad_files(client):
     assert _put(client, h, ws, "a.docm", b"PK\x03\x04").json()["code"] == "rag_docx_macros"
     big = b"x" * (11 * 1024 * 1024)
     r = _put(client, h, ws, "big.txt", big)
-    assert r.status_code == 413 and r.json()["code"] in ("rag_file_too_large", "payload_too_large", "request_too_large")
+    assert r.status_code == 413 and r.json()["code"] in ("rag_file_too_large", "upload_exceeds_value_mb_cap")
 
 
 def test_quota_documents_and_chunks(client, monkeypatch):

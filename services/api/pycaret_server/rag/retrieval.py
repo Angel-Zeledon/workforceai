@@ -51,7 +51,10 @@ def rank(
             df[t] = df.get(t, 0) + 1
     avg = sum(c.n_terms for c in cands) / n or 1.0
     idf = {t: _idf(df, n, t) for t in q}
-    total_idf = sum(idf.values()) or 1.0
+    # A question word found nowhere in the corpus ("many", a typo) counts for a quarter, so filler
+    # does not sink a good match, while a question of only unknown words stays at zero.
+    wt = {t: (idf[t] if df.get(t) else 0.25 * idf[t]) for t in q}
+    total_idf = sum(wt.values()) or 1.0
     bm: dict[str, float] = {}
     cov: dict[str, float] = {}
     for c in cands:

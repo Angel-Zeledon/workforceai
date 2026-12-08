@@ -13,6 +13,7 @@ STOPWORDS = frozenset(
     your our their what which who whom whose when where why how about into over under between per via
     el la los las un una unos unas y o de del al en por para con sin sobre entre es son era eran ser fue
     ha han he hemos que se su sus lo le les mi tu nos como mas pero si ni ya muy este esta estos estas ese esa
+    have has had many much any some there here also just get give tell please
     cual cuales quien quienes cuando donde cuanto cuantos cuanta cuantas cuales hay""".split()
 )
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
