@@ -16,11 +16,11 @@ import { Select } from './ui/Select';
 import { AdvancedSection } from './ui/AdvancedSection';
 import {
   KIND_SCHEMAS,
-  SSL_MODES,
   kindUsesSecret,
   readOnlyLoginHint,
   secretIsOptional,
   secretLabel,
+  selectChoices,
   storeKeyHint,
 } from './connectionForm.helpers';
 
@@ -89,15 +89,17 @@ export function ConnectionFields({
         f.type === 'select' ? (
           <div key={f.key}>
             <span className="field">
-              <WithHelp id="data.sslMode">{t(`connectionForm.fields.${f.label}`)}</WithHelp>
+              <WithHelp id={selectChoices(f.key).help}>
+                {t(`connectionForm.fields.${f.label}`)}
+              </WithHelp>
             </span>
             <Select
               aria-label={t(`connectionForm.fields.${f.label}`)}
               value={values[f.key] ?? ''}
               onChange={(v) => onValuesChange({ ...values, [f.key]: v })}
-              options={SSL_MODES.map((m) => ({
-                value: m,
-                label: t(`connectionForm.sslModes.${m || 'default'}`),
+              options={selectChoices(f.key).options.map((o) => ({
+                value: o.value,
+                label: t(o.label),
               }))}
             />
           </div>

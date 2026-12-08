@@ -125,5 +125,9 @@
   "schemaChanges": {
     "title": "Column changes",
     "body": "What is different in the columns of this version compared with the one before: added, removed, renamed or a different kind of value (number, text, yes/no, date). Added columns are harmless; the others can break a pipeline."
+  },
+  "shopifyAuth": {
+    "title": "Whose store",
+    "body": "Since 2026 apps for Shopify are created in the Dev Dashboard. For your own store, create the app in your organisation and paste its client ID and secret: mymlflow asks Shopify for a new key every day. For a client's store (agencies), use your app with custom distribution: the store owner approves it once with Authorize in Shopify and the access renews itself. Without the Read all orders permission Shopify only shows the last 60 days of orders."
   }
 }

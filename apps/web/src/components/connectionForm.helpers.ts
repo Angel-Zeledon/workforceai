@@ -25,6 +25,43 @@ export function isStoreKind(kind: string): kind is StoreKind {
 /** The SSL choices of a database connection (values of `ssl_mode`). */
 export const SSL_MODES = ['', 'require', 'verify'] as const;
 
+/** How a Shopify connection signs in (values of `auth`): '' = a Dev Dashboard app of the
+ *  merchant's own organisation (client ID and secret) or an existing admin token;
+ *  'oauth' = an agency app authorized on a client's store. */
+export const SHOPIFY_AUTH_MODES = ['', 'oauth'] as const;
+
+type SelectLabel =
+  | `connectionForm.shopifyAuthModes.${'app' | 'oauth'}`
+  | `connectionForm.sslModes.${'default' | 'require' | 'verify'}`;
+
+/** Values, option label keys (ns `settings`) and help id of a select field. */
+export function selectChoices(key: string): {
+  help: 'data.shopifyAuth' | 'data.sslMode';
+  options: { value: string; label: SelectLabel }[];
+} {
+  if (key === 'auth') {
+    return {
+      help: 'data.shopifyAuth',
+      options: SHOPIFY_AUTH_MODES.map((m) => ({
+        value: m,
+        label: `connectionForm.shopifyAuthModes.${m || 'app'}` as const,
+      })),
+    };
+  }
+  return {
+    help: 'data.sslMode',
+    options: SSL_MODES.map((m) => ({
+      value: m,
+      label: `connectionForm.sslModes.${m || 'default'}` as const,
+    })),
+  };
+}
+
+/** A Shopify connection that waits for (or uses) the "Authorize in Shopify" step. */
+export function needsShopifyAuthorization(kind: string, config: Record<string, unknown>): boolean {
+  return kind === 'shopify' && String(config.auth ?? '').toLowerCase() === 'oauth';
+}
+
 export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
   postgres: [
     { key: 'host', label: 'host', placeholder: 'localhost' },
@@ -75,6 +112,7 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
   ],
   shopify: [
     { key: 'shop', label: 'shop', placeholder: 'my-store.myshopify.com' },
+    { key: 'auth', label: 'shopifyAuth', type: 'select' },
     { key: 'since', label: 'since', placeholder: '2026-01-01' },
   ],
   woocommerce: [

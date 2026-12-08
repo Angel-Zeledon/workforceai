@@ -750,8 +750,19 @@ export const connectionsApi = {
       .then((r) => r.data),
   test: (workspace_id: string, connection_id: string) =>
     api
-      .post<{ ok: boolean; error: string | null; error_code?: string | null }>(
-        `/workspaces/${workspace_id}/connections/${connection_id}/test`,
+      .post<{
+        ok: boolean;
+        error: string | null;
+        error_code?: string | null;
+        /** A passing test that cannot see everything (e.g. Shopify's 60-day order window). */
+        warnings?: { code: string; message: string }[];
+      }>(`/workspaces/${workspace_id}/connections/${connection_id}/test`)
+      .then((r) => r.data),
+  /** Shopify, client's store: the URL where the store owner approves the agency app. */
+  shopifyAuthorize: (workspace_id: string, connection_id: string) =>
+    api
+      .post<{ authorize_url: string; redirect_uri: string }>(
+        `/workspaces/${workspace_id}/connections/${connection_id}/shopify/authorize`,
       )
       .then((r) => r.data),
   delete: (workspace_id: string, connection_id: string) =>
