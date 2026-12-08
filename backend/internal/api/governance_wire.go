@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -30,6 +31,8 @@ type GovernanceDeps struct {
 	Audit     governance.AuditSource // nil when the audit trail is not configured
 	// OnLimitChange (optional) runs after a department limit changed.
 	OnLimitChange func()
+	// PeriodStart (optional) is the start of the budget period (month or fiscal year); nil = the calendar month.
+	PeriodStart func(ctx context.Context, org string) time.Time
 	// Holds, Compliance and Delegates (optional, Postgres only): legal holds, the compliance search and export, and
 	// the administrators the owner allowed to use them.
 	Holds      *legalhold.Service
@@ -46,7 +49,7 @@ type GovernanceDeps struct {
 func (s *server) governanceHandler() *governance.Handler {
 	g := s.Governance
 	h := &governance.Handler{
-		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange, Directory: g.Directory,
+		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange, PeriodStart: g.PeriodStart, Directory: g.Directory,
 		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates, Approvals: g.ExternalApprovals,
 		Env: governance.Env{
 			Org:    s.org,

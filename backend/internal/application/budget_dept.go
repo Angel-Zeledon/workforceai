@@ -18,8 +18,9 @@ import (
 
 type deptCheck struct {
 	name  string
-	limit float64
+	limit float64 // the limit in force: base + the extra approved for this period
 	spent float64
+	mode  domain.CapMode
 }
 
 // deptKey normalizes a department tag for matching (the tag is free text in the console).
@@ -106,7 +107,9 @@ func (b *Budget) departmentCheck(ctx context.Context, org, agentID string) (dept
 	if err != nil {
 		return deptCheck{}, false, err
 	}
-	return deptCheck{name: name, limit: limit, spent: deptSpend(usage, b.agentsOfDept(ctx, org, agents, name), PeriodStart(time.Now()))}, true, nil
+	since := b.periodStart(ctx, org)
+	return deptCheck{name: name, limit: b.withExtra(ctx, org, domain.ScopeDepartment, name, limit, since), mode: b.capMode(ctx, org, domain.ScopeDepartment, name),
+		spent: deptSpend(usage, b.agentsOfDept(ctx, org, agents, name), since)}, true, nil
 }
 
 // AgentCeiling is the lowest positive limit above an agent's own cap: its department's monthly limit or the
@@ -145,6 +148,9 @@ type DepartmentBudget struct {
 	Over        bool    `json:"over"`
 	Agents      int     `json:"agents"`
 	Paused      bool    `json:"paused"`
+	// Mode and ExtraUSD: what the cap does at 100 % and the extra approved for this period (already in LimitUSD).
+	Mode     domain.CapMode `json:"mode"`
+	ExtraUSD float64        `json:"extra_usd"`
 }
 
 // departmentStatus fills the department section of the budget status. b.mu is held by the caller.
@@ -164,8 +170,9 @@ func (b *Budget) departmentStatus(ctx context.Context, org string, agents []doma
 	out := make([]DepartmentBudget, 0, len(names))
 	for _, n := range names {
 		members := b.agentsOfDept(ctx, org, agents, n)
-		_, limit := deptLimitOf(limits, n)
-		d := DepartmentBudget{Department: n, LimitUSD: limit, Agents: len(members), SpentUSD: deptSpend(usage, members, since),
+		_, base := deptLimitOf(limits, n)
+		limit := b.withExtra(ctx, org, domain.ScopeDepartment, n, base, since)
+		d := DepartmentBudget{Department: n, LimitUSD: limit, ExtraUSD: limit - base, Mode: b.capMode(ctx, org, domain.ScopeDepartment, n), Agents: len(members), SpentUSD: deptSpend(usage, members, since),
 			ReservedUSD: b.reserved[bkey(org, domain.ScopeDepartment, n)]}
 		_, d.Paused = b.pauses[bkey(org, domain.ScopeDepartment, n)]
 		if limit > 0 {
