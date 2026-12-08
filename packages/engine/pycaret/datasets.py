@@ -111,9 +111,23 @@ def get_data(
     # Read the file name from local folder first
     # If it does not exist, then read the file from GitHub
     # If that does not exist then read sktime datasets
+    # A folder of local copies (PYCARET_DATASETS_DIR) is checked next, so the
+    # library and its tests work offline; a network failure is treated like a
+    # missing file instead of an exception, letting the sktime fallback run.
+    local_dir = os.environ.get("PYCARET_DATASETS_DIR")
+    local_copy = os.path.join(local_dir, filename) if local_dir else None
+
+    def _remote_ok() -> bool:
+        try:
+            return requests.get(complete_address, timeout=30).status_code == 200
+        except requests.RequestException:
+            return False
+
     if os.path.isfile(filename):
         data = pd.read_csv(filename)
-    elif requests.get(complete_address).status_code == 200:
+    elif local_copy and os.path.isfile(local_copy):
+        data = pd.read_csv(local_copy)
+    elif _remote_ok():
         data = pd.read_csv(complete_address)
     elif dataset in sktime_datasets:
         from sktime.datasets import load_airline, load_lynx, load_uschange
