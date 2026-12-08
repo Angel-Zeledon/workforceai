@@ -224,6 +224,18 @@ func TestAgentRetireAndRehire(t *testing.T) {
 			t.Fatalf("audit lacks %s: %v", want, seen)
 		}
 	}
+
+	// hiring the same specialty after a retirement gets a new id: the retired agent keeps its own (found in production:
+	// «agent data_analyst_2 already exists»)
+	x := hire(legal)
+	retire(tok, x, map[string]any{"memory": map[string]any{"choice": "archive"}, "tasks": map[string]any{"choice": "cancel"}}, 200)
+	y := hire(legal)
+	if y == x {
+		t.Fatalf("the new hire reused the retired agent's id %s", x)
+	}
+	if !slices.Contains(retiredIDs(tok), x) {
+		t.Fatalf("the retired agent %s is no longer retired: %v", x, retiredIDs(tok))
+	}
 }
 
 // The spy hides the optional interfaces of the store; retiring needs this one.
