@@ -201,9 +201,37 @@ class UserIdentity(UUIDMixin, TimestampMixin, Base):
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
     subject: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[str | None] = mapped_column(String(256))
+
+
+class WorkspaceSsoConfig(UUIDMixin, TimestampMixin, Base):
+    """Per-workspace OpenID Connect sign-in (Team plan), one IdP per workspace.
+
+    ``client_secret_enc`` is ``crypto.encrypt`` output and is never returned by
+    the API. ``allowed_domains`` are lower-case email domains; an enabled
+    config claims its domains installation-wide (see ``pycaret_server.sso``).
+    """
+
+    __tablename__ = "workspace_sso_configs"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    issuer: Mapped[str] = mapped_column(String(512), nullable=False)
+    client_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    client_secret_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    allowed_domains: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    default_role: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="member", server_default="member"
+    )
+    enforce_sso: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 class SalesLead(UUIDMixin, TimestampMixin, Base):

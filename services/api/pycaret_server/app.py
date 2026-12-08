@@ -58,6 +58,7 @@ from pycaret_server.api import (
     governance,
     image_predict,
     image_sources,
+    sso as sso_api,
     decision,
     impact,
     whatif,
@@ -126,6 +127,7 @@ from pycaret_server.scheduler import (
     schedule_llm_maintenance,
     schedule_onvo_sync,
     schedule_record_retention,
+    schedule_audit_retention,
     schedule_share_purge,
     shutdown_scheduler,
 )
@@ -233,6 +235,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("prediction purge scheduling failed")
+    try:
+        schedule_audit_retention()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("audit retention scheduling failed")
     try:
         schedule_share_purge()
     except Exception:  # noqa: BLE001
@@ -407,7 +415,10 @@ def create_app() -> FastAPI:
         setup.router,
         auth.router,
         google_auth.router,
+        sso_api.public_router,
+        sso_api.admin_router,
         api_keys.router,
+        api_keys.workspace_router,
         describe.router,
         workspaces.router,
         members.router,

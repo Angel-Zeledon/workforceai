@@ -16,12 +16,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server import (
+    audit,
     demo,
     email_verification,
     google_auth,
     mailer,
     notifications,
     signup_policy,
+    sso,
 )
 from pycaret_server.api.schemas import (
     AuthConfigResponse,
@@ -67,6 +69,7 @@ from pycaret_server.db import (
     UserProjectState,
     Workspace,
     WorkspaceMember,
+    WorkspaceSsoConfig,
     get_db,
     get_session,
 )
@@ -90,7 +93,7 @@ _log = logging.getLogger(__name__)
 
 
 @router.get("/config", response_model=AuthConfigResponse)
-def auth_config() -> AuthConfigResponse:
+def auth_config(db: Annotated[Session, Depends(get_db)]) -> AuthConfigResponse:
     """Public: whether sign-up is open and which terms version applies."""
     settings = get_settings()
     return AuthConfigResponse(
@@ -100,6 +103,9 @@ def auth_config() -> AuthConfigResponse:
         email_verification_required=email_verification.verification_required(),
         demo_enabled=settings.demo_enabled,
         google_enabled=google_auth.is_enabled(),
+        sso_enabled=sso.available()
+        and db.scalar(select(WorkspaceSsoConfig.id).where(WorkspaceSsoConfig.enabled.is_(True)))
+        is not None,
         notebook_backend=settings.notebook_backend,
         notebook_origin=(settings.notebook_origin if settings.notebook_backend == "lite" else None),
         notebook_max_bytes=settings.notebook_max_bytes,
@@ -333,6 +339,12 @@ def login(
     def _fail() -> HTTPException:
         record_hit(request, "login:pair-failures", pair, max(pair_cap, 1), fail_window)
         record_hit(request, "login:email-failures", email, global_cap, fail_window)
+        audit.record_event_detached(
+            "auth.login.failure",
+            request=request,
+            status_code=401,
+            payload={"email": email[:256], "reason": "invalid_credentials"},
+        )
         return ApiError(status.HTTP_401_UNAUTHORIZED, "invalid_credentials", "invalid credentials")
 
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
@@ -345,6 +357,20 @@ def login(
         raise ApiError(status.HTTP_403_FORBIDDEN, "user_inactive", "user inactive")
     if demo.is_expired(user):
         raise demo.expired_error()
+    # Checked after the password, so it tells nothing to someone who does not know it.
+    if sso.password_login_blocked(db, user):
+        audit.record_event_detached(
+            "auth.login.failure",
+            request=request,
+            user_id=user.id,
+            status_code=403,
+            payload={"reason": "sso_required"},
+        )
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "sso_required",
+            "Your workspace requires single sign-on. Sign in with your organization account.",
+        )
 
     access_token = create_access_token(
         user_id=user.id,
@@ -359,6 +385,14 @@ def login(
             refresh_token_hash=refresh_hash,
             expires_at=expires_at,
         )
+    )
+    audit.record_event(
+        db,
+        "auth.login.success",
+        request=request,
+        user_id=user.id,
+        target_type="user",
+        target_id=user.id,
     )
     db.commit()
 

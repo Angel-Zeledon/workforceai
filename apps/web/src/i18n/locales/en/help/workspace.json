@@ -173,5 +173,48 @@
   "computeTime": {
     "title": "Compute time",
     "body": "The time the server spent training models for a project this month. Use it, with runs and predictions, to decide what to bill."
+  },
+  "ssoIssuer": {
+    "title": "Issuer URL",
+    "body": "The web address of your company's sign-in service (Microsoft Entra ID, Google Workspace, Okta, Keycloak). We read the rest of its settings from there.",
+    "example": "Example: https://login.microsoftonline.com/<tenant id>/v2.0"
+  },
+  "ssoClientId": {
+    "title": "Client ID",
+    "body": "The public name your sign-in service gave this app when you registered it there."
+  },
+  "ssoClientSecret": {
+    "title": "Client secret",
+    "body": "A private password the sign-in service gave this app. We store it encrypted and never show it again. Leave it empty when editing to keep the current one."
+  },
+  "ssoDomains": {
+    "title": "Allowed email domains",
+    "body": "Only people whose email ends in one of these domains can sign in this way, and the login page sends them to your sign-in service. A domain can belong to one workspace only.",
+    "example": "Example: acme.com, acme.es"
+  },
+  "ssoDefaultRole": {
+    "title": "Default role",
+    "body": "What a person can do the first time they sign in through single sign-on. They join this workspace only. You can change their role later in Members."
+  },
+  "ssoEnforce": {
+    "title": "Require single sign-on",
+    "body": "Members can no longer sign in with a password; they must use your sign-in service. Owners keep the password as an emergency way in. Existing sessions and API keys keep working until they end or you revoke them."
+  },
+  "breakGlass": {
+    "title": "Emergency account",
+    "body": "If your sign-in service is down or misconfigured, an owner can still sign in with email and password. Keep at least one owner and a password you can recover."
+  },
+  "auditExport": {
+    "title": "Audit export",
+    "body": "Downloads the workspace's activity record as a file: CSV opens in a spreadsheet, JSON lines suit log tools. Large exports stop at a fixed number of rows and say so."
+  },
+  "auditRetention": {
+    "title": "Retention",
+    "body": "How many days the activity record is kept. Older entries are deleted automatically every day. Empty means keep everything.",
+    "example": "Example: 365"
+  },
+  "workspaceKey": {
+    "title": "Workspace key",
+    "body": "An API key limited to this workspace: whoever holds it can act as its owner here and nowhere else. Admins can see and revoke all of them."
   }
 }

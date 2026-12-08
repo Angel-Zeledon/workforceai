@@ -138,6 +138,7 @@ _COMPUTE = "Notebook sessions are not available in the demo."
 _SHARE = "Demo accounts cannot create public links."
 _AGENT = "Demo accounts cannot connect their own compute."
 _CHALLENGER = "Challenger models are not available in the demo."
+_SSO = "Single sign-on and audit exports are not available in the demo."
 _FORM = "Demo accounts cannot create public forms."
 _AGENCY = "Agency mode is not available in the demo."
 _AUTOFE = "Automatic feature search is not available in the demo."
@@ -149,6 +150,12 @@ _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
     ("POST", "/projects/{project_id}/autofe-jobs"): _AUTOFE,
+    ("PUT", "/workspaces/{workspace_id}/sso"): _SSO,
+    ("DELETE", "/workspaces/{workspace_id}/sso"): _SSO,
+    ("POST", "/workspaces/{workspace_id}/sso/test"): _SSO,
+    ("PUT", "/workspaces/{workspace_id}/audit-retention"): _SSO,
+    ("GET", "/workspaces/{workspace_id}/audit-logs/export"): _SSO,
+    ("DELETE", "/workspaces/{workspace_id}/api-keys/{key_id}"): _KEYS,
     ("POST", "/runs/{run_id}/shares"): _SHARE,
     ("POST", "/deployments/{deployment_id}/form"): _FORM,
     ("PATCH", "/deployments/{deployment_id}/form"): _FORM,

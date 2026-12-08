@@ -426,3 +426,59 @@ class AuditLogMiddleware:
             except SQLAlchemyError as exc:
                 log.warning("audit: DB error persisting log row: %s", exc)
                 db.rollback()
+
+
+# --------------------------------------------------------------- security events
+
+
+def record_event(
+    db,
+    action: str,
+    *,
+    request: Request | None = None,
+    user_id: str | None = None,
+    workspace_id: str | None = None,
+    target_type: str | None = None,
+    target_id: str | None = None,
+    status_code: int | None = 200,
+    payload: dict | None = None,
+) -> None:
+    """Add a semantic security event row (``method="EVENT"``) to ``db``.
+
+    The middleware only sees HTTP calls (``auth.api-keys`` for both create and
+    revoke, ``login.create`` with no user). These rows carry the real action
+    name and subject. The caller commits with its own change, so an event and
+    the change it describes stand or fall together; payloads are scrubbed.
+    """
+    host = request.client.host if request is not None and request.client else None
+    agent = request.headers.get("user-agent") if request is not None else None
+    db.add(
+        AuditLog(
+            workspace_id=workspace_id,
+            user_id=user_id,
+            action=action[:64],
+            method="EVENT",
+            path=f"event/{action}"[:512],
+            target_type=target_type[:32] if target_type else None,
+            target_id=target_id[:36] if target_id else None,
+            status_code=status_code,
+            payload=_scrub(payload) if payload else None,
+            ip_address=host[:64] if host else None,
+            user_agent=agent[:256] if agent else None,
+            created_at=datetime.now(UTC),
+        )
+    )
+
+
+def record_event_detached(action: str, **kwargs: Any) -> None:
+    """:func:`record_event` in its own short session (failures never raise).
+
+    For events with no surrounding transaction, such as a refused login.
+    """
+    try:
+        factory = _session_mod.session_factory
+        with factory() as db:
+            record_event(db, action, **kwargs)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001 - best effort, like the middleware
+        log.warning("audit: failed to record event %s: %s", action, exc)

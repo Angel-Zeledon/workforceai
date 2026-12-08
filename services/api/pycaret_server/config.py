@@ -369,6 +369,11 @@ class Settings(BaseSettings):
     # Days a revoked or expired link row is kept before it is deleted.
     share_purge_after_days: int = Field(7, ge=0)
     share_purge_interval_minutes: int = Field(60, ge=1)
+    # Audit export (Team): most rows one export streams, and exports per user per hour.
+    audit_export_max_rows: int = Field(100_000, ge=1)
+    audit_export_per_hour: int = Field(10, ge=1)
+    # How often the per-workspace audit retention window is applied.
+    audit_retention_interval_hours: int = Field(24, ge=1)
     # Seconds a public page may be cached by browsers and shared caches (this
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)
@@ -991,6 +996,11 @@ class Settings(BaseSettings):
     # Off unless both are set (``MLFLOW_GOOGLE_CLIENT_ID`` /
     # ``MLFLOW_GOOGLE_CLIENT_SECRET``) and ``public_base_url`` is set: the
     # redirect URI is ``<public_base_url>/api/v1/auth/google/callback``.
+    # Email domains workspaces may claim for single sign-on (comma-separated,
+    # ``PYCARET_SSO_ALLOWED_DOMAINS``). A domain nobody proved ownership of
+    # would let any admin sign in as anyone at it, so none is usable until the
+    # operator lists it here. Empty (default) = SSO claims are refused.
+    sso_allowed_domains: str = ""
     google_client_id: str | None = None
     google_client_secret: str | None = None
     demo_ttl_hours: int = Field(24, ge=1, le=168)

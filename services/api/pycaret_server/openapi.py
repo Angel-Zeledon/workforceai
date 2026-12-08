@@ -108,6 +108,7 @@ return an object report the `total` next to `items`.
 
 TAGS: list[dict[str, str]] = [
     {"name": "auth", "description": "Sign-in, the current user and account settings."},
+    {"name": "sso", "description": "Single sign-on for a workspace through its own OpenID Connect identity provider (Team plan)."},
     {"name": "api-keys", "description": "Create, list and revoke personal API keys."},
     {"name": "compute-agents", "description": "Your own machines that train for a workspace: add, list, new token, remove."},
     {"name": "compute-agent", "description": "The protocol a compute agent speaks (agent token only): claim jobs, heartbeats, data, uploads, results."},

@@ -120,6 +120,7 @@
     "trackingCompare": "Compare",
     "compute": "Compute",
     "clients": "Clients",
-    "prepareData": "Prepare data"
+    "prepareData": "Prepare data",
+    "security": "Security"
   }
 }
