@@ -155,3 +155,11 @@ Empresas de prueba nuevas (`/auth/trial`).
 - Topes: modo por defecto «pedir aprobación»; el empleado recibe la vista vacía y sin permisos de edición. OK.
 - Uso por persona: apagado por defecto; activarlo sin base legal suficiente se rechaza. OK.
 - Entrada única: el empleado ve sus 3 agentes; «conciliar facturas de proveedores» va a Operaciones (`best_match`). OK.
+
+## 2026-12-08 — Lote 4: autoridad de aprobación, funciones de dirección, contrato, academia, evidencia (4011ba02)
+Empresa de prueba nueva (`/auth/trial`), dueño + líder + empleado.
+- Funciones: el dueño tiene las cuatro (negocio, plataforma, cumplimiento, finanzas); el empleado ninguna. OK.
+- Contrato: dueño 200 (sin contrato activo en la prueba), empleado 403. OK.
+- Acceso excepcional: lista de departamentos privados para el dueño 200, empleado 403. OK.
+- Academia: el empleado ve el módulo corto (versión 1, 20 minutos) sin examen; el CSV de formación lo bajan dueño y líder, el empleado no (403). OK.
+- Confianza por evidencia: mínimos 20 casos y 10 tareas de sombra; bajar el mínimo a 3 se rechaza. OK.
