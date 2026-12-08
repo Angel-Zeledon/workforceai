@@ -16,7 +16,7 @@ const MOVED: Record<string, { href: string; testid?: string }> = {
   "templates-open": { href: "/projects?view=library" },              // Proyectos → Biblioteca de plantillas (/settings?s=templates redirects)
   "hire-open": { href: "/settings?s=hire" },                         // Agentes y oficinas → Contratar agente
   "office-settings": { href: "/settings", testid: "settings-office" }, // Ajustes → Apariencia e idioma
-  "org-config-open": { href: "/settings", testid: "settings-onboarding" }, // Ajustes → Tu negocio
+  "org-config-open": { href: "/settings", testid: "settings-onboarding" }, // Ajustes → Tu empresa
   "members-open": { href: "/settings", testid: "settings-members" },   // Ajustes → Miembros
 };
 

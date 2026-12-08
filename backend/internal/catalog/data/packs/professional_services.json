@@ -24,9 +24,9 @@
   "briefing": { "hour": 8, "minute": 0 },
   "i18n": {
     "es": {
-      "pack.name": "Despacho o consultoría",
+      "pack.name": "Firma o consultoría",
       "pack.description": "Servicios profesionales con clientes recurrentes: propuestas, contratos y facturación por proyecto u honorarios.",
-      "mem.business_type": "Negocio de servicios profesionales (despacho o consultoría) con clientes recurrentes.",
+      "mem.business_type": "Empresa de servicios profesionales (firma o consultoría) con varios departamentos y clientes recurrentes.",
       "mem.sales_style": "Las propuestas se hacen por alcance y fases; el cliente decide con base en confianza y referencias.",
       "mem.billing_model": "Facturación por honorarios o por hitos del proyecto; seguimiento mensual de cuentas por cobrar.",
       "mem.contract_policy": "Todo contrato nuevo se revisa antes de enviarse; los montos altos requieren aprobación del dueño."
@@ -34,7 +34,7 @@
     "en": {
       "pack.name": "Professional services firm",
       "pack.description": "Professional services with recurring clients: proposals, contracts and billing by project or fees.",
-      "mem.business_type": "Professional services business (firm or consultancy) with recurring clients.",
+      "mem.business_type": "Professional services company (firm or consultancy) with several departments and recurring clients.",
       "mem.sales_style": "Proposals are scoped and phased; clients decide based on trust and references.",
       "mem.billing_model": "Billing by fees or project milestones; monthly follow-up of receivables.",
       "mem.contract_policy": "Every new contract is reviewed before sending; high amounts require owner approval."

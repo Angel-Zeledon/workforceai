@@ -40,7 +40,7 @@ var professions = []Profession{
 	{Key: "support", Roles: []string{"support"}, teams: map[string]string{"es": "Atención al cliente", "en": "Customer support", "pt": "Atendimento ao cliente"}},
 	{Key: "hr", Roles: []string{"hr"}, teams: map[string]string{"es": "Recursos Humanos", "en": "People", "pt": "Recursos Humanos"}},
 	{Key: "direction", Roles: []string{"analyst", "project_manager"}, teams: map[string]string{"es": "Dirección", "en": "Management", "pt": "Direção"}},
-	{Key: "education", Roles: nil, teams: map[string]string{"es": "Educación", "en": "Education", "pt": "Educação"}},
+	{Key: "education", Roles: nil, teams: map[string]string{"es": "Capacitación", "en": "Training", "pt": "Treinamento"}},
 	{Key: ProfessionOther, Roles: nil, teams: map[string]string{"es": "General", "en": "General", "pt": "Geral"}},
 }
 
@@ -111,9 +111,9 @@ var officeFolders = map[string]map[string][]string{
 		"pt": {"Casos", "Base de conhecimento", "Modelos de resposta", "Escalonamentos", "Políticas"},
 	},
 	"education": {
-		"es": {"Cursos", "Exámenes", "Rúbricas", "Calificaciones"},
-		"en": {"Courses", "Exams", "Rubrics", "Grades"},
-		"pt": {"Cursos", "Provas", "Rubricas", "Notas"},
+		"es": {"Programas de capacitación", "Evaluaciones", "Rúbricas", "Resultados"},
+		"en": {"Training programs", "Assessments", "Rubrics", "Results"},
+		"pt": {"Programas de treinamento", "Avaliações", "Rubricas", "Resultados"},
 	},
 }
 
