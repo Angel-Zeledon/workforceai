@@ -83,6 +83,8 @@ class UseCaseTemplateResponse(BaseModel):
     sample_dataset: str
     target: str | None
     algorithms: list[str]
+    #: Default control group (percent) for this case's lists; retention cases: 10.
+    control_pct: int = 0
     preprocessing: list[dict[str, Any]]
     icon: str
     minutes: int
@@ -119,6 +121,7 @@ def _serialize(t: UseCaseTemplate, lang: str = "en") -> UseCaseTemplateResponse:
         sample_dataset=t.sample_dataset,
         target=t.target,
         algorithms=list(t.algorithms),
+        control_pct=t.control_pct,
         preprocessing=t.steps_list(),
         icon=t.icon,
         minutes=t.minutes,

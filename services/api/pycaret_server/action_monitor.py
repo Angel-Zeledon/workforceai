@@ -131,6 +131,37 @@ def control_mask(
     return (chosen & eligible).astype(bool)
 
 
+def default_control_pct(db: Session, d: Deployment) -> int:
+    """The control group suggested for the lists of ``d`` (percent; the user may set 0).
+
+    Retention cases (the churn use-case template, found through the run's
+    dataset sample) start at 10 % so the effect of acting can be measured;
+    everything else starts at 0. Never raises.
+    """
+    from pycaret_server.db import DataSource, Dataset, Pipeline, PipelineSpec
+    from pycaret_server.use_case_templates import control_pct_for_sample
+
+    try:
+        run = db.get(Run, d.run_id) if d.run_id else None
+        if run is None and d.pipeline_id:
+            pipe = db.get(Pipeline, d.pipeline_id)
+            if pipe is not None and pipe.origin_run_id:
+                run = db.get(Run, pipe.origin_run_id)
+        if run is None:
+            return 0
+        ds = None
+        spec = db.get(PipelineSpec, run.pipeline_spec_id) if run.pipeline_spec_id else None
+        dataset = db.get(Dataset, spec.dataset_id) if spec is not None and spec.dataset_id else None
+        if dataset is not None and dataset.data_source_id:
+            ds = db.get(DataSource, dataset.data_source_id)
+        if ds is None and (run.snapshot or {}).get("data_source_id"):
+            ds = db.get(DataSource, run.snapshot["data_source_id"])
+        return control_pct_for_sample((ds.config or {}).get("sample_name")) if ds is not None else 0
+    except Exception:  # noqa: BLE001
+        _log.debug("default control group of deployment %s", d.id, exc_info=True)
+        return 0
+
+
 def clean_control_pct(value: Any) -> int:
     """A whole percent between 0 and :data:`CONTROL_PCT_MAX`; raises ``ValueError``."""
     if value in (None, ""):

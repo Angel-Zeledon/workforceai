@@ -195,9 +195,14 @@ def put_decision(
     row.values = raw_values
     row.summary = summary
     row.updated_by = getattr(user, "id", None)
-    # Deployments that opted in follow the model's threshold.
+    # Deployments that opted in follow the model's threshold. A rule held for
+    # review after a model change is confirmed by saving a decision for the
+    # model the deployment serves now.
     for d in db.scalars(select(Deployment).where(Deployment.decision_rule.is_not(None))):
-        if (d.decision_rule or {}).get("trial_id") == trial_id:
+        rule = d.decision_rule or {}
+        if rule.get("trial_id") == trial_id or (
+            rule.get("needs_review") and d.trial_id == trial_id
+        ):
             d.decision_rule = _rule(trial_id, h["positive"], threshold, mode_of(row))
     db.commit()
     db.refresh(row)
@@ -603,6 +608,10 @@ def _announce(d: Deployment, rule: dict[str, Any]) -> None:
             {
                 "workspace_id": d.workspace_id,
                 "deployment_id": d.id,
+                # ``recalculated`` / ``saved``, or ``needs_review``: the rule is off
+                # until someone confirms it (``needs_review_code`` says why).
+                "status": "needs_review" if rule.get("needs_review") else rule.get("status"),
+                "needs_review_code": rule.get("needs_review"),
                 "decision_rule": {k: v for k, v in rule.items()},
                 "summary": describe_change(rule),
             },

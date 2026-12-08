@@ -211,3 +211,65 @@ def test_describe_change_sentences() -> None:
     assert "0.4000 -> 0.5000" in describe_change({**base, "status": "recalculated"})
     assert "saved for this model" in describe_change({**base, "status": "saved"})
     assert "could not be recalculated" in describe_change({**base, "needs_review": "x"})
+
+
+def test_needs_review_is_announced_shown_and_cleared_by_confirming(world: World, monkeypatch) -> None:  # noqa: F811
+    from pycaret_server import notifications
+
+    w = world
+    fired: list[tuple[str, dict]] = []
+    monkeypatch.setattr(notifications, "_fire_webhook", lambda e, p: fired.append((e, p)) or "ok")
+    _put(w)
+    dep = _opted_in(w, "confirm-dep")
+    new_trial = _second_trial(w)
+    _switch(dep, new_trial, review="decision_model_unknown")
+    ((event, payload),) = fired
+    assert event == "deployment.decision_rule_recalibrated"
+    assert payload["status"] == "needs_review" and payload["needs_review_code"] == "decision_model_unknown"
+    # Shown on the deployment until confirmed.
+    got = w.client.get(f"/api/v1/deployments/{dep}", headers=w.h("editor")).json()
+    assert got["decision_rule"]["needs_review"] == "decision_model_unknown"
+    # Saving a decision for the model it serves now confirms the rule.
+    r = w.client.put(
+        f"/api/v1/runs/{w.run}/trials/{new_trial}/decision",
+        json={"currency": "EUR", "values": {"cases": 1000, "value": 100, "act_cost": 5, "miss_cost": 10, "tn_value": 0, "success_pct": 100, "capacity": None}},
+        headers=w.h("editor"),
+    )
+    assert r.status_code == 200, r.text
+    rule = w.client.get(f"/api/v1/deployments/{dep}", headers=w.h("editor")).json()["decision_rule"]
+    assert rule["trial_id"] == new_trial and "needs_review" not in rule
+
+
+def test_retention_cases_start_with_a_control_group(world: World) -> None:  # noqa: F811
+    from pycaret_server.action_monitor import default_control_pct
+    from pycaret_server.db import DataSource, Deployment, Run
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.use_case_templates import control_pct_for_sample, get_template
+
+    churn = get_template("churn-prediction")
+    assert churn.control_pct == 10
+    assert control_pct_for_sample(churn.sample_dataset) == 10
+    assert control_pct_for_sample(get_template("sales-forecast").sample_dataset) == 0
+    assert control_pct_for_sample(None) == 0
+
+    w = world
+    dep = _deployment(w, "churn-dep", "workspace")
+    with sess_mod.session_factory() as db:
+        d = db.get(Deployment, dep)
+        assert default_control_pct(db, d) == 0  # no run behind it
+        ds = DataSource(
+            workspace_id=w.ws,
+            name="churn sample",
+            kind="csv_upload",
+            config={"sample_name": churn.sample_dataset},
+            created_by=w.ids["admin"],
+        )
+        db.add(ds)
+        db.flush()
+        db.get(Run, w.run).snapshot = {"data_source_id": ds.id}
+        d.run_id = w.run
+        db.commit()
+    got = w.client.get(f"/api/v1/deployments/{dep}", headers=w.h("editor")).json()
+    assert got["default_control_pct"] == 10
+    listed = w.client.get("/api/v1/use-case-templates", headers=w.h("viewer")).json()
+    assert {t["id"]: t["control_pct"] for t in listed}["churn-prediction"] == 10

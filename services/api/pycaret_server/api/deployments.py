@@ -292,7 +292,17 @@ def _serialise_deployment(
         "created_at": d.created_at,
         "created_by": d.created_by,
         "decision_rule": d.decision_rule,
+        # Control group the batch panel and schedule wizard start with (retention cases: 10).
+        "default_control_pct": _default_control_pct(db, d),
     }
+
+
+def _default_control_pct(db: Session | None, d: Deployment) -> int:
+    if db is None:
+        return 0
+    from pycaret_server.action_monitor import default_control_pct
+
+    return default_control_pct(db, d)
 
 
 # ----------------------------------------------------- promote Run -> Pipeline
