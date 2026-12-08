@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 
@@ -49,14 +50,91 @@ def parse_dates(s: pd.Series) -> pd.Series:
     return d
 
 
+#: Order states that are not a sale (Shopify financial status, WooCommerce status, Spanish).
+EXCLUDED_STATUS = frozenset(
+    {
+        "cancelled", "canceled", "cancelado", "cancelada", "anulado", "anulada", "void", "voided",
+        "anulada", "failed", "fallido", "fallida", "pending", "pendiente", "refunded",
+        "reembolsado", "reembolsada", "devuelto", "devuelta", "test", "prueba", "draft",
+        "borrador", "checkout_draft", "trash", "papelera", "expired", "caducado",
+    }
+)
+#: Customer ids that mean "no account" (WooCommerce sends 0 for every guest checkout).
+GUEST_IDS = frozenset(
+    {"", "0", "0.0", "-", "guest", "invitado", "invitada", "none", "null", "nan", "n/a", "na",
+     "anonymous", "anonimo", "anónimo", "sin cliente"}
+)
+_TRUE = frozenset({"true", "1", "yes", "y", "t", "si", "sí", "x"})
+
+
+def _text(s: pd.Series) -> pd.Series:
+    return s.astype("string").str.strip()
+
+
+def normalise_email(s: pd.Series) -> pd.Series:
+    """Lower-case, trimmed e-mails; anything without an ``@`` is not an e-mail."""
+    t = _text(s).str.lower()
+    return t.where(t.str.contains("@", regex=False, na=False))
+
+
+def identity(customer: pd.Series, email: pd.Series | None) -> pd.Series:
+    """Who placed each row: the customer id, else the normalised e-mail, else ``<NA>`` (unidentified).
+
+    Ids that mean "guest" (``0``, empty, ``guest`` ...) are not an identity: all WooCommerce
+    guests share id 0 and must not become one customer with hundreds of orders. An id that is
+    an e-mail is normalised the same way, so ``Ana@x.com `` and ``ana@x.com`` are one person.
+    """
+    cid = _text(customer)
+    guest = cid.isna() | cid.str.lower().isin(GUEST_IDS)
+    is_mail = cid.str.contains("@", regex=False, na=False)
+    cid = cid.where(~is_mail, cid.str.lower())
+    out = cid.where(~guest)
+    if email is not None:
+        out = out.fillna(normalise_email(email))
+    return out
+
+
+def excluded_by_status(status: pd.Series, column: str) -> pd.Series:
+    """True for rows whose status says the order is not a sale.
+
+    A "cancelled at" style column (a date when the order was cancelled) excludes any row
+    with a value; a status column excludes the states in :data:`EXCLUDED_STATUS`.
+    """
+    t = _text(status)
+    name = column.lower()
+    if name.strip().replace(" ", "_") in ("counts_as_sale", "is_sale"):
+        # A yes/no "is this a sale" flag (the store connectors' ``counts_as_sale``).
+        return t.str.lower().isin({"false", "0", "no", "f", "n"}).fillna(False).astype(bool)
+    if "cancel" in name or "anulad" in name:
+        return t.notna() & (t != "") & ~t.str.lower().isin({"false", "0", "no"})
+    norm = t.str.lower().str.replace(r"[\s\-]+", "_", regex=True)
+    return norm.isin(EXCLUDED_STATUS).fillna(False).astype(bool)
+
+
 def clean_orders(
     df: pd.DataFrame,
     mapping: dict[str, str | None],
     *,
     max_rows: int,
     max_customers: int,
-) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Return ``(orders, stats)``; one row per order (line items are merged when an order id is mapped)."""
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Return ``(orders, stats)``: one row per **sale**, amounts net, customers identified.
+
+    - Cancelled, voided, failed, pending, refunded-in-full and test orders are left out
+      (``status`` / ``test`` columns).
+    - With an order number, every line of an order becomes one row: order-level columns
+      left blank on the extra lines (Shopify's CSV) are taken from the order's first line,
+      and negative lines (returns) are **subtracted from their order**. An order whose net
+      amount ends at zero or below is a full refund and is left out.
+    - A ``refund`` column is subtracted; a gross total (tax and shipping included) has the
+      ``tax`` and ``shipping`` columns subtracted when they are mapped.
+    - Guest checkouts are not merged into one customer: a guest id falls back to the
+      normalised e-mail; with neither, the order is counted (``guest_orders``) and left out
+      of per-customer numbers.
+    - A ``cost`` column gives ``margin`` per order; mixed currencies are refused.
+    """
+    from pycaret_server.customers.mapping import amount_basis
+
     if len(df) > max_rows:
         raise OrdersError(
             "customers_too_many_rows",
@@ -65,53 +143,124 @@ def clean_orders(
             limit=max_rows,
         )
     raw = len(df)
+    col = {role: (mapping.get(role) or None) for role in mapping}
     frame = pd.DataFrame(
         {
-            "customer": df[mapping["customer"]].astype("string").str.strip(),
-            "date": parse_dates(df[mapping["date"]]),
-            "amount": parse_amounts(df[mapping["amount"]]),
+            "customer": identity(df[col["customer"]], df[col["email"]] if col.get("email") else None),
+            "date": parse_dates(df[col["date"]]),
+            "amount": parse_amounts(df[col["amount"]]),
         }
     )
-    for role in ("order_id", "product", "channel"):
-        col = mapping.get(role)
-        frame[role] = df[col].astype("string").str.strip() if col else pd.NA
-    bad_customer = frame["customer"].isna() | (frame["customer"] == "")
+    for role in ("order_id", "product", "channel", "currency"):
+        frame[role] = _text(df[col[role]]) if col.get(role) else pd.NA
+    for role in ("refund", "tax", "shipping", "cost"):
+        frame[role] = parse_amounts(df[col[role]]) if col.get(role) else np.nan
+    excluded = pd.Series(False, index=df.index)
+    if col.get("status"):
+        excluded = excluded | excluded_by_status(df[col["status"]], col["status"])
+    test = pd.Series(False, index=df.index)
+    if col.get("test"):
+        test = _text(df[col["test"]]).str.lower().isin(_TRUE).fillna(False).astype(bool)
+    frame["excluded"] = excluded.to_numpy()
+    frame["test"] = test.to_numpy()
+
+    keyed = bool(col.get("order_id"))
+    if keyed:
+        has_id = frame["order_id"].notna() & (frame["order_id"] != "")
+        oid = frame["order_id"].where(has_id)
+        # Order-level values blank on extra lines come from the order's other lines.
+        for c in ("customer", "date", "currency"):
+            frame[c] = frame[c].fillna(frame.groupby(oid)[c].transform("first"))
+        for c in ("excluded", "test"):
+            frame[c] = frame[c] | frame.groupby(oid)[c].transform("max").fillna(False).astype(bool)
+        # An extra line without an amount is part of an order that has one (keep its product).
+        order_has_amount = frame["amount"].notna().groupby(oid).transform("max").fillna(False)
+        frame.loc[frame["amount"].isna() & has_id & order_has_amount.astype(bool), "amount"] = 0.0
+    else:
+        has_id = pd.Series(False, index=frame.index)
+
     bad_date = frame["date"].isna()
-    bad_amount = frame["amount"].isna()
-    keep = ~(bad_customer | bad_date | bad_amount)
-    stats = {
+    bad_amount = frame["amount"].isna() & ~bad_date
+    stats: dict[str, Any] = {
         "rows": raw,
-        "dropped_customer": int(bad_customer.sum()),
-        "dropped_date": int((bad_date & ~bad_customer).sum()),
-        "dropped_amount": int((bad_amount & ~bad_customer & ~bad_date).sum()),
+        "dropped_customer": 0,
+        "dropped_date": int(bad_date.sum()),
+        "dropped_amount": int(bad_amount.sum()),
     }
-    frame = frame[keep]
-    refunds = frame["amount"] <= 0
-    stats["refunds"] = int(refunds.sum())
-    frame = frame[~refunds]
+    frame = frame[~(bad_date | bad_amount)]
+    has_id = has_id.loc[frame.index]
+
+    basis = amount_basis(col["amount"])
+    stats["amount_basis"] = basis
+    parts = frame[["tax", "shipping"]].fillna(0.0).sum(axis=1)
+    if basis == "gross" and (col.get("tax") or col.get("shipping")):
+        frame["amount"] = frame["amount"] - parts
+        stats["amount_basis"] = "net_computed"
+    frame["amount"] = frame["amount"] - frame["refund"].fillna(0.0)
+
+    # Not a sale: cancelled / voided / pending / test orders (counted once per order).
+    out_mask = frame["excluded"] | frame["test"]
+    unit = frame["order_id"].where(has_id, other=pd.Series(frame.index.astype(str), index=frame.index))
+    stats["excluded_orders"] = int(unit[frame["excluded"] & ~frame["test"]].nunique())
+    stats["test_orders"] = int(unit[frame["test"]].nunique())
+    frame = frame[~out_mask]
+    has_id = has_id.loc[frame.index]
+
+    frame["sale"] = frame["amount"] > 0
+    if keyed:
+        keyed_rows = frame[has_id]
+        order_sale = keyed_rows["sale"].groupby(keyed_rows["order_id"]).transform("max").astype(bool)
+        # Negative lines (returns) of an order with a sale are netted against that order.
+        netted = int(((keyed_rows["amount"] < 0) & order_sale).sum())
+        agg = (
+            keyed_rows.groupby(["order_id", "customer"], sort=False, dropna=False)
+            .agg(
+                date=("date", "min"),
+                amount=("amount", "sum"),
+                cost=("cost", "sum"),
+                product=("product", "first"),
+                channel=("channel", "first"),
+                currency=("currency", "first"),
+                sale=("sale", "max"),
+            )
+            .reset_index()
+        )
+        stats["merged_lines"] = int(len(keyed_rows) - len(agg))
+        stats["refunds_netted"] = netted
+        frame = pd.concat([agg, frame[~has_id]], ignore_index=True)
+    else:
+        stats["merged_lines"] = 0
+        stats["refunds_netted"] = 0
+    # What is left at zero or below is a full refund (with an order number) or a return /
+    # gift row that cannot be matched to its order (without one): not a sale either way.
+    nonpositive = frame["amount"] <= 0
+    sale = frame["sale"].astype(bool)
+    stats["refunded_orders"] = int((nonpositive & sale).sum())
+    stats["refunds"] = int((nonpositive & ~sale).sum())
+    frame = frame[~nonpositive]
+
+    currencies = sorted({str(c) for c in frame["currency"].dropna().unique() if str(c).strip()})
+    if len(currencies) > 1:
+        raise OrdersError(
+            "customers_mixed_currencies",
+            f"the orders are in several currencies ({', '.join(currencies[:5])}); analyse one currency at a time",
+            currencies=", ".join(currencies[:5]),
+        )
+    stats["currency"] = currencies[0] if currencies else None
+
+    guests = frame["customer"].isna()
+    stats["guest_orders"] = int(guests.sum())
+    stats["guest_revenue"] = round(float(frame.loc[guests, "amount"].sum()), 2)
+    frame = frame[~guests]
     if frame.empty:
         raise OrdersError(
             "customers_no_valid_orders",
             "no order has a customer, a valid date and a positive amount",
         )
-    if mapping.get("order_id"):
-        has_id = frame["order_id"].notna() & (frame["order_id"] != "")
-        keyed = frame[has_id]
-        lines = len(keyed)
-        agg = (
-            keyed.groupby(["customer", "order_id"], sort=False)
-            .agg(
-                date=("date", "min"),
-                amount=("amount", "sum"),
-                product=("product", "first"),
-                channel=("channel", "first"),
-            )
-            .reset_index()
-        )
-        stats["merged_lines"] = lines - len(agg)
-        frame = pd.concat([agg, frame[~has_id]], ignore_index=True)
-    else:
-        stats["merged_lines"] = 0
+    frame["margin"] = (frame["amount"] - frame["cost"]) if col.get("cost") else np.nan
+    stats["has_cost"] = bool(col.get("cost"))
+    frame = frame[["customer", "date", "amount", "margin", "order_id", "product", "channel"]].copy()
+    frame["customer"] = frame["customer"].astype("string")
     frame["date"] = frame["date"].dt.normalize()
     frame = frame.sort_values(["customer", "date"], kind="stable").reset_index(drop=True)
     n_customers = int(frame["customer"].nunique())
