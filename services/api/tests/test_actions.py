@@ -693,7 +693,7 @@ def test_migration_is_reversible_and_the_single_head(tmp_path, monkeypatch):
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(pycaret_server.__file__).parent / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["e4b8d2f6a1c7"]
+    assert len(script.get_heads()) == 1  # single head; re-chained on integration (INT20)
     parent = script.get_revision("e4b8d2f6a1c7").down_revision
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"

@@ -233,7 +233,8 @@ def test_legacy_stored_empty_scopes_are_read_only() -> None:
     assert granted_scopes(None) == frozenset({"read"})
     assert granted_scopes([]) == frozenset({"read"})
     assert granted_scopes(["runs:read"]) == frozenset({"read"})
-    assert granted_scopes(["write"]) == frozenset({"read", "write", "predict"})
+    # ``write`` also implies ``track`` (logging runs from code, see auth/scopes.py _EXPANDS).
+    assert granted_scopes(["write"]) == frozenset({"read", "write", "predict", "track"})
     assert granted_scopes(["predict"]) == frozenset({"predict"})
     assert granted_scopes(["admin"]) == frozenset({"admin"})
 

@@ -64,7 +64,7 @@ Batch predictions, scheduled predictions and ONNX export are not available for t
 ## Call the endpoint
 
 ```bash
-curl -s https://app.mlflow.es/api/v1/deployments/tickets/predict \
+curl -s https://app.mymlflow.com/api/v1/deployments/tickets/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"ticket": "Mi paquete no ha llegado"}]}'
 ```

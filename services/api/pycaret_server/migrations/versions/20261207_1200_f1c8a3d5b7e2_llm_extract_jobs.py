@@ -1,7 +1,7 @@
 """Zero-shot labeling / extraction jobs.
 
 Revision ID: f1c8a3d5b7e2
-Revises: e4b7a2c9d1f6
+Revises: e8b2c4d6f1a3
 Create Date: 2026-12-07 12:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "f1c8a3d5b7e2"
-down_revision = "e4b7a2c9d1f6"
+down_revision = "e8b2c4d6f1a3"
 branch_labels = None
 depends_on = None
 

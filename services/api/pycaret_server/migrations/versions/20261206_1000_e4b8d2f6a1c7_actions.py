@@ -1,7 +1,7 @@
 """Actions after prediction: destinations, rules and the delivery log.
 
 Revision ID: e4b8d2f6a1c7
-Revises: c5a9e2d7b1f3
+Revises: d9a3c5e7b1f4
 Create Date: 2026-12-06 10:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "e4b8d2f6a1c7"
-down_revision = "c5a9e2d7b1f3"
+down_revision = "d9a3c5e7b1f4"
 branch_labels = None
 depends_on = None
 

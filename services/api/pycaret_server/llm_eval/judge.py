@@ -28,7 +28,7 @@ MAX_JUDGE_TOKENS = 200
 
 
 def _clip(text: str | None) -> str:
-    return redact_text((text or "")[:MAX_FIELD]).replace("</", "<\/")
+    return redact_text((text or "")[:MAX_FIELD]).replace("</", "<\\/")
 
 
 def build_messages(

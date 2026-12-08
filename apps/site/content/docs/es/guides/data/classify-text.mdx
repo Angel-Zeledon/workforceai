@@ -1,5 +1,5 @@
 ---
-sourceHash: "0f9d0243ab94"
+sourceHash: "cc449363a9ba"
 title: "Clasificar texto"
 description: "Convierte una columna de tickets de soporte, reseñas o correos en un clasificador, en español o inglés, y llámalo por HTTP."
 status: complete
@@ -65,7 +65,7 @@ Las predicciones por lotes, las predicciones programadas y la exportación a ONN
 ## Llama al endpoint
 
 ```bash
-curl -s https://app.mlflow.es/api/v1/deployments/tickets/predict \
+curl -s https://app.mymlflow.com/api/v1/deployments/tickets/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"ticket": "Mi paquete no ha llegado"}]}'
 ```

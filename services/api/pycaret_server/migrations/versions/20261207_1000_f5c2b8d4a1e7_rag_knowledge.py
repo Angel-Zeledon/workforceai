@@ -1,7 +1,7 @@
 """Ask your documents: rag_documents and rag_chunks.
 
 Revision ID: f5c2b8d4a1e7
-Revises: e4b7a2c9d1f6
+Revises: f1c8a3d5b7e2
 Create Date: 2026-12-07 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "f5c2b8d4a1e7"
-down_revision = "e4b7a2c9d1f6"
+down_revision = "f1c8a3d5b7e2"
 branch_labels = None
 depends_on = None
 

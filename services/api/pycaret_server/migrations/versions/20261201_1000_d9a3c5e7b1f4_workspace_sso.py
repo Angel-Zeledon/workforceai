@@ -1,7 +1,7 @@
 """Workspace SSO (OIDC) configs; user_identities.provider widened.
 
 Revision ID: d9a3c5e7b1f4
-Revises: c5f1a8d3e7b9
+Revises: e8b2d4f6a1c3
 Create Date: 2026-12-01 10:00:00.000000+00:00
 
 Downgrade drops the table and narrows the column back (identities with a
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 
 
 revision = "d9a3c5e7b1f4"
-down_revision = "c5f1a8d3e7b9"
+down_revision = "e8b2d4f6a1c3"
 branch_labels = None
 depends_on = None
 

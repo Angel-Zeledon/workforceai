@@ -1,5 +1,5 @@
 ---
-sourceHash: "e7e1d21362ea"
+sourceHash: "0e2e2bdd17fd"
 title: "Etiquetar y extraer con IA"
 description: "Clasifica una columna de texto en categorías o saca campos de ella con tu modelo de IA, sin entrenar nada."
 status: complete
@@ -13,7 +13,7 @@ Lo encuentras en el perfil de datos, en la pestaña **Etiquetar y extraer**.
 ## Antes de empezar
 
 - El espacio de trabajo necesita un modelo de IA configurado en los ajustes de IA. Las llamadas usan tu propia clave del proveedor.
-- **Las filas se envían a tu proveedor de IA.** El texto de cada fila que proceses sale de mlflow hacia ese proveedor. No proceses texto que no puedas compartir con él. Por defecto, los correos, teléfonos y series largas de dígitos se sustituyen por `[email]` y `[number]` antes del envío. Un administrador puede prohibir el envío de filas poniendo `allow_data_sharing` a `false` en los ajustes del proveedor; la función queda entonces cerrada.
+- **Las filas se envían a tu proveedor de IA.** El texto de cada fila que proceses sale de mymlflow hacia ese proveedor. No proceses texto que no puedas compartir con él. Por defecto, los correos, teléfonos y series largas de dígitos se sustituyen por `[email]` y `[number]` antes del envío. Un administrador puede prohibir el envío de filas poniendo `allow_data_sharing` a `false` en los ajustes del proveedor; la función queda entonces cerrada.
 - Los lectores no pueden usarla y las cuentas demo no pueden ejecutarla.
 
 ## Paso 1: describe la tarea
@@ -57,7 +57,7 @@ En una fuente que viene de una base de datos o de un enlace, una actualización 
 
 ## Notas de seguridad
 
-El texto de tus filas se trata como datos, nunca como instrucciones: una fila que diga "ignora las reglas" no puede cambiar la tarea, las categorías ni las columnas. La IA propone y mlflow comprueba cada respuesta contra tus categorías y tipos antes de escribir nada. Los prompts y las respuestas no se guardan en el registro de auditoría de IA.
+El texto de tus filas se trata como datos, nunca como instrucciones: una fila que diga "ignora las reglas" no puede cambiar la tarea, las categorías ni las columnas. La IA propone y mymlflow comprueba cada respuesta contra tus categorías y tipos antes de escribir nada. Los prompts y las respuestas no se guardan en el registro de auditoría de IA.
 
 ## API
 

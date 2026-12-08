@@ -1,7 +1,7 @@
 """Saved key-driver summaries that refresh on a timetable.
 
 Revision ID: d6a4c8e1f3b5
-Revises: c5f1a8d3e7b9
+Revises: f6c2a9d4e8b1
 Create Date: 2026-12-07 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "d6a4c8e1f3b5"
-down_revision = "c5f1a8d3e7b9"
+down_revision = "f6c2a9d4e8b1"
 branch_labels = None
 depends_on = None
 

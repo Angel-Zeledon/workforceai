@@ -12,7 +12,7 @@ You find it in the data profile, on the **Label & extract** tab.
 ## Before you start
 
 - The workspace needs an AI model set up in the workspace AI settings. The calls use your own provider key.
-- **Rows are sent to your AI provider.** The text of every row you process leaves mlflow for that provider. Do not process text you are not allowed to share with it. By default emails, phone numbers and long digit runs are replaced by `[email]` and `[number]` before sending. A workspace admin can forbid sending rows altogether by setting `allow_data_sharing` to `false` in the provider settings; the feature is then closed.
+- **Rows are sent to your AI provider.** The text of every row you process leaves mymlflow for that provider. Do not process text you are not allowed to share with it. By default emails, phone numbers and long digit runs are replaced by `[email]` and `[number]` before sending. A workspace admin can forbid sending rows altogether by setting `allow_data_sharing` to `false` in the provider settings; the feature is then closed.
 - Viewers cannot use it, and demo accounts cannot run it.
 
 ## Step 1: describe the task
@@ -56,7 +56,7 @@ For a data source that comes from a database or a link, a later refresh reads th
 
 ## Safety notes
 
-The text in your rows is treated as data, never as instructions: a row that says "ignore the rules" cannot change the task, the categories or the columns. The AI proposes, and mlflow checks every answer against your categories and types before writing anything. Prompts and answers are not stored in the AI audit log.
+The text in your rows is treated as data, never as instructions: a row that says "ignore the rules" cannot change the task, the categories or the columns. The AI proposes, and mymlflow checks every answer against your categories and types before writing anything. Prompts and answers are not stored in the AI audit log.
 
 ## API
 

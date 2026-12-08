@@ -1,7 +1,7 @@
 """Model approvals, saved batch jobs, holdout evaluations, status samples.
 
 Revision ID: a5e1c7d3b9f2
-Revises: c5f1a8d3e7b9
+Revises: e4b8d2f6a1c7
 Create Date: 2026-12-07 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "a5e1c7d3b9f2"
-down_revision = "c5f1a8d3e7b9"
+down_revision = "e4b8d2f6a1c7"
 branch_labels = None
 depends_on = None
 

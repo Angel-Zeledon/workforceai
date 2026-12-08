@@ -1,7 +1,7 @@
 """LLM evaluation (test sets, runs, results) and monitoring (settings, samples, alerts).
 
 Revision ID: f6c2a9d4e8b1
-Revises: e4b7a2c9d1f6
+Revises: f5c2b8d4a1e7
 Create Date: 2026-12-07 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "f6c2a9d4e8b1"
-down_revision = "e4b7a2c9d1f6"
+down_revision = "f5c2b8d4a1e7"
 branch_labels = None
 depends_on = None
 

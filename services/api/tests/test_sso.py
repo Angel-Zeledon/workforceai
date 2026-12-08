@@ -577,19 +577,21 @@ def test_migration_is_reversible_with_a_single_head(tmp_path, monkeypatch):
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(pycaret_server.__file__).parent / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["d9a3c5e7b1f4"] or len(script.get_heads()) == 1
-    assert script.get_revision("d9a3c5e7b1f4").down_revision == "c5f1a8d3e7b9"
+    assert len(script.get_heads()) == 1
+    # Re-chained on integration (INT20) after the then-single head (eupack).
+    parent = script.get_revision("d9a3c5e7b1f4").down_revision
+    assert parent == "e8b2d4f6a1c3"
     url = f"sqlite:///{tmp_path / 'mig.db'}"
     monkeypatch.setenv("ALEMBIC_URL", url)
     engine = sa.create_engine(url)
     Base.metadata.create_all(
         engine, tables=[t for n, t in Base.metadata.tables.items() if n != "workspace_sso_configs"]
     )
-    command.stamp(cfg, "c5f1a8d3e7b9")
+    command.stamp(cfg, parent)
     command.upgrade(cfg, "d9a3c5e7b1f4")
     insp = sa.inspect(engine)
     assert "workspace_sso_configs" in insp.get_table_names()
     cols = {c["name"] for c in insp.get_columns("workspace_sso_configs")}
     assert {"issuer", "client_secret_enc", "allowed_domains", "enforce_sso"} <= cols
-    command.downgrade(cfg, "c5f1a8d3e7b9")
+    command.downgrade(cfg, parent)
     assert "workspace_sso_configs" not in sa.inspect(engine).get_table_names()
