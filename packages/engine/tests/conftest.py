@@ -17,11 +17,15 @@ from pathlib import Path
 
 import pytest
 
+# Serve get_data() from the repo's datasets/ copies so the suite runs offline.
+# Set at import time: module-scoped fixtures load data before any
+# function-scoped autouse fixture runs.
+_REPO_DATASETS = Path(__file__).resolve().parents[3] / "datasets"
+if _REPO_DATASETS.is_dir():
+    os.environ.setdefault("PYCARET_DATASETS_DIR", str(_REPO_DATASETS))
+
 
 @pytest.fixture(name="change_test_dir", autouse=True)
 def change_test_dir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    # Serve get_data() from the repo's datasets/ copies so the suite runs offline.
-    repo_datasets = Path(__file__).resolve().parents[3] / "datasets"
-    if repo_datasets.is_dir() and "PYCARET_DATASETS_DIR" not in os.environ:
-        monkeypatch.setenv("PYCARET_DATASETS_DIR", str(repo_datasets))
+
