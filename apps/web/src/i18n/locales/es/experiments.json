@@ -152,7 +152,34 @@
     "noDateNotice": "Sin columna de fecha: se asume que las filas ya están en orden temporal.",
     "severalDates": "Varias columnas parecen contener fechas ({{columns}}). Elige la columna de fecha que ordena la serie.",
     "tooShort": "Esta configuración necesita al menos {{needed}} filas; este conjunto de datos tiene {{rows}}. Reduce el horizonte o el número de particiones.",
-    "minRows": "Esta configuración necesita al menos {{needed}} filas de historial."
+    "minRows": "Esta configuración necesita al menos {{needed}} filas de historial.",
+    "seriesColumn": "Columna de series",
+    "seriesColumnAboutAria": "Sobre la columna de series",
+    "seriesColumnAbout": "Elígela cuando un archivo tiene muchas series, como ventas por producto (SKU) o por tienda. Cada valor de la columna es su propia serie sobre el mismo calendario, cada algoritmo se entrena con cada serie y los resultados muestran cada serie y el promedio. Hay un máximo de series por ejecución; se conservan las más grandes. Una sola serie: todo el archivo es una serie.",
+    "singleSeries": "Una sola serie",
+    "gapFill": "Días que faltan",
+    "gapFillAboutAria": "Sobre los días que faltan",
+    "gapFillAbout": "Qué significa una fecha sin fila (o un valor vacío). Cero: ese día no pasó nada, como en una exportación del TPV donde un día sin ventas no tiene fila; úsalo para ventas, unidades o pedidos. Estimado: no se tomó la lectura y se estima a partir de sus vecinos; úsalo para stock, precios o temperaturas. Automático elige según el nombre de la serie.",
+    "gapFillAuto": "Automático ({{rule}})",
+    "gapFillRules": {
+      "zero": "cero",
+      "interpolate": "estimado"
+    },
+    "calendar": "Festivos",
+    "calendarAboutAria": "Sobre los festivos",
+    "calendarAbout": "Añade tres columnas a partir de las fechas: festivos nacionales del país (con Semana Santa y los festivos trasladados a lunes), días puente entre un festivo y el fin de semana y, si lo marcas, eventos comerciales (Black Friday, Cyber Monday, Hot Sale, Buen Fin). Solo los usan los algoritmos que leen columnas extra, como ARIMA y los pronosticadores basados en regresión. No incluye festivos regionales.",
+    "calendarOff": "Desactivados",
+    "retailEvents": "Eventos comerciales",
+    "countries": {
+      "AR": "Argentina",
+      "CL": "Chile",
+      "CO": "Colombia",
+      "CR": "Costa Rica",
+      "ES": "España",
+      "MX": "México",
+      "PE": "Perú",
+      "US": "Estados Unidos"
+    }
   },
   "validation": {
     "title": "Validación cruzada",

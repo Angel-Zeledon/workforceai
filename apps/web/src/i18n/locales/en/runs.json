@@ -883,7 +883,26 @@
     "delta": "Δ",
     "sha256": "SHA-256",
     "improve": "Improve",
-    "deploy": "Deploy"
+    "deploy": "Deploy",
+    "series": {
+      "title": "Series ({{column}})",
+      "aboutAria": "About the per-series results",
+      "about": "This algorithm was trained once per series with the same settings. The leaderboard shows the average of the series' scores; this table shows each series, largest first. Share of zeros: periods with nothing sold; a high share means intermittent demand, which Croston handles best.",
+      "summary": "{{trained}} of {{total}} series trained.",
+      "capped_one": "{{count}} series left out by the limit of {{cap}} per run.",
+      "capped_other": "{{count}} series left out by the limit of {{cap}} per run.",
+      "tooShort_one": "{{count}} series was too short.",
+      "tooShort_other": "{{count}} series were too short.",
+      "failed_one": "{{count}} series could not be trained.",
+      "failed_other": "{{count}} series could not be trained.",
+      "intermittent_one": "{{count}} series has intermittent demand.",
+      "intermittent_other": "{{count}} series have intermittent demand.",
+      "series": "Series",
+      "points": "Points",
+      "zeroShare": "Share of zeros",
+      "showAll": "Show all {{count}}",
+      "showFewer": "Show fewer"
+    }
   },
   "modelCardExport": {
     "title": "Model card — {{model}}",

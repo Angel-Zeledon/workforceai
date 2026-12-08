@@ -296,6 +296,30 @@ describe('applyFix', () => {
     });
   });
 
+  it('many series, missing days, holidays and Croston', () => {
+    const sel = (action: string, params: Record<string, unknown>) =>
+      applyFix({ action, params }, ctx)?.selection;
+    expect(sel('set_gap_fill', { rule: 'interpolate' })?.forecast).toEqual({ gap_fill: 'interpolate' });
+    expect(sel('set_gap_fill', { rule: 'zero' })?.forecast).toEqual({ gap_fill: 'zero' });
+    expect(sel('set_series_column', { column: 'sku' })?.forecast).toEqual({ series_column: 'sku' });
+    const withSeries = {
+      ...ctx,
+      selection: { ...SELECTION, forecast: { fh: 7, series_column: 'sku', calendar: { country: 'MX' as const } } },
+    };
+    expect(applyFix({ action: 'clear_series_column', params: {} }, withSeries)?.selection?.forecast).toEqual({
+      fh: 7,
+      calendar: { country: 'MX' },
+    });
+    expect(applyFix({ action: 'clear_calendar', params: {} }, withSeries)?.selection?.forecast).toEqual({
+      fh: 7,
+      series_column: 'sku',
+    });
+    const added = applyFix({ action: 'add_model', params: { model_id: 'croston' } }, ctx)?.selection?.models;
+    expect(added?.map((m) => m.id)).toEqual(['lr', 'knn', 'croston']);
+    const again = applyFix({ action: 'add_model', params: { model_id: 'lr' } }, ctx)?.selection?.models;
+    expect(again?.map((m) => m.id)).toEqual(['lr', 'knn']);
+  });
+
   it('ignores an action from a newer server', () => {
     expect(applyFix({ action: 'teleport', params: {} }, ctx)).toBeNull();
   });

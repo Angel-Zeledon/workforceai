@@ -188,6 +188,9 @@ function limitLines(l: PlanLimits, t: TFunction<'settings'>): string[] {
     ...(l.max_trial_seconds
       ? [t('usagePlan.limits.trialMinutes', { value: n(Math.round(l.max_trial_seconds / 60)) })]
       : []),
+    ...(l.max_forecast_series
+      ? [t('usagePlan.limits.forecastSeries', { value: n(l.max_forecast_series) })]
+      : []),
   ];
 }
 

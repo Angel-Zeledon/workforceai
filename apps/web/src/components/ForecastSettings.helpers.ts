@@ -1,4 +1,4 @@
-import type { FoldStrategy, ForecastSettings } from '@/api/types';
+import type { CalendarCountry, FoldStrategy, ForecastSettings, GapFill } from '@/api/types';
 
 /** Mirrors services/api/pycaret_server/api/model_selection.py. */
 export const DEFAULT_FH = 12;
@@ -7,7 +7,14 @@ export const DEFAULT_FOLD_STRATEGY: FoldStrategy = 'expanding';
 export const FH_RANGE = { min: 1, max: 500 } as const;
 export const FORECAST_FOLDS_RANGE = { min: 2, max: 10 } as const;
 
-type OptionalForecast = 'date_column' | 'duplicates' | 'bad_dates' | 'drop_text_target';
+type OptionalForecast =
+  | 'date_column'
+  | 'duplicates'
+  | 'bad_dates'
+  | 'drop_text_target'
+  | 'gap_fill'
+  | 'calendar'
+  | 'series_column';
 export type ResolvedForecast = Required<Omit<ForecastSettings, OptionalForecast>> &
   Pick<ForecastSettings, OptionalForecast>;
 
@@ -21,7 +28,40 @@ export function resolveForecast(f: ForecastSettings | undefined): ResolvedForeca
     ...(f?.duplicates ? { duplicates: f.duplicates } : {}),
     ...(f?.bad_dates ? { bad_dates: f.bad_dates } : {}),
     ...(f?.drop_text_target ? { drop_text_target: true } : {}),
+    ...(f?.gap_fill ? { gap_fill: f.gap_fill } : {}),
+    ...(f?.calendar ? { calendar: f.calendar } : {}),
+    ...(f?.series_column ? { series_column: f.series_column } : {}),
   };
+}
+
+/** Countries with a holiday calendar (mirrors the server). */
+export const CALENDAR_COUNTRIES: CalendarCountry[] = ['AR', 'CL', 'CO', 'CR', 'ES', 'MX', 'PE', 'US'];
+
+// Mirrors services/api/pycaret_server/runs/time_series.py (`default_gap_fill`).
+const FLOW_WORDS = new Set([
+  'sales', 'sale', 'sold', 'units', 'unit', 'qty', 'quantity', 'orders', 'order', 'revenue',
+  'turnover', 'demand', 'transactions', 'tickets', 'visits', 'bookings', 'ventas', 'venta',
+  'vendido', 'vendidos', 'vendidas', 'unidades', 'cantidad', 'pedidos', 'importe', 'ingresos',
+  'facturacion', 'demanda', 'transacciones', 'reservas', 'visitas', 'consumo', 'llamadas', 'calls',
+]);
+const LEVEL_WORDS = new Set([
+  'stock', 'inventory', 'level', 'price', 'balance', 'temperature', 'rate', 'existencias',
+  'inventario', 'nivel', 'precio', 'saldo', 'temperatura', 'tasa', 'cotizacion', 'tipo',
+  'ocupacion', 'occupancy',
+]);
+
+/** The gap rule the server picks when none is set: zero for flows (sales,
+ *  units), estimates for levels (stock, price) and anything else. */
+export function defaultGapFill(target: string | null | undefined): GapFill {
+  const words = (target ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (words.some((w) => LEVEL_WORDS.has(w))) return 'interpolate';
+  if (words.some((w) => FLOW_WORDS.has(w))) return 'zero';
+  return 'interpolate';
 }
 
 /** Fewest rows the series needs: the holdout and each fold take `fh` points,

@@ -289,7 +289,8 @@
       "gpu": "Entrenamiento con GPU",
       "cpuOnly": "Solo entrenamiento con CPU",
       "runsPerDay": "{{value}} ejecuciones por día y persona",
-      "trialMinutes": "Hasta {{value}} min de entrenamiento por modelo"
+      "trialMinutes": "Hasta {{value}} min de entrenamiento por modelo",
+      "forecastSeries": "{{value}} series por ejecución de pronóstico"
     },
     "nearLimit": "Cerca del lÃ­mite",
     "atLimit": "LÃ­mite alcanzado",
