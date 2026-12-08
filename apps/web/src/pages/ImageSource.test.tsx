@@ -153,7 +153,7 @@ describe('ImageSource page', () => {
       }),
     );
     renderPage();
-    expect(await screen.findByText(/used up the time your plan allows \(10 of 24 done\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/used up the time the evaluation allows \(10 of 24 done\)/)).toBeInTheDocument();
     expect(screen.getByText(/continues where it stopped/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue preparing' })).toBeEnabled();
   });
