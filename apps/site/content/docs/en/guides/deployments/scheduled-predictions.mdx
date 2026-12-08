@@ -2,7 +2,7 @@
 title: "Scheduled predictions"
 description: "Score a data source on a timetable and receive the list by email, in a Google Sheet or in your own system."
 status: complete
-updated: "2026-11-29"
+updated: "2026-12-07"
 lessons:
   - "mlops/deployment"
 ---
@@ -51,6 +51,12 @@ The last step shows the summary and runs the schedule on the data now: the **fir
 </Steps>
 
 The **Schedule** tab shows each schedule with its next run, its last result and its history. **Run now** starts a run immediately. **Pause** stops the timetable without deleting anything. All the schedules of a workspace are also listed on the **Schedules** page.
+
+## Action rule, ids and control group
+
+With the deployment's [action rule](/docs/monitoring/real-results/#one-action-rule-everywhere) on, every list has `decision` (`yes` / `no`, the same cut-off as the API) and `rank`, and filters can use them (for example `decision` equals `yes`). When the model changes, the next run uses the recalculated cut-off.
+
+The **row id column** also lets you send [real results](/docs/monitoring/real-results/) later by the same id. **Control group** (up to 50%) holds out that share of the listed rows the rule says yes to: they get `control` = 1, do not act on them. With a row id column the same customers stay in the group on every run. Each run is also checked for drift on its own.
 
 ## Email
 

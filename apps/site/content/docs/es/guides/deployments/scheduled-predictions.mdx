@@ -3,7 +3,7 @@ sourceHash: "641a11f0705c"
 title: "Predicciones programadas"
 description: "Calcula las predicciones de una fuente de datos según un calendario y recibe la lista por correo, en una hoja de Google o en tu propio sistema."
 status: complete
-updated: "2026-11-29"
+updated: "2026-12-07"
 lessons:
   - "mlops/deployment"
 ---
@@ -52,6 +52,12 @@ El último paso muestra el resumen y ejecuta la programación con los datos ahor
 </Steps>
 
 La pestaña **Programación** muestra cada programación con su próxima ejecución, su último resultado y su historial. **Ejecutar ahora** inicia una ejecución al instante. **Pausar** detiene el calendario sin borrar nada. Todas las programaciones de un espacio de trabajo también aparecen en la página **Programaciones**.
+
+## Regla de acción, ids y grupo de control
+
+Con la [regla de acción](/docs/monitoring/real-results/#una-regla-de-acción-en-todas-partes) del despliegue activada, cada lista lleva `decision` (`yes` / `no`, el mismo corte que la API) y `rank`, y los filtros pueden usarlos (por ejemplo `decision` igual a `yes`). Cuando el modelo cambia, la siguiente ejecución usa el corte recalculado.
+
+La **columna de id** también te permite enviar más tarde los [resultados reales](/docs/monitoring/real-results/) con el mismo id. **Grupo de control** (hasta el 50 %) aparta esa parte de las filas de la lista a las que la regla dice sí: llevan `control` = 1, no actúes sobre ellas. Con columna de id, los mismos clientes quedan en el grupo en cada ejecución. Además, cada ejecución se revisa por sí sola en busca de deriva.
 
 ## Correo
 

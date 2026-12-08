@@ -3,7 +3,7 @@ sourceHash: "79a99dab433f"
 title: "Deriva y alertas"
 description: "Cómo mide mymlflow la deriva de datos (PSI, V de Cramér), los umbrales, las alertas y las notificaciones."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-07"
 lessons:
   - "mlops/drift"
   - "mlops/monitoring"
@@ -106,6 +106,12 @@ La deriva es una señal más. También puedes recibir aviso cuando un despliegue
 6. Elige un **Destino**: **Slack** (una dirección de webhook de un canal de Slack), **Correo** (una lista de destinatarios) o **Webhook**, y añade su **Configuración del destino** en JSON.
 
 Las reglas las evalúa la programación **Comprobación de reglas de alerta**; crea una en **Ajustes** > **Automatización** si todavía no tienes ninguna. La lista muestra cada regla como una frase, si está **Disparada** o **Desactivada**, y cuándo se **disparó por última vez**. Puedes activar o desactivar una regla y eliminarla.
+
+## Archivos por lotes y listas programadas
+
+La mayoría de los modelos se usan con una lista semanal o un archivo, no fila a fila. Cada archivo por lotes y cada ejecución programada se revisa por sí sola en busca de deriva, justo al terminar, frente a los datos de entrenamiento (o la primera ejecución del modelo cuando no se pueden leer los datos de entrenamiento). Las revisiones en línea siguen leyendo solo el tráfico de la API.
+
+Basta con unas cientos de filas. Una variable se puntúa cuando `1/filas de referencia + 1/filas de la ejecución` es como mucho `2/valores mínimos`, el mismo nivel de falsas alarmas que 500 valores a cada lado: frente a 5.000 filas de entrenamiento, una ejecución necesita unas 265 filas. Si una ejecución es demasiado pequeña, el resultado dice cuántas filas tenía y cuántas hacen falta, y no se guarda nada. Se guardan hasta 1.000 filas de cada ejecución para esto, y se aplican tus ajustes de conservación de registros.
 
 ## Métricas del endpoint en vivo
 

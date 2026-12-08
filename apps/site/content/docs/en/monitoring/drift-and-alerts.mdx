@@ -2,7 +2,7 @@
 title: "Drift and alerts"
 description: "How mymlflow measures data drift (PSI, Cramer's V), thresholds, alerts and notifications."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-07"
 lessons:
   - "mlops/drift"
   - "mlops/monitoring"
@@ -105,6 +105,12 @@ Drift is one signal. You can also be told when a deployment gets slow or starts 
 6. Choose a **Destination**: **Slack** (a webhook address of a Slack channel), **Email** (a list of recipients) or **Webhook**, and add its **Destination config** as JSON.
 
 Rules are evaluated by the **Alert rule check** schedule; create one under **Settings** > **Automation** if you have not. The list shows each rule as a sentence, whether it is **Fired** or **Off**, and when it **Last fired**. You can switch a rule on or off and delete it.
+
+## Batch files and scheduled lists
+
+Most models are used through a weekly list or a file, not one row at a time. Each batch file and each scheduled run is checked for drift on its own, right after it finishes, against the training data (or the model's first run when the training data cannot be read). Online checks keep reading only the API traffic.
+
+A run of a few hundred rows is enough. A feature is scored when `1/reference rows + 1/run rows` is at most `2/minimum values`, the same false-alarm level as 500 values on each side: against 5,000 training rows a run needs about 265 rows. When a run is too small the result says how many rows it had and how many are needed, and nothing is recorded. Up to 1,000 rows of each run are kept for this, and your record-keeping settings apply.
 
 ## Live endpoint metrics
 
