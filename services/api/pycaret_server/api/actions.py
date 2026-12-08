@@ -571,10 +571,12 @@ def _manual_send_error(exc: ActionError, fallback: str) -> ApiError:
             status.HTTP_409_CONFLICT, "action_retry_capped", "a message stopped by a limit is not sent again"
         )
     if fallback == "action_destination_gone":
-        return ApiError(status.HTTP_409_CONFLICT, fallback, "the destination of this rule is gone")
+        return ApiError(
+            status.HTTP_409_CONFLICT, "action_destination_gone", "the destination of this rule is gone"
+        )
     return ApiError(
         status.HTTP_409_CONFLICT,
-        fallback,
+        "action_retry_impossible",
         "this message cannot be sent again (the rule or its destination is gone)",
     )
 
