@@ -62,6 +62,7 @@ import (
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/budgetcaps"
+	"aiworkforce/backend/internal/chargeback"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/xreq"
@@ -280,6 +281,9 @@ type Deps struct {
 	// BudgetCaps (optional) is the mode and period of the spending caps and the requests for an extra amount
 	// (budget_caps.go); nil leaves the routes off.
 	BudgetCaps *budgetcaps.Service
+	// Chargeback (optional) is «Imputación»: the monthly allocation to cost centres, its close and export (chargeback.go); nil
+	// leaves the routes off.
+	Chargeback *chargeback.Service
 	// Desk (optional) is the department help desk, «Ventanilla» (desk.go); nil leaves the routes off. DeskLibrary is
 	// the door to the published documents (used here only to name the folder).
 	Desk        *desk.Service
@@ -471,6 +475,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
 			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
+			s.mountChargeback(r)  // «Imputación»: allocation by cost centre, close, export (chargeback.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)        // requests to another department (xreq.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)

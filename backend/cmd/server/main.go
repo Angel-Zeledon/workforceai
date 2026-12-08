@@ -439,6 +439,7 @@ func run(log *slog.Logger) error {
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
+	wireChargeback(&deps, pg, store, rec, officesSvc) // «Imputación»: allocation by cost centre (migration 1140)
 	wireXreq(ctx, log, pg, store, orch, &deps) // requests to another department (internal/xreq, migration 978)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
