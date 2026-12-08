@@ -1,4 +1,4 @@
-import type { FoldStrategy, ForecastSettings } from '@/api/types';
+import type { CalendarCountry, FoldStrategy, ForecastSettings } from '@/api/types';
 
 /** Mirrors services/api/pycaret_server/api/model_selection.py. */
 export const DEFAULT_FH = 12;
@@ -7,7 +7,14 @@ export const DEFAULT_FOLD_STRATEGY: FoldStrategy = 'expanding';
 export const FH_RANGE = { min: 1, max: 500 } as const;
 export const FORECAST_FOLDS_RANGE = { min: 2, max: 10 } as const;
 
-type OptionalForecast = 'date_column' | 'duplicates' | 'bad_dates' | 'drop_text_target';
+type OptionalForecast =
+  | 'date_column'
+  | 'duplicates'
+  | 'bad_dates'
+  | 'drop_text_target'
+  | 'gap_fill'
+  | 'calendar'
+  | 'series_column';
 export type ResolvedForecast = Required<Omit<ForecastSettings, OptionalForecast>> &
   Pick<ForecastSettings, OptionalForecast>;
 
@@ -21,8 +28,14 @@ export function resolveForecast(f: ForecastSettings | undefined): ResolvedForeca
     ...(f?.duplicates ? { duplicates: f.duplicates } : {}),
     ...(f?.bad_dates ? { bad_dates: f.bad_dates } : {}),
     ...(f?.drop_text_target ? { drop_text_target: true } : {}),
+    ...(f?.gap_fill ? { gap_fill: f.gap_fill } : {}),
+    ...(f?.calendar ? { calendar: f.calendar } : {}),
+    ...(f?.series_column ? { series_column: f.series_column } : {}),
   };
 }
+
+/** Countries with a holiday calendar (mirrors the server). */
+export const CALENDAR_COUNTRIES: CalendarCountry[] = ['AR', 'CL', 'CO', 'CR', 'ES', 'MX', 'PE', 'US'];
 
 /** Fewest rows the series needs: the holdout and each fold take `fh` points,
  *  and at least one point must remain to train the first fold. */

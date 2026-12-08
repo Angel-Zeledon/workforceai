@@ -6,7 +6,7 @@ type and passes its constructors in.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import pandas as pd
@@ -15,8 +15,12 @@ from fastapi import status
 from pycaret_server.api.model_selection import min_rows_for_forecast, time_series_choices
 from pycaret_server.errors import ApiError
 from pycaret_server.runs.time_series import (
+    GAP_FILL_INTERPOLATE,
+    GAP_FILL_ZERO,
+    INTERMITTENT_ZERO_SHARE,
     TIME_INDEX_ROW_ORDER,
     TimeSeriesDataError,
+    default_gap_fill,
     numeric_target,
     prepare_time_series_frame,
 )
@@ -38,8 +42,15 @@ def time_series_issues(
     block: Callable[..., Any],
     from_exception: Callable[..., Any],
     warn: Callable[..., Any],
+    selected: Iterable[str] = (),
 ) -> tuple[pd.DataFrame, list[Any]]:
-    """The frame the worker would train on, and what is wrong with it."""
+    """The frame the worker would train on, and what is wrong with it.
+
+    ``selected`` are the chosen algorithms: Croston is suggested for
+    intermittent demand, and algorithms that ignore the extra columns
+    (holidays, promotions) are named.
+    """
+    selected = list(selected)
     if not target or target not in df.columns:
         return df, [
             block(
@@ -59,8 +70,13 @@ def time_series_issues(
             numeric_target(df[target], target)
         frame = prepare_time_series_frame(df, target, steps=steps, **choices)
     except TimeSeriesDataError as e:
-        return df, [from_exception(e, _date_fixes(e))]
-    issues: list[Any] = [warn(n["code"], **n["params"]) for n in frame.attrs.get("notes") or []]
+        return df, [from_exception(e, _date_fixes(e, df, target))]
+    issues: list[Any] = [
+        warn(n["code"], fixes=_NOTE_FIXES.get(n["code"]), **n["params"])
+        for n in frame.attrs.get("notes") or []
+    ]
+    issues += _series_and_demand_issues(frame, target, selected, warn)
+    issues += _looks_like_sales(df, target, steps, choices, warn)
     rows = len(frame)
     if "fh" in setup and "fold" in setup:
         needed = min_rows_for_forecast(setup)
@@ -87,7 +103,7 @@ def time_series_issues(
         issues.append(warn("data_short_series", rows=rows))
     if y.nunique() == 1:
         issues.append(warn("data_constant_series", target=target, value=f"{y.iloc[0]:g}"))
-    elif bool((y == 0).any()):
+    elif bool((y == 0).any()) and frame.attrs.get("zero_share", 0) < INTERMITTENT_ZERO_SHARE:
         issues.append(warn("data_target_zeros_mape", zeros=int((y == 0).sum())))
     if frame.attrs.get("time_index") == TIME_INDEX_ROW_ORDER:
         numeric_dates = _columns_of_numeric_dates(df, target)
@@ -100,15 +116,153 @@ def time_series_issues(
     return frame, issues
 
 
-def _date_fixes(e: TimeSeriesDataError) -> list[dict[str, Any]]:
+#: A gap-filling note offers the other rule.
+_NOTE_FIXES: dict[str, list[dict[str, Any]]] = {
+    "preflight_dates_filled_zero": [_fix("set_gap_fill", rule=GAP_FILL_INTERPOLATE)],
+    "preflight_series_gaps_zero": [_fix("set_gap_fill", rule=GAP_FILL_INTERPOLATE)],
+    "preflight_dates_filled": [_fix("set_gap_fill", rule=GAP_FILL_ZERO)],
+    "preflight_series_gaps_filled": [_fix("set_gap_fill", rule=GAP_FILL_ZERO)],
+}
+
+
+def _series_and_demand_issues(
+    frame: pd.DataFrame, target: str, selected: list[str], warn: Callable[..., Any]
+) -> list[Any]:
+    """Many series found, intermittent demand, and algorithms blind to extra columns."""
+    issues: list[Any] = []
+    croston = (
+        [] if "croston" in selected else [_fix("add_model", model_id="croston", name="Croston")]
+    )
+    if frame.attrs.get("series_column"):
+        issues.append(
+            warn(
+                "data_series_found",
+                column=frame.attrs["series_column"],
+                series=int(frame.attrs.get("series_total") or 0),
+                used=int(frame.attrs.get("series_count") or 0),
+                cap=int(frame.attrs.get("series_cap") or 0),
+            )
+        )
+        intermittent = int(frame.attrs.get("intermittent_series") or 0)
+        if intermittent:
+            issues.append(
+                warn(
+                    "data_intermittent_series",
+                    fixes=croston,
+                    count=intermittent,
+                    total=int(frame.attrs.get("series_count") or 0),
+                )
+            )
+    elif frame.attrs.get("zero_share", 0) >= INTERMITTENT_ZERO_SHARE:
+        share = round(100 * float(frame.attrs["zero_share"]))
+        issues.append(warn("data_intermittent_demand", fixes=croston, share=f"{share}%"))
+    extra = [c for c in frame.columns if c != target]
+    blind = _models_ignoring_exogenous(selected) if extra else []
+    if blind:
+        issues.append(
+            warn(
+                "data_models_ignore_exogenous",
+                fixes=[_fix("remove_model", model_id=m) for m in blind],
+                models=", ".join(blind),
+                columns=", ".join(str(c) for c in extra[:6]),
+            )
+        )
+    return issues
+
+
+_ZERO_NOTES = ("preflight_dates_filled_zero", "preflight_series_gaps_zero")
+
+
+def _looks_like_sales(
+    df: pd.DataFrame,
+    target: str,
+    steps: list[dict[str, Any]],
+    choices: dict[str, Any],
+    warn: Callable[..., Any],
+) -> list[Any]:
+    """A pipeline with no gap rule whose target is named like sales, and has holes.
+
+    Pipelines saved before the rule existed keep estimating missing days;
+    this says that those days probably sold nothing and offers the switch.
+    """
+    if choices.get("gap_fill") or default_gap_fill(target) != GAP_FILL_ZERO:
+        return []
+    try:
+        zero = prepare_time_series_frame(
+            df, target, steps=steps, **{**choices, "gap_fill": GAP_FILL_ZERO}
+        )
+    except TimeSeriesDataError:
+        return []
+    holes = sum(
+        int(n["params"].get("count") or 0)
+        for n in zero.attrs.get("notes") or []
+        if n["code"] in _ZERO_NOTES
+    )
+    if not holes:
+        return []
+    return [
+        warn(
+            "data_gaps_look_like_sales",
+            fixes=[_fix("set_gap_fill", rule=GAP_FILL_ZERO)],
+            column=str(target),
+            count=holes,
+        )
+    ]
+
+
+def _models_ignoring_exogenous(selected: list[str]) -> list[str]:
+    """Chosen forecasters that do not read extra columns (sktime's own tag)."""
+    from pycaret.api.traits import algorithm_traits
+    from pycaret.core.tasks import TaskType
+
+    out = []
+    for model_id in selected:
+        try:
+            uses = algorithm_traits(TaskType.TIME_SERIES, model_id).uses_exogenous
+        except Exception:  # noqa: BLE001 - an unknown model is not judged
+            continue
+        if not uses:
+            out.append(model_id)
+    return out
+
+
+def _series_column_candidates(df: pd.DataFrame, target: str | None, date: str) -> list[str]:
+    """Text columns that tell apart rows sharing a date (a SKU or store column)."""
+    if date not in df.columns:
+        return []
+    repeated = int(df.duplicated([date]).sum())
+    out = []
+    for c in df.columns:
+        if c in (date, target) or pd.api.types.is_numeric_dtype(df[c]):
+            continue
+        if 1 < df[c].nunique() < len(df) and int(df.duplicated([date, c]).sum()) < repeated:
+            out.append(str(c))
+    return out[:2]
+
+
+def _date_fixes(
+    e: TimeSeriesDataError, df: pd.DataFrame | None = None, target: str | None = None
+) -> list[dict[str, Any]]:
     params = e.params or {}
     if e.code == "ts_date_column_ambiguous":
         return [_fix("set_date_column", column=c) for c in (params.get("columns") or [])[:3]]
     if e.code == "ts_date_duplicates":
+        series = (
+            _series_column_candidates(df, target, str(params.get("column")))
+            if df is not None
+            else []
+        )
         return [
+            *[_fix("set_series_column", column=c) for c in series],
             _fix("set_duplicates", rule="mean"),
             _fix("set_duplicates", rule="sum"),
         ]
+    if e.code == "ts_series_date_duplicates":
+        return [_fix("set_duplicates", rule="sum"), _fix("set_duplicates", rule="mean")]
+    if e.code in ("ts_series_column_missing", "ts_series_column_is_target"):
+        return [_fix("clear_series_column")]
+    if e.code == "ts_calendar_needs_dates":
+        return [_fix("clear_calendar")]
     if e.code == "ts_date_values_invalid":
         return [_fix("drop_bad_dates", rows=params.get("n_bad")), _fix("clear_date_column")]
     if e.code in ("ts_date_column_missing", "ts_date_column_is_target"):

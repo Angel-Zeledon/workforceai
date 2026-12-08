@@ -41,13 +41,35 @@ _MODES = ("auto", "manual")
 
 # Forecast settings of a time-series selection (``selection["forecast"]``).
 # Mirrored by ``apps/web/src/components/ForecastSettings.helpers.ts``.
-FORECAST_KEYS = ("fh", "fold", "fold_strategy", "date_column", "duplicates", "bad_dates", "drop_text_target")
+FORECAST_KEYS = (
+    "fh",
+    "fold",
+    "fold_strategy",
+    "date_column",
+    "duplicates",
+    "bad_dates",
+    "drop_text_target",
+    "gap_fill",
+    "calendar",
+    "series_column",
+)
 #: What to do with rows that share a date / have no readable one (the user's
 #: choice; without it such data is refused). Reserved setup-param keys.
 DUPLICATES_SETUP_KEY = "_duplicates"
 BAD_DATES_SETUP_KEY = "_bad_dates"
 DROP_TEXT_SETUP_KEY = "_drop_text_targets"
 DUPLICATE_CHOICES = ("mean", "sum", "last")
+#: What a missing date / empty value of the series means (default: from the
+#: target's name at creation, see ``with_new_pipeline_gap_fill``; unset =
+#: interpolate).
+GAP_FILL_SETUP_KEY = "_gap_fill"
+GAP_FILL_CHOICES = ("zero", "interpolate")
+#: Holiday calendar ``{"country": "MX", "events": true}`` added as columns.
+CALENDAR_SETUP_KEY = "_calendar"
+#: Column naming the series (SKU, store) of a dataset holding many series,
+#: and the most series one run may train (stamped at execute).
+SERIES_COLUMN_SETUP_KEY = "_series_column"
+SERIES_CAP_SETUP_KEY = "_series_cap"
 BAD_DATE_CHOICES = ("drop",)
 #: Reserved setup-param key carrying the explicit date column to the worker
 #: (not a ``TimeSeriesExperiment`` argument; the worker pops it).
@@ -356,6 +378,63 @@ def _validate_forecast(task: str, forecast: Any) -> None:
             "date_column_must_be_a_column_name",
             "date_column must be a column name (or omitted to detect it)",
         )
+    if forecast.get("gap_fill") not in (None, *GAP_FILL_CHOICES):
+        raise _unprocessable(
+            "forecast_gap_fill_invalid",
+            f"gap_fill must be one of {list(GAP_FILL_CHOICES)}",
+            choices=list(GAP_FILL_CHOICES),
+        )
+    _validate_calendar(forecast.get("calendar"))
+    series = forecast.get("series_column")
+    if series is not None and (
+        not isinstance(series, str) or not series.strip() or series == date_column
+    ):
+        raise _unprocessable(
+            "forecast_series_column_invalid",
+            "series_column must be a column name other than the date column (or omitted "
+            "for a single series)",
+        )
+
+
+def _validate_calendar(calendar: Any) -> None:
+    """422 unless ``calendar`` is omitted or ``{country, events?}`` with a known country."""
+    from pycaret.utils.calendars import COUNTRIES
+
+    if calendar is None:
+        return
+    ok = (
+        isinstance(calendar, dict)
+        and set(calendar) <= {"country", "events"}
+        and calendar.get("country") in COUNTRIES
+        and isinstance(calendar.get("events", True), bool)
+    )
+    if not ok:
+        raise _unprocessable(
+            "forecast_calendar_invalid",
+            f"calendar needs a country among {list(COUNTRIES)} (and optionally events: true/false)",
+            countries=list(COUNTRIES),
+        )
+
+
+def with_new_pipeline_gap_fill(
+    task: str, target: str | None, selection: dict[str, Any]
+) -> dict[str, Any]:
+    """``selection`` with the gap rule a new forecasting pipeline starts with.
+
+    Only at creation (create, template, use case; never a clone or an
+    update): a target named like sales (``ventas``, ``units``) records
+    ``gap_fill: zero``. Other names keep no rule, which means estimated, so
+    an unset rule is always the behaviour pipelines had before.
+    """
+    from pycaret_server.runs.time_series import GAP_FILL_ZERO, default_gap_fill
+
+    if task != TaskType.TIME_SERIES.value or not target:
+        return selection
+    forecast = selection.get("forecast")
+    forecast = dict(forecast) if isinstance(forecast, dict) else {}
+    if forecast.get("gap_fill") or default_gap_fill(target) != GAP_FILL_ZERO:
+        return selection
+    return {**selection, "forecast": {**forecast, "gap_fill": GAP_FILL_ZERO}}
 
 
 def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[str, Any]:
@@ -383,18 +462,37 @@ def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[s
         out[BAD_DATES_SETUP_KEY] = forecast["bad_dates"]
     if forecast.get("drop_text_target"):
         out[DROP_TEXT_SETUP_KEY] = True
+    if forecast.get("gap_fill"):
+        out[GAP_FILL_SETUP_KEY] = forecast["gap_fill"]
+    if forecast.get("calendar"):
+        out[CALENDAR_SETUP_KEY] = dict(forecast["calendar"])
+    if forecast.get("series_column"):
+        out[SERIES_COLUMN_SETUP_KEY] = forecast["series_column"]
     return out
 
 
 def time_series_choices(setup: dict[str, Any] | None) -> dict[str, Any]:
     """The data choices in ``setup`` as ``prepare_time_series_frame`` arguments."""
     setup = setup or {}
-    return {
+    choices: dict[str, Any] = {
         "date_column": setup.get(DATE_COLUMN_SETUP_KEY),
         "duplicates": setup.get(DUPLICATES_SETUP_KEY),
         "bad_dates": setup.get(BAD_DATES_SETUP_KEY),
         "drop_text": bool(setup.get(DROP_TEXT_SETUP_KEY)),
     }
+    if setup.get(GAP_FILL_SETUP_KEY):
+        choices["gap_fill"] = setup[GAP_FILL_SETUP_KEY]
+    if isinstance(setup.get(CALENDAR_SETUP_KEY), dict):
+        choices["calendar"] = dict(setup[CALENDAR_SETUP_KEY])
+    if setup.get(SERIES_COLUMN_SETUP_KEY):
+        from pycaret_server.config import get_settings
+
+        cap = setup.get(SERIES_CAP_SETUP_KEY)
+        choices["series_column"] = setup[SERIES_COLUMN_SETUP_KEY]
+        choices["series_cap"] = int(cap) if cap else get_settings().forecast_max_series
+        if "fh" in setup and "fold" in setup:
+            choices["series_min_rows"] = min_rows_for_forecast(setup)
+    return choices
 
 
 def min_rows_for_forecast(setup: dict[str, Any]) -> int:

@@ -866,6 +866,8 @@ export interface ModelTraits {
   handles_categorical_natively: boolean;
   handles_missing_natively: boolean;
   reason: TraitReason | string;
+  /** Forecasting: reads the extra columns (holidays, promotions). */
+  uses_exogenous?: boolean;
 }
 
 export interface ModelCard {
@@ -1664,6 +1666,46 @@ export interface ForecastSettings {
   bad_dates?: 'drop';
   /** Leave out rows whose value is text in a column of numbers. */
   drop_text_target?: boolean;
+  /** What a missing date / empty value means: nothing sold (`zero`) or an
+   *  unknown reading (`interpolate`). Omitted: from the target's name. */
+  gap_fill?: GapFill;
+  /** Holiday, bridge-day and retail-event columns from a country's calendar. */
+  calendar?: ForecastCalendar;
+  /** Column naming the series (SKU, store) when the data holds many series. */
+  series_column?: string;
+}
+
+export type GapFill = 'zero' | 'interpolate';
+
+/** Countries with a holiday calendar (mirrors `pycaret.utils.calendars.COUNTRIES`). */
+export type CalendarCountry = 'AR' | 'CL' | 'CO' | 'CR' | 'ES' | 'MX' | 'PE' | 'US';
+
+export interface ForecastCalendar {
+  country: CalendarCountry;
+  /** Also mark retail events (Black Friday, Cyber Monday, Hot Sale, Buen Fin). */
+  events?: boolean;
+}
+
+/** One series of a many-series forecasting trial (`params._series.rows`). */
+export interface SeriesResultRow {
+  series: string;
+  points: number;
+  total: number;
+  zero_share: number;
+  metrics: Record<string, number | null>;
+}
+
+/** Per-series results of a forecasting trial over many series (`params._series`). */
+export interface SeriesResults {
+  column: string;
+  total: number;
+  trained: number;
+  cap: number | null;
+  capped: number;
+  too_short: number;
+  failed: { series: string; error: string }[];
+  intermittent: number;
+  rows: SeriesResultRow[];
 }
 
 /** Cross-validation splitters of a classification / regression pipeline. The
@@ -2070,6 +2112,8 @@ export interface PlanLimits {
   /** Abuse limits; absent from older servers. */
   max_runs_per_day?: number | null;
   max_trial_seconds?: number | null;
+  /** Series one forecasting run trains (one per product or store). */
+  max_forecast_series?: number | null;
 }
 
 export interface UsageItem {

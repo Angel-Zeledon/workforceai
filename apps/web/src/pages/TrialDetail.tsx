@@ -65,7 +65,8 @@ import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import { plainStepName } from '@/components/pipelineNames';
-import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
+import type { PipelineNode, PlotEnvelope, SeriesResults, TaskType } from '@/api/types';
+import { SeriesResultsSection } from '@/components/SeriesResultsSection';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
@@ -929,6 +930,9 @@ function OverviewTab({
             ))}
           </ul>
         </section>
+      )}
+      {params._series != null && typeof params._series === 'object' && (
+        <SeriesResultsSection results={params._series as SeriesResults} />
       )}
       {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}
       {(kind === 'blended' || kind === 'stacked') && (

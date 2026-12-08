@@ -229,12 +229,13 @@ def _forecast(pipe: Any, df: Any, target: str, snap: dict[str, Any]) -> dict[str
     import numpy as np
     import pandas as pd
 
-    from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY, DEFAULT_FH
+    from pycaret_server.api.model_selection import DEFAULT_FH, time_series_choices
     from pycaret_server.runs.time_series import TimeSeriesDataError, prepare_time_series_frame
 
     setup = snap.get("setup_params") or {}
     try:
-        frame = prepare_time_series_frame(df, target, date_column=setup.get(DATE_COLUMN_SETUP_KEY))
+        # The same series the run trained on (gap rule, calendar, total of many series).
+        frame = prepare_time_series_frame(df, target, **time_series_choices(setup))
     except TimeSeriesDataError as exc:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     y = frame[target].astype(float)

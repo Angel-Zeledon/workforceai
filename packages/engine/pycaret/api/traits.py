@@ -42,6 +42,9 @@ class AlgorithmTraits:
     handles_categorical_natively: bool = False
     handles_missing_natively: bool = False
     reason: str = "not_assessed"
+    #: Forecasting only: the algorithm reads the extra (exogenous) columns,
+    #: such as holiday flags. Most classical forecasters ignore them.
+    uses_exogenous: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -96,6 +99,33 @@ def _from_module(task: TaskType, model_id: str, module: str, class_name: str) ->
     return AlgorithmTraits()
 
 
+def forecaster_uses_exogenous(class_def: Any) -> bool:
+    """Whether a sktime forecaster class reads ``X`` (its ``capability:exogenous`` tag).
+
+    sktime keeps the old, negated name ``ignores-exogeneous-X`` as an alias,
+    which some PyCaret wrappers still declare; both are honoured.
+    """
+    if not hasattr(class_def, "get_class_tags"):
+        return False
+    try:
+        tags = class_def.get_class_tags()
+    except Exception:  # noqa: BLE001 - an odd estimator is "unknown", i.e. no
+        return False
+    if "ignores-exogeneous-X" in tags and "capability:exogenous" not in _own_tags(class_def):
+        return not bool(tags["ignores-exogeneous-X"])
+    return bool(tags.get("capability:exogenous", False))
+
+
+def _own_tags(class_def: Any) -> dict[str, Any]:
+    """Tags declared on ``class_def`` or a subclass of sktime's base forecaster."""
+    out: dict[str, Any] = {}
+    for klass in reversed(class_def.__mro__):
+        if klass.__module__.startswith("sktime.forecasting.base"):
+            continue
+        out.update(getattr(klass, "_tags", None) or {})
+    return out
+
+
 @cache
 def algorithm_traits(task: TaskType, model_id: str) -> AlgorithmTraits:
     """Traits of ``model_id`` for ``task`` (all-false, ``not_assessed`` if unknown)."""
@@ -109,6 +139,10 @@ def algorithm_traits(task: TaskType, model_id: str) -> AlgorithmTraits:
     module = str(getattr(class_def, "__module__", "") or "")
     name = str(getattr(class_def, "__name__", "") or "")
     base = _from_module(task, model_id, module, name)
+    if task == TaskType.TIME_SERIES and class_def is not None:
+        base = AlgorithmTraits(
+            reason=base.reason, uses_exogenous=forecaster_uses_exogenous(class_def)
+        )
     if override is None:
         return base
     return AlgorithmTraits(
@@ -118,4 +152,5 @@ def algorithm_traits(task: TaskType, model_id: str) -> AlgorithmTraits:
         handles_categorical_natively=base.handles_categorical_natively,
         handles_missing_natively=base.handles_missing_natively,
         reason=override.reason,
+        uses_exogenous=base.uses_exogenous,
     )

@@ -136,7 +136,16 @@ def run_preflight(
     elif task == TaskType.TIME_SERIES.value:
         from pycaret_server.runs.ts_preflight import time_series_issues
 
-        data, found = time_series_issues(df, target, setup, steps, _block, _from_exception, _warn)
+        data, found = time_series_issues(
+            df,
+            target,
+            setup,
+            steps,
+            _block,
+            _from_exception,
+            _warn,
+            selected=[e["id"] for e in _entries(selection)],
+        )
         issues += found
     elif task in (TaskType.CLUSTERING.value, TaskType.ANOMALY.value):
         data, found = _unsupervised_data(df, task, setup, steps)

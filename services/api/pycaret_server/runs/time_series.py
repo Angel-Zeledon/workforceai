@@ -217,14 +217,36 @@ _GRID_FREQS = ("h", "D", "B", "W", "MS", "ME", "QS", "QE", "YS", "YE")
 MAX_GAP_SHARE = 0.25
 
 
-def _fill_missing_dates(out: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-    """``out`` on its regular calendar when only some dates are missing."""
-    index = out.index
-    if len(index) < 6:
+def _fill_missing_dates(
+    out: pd.DataFrame, max_share: float = MAX_GAP_SHARE
+) -> tuple[pd.DataFrame, int]:
+    """``out`` on its regular calendar when only some dates are missing.
+
+    ``max_share`` is the largest share of the calendar that may be missing:
+    a quarter for measures that are interpolated, much more when a missing
+    date means "nothing sold" (a slow product sells on few days).
+    """
+    grid = regular_grid(out.index, max_share)
+    if grid is None:
         return out, 0
+    filled = out.reindex(grid)
+    filled.index.name = out.index.name
+    return filled, len(grid) - len(out.index)
+
+
+def regular_grid(
+    index: pd.DatetimeIndex, max_share: float = MAX_GAP_SHARE
+) -> pd.DatetimeIndex | None:
+    """The regular calendar ``index`` sits on with some dates missing, if any.
+
+    ``None`` when the dates are complete, too few, or fit no calendar with at
+    most ``max_share`` of it missing.
+    """
+    if len(index) < 6:
+        return None
     step = pd.Series(index[1:] - index[:-1]).mode()
     if step.empty:
-        return out, 0
+        return None
     freqs: list[Any] = [*_GRID_FREQS]
     weekday = index[0].strftime("%a").upper()
     freqs.insert(3, f"W-{weekday}")
@@ -236,15 +258,19 @@ def _fill_missing_dates(out: pd.DataFrame) -> tuple[pd.DataFrame, int]:
         except (ValueError, TypeError, OverflowError):
             continue
         holes = len(grid) - len(index)
-        if 0 < holes <= MAX_GAP_SHARE * len(grid) and index.isin(grid).all():
-            filled = out.reindex(grid)
-            filled.index.name = index.name
-            return filled, holes
-    return out, 0
+        if 0 < holes <= max_share * len(grid) and index.isin(grid).all():
+            return grid
+    return None
 
 
-def _fill_series(out: pd.DataFrame, target: str) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
-    """Complete the series: ends without a value go, holes are interpolated."""
+def _fill_series(
+    out: pd.DataFrame, target: str, rule: str = "interpolate"
+) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
+    """Complete the series: ends without a value go, holes follow ``rule``.
+
+    ``zero``: a hole is a period with nothing sold. ``interpolate``: a hole
+    is a reading nobody took, estimated from its neighbours.
+    """
     notes: list[dict[str, Any]] = []
     valid = out[target].notna().to_numpy()
     if valid.all():
@@ -255,12 +281,154 @@ def _fill_series(out: pd.DataFrame, target: str) -> tuple[pd.DataFrame, list[dic
         out = out.iloc[first:last]
         notes.append(_note("preflight_series_ends_dropped", dropped=ends))
     holes = int(out[target].isna().sum())
-    if holes:
+    if holes and rule == GAP_FILL_ZERO:
+        out = out.assign(**{target: out[target].fillna(0.0)})
+        notes.append(_note("preflight_series_gaps_zero", count=holes))
+    elif holes:
         out = out.assign(
             **{target: out[target].interpolate(method="linear", limit_direction="both")}
         )
         notes.append(_note("preflight_series_gaps_filled", count=holes))
     return out, notes
+
+
+#: How holes in a series are filled (``forecast.gap_fill``).
+GAP_FILL_ZERO = "zero"
+GAP_FILL_INTERPOLATE = "interpolate"
+GAP_FILL_RULES = (GAP_FILL_ZERO, GAP_FILL_INTERPOLATE)
+#: With the zero rule most of a slow product's calendar may be missing.
+MAX_GAP_SHARE_ZERO = 0.9
+#: From this share of zero periods on, demand is intermittent (Croston fits).
+INTERMITTENT_ZERO_SHARE = 0.3
+
+#: Words in a target's name that mean a flow counted per period (sales,
+#: units, orders): a period with no row had none. Lower case, no accents.
+_FLOW_WORDS = frozenset(
+    {
+        "sales",
+        "sale",
+        "sold",
+        "units",
+        "unit",
+        "qty",
+        "quantity",
+        "orders",
+        "order",
+        "revenue",
+        "turnover",
+        "demand",
+        "transactions",
+        "tickets",
+        "visits",
+        "bookings",
+        "ventas",
+        "venta",
+        "vendido",
+        "vendidos",
+        "vendidas",
+        "unidades",
+        "cantidad",
+        "pedidos",
+        "importe",
+        "ingresos",
+        "facturacion",
+        "demanda",
+        "transacciones",
+        "reservas",
+        "visitas",
+        "consumo",
+        "llamadas",
+        "calls",
+    }
+)
+#: Words that mean a level read at a moment (stock, price): a missing period
+#: is an unknown reading, never a zero.
+_LEVEL_WORDS = frozenset(
+    {
+        "stock",
+        "inventory",
+        "level",
+        "price",
+        "balance",
+        "temperature",
+        "rate",
+        "existencias",
+        "inventario",
+        "nivel",
+        "precio",
+        "saldo",
+        "temperatura",
+        "tasa",
+        "cotizacion",
+        "tipo",
+        "ocupacion",
+        "occupancy",
+    }
+)
+
+
+def _name_words(name: str) -> set[str]:
+    import re
+    import unicodedata
+
+    plain = unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode().lower()
+    return set(re.split(r"[^a-z0-9]+", plain)) - {""}
+
+
+def default_gap_fill(target: str | None) -> str:
+    """The fill rule a target's name suggests: ``zero`` for flows, else ``interpolate``.
+
+    Sales exported from a till have no row for a day without sales, so that
+    day is a zero. A level (stock, price) missing for a day is unknown and is
+    interpolated. Names that say neither keep the interpolation. Recorded on
+    new pipelines at creation and offered to older ones by the preflight;
+    never applied to a pipeline that has no rule.
+    """
+    words = _name_words(target or "")
+    if words & _LEVEL_WORDS:
+        return GAP_FILL_INTERPOLATE
+    if words & _FLOW_WORDS:
+        return GAP_FILL_ZERO
+    return GAP_FILL_INTERPOLATE
+
+
+def _calendar_frame(index: Any, calendar: dict[str, Any]) -> pd.DataFrame:
+    from pycaret.utils.calendars import calendar_features
+
+    return calendar_features(
+        index, str(calendar.get("country")), events=bool(calendar.get("events", True))
+    )
+
+
+def _with_calendar(out: pd.DataFrame, calendar: dict[str, Any] | None) -> pd.DataFrame:
+    """``out`` plus the holiday / bridge-day / retail-event columns of its index."""
+    if not calendar or not calendar.get("country"):
+        return out
+    features = _calendar_frame(out.index, calendar)
+    kept = out.drop(columns=[c for c in features.columns if c in out.columns])
+    joined = pd.concat([kept, features], axis=1)
+    joined.attrs = dict(out.attrs)
+    return joined
+
+
+def _empty_cells_only(notes: list[dict[str, Any]], added: int) -> list[dict[str, Any]]:
+    """Zero-fill notes without the ``added`` dates, which have a note of their own."""
+    out = []
+    for n in notes:
+        if n["code"] == "preflight_series_gaps_zero":
+            count = int(n["params"]["count"]) - added
+            if count <= 0:
+                continue
+            n = _note("preflight_series_gaps_zero", count=count)
+        out.append(n)
+    return out
+
+
+def _intermittency(out: pd.DataFrame, target: str | None) -> None:
+    """Record the share of zero periods (``attrs["zero_share"]``)."""
+    if target is None or target not in out.columns or not len(out):
+        return
+    out.attrs["zero_share"] = float((out[target] == 0).mean())
 
 
 def prepare_time_series_frame(
@@ -272,6 +440,11 @@ def prepare_time_series_frame(
     duplicates: str | None = None,
     bad_dates: str | None = None,
     drop_text: bool = False,
+    gap_fill: str | None = None,
+    calendar: dict[str, Any] | None = None,
+    series_column: str | None = None,
+    series_cap: int | None = None,
+    series_min_rows: int = 0,
 ) -> pd.DataFrame:
     """Return ``df`` sorted and indexed by its date column.
 
@@ -288,9 +461,43 @@ def prepare_time_series_frame(
     when several columns look like dates and none was chosen, a step uses the
     date column, the target is not a number, or the dates have missing /
     unparseable values or duplicates and no choice was made.
+
+    ``gap_fill`` (``zero`` / ``interpolate``) says what a missing date or
+    empty value of the series means. Unset means ``interpolate``, so a
+    pipeline saved before the setting existed keeps its results; new
+    pipelines record the rule their target's name suggests when they are
+    created (:func:`default_gap_fill`). ``calendar`` (``{"country": "MX", "events": true}``)
+    adds holiday, bridge-day and retail-event columns from the dates. With a
+    ``series_column`` the data holds many series (one per SKU or store); the
+    result is then their total per date, see
+    :func:`pycaret_server.runs.panel.prepare_panel`.
     """
+    rule = gap_fill if gap_fill in GAP_FILL_RULES else GAP_FILL_INTERPOLATE
+    if series_column:
+        from pycaret_server.runs.panel import prepare_panel
+
+        return prepare_panel(
+            df,
+            target,
+            series_column,
+            date_column=date_column,
+            steps=steps,
+            duplicates=duplicates,
+            bad_dates=bad_dates,
+            drop_text=drop_text,
+            gap_fill=rule,
+            calendar=calendar,
+            cap=series_cap,
+            min_rows=series_min_rows,
+        ).total()
     notes: list[dict[str, Any]] = []
     column = resolve_date_column(df, target, date_column)
+    if column is None and calendar and calendar.get("country"):
+        raise TimeSeriesDataError(
+            "Holidays need dates: choose the date column in the forecast settings, or turn "
+            "the holiday calendar off.",
+            code="ts_calendar_needs_dates",
+        )
     if target is not None and target in df.columns:
         if drop_text:
             from pycaret_server.runs.number_text import text_among_numbers
@@ -311,10 +518,12 @@ def prepare_time_series_frame(
     if column is None:
         out = df.reset_index(drop=True)
         if target is not None and target in out.columns:
-            out, filled = _fill_series(out, target)
+            out, filled = _fill_series(out, target, rule)
             out, notes = out.reset_index(drop=True), [*notes, *filled]
         out.attrs["time_index"] = TIME_INDEX_ROW_ORDER
         out.attrs["notes"] = notes
+        out.attrs["gap_fill"] = rule
+        _intermittency(out, target)
         return out
     check_steps_avoid_date_column(steps, column)
     raw = df[column]
@@ -357,23 +566,32 @@ def prepare_time_series_frame(
     out.index = pd.DatetimeIndex(stamps, name=column)
     out = out.sort_index()
     freq = pd.infer_freq(out.index) if len(out) >= 3 else None
+    holes = 0
     if freq is None:
-        out, holes = _fill_missing_dates(out)
-        if holes:
+        share = MAX_GAP_SHARE_ZERO if rule == GAP_FILL_ZERO else MAX_GAP_SHARE
+        out, holes = _fill_missing_dates(out, share)
+        if holes and rule == GAP_FILL_ZERO:
+            notes.append(_note("preflight_dates_filled_zero", count=holes))
+        elif holes:
             notes.append(_note("preflight_dates_filled", count=holes))
+        if holes:
             freq = pd.infer_freq(out.index)
     if target is not None and target in out.columns:
-        out, filled = _fill_series(out, target)
-        notes += filled
+        out, filled = _fill_series(out, target, rule)
+        notes += _empty_cells_only(filled, holes) if rule == GAP_FILL_ZERO else filled
     if freq is None:
         if len(out) >= 3:
             notes.append(_note("preflight_irregular_dates", column=column))
+        out = _with_calendar(out, calendar)
         out = out.reset_index(drop=True)
     else:
         try:
             out.index = pd.DatetimeIndex(out.index, freq=freq).to_period()
         except (TypeError, ValueError):
             out.index = pd.DatetimeIndex(out.index, freq=freq)
+        out = _with_calendar(out, calendar)
+    out.attrs["gap_fill"] = rule
+    _intermittency(out, target)
     out.attrs["time_index"] = TIME_INDEX_DATE
     out.attrs["date_column"] = column
     out.attrs["notes"] = notes

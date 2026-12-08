@@ -75,6 +75,8 @@ class PlanLimitsRead(BaseModel):
     max_runs_per_day: int | None = None
     max_trial_seconds: int | None = None
     max_run_seconds: int | None = None
+    # Series one forecasting run trains (one per SKU / store).
+    max_forecast_series: int | None = None
 
 
 class PlanOption(BaseModel):

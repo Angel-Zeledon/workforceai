@@ -83,6 +83,10 @@ _SERVER_SETUP_KEYS = frozenset(
         "_bad_dates",
         "_drop_rare_classes",
         "_drop_text_targets",
+        "_gap_fill",
+        "_calendar",
+        "_series_column",
+        "_series_cap",
     }
 )
 _FORBIDDEN_SETUP_KEYS = frozenset({"logger", "custom_preprocessing", "task"})

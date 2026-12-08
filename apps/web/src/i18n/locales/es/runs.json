@@ -884,7 +884,26 @@
     "delta": "Δ",
     "sha256": "SHA-256",
     "improve": "Mejorar",
-    "deploy": "Desplegar"
+    "deploy": "Desplegar",
+    "series": {
+      "title": "Series ({{column}})",
+      "aboutAria": "Sobre los resultados por serie",
+      "about": "Este algoritmo se entrenó una vez por serie con los mismos ajustes. La tabla de clasificación muestra el promedio de las puntuaciones de las series; esta tabla muestra cada serie, de mayor a menor. Porcentaje de ceros: periodos sin ventas; un porcentaje alto indica demanda intermitente, que Croston maneja mejor.",
+      "summary": "{{trained}} de {{total}} series entrenadas.",
+      "capped_one": "{{count}} serie quedó fuera por el límite de {{cap}} por ejecución.",
+      "capped_other": "{{count}} series quedaron fuera por el límite de {{cap}} por ejecución.",
+      "tooShort_one": "{{count}} serie era demasiado corta.",
+      "tooShort_other": "{{count}} series eran demasiado cortas.",
+      "failed_one": "{{count}} serie no se pudo entrenar.",
+      "failed_other": "{{count}} series no se pudieron entrenar.",
+      "intermittent_one": "{{count}} serie tiene demanda intermitente.",
+      "intermittent_other": "{{count}} series tienen demanda intermitente.",
+      "series": "Serie",
+      "points": "Puntos",
+      "zeroShare": "Porcentaje de ceros",
+      "showAll": "Mostrar las {{count}}",
+      "showFewer": "Mostrar menos"
+    }
   },
   "modelCardExport": {
     "title": "Ficha del modelo — {{model}}",

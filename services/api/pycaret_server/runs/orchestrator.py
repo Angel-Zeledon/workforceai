@@ -271,7 +271,16 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     # Consumed when the data is loaded (``RunOrchestrator._load_data``).
     kwargs.pop("_date_column", None)
     kwargs.pop("_time_index", None)  # bookkeeping recorded at execute time
-    for key in ("_duplicates", "_bad_dates", DROP_RARE_KEY, DROP_TEXT_KEY):
+    for key in (
+        "_duplicates",
+        "_bad_dates",
+        "_gap_fill",
+        "_calendar",
+        "_series_column",
+        "_series_cap",
+        DROP_RARE_KEY,
+        DROP_TEXT_KEY,
+    ):
         kwargs.pop(key, None)  # data choices, consumed before the engine sees the data
 
     # Pipeline Studio: caller (``_execute`` / ``execute_trial_job``) smuggles
@@ -1244,6 +1253,119 @@ def _cv_mean_metrics(metrics_df: Any) -> dict[str, Any]:
     return {str(k): v for k, v in values.items() if k not in ("Model", "index")}
 
 
+def _spec_from_payload(
+    payload: dict[str, Any], run: Run, setup_override: dict[str, Any] | None = None
+) -> RunSpec:
+    """The ``RunSpec`` a trial / ensemble Job describes (setup layered as documented below)."""
+    snapshot = run.snapshot or {}
+    return RunSpec(
+        run_id=run.id,
+        experiment_id=payload.get("experiment_id") or run.experiment_id,
+        task=TaskType(payload.get("task") or payload.get("task_type") or snapshot.get("task")),
+        target=payload.get("target") or snapshot.get("target"),
+        setup_params={
+            **dict(payload.get("setup_params") or {}),
+            **dict(payload.get("variant_override") or {}),
+            **dict(setup_override or {}),
+        },
+        model_id=payload.get("model_id"),
+        plan_params=dict(payload.get("plan_params") or {}),
+        sklearn_dataset=payload.get("sklearn_dataset"),
+        data_inline=payload.get("data_inline"),
+        data_source_path=payload.get("data_source_path"),
+        target_override=payload.get("target_override"),
+        pipeline_spec_steps=payload.get("pipeline_spec_steps"),
+    )
+
+
+def _is_panel_payload(payload: dict[str, Any], run: Run) -> bool:
+    """A forecasting trial over many series (a series column is set)."""
+    from pycaret_server.api.model_selection import SERIES_COLUMN_SETUP_KEY
+
+    task = payload.get("task") or payload.get("task_type") or (run.snapshot or {}).get("task")
+    setup = payload.get("setup_params") or {}
+    return task == TaskType.TIME_SERIES.value and bool(setup.get(SERIES_COLUMN_SETUP_KEY))
+
+
+def _load_panel(payload: dict[str, Any], run: Run) -> tuple[Any, RunSpec]:
+    """The prepared series of a many-series trial, and its ``RunSpec``."""
+    from pycaret_server.api.model_selection import time_series_choices
+    from pycaret_server.runs.panel import prepare_panel
+    from pycaret_server.runs.time_series import GAP_FILL_INTERPOLATE, GAP_FILL_RULES
+
+    spec = _spec_from_payload(payload, run)
+    df, target = get_orchestrator()._load_raw_data(spec)  # noqa: SLF001
+    target = target or spec.target
+    choices = time_series_choices(spec.setup_params)
+    rule = choices.get("gap_fill")
+    panel = prepare_panel(
+        df,
+        target,
+        choices["series_column"],
+        date_column=choices["date_column"],
+        steps=spec.pipeline_spec_steps or [],
+        duplicates=choices["duplicates"],
+        bad_dates=choices["bad_dates"],
+        drop_text=choices["drop_text"],
+        gap_fill=rule if rule in GAP_FILL_RULES else GAP_FILL_INTERPOLATE,
+        calendar=choices.get("calendar"),
+        cap=choices.get("series_cap"),
+        min_rows=int(choices.get("series_min_rows") or 0),
+    )
+    spec.target = target
+    return panel, spec
+
+
+def _panel_trial_values(
+    payload: dict[str, Any], trial: Trial, panel: Any, spec: RunSpec, run_id: str
+) -> dict[str, Any]:
+    """Train ``trial``'s algorithm on every series; the trial row's new values.
+
+    The engine is called once per series with the run's settings; the
+    trial's metrics are their mean, ``params._series`` the per-series table
+    and the artifact a :class:`~pycaret_server.runs.panel.PanelForecaster`.
+    Tuning and explanations are per-series work this trial does not do.
+    """
+    from pycaret_server.api.model_selection import DEFAULT_FH
+    from pycaret_server.runs.panel import fit_panel
+
+    model_id = str(spec.model_id or trial.model_id)
+
+    def fit_one(_key: str, frame: pd.DataFrame) -> tuple[Any, dict[str, Any]]:
+        setup = dict(spec.setup_params)
+        if spec.pipeline_spec_steps is not None:
+            setup["_pipeline_spec_steps"] = spec.pipeline_spec_steps
+            setup["_pipeline_spec_columns"] = list(frame.columns)
+        exp = _build_experiment(TaskType.TIME_SERIES, spec.target, setup)
+        exp.fit(frame)
+        outcome = execute_plan(exp, "create", model_id=model_id, plan_params=spec.plan_params)
+        model = (outcome.models or [None])[0] or outcome.best_model
+        if model is None:
+            raise RuntimeError("engine returned no fitted model")
+        return with_original_labels(model, exp), _cv_mean_metrics(outcome.leaderboard)
+
+    fh = int(spec.setup_params.get("fh") or DEFAULT_FH)
+    model, raw_metrics, record = fit_panel(panel, fit_one, fh=fh)
+    metrics_dict, metric_notes = sanitize_metrics(raw_metrics, TaskType.TIME_SERIES.value)
+    metrics_dict, absurd = drop_absurd_metrics(metrics_dict)
+    artifact = get_orchestrator()._save_trial_artifact(run_id, trial.model_id, model)  # noqa: SLF001
+    first = next(iter(model.forecasters.values()))
+    params: dict[str, Any] = {**_extract_params(first), "_series": record}
+    notes = [*panel.notes, *metric_notes, *absurd]
+    if notes:
+        params["_notes"] = notes
+    if (payload.get("tuning") or {}).get("method") in ("random", "grid", "optuna"):
+        params["_tuning_skipped"] = "several series"
+    return {
+        "metrics": metrics_dict,
+        "stored_path": artifact["stored_path"],
+        "sha256": artifact["sha256"],
+        "size_bytes": artifact["size_bytes"],
+        "params": params,
+        "status": "succeeded",
+    }
+
+
 def _fit_experiment_from_payload(
     payload: dict[str, Any],
     run: Run,
@@ -1265,25 +1387,7 @@ def _fit_experiment_from_payload(
     tuple
         The fitted experiment and the ``RunSpec`` it was built from.
     """
-    snapshot = run.snapshot or {}
-    spec = RunSpec(
-        run_id=run.id,
-        experiment_id=payload.get("experiment_id") or run.experiment_id,
-        task=TaskType(payload.get("task") or payload.get("task_type") or snapshot.get("task")),
-        target=payload.get("target") or snapshot.get("target"),
-        setup_params={
-            **dict(payload.get("setup_params") or {}),
-            **dict(payload.get("variant_override") or {}),
-            **dict(setup_override or {}),
-        },
-        model_id=payload.get("model_id"),
-        plan_params=dict(payload.get("plan_params") or {}),
-        sklearn_dataset=payload.get("sklearn_dataset"),
-        data_inline=payload.get("data_inline"),
-        data_source_path=payload.get("data_source_path"),
-        target_override=payload.get("target_override"),
-        pipeline_spec_steps=payload.get("pipeline_spec_steps"),
-    )
+    spec = _spec_from_payload(payload, run, setup_override)
     # ``loader`` / ``logger`` let a compute agent reuse this very function with
     # its own data source and event sink (no database on its side).
     df, target = (loader or get_orchestrator())._load_data(spec)  # noqa: SLF001
@@ -1384,163 +1488,177 @@ def _execute_trial_job(job_id: str) -> None:
                 and not optuna_available()
             ):
                 raise RuntimeError(OPTUNA_MISSING)
-            exp, spec = _fit_experiment_from_payload(payload, run)
-            fitted_data = True
-            outcome = execute_plan(
-                exp,
-                "create",
-                model_id=str(spec.model_id or trial.model_id),
-                plan_params=spec.plan_params,
-            )
-            # ``create`` always returns one model in outcome.models[0].
-            model = (outcome.models or [None])[0]
-            if model is None and outcome.best_model is not None:
-                model = outcome.best_model
-            if model is None:
-                raise RuntimeError("engine returned no fitted model")
-
-            # Optional tuning step: manual params stay fixed, the catalogue's
-            # search space is searched. Baseline trials are never tuned.
-            tuning = payload.get("tuning") or {}
-            tuned_info: dict[str, Any] | None = None
-            tuning_skipped: str | None = None
-            cv_history: dict[str, list] | None = None
-            tuned_metrics: dict[str, Any] | None = None
-            if tuning.get("method") in ("random", "grid", "optuna") and not payload.get(
-                "is_baseline"
-            ):
-                tune_kwargs: dict[str, Any] = {
-                    "search_algorithm": tuning["method"],
-                    "fold": _tuning_folds(tuning, spec),
-                    "fixed_params": list(payload.get("fixed_params") or []),
-                    "max_grid_size": MAX_GRID_COMBINATIONS,
-                    "optimize": _configured_metric(
-                        (run.snapshot or {}).get("plan_params"), spec.plan_params
-                    ),
-                }
-                if tuning["method"] == "random":
-                    tune_kwargs["n_iter"] = int(tuning.get("n_iter") or DEFAULT_TUNING_ITER)
-                elif tuning["method"] == "optuna":
-                    # The engine's ``n_iter`` is optuna's trial budget.
-                    tune_kwargs["n_iter"] = int(tuning.get("n_trials") or DEFAULT_TUNING_TRIALS)
-                    tune_kwargs["timeout"] = float(
-                        tuning.get("timeout") or DEFAULT_TUNING_TIMEOUT_S
-                    )
-                tune_result = exp.tune_model(model, **tune_kwargs)
-                if getattr(tune_result, "search", None) is None:
-                    # The engine found nothing to search and just refit: do not
-                    # present this trial as tuned.
-                    tuning_skipped = "no search space"
+            if _is_panel_payload(payload, run):
+                panel, panel_spec = _load_panel(payload, run)
+                fitted_data = True
+                values = _panel_trial_values(payload, trial, panel, panel_spec, run_id)
+                finished = datetime.now(UTC)
+                values["finished_at"] = finished
+                values["duration_ms"] = _duration_ms(trial.started_at, finished)
+                if _finish_trial_if_active(session, trial_id, values):
+                    _fire_run_event(run_id, "trial.succeeded")
                 else:
-                    model = tune_result.pipeline
-                    tuned_info = {
-                        "method": tuning["method"],
-                        "folds": tune_kwargs["fold"],
-                        "n_iter": tune_kwargs.get("n_iter"),
-                        "fixed_params": tune_kwargs["fixed_params"],
-                        "best_params": _jsonable_dict(tune_result.best_params),
-                    }
-                    if isinstance(tuning.get("fallback"), dict):
-                        tuned_info["fallback"] = tuning["fallback"]
-                    if tuning["method"] == "optuna":
-                        search = tune_result.search
-                        tuned_info["n_iter"] = None
-                        tuned_info["n_trials"] = tune_kwargs["n_iter"]
-                        tuned_info["timeout"] = tune_kwargs["timeout"]
-                        tuned_info["trials_run"] = len(getattr(search, "history", []) or [])
-                        tuned_info["stopped_by_timeout"] = bool(
-                            getattr(search, "stopped_by_timeout", False)
-                        )
-                    cv_results = getattr(tune_result, "cv_results", None)
-                    if cv_results is not None:
-                        cv_history = _shrink_cv_history(cv_results)
-                    tm = getattr(tune_result, "metrics", None)
-                    if tm is not None and hasattr(tm, "index") and "Mean" in tm.index:
-                        tuned_metrics = {
-                            k: (float(v) if isinstance(v, (int, float)) else v)
-                            for k, v in tm.loc["Mean"].to_dict().items()
-                        }
-
-            # The trial's leaderboard metrics are the CV mean of its fold table.
-            # An empty or fully undefined table fails the trial (coded) instead
-            # of "succeeding" with nothing to rank; partly undefined ones are
-            # nulled and flagged.
-            cv_warnings = list(outcome.extra.get("warnings") or [])
-            raw_metrics = tuned_metrics or _cv_mean_metrics(outcome.leaderboard)
-            if not raw_metrics and cv_warnings:
-                # No validation fold worked: the model's own reason says more
-                # than "no metrics".
-                raise ValueError(str(cv_warnings[0].get("params", {}).get("reason") or ""))
-            metrics_dict, metric_notes = sanitize_metrics(raw_metrics, spec.task.value)
-            metrics_dict, absurd = drop_absurd_metrics(metrics_dict)
-            metric_notes = [
-                *metric_notes,
-                *absurd,
-                *cv_warnings,
-                *result_notes(
-                    exp,
-                    model,
-                    spec.task.value,
-                    metrics_dict,
-                    is_baseline=bool(trial.is_baseline),
-                ),
-            ]
-
-            # The baseline shares model_id "dummy" with a user-selected dummy
-            # trial; key its artifact on "baseline" so they never collide.
-            artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
-                run_id,
-                "baseline" if trial.is_baseline else trial.model_id,
-                with_original_labels(model, exp),
-            )
-
-            trial_params = dict(artifact["params"] or {})
-            if spec.preflight_notes or metric_notes:
-                trial_params["_notes"] = [*spec.preflight_notes, *metric_notes]
-            if tuning_skipped is not None:
-                trial_params["_tuning_skipped"] = tuning_skipped
-            if isinstance(payload.get("recipe"), dict):
-                # What this model's data went through (its own recipe).
-                trial_params["_recipe"] = _recipe_record(payload["recipe"], model)
-            if isinstance(tuning.get("fallback"), dict):
-                # The submitted grid was too big, so a random search ran; the
-                # web renders this as a localised note from code + params.
-                trial_params["_tuning_fallback"] = {
-                    "code": "tuning_grid_fallback_random",
-                    "params": tuning["fallback"],
-                }
-            if tuned_info is not None:
-                trial_params["_tuning"] = tuned_info
-                # Same keys the follow-on tune action writes, so the existing
-                # optimisation-history panel on Trial detail renders them.
-                trial_params["_best_params"] = tuned_info["best_params"]
-                if cv_history:
-                    trial_params["_cv_history"] = cv_history
-            finished = datetime.now(UTC)
-            if _finish_trial_if_active(
-                session,
-                trial_id,
-                {
-                    "metrics": metrics_dict,
-                    "stored_path": artifact["stored_path"],
-                    "sha256": artifact["sha256"],
-                    "size_bytes": artifact["size_bytes"],
-                    "params": trial_params,
-                    "status": "succeeded",
-                    "finished_at": finished,
-                    "duration_ms": _duration_ms(trial.started_at, finished),
-                },
-            ):
-                _fire_run_event(run_id, "trial.succeeded")
-                explain_args = (
-                    exp,
-                    model,
-                    spec.task,
-                    _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
-                )
+                    _discard_artifact(values["stored_path"])
             else:
-                # Cancelled during the fit: not a result, so drop the artifact.
-                _discard_artifact(artifact["stored_path"])
+                exp, spec = _fit_experiment_from_payload(payload, run)
+                fitted_data = True
+                outcome = execute_plan(
+                    exp,
+                    "create",
+                    model_id=str(spec.model_id or trial.model_id),
+                    plan_params=spec.plan_params,
+                )
+                # ``create`` always returns one model in outcome.models[0].
+                model = (outcome.models or [None])[0]
+                if model is None and outcome.best_model is not None:
+                    model = outcome.best_model
+                if model is None:
+                    raise RuntimeError("engine returned no fitted model")
+
+                # Optional tuning step: manual params stay fixed, the catalogue's
+                # search space is searched. Baseline trials are never tuned.
+                tuning = payload.get("tuning") or {}
+                tuned_info: dict[str, Any] | None = None
+                tuning_skipped: str | None = None
+                cv_history: dict[str, list] | None = None
+                tuned_metrics: dict[str, Any] | None = None
+                if tuning.get("method") in ("random", "grid", "optuna") and not payload.get(
+                    "is_baseline"
+                ):
+                    tune_kwargs: dict[str, Any] = {
+                        "search_algorithm": tuning["method"],
+                        "fold": _tuning_folds(tuning, spec),
+                        "fixed_params": list(payload.get("fixed_params") or []),
+                        "max_grid_size": MAX_GRID_COMBINATIONS,
+                        "optimize": _configured_metric(
+                            (run.snapshot or {}).get("plan_params"), spec.plan_params
+                        ),
+                    }
+                    if tuning["method"] == "random":
+                        tune_kwargs["n_iter"] = int(tuning.get("n_iter") or DEFAULT_TUNING_ITER)
+                    elif tuning["method"] == "optuna":
+                        # The engine's ``n_iter`` is optuna's trial budget.
+                        tune_kwargs["n_iter"] = int(tuning.get("n_trials") or DEFAULT_TUNING_TRIALS)
+                        tune_kwargs["timeout"] = float(
+                            tuning.get("timeout") or DEFAULT_TUNING_TIMEOUT_S
+                        )
+                    tune_result = exp.tune_model(model, **tune_kwargs)
+                    if getattr(tune_result, "search", None) is None:
+                        # The engine found nothing to search and just refit: do not
+                        # present this trial as tuned.
+                        tuning_skipped = "no search space"
+                    else:
+                        model = tune_result.pipeline
+                        tuned_info = {
+                            "method": tuning["method"],
+                            "folds": tune_kwargs["fold"],
+                            "n_iter": tune_kwargs.get("n_iter"),
+                            "fixed_params": tune_kwargs["fixed_params"],
+                            "best_params": _jsonable_dict(tune_result.best_params),
+                        }
+                        if isinstance(tuning.get("fallback"), dict):
+                            tuned_info["fallback"] = tuning["fallback"]
+                        if tuning["method"] == "optuna":
+                            search = tune_result.search
+                            tuned_info["n_iter"] = None
+                            tuned_info["n_trials"] = tune_kwargs["n_iter"]
+                            tuned_info["timeout"] = tune_kwargs["timeout"]
+                            tuned_info["trials_run"] = len(getattr(search, "history", []) or [])
+                            tuned_info["stopped_by_timeout"] = bool(
+                                getattr(search, "stopped_by_timeout", False)
+                            )
+                        cv_results = getattr(tune_result, "cv_results", None)
+                        if cv_results is not None:
+                            cv_history = _shrink_cv_history(cv_results)
+                        tm = getattr(tune_result, "metrics", None)
+                        if tm is not None and hasattr(tm, "index") and "Mean" in tm.index:
+                            tuned_metrics = {
+                                k: (float(v) if isinstance(v, (int, float)) else v)
+                                for k, v in tm.loc["Mean"].to_dict().items()
+                            }
+
+                # The trial's leaderboard metrics are the CV mean of its fold table.
+                # An empty or fully undefined table fails the trial (coded) instead
+                # of "succeeding" with nothing to rank; partly undefined ones are
+                # nulled and flagged.
+                cv_warnings = list(outcome.extra.get("warnings") or [])
+                raw_metrics = tuned_metrics or _cv_mean_metrics(outcome.leaderboard)
+                if not raw_metrics and cv_warnings:
+                    # No validation fold worked: the model's own reason says more
+                    # than "no metrics".
+                    raise ValueError(str(cv_warnings[0].get("params", {}).get("reason") or ""))
+                metrics_dict, metric_notes = sanitize_metrics(raw_metrics, spec.task.value)
+                metrics_dict, absurd = drop_absurd_metrics(metrics_dict)
+                metric_notes = [
+                    *metric_notes,
+                    *absurd,
+                    *cv_warnings,
+                    *result_notes(
+                        exp,
+                        model,
+                        spec.task.value,
+                        metrics_dict,
+                        is_baseline=bool(trial.is_baseline),
+                    ),
+                ]
+
+                # The baseline shares model_id "dummy" with a user-selected dummy
+                # trial; key its artifact on "baseline" so they never collide.
+                artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
+                    run_id,
+                    "baseline" if trial.is_baseline else trial.model_id,
+                    with_original_labels(model, exp),
+                )
+
+                trial_params = dict(artifact["params"] or {})
+                if spec.preflight_notes or metric_notes:
+                    trial_params["_notes"] = [*spec.preflight_notes, *metric_notes]
+                if tuning_skipped is not None:
+                    trial_params["_tuning_skipped"] = tuning_skipped
+                if isinstance(payload.get("recipe"), dict):
+                    # What this model's data went through (its own recipe).
+                    trial_params["_recipe"] = _recipe_record(payload["recipe"], model)
+                if isinstance(tuning.get("fallback"), dict):
+                    # The submitted grid was too big, so a random search ran; the
+                    # web renders this as a localised note from code + params.
+                    trial_params["_tuning_fallback"] = {
+                        "code": "tuning_grid_fallback_random",
+                        "params": tuning["fallback"],
+                    }
+                if tuned_info is not None:
+                    trial_params["_tuning"] = tuned_info
+                    # Same keys the follow-on tune action writes, so the existing
+                    # optimisation-history panel on Trial detail renders them.
+                    trial_params["_best_params"] = tuned_info["best_params"]
+                    if cv_history:
+                        trial_params["_cv_history"] = cv_history
+                finished = datetime.now(UTC)
+                if _finish_trial_if_active(
+                    session,
+                    trial_id,
+                    {
+                        "metrics": metrics_dict,
+                        "stored_path": artifact["stored_path"],
+                        "sha256": artifact["sha256"],
+                        "size_bytes": artifact["size_bytes"],
+                        "params": trial_params,
+                        "status": "succeeded",
+                        "finished_at": finished,
+                        "duration_ms": _duration_ms(trial.started_at, finished),
+                    },
+                ):
+                    _fire_run_event(run_id, "trial.succeeded")
+                    explain_args = (
+                        exp,
+                        model,
+                        spec.task,
+                        _configured_metric(
+                            (run.snapshot or {}).get("plan_params"), spec.plan_params
+                        ),
+                    )
+                else:
+                    # Cancelled during the fit: not a result, so drop the artifact.
+                    _discard_artifact(artifact["stored_path"])
         except Exception as exc:  # noqa: BLE001
             _log.exception("trial job %s failed", job_id)
             session.rollback()

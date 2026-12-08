@@ -7,13 +7,19 @@
 import { CalendarRange } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FoldStrategy, ForecastSettings as ForecastSettingsValue } from '@/api/types';
+import type {
+  CalendarCountry,
+  FoldStrategy,
+  ForecastSettings as ForecastSettingsValue,
+} from '@/api/types';
 import { Card } from '@/components/ui/Card';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { formatInteger } from '@/i18n/format';
 import {
+  CALENDAR_COUNTRIES,
   FH_RANGE,
   FORECAST_FOLDS_RANGE,
   NO_DATE_NOTICE_KEY,
@@ -94,7 +100,11 @@ export function ForecastSettings({
   const fhId = useId();
   const foldId = useId();
   const dateId = useId();
+  const seriesId = useId();
+  const gapId = useId();
+  const calendarId = useId();
   const f = resolveForecast(value);
+  const calendar = f.calendar;
   const needed = minRowsForForecast(f);
   const tooShort = rows != null && rows < needed;
   const auto = !f.date_column;
@@ -122,7 +132,14 @@ export function ForecastSettings({
             value={f.date_column ?? ''}
             disabled={disabled}
             onChange={(v) => {
-              const base = { fh: f.fh, fold: f.fold, fold_strategy: f.fold_strategy };
+              const base = {
+                fh: f.fh,
+                fold: f.fold,
+                fold_strategy: f.fold_strategy,
+                ...(f.gap_fill ? { gap_fill: f.gap_fill } : {}),
+                ...(f.calendar ? { calendar: f.calendar } : {}),
+                ...(f.series_column && f.series_column !== v ? { series_column: f.series_column } : {}),
+              };
               onChange(v ? { ...base, date_column: v } : base);
             }}
             options={[
@@ -186,6 +203,86 @@ export function ForecastSettings({
               { value: 'sliding', label: t('forecast.sliding'), disabled },
             ]}
           />
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-ink-100 pt-3 text-[13px] dark:border-ink-800">
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={seriesId} className="font-medium text-ink-700 dark:text-ink-200">
+            {t('forecast.seriesColumn')}
+          </label>
+          <InfoTooltip label={t('forecast.seriesColumnAboutAria')}>{t('forecast.seriesColumnAbout')}</InfoTooltip>
+          <Select
+            id={seriesId}
+            className="w-44"
+            value={f.series_column ?? ''}
+            disabled={disabled}
+            onChange={(v) => {
+              const next: ForecastSettingsValue = { ...f };
+              if (v) next.series_column = v;
+              else delete next.series_column;
+              onChange(next);
+            }}
+            options={[
+              { value: '', label: t('forecast.singleSeries') },
+              ...dateColumns.filter((c) => c !== f.date_column).map((c) => ({ value: c, label: c })),
+            ]}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={gapId} className="font-medium text-ink-700 dark:text-ink-200">
+            {t('forecast.gapFill')}
+          </label>
+          <InfoTooltip label={t('forecast.gapFillAboutAria')}>{t('forecast.gapFillAbout')}</InfoTooltip>
+          <Select
+            id={gapId}
+            className="w-52"
+            value={f.gap_fill ?? ''}
+            disabled={disabled}
+            onChange={(v) => {
+              const next: ForecastSettingsValue = { ...f };
+              if (v === 'zero' || v === 'interpolate') next.gap_fill = v;
+              else delete next.gap_fill;
+              onChange(next);
+            }}
+            options={[
+              { value: '', label: t('forecast.gapFillAuto') },
+              { value: 'zero', label: t('forecast.gapFillRules.zero') },
+              { value: 'interpolate', label: t('forecast.gapFillRules.interpolate') },
+            ]}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={calendarId} className="font-medium text-ink-700 dark:text-ink-200">
+            {t('forecast.calendar')}
+          </label>
+          <InfoTooltip label={t('forecast.calendarAboutAria')}>{t('forecast.calendarAbout')}</InfoTooltip>
+          <Select
+            id={calendarId}
+            className="w-40"
+            value={f.calendar?.country ?? ''}
+            disabled={disabled}
+            onChange={(v) => {
+              const next: ForecastSettingsValue = { ...f };
+              if (v) next.calendar = { country: v as CalendarCountry, events: f.calendar?.events ?? true };
+              else delete next.calendar;
+              onChange(next);
+            }}
+            options={[
+              { value: '', label: t('forecast.calendarOff') },
+              ...CALENDAR_COUNTRIES.map((c) => ({ value: c, label: t(`forecast.countries.${c}`) })),
+            ]}
+          />
+          {calendar && (
+            <span className="ml-2 inline-flex items-center gap-1.5">
+              <Checkbox
+                checked={calendar.events !== false}
+                disabled={disabled}
+                aria-label={t('forecast.retailEvents')}
+                onChange={(on) => onChange({ ...f, calendar: { ...calendar, events: on } })}
+              />
+              <span className="text-ink-600 dark:text-ink-300">{t('forecast.retailEvents')}</span>
+            </span>
+          )}
         </div>
       </div>
       {auto && dateCandidates.length === 0 && (

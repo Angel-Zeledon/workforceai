@@ -116,6 +116,30 @@ export function applyFix(fix: PreflightFix, ctx: FixContext): FixResult | null {
       };
     case 'drop_bad_dates':
       return { selection: withForecast(selection, { bad_dates: 'drop' }) };
+    case 'set_gap_fill':
+      return {
+        selection: withForecast(selection, {
+          gap_fill: p.rule === 'interpolate' ? 'interpolate' : 'zero',
+        }),
+      };
+    case 'set_series_column':
+      return { selection: withForecast(selection, { series_column: str(p.column) }) };
+    case 'clear_series_column': {
+      const rest = { ...selection.forecast };
+      delete rest.series_column;
+      return { selection: { ...selection, forecast: rest } };
+    }
+    case 'clear_calendar': {
+      const rest = { ...selection.forecast };
+      delete rest.calendar;
+      return { selection: { ...selection, forecast: rest } };
+    }
+    case 'add_model':
+      return {
+        selection: withModels(selection, (m) =>
+          m.some((e) => e.id === modelId) ? m : [...m, { id: modelId, mode: 'auto', params: {} }],
+        ),
+      };
     case 'drop_text_targets':
       return {
         selection:

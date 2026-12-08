@@ -45,6 +45,33 @@ The last _h_ periods of the series (the horizon) are held out to score the model
 
 The series must be long enough: it needs at least (folds + 1) × horizon + 1 rows. With the defaults, 3 folds and a horizon of 12, that is 49 rows. If the dataset is shorter, mymlflow tells you how many rows the settings need and disables training until you lower the horizon or the number of folds. See [Cross-validation and group folds](/docs/modeling/cross-validation/).
 
+## Sales data: many series, missing days and holidays
+
+These settings sit in the same **Forecast settings** card.
+
+### Many series in one file
+
+A till or ERP export usually holds many series at once: sales per product (SKU) or per store, one row per item and day. Pick that column as the **Series column**. Each of its values becomes its own series on the same calendar, and every algorithm you chose is trained on every series with the same settings. The leaderboard ranks the algorithms by the average of their scores over the series; the trial page lists each series with its points, its share of zero periods and its own scores. The **Forecast** tab and the report show the total of all series.
+
+A run trains up to a maximum number of series and keeps the largest ones (by total sales); the run says how many were left out. Evaluation accounts on the hosted app train up to 20 series per run, shown on the **Usage & limits** page. A licensed install trains up to 500 by default; the administrator changes it with `PYCARET_FORECAST_MAX_SERIES`. Series shorter than the horizon and folds need are left out and named. Tuning is not available on runs with a series column.
+
+### What a missing day means
+
+A day without sales has no row in a till export, so a missing date is not missing data: nothing was sold. **Missing days** sets the rule:
+
+- **Zero**: missing dates and empty values count as 0. Use it for flows: sales, units, orders, revenue.
+- **Estimated**: missing dates and empty values are estimated from their neighbours (interpolation). Use it for levels: stock, prices, balances, temperatures.
+- A new pipeline starts with the rule the name of the column being forecast suggests: names such as `sales`, `units`, `ventas` or `unidades` start with **Zero**; names such as `stock` or `precio`, and any other name, start with no rule, which means **Estimated**.
+- A pipeline saved before this setting existed keeps estimating missing days, so its results do not change on their own. When its series is named like sales and has missing days, the check before training says that those days probably mean nothing was sold and offers to count them as zero in one click.
+
+With zero, a slow product may have most of its days at 0. When 30 % or more of the periods are 0, the check before training warns about **intermittent demand** and offers to add **Croston**, the algorithm made for that pattern. Error metrics in percent (MAPE) are not meaningful on such series; use MASE.
+
+### Holidays and retail events
+
+**Holidays** adds three columns built from the dates: national holidays of the chosen country, bridge days (a working day between a holiday and the weekend), and, with **Retail events** ticked, Black Friday, Cyber Monday, Hot Sale and Buen Fin. Countries: Argentina, Chile, Colombia, Costa Rica, Mexico, Peru, Spain and the United States. The calendars include Easter and the holidays moved to Monday by law (Colombia, Argentina, Chile and Mexico). Weekly and monthly series get the number of such days in each period. Retail-event dates are the typical pattern of each campaign (for example, Buen Fin ends on the Monday of Revolution Day); the organisers set the actual dates each year and they can differ. Regional holidays and holidays decreed for a single year (such as extra bridge days announced by a government) are not included; add them as your own 0/1 column if they matter.
+
+The holiday columns need a date column. Only algorithms that read extra columns use them: ARIMA, Auto ARIMA and the regression-based forecasters ("... w/ Cond. Deseasonalize & Detrending"). Naive, ETS, Theta, Croston and the other statistical models ignore every extra column, so a holiday or a promotion does not change their forecast; the check before training names them when the data has extra columns.
+
 ## Algorithms
 
 The catalog has simple baselines (Naive, Grand Means, Seasonal Naive, Polynomial Trend), classical statistical models (ARIMA, Auto ARIMA, Exponential Smoothing, ETS, Theta, STLF, Croston, and BATS, TBATS and Prophet when installed) and regression models wrapped for forecasting, named like "Random Forest w/ Cond. Deseasonalize & Detrending". Seasonal models appear only when the series has a seasonal period greater than 1. See the [Algorithms catalog](/docs/modeling/algorithms/#time-series).
