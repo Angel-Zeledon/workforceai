@@ -703,6 +703,69 @@ def test_connection(
     }
 
 
+def record_connection_warnings(
+    db: Session, connection_id: Any, driver: Any, config: dict[str, Any], secret: str | None
+) -> None:
+    """Re-check what a connection can see after a successful read (a refresh, also scheduled).
+
+    The result replaces a stored warning on the connection (or clears it), so the data sources
+    reading through it show it too. A failed test message is left for the next test to replace.
+    The caller commits.
+    """
+    from pycaret_server.datasources.connect_errors import WARNING_CODES
+
+    if not callable(getattr(driver, "connection_notices", None)) or not connection_id:
+        return
+    c = db.get(Connection, str(connection_id))
+    if c is None or c.last_test_status == "error":
+        return
+    warnings = _connection_warnings(driver, config, secret)
+    if warnings:
+        c.last_test_error = warnings[0]["message"]
+    elif code_for_message(c.last_test_error) in WARNING_CODES:
+        c.last_test_error = None
+
+
+def connection_warnings_for_sources(db: Session, sources: list[Any]) -> dict[str, list[dict]]:
+    """``{data_source_id: [{code, message}]}`` from the stored warning of each linked connection."""
+    from pycaret_server.datasources.connect_errors import MESSAGES, WARNING_CODES
+
+    ids = {
+        str((ds.config or {}).get("connection_id"))
+        for ds in sources
+        if (ds.config or {}).get("connection_id")
+    }
+    if not ids:
+        return {}
+    conns = {c.id: c for c in db.scalars(select(Connection).where(Connection.id.in_(ids)))}
+    out: dict[str, list[dict]] = {}
+    for ds in sources:
+        c = conns.get(str((ds.config or {}).get("connection_id") or ""))
+        if c is None or c.workspace_id != ds.workspace_id:
+            continue
+        code = code_for_message(c.last_test_error)
+        if code in WARNING_CODES:
+            out[ds.id] = [{"code": code, "message": MESSAGES[code]}]
+    return out
+
+
+@router.get("/connectors/shopify/setup")
+def shopify_setup(user: CurrentUser) -> dict:  # noqa: ARG001 - signed-in users only
+    """What an agency enters in its Shopify app: the redirect URL of *this* install.
+
+    Derived from ``PYCARET_PUBLIC_BASE_URL`` (never hard-coded); ``null`` when it is not set,
+    in which case authorizing a client's store is not available.
+    """
+    from pycaret_server.config import get_settings
+    from pycaret_server.datasources.shopify_auth import CALLBACK_PATH, READ_SCOPES
+
+    base = (get_settings().public_base_url or "").rstrip("/")
+    return {
+        "redirect_uri": base + CALLBACK_PATH if base else None,
+        "scopes": list(READ_SCOPES),
+    }
+
+
 def _connection_warnings(
     driver: Any, config: dict[str, Any], secret: str | None
 ) -> list[dict[str, str]]:

@@ -500,3 +500,62 @@ def test_agency_authorization_code_flow(client: TestClient, monkeypatch):  # noq
         f"/api/v1/workspaces/{ws}/connections/{plain['id']}/shopify/authorize", headers=h
     )
     assert r.json()["code"] == "shopify_oauth_wrong_mode"
+
+
+@respx.mock
+def test_scheduled_refresh_rechecks_scopes_and_the_source_shows_it(client: TestClient):  # noqa: F811
+    from pycaret_server import data_refresh
+    from pycaret_server.db.session import get_session
+
+    h, ws, cid, _ = _setup(client, "shopify", {"shop": "my-store"}, "shpat_secret_value")
+    respx.get(f"{SHOP}/orders.json").mock(
+        return_value=httpx.Response(200, json={"orders": [_shopify_order()]})
+    )
+    scopes = respx.get(SCOPES_URL).mock(return_value=_scopes(*FULL))
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources/from-connection",
+        headers=h,
+        json={"connection_id": cid, "table": "orders", "snapshot": True},
+    )
+    assert r.status_code == 201, r.text
+    ds_id = r.json()["id"]
+    assert client.get(f"/api/v1/data-sources/{ds_id}", headers=h).json()["warnings"] == []
+
+    # The app loses read_all_orders; nobody presses Test, the weekly refresh runs.
+    scopes.mock(return_value=_scopes("read_orders", "read_customers", "read_products"))
+    db = get_session()
+    try:
+        data_refresh.refresh_data_source(db, ds_id, trigger="schedule")
+    finally:
+        db.close()
+    got = client.get(f"/api/v1/data-sources/{ds_id}", headers=h).json()
+    assert [w["code"] for w in got["warnings"]] == ["shopify_orders_limited_60d"]
+    (listed,) = client.get(f"/api/v1/workspaces/{ws}/data-sources", headers=h).json()
+    assert listed["warnings"] == got["warnings"]
+
+    # Permission added back: the next refresh clears the warning.
+    scopes.mock(return_value=_scopes(*FULL))
+    db = get_session()
+    try:
+        data_refresh.refresh_data_source(db, ds_id, trigger="schedule")
+    finally:
+        db.close()
+    assert client.get(f"/api/v1/data-sources/{ds_id}", headers=h).json()["warnings"] == []
+
+
+def test_setup_endpoint_derives_the_redirect_url_from_the_public_address(
+    client: TestClient,  # noqa: F811
+    monkeypatch,
+):
+    from pycaret_server.config import get_settings
+
+    h, *_ = _setup(client, "shopify", {"shop": "my-store"}, "shpat_x")
+    monkeypatch.setattr(get_settings(), "public_base_url", None)
+    assert client.get("/api/v1/connectors/shopify/setup", headers=h).json()["redirect_uri"] is None
+    monkeypatch.setattr(get_settings(), "public_base_url", "https://self-hosted.example.org/")
+    body = client.get("/api/v1/connectors/shopify/setup", headers=h).json()
+    assert body["redirect_uri"] == (
+        "https://self-hosted.example.org/api/v1/connectors/shopify/callback"
+    )
+    assert "read_all_orders" in body["scopes"]
+    assert client.get("/api/v1/connectors/shopify/setup").status_code == 401

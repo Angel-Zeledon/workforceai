@@ -136,7 +136,9 @@ def _can_edit_config(user, membership) -> bool:
     return _can_run_sql(user, membership)
 
 
-def _serialise(ds: DataSource, *, reveal_headers: bool = False) -> dict:
+def _serialise(
+    ds: DataSource, *, reveal_headers: bool = False, warnings: list[dict] | None = None
+) -> dict:
     return {
         "id": ds.id,
         "workspace_id": ds.workspace_id,
@@ -148,6 +150,9 @@ def _serialise(ds: DataSource, *, reveal_headers: bool = False) -> dict:
         "config": redact_config(ds.config, reveal_headers=reveal_headers),
         "created_at": ds.created_at,
         "created_by": ds.created_by,
+        # A working source that cannot see everything (e.g. Shopify without read_all_orders:
+        # only the last 60 days of orders), from the last test or refresh of its connection.
+        "warnings": warnings or [],
     }
 
 
@@ -170,7 +175,10 @@ def list_data_sources(
         .order_by(DataSource.created_at.desc())
     ).all()
     reveal = _can_edit_config(user, membership)
-    return [_serialise(r, reveal_headers=reveal) for r in rows]
+    from pycaret_server.api.connections import connection_warnings_for_sources
+
+    warned = connection_warnings_for_sources(db, list(rows))
+    return [_serialise(r, reveal_headers=reveal, warnings=warned.get(r.id)) for r in rows]
 
 
 # ------------------------------------------------------------------- upload (shared)
@@ -772,7 +780,12 @@ def get_data_source(
     if ds is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     membership = _require_access(user, db, ds.workspace_id)
-    return _serialise(ds, reveal_headers=_can_edit_config(user, membership))
+    from pycaret_server.api.connections import connection_warnings_for_sources
+
+    warned = connection_warnings_for_sources(db, [ds])
+    return _serialise(
+        ds, reveal_headers=_can_edit_config(user, membership), warnings=warned.get(ds.id)
+    )
 
 
 @router.get("/data-sources/{data_source_id}/usage")
