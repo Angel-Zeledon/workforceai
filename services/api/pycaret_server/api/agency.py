@@ -2,7 +2,7 @@
 
 A client is a label on projects (``projects.client_id``), not a tenancy level:
 who can read or write a project does not change. Everything here is part of
-the Team plan (402 ``agency_requires_team`` on writes); managing clients,
+every account (the number of clients is capped by the evaluation limits); managing clients,
 logos, links and the usage export needs a workspace admin, reading the list of
 clients any workspace member.
 

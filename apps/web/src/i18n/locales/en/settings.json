@@ -357,7 +357,6 @@
   "agency": {
     "title": "Clients",
     "subtitle": "Group projects by client, brand their reports and share a read-only view of each client's results.",
-    "unavailable": "Agency mode is not available on this account. Ask sales@mlflow.es for a license.",
     "adminOnly": "Only workspace admins can change clients. You can see the list.",
     "add": "Add client",
     "empty": "No clients yet",

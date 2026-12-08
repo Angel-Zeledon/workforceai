@@ -2670,7 +2670,7 @@ export const publicFormsApi = {
 };
 
 
-/** Agency mode (Team plan): clients, the agency's own profile, client view links, usage. */
+/** Agency mode (every account): clients, the agency's own profile, client view links, usage. */
 export const agencyApi = {
   overview: (ws: string) => api.get<AgencyOverview>(`/workspaces/${ws}/clients`).then((r) => r.data),
   create: (ws: string, body: ClientBody & { name: string }) =>

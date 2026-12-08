@@ -51,21 +51,6 @@ def world(client) -> World:  # noqa: F811
     return make_world(client)
 
 
-@pytest.fixture
-def plan(monkeypatch):
-    """Switch the workspace plan: ``plan["v"] = "free"`` removes agency mode."""
-    from pycaret_server.agency import core
-    from pycaret_server.config import DEFAULT_PLAN_LIMITS, PlanLimits
-
-    state = {"v": "team"}
-
-    def limits(db, workspace_id):
-        return state["v"], PlanLimits(**DEFAULT_PLAN_LIMITS[state["v"]])
-
-    monkeypatch.setattr(core.plans, "_workspace_limits", limits)
-    return state
-
-
 def _api(w: World, method: str, path: str, who: str = "wsadmin", **kw):
     return w.client.request(method, f"/api/v1/workspaces/{w.ws}{path}", headers=w.h(who), **kw)
 
@@ -173,21 +158,19 @@ def test_only_workspace_admins_write(world: World) -> None:
     assert _api(world, "GET", "/clients", "outsider").status_code == 403
 
 
-def test_team_plan_gates_writes(world: World, plan) -> None:
+def test_agency_is_not_plan_gated(world: World, monkeypatch) -> None:
     cid = _mk(world).json()["id"]
     other = _mk(world, "Second").json()["id"]
     assert _assign(world, world.project, cid).status_code == 200
-    plan["v"] = "free"
-    r = _mk(world, "Other")
-    assert r.status_code == 402 and r.json()["code"] == "agency_requires_team"
-    assert _api(world, "PATCH", f"/clients/{cid}", json={"name": "Q"}).status_code == 402
-    assert _api(world, "POST", f"/clients/{cid}/links", json={}).status_code == 402
-    assert _api(world, "PUT", "/agency", json={"name": "A"}).status_code == 402
-    assert _assign(world, world.project, other).status_code == 402
-    assert _assign(world, world.project, None).status_code == 200  # removing is always allowed
-    assert _api(world, "GET", "/clients").json()["enabled"] is False
-    plan["v"] = "team"
-    assert _mk(world, "Other").status_code == 201
+    from pycaret_server.billing import plans
+
+    for stored in ("free", "pro", "team"):
+        monkeypatch.setattr(plans, "_workspace_limits", lambda db, ws, s=stored: (s, None))
+        assert _mk(world, f"Other-{stored}").status_code == 201
+        assert _api(world, "PATCH", f"/clients/{cid}", json={"name": "Q"}).status_code == 200
+        assert _api(world, "POST", f"/clients/{cid}/links", json={}).status_code in (200, 201)
+        assert _assign(world, world.project, other).status_code == 200
+        assert _api(world, "GET", "/clients").json()["enabled"] is True
 
 
 def test_client_limit(world: World, monkeypatch) -> None:
@@ -396,17 +379,13 @@ def test_link_defaults_and_caps(world: World, monkeypatch) -> None:
     assert over.status_code == 409 and over.json()["code"] == "client_link_limit_reached"
 
 
-def test_link_dies_with_plan_sharing_switch_and_creator(world: World, plan) -> None:
+def test_link_dies_with_sharing_switch_and_creator(world: World) -> None:
     from pycaret_server.db import Workspace, WorkspaceMember
     from pycaret_server.db import session as sess_mod
 
     a, *_ = _setup_two_clients(world)
     token = _link(world, a).json()["token"]
     url = f"/api/v1/public/clients/{token}"
-    assert world.client.get(url).status_code == 200
-    plan["v"] = "free"  # no agency mode
-    assert world.client.get(url).status_code == 404
-    plan["v"] = "team"
     assert world.client.get(url).status_code == 200
     with sess_mod.session_factory() as db:  # public sharing switched off
         db.get(Workspace, world.ws).config = {"public_sharing_enabled": False}
@@ -591,18 +570,6 @@ def test_share_page_is_white_labelled(world: World) -> None:
     js = world.client.get(f"/api/v1/public/shares/{token}").json()
     assert js["brand"]["client_name"] == "Acme" and js["brand"]["prepared_by"] == "Studio Sur"
     assert world.client.get("/s/" + "a" * 43 + "/brand/logo").status_code == 404
-
-
-def test_share_branding_follows_plan(world: World, plan) -> None:
-    _first(world)
-    a = _mk(world, "Acme").json()["id"]
-    _assign(world, world.project, a)
-    token = _share(world)
-    assert "Acme" in world.client.get(f"/s/{token}").text
-    plan["v"] = "free"
-    after = world.client.get(f"/s/{token}")
-    assert "Acme" not in after.text and "Made with mymlflow" in after.text
-    assert "brand" not in world.client.get(f"/api/v1/public/shares/{token}").json()
 
 
 def test_hostile_color_never_reaches_the_page() -> None:

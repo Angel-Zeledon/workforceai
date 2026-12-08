@@ -357,7 +357,6 @@
   "agency": {
     "title": "Clientes",
     "subtitle": "Agrupa proyectos por cliente, ponle tu marca a sus informes y comparte una vista de solo lectura de sus resultados.",
-    "unavailable": "El modo agencia no está disponible en esta cuenta. Pide una licencia a sales@mlflow.es.",
     "adminOnly": "Solo los administradores del espacio pueden cambiar los clientes. Tú puedes ver la lista.",
     "add": "Añadir cliente",
     "empty": "Aún no hay clientes",

@@ -113,7 +113,7 @@
     "off": "Apagado",
     "spent": "{{spent}} de {{budget}} usado",
     "spentNoBudget": "{{spent}} este mes, sin presupuesto",
-    "capNote": "Tu plan permite hasta {{endpoints}} endpoints, {{budget}} USD al mes, {{tokens}} tokens de salida y {{rate}} llamadas por minuto.",
+    "capNote": "La evaluación permite hasta {{endpoints}} endpoints, {{budget}} USD al mes, {{tokens}} tokens de salida y {{rate}} llamadas por minuto.",
     "priceNeeded": "Primero añade un precio para este modelo (Precios, más abajo).",
     "readOnly": "Puedes ver los endpoints pero no cambiarlos."
   },
