@@ -125,3 +125,28 @@ def test_frame_drift_reuses_the_training_drift_scores() -> None:
     assert shifted["features"][0]["name"] == "x" and shifted["features"][0]["score"] > 0.2
     few = frame_drift(ref, {"x": same["x"][:60], "seg": same["seg"][:60]}, 500)
     assert few["status"] == "not_enough_rows" and few["rows"] == 60 and few["needed"] > 60
+
+
+def test_combine_keeps_history_drops_only_duplicate_new_rows() -> None:
+    import pandas as pd
+
+    from pycaret_server.backtest.service import combine_frames
+
+    old = pd.DataFrame({"a": [1, 2, 2], "y": [0, 1, 1]})  # the history may repeat itself
+    new = pd.DataFrame({"a": [2, 3, 3, 4], "y": [1, 0, 0, None], "extra": 1})
+    out, n = combine_frames(old, new, "y")
+    assert list(out.columns) == ["a", "y"]
+    assert n == {"rows_original": 3, "rows_new": 3, "duplicates_removed": 2, "rows_combined": 4}
+    assert out["a"].tolist() == [1, 2, 2, 3]
+
+
+def test_combine_appends_only_later_periods_for_a_forecast_and_sorts() -> None:
+    import pandas as pd
+
+    from pycaret_server.backtest.service import combine_frames
+
+    old = pd.DataFrame({"ds": ["2024-01-01", "2024-02-01"], "y": [1.0, 2.0]})
+    new = pd.DataFrame({"ds": ["2024-04-01", "2024-02-01", "2024-03-01"], "y": [4.0, 2.0, 3.0]})
+    out, n = combine_frames(old, new, "y", date_col="ds")
+    assert out["ds"].tolist() == ["2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01"]
+    assert n["rows_new"] == 2 and n["rows_combined"] == 4

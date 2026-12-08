@@ -770,6 +770,259 @@ def _forecast(
     return out
 
 
+# ------------------------------------------------------ pre-flight (sync)
+
+
+def _coded(exc: BaseException) -> dict[str, Any]:
+    code, params = coded_params(exc)
+    return {"code": code or "backtest_file_unreadable", "params": params}
+
+
+def preflight(session: Session, subject: Subject, p: dict[str, Any]) -> dict[str, Any]:
+    """Does this file fit the model? The same checks as the job, without scoring.
+
+    Returns ``ok`` plus coded ``errors`` (what would stop the check), coded
+    ``warnings``, the row count and the missing / extra columns, so the screen
+    can say so before anything starts.
+    """
+    import pandas as pd
+
+    out: dict[str, Any] = {
+        "ok": False,
+        "rows": 0,
+        "rows_labelled": 0,
+        "needed": scoring.MIN_ROWS.get(subject.task, 30),
+        "small": False,
+        "target": "",
+        "missing_columns": [],
+        "extra_columns": [],
+        "errors": [],
+        "warnings": [],
+    }
+    if subject.task not in TASKS:
+        out["errors"].append(
+            {"code": "backtest_not_supported_for_task", "params": {"task": subject.task}}
+        )
+        return out
+    target = (p.get("target") or subject.target or "").strip()
+    out["target"] = target
+    try:
+        df = _read_new_data(session, p)
+    except ConfigurationError as exc:
+        out["errors"].append(_coded(exc))
+        return out
+    out["rows"] = int(len(df))
+    cols = [str(c) for c in df.columns]
+    if not target or target not in cols:
+        out["errors"].append({"code": "backtest_target_missing", "params": {"target": target}})
+        return out
+    if subject.task == "time_series":
+        return _preflight_forecast(session, subject, df, target, out)
+    labelled = df[df[target].notna()]
+    if subject.task == "regression":
+        labelled = labelled[pd.to_numeric(labelled[target], errors="coerce").notna()]
+    out["rows_labelled"] = int(len(labelled))
+    if labelled.empty:
+        out["errors"].append({"code": "backtest_target_empty", "params": {"target": target}})
+        return out
+    try:
+        pipe = _load_model(subject)
+        expected = _expected_columns(pipe, session, subject, cols)
+    except ConfigurationError as exc:
+        out["errors"].append(_coded(exc))
+        return out
+    have = set(cols)
+    missing = [c for c in expected if c not in have]
+    extra = [c for c in cols if c not in expected and c != target]
+    out["missing_columns"], out["extra_columns"] = missing[:50], extra[:50]
+    if missing:
+        out["errors"].append(
+            {
+                "code": "backtest_missing_columns",
+                "params": {"columns": missing[:50], "count": len(missing)},
+            }
+        )
+    if extra:
+        out["warnings"].append(_warning("extra_columns_ignored", columns=extra[:30], count=len(extra)))
+    return _preflight_rows(out)
+
+
+def _preflight_rows(out: dict[str, Any]) -> dict[str, Any]:
+    n = out["rows_labelled"]
+    if n < out["needed"]:
+        out["small"] = True
+        out["warnings"].append(_warning("small_file", rows=n, needed=out["needed"]))
+    out["ok"] = not out["errors"]
+    return out
+
+
+def _date_column(subject: Subject, train_df: Any, target: str) -> str | None:
+    from pycaret_server.api.model_selection import time_series_choices
+    from pycaret_server.runs.time_series import TimeSeriesDataError, resolve_date_column
+
+    setup = ((subject.run.snapshot if subject.run is not None else None) or {}).get("setup_params") or {}
+    try:
+        return time_series_choices(setup).get("date_column") or resolve_date_column(train_df, target)
+    except TimeSeriesDataError:
+        return None
+
+
+def _preflight_forecast(
+    session: Session, subject: Subject, df: Any, target: str, out: dict[str, Any]
+) -> dict[str, Any]:
+    import pandas as pd
+
+    from pycaret_server.api.plots import load_run_frame
+
+    train_df = load_run_frame(subject.run, session) if subject.run is not None else None
+    if train_df is None:
+        out["errors"].append({"code": "backtest_ts_no_training_data", "params": {}})
+        return out
+    date_col = _date_column(subject, train_df, target)
+    if not date_col or date_col not in df.columns:
+        out["errors"].append(
+            {"code": "backtest_ts_date_column_missing", "params": {"column": date_col or ""}}
+        )
+        return out
+    last_known = pd.to_datetime(train_df[date_col], errors="coerce").max()
+    dates = pd.to_datetime(df[date_col], errors="coerce")
+    fresh = int((dates.notna() & (dates > last_known) & df[target].notna()).sum())
+    out["rows_labelled"] = fresh
+    if fresh == 0:
+        out["errors"].append(
+            {"code": "backtest_ts_no_new_rows", "params": {"last_date": str(last_known)[:10]}}
+        )
+        return out
+    ignored = int(len(df)) - fresh
+    if ignored:
+        out["warnings"].append(_warning("rows_not_after_cutoff", count=ignored))
+    return _preflight_rows(out)
+
+
+# ------------------------------------------------------------- retrain data
+
+
+def original_training_frame(session: Session, run: Run | None) -> Any:
+    """The data the checked model was trained on (target included), or ``None``."""
+    if run is None:
+        return None
+    from pycaret_server.api.plots import load_run_frame
+
+    try:
+        return load_run_frame(run, session)
+    except Exception:  # noqa: BLE001 - the retrain says the history is unavailable
+        _log.info("backtest could not load the original training data", exc_info=True)
+        return None
+
+
+def combine_frames(
+    original: Any, new: Any, target: str, *, date_col: str | None = None
+) -> tuple[Any, dict[str, int]]:
+    """Original rows plus the new labelled rows, same columns, exact duplicates dropped.
+
+    Only new rows are ever dropped as duplicates (of an original row or of an
+    earlier new row). For forecasts only periods after the last original date
+    are appended and the result is sorted by date.
+    """
+    import pandas as pd
+
+    cols = [str(c) for c in original.columns]
+    fresh = new[new[target].notna()]
+    if date_col and date_col in fresh.columns and date_col in original.columns:
+        last = pd.to_datetime(original[date_col], errors="coerce").max()
+        d = pd.to_datetime(fresh[date_col], errors="coerce")
+        fresh = fresh[d.notna() & (d > last)]
+    rows_new = int(len(fresh))
+    fresh = fresh.reindex(columns=cols)
+    both = pd.concat([original, fresh], ignore_index=True)
+    n0 = int(len(original))
+    dup = both.duplicated(keep="first").to_numpy()
+    dup[:n0] = False
+    both = both[~dup]
+    if date_col and date_col in both.columns:
+        both = both.sort_values(date_col, kind="stable")
+    both = both.reset_index(drop=True)
+    return both, {
+        "rows_original": n0,
+        "rows_new": rows_new,
+        "duplicates_removed": int(dup.sum()),
+        "rows_combined": int(len(both)),
+    }
+
+
+def retrain_plan(session: Session, p: dict[str, Any], mode: str) -> dict[str, Any]:
+    """Row counts of what a retrain would use; the combined frame when ``mode`` asks for it."""
+    subject = subject_from_payload(session, p)
+    result = p.get("result") or {}
+    target = str(result.get("target") or subject.target or "")
+    rows_new = int((result.get("data") or {}).get("rows_scored") or 0)
+    plan: dict[str, Any] = {"mode": mode, "rows_new": rows_new, "frame": None}
+    if mode == "new_only":
+        plan.update(rows_used=rows_new, rows_original=None, duplicates_removed=0, rows_combined=None)
+        return plan
+    original = original_training_frame(session, subject.run)
+    if original is None or target not in original.columns:
+        raise ConfigurationError(
+            "the data the model was trained on is not available to combine",
+            code="backtest_retrain_original_unavailable",
+        )
+    new = _read_new_data(session, p)
+    if target not in new.columns:
+        raise ConfigurationError(
+            f"the new data has no column {target!r}",
+            code="backtest_target_missing",
+            target=target,
+        )
+    date_col = _date_column(subject, original, target) if subject.task == "time_series" else None
+    frame, counts = combine_frames(original, new, target, date_col=date_col)
+    plan.update(counts)
+    plan.update(rows_used=counts["rows_combined"], frame=frame)
+    return plan
+
+
+def save_retrain_source(
+    session: Session, user_id: str, workspace_id: str, frame: Any, name: str
+) -> str:
+    """Store the combined table as a dataset of the workspace; return its id."""
+    import hashlib
+    import tempfile
+    import uuid
+    from pathlib import Path
+
+    from pycaret_server.api.data_sources import _check_name_available, _store_upload
+    from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
+    from pycaret_server.datasources.uploads import upload_key
+
+    data = frame.to_csv(index=False).encode("utf-8")
+    check_dataset_count(session, workspace_id)
+    check_dataset_upload(session, workspace_id, len(data))
+    name = _check_name_available(session, workspace_id, name)
+    file_id = str(uuid.uuid4())
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / f"{file_id}.csv"
+        path.write_bytes(data)
+        uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), path)
+    ds = DataSource(
+        workspace_id=workspace_id,
+        name=name,
+        kind="csv_upload",
+        description="Original training data plus the new rows (check on new data)",
+        config={
+            "path": uri,
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "size_bytes": len(data),
+            "rows": int(len(frame)),
+            "columns": [str(c) for c in frame.columns],
+            "uploaded_at": datetime.now(UTC).isoformat(),
+        },
+        created_by=user_id,
+    )
+    session.add(ds)
+    session.commit()
+    session.refresh(ds)
+    return ds.id
+
+
 # --------------------------------------------------------------- the job
 
 

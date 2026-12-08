@@ -8,7 +8,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { backtestApi, type Backtest, type BacktestTarget } from '@/api/backtest';
+import {
+  backtestApi,
+  type Backtest,
+  type BacktestPreflight,
+  type BacktestTarget,
+  type RetrainMode,
+} from '@/api/backtest';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage, localizeCode } from '@/api/errors';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -54,6 +60,7 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
   const [positive, setPositive] = useState('');
   const [jobId, setJobId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [mode, setMode] = useState<RetrainMode>('combined');
 
   const sources = useQuery({
     queryKey: ['backtest', 'sources', workspaceId],
@@ -99,8 +106,21 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
       void qc.invalidateQueries({ queryKey: ['backtest', key, 'list'] });
     },
   });
+  const preflight = useQuery({
+    queryKey: ['backtest', key, 'preflight', dataSourceId, outcome.trim()],
+    queryFn: () =>
+      backtestApi.preflight(target, {
+        data_source_id: dataSourceId,
+        ...(outcome.trim() ? { target: outcome.trim() } : {}),
+      }),
+    enabled: canWrite && !!dataSourceId,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const pre = preflight.data;
   const retrain = useMutation({
-    mutationFn: (confirm: boolean) => backtestApi.retrain(jobId!, confirm),
+    mutationFn: (args: { confirm: boolean; mode: RetrainMode }) =>
+      backtestApi.retrain(jobId!, args.confirm, args.mode),
     onSuccess: (r) => {
       if (r.status === 'started') {
         setConfirming(false);
@@ -118,7 +138,8 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
     [sources.data, t],
   );
   const busy = isActive(data) || start.isPending;
-  const canStart = canWrite && !disabled && !!dataSourceId && !busy;
+  const canStart =
+    canWrite && !disabled && !!dataSourceId && !busy && !preflight.isLoading && pre?.ok !== false;
   const result = data?.status === 'succeeded' ? (data.result ?? null) : null;
   const v = result?.verdict;
 
@@ -205,6 +226,10 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
               </Button>
             </div>
           </div>
+        )}
+
+        {dataSourceId && canWrite && (
+          <Preflight loading={preflight.isLoading} error={preflight.error} pre={pre} />
         )}
 
         {upload.error && (
@@ -325,24 +350,58 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
         danger={false}
         title={t('backtest.retrain.title')}
         body={
-          retrain.data?.status === 'preview'
-            ? t('backtest.retrain.body', {
-                name: retrain.data.pipeline_name,
-                rows: formatInteger(retrain.data.rows ?? 0),
-              })
-            : '…'
+          <div className="space-y-2 text-[13px]" data-testid="backtest-retrain-body">
+            <fieldset className="space-y-1">
+              <legend className="sr-only">{t('backtest.retrain.modeLabel')}</legend>
+              {(['combined', 'new_only'] as const).map((m) => (
+                <label key={m} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="bt-retrain-mode"
+                    checked={mode === m}
+                    onChange={() => setMode(m)}
+                  />
+                  {t(`backtest.retrain.mode.${m}`)}
+                </label>
+              ))}
+            </fieldset>
+            {retrain.data?.status === 'preview' ? (
+              <>
+                <p>
+                  {t('backtest.retrain.body', {
+                    name: retrain.data.pipeline_name,
+                    rows: formatInteger(retrain.data.rows ?? 0),
+                  })}
+                </p>
+                <p data-testid="backtest-retrain-counts" className="text-ink-600 dark:text-ink-300">
+                  {retrain.data.mode === 'combined'
+                    ? t('backtest.retrain.countsCombined', {
+                        original: formatInteger(retrain.data.rows_original ?? 0),
+                        added: formatInteger(
+                          Math.max(0, retrain.data.rows_new - retrain.data.duplicates_removed),
+                        ),
+                        dupes: formatInteger(retrain.data.duplicates_removed),
+                        total: formatInteger(retrain.data.rows_combined ?? 0),
+                      })
+                    : t('backtest.retrain.countsNew', { rows: formatInteger(retrain.data.rows_new) })}
+                </p>
+              </>
+            ) : (
+              <p>{retrain.isPending ? '…' : null}</p>
+            )}
+          </div>
         }
         confirmLabel={t('backtest.retrain.confirm')}
         pending={retrain.isPending || retrain.data?.status !== 'preview'}
         error={retrain.error ? errorMessage(retrain.error) : undefined}
-        onConfirm={() => retrain.mutate(true)}
+        onConfirm={() => retrain.mutate({ confirm: true, mode })}
         onClose={() => {
           setConfirming(false);
           retrain.reset();
         }}
       />
-      {confirming && !retrain.data && !retrain.isPending && !retrain.error && (
-        <PreviewLoader run={() => retrain.mutate(false)} />
+      {confirming && (
+        <PreviewLoader key={mode} run={() => retrain.mutate({ confirm: false, mode })} />
       )}
     </Card>
   );
@@ -355,6 +414,57 @@ function PreviewLoader({ run }: { run: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
+}
+
+function Preflight({
+  loading,
+  error,
+  pre,
+}: {
+  loading: boolean;
+  error: unknown;
+  pre: BacktestPreflight | undefined;
+}) {
+  const { t } = useTranslation('monitoring');
+  const tx = t as unknown as (key: string, o?: Record<string, unknown>) => string;
+  if (loading) {
+    return (
+      <p role="status" className="text-[12.5px] text-ink-500">
+        {t('backtest.preflight.checking')}
+      </p>
+    );
+  }
+  if (error) {
+    return (
+      <p role="alert" className="error">
+        {errorMessage(error)}
+      </p>
+    );
+  }
+  if (!pre) return null;
+  return (
+    <div className="space-y-0.5 text-[12.5px]" data-testid="backtest-preflight">
+      <p className="text-ink-600 dark:text-ink-300">
+        {t('backtest.preflight.rows', {
+          rows: formatInteger(pre.rows),
+          labelled: formatInteger(pre.rows_labelled),
+        })}
+      </p>
+      {pre.errors.map((e, i) => (
+        <p key={`${e.code}-${i}`} role="alert" className="error">
+          {localizeCode(e.code, e.params, e.code)}
+        </p>
+      ))}
+      {pre.warnings.map((w, i) => (
+        <p key={`${w.code}-${i}`} className="text-warn-700 dark:text-warn-500">
+          {tx(`backtest.warn.${w.code}`, { defaultValue: w.code, ...warningParams(w.params) })}
+        </p>
+      ))}
+      {pre.ok && pre.warnings.length === 0 && (
+        <p className="text-success-700 dark:text-success-500">{t('backtest.preflight.ok')}</p>
+      )}
+    </div>
+  );
 }
 
 function Business({ result }: { result: NonNullable<Backtest['result']> }) {

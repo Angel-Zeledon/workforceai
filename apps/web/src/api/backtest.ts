@@ -133,15 +133,36 @@ export interface BacktestStart {
   positive_class?: string;
 }
 
+export type RetrainMode = 'combined' | 'new_only';
+
 export interface RetrainPreview {
   status: 'preview' | 'started';
   pipeline_spec_id: string;
   pipeline_name: string;
   data_source_id: string;
+  mode: RetrainMode;
+  /** Rows the new run would train on. */
   rows: number | null;
+  rows_new: number;
+  rows_original: number | null;
+  duplicates_removed: number;
+  rows_combined: number | null;
   target: string;
   promotes_automatically: boolean;
   run_id?: string;
+}
+
+export interface BacktestPreflight {
+  ok: boolean;
+  rows: number;
+  rows_labelled: number;
+  needed: number;
+  small: boolean;
+  target: string;
+  missing_columns: string[];
+  extra_columns: string[];
+  errors: Array<{ code: string; params: Record<string, unknown> }>;
+  warnings: BacktestWarning[];
 }
 
 function base(t: BacktestTarget): string {
@@ -155,6 +176,8 @@ export const backtestApi = {
     api.post<Backtest>(base(t), body).then((r) => r.data),
   list: (t: BacktestTarget) => api.get<Backtest[]>(base(t)).then((r) => r.data),
   get: (id: string) => api.get<Backtest>(`/backtests/${id}`).then((r) => r.data),
-  retrain: (id: string, confirm: boolean) =>
-    api.post<RetrainPreview>(`/backtests/${id}/retrain`, { confirm }).then((r) => r.data),
+  preflight: (t: BacktestTarget, body: BacktestStart) =>
+    api.post<BacktestPreflight>(`${base(t)}/preflight`, body).then((r) => r.data),
+  retrain: (id: string, confirm: boolean, mode: RetrainMode = 'combined') =>
+    api.post<RetrainPreview>(`/backtests/${id}/retrain`, { confirm, mode }).then((r) => r.data),
 };

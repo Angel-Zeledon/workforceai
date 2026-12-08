@@ -18,9 +18,10 @@ never replaces a deployed model by itself.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, status
+from pycaret.core.errors import ConfigurationError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -32,7 +33,7 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.backtest import service
 from pycaret_server.db import Deployment, Job, Pipeline, PipelineSpec, Run, get_db
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, coded_params
 from pycaret_server.ratelimit import enforce_limit
 
 router = APIRouter(tags=["backtests"])
@@ -67,6 +68,37 @@ class RetrainIn(BaseModel):
         default=False,
         description="false only describes what would run; true starts the retrain.",
     )
+    mode: Literal["combined", "new_only"] = Field(
+        default="combined",
+        description="combined: the model's original training data plus the new rows "
+        "(exact duplicates of new rows dropped; forecasts get the new periods appended). "
+        "new_only: the new file alone.",
+    )
+
+
+def _checked_source(db: Session, user: Any, subject: service.Subject, data_source_id: str) -> str:
+    from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
+    from pycaret_server.db import DataSource
+
+    ds_id = own_data_source_id(db, subject.workspace_id, data_source_id)
+    ds = db.get(DataSource, ds_id)
+    if ds is not None and ds.kind in SQL_SOURCE_KINDS:
+        _require_sql_role(user, db, ds.workspace_id)
+    return ds_id
+
+
+def _preflight(
+    db: Session, user: Any, request: Request, subject: service.Subject, body: BacktestCreate
+) -> dict[str, Any]:
+    enforce_limit(request, "backtest_preflight", str(user.id), 60, 600)
+    ds_id = _checked_source(db, user, subject, body.data_source_id)
+    payload = {
+        "workspace_id": subject.workspace_id,
+        **subject.ids(),
+        "data_source_id": ds_id,
+        "target": (body.target or "").strip() or None,
+    }
+    return service.preflight(db, subject, payload)
 
 
 def _start(
@@ -76,9 +108,6 @@ def _start(
     subject: service.Subject,
     body: BacktestCreate,
 ) -> dict[str, Any]:
-    from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
-    from pycaret_server.db import DataSource
-
     enforce_limit(request, "backtest", str(user.id), 20, 600)
     if subject.task not in service.TASKS:
         raise ApiError(
@@ -93,10 +122,7 @@ def _start(
             "backtest_no_model_file",
             "this model has no saved file to check",
         )
-    ds_id = own_data_source_id(db, subject.workspace_id, body.data_source_id)
-    ds = db.get(DataSource, ds_id)
-    if ds is not None and ds.kind in SQL_SOURCE_KINDS:
-        _require_sql_role(user, db, ds.workspace_id)
+    ds_id = _checked_source(db, user, subject, body.data_source_id)
     if service.active_job(db, subject.workspace_id) is not None:
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -188,6 +214,44 @@ def list_trial_backtests(
 ) -> list[dict[str, Any]]:
     run, trial = _trial_access(run_id, trial_id, user, db, "viewer")
     return _jobs_for(db, service.workspace_of_run(db, run), "trial_id", trial.id)
+
+
+@router.post(
+    "/runs/{run_id}/trials/{trial_id}/backtests/preflight",
+    summary="Check that a file fits a trained model before checking it",
+)
+def preflight_trial_backtest(
+    run_id: str,
+    trial_id: str,
+    body: BacktestCreate,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Row count, missing and extra columns and whether the outcome column is there.
+
+    Answers at once and stores nothing. ``errors`` carry the same codes the
+    check would fail with; ``ok`` is true when it can start.
+    """
+    run, trial = _trial_access(run_id, trial_id, user, db, "editor", loads=True)
+    return _preflight(db, user, request, service.subject_for_trial(db, run, trial), body)
+
+
+@router.post(
+    "/deployments/{deployment_ref}/backtests/preflight",
+    summary="Check that a file fits a deployed model before checking it",
+)
+def preflight_deployment_backtest(
+    deployment_ref: str,
+    body: BacktestCreate,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Like the trial pre-flight, for the model the deployment serves."""
+    d = _get_deployment(db, deployment_ref)
+    require_workspace_writer(user, db, d.workspace_id)
+    return _preflight(db, user, request, service.subject_for_deployment(db, d), body)
 
 
 @router.post(
@@ -290,15 +354,23 @@ def retrain_with_new_data(
             "this model has no saved pipeline recipe to retrain from",
         )
     result = p["result"]
-    data = result.get("data") or {}
+    try:
+        plan = service.retrain_plan(db, p, body.mode)
+    except ConfigurationError as exc:
+        code, params = coded_params(exc)
+        raise ApiError(
+            status.HTTP_409_CONFLICT, code or "backtest_retrain_failed", str(exc), **params
+        ) from exc
+    frame = plan.pop("frame", None)
     preview = {
         "status": "preview",
         "pipeline_spec_id": spec.id,
         "pipeline_name": spec.name,
         "data_source_id": p.get("data_source_id"),
-        "rows": data.get("rows_scored"),
         "target": result.get("target"),
         "promotes_automatically": False,
+        "rows": plan["rows_used"],
+        **{k: v for k, v in plan.items() if k != "rows_used"},
     }
     if not body.confirm:
         return preview
@@ -309,8 +381,14 @@ def retrain_with_new_data(
             "a retrain was already started from this check",
             run_id=(p["retrain"] or {}).get("run_id"),
         )
+    source_id = p["data_source_id"]
+    if frame is not None:
+        stamp = datetime.now(UTC).strftime("%Y-%m-%d %H%M%S")
+        source_id = service.save_retrain_source(
+            db, str(user.id), p["workspace_id"], frame, f"{spec.name} + new rows {stamp}"[:120]
+        )
     run_resp = execute_pipeline_spec(
-        spec.id, PipelineSpecExecuteRequest(data_source_id=p["data_source_id"]), user, db, request
+        spec.id, PipelineSpecExecuteRequest(data_source_id=source_id), user, db, request
     )
     run_id = str(getattr(run_resp, "id", "") or "")
     job = db.get(Job, backtest_id)
@@ -318,9 +396,12 @@ def retrain_with_new_data(
         **(job.payload or {}),
         "retrain": {
             "run_id": run_id,
+            "mode": body.mode,
+            "data_source_id": source_id,
+            "rows": plan["rows_used"],
             "started_at": datetime.now(UTC).isoformat(),
             "started_by": str(user.id),
         },
     }
     db.commit()
-    return {**preview, "status": "started", "run_id": run_id}
+    return {**preview, "status": "started", "run_id": run_id, "data_source_id": source_id}

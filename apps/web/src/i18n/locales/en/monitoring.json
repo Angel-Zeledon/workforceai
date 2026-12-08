@@ -471,11 +471,23 @@
     "retrain": {
       "button": "Retrain with this data",
       "title": "Retrain with this data?",
-      "body": "This starts a new run with the recipe {{name}} on the new dataset ({{rows}} rows). It trains on the new dataset only. Nothing is deployed or replaced; you compare and promote the result yourself.",
+      "body": "This starts a new run with the recipe {{name}} on {{rows}} rows. Nothing is deployed or replaced; you compare and promote the result yourself.",
       "confirm": "Start the run",
       "started": "A new run was started.",
-      "open": "Open the run"
+      "open": "Open the run",
+      "modeLabel": "Data to retrain on",
+      "mode": {
+        "combined": "The original training data plus the new rows (recommended)",
+        "new_only": "Only the new data"
+      },
+      "countsCombined": "{{original}} original rows + {{added}} new rows ({{dupes}} exact duplicates left out) = {{total}} rows.",
+      "countsNew": "Only the {{rows}} new rows. The history the model learned from is not used."
     },
-    "history": "Previous checks"
+    "history": "Previous checks",
+    "preflight": {
+      "checking": "Checking the file…",
+      "rows": "{{rows}} rows, {{labelled}} with a usable outcome.",
+      "ok": "The file fits the model."
+    }
   }
 }

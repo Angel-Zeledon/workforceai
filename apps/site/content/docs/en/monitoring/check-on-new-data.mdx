@@ -17,7 +17,7 @@ Nothing is trained, replaced or stored but the result. Take any model: a trained
 - At least **30 rows** for a yes/no or number model, and at least 5 rows of the rarer class. With fewer, the check still runs but gives no verdict and says how many rows are needed. For a forecast you need at least 3 periods.
 - For a forecast: the date column and the actual values that arrived **after** the last date the model was trained on. Earlier rows are ignored and counted.
 
-Extra columns are ignored and listed. A missing column, a missing or empty outcome column stop the check with a message that names what to fix. Files over 50,000 rows are sampled and the result says so.
+As soon as you pick the data, the screen checks it and tells you before anything starts: how many rows it has, which columns are missing or extra, and whether the outcome column is there. Extra columns are ignored and listed. A missing column, or a missing or empty outcome column, stops the check with a message that names what to fix. Files over 50,000 rows are sampled and the result says so.
 
 ## What you get
 
@@ -28,7 +28,9 @@ Extra columns are ignored and listed. A missing column, a missing or empty outco
 
 ## Retrain with this data
 
-When the verdict is *worse*, **Retrain with this data** previews what would run (the model's pipeline recipe on the new dataset) and asks you to confirm. It starts a new run, as if you had run the pipeline on that dataset. It does not deploy or promote anything: compare the new model in the run's results and deploy it yourself. The new run trains on the new dataset only; to train on old and new rows together, add the new rows to your dataset first.
+When the verdict is *worse*, **Retrain with this data** previews what would run (the model's pipeline recipe on the new dataset) and asks you to confirm. It starts a new run, as if you had run the pipeline on that dataset. It does not deploy or promote anything: compare the new model in the run's results and deploy it yourself.
+
+By default the new run trains on **the original training data plus the new rows**, so the model keeps its history. Exact duplicates of new rows are left out, and for a forecast only the periods after the last training date are appended. The confirmation shows the row counts before you start: original rows, new rows, duplicates left out and the total. You can choose **Only the new data** instead. If the original data is no longer available, only that option works. The combined table is saved as a new dataset of the workspace.
 
 ## API and MCP
 
@@ -39,5 +41,7 @@ curl -X POST "$BASE/api/v1/deployments/$SLUG/backtests" \
 # 202 with an id; then
 curl "$BASE/api/v1/backtests/$ID" -H "Authorization: Bearer $KEY"
 ```
+
+To check a file first, `POST .../backtests/preflight` with the same body answers at once with `ok`, the row count, the missing and extra columns and coded `errors` and `warnings`. Retrain with `POST /api/v1/backtests/{id}/retrain` and `{"confirm": false, "mode": "combined"}` to preview (use `new_only` for the new file alone), then `"confirm": true`.
 
 For a trained model use `POST /api/v1/runs/{run_id}/trials/{trial_id}/backtests`. Optional fields: `target` (the outcome column) and `positive_class`. One check runs at a time per workspace. Starting one needs the `write` scope; reading needs `read`. The MCP tools are `check_model_on_new_data` and `get_new_data_check`.

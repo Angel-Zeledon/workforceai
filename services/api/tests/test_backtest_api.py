@@ -216,17 +216,101 @@ def test_retrain_previews_then_starts_a_run_once(world: World, monkeypatch) -> N
     url = f"/api/v1/backtests/{job['id']}/retrain"
     # A viewer may read the check but not retrain from it.
     assert world.client.post(url, json={"confirm": True}, headers=world.h("viewer")).status_code == 403
-    prev = world.client.post(url, json={}, headers=world.h("editor")).json()
+    only = {"mode": "new_only"}
+    prev = world.client.post(url, json=only, headers=world.h("editor")).json()
     assert prev["status"] == "preview" and prev["pipeline_spec_id"] == world.spec
     assert prev["promotes_automatically"] is False and prev["rows"] == 300 and not started
-    done = world.client.post(url, json={"confirm": True}, headers=world.h("editor"))
+    assert prev["mode"] == "new_only" and prev["rows_new"] == 300
+    done = world.client.post(url, json={**only, "confirm": True}, headers=world.h("editor"))
     assert done.status_code == 200, done.text
     assert done.json()["run_id"] == "run-from-backtest" and started == [
         {"spec": world.spec, "ds": job["data_source_id"]}
     ]
-    again = world.client.post(url, json={"confirm": True}, headers=world.h("editor"))
+    again = world.client.post(url, json={**only, "confirm": True}, headers=world.h("editor"))
     assert again.status_code == 409 and again.json()["code"] == "backtest_retrain_already_started"
     assert world.client.get(f"/api/v1/backtests/{job['id']}", headers=world.h("viewer")).json()["retrain"]["run_id"] == "run-from-backtest"
+
+
+def test_retrain_combines_the_original_data_with_the_new_rows_by_default(world: World, monkeypatch) -> None:
+    from pycaret_server.backtest import service
+    from pycaret_server.db import DataSource, Run
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        db.get(Run, world.run).pipeline_spec_id = world.spec
+        db.commit()
+    new = _new_data()
+    buf = io.StringIO()
+    new.to_csv(buf, index=False)
+    echoed = pd.read_csv(io.StringIO(buf.getvalue())).head(10)  # 10 rows that are already known
+    original = pd.concat([_new_data(n=100, seed=3), echoed], ignore_index=True)
+    monkeypatch.setattr(service, "original_training_frame", lambda _s, _r: original)
+    started: list[str] = []
+
+    class _Resp:
+        id = "run-combined"
+
+    def fake_execute(spec_id, payload, user, db, request):  # noqa: ARG001
+        started.append(payload.data_source_id)
+        return _Resp()
+
+    monkeypatch.setattr("pycaret_server.api.pipeline_specs.execute_pipeline_spec", fake_execute)
+    job = _check(world, new, "combine-me")
+    url = f"/api/v1/backtests/{job['id']}/retrain"
+    prev = world.client.post(url, json={}, headers=world.h("editor")).json()
+    assert prev["mode"] == "combined" and prev["rows_original"] == 110 and prev["rows_new"] == 300
+    assert prev["duplicates_removed"] == 10 and prev["rows_combined"] == 400 and prev["rows"] == 400
+    assert not started
+    done = world.client.post(url, json={"confirm": True}, headers=world.h("editor"))
+    assert done.status_code == 200, done.text
+    assert started and started[0] != job["data_source_id"]
+    with sess_mod.session_factory() as db:
+        assert db.get(DataSource, started[0]).config["rows"] == 400
+    assert done.json()["data_source_id"] == started[0]
+
+
+def test_retrain_says_so_when_the_original_data_is_gone(world: World, monkeypatch) -> None:
+    from pycaret_server.backtest import service
+    from pycaret_server.db import Run
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        db.get(Run, world.run).pipeline_spec_id = world.spec
+        db.commit()
+    monkeypatch.setattr(service, "original_training_frame", lambda _s, _r: None)
+    job = _check(world, _new_data(), "no-original")
+    r = world.client.post(f"/api/v1/backtests/{job['id']}/retrain", json={}, headers=world.h("editor"))
+    assert r.status_code == 409 and r.json()["code"] == "backtest_retrain_original_unavailable"
+
+
+def test_preflight_says_what_is_wrong_before_anything_starts(world: World) -> None:
+    url = _trial_url(world, "/preflight")
+
+    def pre(df, name, who="editor", **extra):
+        ds = _upload(world, df, name)
+        r = world.client.post(url, json={"data_source_id": ds, **extra}, headers=world.h(who))
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    good = pre(_new_data(), "pf-good")
+    assert good["ok"] is True and good["rows"] == 300 and good["errors"] == [] and good["small"] is False
+    extra = _new_data().assign(customer_id=1)
+    assert pre(extra, "pf-extra")["extra_columns"] == ["customer_id"]
+    miss = pre(_new_data().drop(columns=["a", "seg"]), "pf-miss")
+    assert miss["ok"] is False and set(miss["missing_columns"]) == {"a", "seg"}
+    assert miss["errors"][0]["code"] == "backtest_missing_columns" and miss["errors"][0]["params"]["count"] == 2
+    no_y = pre(_new_data().drop(columns=["y"]), "pf-noy")
+    assert no_y["errors"][0] == {"code": "backtest_target_missing", "params": {"target": "y"}}
+    assert pre(_new_data().assign(y=None), "pf-empty")["errors"][0]["code"] == "backtest_target_empty"
+    tiny = pre(_new_data(n=12), "pf-tiny")
+    assert tiny["ok"] is True and tiny["small"] is True and tiny["needed"] >= 30
+    assert tiny["warnings"][0]["code"] == "small_file" and tiny["warnings"][0]["params"]["rows"] == 12
+    assert pre(_new_data().rename(columns={"y": "outcome"}), "pf-named", target="outcome")["ok"] is True
+    ds = _upload(world, _new_data(), "pf-perm")
+    assert world.client.post(url, json={"data_source_id": ds}, headers=world.h("viewer")).status_code == 403
+    assert world.client.post(url, json={"data_source_id": "nope"}, headers=world.h("editor")).status_code == 404
+    # Nothing was started by any of it.
+    assert world.client.get(_trial_url(world), headers=world.h("viewer")).json() == []
 
 
 def test_retrain_needs_a_recipe_and_a_finished_check(world: World) -> None:

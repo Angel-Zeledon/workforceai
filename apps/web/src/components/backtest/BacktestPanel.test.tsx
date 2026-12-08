@@ -11,6 +11,7 @@ const list = vi.fn();
 const get = vi.fn();
 const start = vi.fn();
 const retrain = vi.fn();
+const preflight = vi.fn();
 const sources = vi.fn();
 
 vi.mock('@/api/backtest', async (orig) => ({
@@ -19,7 +20,8 @@ vi.mock('@/api/backtest', async (orig) => ({
     list: (t: unknown) => list(t),
     get: (id: string) => get(id),
     start: (t: unknown, b: unknown) => start(t, b),
-    retrain: (id: string, c: boolean) => retrain(id, c),
+    preflight: (t: unknown, b: unknown) => preflight(t, b),
+    retrain: (id: string, c: boolean, m: string) => retrain(id, c, m),
   },
 }));
 vi.mock('@/api/endpoints', () => ({
@@ -27,6 +29,19 @@ vi.mock('@/api/endpoints', () => ({
 }));
 
 const TARGET = { kind: 'trial', runId: 'r1', trialId: 't1' } as const;
+
+const PRE = {
+  ok: true,
+  rows: 310,
+  rows_labelled: 300,
+  needed: 30,
+  small: false,
+  target: 'y',
+  missing_columns: [],
+  extra_columns: [],
+  errors: [],
+  warnings: [],
+};
 
 function job(over: Partial<Backtest> = {}, status = 'worse'): Backtest {
   return {
@@ -99,6 +114,7 @@ beforeEach(() => {
   window.localStorage.clear();
   sources.mockResolvedValue([{ id: 'ds1', name: 'Fresh data' }]);
   list.mockResolvedValue([]);
+  preflight.mockResolvedValue(PRE);
 });
 
 describe('BacktestPanel', () => {
@@ -148,13 +164,18 @@ describe('BacktestPanel', () => {
   it('previews the retrain and starts it only after confirming', async () => {
     list.mockResolvedValue([job()]);
     get.mockResolvedValue(job());
-    retrain.mockImplementation((_id: string, confirm: boolean) =>
+    retrain.mockImplementation((_id: string, confirm: boolean, mode: string) =>
       Promise.resolve({
         status: confirm ? 'started' : 'preview',
         pipeline_spec_id: 's1',
         pipeline_name: 'Churn recipe',
         data_source_id: 'ds1',
-        rows: 300,
+        mode,
+        rows: mode === 'combined' ? 1290 : 300,
+        rows_new: 300,
+        rows_original: 1000,
+        duplicates_removed: 10,
+        rows_combined: 1290,
         target: 'y',
         promotes_automatically: false,
         run_id: confirm ? 'r9' : undefined,
@@ -164,9 +185,14 @@ describe('BacktestPanel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Retrain with this data' }));
     expect(await screen.findByText(/Churn recipe/)).toBeInTheDocument();
     expect(retrain).toHaveBeenCalledTimes(1);
-    expect(retrain).toHaveBeenLastCalledWith('b1', false);
+    expect(retrain).toHaveBeenLastCalledWith('b1', false, 'combined');
+    const counts = screen.getByTestId('backtest-retrain-counts').textContent ?? '';
+    expect(counts).toMatch(/1,000 original rows \+ 290 new rows \(10 exact duplicates left out\) = 1,290/);
+    await userEvent.click(screen.getByLabelText('Only the new data'));
+    await waitFor(() => expect(retrain).toHaveBeenLastCalledWith('b1', false, 'new_only'));
+    expect(await screen.findByText(/Only the 300 new rows/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Start the run' }));
-    await waitFor(() => expect(retrain).toHaveBeenLastCalledWith('b1', true));
+    await waitFor(() => expect(retrain).toHaveBeenLastCalledWith('b1', true, 'new_only'));
   });
 
   it('does not offer to start or retrain to a read-only user', async () => {
@@ -176,6 +202,37 @@ describe('BacktestPanel', () => {
     expect(await screen.findByText(/worse: consider retraining/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check the model' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retrain with this data' })).toBeNull();
+  });
+});
+
+describe('pre-flight', () => {
+  it('shows the coded problems before the check starts and blocks it', async () => {
+    preflight.mockResolvedValue({
+      ...PRE,
+      ok: false,
+      errors: [{ code: 'backtest_target_missing', params: { target: 'y' } }],
+    });
+    setup();
+    await userEvent.selectOptions(await screen.findByLabelText('New data'), 'ds1');
+    const box = await screen.findByTestId('backtest-preflight');
+    await waitFor(() => expect(box.textContent).toMatch(/no column named "y"/));
+    expect(screen.getByRole('button', { name: 'Check the model' })).toBeDisabled();
+  });
+
+  it('shows the row count and the small-file warning but still allows the check', async () => {
+    preflight.mockResolvedValue({
+      ...PRE,
+      rows: 12,
+      rows_labelled: 12,
+      small: true,
+      warnings: [{ code: 'small_file', params: { rows: 12, needed: 30 } }],
+    });
+    setup();
+    await userEvent.selectOptions(await screen.findByLabelText('New data'), 'ds1');
+    const box = await screen.findByTestId('backtest-preflight');
+    await waitFor(() => expect(box.textContent).toMatch(/12 rows, 12 with a usable outcome/));
+    expect(box.textContent).toMatch(/at least 30/);
+    expect(screen.getByRole('button', { name: 'Check the model' })).toBeEnabled();
   });
 });
 

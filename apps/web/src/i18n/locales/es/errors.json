@@ -1326,7 +1326,9 @@
     "backtest_not_found": "No se encontró esta comprobación.",
     "backtest_not_finished": "La comprobación aún no ha terminado. Espera a que se complete.",
     "backtest_retrain_no_recipe": "Este modelo no tiene una receta de pipeline guardada, así que no se puede reentrenar desde aquí.",
-    "backtest_retrain_already_started": "Ya se inició un reentrenamiento desde esta comprobación."
+    "backtest_retrain_already_started": "Ya se inició un reentrenamiento desde esta comprobación.",
+    "backtest_retrain_original_unavailable": "Los datos con los que se entrenó este modelo ya no están disponibles, así que no se pueden combinar con las filas nuevas. Reentrena solo con los datos nuevos.",
+    "backtest_retrain_failed": "No se pudo preparar el reentrenamiento. Inténtalo de nuevo o reentrena desde el pipeline."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

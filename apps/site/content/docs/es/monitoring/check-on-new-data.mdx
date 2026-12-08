@@ -1,5 +1,5 @@
 ---
-sourceHash: "d797dd1701c2"
+sourceHash: "93595614cdae"
 title: "Comprobar un modelo con datos nuevos"
 description: "¿Sigue el modelo igual de bueno que cuando se entrenó? Puntúa datos nuevos cuyo resultado real conoces y lee un veredicto claro."
 status: complete
@@ -18,7 +18,7 @@ No se entrena ni se reemplaza nada, y solo se guarda el resultado. Sirve cualqui
 - Al menos **30 filas** para un modelo de sí/no o de números, y al menos 5 filas de la clase menos frecuente. Con menos, la comprobación se hace igualmente pero no da veredicto y dice cuántas filas hacen falta. Para un pronóstico hacen falta al menos 3 periodos.
 - Para un pronóstico: la columna de fecha y los valores reales que llegaron **después** de la última fecha con la que se entrenó el modelo. Las filas anteriores se ignoran y se cuentan.
 
-Las columnas de más se ignoran y se listan. Si falta una columna, o la columna de resultado falta o está vacía, la comprobación se detiene con un mensaje que dice qué corregir. Los archivos de más de 50.000 filas se muestrean y el resultado lo dice.
+En cuanto eliges los datos, la pantalla los revisa y te avisa antes de empezar: cuántas filas tienen, qué columnas faltan o sobran y si está la columna de resultado. Las columnas de más se ignoran y se listan. Si falta una columna, o la columna de resultado falta o está vacía, la comprobación se detiene con un mensaje que dice qué corregir. Los archivos de más de 50.000 filas se muestrean y el resultado lo dice.
 
 ## Qué obtienes
 
@@ -29,7 +29,9 @@ Las columnas de más se ignoran y se listan. Si falta una columna, o la columna 
 
 ## Reentrenar con estos datos
 
-Cuando el veredicto es *peor*, **Reentrenar con estos datos** muestra qué se ejecutaría (la receta de pipeline del modelo sobre el conjunto nuevo) y te pide confirmar. Inicia una ejecución nueva, como si hubieras ejecutado el pipeline con ese conjunto. No despliega ni promueve nada: compara el modelo nuevo en los resultados de la ejecución y despliégalo tú. La ejecución nueva entrena solo con el conjunto nuevo; para entrenar con filas antiguas y nuevas a la vez, añade primero las filas nuevas a tu conjunto de datos.
+Cuando el veredicto es *peor*, **Reentrenar con estos datos** muestra qué se ejecutaría (la receta de pipeline del modelo sobre el conjunto nuevo) y te pide confirmar. Inicia una ejecución nueva, como si hubieras ejecutado el pipeline con ese conjunto. No despliega ni promueve nada: compara el modelo nuevo en los resultados de la ejecución y despliégalo tú.
+
+Por defecto la ejecución nueva entrena con **los datos de entrenamiento originales más las filas nuevas**, así el modelo conserva su historia. Los duplicados exactos de las filas nuevas se omiten y, en un pronóstico, solo se añaden los periodos posteriores a la última fecha de entrenamiento. La confirmación muestra los recuentos antes de empezar: filas originales, filas nuevas, duplicados omitidos y total. Puedes elegir **Solo los datos nuevos**. Si los datos originales ya no están disponibles, solo funciona esa opción. La tabla combinada se guarda como un conjunto de datos nuevo del espacio de trabajo.
 
 ## API y MCP
 
@@ -40,5 +42,7 @@ curl -X POST "$BASE/api/v1/deployments/$SLUG/backtests" \
 # 202 con un id; después
 curl "$BASE/api/v1/backtests/$ID" -H "Authorization: Bearer $KEY"
 ```
+
+Para revisar un archivo antes, `POST .../backtests/preflight` con el mismo cuerpo responde al instante con `ok`, el número de filas, las columnas que faltan o sobran y `errors` y `warnings` con código. Reentrena con `POST /api/v1/backtests/{id}/retrain` y `{"confirm": false, "mode": "combined"}` para ver la vista previa (`new_only` para solo el archivo nuevo), y luego `"confirm": true`.
 
 Para un modelo entrenado usa `POST /api/v1/runs/{run_id}/trials/{trial_id}/backtests`. Campos opcionales: `target` (la columna de resultado) y `positive_class`. Solo corre una comprobación a la vez por espacio de trabajo. Iniciarla requiere el alcance `write`; leerla, `read`. Las herramientas MCP son `check_model_on_new_data` y `get_new_data_check`.

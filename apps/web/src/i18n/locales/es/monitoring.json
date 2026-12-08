@@ -471,11 +471,23 @@
     "retrain": {
       "button": "Reentrenar con estos datos",
       "title": "¿Reentrenar con estos datos?",
-      "body": "Esto inicia una ejecución nueva con la receta {{name}} sobre el conjunto nuevo ({{rows}} filas). Entrena solo con el conjunto nuevo. No se despliega ni se reemplaza nada; tú comparas y promueves el resultado.",
+      "body": "Esto inicia una ejecución nueva con la receta {{name}} sobre {{rows}} filas. No se despliega ni se reemplaza nada; tú comparas y promueves el resultado.",
       "confirm": "Iniciar la ejecución",
       "started": "Se inició una ejecución nueva.",
-      "open": "Abrir la ejecución"
+      "open": "Abrir la ejecución",
+      "modeLabel": "Datos con los que reentrenar",
+      "mode": {
+        "combined": "Los datos de entrenamiento originales más las filas nuevas (recomendado)",
+        "new_only": "Solo los datos nuevos"
+      },
+      "countsCombined": "{{original}} filas originales + {{added}} filas nuevas ({{dupes}} duplicados exactos omitidos) = {{total}} filas.",
+      "countsNew": "Solo las {{rows}} filas nuevas. No se usa el histórico con el que aprendió el modelo."
     },
-    "history": "Comprobaciones anteriores"
+    "history": "Comprobaciones anteriores",
+    "preflight": {
+      "checking": "Comprobando el archivo…",
+      "rows": "{{rows}} filas, {{labelled}} con un resultado utilizable.",
+      "ok": "El archivo encaja con el modelo."
+    }
   }
 }
