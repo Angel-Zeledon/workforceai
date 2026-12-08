@@ -17,6 +17,7 @@ import { reasonText, errorText } from "@/lib/errors";
 import { entryApi } from "@/lib/entryApi";
 import { answeredLabel, loadPin, questionLabels, savePin, togglePin, type EntryAgent } from "@/lib/entryLogic";
 import { QuotaLine } from "./QuotaLine";
+import { UsageNotice } from "./UsageNotice";
 import { Avatar, ChatInput } from "../chat/ChatThread";
 import { Messages, TypingNow } from "../chats/ChatsView";
 import { PedidoPanel } from "../chats/PedidoPanel";
@@ -382,6 +383,7 @@ export function SimpleHome() {
               <TypingNow thread={agentId} />
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
+              <UsageNotice />
               <QuotaLine />
               {asking && (
                 <div data-testid="simple-ask" role="group" className="mb-2 rounded-[10px] border border-line bg-panel p-3">

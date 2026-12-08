@@ -6,7 +6,8 @@ import { useT } from "@/lib/i18n";
 import { fmtTime, fmtUsd } from "@/lib/meta";
 import { go as goRoute } from "@/lib/navBridge";
 import { BudgetLimitsPanel, CostBreakdownPanel } from "../cost/CostBreakdownPanel";
-import { RoiPanel } from "../cost/RoiPanel";
+import { OutcomesPanel } from "../direction/OutcomesPanel";
+import { useViewer } from "../connections/shared";
 import { QualityOverview } from "../quality/QualityOverview";
 import { ConversationThread } from "../Conversation";
 import { ReportView } from "../ReportView";
@@ -162,6 +163,7 @@ function Reports() {
 
 function Costs() {
   const { t: tt } = useT();
+  const { isAdmin } = useViewer();
   const m = useStore((s) => s.metrics);
   const agentsMap = useStore((s) => s.agents);
   const agents = Object.values(agentsMap);
@@ -200,7 +202,7 @@ function Costs() {
         ))}</tbody></table> : <Empty>{tt("dash.costs.noRequests")}</Empty>}
       </Card>
       <div className="xl:col-span-2"><CostBreakdownPanel /></div>
-      <div className="xl:col-span-2"><RoiPanel /></div>
+      {isAdmin && <div className="xl:col-span-2"><OutcomesPanel embedded /></div>}
       <BudgetLimitsPanel />
       <Card title={tt("dash.costs.errorsTitle", { count: errors.length + failed.length })}>
         {errors.length + failed.length === 0 ? <Empty>{tt("dash.costs.noErrors")}</Empty> : (

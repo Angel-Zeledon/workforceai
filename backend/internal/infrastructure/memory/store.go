@@ -12,6 +12,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/audit"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/outcomes"
 )
 
 type Store struct {
@@ -48,7 +49,8 @@ type Store struct {
 	llm           llmState                                 // bring-your-own-model credentials (llmcreds.go)
 	standing      standingState                            // standing per-project approvals (standing.go)
 	initiative    initiativeState                          // proactive suggestions and their budget (initiative.go)
-	roi           map[string]application.ROISettings       // AI payroll / return model by org (roi.go)
+	baselines     map[baselineKey]outcomes.Baseline        // baselines of the kinds of work (outcomes.go)
+	usageDetail   map[string]outcomes.UsageDetail          // per-person usage detail switch by org (outcomes.go)
 	counter       counterargumentState                     // devil's advocate reviews, cached per approval (counterarguments.go)
 	rehearsal     rehearsalState                           // B9 rehearsal switches and "would have done" actions (rehearsal.go)
 	debates       debateState                              // team debates (debates.go)

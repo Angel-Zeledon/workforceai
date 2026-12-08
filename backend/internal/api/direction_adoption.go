@@ -18,7 +18,8 @@ import (
 // most used) and who has not started yet. Owner and admins see every department; the lead of a department sees
 // the departments they lead; anyone else gets 403. Weeks run from Monday 00:00 UTC. It carries counts and names
 // only: never the text of a conversation or request, and for a private office the viewer is not part of, only counts.
-// The numbers are use, not savings: nothing here says time or people saved.
+// The numbers are use, not savings: nothing here says time or people saved. The names of the people who have not started
+// are left out unless the company turned the per-person detail on (GET /settings/usage-detail); counts always show.
 //
 // Sources: the audit trail ("chat.turn" and "request.created" say who used which agent in which office and when,
 // "request.status.done" when a request finished), the approvals (created and resolved times) and the offices model.
@@ -313,6 +314,7 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	byName := s.usageDetail(r).Enabled // per-person detail only when the company declared its legal basis (outcomes.go)
 	starts := make([]string, weeks)
 	for i := range starts {
 		starts[i] = first.AddDate(0, 0, 7*i).Format("2006-01-02")
@@ -356,6 +358,9 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 		d.NotStartedCount = len(pending)
 		d.AgentsUsed = len(a.agents)
 		if !d.CountsOnly {
+			if !byName {
+				pending = nil // usage is aggregated by default: the count stays, the names do not
+			}
 			if len(pending) > adoptionMaxNames {
 				pending = pending[:adoptionMaxNames]
 			}
@@ -375,5 +380,5 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, d)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"weeks": starts, "departments": out})
+	writeJSON(w, http.StatusOK, map[string]any{"weeks": starts, "departments": out, "person_detail": byName})
 }
