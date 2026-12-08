@@ -73,6 +73,8 @@ import type {
   ChallengerMode,
   ChallengerPromoteResult,
   ComplianceState,
+  AiRole,
+  OptOutState,
   ComplianceCard,
   ComplianceText,
   RecordKeepingSettings,
@@ -2939,6 +2941,18 @@ export const complianceApi = {
         { params: { lang } },
       )
       .then((r) => r.data),
+  saveRole: (deployment_id: string, role: AiRole | null, lang: string) =>
+    api
+      .put<ComplianceState>(`/deployments/${deployment_id}/compliance/role`, { role }, { params: { lang } })
+      .then((r) => r.data),
+  optOuts: (workspace_id: string) =>
+    api.get<OptOutState>(`/workspaces/${workspace_id}/opt-outs`).then((r) => r.data),
+  addOptOuts: (workspace_id: string, values: string[]) =>
+    api
+      .post<OptOutState & { added: number; ignored: number }>(`/workspaces/${workspace_id}/opt-outs`, { values })
+      .then((r) => r.data),
+  saveOptOutColumns: (workspace_id: string, columns: string[]) =>
+    api.put<OptOutState>(`/workspaces/${workspace_id}/opt-outs/columns`, { columns }).then((r) => r.data),
   card: (deployment_id: string, lang: string) =>
     api
       .get<ComplianceCard>(`/deployments/${deployment_id}/model-card`, { params: { lang } })

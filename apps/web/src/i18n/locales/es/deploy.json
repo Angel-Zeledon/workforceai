@@ -895,10 +895,13 @@
       "links": {
         "ai_act": "Reglamento de IA, texto completo (EUR-Lex)",
         "gdpr": "RGPD, texto completo (EUR-Lex)",
-        "commission": "Comisión Europea: resumen del Reglamento de IA"
+        "commission": "Comisión Europea: resumen del Reglamento de IA",
+        "omnibus": "Ómnibus digital de IA, Reglamento (UE) 2026/1744 (EUR-Lex)"
       },
       "readOnly": "Solo quienes pueden editar el espacio de trabajo pueden responder.",
-      "loadError": "No se pudo cargar el cuestionario"
+      "loadError": "No se pudo cargar el cuestionario",
+      "since": "desde {{date}}",
+      "gdprTitle": "Datos personales y marketing (RGPD)"
     },
     "records": {
       "title": "Registro de predicciones",
@@ -923,6 +926,24 @@
       "download": "Descargar",
       "exportHint": "Del más antiguo al más reciente, hasta {{max}} filas por archivo. Las columnas enmascaradas siguen enmascaradas.",
       "exportError": "No se pudieron exportar los registros"
+    },
+    "role": {
+      "title": "¿Quién eres para este modelo?",
+      "hint": "Proveedor: lo creaste o entrenaste tú. Responsable del despliegue: solo usas un sistema creado por otra empresa. Solo se listan las obligaciones de tu papel.",
+      "provider": "Proveedor (lo creé yo)",
+      "deployer": "Responsable del despliegue (lo uso)",
+      "unset": "Aún no has elegido papel: se listan todas las obligaciones."
+    },
+    "optOut": {
+      "title": "Lista de oposición al marketing",
+      "hint": "Personas que se opusieron al perfilado de marketing (RGPD artículo 21). Las exportaciones, listas programadas, funciones de hoja de cálculo y envíos a CRM de este espacio las dejan fuera. Solo se guardan códigos cifrados, nunca los correos.",
+      "counts": "{{count}} personas en la lista. {{excluded}} filas dejadas fuera de las salidas hasta ahora.",
+      "placeholder": "Correos o ids de cliente, separados por comas o líneas",
+      "add": "Añadir a la lista",
+      "columnsHint": "¿Qué columnas contienen el correo o el id de cliente? Déjalo vacío para detectarlas por nombre (email, customer_id...). Mientras la lista no esté vacía, una salida sin esa columna se rechaza en lugar de enviarse sin comprobar.",
+      "columnsLabel": "Columnas de identidad",
+      "columnsPlaceholder": "email, customer_id",
+      "columnsSave": "Guardar columnas"
     }
   },
   "actions": {

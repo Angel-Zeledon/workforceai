@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { complianceApi } from '@/api/endpoints';
-import type { RiskAnswer, RiskCategory, RiskQuestionnaire, RiskResult } from '@/api/types';
+import type { AiRole, RiskAnswer, RiskCategory, RiskQuestionnaire, RiskResult } from '@/api/types';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -12,6 +12,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { formatDate } from '@/i18n/format';
+import { OptOutCard } from './OptOutCard';
 import { MUTED_ERROR, type SectionProps } from './shared';
 
 const CATEGORY_TONE: Record<RiskCategory, ChipTone> = {
@@ -55,6 +56,7 @@ export function RiskSection({ deploymentId, state, lang }: SectionProps) {
         <p className="max-w-3xl text-[13px] text-ink-600 dark:text-ink-300">
           {t('compliance.risk.intro')}
         </p>
+        <RoleControl deploymentId={deploymentId} state={state} lang={lang} />
         {!answering && state.risk && <RiskResultView risk={state.risk} />}
         {!answering && !state.risk && (
           <p className="text-[13px] text-ink-500">{t('compliance.risk.notAssessed')}</p>
@@ -93,8 +95,46 @@ export function RiskSection({ deploymentId, state, lang }: SectionProps) {
             onCancel={() => setAnswering(false)}
           />
         )}
+        <OptOutCard state={state} />
       </div>
     </Card>
+  );
+}
+
+function RoleControl({ deploymentId, state, lang }: SectionProps) {
+  const { t } = useTranslation('deploy');
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (role: AiRole) => complianceApi.saveRole(deploymentId, role, lang),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['compliance', deploymentId] }),
+  });
+  const options = [
+    { value: 'provider' as const, label: t('compliance.role.provider') },
+    { value: 'deployer' as const, label: t('compliance.role.deployer') },
+  ];
+  return (
+    <div className="space-y-1.5" data-testid="role-control">
+      <WithHelp id="deploy.aiRole">
+        <span className={SUBHEAD}>{t('compliance.role.title')}</span>
+      </WithHelp>
+      <p className="max-w-3xl text-[12.5px] text-ink-500">{t('compliance.role.hint')}</p>
+      {state.can_edit ? (
+        <SegmentedControl
+          aria-label={t('compliance.role.title')}
+          options={options}
+          value={state.role ?? 'provider'}
+          onChange={(v) => save.mutate(v)}
+        />
+      ) : (
+        <p className="text-[13px]">{state.role ? t(`compliance.role.${state.role}`) : t('compliance.role.unset')}</p>
+      )}
+      {!state.role && <p className="text-[12.5px] text-ink-500">{t('compliance.role.unset')}</p>}
+      {save.error != null && (
+        <span role="alert" className={MUTED_ERROR}>
+          {errorMessage(save.error)}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -184,11 +224,28 @@ function RiskResultView({ risk }: { risk: RiskResult }) {
         <div>
           <h4 className={SUBHEAD}>{t('compliance.risk.obligations')}</h4>
           <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-700 dark:text-ink-200">
-            {risk.obligations.map((o) => (
-              <li key={o}>{o}</li>
+            {(risk.items ?? risk.obligations.map((o) => ({ text: o, since: '', roles: [] }))).map((o) => (
+              <li key={o.text}>
+                {o.text}
+                {o.since && (
+                  <span className="ml-1 text-[12px] text-ink-500">
+                    {t('compliance.risk.since', { date: formatDate(o.since) })}
+                  </span>
+                )}
+              </li>
             ))}
           </ul>
         </div>
+        {risk.gdpr_block && risk.gdpr_block.length > 0 && (
+          <div>
+            <h4 className={SUBHEAD}>{t('compliance.risk.gdprTitle')}</h4>
+            <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-700 dark:text-ink-200">
+              {risk.gdpr_block.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div>
           <h4 className={SUBHEAD}>{t('compliance.risk.notes')}</h4>
           <ul className="list-disc space-y-1 pl-5 text-[12.5px] text-ink-600 dark:text-ink-300">

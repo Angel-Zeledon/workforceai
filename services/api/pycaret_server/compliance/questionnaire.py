@@ -12,12 +12,14 @@ from __future__ import annotations
 
 from typing import Any
 
-VERSION = "2026-12-06"
+VERSION = "2026-12-07"
+ROLES = ("provider", "deployer")
 ANSWERS = ("yes", "no", "unsure")
 CATEGORIES = ("prohibited", "high", "limited", "minimal")
 
 EUR_LEX_AI_ACT = "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
 EUR_LEX_GDPR = "https://eur-lex.europa.eu/eli/reg/2016/679/oj"
+EUR_LEX_OMNIBUS = "https://eur-lex.europa.eu/eli/reg/2026/1744/oj"
 COMMISSION_AI_ACT = "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"
 
 # (id, stage, {lang: text}); every question is answered yes / no / unsure.
@@ -120,7 +122,7 @@ _OBLIGATIONS: dict[str, dict[str, list[str]]] = {
             "Appropriate accuracy, robustness and cybersecurity (Article 15).",
             "A quality management system (Article 17), a conformity assessment and, when required, registration in the EU database (Articles 43 and 49).",
             "Monitoring after the system is on the market, and reporting of serious incidents (Articles 72 and 73).",
-            "If you only use a system built by someone else, you still have duties as a deployer: use it as instructed, assign human oversight, and inform the people affected (Articles 26 and 86).",
+            "As a deployer (you use the system under your own authority): use it as instructed, assign human oversight, keep the logs you control and inform the people affected (Articles 26 and 86).",
         ],
         "es": [
             "Un sistema de gestión de riesgos durante toda la vida del sistema (artículo 9).",
@@ -132,7 +134,7 @@ _OBLIGATIONS: dict[str, dict[str, list[str]]] = {
             "Precisión, robustez y ciberseguridad adecuadas (artículo 15).",
             "Un sistema de gestión de calidad (artículo 17), una evaluación de conformidad y, cuando proceda, registro en la base de datos de la UE (artículos 43 y 49).",
             "Vigilancia tras la comercialización y notificación de incidentes graves (artículos 72 y 73).",
-            "Si solo usas un sistema creado por otra empresa, tienes obligaciones como responsable del despliegue: usarlo según las instrucciones, asignar supervisión humana e informar a las personas afectadas (artículos 26 y 86).",
+            "Como responsable del despliegue (usas el sistema bajo tu autoridad): úsalo según las instrucciones, asigna supervisión humana, conserva los logs que controlas e informa a las personas afectadas (artículos 26 y 86).",
         ],
     },
     "limited": {
@@ -140,27 +142,77 @@ _OBLIGATIONS: dict[str, dict[str, list[str]]] = {
             "Tell people when they are interacting with an AI system, unless it is obvious (Article 50).",
             "Mark synthetic images, audio, video or text as artificially generated, in a machine-readable way where required (Article 50).",
             "Tell people when an emotion recognition or biometric categorisation system is used on them (Article 50).",
-            "AI literacy: make sure the people who operate the system know enough to do it responsibly (Article 4).",
+            "AI literacy: take measures to support the AI literacy of your staff and of others who operate the system for you (Article 4). No specific level is guaranteed or required.",
         ],
         "es": [
             "Informa a las personas cuando interactúan con un sistema de IA, salvo que sea evidente (artículo 50).",
             "Marca las imágenes, el audio, el vídeo o el texto sintéticos como generados artificialmente, en formato legible por máquina cuando se exija (artículo 50).",
             "Informa a las personas cuando se les aplica un sistema de reconocimiento de emociones o de categorización biométrica (artículo 50).",
-            "Alfabetización en IA: asegúrate de que quienes operan el sistema saben lo suficiente para hacerlo con responsabilidad (artículo 4).",
+            "Alfabetización en IA: toma medidas para apoyar la alfabetización en IA de tu personal y de quienes operan el sistema por ti (artículo 4). No se exige ni se garantiza un nivel concreto.",
         ],
     },
     "minimal": {
         "en": [
             "The AI Act sets no specific obligations for this category.",
-            "AI literacy still applies to the people who operate the system (Article 4).",
+            "Taking measures to support AI literacy of your staff still applies (Article 4).",
             "You can follow voluntary codes of conduct (Article 95). Other laws, such as data protection, still apply.",
         ],
         "es": [
             "El Reglamento de IA no fija obligaciones específicas para esta categoría.",
-            "La alfabetización en IA sigue aplicándose a las personas que operan el sistema (artículo 4).",
+            "Sigue aplicándose tomar medidas para apoyar la alfabetización en IA de tu personal (artículo 4).",
             "Puedes seguir códigos de conducta voluntarios (artículo 95). Otras normas, como la protección de datos, siguen aplicándose.",
         ],
     },
+}
+
+# Per obligation, in the order of ``_OBLIGATIONS``: (applies from, roles it falls on).
+# Dates: Regulation (EU) 2024/1689 as amended by Regulation (EU) 2026/1744 (OJ 24 Jul 2026):
+# Article 4 and Article 5 from 2 Feb 2025; Article 50 from 2 Aug 2026 (marking of synthetic
+# content: 2 Dec 2026 for systems already on the market); Annex III high risk from 2 Dec 2027
+# (systems that are products under Annex I: 2 Aug 2028).
+_BOTH = ("provider", "deployer")
+_P, _D = ("provider",), ("deployer",)
+_META: dict[str, list[tuple[str, tuple[str, ...]]]] = {
+    "prohibited": [("2025-02-02", _BOTH), ("2025-02-02", _BOTH)],
+    "high": [
+        ("2027-12-02", _P), ("2027-12-02", _P), ("2027-12-02", _P), ("2027-12-02", _BOTH),
+        ("2027-12-02", _P), ("2027-12-02", _BOTH), ("2027-12-02", _P), ("2027-12-02", _P),
+        ("2027-12-02", _BOTH), ("2027-12-02", _D),
+    ],
+    "limited": [
+        ("2026-08-02", _P), ("2026-12-02", _P), ("2026-08-02", _D), ("2025-02-02", _BOTH),
+    ],
+    "minimal": [("2025-02-02", _BOTH), ("2025-02-02", _BOTH), ("2025-02-02", _BOTH)],
+}
+
+_ROLE_QUESTION = {
+    "en": "Who created the model you put into use? If you trained it in mymlflow and use it under your own name, you are the provider (and usually also the deployer). If you only use a system another company built, you are the deployer.",
+    "es": "¿Quién creó el modelo que pones en uso? Si lo entrenaste en mymlflow y lo usas con tu nombre, eres el proveedor (y normalmente también el responsable del despliegue). Si solo usas un sistema que creó otra empresa, eres el responsable del despliegue.",
+}
+_ROLE_NAME = {
+    "provider": {"en": "Provider (you built or trained it)", "es": "Proveedor (lo creaste o entrenaste tú)"},
+    "deployer": {"en": "Deployer (you use a system built by someone else)", "es": "Responsable del despliegue (usas un sistema creado por otra empresa)"},
+}
+
+GDPR_BLOCK = {
+    "en": [
+        "Most stores that use churn, RFM, lifetime value or uplift scores are not covered by the AI Act's high-risk rules, but personal-data law (GDPR) does apply today.",
+        "Have a legal basis for scoring people and say in your privacy notice that you profile them.",
+        "Article 21(2)-(3): a person can object at any time to direct marketing, including profiling related to it, and the objection is absolute. After it, do not use their data for that purpose. Add them to the opt-out list of this workspace: exports, scheduled lists, spreadsheet functions and CRM pushes leave them out.",
+        "A data protection impact assessment (Article 35) may be needed when the profiling is systematic and large scale.",
+        "Brazil: LGPD Article 20 gives people the right to ask for a review of automated decisions that define their consumer profile.",
+    ],
+    "es": [
+        "La mayoría de tiendas que usan puntuaciones de abandono, RFM, valor del cliente o uplift no caen en las reglas de alto riesgo del Reglamento de IA, pero la normativa de datos personales (RGPD) sí se aplica hoy.",
+        "Ten una base jurídica para puntuar a las personas e indica en tu aviso de privacidad que las perfilas.",
+        "Artículo 21(2)-(3): una persona puede oponerse en cualquier momento al marketing directo, incluido el perfilado relacionado, y la oposición es absoluta. Después no uses sus datos para ese fin. Añádela a la lista de oposición de este espacio de trabajo: las exportaciones, listas programadas, funciones de hoja de cálculo y envíos a CRM la dejan fuera.",
+        "Puede hacer falta una evaluación de impacto en protección de datos (artículo 35) si el perfilado es sistemático y a gran escala.",
+        "Brasil: el artículo 20 de la LGPD da derecho a pedir la revisión de decisiones automatizadas que definen el perfil de consumo.",
+    ],
+}
+LATAM_NOTE = {
+    "en": "Not covered by this pack: the data protection laws of Latin America (Mexico LFPDPPP, Brazil LGPD, Colombia Law 1581, Chile Law 21.719) and any other non-EU law. Check them with a local professional.",
+    "es": "No cubre este paquete: las leyes de protección de datos de Latinoamérica (México LFPDPPP, Brasil LGPD, Colombia Ley 1581, Chile Ley 21.719) ni ninguna otra norma fuera de la UE. Consúltalas con un profesional local.",
 }
 
 _NOTES: dict[str, dict[str, str]] = {
@@ -182,9 +234,14 @@ _NOTES: dict[str, dict[str, str]] = {
     },
 }
 
+_DATES_NOTE = {
+    "en": "Dates: stand-alone Annex III high-risk systems from 2 December 2027; high-risk systems that are products under Annex I from 2 August 2028 (Regulation (EU) 2026/1744). Check the current text before you plan spending.",
+    "es": "Fechas: sistemas de alto riesgo independientes del anexo III desde el 2 de diciembre de 2027; sistemas de alto riesgo que son productos del anexo I desde el 2 de agosto de 2028 (Reglamento (UE) 2026/1744). Comprueba el texto vigente antes de planificar gasto.",
+}
+
 DISCLAIMER = {
-    "en": "Self-assessment and documentation support. It is not legal advice, a conformity assessment or a certification. Review it with a qualified professional.",
-    "es": "Autoevaluación y apoyo a la documentación. No es asesoramiento jurídico, ni una evaluación de conformidad, ni una certificación. Revísala con un profesional cualificado.",
+    "en": "Self-assessment and documentation support. It is not legal advice, a conformity assessment or a certification, and using it does not make you compliant. Review it with a qualified professional.",
+    "es": "Autoevaluación y apoyo a la documentación. No es asesoramiento jurídico, ni una evaluación de conformidad, ni una certificación, y usarla no te hace cumplir la norma. Revísala con un profesional cualificado.",
 }
 
 _CATEGORY_NAME = {
@@ -204,6 +261,7 @@ def links() -> list[dict[str, str]]:
         {"id": "ai_act", "url": EUR_LEX_AI_ACT},
         {"id": "gdpr", "url": EUR_LEX_GDPR},
         {"id": "commission", "url": COMMISSION_AI_ACT},
+        {"id": "omnibus", "url": EUR_LEX_OMNIBUS},
     ]
 
 
@@ -215,6 +273,10 @@ def definition(lang: str) -> dict[str, Any]:
         "disclaimer": DISCLAIMER[lang],
         "links": links(),
         "scope_note": _NOTES["scope"][lang],
+        "roles": [{"id": r, "name": _ROLE_NAME[r][lang]} for r in ROLES],
+        "role_question": _ROLE_QUESTION[lang],
+        "gdpr_block": GDPR_BLOCK[lang],
+        "latam_note": LATAM_NOTE[lang],
         "stages": [
             {
                 "id": stage,
@@ -261,8 +323,20 @@ def classify(answers: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def describe(category: str, lang: str, *, unsure: bool = False, decision: bool = False) -> dict[str, Any]:
-    """Name, obligations and notes of ``category`` in ``lang``."""
+def describe(
+    category: str,
+    lang: str,
+    *,
+    unsure: bool = False,
+    decision: bool = False,
+    role: str | None = None,
+) -> dict[str, Any]:
+    """Name, obligations and notes of ``category`` in ``lang``.
+
+    With a ``role`` (``provider`` or ``deployer``) only the obligations that fall on it are
+    listed; without one every obligation is listed and a note asks for the role. Each item
+    in ``items`` carries ``since`` (the date it applies from) and ``roles``.
+    """
     notes = [_NOTES["scope"][lang]]
     if unsure:
         notes.append(_NOTES["unsure"][lang])
@@ -270,10 +344,23 @@ def describe(category: str, lang: str, *, unsure: bool = False, decision: bool =
         notes.append(_NOTES["high_exemption"][lang])
     if decision:
         notes.append(_NOTES["gdpr_decision"][lang])
+    items = [
+        {"text": text, "since": since, "roles": list(roles)}
+        for text, (since, roles) in zip(_OBLIGATIONS[category][lang], _META[category], strict=True)
+        if role not in ROLES or role in roles
+    ]
+    if role not in ROLES:
+        notes.append(_ROLE_QUESTION[lang])
+    if category == "high":
+        notes.append(_DATES_NOTE[lang])
+    notes.append(LATAM_NOTE[lang])
     return {
         "category": category,
         "name": category_name(category, lang),
-        "obligations": list(_OBLIGATIONS[category][lang]),
+        "role": role if role in ROLES else None,
+        "obligations": [i["text"] for i in items],
+        "items": items,
+        "gdpr_block": GDPR_BLOCK[lang],
         "notes": notes,
         "disclaimer": DISCLAIMER[lang],
         "links": links(),

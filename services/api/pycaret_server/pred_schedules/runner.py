@@ -17,6 +17,7 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.compliance import suppression
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     DataSource,
@@ -43,6 +44,7 @@ class Shaped:
     rows_matched: int
     sampled: bool
     warnings: list[str]
+    suppressed: int = 0  # rows left out because the person objected to marketing profiling
 
 
 def check_actor(db: Session, workspace_id: str, user_id: str | None, ds: DataSource) -> None:
@@ -212,6 +214,14 @@ def score_and_shape(
     if not preview:
         deployment.inference_count += int(len(df))
         deployment.last_inference_at = datetime.now(UTC)
+    try:
+        scored, suppressed = suppression.filter_frame(
+            db, deployment.workspace_id, scored, source="scheduled", audit=not preview
+        )
+    except suppression.NoIdentityColumn as exc:
+        raise RunError(
+            str(exc), code="opt_out_no_identity_column", source="scheduled", columns=", ".join(exc.available)
+        ) from exc
     table, matched = output.apply(scored, out_spec)
     return Shaped(
         table=table,
@@ -220,6 +230,7 @@ def score_and_shape(
         rows_matched=matched,
         sampled=sampled,
         warnings=warnings,
+        suppressed=suppressed,
     )
 
 

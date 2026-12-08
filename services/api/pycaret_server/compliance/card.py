@@ -307,6 +307,7 @@ def risk_summary(d: Deployment, cfg: Any, lang: str) -> dict[str, Any] | None:
         lang,
         unsure="unsure" in set((cfg.risk_answers or {}).values()),
         decision=bool(d.decision_rule),
+        role=getattr(cfg, "ai_role", None),
     )
     info["assessed_at"] = _iso(cfg.risk_assessed_at)
     info["version"] = cfg.risk_version

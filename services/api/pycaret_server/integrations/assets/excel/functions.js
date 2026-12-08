@@ -30,6 +30,7 @@ var MLFLOW_TEXT = {
     rate: 'Too many requests. Try again in %s s.',
     server: 'The server failed (%s). Try again in a moment.',
     network: 'Could not reach the server.',
+    optOutColumn: 'Not scored: this workspace has an opt-out list and none of the columns holds an email or customer id. Add one, or map the column in mymlflow > Compliance.',
     rejected: 'The model could not score these rows (HTTP %s). Check that the headers and values match the model columns.',
     tooBig: 'Too much data in one call: use a smaller range.',
     noProba: 'This model does not return probabilities.',
@@ -50,6 +51,7 @@ var MLFLOW_TEXT = {
     rate: 'Demasiadas peticiones. Reintenta en %s s.',
     server: 'El servidor falló (%s). Reintenta en un momento.',
     network: 'No se pudo conectar con el servidor.',
+    optOutColumn: 'Sin puntuar: este espacio tiene una lista de oposición y ninguna columna contiene un correo o un id de cliente. Añade una, o indica la columna en mymlflow > Cumplimiento.',
     rejected: 'El modelo no pudo puntuar estas filas (HTTP %s). Revisa que las cabeceras y los valores coincidan con las columnas del modelo.',
     tooBig: 'Demasiados datos en una llamada: usa un rango más pequeño.',
     noProba: 'Este modelo no devuelve probabilidades.',
@@ -196,6 +198,12 @@ async function mlflowHttpError(res, hadKey) {
     return new MlflowError('rate', wait);
   }
   if (res.status >= 500) return new MlflowError('server', res.status);
+  if (res.status === 422) {
+    try {
+      var body = await res.clone().json();
+      if (body && body.code === 'opt_out_no_identity_column') return new MlflowError('optOutColumn');
+    } catch (e) { /* fall through to the generic message */ }
+  }
   return new MlflowError('rejected', res.status);
 }
 

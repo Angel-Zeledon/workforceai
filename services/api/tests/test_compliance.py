@@ -107,7 +107,7 @@ def test_definition_and_obligations_cover_every_category(lang):
     for cat in Q.CATEGORIES:
         info = Q.describe(cat, lang)
         assert info["obligations"] and info["name"] and info["disclaimer"]
-    assert Q.describe("high", "en", decision=True)["notes"][-1].startswith("This deployment")
+    assert any(n.startswith("This deployment") for n in Q.describe("high", "en", decision=True)["notes"])
 
 
 def test_questionnaire_endpoint(world: World):
@@ -370,6 +370,10 @@ def test_openapi_documents_every_route(client):
         ("get", "/api/v1/deployments/{deployment_id}/compliance"),
         ("put", "/api/v1/deployments/{deployment_id}/compliance"),
         ("put", "/api/v1/deployments/{deployment_id}/compliance/risk"),
+        ("put", "/api/v1/deployments/{deployment_id}/compliance/role"),
+        ("get", "/api/v1/workspaces/{workspace_id}/opt-outs"),
+        ("post", "/api/v1/workspaces/{workspace_id}/opt-outs"),
+        ("post", "/api/v1/workspaces/{workspace_id}/opt-outs/remove"),
         ("get", "/api/v1/deployments/{deployment_id}/model-card"),
         ("get", "/api/v1/deployments/{deployment_id}/model-card.pdf"),
         ("put", "/api/v1/deployments/{deployment_id}/record-keeping"),

@@ -28,7 +28,7 @@ from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.compliance import card as card_mod
-from pycaret_server.compliance import card_pdf, questionnaire
+from pycaret_server.compliance import card_pdf, questionnaire, suppression
 from pycaret_server.compliance import records as record_keeping
 from pycaret_server.config import get_settings
 from pycaret_server.db import Deployment, DeploymentCompliance, PredictionLog, get_db
@@ -57,6 +57,20 @@ class RiskAnswers(BaseModel):
     answers: dict[str, str] = Field(
         description="`{question_id: yes | no | unsure}`; ids come from the questionnaire. "
         "Questions left out count as `no`."
+    )
+
+
+class RoleUpdate(BaseModel):
+    role: str | None = Field(
+        description="`provider` (you built or trained the model) or `deployer` (you use a system "
+        "built by someone else); null clears it."
+    )
+
+
+class OptOutValues(BaseModel):
+    values: list[str] = Field(
+        description="Emails or business ids of people who objected to marketing profiling "
+        "(up to 5000 per call). Stored as salted hashes."
     )
 
 
@@ -144,6 +158,9 @@ def _payload(db: Session, d: Deployment, lang: str, can_edit: bool, is_admin: bo
             for k in ("intended_use", "out_of_scope", "limitations", "human_oversight", "contact")
         },
         "risk": card_mod.risk_summary(d, cfg, lang),
+        "role": cfg.ai_role if cfg else None,
+        "workspace_id": d.workspace_id,
+        "opt_out": _opt_out_state(db, d.workspace_id),
         "risk_answers": dict(cfg.risk_answers or {}) if cfg else {},
         "has_decision_rule": bool(d.decision_rule),
         "record_keeping": {
@@ -269,9 +286,153 @@ def put_risk(
     cfg.risk_assessed_by = getattr(user, "id", None)
     db.commit()
     info = questionnaire.describe(
-        result["category"], lang, unsure=bool(result["unsure"]), decision=bool(d.decision_rule)
+        result["category"], lang, unsure=bool(result["unsure"]), decision=bool(d.decision_rule),
+        role=cfg.ai_role,
     )
     return {**info, **{k: result[k] for k in ("triggers", "unsure", "answered", "total")}}
+
+
+@router.put("/deployments/{deployment_id}/compliance/role", summary="Record provider or deployer role")
+def put_role(
+    deployment_id: str,
+    payload: RoleUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """Record whether you are the provider or the deployer of this model; the obligations
+    shown (`risk.items`) are filtered to that role. Needs a writing workspace role.
+    Errors: 422 `compliance_bad_role`.
+    """
+    d = _deployment(db, deployment_id)
+    require_workspace_writer(user, db, d.workspace_id)
+    if payload.role is not None and payload.role not in questionnaire.ROLES:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "compliance_bad_role",
+            "role must be provider or deployer",
+        )
+    cfg = _cfg(db, d)
+    cfg.ai_role = payload.role
+    cfg.ai_role_set_at = datetime.now(UTC) if payload.role else None
+    db.commit()
+    can_edit, is_admin = _roles(user, db, d.workspace_id)
+    return _payload(db, d, lang, can_edit, is_admin)
+
+
+def no_identity_error(exc: suppression.NoIdentityColumn) -> ApiError:
+    """The coded 422 an output returns when it cannot be checked against the opt-out list."""
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "opt_out_no_identity_column",
+        str(exc),
+        source=exc.source,
+        columns=", ".join(exc.available),
+    )
+
+
+class OptOutColumns(BaseModel):
+    columns: list[str] = Field(
+        description="Columns that hold an email or customer id (up to 10). An empty list goes "
+        "back to detecting them by name (email, customer_id, ...)."
+    )
+
+
+def _opt_out_state(db: Session, workspace_id: str) -> dict[str, Any]:
+    return {
+        "columns": suppression.configured_columns(db, workspace_id) or None,
+        "count": suppression.count(db, workspace_id),
+        "excluded_rows": suppression.excluded_total(db, workspace_id),
+    }
+
+
+def _opt_out_values(payload: OptOutValues) -> list[str]:
+    if len(payload.values) > suppression.MAX_ENTRIES_PER_REQUEST:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "opt_out_over_limit",
+            f"up to {suppression.MAX_ENTRIES_PER_REQUEST} values per call",
+            limit=suppression.MAX_ENTRIES_PER_REQUEST,
+        )
+    return payload.values
+
+
+@router.get("/workspaces/{workspace_id}/opt-outs", summary="Marketing opt-out list: size and exclusions")
+def get_opt_outs(
+    workspace_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
+) -> dict[str, Any]:
+    """How many people are on the workspace opt-out list (GDPR Article 21) and how many rows
+    outputs have left out because of it (`excluded_rows`). The list holds salted hashes, never
+    emails. Any workspace member may read it.
+    """
+    _require_access(user, db, workspace_id)
+    return _opt_out_state(db, workspace_id)
+
+
+@router.post("/workspaces/{workspace_id}/opt-outs", summary="Add people to the marketing opt-out list")
+def add_opt_outs(
+    workspace_id: str,
+    payload: OptOutValues,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Add emails or business ids. From then on scheduled lists, batch predictions, record
+    exports, spreadsheet functions and CRM pushes of this workspace leave these people out.
+    Needs a writing workspace role. Errors: 422 `opt_out_over_limit`, `opt_out_list_full`.
+    """
+    require_workspace_writer(user, db, workspace_id)
+    values = _opt_out_values(payload)
+    if suppression.count(db, workspace_id) + len(values) > suppression.MAX_ENTRIES_PER_WORKSPACE:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "opt_out_list_full",
+            "the opt-out list is full",
+            limit=suppression.MAX_ENTRIES_PER_WORKSPACE,
+        )
+    added, ignored = suppression.add(db, workspace_id, values)
+    db.commit()
+    return {**_opt_out_state(db, workspace_id), "added": added, "ignored": ignored}
+
+
+@router.put("/workspaces/{workspace_id}/opt-outs/columns", summary="Choose the identity columns")
+def put_opt_out_columns(
+    workspace_id: str,
+    payload: OptOutColumns,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Say which column(s) hold the email or customer id that the opt-out list is matched on.
+    While the list is not empty, an output with no such column is refused with 422
+    `opt_out_no_identity_column`. Needs a writing workspace role. Errors: 422 `opt_out_columns_invalid`.
+    """
+    require_workspace_writer(user, db, workspace_id)
+    cols = suppression.clean_columns(payload.columns)
+    if cols is None:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "opt_out_columns_invalid",
+            "give up to 10 column names of at most 128 characters",
+            limit=suppression.MAX_CONFIGURED_COLUMNS,
+        )
+    suppression.set_columns(db, workspace_id, cols)
+    db.commit()
+    return _opt_out_state(db, workspace_id)
+
+
+@router.post(
+    "/workspaces/{workspace_id}/opt-outs/remove", summary="Take people off the marketing opt-out list"
+)
+def remove_opt_outs(
+    workspace_id: str,
+    payload: OptOutValues,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Remove people whose objection was withdrawn. Workspace admins only."""
+    _require_admin(user, db, workspace_id)
+    removed = suppression.remove(db, workspace_id, _opt_out_values(payload))
+    db.commit()
+    return {**_opt_out_state(db, workspace_id), "removed": removed}
 
 
 def _limit(request: Request, user: Any) -> None:
@@ -532,6 +693,10 @@ def _export(
     if t1 is not None:
         count_stmt = count_stmt.where(PredictionLog.created_at < t1)
     total = db.scalar(count_stmt) or 0
+    try:
+        record_keeping.check_identity(db, d, t0, t1)
+    except suppression.NoIdentityColumn as exc:
+        raise no_identity_error(exc) from exc
     _audit_export(
         db,
         user,
