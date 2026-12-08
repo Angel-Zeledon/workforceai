@@ -1174,7 +1174,8 @@ def test_derivation_never_names_a_source_of_another_workspace(env):
     with _session() as db:
         from pycaret_server.dataprep import service
 
-        assert service.upstream_ids(db, ds["id"], workspace_id=ws) == set()
+        ups = service.upstream_ids(db, ds["id"], workspace_id=ws)
+        assert foreign_id not in ups and ups <= {orders["id"], custs["id"]}
 
 
 def test_parallel_requests_that_all_passed_admit_cannot_exceed_the_cap(env, monkeypatch):
