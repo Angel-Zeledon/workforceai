@@ -410,6 +410,8 @@
     "this_api_key_lacks_the_required_scope": "Esta clave de API no tiene el permiso necesario ({{wanted}}).",
     "this_endpoint_needs_an_interactive_session_api": "Esta acción necesita una sesión interactiva y no admite claves de API.",
     "this_endpoint_requires_a_platform_superuser": "Esta acción requiere un superusuario de la plataforma.",
+    "status_incident_not_found": "No se encontró el incidente.",
+    "status_incident_already_resolved": "Este incidente ya está resuelto.",
     "this_pipeline_has_no_data_source_to": "Este pipeline no tiene una fuente de datos que perfilar.",
     "this_pipeline_has_no_dataset_so_it": "Este pipeline no tiene conjunto de datos, así que no tiene recomendaciones que descartar.",
     "this_promotion_needs_an_approval_from_a": "Esta promoción necesita la aprobación de un administrador distinto de quien la solicitó.",

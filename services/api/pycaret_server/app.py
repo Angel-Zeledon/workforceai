@@ -90,6 +90,7 @@ from pycaret_server.api import (
     projects,
     public_contact,
     public_status,
+    status_admin,
     queue_admin,
     recommendations,
     registry,
@@ -533,6 +534,7 @@ def create_app() -> FastAPI:
         # Public (unauthenticated) sales contact form for the landing page.
         public_contact.router,
         public_status.router,
+        status_admin.router,
         # Public read-only share links of a run's results (JSON + authed side).
         shares.router,
         # Scheduled predictions: a deployment scores a data source on a timetable.
