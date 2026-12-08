@@ -162,6 +162,24 @@ func TestOpenChildIsWorkLedByTheParent(t *testing.T) {
 	}
 }
 
+func TestOfficeWithoutLeaderFallsToTheLeaderAbove(t *testing.T) {
+	m := treeFix(t).model(t)
+	cxp, _ := m.Office("d-cxp") // no leader of its own: Finanzas' one answers for it
+	if !slices.Equal(cxp.Leads, []string{"u-ana"}) {
+		t.Fatalf("leads of Cuentas por pagar = %v", cxp.Leads)
+	}
+	if m.IsDirectLead("u-ana", "d-cxp") || !m.IsLead("u-ana", "d-cxp") {
+		t.Fatal("a borrowed leader leads the branch, not the office as a member")
+	}
+	if got := m.LeadsAbove("d-prov"); !slices.Equal(got, []string{"u-ana"}) {
+		t.Fatalf("leaders above Proveedores = %v", got)
+	}
+	fin, _ := m.Office("d-fin")
+	if !slices.Equal(fin.Leads, []string{"u-ana"}) {
+		t.Fatalf("leads of Finanzas = %v", fin.Leads)
+	}
+}
+
 func TestCycleInBadDataDoesNotHang(t *testing.T) {
 	f := treeFix(t)
 	f.depts[0].ParentID = "d-prov" // Finanzas under its own descendant: bad data

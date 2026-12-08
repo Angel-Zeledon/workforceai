@@ -27,6 +27,8 @@ type Model struct {
 	dparent map[string]string   // department -> its parent department ("" = top level)
 	ddepth  map[string]int      // department -> level under General (1 = top level)
 	ownVis  map[string]string   // office -> the visibility it was given itself
+	// leadsFromAbove: office -> its Leads are the ones of an office above (it has none of its own)
+	leadsFromAbove map[string]bool
 	kids    map[string][]string // office ("" = General) -> the offices directly under it
 }
 

@@ -80,6 +80,12 @@ func (d OfficeDirectory) Notified(ctx context.Context, org, deptID string) []str
 	var out []string
 	if o, ok := m.Office(deptID); ok {
 		out = append(out, o.Leads...)
+		// a budget of a branch is the concern of whoever leads the branch above too
+		for _, u := range m.LeadsAbove(deptID) {
+			if !slices.Contains(out, u) {
+				out = append(out, u)
+			}
+		}
 	}
 	if g, ok := m.Office(offices.GeneralID); ok {
 		for _, u := range g.Leads {

@@ -118,7 +118,7 @@ func (w xreqWho) manages(office string) bool {
 	if _, ok := w.m.Office(office); !ok {
 		return false
 	}
-	return w.m.IsLead(w.user, office) || w.v.Admin && w.m.CanSeeOfficeWork(w.v, office)
+	return w.m.IsWorkLead(w.user, office) || w.v.Admin && w.m.CanSeeOfficeWork(w.v, office)
 }
 
 // sees: who looks at the queue of a receiving office: its leaders and, but for General, its members.

@@ -44,7 +44,7 @@ func withOfficesCfg(d *api.Deps, reader func() auth.Principal, multi bool) {
 			ds, err := st.ListDepartments(ctx, org)
 			out := []offices.Dept{}
 			for _, x := range ds {
-				dd := offices.Dept{ID: x.ID, Name: x.Name}
+				dd := offices.Dept{ID: x.ID, Name: x.Name, ParentID: x.ParentID}
 				if x.Head.Kind == orgchart.KindPerson {
 					dd.HeadUser = x.Head.ID
 				}

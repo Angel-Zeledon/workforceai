@@ -96,7 +96,8 @@ func (m *Model) IsAncestor(anc, office string) bool {
 // IsLead is wider: it also covers the offices below.
 func (m *Model) IsDirectLead(user, office string) bool {
 	o, ok := m.byID[office]
-	return ok && slices.Contains(o.Leads, user)
+	// the leaders an office borrows from above lead it as a branch (IsLead), not as its own members
+	return ok && !m.leadsFromAbove[office] && slices.Contains(o.Leads, user)
 }
 
 // leadsAbove reports whether user is an explicit leader of an office above the given one. The fallback of an office
@@ -108,6 +109,20 @@ func (m *Model) leadsAbove(user, office string) bool {
 		}
 	}
 	return false
+}
+
+// LeadsAbove returns the leaders of the offices above the office (nearest first, without repeating anybody): the
+// people who answer for a branch without being in it.
+func (m *Model) LeadsAbove(office string) []string {
+	var out []string
+	for _, a := range m.Ancestors(office) {
+		for _, u := range keys(m.lead[a]) {
+			if !slices.Contains(out, u) {
+				out = append(out, u)
+			}
+		}
+	}
+	return out
 }
 
 // IsWorkLead reports whether user leads the office AND may see what happens inside it: the leader of the office itself,
@@ -153,6 +168,7 @@ func (m *Model) Depth(dept string) int { return m.ddepth[dept] }
 // run once the offices exist.
 func (m *Model) buildTree(depts []Dept) {
 	m.dparent, m.ddepth, m.ownVis, m.kids = map[string]string{}, map[string]int{}, map[string]string{}, map[string][]string{}
+	m.leadsFromAbove = map[string]bool{}
 	names := map[string]string{}
 	for _, d := range depts {
 		names[d.ID] = d.Name
@@ -186,6 +202,16 @@ func (m *Model) buildTree(depts []Dept) {
 			parts = append(parts, names[anc[j]])
 		}
 		o.Path = strings.Join(append(parts, o.Name), PathSep)
+		if len(m.lead[o.ID]) == 0 {
+			// an office without a leader falls to the nearest leader above it, and only then to the direction
+			for _, a := range m.Ancestors(o.ID) {
+				if l := keys(m.lead[a]); len(l) > 0 {
+					o.Leads = l
+					m.leadsFromAbove[o.ID] = true
+					break
+				}
+			}
+		}
 		m.kids[o.ParentID] = append(m.kids[o.ParentID], o.ID)
 	}
 	for _, ids := range m.kids {
