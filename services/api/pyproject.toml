@@ -44,6 +44,7 @@ dependencies = [
   "openpyxl>=3.1",                   # Excel (.xlsx) uploads, normalised to CSV at ingest
   "pyarrow>=17",                     # Parquet uploads, normalised to CSV at ingest
   "pillow>=11",                      # public form logos: decode, size-check, re-encode as PNG
+  "pypdf>=5",                        # PDF text for "Ask your documents" (only imported in rag/parse_child.py)
 ]
 
 [project.optional-dependencies]

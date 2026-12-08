@@ -29,6 +29,7 @@ HELPERS = {
     "NormalizeError",
     "ImageError",
     "TextError",
+    "RagError",
     "UrlImportError",
     "DataPrepError",
     "SyntheticError",
@@ -43,6 +44,11 @@ EXTRA = {
     "agent_revoked": "The compute agent was removed, so this model was not trained.",
     "agent_job_timeout": "The compute agent took longer than the allowed time on this model.",
     "agent_failed": "The compute agent reported a failure while training this model.",
+    # Only the parse child names these (``rag/parse_child.py``); the parent forwards the code.
+    "rag_too_many_pages": "The document has more pages than allowed.",
+    "rag_pdf_encrypted": "The PDF is password protected.",
+    "rag_unsafe_archive": "The document looks unsafe and was refused.",
+    "rag_parse_unavailable": "Reading this kind of file is not available on this server.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
 }

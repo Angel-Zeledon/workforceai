@@ -189,6 +189,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Label or extract fields from a text column with the workspace's AI provider: preview, approve, batch run, new dataset version.",
     },
     {
+        "name": "knowledge",
+        "description": "Workspace knowledge base: add documents, ask questions answered with cited passages.",
+    },
+    {
         "name": "llm-vs",
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },

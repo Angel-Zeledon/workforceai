@@ -4,6 +4,17 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-12-07 · pypdf for knowledge-base PDF text extraction
+
+- **Decision:** `pypdf>=5` (locked at 7.3.0) extracts text from PDFs uploaded to "Ask your documents". It is imported only in `services/api/.../rag/parse_child.py`, which runs in a bounded child process with size and page caps, so a malformed or hostile PDF can only stall or kill that child, not the API process.
+- **Licence and footprint:** pypdf is pure Python and BSD-licensed, so it adds no compiled code to the image and no copyleft obligation.
+- **Alternatives considered:**
+  - `pdfminer.six` (considered; not chosen).
+  - `pymupdf` (rejected: AGPL, a copyleft obligation we do not want for a hosted service).
+- **Why:** a permissive-licensed pure-Python parser. Untrusted PDF input is contained by the bounded parse child (size and page caps), not by the choice of library.
+
+---
+
 ## 2026-11-29 · Vision phase 1: image classification on CPU with a pinned ONNX embedding model (DINOv2 ViT-S/14, Apache-2.0)
 
 - **Decision:** developers upload a ZIP of photos (one folder per class, or a CSV + ZIP) and get a classifier on the existing flow. The server has no GPU, so phase 1 is **frozen pretrained embeddings + classic models**: an image source (`DataSource.kind="images"`) is embedded by a worker job with **ONNX Runtime on CPU** (no torch at runtime) into a feature table (`label`, `image_sha256`, `emb_0..emb_383`), registered as a normal `csv_upload` source; ranking, charts, report, deploy and MCP are unchanged. Prediction embeds the uploaded photo in the API process (bounded thread pool) and calls the same pipeline. Design: `docs/superpowers/specs/2026-11-29-vision-design.md`.

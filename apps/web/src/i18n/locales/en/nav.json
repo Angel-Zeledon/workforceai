@@ -121,6 +121,7 @@
     "compute": "Compute",
     "clients": "Clients",
     "prepareData": "Prepare data",
-    "security": "Security"
+    "security": "Security",
+    "knowledge": "Knowledge"
   }
 }

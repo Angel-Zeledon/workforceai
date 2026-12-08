@@ -2838,6 +2838,49 @@ class LLMExtractJob(UUIDMixin, TimestampMixin, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class RagDocument(UUIDMixin, TimestampMixin, Base):
+    """One document of a workspace's knowledge base ("Ask your documents").
+
+    Only the extracted text is kept (as ``RagChunk`` rows), never the original file.
+    """
+
+    __tablename__ = "rag_documents"
+    __table_args__ = (UniqueConstraint("workspace_id", "sha256", name="uq_rag_document_sha"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    pages: Mapped[int | None] = mapped_column(Integer)
+    chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    char_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    dense: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class RagChunk(UUIDMixin, Base):
+    """A passage of a document: its text, term counts for BM25 and an optional vector."""
+
+    __tablename__ = "rag_chunks"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("rag_documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    page: Mapped[int | None] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    terms: Mapped[dict] = mapped_column(JSON, nullable=False)
+    n_terms: Mapped[int] = mapped_column(Integer, nullable=False)
+    vector: Mapped[bytes | None] = mapped_column(LargeBinary)
+    embed_model: Mapped[str | None] = mapped_column(String(64))
+
+
 class RunShareImage(UUIDMixin, Base):
     """One rendered chart (PNG) frozen with a share."""
 

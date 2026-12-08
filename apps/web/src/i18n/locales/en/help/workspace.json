@@ -216,5 +216,14 @@
   "workspaceKey": {
     "title": "Workspace key",
     "body": "An API key limited to this workspace: whoever holds it can act as its owner here and nowhere else. Admins can see and revoke all of them."
+  },
+  "ragChunk": {
+    "title": "Passage",
+    "body": "Each document is cut into short passages of a few sentences. We search those passages for your question and show the best ones to the AI, so it answers from your text and not from memory.",
+    "example": "Example: a 10-page policy becomes about 25 passages."
+  },
+  "ragCitation": {
+    "title": "Source number",
+    "body": "The [1], [2] in an answer point to the passages below it. Open the source to check the AI read it right; the page is shown when the file has pages."
   }
 }

@@ -957,6 +957,34 @@ class Settings(BaseSettings):
     rate_limit_extract_preview: int = Field(10, ge=0)
     rate_limit_extract_window_seconds: int = Field(300, ge=1)
     extract_preview_daily_workspace: int = Field(100, ge=0)
+    # --- Ask your documents (package ``rag``) ---
+    # Caps of one upload, of one workspace's knowledge base, of the passages sent to the model.
+    rag_max_file_bytes: int = Field(10 * 1024 * 1024, ge=1024)
+    rag_max_pages: int = Field(200, ge=1)
+    rag_max_chars: int = Field(1_000_000, ge=1000)
+    rag_max_documents: int = Field(50, ge=1)
+    rag_max_chunks_workspace: int = Field(5000, ge=10)
+    rag_chunk_chars: int = Field(900, ge=200, le=4000)
+    rag_chunk_overlap: int = Field(150, ge=0, le=1000)
+    rag_top_k: int = Field(5, ge=1, le=12)
+    rag_context_chars: int = Field(6000, ge=500)
+    rag_question_max_chars: int = Field(500, ge=20)
+    # Retrieval is "weak" (answer: I don't know, no model call) below these.
+    rag_min_coverage: float = Field(0.34, ge=0, le=1)
+    rag_min_cosine: float = Field(0.8, ge=0, le=1)
+    # ``none`` (keyword only) or ``texts`` (the text-classification embedder, when installed).
+    rag_embedder: str = "none"
+    # The bounded parse child: wall clock, address space, parses at once per process.
+    rag_parse_seconds: float = Field(30.0, gt=0)
+    rag_parse_memory_mb: int = Field(1024, ge=128)
+    rag_parse_concurrency: int = Field(2, ge=1, le=16)
+    rag_parse_wait_seconds: float = Field(3.0, ge=0)
+    # Uploads per user and window; questions per user and window; model calls per workspace per day.
+    rate_limit_rag_upload_user: int = Field(20, ge=0)
+    rate_limit_rag_upload_window_seconds: int = Field(3600, ge=1)
+    rate_limit_rag_ask_user: int = Field(20, ge=0)
+    rate_limit_rag_ask_window_seconds: int = Field(300, ge=1)
+    rag_llm_daily_workspace: int = Field(300, ge=0)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False

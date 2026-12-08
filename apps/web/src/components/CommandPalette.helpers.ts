@@ -35,6 +35,7 @@ const SETTINGS_KEYWORDS: Record<string, string> = {
   usage: 'billing usage plan limits facturacion uso plan limites',
   members: 'people invite roles miembros personas invitar roles equipo',
   templates: 'templates plantillas',
+  knowledge: 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
 };
 
 /** Pages that only redirect or are a parametrised duplicate: never listed. */

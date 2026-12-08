@@ -22,6 +22,8 @@ from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
 from pycaret_server.db.models import (
     DataChatTurn,
     LLMExtractJob,
+    RagChunk,
+    RagDocument,
     AcademyCertificate,
     AcademyExamAttempt,
     AcademyExamStart,
@@ -173,6 +175,8 @@ __all__ = [
     "DataChatTurn",
     "WorkspaceSsoConfig",
     "LLMExtractJob",
+    "RagChunk",
+    "RagDocument",
     "PredictionRun",
     "PredictionSchedule",
     "DeploymentCompliance",
