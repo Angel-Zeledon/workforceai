@@ -38,18 +38,35 @@ def settings_for(db: Session, deployment_id: str) -> DeploymentCompliance | None
     )
 
 
+MAX_MASK_DEPTH = 20
+
+
+def _mask_value(value: Any, wanted: set[str], path: str, depth: int) -> Any:
+    """``value`` with masked keys replaced at any depth (key name or dotted path)."""
+    if depth > MAX_MASK_DEPTH:
+        return MASK  # too deep to inspect: never let it through unmasked
+    if isinstance(value, dict):
+        out: dict[Any, Any] = {}
+        for k, v in value.items():
+            name = str(k).strip().lower()
+            here = f"{path}.{name}" if path else name
+            out[k] = MASK if (name in wanted or here in wanted) else _mask_value(v, wanted, here, depth + 1)
+        return out
+    if isinstance(value, list):
+        return [_mask_value(v, wanted, path, depth + 1) for v in value]
+    return value
+
+
 def mask_rows(rows: list[Any], masked: list[str] | None) -> list[Any]:
-    """Copies of ``rows`` (dicts) with the masked columns replaced by ``***``."""
+    """Copies of ``rows`` with the masked columns replaced by ``***``.
+
+    A masked name matches a key at any depth of nested objects and lists
+    (case-insensitive); a dotted name such as ``address.street`` matches that path.
+    """
     if not masked:
         return rows
     wanted = {str(c).strip().lower() for c in masked}
-    out: list[Any] = []
-    for row in rows:
-        if not isinstance(row, dict):
-            out.append(row)
-            continue
-        out.append({k: (MASK if str(k).strip().lower() in wanted else v) for k, v in row.items()})
-    return out
+    return [r if not isinstance(r, dict) else _mask_value(r, wanted, "", 0) for r in rows]
 
 
 def stored_inputs(db: Session, deployment_id: str, rows: list[Any]) -> list[Any] | None:

@@ -687,7 +687,7 @@ def test_a_killed_build_is_a_failed_dataset_with_a_timeout_code(env, monkeypatch
     assert service.execute(ds["id"]) is False
     d = client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).json()
     assert d["config"]["status"] == "failed" and d["config"]["error"]["code"] == "dataprep_timeout"
-    monkeypatch.setattr(service, "run_isolated", lambda *a, **k: (False, "exit -9"))
+    monkeypatch.setattr(service, "run_isolated", lambda *a, **k: (False, "exit 3"))
     client.post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=headers)
     assert service.execute(ds["id"]) is False
     d = client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).json()
@@ -1112,3 +1112,131 @@ def test_an_input_with_a_giant_text_cell_is_refused(env):
         f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
     )
     assert r.status_code == 413 and r.json()["code"] == "dataprep_text_too_long"
+
+
+# ------------------------------------------------------------ sweep-a leftovers
+
+
+def _status_of(env, ds_id: str) -> dict:
+    client, headers, _ = env
+    return client.get(f"/api/v1/data-sources/{ds_id}", headers=headers).json()["config"]
+
+
+def test_a_child_killed_at_the_memory_ceiling_reports_the_memory_cap(env, monkeypatch):
+    """S9: a kill or a crash at the address-space ceiling is a memory problem, not a column-type one."""
+    from pycaret_server.dataprep import service
+
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)
+    ds = create(env, "oom", recipe_for(orders, custs))
+    _set_env(monkeypatch, PYCARET_DATAPREP_ISOLATE="true")
+    for reason in ("exit -9", "exit 1", "exit 137"):
+        monkeypatch.setattr(service, "run_isolated", lambda *a, _r=reason, **k: (False, _r))
+        env[0].post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=env[1])
+        assert service.execute(ds["id"]) is False
+        err = _status_of(env, ds["id"])["error"]
+        assert err["code"] == "dataprep_memory_over_cap" and err["params"]["cap"] > 0
+        assert err["params"]["reason"] == reason
+
+
+def test_derivation_never_names_a_source_of_another_workspace(env):
+    """S3: forged inputs pointing at another workspace's data source are reported as missing."""
+    from pycaret_server.db import DataSource, Workspace
+
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = wait_built(env, create(env, "mine", recipe_for(orders, custs))["id"])
+    with _session() as db:
+        from pycaret_server.db import User
+
+        other = Workspace(name="Other", created_by=db.query(User).first().id)
+        db.add(other)
+        db.flush()
+        foreign = DataSource(
+            created_by=db.query(User).first().id,
+            workspace_id=other.id,
+            name="TOP-SECRET-NAME",
+            kind="derived",
+            config={"status": "ready", "inputs": [], "rows": 99},
+        )
+        db.add(foreign)
+        db.flush()
+        mine = db.get(DataSource, ds["id"])
+        cfg = dict(mine.config)
+        cfg["inputs"] = [{"alias": "x", "data_source_id": foreign.id, "name": "x", "sha256": "z"}]
+        mine.config = cfg
+        db.commit()
+        foreign_id = foreign.id
+    body = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=headers).json()
+    assert "TOP-SECRET-NAME" not in str(body)
+    assert body["inputs"][0]["exists"] is False and body["inputs"][0]["kind"] is None
+    assert foreign_id not in body["upstream"] and all(u["id"] != foreign_id for u in body["upstream"])
+    with _session() as db:
+        from pycaret_server.dataprep import service
+
+        ups = service.upstream_ids(db, ds["id"], workspace_id=ws)
+        assert foreign_id not in ups and ups <= {orders["id"], custs["id"]}
+
+
+def test_parallel_requests_that_all_passed_admit_cannot_exceed_the_cap(env, monkeypatch):
+    """S5: the cap is re-checked after the row is marked building."""
+    from pycaret_server.dataprep import service
+
+    client, headers, ws = env
+    _set_env(monkeypatch, PYCARET_DATAPREP_MAX_CONCURRENT_PER_WORKSPACE="1")
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)
+    first = create(env, "first", recipe_for(orders, custs))
+    # every request passes admit() (it runs before any of them is marked building)
+    monkeypatch.setattr(service, "admit", lambda *a, **k: None)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep",
+        headers=headers,
+        json={"name": "second", "recipe": recipe_for(orders, custs)},
+    )
+    assert r.status_code == 429 and r.json()["code"] == "dataprep_busy"
+    with _session() as db:
+        from pycaret_server.db import DataSource
+
+        names = [d.name for d in db.query(DataSource).filter(DataSource.workspace_id == ws).all()]
+    assert "second" not in names  # no stray draft is left behind
+    assert _status_of(env, first["id"])["status"] == "building"
+    # a recompute of another (finished) dataset is refused the same way and put back as it was
+    with _session() as db:
+        from pycaret_server.db import DataSource
+
+        d = db.get(DataSource, first["id"])
+        cfg = dict(d.config)
+        cfg["status"] = "ready"
+        d.config = cfg
+        db.commit()
+    third = create(env, "third", recipe_for(orders, custs))  # takes the one slot
+    r = client.post(f"/api/v1/data-sources/{first['id']}/recompute", headers=headers)
+    assert r.status_code == 429 and r.json()["code"] == "dataprep_busy"
+    assert _status_of(env, first["id"])["status"] == "ready"
+    assert _status_of(env, third["id"])["status"] == "building"
+
+
+def test_an_input_with_too_many_columns_is_refused_before_it_is_parsed(env, monkeypatch):
+    """S-a: the header is checked first, then the table."""
+    client, headers, ws = env
+    _set_env(monkeypatch, PYCARET_DATAPREP_MAX_COLUMNS="5")
+    head = ",".join(f"c{i}" for i in range(8))
+    wide = upload(env, "wide", (head + chr(10) + ",".join("1" for _ in range(8)) + chr(10)).encode())
+    rec = {
+        "version": 1,
+        "inputs": [{"alias": "wide", "data_source_id": wide["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "c0"}]}],
+    }
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
+    )
+    assert r.status_code == 413 and r.json()["code"] == "dataprep_columns_over_cap"
+    # a quoted comma in a name is not counted as a column
+    ok = upload(env, "ok", b'"a,b",c,d' + bytes([10]) + b"1,2,3" + bytes([10]))
+    rec["inputs"][0]["data_source_id"] = ok["id"]
+    rec["steps"][0]["by"][0]["column"] = "c"
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
+    )
+    assert r.status_code == 200, r.text

@@ -115,6 +115,42 @@ def resolve_inputs(db: Session, workspace_id: str, recipe: dict) -> dict[str, Da
     return out
 
 
+_MAX_HEADER_BYTES = 1_048_576
+
+
+def _check_width(columns: int, limits: engine.Limits) -> None:
+    if columns > limits.max_columns:
+        raise DataPrepError(
+            "dataprep_columns_over_cap",
+            "This step would produce {columns} columns; the limit is {cap}.",
+            status=413,
+            columns=int(columns),
+            cap=limits.max_columns,
+            step="input",
+        )
+
+
+def _check_header_width(fh: Any, ds: DataSource, limits: engine.Limits) -> None:
+    """Refuse a file with an absurd number of columns before pandas parses its header."""
+    import csv
+
+    if not (hasattr(fh, "seekable") and fh.seekable()):
+        return
+    start = fh.tell()
+    line = fh.readline(_MAX_HEADER_BYTES)
+    fh.seek(start)
+    if not line:
+        return
+    if len(line) >= _MAX_HEADER_BYTES and not line.endswith((bytes([10]), chr(10))):
+        _check_width(limits.max_columns + 1, limits)
+    text = line.decode("utf-8", "replace") if isinstance(line, bytes) else line
+    try:
+        names = next(csv.reader([text]))
+    except (csv.Error, StopIteration):
+        return
+    _check_width(len(names), limits)
+
+
 def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.DataFrame, bool]:
     """``(table, sampled)``: the input, or its first rows when previewing."""
     cfg = ds.config or {}
@@ -140,7 +176,11 @@ def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.D
             name=ds.name[:80],
         ) from exc
     try:
+        _check_header_width(fh, ds, limits)
         df = pd.read_csv(fh, nrows=nrows)
+    except DataPrepError:
+        fh.close()
+        raise
     except Exception as exc:  # noqa: BLE001
         raise DataPrepError(
             "dataprep_input_unreadable",
@@ -151,6 +191,7 @@ def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.D
     finally:
         fh.close()
     df.columns = [str(c) for c in df.columns]
+    _check_width(df.shape[1], limits)
     for c in df.select_dtypes(include=["object", "string"]).columns:  # one huge cell would defeat every growth bound
         widest = df[c].str.len().max()
         if pd.notna(widest) and widest > expr_mod.MAX_CELL_CHARS:
@@ -499,18 +540,31 @@ def dependents(db: Session, ds_id: str, workspace_id: str) -> list[DataSource]:
     return [r for r in rows if ds_id in input_ids(r)]
 
 
-def upstream_ids(db: Session, ds_id: str, *, limit: int = 200) -> set[str]:
-    """Every data source ``ds_id`` is (transitively) built from."""
+def upstream_ids(
+    db: Session, ds_id: str, *, limit: int = 200, workspace_id: str | None = None
+) -> set[str]:
+    """Every data source ``ds_id`` is (transitively) built from.
+
+    With ``workspace_id`` a source of another workspace is neither followed nor
+    reported (the same-workspace rule stays true even if inputs are ever forged).
+    """
     seen: set[str] = set()
     stack = [ds_id]
     while stack and len(seen) < limit:
         cur = db.get(DataSource, stack.pop())
         if cur is None or cur.kind != "derived":
             continue
+        if workspace_id is not None and cur.workspace_id != workspace_id:
+            continue
         for i in input_ids(cur):
-            if i not in seen:
-                seen.add(i)
-                stack.append(i)
+            if i in seen:
+                continue
+            if workspace_id is not None:
+                nxt = db.get(DataSource, i)
+                if nxt is None or nxt.workspace_id != workspace_id:
+                    continue
+            seen.add(i)
+            stack.append(i)
     return seen
 
 
@@ -634,9 +688,35 @@ def require_not_building(ds: DataSource) -> None:
         )
 
 
-def enqueue_build(db: Session, ds: DataSource) -> Job:
-    """Mark ``ds`` as building and queue its job."""
-    cfg = dict(ds.config or {})
+def _over_cap(db: Session, ds: DataSource) -> bool:
+    """True when ``ds`` (already marked building) is not among the oldest builds the cap allows."""
+    cap = get_settings().dataprep_max_concurrent_per_workspace
+    busy = [
+        d
+        for d in db.scalars(
+            select(DataSource).where(
+                DataSource.workspace_id == ds.workspace_id, DataSource.kind == "derived"
+            )
+        ).all()
+        if d.id != ds.id
+        and (d.config or {}).get("status") == "building"
+        and not is_stale_build(d)
+    ]
+    busy.append(ds)  # this build was just marked building: it always counts
+    busy.sort(key=lambda d: ((d.config or {}).get("queued_at") or "", d.id))
+    return ds.id not in {d.id for d in busy[:cap]}
+
+
+def enqueue_build(db: Session, ds: DataSource, *, enforce_cap: bool = False) -> Job:
+    """Mark ``ds`` as building and queue its job.
+
+    ``enforce_cap`` closes the check-then-act gap of ``admit``: after the row is
+    committed as building, the workspace's builds are counted again, and when this
+    one is beyond the cap (parallel requests all passed ``admit``) it is put back as
+    it was and refused with 429 ``dataprep_busy``.
+    """
+    before = dict(ds.config or {})
+    cfg = dict(before)
     require_not_building(ds)
     cfg.update(status="building", error=None, queued_at=datetime.now(UTC).isoformat())
     cfg.pop("started_at", None)
@@ -651,6 +731,16 @@ def enqueue_build(db: Session, ds: DataSource) -> Job:
     )
     db.add(job)
     db.commit()
+    if enforce_cap and _over_cap(db, ds):
+        ds.config = before
+        db.delete(job)
+        db.commit()
+        raise ApiError(
+            429,
+            "dataprep_busy",
+            "Other datasets are still being prepared; try again in a minute.",
+            headers={"Retry-After": "30"},
+        )
     submit(ds.id, job.id)
     return job
 
@@ -806,6 +896,38 @@ def execute(ds_id: str) -> bool:
         session.close()
 
 
+#: Exit reasons of a child that ran out of memory: it crashed at the address-space
+#: ceiling (exit 1, ``MemoryError``) or the kernel killed it (SIGKILL).
+_MEMORY_EXITS = frozenset({"exit 1", "exit -9", "exit 137"})
+
+
+def _abnormal_exit_error(reason: str, s: Any) -> dict[str, Any]:
+    """The stored error of a child that ended without writing one.
+
+    A timeout is a timeout. A crash or kill of the kind a memory ceiling causes is
+    reported as the memory cap (what the user can act on) instead of blaming the
+    column types; any other abnormal end keeps the generic step error.
+    """
+    if reason == "timeout":
+        return {
+            "code": "dataprep_timeout",
+            "message": "This recipe took too long to run. Filter or sample the data first, or split it in two.",
+            "params": {"seconds": int(s.dataprep_timeout_seconds)},
+        }
+    if reason in _MEMORY_EXITS:
+        cap = int(s.dataprep_process_memory_mb) or int(s.dataprep_max_memory_mb)
+        return {
+            "code": "dataprep_memory_over_cap",
+            "message": "This table would use about {mb} MB of memory; the limit is {cap} MB.",
+            "params": {"mb": cap, "cap": cap, "reason": reason},
+        }
+    return {
+        "code": "dataprep_step_failed",
+        "message": "This step could not run on this data. Check the column types.",
+        "params": {"reason": reason},
+    }
+
+
 def _execute(session: Session, ds_id: str, s: Any) -> bool:
     if not s.dataprep_isolate:
         return compute_derived(session, ds_id)
@@ -817,20 +939,7 @@ def _execute(session: Session, ds_id: str, s: Any) -> bool:
     status = (ds.config or {}).get("status")
     if not ok and status == "building":
         _log.warning("derived dataset %s build ended abnormally (%s)", ds_id, reason)
-        code = "dataprep_timeout" if reason == "timeout" else "dataprep_step_failed"
-        _fail(
-            session,
-            ds,
-            {
-                "code": code,
-                "message": "This recipe took too long to run. Filter or sample the data first, or split it in two."
-                if code == "dataprep_timeout"
-                else "This step could not run on this data. Check the column types.",
-                "params": {"seconds": int(s.dataprep_timeout_seconds)}
-                if code == "dataprep_timeout"
-                else {"reason": reason},
-            },
-        )
+        _fail(session, ds, _abnormal_exit_error(reason, s))
         return False
     if status == "ready":
         queue_dependents(session, ds_id, only_auto=True, _depth=1)
@@ -916,6 +1025,8 @@ def derivation(db: Session, ds: DataSource) -> dict[str, Any]:
     stale = False
     for fp in cfg.get("inputs") or []:
         src = db.get(DataSource, fp.get("data_source_id"))
+        if src is not None and src.workspace_id != ds.workspace_id:
+            src = None  # same-workspace invariant: a foreign source is never named
         exists = src is not None
         changed = (
             exists
@@ -938,7 +1049,7 @@ def derivation(db: Session, ds: DataSource) -> dict[str, Any]:
     if recipe_inputs != {i["data_source_id"] for i in inputs} and cfg.get("status") == "ready":
         stale = True  # the recipe was edited after the last build
     upstream = []
-    for uid in sorted(upstream_ids(db, ds.id)):
+    for uid in sorted(upstream_ids(db, ds.id, workspace_id=ds.workspace_id)):
         u = db.get(DataSource, uid)
         upstream.append({"id": uid, "name": u.name if u else None, "kind": u.kind if u else None})
     return {

@@ -79,6 +79,47 @@ def _deployment(db: Session, deployment_id: str) -> Deployment:
     return d
 
 
+def _external(db: Session, external_id: str) -> Deployment:
+    """The hidden deployment row behind an external deployment."""
+    from pycaret_server.db import ExternalDeployment
+
+    ext = db.get(ExternalDeployment, external_id)
+    d = db.get(Deployment, ext.deployment_id) if ext is not None else None
+    if d is None:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "external_deployment_not_found",
+            "external deployment not found",
+        )
+    return d
+
+
+def _audit_export(
+    db: Session, user: Any, d: Deployment, request: Request, kind: str, payload: dict[str, Any]
+) -> None:
+    """One audit row for something read out of the compliance pack (who, when, what range)."""
+    from pycaret_server.db import AuditLog
+
+    client = request.client.host if request.client else None
+    db.add(
+        AuditLog(
+            workspace_id=d.workspace_id,
+            user_id=str(getattr(user, "id", "")) or None,
+            action=f"compliance.{kind}"[:64],
+            method=request.method[:8],
+            path=request.url.path[:512],
+            target_type="deployment",
+            target_id=d.id[:36],
+            status_code=200,
+            payload=payload,
+            ip_address=client[:64] if client else None,
+            user_agent=(request.headers.get("user-agent") or "")[:256] or None,
+            created_at=datetime.now(UTC),
+        )
+    )
+    db.commit()
+
+
 def _cfg(db: Session, d: Deployment) -> DeploymentCompliance:
     """The deployment's compliance row, created (not committed) when missing."""
     cfg = record_keeping.settings_for(db, d.id)
@@ -261,6 +302,7 @@ def get_model_card(
     d = _deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
     _limit(request, user)
+    _audit_export(db, user, d, request, "model_card_export", {"format": "json", "lang": lang})
     return card_mod.build(db, d, lang, timeout=get_settings().model_report_timeout_seconds)
 
 
@@ -280,6 +322,7 @@ def get_model_card_pdf(
     d = _deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
     _limit(request, user)
+    _audit_export(db, user, d, request, "model_card_export", {"format": "pdf", "lang": lang})
     card = card_mod.build(db, d, lang, timeout=get_settings().model_report_timeout_seconds)
     slug = d.endpoint_slug
     db.close()
@@ -311,6 +354,48 @@ def put_record_keeping(
     """
     d = _deployment(db, deployment_id)
     _require_admin(user, db, d.workspace_id)
+    return _apply_record_keeping(db, d, payload, lang)
+
+
+@router.get(
+    "/external-deployments/{external_id}/record-keeping",
+    summary="Record keeping of an external deployment",
+)
+def get_external_record_keeping(
+    external_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """What the records ingested for an external deployment keep (inputs, outputs, masked
+    columns, retention). Any workspace member may read it."""
+    d = _external(db, external_id)
+    can_edit, is_admin = _roles(user, db, d.workspace_id)
+    return _payload(db, d, lang, can_edit, is_admin)["record_keeping"]
+
+
+@router.put(
+    "/external-deployments/{external_id}/record-keeping",
+    summary="Set what an external deployment keeps",
+)
+def put_external_record_keeping(
+    external_id: str,
+    payload: RecordKeepingUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """Same choices as for a hosted deployment (inputs and outputs on/off, masked columns,
+    retention), applied to records ingested from now on and to the daily clean-up.
+    Workspace admins only. Errors as for the hosted route."""
+    d = _external(db, external_id)
+    _require_admin(user, db, d.workspace_id)
+    return _apply_record_keeping(db, d, payload, lang)["record_keeping"]
+
+
+def _apply_record_keeping(
+    db: Session, d: Deployment, payload: RecordKeepingUpdate, lang: str
+) -> dict[str, Any]:
     days = payload.retention_days
     if days is not None and days < 1:
         raise ApiError(
@@ -382,6 +467,41 @@ def export_records(
     """
     d = _deployment(db, deployment_id)
     _require_admin(user, db, d.workspace_id)
+    return _export(request, user, db, d, format, since, until, limit)
+
+
+@router.get(
+    "/external-deployments/{external_id}/records/export",
+    summary="Export the records of an external deployment",
+    responses={200: {"content": {"text/csv": {}, "application/x-ndjson": {}}}},
+)
+def export_external_records(
+    external_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    format: Annotated[str, Query(description="`csv` or `jsonl`.")] = "csv",  # noqa: A002
+    since: Annotated[str | None, Query(description="Only records at or after this instant.")] = None,
+    until: Annotated[str | None, Query(description="Only records before this instant.")] = None,
+    limit: Annotated[int | None, Query(ge=1, description="Most rows to export.")] = None,
+) -> StreamingResponse:
+    """The records ingested for an external deployment, same format, caps, masking and
+    audit as the hosted export. Workspace admins only."""
+    d = _external(db, external_id)
+    _require_admin(user, db, d.workspace_id)
+    return _export(request, user, db, d, format, since, until, limit)
+
+
+def _export(
+    request: Request,
+    user: Any,
+    db: Session,
+    d: Deployment,
+    format: str,  # noqa: A002
+    since: str | None,
+    until: str | None,
+    limit: int | None,
+) -> StreamingResponse:
     s = get_settings()
     enforce_limit(
         request,
@@ -412,6 +532,20 @@ def export_records(
     if t1 is not None:
         count_stmt = count_stmt.where(PredictionLog.created_at < t1)
     total = db.scalar(count_stmt) or 0
+    _audit_export(
+        db,
+        user,
+        d,
+        request,
+        "records_export",
+        {
+            "format": format,
+            "since": t0.isoformat() if t0 else None,
+            "until": t1.isoformat() if t1 else None,
+            "rows": min(total, cap),
+            "truncated": total > cap,
+        },
+    )
     dep_id, slug = d.id, d.endpoint_slug
     db.close()  # the stream opens its own session
     stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in slug) or "deployment"
