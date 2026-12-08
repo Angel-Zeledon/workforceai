@@ -320,21 +320,36 @@ func (s *OrgConfig) Onboard(ctx context.Context, in OnboardInput) (OnboardResult
 // request (same orchestration, approvals and report as a typed request).
 // locale overrides the organization language for the generated task texts.
 func (s *OrgConfig) InstantiateTemplate(ctx context.Context, key string, params map[string]string, locale string) (string, error) {
+	id, _, err := s.InstantiateTemplateNotice(ctx, key, params, locale)
+	return id, err
+}
+
+// Reassigned says that no agent of Role exists and the assistant (AgentID, AgentName) takes its steps: nothing is
+// reassigned in silence, the person is told which agent does the work and why (the leader is asked to hire one).
+type Reassigned struct {
+	Role      string `json:"role"`
+	AgentID   string `json:"agent_id"`
+	AgentName string `json:"agent_name"`
+}
+
+// InstantiateTemplateNotice is InstantiateTemplate that also answers which steps went to the assistant for lack of a
+// specialist, so the screen can say it (modelo-de-trabajo.md, error 5).
+func (s *OrgConfig) InstantiateTemplateNotice(ctx context.Context, key string, params map[string]string, locale string) (string, []Reassigned, error) {
 	if locale == "" {
 		st, err := s.Store.GetOrgSettings(ctx, s.org(ctx))
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		locale = st.Locale
 	}
 	plan, err := s.cat().Instantiate(key, params, locale)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	// E1: each step goes to an agent of its role, or to the assistant when the office has none (template_roles.go).
 	agents, err := s.Core.ListAgents(ctx, s.org(ctx))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	ix := RoleAgents(agents)
 	var roles []string
@@ -342,11 +357,25 @@ func (s *OrgConfig) InstantiateTemplate(ctx context.Context, key string, params 
 		roles = append(roles, t.AgentID)
 		plan.Tasks[i].AgentID = ix.AgentFor(t.AgentID)
 	}
-	if missing := ix.Missing(roles); len(missing) > 0 && s.Rec != nil {
-		s.Rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "template.roles_reassigned", Entity: "workflow_template", EntityID: key,
-			Details: map[string]any{"missing_roles": missing, "to": ix.AgentFor("assistant")}})
+	var notice []Reassigned
+	if missing := ix.Missing(roles); len(missing) > 0 {
+		to := ix.AgentFor("assistant")
+		name := to
+		for _, a := range agents {
+			if a.ID == to {
+				name = a.Name
+			}
+		}
+		for _, r := range missing {
+			notice = append(notice, Reassigned{Role: r, AgentID: to, AgentName: name})
+		}
+		if s.Rec != nil {
+			s.Rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "template.roles_reassigned", Entity: "workflow_template", EntityID: key,
+				Details: map[string]any{"missing_roles": missing, "to": to}})
+		}
 	}
-	return s.Orch.SubmitPlan(ctx, plan.Text, planResponse(plan))
+	id, err := s.Orch.SubmitPlan(ctx, plan.Text, planResponse(plan))
+	return id, notice, err
 }
 
 func planResponse(p catalog.Plan) PlanResponse {

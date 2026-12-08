@@ -1,0 +1,522 @@
+package api
+
+import (
+	"context"
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/intake"
+	"aiworkforce/backend/internal/needsyou"
+	"aiworkforce/backend/internal/offices"
+)
+
+// The ficha of the agent (internal/intake; docs/auditoria-negocio/modelo-de-trabajo.md, errors 4 and 5):
+//
+//	GET  /agents/{id}/intake            the ficha: purpose, data, systems and outside actions (derived), level of risk with its reasons
+//	PUT  /agents/{id}/intake            {purpose, data[]} write it; sends it to review (a new agent stays in test until approved)
+//	POST /agents/{id}/intake/decision   {approve, note} approve it or send it back (low risk: the leader of the department or the
+//	                                    direction; medium and high: the direction)
+//	GET  /intake                        the fichas the viewer manages (the direction: all), with the pending ones counted
+//	GET  /intake/export.csv             the inventory of AI systems with every ficha (the direction only)
+//
+// An agent the viewer may not see answers 404. Every change is audited. Direction is, for now, the owner and the
+// administrators: when the «Cumplimiento» function exists it takes over the medium and high reviews (intakeMayDecide).
+
+func (s *server) mountAgentIntake(r chi.Router) {
+	if s.Intake == nil {
+		return
+	}
+	read := s.can(auth.PermAgentsRead) // every role holds it; each handler checks who may do what
+	r.With(read).Get("/agents/{id}/intake", s.getIntake)
+	r.With(read).Put("/agents/{id}/intake", s.putIntake)
+	r.With(read).Post("/agents/{id}/intake/decision", s.decideIntake)
+	r.With(read).Get("/intake", s.listIntake)
+	r.With(read).Get("/intake/export.csv", s.exportIntake)
+}
+
+func (s *server) intakeFail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, intake.ErrInvalid):
+		codeErr(w, http.StatusBadRequest, "invalid", err.Error())
+	case errors.Is(err, intake.ErrNotFound):
+		codeErr(w, http.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, intake.ErrForbidden):
+		codeErr(w, http.StatusForbidden, "forbidden", err.Error())
+	default:
+		s.fail(w, err)
+	}
+}
+
+// intakeMayDecide: low risk is decided by the leader of the agent's department (or the direction); medium and high
+// by the direction.
+func (s *server) intakeMayDecide(m *offices.Model, v offices.Viewer, agentID, level string) bool {
+	if v.Admin {
+		return true
+	}
+	if m == nil || intake.RouteOf(level) != intake.RouteLeader {
+		return false
+	}
+	return m.CanManage(v, m.Agent(agentID).OfficeID)
+}
+
+type intakeOut struct {
+	intake.View
+	AgentID    string `json:"agent_id"`
+	AgentName  string `json:"agent_name"`
+	OfficeID   string `json:"office_id"`
+	OfficeName string `json:"office_name"`
+	// Responsible is the person who answers for the agent ("" when nobody).
+	Responsible string `json:"responsible"`
+	CanEdit     bool   `json:"can_edit"`
+	CanDecide   bool   `json:"can_decide"`
+}
+
+func (s *server) intakeOutOf(m *offices.Model, v offices.Viewer, a domain.Agent, view intake.View) intakeOut {
+	o := intakeOut{View: view, AgentID: a.ID, AgentName: a.Name}
+	if m == nil {
+		o.CanEdit = v.Admin
+		o.CanDecide = v.Admin && view.Status == intake.StatusReview
+		return o
+	}
+	ea := m.Agent(a.ID)
+	o.OfficeID = ea.OfficeID
+	if of, ok := m.Office(ea.OfficeID); ok {
+		o.OfficeName = of.Name
+	}
+	if rs := m.ResponsibleOf(a.ID); !rs.Missing {
+		if p, ok := m.Person(rs.UserID); ok {
+			o.Responsible = p.Name
+		}
+	}
+	o.CanEdit = s.mayManageStay(m, v, a.ID)
+	o.CanDecide = view.Exists && view.Status == intake.StatusReview && s.intakeMayDecide(m, v, a.ID, view.Level)
+	return o
+}
+
+// intakeAgent checks the agent exists and the viewer sees it (404 otherwise).
+func (s *server) intakeAgent(w http.ResponseWriter, r *http.Request) (*offices.Model, offices.Viewer, domain.Agent, bool) {
+	id := chi.URLParam(r, "id")
+	a, err := s.Store.GetAgent(r.Context(), s.org(r), id)
+	if err != nil {
+		s.fail(w, fmt.Errorf("%w: agent %s", domain.ErrNotFound, id))
+		return nil, offices.Viewer{}, a, false
+	}
+	v := s.viewer(r)
+	if s.Offices == nil {
+		return nil, v, a, true
+	}
+	m, err := s.Offices.Model(r.Context(), s.org(r))
+	if err != nil {
+		s.fail(w, err)
+		return nil, v, a, false
+	}
+	if !m.Rights(v, id).See {
+		s.fail(w, fmt.Errorf("%w: agent %s", domain.ErrNotFound, id))
+		return nil, v, a, false
+	}
+	return m, v, a, true
+}
+
+func (s *server) getIntake(w http.ResponseWriter, r *http.Request) {
+	m, v, a, ok := s.intakeAgent(w, r)
+	if !ok {
+		return
+	}
+	view, err := s.Intake.Get(r.Context(), s.org(r), a.ID)
+	if err != nil {
+		s.intakeFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.intakeOutOf(m, v, a, view))
+}
+
+func (s *server) putIntake(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Purpose string   `json:"purpose"`
+		Data    []string `json:"data"`
+	}
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	m, v, a, ok := s.intakeAgent(w, r)
+	if !ok {
+		return
+	}
+	if !s.mayManageStay(m, v, a.ID) {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the direction, the leader of the department or the person who answers for the agent can write its ficha")
+		return
+	}
+	view, err := s.Intake.Save(r.Context(), s.org(r), a.ID, s.actor(r), in.Purpose, in.Data)
+	if err != nil {
+		s.intakeFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.intakeOutOf(m, v, a, view))
+}
+
+func (s *server) decideIntake(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Approve bool   `json:"approve"`
+		Note    string `json:"note"`
+	}
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	m, v, a, ok := s.intakeAgent(w, r)
+	if !ok {
+		return
+	}
+	cur, err := s.Intake.Get(r.Context(), s.org(r), a.ID)
+	if err != nil {
+		s.intakeFail(w, err)
+		return
+	}
+	if !cur.Exists || cur.Status != intake.StatusReview {
+		s.intakeFail(w, fmt.Errorf("%w: this ficha is not waiting for a decision", intake.ErrInvalid))
+		return
+	}
+	if !s.intakeMayDecide(m, v, a.ID, cur.Level) {
+		codeErr(w, http.StatusForbidden, "forbidden", "this risk level is decided by the direction")
+		return
+	}
+	view, err := s.Intake.Decide(r.Context(), s.org(r), a.ID, s.actor(r), in.Approve, in.Note)
+	if err != nil {
+		s.intakeFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.intakeOutOf(m, v, a, view))
+}
+
+// intakeRecheck sends an approved agent to review again when what it can do outside changed (a connection grant).
+func (s *server) intakeRecheck(r *http.Request, agentID string) {
+	if s.Intake == nil || agentID == "" {
+		return
+	}
+	if err := s.Intake.Recheck(r.Context(), s.org(r), agentID); err != nil && s.Log != nil {
+		s.Log.Warn("intake: recheck failed", "agent", agentID, "err", err)
+	}
+}
+
+// intakeRow is a line of GET /intake.
+type intakeRow struct {
+	AgentID    string `json:"agent_id"`
+	AgentName  string `json:"agent_name"`
+	OfficeID   string `json:"office_id"`
+	OfficeName string `json:"office_name"`
+	Status     string `json:"status"` // pending | review | returned | approved
+	Exists     bool   `json:"exists"`
+	Held       bool   `json:"held"`
+	Level      string `json:"level"`
+	CanDecide  bool   `json:"can_decide"`
+}
+
+func (s *server) intakeRows(ctx context.Context, r *http.Request, m *offices.Model, v offices.Viewer) ([]intakeRow, error) {
+	agents, err := s.Store.ListAgents(ctx, s.org(r))
+	if err != nil {
+		return nil, err
+	}
+	views, err := s.Intake.List(ctx, s.org(r))
+	if err != nil {
+		return nil, err
+	}
+	byAgent := map[string]intake.View{}
+	for _, x := range views {
+		byAgent[x.AgentID] = x
+	}
+	out := []intakeRow{}
+	for _, a := range agents {
+		if m != nil && !m.CanAdministerAgent(v, a.ID) {
+			continue
+		}
+		x, has := byAgent[a.ID]
+		row := intakeRow{AgentID: a.ID, AgentName: a.Name, Status: intake.StatusPending, Exists: has}
+		if has {
+			row.Status, row.Held, row.Level = x.Status, x.Held, x.Level
+			row.CanDecide = x.Status == intake.StatusReview && s.intakeMayDecide(m, v, a.ID, x.Level)
+		}
+		if m != nil {
+			ea := m.Agent(a.ID)
+			row.OfficeID = ea.OfficeID
+			if of, ok := m.Office(ea.OfficeID); ok {
+				row.OfficeName = of.Name
+			}
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (s *server) listIntake(w http.ResponseWriter, r *http.Request) {
+	var m *offices.Model
+	v := s.viewer(r)
+	if s.Offices != nil {
+		mm, err := s.Offices.Model(r.Context(), s.org(r))
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		m = mm
+	}
+	rows, err := s.intakeRows(r.Context(), r, m, v)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	counts := map[string]int{}
+	for _, x := range rows {
+		counts[x.Status]++
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"agents": rows, "counts": counts, "can_export": v.Admin})
+}
+
+// ---- the inventory of AI systems (CSV) ----
+
+var intakeWords = map[string]map[string]string{
+	"es": {
+		"h.agent": "Agente", "h.specialty": "Especialidad", "h.office": "Departamento", "h.responsible": "Responsable", "h.purpose": "Propósito",
+		"h.data": "Datos que usa", "h.systems": "Sistemas y conexiones", "h.actions": "Acciones con efecto fuera", "h.level": "Nivel de riesgo",
+		"h.why": "Motivo del nivel", "h.status": "Estado de la ficha", "h.approver": "Quién la aprueba", "h.decidedBy": "Decidida por",
+		"h.decidedAt": "Fecha de la decisión", "h.working": "Trabaja", "work.real": "Trabajo real", "work.test": "Solo en prueba", "work.legacy": "Trabajo real (agente anterior a la ficha)",
+		"personal_employees": "Datos personales de empleados", "personal_customers": "Datos personales de clientes", "financial": "Datos financieros",
+		"confidential": "Datos confidenciales", "public": "Datos públicos",
+		"send": "Enviar mensajes o contenido", "pay": "Pagar", "sign": "Firmar", "change_records": "Cambiar registros",
+		"low": "Bajo", "medium": "Medio", "high": "Alto",
+		"pending": "Ficha pendiente", "review": "En revisión", "returned": "Devuelta para corregir", "approved": "Aprobada",
+		"leader": "Líder del departamento", "direction": "Dirección",
+		"action_pay": "puede pagar", "action_sign": "puede firmar", "action_send": "puede enviar mensajes o contenido fuera", "action_change_records": "puede cambiar registros en otros sistemas",
+		"data_personal": "usa datos personales", "data_financial": "usa datos financieros", "data_confidential": "usa datos confidenciales",
+		"personal_with_outside": "datos personales junto con acciones fuera", "sensitive_with_send": "datos sensibles junto con envíos fuera", "low_only_public": "solo datos públicos y sin efectos fuera",
+	},
+	"en": {
+		"h.agent": "Agent", "h.specialty": "Specialty", "h.office": "Department", "h.responsible": "Responsible", "h.purpose": "Purpose",
+		"h.data": "Data it uses", "h.systems": "Systems and connections", "h.actions": "Actions with outside effect", "h.level": "Risk level",
+		"h.why": "Reason for the level", "h.status": "Ficha status", "h.approver": "Who approves it", "h.decidedBy": "Decided by",
+		"h.decidedAt": "Decision date", "h.working": "Works", "work.real": "Real work", "work.test": "Test only", "work.legacy": "Real work (agent from before the ficha)",
+		"personal_employees": "Employee personal data", "personal_customers": "Customer personal data", "financial": "Financial data",
+		"confidential": "Confidential data", "public": "Public data",
+		"send": "Send messages or content", "pay": "Pay", "sign": "Sign", "change_records": "Change records",
+		"low": "Low", "medium": "Medium", "high": "High",
+		"pending": "Ficha pending", "review": "In review", "returned": "Returned to fix", "approved": "Approved",
+		"leader": "Department leader", "direction": "Direction",
+		"action_pay": "can pay", "action_sign": "can sign", "action_send": "can send messages or content outside", "action_change_records": "can change records in other systems",
+		"data_personal": "uses personal data", "data_financial": "uses financial data", "data_confidential": "uses confidential data",
+		"personal_with_outside": "personal data together with outside actions", "sensitive_with_send": "sensitive data together with outside sending", "low_only_public": "only public data and no outside effects",
+	},
+}
+
+// csvCell neutralizes what a spreadsheet would run as a formula.
+func csvCell(x string) string {
+	if x != "" && strings.ContainsRune("=+-@\t\r", rune(x[0])) {
+		return "'" + x
+	}
+	return x
+}
+
+func (s *server) exportIntake(w http.ResponseWriter, r *http.Request) {
+	v := s.viewer(r)
+	if !v.Admin {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the direction can export the inventory of AI systems")
+		return
+	}
+	ctx, org := r.Context(), s.org(r)
+	agents, err := s.Store.ListAgents(ctx, org)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	var m *offices.Model
+	if s.Offices != nil {
+		if m, err = s.Offices.Model(ctx, org); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
+	lang := s.orgLang(ctx)
+	words := intakeWords[lang]
+	list := func(codes []string) string {
+		out := make([]string, 0, len(codes))
+		for _, c := range codes {
+			out = append(out, words[c])
+		}
+		return strings.Join(out, "; ")
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	name := "inventario-de-agentes.csv"
+	if lang == "en" {
+		name = "ai-systems-inventory.csv"
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write([]byte("\xef\xbb\xbf")) // Excel reads UTF-8 with it
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{words["h.agent"], words["h.specialty"], words["h.office"], words["h.responsible"], words["h.purpose"], words["h.data"],
+		words["h.systems"], words["h.actions"], words["h.level"], words["h.why"], words["h.status"], words["h.approver"], words["h.decidedBy"], words["h.decidedAt"], words["h.working"]})
+	sort.Slice(agents, func(i, j int) bool { return strings.ToLower(agents[i].Name) < strings.ToLower(agents[j].Name) })
+	for _, a := range agents {
+		view, err := s.Intake.Get(ctx, org, a.ID)
+		if err != nil {
+			continue
+		}
+		office, resp := "", ""
+		if m != nil {
+			ea := m.Agent(a.ID)
+			if of, ok := m.Office(ea.OfficeID); ok {
+				office = of.Name
+			}
+			if rs := m.ResponsibleOf(a.ID); !rs.Missing {
+				if p, ok := m.Person(rs.UserID); ok {
+					resp = p.Name
+				}
+			}
+		}
+		systems := []string{}
+		for _, x := range view.Systems {
+			systems = append(systems, x.Label)
+		}
+		level, why, approver, decidedAt := "", "", "", ""
+		if view.Exists && len(view.Data) > 0 {
+			level, approver = words[view.Level], words[view.Route]
+			reasons := []string{}
+			for _, c := range view.Reasons {
+				reasons = append(reasons, words[c])
+			}
+			why = strings.Join(reasons, "; ")
+		}
+		if !view.DecidedAt.IsZero() {
+			decidedAt = view.DecidedAt.UTC().Format(time.DateOnly)
+		}
+		work := words["work.real"]
+		switch {
+		case !view.Exists || view.Legacy:
+			work = words["work.legacy"]
+		case view.Held:
+			work = words["work.test"]
+		}
+		_ = cw.Write([]string{csvCell(a.Name), csvCell(a.Title), csvCell(office), csvCell(resp), csvCell(view.Purpose), list(view.Data),
+			csvCell(strings.Join(systems, "; ")), list(view.Actions), level, why, words[view.Status], approver, csvCell(view.DecidedBy), decidedAt, work})
+	}
+	cw.Flush()
+	if s.Rec != nil {
+		s.Rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: s.actor(r), Action: "agent.intake_exported", Entity: "organization", EntityID: org,
+			Details: map[string]any{"agents": len(agents)}})
+	}
+}
+
+// ---- "Te necesitan" ----
+
+var intakeNoticeText = map[string]map[string]string{
+	"es": {"review": "Ficha para aprobar · riesgo %s", "card": "Falta la ficha del agente: sin ella solo trabaja en prueba", "cardOld": "Ficha pendiente: complétala (el agente sigue trabajando)", "returned": "Ficha devuelta: corrígela y envíala de nuevo",
+		"low": "bajo", "medium": "medio", "high": "alto"},
+	"en": {"review": "Ficha to approve · %s risk", "card": "The agent's ficha is missing: until it is filled in it works only in test", "cardOld": "Ficha pending: fill it in (the agent keeps working)", "returned": "Ficha returned: fix it and send it again",
+		"low": "low", "medium": "medium", "high": "high"},
+}
+
+// nyIntakeReview: the fichas waiting for a decision that the viewer may take.
+func (s *server) nyIntakeReview(r *http.Request, v nyViewer) needsyou.Source {
+	if s.Intake == nil || s.Offices == nil {
+		return needsyou.Source{}
+	}
+	return needsyou.Source{Kind: needsyou.KindIntake, Collect: func(ctx context.Context, full bool) ([]needsyou.Item, error) {
+		m, err := s.Offices.Model(ctx, s.org(r))
+		if err != nil {
+			return nil, err
+		}
+		views, err := s.Intake.List(ctx, s.org(r))
+		if err != nil {
+			return nil, err
+		}
+		viewer := s.viewer(r)
+		words := intakeNoticeText[s.orgLang(ctx)]
+		var out []needsyou.Item
+		for _, x := range views {
+			if x.Status != intake.StatusReview || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(m, viewer, x.AgentID, x.Level) {
+				continue
+			}
+			a, err := s.Store.GetAgent(ctx, s.org(r), x.AgentID)
+			if err != nil {
+				continue
+			}
+			ea := m.Agent(x.AgentID)
+			it := needsyou.Item{ID: x.AgentID, Title: a.Name, Detail: fmt.Sprintf(words["review"], words[x.Level]), AgentID: x.AgentID, AgentName: a.Name,
+				OfficeID: ea.OfficeID, Risk: x.Level, Target: "/agents/" + url.PathEscape(x.AgentID) + "?tab=intake", CreatedAt: x.SubmittedAt}
+			if o, ok := m.Office(ea.OfficeID); ok {
+				it.OfficeName = o.Name
+			}
+			out = append(out, it)
+		}
+		return out, nil
+	}}
+}
+
+// nyIntakeCard: the ficha is missing or was returned. A new agent (held) is told to whoever manages it; an agent from
+// before the ficha only to the person who answers for it (and keeps working).
+func (s *server) nyIntakeCard(r *http.Request, v nyViewer) needsyou.Source {
+	if s.Intake == nil || s.Offices == nil {
+		return needsyou.Source{}
+	}
+	return needsyou.Source{Kind: needsyou.KindIntakeCard, Collect: func(ctx context.Context, full bool) ([]needsyou.Item, error) {
+		m, err := s.Offices.Model(ctx, s.org(r))
+		if err != nil {
+			return nil, err
+		}
+		agents, err := s.Store.ListAgents(ctx, s.org(r))
+		if err != nil {
+			return nil, err
+		}
+		views, err := s.Intake.List(ctx, s.org(r))
+		if err != nil {
+			return nil, err
+		}
+		have := map[string]intake.View{}
+		for _, x := range views {
+			have[x.AgentID] = x
+		}
+		viewer := s.viewer(r)
+		words := intakeNoticeText[s.orgLang(ctx)]
+		var out []needsyou.Item
+		for _, a := range agents {
+			x, has := have[a.ID]
+			if has && (x.Status == intake.StatusReview || x.Status == intake.StatusApproved) {
+				continue
+			}
+			if !m.Rights(viewer, a.ID).See {
+				continue
+			}
+			text := words["card"]
+			switch {
+			case has && x.Status == intake.StatusReturned:
+				text = words["returned"]
+			case !has || x.Legacy:
+				rs := m.ResponsibleOf(a.ID)
+				if rs.Missing || viewer.UserID == "" || rs.UserID != viewer.UserID {
+					continue
+				}
+				text = words["cardOld"]
+			default:
+				if !s.mayManageStay(m, viewer, a.ID) {
+					continue
+				}
+			}
+			ea := m.Agent(a.ID)
+			it := needsyou.Item{ID: a.ID, Title: a.Name, Detail: text, AgentID: a.ID, AgentName: a.Name, OfficeID: ea.OfficeID,
+				Target: "/agents/" + url.PathEscape(a.ID) + "?tab=intake", CreatedAt: x.UpdatedAt}
+			if o, ok := m.Office(ea.OfficeID); ok {
+				it.OfficeName = o.Name
+			}
+			out = append(out, it)
+		}
+		return out, nil
+	}}
+}

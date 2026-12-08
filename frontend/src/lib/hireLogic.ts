@@ -1,7 +1,12 @@
-/** "Contratar" in three steps: 1 which department, 2 which position (one with free places, or none), 3 the specialty
- *  (suggested by the position when it has one, with its suggested skills), the name and who may ask. Pure logic of the wizard (tests: hireLogic.test.mjs). Contract: docs/architecture/08-api.md §57. */
+/** "Contratar" in four steps: 1 which department, 2 which position (one with free places, or none), 3 the specialty
+ *  (suggested by the position when it has one, with its suggested skills), the name and who may ask, 4 the ficha of the agent
+ *  (purpose and the data it uses: without it the agent works only in test). Pure logic of the wizard (tests: hireLogic.test.mjs). Contract: docs/architecture/08-api.md §57. */
 
-export const HIRE_STEPS = [1, 2, 3] as const;
+/** The ficha of step 4 (same rule as intakeLogic.ficheIssue: a purpose of 10 to 600 characters and some data; kept here so the
+ *  tests of this pure module need no import). */
+const ficheIssue = (purpose: string, data: string[]): boolean => { const n = [...purpose.trim()].length; return n < 10 || n > 600 || data.length === 0; };
+
+export const HIRE_STEPS = [1, 2, 3, 4] as const;
 export type HireStep = (typeof HIRE_STEPS)[number];
 export type HireVisibility = "office" | "people" | "directory";
 
@@ -17,10 +22,13 @@ export interface HireDraft {
   visibility: HireVisibility;
   /** user ids that may ask when visibility is "people" */
   people: string[];
+  /** the ficha of the agent (step 4) */
+  purpose: string;
+  data: string[];
 }
-export type HireIssue = "office" | "template" | "people" | "name";
+export type HireIssue = "office" | "template" | "people" | "name" | "ficha";
 
-export const emptyDraft = (office = ""): HireDraft => ({ office, template: "", position: "", removed: [], name: "", visibility: "office", people: [] });
+export const emptyDraft = (office = ""): HireDraft => ({ office, template: "", position: "", removed: [], name: "", visibility: "office", people: [], purpose: "", data: [] });
 
 export const isGeneralOffice = (id: string) => !id || id === "general";
 export const NAME_MAX = 40;
@@ -29,6 +37,7 @@ export const NAME_MAX = 40;
 export function stepIssue(d: HireDraft, step: HireStep): HireIssue | null {
   if (step === 1) return d.office ? null : "office";
   if (step === 2) return null; // a position is optional: «Sin puesto» is a valid answer
+  if (step === 4) return ficheIssue(d.purpose, d.data) ? "ficha" : null;
   if (!d.template) return "template";
   if (d.visibility === "people" && d.people.length === 0) return "people";
   if ([...d.name.trim()].length > NAME_MAX) return "name";
@@ -76,6 +85,7 @@ export function hireBody(d: HireDraft, suggested: { id: string }[], locale: stri
     skills: skills.length ? skills : undefined,
     visibility: d.visibility,
     shares: d.visibility === "people" ? d.people.map((user_id) => ({ user_id, level: "chat" as const })) : undefined,
+    intake: { purpose: d.purpose.trim(), data: d.data },
   };
 }
 
@@ -86,6 +96,7 @@ export function hireError(status: number, code: string | undefined, d: HireDraft
   if (status === 403) return { step: 1, key: "hire.err.office" };
   if (status === 404) return d.position || d.template ? { step: d.position ? 2 : 1, key: d.position ? "hire.err.position" : "hire.err.office" } : { step: 1, key: "hire.err.office" };
   if (status === 409) return { step: 3, key: "hire.error.conflict" };
+  if (status === 400 && code === "invalid" && ficheIssue(d.purpose, d.data)) return { step: 4, key: "intake.issue.purpose" };
   if (status === 400) return { step: 3, key: "hire.err.visibility" };
   return { step: 3, key: "hire.error" };
 }

@@ -39,6 +39,11 @@ const (
 	KindAgentChange = "agent_change"
 	// KindConnection: a connection whose login or key stopped working (needs_reauth) and the viewer manages it.
 	KindConnection = "connection"
+	// KindIntake: the ficha of an agent waits for its go-live approval and the viewer may decide it (the leader of the
+	// department for low risk, the direction for medium and high).
+	KindIntake = "intake"
+	// KindIntakeCard: the ficha of an agent is missing or was returned and the viewer must fill it in.
+	KindIntakeCard = "intake_card"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -119,6 +124,13 @@ func Urgency(it Item, now time.Time) string {
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}
+		return UrgencyNormal
+	case KindIntake:
+		if strings.EqualFold(it.Risk, "high") || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
+			return UrgencyHigh
+		}
+		return UrgencyNormal
+	case KindIntakeCard:
 		return UrgencyNormal
 	case KindUnowned, KindHelperEnding: // a helper about to end: someone should extend it or let it go
 		return UrgencyNormal // an agent nobody answers for: the direction should assign someone

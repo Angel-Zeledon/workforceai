@@ -12,7 +12,11 @@ test("each step says what is missing; going back needs nothing", () => {
   assert.equal(stepIssue({ ...d, template: "t", visibility: "people" }, 3), "people");
   assert.equal(stepIssue({ ...d, template: "t", name: "x".repeat(41) }, 3), "name");
   assert.equal(firstIssueStep({ ...d, office: "legal" }), 3);
-  assert.equal(firstIssueStep({ ...d, office: "legal", template: "t" }), null);
+  assert.equal(firstIssueStep({ ...d, office: "legal", template: "t" }), 4, "the ficha is required to hire");
+  assert.equal(stepIssue(d, 4), "ficha");
+  assert.equal(stepIssue({ ...d, purpose: "Concilia facturas", data: [] }, 4), "ficha");
+  assert.equal(stepIssue({ ...d, purpose: "Concilia facturas", data: ["financial"] }, 4), null);
+  assert.equal(firstIssueStep({ ...d, office: "legal", template: "t", purpose: "Concilia facturas", data: ["public"] }), null);
 });
 
 test("changing the office resets position, removed skills and an unavailable visibility", () => {
@@ -34,6 +38,7 @@ test("removed suggestions are not sent; the body omits General and empty things"
   assert.deepEqual(toggleRemoved(["b"], "b"), []);
   const b = hireBody(d, sug, "es");
   assert.deepEqual([b.office_id, b.position_id, b.skills, b.name, b.visibility, b.shares], ["legal", "p", ["a", "c"], "Ana", "office", undefined]);
+  assert.deepEqual(hireBody({ ...d, purpose: " Concilia facturas ", data: ["financial"] }, sug, "es").intake, { purpose: "Concilia facturas", data: ["financial"] });
   const g = hireBody({ ...emptyDraft("general"), template: "t", position: "p", visibility: "people", people: ["u1"] }, [], "en");
   assert.deepEqual([g.office_id, g.position_id, g.skills, g.shares], [undefined, undefined, undefined, [{ user_id: "u1", level: "chat" }]]);
 });

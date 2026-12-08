@@ -17,13 +17,16 @@ import {
   stepIssue, togglePerson, toggleRemoved, visibilityChoices, type HireDraft, type HireStep, type HireVisibility,
 } from "@/lib/hireLogic";
 import { skillTitle } from "@/lib/skillTitles";
+import { approverOf, previewLevel } from "@/lib/intakeLogic";
 import { Modal } from "../templates/Modal";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
+import { FichaFields } from "./IntakeBits";
 
 const row = "flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3 py-2.5 text-left";
 
-/** "Contratar agente" in three steps: 1 which department, 2 which position (one with free places, or none), 3 the
- *  specialty (the position may suggest one; its skills can be taken out), the name and who may ask. Back never loses
+/** "Contratar agente" in four steps: 1 which department, 2 which position (one with free places, or none), 3 the
+ *  specialty (the position may suggest one; its skills can be taken out), the name and who may ask, 4 the ficha (purpose and
+ *  data it uses; the agent works only in test until it is approved). Back never loses
  *  what was typed; a summary comes before "Contratar"; each refusal is shown in the step it belongs to. `officeId`
  *  opens it with step 1 answered; `positionId` (an open position of that office) answers step 2 too. */
 export function HireWizard({ onClose, officeId, positionId }: { onClose: () => void; officeId?: string; positionId?: string }) {
@@ -101,7 +104,7 @@ export function HireWizard({ onClose, officeId, positionId }: { onClose: () => v
   const stepTitle = t(`hire.step.${step}`);
 
   const go = (to: HireStep) => { setStep(to); setShowIssue(false); };
-  const next = () => { if (issue) { setShowIssue(true); return; } go(Math.min(3, step + 1) as HireStep); };
+  const next = () => { if (issue) { setShowIssue(true); return; } go(Math.min(4, step + 1) as HireStep); };
 
   const hire = async () => {
     const bad = firstIssueStep(draft);
@@ -132,6 +135,7 @@ export function HireWizard({ onClose, officeId, positionId }: { onClose: () => v
       {done ? (
         <div className="grid gap-3" data-testid="hire-done">
           <p role="status" data-testid="hire-result" className="rounded-[10px] border border-emerald-400/50 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-700">{t("hire.done2", { name: done.name, title: done.title, office: officeName })}</p>
+          <p className="text-[13px] text-ink2" data-testid="hire-done-ficha">{t("intake.hire.done", { who: t(`intake.approver.${approverOf(previewLevel(draft.data))}`) })}</p>
           <div className="flex flex-wrap gap-2">
             <Link href={`/agents/${encodeURIComponent(done.id)}`} onClick={onClose} data-testid="hire-open-sheet" className={btnPrimary}>{t("ag.row.sheet")}</Link>
             <button type="button" onClick={reset} data-testid="hire-another" className={btnGhost}>{t("hire.another")}</button>
@@ -148,7 +152,7 @@ export function HireWizard({ onClose, officeId, positionId }: { onClose: () => v
                 </li>
               ))}
             </ol>
-            <p className="mt-1.5 text-[12px] text-mute" aria-live="polite">{t("hire.stepOf", { n: step, total: 3 })} · {stepTitle}</p>
+            <p className="mt-1.5 text-[12px] text-mute" aria-live="polite">{t("hire.stepOf", { n: step, total: 4 })} · {stepTitle}</p>
           </nav>
 
           {loadError && <div role="alert" data-testid="hire-load-error" className="text-sm font-semibold text-red-600">{t("hire.loadError")}</div>}
@@ -272,6 +276,19 @@ export function HireWizard({ onClose, officeId, positionId }: { onClose: () => v
                 )}
               </fieldset>
               {showIssue && issue === "name" && <p role="alert" className="text-[12px] font-semibold text-red-600">{t("hire.issue.name", { max: NAME_MAX })}</p>}
+            </div>
+          )}
+
+          {offices && catalog && step === 4 && (
+            <div className="grid gap-4" data-testid="hire-step-ficha">
+              <section aria-labelledby="hire-ficha-h">
+                <h3 id="hire-ficha-h" className="text-[13px] font-semibold">{t("hire.step.4")}</h3>
+                <p className="mb-2 text-[12px] text-mute">{t("intake.hire.help")}</p>
+                <FichaFields purpose={draft.purpose} data={draft.data} onPurpose={(v) => set((d) => ({ ...d, purpose: v }))} onData={(v) => set((d) => ({ ...d, data: v }))} showIssue={showIssue} />
+                {draft.data.length > 0 && (
+                  <p className="mt-2 text-[12.5px] text-ink2" data-testid="hire-ficha-approver">{t("intake.hire.approver", { who: t(`intake.approver.${approverOf(previewLevel(draft.data))}`) })}</p>
+                )}
+              </section>
               <section className="rounded-[10px] border border-line bg-panel2 px-3 py-2.5" aria-labelledby="hire-sum-h" data-testid="hire-summary">
                 <h3 id="hire-sum-h" className="mb-1 text-[13px] font-semibold">{t("hire.summary")}</h3>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12.5px]">
@@ -287,7 +304,7 @@ export function HireWizard({ onClose, officeId, positionId }: { onClose: () => v
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
             <button type="button" data-testid="hire-back" disabled={step === 1 || busy} onClick={() => go((step - 1) as HireStep)} className={btnGhost}>{t("hire.back")}</button>
-            {step < 3
+            {step < 4
               ? <button type="button" data-testid="hire-next" onClick={next} disabled={!offices || !catalog} className={btnPrimary}>{t("hire.next")}</button>
               : <button type="button" data-testid="hire-confirm" onClick={hire} disabled={busy || !offices || !catalog} className={btnPrimary}>{busy ? t("hire.hiring") : t("hire.action")}</button>}
           </div>

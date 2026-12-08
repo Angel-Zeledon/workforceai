@@ -432,7 +432,7 @@ func (s *server) historySources() []agenthistory.Source {
 	}
 	if s.Rehearsal != nil {
 		src = append(src, func(ctx context.Context, org, id string, c *agenthistory.Config) error {
-			on, err := s.Rehearsal.AgentEnabled(ctx, org, id)
+			on, err := s.Rehearsal.AgentSwitch(ctx, org, id)
 			c.Rehearsal = on
 			return err
 		})

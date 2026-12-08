@@ -553,6 +553,7 @@ func (s *server) putGrant(w http.ResponseWriter, r *http.Request) {
 		s.connErr(w, err)
 		return
 	}
+	s.intakeRecheck(r, agent) // what the agent can do outside changed: its ficha may need a new review
 	status := 200
 	if g.Status == connections.GrantPendingApproval {
 		status = http.StatusAccepted // waiting for a second human
@@ -583,6 +584,7 @@ func (s *server) approveGrant(w http.ResponseWriter, r *http.Request) {
 		s.connErr(w, err)
 		return
 	}
+	s.intakeRecheck(r, chi.URLParam(r, "agent_id"))
 	writeJSON(w, 200, g)
 }
 

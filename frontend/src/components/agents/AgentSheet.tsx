@@ -23,13 +23,14 @@ import { FolderAccessSection } from "../agent/FolderAccessSection";
 import { AgentSkillsCard } from "../skills/AgentSkillsCard";
 import { ResponsibleSection } from "./ResponsibleBits";
 import { TenureSection } from "./TenureBits";
+import { IntakeSection } from "./IntakeBits";
 import { AgentAccessDialog } from "../org/AgentAccessDialog";
 import { HistorySection } from "../agent/HistorySection";
 import { AgentPauseToggle } from "../agent/AgentPauseToggle";
 import { ConfigRows, SpendCapEditor } from "./AgentConfigRows";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
-/** "Configurar agente" (`/agents/<id>`): one sheet in seven groups, each one a question: Quién es, Dónde trabaja, Qué sabe hacer,
+/** "Configurar agente" (`/agents/<id>`): one sheet in eight groups, each one a question: Quién es, Dónde trabaja, Qué sabe hacer,
  *  Hasta dónde decide, Responsable, Historial and Ciclo de vida. Every setting says where it comes from («Heredado de la
  *  especialidad Abogado · Cambiar solo para este agente» / «Propio de este agente»), read from GET /agents/{id}/config; the
  *  editing keeps living in the existing sections, which are reused here and not rewritten. */
@@ -142,6 +143,7 @@ function Sheet({ id }: { id: string }) {
             {config && <SpendCapEditor id={id} config={config} onSaved={loadConfig} />}
           </div>
         )}
+        {tab === "intake" && <IntakeSection id={id} />}
         {tab === "responsible" && (
           <div className="grid gap-4" data-testid="sheet-responsible">
             {rows("responsible")}

@@ -78,7 +78,7 @@ export function titleRef(it: Pick<NeedsYouItem, "kind" | "title" | "proposal_kin
 
 /** The label key of a kind (unknown kinds share one). */
 export const kindKey = (kind: string) =>
-  kind === "agent_change" ? "empchg.kind" : kind === "connection" ? "mcpoauth.needs.kind" : kind === "helper_ending" ? "helper2.kind.ending" : KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other";
+  kind === "agent_change" ? "empchg.kind" : kind === "connection" ? "mcpoauth.needs.kind" : kind === "helper_ending" ? "helper2.kind.ending" : kind === "intake" || kind === "intake_card" ? "intake.kind" : KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other";
 
 /** The tabs: everything, then each kind with something waiting (fixed order; newer kinds after). */
 export function kindTabs(r: Pick<NeedsYouResult, "total" | "counts">): { kind: string; count: number }[] {
