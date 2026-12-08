@@ -53,7 +53,9 @@ def snapshot_location(db: Session, ds: DataSource, user_id: str | None) -> dict[
     return {"path": path}
 
 
-def read_orders(db: Session, ds: DataSource, max_rows: int, user_id: str | None = None) -> pd.DataFrame:
+def read_orders(
+    db: Session, ds: DataSource, max_rows: int, user_id: str | None = None
+) -> pd.DataFrame:
     """The orders table (at most ``max_rows + 1`` rows, so the cap check can see an overflow)."""
     from pycaret_server.datasources.uploads import read_upload_bytes
 

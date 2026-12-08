@@ -53,16 +53,55 @@ def parse_dates(s: pd.Series) -> pd.Series:
 #: Order states that are not a sale (Shopify financial status, WooCommerce status, Spanish).
 EXCLUDED_STATUS = frozenset(
     {
-        "cancelled", "canceled", "cancelado", "cancelada", "anulado", "anulada", "void", "voided",
-        "anulada", "failed", "fallido", "fallida", "pending", "pendiente", "refunded",
-        "reembolsado", "reembolsada", "devuelto", "devuelta", "test", "prueba", "draft",
-        "borrador", "checkout_draft", "trash", "papelera", "expired", "caducado",
+        "cancelled",
+        "canceled",
+        "cancelado",
+        "cancelada",
+        "anulado",
+        "anulada",
+        "void",
+        "voided",
+        "failed",
+        "fallido",
+        "fallida",
+        "pending",
+        "pendiente",
+        "refunded",
+        "reembolsado",
+        "reembolsada",
+        "devuelto",
+        "devuelta",
+        "test",
+        "prueba",
+        "draft",
+        "borrador",
+        "checkout_draft",
+        "trash",
+        "papelera",
+        "expired",
+        "caducado",
     }
 )
 #: Customer ids that mean "no account" (WooCommerce sends 0 for every guest checkout).
 GUEST_IDS = frozenset(
-    {"", "0", "0.0", "-", "guest", "invitado", "invitada", "none", "null", "nan", "n/a", "na",
-     "anonymous", "anonimo", "anónimo", "sin cliente"}
+    {
+        "",
+        "0",
+        "0.0",
+        "-",
+        "guest",
+        "invitado",
+        "invitada",
+        "none",
+        "null",
+        "nan",
+        "n/a",
+        "na",
+        "anonymous",
+        "anonimo",
+        "anónimo",
+        "sin cliente",
+    }
 )
 _TRUE = frozenset({"true", "1", "yes", "y", "t", "si", "sí", "x"})
 
@@ -117,6 +156,8 @@ def clean_orders(
     *,
     max_rows: int,
     max_customers: int,
+    prices_include_tax: bool = False,
+    vat_rate: float | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Return ``(orders, stats)``: one row per **sale**, amounts net, customers identified.
 
@@ -131,6 +172,9 @@ def clean_orders(
     - Guest checkouts are not merged into one customer: a guest id falls back to the
       normalised e-mail; with neither, the order is counted (``guest_orders``) and left out
       of per-customer numbers.
+    - ``prices_include_tax`` (an uploaded file from a shop whose prices include VAT): the
+      ``tax`` column is subtracted when mapped, otherwise the amount is divided by
+      ``1 + vat_rate / 100``. Off by default; store connections already give net sales.
     - A ``cost`` column gives ``margin`` per order; mixed currencies are refused.
     """
     from pycaret_server.customers.mapping import amount_basis
@@ -144,9 +188,16 @@ def clean_orders(
         )
     raw = len(df)
     col = {role: (mapping.get(role) or None) for role in mapping}
+    if prices_include_tax and not col.get("tax") and not vat_rate:
+        raise OrdersError(
+            "customers_vat_rate_needed",
+            "prices include tax: give the VAT rate or choose the column with the tax of each order",
+        )
     frame = pd.DataFrame(
         {
-            "customer": identity(df[col["customer"]], df[col["email"]] if col.get("email") else None),
+            "customer": identity(
+                df[col["customer"]], df[col["email"]] if col.get("email") else None
+            ),
             "date": parse_dates(df[col["date"]]),
             "amount": parse_amounts(df[col["amount"]]),
         }
@@ -192,15 +243,30 @@ def clean_orders(
 
     basis = amount_basis(col["amount"])
     stats["amount_basis"] = basis
-    parts = frame[["tax", "shipping"]].fillna(0.0).sum(axis=1)
-    if basis == "gross" and (col.get("tax") or col.get("shipping")):
-        frame["amount"] = frame["amount"] - parts
+    # Tax goes when the total is gross, or when the shop says its prices include it.
+    take_tax = bool(col.get("tax")) and (basis == "gross" or prices_include_tax)
+    take_ship = bool(col.get("shipping")) and basis == "gross"
+    if take_tax:
+        frame["amount"] = frame["amount"] - frame["tax"].fillna(0.0)
+    if take_ship:
+        frame["amount"] = frame["amount"] - frame["shipping"].fillna(0.0)
+    if basis == "gross" and (take_tax or take_ship):
         stats["amount_basis"] = "net_computed"
     frame["amount"] = frame["amount"] - frame["refund"].fillna(0.0)
+    if prices_include_tax:
+        if col.get("tax"):
+            stats["tax_removed"] = {"column": col["tax"]}
+        else:
+            # Refunds of a tax-inclusive shop include tax too: divide after netting them.
+            frame["amount"] = frame["amount"] / (1.0 + float(vat_rate) / 100.0)
+            stats["tax_removed"] = {"rate": float(vat_rate)}
+        stats["amount_basis"] = "net_computed"
 
     # Not a sale: cancelled / voided / pending / test orders (counted once per order).
     out_mask = frame["excluded"] | frame["test"]
-    unit = frame["order_id"].where(has_id, other=pd.Series(frame.index.astype(str), index=frame.index))
+    unit = frame["order_id"].where(
+        has_id, other=pd.Series(frame.index.astype(str), index=frame.index)
+    )
     stats["excluded_orders"] = int(unit[frame["excluded"] & ~frame["test"]].nunique())
     stats["test_orders"] = int(unit[frame["test"]].nunique())
     frame = frame[~out_mask]
@@ -209,7 +275,9 @@ def clean_orders(
     frame["sale"] = frame["amount"] > 0
     if keyed:
         keyed_rows = frame[has_id]
-        order_sale = keyed_rows["sale"].groupby(keyed_rows["order_id"]).transform("max").astype(bool)
+        order_sale = (
+            keyed_rows["sale"].groupby(keyed_rows["order_id"]).transform("max").astype(bool)
+        )
         # Negative lines (returns) of an order with a sale are netted against that order.
         netted = int(((keyed_rows["amount"] < 0) & order_sale).sum())
         agg = (

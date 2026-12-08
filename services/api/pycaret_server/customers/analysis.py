@@ -27,6 +27,9 @@ SEGMENTS = (
 
 MIN_HISTORY_DAYS = 60
 MIN_CUSTOMERS = 50
+#: Below these the value estimate still trains, but is rough: shown as a warning, never a block.
+VALUE_MODEL_DAYS = 180
+VALUE_MODEL_REPEAT = 200
 
 
 def finding(code: str, severity: str = "info", **params: Any) -> dict[str, Any]:
@@ -316,6 +319,29 @@ def watch_list(s: pd.DataFrame, limit: int = 200) -> pd.DataFrame:
     return w.sort_values("monetary", ascending=False).head(limit)
 
 
+def value_model_warnings(orders: pd.DataFrame, summary: pd.DataFrame) -> list[dict[str, Any]]:
+    """Why the value estimate may be rough (it learns from customers who order again).
+
+    Warnings only: a small shop can still build and try the models.
+    """
+    if orders.empty:
+        return []
+    days = int((orders["date"].max() - orders["date"].min()).days)
+    repeat = int((summary["frequency"] >= 2).sum())
+    if days >= VALUE_MODEL_DAYS and repeat >= VALUE_MODEL_REPEAT:
+        return []
+    return [
+        finding(
+            "value_model_small",
+            "warning",
+            days=days,
+            repeat=repeat,
+            min_days=VALUE_MODEL_DAYS,
+            min_repeat=VALUE_MODEL_REPEAT,
+        )
+    ]
+
+
 def history_findings(orders: pd.DataFrame, summary: pd.DataFrame, stats: dict[str, Any]) -> list[dict[str, Any]]:
     k = kpis(orders, summary, stats)
     out: list[dict[str, Any]] = []
@@ -343,9 +369,14 @@ def history_findings(orders: pd.DataFrame, summary: pd.DataFrame, stats: dict[st
             )
         )
     basis = stats.get("amount_basis")
+    removed = stats.get("tax_removed") or {}
+    if "column" in removed:
+        out.append(finding("amount_tax_removed_column", "info", column=removed["column"]))
+    elif "rate" in removed:
+        out.append(finding("amount_tax_removed_rate", "info", rate=removed["rate"]))
     if basis == "gross":
         out.append(finding("amount_gross", "warning"))
-    elif basis == "net_computed":
+    elif basis == "net_computed" and not removed:
         out.append(finding("amount_net_computed", "info"))
     if stats.get("excluded_orders") or stats.get("test_orders"):
         out.append(

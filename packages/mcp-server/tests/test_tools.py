@@ -666,3 +666,6 @@ def test_analyze_customers_is_a_read_only_summary():
     assert json.loads(route.calls.last.request.content) == {"mapping": {"date": "day"}}
     assert out["kpis"]["customers"] == 3 and out["overdue_customers"] == 12
     assert len(out["overdue_top"]) == 10 and out["abc_customers"] == [{"class": "A"}]
+    assert out["value_warnings"] == []
+    call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
+    assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}

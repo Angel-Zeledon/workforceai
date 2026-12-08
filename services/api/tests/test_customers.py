@@ -256,7 +256,7 @@ def test_example_analyze_export_and_build(env):
 def test_coded_errors_over_http(env):
     c, h, ws = env
     r = c.post(
-        f"/api/v1/data-sources/00000000-0000-4000-8000-000000000000/customers/analyze", json={}, headers=h
+        "/api/v1/data-sources/00000000-0000-4000-8000-000000000000/customers/analyze", json={}, headers=h
     )
     assert r.status_code == 404
     src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()

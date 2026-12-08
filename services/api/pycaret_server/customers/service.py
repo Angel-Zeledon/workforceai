@@ -35,6 +35,8 @@ class Analysis:
     value_days: int
     result: dict[str, Any]
     churn_mode: str = "rhythm"
+    prices_include_tax: bool = False
+    vat_rate: float | None = None
 
 
 def resolve_mapping(columns: list[str], given: dict[str, str | None] | None) -> dict[str, str | None]:
@@ -95,6 +97,8 @@ def analyse(
     churn_mode: str = "rhythm",
     max_rows: int,
     max_customers: int,
+    prices_include_tax: bool = False,
+    vat_rate: float | None = None,
 ) -> Analysis:
     """Clean the orders and compute every no-ML view.
 
@@ -121,7 +125,14 @@ def analyse(
             "the column choice is not valid: each role needs a different existing column",
             problems=", ".join(problems),
         )
-    orders, stats = clean_orders(df, mapping, max_rows=max_rows, max_customers=max_customers)
+    orders, stats = clean_orders(
+        df,
+        mapping,
+        max_rows=max_rows,
+        max_customers=max_customers,
+        prices_include_tax=prices_include_tax,
+        vat_rate=vat_rate,
+    )
     summary = analysis.customer_summary(orders)
     kp = analysis.kpis(orders, summary, stats)
     window = churn_window(orders, churn_days)
@@ -165,10 +176,24 @@ def analyse(
         "churn_mode": churn_mode,
         "value_days": value_days,
         "rfm_cuts": analysis.rfm_cuts(summary),
+        "value_warnings": analysis.value_model_warnings(orders, summary),
+        "prices_include_tax": prices_include_tax,
+        "vat_rate": vat_rate,
         "value_outlook": analysis.value_outlook(orders, summary, used_value),
         "orders_clean": stats,
     }
-    return Analysis(orders, summary, stats, mapping, churn_days, value_days, result, churn_mode)
+    return Analysis(
+        orders,
+        summary,
+        stats,
+        mapping,
+        churn_days,
+        value_days,
+        result,
+        churn_mode,
+        prices_include_tax,
+        vat_rate,
+    )
 
 
 MAX_CONTROL_PERCENT = 50
@@ -348,6 +373,8 @@ def recipe_of(a: Analysis, given_churn_days: int | None, role: str, source_id: s
         "churn_days": given_churn_days,
         "churn_mode": a.churn_mode,
         "value_days": a.value_days,
+        "prices_include_tax": a.prices_include_tax,
+        "vat_rate": a.vat_rate,
         "version": 1,
     }
 
@@ -362,6 +389,8 @@ def rebuild(df: pd.DataFrame, recipe: dict[str, Any], *, max_rows: int, max_cust
         churn_mode=str(recipe.get("churn_mode") or "rhythm"),
         max_rows=max_rows,
         max_customers=max_customers,
+        prices_include_tax=bool(recipe.get("prices_include_tax")),
+        vat_rate=recipe.get("vat_rate"),
     )
     role = recipe.get("role")
     if role == "scoring":

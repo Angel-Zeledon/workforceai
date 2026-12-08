@@ -28,9 +28,20 @@ CAPS = {"max_rows": 500_000, "max_customers": 200_000}
 
 
 def test_net_amount_is_preferred_and_gross_totals_lose_tax_and_shipping():
-    cols = ["Name", "Email", "Created at", "Subtotal", "Shipping", "Taxes", "Total", "Financial Status"]
+    cols = [
+        "Name",
+        "Email",
+        "Created at",
+        "Subtotal",
+        "Shipping",
+        "Taxes",
+        "Total",
+        "Financial Status",
+    ]
     m = detect_mapping(cols)
-    assert m["amount"] == "Subtotal" and m["status"] == "Financial Status" and m["customer"] == "Email"
+    assert (
+        m["amount"] == "Subtotal" and m["status"] == "Financial Status" and m["customer"] == "Email"
+    )
     assert m["tax"] == "Taxes" and m["shipping"] == "Shipping"
     assert amount_basis("Total") == "gross" and amount_basis("Subtotal") == "net"
 
@@ -44,15 +55,77 @@ def test_net_amount_is_preferred_and_gross_totals_lose_tax_and_shipping():
         }
     )
     orders, stats = clean_orders(
-        df, {"customer": "customer", "date": "date", "amount": "total", "tax": "tax", "shipping": "shipping"}, **CAPS
+        df,
+        {
+            "customer": "customer",
+            "date": "date",
+            "amount": "total",
+            "tax": "tax",
+            "shipping": "shipping",
+        },
+        **CAPS,
     )
     assert stats["amount_basis"] == "net_computed"
     assert orders.set_index("customer")["amount"].to_dict() == {"a": 100.0, "b": 50.0}
     # Without tax and shipping columns a gross total is used as it is and flagged.
-    _o, gross = clean_orders(df, {"customer": "customer", "date": "date", "amount": "total"}, **CAPS)
+    _o, gross = clean_orders(
+        df, {"customer": "customer", "date": "date", "amount": "total"}, **CAPS
+    )
     assert gross["amount_basis"] == "gross"
-    a = service.analyse(df, {"customer": "customer", "date": "date", "amount": "total", "tax": None, "shipping": None}, **CAPS)
+    a = service.analyse(
+        df,
+        {"customer": "customer", "date": "date", "amount": "total", "tax": None, "shipping": None},
+        **CAPS,
+    )
     assert any(f["code"] == "amount_gross" for f in a.result["findings"])
+
+
+def test_prices_including_tax_are_made_net_by_rate_or_tax_column():
+    """An uploaded file from a shop whose prices include VAT: opt-in, off by default."""
+    df = pd.DataFrame(
+        {
+            "customer": ["a", "b", "b"],
+            "date": ["2026-01-01", "2026-01-02", "2026-02-02"],
+            "subtotal": [121.0, 60.5, 242.0],
+            "vat": [21.0, 10.5, 42.0],
+        }
+    )
+    base = {"customer": "customer", "date": "date", "amount": "subtotal"}
+    # Off: the amounts are used as given.
+    plain, stats = clean_orders(df, {**base, "tax": None}, **CAPS)
+    assert plain["amount"].sum() == 423.5 and "tax_removed" not in stats
+    # On, with a rate: divided by 1.21.
+    by_rate, stats = clean_orders(
+        df, {**base, "tax": None}, prices_include_tax=True, vat_rate=21, **CAPS
+    )
+    assert by_rate["amount"].round(2).tolist() == [100.0, 50.0, 200.0]
+    assert stats["tax_removed"] == {"rate": 21.0}
+    # On, with the tax column: subtracted (the column wins over a rate).
+    by_col, stats = clean_orders(
+        df, {**base, "tax": "vat"}, prices_include_tax=True, vat_rate=10, **CAPS
+    )
+    assert by_col["amount"].tolist() == [100.0, 50.0, 200.0]
+    assert stats["tax_removed"] == {"column": "vat"}
+    # On, with neither: a coded error.
+    with pytest.raises(OrdersError) as e:
+        clean_orders(df, {**base, "tax": None}, prices_include_tax=True, **CAPS)
+    assert e.value.code == "customers_vat_rate_needed"
+    # The finding says what was done, and a rebuild repeats it from the recipe.
+    a = service.analyse(df, {**base, "tax": None}, prices_include_tax=True, vat_rate=21, **CAPS)
+    assert any(f["code"] == "amount_tax_removed_rate" for f in a.result["findings"])
+    recipe = service.recipe_of(a, None, "scoring", "src")
+    assert recipe["prices_include_tax"] is True and recipe["vat_rate"] == 21
+
+
+def test_small_shops_get_a_value_warning_not_a_block():
+    small = example_orders(customers=150, seed=3)
+    a = service.analyse(small, None, **CAPS)
+    assert not any(f["severity"] == "blocker" for f in a.result["findings"])
+    warn = a.result["value_warnings"]
+    assert [w["code"] for w in warn] == ["value_model_small"]
+    assert warn[0]["params"]["repeat"] < 200 and warn[0]["params"]["min_days"] == 180
+    big = service.analyse(example_orders(customers=1500, seed=3), None, **CAPS)
+    assert big.result["value_warnings"] == []
 
 
 def test_cancelled_pending_and_test_orders_are_not_sales():
@@ -65,15 +138,30 @@ def test_cancelled_pending_and_test_orders_are_not_sales():
             "test": ["false", "false", "false", "false", "false", "true"],
         }
     )
-    m = {"customer": "customer", "date": "date", "amount": "amount", "status": "status", "test": "test"}
+    m = {
+        "customer": "customer",
+        "date": "date",
+        "amount": "amount",
+        "status": "status",
+        "test": "test",
+    }
     orders, stats = clean_orders(df, m, **CAPS)
     assert sorted(orders["amount"]) == [10.0, 40.0]
     assert stats["excluded_orders"] == 3 and stats["test_orders"] == 1
     # A "cancelled at" column excludes any order that has a date in it.
     df2 = pd.DataFrame(
-        {"customer": ["a", "b"], "date": ["2026-01-01"] * 2, "amount": [5.0, 7.0], "Cancelled at": ["", "2026-01-03"]}
+        {
+            "customer": ["a", "b"],
+            "date": ["2026-01-01"] * 2,
+            "amount": [5.0, 7.0],
+            "Cancelled at": ["", "2026-01-03"],
+        }
     )
-    o2, s2 = clean_orders(df2, {"customer": "customer", "date": "date", "amount": "amount", "status": "Cancelled at"}, **CAPS)
+    o2, s2 = clean_orders(
+        df2,
+        {"customer": "customer", "date": "date", "amount": "amount", "status": "Cancelled at"},
+        **CAPS,
+    )
     assert list(o2["customer"]) == ["a"] and s2["excluded_orders"] == 1
 
 
@@ -82,12 +170,25 @@ def test_refund_lines_are_netted_against_their_order():
         {
             "customer": ["a", "a", "b", "b", "c", "d"],
             "order": ["o1", "o1", "o2", "o2", "o3", "o4"],
-            "date": ["2026-01-01", "2026-01-09", "2026-01-02", "2026-01-05", "2026-01-03", "2026-01-04"],
+            "date": [
+                "2026-01-01",
+                "2026-01-09",
+                "2026-01-02",
+                "2026-01-05",
+                "2026-01-03",
+                "2026-01-04",
+            ],
             "amount": [100.0, -30.0, 40.0, -40.0, 25.0, -12.0],
             "refunded": [0, 0, 0, 0, 5.0, 0],
         }
     )
-    m = {"customer": "customer", "date": "date", "amount": "amount", "order_id": "order", "refund": "refunded"}
+    m = {
+        "customer": "customer",
+        "date": "date",
+        "amount": "amount",
+        "order_id": "order",
+        "refund": "refunded",
+    }
     orders, stats = clean_orders(df, m, **CAPS)
     by = orders.set_index("customer")["amount"].to_dict()
     assert by == {"a": 70.0, "c": 20.0}  # o1 net of its return, o3 net of the refund column
@@ -123,7 +224,12 @@ def test_store_connector_tables_are_read_with_their_sales_meaning():
         {
             "order_id": ["1", "2", "3", "4"],
             "order_number": ["#1", "#2", "#3", "#4"],
-            "created_at": ["2026-01-01T10:00:00Z", "2026-01-02T10:00:00Z", "2026-01-03T10:00:00Z", "2026-01-04T10:00:00Z"],
+            "created_at": [
+                "2026-01-01T10:00:00Z",
+                "2026-01-02T10:00:00Z",
+                "2026-01-03T10:00:00Z",
+                "2026-01-04T10:00:00Z",
+            ],
             "customer_key": ["ana@x.com", "ana@x.com", None, "77"],
             "customer_id": [None, None, None, "77"],
             "email": ["ana@x.com", "ana@x.com", None, None],
@@ -142,7 +248,11 @@ def test_store_connector_tables_are_read_with_their_sales_meaning():
         }
     )
     m = detect_mapping(list(orders_table.columns))
-    assert (m["customer"], m["amount"], m["status"]) == ("customer_key", "net_sales", "counts_as_sale")
+    assert (m["customer"], m["amount"], m["status"]) == (
+        "customer_key",
+        "net_sales",
+        "counts_as_sale",
+    )
     assert m["refund"] is None  # net_sales already has the returns taken off
     a = service.analyse(orders_table, None, **CAPS)
     assert a.summary.loc["ana@x.com", "monetary"] == 130.0  # net of the return, no tax or shipping
@@ -167,10 +277,19 @@ def test_store_connector_tables_are_read_with_their_sales_meaning():
 
 def test_mixed_currencies_are_refused():
     df = pd.DataFrame(
-        {"customer": ["a", "b"], "date": ["2026-01-01"] * 2, "amount": [1.0, 2.0], "currency": ["EUR", "MXN"]}
+        {
+            "customer": ["a", "b"],
+            "date": ["2026-01-01"] * 2,
+            "amount": [1.0, 2.0],
+            "currency": ["EUR", "MXN"],
+        }
     )
     with pytest.raises(OrdersError) as e:
-        clean_orders(df, {"customer": "customer", "date": "date", "amount": "amount", "currency": "currency"}, **CAPS)
+        clean_orders(
+            df,
+            {"customer": "customer", "date": "date", "amount": "amount", "currency": "currency"},
+            **CAPS,
+        )
     assert e.value.code == "customers_mixed_currencies" and "EUR" in e.value.params["currencies"]
 
 
@@ -183,7 +302,14 @@ def test_guest_checkouts_are_not_one_customer():
         {
             "customer_id": ["0", "0", "0", "0", "17", "17"],
             "billing_email": ["Ana@X.com ", "ana@x.com", "bo@y.com", None, "c@z.com", "c@z.com"],
-            "date_created": ["2026-01-01", "2026-02-01", "2026-01-05", "2026-01-07", "2026-01-02", "2026-03-02"],
+            "date_created": [
+                "2026-01-01",
+                "2026-02-01",
+                "2026-01-05",
+                "2026-01-07",
+                "2026-01-02",
+                "2026-03-02",
+            ],
             "total": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
         }
     )
@@ -199,10 +325,20 @@ def test_guest_checkouts_are_not_one_customer():
 
 def test_without_an_email_a_guest_order_is_left_out_and_counted():
     df = pd.DataFrame(
-        {"customer": ["guest", "", "x1", None], "date": ["2026-01-01"] * 4, "amount": [5.0, 6.0, 7.0, 8.0]}
+        {
+            "customer": ["guest", "", "x1", None],
+            "date": ["2026-01-01"] * 4,
+            "amount": [5.0, 6.0, 7.0, 8.0],
+        }
     )
-    orders, stats = clean_orders(df, {"customer": "customer", "date": "date", "amount": "amount"}, **CAPS)
-    assert list(orders["customer"]) == ["x1"] and stats["guest_orders"] == 3 and stats["guest_revenue"] == 19.0
+    orders, stats = clean_orders(
+        df, {"customer": "customer", "date": "date", "amount": "amount"}, **CAPS
+    )
+    assert (
+        list(orders["customer"]) == ["x1"]
+        and stats["guest_orders"] == 3
+        and stats["guest_revenue"] == 19.0
+    )
 
 
 # ------------------------------------------------------------------- BA-P9
@@ -273,7 +409,12 @@ def test_store_window_comes_from_how_returning_customers_reorder():
     assert a.result["churn_window"]["source"] == "derived" and a.churn_days == days
     # The person can still choose: a typed window wins and the derived one stays as a hint.
     b = service.analyse(o.assign(date=o["date"].astype(str)), None, churn_days=120, **CAPS)
-    assert b.result["churn_window"] == {"days": 120, "source": "user", "suggested": days, "repeat_gaps": gaps}
+    assert b.result["churn_window"] == {
+        "days": 120,
+        "source": "user",
+        "suggested": days,
+        "repeat_gaps": gaps,
+    }
 
 
 def test_each_repeat_customer_gets_their_own_rhythm():
@@ -285,9 +426,20 @@ def test_each_repeat_customer_gets_their_own_rhythm():
     assert (features.customer_windows(t, 90, mode="fixed") == 90).all()
     # The same 40-day silence is "lost" for a 20-day buyer but not for a 100-day buyer.
     after = pd.DataFrame(
-        {"customer": ["f0", "s0"], "date": [cutoff + pd.Timedelta(days=45)] * 2, "amount": [1.0, 1.0]}
+        {
+            "customer": ["f0", "s0"],
+            "date": [cutoff + pd.Timedelta(days=45)] * 2,
+            "amount": [1.0, 1.0],
+        }
     )
-    lab = features.labels(pd.concat([o[o["date"] <= cutoff], after]), cutoff, pd.Index(["f0", "s0"]), 90, 365, windows=w)
+    lab = features.labels(
+        pd.concat([o[o["date"] <= cutoff], after]),
+        cutoff,
+        pd.Index(["f0", "s0"]),
+        90,
+        365,
+        windows=w,
+    )
     assert lab.loc["f0", "churned"] == 1 and lab.loc["s0", "churned"] == 0
 
 
@@ -311,10 +463,14 @@ def test_training_stacks_several_cutoffs_and_drops_incomplete_windows():
     last = a.orders["date"].max()
     for snap, part in t["churn"].groupby("snapshot_date"):
         cut = pd.Timestamp(snap)
-        win = features.customer_windows(features.customer_table(a.orders, cut), a.churn_days).loc[part["customer_id"]]
+        win = features.customer_windows(features.customer_table(a.orders, cut), a.churn_days).loc[
+            part["customer_id"]
+        ]
         assert (cut + pd.to_timedelta(win.to_numpy(), unit="D") <= last).all()
     cuts = sorted(pd.to_datetime(t["cutoffs"]))
-    assert all((b - a_).days == features.SNAPSHOT_STEP_DAYS for a_, b in zip(cuts, cuts[1:], strict=False))
+    assert all(
+        (b - a_).days == features.SNAPSHOT_STEP_DAYS for a_, b in zip(cuts, cuts[1:], strict=False)
+    )
 
 
 # ------------------------------------------------------------------- BA-P5
@@ -401,7 +557,9 @@ def env(tmp_path, monkeypatch) -> Generator[tuple[TestClient, dict, str]]:
 def test_pipelines_rank_value_by_r2_and_keep_each_customer_in_one_fold(env):
     c, h, ws = env
     src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
-    out = c.post(f"/api/v1/data-sources/{src['id']}/customers/build", json={"lang": "en"}, headers=h).json()
+    out = c.post(
+        f"/api/v1/data-sources/{src['id']}/customers/build", json={"lang": "en"}, headers=h
+    ).json()
     churn = c.get(f"/api/v1/pipeline-specs/{out['churn_pipeline_spec_id']}", headers=h).json()
     value = c.get(f"/api/v1/pipeline-specs/{out['value_pipeline_spec_id']}", headers=h).json()
     sel_c, sel_v = churn["model_selection"], value["model_selection"]
@@ -424,6 +582,29 @@ def test_export_with_a_control_group_over_http(env):
     assert bad.status_code == 422
 
 
+def test_tax_option_over_http_and_value_warnings_in_the_build(env):
+    c, h, ws = env
+    src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
+    base = f"/api/v1/data-sources/{src['id']}/customers"
+    r = c.post(f"{base}/analyze", json={"prices_include_tax": True, "vat_rate": 21}, headers=h)
+    assert r.status_code == 200, r.text
+    assert any(f["code"] == "amount_tax_removed_rate" for f in r.json()["findings"])
+    missing = c.post(
+        f"{base}/analyze", json={"prices_include_tax": True, "mapping": {"tax": None}}, headers=h
+    )
+    assert missing.status_code == 422 and missing.json()["code"] == "customers_vat_rate_needed"
+    assert (
+        c.post(
+            f"{base}/analyze", json={"prices_include_tax": True, "vat_rate": 0}, headers=h
+        ).status_code
+        == 422
+    )
+    out = c.post(
+        f"{base}/build", json={"prices_include_tax": True, "vat_rate": 21}, headers=h
+    ).json()
+    assert isinstance(out["value_warnings"], list)
+
+
 # ----------------------------------------------------------------------- H3
 
 
@@ -443,7 +624,9 @@ def _append_orders(db, ds_id: str, days_later: int) -> None:
     df = pd.read_csv(path)
     last = pd.to_datetime(df["order_date"]).max()
     recent = df[pd.to_datetime(df["order_date"]) >= last - pd.Timedelta(days=60)].copy()
-    recent["order_date"] = (pd.to_datetime(recent["order_date"]) + pd.Timedelta(days=days_later)).dt.strftime("%Y-%m-%d")
+    recent["order_date"] = (
+        pd.to_datetime(recent["order_date"]) + pd.Timedelta(days=days_later)
+    ).dt.strftime("%Y-%m-%d")
     recent["order_id"] = recent["order_id"].astype(str) + "-n"
     pd.concat([df, recent]).to_csv(path, index=False)
 
@@ -454,7 +637,9 @@ def test_built_tables_are_remade_when_the_orders_change(env):
 
     c, h, ws = env
     src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
-    out = c.post(f"/api/v1/data-sources/{src['id']}/customers/build", json={"lang": "en"}, headers=h).json()
+    out = c.post(
+        f"/api/v1/data-sources/{src['id']}/customers/build", json={"lang": "en"}, headers=h
+    ).json()
     db = _session()
     try:
         now = db.get(DataSource, out["scoring_data_source_id"])
@@ -477,7 +662,9 @@ def test_built_tables_are_remade_when_the_orders_change(env):
 
         # The training tables follow the orders through the cascade.
         orders = db.get(DataSource, src["id"])
-        done = data_refresh.refresh_dependents(db, orders, user_id=orders.created_by, trigger="manual")
+        done = data_refresh.refresh_dependents(
+            db, orders, user_id=orders.created_by, trigger="manual"
+        )
         by = {d["data_source_id"]: d["status"] for d in done}
         assert by[out["churn_data_source_id"]] == "updated"
         assert by[out["value_data_source_id"]] == "updated"
@@ -508,14 +695,16 @@ def test_a_table_whose_orders_are_gone_fails_with_a_code(env):
 
 
 def test_pipelines_of_the_orders_rerun_on_the_remade_pack_tables(env, monkeypatch):
-    """"Re-run pipelines on change" of the orders trains on the pack tables, not the raw orders."""
+    """ "Re-run pipelines on change" of the orders trains on the pack tables, not the raw orders."""
     from pycaret_server import data_refresh
     from pycaret_server.db import DataSource
     from pycaret_server.runs import dispatch
 
     c, h, ws = env
     src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
-    out = c.post(f"/api/v1/data-sources/{src['id']}/customers/build", json={"lang": "en"}, headers=h).json()
+    out = c.post(
+        f"/api/v1/data-sources/{src['id']}/customers/build", json={"lang": "en"}, headers=h
+    ).json()
     churn_spec, value_spec = out["churn_pipeline_spec_id"], out["value_pipeline_spec_id"]
     trained_on: dict[str, str] = {}
 
@@ -531,7 +720,10 @@ def test_pipelines_of_the_orders_rerun_on_the_remade_pack_tables(env, monkeypatc
     try:
         orders = db.get(DataSource, src["id"])
         linked = {p["id"]: p["data_source_id"] for p in data_refresh.linked_pipelines(db, orders)}
-        assert linked == {churn_spec: out["churn_data_source_id"], value_spec: out["value_data_source_id"]}
+        assert linked == {
+            churn_spec: out["churn_data_source_id"],
+            value_spec: out["value_data_source_id"],
+        }
 
         result = data_refresh.RefreshResult(
             data_source_id=orders.id,
@@ -539,7 +731,11 @@ def test_pipelines_of_the_orders_rerun_on_the_remade_pack_tables(env, monkeypatc
             dataset=None,
             dependents=[
                 {"data_source_id": out["churn_data_source_id"], "status": "updated"},
-                {"data_source_id": out["value_data_source_id"], "status": "failed", "reason": "customers_orders_missing"},
+                {
+                    "data_source_id": out["value_data_source_id"],
+                    "status": "failed",
+                    "reason": "customers_orders_missing",
+                },
             ],
         )
         spec = {"notify": False, "on_change": {"rerun_pipeline_ids": [churn_spec, value_spec]}}

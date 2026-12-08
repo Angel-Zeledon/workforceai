@@ -613,6 +613,18 @@ def build_server(
         amount_column: Annotated[
             str | None, Field(description="Column with the order amount (default: detected).", max_length=200)
         ] = None,
+        vat_rate: Annotated[
+            float | None,
+            Field(
+                description=(
+                    "Only for an uploaded file whose prices include VAT: the rate in percent "
+                    "(for example 21). Amounts are made net (a tax column is used instead when "
+                    "one is detected). Leave empty when prices exclude tax or for a store connection."
+                ),
+                gt=0,
+                le=100,
+            ),
+        ] = None,
     ) -> dict[str, Any]:
         """Customer analytics from an orders table (one row per order), no model
         trained: key numbers (customers, orders, revenue, repeat rate), RFM
@@ -624,13 +636,17 @@ def build_server(
         into one customer (they fall back to the e-mail or are counted apart).
         ``value_outlook`` is what each segment spent after a past cut-off: use it
         as money per group, not per person. Columns are detected by name unless
-        given. Works on a CSV file, a link, a database table or a store connection."""
+        given. Works on a CSV file, a link, a database table or a store connection.
+        ``value_warnings`` says when the value estimate will be rough (little history
+        or few repeat customers); it never blocks building the models."""
         mapping = {
             k: v
             for k, v in (("customer", customer_column), ("date", date_column), ("amount", amount_column))
             if v
         }
         body: dict[str, Any] = {"mapping": mapping} if mapping else {}
+        if vat_rate:
+            body.update(prices_include_tax=True, vat_rate=vat_rate)
         with sdk(ctx) as c:
             res = c.request("POST", f"/data-sources/{dataset_id}/customers/analyze", json=body)
         return {
@@ -652,6 +668,7 @@ def build_server(
             "churn_window": res.get("churn_window"),
             "rfm_cuts": res.get("rfm_cuts"),
             "value_outlook": res.get("value_outlook"),
+            "value_warnings": res.get("value_warnings") or [],
         }
 
     # ------------------------------------------------------------ data in

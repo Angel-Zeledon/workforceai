@@ -42,6 +42,7 @@ from pycaret_server.customers.example import example_orders
 from pycaret_server.customers.features import FEATURES
 from pycaret_server.customers.orders import OrdersError
 from pycaret_server.datasources.uploads import (
+    UPLOAD_KINDS,
     delete_upload,
     upload_is_shared,
     upload_uri,
@@ -100,6 +101,20 @@ class AnalyzeBody(BaseModel):
         description="rhythm: a repeat customer is lost after twice their own usual gap; fixed: the store window for all.",
     )
     value_days: int = Field(default=service.DEFAULT_VALUE_DAYS, description="Days ahead the value estimate covers (30-730).")
+    prices_include_tax: bool = Field(
+        default=False,
+        description=(
+            "Uploaded files only: the amounts include VAT. The tax column is subtracted when it is "
+            "chosen, otherwise the amount is divided by 1 + vat_rate / 100. Store connections "
+            "already give net sales."
+        ),
+    )
+    vat_rate: float | None = Field(
+        default=None,
+        gt=0,
+        le=100,
+        description="VAT rate in percent (for example 21) used when prices include tax and no tax column is chosen.",
+    )
 
 
 class ExportBody(AnalyzeBody):
@@ -139,6 +154,12 @@ def _load_source(db: Session, user: Any, data_source_id: str, *, write: bool) ->
 
 def _analyse(db: Session, ds: DataSource, body: AnalyzeBody, user_id: str | None = None) -> service.Analysis:
     s = get_settings()
+    if body.prices_include_tax and ds.kind not in UPLOAD_KINDS:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "customers_tax_option_upload_only",
+            "prices including tax is an option for uploaded files; a store connection already gives net sales",
+        )
     df = orders_source.read_orders(db, ds, s.customers_max_rows, user_id)
     given = body.mapping.model_dump(exclude_unset=True) if body.mapping else None
     try:
@@ -150,6 +171,8 @@ def _analyse(db: Session, ds: DataSource, body: AnalyzeBody, user_id: str | None
             churn_mode=body.churn_mode,
             max_rows=s.customers_max_rows,
             max_customers=s.customers_max_customers,
+            prices_include_tax=body.prices_include_tax,
+            vat_rate=body.vat_rate if body.prices_include_tax else None,
         )
     except OrdersError as exc:
         raise _err(exc) from exc
@@ -498,6 +521,8 @@ async def build(
         "training_rows": int(len(tables["churn"])),
         "scoring_rows": int(len(tables["scoring"])),
         "inactive_not_scored": tables["inactive_not_scored"],
+        # Small data still builds; the value estimate is flagged as rough.
+        "value_warnings": a.result["value_warnings"],
         # The orders can pull new data, so the tables follow them (a plain upload cannot).
         "auto_refresh": refreshable(ds)[0],
     }
