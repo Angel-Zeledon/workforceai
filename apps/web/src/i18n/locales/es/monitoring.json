@@ -287,7 +287,7 @@
     "timeoutInvalid": "El tiempo límite debe ser un número de horas mayor que 0.",
     "title": "Reentrenamiento programado",
     "aboutAria": "Acerca del reentrenamiento programado",
-    "about": "En cada ejecución, el pipeline del modelo desplegado se reentrena con la versión más reciente de su conjunto de datos. El mejor modelo nuevo reemplaza al desplegado solo si lo supera en la métrica principal por al menos el margen; en métricas de error como RMSE o MAE, menor es mejor. Una promoción crea una nueva versión del pipeline, así que la anterior sigue disponible en Versiones para volver atrás. Cada decisión queda registrada abajo.",
+    "about": "En cada ejecución, el pipeline del modelo desplegado se reentrena con la versión más reciente de su conjunto de datos. Después, el modelo desplegado y el mejor modelo nuevo se evalúan con las mismas filas reservadas de esos datos (las más recientes si el pipeline prueba con fechas recientes), nunca con una puntuación guardada antes. El modelo nuevo reemplaza al desplegado solo si lo supera en la métrica principal por al menos el margen (un 1% de la puntuación actual salvo que indiques otro); en métricas de error como RMSE o MAE, menor es mejor. Una promoción crea una nueva versión del pipeline, así que la anterior sigue disponible en Versiones para volver atrás. Cada decisión queda registrada abajo.",
     "switchAria": "Reentrenamiento programado",
     "switch": "Reentrenar según una programación",
     "lastRun": "Última ejecución: {{date}}",
@@ -353,7 +353,10 @@
       "retrain_metric_missing": "{{metric}} no está registrada para el modelo actual. Se mantuvo el modelo actual.",
       "retrain_no_candidate_metric": "Ningún candidato reentrenado informó {{metric}}. Se mantuvo el modelo actual.",
       "retrain_promoted": "El candidato {{metric}} {{candidate}} supera al actual {{current}} por {{improvement}} (margen exigido {{margin}}). El despliegue ahora sirve {{name}} v{{version}}.",
-      "retrain_kept": "Candidato {{metric}} {{candidate}} frente al actual {{current}}: la mejora de {{improvement}} no alcanza el margen exigido de {{margin}}. Se mantuvo el modelo actual."
+      "retrain_kept": "Candidato {{metric}} {{candidate}} frente al actual {{current}}: la mejora de {{improvement}} no alcanza el margen exigido de {{margin}}. Se mantuvo el modelo actual.",
+      "retrain_promoted_same_rows": "Evaluados con las mismas {{rows}} filas reservadas, el candidato {{metric}} {{candidate}} supera al actual {{current}} por {{improvement}} (margen exigido {{margin}}). El despliegue ahora sirve {{name}} v{{version}}.",
+      "retrain_kept_same_rows": "Evaluados con las mismas {{rows}} filas reservadas, candidato {{metric}} {{candidate}} frente al actual {{current}}: la mejora de {{improvement}} no alcanza el margen exigido de {{margin}}. Se mantuvo el modelo actual.",
+      "retrain_not_comparable": "No se pudo evaluar el modelo actual y el candidato con las mismas filas ({{detail}}), así que no se compararon. Se mantuvo el modelo actual."
     },
     "adminOnly": "Solo los administradores del workspace pueden guardar la configuración de reentrenamiento o ejecutar un reentrenamiento.",
     "runStatus": {
