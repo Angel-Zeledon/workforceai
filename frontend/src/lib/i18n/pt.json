@@ -9018,5 +9018,22 @@
   "err.c.xreq_attachment": "Não foi possível anexar um arquivo. Use arquivos de texto, PDF ou planilha do seu próprio departamento, no máximo cinco.",
   "err.c.xreq_same": "Para pedir algo ao seu próprio departamento não precisa deste formulário: escreva no seu chat.",
   "err.c.xreq_changed": "Este pedido já mudou (alguém respondeu ou retirou). Abra a lista de novo.",
-  "err.c.xreq_reason": "Conte a quem pediu por que não é possível."
+  "err.c.xreq_reason": "Conte a quem pediu por que não é possível.",
+  "oneentry.menu": "Quem responde a você",
+  "oneentry.auto": "Automático",
+  "oneentry.autoHint": "Seu pedido vai para o agente adequado",
+  "oneentry.pinned": "Fixado",
+  "oneentry.answered": "Respondeu: {who}",
+  "oneentry.pin": "Fixar {name}",
+  "oneentry.unpin": "Fixado em {name} · Remover",
+  "oneentry.placeholder": "Escreva seu pedido; eu o envio ao agente adequado",
+  "oneentry.ask2": "É para {a} ou para {b}?",
+  "oneentry.ask3": "É para {a}, {b} ou {c}?",
+  "oneentry.askGeneric": "Para qual dos seus agentes é este pedido?",
+  "oneentry.askHint": "Escolha um e eu envio.",
+  "oneentry.none.title": "Nenhum dos seus agentes cuida disso.",
+  "oneentry.none.hint": "Você pode pedir a outro departamento ou fazer uma pergunta a um. Seu texto continua na caixa.",
+  "oneentry.none.xreq": "Pedir a outro departamento",
+  "oneentry.none.desk": "Perguntar a um departamento",
+  "oneentry.err": "Não consegui decidir quem responde a você. Verifique sua conexão e envie a mensagem de novo."
 }
