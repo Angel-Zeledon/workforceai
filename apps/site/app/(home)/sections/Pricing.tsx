@@ -2,7 +2,7 @@ import { ArrowRight, Check, PlayCircle } from 'lucide-react';
 
 import { homeCopy } from '@/lib/home-copy';
 import type { Locale } from '@/lib/i18n';
-import { DEMO_URL, LICENSE_PRICE, SALES_EMAIL } from '@/lib/app-url';
+import { EVAL_URL, LICENSE_PRICE, SALES_EMAIL } from '@/lib/app-url';
 
 export function Pricing({ locale }: { locale: Locale }) {
   const c = homeCopy(locale).pricing;
@@ -37,7 +37,7 @@ export function Pricing({ locale }: { locale: Locale }) {
               <ArrowRight className="h-4 w-4" aria-hidden />
             </a>
             <a
-              href={DEMO_URL}
+              href={EVAL_URL}
               className="mt-3 inline-flex items-center justify-center gap-2 rounded-[9px] border border-ink-200 bg-surface px-5 py-3 text-sm font-medium text-ink-800 transition-colors hover:border-ink-300 hover:bg-ink-50"
             >
               <PlayCircle className="h-4 w-4" aria-hidden />
@@ -55,6 +55,25 @@ export function Pricing({ locale }: { locale: Locale }) {
               </li>
             ))}
           </ul>
+        </div>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <h3 className="text-sm font-semibold text-ink-900">{c.evalTitle}</h3>
+            <p className="mt-2 text-sm text-ink-600">{c.evalBody}</p>
+            <a href={EVAL_URL} className="mt-3 inline-block text-sm font-medium text-accent-600 hover:underline">
+              {c.evalCta}
+            </a>
+          </div>
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <h3 className="text-sm font-semibold text-ink-900">{c.supportTitle}</h3>
+            <p className="mt-2 text-sm text-ink-600">{c.supportBody}</p>
+            <a
+              href={`mailto:${SALES_EMAIL}`}
+              className="mt-3 inline-block text-sm font-medium text-accent-600 hover:underline"
+            >
+              {SALES_EMAIL}
+            </a>
+          </div>
         </div>
       </div>
     </section>

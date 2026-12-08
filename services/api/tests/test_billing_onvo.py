@@ -27,6 +27,7 @@ FOREIGN_PRICE = "cmpriceother01"
 def _set_env(monkeypatch, **env: str) -> None:
     from pycaret_server.config import get_settings
 
+    monkeypatch.setenv("PYCARET_LEGACY_PLANS", "true")
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     get_settings.cache_clear()

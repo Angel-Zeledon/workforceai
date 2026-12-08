@@ -151,6 +151,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     id: 'resources',
     title: { en: 'Resources', es: 'Recursos' },
     items: [
+      'resources/evaluation-and-license',
       'resources/faq',
       'resources/glossary',
       'resources/changelog',

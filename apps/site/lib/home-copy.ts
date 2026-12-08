@@ -10,19 +10,20 @@ const en = {
   meta: {
     title: 'Mymlflow — Machine learning, built visually',
     description:
-      'mymlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD; contact sales.',
+      'mymlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD for your own servers; contact sales. Try it first in a free hosted evaluation.',
     ogDescription:
-      'Self-hosted visual machine learning platform. Platform license $20,000 USD; contact sales.',
+      'Self-hosted visual machine learning platform. Platform license $20,000 USD; free hosted evaluation.',
   },
   hero: {
     titleLead: 'Machine learning,',
     titleAccent: 'built visually.',
     body: 'Connect a dataset, decide how every column is transformed, train any algorithm you want — and compare, version and export the results. No code required.',
     contactSales: 'Contact sales',
-    demo: 'Try the demo',
+    demo: 'Try the free evaluation',
     seePricing: 'See pricing',
-    customer: 'Already a customer?',
+    customer: 'Already have an account?',
     signIn: 'Sign in',
+    evalNote: 'The hosted evaluation is free, has every feature and volume limits, and runs on shared servers without a GPU. The license runs on your own servers without those limits.',
   },
   preview: {
     eyebrow: 'The product',
@@ -74,7 +75,14 @@ const en = {
     currency: 'USD',
     note: 'Contact our sales team to purchase your license.',
     contactSales: 'Contact sales',
-    demoFirst: 'Try the demo first',
+    demoFirst: 'Try the free evaluation first',
+    evalTitle: 'Free hosted evaluation',
+    evalBody:
+      'Sign up with your email and use every feature with volume limits (data size, storage, daily runs, training minutes and predictions per month). It runs on shared servers without a GPU, so use sample or test data. Colleagues can join your workspace.',
+    evalCta: 'Start the evaluation',
+    supportTitle: 'Support',
+    supportBody:
+      'Evaluators and license customers write to the same address and get a first reply within one business day. License support terms are in your license agreement.',
     included: [
       'Upload files or connect PostgreSQL, MySQL, SQL Server, Oracle, BigQuery or Snowflake',
       'Automatic dataset profile',
@@ -84,15 +92,17 @@ const en = {
       'Versioned pipelines',
       'Export as scikit-learn, Python script, notebook or ONNX',
       'Deploy models as a REST endpoint',
-      'Self-hosted: your data stays on your servers',
+      'Licensed install: self-hosted, your data stays on your servers',
     ] as readonly string[],
   },
   faq: {
     title: 'Frequently asked questions',
     items: [
-      ['How much does it cost?', 'The platform license is $20,000 (USD). Contact our sales team at sales@mlflow.es to purchase it.'],
-      ['How do I get access?', 'Contact sales. Existing customers can sign in from the header.'],
-      ['Where is my data stored?', 'On your own server, database and object storage. Nothing is sent to us.'],
+      ['How much does it cost?', 'The platform license is $20,000 (USD), for installation on your own servers. There are no monthly plans. Contact our sales team at sales@mlflow.es to purchase it.'],
+      ['Can I try it first?', 'Yes. The hosted evaluation is free: sign up with your email (or open the demo) and use every feature within volume limits. It runs on shared servers without a GPU. The license has no evaluation limits.'],
+      ['How do I get access?', 'For the evaluation, sign up in the app. To buy the license, contact sales; we reply within one business day.'],
+      ['Where is my data stored?', 'In a licensed install, on your own server, database and object storage, and nothing is sent to us. In the hosted evaluation your data and models are stored on our server so the app can work, so use sample or test data.'],
+      ['Who do I write to for help?', 'Evaluators and license customers write to sales@mlflow.es. We reply within one business day; the license agreement sets the support terms for customers.'],
       ['Do I need to know Python?', 'No. The code export is optional.'],
       ['Which algorithms are available?', 'All the algorithms that the installed engine provides, for each task.'],
     ] as ReadonlyArray<readonly [string, string]>,
@@ -139,19 +149,20 @@ const es: HomeCopy = {
   meta: {
     title: 'Mymlflow — Machine learning, de forma visual',
     description:
-      'mymlflow es una plataforma visual de machine learning que instalas en tus propios servidores. Conecta un dataset, decide cómo se transforma cada columna, entrena el algoritmo que quieras y compara, versiona y exporta los resultados. Sin escribir código. Licencia de la plataforma: $20,000 USD; contacta a ventas.',
+      'mymlflow es una plataforma visual de machine learning que instalas en tus propios servidores. Conecta un dataset, decide cómo se transforma cada columna, entrena el algoritmo que quieras y compara, versiona y exporta los resultados. Sin escribir código. Licencia de la plataforma para tus propios servidores: $20,000 USD; contacta a ventas. Pruébala antes en una evaluación alojada gratuita.',
     ogDescription:
-      'Plataforma visual de machine learning autoalojada. Licencia de la plataforma: $20,000 USD; contacta a ventas.',
+      'Plataforma visual de machine learning autoalojada. Licencia de la plataforma: $20,000 USD; evaluación alojada gratuita.',
   },
   hero: {
     titleLead: 'Machine learning,',
     titleAccent: 'construido visualmente.',
     body: 'Conecta un dataset, decide cómo se transforma cada columna, entrena el algoritmo que quieras y compara, versiona y exporta los resultados. Sin escribir código.',
     contactSales: 'Contactar ventas',
-    demo: 'Probar la demo',
+    demo: 'Probar la evaluación gratuita',
     seePricing: 'Ver precios',
-    customer: '¿Ya eres cliente?',
+    customer: '¿Ya tienes una cuenta?',
     signIn: 'Iniciar sesión',
+    evalNote: 'La evaluación alojada es gratuita, tiene todas las funciones y límites de volumen, y corre en servidores compartidos sin GPU. La licencia corre en tus propios servidores sin esos límites.',
   },
   preview: {
     eyebrow: 'El producto',
@@ -203,7 +214,14 @@ const es: HomeCopy = {
     currency: 'USD',
     note: 'Contacta a nuestro equipo de ventas para comprar tu licencia.',
     contactSales: 'Contactar ventas',
-    demoFirst: 'Probar primero la demo',
+    demoFirst: 'Probar primero la evaluación gratuita',
+    evalTitle: 'Evaluación alojada gratuita',
+    evalBody:
+      'Regístrate con tu correo y usa todas las funciones con límites de volumen (tamaño de datos, almacenamiento, ejecuciones al día, minutos de entrenamiento y predicciones al mes). Corre en servidores compartidos sin GPU, así que usa datos de ejemplo o de prueba. Tus colegas pueden unirse a tu espacio de trabajo.',
+    evalCta: 'Empezar la evaluación',
+    supportTitle: 'Soporte',
+    supportBody:
+      'Quienes evalúan y los clientes con licencia escriben a la misma dirección y reciben una primera respuesta en un día hábil. Las condiciones de soporte de la licencia están en tu contrato.',
     included: [
       'Sube archivos o conecta PostgreSQL, MySQL, SQL Server, Oracle, BigQuery o Snowflake',
       'Perfil automático del dataset',
@@ -213,15 +231,17 @@ const es: HomeCopy = {
       'Pipelines versionados',
       'Exporta como scikit-learn, script de Python, notebook u ONNX',
       'Despliega modelos como endpoint REST',
-      'Autoalojado: tus datos se quedan en tus servidores',
+      'Instalación con licencia: autoalojada, tus datos se quedan en tus servidores',
     ],
   },
   faq: {
     title: 'Preguntas frecuentes',
     items: [
-      ['¿Cuánto cuesta?', 'La licencia de la plataforma cuesta $20,000 (USD). Contacta a nuestro equipo de ventas en sales@mlflow.es para comprarla.'],
-      ['¿Cómo obtengo acceso?', 'Contacta a ventas. Los clientes actuales pueden iniciar sesión desde el encabezado.'],
-      ['¿Dónde se guardan mis datos?', 'En tu propio servidor, tu base de datos y tu almacenamiento de objetos. No se nos envía nada.'],
+      ['¿Cuánto cuesta?', 'La licencia de la plataforma cuesta $20,000 (USD), para instalarla en tus propios servidores. No hay planes mensuales. Contacta a nuestro equipo de ventas en sales@mlflow.es para comprarla.'],
+      ['¿Puedo probarla antes?', 'Sí. La evaluación alojada es gratuita: regístrate con tu correo (o abre la demo) y usa todas las funciones dentro de los límites de volumen. Corre en servidores compartidos sin GPU. La licencia no tiene los límites de la evaluación.'],
+      ['¿Cómo obtengo acceso?', 'Para la evaluación, regístrate en la app. Para comprar la licencia, contacta a ventas; respondemos en un día hábil.'],
+      ['¿Dónde se guardan mis datos?', 'En una instalación con licencia, en tu propio servidor, tu base de datos y tu almacenamiento de objetos, y no se nos envía nada. En la evaluación alojada tus datos y modelos se guardan en nuestro servidor para que la app funcione, así que usa datos de ejemplo o de prueba.'],
+      ['¿A quién escribo para pedir ayuda?', 'Quienes evalúan y los clientes con licencia escriben a sales@mlflow.es. Respondemos en un día hábil; el contrato de licencia fija las condiciones de soporte para clientes.'],
       ['¿Necesito saber Python?', 'No. La exportación de código es opcional.'],
       ['¿Qué algoritmos hay disponibles?', 'Todos los algoritmos que ofrece el motor instalado, para cada tarea.'],
     ],

@@ -1,0 +1,31 @@
+---
+title: "Evaluación y licencia"
+description: "Qué incluye la evaluación alojada gratuita, sus límites, en qué se diferencia una licencia y a quién escribir."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+mymlflow se vende como una **licencia** que instalas en tus propios servidores. No hay planes mensuales. Para que puedas probarlo antes, la app alojada es una **evaluación gratuita**.
+
+## La evaluación alojada
+
+- Todas las funciones están activas para todas las cuentas.
+- Los límites de volumen mantienen rápido el servidor compartido: tamaño y número de conjuntos de datos, almacenamiento, ejecuciones simultáneas y diarias, minutos de entrenamiento al mes, despliegues, predicciones al mes, gasto en modelos de lenguaje y clientes de agencia.
+- El entrenamiento corre solo en CPU. El servidor alojado no tiene GPU.
+- Tus datos y modelos se guardan en nuestro servidor para que la app funcione. Usa datos de ejemplo o de prueba.
+- Regístrate con tu correo y confírmalo. Tus colegas pueden registrarse igual; tú los añades a tu espacio de trabajo. Varias personas detrás de la misma red de oficina pueden probar la demo.
+- **Ajustes** > **Uso y límites** muestra cada límite y lo que has usado. Al alcanzar uno, el mensaje enlaza a tus límites y a **Comprar una licencia**.
+
+## La licencia
+
+- Corre en tus propios servidores: tus datos se quedan ahí y no se nos envía nada.
+- Sin límites de evaluación por defecto. Puedes fijar los tuyos con `MLFLOW_EVALUATION_MODE` y `MLFLOW_PLAN_LIMITS`, por ejemplo para acotar un servidor de equipo compartido.
+- Los workers con GPU son opcionales y dependen de tu hardware.
+- Precio: $20,000 (USD), una licencia para la plataforma.
+
+## Contacto
+
+Quienes evalúan y los clientes con licencia escriben a [sales@mlflow.es](mailto:sales@mlflow.es). Respondemos en un día hábil. El contrato de licencia fija las condiciones de soporte para clientes.
+
+<Card title="Instalar en tus servidores" href="/docs/self-hosting/install/">Cómo es una instalación con licencia.</Card>

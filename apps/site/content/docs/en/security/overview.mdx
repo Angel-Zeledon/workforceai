@@ -14,7 +14,7 @@ This page describes the protections that mymlflow has built in. It explains what
 People sign in with an email address and a password. The server never stores the password: it stores a salted bcrypt hash. Passwords must have at least 10 characters.
 
 - **Sessions.** After sign-in the app receives a short-lived access token (60 minutes by default) and a refresh token (30 days by default). Only a fingerprint of the refresh token is stored on the server, so a stolen database does not reveal usable sessions. Changing your password ends your other sessions.
-- **Accounts come from an administrator.** Public sign-up is off by default. A platform administrator creates accounts, and a workspace admin adds existing users to a workspace.
+- **Accounts.** On a licensed self-hosted server, public sign-up is off by default: a platform administrator creates accounts, and a workspace admin adds existing users to a workspace. The hosted evaluation lets people sign up with a verified email.
 - **Email checks.** When the server can send email, accounts are verified by email, and password reset links expire. mymlflow sends you a notice when your password changes.
 - **API keys.** Code uses personal API keys instead of a password. A key is shown once, stored only as a SHA-256 fingerprint, can expire and can be revoked. See [API keys and scopes](/docs/api/api-keys/).
 - **Sign-in protection.** Repeated failed sign-in attempts from the same address or against the same account are slowed down and then refused with a `429` answer. The answer never tells you whether an account exists.

@@ -17,7 +17,7 @@ Workspaces are the unit of:
 
 - **Membership.** People are invited to a workspace and given a role. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
 - **Shared assets.** Datasets, connections and secrets, registered models and deployments belong to the workspace, so every project in it can use them.
-- **Settings.** The **Settings** hub holds **General**, **Members**, **Usage & plan**, **Connections & secrets**, **Integrations**, **Automation** and **Templates**.
+- **Settings.** The **Settings** hub holds **General**, **Members**, **Usage & limits**, **Connections & secrets**, **Integrations**, **Automation** and **Templates**.
 - **Limits.** On the hosted service, the plan of a workspace sets its limits (see below).
 
 The app has no button to delete a workspace. Through the API, a workspace administrator can delete a workspace, which deletes everything in it, so treat that call with care.
@@ -52,11 +52,11 @@ The app has no button to delete a project. Through the API, a project owner can 
 
 You rarely need to start from an empty project. On the **Projects** page, **Start from a use case** opens a gallery of ready-made templates. Each card shows the task, the sample dataset, the target column, the preprocessing and the algorithms. **Use this template** creates a project, adds the bundled sample dataset to the workspace and opens a ready pipeline. Using the same template twice creates a second copy rather than overwriting the first. The [Quickstart](/docs/getting-started/quickstart/) uses this route.
 
-## Plans and limits
+## Evaluation limits
 
-On the hosted service, each workspace is on a plan (Free, Pro or Team). A plan limits things such as the number of members, the number of datasets, the size of a dataset, storage, the number of trainings that can run at the same time, and GPU training. **Settings** > **Usage & plan** shows your current use against the limits.
+mymlflow is sold as a license, with no subscription plans. The hosted app is a free evaluation: every workspace has every feature, plus volume limits that keep the shared server fast, such as the number of datasets, the size of a dataset, storage, runs per day, training minutes per month, deployments and predictions per month. The hosted server has no GPU. **Settings** > **Usage & limits** shows your current use against each limit. See [Evaluation and license](/docs/resources/evaluation-and-license/).
 
-When a limit is reached, mymlflow stops the action and shows a message such as "Limit reached" with the figure that applies. Through the API, the same case is an HTTP 402 error with the code `plan_limit`. On a server you run yourself there are no plan limits unless your administrator sets some.
+When a limit is reached, mymlflow stops the action and shows a message such as "Limit reached" with the figure that applies, a link to your limits and **Buy a license**. Through the API, the same case is an HTTP 402 (or 429 for monthly counters) error. A server you run yourself with a license has no limits unless your administrator sets some.
 
 ## Next steps
 

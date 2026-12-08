@@ -1170,7 +1170,7 @@ class Settings(BaseSettings):
     # checkout and webhooks work). Off: stored plans are ignored, never deleted.
     legacy_plans: bool = False
     # Where evaluators read about buying a license (writing goes to ``sales_email``).
-    license_url: str = "https://mymlflow.com/license"
+    license_url: str = "https://mymlflow.com/#pricing"
     # A queued / running trial (or tune / ensemble action) holds a
     # concurrency slot only while its row was updated within this many
     # seconds, so work stranded by a crash or restart cannot lock a

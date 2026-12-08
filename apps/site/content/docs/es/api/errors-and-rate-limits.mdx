@@ -27,7 +27,7 @@ Los mensajes están escritos para personas y pueden cambiar. No hagas coincidir 
 |---|---|---|
 | `400` | La solicitud está bien formada pero no es aceptable. El mensaje indica por qué. | Corrige la solicitud. No reintentes sin cambios. |
 | `401` | La credencial falta, no es válida, caducó o fue revocada. | Inicia sesión de nuevo o crea una clave nueva. Consulta [Autenticación](/docs/api/authentication/). |
-| `402` | Se alcanzó un límite del plan (consulta [Errores estructurados](#errores-estructurados)). | Libera espacio o cambia de plan. |
+| `402` | Se alcanzó un límite de la evaluación (consulta [Errores estructurados](#errores-estructurados)). | Libera espacio, o pide una licencia (sin límites) a sales@mlflow.es. |
 | `403` | La credencial es válida pero no está permitida: la clave no tiene un alcance, tu rol es insuficiente, la acción requiere una sesión o el correo no está verificado. | Usa una clave con el alcance correcto o un usuario con el rol correcto. |
 | `404` | No encontrado, o no visible para ti. mymlflow nunca confirma que exista un id de otra organización. | Revisa el id y tu acceso. |
 | `409` | La solicitud entra en conflicto con el estado actual. Por ejemplo: el despliegue no está activo, o una `Idempotency-Key` todavía se está procesando. | Cambia el estado, o espera y reintenta. |
@@ -45,7 +45,7 @@ Dos errores incluyen un objeto en `detail` para que un cliente pueda reaccionar 
 
 **Correo no verificado.** Estado `403`, `code: "email_unverified"`. La aplicación web lo usa para mostrar su pantalla de verificación. Consulta [Autenticación](/docs/api/authentication/#verificación-de-correo-electrónico).
 
-**Límite del plan.** Estado `402`, `code: "plan_limit"`. Aparece en los planes alojados cuando una acción superaría los límites del plan del espacio de trabajo:
+**Límite de la evaluación.** Estado `402`, `code: "plan_limit"`. Aparece en la evaluación alojada cuando una acción superaría un límite de la cuenta:
 
 ```json
 {
@@ -54,13 +54,13 @@ Dos errores incluyen un objeto en `detail` para que un cliente pueda reaccionar 
     "limit": "datasets",
     "current": 10,
     "max": 10,
-    "plan": "free",
-    "message": "Limit reached — Datasets: 10 of 10 on the Free plan. Upgrade on the Usage & plan page."
+    "plan": "evaluation",
+    "message": "Limit reached — Datasets: 10 of 10 on the Evaluation plan. Evaluation limits are listed on the Usage page; a license for your own server has none (sales@mlflow.es)."
   }
 }
 ```
 
-`limit` es uno de `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members` y `gpu`. `current` y `max` son conteos, o bytes para `dataset_size` y `storage`. Los límites dependen del plan; consulta **Usage & plan** en la configuración del espacio de trabajo. Un servidor propio no tiene límites de plan. Los números del ejemplo son solo ilustrativos.
+`limit` es uno de `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members`, `agents` y `gpu` (el servidor alojado no tiene GPU). `current` y `max` son conteos, o bytes para `dataset_size` y `storage`. Otros límites tienen su propio código: `workspace_limit_reached`, `project_limit_reached`, `deployment_limit_reached`, `dataset_rows_limit` y `dataset_columns_limit` (402), y `monthly_prediction_limit_reached`, `training_minutes_limit_reached`, `daily_run_limit_reached` y `concurrent_run_limit_reached` (429, con la cabecera `Retry-After`). Los límites se listan en **Uso y límites** de los ajustes del espacio de trabajo. Un servidor propio con licencia no tiene límites de evaluación. Los números del ejemplo son solo ilustrativos.
 
 ## Límites de tasa
 
@@ -111,5 +111,5 @@ Incorpora estas reglas en tu cliente HTTP. [Paginación e idempotencia](/docs/ap
 <Card title="Paginación e idempotencia" href="/docs/api/pagination-and-idempotency/">Reintenta escrituras sin duplicados.</Card>
 <Card title="Autenticación" href="/docs/api/authentication/">Los errores 401 y 403 en detalle.</Card>
 <Card title="Claves de API y alcances" href="/docs/api/api-keys/">Límites por clave y alcances.</Card>
-<Card title="Configuración del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Dónde se muestra Usage and plan.</Card>
+<Card title="Configuración del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Dónde se muestra Uso y límites.</Card>
 </CardGrid>

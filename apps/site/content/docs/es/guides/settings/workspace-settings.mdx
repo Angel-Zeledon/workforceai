@@ -1,7 +1,7 @@
 ---
 sourceHash: "62fbe1ef4946"
 title: "Ajustes del espacio de trabajo"
-description: "Ajustes generales, miembros y roles, uso y plan, biblioteca de modelos y plantillas."
+description: "Ajustes generales, miembros y roles, uso y límites, biblioteca de modelos y plantillas."
 status: complete
 updated: "2026-11-22"
 ---
@@ -16,7 +16,7 @@ Selecciona **Ajustes** en la barra lateral del espacio de trabajo. La página ti
 |---|---|---|
 | **General** | Un resumen con el número de miembros, el estado del proveedor de IA, un enlace al registro de auditoría y la biblioteca de modelos | Esta página |
 | **Miembros** | Invitar personas y gestionar roles | Esta página |
-| **Uso y plan** | Plan, límites y lo que usas ahora | Esta página |
+| **Uso y límites** | Límites y lo que usas ahora | Esta página |
 | **Conexiones y secretos** | Conexiones a bases de datos y credenciales guardadas | [Conectar una base de datos](/docs/guides/data/connections/) |
 | **Integraciones** | Proveedor de IA, webhooks y Git | [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/) |
 | **Automatización** | Programaciones | [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/) |
@@ -58,18 +58,18 @@ Los roles son **Propietario**, **Administrador**, **Administrador de proyecto**,
 
 Un espacio de trabajo siempre conserva al menos un administrador: no puedes degradar ni quitar al último, y la app te lo indica ("No se puede degradar al último administrador", "No se puede quitar al último administrador"). Un miembro desactivado por un administrador de la plataforma muestra el estado **desactivado**.
 
-Si tu plan tiene un límite de miembros, invitar a más de ese número muestra un aviso con un enlace a **Uso y plan**.
+Si la evaluación tiene un límite de miembros, invitar a más de ese número muestra un aviso con un enlace a **Uso y límites**.
 
-## Uso y plan
+## Uso y límites
 
-**Uso y plan** muestra el plan del espacio de trabajo, sus límites y tu uso actual.
+**Uso y límites** muestra el tipo de cuenta del espacio de trabajo, sus límites y tu uso actual. No hay planes que elegir ni nada que pagar aquí.
 
-- **Plan actual.** En un servidor propio, el plan es **Autoalojado: sin límites** y todas las cuotas están desactivadas.
-- **Límites.** En los planes alojados, la página lista el **Tamaño máximo de conjunto de datos** y si el **Entrenamiento con GPU** está incluido. Los valores vienen de tu plan; no son cifras fijas para todas las instalaciones.
-- **Uso.** Los medidores muestran **Conjuntos de datos**, **Almacenamiento**, **Pruebas simultáneas** y **Miembros** frente a los límites. Un medidor cambia a **Cerca del límite** y **Límite alcanzado** a medida que te acercas al tope. El almacenamiento cuenta los conjuntos de datos subidos y los archivos de modelos entrenados. Las pruebas simultáneas son las que están en cola o en ejecución en este momento.
-- **Planes.** Los propietarios y administradores ven los planes disponibles con botones **Mejorar a**, y **Gestionar facturación** para cambiar o cancelar una suscripción. Para los demás, la página indica que solo los propietarios y administradores del espacio de trabajo pueden cambiar el plan.
+- **Cuenta.** En la app alojada la cuenta es una **Cuenta de evaluación**: todas las funciones están activas y se aplican límites de volumen. En un servidor propio con licencia es **Autoalojado: sin límites** y todas las cuotas están desactivadas.
+- **Hardware.** La evaluación alojada entrena solo con CPU (sin GPU).
+- **Uso.** Los medidores muestran **Conjuntos de datos**, **Almacenamiento**, **Entrenamientos simultáneos**, **Miembros**, **Proyectos**, **Despliegues**, **Minutos de entrenamiento este mes**, **Predicciones de endpoints este mes** y **Clientes de agencia** frente a los límites. Un medidor cambia a **Cerca del límite** y **En el límite** a medida que te acercas al tope. Los medidores mensuales vuelven a contar desde el día 1 de cada mes (UTC). El almacenamiento cuenta los conjuntos de datos subidos y los archivos de modelos entrenados.
+- **Licencia.** Una tarjeta explica que una licencia ejecuta mymlflow en tus propios servidores sin estos límites, con **Comprar una licencia** (un correo a sales@mlflow.es) y un enlace a la página de la licencia.
 
-Cuando una acción superaría un límite, mymlflow la rechaza con el mensaje "Límite alcanzado" y un enlace de vuelta a esta página. Consulta [Errores y límites de frecuencia](/docs/api/errors-and-rate-limits/) para ver cómo aparece en la API.
+Cuando una acción superaría un límite, mymlflow la rechaza con el mensaje "Límite alcanzado" y enlaces a esta página y a **Comprar una licencia**. Consulta [Errores y límites de frecuencia](/docs/api/errors-and-rate-limits/) para ver cómo aparece en la API.
 
 ## Biblioteca de modelos
 

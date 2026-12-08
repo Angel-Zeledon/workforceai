@@ -1,6 +1,6 @@
 ---
 title: "Workspace settings"
-description: "General settings, members and roles, usage and plan, model library and templates."
+description: "General settings, members and roles, usage and limits, model library and templates."
 status: complete
 updated: "2026-11-22"
 ---
@@ -15,7 +15,7 @@ Select **Settings** in the workspace sidebar. The page has a list of sections on
 |---|---|---|
 | **General** | An overview with the number of members, the AI provider status, a link to the audit log, and the model library | This page |
 | **Members** | Invite people and manage roles | This page |
-| **Usage & plan** | Plan, limits and what you use now | This page |
+| **Usage & limits** | Limits and what you use now | This page |
 | **Connections & secrets** | Database connections and stored credentials | [Connect a database](/docs/guides/data/connections/) |
 | **Integrations** | AI provider, webhooks and Git | [Integrations and automation](/docs/guides/settings/integrations-and-automation/) |
 | **Automation** | Schedules | [Integrations and automation](/docs/guides/settings/integrations-and-automation/) |
@@ -57,18 +57,18 @@ The roles are **Owner**, **Admin**, **Project admin**, **ML engineer**, **Data s
 
 A workspace always keeps at least one admin: you cannot demote or remove the last one, and the app tells you so ("Can't demote the last admin", "Can't remove the last admin"). A member who has been deactivated by a platform administrator shows the status **deactivated**.
 
-If your plan has a member limit, inviting past it shows a notice with a link to **Usage & plan**.
+If the evaluation has a member limit, inviting past it shows a notice with a link to **Usage & limits**.
 
-## Usage and plan
+## Usage and limits
 
-**Usage & plan** shows the plan of the workspace, its limits and your current usage.
+**Usage & limits** shows the account type of the workspace, its limits and your current usage. There are no plans to choose and nothing to pay here.
 
-- **Current plan.** On a self-hosted server the plan is **Self-hosted — no limits** and every quota is off.
-- **Limits.** For hosted plans the page lists the **Max dataset size** and whether **GPU training** is included. The values come from your plan; they are not fixed numbers across all installations.
-- **Usage.** Meters show **Datasets**, **Storage**, **Concurrent trials** and **Members** against the limits. A meter turns to **Near limit** and **At limit** as you approach the cap. Storage counts uploaded datasets and trained model files. Concurrent trials are the trials queued or running right now.
-- **Plans.** Owners and admins see the available plans with **Upgrade to** buttons, and **Manage billing** to change or cancel a subscription. For everyone else the page says that only workspace owners and admins can change the plan.
+- **Account.** On the hosted app the account is an **Evaluation account**: every feature is on and volume limits apply. On a licensed self-hosted server it is **Self-hosted — no limits** and every quota is off.
+- **Hardware.** The hosted evaluation trains on CPU only (no GPU).
+- **Usage.** Meters show **Datasets**, **Storage**, **Concurrent trials**, **Members**, **Projects**, **Deployments**, **Training minutes this month**, **Endpoint predictions this month** and **Agency clients** against the limits. A meter turns to **Near limit** and **At limit** as you approach the cap. Monthly meters count again from the 1st of each month (UTC). Storage counts uploaded datasets and trained model files.
+- **License.** A card explains that a license runs mymlflow on your own servers without these limits, with **Buy a license** (an email to sales@mlflow.es) and a link to the license page.
 
-When an action would pass a limit, mymlflow refuses it with the message "Limit reached" and a link back to this page. See [Errors and rate limits](/docs/api/errors-and-rate-limits/) for how this looks in the API.
+When an action would pass a limit, mymlflow refuses it with the message "Limit reached" and links back to this page and to **Buy a license**. See [Errors and rate limits](/docs/api/errors-and-rate-limits/) for how this looks in the API.
 
 ## Model library
 
