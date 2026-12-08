@@ -27,6 +27,7 @@ READ_ONLY = {
     "list_projects",
     "list_datasets",
     "describe_dataset",
+    "check_dataset",
     "get_run_status",
     "get_leaderboard",
     "get_drift_report",
@@ -425,6 +426,7 @@ def test_deployment_discovery():
     ("tool", "args"),
     [
         ("describe_dataset", {"dataset_id": "../admin/users"}),
+        ("check_dataset", {"dataset_id": "../admin/users"}),
         ("list_projects", {"workspace_id": "w1/projects?x="}),
         ("describe_deployment", {"endpoint_slug": "a/../../auth/me"}),
         ("predict", {"endpoint_slug": "../x", "rows": [{"a": 1}]}),
@@ -677,3 +679,38 @@ def test_check_fairness_posts_columns_and_summarises():
     assert a["overall"] == "review" and a["proxy_columns"] == ["job"]
     assert a["measures"]["demographic_parity_difference"]["verdict"] == "review"
     assert "AI Act" in out["note"]
+
+
+@respx.mock
+def test_check_dataset_returns_findings_with_fixes_and_passes_the_target():
+    route = respx.get(f"{API}/data-sources/d1/doctor").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "target": "y",
+                "task": "classification",
+                "rows": 300,
+                "counts": {"blocker": 1, "warning": 0, "info": 0},
+                "truncated": False,
+                "findings": [
+                    {
+                        "key": "target_leak:leak",
+                        "code": "target_leak",
+                        "severity": "blocker",
+                        "columns": ["leak"],
+                        "params": {"examples": {"leak": ["secret-cell-value"]}},
+                        "message": "'leak' gives away the answer in 'y'.",
+                        "why": "It was probably made from the answer.",
+                        "fixes": [{"action": "drop_columns", "params": {"columns": ["leak"]}}],
+                        "dismissed": None,
+                    }
+                ],
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "check_dataset", {"dataset_id": "d1", "target_column": "y"}))
+    assert route.calls.last.request.url.params["target_column"] == "y"
+    assert out["counts"]["blocker"] == 1
+    (finding,) = out["findings"]
+    assert finding["severity"] == "blocker" and finding["fixes"][0]["action"] == "drop_columns"
+    assert "secret-cell-value" not in json.dumps(out)

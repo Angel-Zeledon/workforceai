@@ -77,6 +77,7 @@ TOOL_SCOPES = {
     "list_workspaces": "read",
     "list_projects": "read",
     "list_datasets": "read",
+    "check_dataset": "read",
     "list_pipelines": "read",
     "list_runs": "read",
     "list_models": "read",
@@ -600,6 +601,39 @@ def build_server(
         with sdk(ctx) as c:
             prof = c.datasets.profile(dataset_id, target_column=target_column)
             return _profile_summary(prof.raw)
+
+    @tool(title="Check dataset (data doctor)", annotations=read_only)
+    def check_dataset(
+        ctx: Context,
+        dataset_id: DatasetId,
+        target_column: Annotated[
+            str | None, Field(description="Column to be predicted; unlocks the leak and class checks.")
+        ] = None,
+    ) -> dict[str, Any]:
+        """Check a dataset before training, in plain words.
+
+        Finds information leaks (columns that give the answer away or are only
+        known after the outcome), ID and constant columns, many empty cells,
+        class imbalance, duplicates, dates and numbers stored as text and
+        time-ordering problems. Each finding has a severity (blocker, warning,
+        info), the affected columns and proposed fixes. Nothing is changed.
+        """
+        with sdk(ctx) as c:
+            rep = c.datasets.doctor(dataset_id, target_column=target_column)
+            return {
+                "target": rep.target,
+                "task": rep.task,
+                "rows": rep.rows,
+                "counts": rep.counts,
+                "truncated": rep.truncated,
+                "findings": [
+                    {
+                        k: f.get(k)
+                        for k in ("code", "severity", "columns", "message", "why", "fixes", "dismissed")
+                    }
+                    for f in rep.findings[:30]
+                ],
+            }
 
     # ------------------------------------------------------------ data in
 

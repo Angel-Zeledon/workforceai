@@ -126,6 +126,9 @@ def invalidate_profile_cache(data_source_id: str) -> None:
     """Drop the cached dataset profile for one data source (Refresh button)."""
     with _PROFILE_CACHE_LOCK:
         _PROFILE_CACHE.pop(data_source_id, None)
+    from pycaret_server.data_doctor import cache as _doctor_cache
+
+    _doctor_cache.clear(data_source_id)
 
 
 # ---------------------------------------------------------------- serialise
@@ -834,6 +837,68 @@ def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:
         _require_access(user, db, ds.workspace_id)
 
 
+def read_source_frame(db: Session, ds: DataSource):
+    """The whole table of a data source as a DataFrame (profile and data doctor).
+
+    Uploads are read from the object store; every other kind goes through its
+    registered driver. Errors are coded and never carry paths or credentials.
+    """
+    cfg = ds.config or {}
+    if ds.kind == "csv_upload":
+        try:
+            import pandas as pd
+
+            return pd.read_csv(io.BytesIO(read_upload_bytes(cfg, workspace_id=ds.workspace_id, db=db)))
+        except Exception as exc:  # noqa: BLE001
+            # The detail can carry paths or bucket names (DC-7): log it only.
+            _log.warning("data source %s could not read CSV: %s", ds.id, exc)
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "could_not_read_the_uploaded_csv_check",
+                "could not read the uploaded CSV; check the file or upload it again",
+            ) from exc
+
+    # Driver-backed source (postgres, http, ...): the registered DatasourceDriver.read_full.
+    from pycaret_server.api.connections import resolve_datasource_read, safe_driver_error
+    from pycaret_server.datasources import get_driver
+    from pycaret_server.datasources.base import DatasourceDriverError
+    from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError
+
+    try:
+        driver = get_driver(ds.kind)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "no_driver_registered_for_data_source_kind",
+            f"no driver registered for data source kind {ds.kind!r}",
+            kind=ds.kind,
+        ) from exc
+    read_config, secret_value = resolve_datasource_read(db, ds)
+    try:
+        df = driver.read_full(config=read_config, secret_value=secret_value)
+    except (QueryRejectedError, RowCapExceededError) as exc:
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
+    except DatasourceDriverError as exc:
+        raise ApiError(
+            status.HTTP_502_BAD_GATEWAY,
+            "upstream_error",
+            safe_driver_error(exc, f"read the {ds.kind} source"),
+        ) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "internal_error",
+            safe_driver_error(exc, "read the data source"),
+        ) from exc
+    if df is None or getattr(df, "empty", False):
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "data_source_returned_no_rows_nothing_to",
+            "data source returned no rows — nothing to profile",
+        )
+    return df
+
+
 @router.get("/data-sources/{data_source_id}/profile")
 def dataset_profile(
     data_source_id: str,
@@ -942,20 +1007,7 @@ def _dataset_profile_cached(
         if cached is not None and cached[:3] == (stamp, sample_rows, target):
             return cached[3]
 
-        try:
-            import pandas as pd
-
-            df = pd.read_csv(
-                io.BytesIO(read_upload_bytes(cfg, workspace_id=ds.workspace_id, db=db))
-            )
-        except Exception as exc:  # noqa: BLE001
-            # The detail can carry paths or bucket names (DC-7): log it only.
-            _log.warning("profile of data source %s could not read CSV: %s", data_source_id, exc)
-            raise ApiError(
-                status.HTTP_400_BAD_REQUEST,
-                "could_not_read_the_uploaded_csv_check",
-                "could not read the uploaded CSV; check the file or upload it again",
-            ) from exc
+        df = read_source_frame(db, ds)
 
         payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
         with _PROFILE_CACHE_LOCK:
@@ -965,48 +1017,12 @@ def _dataset_profile_cached(
     # Driver-backed source (postgres, http, …) — go through the
     # registered DatasourceDriver.read_full so the EDA dashboard
     # works for every connection type without per-kind branching.
-    from pycaret_server.api.connections import resolve_datasource_read, safe_driver_error
-    from pycaret_server.datasources import get_driver
-    from pycaret_server.datasources.base import DatasourceDriverError
-    from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError
-
     with _PROFILE_CACHE_LOCK:
         cached = _PROFILE_CACHE.get(data_source_id)
     if cached is not None and cached[:3] == ("remote", sample_rows, target):
         return cached[3]
 
-    try:
-        driver = get_driver(ds.kind)
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError(
-            status.HTTP_400_BAD_REQUEST,
-            "no_driver_registered_for_data_source_kind",
-            f"no driver registered for data source kind {ds.kind!r}",
-            kind=ds.kind,
-        ) from exc
-    read_config, secret_value = resolve_datasource_read(db, ds)
-    try:
-        df = driver.read_full(config=read_config, secret_value=secret_value)
-    except (QueryRejectedError, RowCapExceededError) as exc:
-        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
-    except DatasourceDriverError as exc:
-        raise ApiError(
-            status.HTTP_502_BAD_GATEWAY,
-            "upstream_error",
-            safe_driver_error(exc, f"read the {ds.kind} source"),
-        ) from exc
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "internal_error",
-            safe_driver_error(exc, "read the data source"),
-        ) from exc
-    if df is None or getattr(df, "empty", False):
-        raise ApiError(
-            status.HTTP_400_BAD_REQUEST,
-            "data_source_returned_no_rows_nothing_to",
-            "data source returned no rows — nothing to profile",
-        )
+    df = read_source_frame(db, ds)
 
     payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
     with _PROFILE_CACHE_LOCK:

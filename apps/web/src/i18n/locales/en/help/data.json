@@ -197,5 +197,67 @@
   "autoRecompute": {
     "title": "Rebuild on refresh",
     "body": "When one of the datasets this one is built from is refreshed and its data changed, this dataset is rebuilt automatically so it stays current."
+  },
+  "doctor": {
+    "title": "Data doctor",
+    "body": "An automatic check of your data before training. It looks for things that make a model look good but fail in real use, and for things that make training worse, and proposes a fix for each. Nothing changes until you click."
+  },
+  "doctorLeak": {
+    "title": "Information leak",
+    "body": "A leak is a column that already contains the answer, or is made from it. The model learns to read the answer instead of learning the pattern, so it scores almost perfectly in testing and fails on new data, where that column does not exist yet.",
+    "example": "Predicting whether a customer cancels, with a column 'cancellation_reason' in the data."
+  },
+  "doctorAfterOutcome": {
+    "title": "Known only after the outcome",
+    "body": "Some columns are filled in only once the thing you want to predict has happened, such as a closing date or a refund amount. At prediction time they are empty, so a model that relies on them is useless in real use.",
+    "example": "A 'resolved_at' date when predicting whether a ticket gets resolved."
+  },
+  "doctorId": {
+    "title": "ID column",
+    "body": "An ID gives each row its own label and says nothing about the row. A model can memorise it, which makes training look great and then fails on new rows. Leaving it out costs nothing."
+  },
+  "doctorConstant": {
+    "title": "Column without variety",
+    "body": "A column that is always, or almost always, the same value cannot help tell rows apart. It only adds noise and slows training."
+  },
+  "doctorNulls": {
+    "title": "Empty cells",
+    "body": "Models cannot use an empty cell, so something has to fill it. By default numbers get the middle value and the rest the most common one. When most of a column is empty, the fill is mostly a guess, so the column is better left out."
+  },
+  "doctorImbalance": {
+    "title": "Unbalanced classes",
+    "body": "When one answer is much more common than the other, a model can be right most of the time by always guessing the common one, and still be useless. Balancing makes mistakes on the rare answer count more, so the model pays attention to it."
+  },
+  "doctorRareClass": {
+    "title": "Classes with few rows",
+    "body": "Validation cuts the data into parts and tests each part on the others. A class with one or a few rows can be missing from a part, so the score becomes unreliable or validation fails. Remove the class, use fewer parts or collect more rows."
+  },
+  "doctorDuplicates": {
+    "title": "Duplicates",
+    "body": "Exact copies of a row, or of a column, count the same fact twice. Copies of a row can land on both sides of the training and test split, so the model is tested on rows it already saw and the score looks better than it is."
+  },
+  "doctorDates": {
+    "title": "Dates written as text",
+    "body": "A date stored as text such as 2024-03-05 is only letters and digits to a model. It is split into year, month and day for you. Mixed formats such as 03/04 (March 4 or April 3?) or values that are not dates shift or lose information silently, so fix those in the file."
+  },
+  "doctorNumbersText": {
+    "title": "Numbers written as text",
+    "body": "A number stored as text, for example with a $ sign or a comma, is treated as a label, so the model cannot tell that 20 is more than 3. Reading it as a number fixes that."
+  },
+  "doctorCardinality": {
+    "title": "Very many categories",
+    "body": "A column with hundreds of different values leaves too few rows per value to learn from, and turning each value into its own column makes training slow. Encoding by how often each value appears keeps it to one column."
+  },
+  "doctorTargetMissing": {
+    "title": "Problem with the column to predict",
+    "body": "The model learns from rows where the answer is known. Rows with no answer are left out, and a column with a single value has nothing to learn."
+  },
+  "doctorFewRows": {
+    "title": "Few rows",
+    "body": "With a few dozen rows the score changes a lot from one split to the next, so a good result may be luck. More rows give more trustworthy results."
+  },
+  "doctorTimeOrder": {
+    "title": "Data that changes over time",
+    "body": "By default the check mixes old and new rows, so the model is tested on days that sit between days it trained on. Real predictions are always about the future. If the answer changes over time, the score can be too optimistic; check the newest rows by hand."
   }
 }

@@ -911,6 +911,9 @@ class Settings(BaseSettings):
     ask_concurrency: int = Field(2, ge=1, le=32)
     ask_wait_seconds: float = Field(3.0, ge=0)
     ask_schema_cache_seconds: int = Field(60, ge=0)
+    # Data doctor checks (read the dataset and run the rules), per user. 0 disables.
+    rate_limit_doctor_user: int = Field(60, ge=0)
+    rate_limit_doctor_window_seconds: int = Field(300, ge=1)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False

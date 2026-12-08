@@ -24,6 +24,7 @@ from mlflow_es.models import (
     ApiKey,
     BatchJob,
     Dataset,
+    DataDoctorReport,
     DatasetProfile,
     Deployment,
     DriftReport,
@@ -338,6 +339,26 @@ class Datasets(_Resource):
             timeout=300.0,
         )
         return DatasetProfile.from_dict(body)
+
+    def doctor(
+        self,
+        dataset_id: str,
+        *,
+        target_column: str | None = None,
+        task: str | None = None,
+    ) -> DataDoctorReport:
+        """Check a dataset before training: leaks, IDs, imbalance, bad dates, with fixes.
+
+        Findings are ``blocker``, ``warning`` or ``info``; ``fixes`` are proposals,
+        nothing is changed on the server.
+        """
+        body = self._http.json(
+            "GET",
+            f"/data-sources/{dataset_id}/doctor",
+            params={"target_column": target_column, "task": task},
+            timeout=120.0,
+        )
+        return DataDoctorReport.from_dict(body)
 
 
 def fetch_url(url: str, max_bytes: int, timeout: float) -> tuple[Path, str]:

@@ -118,6 +118,19 @@ def test_profile_passes_target(client):
 
 
 @respx.mock
+def test_doctor_passes_target_and_task(client):
+    route = respx.get(f"{API}/data-sources/d1/doctor").mock(
+        return_value=httpx.Response(
+            200, json={"rows": 3, "counts": {"blocker": 0}, "findings": [], "target": "y"}
+        )
+    )
+    rep = client.datasets.doctor("d1", target_column="y", task="classification")
+    assert rep.rows == 3 and rep.findings == []
+    params = route.calls.last.request.url.params
+    assert params["target_column"] == "y" and params["task"] == "classification"
+
+
+@respx.mock
 def test_train_creates_experiment_with_fold_strategy_then_run(client):
     exp = respx.post(f"{API}/projects/p1/experiments").mock(
         return_value=httpx.Response(201, json={"id": "e1", "task": "classification"})

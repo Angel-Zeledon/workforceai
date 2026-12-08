@@ -94,6 +94,11 @@ import {
   removeStep,
   toggleEnabled,
 } from '@/components/PipelineStudio.helpers';
+import type { DoctorFix } from '@/api/doctor';
+import { DataDoctor } from '@/components/doctor/DataDoctor';
+import { useDoctor } from '@/components/doctor/useDoctor';
+import { openCounts } from '@/components/doctor/doctorState';
+import { applyFix, isFixApplied } from '@/components/preflight/preflightFixes';
 import { PreflightPanel } from '@/components/preflight/PreflightPanel';
 import { PipelineDataStage } from '@/components/PipelineDataStage';
 import { PipelineTrainRun } from '@/components/PipelineTrainStage';
@@ -203,6 +208,7 @@ export function PipelineStudio() {
   }>();
   const { t } = useTranslation('studio');
   const { t: tExperiments } = useTranslation('experiments');
+  const { t: tData } = useTranslation('data');
   const nav = useNavigate();
   const { search } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -978,6 +984,30 @@ export function PipelineStudio() {
     return out;
   }, [validation, profile.data, steps, profileColumns, catalogById, ctx, problemText]);
 
+  // The data doctor: one cached request shared by the data stage, the train step and the flow bar.
+  const doctor = useDoctor(dataSourceId, target, experiment.data?.task);
+  const doctorCtx = { steps: effectiveSteps, selection: modelSelection, newStepId };
+  const isDoctorFixApplied = (fix: DoctorFix) => isFixApplied(fix, effectiveSteps, modelSelection);
+  const doctorBlockers = openCounts(doctor.data, isDoctorFixApplied).blocker;
+  function applyDoctorFix(fix: DoctorFix) {
+    const result = applyFix(fix, doctorCtx);
+    if (!result) return;
+    if (result.steps) changeSteps(result.steps);
+    if (result.selection) setModelSelection(result.selection);
+    if (result.go) go(result.go);
+  }
+  const doctorPanel = (compact: boolean) => (
+    <DataDoctor
+      dataSourceId={dataSourceId}
+      target={target}
+      task={experiment.data?.task}
+      compact={compact}
+      readOnly={readOnly}
+      onFix={applyDoctorFix}
+      isApplied={isDoctorFixApplied}
+    />
+  );
+
   const preflightProps = {
     specId,
     projectId,
@@ -1030,8 +1060,15 @@ export function PipelineStudio() {
   const trainedRuns = sortedRuns.filter((r) => r.status === 'succeeded').length;
   const stages: Record<StageKey, StageInfo> = {
     data: {
-      state: !dataSourceId || profile.error ? 'problem' : profile.data ? 'done' : 'todo',
-      summary: profile.data
+      state:
+        !dataSourceId || profile.error || doctorBlockers > 0
+          ? 'problem'
+          : profile.data
+            ? 'done'
+            : 'todo',
+      summary: doctorBlockers > 0
+        ? tData('doctor.stage.blockers', { count: doctorBlockers })
+        : profile.data
         ? t('canvas.rows', {
             count: profile.data.shape.rows,
             formatted: formatInteger(profile.data.shape.rows),
@@ -1389,6 +1426,7 @@ export function PipelineStudio() {
                   : null
               }
               readOnly={readOnly}
+              doctor={doctorPanel(false)}
               unsaved={dirty || unfinished.size > 0}
               onCopied={(copy) => nav(`${editorPath(copy.id)}?step=data`)}
             />
@@ -1682,6 +1720,7 @@ export function PipelineStudio() {
                 dirty={dirty}
                 onGo={go}
                 onOpenStep={openStep}
+                doctor={doctorPanel(true)}
                 preflight={<PreflightPanel {...preflightProps} />}
                 compute={
                   <ComputeTargetPicker

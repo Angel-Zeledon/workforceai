@@ -1,0 +1,48 @@
+---
+title: "Data doctor"
+description: "An automatic check of your data before training: what could go wrong, in plain words, with a one-click fix."
+status: complete
+updated: "2026-12-06"
+---
+
+The **data doctor** checks a dataset before you train and tells you, in plain words, what is likely to make a model look good but fail in real use, or train worse than it could. Each finding comes with a proposed fix. Nothing changes until you click it.
+
+The check follows fixed rules. No AI model is involved, so the same data gives the same findings. It reads at most 100,000 rows and 200 columns and stops after about 2.5 seconds; when it had to sample or stop early it says so.
+
+## Where you see it
+
+- On the **Data profile** page of a data source, above the tabs.
+- In a pipeline, on the **Data** step, and as a compact summary on the **Train** step. When a serious problem is open, the Data step shows a problem mark in the step bar.
+
+Serious problems are shown first but never stop you from training.
+
+## What it checks
+
+| Finding | Severity | What it means |
+|---|---|---|
+| Information leak | Serious or warning | A column almost perfectly predicts the answer, or is made from it. |
+| Known only after the outcome | Serious, warning or note | A column is only filled in once the outcome has happened (for example a cancellation date). |
+| ID column | Warning | A different value on every row. It numbers the rows and tells the model nothing. |
+| Constant or almost constant column | Warning or note | Nothing to learn from. |
+| Many or some empty cells | Warning or note | Columns empty in half the rows or more, or with some gaps. |
+| Unbalanced classes | Warning or note | One answer is much more common than another. |
+| Classes with few rows | Serious or warning | A class with one row cannot be validated. |
+| Duplicate rows or columns | Warning or note | Copies count the same fact twice and can inflate the score. |
+| Dates or numbers written as text | Warning or note | Text dates and numbers are not read as such. |
+| Very many categories | Note | Hundreds of values in one column. |
+| Missing answers | Serious or warning | Rows without a value in the column to predict. |
+| Data that changes over time | Warning or note | The answer differs early and late in a date column. |
+
+Each finding has a **?** that explains why it matters.
+
+## Apply a fix or ignore a finding
+
+Inside a pipeline, each finding offers the fixes that map to settings the pipeline already has: leave a column out, add a step (fill empty cells, split a date, read text as numbers, encode a large category), balance the classes, leave out rare classes or use fewer validation parts. Click the fix to apply it; the finding then shows as **Applied**.
+
+Choose **Ignore** to hide a finding for yourself. You must give a reason, which is saved with it. Ignoring never changes training. **Show again** brings it back.
+
+Some findings have no one-click fix, for example duplicate rows and data that changes over time. They are explained so you can fix the file or judge the result with care.
+
+## Use it from the API or the assistant
+
+`GET /api/v1/data-sources/{id}/doctor?target_column=...` returns the findings with severity, affected columns, an English sentence, why it matters and the proposed fixes. Results are cached per data version. Needs read access to the workspace and is rate limited per user. The `check_dataset` tool of the MCP server returns the same information.

@@ -44,6 +44,7 @@ from pycaret_server.api import (
     data_import,
     data_prep,
     data_refresh,
+    data_doctor,
     data_sources,
     challengers as challengers_api,
     model_approvals as model_approvals_api,
@@ -445,6 +446,7 @@ def create_app() -> FastAPI:
         data_sources.router,
         image_sources.router,
         image_predict.router,
+        data_doctor.router,
         data_import.router,
         # Runs logged from the user's own code (API key scope ``track``).
         tracking.router,

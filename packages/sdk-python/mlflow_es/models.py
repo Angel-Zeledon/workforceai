@@ -115,6 +115,18 @@ class DatasetProfile(_Model):
 
 
 @dataclass(frozen=True)
+class DataDoctorReport(_Model):
+    """What is wrong with a dataset before training; ``findings`` carry severity and fixes."""
+
+    target: str | None = None
+    task: str | None = None
+    rows: int = 0
+    counts: dict[str, int] = field(default_factory=dict)
+    findings: list[dict[str, Any]] = field(default_factory=list)
+    truncated: bool = False
+
+
+@dataclass(frozen=True)
 class Experiment(_Model):
     id: str = ""
     project_id: str = ""

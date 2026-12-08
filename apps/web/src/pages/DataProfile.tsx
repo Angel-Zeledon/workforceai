@@ -37,6 +37,7 @@ import type { HelpId } from '@/components/ui/HelpTip';
 import { AskDataPanel } from '@/components/AskDataPanel';
 import { CreateExperimentCta } from '@/components/CreateExperimentCta';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
+import { DataDoctor } from '@/components/doctor/DataDoctor';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
 import {
   EMPTY_VALUE,
@@ -167,6 +168,8 @@ export function DataProfile() {
       {profile.data && (
         <>
           <KpiStrip profile={profile.data} />
+
+          <DataDoctor dataSourceId={dataSourceId} target={profile.data.target ?? null} />
 
           <section>
             <div {...urlTab.panelProps}>
