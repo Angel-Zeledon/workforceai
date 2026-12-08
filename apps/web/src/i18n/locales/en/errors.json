@@ -882,7 +882,9 @@
     "tracking_workspace_limit": "This workspace reached its limit of {{max}} {{what}} for runs logged from code.",
     "tracking_workspace_bytes_limit": "This workspace reached the {{max_mb}} MB limit for files logged from code.",
     "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment.",
-    "customers_mixed_currencies": "The orders are in several currencies ({{currencies}}). Analyse one currency at a time: filter the orders or pick the currency column to check."
+    "customers_mixed_currencies": "The orders are in several currencies ({{currencies}}). Analyse one currency at a time: filter the orders or pick the currency column to check.",
+    "customers_vat_rate_needed": "Prices include tax: give the VAT rate or choose the column that holds the tax of each order.",
+    "customers_tax_option_upload_only": "\"Prices include tax\" is for uploaded files. A store connection already gives net sales."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

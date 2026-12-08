@@ -181,5 +181,9 @@
   "customersValueOutlook": {
     "title": "Next period by group",
     "body": "We go back one period, score every customer as they were then, and show what each group really bought afterwards. It tells you what a group is worth on average; one person can be far from it."
+  },
+  "customersPricesIncludeTax": {
+    "title": "Prices include tax",
+    "body": "Turn this on when the amounts in your file are what customers paid including VAT, as in most European shops. Revenue then excludes the tax, so it matches your accounts. With a tax column, the column is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
   }
 }

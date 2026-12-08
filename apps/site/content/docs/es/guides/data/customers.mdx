@@ -30,6 +30,7 @@ Las cifras son **ingresos netos**, para que cuadren con tu informe de ventas y n
 - **Los pedidos cancelados, anulados, fallidos, pendientes, en borrador y de prueba** no son ventas. Indica una columna de estado (o una fecha de cancelación, o una marca sí/no de prueba) en **Más columnas** y se dejan fuera y se cuentan en las notas.
 - **Las devoluciones se restan de su pedido.** Con número de pedido, una línea negativa se resta del pedido al que pertenece; un pedido devuelto por completo deja de contar. También se resta una columna de reembolso. Una fila negativa que no se puede asociar a un pedido se deja fuera y se cuenta.
 - **Impuestos y envío** se descuentan de un total bruto cuando indicas esas columnas. Si solo hay un total con impuestos, la tarjeta de ingresos lo dice.
+- **Precios con IVA incluido** (la mayoría de tiendas europeas): con un archivo subido, marca **Los precios incluyen impuestos** en **Más columnas**. Si eliges una columna de impuestos, se resta; si no, indica el tipo de IVA y los importes se dividen entre 1 + el tipo (con un 21 %, 121 pasa a 100). Está desactivado por defecto y las conexiones con tiendas no lo necesitan: ya dan ventas netas.
 - **Una moneda por análisis.** Los pedidos en varias monedas se rechazan con un mensaje claro.
 - Con una columna de **coste**, el valor de un cliente es el **margen**, no los ingresos.
 
@@ -80,7 +81,7 @@ Las tres tablas son una receta sobre tus pedidos, no copias fijas. Cuando los pe
 Entrena un pipeline, despliega el mejor modelo y ejecútalo sobre "clientes hoy" (con [predicciones por lotes](/docs/guides/deployments/batch-predictions/) o programadas) para obtener una lista puntuada.
 
 <Warning title="Historial corto">
-Crear las tablas de predicción necesita al menos 60 días de pedidos y 50 clientes antes de la fecha de corte. Las predicciones mejoran con seis meses o más. Las pestañas de análisis funcionan con cualquier cantidad de datos y las notas avisan cuando un resultado es débil. Los valores son estimaciones de un modelo sobre el gasto del periodo, no una promesa en dinero.
+Crear las tablas de predicción necesita al menos 60 días de pedidos y 50 clientes antes de la fecha de corte. Las predicciones mejoran con seis meses o más. La estimación de valor solo aprende de los clientes que vuelven a comprar: con menos de unos 180 días de pedidos o 200 clientes recurrentes se crea igualmente, pero la pestaña Segmentos y el resultado de la creación avisan de que es aproximada, así que úsala para ordenar segmentos y no como un importe. Las pestañas de análisis funcionan con cualquier cantidad de datos y las notas avisan cuando un resultado es débil. Los valores son estimaciones de un modelo sobre el gasto del periodo, no una promesa en dinero.
 </Warning>
 
 ## Desde la API y MCP

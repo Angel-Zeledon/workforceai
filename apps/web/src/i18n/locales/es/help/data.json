@@ -181,5 +181,9 @@
   "customersValueOutlook": {
     "title": "Periodo siguiente por grupo",
     "body": "Retrocedemos un periodo, puntuamos a cada cliente como estaba entonces y mostramos lo que cada grupo compró de verdad después. Indica lo que vale un grupo de media; una persona concreta puede quedar muy lejos."
+  },
+  "customersPricesIncludeTax": {
+    "title": "Precios con impuestos",
+    "body": "Actívalo cuando los importes de tu archivo sean lo que pagaron los clientes con IVA incluido, como en la mayoría de tiendas europeas. Así los ingresos no incluyen el impuesto y cuadran con tu contabilidad. Con una columna de impuestos, se resta esa columna; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
   }
 }

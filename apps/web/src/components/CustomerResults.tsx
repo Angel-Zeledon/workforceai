@@ -50,6 +50,23 @@ export function Findings({ findings }: { findings: CustomerFinding[] }) {
   );
 }
 
+/** Warnings about the value estimate (small data): shown on Segments and after a build. */
+export function ValueWarnings({ warnings }: { warnings?: CustomerFinding[] }) {
+  const { t } = useTranslation('data');
+  if (!warnings?.length) return null;
+  const text = t as unknown as (key: string, o?: Record<string, unknown>) => string;
+  return (
+    <ul className="mb-3 space-y-1.5">
+      {warnings.map((w) => (
+        <li key={w.code} className="flex items-start gap-2 text-[13px] text-ink-700 dark:text-ink-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <span>{text(`customers.findings.${w.code}`, w.params)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-[#ececef] bg-white px-3.5 py-3 dark:border-ink-800 dark:bg-ink-900">
@@ -140,6 +157,7 @@ export function Segments({
           </WithHelp>
         </p>
       ) : null}
+      <ValueWarnings warnings={data.value_warnings} />
       <div className="overflow-x-auto">
         <table className="min-w-full">
           <thead>

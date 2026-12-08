@@ -158,6 +158,13 @@ describe('Customers', () => {
       data_until: '2026-11-30',
       inactive_not_scored: 25,
       auto_refresh: true,
+      value_warnings: [
+        {
+          code: 'value_model_small',
+          severity: 'warning',
+          params: { days: 150, repeat: 80, min_days: 180, min_repeat: 200 },
+        },
+      ],
     });
     const user = await analyseOrders();
     await screen.findByText('120');
@@ -169,6 +176,7 @@ describe('Customers', () => {
       expect.objectContaining({ lang: 'en', churn_days: null, churn_mode: 'rhythm', value_days: 365 }),
     );
     expect(screen.getByText(/25 customers are already inactive/)).toBeInTheDocument();
+    expect(screen.getByText(/With 150 days of orders and 80 repeat customers it will be rough/)).toBeInTheDocument();
     expect(screen.getByText(/remade from your orders every time they refresh/)).toBeInTheDocument();
   });
 
@@ -191,6 +199,22 @@ describe('Customers', () => {
       expect(m.exportCsv).toHaveBeenCalledWith(
         'ds-1',
         expect.objectContaining({ kind: 'watch_list', control_percent: 10 }),
+      ),
+    );
+  });
+
+  it('sends "prices include tax" with the VAT rate for an uploaded file', async () => {
+    const user = await analyseOrders();
+    await screen.findByText('120');
+    await user.click(screen.getByRole('button', { name: /More columns/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Prices include tax (VAT)' }));
+    await user.type(screen.getByRole('textbox', { name: 'VAT rate (%)' }), '21');
+    const buttons = screen.getAllByRole('button', { name: 'Analyse my customers' });
+    await user.click(buttons[buttons.length - 1]);
+    await waitFor(() =>
+      expect(m.analyze).toHaveBeenLastCalledWith(
+        'ds-1',
+        expect.objectContaining({ prices_include_tax: true, vat_rate: 21 }),
       ),
     );
   });

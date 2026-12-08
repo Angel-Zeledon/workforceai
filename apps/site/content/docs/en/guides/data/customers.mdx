@@ -30,6 +30,7 @@ The numbers are **net revenue**, so they match your sales report rather than the
 - **Cancelled, voided, failed, pending, draft and test orders** are not sales. Map a status column (or a "cancelled at" date, or a yes/no test flag) under **More columns** and they are left out and counted in the notes.
 - **Returns are subtracted from their order.** With an order number, a negative line is netted against the order it belongs to; an order refunded in full stops counting. A refund column is subtracted too. A negative row that cannot be matched to an order is left out and counted.
 - **Tax and shipping** are taken off a gross total when you map those columns. When only a total with tax is available, the revenue card says so.
+- **Prices that include VAT** (most European shops): for an uploaded file, tick **Prices include tax** under **More columns**. The tax column is subtracted when you choose one; otherwise give the VAT rate and the amounts are divided by 1 + the rate (with 21 %, 121 becomes 100). It is off by default, and store connections do not need it: they already give net sales.
 - **One currency per analysis.** Orders in several currencies are refused with a clear message.
 - With a **cost** column, the value of a customer is **margin**, not revenue.
 
@@ -80,7 +81,7 @@ The three tables are a recipe on your orders, not frozen copies. When the orders
 Train a pipeline, deploy the best model and run it on the "customers today" dataset (with [batch](/docs/guides/deployments/batch-predictions/) or scheduled predictions) to get a scored list.
 
 <Warning title="Short history">
-Building prediction tables needs at least 60 days of orders and 50 customers before the cut-off. Predictions get better with six months or more. The analysis tabs work with any amount of data, and the notes tell you when a result is weak. Values are model estimates of spending in the period, not a promise in money.
+Building prediction tables needs at least 60 days of orders and 50 customers before the cut-off. Predictions get better with six months or more. The value estimate learns only from customers who order again: below about 180 days of orders or 200 repeat customers it still builds, but the Segments tab and the build result warn that it is rough, so use it to rank segments rather than as an amount. The analysis tabs work with any amount of data, and the notes tell you when a result is weak. Values are model estimates of spending in the period, not a promise in money.
 </Warning>
 
 ## From the API and MCP

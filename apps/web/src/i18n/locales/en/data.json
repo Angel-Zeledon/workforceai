@@ -687,7 +687,10 @@
       "cost": "Cost of goods",
       "currency": "Currency",
       "more": "More columns: net revenue and guests",
-      "moreHint": "These make the numbers match your sales report: cancelled and test orders are left out, refunds are subtracted, tax and shipping come off a gross total, and guests are told apart by e-mail."
+      "moreHint": "These make the numbers match your sales report: cancelled and test orders are left out, refunds are subtracted, tax and shipping come off a gross total, and guests are told apart by e-mail.",
+      "taxIncluded": "Prices include tax (VAT)",
+      "vatRate": "VAT rate (%)",
+      "taxIncludedHint": "If you chose a tax column, it is subtracted from each order; otherwise the amounts are divided by 1 + the rate (21 % turns 121 into 100). Only for uploaded files: store connections already give net sales."
     },
     "tabs": {
       "overview": "Overview",
@@ -729,7 +732,10 @@
       "orders_excluded": "Not counted as sales: {{cancelled}} cancelled, voided, pending or failed orders and {{test}} test orders.",
       "guest_orders": "{{orders}} guest orders (worth {{revenue}}) have no customer id or e-mail. They count nowhere per customer, so no fake \"guest\" customer appears in the lists.",
       "amount_gross": "The amounts include tax and shipping. For net revenue choose a subtotal column, or the tax and shipping columns under More columns.",
-      "amount_net_computed": "Net revenue: tax and shipping were subtracted from the order total."
+      "amount_net_computed": "Net revenue: tax and shipping were subtracted from the order total.",
+      "amount_tax_removed_column": "Prices include tax: the \"{{column}}\" column was subtracted from each order to get net revenue.",
+      "amount_tax_removed_rate": "Prices include tax: amounts were divided by 1 + {{rate}} % VAT to get net revenue.",
+      "value_model_small": "The value estimate learns from customers who order again. With {{days}} days of orders and {{repeat}} repeat customers it will be rough: use it to rank segments, not as an amount to count on, until you have about {{min_days}} days and {{min_repeat}} repeat customers."
     },
     "segments": {
       "intro": "Every customer is scored 1 to 5 on how recently, how often and how much they bought, then placed in a group.",

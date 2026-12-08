@@ -687,7 +687,10 @@
       "cost": "Coste de la mercancía",
       "currency": "Moneda",
       "more": "Más columnas: ingresos netos e invitados",
-      "moreHint": "Con ellas las cifras cuadran con tu informe de ventas: se quitan los pedidos cancelados y de prueba, se restan las devoluciones, se descuentan impuestos y envío de un total bruto y los invitados se distinguen por su correo."
+      "moreHint": "Con ellas las cifras cuadran con tu informe de ventas: se quitan los pedidos cancelados y de prueba, se restan las devoluciones, se descuentan impuestos y envío de un total bruto y los invitados se distinguen por su correo.",
+      "taxIncluded": "Los precios incluyen impuestos (IVA)",
+      "vatRate": "Tipo de IVA (%)",
+      "taxIncludedHint": "Si elegiste una columna de impuestos, se resta de cada pedido; si no, los importes se dividen entre 1 + el tipo (con un 21 %, 121 pasa a 100). Solo para archivos subidos: las conexiones con tiendas ya dan ventas netas."
     },
     "tabs": {
       "overview": "Resumen",
@@ -729,7 +732,10 @@
       "orders_excluded": "No cuentan como venta: {{cancelled}} pedidos cancelados, anulados, pendientes o fallidos y {{test}} pedidos de prueba.",
       "guest_orders": "{{orders}} pedidos de invitados (por {{revenue}}) no tienen id de cliente ni correo. No cuentan en nada por cliente, así que no aparece un cliente \"invitado\" falso en las listas.",
       "amount_gross": "Los importes incluyen impuestos y envío. Para ver ingresos netos elige una columna de subtotal, o las de impuestos y envío en Más columnas.",
-      "amount_net_computed": "Ingresos netos: se restaron impuestos y envío del total del pedido."
+      "amount_net_computed": "Ingresos netos: se restaron impuestos y envío del total del pedido.",
+      "amount_tax_removed_column": "Los precios incluyen impuestos: se restó la columna \"{{column}}\" de cada pedido para obtener los ingresos netos.",
+      "amount_tax_removed_rate": "Los precios incluyen impuestos: los importes se dividieron entre 1 + {{rate}} % de IVA para obtener los ingresos netos.",
+      "value_model_small": "La estimación de valor aprende de los clientes que vuelven a comprar. Con {{days}} días de pedidos y {{repeat}} clientes recurrentes será aproximada: úsala para ordenar segmentos, no como un importe con el que contar, hasta tener unos {{min_days}} días y {{min_repeat}} clientes recurrentes."
     },
     "segments": {
       "intro": "Cada cliente recibe una nota de 1 a 5 según lo reciente, lo frecuente y lo mucho que compró, y se coloca en un grupo.",

@@ -882,7 +882,9 @@
     "tracking_workspace_limit": "Este espacio de trabajo alcanzó su límite de {{max}} {{what}} para ejecuciones registradas desde código.",
     "tracking_workspace_bytes_limit": "Este espacio de trabajo alcanzó el límite de {{max_mb}} MB para archivos registrados desde código.",
     "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento.",
-    "customers_mixed_currencies": "Los pedidos están en varias monedas ({{currencies}}). Analiza una moneda cada vez: filtra los pedidos o revisa la columna de moneda."
+    "customers_mixed_currencies": "Los pedidos están en varias monedas ({{currencies}}). Analiza una moneda cada vez: filtra los pedidos o revisa la columna de moneda.",
+    "customers_vat_rate_needed": "Los precios incluyen impuestos: indica el tipo de IVA o elige la columna con el impuesto de cada pedido.",
+    "customers_tax_option_upload_only": "\"Los precios incluyen impuestos\" es para archivos subidos. Una conexión con una tienda ya da ventas netas."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

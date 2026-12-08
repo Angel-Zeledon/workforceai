@@ -2735,6 +2735,10 @@ export interface CustomerAnalysis {
     segments: { segment: string; customers: number; bought_again: number; avg_next: number }[];
     deciles: { decile: number; customers: number; bought_again: number; avg_next: number; share_next: number }[];
   } | null;
+  /** Why the value estimate may be rough (little history or few repeat customers); never a block. */
+  value_warnings?: CustomerFinding[];
+  prices_include_tax?: boolean;
+  vat_rate?: number | null;
 }
 export type CustomerChurnMode = 'rhythm' | 'fixed';
 export interface CustomerAnalyzeBody {
@@ -2743,6 +2747,9 @@ export interface CustomerAnalyzeBody {
   churn_days?: number | null;
   churn_mode?: CustomerChurnMode;
   value_days?: number;
+  /** Uploaded files only: the amounts include VAT (tax column subtracted, else divided by the rate). */
+  prices_include_tax?: boolean;
+  vat_rate?: number | null;
 }
 export interface CustomerBuildResult {
   project_id: string;
@@ -2763,6 +2770,7 @@ export interface CustomerBuildResult {
   scoring_rows: number;
   inactive_not_scored?: number;
   auto_refresh?: boolean;
+  value_warnings?: CustomerFinding[];
 }
 
 export const customersApi = {

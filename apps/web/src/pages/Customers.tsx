@@ -18,10 +18,11 @@ import {
   type CustomerRole,
 } from '@/api/endpoints';
 import { saveBlob } from '@/api/downloads';
-import { Abc, Cohorts, Overview, Segments, Watch } from '@/components/CustomerResults';
+import { Abc, Cohorts, Overview, Segments, ValueWarnings, Watch } from '@/components/CustomerResults';
 import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
@@ -64,11 +65,18 @@ export function Customers() {
   const [valueDays, setValueDays] = useState('365');
   const [control, setControl] = useState('0');
   const [built, setBuilt] = useState<CustomerBuildResult | null>(null);
+  // Uploaded files of shops whose prices include VAT (store connections give net sales).
+  const [taxIncluded, setTaxIncluded] = useState(false);
+  const [vatRate, setVatRate] = useState('');
+  const isUpload = files.find((d) => d.id === sourceId)?.kind === 'csv_upload';
 
   const days = () => ({
     churn_days: churnDays.trim() ? Number(churnDays) || null : null,
     churn_mode: churnMode,
     value_days: Number(valueDays) || 365,
+    ...(isUpload && taxIncluded
+      ? { prices_include_tax: true, vat_rate: Number(vatRate.replace(',', '.')) || null }
+      : {}),
   });
 
   const analyse = useMutation({
@@ -207,6 +215,35 @@ export function Customers() {
                 <WithHelp id="data.customersNetRevenue">{t('customers.map.moreHint')}</WithHelp>
               </p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{NET_ROLES.map(roleSelect)}</div>
+              {isUpload ? (
+                <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <div className="flex items-center gap-2 text-[13px] text-ink-700 dark:text-ink-200">
+                    <Checkbox
+                      checked={taxIncluded}
+                      onChange={setTaxIncluded}
+                      aria-label={t('customers.map.taxIncluded')}
+                    />
+                    <WithHelp id="data.customersPricesIncludeTax">{t('customers.map.taxIncluded')}</WithHelp>
+                  </div>
+                  {taxIncluded ? (
+                    <label className="block text-[13px] text-ink-700 dark:text-ink-200">
+                      {t('customers.map.vatRate')}
+                      <input
+                        className="input mt-1 w-28"
+                        inputMode="decimal"
+                        placeholder="21"
+                        value={vatRate}
+                        onChange={(e) => setVatRate(e.target.value)}
+                      />
+                    </label>
+                  ) : null}
+                  {taxIncluded ? (
+                    <span className="block w-full text-[12px] text-ink-500 dark:text-ink-400">
+                      {t('customers.map.taxIncludedHint')}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </AdvancedSection>
             <div className="mt-3">
               <Button disabled={analyse.isPending} onClick={() => analyse.mutate(mapping)}>
@@ -306,6 +343,7 @@ export function Customers() {
                   })}{' '}
                   <HelpTip id="data.customersCutoff" />
                 </p>
+                <ValueWarnings warnings={built.value_warnings} />
                 {built.inactive_not_scored ? (
                   <p>{t('customers.build.inactive', { count: built.inactive_not_scored })}</p>
                 ) : null}
