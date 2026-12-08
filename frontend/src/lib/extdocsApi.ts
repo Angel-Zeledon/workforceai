@@ -8,8 +8,8 @@ import type { ExtConfig, ExtDoc, ExtProvider, ExtSource } from "./extdocsLogic";
 const blank = (provider: ExtProvider): ExtSource => ({ provider, connected: false, config: {}, syncing: false, indexed: 0, excluded_by_label: 0, labels: [] });
 
 // the demo has no real company behind it: connecting works against this memory
-let mock: Record<ExtProvider, ExtSource> = { m365: blank("m365"), google: blank("google") };
-let mockGroups: Record<string, string[]> = {};
+const mock: Record<ExtProvider, ExtSource> = { m365: blank("m365"), google: blank("google") };
+const mockGroups: Record<string, string[]> = {};
 const now = () => new Date().toISOString();
 const pair = () => [mock.m365, mock.google];
 
