@@ -19,6 +19,7 @@ import pandas as pd
 from pycaret.core.errors import PredictSchemaError
 from sqlalchemy.orm import Session
 
+from pycaret_server.compliance import suppression
 from pycaret_server.config import get_settings
 from pycaret_server.datasources.csv_text import canonical_csv, csv_error
 from pycaret_server.datasources.normalize import NormalizeError
@@ -349,6 +350,9 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                 while name in out.columns:
                     name = f"{name}_predicted"
                 out[name] = preds[col].to_numpy()
+            out, _n_opt_out = suppression.filter_frame(
+                session, b.workspace_id, out, source="batch"
+            )
             fmt = b.input_format
             stem = PurePosixPath(b.input_filename or "input").stem or "input"
             b.output_filename = f"{stem}_predictions{output_suffix(fmt)}"

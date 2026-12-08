@@ -1338,6 +1338,16 @@ def _execute_prediction(
             exc=exc,
         ) from exc
 
+    if "rows" not in payload and "columns" in payload:
+        # Spreadsheet functions: people who objected to marketing profiling get no score.
+        from pycaret_server.compliance import suppression
+
+        for i in suppression.mask_rows(
+            db, d.workspace_id, payload.get("columns") or [], payload.get("values") or [], source="sheets"
+        ):
+            if i < len(preds):
+                preds[i] = {"prediction": None, "probabilities": None, "suppressed": True}
+
     if not log_call:
         # Strangers get the yes/no, not the rule behind it (the threshold is the owner's).
         apply_decision_rule(d, preds)

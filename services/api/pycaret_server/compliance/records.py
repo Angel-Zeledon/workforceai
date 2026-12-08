@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from pycaret_server.compliance import suppression
 from pycaret_server.db import Deployment, DeploymentCompliance, PredictionLog
 
 _log = logging.getLogger(__name__)
@@ -199,7 +200,13 @@ def export_stream(
             yield buf.getvalue().encode("utf-8")
             buf.seek(0)
             buf.truncate()
+        dep = db.get(Deployment, deployment_id)
+        listed = suppression.hashes(db, dep.workspace_id) if dep else frozenset()
+        left_out = 0
         for log in db.scalars(stmt):
+            if listed and _opted_out(log.request_sample, dep.workspace_id, listed):
+                left_out += 1
+                continue
             rec = _record(log, masked)
             if writer is not None:
                 writer.writerow(
@@ -215,9 +222,24 @@ def export_stream(
                 buf.truncate()
             else:
                 yield (json.dumps(rec, default=str, ensure_ascii=False) + "\n").encode("utf-8")
+        if dep is not None:
+            suppression.record(dep.workspace_id, "records", left_out)
 
 
 def _cell(value: Any) -> str:
     """CSV cell; text starting with a formula character is neutralised."""
     text = "" if value is None else str(value)
     return "'" + text if text[:1] in ("=", "+", "-", "@") and text else text
+
+
+def _opted_out(sample: Any, workspace_id: str, listed: frozenset[str]) -> bool:
+    """True when an id or email column of the stored input belongs to an opted-out person."""
+    rows = sample if isinstance(sample, list) else [sample]
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        for name in suppression.id_columns(row):
+            h = suppression.hash_key(workspace_id, row[name])
+            if h is not None and h in listed:
+                return True
+    return False

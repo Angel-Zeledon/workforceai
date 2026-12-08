@@ -2858,3 +2858,32 @@ class DeploymentCompliance(UUIDMixin, TimestampMixin, Base):
     )
     rk_retention_days: Mapped[int | None] = mapped_column(Integer)
     rk_masked_columns: Mapped[list | None] = mapped_column(JSON)
+    # Who the customer is for the AI Act: ``provider`` (built the model) or ``deployer`` (uses it).
+    ai_role: Mapped[str | None] = mapped_column(String(16))
+    ai_role_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SuppressionEntry(UUIDMixin, TimestampMixin, Base):
+    """One person who objected to marketing profiling (GDPR Art. 21): a salted hash, never the email."""
+
+    __tablename__ = "suppression_entries"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "key_hash", name="uq_suppression_workspace_key"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class SuppressionExclusion(UUIDMixin, TimestampMixin, Base):
+    """Audit row: an output left ``rows_excluded`` rows out because of the opt-out list."""
+
+    __tablename__ = "suppression_exclusions"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    rows_excluded: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
