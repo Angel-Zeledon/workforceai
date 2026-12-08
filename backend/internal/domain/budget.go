@@ -30,6 +30,9 @@ const (
 	ScopeAgent   BudgetScope = "agent"
 	// ScopeDepartment is the monthly spend limit of a department (governance department_limits).
 	ScopeDepartment BudgetScope = "department"
+	// ScopeContract is the AI pool of an organization's contract (plan Corporativo): in «approve» mode, new work that
+	// would pass it asks for an extra amount like a department cap does (internal/budgetcaps).
+	ScopeContract BudgetScope = "contract"
 	// ScopeHelperGroup is the hard cap the person accepted for a group of temporary helpers.
 	ScopeHelperGroup BudgetScope = "helper_group"
 )

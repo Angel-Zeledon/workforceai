@@ -9307,5 +9307,6 @@
   "corpplan.forbidden": "Você não tem permissão para ver o contrato. Peça à direção que lhe dê acesso de Finanças.",
   "corpplan.loadError": "Não foi possível carregar o contrato. Tente novamente em instantes.",
   "corpplan.none": "Esta empresa ainda não tem um contrato registrado.",
-  "corpplan.changes": "Para alterar a bolsa, os limites ou os dados de faturamento, escreva ao seu executivo de contas."
+  "corpplan.changes": "Para alterar a bolsa, os limites ou os dados de faturamento, escreva ao seu executivo de contas.",
+  "corpplan.extra.label": "Extra para este período ({currency})"
 }

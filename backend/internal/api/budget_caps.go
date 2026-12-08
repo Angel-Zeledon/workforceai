@@ -161,10 +161,10 @@ func (s *server) capsOverages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m := s.quotaModel(r)
-	out := []budgetcaps.Overage{}
+	out := []overageView{}
 	for _, o := range all {
 		if s.capsMayDecide(r, m, o) {
-			out = append(out, o)
+			out = append(out, s.overageView(r.Context(), org, o))
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"requests": out})
@@ -191,13 +191,48 @@ func (s *server) capsDecide(approve bool) http.HandlerFunc {
 			codeErr(w, http.StatusNotFound, "not_found", "not found")
 			return
 		}
+		if o.Scope == domain.ScopeContract { // the person answers in the contract's currency; the guard counts our cost
+			if rate, _ := s.contractRate(r.Context(), org); rate > 0 {
+				body.ExtraUSD /= rate
+			}
+		}
 		out, err := s.BudgetCaps.Resolve(r.Context(), org, id, approve, body.ExtraUSD, application.ActorFrom(r.Context(), "user"))
 		if err != nil {
 			s.capsFail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, out)
+		writeJSON(w, http.StatusOK, s.overageView(r.Context(), org, out))
 	}
+}
+
+// overageView is a request as the person sees it. The pool of a contract is told in the contract's currency (never in
+// the model's cost): amounts are converted and the currency named.
+type overageView struct {
+	budgetcaps.Overage
+	Currency string `json:"currency,omitempty"`
+}
+
+// contractRate is the contract currency per USD of cost, and the currency ("" and 0 = no contract).
+func (s *server) contractRate(ctx context.Context, org string) (float64, string) {
+	if s.Contracts == nil {
+		return 0, ""
+	}
+	c, ok, err := s.Contracts.GetContract(ctx, org)
+	if err != nil || !ok {
+		return 0, ""
+	}
+	return c.RatePerCostUSD, c.Currency
+}
+
+func (s *server) overageView(ctx context.Context, org string, o budgetcaps.Overage) overageView {
+	v := overageView{Overage: o}
+	if o.Scope == domain.ScopeContract {
+		if rate, cur := s.contractRate(ctx, org); rate > 0 {
+			v.CapUSD, v.SpentUSD, v.NeededUSD, v.SuggestedUSD, v.ExtraUSD = o.CapUSD*rate, o.SpentUSD*rate, o.NeededUSD*rate, o.SuggestedUSD*rate, o.ExtraUSD*rate
+			v.Currency = cur
+		}
+	}
+	return v
 }
 
 // nyOverage: the pending requests for an extra amount the person may answer (the direction: all; a leader: those of
@@ -215,6 +250,18 @@ func (s *server) nyOverage(r *http.Request) needsyou.Source {
 		var out []needsyou.Item
 		for _, o := range pend {
 			if !s.capsMayDecide(r, m, o) {
+				continue
+			}
+			if o.Scope == domain.ScopeContract { // told in the contract's currency, never in our cost
+				cv := s.overageView(ctx, s.org(r), o)
+				it := needsyou.Item{ID: o.ID, CreatedAt: o.CreatedAt, OfficeID: o.OfficeID, Target: "/quota?overage=" + o.ID,
+					Params: map[string]string{"scope": string(o.Scope), "label": "contrato", "suggested": fmt.Sprintf("%.2f", cv.SuggestedUSD),
+						"cap": fmt.Sprintf("%.2f", cv.CapUSD), "spent": fmt.Sprintf("%.2f", cv.SpentUSD), "currency": cv.Currency}}
+				if full {
+					it.Title = fmt.Sprintf("Piden un extra de %s %.2f para la bolsa del contrato", cv.Currency, cv.SuggestedUSD)
+					it.Detail = fmt.Sprintf("Se llegó a la bolsa contratada (%s %.2f de %s %.2f). Si lo apruebas, el extra vale solo para este periodo y el trabajo que ya corre no se corta.", cv.Currency, cv.SpentUSD, cv.Currency, cv.CapUSD)
+				}
+				out = append(out, it)
 				continue
 			}
 			it := needsyou.Item{ID: o.ID, CreatedAt: o.CreatedAt, OfficeID: o.OfficeID, Target: "/quota?overage=" + o.ID,

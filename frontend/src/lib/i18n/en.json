@@ -9306,5 +9306,6 @@
   "corpplan.forbidden": "You do not have permission to see the contract. Ask the direction to give you Finance access.",
   "corpplan.loadError": "We could not load the contract. Try again in a moment.",
   "corpplan.none": "This company has no contract recorded yet.",
-  "corpplan.changes": "To change the pool, the limits or the billing details, write to your account manager."
+  "corpplan.changes": "To change the pool, the limits or the billing details, write to your account manager.",
+  "corpplan.extra.label": "Extra for this period ({currency})"
 }

@@ -64,6 +64,8 @@ func wireNotify(log *slog.Logger, cfg config.Config, pg *postgres.Store, store a
 	orgPlans = plans
 	// The free plan cap is enforced where every call is reserved (Budget.Reserve): never silent, never over.
 	orch.Budget().OrgCapFor = plans.OrgCap
+	// The AI pool of a Corporativo contract: checked like a cap, asking for an extra instead of cutting the work.
+	orch.Budget().ContractPoolFor = contractPoolFor(orgContracts, func(ctx context.Context, org string) string { return plans.Resolve(ctx, org).Plan }, time.Now)
 	if freeCap > 0 {
 		log.Info("free plan with a hard spend cap is ON", "cap_usd", freeCap)
 	}
