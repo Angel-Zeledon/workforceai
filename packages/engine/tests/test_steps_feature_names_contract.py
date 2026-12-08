@@ -101,7 +101,12 @@ def test_step_output_names_match_output_columns(step_id: str, columns: list[str]
     if not isinstance(fitted, str):
         names = list(fitted.get_feature_names_out())
         assert names, f"{step_id} names no output columns"
-        assert set(names) <= set(out.columns)
+        # Compare with the step's own output: the automatic preparation that
+        # runs after it drops free-text columns on purpose (``text_dropped``),
+        # so a kept raw text column is named by the step but not in ``out``.
+        position = [name for name, _ in pipeline.steps].index("s1")
+        stage = pipeline[: position + 1].transform(X)
+        assert set(names) <= set(stage.columns)
 
     # The fitted pipeline also transforms unseen rows with the same columns.
     again = pipeline.transform(X.head(5))
