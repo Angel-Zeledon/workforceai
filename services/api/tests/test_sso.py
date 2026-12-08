@@ -271,7 +271,7 @@ def test_delete_and_test_endpoints(world, idp):
 def test_config_change_is_audited_without_the_secret(world, idp):
     assert put(world).status_code == 200
     (ev,) = events("sso.config.update")
-    assert ev.workspace_id == world.ws and ev.payload["credential_changed"] is True
+    assert ev.workspace_id == world.ws and ev.payload["idp_auth_changed"] is True
     assert "s3cret" not in json.dumps(ev.payload)
     from pycaret_server.db import AuditLog
 

@@ -227,10 +227,12 @@ def test_only_signin_events_since_joining_are_visible(world):
 
 
 def test_api_keys_cannot_export_or_revoke_workspace_keys(world):
+    # A personal (unbound) key reaches every workspace of its user: no export, no revoke.
+    # (A key bound to this one workspace may export: see test_workspace_bound_key_can_export...)
     k = world.c.post(
         f"{API}/auth/api-keys",
         headers=world.boss,
-        json={"name": "k", "scopes": ["read", "write"], "workspace_id": world.ws},
+        json={"name": "k", "scopes": ["read", "write"], "workspace_id": None},
     )
     assert k.status_code == 201, k.text
     key = {"X-API-Key": k.json()["token"]}
