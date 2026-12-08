@@ -3,6 +3,7 @@ package academy
 import (
 	"context"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +36,11 @@ type Store interface {
 	AddCertificate(ctx context.Context, org string, c Certificate) error
 	ListCertificates(ctx context.Context, org, user string) ([]Certificate, error)
 	ListOrgCertificates(ctx context.Context, org string) ([]Certificate, error)
+	// AddTrainingRecord stores the completion record of a version; domain.ErrConflict when that person already has it.
+	AddTrainingRecord(ctx context.Context, org string, r TrainingRecord) error
+	ListTrainingRecords(ctx context.Context, org, user string) ([]TrainingRecord, error)
+	ListOrgTrainingRecords(ctx context.Context, org string) ([]TrainingRecord, error)
+
 	// CertificateByCode looks a code up across organizations (the public verification).
 	CertificateByCode(ctx context.Context, code string) (Certificate, error)
 }
@@ -42,9 +48,10 @@ type Store interface {
 // MemStore is the in-memory Store (tests, and installations without Postgres).
 type MemStore struct {
 	mu    sync.Mutex
-	prog  map[string]ProgressRow // org|user|unit
-	exams map[string]Exam        // org|id
-	certs map[string]orgCert     // code
+	prog  map[string]ProgressRow    // org|user|unit
+	exams map[string]Exam           // org|id
+	certs map[string]orgCert        // code
+	train map[string]TrainingRecord // org|user|module|version
 }
 
 type orgCert struct {
@@ -54,7 +61,7 @@ type orgCert struct {
 
 // NewMemStore builds an empty store.
 func NewMemStore() *MemStore {
-	return &MemStore{prog: map[string]ProgressRow{}, exams: map[string]Exam{}, certs: map[string]orgCert{}}
+	return &MemStore{prog: map[string]ProgressRow{}, exams: map[string]Exam{}, certs: map[string]orgCert{}, train: map[string]TrainingRecord{}}
 }
 
 var _ Store = (*MemStore)(nil)
@@ -250,4 +257,43 @@ func (m *MemStore) CertificateByCode(_ context.Context, code string) (Certificat
 		return Certificate{}, domain.ErrNotFound
 	}
 	return x.c, nil
+}
+
+func (m *MemStore) AddTrainingRecord(_ context.Context, org string, r TrainingRecord) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := m.key(org, r.UserID, r.Module, strconv.Itoa(r.Version))
+	if _, ok := m.train[k]; ok {
+		return domain.ErrConflict
+	}
+	m.train[k] = r
+	return nil
+}
+
+func (m *MemStore) trainingRecords(org string, keep func(TrainingRecord) bool) []TrainingRecord {
+	out := []TrainingRecord{}
+	for k, r := range m.train {
+		if strings.HasPrefix(k, org+"|") && keep(r) {
+			out = append(out, r)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].UserID != out[j].UserID {
+			return out[i].UserID < out[j].UserID
+		}
+		return out[i].Version < out[j].Version
+	})
+	return out
+}
+
+func (m *MemStore) ListTrainingRecords(_ context.Context, org, user string) ([]TrainingRecord, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.trainingRecords(org, func(r TrainingRecord) bool { return r.UserID == user }), nil
+}
+
+func (m *MemStore) ListOrgTrainingRecords(_ context.Context, org string) ([]TrainingRecord, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.trainingRecords(org, func(TrainingRecord) bool { return true }), nil
 }
