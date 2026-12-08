@@ -78,7 +78,7 @@ def _public_plan(plan: crm_push.Plan, spec: crm_push.PushSpec, suggested: int) -
     }
 
 
-@router.post("/deployments/{deployment_id}/crm-push", summary="Write a scored list to a CRM or store")
+@router.post("/deployments/{deployment_id}/crm-push", status_code=200, summary="Write a scored list to a CRM or store")
 def crm_push_route(
     deployment_id: str,
     body: CrmPushIn,
@@ -92,20 +92,20 @@ def crm_push_route(
     ``yes`` / ``no``; the stable control group (``control_pct``) is written as ``control`` with no
     score, so nobody contacts them by mistake. ``dry_run`` (the default) returns the counts and
     ten sample rows; a real push needs ``confirm_write`` equal to the preview's ``to_write``.
-    A real push is logged as a run and its ids join the monitoring (real outcomes by id).
+    A real push answers at once with a ``run_id`` and runs as a background job, in batches with
+    retries; follow it with ``GET /deployments/{id}/crm-pushes``. It is logged as a run and its ids
+    join the monitoring (real outcomes by id). Anyone on the opt-out list who was written before
+    gets both fields emptied (``cleared``).
     """
     from pycaret_server.api.connections import (
         PUSH_FIELD_PREFIX,
         _get_connection,
         _require_sql_role,
-        _resolve_secret,
-        _safe_error,
-        strip_server_only_keys,
     )
     from pycaret_server.api.prediction_schedules import _check_data_source
     from pycaret_server.datasources import get_driver
     from pycaret_server.datasources.sql_guard import InvalidNameError
-    from pycaret_server.datasources.store_common import StoreApiError, check_field
+    from pycaret_server.datasources.store_common import check_field
 
     d = _deployment(db, deployment_id)
     require_workspace_writer(user, db, d.workspace_id)
@@ -168,18 +168,20 @@ def crm_push_route(
         s.rate_limit_connector_push_window_seconds if not body.dry_run else 3600,
     )
     try:
-        plan = crm_push.build_plan(db, d, ds, user.id, spec, dry=body.dry_run)
+        plan = crm_push.build_plan(db, d, ds, user.id, spec, dry=True)
     except RunError as exc:
         db.rollback()
         raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
+    db.rollback()  # the checks change nothing
     suggested = action_monitor.default_control_pct(db, d)
     out = _public_plan(plan, spec, suggested)
-    cap = s.store_connector_push_max_records
+    from pycaret_server.pred_schedules import limits as pred_limits
+
+    cap = min(s.crm_push_max_people, pred_limits.rows_limit(db, d.workspace_id))
+    out["max_people"] = cap
     if body.dry_run:
-        db.rollback()  # a preview changes nothing
-        return {"dry_run": True, "run_id": None, "max_records": cap, **out}
+        return {"dry_run": True, "run_id": None, **out}
     if plan.to_write > cap:
-        db.rollback()
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "crm_push_too_many_rows",
@@ -187,15 +189,13 @@ def crm_push_route(
             max=cap,
             rows=plan.to_write,
         )
-    if plan.to_write == 0:
-        db.rollback()
+    if plan.to_write == 0 and plan.counts["opted_out"] == 0:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "crm_push_nothing_to_write",
-            "after the opt-out list and the skipped rows there is nobody to write",
+            "after the skipped rows there is nobody to write",
         )
     if body.confirm_write is None:
-        db.rollback()
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "crm_push_confirm_required",
@@ -203,7 +203,6 @@ def crm_push_route(
             to_write=plan.to_write,
         )
     if body.confirm_write != plan.to_write:
-        db.rollback()
         raise ApiError(
             status.HTTP_409_CONFLICT,
             "crm_push_counts_changed",
@@ -211,10 +210,6 @@ def crm_push_route(
             to_write=plan.to_write,
             confirmed=body.confirm_write,
         )
-    if plan.counts["opted_out"]:
-        from pycaret_server.compliance import suppression
-
-        suppression.record(d.workspace_id, crm_push.SOURCE, plan.counts["opted_out"])
     run = CrmPushRun(
         workspace_id=d.workspace_id,
         deployment_id=d.id,
@@ -223,44 +218,21 @@ def crm_push_route(
         kind=c.kind,
         target=spec.target,
         id_column=spec.id_column,
-        fields={"score": spec.score_field, "decision": spec.decision_field},
+        fields={
+            "score": spec.score_field,
+            "decision": spec.decision_field,
+            "id_property": spec.id_property,
+            "confirmed": body.confirm_write,
+        },
         control_pct=spec.control_pct,
-        status="running",
+        status="queued",
         counts=plan.counts,
         created_by=user.id,
     )
     db.add(run)
     db.commit()
-    try:
-        counts = crm_push.execute(
-            db,
-            d,
-            plan,
-            driver=driver,
-            config=strip_server_only_keys(c.config),
-            secret=_resolve_secret(db, c),
-            spec=spec,
-            run=run,
-        )
-    except (StoreApiError, InvalidNameError) as exc:
-        raise ApiError(
-            status.HTTP_502_BAD_GATEWAY,
-            "crm_push_failed",
-            _safe_error(exc, "write back"),
-            run_id=run.id,
-        ) from exc
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError(
-            status.HTTP_502_BAD_GATEWAY, "crm_push_failed", _safe_error(exc, "write back"), run_id=run.id
-        ) from exc
-    return {
-        "dry_run": False,
-        "run_id": run.id,
-        **{**out, "counts": counts},
-        "errors": (run.errors or [])[:20],
-        "monitoring": run.monitoring,
-        "status": run.status,
-    }
+    crm_push.queue(db, run)
+    return {"dry_run": False, "run_id": run.id, "status": "queued", **out}
 
 
 @router.get("/deployments/{deployment_id}/crm-pushes", summary="Writes to CRMs and stores, newest first")
@@ -283,11 +255,13 @@ def list_crm_pushes(
                 "id": r.id,
                 "kind": r.kind,
                 "target": r.target,
+                "connection_id": r.connection_id,
                 "status": r.status,
                 "fields": r.fields,
                 "control_pct": r.control_pct,
                 "counts": r.counts,
                 "errors": r.errors,
+                "error_code": r.error_code,
                 "monitoring": r.monitoring,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
                 "finished_at": r.finished_at.isoformat() if r.finished_at else None,

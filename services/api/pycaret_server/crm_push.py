@@ -9,8 +9,10 @@ push to HubSpot, Shopify or WooCommerce goes through the very same code
 * ``decision_field``: ``yes`` / ``no`` from the action rule, or ``control`` for the stable control
   group (nobody should be contacted on that value). Without a rule only control rows get it.
 
-People on the opt-out list are never written (and counted). A real push is a ``CrmPushRun`` and
-its scored ids are kept with ``source = "crm"``, so real outcomes by id measure it like any list.
+People on the opt-out list are never written (and counted); anyone on it who was written before has both
+fields emptied at the destination (``cleared``). A real push is a ``CrmPushRun`` run by a background job
+in batches (:func:`run_job`) and its scored ids are kept with ``source = "crm"``, so real outcomes by id
+measure it like any list.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pandas as pd
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.db import CrmPushRun, DataSource, Deployment
@@ -31,7 +34,13 @@ _log = logging.getLogger("pycaret.crmpush")
 #: Value written instead of yes/no for the people held out as the control group.
 CONTROL_MARKER = "control"
 SOURCE = "crm"
+JOB_KIND = "crm_push"
 SAMPLE_ROWS = 10
+#: People written per call to the destination; each call is retried on rate limits / server errors.
+CHUNK = 100
+RETRY_WAITS = (5.0, 15.0, 45.0)
+#: People emptied at the destination per push (opted out after being written).
+CLEAR_MAX = 5000
 
 
 @dataclass
@@ -47,10 +56,10 @@ class PushSpec:
 @dataclass
 class Plan:
     counts: dict[str, int]
-    score_records: list[dict[str, str]]
-    decision_records: list[dict[str, str]]
+    people: list[dict[str, Any]]  # {"id", "score", "decision"}: what each person gets
     sample: list[dict[str, Any]]
     shaped: runner.Shaped
+    opted_ids: list[str] = field(default_factory=list)  # ids of the people left out (opt-out)
     warnings: list[str] = field(default_factory=list)
     has_rule: bool = False
 
@@ -77,6 +86,18 @@ def _score_text(value: Any) -> str | None:
         return text[:100] or None
 
 
+def spec_of(run: CrmPushRun) -> PushSpec:
+    f = run.fields or {}
+    return PushSpec(
+        id_column=run.id_column,
+        target=run.target,
+        id_property=f.get("id_property") or None,
+        score_field=f["score"],
+        decision_field=f["decision"],
+        control_pct=int(run.control_pct or 0),
+    )
+
+
 def build_plan(
     db: Session,
     d: Deployment,
@@ -88,8 +109,9 @@ def build_plan(
 ) -> Plan:
     """Score the data source and decide what each person gets; writes nothing.
 
-    ``dry`` reads the source as it is and leaves no audit row; a real plan is also the run's
-    opt-out audit. Raises ``RunError`` like a scheduled run (missing column, no identity column, ...).
+    ``dry`` reads the source as it is; a real plan refreshes it first. Neither writes the opt-out
+    audit row (the job does, once it starts). Raises ``RunError`` like a scheduled run (missing
+    column, no identity column, ...).
     """
     from pycaret_server import action_monitor
     from pycaret_server.pred_schedules.errors import RunError
@@ -107,8 +129,9 @@ def build_plan(
         sample=False,
         want_monitor=True,
         audit_source=SOURCE,
-        audit=False,  # the route audits once the push is confirmed and starts
+        audit=False,
         extra_identity=(spec.id_column,) if spec.id_property == "email" else (),
+        keep_suppressed_column=spec.id_column,
     )
     mon = shaped.monitor or {}
     scored: pd.DataFrame = mon["scored"]
@@ -123,11 +146,8 @@ def build_plan(
     score_col = rule_cols["score"] if rule_cols else ("prediction" if "prediction" in scored else None)
     dec_col = rule_cols["decision"] if rule_cols else None
     counts = {"no_id": 0, "duplicate_id": 0, "no_score": 0, "control": 0}
-    score_records: list[dict[str, str]] = []
-    decision_records: list[dict[str, str]] = []
-    sample: list[dict[str, Any]] = []
+    people: list[dict[str, Any]] = []
     seen: set[str] = set()
-    writing: set[str] = set()
     for idx in scored.index:
         rid = _text_id(scored.at[idx, spec.id_column])
         if not rid:
@@ -151,13 +171,7 @@ def build_plan(
         if score is None and decision is None:
             counts["no_score"] += 1
             continue
-        if score is not None:
-            score_records.append({"id": rid, "value": score})
-        if decision is not None:
-            decision_records.append({"id": rid, "value": decision})
-        writing.add(rid)
-        if len(sample) < SAMPLE_ROWS:
-            sample.append({"id": rid, "score": score, "decision": decision})
+        people.append({"id": rid, "score": score, "decision": decision})
     plan_counts = {
         "rows_read": int(shaped.rows_in + shaped.suppressed),
         "opted_out": int(shaped.suppressed),
@@ -166,14 +180,14 @@ def build_plan(
         "skipped_no_id": counts["no_id"],
         "skipped_duplicate_id": counts["duplicate_id"],
         "skipped_no_score": counts["no_score"],
-        "to_write": len(writing),
+        "to_write": len(people),
     }
     plan = Plan(
         counts=plan_counts,
-        score_records=score_records,
-        decision_records=decision_records,
-        sample=sample,
+        people=people,
+        sample=people[:SAMPLE_ROWS],
         shaped=shaped,
+        opted_ids=[i for i in (_text_id(v) for v in shaped.suppressed_ids or []) if i],
         warnings=list(shaped.warnings),
         has_rule=rule_cols is not None,
     )
@@ -188,8 +202,6 @@ def build_plan(
 
 
 def _used_control_before(db: Session, d: Deployment) -> bool:
-    from sqlalchemy import select
-
     from pycaret_server.db import ScoredRow
 
     return (
@@ -202,71 +214,127 @@ def _used_control_before(db: Session, d: Deployment) -> bool:
     )
 
 
-def execute(
-    db: Session,
-    d: Deployment,
-    plan: Plan,
-    *,
-    driver: Any,
-    config: dict[str, Any],
-    secret: str | None,
-    spec: PushSpec,
-    run: CrmPushRun,
-) -> dict[str, Any]:
-    """Write the plan with ``driver.push`` (one call per field) and keep the run's monitoring.
+# ------------------------------------------------------------------ the background job
 
-    Returns the final counts. A rejected key or a rate limit raises ``StoreApiError`` after the
-    run row is marked failed: some people may already have been written, which the row says.
-    """
-    from pycaret_server import action_monitor
+
+def _push_retrying(driver: Any, **kwargs: Any) -> Any:
+    """``driver.push`` again after a rate limit or a server error (waits 5, 15, 45 s); a refused
+    key (401 / 403) stops at once."""
+    from pycaret_server.datasources import store_common
     from pycaret_server.datasources.store_common import StoreApiError
 
-    failed_ids: set[str] = set()
-    errors: list[dict[str, str]] = []
-    try:
-        for field_name, records in (
-            (spec.decision_field, plan.decision_records),
-            (spec.score_field, plan.score_records),
+    for attempt in range(len(RETRY_WAITS) + 1):
+        try:
+            return driver.push(**kwargs)
+        except StoreApiError as exc:
+            retriable = exc.status is None or exc.status == 429 or exc.status >= 500
+            if not retriable or attempt == len(RETRY_WAITS):
+                raise
+            store_common._sleep(RETRY_WAITS[attempt])
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _fail(db: Session, run: CrmPushRun, code: str, message: str) -> None:
+    run.status = "failed"
+    run.error_code = code
+    run.errors = [*(run.errors or []), {"error": message[:300]}][:20]
+    run.finished_at = datetime.now(UTC)
+    db.commit()
+
+
+def _written_before(db: Session, workspace_id: str, ids: list[str]) -> set[str]:
+    """Of ``ids``, those a push of this workspace already wrote (clear or hashed in the log)."""
+    from pycaret_server import action_monitor
+    from pycaret_server.db import ScoredRow
+
+    forms = {i: action_monitor.id_forms(i) for i in ids}
+    wanted = sorted({f for pair in forms.values() for f in pair})
+    found: set[str] = set()
+    for start in range(0, len(wanted), 500):
+        found.update(
+            db.scalars(
+                select(ScoredRow.business_id)
+                .where(
+                    ScoredRow.workspace_id == workspace_id,
+                    ScoredRow.source == SOURCE,
+                    ScoredRow.business_id.in_(wanted[start : start + 500]),
+                )
+                .distinct()
+            )
+        )
+    return {i for i, (clear, hashed) in forms.items() if clear in found or hashed in found}
+
+
+def _to_clear(db: Session, workspace_id: str, plan: Plan) -> list[str]:
+    """People who opted out and were written before: those in this list and any id a past push kept."""
+    from pycaret_server.compliance import suppression
+    from pycaret_server.db import ScoredRow
+
+    todo: dict[str, None] = dict.fromkeys(_written_before(db, workspace_id, plan.opted_ids))
+    listed = suppression.hashes(db, workspace_id)
+    if listed:
+        for bid in db.scalars(
+            select(ScoredRow.business_id)
+            .where(
+                ScoredRow.workspace_id == workspace_id,
+                ScoredRow.source == SOURCE,
+                ~ScoredRow.business_id.like("h:%"),
+            )
+            .distinct()
+            .limit(200_000)
         ):
-            if not records:
-                continue
-            res = driver.push(
+            if len(todo) >= CLEAR_MAX:
+                break
+            h = suppression.hash_key(workspace_id, bid)
+            if h is not None and h in listed:
+                todo[bid] = None
+    return list(todo)[:CLEAR_MAX]
+
+
+def _clear_opted_out(
+    db: Session, d: Deployment, plan: Plan, *, driver: Any, config: dict[str, Any], secret: str | None, spec: PushSpec
+) -> tuple[int, int]:
+    """Empty both fields of the people on the opt-out list who were written before.
+
+    Returns ``(cleared, failed)``. Safe to repeat: every push does it again.
+    """
+    ids = _to_clear(db, d.workspace_id, plan)
+    failed: set[str] = set()
+    for start in range(0, len(ids), CHUNK):
+        recs = [{"id": i, "value": ""} for i in ids[start : start + CHUNK]]
+        for field_name in (spec.decision_field, spec.score_field):
+            res = _push_retrying(
+                driver,
                 config=config,
                 secret_value=secret,
                 table=spec.target,
                 field_name=field_name,
-                records=records,
+                records=recs,
                 id_property=spec.id_property,
+                clear=True,
             )
-            failed_ids.update(res.failed_ids)
-            errors.extend({**e, "field": field_name} for e in res.errors)
-    except Exception as exc:
-        run.status = "failed"
-        run.error_code = "crm_push_failed"
-        run.counts = {**plan.counts, "written": None, "failed": None}
-        run.errors = errors[:20]
-        run.finished_at = datetime.now(UTC)
-        db.commit()
-        _log.warning("crm push %s stopped: %s", run.id, type(exc).__name__)
-        raise
-    written = plan.to_write - len(failed_ids)
-    counts = {**plan.counts, "written": written, "failed": len(failed_ids)}
-    run.counts = counts
-    run.errors = errors[:20]
-    run.status = "succeeded" if not failed_ids else "partial"
-    run.finished_at = datetime.now(UTC)
-    db.commit()
+            failed.update(res.failed_ids)
+    return len(ids) - len(failed), len(failed)
+
+
+def _record_monitoring(
+    db: Session, d: Deployment, plan: Plan, run: CrmPushRun, spec: PushSpec, written: set[str]
+) -> None:
+    """Run log, drift check and scored ids of the people really written (never fails the run)."""
+    from pycaret_server import action_monitor
 
     mon = plan.shaped.monitor or {}
     scored: pd.DataFrame = mon["scored"]
-    if failed_ids:
-        ids = scored[spec.id_column].map(_text_id)
-        keep = ~ids.isin(failed_ids)
+    model_input: pd.DataFrame = mon["model_input"]
+    control = mon["control"]
+    keep = scored[spec.id_column].map(_text_id).isin(written)
+    if not bool(keep.all()):
+        if len(model_input) == len(keep):
+            model_input = model_input.loc[keep.to_numpy()]
         scored = scored[keep]
-        control = mon["control"].loc[scored.index] if mon["control"] is not None else None
-        model_input = mon["model_input"].loc[keep.to_numpy()] if len(mon["model_input"]) == len(keep) else mon["model_input"]
-    else:
-        control, model_input = mon["control"], mon["model_input"]
+        control = control.loc[scored.index] if control is not None else None
+    if scored.empty:
+        return
     info = action_monitor.record_run(
         db,
         d,
@@ -285,4 +353,220 @@ def execute(
     except Exception:  # noqa: BLE001 - monitoring never fails the push
         _log.warning("could not store the monitoring summary of crm push %s", run.id, exc_info=True)
         db.rollback()
-    return counts
+
+
+def execute(
+    db: Session,
+    d: Deployment,
+    plan: Plan,
+    *,
+    driver: Any,
+    config: dict[str, Any],
+    secret: str | None,
+    spec: PushSpec,
+    run: CrmPushRun,
+) -> None:
+    """Write the plan in batches of :data:`CHUNK` people, then empty the opted-out ones.
+
+    Progress is saved after every batch. A refused key or a service that keeps failing stops the
+    run as ``failed`` with what was done so far (``written`` counts only finished batches; the
+    interrupted batch is reported as ``unsure``).
+    """
+    from pycaret_server.datasources.store_common import StoreApiError
+
+    people = plan.people
+    total = len(people)
+    failed: set[str] = set()
+    errors: list[dict[str, str]] = []
+    done = 0
+    stop: StoreApiError | None = None
+    unsure = 0
+    run.status = "running"
+    for start in range(0, total, CHUNK):
+        chunk = people[start : start + CHUNK]
+        try:
+            for field_name, key in ((spec.decision_field, "decision"), (spec.score_field, "score")):
+                recs = [{"id": p["id"], "value": p[key]} for p in chunk if p[key] is not None]
+                if not recs:
+                    continue
+                res = _push_retrying(
+                    driver,
+                    config=config,
+                    secret_value=secret,
+                    table=spec.target,
+                    field_name=field_name,
+                    records=recs,
+                    id_property=spec.id_property,
+                )
+                failed.update(res.failed_ids)
+                errors.extend({**e, "field": field_name} for e in res.errors)
+        except StoreApiError as exc:
+            stop, unsure = exc, len(chunk)
+            break
+        done = start + len(chunk)
+        run.counts = {
+            **plan.counts,
+            "written": done - len(failed),
+            "failed": len(failed),
+            "progress": {"done": done, "total": total},
+        }
+        run.errors = errors[:20]
+        db.commit()
+    written_ids = {p["id"] for p in people[:done]} - failed
+    cleared = clear_failed = 0
+    if stop is None:
+        try:
+            cleared, clear_failed = _clear_opted_out(
+                db, d, plan, driver=driver, config=config, secret=secret, spec=spec
+            )
+        except StoreApiError as exc:
+            stop = exc
+    counts = {
+        **plan.counts,
+        "written": len(written_ids),
+        "failed": len(failed),
+        "cleared": cleared,
+        "clear_failed": clear_failed,
+        "progress": {"done": done, "total": total},
+    }
+    if unsure:
+        counts["unsure"] = unsure
+    run.counts = counts
+    run.errors = errors[:20]
+    run.finished_at = datetime.now(UTC)
+    if stop is not None:
+        run.status, run.error_code = "failed", "crm_push_failed"
+        run.errors = [*errors[:19], {"error": str(stop)[:300]}]
+    else:
+        run.status = "succeeded" if not failed and not clear_failed else "partial"
+    db.commit()
+    _record_monitoring(db, d, plan, run, spec, written_ids)
+
+
+def run_job(run_id: str) -> tuple[str, str | None]:
+    """Run one queued push end to end (worker or in-process). Never raises; ``(status, error)``."""
+    from pycaret_server.api.connections import _resolve_secret, strip_server_only_keys
+    from pycaret_server.compliance import suppression
+    from pycaret_server.datasources import get_driver
+    from pycaret_server.db import Connection, get_session
+    from pycaret_server.pred_schedules.errors import RunError
+
+    db = get_session()
+    try:
+        run = db.get(CrmPushRun, run_id)
+        if run is None:
+            return "failed", "run not found"
+        run.status = "running"
+        db.commit()
+        try:
+            d = db.get(Deployment, run.deployment_id)
+            ds = db.get(DataSource, run.data_source_id) if run.data_source_id else None
+            c = db.get(Connection, run.connection_id) if run.connection_id else None
+            if d is None or ds is None or c is None or c.workspace_id != run.workspace_id:
+                _fail(db, run, "crm_push_source_gone", "the deployment, data source or connection is gone")
+                return "failed", "source gone"
+            spec = spec_of(run)
+            plan = build_plan(db, d, ds, run.created_by, spec, dry=False)
+            if plan.to_write > int((run.fields or {}).get("confirmed") or 0):
+                # Never write more people than the user confirmed (fewer is fine).
+                db.rollback()
+                _fail(db, run, "crm_push_counts_changed", "the list grew since it was confirmed")
+                return "failed", "counts changed"
+            if plan.counts["opted_out"]:
+                suppression.record(d.workspace_id, SOURCE, plan.counts["opted_out"])
+            run.counts = {**plan.counts, "progress": {"done": 0, "total": plan.to_write}}
+            db.commit()
+            execute(
+                db,
+                d,
+                plan,
+                driver=get_driver(c.kind),
+                config=strip_server_only_keys(c.config),
+                secret=_resolve_secret(db, c),
+                spec=spec,
+                run=run,
+            )
+        except RunError as exc:
+            db.rollback()
+            _fail(db, run, exc.code or "crm_push_failed", str(exc))
+        except Exception as exc:  # noqa: BLE001 - the run row says what happened
+            db.rollback()
+            _log.exception("crm push %s crashed", run_id)
+            _fail(db, run, "crm_push_failed", f"{type(exc).__name__}: {exc}")
+        return run.status, run.errors[-1]["error"] if run.status == "failed" and run.errors else None
+    finally:
+        db.close()
+
+
+# ----------------------------------------------------------------------- queueing
+
+
+def queue(db: Session, run: CrmPushRun) -> None:
+    """Create the ``crm_push`` job of ``run`` (committed) and hand it to the worker."""
+    from pycaret_server.db import Job
+
+    job = Job(kind=JOB_KIND, status="queued", payload={"crm_push_run_id": run.id}, max_attempts=1)
+    db.add(job)
+    db.flush()
+    run.job_id = job.id
+    db.commit()
+    submit(run.id, job.id)
+
+
+_executor: Any = None
+
+
+def _get_executor() -> Any:
+    global _executor
+    if _executor is None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pyc-crmpush")
+    return _executor
+
+
+def _run_inprocess(run_id: str, job_id: str | None) -> None:
+    from pycaret_server.db import Job, get_session
+
+    session = get_session()
+    try:
+        job = session.get(Job, job_id) if job_id else None
+        if job is not None:
+            job.status, job.started_at = "running", datetime.now(UTC)
+            job.attempts += 1
+            session.commit()
+        status, error = run_job(run_id)
+        if job is not None:
+            job.status = "failed" if status == "failed" else "succeeded"
+            job.error = error if status == "failed" else None
+            job.finished_at = datetime.now(UTC)
+            session.commit()
+    finally:
+        session.close()
+
+
+def submit(run_id: str, job_id: str | None) -> None:
+    """Redis queue when configured, else the in-process executor (same pattern as scheduled runs)."""
+    from pycaret_server.config import get_settings
+
+    settings = get_settings()
+    if settings.runs_backend == "redis" and job_id:
+        try:
+            from pycaret_server.runs.queue_redis import enqueue_job
+
+            enqueue_job(job_id, queue="default", redis_url=settings.redis_url)
+            return
+        except Exception:  # noqa: BLE001
+            _log.warning("redis backend selected but enqueue failed; running in-process")
+    _get_executor().submit(_run_inprocess, run_id, job_id)
+
+
+def handle_job(job: Any, session: Session) -> None:
+    """Worker handler for ``kind="crm_push"``."""
+    run_id = (job.payload or {}).get("crm_push_run_id")
+    run = session.get(CrmPushRun, run_id) if run_id else None
+    if run is None or run.job_id != job.id:
+        raise ValueError("job payload does not match its crm push run")
+    status, error = run_job(run_id)
+    if status == "failed":
+        raise RuntimeError(error or "crm push failed")

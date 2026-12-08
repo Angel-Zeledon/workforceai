@@ -45,6 +45,7 @@ class Shaped:
     sampled: bool
     warnings: list[str]
     suppressed: int = 0  # rows left out because the person objected to marketing profiling
+    suppressed_ids: list[Any] | None = None  # their values of ``keep_suppressed_column``
     # For monitoring (``action_monitor.record_run``); not delivered.
     monitor: dict[str, Any] | None = None
 
@@ -206,6 +207,7 @@ def score_and_shape(
     audit_source: str = "scheduled",
     audit: bool | None = None,
     extra_identity: tuple[str, ...] = (),
+    keep_suppressed_column: str | None = None,
 ) -> Shaped:
     """Read the source, score it with the deployment and apply the output spec.
 
@@ -264,8 +266,12 @@ def score_and_shape(
             columns=", ".join(c for c in exc.available if c != pos),
         ) from exc
     model_input = extra["model_input"]
+    suppressed_ids: list[Any] | None = None
     if suppressed:
         keep_pos = kept.pop(pos).to_numpy()
+        if keep_suppressed_column and keep_suppressed_column in marked.columns:
+            gone = ~marked[pos].isin(keep_pos)
+            suppressed_ids = marked.loc[gone, keep_suppressed_column].tolist()
         scored = kept
         model_input = model_input.iloc[keep_pos].reset_index(drop=True)
     rule_cols = extra["rule_cols"]
@@ -309,6 +315,7 @@ def score_and_shape(
         sampled=sampled,
         warnings=warnings,
         suppressed=suppressed,
+        suppressed_ids=suppressed_ids,
         monitor=monitor,
     )
 

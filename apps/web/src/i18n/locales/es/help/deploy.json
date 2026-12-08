@@ -352,5 +352,17 @@
   "excludeActed": {
     "title": "Dejar fuera a los clientes sobre los que actuaste",
     "body": "Si contactaste o retuviste a un cliente porque una lista lo indicaba, lo que pasó después es fruto de tu acción, no de cómo es. Entrenar con esas filas empeora el modelo en cada reentrenamiento, así que se dejan fuera. El grupo de control se mantiene."
+  },
+  "crmPush": {
+    "title": "Enviar al CRM",
+    "body": "Escribe la puntuación y la decisión sí/no de cada persona en tu CRM o tienda. Quien está en la lista de oposición nunca se escribe, y a quien se oponga después de haberse escrito se le vacían los campos. El grupo de control se escribe como control, sin puntuación."
+  },
+  "crmIdColumn": {
+    "title": "Columna de id",
+    "body": "La columna que dice quién es cada fila en el destino: el id o el email del contacto en HubSpot, el número de cliente en Shopify o WooCommerce. Debe estar en la fuente de datos que puntúas."
+  },
+  "crmCleared": {
+    "title": "Vaciadas",
+    "body": "A quien se oponga después de haberlo escrito se le vacían la puntuación y la decisión en el destino en el siguiente envío, para que nadie siga trabajándolo. Se repite en cada envío, así que es seguro volver a ejecutarlo."
   }
 }

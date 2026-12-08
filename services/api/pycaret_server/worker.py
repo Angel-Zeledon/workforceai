@@ -438,6 +438,16 @@ def _handle_scheduled_prediction(job: Job, session) -> None:
 register_handler("scheduled_prediction", _handle_scheduled_prediction)
 
 
+def _handle_crm_push(job: Job, session) -> None:
+    """One write-back of a scored list to a CRM or store (``pycaret_server.crm_push``)."""
+    from pycaret_server.crm_push import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("crm_push", _handle_crm_push)
+
+
 def _handle_dataset_refresh(job: Job, session) -> None:
     """Scheduled data refresh: copy the source's current data and react to a change.
 

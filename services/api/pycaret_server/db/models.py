@@ -1365,7 +1365,8 @@ class CrmPushRun(UUIDMixin, Base):
     """One write-back of a deployment's scored list to a CRM or store (HubSpot, Shopify, WooCommerce).
 
     Only real writes get a row (a preview changes nothing). ``counts`` has
-    ``rows_read``, ``opted_out``, ``control``, ``skipped``, ``written`` and ``failed``;
+    ``rows_read``, ``opted_out``, ``control``, ``skipped``, ``written``, ``failed`` and ``cleared`` (people who opted
+    out after being written, emptied at the destination), plus ``progress`` while it runs;
     ``monitoring`` is the run log / scored-ids summary of ``action_monitor.record_run``
     (the scored ids carry ``source = "crm"`` and this row's id as ``source_id``).
     """
@@ -1384,12 +1385,15 @@ class CrmPushRun(UUIDMixin, Base):
     data_source_id: Mapped[str | None] = mapped_column(
         ForeignKey("data_sources.id", ondelete="SET NULL")
     )
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     kind: Mapped[str] = mapped_column(String(32), nullable=False)  # hubspot | shopify | woocommerce
     target: Mapped[str] = mapped_column(String(32), nullable=False)
     id_column: Mapped[str] = mapped_column(String(128), nullable=False)
-    fields: Mapped[dict | None] = mapped_column(JSON)  # {"score": ..., "decision": ...}
+    #: ``{"score", "decision", "id_property", "confirmed"}``: the settings the job runs with.
+    fields: Mapped[dict | None] = mapped_column(JSON)
     control_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
+    #: queued | running | succeeded | partial | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
     counts: Mapped[dict | None] = mapped_column(JSON)
     errors: Mapped[list | None] = mapped_column(JSON)
     monitoring: Mapped[dict | None] = mapped_column(JSON)

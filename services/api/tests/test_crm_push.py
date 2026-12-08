@@ -108,6 +108,30 @@ def _push(w: World, dep: str, body: dict):
     return w.client.post(f"/api/v1/deployments/{dep}/crm-push", headers=w.h("admin"), json=body)
 
 
+def _wait(w: World, dep: str, run_id: str, timeout: float = 60) -> dict:
+    """The run row once the background job has finished it."""
+    import time
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        runs = w.client.get(f"/api/v1/deployments/{dep}/crm-pushes", headers=w.h("admin")).json()["runs"]
+        run = next(r for r in runs if r["id"] == run_id)
+        if run["status"] in ("succeeded", "partial", "failed"):
+            return run
+        time.sleep(0.1)
+    raise AssertionError("the push did not finish")
+
+
+def _real(w: World, dep: str, body: dict, n: int | None = None) -> dict:
+    """Preview, confirm, queue and wait: the finished run."""
+    if n is None:
+        n = _push(w, dep, body).json()["counts"]["to_write"]
+    r = _push(w, dep, {**body, "dry_run": False, "confirm_write": n})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "queued"
+    return _wait(w, dep, r.json()["run_id"])
+
+
 def _hubspot_body(w: World, dep: str, **extra) -> dict:
     return {
         "connection_id": _connection(w, "hubspot", {}),
@@ -121,6 +145,7 @@ def _hubspot_body(w: World, dep: str, **extra) -> dict:
 def _hubspot_mock(fail_ids: tuple[str, ...] = ()):
     """Route recording what is written: ``{field: {id: value}}``."""
     written: dict[str, dict[str, str]] = {}
+    cleared: dict[str, set[str]] = {}
 
     def reply(request: httpx.Request) -> httpx.Response:
         inputs = json.loads(request.content)["inputs"]
@@ -130,9 +155,13 @@ def _hubspot_mock(fail_ids: tuple[str, ...] = ()):
                 errors.append({"message": "no such contact", "context": {"ids": [item["id"]]}})
                 continue
             for k, v in item["properties"].items():
-                written.setdefault(k, {})[item["id"]] = v
+                if v == "":
+                    cleared.setdefault(k, set()).add(item["id"])
+                else:
+                    written.setdefault(k, {})[item["id"]] = v
         return httpx.Response(207 if errors else 200, json={"results": [{}], "errors": errors})
 
+    reply.cleared = cleared  # type: ignore[attr-defined]
     return reply, written
 
 
@@ -209,9 +238,7 @@ def test_hubspot_push_obeys_opt_out_rule_control_and_is_monitored(world: World) 
     assert wrong.status_code == 409 and wrong.json()["code"] == "crm_push_counts_changed"
     assert not route.called
 
-    r = _push(w, dep, {**body, "dry_run": False, "confirm_write": to_write})
-    assert r.status_code == 200, r.text
-    out = r.json()
+    out = _real(w, dep, body, to_write)
     assert out["status"] == "succeeded" and out["counts"]["written"] == to_write
     assert out["counts"]["opted_out"] == 2 and out["counts"]["failed"] == 0
 
@@ -237,7 +264,7 @@ def test_hubspot_push_obeys_opt_out_rule_control_and_is_monitored(world: World) 
     # 4. a run with counts, run log and scored ids (outcomes by id work)
     s = _db()
     try:
-        run = s.get(CrmPushRun, out["run_id"])
+        run = s.get(CrmPushRun, out["id"])
         assert run.kind == "hubspot" and run.counts["control"] == len(held)
         assert run.monitoring["logged"] is True and run.monitoring["scored_ids"] == to_write
         rows = s.query(ScoredRow).filter(ScoredRow.source_id == run.id).all()
@@ -270,12 +297,12 @@ def test_failed_people_are_counted_and_not_recorded_as_acted_on(world: World) ->
     reply, written = _hubspot_mock(fail_ids=("1002",))
     respx.post(HS).mock(side_effect=reply)
     n = _push(w, dep, body).json()["counts"]["to_write"]
-    r = _push(w, dep, {**body, "dry_run": False, "confirm_write": n}).json()
+    r = _real(w, dep, body, n)
     assert r["status"] == "partial" and r["counts"]["failed"] == 1 and r["counts"]["written"] == n - 1
     assert r["errors"][0]["id"] == "1002"
     s = _db()
     try:
-        ids = {x.business_id for x in s.query(ScoredRow).filter_by(source_id=r["run_id"])}
+        ids = {x.business_id for x in s.query(ScoredRow).filter_by(source_id=r["id"])}
         assert "1002" not in ids and len(ids) == n - 1
     finally:
         s.close()
@@ -290,13 +317,12 @@ def test_without_a_rule_only_the_score_goes_and_control_still_gets_its_marker(wo
     body = _hubspot_body(w, dep)
     plain = _push(w, dep, body).json()
     assert plain["has_rule"] is False and "no_action_rule" in plain["warnings"]
-    _push(w, dep, {**body, "dry_run": False, "confirm_write": N})
+    _real(w, dep, body, N)
     assert "mymlflow_decision" not in written and len(written["mymlflow_score"]) == N
 
     written.clear()
     with_control = {**body, "control_pct": 25}
-    n = _push(w, dep, with_control).json()["counts"]["to_write"]
-    _push(w, dep, {**with_control, "dry_run": False, "confirm_write": n})
+    _real(w, dep, with_control)
     held = {i for i, v in written["mymlflow_decision"].items() if v == "control"}
     assert held and set(written["mymlflow_decision"].values()) == {"control"}
     assert not held & set(written["mymlflow_score"])
@@ -311,8 +337,7 @@ def test_warns_when_a_control_group_used_before_is_switched_off(world: World) ->
     respx.post(HS).mock(side_effect=reply)
     body = _hubspot_body(w, dep)
     first = {**body, "control_pct": 30}
-    n = _push(w, dep, first).json()["counts"]["to_write"]
-    _push(w, dep, {**first, "dry_run": False, "confirm_write": n})
+    _real(w, dep, first)
     again = _push(w, dep, body).json()
     assert "control_group_used_before" in again["warnings"]
 
@@ -328,7 +353,7 @@ def test_email_ids_are_checked_against_the_opt_out_list(world: World) -> None:
     body = _hubspot_body(w, dep, id_column="email", id_property="email")
     n = _push(w, dep, body).json()["counts"]["to_write"]
     assert n == N - 1
-    _push(w, dep, {**body, "dry_run": False, "confirm_write": n})
+    _real(w, dep, body, n)
     assert "p5@x.com" not in written["mymlflow_decision"] and len(written["mymlflow_decision"]) == n
     sent = json.loads(route.calls[0].request.content)["inputs"][0]
     assert sent["idProperty"] == "email"
@@ -366,7 +391,7 @@ def test_shopify_gets_tags_with_the_control_marker(world: World) -> None:
     }
     n = _push(w, dep, body).json()["counts"]["to_write"]
     assert n == N - 1
-    r = _push(w, dep, {**body, "dry_run": False, "confirm_write": n}).json()
+    r = _real(w, dep, body, n)
     assert r["counts"]["written"] == N - 1 and "1001" not in tags
     assert all("vip" in t for t in tags.values())  # other tags are kept
     marked = [t for t in tags.values() if "mymlflow_decision:control" in t]
@@ -395,8 +420,7 @@ def test_woocommerce_gets_meta_fields(world: World) -> None:
         "id_column": "customer_id",
         "control_pct": 50,
     }
-    n = _push(w, dep, body).json()["counts"]["to_write"]
-    _push(w, dep, {**body, "dry_run": False, "confirm_write": n})
+    _real(w, dep, body)
     assert set(sent["mymlflow_decision"].values()) <= {"yes", "no", "control"}
     assert "control" in sent["mymlflow_decision"].values()
     assert not {k for k, v in sent["mymlflow_decision"].items() if v == "control"} & set(sent["mymlflow_score"])
@@ -421,10 +445,6 @@ def test_refusals_and_roles(world: World) -> None:
     for code, payload in codes.items():
         r = _push(w, dep, payload)
         assert r.json()["code"] == code, (code, r.text)
-    nobody = {**body, "dry_run": False, "confirm_write": 0}
-    _opt_out(w, *[f"p{i}@x.com" for i in range(N)])
-    gone = _push(w, dep, {**nobody, "data_source_id": body["data_source_id"]})
-    assert gone.json()["code"] == "crm_push_nothing_to_write"
     assert not route.called
     viewer = w.client.post(
         f"/api/v1/deployments/{dep}/crm-push", headers=w.h("wsviewer"), json=body
@@ -436,7 +456,7 @@ def test_refusals_and_roles(world: World) -> None:
 def test_too_many_people_for_one_push(world: World, monkeypatch) -> None:
     from pycaret_server.config import get_settings
 
-    monkeypatch.setenv("PYCARET_STORE_CONNECTOR_PUSH_MAX_RECORDS", "5")
+    monkeypatch.setenv("PYCARET_CRM_PUSH_MAX_PEOPLE", "5")
     get_settings.cache_clear()
     w = world
     dep = _make_deployment(w.ws)
@@ -454,12 +474,12 @@ def test_a_rejected_key_fails_the_run_and_says_so(world: World) -> None:
     _rule(w, dep)
     respx.post(HS).mock(return_value=httpx.Response(403))
     body = _hubspot_body(w, dep)
-    r = _push(w, dep, {**body, "dry_run": False, "confirm_write": N})
-    assert r.status_code == 502 and r.json()["code"] == "crm_push_failed"
+    run_row = _real(w, dep, body, N)
+    assert run_row["status"] == "failed" and run_row["error_code"] == "crm_push_failed"
     s = _db()
     try:
         run = s.query(CrmPushRun).one()
-        assert run.status == "failed" and run.counts["written"] is None
+        assert run.status == "failed" and run.counts["written"] == 0 and run.counts["unsure"] == N
         assert s.query(ScoredRow).count() == 0  # nothing is claimed as acted on
     finally:
         s.close()
@@ -487,6 +507,118 @@ def test_raw_push_leaves_out_opted_out_people(world: World) -> None:
     real = w.client.post(url, headers=w.h("admin"), json={**body, "dry_run": False}).json()
     assert real["updated"] == 1 and real["opted_out"] == 1
     assert set(written["mymlflow_ltv"]) == {"a@x.com"}
+
+
+# ------------------------------------------------------------ opt-out after write, batches, retries
+
+
+@respx.mock
+def test_people_who_opt_out_after_being_written_are_cleared(world: World) -> None:
+    w = world
+    dep = _make_deployment(w.ws)
+    _rule(w, dep)
+    reply, written = _hubspot_mock()
+    respx.post(HS).mock(side_effect=reply)
+    body = _hubspot_body(w, dep)
+    first = _real(w, dep, body)
+    assert first["counts"]["written"] == N and first["counts"]["cleared"] == 0
+
+    written.clear()
+    _opt_out(w, "p4@x.com", "1009")  # one by email, one by customer id
+    second = _real(w, dep, body)
+    assert second["status"] == "succeeded"
+    assert second["counts"]["opted_out"] == 2 and second["counts"]["written"] == N - 2
+    assert second["counts"]["cleared"] == 2
+    for prop in ("mymlflow_decision", "mymlflow_score"):
+        assert reply.cleared[prop] == {"1004", "1009"}  # type: ignore[attr-defined]
+        assert not {"1004", "1009"} & set(written[prop])
+    again = _real(w, dep, body)  # safe to repeat
+    assert again["counts"]["cleared"] == 2
+
+
+@respx.mock
+def test_a_list_where_everybody_opted_out_only_clears(world: World) -> None:
+    w = world
+    dep = _make_deployment(w.ws)
+    _rule(w, dep)
+    reply, written = _hubspot_mock()
+    respx.post(HS).mock(side_effect=reply)
+    body = _hubspot_body(w, dep)
+    _real(w, dep, body)
+    written.clear()
+    _opt_out(w, *[f"p{i}@x.com" for i in range(N)])
+    run = _real(w, dep, body, 0)
+    assert run["status"] == "succeeded" and not written
+    assert run["counts"]["written"] == 0 and run["counts"]["cleared"] == N
+
+
+@respx.mock
+def test_big_lists_go_in_batches_and_survive_a_rate_limit(world: World, monkeypatch) -> None:
+    from pycaret_server import crm_push
+
+    monkeypatch.setattr(crm_push, "CHUNK", 10)
+    waits: list[float] = []
+    from pycaret_server.datasources import store_common
+
+    monkeypatch.setattr(store_common, "_sleep", waits.append)
+    w = world
+    dep = _make_deployment(w.ws)
+    _rule(w, dep)
+    reply, written = _hubspot_mock()
+    calls = {"n": 0}
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] <= 4:  # the client's own 3 retries are used up: the batch is retried
+            return httpx.Response(429, headers={"retry-after": "1"})
+        return reply(request)
+
+    route = respx.post(HS).mock(side_effect=flaky)
+    run = _real(w, dep, _hubspot_body(w, dep), N)
+    assert run["status"] == "succeeded" and run["counts"]["written"] == N
+    assert run["counts"]["progress"] == {"done": N, "total": N}
+    assert route.call_count >= 4 + 2 * (N // 10)  # decision + score per batch of 10
+    assert crm_push.RETRY_WAITS[0] in waits
+    assert len(written["mymlflow_score"]) == N
+
+
+# --------------------------------------------------------------------- drivers: clearing
+
+
+@respx.mock
+def test_drivers_clear_a_field() -> None:
+    from pycaret_server.datasources import get_driver
+
+    hs = respx.post(HS).mock(return_value=httpx.Response(200, json={"results": [{}]}))
+    res = get_driver("hubspot").push(
+        config={}, secret_value="t", table="contacts", field_name="mymlflow_score",
+        records=[{"id": "9", "value": ""}], clear=True,
+    )
+    assert res.updated == 1
+    assert json.loads(hs.calls[0].request.content)["inputs"][0]["properties"] == {"mymlflow_score": ""}
+
+    respx.get(url__regex=rf"{SHOP}/customers/7\.json.*").mock(
+        return_value=httpx.Response(
+            200, json={"customer": {"tags": "vip, mymlflow_score:0.5, mymlflow_decision:yes"}}
+        )
+    )
+    put = respx.put(f"{SHOP}/customers/7.json").mock(return_value=httpx.Response(200, json={}))
+    res = get_driver("shopify").push(
+        config={"shop": "my-store"}, secret_value="tok", table="customers",
+        field_name="mymlflow_score", records=[{"id": "7", "value": ""}], clear=True,
+    )
+    assert res.updated == 1
+    assert json.loads(put.calls[0].request.content)["customer"]["tags"] == "vip, mymlflow_decision:yes"
+
+    woo = respx.put(f"{WOO}/customers/5").mock(return_value=httpx.Response(200, json={}))
+    res = get_driver("woocommerce").push(
+        config={"site_url": "https://shop.example.com/"}, secret_value="a:b", table="customers",
+        field_name="mymlflow_score", records=[{"id": "5", "value": ""}], clear=True,
+    )
+    assert res.updated == 1
+    assert json.loads(woo.calls[0].request.content) == {
+        "meta_data": [{"key": "mymlflow_score", "value": ""}]
+    }
 
 
 def test_migration_follows_the_actmon_head() -> None:

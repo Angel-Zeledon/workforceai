@@ -123,8 +123,12 @@ class WooCommerceDriver(StoreDriver):
         field_name: str,
         records: list[dict[str, str]],
         id_property: str | None = None,  # noqa: ARG002
+        clear: bool = False,
     ) -> PushResult:
-        """Set the customer meta ``<field>`` to the value (needs a read/write key)."""
+        """Set the customer meta ``<field>`` to the value (needs a read/write key).
+
+        ``clear=True`` sets it to an empty string.
+        """
         field = check_field(field_name)
         result = PushResult(total=len(records))
         api = self._api(config)
@@ -132,7 +136,7 @@ class WooCommerceDriver(StoreDriver):
             for rec in records:
                 rid = str(rec["id"])
                 try:
-                    value = clean_value(rec["value"])
+                    value = "" if clear else clean_value(rec["value"])
                     if not rid.isdigit():
                         raise InvalidNameError("The customer id must be the WooCommerce number.")
                     client.request(

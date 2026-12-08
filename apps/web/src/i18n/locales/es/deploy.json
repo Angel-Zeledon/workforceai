@@ -97,7 +97,8 @@
       "whatif": "Y si",
       "sheets": "Sheets y Excel",
       "compliance": "Cumplimiento",
-      "approvals": "Aprobaciones"
+      "approvals": "Aprobaciones",
+      "crm": "Enviar al CRM"
     },
     "details": "Detalles",
     "deploymentId": "ID del despliegue",
@@ -1417,5 +1418,66 @@
         "failed": "La última actualización del {{date}} falló. La versión anterior sigue funcionando."
       }
     }
+  },
+  "crm": {
+    "title": "Enviar a tu CRM o tienda",
+    "intro": "Escribe la puntuación y la decisión sí/no de cada persona en HubSpot, Shopify o WooCommerce. Quien se ha opuesto nunca se escribe, el grupo de control queda marcado para que nadie lo contacte por error y cada envío queda guardado aquí.",
+    "readOnly": "Puedes ver los envíos. Los editores pueden enviar una lista.",
+    "inactive": "Solo un despliegue activo puede enviar una lista.",
+    "noConnection": "Conecta primero HubSpot, Shopify o WooCommerce (ajustes del espacio de trabajo, Conexiones).",
+    "noSource": "Añade primero la fuente de datos con las personas a puntuar.",
+    "connection": "Destino",
+    "dataSource": "Personas a puntuar",
+    "idColumn": "Columna de id",
+    "idColumnPh": "customer_id",
+    "idColumnHint": "La columna con el id de cada persona en el destino: el id o el email del contacto en HubSpot, el número de cliente en Shopify o WooCommerce.",
+    "idIsEmail": "La columna de id contiene emails (HubSpot)",
+    "control": "Grupo de control (%)",
+    "controlSuggested": "Sugerido para este modelo: {{pct}}%",
+    "fields": "Campos que se escriben: {{score}} (puntuación) y {{decision}} (yes, no o control). Créalos antes en HubSpot.",
+    "preview": "Vista previa",
+    "previewing": "Contando...",
+    "result": {
+      "title": "Lo que se escribiría",
+      "toWrite": "Personas a escribir",
+      "optedOut": "Excluidas (oposición)",
+      "control": "Grupo de control",
+      "skipped": "Omitidas",
+      "rowsRead": "Filas leídas"
+    },
+    "sample": {
+      "title": "Primeras filas",
+      "id": "Id",
+      "score": "Puntuación",
+      "decision": "Decisión"
+    },
+    "warning": {
+      "no_action_rule": "Este despliegue no tiene activada una regla sí/no, así que solo se escribe la puntuación.",
+      "control_group_suggested": "Las listas de retención funcionan mejor con un grupo de control. Sugerido: {{pct}}%.",
+      "control_group_used_before": "Una lista anterior de este modelo usó un grupo de control y esta no: esas personas podrían ser contactadas."
+    },
+    "tooMany": "Esta lista supera el límite de {{max}} personas por envío. Reduce la fuente de datos.",
+    "confirm": "Enviar a {{count}} personas",
+    "confirmNote": "Esto escribe en tu cuenta de {{kind}}. Se ejecuta en segundo plano y puedes seguirlo abajo.",
+    "sending": "Iniciando...",
+    "started": "El envío ha empezado. Síguelo en el historial.",
+    "history": {
+      "title": "Historial",
+      "empty": "Aún no hay envíos.",
+      "written": "Escritas",
+      "failed": "Con error",
+      "cleared": "Vaciadas (oposición posterior)",
+      "unsure": "Sin confirmar",
+      "progress": "{{done}} de {{total}} personas",
+      "errors": "Primeros problemas"
+    },
+    "status": {
+      "queued": "En espera",
+      "running": "Enviando",
+      "succeeded": "Hecho",
+      "partial": "Hecho con problemas",
+      "failed": "Detenido"
+    },
+    "stopped": "El servicio dejó de responder o rechazó la clave. Es posible que ya se haya escrito a algunas personas."
   }
 }

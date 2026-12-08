@@ -138,8 +138,12 @@ class HubSpotDriver(StoreDriver):
         field_name: str,
         records: list[dict[str, str]],
         id_property: str | None = None,
+        clear: bool = False,
     ) -> PushResult:
-        """Set one existing property on contacts; ``id_property="email"`` allows email ids."""
+        """Set one existing property on contacts; ``id_property="email"`` allows email ids.
+
+        ``clear=True`` empties the property (HubSpot clears a property set to an empty string).
+        """
         field = check_field(field_name)
         if id_property not in (None, "", "email"):
             raise InvalidNameError('The id property can only be "email".')
@@ -152,7 +156,7 @@ class HubSpotDriver(StoreDriver):
                 for rec in chunk:
                     rid = str(rec["id"])
                     try:
-                        value = clean_value(rec["value"])
+                        value = "" if clear else clean_value(rec["value"])
                     except InvalidNameError as exc:
                         result.fail(rid, str(exc))
                         continue

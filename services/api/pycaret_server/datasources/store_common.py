@@ -261,7 +261,9 @@ class StoreDriver(ProbedConnection):
         field_name: str,
         records: list[dict[str, str]],
         id_property: str | None = None,
+        clear: bool = False,
     ) -> PushResult:
+        """Write ``field_name`` per record; ``clear=True`` empties it instead (values are ignored)."""
         raise StoreApiError("This connection cannot write back.")
 
     # -- shared -------------------------------------------------------------------------

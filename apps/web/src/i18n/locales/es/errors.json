@@ -1313,7 +1313,8 @@
     "crm_push_confirm_required": "Haz primero una vista previa y confirma el número de personas que muestra ({{to_write}}).",
     "crm_push_counts_changed": "La lista cambió desde la vista previa (ahora {{to_write}} personas, confirmaste {{confirmed}}). Revisa los números nuevos y confirma otra vez.",
     "crm_push_failed": "La escritura en el servicio se detuvo. Es posible que ya se haya escrito a algunas personas; mira la ejecución en el historial.",
-    "crm_push_id_column_missing": "La columna de id {{column}} no está en los datos."
+    "crm_push_id_column_missing": "La columna de id {{column}} no está en los datos.",
+    "crm_push_source_gone": "El despliegue, la fuente de datos o la conexión de este envío ya no existe."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
