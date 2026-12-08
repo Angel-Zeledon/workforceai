@@ -363,11 +363,8 @@ func (s *server) catalogUse(w http.ResponseWriter, r *http.Request) {
 		total += n
 	}
 	if room, reason := s.agentRoom(r, total); room <= 0 {
-		if reason == "plan_limit" {
-			s.fail(w, &domain.PlanLimitError{Kind: "agents", Limit: total, Plan: s.planLimits(r.Context(), s.org(r)).ID})
-		} else {
-			s.fail(w, fmt.Errorf("%w: the office is full (%d agents)", domain.ErrConflict, maxAgentsPerOrg))
-		}
+		_ = reason
+		s.fail(w, &domain.PlanLimitError{Kind: "agents", Limit: total, Plan: s.planLimits(r.Context(), s.org(r)).ID})
 		return
 	}
 	body := hireBody{HireInput: application.HireInput{TemplateID: e.SourceRole, Name: strings.TrimSpace(in.Name)}, OfficeID: office}

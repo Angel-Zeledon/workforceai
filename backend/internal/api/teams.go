@@ -125,10 +125,7 @@ func (s *server) hireRoles(ctx context.Context, org string, wanted []string, loc
 	if err != nil {
 		return nil, err
 	}
-	limit := maxAgentsPerOrg
-	if t := s.planLimits(ctx, org); t.MaxAgents > 0 && t.MaxAgents < limit {
-		limit = t.MaxAgents
-	}
+	limit := s.planLimits(ctx, org).MaxAgents // 0 = no limit: it comes from the plan or the organization's contract
 	var created []string
 	for _, role := range wanted {
 		if slices.ContainsFunc(agents, func(a domain.Agent) bool { return a.Role == role }) {

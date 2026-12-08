@@ -12,6 +12,11 @@ package policy
 const (
 	PlanPro = "pro"
 	PlanMax = "max"
+	// PlanCorporate is the plan by contract (annual commitment, purchase order, invoice): no card checkout, no price in
+	// the catalog and no limit of its own. Every limit and the pool of AI come from the organization's contract
+	// (org_limits, org_contracts), set by the platform's operator. Its AI is never a wall: going over the pool is an
+	// overage handled by the contract's rule.
+	PlanCorporate = "corporate"
 )
 
 // Tier is one plan of the catalog. A zero count means "no plan limit" (the system-wide maximum still applies).
@@ -35,7 +40,47 @@ type Tier struct {
 	// time and how many parts one request may be split in. See HelperLimits for the effective values.
 	HelpersParallel int `json:"helpers_parallel"`
 	HelperParts     int `json:"helper_parts"`
+	// MaxDepartments is how many departments (offices) the organization may have; MaxConcurrency how many agent runs
+	// may be in flight at the same time. Zero = no plan limit. Catalog plans leave both at 0: they only get a value
+	// from the organization's own limits (OrgLimits).
+	MaxDepartments int `json:"max_departments"`
+	MaxConcurrency int `json:"max_concurrency"`
+	// Contract marks a plan sold by contract: it is not in Catalog and cannot be bought.
+	Contract bool `json:"contract,omitempty"`
 }
+
+// OrgLimits are the limits of ONE organization, set by the platform's operator for its contract (table org_limits).
+// A zero value means "the plan decides"; a positive one replaces the plan's value, higher or lower. The AI pools are in
+// the contract's currency, not in cost of the model.
+type OrgLimits struct {
+	Seats       int     `json:"seats"`
+	Agents      int     `json:"agents"`
+	Departments int     `json:"departments"`
+	Concurrency int     `json:"concurrency"`
+	PoolMonthly float64 `json:"pool_monthly"`
+	PoolAnnual  float64 `json:"pool_annual"`
+}
+
+// Apply returns t with the organization's own limits on top.
+func (o OrgLimits) Apply(t Tier) Tier {
+	if o.Seats > 0 {
+		t.MaxSeats = o.Seats
+	}
+	if o.Agents > 0 {
+		t.MaxAgents = o.Agents
+	}
+	if o.Departments > 0 {
+		t.MaxDepartments = o.Departments
+	}
+	if o.Concurrency > 0 {
+		t.MaxConcurrency = o.Concurrency
+	}
+	return t
+}
+
+// CorporateTier is the plan by contract: no limit of its own (zero counts), so what applies is the organization's
+// OrgLimits. It is not in Catalog (it is not sold from the price list).
+var CorporateTier = Tier{ID: PlanCorporate, Contract: true}
 
 // MaxHelperParts is the system-wide maximum of parts of one request (the legacy PlanPaid has no plan limit).
 const MaxHelperParts = 50
@@ -53,6 +98,9 @@ func HelperLimits(t Tier, maxParallelPerOrg int) (parallel, parts int) {
 	}
 	if maxParallelPerOrg > 0 && parallel > maxParallelPerOrg {
 		parallel = maxParallelPerOrg
+	}
+	if t.MaxConcurrency > 0 && parallel > t.MaxConcurrency { // the contract's own concurrency (org_limits)
+		parallel = t.MaxConcurrency
 	}
 	return parallel, parts
 }
@@ -76,6 +124,9 @@ var Catalog = []Tier{
 
 // TierOf returns the catalog entry of a plan. PlanPaid (and anything unknown) has no plan limits.
 func TierOf(plan string) (Tier, bool) {
+	if plan == PlanCorporate {
+		return CorporateTier, true
+	}
 	for _, t := range Catalog {
 		if t.ID == plan {
 			return t, true
@@ -86,9 +137,12 @@ func TierOf(plan string) (Tier, bool) {
 
 // IsCatalogPlan reports whether plan is one a customer can choose.
 func IsCatalogPlan(plan string) bool {
-	_, ok := TierOf(plan)
-	return ok
+	t, ok := TierOf(plan)
+	return ok && !t.Contract
 }
+
+// IsContractPlan reports whether plan is sold by contract (Corporativo): only the platform's operator assigns it.
+func IsContractPlan(plan string) bool { return plan == PlanCorporate }
 
 // HardCapped reports whether the plan's AI spend has a hard monthly cap: every catalog plan does, the legacy
 // PlanPaid does not.
@@ -106,11 +160,12 @@ func Rank(plan string) int {
 
 // Plan limit kinds (domain.PlanLimitError.Kind; the frontend maps them to a translated text and an upgrade link).
 const (
-	LimitAgents   = "agents"
-	LimitProjects = "active_projects"
-	LimitSched    = "schedules"
-	LimitSeats    = "seats"
-	LimitStorage  = "storage"
+	LimitAgents      = "agents"
+	LimitProjects    = "active_projects"
+	LimitSched       = "schedules"
+	LimitSeats       = "seats"
+	LimitDepartments = "departments"
+	LimitStorage     = "storage"
 )
 
 // AtLimit reports whether one more item would pass limit (0 = no plan limit).
