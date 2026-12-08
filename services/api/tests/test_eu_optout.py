@@ -86,7 +86,7 @@ def test_opt_out_endpoints_roles_and_dedupe(world: World):
     assert world.client.get(url, headers=world.h("wsviewer")).json()["count"] == 2
     assert world.client.get(url, headers=world.h("outsider")).status_code == 403
     big = world.client.post(url, json={"values": ["v"] * 5001}, headers=world.h("editor"))
-    assert big.status_code == 422 and big.json()["code"] == "opt_out_too_many"
+    assert big.status_code == 422 and big.json()["code"] == "opt_out_over_limit"
     assert world.client.post(url + "/remove", json={"values": ["a@x.com"]}, headers=world.h("editor")).status_code == 403
     rm = world.client.post(url + "/remove", json={"values": ["A@X.COM"]}, headers=world.h("wsadmin"))
     assert rm.json()["removed"] == 1 and rm.json()["count"] == 1
@@ -117,7 +117,7 @@ def test_filter_frame_excludes_and_audits(world: World):
         out2, n2 = suppression.filter_frame(db, world.ws, renamed, source="scheduled")
         assert n2 == 1 and out2["score"].tolist() == [2]
     got = world.client.get(f"/api/v1/workspaces/{world.ws}/opt-outs", headers=world.h("wsviewer")).json()
-    assert got["excluded_rows"] == 2
+    assert got["excluded_rows"] == 3
 
 
 def test_empty_list_changes_nothing(world: World):

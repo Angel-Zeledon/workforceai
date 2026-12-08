@@ -309,7 +309,7 @@ def _opt_out_values(payload: OptOutValues) -> list[str]:
     if len(payload.values) > suppression.MAX_ENTRIES_PER_REQUEST:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "opt_out_too_many",
+            "opt_out_over_limit",
             f"up to {suppression.MAX_ENTRIES_PER_REQUEST} values per call",
             limit=suppression.MAX_ENTRIES_PER_REQUEST,
         )
@@ -337,7 +337,7 @@ def add_opt_outs(
 ) -> dict[str, Any]:
     """Add emails or business ids. From then on scheduled lists, batch predictions, record
     exports, spreadsheet functions and CRM pushes of this workspace leave these people out.
-    Needs a writing workspace role. Errors: 422 `opt_out_too_many`, `opt_out_list_full`.
+    Needs a writing workspace role. Errors: 422 `opt_out_over_limit`, `opt_out_list_full`.
     """
     require_workspace_writer(user, db, workspace_id)
     values = _opt_out_values(payload)

@@ -1021,7 +1021,7 @@
     "compliance_unknown_question": "That question is not part of the risk questionnaire. Reload the page and try again.",
     "compliance_bad_answer": "Each answer must be yes, no or not sure.",
     "compliance_bad_role": "The role must be provider or deployer.",
-    "opt_out_too_many": "Send up to {{limit}} values per call.",
+    "opt_out_over_limit": "Send up to {{limit}} values per call.",
     "opt_out_list_full": "The opt-out list is full (up to {{limit}} people).",
     "opt_out_no_identity_column": "This output cannot be checked against the opt-out list because none of its columns holds an email or customer id. Choose the identity columns in Compliance > Marketing opt-out list, or add a column such as email.",
     "opt_out_columns_invalid": "Give up to {{limit}} column names, each up to 128 characters.",
