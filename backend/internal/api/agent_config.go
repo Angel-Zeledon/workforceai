@@ -91,58 +91,6 @@ func (s *server) mountAgentConfig(r chi.Router) {
 	r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}/config", s.agentConfig)
 }
 
-// cfgAudience is what the person asking is for the agent, and what follows from it.
-type cfgAudience struct {
-	level     string // direction | leader
-	direction bool
-}
-
-// can reports whether the audience edits a setting (the matrix of the owner decision).
-func (a cfgAudience) can(setting string) bool {
-	if a.direction {
-		return setting != "autonomy_ceiling" && setting != "house_rules" // the specialty and the company rules are set elsewhere
-	}
-	switch setting {
-	case "instructions", "tone", "creativity", "autonomy_level", "spend_cap", "skills", "folders", "connections", "position", "offices", "responsible":
-		return true
-	}
-	return false
-}
-
-func (a cfgAudience) lowerOnly(setting string) bool {
-	return !a.direction && (setting == "autonomy_level" || setting == "spend_cap")
-}
-
-// cfgAudienceOf decides who the person is for the agent: (audience, status). status 0 = allowed, else the HTTP status.
-func (s *server) cfgAudienceOf(r *http.Request, agentID string) (cfgAudience, *offices.Model, offices.EffectiveAccess, int) {
-	v := s.viewer(r)
-	var m *offices.Model
-	if s.Offices != nil {
-		var err error
-		if m, err = s.Offices.ModelFor(r.Context(), s.org(r), v.UserID); err != nil {
-			return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusInternalServerError
-		}
-	}
-	if m == nil {
-		if v.Admin {
-			return cfgAudience{level: "direction", direction: true}, nil, offices.EffectiveAccess{OfficeID: offices.GeneralID}, 0
-		}
-		return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusForbidden
-	}
-	// an agent of a private department the person is not in does not exist for them, whatever their role
-	if !m.CanSeeWork(v, agentID) || !m.Rights(v, agentID).See {
-		return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusNotFound
-	}
-	ea := m.Agent(agentID)
-	switch {
-	case v.Admin:
-		return cfgAudience{level: "direction", direction: true}, m, ea, 0
-	case ea.OfficeID != offices.GeneralID && m.IsLead(v.UserID, ea.OfficeID):
-		return cfgAudience{level: "leader"}, m, ea, 0
-	}
-	return cfgAudience{}, m, ea, http.StatusForbidden
-}
-
 func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	ctx := r.Context()

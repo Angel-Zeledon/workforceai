@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/tenure"
 )
 
 // "Catálogo de agentes de la empresa" (internal/agentcatalog):
@@ -358,16 +360,24 @@ func (s *server) catalogUse(w http.ResponseWriter, r *http.Request) {
 		codeErr(w, http.StatusForbidden, "forbidden", "only an administrator, or the leader of that department when hiring was delegated, can use it")
 		return
 	}
-	total := 0
-	for _, n := range s.hiredByRole(r) {
-		total += n
-	}
+	total := s.hiredTotal(r) // the helpers whose time is over do not count
 	if room, reason := s.agentRoom(r, total); room <= 0 {
 		_ = reason
 		s.fail(w, &domain.PlanLimitError{Kind: "agents", Limit: total, Plan: s.planLimits(r.Context(), s.org(r)).ID})
 		return
 	}
 	body := hireBody{HireInput: application.HireInput{TemplateID: e.SourceRole, Name: strings.TrimSpace(in.Name)}, OfficeID: office}
+	// It is a COPY: a new agent of the same specialty with its starting configuration, without the memory, files or
+	// conversations of the original, and without following its later changes. It remembers where it came from; if that
+	// cannot be written the hire is undone (nothing is left half done).
+	if s.Tenure != nil {
+		from := tenure.Origin{CatalogID: e.ID, SourceAgentID: e.SourceAgentID, SourceName: e.Name, SourceOfficeID: e.OfficeID,
+			SourceOfficeName: catalogOfficeName(s.catalogModel(r), e.OfficeID)}
+		body.last = func(ctx context.Context, ag domain.Agent) error {
+			from.AgentID = ag.ID
+			return s.Tenure.RecordOrigin(ctx, s.actor(r), from)
+		}
+	}
 	a, ok := s.hireWithOffice(w, r, body)
 	if !ok {
 		return

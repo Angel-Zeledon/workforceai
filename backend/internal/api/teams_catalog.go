@@ -152,7 +152,7 @@ func (s *server) teamPreview(r *http.Request, m *offices.Model, agents []domain.
 	}
 	if out.NewCount == 0 {
 		out.BlockedReason = "nothing_new"
-	} else if room, why := s.agentRoom(r, len(agents)); room < out.NewCount {
+	} else if room, why := s.agentRoom(r, s.countedAgents(r.Context(), agents)); room < out.NewCount {
 		out.BlockedReason = why
 	}
 	out.CanInstall = out.BlockedReason == ""
@@ -294,7 +294,8 @@ func (s *server) installTeamCatalog(w http.ResponseWriter, r *http.Request) {
 	pre := application.PreviewTeam(t, agents, d.officeOf, d.ID, loc)
 	newRoles := pre.NewRoles()
 	// the office and plan caps are checked for the whole team before anyone is hired
-	if pl := s.planLimits(r.Context(), org); pl.MaxAgents > 0 && len(newRoles) > 0 && policy.AtLimit(len(agents)+len(newRoles)-1, pl.MaxAgents) {
+	counted := s.countedAgents(r.Context(), agents) // helpers whose time is over do not count
+	if pl := s.planLimits(r.Context(), org); pl.MaxAgents > 0 && len(newRoles) > 0 && policy.AtLimit(counted+len(newRoles)-1, pl.MaxAgents) {
 		s.fail(w, &domain.PlanLimitError{Kind: policy.LimitAgents, Limit: pl.MaxAgents, Plan: pl.ID})
 		return
 	}

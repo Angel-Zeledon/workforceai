@@ -566,7 +566,7 @@ func (s *server) officeTemplatePlan(r *http.Request, st ot.Stored, requested str
 	if p.NewCount == 0 && !slices.ContainsFunc(slices.Concat(p.Skills, p.Workflows, p.Schedules), func(i otItemView) bool { return i.Status == application.TeamNew }) &&
 		!slices.ContainsFunc(p.Goals, func(i otItemView) bool { return i.Status != application.TeamExisting }) {
 		p.BlockedReason = "nothing_new"
-	} else if r, why := s.agentRoom(r, len(plan.agents)); r < p.NewCount {
+	} else if r, why := s.agentRoom(r, s.countedAgents(r.Context(), plan.agents)); r < p.NewCount {
 		p.BlockedReason = why
 	}
 	p.CanInstall = p.BlockedReason == ""
@@ -697,7 +697,8 @@ func (s *server) installOfficeTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newCount := plan.view.NewCount
-	if pl := s.planLimits(ctx, org); pl.MaxAgents > 0 && newCount > 0 && policy.AtLimit(len(plan.agents)+newCount-1, pl.MaxAgents) {
+	counted := s.countedAgents(ctx, plan.agents) // helpers whose time is over do not count
+	if pl := s.planLimits(ctx, org); pl.MaxAgents > 0 && newCount > 0 && policy.AtLimit(counted+newCount-1, pl.MaxAgents) {
 		s.fail(w, &domain.PlanLimitError{Kind: policy.LimitAgents, Limit: pl.MaxAgents, Plan: pl.ID})
 		return
 	}

@@ -131,7 +131,12 @@ func (s *server) permLevel(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	v, err := s.Permissions.ChooseLevel(r.Context(), chi.URLParam(r, "id"), body.Level)
+	id := chi.URLParam(r, "id")
+	aud, ok := s.agentRights(w, r, id, setLevel)
+	if !ok || aud.lowerOnly(setLevel) && !s.leaderLevelOK(w, r, id, body.Level) {
+		return
+	}
+	v, err := s.Permissions.ChooseLevel(r.Context(), id, body.Level)
 	if err != nil {
 		s.permFail(w, err)
 		return

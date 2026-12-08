@@ -141,9 +141,11 @@ var KnownTools = map[string]bool{
 }
 
 // KnownProviders are the connection providers a template may recommend
-// (backend/internal/connections/providers/*.json; cross-checked by a test in cmd/server).
+// (backend/internal/connections/providers/*.json; cross-checked by a test in cmd/server). Version 1 has no
+// vendor-specific integrations (Gmail, Slack, LinkedIn, GitHub...): a role only recommends the company's own generic
+// connections (its own API, a read-only database, its own MCP server).
 var KnownProviders = map[string]bool{
-	"google_gmail": true, "google_calendar": true, "google_drive": true, "github": true, "slack": true, "linkedin": true,
+	"custom_api": true, "database": true, "mcp": true,
 }
 
 var autonomyRank = map[string]int{"suggest": 1, "approve_each": 2, "rules": 3, "autonomous": 4}

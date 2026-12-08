@@ -1,7 +1,8 @@
 "use client";
 import { useState, type RefObject } from "react";
 import { useT } from "@/lib/i18n";
-import { mcpApi, errCode } from "@/lib/connections/api";
+import { connApi, mcpApi, errCode } from "@/lib/connections/api";
+import { defaultScopes, isOAuthMcp, loginAction, loginState, oauthErrorKey, offeredScopes, reasonKey, toggleScope } from "@/lib/connections/mcpOauth";
 import {
   actionCount, discoverErrorKey, draftToMcpSource, mergeDiscovered, needsConfirm,
   readOnlyCount, readOnlyDiff, readOnlyNames, setReadOnly, togglePicked, validateMcp,
@@ -11,6 +12,8 @@ import { useConnections } from "@/lib/connections/store";
 import type { ApiSource, Connection, McpToolDef } from "@/lib/connections/types";
 import { Btn } from "../ui";
 import { Field, inputCls } from "./shared";
+import { connectorErrKey } from "@/lib/connectorsLogic";
+import { McpRoute, McpRouteLine } from "./McpRoute";
 
 /** Forms of the mcp provider ("Servidor MCP"). The key lives in the uncontrolled input given by the wizard (keyRef):
  *  it is read from the DOM when "Discover tools" or "Save" is pressed and is never kept in React state. */
@@ -80,6 +83,52 @@ export function ToolPicker({ tools, picked, onChange, testId }: { tools: McpTool
   );
 }
 
+/** A server that asks the company to log in (OAuth): who will log the admin in, which permissions are asked for (the admin
+ *  ticks them before anything is authorised) and, when the server cannot register the app by itself, the client of an
+ *  app registered for it. The client secret goes in the same uncontrolled input the key uses (keyRef). */
+function McpLoginFields({ draft, setDraft, keyRef }: { draft: McpDraft; setDraft: SetDraft; keyRef: RefObject<HTMLInputElement | null> }) {
+  const { t } = useT();
+  const p = draft.probe;
+  if (!p) return null;
+  const scopes = offeredScopes(p);
+  return (
+    <div data-testid="conn-mcp-login" className="space-y-2.5 rounded-xl border border-accent/30 bg-accent/5 p-3 text-xs">
+      <p className="font-semibold">{t("mcpoauth.found", { host: p.issuer_host || "—" })}</p>
+      <p className="text-mute">{t("mcpoauth.foundHelp")}</p>
+      <div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{t("mcpoauth.scopes")}</div>
+        <p className="mb-1 text-[11px] text-mute">{t("mcpoauth.scopesHelp")}</p>
+        {scopes.length === 0 ? <p data-testid="conn-mcp-login-noscopes" className="text-mute">{t("mcpoauth.noScopes")}</p> : (
+          <ul className="space-y-1">
+            {scopes.map((s) => (
+              <li key={s}>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input type="checkbox" data-testid={`conn-mcp-scope-${s}`} checked={draft.oauth_scopes.includes(s)}
+                    onChange={() => setDraft((d) => ({ ...d, oauth_scopes: toggleScope(d.oauth_scopes, s) }))} />
+                  <span className="break-all font-mono text-[12px]">{s}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {!p.can_register && (
+        <div className="space-y-2">
+          <p data-testid="conn-mcp-login-client-help" className="text-mute">{t("mcpoauth.clientHelp")}</p>
+          <Field label={t("mcpoauth.clientId")}>
+            <input data-testid="conn-mcp-client-id" className={`${inputCls} font-mono`} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300}
+              value={draft.oauth_client_id} onChange={(e) => setDraft((d) => ({ ...d, oauth_client_id: e.target.value }))} />
+          </Field>
+          <Field label={t("mcpoauth.clientSecret")} hint={t("mcpoauth.clientSecretHint")}>
+            <input ref={keyRef} data-testid="conn-mcp-client-secret" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" spellCheck={false} className={inputCls} />
+          </Field>
+        </div>
+      )}
+      <button type="button" data-testid="conn-mcp-use-key" className="text-[11px] font-medium text-accent hover:underline" onClick={() => setDraft((d) => ({ ...d, login: "key" }))}>{t("mcpoauth.useKey")}</button>
+    </div>
+  );
+}
+
 function StepTitle({ n, k }: { n: number; k: string }) {
   const { t } = useT();
   return <h3 className="flex items-center gap-2 text-xs font-semibold"><span className="grid h-5 w-5 place-items-center rounded-full bg-accent/10 text-[11px] text-accent">{n}</span>{t(k)}</h3>;
@@ -91,34 +140,63 @@ export function McpFields({ draft, setDraft, errors, keyRef, office }: {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [detectMsg, setDetectMsg] = useState<string | null>(null);
+  const oauth = !draft.connector_id && draft.login === "oauth" && !!draft.probe;
+
+  /** Asks the server how the company gets in: a login (OAuth) or a key. Nothing is stored. */
+  const detect = async () => {
+    const e = validateMcp(draft);
+    if (e.base_url) { setDetectMsg(t("conn.mcp.fix")); return; }
+    setDetecting(true); setDetectMsg(null);
+    try {
+      const p = await mcpApi.detect(draft.base_url.trim(), office);
+      if (p.required) setDraft((d) => ({ ...d, probe: p, login: "oauth", tools: [], oauth_scopes: defaultScopes(p), oauth_client_id: "" }));
+      else { setDraft((d) => ({ ...d, probe: p, login: "key" })); setDetectMsg(t("mcpoauth.detect.key")); }
+    } catch (x) { setDetectMsg(t(`mcpoauth.err.${oauthErrorKey(errCode(x))}`)); }
+    finally { setDetecting(false); }
+  };
 
   const discover = async () => {
     const e = validateMcp(draft);
-    if (e.base_url || e.auth_name) { setErr(t("conn.mcp.fix")); return; }
+    if (e.base_url || e.auth_name || e.connector) { setErr(t("conn.mcp.fix")); return; }
     const key = draft.no_key ? "" : (keyRef.current?.value ?? "");
     if (!draft.no_key && !key) { setErr(t("conn.mcp.keyMissing")); return; }
     setBusy(true); setErr(null);
     try {
       const found = await mcpApi.discover(draftToMcpSource({ ...draft, tools: [] }), key, office);
       setDraft((d) => ({ ...d, tools: mergeDiscovered(found, d.tools) }));
-    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    } catch (x) { setErr(t(connectorErrKey(errCode(x)) ?? `conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="space-y-3">
       <StepTitle n={1} k="conn.mcp.step1" />
-      <Field label={t("conn.mcp.url")} hint={t("conn.mcp.urlHint")}>
+      <McpRoute draft={draft} setDraft={setDraft} errors={errors} />
+      <Field label={t("conn.mcp.url")} hint={t(draft.connector_id ? "mcpnet.route.urlHint" : "conn.mcp.urlHint")}>
         <input data-testid="conn-mcp-url" className={inputCls} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
-          placeholder="https://mcp.example.com/mcp" value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [] }))} />
+          placeholder={draft.connector_id ? "http://erp.interno:8080/mcp" : "https://mcp.example.com/mcp"} value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [], probe: null, login: "key" }))} />
         <FieldErr code={errors?.base_url} testId="conn-mcp-err-url" />
       </Field>
       <StepTitle n={2} k="conn.mcp.step2" />
-      <label className="flex items-start gap-2 text-xs">
-        <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-nokey" checked={draft.no_key} onChange={(e) => setDraft((d) => ({ ...d, no_key: e.target.checked }))} />
-        <span>{t("conn.mcp.noKey")}</span>
-      </label>
-      {!draft.no_key && (
+      {draft.connector_id ? (
+        <p data-testid="conn-mcp-no-oauth" className="text-[11px] text-mute">{t("mcpnet.route.noOauth")}</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn data-testid="conn-mcp-detect" disabled={detecting} onClick={detect}>{detecting ? t("mcpoauth.detect.working") : t("mcpoauth.detect.button")}</Btn>
+          <span className="text-[11px] text-mute">{t("mcpoauth.detect.help")}</span>
+        </div>
+      )}
+      {detectMsg && <p data-testid="conn-mcp-detect-msg" className="text-[11px] font-medium text-mute">{detectMsg}</p>}
+      {oauth && <McpLoginFields draft={draft} setDraft={setDraft} keyRef={keyRef} />}
+      {!oauth && (
+        <label className="flex items-start gap-2 text-xs">
+          <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-nokey" checked={draft.no_key} onChange={(e) => setDraft((d) => ({ ...d, no_key: e.target.checked }))} />
+          <span>{t("conn.mcp.noKey")}</span>
+        </label>
+      )}
+      {!oauth && !draft.no_key && (
         <>
           <Field label={t("conn.mcp.key")} hint={t("conn.mcp.keyHint")}>
             <input ref={keyRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" spellCheck={false} className={inputCls} />
@@ -144,6 +222,7 @@ export function McpFields({ draft, setDraft, errors, keyRef, office }: {
       </Field>
 
       <StepTitle n={3} k="conn.mcp.step3" />
+      {oauth ? <p data-testid="conn-mcp-tools-after-login" className="rounded-xl border border-line bg-panel2 px-2.5 py-2 text-[11px] text-mute">{t("mcpoauth.toolsAfter")}</p> : (
       <div>
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.toolsTitle")}</span>
@@ -165,6 +244,49 @@ export function McpFields({ draft, setDraft, errors, keyRef, office }: {
           </>
         )}
       </div>
+      )}
+    </div>
+  );
+}
+
+/** The company login of an MCP connection (drawer): who logs in, what is asked for, where it stands, and the button that
+ *  sends the admin to the authorization server (and back). Tokens never reach the screen. */
+export function McpLoginSection({ c, canEdit }: { c: Connection; canEdit: boolean }) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const state = loginState(c);
+  const action = loginAction(state);
+  if (state === "off") return null;
+  const host = c.source?.oauth?.issuer ? new URL(c.source.oauth.issuer).host : "—";
+  const scopes = c.source?.oauth?.scopes ?? [];
+  const go = async () => {
+    setBusy(true); setErr(null);
+    try { window.location.href = (await connApi.oauthStart(c.id)).auth_url; }
+    catch (x) { setErr(t(`mcpoauth.err.${oauthErrorKey(errCode(x))}`)); setBusy(false); }
+  };
+  const banner = state === "reauth" ? "amber" : state === "failed" ? "red" : null;
+  return (
+    <div data-testid="conn-mcp-login-section" data-state={state} className="space-y-2">
+      <p className="text-mute">{t("mcpoauth.drawer.who", { host })}</p>
+      <div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{t("mcpoauth.scopes")}</div>
+        {scopes.length === 0 ? <p className="text-mute">{t("mcpoauth.drawer.noScopes")}</p> : <p className="break-all font-mono text-[12px]">{scopes.join(" · ")}</p>}
+      </div>
+      {banner && (
+        <p data-testid="conn-mcp-login-banner" className={`rounded-xl border px-2.5 py-2 text-[11px] font-medium ${banner === "amber" ? "border-amber-300 bg-amber-50 text-amber-800" : "border-red-300 bg-red-50 text-red-700"}`}>
+          {t(state === "reauth" ? "mcpoauth.drawer.reauth" : "mcpoauth.drawer.failed")} {t(reasonKey(c.status_reason ?? undefined))}
+        </p>
+      )}
+      {state === "not_started" && <p className="text-[11px] text-mute">{t("mcpoauth.drawer.notStarted")}</p>}
+      {state === "connected" && <p className="text-[11px] text-mute">{t("mcpoauth.drawer.connected", { account: c.account_label ?? host })}</p>}
+      {err && <p data-testid="conn-mcp-login-error" className="text-[11px] font-medium text-err">{err}</p>}
+      {canEdit && action && (
+        <Btn data-testid="conn-mcp-login-start" kind={state === "connected" ? undefined : "primary"} disabled={busy} onClick={go}>
+          {busy ? t("conn.working") : t(action === "connect" ? "mcpoauth.connect" : "mcpoauth.reconnect")}
+        </Btn>
+      )}
+      <p className="text-[11px] text-mute">{t("mcpoauth.drawer.disconnectNote")}</p>
     </div>
   );
 }
@@ -177,6 +299,7 @@ export function McpSummary({ source, hasKey }: { source?: ApiSource; hasKey: boo
   return (
     <div data-testid="conn-mcp-summary" className="space-y-2">
       <p className="break-all font-mono text-[12px]">{source.base_url}</p>
+      <McpRouteLine connectorId={source.connector_id} />
       <p className="text-mute">{t(source.no_key || !hasKey ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>
       {source.description && <p className="whitespace-pre-wrap">{source.description}</p>}
       {tools.length === 0 ? <p className="text-mute">{t("conn.mcp.none")}</p> : (
@@ -208,7 +331,7 @@ export function McpDrawerSection({ c, canEdit }: { c: Connection; canEdit: boole
     try {
       const r = await mcpApi.tools(c.id);
       setTools(r.tools); setMissing(r.missing);
-    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    } catch (x) { setErr(t(connectorErrKey(errCode(x)) ?? `conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
     finally { setBusy(false); }
   };
   const save = async () => {
@@ -217,18 +340,19 @@ export function McpDrawerSection({ c, canEdit }: { c: Connection; canEdit: boole
       const next = await mcpApi.save(c.id, readOnlyNames(tools));
       setTools(next.source?.tools ?? []); setMissing([]); setDone(true);
       await useConnections.getState().loadConnections();
-    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    } catch (x) { setErr(t(connectorErrKey(errCode(x)) ?? `conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
     finally { setBusy(false); }
   };
 
   return (
     <div data-testid="conn-mcp-summary" className="space-y-2">
       <p className="break-all font-mono text-[12px]">{c.source?.base_url}</p>
-      <p className="text-mute">{t(c.source?.no_key || !c.credential ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>
+      <McpRouteLine connectorId={c.source?.connector_id} />
+      {!isOAuthMcp(c) && <p className="text-mute">{t(c.source?.no_key || !c.credential ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>}
       {c.source?.description && <p className="whitespace-pre-wrap">{c.source.description}</p>}
       {hasChanged && <p data-testid="conn-mcp-changed-banner" className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">{t("conn.mcp.changedBanner")}</p>}
       {missing.length > 0 && <p data-testid="conn-mcp-missing" className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">{t("conn.mcp.missing", { list: missing.join(", ") })}</p>}
-      {tools.length === 0 ? <p className="text-mute">{t("conn.mcp.none")}</p> : (
+      {tools.length === 0 ? <p data-testid="conn-mcp-no-tools" className="text-mute">{t(isOAuthMcp(c) && c.status === "active" ? "mcpoauth.drawer.pickTools" : "conn.mcp.none")}</p> : (
         <>
           <p className="text-[11px] text-mute">{t("conn.mcp.count", { reads: readOnlyCount(tools), acts: actionCount(tools) })}</p>
           <ul className="max-h-64 space-y-1.5 overflow-y-auto">

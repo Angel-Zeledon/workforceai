@@ -66,6 +66,11 @@ func (s *server) connErr(w http.ResponseWriter, err error) {
 		codeErr(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, errTooLarge):
 		codeErr(w, http.StatusRequestEntityTooLarge, "too_large", err.Error())
+	case errors.As(err, new(*connections.ProviderError)):
+		// a classified failure of the other side (an MCP server's login, its discovery): a stable code, never its text
+		var pe *connections.ProviderError
+		_ = errors.As(err, &pe)
+		codeErr(w, http.StatusUnprocessableEntity, pe.Code, pe.Code)
 	default:
 		s.Log.Error("connections request failed", "err", err)
 		codeErr(w, http.StatusInternalServerError, "internal", "internal error")
@@ -105,6 +110,7 @@ func (s *server) mountConnections(r chi.Router) {
 	r.With(read).Post("/connections", s.createConnection) // connections:manage, or the responsible of the office given
 	// MCP servers: the connect wizard lists a server's tools before the connection exists (same rights as creating one)
 	r.With(read).Post("/connections/mcp/discover", s.mcpDiscover)
+	r.With(read).Post("/connections/mcp/oauth/detect", s.mcpOAuthDetect)
 	r.With(read, manage).Post("/connections/{id}/mcp/tools", s.mcpTools)
 	r.With(read, manage).Put("/connections/{id}/mcp/tools", s.mcpSaveTools)
 	r.With(read, one(auth.PermConnectionsRead)).Get("/connections/{id}", s.getConnection)
