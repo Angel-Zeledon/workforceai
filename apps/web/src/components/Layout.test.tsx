@@ -142,6 +142,18 @@ describe('<Layout> sidebar', () => {
     expect(sidebarNav().queryByRole('link', { current: 'page' })).toBeNull();
   });
 
+  it('"Start with a question" sits in the footer, outside the main list, and in the More sheet', () => {
+    setup('/workspaces/w1/start');
+    const start = sidebar().getByRole('link', { name: 'Start with a question' });
+    expect(start).toHaveAttribute('href', '/workspaces/w1/start');
+    expect(start).toHaveAttribute('aria-current', 'page');
+    expect(sidebarNav().queryByRole('link', { name: 'Start with a question' })).toBeNull();
+    fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
+    expect(
+      within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Start with a question' }),
+    ).toHaveAttribute('href', '/workspaces/w1/start');
+  });
+
   it('footer has Settings, Help and the user menu; brand is "mymlflow"', () => {
     setup('/workspaces/w1');
     expect(sidebar().getByRole('link', { name: 'Help' })).toHaveAttribute('href', 'https://mymlflow.com/docs');

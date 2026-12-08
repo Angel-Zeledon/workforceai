@@ -280,5 +280,9 @@
   "llmRetention": {
     "title": "Retención",
     "body": "Días que se guarda un ejemplo antes de borrarse automáticamente."
+  },
+  "startHolidays": {
+    "title": "Festivos del país",
+    "body": "Añade como columnas los festivos de tu país, los puentes y los grandes días de venta (Black Friday, Hot Sale, Buen Fin), para que la previsión espere los picos y bajadas que provocan."
   }
 }

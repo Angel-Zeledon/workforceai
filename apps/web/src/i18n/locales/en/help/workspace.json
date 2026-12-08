@@ -280,5 +280,9 @@
   "llmRetention": {
     "title": "Retention",
     "body": "Days an example is kept before it is deleted automatically."
+  },
+  "startHolidays": {
+    "title": "Country holidays",
+    "body": "Adds your country's public holidays, bridge days and big retail days (Black Friday, Hot Sale, Buen Fin) as columns, so the forecast expects the peaks and dips they cause."
   }
 }

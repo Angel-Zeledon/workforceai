@@ -4,6 +4,7 @@
   "mainLabel": "Main",
   "tabBar": "Main sections",
   "more": "More",
+  "start": "Start with a question",
   "help": "Help",
   "learning": "Learning",
   "collapseSidebar": "Collapse sidebar",
@@ -123,6 +124,7 @@
     "prepareData": "Prepare data",
     "security": "Security",
     "knowledge": "Knowledge",
-    "customers": "My customers"
+    "customers": "My customers",
+    "start": "Start with a question"
   }
 }

@@ -150,6 +150,7 @@ export const ROUTES: readonly RouteDef[] = [
   // â”€â”€ workspace level
   { id: 'workspace.projects', path: W, level: 'workspace', section: 'projects', title: 'app.pageTitles.workspace', crumb: 'projects' },
   { id: 'workspace.useCases', path: `${W}/use-cases`, level: 'workspace', section: 'projects', title: 'app.pageTitles.useCases', crumb: 'useCases' },
+  { id: 'workspace.start', path: `${W}/start`, level: 'workspace', section: 'projects', title: 'app.pageTitles.start', crumb: 'start' },
 
   // Workspace-wide lists across every project (the sidebar lands here when no project can be picked for the user).
   { id: 'workspace.pipelines', path: `${W}/pipelines`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.pipelines', crumb: 'pipelines' },

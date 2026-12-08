@@ -568,5 +568,181 @@
     "fieldNote": "Optional. Reports and share links of this project show the client's logo and colour.",
     "teamOnly": "Clients are part of the Team plan.",
     "manage": "Manage clients"
+  },
+  "start": {
+    "title": "Start with a question",
+    "subtitle": "Pick what you want to know. We tell you what data it needs, run it with sensible settings and show the answer as an action and its money.",
+    "stepsAria": "Steps",
+    "steps": {
+      "question": "Your question",
+      "data": "Your data",
+      "answer": "Your answer"
+    },
+    "questionsAria": "Business questions",
+    "pickTitle": "What do you want to know?",
+    "expertHint": "Already know what you want to train?",
+    "expertCases": "See all use cases",
+    "otherQuestion": "Another question",
+    "readOnly": "You can look around, but your role in this workspace cannot add data or train. Ask an admin for edit access.",
+    "roles": {
+      "customer": "Customer (id or e-mail)",
+      "date": "Date",
+      "amount": "Amount (money)",
+      "product": "Product",
+      "quantity": "Quantity",
+      "series": "Store or product, if you have several",
+      "treatment": "Got the offer? (yes or no)",
+      "id": "Row id (kept out of the model)"
+    },
+    "outcome": {
+      "leave": "What happened",
+      "sales": "Sales (what to forecast)",
+      "discount": "Bought? (yes or no)",
+      "recommend": "What happened",
+      "why": "What happened",
+      "invoices": "Paid late? (yes or no)",
+      "leads": "Became a customer? (yes or no)",
+      "restock": "Units needed"
+    },
+    "go": {
+      "customers": "Show who is about to leave",
+      "template": "Get my answer",
+      "uplift": "Get my answer",
+      "recommender": "Build the recommendations",
+      "drivers": "Show why it changed"
+    },
+    "goHint": {
+      "customers": "Opens My customers on the overdue list.",
+      "template": "Tries several models with the case settings and keeps the best; usually a few minutes.",
+      "uplift": "Trains the yes-or-no model; Who it helps then compares who got the offer with who did not.",
+      "recommender": "Learns from the orders; usually under a minute.",
+      "drivers": "Opens Why it changed with these columns chosen."
+    },
+    "data": {
+      "needsTitle": "What your data needs",
+      "needsAria": "Columns needed",
+      "required": "Needed",
+      "optional": "Helps",
+      "downloadExample": "Download an example file",
+      "downloadFailed": "The example could not be downloaded. Try again.",
+      "discountNoTest": "This needs a past campaign where some customers got the offer and some did not (a control group).",
+      "discountStartTest": "No campaign yet? Prepare one from My customers.",
+      "bringTitle": "Bring your data",
+      "useExample": "Try it with example data",
+      "upload": "Upload a file",
+      "connect": "Connect your shop or database",
+      "connectHint": "Shopify, WooCommerce, HubSpot and databases connect once and stay up to date.",
+      "connectSettings": "Manage connections",
+      "exampleIs": "The example is the \"{{name}}\" case (about {{minutes}} min).",
+      "pickExisting": "Or use a table already in this workspace",
+      "pickPlaceholder": "Choose a table…",
+      "checkTitle": "Check: {{name}}",
+      "reading": "Reading the table…",
+      "noSnapshot": "This table has no data yet. Refresh it from Data and try again.",
+      "pickColumn": "Pick the column…",
+      "notInFile": "Not in my file",
+      "missing": "Still missing: {{what}}. Pick the column that holds it, or add it to your file.",
+      "duplicate": "The same column is picked twice. Each need takes its own column.",
+      "country": "Country for holidays",
+      "noCountry": "No holidays",
+      "applyFixes_one": "Apply the suggested fix",
+      "applyFixes_other": "Apply the {{count}} suggested fixes",
+      "going": "Starting…"
+    },
+    "agency": {
+      "title": "Setting this up for a client?",
+      "body": "Pick the client and the project goes under their name: their logo on reports, share links and forms.",
+      "pick": "Client",
+      "none": "No client (my own business)",
+      "noClients": "No clients yet.",
+      "add": "Add a client"
+    },
+    "run": {
+      "working": "Training your model…",
+      "workingHint": "Several models are tried with the case settings and the best one is kept. You can leave this page; your place is kept.",
+      "watch": "Watch the training",
+      "failed": "The training did not finish",
+      "failedHint": "Open the details to see why. Often a column has to be fixed in the file.",
+      "details": "See what went wrong",
+      "again": "Start again",
+      "readyTitle": "Your answer is ready",
+      "openImpact": "See what to do and what it is worth",
+      "openUplift": "See who to send it to",
+      "openForecast": "See the forecast",
+      "otherData": "Try other data"
+    },
+    "home": {
+      "title": "Start with a question",
+      "body": "Not sure where to begin? Pick what you want to know about your business.",
+      "continueTitle": "Continue where you left off",
+      "continue": "Continue",
+      "all": "All questions"
+    },
+    "questions": {
+      "leave": {
+        "title": "Which customers are about to leave?",
+        "hint": "From your orders: who stopped buying on their usual rhythm, and what they used to spend.",
+        "project": "Customers about to leave",
+        "answer": "A list of customers who stopped buying on their usual rhythm, with what they used to spend, so you know who to contact first.",
+        "rows": "One row per order: who bought, when, and how much.",
+        "next": "The list is in My customers, on the overdue tab: who to contact first and what they used to spend."
+      },
+      "sales": {
+        "title": "How much will I sell in the coming weeks?",
+        "hint": "A daily forecast that knows your country's holidays.",
+        "project": "Sales forecast",
+        "answer": "A forecast of your sales for the coming weeks and how far off it usually is, so you can get stock, staff and cash ready.",
+        "rows": "One row per day (or per day and store): the date and what you sold.",
+        "next": "Your forecast is ready. See the coming days and the range they can move in, and what the usual error means in money."
+      },
+      "discount": {
+        "title": "Who should get the discount?",
+        "hint": "Find who buys because of the offer, from a past campaign.",
+        "project": "Who the discount works for",
+        "answer": "Who buys because of the offer and who would have bought anyway, so the discount only goes where it pays.",
+        "rows": "One row per customer of a past campaign: whether they got the offer, whether they bought, and what you knew about them before.",
+        "next": "Your model is ready. In Who it helps, add what a sale is worth and what the discount costs: you get who to send it to and the money it adds."
+      },
+      "recommend": {
+        "title": "What should I recommend to each customer?",
+        "hint": "The products each customer is most likely to buy next.",
+        "project": "Product recommendations",
+        "answer": "For each customer, the products they are most likely to buy next, ready for your e-mails or your shop.",
+        "rows": "One row per order line: who bought which product (quantity and date help).",
+        "next": "Your recommendations are ready under Deployments, Recommender: try a customer and download the lists."
+      },
+      "why": {
+        "title": "Why did my sales change?",
+        "hint": "Which product, store or channel explains the rise or the drop.",
+        "project": "Why sales changed",
+        "answer": "Which groups (product, store, channel...) explain the change between two periods, in money.",
+        "rows": "One row per sale: the date, the amount, and columns such as product, store or channel.",
+        "next": "Why it changed opens with your columns chosen: pick the two periods and see who explains the change."
+      },
+      "invoices": {
+        "title": "Which invoices will be paid late?",
+        "hint": "Chase the risky ones before they are due.",
+        "project": "Late invoices",
+        "answer": "A risk for each open invoice, so you call the risky ones before they are due.",
+        "rows": "One row per past invoice: its details and whether it was paid late (yes or no).",
+        "next": "Your model is ready. Impact shows how many late payments you catch by calling the riskiest invoices first, in money."
+      },
+      "leads": {
+        "title": "Which leads will buy?",
+        "hint": "Call the most likely buyers first.",
+        "project": "Lead scoring",
+        "answer": "A score for each new lead, so your team calls the likely buyers first.",
+        "rows": "One row per past lead: what you knew about it and whether it became a customer (yes or no).",
+        "next": "Your model is ready. Impact shows how many sales you reach by calling the top of the list, and what that is worth."
+      },
+      "restock": {
+        "title": "How many units should I reorder?",
+        "hint": "The units each product will need.",
+        "project": "Restock units",
+        "answer": "How many units each product will need, so you order enough without tying up cash.",
+        "rows": "One row per product and period: what you knew and the units it really needed.",
+        "next": "Your model is ready. Impact puts the usual error in units and money, so you know how much safety stock to keep."
+      }
+    }
   }
 }

@@ -4,6 +4,7 @@
   "mainLabel": "Principal",
   "tabBar": "Secciones principales",
   "more": "Más",
+  "start": "Empezar con una pregunta",
   "help": "Ayuda",
   "learning": "Aprende",
   "collapseSidebar": "Contraer barra lateral",
@@ -123,6 +124,7 @@
     "prepareData": "Preparar datos",
     "security": "Seguridad",
     "knowledge": "Conocimiento",
-    "customers": "Mis clientes"
+    "customers": "Mis clientes",
+    "start": "Empezar con una pregunta"
   }
 }

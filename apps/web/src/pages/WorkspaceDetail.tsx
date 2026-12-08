@@ -17,6 +17,7 @@ import { ResourceLoadError } from '@/components/ResourceLoadError';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { settingsPath } from '@/nav/settingsSections';
 import { GetStartedChecklist } from '@/components/GetStartedChecklist';
+import { StartHome } from '@/components/start/StartHome';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -140,6 +141,10 @@ export function WorkspaceDetail() {
             : undefined
         }
       />
+
+      {id && canWrite ? (
+        <StartHome wsId={id} empty={!!projects.data && projectCount === 0 && activeFilter === ''} />
+      ) : null}
 
       {id && canWrite ? <GetStartedChecklist wsId={id} /> : null}
 
