@@ -39,6 +39,8 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_action_rules` | Lists the actions (message rules) of a deployment | `read` |
 | `test_action_rule` | Sends a test event through an action rule (asks for confirmation) | `write` |
 | `analyze_customers` | Customer analytics from an orders table: key numbers, RFM segments, ABC, cohorts and overdue customers (no model is trained; [guide](/docs/guides/data/customers/)) | `read` |
+| `check_model_on_new_data` | Scores new data whose real outcome you know with a trained model or a deployment and says if it is still as good as when it was trained (original and new numbers, verdict, business view, drift); never retrains ([guide](/docs/monitoring/check-on-new-data/)) | `write` |
+| `get_new_data_check` | Status and result of a check on new data | `read` |
 
 There are no tools that delete anything.
 

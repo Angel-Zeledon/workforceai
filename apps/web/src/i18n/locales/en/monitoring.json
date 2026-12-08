@@ -393,5 +393,89 @@
       "noColumns": "The file needs at least two columns: id and value.",
       "tooMany": "The file has more than 100,000 rows. Split it and send the parts."
     }
+  },
+  "backtest": {
+    "title": "Check on new data",
+    "intro": "Is this model still as good as when it was trained? Pick new data that includes what really happened. Nothing is trained or replaced.",
+    "dataset": "New data",
+    "pickDataset": "Choose a dataset…",
+    "upload": "Upload a CSV",
+    "uploading": "Uploading…",
+    "target": "Outcome column",
+    "targetPlaceholder": "The model's own target",
+    "positive": "Class looked for",
+    "run": "Check the model",
+    "running": "Checking…",
+    "viewOnly": "You can read checks but not start them.",
+    "phase": {
+      "queued": "Waiting to start…",
+      "loading": "Reading the new data…",
+      "scoring": "Scoring the rows…",
+      "done": "Done"
+    },
+    "failed": "The check could not finish.",
+    "verdict": {
+      "better": "Better than before",
+      "as_good": "Still as good",
+      "worse": "Worse: consider retraining",
+      "unclear": "Not enough to say"
+    },
+    "verdictBody": {
+      "better": "{{metric}} is {{new}} on the new data, against {{original}} when the model was approved.",
+      "as_good": "{{metric}} is {{new}} on the new data, against {{original}} when approved. It would only count as worse below {{threshold}} (the larger of a {{pct}}% drop and the chance noise of {{rows}} rows).",
+      "worse": "{{metric}} fell to {{new}} from {{original}}. The line for worse is {{threshold}} (the larger of a {{pct}}% drop and the chance noise of {{rows}} rows).",
+      "too_few_rows": "The file has {{rows}} rows and at least {{needed}} are needed for a verdict. The numbers below are shown for information.",
+      "no_comparable_metric": "There is no original number to compare with, so no verdict is given."
+    },
+    "metricsTitle": "Original and new numbers",
+    "col": {
+      "metric": "Metric",
+      "original": "When approved",
+      "new": "New data",
+      "change": "Change"
+    },
+    "lowerBetter": "lower is better",
+    "rows": "{{scored}} of {{total}} rows scored",
+    "business": {
+      "title": "What the action rule would have done",
+      "none": "No action rule or saved decision for this model, so there is no business view. Save one in the Impact tab.",
+      "ruleDeployment": "Rule of the deployment, cut-off {{threshold}}",
+      "ruleSaved": "Saved decision, cut-off {{threshold}}",
+      "acted": "Would act on {{count}} of {{rows}}",
+      "right": "{{count}} were right ({{share}})",
+      "wrong": "{{count}} were not",
+      "caught": "Caught {{caught}} of {{real}} real cases ({{share}})",
+      "before": "When the rule was saved: {{right}} right when acting, {{caught}} of real cases caught.",
+      "net": "Money with the rule: {{value}}",
+      "nothing": "Doing nothing: {{value}}"
+    },
+    "drift": {
+      "title": "Did the inputs change?",
+      "none": "The inputs look like the training data.",
+      "mild": "A little change in the inputs.",
+      "moderate": "The inputs changed noticeably.",
+      "severe": "The inputs changed a lot.",
+      "not_enough_rows": "Too few rows to measure it: {{rows}} rows, at least {{needed}} needed.",
+      "unavailable": "Not available for this model.",
+      "top": "Columns that moved most: {{names}}"
+    },
+    "warn": {
+      "small_file": "Small file: {{rows}} rows, at least {{needed}} are needed for a verdict.",
+      "extra_columns_ignored": "{{count}} extra column(s) ignored: {{columns}}.",
+      "rows_without_outcome": "{{count}} row(s) without an outcome were left out.",
+      "sampled": "The file was sampled: {{rows}} of {{total}} rows.",
+      "unseen_classes": "The new data has classes the model never saw: {{classes}}.",
+      "one_class_only": "Every row has the same outcome ({{label}}), so ranking metrics cannot be measured.",
+      "rows_not_after_cutoff": "{{count}} row(s) are not after the last training date and were ignored."
+    },
+    "retrain": {
+      "button": "Retrain with this data",
+      "title": "Retrain with this data?",
+      "body": "This starts a new run with the recipe {{name}} on the new dataset ({{rows}} rows). It trains on the new dataset only. Nothing is deployed or replaced; you compare and promote the result yourself.",
+      "confirm": "Start the run",
+      "started": "A new run was started.",
+      "open": "Open the run"
+    },
+    "history": "Previous checks"
   }
 }

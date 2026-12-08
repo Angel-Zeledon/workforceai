@@ -499,6 +499,16 @@ def _handle_dataprep_run(job: Job, session) -> None:
 
 
 register_handler("autofe", _handle_autofe)
+
+
+def _handle_backtest(job: Job, session) -> None:
+    """Check a model on new data (``pycaret_server.backtest``)."""
+    from pycaret_server.backtest.service import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("backtest", _handle_backtest)
 register_handler("dataprep_run", _handle_dataprep_run)
 
 

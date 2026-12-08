@@ -393,5 +393,89 @@
       "noColumns": "El archivo necesita al menos dos columnas: id y value.",
       "tooMany": "El archivo tiene más de 100.000 filas. Divídelo y envía las partes."
     }
+  },
+  "backtest": {
+    "title": "Comprobar con datos nuevos",
+    "intro": "¿Sigue este modelo igual de bueno que cuando se entrenó? Elige datos nuevos que incluyan lo que realmente pasó. No se entrena ni se reemplaza nada.",
+    "dataset": "Datos nuevos",
+    "pickDataset": "Elige un conjunto de datos…",
+    "upload": "Subir un CSV",
+    "uploading": "Subiendo…",
+    "target": "Columna de resultado",
+    "targetPlaceholder": "La del propio modelo",
+    "positive": "Clase que se busca",
+    "run": "Comprobar el modelo",
+    "running": "Comprobando…",
+    "viewOnly": "Puedes leer las comprobaciones pero no iniciarlas.",
+    "phase": {
+      "queued": "Esperando para empezar…",
+      "loading": "Leyendo los datos nuevos…",
+      "scoring": "Puntuando las filas…",
+      "done": "Listo"
+    },
+    "failed": "La comprobación no pudo terminar.",
+    "verdict": {
+      "better": "Mejor que antes",
+      "as_good": "Sigue igual de bueno",
+      "worse": "Peor: conviene reentrenar",
+      "unclear": "No hay datos para decidir"
+    },
+    "verdictBody": {
+      "better": "{{metric}} es {{new}} con los datos nuevos, frente a {{original}} cuando se aprobó el modelo.",
+      "as_good": "{{metric}} es {{new}} con los datos nuevos, frente a {{original}} al aprobarse. Solo contaría como peor por debajo de {{threshold}} (lo mayor entre una caída del {{pct}}% y el ruido del azar de {{rows}} filas).",
+      "worse": "{{metric}} bajó a {{new}} desde {{original}}. La línea de peor es {{threshold}} (lo mayor entre una caída del {{pct}}% y el ruido del azar de {{rows}} filas).",
+      "too_few_rows": "El archivo tiene {{rows}} filas y hacen falta al menos {{needed}} para dar un veredicto. Las cifras de abajo son solo informativas.",
+      "no_comparable_metric": "No hay una cifra original con la que comparar, así que no se da veredicto."
+    },
+    "metricsTitle": "Cifras originales y nuevas",
+    "col": {
+      "metric": "Métrica",
+      "original": "Al aprobarse",
+      "new": "Datos nuevos",
+      "change": "Cambio"
+    },
+    "lowerBetter": "menor es mejor",
+    "rows": "{{scored}} de {{total}} filas puntuadas",
+    "business": {
+      "title": "Qué habría hecho la regla de acción",
+      "none": "Este modelo no tiene regla de acción ni decisión guardada, así que no hay vista de negocio. Guarda una en la pestaña Impacto.",
+      "ruleDeployment": "Regla del despliegue, umbral {{threshold}}",
+      "ruleSaved": "Decisión guardada, umbral {{threshold}}",
+      "acted": "Actuaría sobre {{count}} de {{rows}}",
+      "right": "{{count}} acertaron ({{share}})",
+      "wrong": "{{count}} no",
+      "caught": "Atrapó {{caught}} de {{real}} casos reales ({{share}})",
+      "before": "Al guardar la regla: {{right}} de acierto al actuar, {{caught}} de los casos reales atrapados.",
+      "net": "Dinero con la regla: {{value}}",
+      "nothing": "Sin hacer nada: {{value}}"
+    },
+    "drift": {
+      "title": "¿Cambiaron las entradas?",
+      "none": "Las entradas se parecen a los datos de entrenamiento.",
+      "mild": "Un pequeño cambio en las entradas.",
+      "moderate": "Las entradas cambiaron de forma notable.",
+      "severe": "Las entradas cambiaron mucho.",
+      "not_enough_rows": "Muy pocas filas para medirlo: {{rows}} filas, hacen falta al menos {{needed}}.",
+      "unavailable": "No disponible para este modelo.",
+      "top": "Columnas que más cambiaron: {{names}}"
+    },
+    "warn": {
+      "small_file": "Archivo pequeño: {{rows}} filas, hacen falta al menos {{needed}} para un veredicto.",
+      "extra_columns_ignored": "{{count}} columna(s) de más ignoradas: {{columns}}.",
+      "rows_without_outcome": "Se dejaron fuera {{count}} fila(s) sin resultado.",
+      "sampled": "Se muestreó el archivo: {{rows}} de {{total}} filas.",
+      "unseen_classes": "Los datos nuevos tienen clases que el modelo nunca vio: {{classes}}.",
+      "one_class_only": "Todas las filas tienen el mismo resultado ({{label}}), así que no se pueden medir las métricas de ordenación.",
+      "rows_not_after_cutoff": "{{count}} fila(s) no son posteriores a la última fecha de entrenamiento y se ignoraron."
+    },
+    "retrain": {
+      "button": "Reentrenar con estos datos",
+      "title": "¿Reentrenar con estos datos?",
+      "body": "Esto inicia una ejecución nueva con la receta {{name}} sobre el conjunto nuevo ({{rows}} filas). Entrena solo con el conjunto nuevo. No se despliega ni se reemplaza nada; tú comparas y promueves el resultado.",
+      "confirm": "Iniciar la ejecución",
+      "started": "Se inició una ejecución nueva.",
+      "open": "Abrir la ejecución"
+    },
+    "history": "Comprobaciones anteriores"
   }
 }

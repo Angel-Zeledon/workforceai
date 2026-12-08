@@ -76,6 +76,7 @@ import { MetricHelp } from '@/components/MetricHelp';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
 import { openInPipelineHref, useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
+import { BacktestPanel } from '@/components/backtest/BacktestPanel';
 import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
@@ -117,6 +118,7 @@ type Tab =
   | 'impact'
   | 'fairness'
   | 'uplift'
+  | 'backtest'
   | 'artifact'
   | 'deploy';
 type PlotCategory = 'diagnostics' | 'explainability' | 'curves' | 'raw';
@@ -316,6 +318,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
       ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'fairness' as const, label: t('trialDetail.tabs.fairness') }] : []),
       ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'uplift' as const, label: t('trialDetail.tabs.uplift') }] : []),
+      ...(['classification', 'regression', 'time_series'].includes(String(task)) ? [{ value: 'backtest' as const, label: t('trialDetail.tabs.backtest') }] : []),
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
@@ -715,6 +718,13 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         {tab.value === 'impact' && <ImpactPanel runId={runId} trialId={trialId} />}
         {tab.value === 'fairness' && <FairnessPanel runId={runId} trialId={trialId} />}
         {tab.value === 'uplift' && <UpliftPanel runId={runId} />}
+        {tab.value === 'backtest' && (
+          <BacktestPanel
+            target={{ kind: 'trial', runId, trialId }}
+            workspaceId={run.data?.workspace_id ?? td.workspace_id}
+            canWrite={canEdit}
+          />
+        )}
         {tab.value === 'artifact' && <ArtifactTab trial={td} />}
         {tab.value === 'deploy' && (
           <DeployExportPanel

@@ -352,5 +352,9 @@
   "excludeActed": {
     "title": "Leave out customers you acted on",
     "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
+  },
+  "backtestVerdict": {
+    "title": "Still as good?",
+    "body": "Compares the model's numbers on new data with the numbers it was approved with. It is called worse only when the drop is bigger than 5% and bigger than the chance noise of a file that size, so a small file never raises a false alarm."
   }
 }

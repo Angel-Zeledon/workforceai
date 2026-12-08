@@ -557,6 +557,11 @@ def _training_reference(db: Session, dep: Deployment) -> dict[str, list[Any]] | 
             run = db.get(Run, pipe.origin_run_id)
     if run is None and dep.run_id:
         run = db.get(Run, dep.run_id)
+    return run_reference(db, run, dep.workspace_id)
+
+
+def run_reference(db: Session, run: Run | None, workspace_id: str) -> dict[str, list[Any]] | None:
+    """Feature columns (a sample) of the data ``run`` trained on, or ``None``."""
     snap = dict((run.snapshot if run else None) or {})
     if not snap:
         return None
@@ -565,7 +570,7 @@ def _training_reference(db: Session, dep: Deployment) -> dict[str, list[Any]] | 
 
         target = snap.get("target")
         if snap.get("data_source_path"):
-            df = load_csv(snap["data_source_path"], workspace_id=dep.workspace_id, db=db)
+            df = load_csv(snap["data_source_path"], workspace_id=workspace_id, db=db)
         elif snap.get("sklearn_dataset"):
             df, target = load_sklearn_dataset(snap["sklearn_dataset"])
         elif snap.get("data_inline"):
@@ -578,8 +583,57 @@ def _training_reference(db: Session, dep: Deployment) -> dict[str, list[Any]] | 
             df = df.sample(n=TRAINING_SAMPLE_ROWS, random_state=0)
         return {str(c): df[c].tolist() for c in df.columns}
     except Exception:  # noqa: BLE001
-        _log.info("training reference unavailable for deployment %s", dep.id, exc_info=True)
+        _log.info("training reference unavailable for run %s", getattr(run, "id", None), exc_info=True)
         return None
+
+
+def frame_drift(
+    reference: dict[str, list[Any]], current: dict[str, list[Any]], min_samples: int
+) -> dict[str, Any]:
+    """Drift of a file's inputs against a training reference (nothing is stored).
+
+    Same per-feature scores and the same minimum-rows rule as
+    :func:`check_run_drift`. ``status`` is ``not_enough_rows`` (with ``rows``,
+    ``needed``, ``reference``) when no feature had enough values on both sides.
+    """
+    limit = 2.0 / max(1, min_samples)
+
+    def enough(n_ref: int, n_cur: int) -> bool:
+        return (
+            n_ref >= MIN_ROWS_FOR_CHECK
+            and n_cur >= MIN_ROWS_FOR_CHECK
+            and 1.0 / n_ref + 1.0 / n_cur <= limit + 1e-12
+        )
+
+    feature_drift, scores = _score_features(reference, current, enough)
+    n_ref = max((len(v) for v in reference.values()), default=0)
+    n_cur = max((len(v) for v in current.values()), default=0)
+    if not scores:
+        return {
+            "status": "not_enough_rows",
+            "rows": n_cur,
+            "needed": run_rows_needed(n_ref, min_samples),
+            "reference": n_ref,
+            "score": None,
+            "features": [],
+        }
+    score = round(sum(scores) / len(scores), 4)
+    ranked = sorted(
+        (
+            {"name": k, "score": v["score"], "psi": v.get("psi"), "kind": v["kind"]}
+            for k, v in feature_drift.items()
+            if v["kind"] in ("psi", "chi2")
+        ),
+        key=lambda f: f["score"],
+        reverse=True,
+    )
+    return {
+        "status": bucket_status(score),
+        "score": score,
+        "rows": n_cur,
+        "reference": n_ref,
+        "features": ranked[:10],
+    }
 
 
 # ----------------------------------------------------------------- alerts

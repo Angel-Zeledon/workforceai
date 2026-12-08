@@ -794,7 +794,8 @@
       "impact": "Impact",
       "fairness": "Fairness",
       "uplift": "Who it helps",
-      "whatif": "What if"
+      "whatif": "What if",
+      "backtest": "New data"
     },
     "rankBest": "{{rank}} · Best",
     "builtFrom_one": "Built from {{count}} source trial",

@@ -32,6 +32,7 @@ from pycaret_server.api import (
     auth,
     client_portal,
     autofe,
+    backtests,
     backup,
     batch_definitions,
     batch_predictions,
@@ -525,6 +526,8 @@ def create_app() -> FastAPI:
         whatif.router,
         # Automatic feature engineering: propose new columns, measure which help.
         autofe.router,
+        # Check a model on new labelled data: metrics, verdict, business view, drift.
+        backtests.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,

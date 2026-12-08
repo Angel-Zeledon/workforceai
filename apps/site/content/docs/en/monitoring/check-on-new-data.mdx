@@ -1,0 +1,43 @@
+---
+title: "Check a model on new data"
+description: "Is the model still as good as when it was trained? Score new data whose real outcome you know and read one plain verdict."
+status: complete
+updated: "2026-12-08"
+lessons:
+  - "mlops/monitoring"
+---
+
+A model is approved on a test set from the past. Months later the customers, prices or seasons may have changed. **Check on new data** answers one question: is it still as good as when it was trained? You give it new rows that include what really happened, it scores them without seeing the outcome, and compares the answers with the truth.
+
+Nothing is trained, replaced or stored but the result. Take any model: a trained model (the **New data** tab of its page) or the model a deployment serves (the **Test** tab of the deployment).
+
+## What you need
+
+- A dataset in the workspace (upload it as usual) with **the same columns as the training data plus the real outcome**.
+- At least **30 rows** for a yes/no or number model, and at least 5 rows of the rarer class. With fewer, the check still runs but gives no verdict and says how many rows are needed. For a forecast you need at least 3 periods.
+- For a forecast: the date column and the actual values that arrived **after** the last date the model was trained on. Earlier rows are ignored and counted.
+
+Extra columns are ignored and listed. A missing column, a missing or empty outcome column stop the check with a message that names what to fix. Files over 50,000 rows are sampled and the result says so.
+
+## What you get
+
+- **The numbers it was approved on, next to the new ones**: AUC, PR-AUC, accuracy, F1, recall and precision for classification; R2, MAE, RMSE and MAPE for numbers; MASE, MAE, RMSE, MAPE and SMAPE for forecasts. PR-AUC is that of the class the model looks for.
+- **A verdict** on the main metric (the one the model is ranked on): *better*, *still as good*, *worse* or *unclear*. The model is *worse* when the new value is more than 5% below the original (or the chance noise of a file that size, if larger). The threshold used is shown. *Worse* means consider retraining: nothing happens by itself.
+- **The business view** (yes/no models with a saved decision or an active action rule): at the cut-off of the rule, how many cases it would have acted on, how many of those were right, how many real cases it caught or missed, the same figures when the rule was saved, and the money it would have made when costs are set.
+- **Drift of the inputs** compared with the training data, with the columns that moved the most. A small file may be too short to measure it; the result says how many rows are needed. A check never opens a drift alert: it is not live traffic.
+
+## Retrain with this data
+
+When the verdict is *worse*, **Retrain with this data** previews what would run (the model's pipeline recipe on the new dataset) and asks you to confirm. It starts a new run, as if you had run the pipeline on that dataset. It does not deploy or promote anything: compare the new model in the run's results and deploy it yourself. The new run trains on the new dataset only; to train on old and new rows together, add the new rows to your dataset first.
+
+## API and MCP
+
+```bash
+curl -X POST "$BASE/api/v1/deployments/$SLUG/backtests" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"data_source_id": "'$DATASET_ID'"}'
+# 202 with an id; then
+curl "$BASE/api/v1/backtests/$ID" -H "Authorization: Bearer $KEY"
+```
+
+For a trained model use `POST /api/v1/runs/{run_id}/trials/{trial_id}/backtests`. Optional fields: `target` (the outcome column) and `positive_class`. One check runs at a time per workspace. Starting one needs the `write` scope; reading needs `read`. The MCP tools are `check_model_on_new_data` and `get_new_data_check`.

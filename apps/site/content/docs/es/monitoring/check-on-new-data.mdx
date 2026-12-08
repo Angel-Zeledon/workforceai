@@ -1,0 +1,44 @@
+---
+sourceHash: "d797dd1701c2"
+title: "Comprobar un modelo con datos nuevos"
+description: "¿Sigue el modelo igual de bueno que cuando se entrenó? Puntúa datos nuevos cuyo resultado real conoces y lee un veredicto claro."
+status: complete
+updated: "2026-12-08"
+lessons:
+  - "mlops/monitoring"
+---
+
+Un modelo se aprueba con datos de prueba del pasado. Meses después pueden haber cambiado los clientes, los precios o las temporadas. **Comprobar con datos nuevos** responde a una pregunta: ¿sigue siendo tan bueno como cuando se entrenó? Le das filas nuevas que incluyen lo que realmente pasó, el modelo las puntúa sin ver el resultado y compara sus respuestas con la realidad.
+
+No se entrena ni se reemplaza nada, y solo se guarda el resultado. Sirve cualquier modelo: uno entrenado (pestaña **Datos nuevos** de su página) o el que sirve un despliegue (pestaña **Probar** del despliegue).
+
+## Qué necesitas
+
+- Un conjunto de datos en el espacio de trabajo (súbelo como siempre) con **las mismas columnas que los datos de entrenamiento más el resultado real**.
+- Al menos **30 filas** para un modelo de sí/no o de números, y al menos 5 filas de la clase menos frecuente. Con menos, la comprobación se hace igualmente pero no da veredicto y dice cuántas filas hacen falta. Para un pronóstico hacen falta al menos 3 periodos.
+- Para un pronóstico: la columna de fecha y los valores reales que llegaron **después** de la última fecha con la que se entrenó el modelo. Las filas anteriores se ignoran y se cuentan.
+
+Las columnas de más se ignoran y se listan. Si falta una columna, o la columna de resultado falta o está vacía, la comprobación se detiene con un mensaje que dice qué corregir. Los archivos de más de 50.000 filas se muestrean y el resultado lo dice.
+
+## Qué obtienes
+
+- **Las cifras con las que se aprobó, junto a las nuevas**: AUC, PR-AUC, exactitud, F1, sensibilidad y precisión en clasificación; R2, MAE, RMSE y MAPE en números; MASE, MAE, RMSE, MAPE y SMAPE en pronósticos. El PR-AUC es el de la clase que busca el modelo.
+- **Un veredicto** sobre la métrica principal (la que ordena los modelos): *mejor*, *igual de bueno*, *peor* o *poco claro*. El modelo es *peor* cuando el valor nuevo queda más de un 5% por debajo del original (o por debajo del ruido del azar de un archivo de ese tamaño, si es mayor). Se muestra el umbral usado. *Peor* significa que conviene reentrenar: nada ocurre solo.
+- **La vista de negocio** (modelos de sí/no con una decisión guardada o una regla de acción activa): con el umbral de la regla, a cuántos casos habría actuado, cuántos acertó, cuántos casos reales atrapó o dejó pasar, las mismas cifras de cuando se guardó la regla y el dinero que habría ganado si hay costes definidos.
+- **Deriva de las entradas** frente a los datos de entrenamiento, con las columnas que más cambiaron. Un archivo pequeño puede ser demasiado corto para medirla; el resultado dice cuántas filas hacen falta. Una comprobación nunca abre una alerta de deriva: no es tráfico real.
+
+## Reentrenar con estos datos
+
+Cuando el veredicto es *peor*, **Reentrenar con estos datos** muestra qué se ejecutaría (la receta de pipeline del modelo sobre el conjunto nuevo) y te pide confirmar. Inicia una ejecución nueva, como si hubieras ejecutado el pipeline con ese conjunto. No despliega ni promueve nada: compara el modelo nuevo en los resultados de la ejecución y despliégalo tú. La ejecución nueva entrena solo con el conjunto nuevo; para entrenar con filas antiguas y nuevas a la vez, añade primero las filas nuevas a tu conjunto de datos.
+
+## API y MCP
+
+```bash
+curl -X POST "$BASE/api/v1/deployments/$SLUG/backtests" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"data_source_id": "'$DATASET_ID'"}'
+# 202 con un id; después
+curl "$BASE/api/v1/backtests/$ID" -H "Authorization: Bearer $KEY"
+```
+
+Para un modelo entrenado usa `POST /api/v1/runs/{run_id}/trials/{trial_id}/backtests`. Campos opcionales: `target` (la columna de resultado) y `positive_class`. Solo corre una comprobación a la vez por espacio de trabajo. Iniciarla requiere el alcance `write`; leerla, `read`. Las herramientas MCP son `check_model_on_new_data` y `get_new_data_check`.
