@@ -84,6 +84,7 @@ TOOL_SCOPES = {
     "list_deployments": "predict",
     "describe_deployment": "predict",
     "list_prediction_schedules": "read",
+    "analyze_customers": "read",
     "create_prediction_schedule": "write",
     "run_prediction_schedule": "write",
     "list_action_rules": "read",
@@ -635,6 +636,77 @@ def build_server(
                     for f in rep.findings[:30]
                 ],
             }
+
+    @tool(title="Analyse customers", annotations=read_only)
+    def analyze_customers(
+        ctx: Context,
+        dataset_id: DatasetId,
+        customer_column: Annotated[
+            str | None, Field(description="Column with the customer id (default: detected by name).", max_length=200)
+        ] = None,
+        date_column: Annotated[
+            str | None, Field(description="Column with the order date (default: detected).", max_length=200)
+        ] = None,
+        amount_column: Annotated[
+            str | None, Field(description="Column with the order amount (default: detected).", max_length=200)
+        ] = None,
+        vat_rate: Annotated[
+            float | None,
+            Field(
+                description=(
+                    "Only for an uploaded file whose prices include VAT: the rate in percent "
+                    "(for example 21). Amounts are made net (a tax column is used instead when "
+                    "one is detected). Leave empty when prices exclude tax or for a store connection."
+                ),
+                gt=0,
+                le=100,
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Customer analytics from an orders table (one row per order), no model
+        trained: key numbers (customers, orders, revenue, repeat rate), RFM
+        segments with customers and revenue share, ABC classes, retention by
+        first-order month, how many repeat customers are overdue, and findings
+        about the data (short history, few repeat buyers, guest orders, gross
+        amounts). Revenue is net: cancelled and test orders are left out, refunds
+        are subtracted from their order, and guest checkouts are never merged
+        into one customer (they fall back to the e-mail or are counted apart).
+        ``value_outlook`` is what each segment spent after a past cut-off: use it
+        as money per group, not per person. Columns are detected by name unless
+        given. Works on a CSV file, a link, a database table or a store connection.
+        ``value_warnings`` says when the value estimate will be rough (little history
+        or few repeat customers); it never blocks building the models."""
+        mapping = {
+            k: v
+            for k, v in (("customer", customer_column), ("date", date_column), ("amount", amount_column))
+            if v
+        }
+        body: dict[str, Any] = {"mapping": mapping} if mapping else {}
+        if vat_rate:
+            body.update(prices_include_tax=True, vat_rate=vat_rate)
+        with sdk(ctx) as c:
+            res = c.request("POST", f"/data-sources/{dataset_id}/customers/analyze", json=body)
+        return {
+            "dataset_id": dataset_id,
+            "mapping": res.get("mapping"),
+            "kpis": res.get("kpis"),
+            "findings": [
+                {"code": f.get("code"), "severity": f.get("severity"), "params": f.get("params")}
+                for f in res.get("findings", [])
+            ],
+            "segments": res.get("segments"),
+            "abc_customers": (res.get("abc") or {}).get("customers", {}).get("classes"),
+            "cohorts": [
+                {"cohort": r.get("cohort"), "customers": r.get("customers"), "retention": r.get("retention")}
+                for r in (res.get("cohorts") or {}).get("rows", [])
+            ],
+            "overdue_customers": res.get("watch_total"),
+            "overdue_top": (res.get("watch_list") or [])[:10],
+            "churn_window": res.get("churn_window"),
+            "rfm_cuts": res.get("rfm_cuts"),
+            "value_outlook": res.get("value_outlook"),
+            "value_warnings": res.get("value_warnings") or [],
+        }
 
     # ------------------------------------------------------------ data in
 

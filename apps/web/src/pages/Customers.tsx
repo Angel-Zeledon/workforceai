@@ -1,0 +1,380 @@
+/**
+ * /workspaces/:wsId/customers — "My customers": RFM segments, ABC, cohorts and an
+ * overdue list from an orders table, plus one click to build churn / value pipelines.
+ */
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { Loader2, Sparkles, Users } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { errorMessage } from '@/api/client';
+import {
+  customersApi,
+  dataSourcesApi,
+  type CustomerAnalysis,
+  type CustomerBuildResult,
+  type CustomerChurnMode,
+  type CustomerMapping,
+  type CustomerRole,
+} from '@/api/endpoints';
+import { saveBlob } from '@/api/downloads';
+import { Abc, Cohorts, Overview, Segments, ValueWarnings, Watch } from '@/components/CustomerResults';
+import { AdvancedSection } from '@/components/ui/AdvancedSection';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Select } from '@/components/ui/Select';
+import { Tabs } from '@/components/ui/Tabs';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { formatInteger } from '@/i18n/format';
+
+type TabId = 'overview' | 'segments' | 'abc' | 'cohorts' | 'watch';
+const ROLES: CustomerRole[] = ['customer', 'date', 'amount', 'order_id', 'product', 'channel'];
+/** Columns that make revenue net and identity robust (guest e-mail, cancelled, refunds ...). */
+const NET_ROLES: CustomerRole[] = ['email', 'status', 'test', 'refund', 'tax', 'shipping', 'cost', 'currency'];
+const REQUIRED: CustomerRole[] = ['customer', 'date', 'amount'];
+/** Spreadsheet and Parquet uploads are not read as orders (import them as CSV). */
+const NOT_ORDERS = new Set(['excel_upload', 'parquet_upload']);
+
+export function Customers() {
+  const { wsId = '' } = useParams<{ wsId: string }>();
+  const { t, i18n } = useTranslation('data');
+  const qc = useQueryClient();
+  const { canWrite } = useWorkspaceAccess(wsId);
+  const lang: 'en' | 'es' = i18n.language?.startsWith('es') ? 'es' : 'en';
+
+  const sources = useQuery({
+    queryKey: ['data-sources', wsId],
+    queryFn: () => dataSourcesApi.list(wsId),
+    enabled: !!wsId,
+  });
+  const files = useMemo(
+    () => (sources.data ?? []).filter((d) => !NOT_ORDERS.has(d.kind)),
+    [sources.data],
+  );
+
+  const [sourceId, setSourceId] = useState('');
+  const [mapping, setMapping] = useState<CustomerMapping>({});
+  const [result, setResult] = useState<CustomerAnalysis | null>(null);
+  const [tab, setTab] = useState<TabId>('overview');
+  // Empty: the window is derived from the orders (how long returning customers take).
+  const [churnDays, setChurnDays] = useState('');
+  const [churnMode, setChurnMode] = useState<CustomerChurnMode>('rhythm');
+  const [valueDays, setValueDays] = useState('365');
+  const [control, setControl] = useState('0');
+  const [built, setBuilt] = useState<CustomerBuildResult | null>(null);
+  // Uploaded files of shops whose prices include VAT (store connections give net sales).
+  const [taxIncluded, setTaxIncluded] = useState(false);
+  const [vatRate, setVatRate] = useState('');
+  const isUpload = files.find((d) => d.id === sourceId)?.kind === 'csv_upload';
+
+  const days = () => ({
+    churn_days: churnDays.trim() ? Number(churnDays) || null : null,
+    churn_mode: churnMode,
+    value_days: Number(valueDays) || 365,
+    ...(isUpload && taxIncluded
+      ? { prices_include_tax: true, vat_rate: Number(vatRate.replace(',', '.')) || null }
+      : {}),
+  });
+
+  const analyse = useMutation({
+    mutationFn: (m: CustomerMapping | undefined) =>
+      customersApi.analyze(sourceId, { mapping: m, ...days() }),
+    onSuccess: (r) => {
+      setResult(r);
+      setMapping(r.mapping);
+      setBuilt(null);
+      setTab('overview');
+    },
+  });
+
+  const example = useMutation({
+    mutationFn: () => customersApi.example(wsId),
+    onSuccess: (ds) => {
+      void qc.invalidateQueries({ queryKey: ['data-sources', wsId] });
+      setSourceId(ds.id);
+      setResult(null);
+    },
+  });
+
+  const build = useMutation({
+    mutationFn: () => customersApi.build(sourceId, { mapping, lang, ...days() }),
+    onSuccess: (r) => {
+      setBuilt(r);
+      void qc.invalidateQueries({ queryKey: ['data-sources', wsId] });
+    },
+  });
+
+  const download = useMutation({
+    mutationFn: async (kind: 'segments' | 'watch_list') => {
+      const blob = await customersApi.exportCsv(sourceId, {
+        mapping,
+        ...days(),
+        kind,
+        control_percent: Number(control) || 0,
+      });
+      saveBlob(blob, kind === 'segments' ? 'customers-segments.csv' : 'customers-watch-list.csv');
+    },
+  });
+
+  const blocked = result?.findings.some((f) => f.severity === 'blocker') ?? false;
+  const columnOptions = useMemo(
+    () => (result?.columns ?? []).map((c) => ({ value: c, label: c })),
+    [result],
+  );
+  const studio = (projectId: string, specId: string) =>
+    `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${specId}`;
+
+  const err = analyse.error ?? example.error ?? build.error ?? download.error;
+  const roleSelect = (role: CustomerRole) => (
+    <label key={role} className="block text-[13px] text-ink-700 dark:text-ink-200">
+      <span className="mb-1 block">{t(`customers.map.${role}`)}</span>
+      <Select
+        aria-label={t(`customers.map.${role}`)}
+        value={mapping[role] ?? ''}
+        onChange={(v) => setMapping({ ...mapping, [role]: v || null })}
+        options={[
+          ...(REQUIRED.includes(role) ? [] : [{ value: '', label: t('customers.map.unused') }]),
+          ...columnOptions,
+        ]}
+      />
+    </label>
+  );
+  const controlPicker = (
+    <label className="flex items-center gap-2 text-[12px] text-ink-600 dark:text-ink-300">
+      <WithHelp id="data.customersControlGroup">{t('customers.control.label')}</WithHelp>
+      <Select
+        aria-label={t('customers.control.label')}
+        value={control}
+        onChange={setControl}
+        options={['0', '10', '20'].map((v) => ({
+          value: v,
+          label: v === '0' ? t('customers.control.none') : t('customers.control.share', { pct: v }),
+        }))}
+      />
+    </label>
+  );
+  const churnWin = result?.churn_window;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={t('customers.title')} meta={<span>{t('customers.subtitle')}</span>} />
+
+      <Card header={t('customers.pick.title')}>
+        <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.pick.hint')}</p>
+        {files.length === 0 && sources.data ? (
+          <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.pick.none')}</p>
+        ) : null}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block min-w-[220px] flex-1 text-[13px] text-ink-700 dark:text-ink-200">
+            <span className="mb-1 block">{t('customers.pick.label')}</span>
+            <Select
+              aria-label={t('customers.pick.label')}
+              value={sourceId}
+              onChange={(v) => {
+                setSourceId(v);
+                setResult(null);
+                setBuilt(null);
+              }}
+              options={[
+                { value: '', label: t('customers.pick.placeholder') },
+                ...files.map((d) => ({ value: d.id, label: d.name })),
+              ]}
+            />
+          </label>
+          <Button
+            variant="primary"
+            icon={analyse.isPending ? Loader2 : Users}
+            disabled={!sourceId || analyse.isPending}
+            onClick={() => analyse.mutate(undefined)}
+          >
+            {analyse.isPending ? t('customers.pick.busy') : t('customers.pick.analyse')}
+          </Button>
+          {canWrite ? (
+            <Button
+              icon={example.isPending ? Loader2 : Sparkles}
+              disabled={example.isPending}
+              onClick={() => example.mutate()}
+            >
+              {example.isPending ? t('customers.pick.exampleBusy') : t('customers.pick.example')}
+            </Button>
+          ) : null}
+        </div>
+        {err ? <p className="error mt-3">{errorMessage(err)}</p> : null}
+      </Card>
+
+      {result ? (
+        <>
+          <Card header={t('customers.map.title')}>
+            <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.map.hint')}</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ROLES.map(roleSelect)}</div>
+            <AdvancedSection formId="customers-net" title={t('customers.map.more')}>
+              <p className="mb-3 text-[12px] text-ink-500 dark:text-ink-400">
+                <WithHelp id="data.customersNetRevenue">{t('customers.map.moreHint')}</WithHelp>
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{NET_ROLES.map(roleSelect)}</div>
+              {isUpload ? (
+                <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <div className="flex items-center gap-2 text-[13px] text-ink-700 dark:text-ink-200">
+                    <Checkbox
+                      checked={taxIncluded}
+                      onChange={setTaxIncluded}
+                      aria-label={t('customers.map.taxIncluded')}
+                    />
+                    <WithHelp id="data.customersPricesIncludeTax">{t('customers.map.taxIncluded')}</WithHelp>
+                  </div>
+                  {taxIncluded ? (
+                    <label className="block text-[13px] text-ink-700 dark:text-ink-200">
+                      {t('customers.map.vatRate')}
+                      <input
+                        className="input mt-1 w-28"
+                        inputMode="decimal"
+                        placeholder="21"
+                        value={vatRate}
+                        onChange={(e) => setVatRate(e.target.value)}
+                      />
+                    </label>
+                  ) : null}
+                  {taxIncluded ? (
+                    <span className="block w-full text-[12px] text-ink-500 dark:text-ink-400">
+                      {t('customers.map.taxIncludedHint')}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </AdvancedSection>
+            <div className="mt-3">
+              <Button disabled={analyse.isPending} onClick={() => analyse.mutate(mapping)}>
+                {t('customers.pick.analyse')}
+              </Button>
+            </div>
+          </Card>
+
+          <Tabs
+            aria-label={t('customers.tabs.label')}
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'overview', label: t('customers.tabs.overview') },
+              { value: 'segments', label: t('customers.tabs.segments') },
+              { value: 'abc', label: t('customers.tabs.abc') },
+              { value: 'cohorts', label: t('customers.tabs.cohorts') },
+              { value: 'watch', label: t('customers.tabs.watch'), badge: formatInteger(result.watch_total) },
+            ]}
+          >
+            {tab === 'overview' ? <Overview data={result} /> : null}
+            {tab === 'segments' ? (
+              <Segments data={result} onDownload={() => download.mutate('segments')} control={controlPicker} />
+            ) : null}
+            {tab === 'abc' ? <Abc data={result} /> : null}
+            {tab === 'cohorts' ? <Cohorts data={result} /> : null}
+            {tab === 'watch' ? (
+              <Watch data={result} onDownload={() => download.mutate('watch_list')} control={controlPicker} />
+            ) : null}
+          </Tabs>
+
+          <Card header={t('customers.build.title')}>
+            <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.build.intro')}</p>
+            <AdvancedSection formId="customers-build" title={t('customers.build.advanced')}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-[13px] text-ink-700 dark:text-ink-200">
+                  <WithHelp id="data.customersRhythm">{t('customers.build.churnMode')}</WithHelp>
+                  <Select
+                    aria-label={t('customers.build.churnMode')}
+                    value={churnMode}
+                    onChange={(v) => setChurnMode(v as CustomerChurnMode)}
+                    options={[
+                      { value: 'rhythm', label: t('customers.build.modeRhythm') },
+                      { value: 'fixed', label: t('customers.build.modeFixed') },
+                    ]}
+                  />
+                </label>
+                <label className="block text-[13px] text-ink-700 dark:text-ink-200">
+                  <WithHelp id="data.customersChurnWindow">{t('customers.build.churnDays')}</WithHelp>
+                  <input
+                    className="input mt-1 w-full"
+                    inputMode="numeric"
+                    placeholder={churnWin ? String(churnWin.suggested ?? churnWin.days) : t('customers.build.auto')}
+                    value={churnDays}
+                    onChange={(e) => setChurnDays(e.target.value)}
+                  />
+                  {churnWin ? (
+                    <span className="mt-1 block text-[12px] text-ink-500 dark:text-ink-400">
+                      {churnWin.suggested
+                        ? t('customers.build.windowDerived', { days: churnWin.suggested })
+                        : t('customers.build.windowDefault', { days: 90 })}
+                    </span>
+                  ) : null}
+                </label>
+                <label className="block text-[13px] text-ink-700 dark:text-ink-200">
+                  <WithHelp id="data.customersValueWindow">{t('customers.build.valueDays')}</WithHelp>
+                  <input
+                    className="input mt-1 w-full"
+                    inputMode="numeric"
+                    value={valueDays}
+                    onChange={(e) => setValueDays(e.target.value)}
+                  />
+                </label>
+              </div>
+            </AdvancedSection>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button
+                variant="primary"
+                icon={build.isPending ? Loader2 : Sparkles}
+                disabled={!canWrite || blocked || build.isPending}
+                onClick={() => build.mutate()}
+              >
+                {build.isPending ? t('customers.build.busy') : t('customers.build.button')}
+              </Button>
+              {!canWrite ? (
+                <span className="text-[12px] text-ink-500">{t('customers.build.readOnly')}</span>
+              ) : null}
+            </div>
+            {built ? (
+              <div className="mt-4 space-y-2 text-[13px] text-ink-700 dark:text-ink-200" role="status">
+                <p className="font-medium">
+                  {t('customers.build.done', {
+                    cutoff: built.cutoff,
+                    rows: formatInteger(built.training_rows),
+                    rate: Math.round(built.churn_rate * 100),
+                    cuts: built.cutoffs?.length ?? 1,
+                  })}{' '}
+                  <HelpTip id="data.customersCutoff" />
+                </p>
+                <ValueWarnings warnings={built.value_warnings} />
+                {built.inactive_not_scored ? (
+                  <p>{t('customers.build.inactive', { count: built.inactive_not_scored })}</p>
+                ) : null}
+                <p>
+                  {built.auto_refresh
+                    ? t('customers.build.autoRefresh', { date: built.data_until ?? built.cutoff })
+                    : t('customers.build.fixedCopy', { date: built.data_until ?? built.cutoff })}
+                </p>
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>
+                    <Link className="text-accent-600 hover:underline dark:text-accent-400" to={studio(built.project_id, built.churn_pipeline_spec_id)}>
+                      {t('customers.build.openChurn')}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link className="text-accent-600 hover:underline dark:text-accent-400" to={studio(built.project_id, built.value_pipeline_spec_id)}>
+                      {t('customers.build.openValue')}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link className="text-accent-600 hover:underline dark:text-accent-400" to={`/workspaces/${wsId}/datasets/${built.scoring_data_source_id}`}>
+                      {t('customers.build.scoring')}
+                    </Link>
+                  </li>
+                </ul>
+                <p className="text-ink-500 dark:text-ink-400">{t('customers.build.note')}</p>
+              </div>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -353,5 +353,69 @@
   "shopifyAuth": {
     "title": "Whose store",
     "body": "Since 2026 Shopify apps are made in the Dev Dashboard. Your own store: paste the app's client ID and secret; the key renews itself. A client's store (agencies): your custom-distribution app, approved once with Authorize in Shopify. Without Read all orders, only 60 days of orders are visible."
+  },
+  "customersRfm": {
+    "title": "RFM",
+    "body": "Recency, Frequency, Monetary: how recently a customer bought, how many orders they made and how much they spent. Each gets a score from 1 (low) to 5 (high).",
+    "example": "Example: bought yesterday, 8 orders, 900 spent is 5-5-5."
+  },
+  "customersRecency": {
+    "title": "Recency",
+    "body": "Days since the customer's last order, counted from the last day in your file. Fewer is better."
+  },
+  "customersFrequency": {
+    "title": "Frequency",
+    "body": "How many orders the customer made in the period."
+  },
+  "customersMonetary": {
+    "title": "Monetary value",
+    "body": "How much the customer spent in total in the period."
+  },
+  "customersAbcClass": {
+    "title": "ABC analysis",
+    "body": "Sorts customers (or products) by revenue. A is the few that bring the first 80%, B the next 15%, C the long tail of the last 5%."
+  },
+  "customersCohort": {
+    "title": "Cohort",
+    "body": "A group of customers who made their first order in the same month. Following each group over time shows whether customers keep coming back.",
+    "example": "Example: of the 100 customers who joined in March, 22 ordered again in May."
+  },
+  "customersChurnWindow": {
+    "title": "Store window",
+    "body": "How long a customer can go without ordering before we call them lost, for one-time buyers (and for everybody with \"same window for everyone\"). Left empty, it comes from your orders: the days within which 8 in 10 returning customers order again. It is a definition you choose, not a fact.",
+    "example": "Example: coffee ~45 days, fashion ~120, furniture ~365."
+  },
+  "customersValueWindow": {
+    "title": "Value window",
+    "body": "The model estimates how much each customer will spend in this many days. Longer needs more history; we shorten it when your history is short."
+  },
+  "customersCutoff": {
+    "title": "Cut-off date",
+    "body": "The date we pretend is today when teaching the model. It only sees orders before it, and the result is checked on the days after, so it never learns from the future."
+  },
+  "customersOverdue": {
+    "title": "Overdue customer",
+    "body": "A repeat customer whose wait since the last order is more than twice their own usual gap between orders."
+  },
+  "customersRhythm": {
+    "title": "Customer rhythm",
+    "body": "A repeat customer is lost after twice their own usual time between orders (30 to 365 days); a one-time buyer uses the store window. Customers silent for more than three of their windows are already gone: they are not trained on or scored.",
+    "example": "Example: someone who orders every 20 days is lost after 40 silent days; someone who orders every 100 days, after 200."
+  },
+  "customersNetRevenue": {
+    "title": "Net revenue",
+    "body": "Sales without tax or shipping, without cancelled, pending or test orders, and with returns subtracted from the order they belong to. Guest checkouts are told apart by e-mail; with neither id nor e-mail they are left out of per-customer numbers."
+  },
+  "customersControlGroup": {
+    "title": "Control group",
+    "body": "A random share of the list you do not contact. The same customers stay in it every time. After the campaign, compare the two groups (for example with \"Who it works for\") to see what the action really added."
+  },
+  "customersValueOutlook": {
+    "title": "Next period by group",
+    "body": "We go back one period, score every customer as they were then, and show what each group really bought afterwards. It tells you what a group is worth on average; one person can be far from it."
+  },
+  "customersPricesIncludeTax": {
+    "title": "Prices include tax",
+    "body": "Turn this on when the amounts in your file include VAT, as in most European shops, so revenue matches your accounts. With a tax column, it is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
   }
 }

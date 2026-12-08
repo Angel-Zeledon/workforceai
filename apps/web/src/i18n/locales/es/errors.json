@@ -1267,7 +1267,20 @@
     "drivers_source_not_in_workspace": "Esa fuente de datos no está en este espacio de trabajo.",
     "drivers_timetable_invalid": "Elige un horario diario, semanal o mensual.",
     "drivers_too_many_recipients": "Como máximo {{max}} personas pueden recibir el correo.",
-    "drivers_too_many_rows": "Estos datos tienen más filas de las que el análisis puede leer (límite {{max}}). Usa una fuente más pequeña."
+    "drivers_too_many_rows": "Estos datos tienen más filas de las que el análisis puede leer (límite {{max}}). Usa una fuente más pequeña.",
+    "customers_source_unsupported": "Este tipo de datos no se puede analizar como pedidos. Usa un archivo CSV, un enlace, una tabla de base de datos o una conexión de tienda.",
+    "customers_columns_missing": "Indica qué columnas contienen el cliente, la fecha y el importe (falta: {{roles}}).",
+    "customers_mapping_invalid": "Cada función necesita una columna distinta que exista en el archivo ({{problems}}).",
+    "customers_too_many_rows": "Este archivo tiene {{rows}} pedidos; el límite es {{limit}}. Usa un periodo más corto.",
+    "customers_too_many_customers": "Este archivo tiene {{customers}} clientes; el límite es {{limit}}. Usa un periodo más corto.",
+    "customers_no_valid_orders": "Ningún pedido tiene cliente, fecha válida e importe positivo. Revisa la elección de columnas.",
+    "customers_history_too_short": "Los pedidos cubren {{days}} días; hacen falta al menos {{min}} para crear las tablas de predicción. El análisis de arriba sigue funcionando.",
+    "customers_too_few_customers": "Solo {{customers}} clientes compraron antes de la fecha de corte; hacen falta al menos {{min}} para crear las tablas de predicción.",
+    "customers_window_invalid": "La ventana de cliente perdido debe ser de {{churn_min}} a {{churn_max}} días y la de valor de {{value_min}} a {{value_max}} días.",
+    "customers_no_variation": "Todos los clientes se comportan igual en esa ventana, así que un modelo no tendría nada que aprender. Prueba otra ventana.",
+    "customers_mixed_currencies": "Los pedidos están en varias monedas ({{currencies}}). Analiza una moneda cada vez: filtra los pedidos o revisa la columna de moneda.",
+    "customers_vat_rate_needed": "Los precios incluyen impuestos: indica el tipo de IVA o elige la columna con el impuesto de cada pedido.",
+    "customers_tax_option_upload_only": "\"Los precios incluyen impuestos\" es para archivos subidos. Una conexión con una tienda ya da ventas netas."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

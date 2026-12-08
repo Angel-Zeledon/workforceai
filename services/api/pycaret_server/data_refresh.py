@@ -8,7 +8,10 @@ predictions call it too):
   the row cap and the egress policy of the driver apply) and written as a CSV snapshot;
 - a **link source** (``csv_upload`` created from a link, which keeps its link encrypted in
   ``config.refresh_url_secret``) is fetched again with the same guarded download;
-- a plain upload has nothing to fetch: its stored file is registered as version 1.
+- a plain upload has nothing to fetch: its stored file is registered as version 1;
+- a **customer-pack table** (``config.customers_recipe``) is made again from its orders
+  source (refreshed first when it can pull new data); a refresh of an orders source that
+  changed remakes every pack table built on it, so the weekly list follows the new orders.
 
 Every new snapshot is a ``Dataset`` row (version, content hash, schema, row count, bytes,
 ``snapshot_uri``). **Unchanged data creates no version** (same hash). Changed columns
@@ -134,6 +137,8 @@ class RefreshResult:
     rows: int | None = None
     previous_rows: int | None = None
     pruned: int = 0
+    # Customer-pack tables remade from this source by the cascade: {data_source_id, status[, reason]}.
+    dependents: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def changed(self) -> bool:
@@ -153,6 +158,7 @@ class RefreshResult:
             "schema_changes": self.schema_changes,
             "rows": self.rows,
             "previous_rows": self.previous_rows,
+            "dependents": self.dependents,
         }
 
 
@@ -252,6 +258,8 @@ def refresh_url(ds: DataSource) -> str | None:
 def refreshable(ds: DataSource) -> tuple[bool, str | None]:
     """``(True, None)`` when new data can be pulled, else ``(False, reason_code)``."""
     cfg = ds.config or {}
+    if cfg.get("customers_recipe"):
+        return True, None
     if ds.kind in _UPLOAD_KINDS:
         if cfg.get("refresh_url_secret"):
             return True, None
@@ -462,6 +470,9 @@ def refresh_data_source(
     keep: int = DEFAULT_KEEP,
     notify: bool = False,
     notify_user_id: str | None = None,
+    cascade: bool = True,
+    refresh_parent: bool = True,
+    _skip: frozenset[str] = frozenset(),
 ) -> RefreshResult:
     """Pull the source's current data and record it. Never raises for "nothing changed".
 
@@ -472,6 +483,10 @@ def refresh_data_source(
         is held back by ``schema_policy="pause"``; a person pressing Refresh accepts.
     notify
         Announce a first failure (webhook + email to ``notify_user_id``).
+    cascade
+        After a change, remake the customer-pack tables built on this source.
+    refresh_parent
+        For a customer-pack table: refresh its orders source first.
 
     Raises
     ------
@@ -485,8 +500,14 @@ def refresh_data_source(
         ds = found
     actor = user_id or ds.created_by
     try:
-        return _refresh(
-            db, ds, user_id=actor, trigger=trigger, schema_policy=schema_policy, keep=keep
+        result = _refresh(
+            db,
+            ds,
+            user_id=actor,
+            trigger=trigger,
+            schema_policy=schema_policy,
+            keep=keep,
+            refresh_parent=refresh_parent,
         )
     except Exception as exc:  # noqa: BLE001 - every failure becomes a coded, recorded one
         db.rollback()
@@ -498,6 +519,74 @@ def refresh_data_source(
             )
         _record_failure(db, ds, failed, notify=notify, notify_user_id=notify_user_id)
         raise failed from exc
+    if cascade and result.changed and not result.held:
+        result.dependents = refresh_dependents(
+            db, ds, user_id=actor, trigger=trigger, skip=_skip
+        )
+    return result
+
+
+def dependents(db: Session, ds: DataSource) -> list[DataSource]:
+    """Customer-pack tables of the workspace whose recipe reads ``ds``."""
+    rows = db.scalars(
+        select(DataSource).where(
+            DataSource.workspace_id == ds.workspace_id, DataSource.id != ds.id
+        )
+    ).all()
+    return [
+        r
+        for r in rows
+        if ((r.config or {}).get("customers_recipe") or {}).get("orders_source_id") == ds.id
+    ]
+
+
+def refresh_dependents(
+    db: Session, ds: DataSource, *, user_id: str, trigger: str, skip: frozenset[str] = frozenset()
+) -> list[dict[str, Any]]:
+    """Remake every table built on ``ds``; a failure is recorded on that table, not raised."""
+    out: list[dict[str, Any]] = []
+    for dep in dependents(db, ds):
+        if dep.id in skip:
+            continue
+        try:
+            r = refresh_data_source(
+                db, dep, user_id=user_id, trigger=trigger, cascade=False, refresh_parent=False
+            )
+            out.append({"data_source_id": dep.id, "status": r.status})
+        except RefreshFailed as exc:
+            out.append({"data_source_id": dep.id, "status": "failed", "reason": exc.code})
+    return out
+
+
+def _rebuild_customers(
+    db: Session, ds: DataSource, staging: Path, *, user_id: str, trigger: str, refresh_parent: bool
+) -> tuple[Path, str]:
+    """Make a customer-pack table again from its orders; returns ``(csv_path, content_hash)``."""
+    from pycaret_server.config import get_settings
+    from pycaret_server.customers import service as customers_service
+    from pycaret_server.customers.orders import OrdersError
+    from pycaret_server.customers.source import read_orders
+
+    recipe = dict((ds.config or {}).get("customers_recipe") or {})
+    parent = db.get(DataSource, str(recipe.get("orders_source_id") or ""))
+    if parent is None or parent.workspace_id != ds.workspace_id:
+        raise RefreshFailed(
+            "customers_orders_missing", "The orders this table is made from no longer exist."
+        )
+    if refresh_parent and refreshable(parent)[0]:
+        # The siblings (the other pack tables) follow the new orders too; this one is next.
+        refresh_data_source(db, parent, user_id=user_id, trigger=trigger, _skip=frozenset({ds.id}))
+    s = get_settings()
+    df = read_orders(db, parent, s.customers_max_rows, user_id)
+    try:
+        table = customers_service.rebuild(
+            df, recipe, max_rows=s.customers_max_rows, max_customers=s.customers_max_customers
+        )
+    except OrdersError as exc:
+        raise RefreshFailed(exc.code, exc.message, exc) from exc
+    target = staging / f"{uuid.uuid4()}.csv"
+    table.to_csv(target, index=False, encoding="utf-8")
+    return target, _row_multiset_hash(table)
 
 
 def _refresh(
@@ -508,6 +597,7 @@ def _refresh(
     trigger: str,
     schema_policy: str,
     keep: int,
+    refresh_parent: bool = True,
 ) -> RefreshResult:
     from pycaret_server.api.data_sources import (
         _store_upload,
@@ -524,8 +614,13 @@ def _refresh(
     version = (last.version + 1) if last else 1
     keep = max(1, min(int(keep), MAX_KEEP))
 
+    recipe = bool((ds.config or {}).get("customers_recipe"))
     # A plain upload (no link) has nothing to fetch: its stored file is version 1.
-    if ds.kind in _UPLOAD_KINDS and not (ds.config or {}).get("refresh_url_secret"):
+    if (
+        ds.kind in _UPLOAD_KINDS
+        and not (ds.config or {}).get("refresh_url_secret")
+        and not recipe
+    ):
         return _register_stored_upload(db, ds, prior, version, user_id, trigger)
     # A link source's file from when it was added is version 1, so the first fetch is
     # compared with it (same data: nothing new) and that file is pruned like any other.
@@ -535,7 +630,11 @@ def _refresh(
 
     with tempfile.TemporaryDirectory(prefix="refresh-") as tmp:
         staging = Path(tmp)
-        if ds.kind in _UPLOAD_KINDS:
+        if recipe:
+            target, content_hash = _rebuild_customers(
+                db, ds, staging, user_id=user_id, trigger=trigger, refresh_parent=refresh_parent
+            )
+        elif ds.kind in _UPLOAD_KINDS:
             target, _downloaded = _fetch_link(db, ds, staging, user_id)
             content_hash = _file_hash(target)
         else:
@@ -729,10 +828,15 @@ def notify_event(
 
 
 def linked_pipelines(db: Session, ds: DataSource) -> list[dict[str, Any]]:
-    """Newest live version of every pipeline recipe built on this data source."""
+    """Newest live version of every pipeline recipe built on this data source.
+
+    Pipelines of the customer-pack tables made from ``ds`` are included too (with
+    ``data_source_id`` naming that table): they train on what ``ds`` becomes after a refresh.
+    """
     from pycaret_server.db import Experiment
 
-    dataset_ids = select(Dataset.id).where(Dataset.data_source_id == ds.id)
+    source_ids = [ds.id, *[d.id for d in dependents(db, ds)]]
+    dataset_ids = select(Dataset.id).where(Dataset.data_source_id.in_(source_ids))
     specs = db.scalars(
         select(PipelineSpec)
         .where(PipelineSpec.dataset_id.in_(dataset_ids), PipelineSpec.deleted_at.is_(None))
@@ -745,6 +849,7 @@ def linked_pipelines(db: Session, ds: DataSource) -> list[dict[str, Any]]:
             continue
         seen.add(spec.family_id)
         exp = db.get(Experiment, spec.experiment_id)
+        row = db.get(Dataset, spec.dataset_id) if spec.dataset_id else None
         out.append(
             {
                 "id": spec.id,
@@ -752,6 +857,7 @@ def linked_pipelines(db: Session, ds: DataSource) -> list[dict[str, Any]]:
                 "version": spec.version,
                 "family_id": spec.family_id,
                 "project_id": exp.project_id if exp is not None else None,
+                "data_source_id": row.data_source_id if row is not None else ds.id,
             }
         )
     return out
@@ -823,7 +929,21 @@ def run_after_refresh(
     on = settings["on_change"]
     for dep_id in on["retrain_deployment_ids"]:
         out["retrain"].append(_start_guarded_retrain(db, ds, dep_id))
+    remade = {d["data_source_id"]: d for d in result.dependents}
     for spec_id in on["rerun_pipeline_ids"]:
+        train_on = _train_source(db, ds, spec_id)
+        table = remade.get(train_on) if train_on != ds.id else None
+        if table is not None and table["status"] in ("failed", "held"):
+            # The pack table still holds the old orders: training now would repeat the last run.
+            out["rerun"].append(
+                {
+                    "pipeline_id": spec_id,
+                    "status": "skipped",
+                    "reason": table.get("reason") or "customers_table_not_refreshed",
+                    "data_source_id": train_on,
+                }
+            )
+            continue
         out["rerun"].append(_rerun_pipeline(db, ds, spec_id, user_id))
     if on["drift_check"]:
         for dep in linked_deployments(db, ds):
@@ -853,6 +973,21 @@ def _start_guarded_retrain(db: Session, ds: DataSource, deployment_id: str) -> d
         return {"deployment_id": dep.id, "status": "failed", "reason": type(exc).__name__}
 
 
+def _train_source(db: Session, ds: DataSource, spec_id: str) -> str:
+    """What a re-run after a refresh of ``ds`` trains on.
+
+    A pipeline built on a customer-pack table made from ``ds`` trains on that table (already
+    remade from the new orders by the cascade), never on the raw orders; any other pipeline
+    trains on ``ds`` as before.
+    """
+    spec = db.get(PipelineSpec, spec_id)
+    row = db.get(Dataset, spec.dataset_id) if spec is not None and spec.dataset_id else None
+    if row is not None and row.data_source_id != ds.id:
+        if row.data_source_id in {d.id for d in dependents(db, ds)}:
+            return row.data_source_id
+    return ds.id
+
+
 def _rerun_pipeline(db: Session, ds: DataSource, spec_id: str, user_id: str) -> dict[str, Any]:
     from pycaret_server.api.model_selection import run_plan_from_selection, validate_model_selection
     from pycaret_server.api.schemas import RunCreate
@@ -879,7 +1014,10 @@ def _rerun_pipeline(db: Session, ds: DataSource, spec_id: str, user_id: str) -> 
         validate_model_selection(exp.task, selection)
         plan, model_id, plan_params = run_plan_from_selection(selection, exp.task)
         body = RunCreate(
-            plan=plan, model_id=model_id, plan_params=plan_params, data_source_id=ds.id
+            plan=plan,
+            model_id=model_id,
+            plan_params=plan_params,
+            data_source_id=_train_source(db, ds, spec_id),
         )
         run = dispatch_run(
             db,

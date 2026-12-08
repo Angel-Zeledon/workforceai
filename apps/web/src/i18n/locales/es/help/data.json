@@ -353,5 +353,69 @@
   "shopifyAuth": {
     "title": "De quién es la tienda",
     "body": "Desde 2026 las apps de Shopify se crean en el Dev Dashboard. Tu tienda: pega el ID y el secreto de cliente; la clave se renueva sola. Tienda de un cliente (agencias): tu app de distribución personalizada, aprobada una vez con Autorizar en Shopify. Sin Read all orders, solo se ven 60 días de pedidos."
+  },
+  "customersRfm": {
+    "title": "RFM",
+    "body": "Recencia, Frecuencia y valor Monetario: cuán recientemente compró un cliente, cuántos pedidos hizo y cuánto gastó. Cada una recibe una nota de 1 (baja) a 5 (alta).",
+    "example": "Ejemplo: compró ayer, 8 pedidos, 900 gastados es 5-5-5."
+  },
+  "customersRecency": {
+    "title": "Recencia",
+    "body": "Días desde el último pedido del cliente, contados desde el último día de tu archivo. Menos es mejor."
+  },
+  "customersFrequency": {
+    "title": "Frecuencia",
+    "body": "Cuántos pedidos hizo el cliente en el periodo."
+  },
+  "customersMonetary": {
+    "title": "Valor monetario",
+    "body": "Cuánto gastó el cliente en total en el periodo."
+  },
+  "customersAbcClass": {
+    "title": "Análisis ABC",
+    "body": "Ordena clientes (o productos) por ingresos. A son los pocos que aportan el primer 80%, B el siguiente 15% y C la larga cola del último 5%."
+  },
+  "customersCohort": {
+    "title": "Cohorte",
+    "body": "Un grupo de clientes que hicieron su primer pedido en el mismo mes. Seguir cada grupo en el tiempo muestra si los clientes siguen volviendo.",
+    "example": "Ejemplo: de los 100 clientes de marzo, 22 volvieron a pedir en mayo."
+  },
+  "customersChurnWindow": {
+    "title": "Ventana de la tienda",
+    "body": "Cuánto puede pasar un cliente sin comprar antes de darlo por perdido, para quien compró una sola vez (y para todos con \"la misma ventana para todos\"). Si la dejas vacía, sale de tus pedidos: los días en que 8 de cada 10 clientes que vuelven hacen otro pedido. Es una definición que eliges, no un hecho.",
+    "example": "Ejemplo: café ~45 días, moda ~120, muebles ~365."
+  },
+  "customersValueWindow": {
+    "title": "Ventana de valor",
+    "body": "El modelo estima cuánto gastará cada cliente en estos días. Más días necesitan más historial; la acortamos si tu historial es corto."
+  },
+  "customersCutoff": {
+    "title": "Fecha de corte",
+    "body": "La fecha que fingimos que es hoy al enseñar al modelo. Solo ve los pedidos anteriores y el resultado se comprueba en los días siguientes, así que nunca aprende del futuro."
+  },
+  "customersOverdue": {
+    "title": "Cliente atrasado",
+    "body": "Un cliente recurrente cuya espera desde el último pedido es más del doble de su intervalo habitual entre pedidos."
+  },
+  "customersRhythm": {
+    "title": "Ritmo del cliente",
+    "body": "Un cliente recurrente se pierde tras el doble de su tiempo habitual entre pedidos (de 30 a 365 días); quien compró una vez usa la ventana de la tienda. Los clientes callados más de tres de sus ventanas ya se fueron: no se usan para entrenar ni se puntúan.",
+    "example": "Ejemplo: quien compra cada 20 días se pierde tras 40 días sin comprar; quien compra cada 100, tras 200."
+  },
+  "customersNetRevenue": {
+    "title": "Ingresos netos",
+    "body": "Ventas sin impuestos ni envío, sin pedidos cancelados, pendientes ni de prueba, y con las devoluciones restadas del pedido al que pertenecen. Las compras como invitado se distinguen por el correo; sin id ni correo quedan fuera de las cifras por cliente."
+  },
+  "customersControlGroup": {
+    "title": "Grupo de control",
+    "body": "Una parte al azar de la lista a la que no contactas. Siempre son los mismos clientes. Tras la campaña, compara los dos grupos (por ejemplo con \"A quién le sirve\") para ver lo que la acción añadió de verdad."
+  },
+  "customersValueOutlook": {
+    "title": "Periodo siguiente por grupo",
+    "body": "Retrocedemos un periodo, puntuamos a cada cliente como estaba entonces y mostramos lo que cada grupo compró de verdad después. Indica lo que vale un grupo de media; una persona concreta puede quedar muy lejos."
+  },
+  "customersPricesIncludeTax": {
+    "title": "Precios con impuestos",
+    "body": "Actívalo si los importes de tu archivo incluyen el IVA, como en la mayoría de tiendas europeas, para que los ingresos cuadren con tu contabilidad. Con una columna de impuestos, se resta; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
   }
 }

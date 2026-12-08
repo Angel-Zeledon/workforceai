@@ -209,6 +209,11 @@ TAGS: list[dict[str, str]] = [
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },
     {
+        "name": "customers",
+        "description": "Customer analytics from an orders table: key numbers, RFM segments, ABC, "
+        "cohorts, an overdue watch list, and ready churn / value prediction tables.",
+    },
+    {
         "name": "integrations",
         "description": "Use a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
     },

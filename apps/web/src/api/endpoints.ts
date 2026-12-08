@@ -3088,3 +3088,170 @@ export const driversApi = {
   runDigest: (id: string) =>
     api.post<DriverDigest>(`/driver-digests/${id}/run-now`, undefined, { timeout: 120_000 }).then((r) => r.data),
 };
+
+// ───────────────────────────────────────────── customer pack (orders -> customers)
+
+export type CustomerRole =
+  | 'customer'
+  | 'date'
+  | 'amount'
+  | 'order_id'
+  | 'product'
+  | 'channel'
+  | 'email'
+  | 'status'
+  | 'test'
+  | 'refund'
+  | 'tax'
+  | 'shipping'
+  | 'cost'
+  | 'currency';
+export type CustomerMapping = Partial<Record<CustomerRole, string | null>>;
+
+export interface CustomerFinding {
+  code: string;
+  severity: 'info' | 'warning' | 'blocker';
+  params: Record<string, string | number>;
+}
+export interface CustomerSegment {
+  segment: string;
+  customers: number;
+  share_customers: number;
+  revenue: number;
+  share_revenue: number;
+  avg_recency_days: number;
+  avg_orders: number;
+  avg_spend: number;
+}
+export interface AbcTable {
+  classes: {
+    class: 'A' | 'B' | 'C';
+    items: number;
+    share_items: number;
+    revenue: number;
+    share_revenue: number;
+  }[];
+  top: { id: string; revenue: number; class: 'A' | 'B' | 'C' }[];
+}
+export interface CustomerAnalysis {
+  mapping: Partial<Record<CustomerRole, string | null>>;
+  columns: string[];
+  kpis: {
+    customers: number;
+    orders: number;
+    revenue: number;
+    avg_order_value: number;
+    orders_per_customer: number;
+    repeat_rate: number;
+    top10_share: number;
+    first_date: string;
+    last_date: string;
+    history_days: number;
+    /** ``net`` | ``net_computed`` (total minus tax and shipping) | ``gross`` | ``as_given``. */
+    revenue_basis?: 'net' | 'net_computed' | 'gross' | 'as_given';
+    currency?: string | null;
+    guest_orders?: number;
+    guest_revenue?: number;
+    excluded_orders?: number;
+    has_margin?: boolean;
+  };
+  findings: CustomerFinding[];
+  segments: CustomerSegment[];
+  abc: { customers: AbcTable; products: AbcTable | null };
+  cohorts: {
+    months: number[];
+    rows: {
+      cohort: string;
+      customers: number;
+      retention: (number | null)[];
+      revenue_per_customer: number;
+    }[];
+  };
+  watch_list: {
+    customer: string;
+    orders: number;
+    spent: number;
+    days_since_last: number;
+    usual_gap_days: number;
+    lapse_ratio: number;
+  }[];
+  watch_total: number;
+  churn_days: number;
+  value_days: number;
+  churn_window?: {
+    days: number;
+    source: 'user' | 'derived' | 'default';
+    suggested: number | null;
+    repeat_gaps: number;
+  };
+  churn_mode?: CustomerChurnMode;
+  rfm_cuts?: { frequency_mode: 'bands' | 'percentiles'; one_time_share: number; frequency_bands?: string[] };
+  value_outlook?: {
+    cutoff: string;
+    days: number;
+    basis: 'revenue' | 'margin';
+    segments: { segment: string; customers: number; bought_again: number; avg_next: number }[];
+    deciles: { decile: number; customers: number; bought_again: number; avg_next: number; share_next: number }[];
+  } | null;
+  /** Why the value estimate may be rough (little history or few repeat customers); never a block. */
+  value_warnings?: CustomerFinding[];
+  prices_include_tax?: boolean;
+  vat_rate?: number | null;
+}
+export type CustomerChurnMode = 'rhythm' | 'fixed';
+export interface CustomerAnalyzeBody {
+  mapping?: CustomerMapping;
+  /** Empty: derived from the orders (8 in 10 returning customers reorder within it). */
+  churn_days?: number | null;
+  churn_mode?: CustomerChurnMode;
+  value_days?: number;
+  /** Uploaded files only: the amounts include VAT (tax column subtracted, else divided by the rate). */
+  prices_include_tax?: boolean;
+  vat_rate?: number | null;
+}
+export interface CustomerBuildResult {
+  project_id: string;
+  churn_pipeline_spec_id: string;
+  value_pipeline_spec_id: string;
+  churn_data_source_id: string;
+  value_data_source_id: string;
+  scoring_data_source_id: string;
+  cutoff: string;
+  cutoffs?: string[];
+  data_until?: string;
+  churn_days: number;
+  churn_mode?: CustomerChurnMode;
+  value_days: number;
+  value_target?: 'spend_next' | 'margin_next';
+  churn_rate: number;
+  training_rows: number;
+  scoring_rows: number;
+  inactive_not_scored?: number;
+  auto_refresh?: boolean;
+  value_warnings?: CustomerFinding[];
+}
+
+export const customersApi = {
+  example: (workspace_id: string) =>
+    api.post<DataSource>(`/workspaces/${workspace_id}/customers/example`).then((r) => r.data),
+  analyze: (data_source_id: string, body: CustomerAnalyzeBody) =>
+    api
+      .post<CustomerAnalysis>(`/data-sources/${data_source_id}/customers/analyze`, body)
+      .then((r) => r.data),
+  exportCsv: (
+    data_source_id: string,
+    body: CustomerAnalyzeBody & { kind: 'segments' | 'watch_list'; control_percent?: number },
+  ) =>
+    api
+      .post<Blob>(`/data-sources/${data_source_id}/customers/export`, body, {
+        responseType: 'blob',
+      })
+      .then((r) => (r.data instanceof Blob ? r.data : new Blob([r.data]))),
+  build: (
+    data_source_id: string,
+    body: CustomerAnalyzeBody & { lang: 'en' | 'es'; project_name?: string },
+  ) =>
+    api
+      .post<CustomerBuildResult>(`/data-sources/${data_source_id}/customers/build`, body)
+      .then((r) => r.data),
+};

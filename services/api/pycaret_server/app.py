@@ -41,6 +41,7 @@ from pycaret_server.api import (
     copilot,
     compliance as compliance_api,
     connections,
+    customers,
     data_import,
     data_prep,
     data_refresh,
@@ -451,6 +452,8 @@ def create_app() -> FastAPI:
         data_doctor.router,
         text_features.router,
         data_import.router,
+        # Customer pack: RFM / ABC / cohorts and churn + value tables from orders.
+        customers.router,
         # Runs logged from the user's own code (API key scope ``track``).
         tracking.router,
         # Prepare data: recipes that build a derived dataset.

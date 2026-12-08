@@ -1182,6 +1182,12 @@ class Settings(BaseSettings):
     synthetic_max_cells: int = Field(20_000_000, ge=1000)
     synthetic_time_budget_seconds: float = Field(30.0, gt=0, le=600)
     synthetic_source_max_rows: int = Field(200_000, ge=100)
+    # Customer pack: orders table analysis and the customer tables it builds.
+    customers_max_rows: int = Field(500_000, ge=100)
+    customers_max_customers: int = Field(200_000, ge=10)
+    rate_limit_customers_analyze: int = Field(20, ge=0)
+    rate_limit_customers_build: int = Field(6, ge=0)
+    rate_limit_customers_window_seconds: int = Field(60, ge=1)
     # Browser-notebook "Add data" downloads, per signed-in user.
     rate_limit_notebook_sample: int = Field(20, ge=0)
     rate_limit_notebook_sample_window_seconds: int = Field(600, ge=1)

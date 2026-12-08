@@ -655,7 +655,213 @@
       "query_rejected": "The query is not a single read-only SELECT.",
       "source_empty": "The source returned no columns.",
       "link_not_stored": "The link of this data source is no longer stored. Add it again from the link.",
-      "upload_not_refreshable": "Uploaded file."
+      "upload_not_refreshable": "Uploaded file.",
+      "customers_orders_missing": "The orders this table is made from no longer exist."
+    }
+  },
+  "customers": {
+    "title": "My customers",
+    "subtitle": "Who your best customers are, who is drifting away and what each group is worth, from your orders table.",
+    "open": "My customers",
+    "pick": {
+      "title": "1. Choose your orders",
+      "hint": "A table with one row per order or order line: who bought, when and how much. A CSV file, a link, a database table or a Shopify / WooCommerce connection all work. Order number, product and channel are optional.",
+      "label": "Orders dataset",
+      "placeholder": "Choose a dataset",
+      "none": "No data yet. Upload or connect your orders, or try the example.",
+      "example": "Try with an example shop",
+      "exampleBusy": "Creating example...",
+      "analyse": "Analyse my customers",
+      "busy": "Analysing..."
+    },
+    "map": {
+      "title": "2. Check the columns",
+      "hint": "We guessed by the column names. Change anything that is wrong.",
+      "customer": "Customer",
+      "date": "Order date",
+      "amount": "Order amount",
+      "order_id": "Order number",
+      "product": "Product",
+      "channel": "Channel",
+      "unused": "Not used",
+      "email": "E-mail (identifies guest checkouts)",
+      "status": "Order status or cancelled date",
+      "test": "Test order (yes/no)",
+      "refund": "Amount refunded",
+      "tax": "Tax",
+      "shipping": "Shipping",
+      "cost": "Cost of goods",
+      "currency": "Currency",
+      "more": "More columns: net revenue and guests",
+      "moreHint": "These make the numbers match your sales report: cancelled and test orders are left out, refunds are subtracted, tax and shipping come off a gross total, and guests are told apart by e-mail.",
+      "taxIncluded": "Prices include tax (VAT)",
+      "vatRate": "VAT rate (%)",
+      "taxIncludedHint": "If you chose a tax column, it is subtracted from each order; otherwise the amounts are divided by 1 + the rate (21 % turns 121 into 100). Only for uploaded files: store connections already give net sales."
+    },
+    "tabs": {
+      "overview": "Overview",
+      "segments": "Segments",
+      "abc": "Best customers",
+      "cohorts": "Cohorts",
+      "watch": "Overdue",
+      "label": "Customer results"
+    },
+    "kpi": {
+      "customers": "Customers",
+      "orders": "Orders",
+      "revenue": "Net revenue",
+      "avgOrder": "Average order",
+      "perCustomer": "Orders per customer",
+      "repeat": "Bought again",
+      "top10": "Top 10% share",
+      "period": "Period",
+      "revenueGross": "Revenue (tax and shipping included)",
+      "basisNet": "Net revenue: without cancelled or test orders, refunds subtracted from their order.",
+      "basisGross": "The amount column is a total with tax and shipping. Choose a subtotal column, or the tax and shipping columns, for net revenue.",
+      "guests": "{{count}} guest orders with no id or e-mail are not linked to any customer."
+    },
+    "findingsTitle": "What to know about this data",
+    "findings": {
+      "short_history_blocker": "The orders cover only {{days}} days (at least {{min}} are needed for prediction tables). The analysis below still works.",
+      "short_history": "The orders cover {{days}} days. Predictions improve with 6 months or more; treat them as a first look.",
+      "few_customers_blocker": "Only {{customers}} customers (at least {{min}} are needed for prediction tables). The analysis below still works.",
+      "few_customers": "Only {{customers}} customers: segments and models will be rough. More history helps.",
+      "few_repeat": "Only {{share}}% of customers bought more than once. Churn and loyalty results will be weak.",
+      "mostly_one_time": "{{share}}% of customers bought only once, so most of the value is in getting a second order.",
+      "dropped_rows": "{{rows}} rows were left out: {{date}} with an unreadable date and {{amount}} with an unreadable amount.",
+      "refunds_ignored": "{{rows}} rows with a zero or negative amount could not be matched to an order and were left out. Map the order number to subtract returns from their order.",
+      "lines_merged": "{{lines}} extra lines were merged into their order using the order number.",
+      "concentrated": "The top 10% of customers bring {{share}}% of the revenue.",
+      "value_window_reduced": "You asked for a {{asked}}-day value window; with this history {{used}} days is used.",
+      "models_need_history": "With {{days}} days of history the prediction models will have little to learn from.",
+      "refunds_netted": "Returns subtracted from their order: {{lines}} refund lines; {{orders}} orders refunded in full no longer count as sales.",
+      "orders_excluded": "Not counted as sales: {{cancelled}} cancelled, voided, pending or failed orders and {{test}} test orders.",
+      "guest_orders": "{{orders}} guest orders (worth {{revenue}}) have no customer id or e-mail. They count nowhere per customer, so no fake \"guest\" customer appears in the lists.",
+      "amount_gross": "The amounts include tax and shipping. For net revenue choose a subtotal column, or the tax and shipping columns under More columns.",
+      "amount_net_computed": "Net revenue: tax and shipping were subtracted from the order total.",
+      "amount_tax_removed_column": "Prices include tax: the \"{{column}}\" column was subtracted from each order to get net revenue.",
+      "amount_tax_removed_rate": "Prices include tax: amounts were divided by 1 + {{rate}} % VAT to get net revenue.",
+      "value_model_small": "The value estimate learns from customers who order again. With {{days}} days of orders and {{repeat}} repeat customers it will be rough: use it to rank segments, not as an amount to count on, until you have about {{min_days}} days and {{min_repeat}} repeat customers."
+    },
+    "segments": {
+      "intro": "Every customer is scored 1 to 5 on how recently, how often and how much they bought, then placed in a group.",
+      "group": "Group",
+      "customers": "Customers",
+      "revenue": "Share of revenue",
+      "lastOrder": "Days since last order",
+      "orders": "Orders (avg)",
+      "spend": "Spend (avg)",
+      "names": {
+        "champions": {
+          "name": "Best customers",
+          "todo": "Buy often, recently and spend more than most. Thank them, ask for reviews, give early access. No discount needed."
+        },
+        "loyal": {
+          "name": "Loyal",
+          "todo": "Buy regularly. Offer a loyalty perk or a bundle to raise what they spend."
+        },
+        "potential_loyal": {
+          "name": "Could become loyal",
+          "todo": "Recent buyers with a few orders. A second or third purchase offer helps them stick."
+        },
+        "new": {
+          "name": "New",
+          "todo": "Just bought for the first time. A welcome message and a reason to come back."
+        },
+        "promising": {
+          "name": "Promising",
+          "todo": "Fairly recent, a couple of orders. Recommend related products."
+        },
+        "need_attention": {
+          "name": "Need attention",
+          "todo": "One order, getting cold. A reminder or small incentive now."
+        },
+        "about_to_sleep": {
+          "name": "About to fade",
+          "todo": "Not seen for a while. A friendly nudge before they are gone."
+        },
+        "at_risk": {
+          "name": "At risk",
+          "todo": "Used to buy several times and have gone quiet. Ask what changed before offering anything; test an offer on part of them and keep the rest as a control group."
+        },
+        "cant_lose": {
+          "name": "Can't lose",
+          "todo": "Big spenders of the past who have gone quiet. Talk to them first to learn what changed; if you try an offer, keep a control group to see whether it really brings them back."
+        },
+        "hibernating": {
+          "name": "Hibernating",
+          "todo": "Low activity for a long time. A cheap reactivation campaign is enough."
+        },
+        "lost": {
+          "name": "Lost",
+          "todo": "One old order and nothing since. Do not spend much on them."
+        }
+      },
+      "download": "Download all customers (CSV)",
+      "bands": "{{share}}% of customers ordered once, so frequency uses fixed bands ({{bands}} orders) instead of percentiles.",
+      "outlookRevenue": "What each group really did in the {{days}} days after {{cutoff}}: share that ordered again and average net revenue per customer. Money per group, not a promise per person.",
+      "outlookMargin": "What each group really did in the {{days}} days after {{cutoff}}: share that ordered again and average margin per customer. Money per group, not a promise per person.",
+      "boughtAgain": "Ordered again",
+      "avgNext": "Next period (avg)"
+    },
+    "abc": {
+      "intro": "Customers ordered by what they spend. A makes up the first 80% of revenue, B the next 15% and C the last 5%.",
+      "customers": "Customers",
+      "products": "Products",
+      "class": "Class",
+      "items": "How many",
+      "revenue": "Share of revenue",
+      "top": "Biggest",
+      "noProducts": "Map a product column to see products too."
+    },
+    "cohorts": {
+      "intro": "Customers grouped by the month of their first order. Each cell is the share of that group that ordered again N months later.",
+      "cohort": "First order",
+      "size": "Customers",
+      "month": "Month {{n}}",
+      "perCustomer": "Spend per customer",
+      "empty": "Not enough months of data yet."
+    },
+    "watch": {
+      "intro": "Repeat customers who have waited more than twice their usual time between orders. Biggest spenders first. No model needed.",
+      "customer": "Customer",
+      "orders": "Orders",
+      "spent": "Spent",
+      "since": "Days since last",
+      "usual": "Usual gap (days)",
+      "total": "{{count}} customers are overdue.",
+      "empty": "Nobody is overdue right now.",
+      "download": "Download the full list (CSV)",
+      "respond": "Use this list to decide whom to watch, not whom to give a discount: the most at-risk customers are not the ones an offer moves most. Keep a control group in the download and compare later with \"Who it works for\"."
+    },
+    "build": {
+      "title": "3. Predict who will leave and what each customer will be worth",
+      "intro": "One click creates the tables and two ready pipelines: the risk of losing an active customer and their spend in the next period. Only customers still plausibly active are used; customers long gone are left out.",
+      "advanced": "Advanced",
+      "churnDays": "Store window (days)",
+      "valueDays": "Value looks ahead (days)",
+      "button": "Build prediction models",
+      "busy": "Building...",
+      "readOnly": "Your role can read this analysis but not create datasets.",
+      "done": "Done. {{rows}} training rows from {{cuts}} cut-off dates (latest {{cutoff}}); {{rate}}% of them were lost in their window.",
+      "openChurn": "Open the churn risk pipeline",
+      "openValue": "Open the spend pipeline",
+      "scoring": "Customers today (to score once a model is trained)",
+      "note": "Train a pipeline, deploy the best model and run it on the \"customers now\" dataset for the scored list. Read the value as tiers (top 10%, next 20% ...), not as money per person.",
+      "churnMode": "When is a customer lost",
+      "modeRhythm": "By each customer's own rhythm",
+      "modeFixed": "Same window for everyone",
+      "auto": "Automatic",
+      "windowDerived": "From your orders: 8 in 10 returning customers order again within {{days}} days. Leave empty to use it.",
+      "windowDefault": "Too few repeat orders to measure: {{days}} days unless you type another (coffee ~45, fashion ~120, furniture ~365).",
+      "inactive": "{{count}} customers are already inactive and are not scored (they are in the Lost and Hibernating segments).",
+      "autoRefresh": "These tables are remade from your orders every time they refresh, so the list follows new orders. Data up to {{date}}.",
+      "fixedCopy": "Data up to {{date}}. These orders are an uploaded file: upload the new orders or connect your store so the tables follow them."
+    },
+    "control": {
+      "label": "Control group",
+      "none": "None",
+      "share": "Keep {{pct}}% aside"
     }
   },
   "ask": {

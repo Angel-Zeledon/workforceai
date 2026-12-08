@@ -294,7 +294,8 @@
       "error": "Error",
       "trackingCompare": "Compare runs from code",
       "prepareData": "Prepare data",
-      "status": "Service status"
+      "status": "Service status",
+      "customers": "My customers"
     }
   },
   "access": {

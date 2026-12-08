@@ -1267,7 +1267,20 @@
     "drivers_source_not_in_workspace": "That data source is not in this workspace.",
     "drivers_timetable_invalid": "Pick a daily, weekly or monthly timetable.",
     "drivers_too_many_recipients": "At most {{max}} people can get the email.",
-    "drivers_too_many_rows": "This data has more rows than the analysis can read (limit {{max}}). Use a smaller source."
+    "drivers_too_many_rows": "This data has more rows than the analysis can read (limit {{max}}). Use a smaller source.",
+    "customers_source_unsupported": "This kind of data can't be analysed as orders. Use a CSV file, a link, a database table or a store connection.",
+    "customers_columns_missing": "Say which columns hold the customer, the date and the amount (missing: {{roles}}).",
+    "customers_mapping_invalid": "Each role needs a different column that exists in the file ({{problems}}).",
+    "customers_too_many_rows": "This file has {{rows}} orders; the limit is {{limit}}. Use a shorter period.",
+    "customers_too_many_customers": "This file has {{customers}} customers; the limit is {{limit}}. Use a shorter period.",
+    "customers_no_valid_orders": "No order has a customer, a valid date and a positive amount. Check the column choice.",
+    "customers_history_too_short": "The orders cover {{days}} days; at least {{min}} are needed to build prediction tables. The analysis above still works.",
+    "customers_too_few_customers": "Only {{customers}} customers ordered before the cut-off date; at least {{min}} are needed to build prediction tables.",
+    "customers_window_invalid": "The lost-customer window must be {{churn_min}}-{{churn_max}} days and the value window {{value_min}}-{{value_max}} days.",
+    "customers_no_variation": "Every customer behaves the same in that window, so a model would have nothing to learn. Try a different window.",
+    "customers_mixed_currencies": "The orders are in several currencies ({{currencies}}). Analyse one currency at a time: filter the orders or pick the currency column to check.",
+    "customers_vat_rate_needed": "Prices include tax: give the VAT rate or choose the column that holds the tax of each order.",
+    "customers_tax_option_upload_only": "\"Prices include tax\" is for uploaded files. A store connection already gives net sales."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

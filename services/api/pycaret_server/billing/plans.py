@@ -381,16 +381,16 @@ def workspace_usage(db: Session, workspace_id: str) -> Usage:
 # ---------------------------------------------------------------- enforcement
 
 
-def check_dataset_count(db: Session, workspace_id: str) -> None:
-    """Refuse a new data source when the workspace is at its dataset cap."""
+def check_dataset_count(db: Session, workspace_id: str, adding: int = 1) -> None:
+    """Refuse new data sources when the workspace would pass its dataset cap (``adding`` at once)."""
     from pycaret_server import demo
 
-    demo.check_dataset_quota(db, workspace_id)
+    demo.check_dataset_quota(db, workspace_id, adding=adding)
     plan, limits = _workspace_limits(db, workspace_id)
     if limits is None or limits.max_datasets is None:
         return
     current = _dataset_count(db, workspace_id)
-    if current + 1 > limits.max_datasets:
+    if current + adding > limits.max_datasets:
         raise PlanLimitExceeded(
             limit="datasets", current=current, max_=limits.max_datasets, plan=plan
         )
