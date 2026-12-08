@@ -891,7 +891,9 @@
     "tracking_text_invalid": "El valor de {{kind}} {{key}} no puede contener el carácter NUL.",
     "tracking_workspace_limit": "Este espacio de trabajo alcanzó su límite de {{max}} {{what}} para ejecuciones registradas desde código.",
     "tracking_workspace_bytes_limit": "Este espacio de trabajo alcanzó el límite de {{max_mb}} MB para archivos registrados desde código.",
-    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento."
+    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento.",
+    "evaluation_too_many_classes": "La columna del resultado tiene más de {{max}} valores distintos, demasiados para evaluarla como categorías.",
+    "challenger_not_approved": "Este espacio exige aprobación. Pide aprobación antes de que este modelo responda peticiones reales."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
@@ -1057,7 +1059,5 @@
     "tooBig": "{{field}} debe ser {{max}} o menos.",
     "notNumber": "{{field}} debe ser un número entero.",
     "email": "{{field}} no parece una dirección de correo. Revisa que no tenga erratas, por ejemplo nombre@empresa.com."
-  },
-  "evaluation_too_many_classes": "La columna del resultado tiene más de {{max}} valores distintos, demasiados para evaluarla como categorías.",
-  "challenger_not_approved": "Este espacio exige aprobación. Pide aprobación antes de que este modelo responda peticiones reales."
+  }
 }

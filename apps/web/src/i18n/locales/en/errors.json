@@ -891,7 +891,9 @@
     "tracking_text_invalid": "The {{kind}} {{key}} cannot contain a NUL character.",
     "tracking_workspace_limit": "This workspace reached its limit of {{max}} {{what}} for runs logged from code.",
     "tracking_workspace_bytes_limit": "This workspace reached the {{max_mb}} MB limit for files logged from code.",
-    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment."
+    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment.",
+    "evaluation_too_many_classes": "The result column has more than {{max}} different values, which is too many to evaluate as categories.",
+    "challenger_not_approved": "This workspace requires approval. Ask for approval before this model answers real requests."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
@@ -1057,7 +1059,5 @@
     "tooBig": "{{field}} must be {{max}} or less.",
     "notNumber": "{{field}} must be a whole number.",
     "email": "{{field}} doesn't look like an email address. Check for typos, for example name@company.com."
-  },
-  "evaluation_too_many_classes": "The result column has more than {{max}} different values, which is too many to evaluate as categories.",
-  "challenger_not_approved": "This workspace requires approval. Ask for approval before this model answers real requests."
+  }
 }
