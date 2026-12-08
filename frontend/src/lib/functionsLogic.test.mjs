@@ -17,3 +17,18 @@ test("adminLanding", () => {
   assert.equal(adminLanding("direction"), "direction");
   assert.equal(adminLanding("person"), "other");
 });
+
+import { showArea } from "./functionsLogic.ts";
+const AREAS = ["direction", "billing", "audit", "legal", "platform"];
+test("showArea: an administrator with only the platform sees no business, billing or compliance entries", () => {
+  assert.deepEqual(AREAS.map((a) => showArea(["platform"], a)), [false, false, false, false, true]);
+});
+test("showArea: finance opens billing; compliance opens audit and legal; business opens direction, billing, audit and legal", () => {
+  assert.deepEqual(AREAS.map((a) => showArea(["finance"], a)), [false, true, false, false, false]);
+  assert.deepEqual(AREAS.map((a) => showArea(["compliance"], a)), [false, false, true, true, false]);
+  assert.deepEqual(AREAS.map((a) => showArea(["business"], a)), [true, true, true, true, false]);
+});
+test("showArea: unknown functions (not loaded yet, open demo) show everything; none hides everything", () => {
+  assert.equal(showArea(null, "direction"), true);
+  assert.equal(showArea([], "platform"), false);
+});

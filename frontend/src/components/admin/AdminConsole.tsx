@@ -2,6 +2,8 @@
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/lib/i18n";
+import { showArea } from "@/lib/functionsLogic";
+import { useMyFunctions } from "@/lib/useMyFunctions";
 import { useSession } from "@/lib/session";
 import { PageHeader, PageSkeleton } from "../nav/ui2";
 import { ApiAccess } from "../settings/ApiAccess";
@@ -23,7 +25,9 @@ function Inner() {
   const raw = useSearchParams().get("tab");
   const status = useSession((s) => s.status);
   // Members needs accounts: the open demo (no sign-in) has none, so the tab is not offered there.
-  const tabs = TABS.filter((id) => id !== "members" || status !== "disabled");
+  const held = useMyFunctions();
+  // Each tab shows only where the person's functions open it (the server decides; this keeps out entries that would answer 403).
+  const tabs = TABS.filter((id) => (id !== "members" || status !== "disabled") && ((id !== "members" && id !== "api") || showArea(held, "platform")) && (id !== "audit" || showArea(held, "audit")));
   const tab: Tab = (tabs as readonly string[]).includes(raw ?? "") ? (raw as Tab) : "spend";
   const role = useSession((s) => s.role);
   // Demo mode (no accounts) behaves as before: everything is reachable. With accounts, owner/admin only.

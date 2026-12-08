@@ -21,3 +21,25 @@ export function readFunctions(raw: unknown): string[] {
 export function adminLanding(level: string): "direction" | "administration" | "other" {
   return level === "direction" ? "direction" : level === "administration" ? "administration" : "other";
 }
+
+/** The parts of the menus that depend on a function of direction (the server answers 403 or an empty list otherwise). */
+export type FunctionArea = "direction" | "billing" | "audit" | "legal" | "platform";
+
+/** Which functions open each area; it mirrors backend/internal/auth/functions.go and governance_wire.go. */
+const AREA_FUNCTIONS: Record<FunctionArea, readonly DirectionFunction[]> = {
+  direction: ["business"], // the direction panel and the adoption of every department
+  billing: ["finance", "business"], // plan, contract and billing
+  audit: ["compliance", "business"], // the audit log
+  legal: ["compliance", "business"], // legal holds
+  platform: ["platform"], // people, API tokens and webhooks
+};
+
+/**
+ * Whether a menu entry of an area is shown. `held` is what GET /me/functions answered; null while it is not known (or
+ * in the open demo): everything is shown then. The owner holds every function, so nothing is hidden from them. This
+ * only presents: every route checks again on the server.
+ */
+export function showArea(held: string[] | null, area: FunctionArea): boolean {
+  if (held === null) return true;
+  return AREA_FUNCTIONS[area].some((f) => held.includes(f));
+}
