@@ -2,9 +2,9 @@
  * /workspaces/:wsId/customers — "My customers": RFM segments, ABC, cohorts and an
  * overdue list from an orders table, plus one click to build churn / value pipelines.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
@@ -40,6 +40,26 @@ const NOT_ORDERS = new Set(['excel_upload', 'parquet_upload']);
 type ExportKind = 'segments' | 'watch_list';
 /** Control group suggested for retention lists (same as the server's RETENTION_CONTROL_PCT). */
 const RETENTION_CONTROL_PCT = 10;
+const TABS: TabId[] = ['overview', 'segments', 'abc', 'cohorts', 'watch'];
+
+/**
+ * A link can open the page on a table (`?source=`), with some columns already
+ * named (`?customer=&date=&amount=&product=`) and a tab (`?tab=watch`); the
+ * table is then analysed once, as if "Analyse" had been pressed.
+ */
+function linkedStart(params: URLSearchParams) {
+  const mapping: CustomerMapping = {};
+  for (const role of ['customer', 'date', 'amount', 'product'] as const) {
+    const col = params.get(role);
+    if (col) mapping[role] = col;
+  }
+  const tab = params.get('tab') as TabId | null;
+  return {
+    source: params.get('source') ?? '',
+    mapping: Object.keys(mapping).length > 0 ? mapping : undefined,
+    tab: tab && TABS.includes(tab) ? tab : null,
+  };
+}
 
 export function Customers() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -47,6 +67,10 @@ export function Customers() {
   const qc = useQueryClient();
   const { canWrite } = useWorkspaceAccess(wsId);
   const lang: 'en' | 'es' = i18n.language?.startsWith('es') ? 'es' : 'en';
+  const [params] = useSearchParams();
+  const [linked] = useState(() => linkedStart(params));
+  const autoRan = useRef(false);
+  const openTab = useRef<TabId | null>(null);
 
   const sources = useQuery({
     queryKey: ['data-sources', wsId],
@@ -58,7 +82,7 @@ export function Customers() {
     [sources.data],
   );
 
-  const [sourceId, setSourceId] = useState('');
+  const [sourceId, setSourceId] = useState(linked.source);
   const [mapping, setMapping] = useState<CustomerMapping>({});
   const [result, setResult] = useState<CustomerAnalysis | null>(null);
   const [tab, setTab] = useState<TabId>('overview');
@@ -94,9 +118,20 @@ export function Customers() {
       setResult(r);
       setMapping(r.mapping);
       setBuilt(null);
-      setTab('overview');
+      setTab(openTab.current ?? 'overview');
+      openTab.current = null;
     },
   });
+
+  // Opened from a link on a table of this workspace: analyse it once.
+  const linkedReady = !!linked.source && files.some((d) => d.id === linked.source);
+  const { mutate: analyseNow } = analyse;
+  useEffect(() => {
+    if (autoRan.current || !linkedReady) return;
+    autoRan.current = true;
+    openTab.current = linked.tab;
+    analyseNow(linked.mapping);
+  }, [linkedReady, linked, analyseNow]);
 
   const example = useMutation({
     mutationFn: () => customersApi.example(wsId),

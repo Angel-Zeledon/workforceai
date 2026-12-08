@@ -90,10 +90,10 @@ function analysis(findings: unknown[] = []) {
   };
 }
 
-function renderPage() {
+function renderPage(url = '/workspaces/ws-1/customers') {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/workspaces/ws-1/customers']}>
+      <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/workspaces/:wsId/customers" element={<Customers />} />
         </Routes>
@@ -138,6 +138,20 @@ describe('Customers', () => {
     expect(screen.getByText('75%')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Overdue/ }));
     expect(screen.getByText('C9')).toBeInTheDocument();
+  });
+
+  it('a link with a table, columns and tab analyses it once and opens that tab', async () => {
+    renderPage('/workspaces/ws-1/customers?source=ds-1&tab=watch&customer=cid&date=day');
+    expect(await screen.findByText('C9')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Overdue/ })).toHaveAttribute('aria-selected', 'true');
+    expect(m.analyze).toHaveBeenCalledTimes(1);
+    expect(m.analyze).toHaveBeenCalledWith('ds-1', expect.objectContaining({ mapping: { customer: 'cid', date: 'day' } }));
+  });
+
+  it('a link to a table that is not an orders table of this workspace analyses nothing', async () => {
+    renderPage('/workspaces/ws-1/customers?source=other');
+    await screen.findByRole('option', { name: 'orders.csv' });
+    expect(m.analyze).not.toHaveBeenCalled();
   });
 
   it('builds the prediction pipelines and links to them', async () => {

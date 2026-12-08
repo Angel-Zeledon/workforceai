@@ -30,6 +30,16 @@ describe('drivers helpers', () => {
     });
   });
 
+  it('starts on the number and date a link named, when the table offers them', () => {
+    const two = { ...SCHEMA, metrics: ['amount', 'units'], date_columns: ['date', 'shipped'] };
+    expect(defaultDraft(two, { metric: 'units', date: 'shipped' })).toMatchObject({
+      metricColumn: 'units',
+      dateColumn: 'shipped',
+      denominator: 'amount',
+    });
+    expect(defaultDraft(two, { metric: 'nope', date: 'nope' })).toMatchObject({ metricColumn: 'amount', dateColumn: 'date' });
+  });
+
   it('without dates it starts on two segments of the first column', () => {
     const d = defaultDraft({ ...SCHEMA, date_columns: [] });
     expect(d.mode).toBe('segments');

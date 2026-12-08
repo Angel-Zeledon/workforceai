@@ -207,6 +207,7 @@ import type {
   PipelineSpecStep,
   AutoFeLimitsRead,
   AutoFeStart,
+  ModelSelection,
 } from './types';
 
 // ───────────────────────────── setup
@@ -2450,6 +2451,8 @@ export interface UseCaseTemplate {
   columns: UseCaseColumn[];
   steps: UseCaseStep[];
   forecast: Record<string, unknown> | null;
+  /** The case's default model selection (algorithms, folds, ranking metric, forecast settings). */
+  model_selection?: ModelSelection;
 }
 
 export interface UseCaseUsage {
@@ -2482,7 +2485,7 @@ export const useCaseTemplatesApi = {
     workspace_id: string,
     template_id: string,
     /** Names in the interface language; the server defaults to English. */
-    names?: { project_name?: string; pipeline_name?: string; description?: string },
+    names?: { project_name?: string; pipeline_name?: string; description?: string; client_id?: string },
   ) =>
     api
       .post<UseCaseTemplateResult>(

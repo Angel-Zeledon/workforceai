@@ -121,7 +121,7 @@ export function AddDataDialog({
           />
         )}
         {tab === 'file' && (
-          <UploadPanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
+          <UploadPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
         )}
         {tab === 'url' && <UrlPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />}
         {tab === 'samples' && (
@@ -140,7 +140,7 @@ export function AddDataDialog({
           <SyntheticPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
         )}
         {tab === 'database' && (
-          <DatabasePanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
+          <DatabasePanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
         )}
       </div>
     </Dialog>
@@ -155,7 +155,7 @@ function UploadPanel({
   onCancel,
 }: {
   workspaceId: string;
-  onDone: (name: string) => void;
+  onDone: (name: string, created?: DataSource) => void;
   onCancel: () => void;
 }) {
   const qc = useQueryClient();
@@ -243,7 +243,7 @@ function UploadPanel({
     },
     onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
-      onDone(created.name);
+      onDone(created.name, created);
     },
   });
 
@@ -426,7 +426,7 @@ function DatabasePanel({
   onCancel,
 }: {
   workspaceId: string;
-  onDone: (name: string) => void;
+  onDone: (name: string, created?: DataSource) => void;
   onCancel: () => void;
 }) {
   const qc = useQueryClient();
@@ -563,7 +563,7 @@ function DatabasePanel({
       }),
     onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
-      onDone(created.name);
+      onDone(created.name, created);
     },
   });
 
