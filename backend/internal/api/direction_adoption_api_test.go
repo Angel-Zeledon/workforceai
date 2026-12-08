@@ -36,6 +36,7 @@ type adoDept struct {
 		Name   string `json:"name"`
 	} `json:"not_started"`
 	Certified *int      `json:"certified"`
+	Trained   *int      `json:"trained"`
 	Weeks     []adoWeek `json:"weeks"`
 	Totals    struct {
 		Conversations    int      `json:"conversations"`
@@ -176,10 +177,13 @@ func TestDirectionAdoption(t *testing.T) {
 	approval("a4", "legal", "2030-03-06T10:00:00Z", "", domain.ApprovalPending)
 	approval("a5", "hr", "2030-03-12T08:00:00Z", "2030-03-12T09:30:00Z", domain.ApprovalApproved, domain.ApprovalDecision{By: carla})
 	approval("a6", "legal", "2030-01-30T08:00:00Z", "2030-02-01T08:00:00Z", domain.ApprovalApproved, domain.ApprovalDecision{By: ana}) // before the range
-	for i, u := range []string{ana, beto} {
-		if err := st.AddCertificate(ctx, p.org, academy.Certificate{Code: "AD" + string(rune('A'+i)), UserID: u, Cert: "empleado", IssuedAt: at("2030-03-01T00:00:00Z")}); err != nil {
+	for i, c := range []struct{ user, cert string }{{ana, "lider"}, {beto, "direccion"}, {ana, "empleado"}} { // the old employee certificate counts for nothing
+		if err := st.AddCertificate(ctx, p.org, academy.Certificate{Code: "AD" + string(rune('A'+i)), UserID: c.user, Cert: c.cert, IssuedAt: at("2030-03-01T00:00:00Z")}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := st.AddTrainingRecord(ctx, p.org, academy.TrainingRecord{UserID: ana, Module: "empleado", Version: academy.EmbeddedTraining().Version, CompletedAt: at("2030-03-01T00:00:00Z")}); err != nil {
+		t.Fatal(err)
 	}
 
 	rows, weeks, _ := p.adoption(p.owner.AccessToken, "?weeks=4", 200)
@@ -229,6 +233,9 @@ func TestDirectionAdoption(t *testing.T) {
 	}
 	if g.Certified == nil || *g.Certified != 2 {
 		t.Fatalf("general certified = %v", g.Certified)
+	}
+	if l.Trained == nil || *l.Trained != 1 || g.Trained == nil || *g.Trained != 1 {
+		t.Fatalf("trained legal=%v general=%v", l.Trained, g.Trained)
 	}
 	// a private office the owner is not part of: numbers only
 	if !pr.CountsOnly || pr.Weeks[1].ActivePeople != 1 || pr.Weeks[3].RequestsDone != 1 || pr.Weeks[3].ApprovalsDecided != 1 || hours(pr.Weeks[3].AvgDecisionHours) != 1.5 {

@@ -21,6 +21,8 @@ export interface AdoptionDept {
   not_started_count: number;
   not_started: { user_id: string; name: string }[];
   certified: number | null;
+  /** People whose employee training is up to date; certified now counts only leaders and direction. */
+  trained?: number | null;
   weeks: AdoptionWeek[];
   totals: { conversations: number; requests_done: number; approvals_decided: number; avg_decision_hours: number | null };
   top_agents: { agent_id: string; name: string; uses: number }[];

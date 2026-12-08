@@ -125,6 +125,7 @@ function DeptCard({ d, locale, title }: { d: AdoptionDept; locale: string; title
         <Stat label={t("adop.stat.done")} value={String(d.totals.requests_done)} />
         <Stat label={t("adop.stat.decided")} value={String(d.totals.approvals_decided)} />
         <Stat label={t("adop.stat.decisionTime")} value={decText} />
+        {d.trained != null && <Stat label={t("fix8.stat.trained")} value={t("adop.certified.of", { n: d.trained, total: d.people })} />}
         {d.certified != null && <Stat label={t("adop.stat.certified")} value={t("adop.certified.of", { n: d.certified, total: d.people })} />}
         <Stat label={t("adop.stat.agents")} value={String(d.agents_used)} />
       </dl>
