@@ -178,7 +178,7 @@
   },
   "decisionRule": {
     "title": "Regla de acción (sí/no)",
-    "body": "El corte que guardaste para este modelo en su pestaña Impacto decide a quién actuar en todas tus salidas: la API, los archivos por lotes, las listas programadas, Sheets y Excel, y el formulario público. Si el modelo cambia (reentreno, challenger, volver atrás) recalculamos el corte con la misma regla y te avisamos. Desactivada por defecto."
+    "body": "El corte guardado para este modelo en su pestaña Impacto decide a quién actuar en todas las salidas: API, lotes, listas programadas, Sheets, Excel y formulario público. Si el modelo cambia, se recalcula con la misma regla y te avisamos. Desactivada por defecto."
   },
   "challenger": {
     "title": "Retador",
@@ -254,6 +254,6 @@
   },
   "excludeActed": {
     "title": "Dejar fuera a los clientes sobre los que actuaste",
-    "body": "Si llamaste, diste un descuento o retuviste a un cliente porque una lista lo indicaba, lo que pasó después es resultado de tu acción, no de cómo es el cliente. Entrenar con esas filas enseña al modelo que los clientes en riesgo se quedan, y empeora con cada reentrenamiento. Esto las deja fuera (el grupo de control se mantiene, porque nadie actuó sobre él)."
+    "body": "Si contactaste o retuviste a un cliente porque una lista lo indicaba, lo que pasó después es fruto de tu acción, no de cómo es. Entrenar con esas filas empeora el modelo en cada reentrenamiento, así que se dejan fuera. El grupo de control se mantiene."
   }
 }

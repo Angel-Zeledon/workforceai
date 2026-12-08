@@ -178,7 +178,7 @@
   },
   "decisionRule": {
     "title": "Action rule (yes/no)",
-    "body": "The cut-off you saved for this model in its Impact tab decides who to act on in every output: the API, batch files, scheduled lists, Sheets and Excel, and the public form. When the model changes (retrain, challenger, rollback) the cut-off is recalculated with the same rule and you are told. Off by default."
+    "body": "The cut-off saved for this model in its Impact tab decides who to act on in every output: API, batch files, scheduled lists, Sheets, Excel and the public form. When the model changes, the cut-off is recalculated with the same rule and you are told. Off by default."
   },
   "challenger": {
     "title": "Challenger",
@@ -254,6 +254,6 @@
   },
   "excludeActed": {
     "title": "Leave out customers you acted on",
-    "body": "If you called, discounted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows teaches the model that risky customers stay, so it gets worse with each retraining. This leaves them out (the control group stays in, because nobody acted on it)."
+    "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
   }
 }

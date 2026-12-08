@@ -81,6 +81,21 @@ def _db():
     return get_session()
 
 
+def _monitoring(model, row_id: str, field: str) -> dict:
+    """The run's monitoring summary: stored right after the run reports success."""
+    deadline = time.time() + scaled(60)
+    while time.time() < deadline:
+        s = _db()
+        try:
+            got = (getattr(s.get(model, row_id), field) or {}).get("monitoring")
+        finally:
+            s.close()
+        if got is not None:
+            return got
+        time.sleep(0.1)
+    raise AssertionError(f"no monitoring summary for {row_id}")
+
+
 def test_batch_file_gets_the_rule_ids_control_group_and_its_own_drift_check(world: World) -> None:
     from pycaret_server import drift_monitor
     from pycaret_server.db import BatchPrediction, PredictionLog, ScoredRow
@@ -98,6 +113,7 @@ def test_batch_file_gets_the_rule_ids_control_group_and_its_own_drift_check(worl
     assert set(out["control"]) <= {0, 1} and out["control"].sum() > 0
     assert (out.loc[out["control"] == 1, "decision"] == "yes").all()
 
+    mon = _monitoring(BatchPrediction, job["id"], "options")
     s = _db()
     try:
         rows = s.scalars(select(ScoredRow).where(ScoredRow.source_id == job["id"])).all()
@@ -108,7 +124,6 @@ def test_batch_file_gets_the_rule_ids_control_group_and_its_own_drift_check(worl
         assert by_id["c0"].decision == out.loc[0, "decision"]
         log = s.scalar(select(PredictionLog).where(PredictionLog.request_id == job["id"]))
         assert log.source == "batch" and log.n_rows == 400
-        mon = s.get(BatchPrediction, job["id"]).options["monitoring"]
         assert mon["logged"] is True and mon["scored_ids"] == 400
         # First run of a model whose training data cannot be read: nothing to compare yet.
         assert mon["drift"]["reason_code"] == "drift_run_no_reference"
@@ -123,7 +138,7 @@ def test_batch_file_gets_the_rule_ids_control_group_and_its_own_drift_check(worl
     # 400 rows against the first run's 400: below the clear minimum, which is said.
     s = _db()
     try:
-        drift = s.get(BatchPrediction, second["id"]).options["monitoring"]["drift"]
+        drift = _monitoring(BatchPrediction, second["id"], "options")["drift"]
         assert drift["reason_code"] == "drift_run_too_few_rows"
         assert drift["reason_params"]["needed"] == drift_monitor.run_rows_needed(400, 500) == 667
     finally:
@@ -133,7 +148,7 @@ def test_batch_file_gets_the_rule_ids_control_group_and_its_own_drift_check(worl
     big = _batch(w, dep, _frame(1000, seed=2), id_column="customer")
     s = _db()
     try:
-        mon = s.get(BatchPrediction, big["id"]).options["monitoring"]
+        mon = _monitoring(BatchPrediction, big["id"], "options")
         assert mon["drift"]["report_id"]
         # Online drift checks never read run logs.
         res = drift_monitor.check_drift(s, dep, None)
@@ -153,10 +168,10 @@ def test_batch_without_rule_or_id_column_still_logs_and_warns(world: World) -> N
     out = _download(w, f"/api/v1/batch-jobs/{job['id']}/download")
     assert "decision" not in out.columns and "rank" not in out.columns
     assert any("missing" in x for x in job["warnings"] or [])
+    assert _monitoring(BatchPrediction, job["id"], "options")["logged"] is True
     s = _db()
     try:
         assert s.scalar(select(func.count()).select_from(ScoredRow)) == 0
-        assert s.get(BatchPrediction, job["id"]).options["monitoring"]["logged"] is True
     finally:
         s.close()
     bad = w.client.post(
@@ -220,6 +235,7 @@ def test_scheduled_list_has_the_rule_and_keeps_its_ids(world: World) -> None:
     assert (out["decision"] == np.where(out["probability_1"] >= 0.5, "yes", "no")).all()
     assert "control" in out.columns
     assert (out.loc[out["control"] == 1, "decision"] == "yes").all()
+    assert _monitoring(PredictionRun, got["id"], "details")["scored_ids"] == 40
     s = _db()
     try:
         rows = s.scalars(select(ScoredRow).where(ScoredRow.source_id == got["id"])).all()
@@ -227,7 +243,6 @@ def test_scheduled_list_has_the_rule_and_keeps_its_ids(world: World) -> None:
         assert all(r.decision in ("yes", "no") for r in rows)
         listed_control = set(out.loc[out["control"] == 1, "customer"])
         assert {r.business_id for r in rows if r.control} == listed_control
-        assert s.get(PredictionRun, got["id"]).details["monitoring"]["scored_ids"] == 40
     finally:
         s.close()
 
