@@ -17,7 +17,8 @@ Cuando guardas una decisión para un modelo en su pestaña **Impacto** (el corte
 - la API: cada predicción lleva `decision` (`yes` o `no`) y la respuesta lleva `decision_rule`;
 - [archivos por lotes](/docs/guides/deployments/batch-predictions/) y [listas programadas](/docs/guides/deployments/scheduled-predictions/): columnas `decision` y `rank` (1 es la fila más probable);
 - [Google Sheets y Excel](/docs/guides/deployments/sheets-and-excel/): `=PREDECIR_DECISION()`;
-- el formulario público: su sí/no usa el corte del despliegue y conserva sus propios textos.
+- el formulario público: su sí/no usa el corte del despliegue y conserva sus propios textos;
+- [escribir una lista en HubSpot, Shopify o WooCommerce](/docs/guides/data/connections/): primero la lista de oposición, `mymlflow_decision` (`yes`, `no` o `control`) y `mymlflow_score`, una ejecución registrada, y el mismo grupo de control y resultados reales por id.
 
 Cuando el modelo cambia (una promoción del reentrenamiento, la promoción de un challenger o volver atrás), el corte se recalcula para el modelo nuevo sobre sus datos de prueba con los mismos números. Si habías aceptado el corte recomendado, el nuevo es el más rentable para el modelo nuevo. Si habías elegido el tuyo, el nuevo actúa sobre la misma parte de casos. Si el modelo nuevo tiene su propia decisión guardada, se usa esa. La tarjeta de **Resumen** muestra el cambio ("corte 0.4200 → 0.3900"), el registro de reentrenamiento lo dice y se envía el evento de webhook `deployment.decision_rule_recalibrated`. Si no se puede recalcular, la regla se mantiene pero no añade sí/no, un aviso queda arriba en todas las pestañas del despliegue y el evento de webhook indica `"status": "needs_review"`. El aviso desaparece cuando guardas una decisión para el modelo nuevo (su pestaña **Impacto**) o desactivas la regla. Nunca bloquea una vuelta atrás ni una promoción, y la regla nunca se descarta en silencio.
 

@@ -16,7 +16,8 @@ When you save a decision for a model in its **Impact** tab (the cut-off that pay
 - the API: each prediction gets `decision` (`yes` or `no`) and the response has `decision_rule`;
 - [batch files](/docs/guides/deployments/batch-predictions/) and [scheduled lists](/docs/guides/deployments/scheduled-predictions/): columns `decision` and `rank` (1 is the most likely row);
 - [Google Sheets and Excel](/docs/guides/deployments/sheets-and-excel/): `=PREDECIR_DECISION()`;
-- the public form: its yes/no uses the deployment's cut-off and keeps its own texts.
+- the public form: its yes/no uses the deployment's cut-off and keeps its own texts;
+- [writing a list to HubSpot, Shopify or WooCommerce](/docs/guides/data/connections/): the opt-out list first, `mymlflow_decision` (`yes`, `no` or `control`) and `mymlflow_score`, a logged run, and the same control group and real results by id.
 
 When the model changes (a retraining promotion, a challenger promotion or a rollback), the cut-off is recalculated for the new model on its test data with the same numbers. If you had accepted the recommended cut-off, the new one is the most profitable for the new model. If you had picked your own, the new one acts on the same share of cases. If the new model has its own saved decision, that one is used. The **Overview** card shows the change ("cut-off 0.4200 → 0.3900"), the retraining log says it, and a `deployment.decision_rule_recalibrated` webhook event is sent. When it cannot be recalculated, the rule is kept but adds no yes/no, a warning stays at the top of every tab of the deployment and the webhook event says `"status": "needs_review"`. The warning goes away when you save a decision for the new model (its **Impact** tab) or turn the rule off. Rollbacks and promotions are never blocked by it, and the rule is never dropped silently.
 

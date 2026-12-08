@@ -53,9 +53,12 @@ class PushResult:
     updated: int = 0
     failed: int = 0
     errors: list[dict[str, str]] = field(default_factory=list)
+    #: Every record id that was not written (``errors`` keeps only the first few messages).
+    failed_ids: list[str] = field(default_factory=list)
 
     def fail(self, record_id: str, message: str) -> None:
         self.failed += 1
+        self.failed_ids.append(record_id)
         if len(self.errors) < MAX_ERRORS_REPORTED:
             self.errors.append({"id": record_id, "error": message})
 

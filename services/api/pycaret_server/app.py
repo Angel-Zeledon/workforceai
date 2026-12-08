@@ -68,6 +68,7 @@ from pycaret_server.api import (
     text_features,
     decision,
     outcomes,
+    crm_push,
     impact,
     whatif,
     integrations,
@@ -521,6 +522,8 @@ def create_app() -> FastAPI:
         decision.router,
         # Real outcomes by business id: how each scored list did, control group.
         outcomes.router,
+        # Write a scored list to HubSpot / Shopify / WooCommerce under the same rules as batch lists.
+        crm_push.router,
         # What-if explorer: move a row's values, find what would flip the outcome.
         whatif.router,
         # Automatic feature engineering: propose new columns, measure which help.

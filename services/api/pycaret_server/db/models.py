@@ -1361,6 +1361,46 @@ class ScoredRow(UUIDMixin, Base):
     )
 
 
+class CrmPushRun(UUIDMixin, Base):
+    """One write-back of a deployment's scored list to a CRM or store (HubSpot, Shopify, WooCommerce).
+
+    Only real writes get a row (a preview changes nothing). ``counts`` has
+    ``rows_read``, ``opted_out``, ``control``, ``skipped``, ``written`` and ``failed``;
+    ``monitoring`` is the run log / scored-ids summary of ``action_monitor.record_run``
+    (the scored ids carry ``source = "crm"`` and this row's id as ``source_id``).
+    """
+
+    __tablename__ = "crm_push_runs"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    connection_id: Mapped[str | None] = mapped_column(
+        ForeignKey("connections.id", ondelete="SET NULL")
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL")
+    )
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)  # hubspot | shopify | woocommerce
+    target: Mapped[str] = mapped_column(String(32), nullable=False)
+    id_column: Mapped[str] = mapped_column(String(128), nullable=False)
+    fields: Mapped[dict | None] = mapped_column(JSON)  # {"score": ..., "decision": ...}
+    control_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
+    counts: Mapped[dict | None] = mapped_column(JSON)
+    errors: Mapped[list | None] = mapped_column(JSON)
+    monitoring: Mapped[dict | None] = mapped_column(JSON)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True, default=lambda: datetime.now(UTC)
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class PredictionOutcome(UUIDMixin, Base):
     """What really happened to a business id (bought again, churned, paid), sent later."""
 

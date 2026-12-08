@@ -1307,7 +1307,13 @@
     "ts_step_uses_series_column": "Step {{step_id}} uses the series column \"{{column}}\", which only says which series a row belongs to. Remove it from that step.",
     "ts_series_needs_dates": "Several series need a date column to line them up. Choose it in the forecast settings.",
     "ts_series_date_duplicates": "The series \"{{series}}\" has {{n_duplicates}} rows that share a date (for example {{example}}). Choose how to merge them (sum for sales) in the forecast settings.",
-    "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds."
+    "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds.",
+    "crm_push_too_many_rows": "At most {{max}} people can be written per push; this list has {{rows}}. Narrow the list.",
+    "crm_push_nothing_to_write": "After the opt-out list and the skipped rows there is nobody to write.",
+    "crm_push_confirm_required": "Run a preview first and confirm the number of people it shows ({{to_write}}).",
+    "crm_push_counts_changed": "The list changed since the preview ({{to_write}} people now, you confirmed {{confirmed}}). Check the new numbers and confirm again.",
+    "crm_push_failed": "The write to the service stopped. Some people may already have been written; see the run in the history.",
+    "crm_push_id_column_missing": "The id column {{column}} is not in the data."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

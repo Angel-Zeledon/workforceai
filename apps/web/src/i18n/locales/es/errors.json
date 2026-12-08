@@ -1307,7 +1307,13 @@
     "ts_step_uses_series_column": "El paso {{step_id}} usa la columna de series \"{{column}}\", que solo indica a qué serie pertenece cada fila. Quítala de ese paso.",
     "ts_series_needs_dates": "Varias series necesitan una columna de fecha para alinearlas. Elígela en los ajustes del pronóstico.",
     "ts_series_date_duplicates": "La serie \"{{series}}\" tiene {{n_duplicates}} filas con la misma fecha (por ejemplo {{example}}). Elige cómo unirlas (suma para ventas) en los ajustes del pronóstico.",
-    "ts_series_all_too_short": "Ninguna de las {{series}} series tiene las {{needed}} fechas que piden estos ajustes. Reduce el horizonte o el número de pliegues."
+    "ts_series_all_too_short": "Ninguna de las {{series}} series tiene las {{needed}} fechas que piden estos ajustes. Reduce el horizonte o el número de pliegues.",
+    "crm_push_too_many_rows": "Se pueden escribir como máximo {{max}} personas por envío; esta lista tiene {{rows}}. Reduce la lista.",
+    "crm_push_nothing_to_write": "Tras la lista de oposición y las filas omitidas no queda nadie a quien escribir.",
+    "crm_push_confirm_required": "Haz primero una vista previa y confirma el número de personas que muestra ({{to_write}}).",
+    "crm_push_counts_changed": "La lista cambió desde la vista previa (ahora {{to_write}} personas, confirmaste {{confirmed}}). Revisa los números nuevos y confirma otra vez.",
+    "crm_push_failed": "La escritura en el servicio se detuvo. Es posible que ya se haya escrito a algunas personas; mira la ejecución en el historial.",
+    "crm_push_id_column_missing": "La columna de id {{column}} no está en los datos."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

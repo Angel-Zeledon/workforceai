@@ -828,6 +828,8 @@ def push_to_connection(
     Supported: HubSpot ``contacts`` (sets a property), Shopify ``customers`` (adds the tag
     ``field:value``), WooCommerce ``customers`` (sets a meta field). ``dry_run`` is on by default:
     it validates every value and counts what would be sent without touching the service.
+    People on the workspace opt-out list are left out and counted in ``opted_out``. To write what a
+    model says (score, yes/no, control group, logged run) use ``POST /deployments/{id}/crm-push``.
     A real run needs write access on the saved key, is capped per call
     (``PYCARET_STORE_CONNECTOR_PUSH_MAX_RECORDS``) and rate limited per person. Failures of single
     records are listed (up to 20); a rejected key or a rate limit stops the run with an error.
@@ -879,6 +881,31 @@ def push_to_connection(
             prefix=PUSH_FIELD_PREFIX,
         )
     records = [{"id": r.id, "value": r.value} for r in payload.records]
+    # People who opted out are never written (GDPR Art. 21); the ids are checked as emails/ids.
+    from pycaret_server.compliance import suppression
+
+    listed = suppression.hashes(db, workspace_id)
+    opted_out = 0
+    if listed:
+        kept = [
+            r
+            for r in records
+            if (h := suppression.hash_key(workspace_id, r["id"])) is None or h not in listed
+        ]
+        opted_out = len(records) - len(kept)
+        records = kept
+        if opted_out and not payload.dry_run:
+            suppression.record(workspace_id, "crm", opted_out)
+    if not records:
+        return {
+            "dry_run": payload.dry_run,
+            "total": 0,
+            "valid": 0,
+            "updated": 0,
+            "failed": 0,
+            "errors": [],
+            "opted_out": opted_out,
+        }
     if payload.dry_run:
         errors: list[dict[str, str]] = []
         for rec in records:
@@ -893,6 +920,7 @@ def push_to_connection(
             "updated": 0,
             "failed": len(errors),
             "errors": errors[:20],
+            "opted_out": opted_out,
         }
     enforce_limit(
         request,
@@ -925,6 +953,7 @@ def push_to_connection(
         "updated": result.updated,
         "failed": result.failed,
         "errors": result.errors,
+        "opted_out": opted_out,
     }
 
 
