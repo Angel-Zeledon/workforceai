@@ -33,6 +33,7 @@ import (
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
 	"aiworkforce/backend/internal/docindex"
+	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/academy"
 	"aiworkforce/backend/internal/requestlib"
@@ -57,6 +58,7 @@ import (
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/personquota"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/xreq"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/reorg"
@@ -170,6 +172,12 @@ type Deps struct {
 	Positions *positions.Service
 	// Reorg serves /agents/{id}/move and /offices/{id}/merge (reorg.go): move an agent, merge departments. Optional.
 	Reorg *reorg.Service
+	// DeptDefaults serves /offices/{id}/defaults (dept_defaults.go): the rules of a department (starting level, monthly
+	// cap per agent, "nothing leaves without approval") that its positions and agents inherit. Optional.
+	DeptDefaults *deptdefaults.Service
+	// Overrides serves DELETE /agents/{id}/overrides/{setting} and tells /agents/{id}/config which values are the
+	// agent's own (overrides.go). Optional.
+	Overrides overrides.Store
 	// SkillTests serves /skills/{id}/tests/* (skill_tests.go): saved cases and test runs of a skill. Optional.
 	SkillTests *skills.Tester
 	// Memory serves /agents/{id}/memory (memory.go): the long-term memory. Optional.
@@ -411,6 +419,8 @@ func NewRouter(d Deps) http.Handler {
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
+			s.mountDeptDefaults(r) // rules of a department: what its positions and agents inherit (dept_defaults.go)
+			s.mountOverrides(r)    // go back to the inherited value of a setting (overrides.go)
 			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
 			s.mountMemory(r)

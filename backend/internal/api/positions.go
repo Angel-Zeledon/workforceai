@@ -116,12 +116,18 @@ func (s *server) updatePosition(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	// who follows the change and who keeps an own value: worked out before saving (after it, it is already done)
+	agents, err := s.Positions.AgentImpact(r.Context(), s.positionActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "pid"), in.Input)
+	if err != nil {
+		s.positionFail(w, err)
+		return
+	}
 	p, imp, err := s.Positions.Update(r.Context(), s.positionActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "pid"), in.Input, in.DryRun)
 	if err != nil {
 		s.positionFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"position": p, "impact": imp, "dry_run": in.DryRun})
+	writeJSON(w, http.StatusOK, map[string]any{"position": p, "impact": imp, "agent_impact": agents.Summarize(), "dry_run": in.DryRun})
 }
 
 func (s *server) deletePosition(w http.ResponseWriter, r *http.Request) {

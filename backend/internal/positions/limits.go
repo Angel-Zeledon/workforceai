@@ -7,6 +7,7 @@ import (
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/catalog"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/roles"
 )
 
@@ -172,7 +173,7 @@ func (s *Service) settle(ctx context.Context, org string, a Actor, agentID strin
 		}
 	}
 	if fresh && p.DefaultTone != "" {
-		if err := s.ops.SetTone(ctx, org, agentID, p.DefaultTone); err != nil {
+		if err := s.ops.SetTone(overrides.WithInherited(ctx), org, agentID, p.DefaultTone); err != nil {
 			s.cfg.Log.Warn("positions: tone not applied", "agent", agentID, "err", err)
 		}
 	}
