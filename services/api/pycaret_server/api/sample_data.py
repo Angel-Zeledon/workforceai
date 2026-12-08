@@ -332,6 +332,7 @@ def _stage_quickstart(
     project_name: str | None = None,
     pipeline_name: str | None = None,
     description: str | None = None,
+    client_id: str | None = None,
 ) -> QuickstartSampleResponse:
     """Stage and commit every quickstart row in a single transaction.
 
@@ -392,6 +393,7 @@ def _stage_quickstart(
         name=_unique_project_name(db, workspace_id, project_name or f"Sample - {sample.name}"),
         description=description or f"Created from the bundled {sample.name} sample dataset.",
         created_by=user_id,
+        client_id=client_id,
     )
     db.add(project)
     db.flush()
