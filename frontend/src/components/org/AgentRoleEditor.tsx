@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 import { browserTimeZone } from "@/lib/orgConfigApi";
 import { orgChartApi, type Chart, type Job } from "@/lib/orgChartApi";
 import {
-  ALL_DAYS, bossCandidates, defaultSchedule, isOpenAt, narrowTools, parseBudget, refKey, toggleDay, toggleTool, validateSchedule, wallClock,
+  ALL_DAYS, bossCandidates, defaultSchedule, isOpenAt, narrowTools, refKey, toggleDay, toggleTool, validateSchedule, wallClock,
   type Ref, type ScheduleLite,
 } from "@/lib/orgChartLogic";
 import { Modal } from "../templates/Modal";
@@ -27,7 +27,6 @@ export function AgentRoleEditor({ agentId, chart, onClose, onSaved }: { agentId:
   const [resp, setResp] = useState("");
   const [tools, setTools] = useState<string[]>([]);
   const [sched, setSched] = useState<ScheduleLite>(defaultSchedule(browserTimeZone()));
-  const [budget, setBudget] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +35,7 @@ export function AgentRoleEditor({ agentId, chart, onClose, onSaved }: { agentId:
     orgChartApi.job(agentId).then((j) => {
       if (!alive) return;
       setJob(j); setDept(j.department_id); setBoss(j.reports_to); setEsc(j.escalation); setResp(j.responsibilities.join("\n")); setTools(j.allowed_tools);
-      setSched(j.schedule.timezone ? j.schedule : defaultSchedule(browserTimeZone())); setBudget(j.budget_usd == null ? "" : String(j.budget_usd));
+      setSched(j.schedule.timezone ? j.schedule : defaultSchedule(browserTimeZone()));
     }).catch(() => { if (alive) setLoadError(true); });
     return () => { alive = false; };
   }, [agentId]);
@@ -59,19 +58,18 @@ export function AgentRoleEditor({ agentId, chart, onClose, onSaved }: { agentId:
   const allowedBosses = useMemo(() => new Set(bossCandidates(edges, refKey(self), members.map((m) => refKey(refOf(m))))), [edges, members, agentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const bossOptions = memberOptions(chart, t, self).filter((o) => allowedBosses.has(refKey(o.ref)));
   const escOptions = memberOptions(chart, t, self);
-  const bud = parseBudget(budget);
   const issue = validateSchedule(sched);
   const nowOpen = isOpenAt(sched, new Date());
   const local = sched.enabled && !issue ? wallClock(new Date(), sched.timezone) : null;
   const zones = Array.from(new Set([browserTimeZone(), sched.timezone, ...COMMON_ZONES].filter(Boolean)));
 
   const save = async () => {
-    if (issue || !bud.ok) return;
+    if (issue) return;
     setBusy(true); setError(null);
     try {
       await orgChartApi.putJob(agentId, {
         department_id: dept, reports_to: boss, escalation: esc, responsibilities: resp.split("\n").map((l) => l.trim()).filter(Boolean),
-        allowed_tools: narrowTools(ceiling, tools), schedule: sched, budget_usd: bud.value,
+        allowed_tools: narrowTools(ceiling, tools), schedule: sched,
       });
       onSaved();
     } catch { setError(t("org.error.save")); } finally { setBusy(false); }
@@ -154,17 +152,11 @@ export function AgentRoleEditor({ agentId, chart, onClose, onSaved }: { agentId:
             )}
           </fieldset>
 
-          <label className="flex flex-col gap-1 text-[12px] font-semibold sm:max-w-xs">
-            {t("org.role.budget")}
-            <input data-testid="org-role-budget" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder={t("org.role.budgetDefault")} className={inputCls} />
-            <span className="text-[11px] font-normal text-mute">{t("org.role.budgetHint")}</span>
-            {!bud.ok && <span role="alert" className="text-[11px] text-red-600">{t("org.role.budgetInvalid")}</span>}
-          </label>
 
           {error && <div role="alert" data-testid="org-role-error" className="text-[12px] font-semibold text-red-600">{error}</div>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className={btnGhost}>{t("org.cancel")}</button>
-            <button type="button" data-testid="org-role-save" disabled={busy || !!issue || !bud.ok} onClick={() => void save()} className={btnPrimary}>{busy ? t("org.saving") : t("org.save")}</button>
+            <button type="button" data-testid="org-role-save" disabled={busy || !!issue} onClick={() => void save()} className={btnPrimary}>{busy ? t("org.saving") : t("org.save")}</button>
           </div>
         </div>
       )}

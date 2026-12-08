@@ -121,11 +121,18 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_drive",
+      "provider": "database",
       "capabilities": [
-        "drive.read"
+        "db.read"
       ],
-      "why": "datasets in chosen folders"
+      "why": "the company's own data warehouse, read-only"
+    },
+    {
+      "provider": "custom_api",
+      "capabilities": [
+        "api.read"
+      ],
+      "why": "the company's own metrics service, read-only"
     }
   ],
   "starter_files": [

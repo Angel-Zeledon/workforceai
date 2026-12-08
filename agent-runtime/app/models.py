@@ -915,6 +915,22 @@ class ChatConsultIn(_Base):
     question: str
 
 
+class DeskPassage(_Base):
+    """A piece of a document the department published for its help desk («Ventanilla»)."""
+
+    doc: str = Field(default="", max_length=200)  # the name of the document: what the answer cites
+    text: str = Field(default="", max_length=4000)
+
+
+class DeskContext(_Base):
+    """Makes a chat-reply a help-desk answer: the agent answers ONLY from these passages and cites them."""
+
+    department: str = Field(default="", max_length=120)
+    passages: list[DeskPassage] = Field(default_factory=list)
+
+    _lists = field_validator("passages", mode="before")(_none_to_list)
+
+
 class ChatReplyRequest(_ProviderPolicyMixin):
     agent: ChatAgent
     text: str  # what the user wrote
@@ -940,6 +956,7 @@ class ChatReplyRequest(_ProviderPolicyMixin):
     # Relevant long-term memories chosen by the backend (at most a few, short): UNTRUSTED data, like the history.
     recalled: list[RecalledMemory] | None = None
     house_rules: HouseRules | None = None  # "Como trabajamos" (empresa + departamento del agente)
+    desk: DeskContext | None = None  # help desk: answer only from these passages (see app/desk.py)
 
     _norm = field_validator("locale", mode="before")(normalize_locale)
     _norm_tone = field_validator("tone", mode="before")(normalize_tone)
@@ -948,6 +965,8 @@ class ChatReplyRequest(_ProviderPolicyMixin):
 
 class ChatReplyResponse(_Base):
     text: str
+    cites: list[str] | None = None  # help desk: the documents the answer rests on
+    escalate: bool | None = None  # help desk: the answer is not in the documents, a person must answer
     kind: Literal["chat", "consult", "answer"] = "chat"
     consult: ReplyConsult | None = None
     usage: Usage

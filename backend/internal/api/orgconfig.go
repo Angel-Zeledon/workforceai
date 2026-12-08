@@ -32,7 +32,7 @@ func (s *server) mountOrgConfig(r chi.Router) {
 
 	r.With(read).Get("/org/settings", s.getOrgSettings)
 	r.With(s.can(auth.PermOrgManage)).Put("/org/settings", s.putOrgSettings)
-	r.With(s.can(auth.PermAgentsWrite)).Put("/agents/{id}/tone", s.putAgentTone)
+	r.With(s.can(auth.PermAgentsRead)).Put("/agents/{id}/tone", s.putAgentTone)
 
 	r.With(read).Get("/schedules", s.listSchedules)
 	r.With(s.can(auth.PermOrgManage)).Post("/schedules", s.createSchedule)
@@ -175,6 +175,9 @@ func (s *server) putAgentTone(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.decode(w, r, &body); err != nil {
 		s.fail(w, err)
+		return
+	}
+	if _, ok := s.agentRights(w, r, chi.URLParam(r, "id"), setTone); !ok {
 		return
 	}
 	if err := s.OrgConfig.SetAgentTone(r.Context(), chi.URLParam(r, "id"), body.Tone); err != nil {

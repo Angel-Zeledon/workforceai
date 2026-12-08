@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { fmtDateTime, fmtUsd, useT } from "@/lib/i18n";
+import { fmtDateTime, useT } from "@/lib/i18n";
 import type { Chart, ChartDept, ChartMember } from "@/lib/orgChartApi";
 import { KindIcon, allDepts } from "./shared";
 import { EmptyState } from "../nav/ui2";
@@ -33,7 +33,6 @@ function MemberRow({ m, h }: { m: ChartMember; h: Handlers }) {
                   {m.next_open ? t("org.hours.closedUntil", { when: fmtDateTime(m.next_open) }) : t("org.hours.closed")}
                 </span>
               )}
-              {m.budget_usd != null && <span className="rounded bg-panel2 px-1.5 py-[1px] text-mute">{t("org.budget.perMonth", { amount: fmtUsd(m.budget_usd) })}</span>}
             </span>
           )}
         </span>

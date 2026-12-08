@@ -507,12 +507,14 @@ func (s *server) buildTeam(ctx context.Context, org string, v offices.Viewer, pr
 		return d, nil, "", err
 	}
 	folderPath := ""
+	var office *offices.Office
 	if st, err := s.Auth.OrgSetup(ctx, org); err == nil && st.Audience == auth.AudienceCompany && s.Offices != nil {
 		if o, err := s.Offices.Enable(ctx, org, v, d.ID, birthVisibility(prof.Key, name)); err != nil {
 			s.Log.Warn("teams: the department was not made an office", "department", d.ID, "err", err)
 		} else {
 			s.ensureOfficeFolder(ctx, o, prof.Key)
 			folderPath = s.officeFolderPath(ctx, o.ID)
+			office = &o
 		}
 	}
 	created, err := s.hireForProfession(ctx, org, prof.Key, s.teamLocale(ctx, org))
@@ -524,12 +526,16 @@ func (s *server) buildTeam(ctx context.Context, org string, v offices.Viewer, pr
 			s.Log.Warn("teams: agent not placed in the team", "agent", id, "err", err)
 		}
 	}
+	if office != nil {
+		s.applyDepartmentPack(ctx, org, v, *office, prof, created)
+	}
 	return d, created, folderPath, nil
 }
 
-// trialDepartments are the departments of the sample company of the free trial; NameEs overrides the Spanish name.
+// trialDepartments are the departments of the sample company of the free trial; NameEs overrides the Spanish name. Each
+// one is built like any department of a company, so it comes with its department pack (department_pack.go).
 var trialDepartments = []struct{ Profession, NameEs string }{
-	{"hr", "RR. HH."}, {"sales", ""}, {"accounting", ""}, {"legal", ""},
+	{"hr", "RR. HH."}, {"sales", ""}, {"accounting", ""}, {"legal", ""}, {"procurement", ""}, {"support", ""},
 }
 
 // provisionTrialCompany turns a trial account into a sample company: the central office (General) keeps the analyst,

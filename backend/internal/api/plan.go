@@ -50,7 +50,7 @@ func (s *server) planUsed(r *http.Request, org string) planUsed {
 	ctx := r.Context()
 	u := planUsed{Agents: -1, ActiveProjects: -1, Schedules: -1, Seats: -1, StorageBytes: -1}
 	if a, err := s.Store.ListAgents(ctx, org); err == nil {
-		u.Agents = len(a)
+		u.Agents = s.countedAgents(ctx, a) // the helpers whose time is over do not count
 	}
 	if s.Projects != nil {
 		if n, err := s.Projects.ActiveCount(ctx); err == nil {

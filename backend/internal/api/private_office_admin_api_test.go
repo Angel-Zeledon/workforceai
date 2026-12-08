@@ -39,8 +39,8 @@ func TestTrialOwnerManagesTheStructureOfItsPrivateDepartments(t *testing.T) {
 		}
 	}
 	// only the sensitive departments (RR. HH., Legal) are born private; the rest are open inside the company
-	if len(depts) != 2 || len(all4) != 4 {
-		t.Fatalf("want 2 private of 4 departments, got %+v", ol)
+	if len(depts) != 2 || len(all4) != 6 {
+		t.Fatalf("want 2 private of 6 departments, got %+v", ol)
 	}
 
 	// the owner hires into EACH department of the trial
