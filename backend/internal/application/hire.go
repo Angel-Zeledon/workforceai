@@ -54,6 +54,14 @@ func (o *Orchestrator) HireWithSetup(ctx context.Context, in HireInput, setup fu
 	for _, a := range existing {
 		ids[a.ID], names[strings.ToLower(a.Name)] = true, true
 	}
+	// a retired agent keeps its id (it can be rehired with its history), so its id is taken too
+	if r, ok := o.store.(AgentRetirer); ok {
+		if gone, err := r.ListRetiredAgents(ctx, o.org(ctx)); err == nil {
+			for _, g := range gone {
+				ids[g.Agent.ID] = true
+			}
+		}
+	}
 	id := t.ID
 	for n := 2; ids[id]; n++ {
 		id = fmt.Sprintf("%s_%d", t.ID, n)

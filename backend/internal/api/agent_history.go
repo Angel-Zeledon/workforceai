@@ -17,6 +17,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/orgchart"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/skills"
 )
 
@@ -55,10 +56,10 @@ func (s *server) mountAgentHistory(r chi.Router) {
 		return
 	}
 	read, write := s.can(auth.PermAgentsRead), s.can(auth.PermAgentsWrite)
-	r.With(read, s.workAgent).Get("/agents/{id}/versions", s.listAgentVersions)
-	r.With(read, s.workAgent).Get("/agents/{id}/versions/{v}", s.getAgentVersion)
-	r.With(read, s.workAgent).Get("/agents/{id}/versions/{v}/restore", s.previewAgentRestore)
-	r.With(write, s.workAgent).Post("/agents/{id}/versions/{v}/restore", s.restoreAgentVersion)
+	r.With(read, s.structAgent).Get("/agents/{id}/versions", s.listAgentVersions)
+	r.With(read, s.structAgent).Get("/agents/{id}/versions/{v}", s.getAgentVersion)
+	r.With(read, s.structAgent).Get("/agents/{id}/versions/{v}/restore", s.previewAgentRestore)
+	r.With(write, s.structAgent).Post("/agents/{id}/versions/{v}/restore", s.restoreAgentVersion)
 }
 
 // ---- the common hook: every change of an agent leaves a version ----
@@ -470,6 +471,13 @@ func (s *server) historySources() []agenthistory.Source {
 			}
 			c.Position = name
 			return nil
+		})
+	}
+	if s.Overrides != nil {
+		src = append(src, func(ctx context.Context, org, id string, c *agenthistory.Config) error {
+			set, err := s.Overrides.Of(ctx, org, id)
+			c.Overrides = overrides.Names(set)
+			return err
 		})
 	}
 	if s.Drive != nil {

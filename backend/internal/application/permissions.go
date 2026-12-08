@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/roles"
 )
@@ -76,7 +77,13 @@ type PermissionsService struct {
 	// PositionLimits gives the limits of the position an agent holds; its autonomy ceiling joins the specialty's and the
 	// strictest wins. Optional (nil = only the specialty's ceiling).
 	PositionLimits PositionLimitsFunc
-	Rec            *Recorder
+	// Overrides (optional) records the level a person chose just for an agent: an own value that a position or a
+	// department no longer changes (internal/overrides).
+	Overrides overrides.Store
+	// DeptLevel (optional) is the starting level of the agent's department ("" = none): it comes after the position's
+	// and before the company's, being the more specific.
+	DeptLevel func(ctx context.Context, org, agentID string) string
+	Rec       *Recorder
 	OrgID        string
 	Now          func() time.Time
 	Log          *slog.Logger
@@ -393,6 +400,9 @@ func (s *PermissionsService) ChooseLevel(ctx context.Context, agentID, plain str
 	}); err != nil {
 		return AgentPermissionsView{}, err
 	}
+	if err := overrides.Mark(ctx, s.Overrides, org, agentID, overrides.SettingLevel, actor); err != nil && s.Log != nil {
+		s.Log.Warn("permissions: own level not recorded", "agent", agentID, "err", err)
+	}
 	s.audit(ctx, "permissions.level_changed", agentID, map[string]any{"from": from, "to": to, "level": plain})
 	return s.View(ctx, agentID)
 }
@@ -571,8 +581,15 @@ func (s *PermissionsService) AdoptNew(ctx context.Context, agentID string) error
 			posLevel = true
 		}
 	}
-	if p != nil && p.DefaultLevel != "" && s.SetLevel != nil && !posLevel {
-		to := p.DefaultLevel
+	deptLevel := ""
+	if s.DeptLevel != nil && !posLevel {
+		deptLevel = s.DeptLevel(ctx, org, agentID)
+	}
+	if s.SetLevel != nil && !posLevel && (deptLevel != "" || (p != nil && p.DefaultLevel != "")) {
+		to := deptLevel // the department is more specific than the company
+		if to == "" {
+			to = p.DefaultLevel
+		}
 		if c, _ := s.PositionLimits.EffectiveCeiling(ctx, org, a); autonomyOrder[to] > autonomyOrder[c] {
 			to = c
 		}

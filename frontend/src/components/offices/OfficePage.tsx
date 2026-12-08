@@ -19,6 +19,7 @@ import { OfficesPanel } from "../org/OfficesPanel";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { TeamMemory } from "../org/TeamMemory";
 import { PositionsScreen } from "../positions/PositionsScreen";
+import { DeptRules } from "../dept/DeptRules";
 import { btnDanger, btnGhost, btnPrimary } from "../org/shared";
 import { DeskTab } from "../desk/DeskTab";
 import { SaveTemplatePanel } from "../teams/SaveTemplatePanel";
@@ -133,6 +134,7 @@ function Page({ id }: { id: string }) {
                 <div><Link href={`/d/${encodeURIComponent(id)}`} prefetch={false} data-testid="office-files-open" className={btnGhost}>{t("ofp.files.open")}</Link></div>
               </div>
             )}
+            {tab === "rules" && !o.general && <div className="mb-4"><DeptRules officeId={id} /></div>}
             {tab === "rules" && <HouseRulesPanel scope={o.general ? "company" : "office"} refId={o.general ? "" : id} title={name} />}
             {tab === "desk" && <DeskTab officeId={id} officeName={name} />}
             {tab === "memory" && (

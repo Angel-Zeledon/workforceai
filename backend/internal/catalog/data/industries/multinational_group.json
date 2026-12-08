@@ -826,7 +826,7 @@
       "d_sub_mx": "Filial México",
       "desc": "Casa matriz con finanzas, jurídico y auditoría de grupo, y tres filiales (México, Brasil y España), cada una con su contador local, más proyectos de cierre de grupo, entrada a un mercado y conciliación intercompañía.",
       "disclaimer": "Los agentes apoyan con borradores y consolidación; contadores, fiscalistas y abogados con licencia de cada país deben revisar normas locales, impuestos y contratos antes de cualquier presentación o firma. Datos de ejemplo, no asesoría.",
-      "name": "Pyme multinacional con 3 filiales",
+      "name": "Grupo multinacional con 3 filiales",
       "p_group_close": "Cierre consolidado del grupo",
       "p_group_close_desc": "Cada filial cierra su mes, el grupo consolida, elimina intercompañía y revisa.",
       "p_intercompany_rec": "Conciliación intercompañía",

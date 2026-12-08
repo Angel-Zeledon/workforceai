@@ -146,6 +146,16 @@ func (s *server) deleteDepartment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if s.Reorg != nil { // P9: a department with agents, people or work is merged into the one they go to (?into=)
+		if _, err := s.Reorg.DeleteDepartment(r.Context(), s.reorgActor(r), chi.URLParam(r, "id"), r.URL.Query().Get("into")); err != nil {
+			s.reorgFail(w, err, nil)
+			return
+		}
+		if r.URL.Query().Get("into") != "" { // the merge already deleted it
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
 	if err := s.OrgChart.DeleteDepartment(r.Context(), chi.URLParam(r, "id")); err != nil {
 		s.fail(w, err)
 		return

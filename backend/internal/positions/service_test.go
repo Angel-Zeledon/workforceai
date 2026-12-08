@@ -134,14 +134,19 @@ func TestCreatePermissionsAndSealing(t *testing.T) {
 	if _, err := e.svc.Create(e.ctx, owner, "d-acct", Input{Name: "Especialista"}); err != nil {
 		t.Fatalf("an admin: %v", err)
 	}
-	// Legal is private: whoever is not a member gets "not found", the admin included
-	for _, a := range []Actor{owner, lead} {
-		if _, err := e.svc.List(e.ctx, a, "d-legal"); !errors.Is(err, domain.ErrNotFound) {
-			t.Fatalf("%s lists a private department: %v", a.ID, err)
-		}
-		if _, err := e.svc.Create(e.ctx, a, "d-legal", Input{Name: "x"}); !errors.Is(err, domain.ErrNotFound) {
-			t.Fatalf("%s creates in a private department: %v", a.ID, err)
-		}
+	// Legal is private: whoever is not a member and does not administer it gets "not found"; the administrator
+	// (the direction) manages its positions, which are structure (its content stays sealed)
+	if _, err := e.svc.List(e.ctx, lead, "d-legal"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("%s lists a private department: %v", lead.ID, err)
+	}
+	if _, err := e.svc.Create(e.ctx, lead, "d-legal", Input{Name: "x"}); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("%s creates in a private department: %v", lead.ID, err)
+	}
+	if _, err := e.svc.List(e.ctx, owner, "d-legal"); err != nil {
+		t.Fatalf("the direction lists a private department: %v", err)
+	}
+	if _, err := e.svc.Create(e.ctx, owner, "d-legal", Input{Name: "Direccion"}); err != nil {
+		t.Fatalf("the direction creates in a private department: %v", err)
 	}
 	if _, err := e.svc.Create(e.ctx, legal, "d-legal", Input{Name: "Abogada"}); err != nil {
 		t.Fatalf("its responsible: %v", err)

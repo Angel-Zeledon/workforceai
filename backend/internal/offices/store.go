@@ -35,6 +35,8 @@ type Store interface {
 	DeleteNote(ctx context.Context, org, id, by string) error // soft: hidden from every list
 	// UpdateNote corrects the text of a note (migration 841); a missing or deleted note is ErrNotFound.
 	UpdateNote(ctx context.Context, org, id, text string, at time.Time) error
+	// MoveNotes gives the notes of an office (scope office) to another one and returns how many moved (reorganisations).
+	MoveNotes(ctx context.Context, org, from, to string) (int, error)
 	// DeletePersonNotes soft-deletes every personal note of a person and returns how many.
 	DeletePersonNotes(ctx context.Context, org, user, by string) (int, error)
 	// PersonMemoryOn says whether the agents may remember things about the person (default: yes).
