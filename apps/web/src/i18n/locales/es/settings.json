@@ -578,5 +578,23 @@
       "revokeBody": "Todo lo que la use dejará de funcionar al instante. No se puede deshacer.",
       "revokeConfirm": "Revocar"
     }
+  },
+  "approvals": {
+    "title": "Aprobación de modelos",
+    "subtitle": "Asegura que una segunda persona revise un modelo antes de que responda peticiones reales.",
+    "switch": "Exigir aprobación antes de poner un modelo en marcha",
+    "switchNote": "Los endpoints nuevos y los cambios de modelo esperan a un aprobador. Lo que ya está en marcha sigue funcionando.",
+    "planNote": "Exigir aprobación es parte del plan Team.",
+    "approversTitle": "Aprobadores",
+    "approversNote": "Los administradores del espacio siempre pueden aprobar. Añade a otras personas que también puedan hacerlo.",
+    "admin": "Admin",
+    "designated": "Aprobador",
+    "add": "Añadir un aprobador",
+    "pick": "Elige una persona",
+    "remove": "Quitar a {{name}}",
+    "adminOnly": "Solo los administradores del espacio cambian este ajuste.",
+    "loadFailed": "No pudimos cargar los ajustes de aprobación.",
+    "saved": "Guardado",
+    "upgrade": "Ver planes"
   }
 }

@@ -120,6 +120,12 @@ Errors when queueing a job: `409` if the deployment is not active, `413` if the 
 
 Send an `Idempotency-Key` header with a unique value, such as a UUID. If your client times out and sends the same request again with the same key, deployment, file name, file contents and options, mymlflow returns the job it already queued (with the header `Idempotent-Replayed: true`) instead of scoring the file twice. A key is remembered for 24 hours. Reusing a key for a different file gives a `422`. See [Pagination and idempotency](/docs/api/pagination-and-idempotency/) for the full rules.
 
+## Saved batch jobs
+
+If you score the same kind of file again and again (the Monday customer list), save it once. On the deployment's **Test** tab, under **Saved batch jobs**, give it a name and **Save**, then **Run with a file** each time. Every run is a normal batch job with its own result file and history entry.
+
+From the API: `GET` / `POST /deployments/{id}/batch-definitions`, `PATCH` / `DELETE /batch-definitions/{id}`, `POST /batch-definitions/{id}/run` (multipart `file`) and `GET /batch-definitions/{id}/runs`. Up to 20 per deployment.
+
 ## Next steps
 
 <CardGrid>

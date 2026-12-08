@@ -1,0 +1,52 @@
+---
+title: "Model approvals"
+description: "Make a second person approve a model before it answers real requests."
+status: complete
+updated: "2026-12-07"
+lessons:
+  - "mlops/deployment"
+---
+
+With **model approvals** on, nothing new reaches your callers until someone with the right to approve says yes. It is for teams and agencies where "nobody should put a model live alone" is a rule.
+
+It is off by default, and everything works exactly as before while it is off. It is part of the Team plan.
+
+## Turn it on
+
+Open **Settings > General > Model approvals** (workspace admins only) and switch on **Require approval before a model goes live**.
+
+- **Approvers** are the workspace admins, plus any member an admin adds to the list (people who can edit; read-only roles cannot be approvers).
+- Nobody approves their own request. The only exception is when they are the only person who could approve.
+
+Existing endpoints keep running. From then on:
+
+| What you do | What happens |
+|---|---|
+| Deploy a model | The endpoint is created as **Waiting for approval**. It refuses predictions until an approver approves it. |
+| Make a challenger the answering model | A request opens, even if you are an admin. The model changes when it is approved. |
+| A scheduled retrain finds a better model | The new model waits as a paused challenger with a request. The current model keeps answering. |
+| Roll back to an earlier version | Allowed for workspace admins only (so an incident is never blocked), and it is recorded in the audit log. |
+
+## Decide a request
+
+Requests waiting for you appear at the top of **Deployments**, and each endpoint has an **Approvals** tab with its full history. Approve (a reason is optional) or **Reject** (a reason of at least 3 characters is required, so the person can fix it). A rejected endpoint can be **sent for approval again** with a note.
+
+Every request and decision is written to the audit log with its reason. Approvers get an email when something waits for them (when email is set up on your installation), and the person who asked gets one with the answer.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `GET` / `PUT /workspaces/{id}/approval-settings` | Read or change `required` and `approver_ids` (admins). |
+| `GET /workspaces/{id}/model-approvals?state=pending` | Requests of the workspace. |
+| `GET /deployments/{id}/model-approvals` | History of one endpoint. |
+| `POST /model-approvals/{id}/approve` | Body `{"reason": "..."}` (optional). |
+| `POST /model-approvals/{id}/reject` | Body `{"reason": "..."}` (required). |
+| `POST /deployments/{id}/approval-requests` | Send a rejected endpoint for approval again. |
+
+[Webhooks](/docs/guides/settings/integrations-and-automation/) `approval.requested`, `approval.approved` and `approval.rejected` carry the endpoint, the model and the reason.
+
+<CardGrid>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">Create the endpoint that goes through approval.</Card>
+<Card title="Test with your own data" href="/docs/guides/deployments/test-with-your-data/">Give the approver real evidence first.</Card>
+</CardGrid>

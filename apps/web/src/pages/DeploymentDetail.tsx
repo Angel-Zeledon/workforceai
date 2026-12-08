@@ -21,6 +21,9 @@ import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } f
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
+import { HoldoutPanel } from '@/components/deploy/HoldoutPanel';
+import { SavedBatchCard } from '@/components/deploy/SavedBatchCard';
+import { ApprovalsPanel } from '@/components/deploy/ApprovalsPanel';
 import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { CompliancePanel } from '@/components/compliance/CompliancePanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
@@ -61,6 +64,7 @@ type DepTab =
   | 'monitor'
   | 'challengers'
   | 'compliance'
+  | 'approvals'
   | 'versions';
 
 export function DeploymentDetail() {
@@ -78,6 +82,7 @@ export function DeploymentDetail() {
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'challengers', label: t('detail.tabs.challengers') },
       { value: 'compliance', label: t('detail.tabs.compliance') },
+      { value: 'approvals', label: t('detail.tabs.approvals') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
     'aria-label': t('detail.tabsAria'),
@@ -315,6 +320,8 @@ export function DeploymentDetail() {
                 pipelineId={d.pipeline_id}
                 canWrite={canWrite}
               />
+              <SavedBatchCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
+              <HoldoutPanel deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
             </div>
           )}
           {depTab === 'whatif' && d.status === 'active' && <WhatIfPanel target={{ kind: 'deployment', deploymentId: d.id }} />}
@@ -351,6 +358,9 @@ export function DeploymentDetail() {
               canWrite={canWrite}
               isAdmin={isAdmin}
             />
+          )}
+          {depTab === 'approvals' && (
+            <ApprovalsPanel deploymentId={d.id} status={d.status} canWrite={canWrite} />
           )}
           {depTab === 'versions' && (
             <DeploymentVersionsCard

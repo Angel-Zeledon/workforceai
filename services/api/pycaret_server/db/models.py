@@ -984,6 +984,85 @@ class DeploymentChallenger(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
+class ModelApproval(UUIDMixin, TimestampMixin, Base):
+    """A request to change what serves traffic, waiting for an approver.
+
+    ``kind`` is ``go_live`` (a new deployment) or ``promote_challenger``.
+    ``state`` is ``pending`` -> ``approved`` | ``rejected`` | ``cancelled``.
+    """
+
+    __tablename__ = "model_approvals"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    state: Mapped[str] = mapped_column(String(12), default="pending", nullable=False, index=True)
+    challenger_id: Mapped[str | None] = mapped_column(String(36))
+    pipeline_id: Mapped[str | None] = mapped_column(String(36))
+    model_label: Mapped[str | None] = mapped_column(String(160))
+    requested_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    request_note: Mapped[str | None] = mapped_column(String(500))
+    decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class BatchJobDefinition(UUIDMixin, TimestampMixin, Base):
+    """A named, saved way of scoring a file with a deployment."""
+
+    __tablename__ = "batch_job_definitions"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500))
+    options: Mapped[dict | None] = mapped_column(JSON)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    run_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class HoldoutEvaluation(UUIDMixin, TimestampMixin, Base):
+    """A deployed model scored against a file of real outcomes."""
+
+    __tablename__ = "holdout_evaluations"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pipeline_id: Mapped[str | None] = mapped_column(String(36))
+    filename: Mapped[str | None] = mapped_column(String(255))
+    target: Mapped[str] = mapped_column(String(255), nullable=False)
+    task: Mapped[str] = mapped_column(String(16), nullable=False)
+    n_rows: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    metrics: Mapped[dict | None] = mapped_column(JSON)
+    details: Mapped[dict | None] = mapped_column(JSON)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class StatusSample(UUIDMixin, Base):
+    """Probe results of one component on one UTC day (public status page)."""
+
+    __tablename__ = "status_samples"
+    __table_args__ = (UniqueConstraint("component", "day", name="uq_status_samples_component_day"),)
+
+    component: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    day: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    checks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
 class ChallengerLog(UUIDMixin, Base):
     """One request scored by a challenger (shadow copy or served answer).
 

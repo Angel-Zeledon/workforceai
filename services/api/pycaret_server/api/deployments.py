@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields, challengers
+from pycaret_server import body_fields, challengers, model_approvals
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -557,6 +557,30 @@ def _emit_deployment_event(
     _fire_webhook(event_type, _deployment_event_payload(d, user, extra))
 
 
+def _after_create(db: Session, d: Deployment, user: User, slug: str, gated: bool) -> dict:
+    """Announce a new deployment, or park it until an approver signs it."""
+    out = _serialise_deployment(d, get_registry().latency_percentiles(slug), db)
+    if not gated:
+        _emit_deployment_event("deployment.created", d, user)
+        return out
+    row = model_approvals.open_request(
+        db, d, model_approvals.GO_LIVE, user, label=d.endpoint_slug
+    )
+    out["approval"] = {"id": row.id, "state": row.state, "kind": row.kind}
+    return out
+
+
+def _finish_create(db: Session, d: Deployment, user: User, slug: str) -> dict:
+    gated = model_approvals.is_required(db, d.workspace_id)
+    if gated:
+        d.status = model_approvals.PENDING_STATUS
+        d.live_since = None
+    db.add(d)
+    db.commit()
+    db.refresh(d)
+    return _after_create(db, d, user, slug, gated)
+
+
 @router.post(
     "/pipelines/{pipeline_id}/deployments",
     status_code=status.HTTP_201_CREATED,
@@ -628,11 +652,7 @@ def create_deployment(
         live_since=datetime.now(UTC),
         created_by=user.id,
     )
-    db.add(d)
-    db.commit()
-    db.refresh(d)
-    _emit_deployment_event("deployment.created", d, user)
-    return _serialise_deployment(d, get_registry().latency_percentiles(slug), db)
+    return _finish_create(db, d, user, slug)
 
 
 @router.post(
@@ -705,6 +725,10 @@ def create_deployment_from_version(
         live_since=datetime.now(UTC),
         created_by=user.id,
     )
+    gated = model_approvals.is_required(db, m.workspace_id)
+    if gated:
+        d.status = model_approvals.PENDING_STATUS
+        d.live_since = None
     db.add(d)
     db.commit()
     db.refresh(d)
@@ -724,8 +748,7 @@ def create_deployment_from_version(
         )
     except Exception:  # noqa: BLE001
         pass
-    _emit_deployment_event("deployment.created", d, user)
-    return _serialise_deployment(d, get_registry().latency_percentiles(slug), db)
+    return _after_create(db, d, user, slug, gated)
 
 
 @router.get("/pipelines/{pipeline_id}/deploy-suggestion")
@@ -949,6 +972,14 @@ def rollback_deployment(
     """
     d = _get_internal_deployment(db, deployment_id)
     require_workspace_writer(user, db, d.workspace_id)
+    if model_approvals.is_required(db, d.workspace_id) and not is_workspace_admin(
+        db, user, d.workspace_id
+    ):
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "workspace_admin_required",
+            "workspace admin required",
+        )
 
     target_id = (payload or {}).get("pipeline_id")
     if not target_id or not isinstance(target_id, str):

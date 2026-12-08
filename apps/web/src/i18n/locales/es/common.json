@@ -293,7 +293,8 @@
       "notFound": "Página no encontrada",
       "error": "Error",
       "trackingCompare": "Comparar ejecuciones desde código",
-      "prepareData": "Preparar datos"
+      "prepareData": "Preparar datos",
+      "status": "Estado del servicio"
     }
   },
   "access": {

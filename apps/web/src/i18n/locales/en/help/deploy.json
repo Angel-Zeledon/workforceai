@@ -277,5 +277,26 @@
   "actionPsi": {
     "title": "PSI",
     "body": "Population stability index: how far a column moved from its training data. Below 0.1 is stable, 0.1 to 0.25 is a moderate move, above 0.25 is a big one."
+  },
+  "approval": {
+    "title": "Approval",
+    "body": "A second person checks a model before it goes live. Until they approve it, the endpoint refuses predictions."
+  },
+  "approver": {
+    "title": "Approver",
+    "body": "A workspace admin, or a person an admin picked, who may approve or reject a request. Nobody approves their own request unless they are the only approver."
+  },
+  "holdout": {
+    "title": "Test with your own data",
+    "body": "A file of past cases whose real result you already know. The model scores it without seeing the result, and we compare its answers with the truth.",
+    "example": "Last month's orders with a column saying who really cancelled."
+  },
+  "uptime": {
+    "title": "Uptime",
+    "body": "The share of our checks that passed. 99.9% over 90 days means about 2 hours without service in that time."
+  },
+  "savedBatch": {
+    "title": "Saved batch job",
+    "body": "A name for a way of scoring files you repeat. Each time you run it with a new file, you get a new result file and a line in the history."
   }
 }

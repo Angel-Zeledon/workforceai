@@ -62,6 +62,8 @@ Available events:
 | `run.succeeded`, `run.failed`, `run.cancelled` | A run ends. |
 | `deployment.created`, `deployment.deleted` | A deployment is created or deleted. |
 | `deployment.rollback` | A deployment is pointed at another version. |
+| `deployment.challenger_promoted` | A challenger becomes the answering model. |
+| `approval.requested`, `approval.approved`, `approval.rejected` | A [model approval](/docs/guides/deployments/model-approvals/) is asked for or decided. |
 | `drift.alert` | A drift alert fires. |
 | `retrain.decision` | A guarded retraining finishes with a decision. |
 | `schedule.failed` | A scheduled job fails. |

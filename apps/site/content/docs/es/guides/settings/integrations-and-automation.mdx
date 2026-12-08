@@ -1,5 +1,5 @@
 ---
-sourceHash: "1df20af0cae4"
+sourceHash: "96d6441dec21"
 title: "Integraciones y automatización"
 description: "Conecta un proveedor de IA, webhooks y Git, y programa comprobaciones de deriva, reentrenamientos y trabajos por lotes."
 status: complete
@@ -63,6 +63,8 @@ Eventos disponibles:
 | `run.succeeded`, `run.failed`, `run.cancelled` | Termina una ejecución. |
 | `deployment.created`, `deployment.deleted` | Se crea o se elimina un despliegue. |
 | `deployment.rollback` | Un despliegue apunta a otra versión. |
+| `deployment.challenger_promoted` | Un retador pasa a ser el modelo que responde. |
+| `approval.requested`, `approval.approved`, `approval.rejected` | Se pide o se decide una [aprobación de modelo](/docs/guides/deployments/model-approvals/). |
 | `drift.alert` | Se dispara una alerta de deriva. |
 | `retrain.decision` | Un reentrenamiento con guardas termina con una decisión. |
 | `schedule.failed` | Falla un trabajo programado. |

@@ -1,0 +1,16 @@
+---
+sourceHash: "9d07bf2d6988"
+title: "Estado del servicio"
+description: "La página pública de estado: qué comprobamos, cada cuánto y cómo informamos de los incidentes."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+La página pública en `/status` (sin iniciar sesión) muestra si el servicio funciona y los últimos 90 días de cada parte:
+
+- **Web y API**, **Base de datos**, **Predicciones** (el almacenamiento desde el que se cargan los modelos) y **Cola de entrenamiento** (ningún trabajo espera más de 15 minutos).
+
+Las comprobaciones se hacen cada 5 minutos desde nuestros propios servidores. Un día con comprobaciones fallidas aparece por debajo de 100%, y la página ofrece un feed Atom (`/api/v1/public/status/feed.xml`) con una entrada por día afectado. Tras cualquier interrupción de más de 15 minutos publicamos qué pasó y qué cambiamos.
+
+Para tus propios endpoints usa la [monitorización y las alertas](/docs/guides/deployments/deploy-and-test/). El JSON de la página es `GET /api/v1/public/status`.

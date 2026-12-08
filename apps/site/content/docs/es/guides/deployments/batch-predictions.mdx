@@ -1,5 +1,5 @@
 ---
-sourceHash: "b024ead7ba32"
+sourceHash: "192b14fd376c"
 title: "Predicciones por lotes"
 description: "Puntúa un archivo CSV, Excel o Parquet completo con un despliegue y descarga los resultados."
 status: complete
@@ -120,6 +120,12 @@ Errores al encolar un trabajo: `409` si el despliegue no está activo, `413` si 
 ### Reintentar de forma segura
 
 Envía un encabezado `Idempotency-Key` con un valor único, como un UUID. Si tu cliente agota el tiempo de espera y envía la misma solicitud otra vez con la misma clave, el despliegue, el nombre del archivo, el contenido del archivo y las opciones, mymlflow devuelve el trabajo que ya encoló (con el encabezado `Idempotent-Replayed: true`) en lugar de puntuar el archivo dos veces. Una clave se recuerda durante 24 horas. Reutilizar una clave para otro archivo devuelve un `422`. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) para ver las reglas completas.
+
+## Trabajos por lotes guardados
+
+Si calculas una y otra vez el mismo tipo de archivo (la lista de clientes del lunes), guárdalo una vez. En la pestaña **Probar** del despliegue, en **Trabajos por lotes guardados**, ponle un nombre y **Guardar**, y luego **Ejecutar con un archivo** cada vez. Cada ejecución es un trabajo por lotes normal, con su archivo de resultados y su entrada en el historial.
+
+Desde la API: `GET` / `POST /deployments/{id}/batch-definitions`, `PATCH` / `DELETE /batch-definitions/{id}`, `POST /batch-definitions/{id}/run` (`file` multipart) y `GET /batch-definitions/{id}/runs`. Hasta 20 por despliegue.
 
 ## Siguientes pasos
 

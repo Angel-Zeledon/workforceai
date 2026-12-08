@@ -8,9 +8,9 @@ import { FullPageLoader, FullPageMessage } from '@/components/FullPageState';
 /** react-query key of `GET /setup/status` (Setup seeds it after bootstrapping). */
 export const SETUP_STATUS_KEY = ['setup', 'status'] as const;
 
-/** Readable whatever the server state: the legal pages. */
+/** Readable whatever the server state: the legal pages and the status page. */
 function isAlwaysPublic(pathname: string): boolean {
-  return pathname.startsWith('/legal/');
+  return pathname.startsWith('/legal/') || pathname === '/status';
 }
 
 /**

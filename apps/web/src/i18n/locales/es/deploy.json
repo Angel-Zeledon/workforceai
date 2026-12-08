@@ -2,7 +2,9 @@
   "status": {
     "active": "Activo",
     "paused": "En pausa",
-    "archived": "Archivado"
+    "archived": "Archivado",
+    "pendingApproval": "Esperando aprobación",
+    "rejected": "Rechazado"
   },
   "auth": {
     "workspace": "Miembros del espacio de trabajo",
@@ -84,7 +86,8 @@
       "challengers": "Retadores",
       "whatif": "Y si",
       "sheets": "Sheets y Excel",
-      "compliance": "Cumplimiento"
+      "compliance": "Cumplimiento",
+      "approvals": "Aprobaciones"
     },
     "details": "Detalles",
     "deploymentId": "ID del despliegue",
@@ -1137,5 +1140,124 @@
         "skipped": "Omitido"
       }
     }
+  },
+  "approvals": {
+    "title": "Aprobaciones",
+    "intro": "Cuando tu espacio exige aprobación, un endpoint nuevo o un cambio del modelo que responde espera aquí hasta que un aprobador lo firme.",
+    "empty": "Todavía no hay solicitudes de aprobación para este endpoint.",
+    "loadError": "No pudimos cargar las aprobaciones.",
+    "kind": {
+      "go_live": "Poner el endpoint en marcha",
+      "promote_challenger": "Hacer que un retador sea el modelo que responde"
+    },
+    "state": {
+      "pending": "En espera",
+      "approved": "Aprobada",
+      "rejected": "Rechazada",
+      "cancelled": "Cancelada"
+    },
+    "requestedBy": "Lo pidió {{name}}",
+    "decidedBy": "Decidió {{name}}",
+    "note": "Nota: {{note}}",
+    "reason": "Motivo: {{reason}}",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "approveTitle": "Aprobar esta solicitud",
+    "approveBody": "El cambio se aplica al instante.",
+    "rejectTitle": "Rechazar esta solicitud",
+    "rejectHint": "Explica qué debe cambiar para que quien lo pidió pueda corregirlo (mínimo 3 caracteres).",
+    "reasonLabel": "Motivo",
+    "reasonOptional": "Motivo (opcional)",
+    "otherApprover": "Tiene que decidirlo otra persona.",
+    "pendingBanner": "Este endpoint todavía no está en marcha: espera a un aprobador y mientras tanto rechaza las predicciones.",
+    "rejectedBanner": "Este endpoint fue rechazado, así que no responde peticiones. Corrige lo que pidió el aprobador y vuelve a enviarlo.",
+    "resubmit": "Enviar de nuevo a aprobación",
+    "resubmitNote": "Nota para el aprobador (opcional)",
+    "resubmitted": "Enviado. Un aprobador lo revisará.",
+    "inboxTitle": "Esperan tu aprobación",
+    "inboxCount_one": "{{count}} solicitud en espera",
+    "inboxCount_many": "{{count}} solicitudes en espera",
+    "inboxCount_other": "{{count}} solicitudes en espera",
+    "open": "Abrir endpoint",
+    "decided": "Listo."
+  },
+  "holdout": {
+    "title": "Prueba con tus propios datos",
+    "intro": "Sube un archivo de casos pasados en los que ya conoces el resultado real. Lo calculamos con este modelo y lo comparamos, para ver si sigue funcionando con los datos de este mes.",
+    "file": "Archivo con los resultados reales (CSV, Excel o Parquet)",
+    "target": "Columna con el resultado real",
+    "targetHint": "Déjala vacía para usar la columna que el modelo aprendió a predecir.",
+    "run": "Evaluar",
+    "running": "Evaluando...",
+    "history": "Evaluaciones anteriores",
+    "empty": "Todavía no hay evaluaciones.",
+    "rows": "{{count}} filas",
+    "verdict": {
+      "better": "Mejor que adivinar",
+      "similar": "Más o menos como adivinar",
+      "worse": "Peor que adivinar",
+      "unknown": "Sin veredicto"
+    },
+    "metric": {
+      "accuracy": "Respuestas correctas",
+      "balanced_accuracy": "Precisión equilibrada",
+      "macro_f1": "Puntuación F1",
+      "baseline_accuracy": "Adivinar siempre la respuesta más común",
+      "mae": "Error medio",
+      "rmse": "Error típico (RMSE)",
+      "r2": "R2",
+      "mape": "Error medio en %",
+      "baseline_mae": "Error de adivinar siempre el promedio"
+    },
+    "duplicates": "{{count}} filas están repetidas dentro del archivo.",
+    "skipped": "{{count}} filas no tenían resultado real y se dejaron fuera.",
+    "trainingTitle": "Resultados cuando se entrenó el modelo",
+    "delete": "Eliminar",
+    "loadError": "No pudimos cargar las evaluaciones.",
+    "noModel": "Activa primero este endpoint: solo se puede evaluar uno que esté en marcha."
+  },
+  "savedBatch": {
+    "title": "Trabajos por lotes guardados",
+    "intro": "Guarda una forma de calcular archivos que repites (por ejemplo la lista de clientes del lunes) y ejecútala con un archivo nuevo cada vez. Cada ejecución conserva su historial y su descarga.",
+    "empty": "Todavía no hay nada guardado.",
+    "name": "Nombre",
+    "namePlaceholder": "Lista de clientes del lunes",
+    "save": "Guardar",
+    "run": "Ejecutar con un archivo",
+    "lastRun": "Última ejecución {{date}}",
+    "neverRun": "Nunca ejecutado",
+    "runs_one": "{{count}} ejecución",
+    "runs_many": "{{count}} ejecuciones",
+    "runs_other": "{{count}} ejecuciones",
+    "delete": "Eliminar",
+    "started": "Iniciado: aparece en el historial de lotes de abajo.",
+    "loadError": "No pudimos cargar los trabajos por lotes guardados."
+  },
+  "statusPage": {
+    "title": "Estado del servicio",
+    "updated": "Actualizado {{date}}",
+    "state": {
+      "operational": "Todos los sistemas funcionan",
+      "degraded": "Algunos sistemas tienen problemas",
+      "unknown": "Estado todavía desconocido"
+    },
+    "component": {
+      "api": "Web y API",
+      "database": "Base de datos",
+      "predictions": "Predicciones",
+      "training": "Cola de entrenamiento"
+    },
+    "componentState": {
+      "operational": "Funciona",
+      "degraded": "Con problemas",
+      "unknown": "Desconocido"
+    },
+    "uptime": "{{value}}% en 90 días",
+    "noData": "Todavía sin datos",
+    "dayTitle": "{{day}}: {{value}}",
+    "feed": "Avisos de incidentes (Atom)",
+    "policyTitle": "Cómo avisamos de los incidentes",
+    "policyBody": "Estas comprobaciones se hacen cada 5 minutos desde nuestros propios servidores. Un día con comprobaciones fallidas aparece por debajo de 100%. Tras cualquier interrupción de más de 15 minutos publicamos qué pasó y qué cambiamos.",
+    "loadError": "No pudimos cargar el estado. Inténtalo de nuevo en un minuto."
   }
 }

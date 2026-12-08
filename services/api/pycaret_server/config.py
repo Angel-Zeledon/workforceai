@@ -121,6 +121,8 @@ class PlanLimits(BaseModel):
     agency: bool = True
     # Longest time (days) a deployment may keep its prediction records.
     max_record_retention_days: int | None = Field(default=None, ge=1)
+    # Whether the workspace may require an approval before a model goes live.
+    model_approvals: bool = True
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -156,6 +158,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_challengers": 1,
         "max_split_percent": 20,
         "max_record_retention_days": 30,
+        "model_approvals": False,
         "max_form_predictions_per_month": 300,
         "agency": False,
     },
@@ -186,6 +189,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_challengers": 3,
         "max_split_percent": 50,
         "max_record_retention_days": 365,
+        "model_approvals": False,
         "max_form_predictions_per_month": 10_000,
         "agency": False,
     },
@@ -216,6 +220,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_challengers": 10,
         "max_split_percent": 100,
         "max_record_retention_days": 1095,
+        "model_approvals": True,
         "max_form_predictions_per_month": 100_000,
         "agency": True,
     },

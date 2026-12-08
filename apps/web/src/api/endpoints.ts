@@ -78,6 +78,12 @@ import type {
   RiskAnswer,
   RiskQuestionnaire,
   RiskResult,
+  ApprovalSettings,
+  BatchDefinition,
+  HoldoutEvaluation,
+  ModelApproval,
+  ModelApprovalState,
+  PublicStatus,
   RetrainSettingsUpdate,
   Experiment,
   ExperimentCreate,
@@ -2921,4 +2927,68 @@ export const compliancePaths = {
   cardPdf: (id: string, lang: string) => `/deployments/${id}/model-card.pdf?lang=${lang}`,
   records: (id: string, format: 'csv' | 'jsonl') =>
     `/deployments/${id}/records/export?format=${format}`,
+};
+
+/** Model approvals: the setting, the inbox, the history and the decisions. */
+export const approvalsApi = {
+  settings: (workspace_id: string) =>
+    api.get<ApprovalSettings>(`/workspaces/${workspace_id}/approval-settings`).then((r) => r.data),
+  saveSettings: (workspace_id: string, body: { required?: boolean; approver_ids?: string[] }) =>
+    api
+      .put<ApprovalSettings>(`/workspaces/${workspace_id}/approval-settings`, body)
+      .then((r) => r.data),
+  listWorkspace: (workspace_id: string, state?: ModelApprovalState) =>
+    api
+      .get<ModelApproval[]>(`/workspaces/${workspace_id}/model-approvals`, { params: { state } })
+      .then((r) => r.data),
+  listDeployment: (deployment_id: string) =>
+    api.get<ModelApproval[]>(`/deployments/${deployment_id}/model-approvals`).then((r) => r.data),
+  approve: (id: string, reason?: string) =>
+    api.post<ModelApproval>(`/model-approvals/${id}/approve`, { reason }).then((r) => r.data),
+  reject: (id: string, reason: string) =>
+    api.post<ModelApproval>(`/model-approvals/${id}/reject`, { reason }).then((r) => r.data),
+  requestAgain: (deployment_id: string, note?: string) =>
+    api
+      .post<ModelApproval>(`/deployments/${deployment_id}/approval-requests`, { note })
+      .then((r) => r.data),
+};
+
+/** Saved batch jobs of a deployment. */
+export const batchDefinitionsApi = {
+  list: (deployment_id: string) =>
+    api.get<BatchDefinition[]>(`/deployments/${deployment_id}/batch-definitions`).then((r) => r.data),
+  create: (deployment_id: string, body: { name: string; description?: string; ignore_extra_columns?: boolean }) =>
+    api
+      .post<BatchDefinition>(`/deployments/${deployment_id}/batch-definitions`, body)
+      .then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/batch-definitions/${id}`).then(() => undefined),
+  run: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api
+      .post<BatchJob>(`/batch-definitions/${id}/run`, fd, { timeout: 0 })
+      .then((r) => r.data);
+  },
+  runs: (id: string) => api.get<BatchJob[]>(`/batch-definitions/${id}/runs`).then((r) => r.data),
+};
+
+/** Score a deployed model with your own file of real outcomes. */
+export const evaluationsApi = {
+  list: (deployment_id: string) =>
+    api.get<HoldoutEvaluation[]>(`/deployments/${deployment_id}/evaluations`).then((r) => r.data),
+  get: (id: string) => api.get<HoldoutEvaluation>(`/evaluations/${id}`).then((r) => r.data),
+  create: (deployment_id: string, file: File, target?: string) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (target) fd.append('target', target);
+    return api
+      .post<HoldoutEvaluation>(`/deployments/${deployment_id}/evaluations`, fd, { timeout: 0 })
+      .then((r) => r.data);
+  },
+  remove: (id: string) => api.delete<void>(`/evaluations/${id}`).then(() => undefined),
+};
+
+/** Public service status (no sign-in). */
+export const statusApi = {
+  get: () => api.get<PublicStatus>('/public/status').then((r) => r.data),
 };

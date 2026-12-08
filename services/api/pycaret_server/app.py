@@ -33,6 +33,7 @@ from pycaret_server.api import (
     client_portal,
     autofe,
     backup,
+    batch_definitions,
     batch_predictions,
     billing,
     comments,
@@ -45,6 +46,7 @@ from pycaret_server.api import (
     data_refresh,
     data_sources,
     challengers as challengers_api,
+    model_approvals as model_approvals_api,
     deployments,
     describe,
     drift,
@@ -54,6 +56,7 @@ from pycaret_server.api import (
     external_deployments,
     fairness,
     git_repos,
+    holdout_evaluations,
     google_auth,
     governance,
     image_predict,
@@ -80,6 +83,7 @@ from pycaret_server.api import (
     project_state,
     projects,
     public_contact,
+    public_status,
     queue_admin,
     recommendations,
     registry,
@@ -130,6 +134,7 @@ from pycaret_server.scheduler import (
     schedule_record_retention,
     schedule_audit_retention,
     schedule_share_purge,
+    schedule_status_probe,
     shutdown_scheduler,
 )
 from pycaret_server.serving import reset_registry
@@ -248,6 +253,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("share purge scheduling failed")
+    try:
+        schedule_status_probe()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("status probe scheduling failed")
 
     if settings.smtp_host and not settings.public_base_url:
         import logging
@@ -443,10 +454,13 @@ def create_app() -> FastAPI:
         deployments.router,
         challengers_api.router,
         compliance_api.router,
+        model_approvals_api.router,
         integrations.router,
         agent_tools.router,
         external_deployments.router,
         batch_predictions.router,
+        batch_definitions.router,
+        holdout_evaluations.router,
         drift.router,
         # Task 24 — drift thresholds/alerts + guarded scheduled retraining.
         drift_alerts.router,
@@ -505,6 +519,7 @@ def create_app() -> FastAPI:
         billing.router,
         # Public (unauthenticated) sales contact form for the landing page.
         public_contact.router,
+        public_status.router,
         # Public read-only share links of a run's results (JSON + authed side).
         shares.router,
         # Scheduled predictions: a deployment scores a data source on a timetable.

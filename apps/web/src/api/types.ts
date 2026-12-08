@@ -1055,7 +1055,7 @@ export interface Deployment {
   trial_id: string | null;
   run_id: string | null;
   endpoint_slug: string;
-  status: 'active' | 'paused' | 'archived';
+  status: 'active' | 'paused' | 'archived' | 'pending_approval' | 'rejected';
   auth_mode: 'workspace' | 'api-key' | 'public';
   inference_count: number;
   last_inference_at: string | null;
@@ -2693,7 +2693,7 @@ export interface ChallengerComparison {
 /** `POST .../promote`: promoted now, or an approval request was opened. */
 export interface ChallengerPromoteResult {
   promoted: boolean;
-  approval?: { id: string; status: string; required_approvals: number };
+  approval?: { id: string; status: string; required_approvals?: number; kind?: string; model_approval?: boolean };
 }
 
 /** One question of a public prediction form (editor's view). */
@@ -3195,4 +3195,80 @@ export interface ActionTestResult {
   error_code: string | null;
   error_params: Record<string, unknown>;
   http_status: number | null;
+}
+
+/** A request to put a model in front of traffic (model approvals). */
+export type ModelApprovalKind = 'go_live' | 'promote_challenger';
+export type ModelApprovalState = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export interface ApprovalPerson {
+  id: string;
+  name: string;
+  email: string;
+}
+export interface ModelApproval {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  kind: ModelApprovalKind;
+  state: ModelApprovalState;
+  model_label: string | null;
+  challenger_id: string | null;
+  request_note: string | null;
+  requested_by: ApprovalPerson | null;
+  decided_by: ApprovalPerson | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  created_at: string | null;
+  can_decide: boolean;
+}
+export interface ApprovalSettings {
+  required: boolean;
+  approver_ids: string[];
+  approvers: (ApprovalPerson & { kind: 'admin' | 'designated' })[];
+  plan_allows: boolean;
+}
+
+/** A saved batch job: a named way of scoring a file. */
+export interface BatchDefinition {
+  id: string;
+  deployment_id: string;
+  name: string;
+  description: string | null;
+  ignore_extra_columns: boolean;
+  run_count: number;
+  last_run_at: string | null;
+  created_at: string | null;
+}
+
+/** A deployed model scored against a file of real outcomes. */
+export interface HoldoutEvaluation {
+  id: string;
+  deployment_id: string;
+  filename: string | null;
+  target: string;
+  task: 'classification' | 'regression';
+  n_rows: number;
+  metrics: Record<string, number | null>;
+  verdict: 'better' | 'similar' | 'worse' | 'unknown' | null;
+  created_at: string | null;
+  details?: {
+    classes?: string[];
+    confusion?: number[][];
+    rows_without_outcome?: number;
+    duplicate_rows?: number;
+    warnings?: string[];
+    training_metrics?: Record<string, number>;
+  };
+}
+
+/** The public status page document. */
+export interface PublicStatus {
+  state: 'operational' | 'degraded' | 'unknown';
+  updated_at: string;
+  components: {
+    id: 'api' | 'database' | 'predictions' | 'training';
+    state: 'operational' | 'degraded' | 'unknown';
+    uptime_90d: number | null;
+    days: { day: string; uptime: number | null }[];
+  }[];
 }
