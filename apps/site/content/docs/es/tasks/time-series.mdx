@@ -46,6 +46,32 @@ Los últimos _h_ periodos de la serie (el horizonte) se reservan para evaluar lo
 
 La serie debe ser lo bastante larga: necesita al menos (folds + 1) × horizonte + 1 filas. Con los valores predeterminados, 3 folds y un horizonte de 12, son 49 filas. Si el conjunto de datos es más corto, mymlflow te indica cuántas filas necesita la configuración y deshabilita el entrenamiento hasta que reduzcas el horizonte o el número de folds. Consulta [Validación cruzada y folds por grupos](/docs/modeling/cross-validation/).
 
+## Datos de ventas: muchas series, días que faltan y festivos
+
+Estos ajustes están en la misma tarjeta **Configuración del pronóstico**.
+
+### Muchas series en un archivo
+
+Una exportación del TPV o del ERP suele tener muchas series a la vez: ventas por producto (SKU) o por tienda, una fila por artículo y día. Elige esa columna como **Columna de series**. Cada uno de sus valores es su propia serie sobre el mismo calendario, y cada algoritmo elegido se entrena con cada serie con los mismos ajustes. La tabla de clasificación ordena los algoritmos por el promedio de sus puntuaciones sobre las series; la página de la prueba muestra cada serie con sus puntos, su porcentaje de periodos en cero y sus propias puntuaciones. La pestaña **Pronóstico** y el informe muestran el total de todas las series.
+
+Una ejecución entrena hasta un máximo de series y conserva las más grandes (por ventas totales); la ejecución indica cuántas quedaron fuera. Las cuentas de evaluación de la aplicación alojada entrenan hasta 20 series por ejecución, como muestra la página **Uso y plan**. Una instalación con licencia entrena hasta 500 de forma predeterminada; el administrador lo cambia con `PYCARET_FORECAST_MAX_SERIES`. Las series más cortas de lo que piden el horizonte y los pliegues se excluyen y se nombran. El ajuste de hiperparámetros no está disponible en ejecuciones con columna de series.
+
+### Qué significa un día que falta
+
+Un día sin ventas no tiene fila en una exportación del TPV, así que una fecha que falta no es un dato perdido: no se vendió nada. **Días que faltan** fija la regla:
+
+- **Cero**: las fechas que faltan y los valores vacíos cuentan como 0. Úsala para flujos: ventas, unidades, pedidos, facturación.
+- **Estimado**: las fechas que faltan y los valores vacíos se estiman a partir de sus vecinos (interpolación). Úsala para niveles: stock, precios, saldos, temperaturas.
+- **Automático** (el valor predeterminado) elige según el nombre de la columna que se pronostica: nombres como `ventas`, `unidades`, `sales` o `units` cuentan como cero; nombres como `stock` o `precio`, y cualquier otro, se estiman. El ajuste muestra qué regla eligió Automático.
+
+Con cero, un producto de poca rotación puede tener la mayoría de sus días en 0. Cuando el 30 % o más de los periodos vale 0, la comprobación previa al entrenamiento avisa de **demanda intermitente** y ofrece añadir **Croston**, el algoritmo pensado para ese patrón. Las métricas de error en porcentaje (MAPE) no tienen sentido en esas series; usa MASE.
+
+### Festivos y eventos comerciales
+
+**Festivos** añade tres columnas a partir de las fechas: festivos nacionales del país elegido, días puente (un día laborable entre un festivo y el fin de semana) y, con **Eventos comerciales** marcado, Black Friday, Cyber Monday, Hot Sale y Buen Fin. Países: Argentina, Chile, Colombia, Costa Rica, España, Estados Unidos, México y Perú. Los calendarios incluyen Semana Santa y los festivos que la ley traslada a lunes (Colombia, Argentina, Chile y México). Las series semanales y mensuales reciben el número de esos días en cada periodo. No se incluyen festivos regionales, y las fechas de los eventos comerciales siguen el patrón habitual de cada campaña, que los organizadores pueden cambiar en un año concreto.
+
+Las columnas de festivos necesitan una columna de fecha. Solo las usan los algoritmos que leen columnas extra: ARIMA, Auto ARIMA y los pronosticadores basados en regresión ("... w/ Cond. Deseasonalize & Detrending"). Naive, ETS, Theta, Croston y los demás modelos estadísticos ignoran cualquier columna extra, así que un festivo o una promoción no cambian su pronóstico; la comprobación previa al entrenamiento los nombra cuando los datos tienen columnas extra.
+
 ## Algoritmos
 
 El catálogo incluye líneas base simples (Naive, Grand Means, Seasonal Naive, Polynomial Trend), modelos estadísticos clásicos (ARIMA, Auto ARIMA, Exponential Smoothing, ETS, Theta, STLF, Croston, y BATS, TBATS y Prophet cuando están instalados) y modelos de regresión adaptados para pronosticar, con nombres como "Random Forest w/ Cond. Deseasonalize & Detrending". Los modelos estacionales solo aparecen cuando la serie tiene un periodo estacional mayor que 1. Consulta el [Catálogo de algoritmos](/docs/modeling/algorithms/#time-series).
