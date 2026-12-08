@@ -442,7 +442,11 @@ def test_deployment_slug_collision(client: TestClient) -> None:
 def test_alembic_baseline_creates_schema(tmp_path) -> None:
     """Running `alembic upgrade head` on an empty SQLite gives us all 15 tables."""
     import os
+    import shutil
     import subprocess
+
+    if shutil.which("uv") is None:
+        pytest.skip("needs the uv command on PATH (not in the test image)")
 
     db_path = tmp_path / "fresh.db"
     env = os.environ.copy()
