@@ -388,14 +388,14 @@
     {
       "id": "d-033",
       "module": "permisos-y-aprobaciones",
-      "q": "Una aprobación de una solicitud interactiva caduca sin que nadie la atienda. ¿Cómo cuenta?",
+      "q": "Una aprobación sin respuesta supera su plazo. ¿Qué pasa primero?",
       "options": [
-        "Como un rechazo.",
-        "Como una aprobación.",
-        "Como una pausa sin efecto.",
-        "Pasa al dueño."
+        "Sube al líder del departamento superior y luego a la dirección.",
+        "Se aprueba sola.",
+        "Se rechaza al instante.",
+        "Se borra sin avisar."
       ],
-      "why": "Según la documentación de seguridad, la caducidad cuenta como rechazo."
+      "why": "La aprobación sube de nivel con un aviso; solo caduca después del último nivel y entonces no se hace nada."
     },
     {
       "id": "d-034",

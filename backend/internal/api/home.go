@@ -6,8 +6,38 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/offices"
 )
+
+// personAgentIDs are the agents a person may use, own first, then the department's: the assistant only when there is
+// nobody else to talk to. It is the one list both the home and the single entry (entry_route.go) work from.
+func personAgentIDs(agents []domain.Agent, m *offices.Model, v offices.Viewer) []string {
+	assistant, own, others := "", []string{}, []string{}
+	for _, a := range agents {
+		if a.Role == "assistant" {
+			assistant = a.ID
+			continue
+		}
+		if m == nil { // an open organization: every agent is everyone's
+			others = append(others, a.ID)
+			continue
+		}
+		if !m.Rights(v, a.ID).Use {
+			continue
+		}
+		if ea := m.Agent(a.ID); ea.OwnerKind == offices.OwnerPerson && ea.OwnerID == v.UserID {
+			own = append(own, a.ID)
+		} else {
+			others = append(others, a.ID)
+		}
+	}
+	ids := append(own, others...)
+	if len(ids) == 0 && assistant != "" {
+		ids = []string{assistant}
+	}
+	return ids
+}
 
 // GET /me/home: which home a person gets (docs/superpowers/specs/2026-12-06-vista-simple-y-ensenale-una-vez-design.md,
 // "Tres niveles"). It is presentation only: what each person may see and use is enforced where it always was.
@@ -66,29 +96,7 @@ func (s *server) getHome(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	assistant, own, others := "", []string{}, []string{}
-	for _, a := range agents {
-		if a.Role == "assistant" {
-			assistant = a.ID
-			continue
-		}
-		if m == nil { // an open organization: every agent is everyone's
-			others = append(others, a.ID)
-			continue
-		}
-		if !m.Rights(v, a.ID).Use {
-			continue
-		}
-		if ea := m.Agent(a.ID); ea.OwnerKind == offices.OwnerPerson && ea.OwnerID == v.UserID {
-			own = append(own, a.ID)
-		} else {
-			others = append(others, a.ID)
-		}
-	}
-	ids := append(own, others...)
-	if len(ids) == 0 && assistant != "" { // the assistant only when there is nobody else to talk to
-		ids = []string{assistant}
-	}
+	ids := personAgentIDs(agents, m, v)
 	h := homeView{View: "full", Level: "person", AgentIDs: ids, OfficeIDs: []string{}}
 	if len(ids) > 0 {
 		h.View, h.AgentID = "simple", ids[0]

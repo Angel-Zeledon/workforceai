@@ -689,22 +689,22 @@
         },
         {
           "id": "caducidad-y-reintento",
-          "titulo": "Si nadie responde: caducidad y reintento",
+          "titulo": "Si nadie responde: la aprobación sube de nivel",
           "minutos": 7,
           "tipo": "concepto",
           "aprenderas": [
-            "Entender qué pasa con una aprobación que nadie atiende",
+            "Entender cómo sube de nivel una aprobación que nadie atiende",
             "Reintentar el trabajo que se bloqueó",
             "Usar «Mientras no estabas» y los avisos para no perder nada"
           ],
           "bloques": [
             {
               "tipo": "texto",
-              "texto": "Una aprobación de un pedido normal tiene un tiempo de espera que fija la plataforma. Si nadie responde, se rechaza sola con la nota «sin respuesta: tiempo de espera agotado», y el trabajo queda bloqueado. En el resumen aparece como «venció sin respuesta». Las aprobaciones de un proyecto no se rechazan por esperar: avisan cada hora hasta que alguien decida."
+              "texto": "Cada aprobación tiene un plazo de respuesta que fija la empresa en Administración › Políticas (24 horas hábiles por nivel por defecto, de lunes a viernes). Si nadie responde, no se rechaza: sube al líder del departamento superior y, si tampoco responde, a la dirección, y a cada nivel le llega un aviso en «Te necesitan». Solo caduca después del último nivel; entonces se avisa claramente a quien la pidió y no se hace nada. En el resumen aparece como «sin respuesta». Las aprobaciones de un proyecto suben igual y además avisan cada hora."
             },
             {
               "tipo": "texto",
-              "texto": "Que venza no es una decisión de una persona. Por eso la app crea una sugerencia: «Nadie respondió a la aprobación a tiempo. Al reintentar se vuelve a pedir.» En «Te necesitan», su botón «Reintentar» vuelve a pedir la aprobación. Un rechazo hecho por una persona no genera ese aviso."
+              "texto": "Que caduque no es una decisión de una persona. Por eso la app crea una sugerencia: «Nadie respondió a la aprobación a tiempo. Al reintentar se vuelve a pedir.» En «Te necesitan», su botón «Reintentar» vuelve a pedir la aprobación. Un rechazo hecho por una persona no genera ese aviso."
             },
             {
               "tipo": "texto",
@@ -716,7 +716,7 @@
             }
           ],
           "errores": [
-            "Dar por hecho que una aprobación vencida fue rechazada por alguien: la rechazó el sistema por falta de respuesta.",
+            "Dar por hecho que una aprobación sin respuesta fue rechazada por alguien: caducó porque ningún nivel la decidió.",
             "Volver a pedir el trabajo desde cero cuando basta «Reintentar» en «Te necesitan»."
           ]
         }

@@ -144,3 +144,14 @@ Empresa de prueba nueva (`/auth/trial`), dueño + líder RR. HH. + empleado de V
 - «Pedir un cambio a mi agente»: el empleado lo pide sobre su agente de General y aparece en «Te necesitan» de la dirección («Víctor Ventas pide un cambio en Nadia Ortega»). OK.
 - Ayudante temporal: un agente que no es ayudante responde `not_temporary`. OK.
 - Pendiente del siguiente despliegue: la dirección gestiona departamentos privados y solo RR. HH./Legal nacen privados (en este lote todos nacen privados).
+
+## 2026-12-08 — Lotes 2 y 3: dirección en departamentos privados, topes, resultados, entrada única
+Empresas de prueba nuevas (`/auth/trial`).
+- Solo RR. HH. y Legal nacen privados; Ventas, Contabilidad, Compras y Atención al cliente abiertos. OK.
+- La dirección crea un puesto y contrata en RR. HH. (privado); un puesto lleno rechaza otra contratación (`position_full`). OK.
+- Configuración del agente: dirección y líder 200, empleado 404. OK.
+- **Error encontrado y corregido:** tras dar de baja `hr_2`, contratar otro de RR. HH. daba «hr_2 already exists». Arreglado (be7a1033, con prueba); en producción el nuevo recibe `hr_3`. OK.
+- Resultados: dirección y líder 200, empleado 403; sin casos muestra «pocos casos». `/roi` ya no existe (404). OK.
+- Topes: modo por defecto «pedir aprobación»; el empleado recibe la vista vacía y sin permisos de edición. OK.
+- Uso por persona: apagado por defecto; activarlo sin base legal suficiente se rechaza. OK.
+- Entrada única: el empleado ve sus 3 agentes; «conciliar facturas de proveedores» va a Operaciones (`best_match`). OK.

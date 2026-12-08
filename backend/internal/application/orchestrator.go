@@ -1026,6 +1026,7 @@ func (o *Orchestrator) policyDenied(ctx context.Context, t *domain.Task, agent d
 // governApproval copies the governance requirements of the verdict into the approval.
 func governApproval(ap *domain.Approval, rs *run, v PolicyVerdict) {
 	ap.RequiredApprovals, ap.RequiredRole, ap.NoSelfApproval, ap.PolicyRule = max(v.RequiredApprovals, 1), v.RequiredRole, v.NoSelfApproval, v.RuleID
+	ap.ApproverKind, ap.ApproverRef, ap.DeadlineHours = v.ApproverKind, v.ApproverRef, v.DeadlineHours
 	ap.RequestedBy = rs.requestedBy
 }
 

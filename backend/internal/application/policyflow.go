@@ -107,7 +107,12 @@ type PolicyVerdict struct {
 	RequiredRole      string
 	RequiredApprovals int // 1, or 2 for double approval
 	NoSelfApproval    bool
-	Autonomy          string
+	// ApproverKind/ApproverRef are who the matching rule names as approver ("" = the default of the agent's
+	// department); DeadlineHours is the business time each level has before the approval goes up.
+	ApproverKind  string
+	ApproverRef   string
+	DeadlineHours int
+	Autonomy      string
 	ArgsHash          string
 	Amount            *float64
 }
@@ -343,6 +348,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 		if v.Effect == string(policy.EffectAllow) {
 			v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), "policy.unavailable", "organization rules could not be loaded; approval required"
 		}
+		v.NoSelfApproval = v.NeedsApproval() // the one who asks does not approve, by default
 		return v
 	}
 	if v.Allowed() {
@@ -351,6 +357,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 		}
 	}
 	if !applies(rules, in.Agent.ID) {
+		v.NoSelfApproval = v.NeedsApproval() && rules.Governance.SelfApprovalForbidden()
 		return v
 	}
 	v.Source = "engine"
@@ -365,6 +372,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 	}
 	var req policy.Requirements
 	req.RequiredApprovals = 1
+	req.NoSelfApproval = true // the one who asks does not approve, unless the direction turned it off
 	if rules.Governance != nil {
 		req = rules.Governance.RequirementsFor(in.Tool, in.Action, in.Args, in.Risk)
 	}
@@ -380,6 +388,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 	}
 	if v.NeedsApproval() {
 		v.RequiredRole, v.RequiredApprovals, v.NoSelfApproval = req.RequiredRole, max(req.RequiredApprovals, 1), req.NoSelfApproval
+		v.ApproverKind, v.ApproverRef, v.DeadlineHours = string(req.Approver.Kind), req.Approver.Ref, req.DeadlineHours
 	}
 	return v
 }

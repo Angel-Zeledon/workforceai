@@ -124,6 +124,7 @@ type Dept struct {
 	ID       string
 	Name     string
 	HeadUser string // the head when it is a person ("" otherwise)
+	ParentID string // the department above ("" = a top-level department)
 }
 
 // Person is a member of the organization.

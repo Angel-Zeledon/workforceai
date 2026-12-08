@@ -29,6 +29,7 @@ import (
 	"aiworkforce/backend/internal/infrastructure/runtime"
 	"aiworkforce/backend/internal/mailer"
 	"aiworkforce/backend/internal/notify"
+	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/push"
@@ -376,11 +377,8 @@ func run(log *slog.Logger) error {
 	// Rituals (B4): daily stand-up and weekly retro, deterministic from tasks and approvals; schedule off until a person turns it on.
 	ritualsSvc := wireRituals(ctx, cfg, log, pg, store, rec, orch, orgCfg, qualitySvc, profiles, officesSvc)
 
-	// AI payroll and return (B15): AI cost per agent next to the estimated human time, with the org's own model.
-	var roiSvc *application.ROIService
-	if rs, ok := store.(application.ROIStore); ok {
-		roiSvc = &application.ROIService{Store: rs, Core: store, Rec: rec, Cfg: cfg.App}
-	}
+	// Outcomes of the work (baselines of the kinds of work, per-person usage detail switch).
+	outcomesStore, _ := store.(outcomes.Store)
 
 	// Metric signals (margin / sales / cash in sheets, spend pace, aging approvals, quality drop): same budget, same path.
 	initiativeScan := wireInitiativeScanner(initiativeSvc, store, orch, ws.artifacts, qualitySvc, cw.ctl, orgCfg)
@@ -389,7 +387,7 @@ func run(log *slog.Logger) error {
 	watchdog := wireWatchdog(orch, initiativeSvc, rec, cfg.App, orgCfg)
 	startWatchdog(ctx, log, watchdog, store, cfg.App.OrgID, watchdogInterval(log))
 
-	deps := api.Deps{Cfg: cfg.App, Audit: auditSvc, ROI: roiSvc, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
+	deps := api.Deps{Cfg: cfg.App, Audit: auditSvc, Outcomes: outcomesStore, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
 		Standing: standingSvc, Initiative: initiativeSvc, InitiativeScanner: initiativeScan, Watchdog: watchdog, DevilsAdvocate: devilsSvc, Rehearsal: rehearsalSvc, Debates: debatesSvc,
 		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, AgentCatalog: agentCatalog, Tenure: tenureSvc,
 		Store: store, Runtime: rt, Hub: hub, Log: log, OrgConfig: orgCfg, ModelPolicy: modelPolicy, LLM: llmSvc, DocIndex: ws.docIndex, Meetings: meetingsSvc,
@@ -511,6 +509,9 @@ func run(log *slog.Logger) error {
 		deps.SSORoutes, deps.IdentityRoutes, deps.SCIMRoutes = idw.routes(svc,
 			sso.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true},
 			scim.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true})
+		if deps.Governance != nil { // the company's own system (ERP, purchasing) may decide approvals with a token of scope approvals:decide
+			deps.Governance.ExternalApprovals = externalApprovals(approvals, store, authStore, idw.scim)
+		}
 		deps.WSMaxAge = 15 * time.Minute // = default access token lifetime
 	} else {
 		log.Warn("AUTH_ENABLED=false: the API is open and uses the fixed demo organization (development only)")

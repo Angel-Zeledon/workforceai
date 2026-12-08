@@ -30,6 +30,7 @@ func (s *server) mountAudit(r chi.Router) {
 		r.With(s.can(auth.PermApprovalsRead)).Get("/policy/rules", s.getPolicyRules)
 		r.With(s.can(auth.PermPolicyManage)).Put("/policy/rules", s.putPolicyRules)
 	}
+	s.mountBudgetOwners(r)
 }
 
 // parseTime accepts RFC 3339 or a plain date (UTC midnight).

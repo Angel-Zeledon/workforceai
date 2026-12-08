@@ -70,6 +70,23 @@ func WithChannel(ctx context.Context, channel string) context.Context {
 	return context.WithValue(ctx, channelKey{}, channel)
 }
 
+// ChannelExternalSystem is the channel of a decision made by the company's own system (ERP, purchasing, ServiceNow)
+// through the API: the audit shows "decidido desde sistema externo".
+const ChannelExternalSystem = "external_system"
+
+type externalRefKey struct{}
+
+// WithExternalRef tags a decision with the reference the external system gave it (its own document or ticket number).
+func WithExternalRef(ctx context.Context, ref string) context.Context {
+	return context.WithValue(ctx, externalRefKey{}, ref)
+}
+
+// ExternalRefFrom returns the reference of an external decision ("" when none).
+func ExternalRefFrom(ctx context.Context) string {
+	r, _ := ctx.Value(externalRefKey{}).(string)
+	return r
+}
+
 // ChannelFrom returns the channel of ctx ("" = the app).
 func ChannelFrom(ctx context.Context) string {
 	c, _ := ctx.Value(channelKey{}).(string)

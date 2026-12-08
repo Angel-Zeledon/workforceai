@@ -306,7 +306,7 @@ func (o *Orchestrator) helperAwait(ctx context.Context, rs *run, tasks []domain.
 		o.emitMetrics(ctx)
 		o.helperEmit(ctx, domain.EvHelpersProposed, g)
 	}
-	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalTimeout)), 0))
+	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalWait())), 0))
 	defer timer.Stop()
 	tick := time.NewTicker(helperPollEvery)
 	defer tick.Stop()

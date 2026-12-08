@@ -305,7 +305,7 @@ export function TypingNow({ thread }: { thread: string }) {
 
 /** simple: the agent of the simple home. There, how a turn was routed is not shown (one agent answers everything)
  *  and the assistant's notices read as that agent (chatsLogic.simpleAuthor). */
-export function Messages({ sel, onOpenPedido, empty, simple = "" }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode; simple?: string }) {
+export function Messages({ sel, onOpenPedido, empty, simple = "", answered }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode; simple?: string; answered?: (agentId: string) => ReactNode }) {
   const { t } = useT();
   const { msgs, hist } = useLiveMessages(sel);
   const loadOlder = useChats((s) => s.loadOlder);
@@ -383,6 +383,7 @@ export function Messages({ sel, onOpenPedido, empty, simple = "" }: { sel: Sel; 
             {(edge === "start" || (edge === "end" && sel.key !== GENERAL)) && <LegacyDivider start={edge === "start"} />}
             <div className="chats-in" data-testid="chats-msg" data-id={m.id} data-from={m.from} data-conv={m.conversation} data-badges={badges.join(",")}>
               <Bubble m={m} grouped={grouped} showRoute={!simple} asAgent={simple ? simpleAuthor(m, simple, assistant) : undefined} />
+              {simple && answered && !mine && (m.kind === "chat" || !m.kind) && m.from !== "system" && m.from !== "user" && <div className="pl-8">{answered(simpleAuthor(m, simple, assistant))}</div>}
               {mine && !simple && !(m.turn_id && routes[m.turn_id]) && <div className="pr-1"><RoutedTo ids={badges} /></div>}
               {m.request_id && anchors.has(m.id) && <div className={mine ? "flex justify-end" : "pl-8"}><PedidoCard requestId={m.request_id} onOpen={onOpenPedido} /></div>}
             </div>

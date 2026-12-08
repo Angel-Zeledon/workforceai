@@ -24,6 +24,8 @@ import (
 //	PUT  /academy/exams/{id}/answers      session  {answers: [n|null]} until ends_at + 60 s
 //	POST /academy/exams/{id}/submit       session  {answers?}: grades on the server
 //	GET  /academy/team[?format=csv]       session  owner/admins: everybody; a lead: the people of their departments
+//	POST /academy/training/complete       session  records the completion of the employee training (or of the review of what changed)
+//	GET  /academy/team/training.csv       session  the training records by department for HR (same scope as /academy/team)
 //
 // Any role may study and sit the exam (trial accounts included): it is about the person, not about the company's data.
 
@@ -54,6 +56,8 @@ func (s *server) mountAcademy(r chi.Router) {
 	r.Put("/academy/exams/{id}/answers", s.academySave)
 	r.Post("/academy/exams/{id}/submit", s.academySubmit)
 	r.Get("/academy/team", s.academyTeam)
+	r.Post("/academy/training/complete", s.academyTrainingComplete)
+	r.Get("/academy/team/training.csv", s.academyTrainingCSV)
 }
 
 // academyUser is the person asking (the single local user when authentication is off).
@@ -73,6 +77,8 @@ func (s *server) academyFail(w http.ResponseWriter, err error) {
 		codeErr(w, http.StatusConflict, "not_available", "this certification is not available yet")
 	case errors.Is(err, academy.ErrAlreadyPassed):
 		codeErr(w, http.StatusConflict, "already_passed", "this certification is already passed")
+	case errors.Is(err, academy.ErrTrainingIncomplete):
+		codeErr(w, http.StatusConflict, "training_incomplete", "the training is not finished yet")
 	case errors.Is(err, academy.ErrClosed):
 		codeErr(w, http.StatusConflict, "closed", "the exam is closed")
 	default:
@@ -170,16 +176,16 @@ func (s *server) academySubmit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
-// academyTeam is "Mi equipo": the owner and the admins see the whole company, a lead the people of their
-// departments, everybody else gets 403.
-func (s *server) academyTeam(w http.ResponseWriter, r *http.Request) {
+// academyTeamRows builds the rows of Mi equipo for the viewer: the owner and the admins see the whole company, a lead
+// the people of their departments, everybody else gets 403 (ok false, the answer is already written).
+func (s *server) academyTeamRows(w http.ResponseWriter, r *http.Request) ([]academy.TeamRow, bool) {
 	v := s.viewer(r)
 	var m *offices.Model
 	if s.Offices != nil {
 		var err error
 		if m, err = s.Offices.Model(r.Context(), s.org(r)); err != nil {
 			s.fail(w, err)
-			return
+			return nil, false
 		}
 	}
 	led := map[string]bool{}
@@ -193,7 +199,7 @@ func (s *server) academyTeam(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(led) == 0 {
 			codeErr(w, http.StatusForbidden, "forbidden", "only the owner, the admins and the people responsible for a department see the team")
-			return
+			return nil, false
 		}
 	}
 	scope := func(user string) ([]string, bool) {
@@ -211,6 +217,15 @@ func (s *server) academyTeam(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.Academy.Team(r.Context(), s.org(r), scope)
 	if err != nil {
 		s.fail(w, err)
+		return nil, false
+	}
+	return rows, true
+}
+
+// academyTeam is "Mi equipo" (see academyTeamRows for who sees whom).
+func (s *server) academyTeam(w http.ResponseWriter, r *http.Request) {
+	rows, ok := s.academyTeamRows(w, r)
+	if !ok {
 		return
 	}
 	if r.URL.Query().Get("format") == "csv" {
@@ -219,5 +234,36 @@ func (s *server) academyTeam(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(academy.TeamCSV(rows))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"rows": rows})
+	writeJSON(w, http.StatusOK, map[string]any{"rows": rows, "training": s.Academy.Training()})
+}
+
+// academyTrainingCSV is the record of the employee training by department, for HR. Exporting it is audited.
+func (s *server) academyTrainingCSV(w http.ResponseWriter, r *http.Request) {
+	rows, ok := s.academyTeamRows(w, r)
+	if !ok {
+		return
+	}
+	m := s.Academy.Training()
+	if s.Rec != nil {
+		s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: "academy.training.exported", Entity: "academy_training", EntityID: m.Module,
+			Details: map[string]any{"people": len(rows), "version": m.Version}})
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="formacion-por-departamento.csv"`)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(academy.TrainingCSV(rows, m))
+}
+
+// academyTrainingComplete records the constancia de formación of the person asking (audited when a record is written).
+func (s *server) academyTrainingComplete(w http.ResponseWriter, r *http.Request) {
+	st, rec, created, err := s.Academy.CompleteTraining(r.Context(), s.org(r), s.academyUser(r))
+	if err != nil {
+		s.academyFail(w, err)
+		return
+	}
+	if created && s.Rec != nil {
+		s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: "academy.training.completed", Entity: "academy_training", EntityID: rec.Module,
+			Details: map[string]any{"version": rec.Version, "from_version": rec.FromVersion}})
+	}
+	writeJSON(w, http.StatusOK, st)
 }
