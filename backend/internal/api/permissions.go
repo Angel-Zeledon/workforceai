@@ -29,6 +29,11 @@ func (s *server) mountPermissions(r chi.Router) {
 	r.With(read).Put("/agents/{id}/permissions/level", s.permLevel)
 	r.With(read).Put("/agents/{id}/permissions/exceptions/{category}", s.permSetException)
 	r.With(read).Delete("/agents/{id}/permissions/exceptions/{category}", s.permRemoveException)
+	// Exceptions that raise autonomy expire and need an independent reviewer: a leader proposes or asks to renew, the reviewer accepts.
+	r.With(read).Post("/agents/{id}/permissions/exceptions/{category}/accept", s.permAcceptException)
+	r.With(read).Post("/agents/{id}/permissions/exceptions/{category}/renew", s.permRenewException)
+	r.With(s.can(auth.PermOrgManage)).Put("/permissions/exception-days", s.permExceptionDays)
+	r.With(read).Get("/permissions/notices", s.permNotices)
 	r.With(read).Post("/agents/{id}/permissions/floor/{category}", s.permLiftFloor)
 	r.With(read).Delete("/agents/{id}/permissions/floor/{category}", s.permRestoreFloor)
 	// "Approve and do not ask again" (Pendientes) and the project / batch scopes it can create.
@@ -76,7 +81,57 @@ func (s *server) permRevokeScope(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *server) permAcceptException(w http.ResponseWriter, r *http.Request) {
+	v, err := s.Permissions.AcceptException(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "category"))
+	if err != nil {
+		s.permFail(w, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (s *server) permRenewException(w http.ResponseWriter, r *http.Request) {
+	v, err := s.Permissions.RenewException(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "category"))
+	if err != nil {
+		s.permFail(w, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (s *server) permExceptionDays(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Days int `json:"days"`
+	}
+	if err := s.decode(w, r, &body); err != nil {
+		s.fail(w, err)
+		return
+	}
+	v, err := s.Permissions.SetExceptionDays(r.Context(), body.Days)
+	if err != nil {
+		s.permFail(w, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (s *server) permNotices(w http.ResponseWriter, r *http.Request) {
+	ns, err := s.Permissions.Notices(r.Context())
+	if err != nil {
+		s.permFail(w, err)
+		return
+	}
+	if ns == nil {
+		ns = []application.ExceptionNotice{}
+	}
+	writeJSON(w, 200, list(ns))
+}
+
 func (s *server) permFail(w http.ResponseWriter, err error) {
+	if errors.Is(err, application.ErrNotIndependent) {
+		codeErr(w, http.StatusForbidden, "not_independent", err.Error())
+		return
+	}
 	var be trust.BlockedError
 	if errors.As(err, &be) {
 		codeErr(w, http.StatusConflict, be.Code, err.Error())

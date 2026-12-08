@@ -135,6 +135,7 @@ type opts struct {
 	trust          bool                // mount the trust ladder (trust_api_test.go)
 	trustBlocked   *string             // controls code the trust ladder sees when raising autonomy ("" = allowed)
 	trustClock     func() time.Time    // the trust ladder's clock (nil = real time)
+	trustStrong    bool                // the agents have the evidence a promotion needs: a passed employee test and an agreeing shadow mode
 	rituals        bool                // mount the stand-up and retro (rituals_api_test.go)
 	away           bool                // mount "while you were away" with a 500 ms visit gap (away_api_test.go)
 	rehearsal      bool                // mount the rehearsal API (rehearsal_api_test.go)
@@ -235,6 +236,18 @@ func newEnv(t *testing.T, o opts) *env {
 	if o.trust {
 		d.Trust = trust.New(trust.Config{Store: trust.NewMemStore(), Signals: trust.StoreSignals{Store: spy, Audit: mem}, Agents: spy,
 			SetAutonomy: mem.SetAgentAutonomy, Rec: rec, OrgID: cfg.OrgID, Log: log, Now: o.trustClock,
+			Test: func(context.Context, string, string) (*trust.EmployeeTest, error) {
+				if !o.trustStrong {
+					return nil, nil
+				}
+				return &trust.EmployeeTest{RunID: "etr_api", Score: 92, Passed: 22, Failed: 2, Total: 24, Real: 8, At: o.trustClock(), Authors: []string{"writer"}}, nil
+			},
+			Shadow: func(context.Context, string, string, time.Time, trust.Settings) (*trust.ShadowEvidence, error) {
+				if !o.trustStrong {
+					return nil, nil
+				}
+				return &trust.ShadowEvidence{Target: 20, Done: 20, Agreed: 19}, nil
+			},
 			Blocked: func(context.Context, string, string) string {
 				if o.trustBlocked != nil {
 					return *o.trustBlocked

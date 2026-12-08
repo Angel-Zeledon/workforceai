@@ -13,11 +13,11 @@ type EmployeeTestStore struct{ S *Store }
 
 var _ employeetest.Store = (*EmployeeTestStore)(nil)
 
-const etCaseCols = `id, agent_id, title, prompt, must, must_not, created_by, created_at, updated_at`
+const etCaseCols = `id, agent_id, title, prompt, must, must_not, created_by, created_at, updated_at, source, origin_ref`
 
 func scanETCase(r scanner) (employeetest.Case, error) {
 	var c employeetest.Case
-	err := r.Scan(&c.ID, &c.AgentID, &c.Title, &c.Prompt, &c.Must, &c.MustNot, &c.CreatedBy, &c.CreatedAt, &c.UpdatedAt)
+	err := r.Scan(&c.ID, &c.AgentID, &c.Title, &c.Prompt, &c.Must, &c.MustNot, &c.CreatedBy, &c.CreatedAt, &c.UpdatedAt, &c.Source, &c.OriginRef)
 	return c, err
 }
 
@@ -37,6 +37,13 @@ func scanETRun(r scanner) (employeetest.Run, error) {
 	return t, nil
 }
 
+func orDefault(s, d string) string {
+	if s == "" {
+		return d
+	}
+	return s
+}
+
 func (d *EmployeeTestStore) ListCases(ctx context.Context, org, agentID string) ([]employeetest.Case, error) {
 	return many(ctx, d.S, org, scanETCase, `SELECT `+etCaseCols+` FROM employee_test_cases WHERE org_id=$1 AND agent_id=$2 ORDER BY created_at, id`, org, agentID)
 }
@@ -47,10 +54,10 @@ func (d *EmployeeTestStore) GetCase(ctx context.Context, org, agentID, id string
 }
 
 func (d *EmployeeTestStore) PutCase(ctx context.Context, org string, c employeetest.Case) error {
-	_, err := d.S.execTag(ctx, org, `INSERT INTO employee_test_cases (org_id, id, agent_id, title, prompt, must, must_not, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+	_, err := d.S.execTag(ctx, org, `INSERT INTO employee_test_cases (org_id, id, agent_id, title, prompt, must, must_not, created_by, created_at, updated_at, source, origin_ref)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		ON CONFLICT (org_id, id) DO UPDATE SET title=EXCLUDED.title, prompt=EXCLUDED.prompt, must=EXCLUDED.must, must_not=EXCLUDED.must_not, updated_at=EXCLUDED.updated_at`,
-		org, c.ID, c.AgentID, c.Title, c.Prompt, c.Must, c.MustNot, c.CreatedBy, c.CreatedAt, c.UpdatedAt)
+		org, c.ID, c.AgentID, c.Title, c.Prompt, c.Must, c.MustNot, c.CreatedBy, c.CreatedAt, c.UpdatedAt, orDefault(c.Source, "written"), c.OriginRef)
 	return err
 }
 

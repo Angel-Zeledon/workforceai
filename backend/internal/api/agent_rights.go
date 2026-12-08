@@ -34,6 +34,9 @@ const (
 	setPosition     = "position"
 	setOffices      = "offices"
 	setResponsible  = "responsible"
+	// setPermissionExceptions: "never ask" and the like. They raise autonomy and expire; a leader proposes, an independent
+	// reviewer accepts.
+	setPermissionExceptions = "permission_exceptions"
 )
 
 // Stable codes the screen turns into a sentence (frontend/src/lib/errors.ts).
@@ -54,7 +57,7 @@ func (a cfgAudience) can(setting string) bool {
 		return setting != "autonomy_ceiling" && setting != "house_rules" // the specialty and the company rules are set elsewhere
 	}
 	switch setting {
-	case setInstructions, setTone, setCreativity, setLevel, setSpendCap, setSkills, setFolders, setConnections, setPosition, setOffices, setResponsible:
+	case setInstructions, setTone, setCreativity, setLevel, setSpendCap, setSkills, setFolders, setConnections, setPosition, setOffices, setResponsible, setPermissionExceptions:
 		return true
 	}
 	return false
@@ -63,6 +66,11 @@ func (a cfgAudience) can(setting string) bool {
 // lowerOnly: the person may only lower the setting (a department leader on the autonomy level and the spend cap).
 func (a cfgAudience) lowerOnly(setting string) bool {
 	return !a.direction && (setting == setLevel || setting == setSpendCap)
+}
+
+// proposeOnly: what the person edits is a proposal that an independent reviewer accepts (a leader on the exceptions).
+func (a cfgAudience) proposeOnly(setting string) bool {
+	return !a.direction && setting == setPermissionExceptions
 }
 
 // audienceFor decides who the person is for an agent whose office is officeID. leaderOK is false for roles that

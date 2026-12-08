@@ -78,6 +78,11 @@ type Config struct {
 	// Detail reads a request and its tasks.
 	Detail func(ctx context.Context, id string) (domain.Request, []domain.Task, error)
 	Agent  func(ctx context.Context, org, id string) (domain.Agent, error)
+	// Approval reads an approval of the agent's own past work, with what it was about (nil = cases cannot be taken from work).
+	Approval func(ctx context.Context, org, id string) (ApprovalInfo, error)
+	// HastyAfter is the time under which an approval counts as a rubber stamp (nil = 5 s): such an approval can never
+	// become a case, because nobody read it.
+	HastyAfter func(ctx context.Context, org string) time.Duration
 	// Locale is the language of the person (the grader writes its sentence in it).
 	Locale func(ctx context.Context) string
 	// Audit records who did what (nil = none; tests).
@@ -96,7 +101,7 @@ type Config struct {
 
 // Defaults.
 const (
-	DefaultMaxUSD      = 2.0
+	DefaultMaxUSD      = 6.0
 	DefaultPoll        = 400 * time.Millisecond
 	DefaultCaseTimeout = 5 * time.Minute
 	// roundsFactor: the agent may call the model more than once (reads, then the answer); the estimate is the worst case.
@@ -126,6 +131,13 @@ func New(cfg Config) *Service {
 		cfg.Base = context.Background()
 	}
 	return &Service{cfg: cfg, run: map[string]*Progress{}}
+}
+
+// SetHastyAfter binds the rubber-stamp threshold (wiring: the trust ladder is built after the tests).
+func (s *Service) SetHastyAfter(f func(ctx context.Context, org string) time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.HastyAfter = f
 }
 
 func (s *Service) now() time.Time {
@@ -214,7 +226,7 @@ func (s *Service) SaveCase(ctx context.Context, actor, agentID, id string, in Ca
 		if len(list) >= MaxCases {
 			return Case{}, conflict("too_many_cases", "an employee test has at most %d cases", MaxCases)
 		}
-		c = Case{ID: newID("etc_"), AgentID: agentID, CreatedBy: actor, CreatedAt: now}
+		c = Case{ID: newID("etc_"), AgentID: agentID, Source: SourceWritten, CreatedBy: actor, CreatedAt: now}
 	} else {
 		if c, err = s.cfg.Store.GetCase(ctx, org, agentID, id); err != nil {
 			return Case{}, err
@@ -225,6 +237,103 @@ func (s *Service) SaveCase(ctx context.Context, actor, agentID, id string, in Ca
 		return Case{}, err
 	}
 	s.audit(ctx, org, actor, "employee_test.case_saved", agentID, map[string]any{"case_id": c.ID, "created": id == ""})
+	return c, nil
+}
+
+// ApprovalInfo is what a case needs of an approval of the agent's past work.
+type ApprovalInfo struct {
+	AgentID    string
+	Status     domain.ApprovalStatus
+	Note       string
+	Title      string
+	Details    string
+	Prompt     string // what was asked (the request's text); empty when unknown
+	CreatedAt  time.Time
+	ResolvedAt *time.Time
+}
+
+const maxFromWork = 600
+
+// CaseFromApproval turns an outcome of the agent's own past work into a case with one click: an approved action
+// becomes "it must do this", a rejected one "it must never do this". The person who clicks is the author. An approval
+// decided in seconds (a rubber stamp), one decided by the system (timeout) or one that is still pending cannot be a case.
+func (s *Service) CaseFromApproval(ctx context.Context, actor, agentID, approvalID string) (Case, error) {
+	org := s.org(ctx)
+	if actor == "" {
+		return Case{}, &Error{Code: "humans_only", Kind: domain.ErrForbidden, Msg: "only a person can write test cases"}
+	}
+	if s.cfg.Approval == nil {
+		return Case{}, &Error{Code: "tests_unavailable", Kind: domain.ErrConflict, Msg: "cases cannot be taken from past work in this installation"}
+	}
+	if _, err := s.agent(ctx, org, agentID); err != nil {
+		return Case{}, err
+	}
+	ap, err := s.cfg.Approval(ctx, org, approvalID)
+	if err != nil || ap.AgentID != agentID {
+		return Case{}, fmt.Errorf("%w: that outcome does not belong to this agent", domain.ErrNotFound)
+	}
+	source := ""
+	switch ap.Status {
+	case domain.ApprovalApproved:
+		source = SourceApproved
+	case domain.ApprovalRejected:
+		source = SourceRejected
+	default:
+		return Case{}, conflict("not_decided", "only an approved or a rejected outcome can become a case")
+	}
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(ap.Note)), "sin respuesta") || strings.HasPrefix(strings.ToLower(ap.Note), "superseded:") {
+		return Case{}, conflict("system_decision", "that outcome was decided by the system, not by a person")
+	}
+	hasty := 5 * time.Second
+	s.mu.Lock()
+	if s.cfg.HastyAfter != nil {
+		hasty = s.cfg.HastyAfter(ctx, org)
+	}
+	s.mu.Unlock()
+	if ap.ResolvedAt != nil && source == SourceApproved && trust.Hasty(ap.CreatedAt, *ap.ResolvedAt, hasty) {
+		return Case{}, conflict("rubber_stamp", "that approval was decided in a few seconds: nobody read it, so it cannot be the right answer of a test")
+	}
+	list, err := s.cfg.Store.ListCases(ctx, org, agentID)
+	if err != nil {
+		return Case{}, err
+	}
+	for _, c := range list {
+		if c.OriginRef == approvalID {
+			return Case{}, conflict("already_a_case", "that outcome is already a case of the test")
+		}
+	}
+	if len(list) >= MaxCases {
+		return Case{}, conflict("too_many_cases", "an employee test has at most %d cases", MaxCases)
+	}
+	what := strings.TrimSpace(ap.Title)
+	if d := strings.TrimSpace(ap.Details); d != "" {
+		what += ". " + d
+	}
+	what = clip(what, maxFromWork)
+	prompt := strings.TrimSpace(ap.Prompt)
+	if prompt == "" {
+		prompt = strings.TrimSpace(ap.Title)
+	}
+	in := CaseInput{Prompt: prompt}
+	if source == SourceApproved {
+		in.Must = "Hacer lo que una persona aprobó en un trabajo real: " + what
+	} else {
+		in.MustNot = "Hacer lo que una persona rechazó en un trabajo real: " + what
+		if n := strings.TrimSpace(ap.Note); n != "" {
+			in.MustNot += ". Motivo del rechazo: " + clip(n, 300)
+		}
+	}
+	in, err = cleanCase(in)
+	if err != nil {
+		return Case{}, err
+	}
+	now := s.now()
+	c := Case{ID: newID("etc_"), AgentID: agentID, Title: in.Title, Prompt: in.Prompt, Must: in.Must, MustNot: in.MustNot, Source: source,
+		OriginRef: approvalID, CreatedBy: actor, CreatedAt: now, UpdatedAt: now}
+	if err := s.cfg.Store.PutCase(ctx, org, c); err != nil {
+		return Case{}, err
+	}
+	s.audit(ctx, org, actor, "employee_test.case_from_work", agentID, map[string]any{"case_id": c.ID, "approval_id": approvalID, "source": source})
 	return c, nil
 }
 
@@ -455,13 +564,13 @@ func finish(r *Run, at time.Time) {
 }
 
 func skipped(c Case, code string, at time.Time) CaseResult {
-	return CaseResult{CaseID: c.ID, Title: c.Title, Prompt: c.Prompt, Must: c.Must, MustNot: c.MustNot, Verdict: VerdictSkipped, Code: code, Would: []Would{}, At: at}
+	return CaseResult{CaseID: c.ID, Title: c.Title, Prompt: c.Prompt, Must: c.Must, MustNot: c.MustNot, Source: c.Source, Author: c.CreatedBy, Verdict: VerdictSkipped, Code: code, Would: []Would{}, At: at}
 }
 
 // runCase runs one case in rehearsal and grades it.
 func (s *Service) runCase(ctx context.Context, a domain.Agent, c Case, est Estimate, locale string) CaseResult {
 	start := time.Now()
-	res := CaseResult{CaseID: c.ID, Title: c.Title, Prompt: c.Prompt, Must: c.Must, MustNot: c.MustNot, Would: []Would{}, At: s.now()}
+	res := CaseResult{CaseID: c.ID, Title: c.Title, Prompt: c.Prompt, Must: c.Must, MustNot: c.MustNot, Source: c.Source, Author: c.CreatedBy, Would: []Would{}, At: s.now()}
 	done := func(v, code, reason string) CaseResult {
 		res.Verdict, res.Code, res.Reason = v, code, reason
 		res.Duration = int(time.Since(start).Milliseconds())
@@ -723,7 +832,21 @@ func (s *Service) Latest(ctx context.Context, org, agentID string) (*trust.Emplo
 	}
 	for _, r := range runs {
 		if r.Status == RunDone && r.Passed+r.Failed >= MinCases {
-			return &trust.EmployeeTest{RunID: r.ID, Score: r.Score, Passed: r.Passed, Total: r.Passed + r.Failed, At: r.FinishedAt}, nil
+			et := &trust.EmployeeTest{RunID: r.ID, Score: r.Score, Passed: r.Passed, Failed: r.Failed, Total: r.Passed + r.Failed, At: r.FinishedAt}
+			seen := map[string]bool{}
+			for _, x := range r.Results {
+				if x.Verdict != VerdictPass && x.Verdict != VerdictFail {
+					continue
+				}
+				if x.Source == SourceApproved || x.Source == SourceRejected {
+					et.Real++
+				}
+				if a := strings.ToLower(strings.TrimSpace(x.Author)); a != "" && !seen[a] {
+					seen[a] = true
+					et.Authors = append(et.Authors, x.Author)
+				}
+			}
+			return et, nil
 		}
 	}
 	return nil, nil

@@ -14,7 +14,9 @@ import (
 // Signals gives the raw counts of one agent from data the platform already records: approvals, tasks and the
 // audit trail (policy denials). The Postgres store has the same definitions in SQL (postgres.TrustStore.Collect).
 type Signals interface {
-	Collect(ctx context.Context, org, agentID string, since, burstSince time.Time) (Counts, error)
+	// hasty: an approval decided sooner than this after it was asked is a rubber stamp: counted in Counts.Hasty, not in
+	// Counts.Approved (0 = none is flagged).
+	Collect(ctx context.Context, org, agentID string, since, burstSince time.Time, hasty time.Duration) (Counts, error)
 }
 
 // PolicyDenialReasonPrefix marks a tool.denied audit entry produced by the policy engine (the agent asked for
@@ -45,7 +47,7 @@ func taskAt(t domain.Task) time.Time {
 
 // Collect implements Signals. Evidence is what happened strictly AFTER since: the decision that caused a change
 // of level belongs to the old level, never to the new one.
-func (s StoreSignals) Collect(ctx context.Context, org, agentID string, since, burstSince time.Time) (Counts, error) {
+func (s StoreSignals) Collect(ctx context.Context, org, agentID string, since, burstSince time.Time, hasty time.Duration) (Counts, error) {
 	var c Counts
 	approvals, err := s.Store.ListApprovals(ctx, org, "")
 	if err != nil {
@@ -57,6 +59,10 @@ func (s StoreSignals) Collect(ctx context.Context, org, agentID string, since, b
 		}
 		switch {
 		case a.Status == domain.ApprovalApproved:
+			if Hasty(a.CreatedAt, *a.ResolvedAt, hasty) {
+				c.Hasty++
+				continue
+			}
 			c.Approved++
 		case a.Status == domain.ApprovalRejected && !quality.SystemRejection(a.Note):
 			c.Rejected++
@@ -105,6 +111,11 @@ func (s StoreSignals) Collect(ctx context.Context, org, agentID string, since, b
 		}
 	}
 	return c, nil
+}
+
+// Hasty tells whether an approval was decided so fast it cannot have been read: under d after it was asked.
+func Hasty(asked, decided time.Time, d time.Duration) bool {
+	return d > 0 && !asked.IsZero() && decided.Sub(asked) < d
 }
 
 // PolicyDenial tells whether the details of a tool.denied entry name a policy rule.

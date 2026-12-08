@@ -34,6 +34,9 @@ const (
 	KindAgentChange = "agent_change"
 	// KindConnection: a connection whose login or key stopped working (needs_reauth) and the viewer manages it.
 	KindConnection = "connection"
+	// KindPermissionExpiry: a permission exception that raises autonomy ends soon (the responsible renews it), ended, or waits
+	// for an independent reviewer to accept it (Params: state, category).
+	KindPermissionExpiry = "permission_expiry"
 )
 
 // Urgency of an item: high first, then normal, then low.
