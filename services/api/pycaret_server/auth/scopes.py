@@ -101,8 +101,8 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("DELETE", "/api/v1/workspaces/{workspace_id}/sso"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/workspaces/{workspace_id}/sso/test"): frozenset({SESSION_ONLY}),
     ("PUT", "/api/v1/workspaces/{workspace_id}/audit-retention"): frozenset({SESSION_ONLY}),
-    # Reading everyone's sign-in trail and revoking other people's keys: a person, not a key.
-    ("GET", "/api/v1/workspaces/{workspace_id}/audit-logs/export"): frozenset({SESSION_ONLY}),
+    # Revoking other people's keys: a person, not a key. (The audit export accepts
+    # only workspace-bound keys, checked in the route.)
     ("DELETE", "/api/v1/workspaces/{workspace_id}/api-keys/{key_id}"): frozenset({SESSION_ONLY}),
     ("DELETE", "/api/v1/auth/me"): frozenset({SESSION_ONLY}),
     # Full personal-data export: an account action, not a data API.
@@ -242,6 +242,7 @@ def apply_api_key_policy(request: Request, user: Any, key: Any) -> None:
     ):
         drop_superuser_bypass(user)
     request.state.api_key_id = key.id
+    request.state.api_key_workspace_id = key.workspace_id
 
     from pycaret_server.ratelimit import enforce_api_key_limit
 

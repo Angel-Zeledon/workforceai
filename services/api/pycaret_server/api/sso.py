@@ -259,7 +259,7 @@ def put_sso(
             "created": created,
             "issuer": issuer,
             "client_id": cfg.client_id,
-            "secret_changed": bool(payload.client_secret),
+            "credential_changed": bool(payload.client_secret),
             "allowed_domains": domains,
             "default_role": payload.default_role,
             "enabled": payload.enabled,

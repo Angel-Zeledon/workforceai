@@ -218,6 +218,14 @@ def export_audit_logs(
     if db.get(Workspace, workspace_id) is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
+    if getattr(request.state, "api_key_id", None) and not getattr(
+        request.state, "api_key_workspace_id", None
+    ):  # a personal key reaches every workspace of its user: only a bound key may export
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "this_endpoint_needs_an_interactive_session_api",
+            "this endpoint needs an interactive session or a workspace-bound API key",
+        )
     require_team_feature(db, workspace_id, "Audit export")
     settings = get_settings()
     enforce_limit(request, "audit-export", user.id, settings.audit_export_per_hour, 3600)

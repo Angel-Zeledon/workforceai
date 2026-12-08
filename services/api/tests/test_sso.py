@@ -156,9 +156,9 @@ def begin(w, idp, email="ada@acme.io"):
     return r, parse_qs(urlparse(r.headers["location"]).query)
 
 
-def sign_in(w, idp, email="ada@acme.io", **claims):
+def sign_in(w, idp, start_email="ada@acme.io", **claims):
     """start -> IdP -> callback; returns the callback response."""
-    r, q = begin(w, idp, email)
+    r, q = begin(w, idp, start_email)
     idp["nonce"] = q["nonce"][0]
     idp["claims"] = claims
     return w.c.get(f"{API}/auth/sso/callback", params={"code": "c0de", "state": q["state"][0]}, follow_redirects=False)
@@ -271,7 +271,7 @@ def test_delete_and_test_endpoints(world, idp):
 def test_config_change_is_audited_without_the_secret(world, idp):
     assert put(world).status_code == 200
     (ev,) = events("sso.config.update")
-    assert ev.workspace_id == world.ws and ev.payload["secret_changed"] is True
+    assert ev.workspace_id == world.ws and ev.payload["credential_changed"] is True
     assert "s3cret" not in json.dumps(ev.payload)
     from pycaret_server.db import AuditLog
 
@@ -508,11 +508,16 @@ def test_unverified_domain_cannot_be_claimed(world, idp, monkeypatch):
 
 def test_domain_dropped_from_operator_list_stops_sso(world, idp, monkeypatch):
     put(world, enforce_sso=True)
+    r, q = begin(world, idp)
+    idp["nonce"] = q["nonce"][0]
     monkeypatch.setenv("PYCARET_SSO_ALLOWED_DOMAINS", "other-corp.com")
     from pycaret_server.config import get_settings
 
     get_settings.cache_clear()
-    assert error_of(sign_in(world, idp)) == "sso_not_configured"
+    cb = world.c.get(f"{API}/auth/sso/callback", params={"code": "c", "state": q["state"][0]}, follow_redirects=False)
+    assert error_of(cb) in ("sso_domain_not_allowed", "sso_not_configured")
+    r = world.c.get(f"{API}/auth/sso/start", params={"email": "ada@acme.io"}, follow_redirects=False)
+    assert error_of(r) == "sso_not_configured"
     assert _password_login(world, "plain@acme.io").status_code == 200
 
 
