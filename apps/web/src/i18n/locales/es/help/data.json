@@ -149,9 +149,9 @@
     "example": "Ejemplo: de los 100 clientes de marzo, 22 volvieron a pedir en mayo."
   },
   "customersChurnWindow": {
-    "title": "Ventana de cliente perdido",
-    "body": "Un cliente se considera perdido si no hace ningún pedido en estos días tras la fecha de corte. Elige más o menos el doble de tu tiempo habitual entre pedidos.",
-    "example": "Ejemplo: 90 días."
+    "title": "Ventana de la tienda",
+    "body": "Cuánto puede pasar un cliente sin comprar antes de darlo por perdido, para quien compró una sola vez (y para todos con \"la misma ventana para todos\"). Si la dejas vacía, sale de tus pedidos: los días en que 8 de cada 10 clientes que vuelven hacen otro pedido. Es una definición que eliges, no un hecho.",
+    "example": "Ejemplo: café ~45 días, moda ~120, muebles ~365."
   },
   "customersValueWindow": {
     "title": "Ventana de valor",
@@ -164,5 +164,22 @@
   "customersOverdue": {
     "title": "Cliente atrasado",
     "body": "Un cliente recurrente cuya espera desde el último pedido es más del doble de su intervalo habitual entre pedidos."
+  },
+  "customersRhythm": {
+    "title": "Ritmo del cliente",
+    "body": "Un cliente recurrente se pierde tras el doble de su tiempo habitual entre pedidos (de 30 a 365 días); quien compró una vez usa la ventana de la tienda. Los clientes callados más de tres de sus ventanas ya se fueron: no se usan para entrenar ni se puntúan.",
+    "example": "Ejemplo: quien compra cada 20 días se pierde tras 40 días sin comprar; quien compra cada 100, tras 200."
+  },
+  "customersNetRevenue": {
+    "title": "Ingresos netos",
+    "body": "Ventas sin impuestos ni envío, sin pedidos cancelados, pendientes ni de prueba, y con las devoluciones restadas del pedido al que pertenecen. Las compras como invitado se distinguen por el correo; sin id ni correo quedan fuera de las cifras por cliente."
+  },
+  "customersControlGroup": {
+    "title": "Grupo de control",
+    "body": "Una parte al azar de la lista a la que no contactas. Siempre son los mismos clientes. Tras la campaña, compara los dos grupos (por ejemplo con \"A quién le sirve\") para ver lo que la acción añadió de verdad."
+  },
+  "customersValueOutlook": {
+    "title": "Periodo siguiente por grupo",
+    "body": "Retrocedemos un periodo, puntuamos a cada cliente como estaba entonces y mostramos lo que cada grupo compró de verdad después. Indica lo que vale un grupo de media; una persona concreta puede quedar muy lejos."
   }
 }

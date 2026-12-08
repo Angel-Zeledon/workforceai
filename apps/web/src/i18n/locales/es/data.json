@@ -649,7 +649,8 @@
       "query_rejected": "La consulta no es un único SELECT de solo lectura.",
       "source_empty": "El origen no devolvió columnas.",
       "link_not_stored": "Ya no se guarda el enlace de este origen. Agrégalo de nuevo desde el enlace.",
-      "upload_not_refreshable": "Archivo subido."
+      "upload_not_refreshable": "Archivo subido.",
+      "customers_orders_missing": "Ya no existen los pedidos con los que se hace esta tabla."
     }
   },
   "customers": {
@@ -658,10 +659,10 @@
     "open": "Mis clientes",
     "pick": {
       "title": "1. Elige tus pedidos",
-      "hint": "Un archivo con una fila por pedido: quién compró, cuándo y cuánto. Producto, canal y número de pedido son opcionales.",
+      "hint": "Una tabla con una fila por pedido o por línea de pedido: quién compró, cuándo y cuánto. Sirve un archivo CSV, un enlace, una tabla de base de datos o una conexión de Shopify o WooCommerce. Número de pedido, producto y canal son opcionales.",
       "label": "Datos de pedidos",
       "placeholder": "Elige un conjunto de datos",
-      "none": "Aún no tienes archivos subidos. Sube tus pedidos o prueba el ejemplo.",
+      "none": "Aún no tienes datos. Sube o conecta tus pedidos, o prueba el ejemplo.",
       "example": "Probar con una tienda de ejemplo",
       "exampleBusy": "Creando ejemplo...",
       "analyse": "Analizar mis clientes",
@@ -676,7 +677,17 @@
       "order_id": "Número de pedido",
       "product": "Producto",
       "channel": "Canal",
-      "unused": "No se usa"
+      "unused": "No se usa",
+      "email": "Correo (distingue compras como invitado)",
+      "status": "Estado del pedido o fecha de cancelación",
+      "test": "Pedido de prueba (sí/no)",
+      "refund": "Importe reembolsado",
+      "tax": "Impuestos",
+      "shipping": "Envío",
+      "cost": "Coste de la mercancía",
+      "currency": "Moneda",
+      "more": "Más columnas: ingresos netos e invitados",
+      "moreHint": "Con ellas las cifras cuadran con tu informe de ventas: se quitan los pedidos cancelados y de prueba, se restan las devoluciones, se descuentan impuestos y envío de un total bruto y los invitados se distinguen por su correo."
     },
     "tabs": {
       "overview": "Resumen",
@@ -689,12 +700,16 @@
     "kpi": {
       "customers": "Clientes",
       "orders": "Pedidos",
-      "revenue": "Ingresos",
+      "revenue": "Ingresos netos",
       "avgOrder": "Pedido medio",
       "perCustomer": "Pedidos por cliente",
       "repeat": "Volvieron a comprar",
       "top10": "Peso del 10% mejor",
-      "period": "Periodo"
+      "period": "Periodo",
+      "revenueGross": "Ingresos (con impuestos y envío)",
+      "basisNet": "Ingresos netos: sin pedidos cancelados ni de prueba, con las devoluciones restadas de su pedido.",
+      "basisGross": "La columna de importe es un total con impuestos y envío. Elige una columna de subtotal, o las de impuestos y envío, para ver ingresos netos.",
+      "guests": "{{count}} pedidos de invitados sin id ni correo no se asignan a ningún cliente."
     },
     "findingsTitle": "Qué conviene saber de estos datos",
     "findings": {
@@ -704,12 +719,17 @@
       "few_customers": "Solo {{customers}} clientes: los segmentos y los modelos serán aproximados. Más historial ayuda.",
       "few_repeat": "Solo el {{share}}% de los clientes compró más de una vez. Los resultados de abandono y fidelidad serán débiles.",
       "mostly_one_time": "El {{share}}% de los clientes compró una sola vez, así que el mayor valor está en conseguir un segundo pedido.",
-      "dropped_rows": "Se dejaron fuera {{rows}} filas: {{customer}} sin cliente, {{date}} con fecha ilegible y {{amount}} con importe ilegible.",
-      "refunds_ignored": "Se dejaron fuera {{rows}} filas con importe cero o negativo (devoluciones, regalos).",
+      "dropped_rows": "Se dejaron fuera {{rows}} filas: {{date}} con fecha ilegible y {{amount}} con importe ilegible.",
+      "refunds_ignored": "{{rows}} filas con importe cero o negativo no se pudieron asociar a un pedido y se dejaron fuera. Indica el número de pedido para restar las devoluciones de su pedido.",
       "lines_merged": "Se unieron {{lines}} líneas extra a su pedido usando el número de pedido.",
       "concentrated": "El 10% de los mejores clientes aporta el {{share}}% de los ingresos.",
       "value_window_reduced": "Pediste una ventana de valor de {{asked}} días; con este historial se usan {{used}} días.",
-      "models_need_history": "Con {{days}} días de historial los modelos de predicción tendrán poco de qué aprender."
+      "models_need_history": "Con {{days}} días de historial los modelos de predicción tendrán poco de qué aprender.",
+      "refunds_netted": "Devoluciones restadas de su pedido: {{lines}} líneas de reembolso; {{orders}} pedidos devueltos por completo ya no cuentan como venta.",
+      "orders_excluded": "No cuentan como venta: {{cancelled}} pedidos cancelados, anulados, pendientes o fallidos y {{test}} pedidos de prueba.",
+      "guest_orders": "{{orders}} pedidos de invitados (por {{revenue}}) no tienen id de cliente ni correo. No cuentan en nada por cliente, así que no aparece un cliente \"invitado\" falso en las listas.",
+      "amount_gross": "Los importes incluyen impuestos y envío. Para ver ingresos netos elige una columna de subtotal, o las de impuestos y envío en Más columnas.",
+      "amount_net_computed": "Ingresos netos: se restaron impuestos y envío del total del pedido."
     },
     "segments": {
       "intro": "Cada cliente recibe una nota de 1 a 5 según lo reciente, lo frecuente y lo mucho que compró, y se coloca en un grupo.",
@@ -722,7 +742,7 @@
       "names": {
         "champions": {
           "name": "Mejores clientes",
-          "todo": "Compran a menudo, hace poco y gastan mucho. Agradéceles, pídeles reseñas, dales acceso anticipado."
+          "todo": "Compran a menudo, hace poco y gastan más que la mayoría. Agradéceles, pídeles reseñas y dales acceso anticipado. No necesitan descuento."
         },
         "loyal": {
           "name": "Fieles",
@@ -750,11 +770,11 @@
         },
         "at_risk": {
           "name": "En riesgo",
-          "todo": "Compraban varias veces y ahora están callados. Contáctalos personalmente con una oferta."
+          "todo": "Compraban varias veces y ahora están callados. Pregunta qué cambió antes de ofrecer nada; prueba una oferta con una parte y deja al resto como grupo de control."
         },
         "cant_lose": {
           "name": "No podemos perderlos",
-          "todo": "Grandes compradores del pasado que se han callado. Contáctalos primero y pregunta qué cambió."
+          "todo": "Grandes compradores del pasado que se han callado. Habla con ellos primero para saber qué cambió; si pruebas una oferta, deja un grupo de control para ver si de verdad los recupera."
         },
         "hibernating": {
           "name": "Hibernando",
@@ -765,7 +785,12 @@
           "todo": "Un pedido antiguo y nada desde entonces. No gastes mucho en ellos."
         }
       },
-      "download": "Descargar todos los clientes (CSV)"
+      "download": "Descargar todos los clientes (CSV)",
+      "bands": "El {{share}}% de los clientes compró una sola vez, así que la frecuencia usa tramos fijos ({{bands}} pedidos) en lugar de percentiles.",
+      "outlookRevenue": "Lo que hizo de verdad cada grupo en los {{days}} días después del {{cutoff}}: parte que volvió a comprar e ingreso neto medio por cliente. Dinero por grupo, no una promesa por persona.",
+      "outlookMargin": "Lo que hizo de verdad cada grupo en los {{days}} días después del {{cutoff}}: parte que volvió a comprar y margen medio por cliente. Dinero por grupo, no una promesa por persona.",
+      "boughtAgain": "Volvió a comprar",
+      "avgNext": "Periodo siguiente (media)"
     },
     "abc": {
       "intro": "Clientes ordenados por lo que gastan. A forma el primer 80% de los ingresos, B el siguiente 15% y C el último 5%.",
@@ -786,7 +811,7 @@
       "empty": "Aún no hay suficientes meses de datos."
     },
     "watch": {
-      "intro": "Clientes recurrentes que llevan más del doble de lo habitual entre pedidos. Primero los que más gastan. No hace falta ningún modelo.",
+      "intro": "Clientes recurrentes que llevan más del doble de su tiempo habitual entre pedidos. Primero los que más gastan. No hace falta ningún modelo.",
       "customer": "Cliente",
       "orders": "Pedidos",
       "spent": "Gastado",
@@ -794,22 +819,37 @@
       "usual": "Intervalo habitual (días)",
       "total": "{{count}} clientes están atrasados.",
       "empty": "Nadie está atrasado ahora mismo.",
-      "download": "Descargar la lista completa (CSV)"
+      "download": "Descargar la lista completa (CSV)",
+      "respond": "Usa esta lista para decidir a quién vigilar, no a quién regalar un descuento: los clientes con más riesgo no son los que más responden a una oferta. Reserva un grupo de control en la descarga y compara después con \"A quién le sirve\"."
     },
     "build": {
       "title": "3. Predice quién se irá y cuánto valdrá cada cliente",
-      "intro": "Un clic crea las tablas y dos pipelines listos: el riesgo de perder a un cliente y el gasto esperado en el próximo periodo. Nada que configurar.",
+      "intro": "Un clic crea las tablas y dos pipelines listos: el riesgo de perder a un cliente activo y su gasto en el próximo periodo. Solo se usan clientes que siguen activos; los que se fueron hace tiempo quedan fuera.",
       "advanced": "Avanzado",
-      "churnDays": "Cliente perdido tras (días)",
+      "churnDays": "Ventana de la tienda (días)",
       "valueDays": "El valor mira hacia delante (días)",
       "button": "Crear modelos de predicción",
       "busy": "Creando...",
       "readOnly": "Tu rol puede leer este análisis pero no crear conjuntos de datos.",
-      "done": "Listo. Fecha de corte {{cutoff}}: {{rows}} clientes, {{rate}}% perdidos en los siguientes {{churn}} días.",
+      "done": "Listo. {{rows}} filas de entrenamiento de {{cuts}} fechas de corte (la última {{cutoff}}); el {{rate}}% se perdió en su ventana.",
       "openChurn": "Abrir el pipeline de riesgo de abandono",
-      "openValue": "Abrir el pipeline de valor",
+      "openValue": "Abrir el pipeline de gasto",
       "scoring": "Clientes hoy (para puntuar cuando haya un modelo)",
-      "note": "Entrena un pipeline, despliega el mejor modelo y ejecútalo sobre el conjunto \"clientes hoy\" para obtener la lista puntuada."
+      "note": "Entrena un pipeline, despliega el mejor modelo y ejecútalo sobre el conjunto \"clientes hoy\" para obtener la lista puntuada. Lee el valor por tramos (el 10% de arriba, el 20% siguiente...), no como dinero por persona.",
+      "churnMode": "Cuándo se pierde un cliente",
+      "modeRhythm": "Según el ritmo de cada cliente",
+      "modeFixed": "La misma ventana para todos",
+      "auto": "Automática",
+      "windowDerived": "Según tus pedidos: 8 de cada 10 clientes que vuelven lo hacen en {{days}} días. Déjalo vacío para usarla.",
+      "windowDefault": "Hay muy pocas recompras para medirla: {{days}} días salvo que escribas otra (café ~45, moda ~120, muebles ~365).",
+      "inactive": "{{count}} clientes ya están inactivos y no se puntúan (están en los segmentos Perdidos e Hibernando).",
+      "autoRefresh": "Estas tablas se rehacen con tus pedidos cada vez que se actualizan, así que la lista sigue a los pedidos nuevos. Datos hasta {{date}}.",
+      "fixedCopy": "Datos hasta {{date}}. Estos pedidos son un archivo subido: sube los pedidos nuevos o conecta tu tienda para que las tablas los sigan."
+    },
+    "control": {
+      "label": "Grupo de control",
+      "none": "Ninguno",
+      "share": "Reservar el {{pct}}%"
     }
   }
 }

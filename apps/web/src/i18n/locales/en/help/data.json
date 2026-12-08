@@ -149,9 +149,9 @@
     "example": "Example: of the 100 customers who joined in March, 22 ordered again in May."
   },
   "customersChurnWindow": {
-    "title": "Lost-customer window",
-    "body": "A customer counts as lost when they place no order in this many days after the cut-off date. Pick roughly twice your usual time between orders.",
-    "example": "Example: 90 days."
+    "title": "Store window",
+    "body": "How long a customer can go without ordering before we call them lost, for one-time buyers (and for everybody with \"same window for everyone\"). Left empty, it comes from your orders: the days within which 8 in 10 returning customers order again. It is a definition you choose, not a fact.",
+    "example": "Example: coffee ~45 days, fashion ~120, furniture ~365."
   },
   "customersValueWindow": {
     "title": "Value window",
@@ -164,5 +164,22 @@
   "customersOverdue": {
     "title": "Overdue customer",
     "body": "A repeat customer whose wait since the last order is more than twice their own usual gap between orders."
+  },
+  "customersRhythm": {
+    "title": "Customer rhythm",
+    "body": "A repeat customer is lost after twice their own usual time between orders (30 to 365 days); a one-time buyer uses the store window. Customers silent for more than three of their windows are already gone: they are not trained on or scored.",
+    "example": "Example: someone who orders every 20 days is lost after 40 silent days; someone who orders every 100 days, after 200."
+  },
+  "customersNetRevenue": {
+    "title": "Net revenue",
+    "body": "Sales without tax or shipping, without cancelled, pending or test orders, and with returns subtracted from the order they belong to. Guest checkouts are told apart by e-mail; with neither id nor e-mail they are left out of per-customer numbers."
+  },
+  "customersControlGroup": {
+    "title": "Control group",
+    "body": "A random share of the list you do not contact. The same customers stay in it every time. After the campaign, compare the two groups (for example with \"Who it works for\") to see what the action really added."
+  },
+  "customersValueOutlook": {
+    "title": "Next period by group",
+    "body": "We go back one period, score every customer as they were then, and show what each group really bought afterwards. It tells you what a group is worth on average; one person can be far from it."
   }
 }

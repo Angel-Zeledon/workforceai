@@ -2633,7 +2633,21 @@ export const publicFormsApi = {
 
 // ───────────────────────────────────────────── customer pack (orders -> customers)
 
-export type CustomerRole = 'customer' | 'date' | 'amount' | 'order_id' | 'product' | 'channel';
+export type CustomerRole =
+  | 'customer'
+  | 'date'
+  | 'amount'
+  | 'order_id'
+  | 'product'
+  | 'channel'
+  | 'email'
+  | 'status'
+  | 'test'
+  | 'refund'
+  | 'tax'
+  | 'shipping'
+  | 'cost'
+  | 'currency';
 export type CustomerMapping = Partial<Record<CustomerRole, string | null>>;
 
 export interface CustomerFinding {
@@ -2662,7 +2676,7 @@ export interface AbcTable {
   top: { id: string; revenue: number; class: 'A' | 'B' | 'C' }[];
 }
 export interface CustomerAnalysis {
-  mapping: Record<CustomerRole, string | null>;
+  mapping: Partial<Record<CustomerRole, string | null>>;
   columns: string[];
   kpis: {
     customers: number;
@@ -2675,6 +2689,13 @@ export interface CustomerAnalysis {
     first_date: string;
     last_date: string;
     history_days: number;
+    /** ``net`` | ``net_computed`` (total minus tax and shipping) | ``gross`` | ``as_given``. */
+    revenue_basis?: 'net' | 'net_computed' | 'gross' | 'as_given';
+    currency?: string | null;
+    guest_orders?: number;
+    guest_revenue?: number;
+    excluded_orders?: number;
+    has_margin?: boolean;
   };
   findings: CustomerFinding[];
   segments: CustomerSegment[];
@@ -2699,10 +2720,28 @@ export interface CustomerAnalysis {
   watch_total: number;
   churn_days: number;
   value_days: number;
+  churn_window?: {
+    days: number;
+    source: 'user' | 'derived' | 'default';
+    suggested: number | null;
+    repeat_gaps: number;
+  };
+  churn_mode?: CustomerChurnMode;
+  rfm_cuts?: { frequency_mode: 'bands' | 'percentiles'; one_time_share: number; frequency_bands?: string[] };
+  value_outlook?: {
+    cutoff: string;
+    days: number;
+    basis: 'revenue' | 'margin';
+    segments: { segment: string; customers: number; bought_again: number; avg_next: number }[];
+    deciles: { decile: number; customers: number; bought_again: number; avg_next: number; share_next: number }[];
+  } | null;
 }
+export type CustomerChurnMode = 'rhythm' | 'fixed';
 export interface CustomerAnalyzeBody {
   mapping?: CustomerMapping;
-  churn_days?: number;
+  /** Empty: derived from the orders (8 in 10 returning customers reorder within it). */
+  churn_days?: number | null;
+  churn_mode?: CustomerChurnMode;
   value_days?: number;
 }
 export interface CustomerBuildResult {
@@ -2713,11 +2752,17 @@ export interface CustomerBuildResult {
   value_data_source_id: string;
   scoring_data_source_id: string;
   cutoff: string;
+  cutoffs?: string[];
+  data_until?: string;
   churn_days: number;
+  churn_mode?: CustomerChurnMode;
   value_days: number;
+  value_target?: 'spend_next' | 'margin_next';
   churn_rate: number;
   training_rows: number;
   scoring_rows: number;
+  inactive_not_scored?: number;
+  auto_refresh?: boolean;
 }
 
 export const customersApi = {
@@ -2729,7 +2774,7 @@ export const customersApi = {
       .then((r) => r.data),
   exportCsv: (
     data_source_id: string,
-    body: CustomerAnalyzeBody & { kind: 'segments' | 'watch_list' },
+    body: CustomerAnalyzeBody & { kind: 'segments' | 'watch_list'; control_percent?: number },
   ) =>
     api
       .post<Blob>(`/data-sources/${data_source_id}/customers/export`, body, {

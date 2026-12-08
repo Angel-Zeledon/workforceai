@@ -23,6 +23,7 @@ vi.mock('@/api/endpoints', () => ({
     exportCsv: m.exportCsv,
   },
 }));
+vi.mock('@/api/downloads', () => ({ saveBlob: vi.fn() }));
 vi.mock('@/hooks/useWorkspaceAccess', () => ({
   useWorkspaceAccess: () => ({ canWrite: m.canWrite.value, isAdmin: m.canWrite.value }),
 }));
@@ -51,6 +52,9 @@ function analysis(findings: unknown[] = []) {
       first_date: '2026-01-01',
       last_date: '2026-11-30',
       history_days: 333,
+      revenue_basis: 'net',
+      guest_orders: 7,
+      guest_revenue: 140,
     },
     findings,
     segments: [
@@ -71,8 +75,18 @@ function analysis(findings: unknown[] = []) {
       { customer: 'C9', orders: 4, spent: 120, days_since_last: 90, usual_gap_days: 20, lapse_ratio: 4.5 },
     ],
     watch_total: 1,
-    churn_days: 90,
+    churn_days: 51,
     value_days: 365,
+    churn_window: { days: 51, source: 'derived', suggested: 51, repeat_gaps: 400 },
+    churn_mode: 'rhythm',
+    rfm_cuts: { frequency_mode: 'bands', one_time_share: 0.62, frequency_bands: ['1', '2', '3', '4-5', '6+'] },
+    value_outlook: {
+      cutoff: '2025-11-30',
+      days: 365,
+      basis: 'revenue',
+      segments: [{ segment: 'champions', customers: 4, bought_again: 0.75, avg_next: 210 }],
+      deciles: [],
+    },
   };
 }
 
@@ -109,10 +123,19 @@ describe('Customers', () => {
     const user = await analyseOrders();
     expect(await screen.findByText('120')).toBeInTheDocument();
     expect(screen.getByText('The top 10% of customers bring 50% of the revenue.')).toBeInTheDocument();
-    expect(m.analyze).toHaveBeenCalledWith('ds-1', { mapping: undefined, churn_days: 90, value_days: 365 });
+    expect(m.analyze).toHaveBeenCalledWith('ds-1', {
+      mapping: undefined,
+      churn_days: null,
+      churn_mode: 'rhythm',
+      value_days: 365,
+    });
+    expect(screen.getByText('Net revenue')).toBeInTheDocument();
+    expect(screen.getByText(/7 guest orders with no id or e-mail/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Segments' }));
-    expect(screen.getByText(/Buy often, recently and spend a lot/)).toBeInTheDocument();
+    expect(screen.getByText(/Buy often, recently and spend more than most/)).toBeInTheDocument();
+    expect(screen.getByText(/62% of customers ordered once/)).toBeInTheDocument();
+    expect(screen.getByText('75%')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Overdue/ }));
     expect(screen.getByText('C9')).toBeInTheDocument();
   });
@@ -131,6 +154,10 @@ describe('Customers', () => {
       churn_rate: 0.42,
       training_rows: 300,
       scoring_rows: 350,
+      cutoffs: ['2026-08-31', '2026-05-31'],
+      data_until: '2026-11-30',
+      inactive_not_scored: 25,
+      auto_refresh: true,
     });
     const user = await analyseOrders();
     await screen.findByText('120');
@@ -139,7 +166,32 @@ describe('Customers', () => {
     expect(link).toHaveAttribute('href', '/workspaces/ws-1/projects/p1/pipeline-studio/s1');
     expect(m.build).toHaveBeenCalledWith(
       'ds-1',
-      expect.objectContaining({ lang: 'en', churn_days: 90, value_days: 365 }),
+      expect.objectContaining({ lang: 'en', churn_days: null, churn_mode: 'rhythm', value_days: 365 }),
+    );
+    expect(screen.getByText(/25 customers are already inactive/)).toBeInTheDocument();
+    expect(screen.getByText(/remade from your orders every time they refresh/)).toBeInTheDocument();
+  });
+
+  it('offers store connections and keeps a control group in the download', async () => {
+    m.list.mockResolvedValue([
+      { id: 'ds-1', name: 'orders.csv', kind: 'csv_upload' },
+      { id: 'ds-2', name: 'Shop orders', kind: 'shopify' },
+      { id: 'ds-3', name: 'Book.xlsx', kind: 'excel_upload' },
+    ]);
+    m.exportCsv.mockResolvedValue(new Blob(['x']));
+    const user = await analyseOrders();
+    expect(screen.getByRole('option', { name: 'Shop orders' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Book.xlsx' })).toBeNull();
+    await screen.findByText('120');
+    await user.click(screen.getByRole('tab', { name: /Overdue/ }));
+    expect(screen.getByText(/not whom to give a discount/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Control group' }), '10');
+    await user.click(screen.getByRole('button', { name: 'Download the full list (CSV)' }));
+    await waitFor(() =>
+      expect(m.exportCsv).toHaveBeenCalledWith(
+        'ds-1',
+        expect.objectContaining({ kind: 'watch_list', control_percent: 10 }),
+      ),
     );
   });
 

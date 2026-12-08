@@ -69,7 +69,10 @@ export function Overview({ data }: { data: CustomerAnalysis }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi label={t('customers.kpi.customers')} value={formatInteger(k.customers)} />
         <Kpi label={t('customers.kpi.orders')} value={formatInteger(k.orders)} />
-        <Kpi label={t('customers.kpi.revenue')} value={money(k.revenue)} />
+        <Kpi
+          label={k.revenue_basis === 'gross' ? t('customers.kpi.revenueGross') : t('customers.kpi.revenue')}
+          value={`${money(k.revenue)}${k.currency ? ` ${k.currency}` : ''}`}
+        />
         <Kpi label={t('customers.kpi.avgOrder')} value={formatNumber(k.avg_order_value, { maximumFractionDigits: 2 })} />
         <Kpi label={t('customers.kpi.perCustomer')} value={formatNumber(k.orders_per_customer, { maximumFractionDigits: 2 })} />
         <Kpi label={t('customers.kpi.repeat')} value={formatPercent(k.repeat_rate * 100, 0)} />
@@ -79,20 +82,37 @@ export function Overview({ data }: { data: CustomerAnalysis }) {
           value={`${formatDate(k.first_date)} - ${formatDate(k.last_date)}`}
         />
       </div>
+      <p className="text-[12px] text-ink-500 dark:text-ink-400">
+        <WithHelp id="data.customersNetRevenue">
+          {k.revenue_basis === 'gross' ? t('customers.kpi.basisGross') : t('customers.kpi.basisNet')}
+        </WithHelp>
+        {k.guest_orders ? ` ${t('customers.kpi.guests', { count: k.guest_orders })}` : ''}
+      </p>
       <Findings findings={data.findings} />
     </div>
   );
 }
 
-export function Segments({ data, onDownload }: { data: CustomerAnalysis; onDownload: () => void }) {
+export function Segments({
+  data,
+  onDownload,
+  control,
+}: {
+  data: CustomerAnalysis;
+  onDownload: () => void;
+  control?: ReactNode;
+}) {
   const { t } = useTranslation('data');
   const text = t as unknown as (key: string) => string;
+  const outlook = new Map((data.value_outlook?.segments ?? []).map((o) => [o.segment, o]));
+  const cuts = data.rfm_cuts;
   return (
     <Card
       header={
         <>
           <WithHelp id="data.customersRfm">{t('customers.tabs.segments')}</WithHelp>
           <span className="flex-1" />
+          {control}
           <Button variant="secondary" icon={Download} onClick={onDownload}>
             {t('customers.segments.download')}
           </Button>
@@ -100,6 +120,26 @@ export function Segments({ data, onDownload }: { data: CustomerAnalysis; onDownl
       }
     >
       <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.segments.intro')}</p>
+      {cuts?.frequency_mode === 'bands' ? (
+        <p className="mb-3 text-[12px] text-ink-500 dark:text-ink-400">
+          {t('customers.segments.bands', {
+            share: Math.round(cuts.one_time_share * 100),
+            bands: (cuts.frequency_bands ?? []).join(', '),
+          })}
+        </p>
+      ) : null}
+      {data.value_outlook ? (
+        <p className="mb-3 text-[12px] text-ink-500 dark:text-ink-400">
+          <WithHelp id="data.customersValueOutlook">
+            {t(
+              data.value_outlook.basis === 'margin'
+                ? 'customers.segments.outlookMargin'
+                : 'customers.segments.outlookRevenue',
+              { days: data.value_outlook.days, cutoff: formatDate(data.value_outlook.cutoff) },
+            )}
+          </WithHelp>
+        </p>
+      ) : null}
       <div className="overflow-x-auto">
         <table className="min-w-full">
           <thead>
@@ -110,6 +150,12 @@ export function Segments({ data, onDownload }: { data: CustomerAnalysis; onDownl
               <Th right>{t('customers.segments.lastOrder')}</Th>
               <Th right>{t('customers.segments.orders')}</Th>
               <Th right>{t('customers.segments.spend')}</Th>
+              {data.value_outlook ? (
+                <>
+                  <Th right>{t('customers.segments.boughtAgain')}</Th>
+                  <Th right>{t('customers.segments.avgNext')}</Th>
+                </>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -141,6 +187,18 @@ export function Segments({ data, onDownload }: { data: CustomerAnalysis; onDownl
                 <td className={`${td} text-right tabular-nums`}>{formatNumber(s.avg_recency_days, { maximumFractionDigits: 0 })}</td>
                 <td className={`${td} text-right tabular-nums`}>{formatNumber(s.avg_orders, { maximumFractionDigits: 1 })}</td>
                 <td className={`${td} text-right tabular-nums`}>{money(s.avg_spend)}</td>
+                {data.value_outlook ? (
+                  <>
+                    <td className={`${td} text-right tabular-nums`}>
+                      {outlook.has(s.segment)
+                        ? formatPercent((outlook.get(s.segment)?.bought_again ?? 0) * 100, 0)
+                        : '-'}
+                    </td>
+                    <td className={`${td} text-right tabular-nums`}>
+                      {outlook.has(s.segment) ? money(outlook.get(s.segment)?.avg_next ?? 0) : '-'}
+                    </td>
+                  </>
+                ) : null}
               </tr>
             ))}
           </tbody>
@@ -264,7 +322,15 @@ export function Cohorts({ data }: { data: CustomerAnalysis }) {
   );
 }
 
-export function Watch({ data, onDownload }: { data: CustomerAnalysis; onDownload: () => void }) {
+export function Watch({
+  data,
+  onDownload,
+  control,
+}: {
+  data: CustomerAnalysis;
+  onDownload: () => void;
+  control?: ReactNode;
+}) {
   const { t } = useTranslation('data');
   return (
     <Card
@@ -272,6 +338,7 @@ export function Watch({ data, onDownload }: { data: CustomerAnalysis; onDownload
         <>
           <WithHelp id="data.customersOverdue">{t('customers.tabs.watch')}</WithHelp>
           <span className="flex-1" />
+          {data.watch_total > 0 ? control : null}
           {data.watch_total > 0 ? (
             <Button variant="secondary" icon={Download} onClick={onDownload}>
               {t('customers.watch.download')}
@@ -281,6 +348,7 @@ export function Watch({ data, onDownload }: { data: CustomerAnalysis; onDownload
       }
     >
       <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.watch.intro')}</p>
+      <p className="mb-3 text-[12px] text-ink-500 dark:text-ink-400">{t('customers.watch.respond')}</p>
       {data.watch_total === 0 ? (
         <p className="text-[13px] text-ink-500">{t('customers.watch.empty')}</p>
       ) : (

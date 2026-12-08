@@ -13,6 +13,7 @@ import {
   dataSourcesApi,
   type CustomerAnalysis,
   type CustomerBuildResult,
+  type CustomerChurnMode,
   type CustomerMapping,
   type CustomerRole,
 } from '@/api/endpoints';
@@ -30,7 +31,11 @@ import { formatInteger } from '@/i18n/format';
 
 type TabId = 'overview' | 'segments' | 'abc' | 'cohorts' | 'watch';
 const ROLES: CustomerRole[] = ['customer', 'date', 'amount', 'order_id', 'product', 'channel'];
-const OPTIONAL: CustomerRole[] = ['order_id', 'product', 'channel'];
+/** Columns that make revenue net and identity robust (guest e-mail, cancelled, refunds ...). */
+const NET_ROLES: CustomerRole[] = ['email', 'status', 'test', 'refund', 'tax', 'shipping', 'cost', 'currency'];
+const REQUIRED: CustomerRole[] = ['customer', 'date', 'amount'];
+/** Spreadsheet and Parquet uploads are not read as orders (import them as CSV). */
+const NOT_ORDERS = new Set(['excel_upload', 'parquet_upload']);
 
 export function Customers() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -45,7 +50,7 @@ export function Customers() {
     enabled: !!wsId,
   });
   const files = useMemo(
-    () => (sources.data ?? []).filter((d) => d.kind === 'csv_upload'),
+    () => (sources.data ?? []).filter((d) => !NOT_ORDERS.has(d.kind)),
     [sources.data],
   );
 
@@ -53,11 +58,18 @@ export function Customers() {
   const [mapping, setMapping] = useState<CustomerMapping>({});
   const [result, setResult] = useState<CustomerAnalysis | null>(null);
   const [tab, setTab] = useState<TabId>('overview');
-  const [churnDays, setChurnDays] = useState('90');
+  // Empty: the window is derived from the orders (how long returning customers take).
+  const [churnDays, setChurnDays] = useState('');
+  const [churnMode, setChurnMode] = useState<CustomerChurnMode>('rhythm');
   const [valueDays, setValueDays] = useState('365');
+  const [control, setControl] = useState('0');
   const [built, setBuilt] = useState<CustomerBuildResult | null>(null);
 
-  const days = () => ({ churn_days: Number(churnDays) || 90, value_days: Number(valueDays) || 365 });
+  const days = () => ({
+    churn_days: churnDays.trim() ? Number(churnDays) || null : null,
+    churn_mode: churnMode,
+    value_days: Number(valueDays) || 365,
+  });
 
   const analyse = useMutation({
     mutationFn: (m: CustomerMapping | undefined) =>
@@ -89,7 +101,12 @@ export function Customers() {
 
   const download = useMutation({
     mutationFn: async (kind: 'segments' | 'watch_list') => {
-      const blob = await customersApi.exportCsv(sourceId, { mapping, ...days(), kind });
+      const blob = await customersApi.exportCsv(sourceId, {
+        mapping,
+        ...days(),
+        kind,
+        control_percent: Number(control) || 0,
+      });
       saveBlob(blob, kind === 'segments' ? 'customers-segments.csv' : 'customers-watch-list.csv');
     },
   });
@@ -103,6 +120,35 @@ export function Customers() {
     `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${specId}`;
 
   const err = analyse.error ?? example.error ?? build.error ?? download.error;
+  const roleSelect = (role: CustomerRole) => (
+    <label key={role} className="block text-[13px] text-ink-700 dark:text-ink-200">
+      <span className="mb-1 block">{t(`customers.map.${role}`)}</span>
+      <Select
+        aria-label={t(`customers.map.${role}`)}
+        value={mapping[role] ?? ''}
+        onChange={(v) => setMapping({ ...mapping, [role]: v || null })}
+        options={[
+          ...(REQUIRED.includes(role) ? [] : [{ value: '', label: t('customers.map.unused') }]),
+          ...columnOptions,
+        ]}
+      />
+    </label>
+  );
+  const controlPicker = (
+    <label className="flex items-center gap-2 text-[12px] text-ink-600 dark:text-ink-300">
+      <WithHelp id="data.customersControlGroup">{t('customers.control.label')}</WithHelp>
+      <Select
+        aria-label={t('customers.control.label')}
+        value={control}
+        onChange={setControl}
+        options={['0', '10', '20'].map((v) => ({
+          value: v,
+          label: v === '0' ? t('customers.control.none') : t('customers.control.share', { pct: v }),
+        }))}
+      />
+    </label>
+  );
+  const churnWin = result?.churn_window;
 
   return (
     <div className="space-y-4">
@@ -155,22 +201,13 @@ export function Customers() {
         <>
           <Card header={t('customers.map.title')}>
             <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.map.hint')}</p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {ROLES.map((role) => (
-                <label key={role} className="block text-[13px] text-ink-700 dark:text-ink-200">
-                  <span className="mb-1 block">{t(`customers.map.${role}`)}</span>
-                  <Select
-                    aria-label={t(`customers.map.${role}`)}
-                    value={mapping[role] ?? ''}
-                    onChange={(v) => setMapping({ ...mapping, [role]: v || null })}
-                    options={[
-                      ...(OPTIONAL.includes(role) ? [{ value: '', label: t('customers.map.unused') }] : []),
-                      ...columnOptions,
-                    ]}
-                  />
-                </label>
-              ))}
-            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ROLES.map(roleSelect)}</div>
+            <AdvancedSection formId="customers-net" title={t('customers.map.more')}>
+              <p className="mb-3 text-[12px] text-ink-500 dark:text-ink-400">
+                <WithHelp id="data.customersNetRevenue">{t('customers.map.moreHint')}</WithHelp>
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{NET_ROLES.map(roleSelect)}</div>
+            </AdvancedSection>
             <div className="mt-3">
               <Button disabled={analyse.isPending} onClick={() => analyse.mutate(mapping)}>
                 {t('customers.pick.analyse')}
@@ -192,11 +229,13 @@ export function Customers() {
           >
             {tab === 'overview' ? <Overview data={result} /> : null}
             {tab === 'segments' ? (
-              <Segments data={result} onDownload={() => download.mutate('segments')} />
+              <Segments data={result} onDownload={() => download.mutate('segments')} control={controlPicker} />
             ) : null}
             {tab === 'abc' ? <Abc data={result} /> : null}
             {tab === 'cohorts' ? <Cohorts data={result} /> : null}
-            {tab === 'watch' ? <Watch data={result} onDownload={() => download.mutate('watch_list')} /> : null}
+            {tab === 'watch' ? (
+              <Watch data={result} onDownload={() => download.mutate('watch_list')} control={controlPicker} />
+            ) : null}
           </Tabs>
 
           <Card header={t('customers.build.title')}>
@@ -204,13 +243,33 @@ export function Customers() {
             <AdvancedSection formId="customers-build" title={t('customers.build.advanced')}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-[13px] text-ink-700 dark:text-ink-200">
+                  <WithHelp id="data.customersRhythm">{t('customers.build.churnMode')}</WithHelp>
+                  <Select
+                    aria-label={t('customers.build.churnMode')}
+                    value={churnMode}
+                    onChange={(v) => setChurnMode(v as CustomerChurnMode)}
+                    options={[
+                      { value: 'rhythm', label: t('customers.build.modeRhythm') },
+                      { value: 'fixed', label: t('customers.build.modeFixed') },
+                    ]}
+                  />
+                </label>
+                <label className="block text-[13px] text-ink-700 dark:text-ink-200">
                   <WithHelp id="data.customersChurnWindow">{t('customers.build.churnDays')}</WithHelp>
                   <input
                     className="input mt-1 w-full"
                     inputMode="numeric"
+                    placeholder={churnWin ? String(churnWin.suggested ?? churnWin.days) : t('customers.build.auto')}
                     value={churnDays}
                     onChange={(e) => setChurnDays(e.target.value)}
                   />
+                  {churnWin ? (
+                    <span className="mt-1 block text-[12px] text-ink-500 dark:text-ink-400">
+                      {churnWin.suggested
+                        ? t('customers.build.windowDerived', { days: churnWin.suggested })
+                        : t('customers.build.windowDefault', { days: 90 })}
+                    </span>
+                  ) : null}
                 </label>
                 <label className="block text-[13px] text-ink-700 dark:text-ink-200">
                   <WithHelp id="data.customersValueWindow">{t('customers.build.valueDays')}</WithHelp>
@@ -243,9 +302,17 @@ export function Customers() {
                     cutoff: built.cutoff,
                     rows: formatInteger(built.training_rows),
                     rate: Math.round(built.churn_rate * 100),
-                    churn: built.churn_days,
+                    cuts: built.cutoffs?.length ?? 1,
                   })}{' '}
                   <HelpTip id="data.customersCutoff" />
+                </p>
+                {built.inactive_not_scored ? (
+                  <p>{t('customers.build.inactive', { count: built.inactive_not_scored })}</p>
+                ) : null}
+                <p>
+                  {built.auto_refresh
+                    ? t('customers.build.autoRefresh', { date: built.data_until ?? built.cutoff })
+                    : t('customers.build.fixedCopy', { date: built.data_until ?? built.cutoff })}
                 </p>
                 <ul className="list-disc space-y-1 pl-5">
                   <li>
