@@ -315,5 +315,6 @@ def accept_held_version(
     if snap is None or snap.data_source_id != ds.id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "dataset_version_not_found", "version not found")
     engine.accept_snapshot(db, ds, snap)
+    engine.refresh_recommenders_after_change(db, ds)
     return serialise_state(db, ds, user, membership)
 

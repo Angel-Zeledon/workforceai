@@ -815,7 +815,7 @@ def run_after_refresh(
         )
     if result.held:
         return out
-    out["recommenders"] = _refresh_recommenders(db, ds)
+    out["recommenders"] = refresh_recommenders_after_change(db, ds)
     on = settings["on_change"]
     for dep_id in on["retrain_deployment_ids"]:
         out["retrain"].append(_start_guarded_retrain(db, ds, dep_id))
@@ -827,7 +827,7 @@ def run_after_refresh(
     return out
 
 
-def _refresh_recommenders(db: Session, ds: DataSource) -> list[dict[str, Any]]:
+def refresh_recommenders_after_change(db: Session, ds: DataSource) -> list[dict[str, Any]]:
     """Product recommenders set to follow this source learn from the new data (never raises)."""
     try:
         from pycaret_server.api.recommenders import refresh_recommenders_for_source

@@ -241,7 +241,7 @@ def als(
     R: sp.csr_matrix,
     factors: int = 24,
     iterations: int = 8,
-    reg: float = 0.1,
+    reg: float = 5.0,
     alpha: float = 20.0,
     seed: int = 0,
     deadline: float | None = None,

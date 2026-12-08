@@ -450,3 +450,20 @@ def test_migration_is_reversible(tmp_path, monkeypatch):
     assert "recommender_catalog_items" not in insp.get_table_names()
     assert "allow_repeat" not in {c["name"] for c in insp.get_columns("recommenders")}
     eng.dispose()
+
+
+def test_manual_data_refresh_also_updates_recommenders(w):
+    base = _orders()
+    ds = _upload(w, base, "live")
+    auto = _build(w, ds, name="auto", auto_refresh=True).json()
+    manual = _build(w, ds, name="manual").json()
+    fresh = pd.concat(
+        [base, pd.DataFrame({"customer": [f"C{u}" for u in range(0, 60, 3)], "product": "P-NEW", "qty": 2, "day": None})]
+    )
+    _point_source_at(w, ds, _upload(w, fresh, "fresh"))
+    r = w.client.post(f"{API}/data-sources/{ds}/refresh", headers=w.h("admin"))
+    assert r.status_code == 201, r.text
+    assert r.json()["refresh"]["changed"] is True
+    assert [(x["recommender_id"], x["status"]) for x in r.json()["refresh"]["recommenders"]] == [(auto["id"], "ok")]
+    assert w.client.get(f"{API}/recommenders/{auto['id']}", headers=w.h("admin")).json()["n_items"] == 31
+    assert w.client.get(f"{API}/recommenders/{manual['id']}", headers=w.h("admin")).json()["n_items"] == 30

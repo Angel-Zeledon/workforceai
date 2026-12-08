@@ -802,6 +802,7 @@ def refresh_dataset(
     ``refresh.status = "unchanged"``). A refresh pressed by a person always accepts changed
     columns; the ``refresh`` object lists them (added / removed / renamed / type changed).
     The same function runs on a schedule (see ``PUT /data-sources/{id}/auto-refresh``).
+    Product recommenders set to update automatically are rebuilt when the data changed.
     """
     ds = db.get(DataSource, data_source_id)
     if ds is None:
@@ -819,6 +820,9 @@ def refresh_dataset(
         raise data_refresh.to_api_error(exc) from exc
     body = _serialise_dataset(result.dataset, include_samples=_can_run_sql(user, membership))
     body["refresh"] = result.summary()
+    if result.changed and not result.held:
+        # "Refresh data" also refreshes the product recommenders set to follow this source.
+        body["refresh"]["recommenders"] = data_refresh.refresh_recommenders_after_change(db, ds)
     return body
 
 
