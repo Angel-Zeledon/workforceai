@@ -35,6 +35,7 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 
 import { AskDataPanel } from '@/components/AskDataPanel';
+import { LabelExtractPanel } from '@/components/LabelExtractPanel';
 import { CreateExperimentCta } from '@/components/CreateExperimentCta';
 import { TextClassifyCard } from '@/components/text/TextClassifyCard';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
@@ -54,7 +55,7 @@ import type {
   DatasetProfile,
 } from '@/api/endpoints';
 
-type Tab = 'overview' | 'columns' | 'correlations' | 'missing' | 'quality' | 'sample' | 'ask';
+type Tab = 'overview' | 'columns' | 'correlations' | 'missing' | 'quality' | 'sample' | 'ask' | 'extract';
 
 // ─── Helpers ────────────────────────────────────────────────────
 
@@ -138,6 +139,7 @@ export function DataProfile() {
       { value: 'quality', label: t('profile.tabs.quality'), badge: profile.data?.warnings.length },
       { value: 'sample', label: t('profile.tabs.sample') },
       { value: 'ask', label: t('profile.tabs.ask') },
+      { value: 'extract', label: t('profile.tabs.extract') },
     ],
     'aria-label': t('profile.sectionsAria'),
   });
@@ -184,6 +186,7 @@ export function DataProfile() {
             {tab === 'quality' && <QualityTab profile={profile.data} />}
             {tab === 'sample' && <SampleTab profile={profile.data} />}
             {tab === 'ask' && <AskDataPanel dataSourceId={dataSourceId} />}
+            {tab === 'extract' && <LabelExtractPanel dataSourceId={dataSourceId} />}
             </div>
           </section>
         </>

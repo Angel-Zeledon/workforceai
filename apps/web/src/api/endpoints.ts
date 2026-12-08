@@ -6,6 +6,7 @@
 
 import type { TrialImpact } from '@/components/impact/impactMath';
 import type { AskSchema, AskTurn } from './askTypes';
+import type { ExtractJob, ExtractOptions, ExtractSpecInput } from './extractTypes';
 import type {
   FairnessAnalysis,
   FairnessRequest,
@@ -2704,6 +2705,29 @@ export const askDataApi = {
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns/${turn_id}`).then((r) => r.data),
   clear: (data_source_id: string) =>
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
+};
+
+export const extractApi = {
+  options: (data_source_id: string) =>
+    api.get<ExtractOptions>(`/data-sources/${data_source_id}/extract/options`).then((r) => r.data),
+  preview: (data_source_id: string, spec: ExtractSpecInput) =>
+    api
+      .post<ExtractJob>(`/llm/data-sources/${data_source_id}/extract/preview`, spec)
+      .then((r) => r.data),
+  start: (job_id: string, budget_tokens: number) =>
+    api
+      .post<ExtractJob>(`/llm/extract-jobs/${job_id}/start`, { budget_tokens, confirm_privacy: true })
+      .then((r) => r.data),
+  resume: (job_id: string, budget_tokens?: number) =>
+    api
+      .post<ExtractJob>(`/llm/extract-jobs/${job_id}/resume`, { budget_tokens, confirm_privacy: true })
+      .then((r) => r.data),
+  cancel: (job_id: string) =>
+    api.post<ExtractJob>(`/llm/extract-jobs/${job_id}/cancel`).then((r) => r.data),
+  get: (job_id: string) => api.get<ExtractJob>(`/extract-jobs/${job_id}`).then((r) => r.data),
+  list: (data_source_id: string) =>
+    api.get<ExtractJob[]>(`/data-sources/${data_source_id}/extract/jobs`).then((r) => r.data),
+  remove: (job_id: string) => api.delete<void>(`/extract-jobs/${job_id}`).then((r) => r.data),
 };
 
 export const predSchedulesApi = {
