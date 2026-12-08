@@ -6,6 +6,7 @@ import { Btn } from "../ui";
 import { download, gov, type PurgeResult } from "./governanceApi";
 import { Field, inputCls, Notice, Panel, useErrText, useLoad, when } from "./AdminParts";
 import { AdminLegal } from "./AdminLegal";
+import { AdminUsageDetail } from "./AdminUsageDetail";
 
 /** Data retention policy (owner), preview and manual run, plus the full organization export. */
 export function AdminRetention() {
@@ -74,6 +75,7 @@ export function AdminRetention() {
       <Panel title={t("adm.ret.exportTitle")} body={t("adm.ret.exportBody")}>
         <div><Btn onClick={exportAll}>{t("adm.ret.exportBtn")}</Btn></div>
       </Panel>
+      <AdminUsageDetail />
       <AdminLegal />
     </div>
   );

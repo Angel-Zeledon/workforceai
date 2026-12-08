@@ -27,7 +27,8 @@ export interface AdoptionDept {
   agents_used: number;
 }
 
-export interface AdoptionReport { weeks: string[]; departments: AdoptionDept[] }
+/** person_detail: the company turned on the use by name (with its legal basis); without it the names of the people who have not started are not sent. */
+export interface AdoptionReport { weeks: string[]; departments: AdoptionDept[]; person_detail?: boolean }
 
 export const ADOPTION_RANGES = [4, 8, 12] as const;
 
