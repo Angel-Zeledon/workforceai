@@ -42,6 +42,10 @@ export interface Intake {
   decided_at?: string;
   can_edit: boolean;
   can_decide: boolean;
+  /** quien la contrató la aprueba porque nadie más puede: debe escribir el motivo */
+  sole_approver?: boolean;
+  /** ya fue aprobada así (la dirección la ve marcada) */
+  self_approved?: boolean;
 }
 
 export interface IntakeRow { agent_id: string; agent_name: string; office_id: string; office_name: string; status: IntakeStatus; exists: boolean; held: boolean; level: RiskLevel | ""; can_decide: boolean }

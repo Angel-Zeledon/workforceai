@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS agent_intake (
     status        TEXT NOT NULL DEFAULT 'pending',
     legacy        BOOLEAN NOT NULL DEFAULT false,
     registered    BOOLEAN NOT NULL DEFAULT false,
+    self_approved BOOLEAN NOT NULL DEFAULT false,
     fingerprint   TEXT NOT NULL DEFAULT '',
     level         TEXT NOT NULL DEFAULT '',
     route         TEXT NOT NULL DEFAULT '',

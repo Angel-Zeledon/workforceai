@@ -95,6 +95,8 @@ const (
 // Limits.
 const (
 	PurposeMin = 10
+	// MinSelfApprovalNote is the shortest reason of whoever approves the ficha of their own agent.
+	MinSelfApprovalNote = 10
 	PurposeMax = 600
 )
 
@@ -118,6 +120,8 @@ type Card struct {
 	// Registered: a low-risk ficha that went live by itself and the leader of the department has not looked at yet. The
 	// leader may acknowledge it or send it back (it is then held).
 	Registered bool `json:"registered"`
+	// SelfApproved: approved by the person who hired the agent because nobody else could (DecisionNote says why).
+	SelfApproved bool `json:"self_approved"`
 	// Legacy: the agent existed before the ficha. While it is true the agent keeps working whatever the status says.
 	Legacy bool `json:"legacy"`
 	// Fingerprint is what was approved or registered: the data categories and the outside actions at that moment.
@@ -418,7 +422,7 @@ func (s *Service) evaluate(c *Card, d Derived, actor, reason string, quiet bool,
 		return "" // only the wording changed
 	}
 	c.ReviewReason, c.SubmittedBy, c.SubmittedAt = reason, actor, now
-	c.DecidedBy, c.DecidedAt, c.DecisionNote = "", time.Time{}, ""
+	c.DecidedBy, c.DecidedAt, c.DecisionNote, c.SelfApproved = "", time.Time{}, "", false
 	if lvl == RiskLow {
 		c.Status, c.Registered, c.Legacy, c.Fingerprint = StatusApproved, !quiet, false, fp
 		c.DecidedBy, c.DecidedAt = "registro", now
@@ -561,6 +565,14 @@ func (s *Service) Save(ctx context.Context, org, agentID, actor, purpose string,
 // approve = "I saw it" (clears the notice), not approve = send it back with a note (the agent goes back to test only).
 // The API checks who may decide each level.
 func (s *Service) Decide(ctx context.Context, org, agentID, actor string, approve bool, note string) (View, error) {
+	return s.DecideSole(ctx, org, agentID, actor, approve, note, false)
+}
+
+// DecideSole is Decide for a caller that knows nobody else could approve this ficha (no other person with Cumplimiento
+// or Dirección de negocio): then the person who hired the agent may approve it with a written reason (at least
+// MinSelfApprovalNote characters), recorded as a self-approval. As soon as a second eligible person exists the caller
+// passes sole=false and the normal rule applies.
+func (s *Service) DecideSole(ctx context.Context, org, agentID, actor string, approve bool, note string, sole bool) (View, error) {
 	org = s.org(org)
 	note = strings.TrimSpace(note)
 	c, err := s.c.Store.Get(ctx, org, agentID)
@@ -577,8 +589,12 @@ func (s *Service) Decide(ctx context.Context, org, agentID, actor string, approv
 	if len([]rune(note)) > 500 {
 		return View{}, invalid("the note is too long")
 	}
-	if approve && c.Status == StatusReview && actor != "" && (actor == c.CreatedBy || actor == c.SubmittedBy) {
+	self := approve && c.Status == StatusReview && actor != "" && (actor == c.CreatedBy || actor == c.SubmittedBy)
+	if self && !sole {
 		return View{}, ErrSelfApproval
+	}
+	if self && len([]rune(note)) < MinSelfApprovalNote {
+		return View{}, invalid("write why nobody else can approve it (at least %d characters)", MinSelfApprovalNote)
 	}
 	d := s.derive(ctx, org, agentID)
 	now := s.c.Now().UTC()
@@ -586,6 +602,7 @@ func (s *Service) Decide(ctx context.Context, org, agentID, actor string, approv
 	switch {
 	case approve:
 		c.Status, c.Registered, c.Legacy, c.Fingerprint = StatusApproved, false, false, Fingerprint(c.Data, d.Actions)
+		c.SelfApproved = self
 	default:
 		c.Status, c.Registered, c.Fingerprint = StatusReturned, false, ""
 	}
@@ -599,6 +616,8 @@ func (s *Service) Decide(ctx context.Context, org, agentID, actor string, approv
 		action = "agent.intake_returned"
 	case registration:
 		action = "agent.intake_seen"
+	case self:
+		action = "intake.self_approved_no_other"
 	}
 	s.audit(ctx, org, actor, action, agentID, map[string]any{"level": lvl, "route": RouteOf(lvl), "note": note})
 	return s.viewOf(ctx, org, c, true), nil

@@ -74,6 +74,7 @@ export function IntakeSection({ id }: { id: string }) {
         {f.held && <p className="mt-0.5 text-[12.5px] text-ink2">{t("intake.held", { who: t(`intake.approver.${f.route}`) })}</p>}
         {!f.exists && <p className="mt-0.5 text-[12.5px] text-ink2">{t("intake.legacy")}</p>}
         {f.exists && f.legacy && f.status !== "approved" && <p className="mt-0.5 text-[12.5px] text-ink2">{t("intake.legacy.working")}</p>}
+        {f.self_approved && <p className="mt-0.5 text-[12.5px] text-ink2" data-testid="ficha-self-approved">{t("intake.self_approved", { note: f.decision_note ?? "" })}</p>}
         {f.status === "returned" && f.decision_note && <p className="mt-0.5 text-[12.5px] text-ink2" data-testid="ficha-note">{t("intake.returned.note", { note: f.decision_note })}</p>}
         {f.status === "review" && f.review_reason === "changed" && <p className="mt-0.5 text-[12.5px] text-ink2">{t("intake.rereview")}</p>}
       </div>
@@ -119,9 +120,15 @@ export function IntakeSection({ id }: { id: string }) {
       {f.can_decide && (
         <section className="grid gap-2 rounded-[10px] border border-line bg-panel px-3 py-2.5" data-testid="ficha-decide">
           <h2 className="text-[14px] font-semibold">{t("intake.decide")}</h2>
+          {f.sole_approver && !returning && (
+            <>
+              <p className="text-[12.5px] text-ink2">{t("intake.sole.help")}</p>
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={t("intake.sole.placeholder")} data-testid="ficha-sole-note" className={inputCls} />
+            </>
+          )}
           {returning && <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={t("intake.return.placeholder")} data-testid="ficha-return-note" className={inputCls} />}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => void run(() => intakeApi.decide(id, true, ""))} data-testid="ficha-approve" className={btnPrimary}>{t(f.registered ? "intake.seen" : "intake.approve")}</button>
+            <button type="button" disabled={busy || (!!f.sole_approver && [...note.trim()].length < 10)} onClick={() => void run(() => intakeApi.decide(id, true, f.sole_approver ? note.trim() : ""))} data-testid="ficha-approve" className={btnPrimary}>{t(f.registered ? "intake.seen" : "intake.approve")}</button>
             {returning
               ? <button type="button" disabled={busy || !note.trim()} onClick={() => void run(() => intakeApi.decide(id, false, note.trim()))} data-testid="ficha-return-send" className={btnGhost}>{t("intake.return.send")}</button>
               : <button type="button" disabled={busy} onClick={() => setReturning(true)} data-testid="ficha-return" className={btnGhost}>{t("intake.return")}</button>}

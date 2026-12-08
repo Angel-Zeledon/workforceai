@@ -92,6 +92,41 @@ func intakeSelf(actor string, v intake.View) bool {
 	return v.Status == intake.StatusReview && actor != "" && (actor == v.CreatedBy || actor == v.SubmittedBy)
 }
 
+// intakeSole reports whether nobody but the caller could approve a medium or high ficha: no other person holds
+// Cumplimiento or Dirección de negocio (the owner holds both; an administrator holds what the owner gave them). Same
+// idea as offices.ApprovalPolicy.NoOtherApprover for approvals, with the function holders as the approvers. It fails
+// closed: when the members cannot be read the exception does not apply.
+func (s *server) intakeSole(r *http.Request) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	if !ok || s.Auth == nil || !p.HasAnyFunction(auth.FuncCompliance, auth.FuncBusiness) {
+		return false
+	}
+	members, err := s.Auth.ListMembers(r.Context(), p)
+	if err != nil {
+		return false
+	}
+	for _, m := range members {
+		if m.UserID == p.UserID {
+			continue
+		}
+		for _, f := range m.Functions {
+			if f == auth.FuncCompliance || f == auth.FuncBusiness {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// intakeBlocked: the ficha waits for a person other than the viewer: they wrote it or hired the agent and somebody else
+// could approve it.
+func (s *server) intakeBlocked(r *http.Request, v intake.View) bool {
+	return intakeSelf(s.actor(r), v) && !s.intakeSole(r)
+}
+
 type intakeOut struct {
 	intake.View
 	AgentID    string `json:"agent_id"`
@@ -102,13 +137,16 @@ type intakeOut struct {
 	Responsible string `json:"responsible"`
 	CanEdit     bool   `json:"can_edit"`
 	CanDecide   bool   `json:"can_decide"`
+	// SoleApprover: the viewer approves their own ficha because nobody else could; they must say why.
+	SoleApprover bool `json:"sole_approver"`
 }
 
 func (s *server) intakeOutOf(r *http.Request, m *offices.Model, v offices.Viewer, a domain.Agent, view intake.View) intakeOut {
 	o := intakeOut{View: view, AgentID: a.ID, AgentName: a.Name}
 	if m == nil {
 		o.CanEdit = v.Admin
-		o.CanDecide = s.intakeDirection(r) && intakeOpen(view) && !intakeSelf(s.actor(r), view)
+		o.CanDecide = s.intakeDirection(r) && intakeOpen(view) && !s.intakeBlocked(r, view)
+		o.SoleApprover = o.CanDecide && intakeSelf(s.actor(r), view)
 		return o
 	}
 	ea := m.Agent(a.ID)
@@ -122,7 +160,8 @@ func (s *server) intakeOutOf(r *http.Request, m *offices.Model, v offices.Viewer
 		}
 	}
 	o.CanEdit = s.mayManageStay(m, v, a.ID)
-	o.CanDecide = intakeOpen(view) && !intakeSelf(s.actor(r), view) && s.intakeMayDecide(r, m, v, a.ID, view.Level)
+	o.CanDecide = intakeOpen(view) && !s.intakeBlocked(r, view) && s.intakeMayDecide(r, m, v, a.ID, view.Level)
+	o.SoleApprover = o.CanDecide && intakeSelf(s.actor(r), view)
 	return o
 }
 
@@ -214,7 +253,7 @@ func (s *server) decideIntake(w http.ResponseWriter, r *http.Request) {
 		codeErr(w, http.StatusForbidden, "forbidden", "this risk level is decided by the direction")
 		return
 	}
-	view, err := s.Intake.Decide(r.Context(), s.org(r), a.ID, s.actor(r), in.Approve, in.Note)
+	view, err := s.Intake.DecideSole(r.Context(), s.org(r), a.ID, s.actor(r), in.Approve, in.Note, s.intakeSole(r))
 	if err != nil {
 		s.intakeFail(w, err)
 		return
@@ -280,7 +319,7 @@ func (s *server) intakeRows(ctx context.Context, r *http.Request, m *offices.Mod
 		row := intakeRow{AgentID: a.ID, AgentName: a.Name, Status: intake.StatusPending, Exists: has}
 		if has {
 			row.Status, row.Held, row.Level = x.Status, x.Held, x.Level
-			row.CanDecide = intakeOpen(x) && !intakeSelf(s.actor(r), x) && s.intakeMayDecide(r, m, v, a.ID, x.Level)
+			row.CanDecide = intakeOpen(x) && !s.intakeBlocked(r, x) && s.intakeMayDecide(r, m, v, a.ID, x.Level)
 		}
 		if m != nil {
 			ea := m.Agent(a.ID)
@@ -475,7 +514,7 @@ func (s *server) nyIntakeReview(r *http.Request, v nyViewer) needsyou.Source {
 		words := intakeNoticeText[s.orgLang(ctx)]
 		var out []needsyou.Item
 		for _, x := range views {
-			if !intakeOpen(x) || intakeSelf(s.actor(r), x) || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(r, m, viewer, x.AgentID, x.Level) {
+			if !intakeOpen(x) || s.intakeBlocked(r, x) || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(r, m, viewer, x.AgentID, x.Level) {
 				continue
 			}
 			text := fmt.Sprintf(words["review"], words[x.Level])
