@@ -72,7 +72,8 @@ def test_lr_and_lr_auto_get_their_own_names_artifacts_and_answers(client) -> Non
         assert m["recipe"]["mode"] == recipe
         assert m["trial_id"] == trial["id"] and m["run_id"] == run_id
         assert m["version"] == 1 and m["name"] == slug
-        assert set(m) == {"name", "version", "algorithm", "recipe", "trial_id", "run_id"}
+        assert set(m) == {"name", "version", "algorithm", "recipe", "trial_id", "run_id", "role", "challenger_id"}
+        assert m["role"] == "champion" and m["challenger_id"] is None
 
     # The same blocks come with the deployment and its endpoint card.
     assert d_auto["model"]["recipe"]["mode"] == "auto"
