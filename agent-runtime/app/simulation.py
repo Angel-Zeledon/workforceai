@@ -491,6 +491,11 @@ class SimulationEngine(AgentEngine):
 
     # ------------------------------------------------------------ chat-reply
     async def chat_reply(self, req: ChatReplyRequest) -> ChatReplyResponse:
+        if req.desk is not None:  # help desk: scripted from the passages, no delay worth simulating
+            from .desk import sim_desk_reply
+
+            text, cites, escalate = sim_desk_reply(req)
+            return ChatReplyResponse(text=text, cites=cites, escalate=escalate, usage=Usage(model=SIM_MODEL, input_tokens=0, output_tokens=0, cost_usd=0.0, duration_ms=0))
         if req.limit:  # "I can't do that" is a scripted line: instant and free, never worth a simulated delay
             text, kind, consult = compose_reply(req)
             return ChatReplyResponse(text=text, kind=kind, consult=consult, usage=Usage(model=SIM_MODEL, input_tokens=0, output_tokens=0, cost_usd=0.0, duration_ms=0))

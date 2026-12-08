@@ -21,6 +21,7 @@ export const SECTIONS = [
   { id: "pending", href: "/needs-you", label: "nav.needsYou", icon: "bell" }, // "Te necesitan": everything that waits for you
   { id: "chats", href: "/chats", label: "nav.chats", icon: "chat" },
   { id: "projects", href: "/projects", label: "nav.projects", icon: "flag" },
+  { id: "xreq", href: "/pedidos", label: "xreq.nav", icon: "briefcase" }, // pedidos entre departamentos
   { id: "offices", href: "/offices", label: "nav.offices", icon: "grid" }, // oficinas, organigrama, reglas, equipos listos
   { id: "agents", href: "/agents", label: "nav.agents", icon: "bot" }, // directorio de agentes y puestos
   { id: "goals", href: "/goals", label: "nav.goals", icon: "checkbox" },
@@ -40,7 +41,7 @@ export type SectionId = Section["id"] | "dashboard";
 /** The grouped menu (proposal 5.2): what you do every day, your company, what agents know and use; extras at the bottom. */
 export const NAV_GROUPS: { id: "day" | "company" | "teach" | "bottom"; label: string | null; items: Section["id"][] }[] = [
   { id: "day", label: "nav.group.day", items: ["office", "pending", "chats", "projects"] },
-  { id: "company", label: "nav.group.company", items: ["offices", "agents", "goals", "customers", "drive", "meetings"] },
+  { id: "company", label: "nav.group.company", items: ["offices", "xreq", "agents", "goals", "customers", "drive", "meetings"] },
   { id: "teach", label: "nav.group.teach", items: ["skills", "connections"] },
   { id: "bottom", label: null, items: ["shop", "settings"] },
 ];
@@ -65,6 +66,7 @@ export function sectionOf(pathname: string): SectionId {
   if (pathname.startsWith("/dashboard")) return "dashboard";
   if (pathname === "/d" || pathname.startsWith("/d/")) return "department";
   if (pathname.startsWith("/approvals") || pathname.startsWith("/needs-you")) return "pending";
+  if (pathname.startsWith("/pedidos")) return "xreq";
   if (pathname.startsWith("/chats")) return "chats";
   if (pathname.startsWith("/projects")) return "projects";
   if (pathname.startsWith("/offices") || pathname.startsWith("/teams") || pathname.startsWith("/direccion")) return "offices"; // /teams is now inside Oficinas

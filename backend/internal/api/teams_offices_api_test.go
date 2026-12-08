@@ -53,7 +53,7 @@ type officesList struct {
 	} `json:"offices"`
 }
 
-func TestCompanyTeamIsPrivateOfficeWithTemplate(t *testing.T) {
+func TestCompanyTeamIsOfficeWithTemplate(t *testing.T) {
 	e, dr := newDeptDriveEnv(t)
 	s := e.signup(auth.RegisterInput{Email: "ceo@empresa.com", Name: "Ceo", OrgName: "Empresa", Audience: auth.AudienceCompany, Locale: "es"})
 	var out struct {
@@ -72,7 +72,7 @@ func TestCompanyTeamIsPrivateOfficeWithTemplate(t *testing.T) {
 	for _, o := range ol.Offices {
 		if o.ID == out.Team.ID {
 			found = true
-			if o.Visibility != "private" || o.FolderPath != "/Offices/Contabilidad" {
+			if o.Visibility != "open" || o.FolderPath != "/Offices/Contabilidad" { // accounting is not sensitive: born open
 				t.Fatalf("office = %+v", o)
 			}
 		}

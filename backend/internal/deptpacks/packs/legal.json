@@ -1,0 +1,216 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "legal",
+  "requests": [
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Clasificar un acuerdo de confidencialidad",
+          "text": "Revisa este acuerdo de confidencialidad ({{archivo}}) contra nuestra postura estándar. Clasifícalo en verde, amarillo o rojo, lista las cláusulas que se desvían y propón el texto de reemplazo. Lo firma una persona de Legal."
+        },
+        "en": {
+          "title": "Triage a confidentiality agreement",
+          "text": "Review this confidentiality agreement ({{archivo}}) against our standard position. Classify it green, yellow or red, list the clauses that deviate and propose replacement text. A person in Legal signs it."
+        },
+        "pt": {
+          "title": "Classificar um acordo de confidencialidade",
+          "text": "Revise este acordo de confidencialidade ({{archivo}}) contra a nossa posição padrão. Classifique em verde, amarelo ou vermelho, liste as cláusulas que se desviam e proponha o texto de substituição. Uma pessoa do Jurídico assina."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Revisar un contrato de servicios",
+          "text": "Revisa el contrato {{archivo}} con {{contraparte}}. Devuelve una tabla con cláusula, qué dice, riesgo (alto, medio, bajo) y el cambio sugerido. Destaca pagos, plazos, responsabilidad y terminación."
+        },
+        "en": {
+          "title": "Review a service contract",
+          "text": "Review the contract {{archivo}} with {{contraparte}}. Return a table with clause, what it says, risk (high, medium, low) and the suggested change. Highlight payments, terms, liability and termination."
+        },
+        "pt": {
+          "title": "Revisar um contrato de serviços",
+          "text": "Revise o contrato {{archivo}} com {{contraparte}}. Devolva uma tabela com cláusula, o que diz, risco (alto, médio, baixo) e a alteração sugerida. Destaque pagamentos, prazos, responsabilidade e rescisão."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Resumen de cambios de la contraparte",
+          "text": "La contraparte devolvió el contrato {{archivo}} con cambios. Resume qué cambió respecto de nuestra versión, qué aceptaríamos y qué no, y por qué."
+        },
+        "en": {
+          "title": "Summary of the counterparty's changes",
+          "text": "The counterparty sent back the contract {{archivo}} with changes. Summarize what changed from our version, what we would accept and what not, and why."
+        },
+        "pt": {
+          "title": "Resumo das alterações da contraparte",
+          "text": "A contraparte devolveu o contrato {{archivo}} com alterações. Resuma o que mudou em relação à nossa versão, o que aceitaríamos e o que não, e por quê."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Revisar un contrato de trabajo",
+          "text": "Revisa el contrato de trabajo {{archivo}} para el puesto de {{puesto}} y señala lo que no cumple con la política interna o que habría que confirmar con la normativa laboral aplicable."
+        },
+        "en": {
+          "title": "Review an employment contract",
+          "text": "Review the employment contract {{archivo}} for the {{puesto}} role and flag what does not meet internal policy or should be confirmed against the applicable labor rules."
+        },
+        "pt": {
+          "title": "Revisar um contrato de trabalho",
+          "text": "Revise o contrato de trabalho {{archivo}} para o cargo de {{puesto}} e aponte o que não cumpre a política interna ou deve ser confirmado com a norma trabalhista aplicável."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Revisar un acuerdo de tratamiento de datos",
+          "text": "Revisa el acuerdo de tratamiento de datos {{archivo}} con {{proveedor}}: finalidades, subencargados, medidas de seguridad, avisos de incidentes y devolución o borrado de datos."
+        },
+        "en": {
+          "title": "Review a data processing agreement",
+          "text": "Review the data processing agreement {{archivo}} with {{proveedor}}: purposes, sub-processors, security measures, incident notices and return or deletion of data."
+        },
+        "pt": {
+          "title": "Revisar um acordo de tratamento de dados",
+          "text": "Revise o acordo de tratamento de dados {{archivo}} com {{proveedor}}: finalidades, suboperadores, medidas de segurança, avisos de incidentes e devolução ou eliminação de dados."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Lista de cumplimiento de un tema",
+          "text": "Prepara una lista de verificación de cumplimiento sobre {{tema}}: qué exige la política y la norma, evidencia que hay que tener, responsable y fecha. Marca lo que no pudiste verificar."
+        },
+        "en": {
+          "title": "Compliance checklist for a topic",
+          "text": "Prepare a compliance checklist on {{tema}}: what the policy and the rule require, evidence to keep, owner and date. Mark what you could not verify."
+        },
+        "pt": {
+          "title": "Lista de conformidade de um tema",
+          "text": "Prepare uma lista de verificação de conformidade sobre {{tema}}: o que a política e a norma exigem, evidência a manter, responsável e data. Marque o que não foi possível verificar."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Plazos legales de los próximos días",
+          "text": "Con el archivo de casos y contratos {{archivo}}, lista los plazos legales y renovaciones de los próximos {{dias}} días, ordenados por fecha, con el responsable de cada uno."
+        },
+        "en": {
+          "title": "Legal deadlines for the coming days",
+          "text": "From the cases and contracts file {{archivo}}, list the legal deadlines and renewals in the next {{dias}} days, sorted by date, with the owner of each."
+        },
+        "pt": {
+          "title": "Prazos legais dos próximos dias",
+          "text": "Com o arquivo de casos e contratos {{archivo}}, liste os prazos legais e renovações dos próximos {{dias}} dias, ordenados por data, com o responsável de cada um."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "i18n": {
+        "es": {
+          "title": "Memorando legal",
+          "text": "Redacta un memorando breve sobre {{asunto}}: hechos, pregunta legal, análisis, riesgos y recomendación. Cita los documentos usados. Lo revisa una persona de Legal."
+        },
+        "en": {
+          "title": "Legal memo",
+          "text": "Write a short memo on {{asunto}}: facts, legal question, analysis, risks and recommendation. Cite the documents used. A person in Legal reviews it."
+        },
+        "pt": {
+          "title": "Memorando jurídico",
+          "text": "Redija um memorando curto sobre {{asunto}}: fatos, questão jurídica, análise, riscos e recomendação. Cite os documentos usados. Uma pessoa do Jurídico revisa."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "legal",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Plazos y vencimientos de la semana",
+          "text": "Cada lunes, lista los plazos legales y contratos que vencen en los próximos 30 días, con su responsable."
+        },
+        "en": {
+          "title": "Deadlines and expiries of the week",
+          "text": "Every Monday, list the legal deadlines and contracts expiring in the next 30 days, with their owner."
+        },
+        "pt": {
+          "title": "Prazos e vencimentos da semana",
+          "text": "Toda segunda-feira, liste os prazos legais e contratos que vencem nos próximos 30 dias, com o responsável."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Contratos por renovar",
+          "text": "El primer día del mes, lista los contratos que se renuevan en los próximos 90 días y qué condiciones conviene renegociar."
+        },
+        "en": {
+          "title": "Contracts up for renewal",
+          "text": "On the first day of the month, list the contracts renewing in the next 90 days and which terms are worth renegotiating."
+        },
+        "pt": {
+          "title": "Contratos a renovar",
+          "text": "No primeiro dia do mês, liste os contratos que renovam nos próximos 90 dias e quais condições vale renegociar."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Lista de cumplimiento del mes",
+          "text": "A mitad de mes, revisa la lista de cumplimiento vigente y marca lo vencido o sin evidencia."
+        },
+        "en": {
+          "title": "Monthly compliance checklist",
+          "text": "Mid-month, review the current compliance checklist and mark what is overdue or without evidence."
+        },
+        "pt": {
+          "title": "Lista de conformidade do mês",
+          "text": "No meio do mês, revise a lista de conformidade vigente e marque o que está vencido ou sem evidência."
+        }
+      }
+    },
+    {
+      "agent_role": "legal",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Revisión de políticas de privacidad",
+          "text": "Cada trimestre, compara la política de privacidad con los tratamientos de datos reales descritos en los archivos del departamento y señala los desajustes."
+        },
+        "en": {
+          "title": "Privacy policy review",
+          "text": "Each quarter, compare the privacy policy with the actual data processing described in the department files and flag mismatches."
+        },
+        "pt": {
+          "title": "Revisão das políticas de privacidade",
+          "text": "A cada trimestre, compare a política de privacidade com os tratamentos de dados reais descritos nos arquivos do departamento e aponte as divergências."
+        }
+      }
+    }
+  ]
+}

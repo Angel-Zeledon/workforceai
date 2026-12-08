@@ -310,6 +310,8 @@ func run(log *slog.Logger) error {
 	qualitySvc := wireQuality(cfg, log, pg, store, rec)
 	employeeTests := wireEmployeeTests(ctx, cfg, log, pg, store, rt, orch, rec, queries, rehearsalSvc, orgCfg)
 	agentCatalog := wireAgentCatalog(cfg, log, pg, store, rec, employeeTests)
+	tenureSvc := wireTenure(cfg, log, pg, store, rec, cw.ctl) // temporary helpers and the origin of catalog copies
+	go tenureLoop(ctx, log, tenureSvc, store)
 	trustSvc := wireTrust(cfg, log, pg, store, rec, cw.ctl, qualitySvc, employeeTests)
 	if trustSvc != nil {
 		trustObs.Bind(trustSvc)
@@ -341,6 +343,11 @@ func run(log *slog.Logger) error {
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
 	houseRulesSvc := wireHouseRules(pg, officesSvc, orch) // "Cómo trabajamos": before Recover, so resumed work already follows it
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
+	overridesStore := wireOverrides(pg) // own values of the agents: a position or a department that changes a value leaves them alone
+	if orgCfg != nil {
+		orgCfg.Overrides = overridesStore
+	}
+	deptDefaultsSvc := wireDeptDefaults(pg, officesSvc, overridesStore, positionsSvc, store, orch, rec, cfg.App.OrgID) // P5: rules of each department
 	goalsSvc := wireGoals(pg, rec, orch, ws.projects, officesSvc, cw.sus) // F1: before Recover, so resumed work keeps its goal
 	if n, err := orch.Recover(ctx, orgIDs); err != nil {
 		log.Warn("recover in-progress requests", "err", err)
@@ -384,7 +391,7 @@ func run(log *slog.Logger) error {
 
 	deps := api.Deps{Cfg: cfg.App, Audit: auditSvc, ROI: roiSvc, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
 		Standing: standingSvc, Initiative: initiativeSvc, InitiativeScanner: initiativeScan, Watchdog: watchdog, DevilsAdvocate: devilsSvc, Rehearsal: rehearsalSvc, Debates: debatesSvc,
-		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, AgentCatalog: agentCatalog,
+		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, AgentCatalog: agentCatalog, Tenure: tenureSvc,
 		Store: store, Runtime: rt, Hub: hub, Log: log, OrgConfig: orgCfg, ModelPolicy: modelPolicy, LLM: llmSvc, DocIndex: ws.docIndex, Meetings: meetingsSvc,
 		AuthEnabled: cfg.AuthEnabled, AllowedOrigins: cfg.AllowedOrigins,
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
@@ -407,6 +414,13 @@ func run(log *slog.Logger) error {
 		deps.Inboxes.SetRequests(ir, ir)
 		deps.Inboxes.SetSealer(cw.vault) // Mailgun signing keys of email inboxes are stored encrypted
 	}
+	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
+	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {
+		return err
+	} else {
+		deps.Connectors, deps.ConnectorHandler, deps.ConnectorLimiter = csvc, chand, limiter
+		cw.conns.Connectors = csvc
+	}
 	deps.Presence, deps.PeopleChat = wirePeople(ctx, pg, pub, queries, orch) // human presence + people chat
 	if meetingsSvc != nil && deps.PeopleChat != nil {
 		meetingsSvc.People = meetingPeople{dir: deps.PeopleChat.Store} // attendee picker: the same directory as the people chat
@@ -418,11 +432,14 @@ func run(log *slog.Logger) error {
 	// wireDepartments, before orch.Recover above.
 	deps.Offices = officesSvc
 	deps.Positions = positionsSvc
-	bindPositionLimits(positionsSvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
+	deps.Reorg = wireReorg(pg, officesSvc, orgChartSvc, positionsSvc, ws.drive, houseRulesSvc, orch, rec, cfg.App.OrgID) // P9: move an agent, merge departments
+	deps.DeptDefaults, deps.Overrides = deptDefaultsSvc, overridesStore
+	bindPositionLimits(positionsSvc, deptDefaultsSvc, overridesStore, policySvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
 	startMemoryBackfill(ctx, log, memorySvc, store, orgIDs, cfg.App.OrgID) // after the office scope: see startMemoryBackfill
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
+	wireXreq(ctx, log, pg, store, orch, &deps) // requests to another department (internal/xreq, migration 978)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
 			log.Warn("JWT_SECRET is the local development default from docker-compose.yml: set your own secret before exposing this server")

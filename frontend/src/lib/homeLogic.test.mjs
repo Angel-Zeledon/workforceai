@@ -1,7 +1,8 @@
 // Unit tests of the home levels (run: npm run test:unit).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normalizeHome, pickAgent, leadOffice } from "./homeLogic.ts";
+import fs from "node:fs";
+import { normalizeHome, pickAgent, leadOffice, suggestionKeys, SUGGESTION_ROLES } from "./homeLogic.ts";
 
 test("normalizeHome: an employee with several agents", () => {
   const h = normalizeHome({ view: "simple", level: "person", agent_id: "a", agent_ids: ["a", "b"], office_ids: [] });
@@ -38,4 +39,23 @@ test("leadOffice: only a department lead has one", () => {
   assert.equal(leadOffice({ level: "department", office_ids: ["o1", "o2"] }), "o1");
   assert.equal(leadOffice({ level: "person", office_ids: [] }), "");
   assert.equal(leadOffice(null), "");
+});
+
+test("suggestionKeys: the simple view has its own example requests for the seven specialties, generic for the rest", () => {
+  assert.deepEqual(suggestionKeys("hr"), ["simple.sug.hr.1", "simple.sug.hr.2", "simple.sug.hr.3"]);
+  for (const r of ["operations", "support", "procurement"]) assert.deepEqual(suggestionKeys(r), [1, 2, 3].map((i) => `deptpack.sug.${r}.${i}`));
+  for (const r of ["assistant", "analyst", "project_manager", ""]) assert.equal(suggestionKeys(r)[0], "simple.sug.generic.1");
+});
+
+test("suggestionKeys: every key exists in Spanish, English and Portuguese", () => {
+  const roles = [...SUGGESTION_ROLES.simple, ...SUGGESTION_ROLES.deptpack, "generic-role"];
+  for (const loc of ["es", "en", "pt"]) {
+    const dict = JSON.parse(fs.readFileSync(new URL(`./i18n/${loc}.json`, import.meta.url), "utf8"));
+    for (const r of roles) for (const k of suggestionKeys(r)) assert.ok(typeof dict[k] === "string" && dict[k].trim(), `${loc}: ${k}`);
+  }
+});
+
+test("the specialties with example requests are the ones the backend gives a department (roles with a pack)", () => {
+  const go = fs.readFileSync(new URL("../../../backend/internal/roles/professions.go", import.meta.url), "utf8");
+  for (const r of [...SUGGESTION_ROLES.simple, ...SUGGESTION_ROLES.deptpack]) assert.ok(go.includes(`Roles: []string{"${r}"`), r);
 });

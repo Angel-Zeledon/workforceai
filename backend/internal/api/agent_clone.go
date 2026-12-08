@@ -135,7 +135,7 @@ func (s *server) cloneAgent(w http.ResponseWriter, r *http.Request) {
 				skipped = append(skipped, cloneSkip{What: "level", Reason: errReason(err)})
 			case cur.Autonomy == src.Autonomy:
 				copied["level"] = plain
-			case !s.has(r, auth.PermAgentsWrite) && bulkOrder[src.Autonomy] > bulkOrder[cur.Autonomy]:
+			case !s.has(r, auth.PermAgentsWrite) && levelRaises(cur.Autonomy, src.Autonomy):
 				skipped = append(skipped, cloneSkip{What: "level", Reason: "lead_raise"}) // a responsible only lowers
 			default:
 				if _, err := s.Permissions.ChooseLevel(ctx, a.ID, plain); err != nil {

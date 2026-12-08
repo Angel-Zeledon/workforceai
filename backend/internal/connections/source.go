@@ -21,6 +21,30 @@ type Source struct {
 	Tools []MCPTool `json:"tools,omitempty"`
 	// NoKey: the MCP server takes no key (provider mcp only); nothing is stored in the vault.
 	NoKey bool `json:"no_key,omitempty"`
+	// ConnectorID: the server is reached through a company connector (a program the company's IT runs inside its network,
+	// see internal/connectors) and BaseURL is its INTERNAL address (provider mcp only). Empty: direct over the internet,
+	// behind the network guard.
+	ConnectorID string `json:"connector_id,omitempty"`
+	// OAuth is the login of an MCP server that asks for OAuth (auth style "oauth"). It holds what discovery learned
+	// and the scopes the admin accepted: no secret (tokens and the client secret live in the vault).
+	OAuth *MCPOAuth `json:"oauth,omitempty"`
+}
+
+// MCPOAuth is the OAuth configuration of an MCP connection (MCP authorization spec). The server fills Issuer, the
+// endpoints and Resource by discovering them itself: whatever the browser sends for them is dropped.
+type MCPOAuth struct {
+	Issuer                string `json:"issuer,omitempty"`
+	AuthorizationEndpoint string `json:"authorization_endpoint,omitempty"`
+	TokenEndpoint         string `json:"token_endpoint,omitempty"`
+	RevocationEndpoint    string `json:"revocation_endpoint,omitempty"`
+	// Resource is the canonical address of the MCP server, sent as the RFC 8707 "resource" parameter.
+	Resource string `json:"resource,omitempty"`
+	// AuthMethod is how the app logs in at the token endpoint: none | client_secret_post | client_secret_basic.
+	AuthMethod string `json:"auth_method,omitempty"`
+	// Registered says where the client id came from: dynamic (registered by the app) or manual (given by the admin).
+	Registered string `json:"registered,omitempty"`
+	// Scopes are what the admin accepts to ask for; they are shown before the login.
+	Scopes []string `json:"scopes,omitempty"`
 }
 
 // MCPTool is one tool of an MCP server. Name, Params and ReadOnly are what the system relies on; Description is
@@ -61,6 +85,8 @@ const (
 	AuthBearer = "bearer"
 	AuthHeader = "header"
 	AuthQuery  = "query"
+	// AuthOAuth: the MCP server logs the company in with OAuth; the token is injected as a bearer.
+	AuthOAuth = "oauth"
 )
 
 const (

@@ -43,6 +43,10 @@ type PolicyService struct {
 	Counters counters.Store
 	// Log (optional) reports counter persistence failures.
 	Log *slog.Logger
+	// NothingLeaves (optional) says whether the department of an agent requires a person's approval for everything
+	// that is not internal work, whatever the agent's level (internal/deptdefaults). An error means "unknown": the
+	// action goes to a human.
+	NothingLeaves func(ctx context.Context, org, agentID string) (bool, error)
 
 	mu   sync.Mutex
 	orgs map[string]*orgPolicy
@@ -140,6 +144,26 @@ func (p *PolicyService) baseline(a domain.Agent, tool, action, risk string, lift
 		return true, "baseline.autonomy:" + a.Autonomy, fmt.Sprintf("agent autonomy %s requires approval", a.Autonomy)
 	}
 	return false, "", ""
+}
+
+// RuleDeptNothingLeaves is the rule id of a department that requires approval for everything that leaves.
+const RuleDeptNothingLeaves = "dept.nothing_leaves"
+
+// deptStrict applies the switch "Nada sale sin aprobación" of the department of the agent: every action that is not
+// internal work (messages, publications, payments, contracts, purchases, anything unknown) needs a person, at any level
+// of autonomy. Reading and internal work are not touched. Caller holds p.mu.
+func (p *PolicyService) deptStrict(ctx context.Context, org string, in PolicyInput) (bool, string) {
+	if p.NothingLeaves == nil || policy.ActionKind(in.Tool, in.Action, in.Args) == policy.KindInternal {
+		return false, ""
+	}
+	strict, err := p.NothingLeaves(ctx, org, in.Agent.ID)
+	switch {
+	case err != nil:
+		return true, "the rules of the department could not be read; approval required"
+	case strict:
+		return true, "the department requires approval for everything that leaves"
+	}
+	return false, ""
 }
 
 func mapAutonomy(a string) policy.Autonomy {
@@ -320,6 +344,11 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 			v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), "policy.unavailable", "organization rules could not be loaded; approval required"
 		}
 		return v
+	}
+	if v.Allowed() {
+		if need, why := p.deptStrict(ctx, org, in); need {
+			v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), RuleDeptNothingLeaves, why
+		}
 	}
 	if !applies(rules, in.Agent.ID) {
 		return v

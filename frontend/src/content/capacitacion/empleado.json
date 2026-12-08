@@ -58,6 +58,55 @@
             "Esperar que una sugerencia se envíe sola: solo rellena la caja.",
             "Pensar que el chat es compartido con tus compañeros: tu conversación es tuya."
           ]
+        },
+        {
+          "id": "varios-agentes",
+          "titulo": "Cuando tienes más de un agente: una sola entrada",
+          "minutos": 2,
+          "tipo": "app",
+          "aprenderas": [
+            "Escribir un pedido sin elegir agente y leer quién respondió.",
+            "Contestar la pregunta corta cuando la app duda, y saber qué hacer si ningún agente de los tuyos se ocupa del tema.",
+            "Fijar un agente desde «Quién te responde» o desde «Fijar a…», y quitarlo cuando ya no lo quieras."
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Algunas personas tienen un solo agente. Otras tienen varios: los suyos y los de su departamento que pueden usar. No tienes que saber cuál es cuál: escribes tu pedido en la caja y la app lo envía al agente adecuado entre los que ya puedes usar. Nunca llega a un agente que no puedes usar."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cada respuesta dice quién la dio, por ejemplo «Respondió: Ana (Contabilidad)». Mientras sigas con el mismo tema, los mensajes siguientes van al mismo agente; si cambias claramente de tema, van al agente del tema nuevo."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Si el pedido encaja con dos agentes por igual, la app no adivina: te hace una pregunta corta, como «¿Es para Contabilidad o para Compras?», con un botón por agente. Pulsa uno y tu mensaje se envía a ese agente. Si ninguno de tus agentes se ocupa del tema, la app te lo dice y te ofrece «Pedir a otro departamento» o «Preguntar a un departamento»; tu texto sigue en la caja."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Elegir a mano queda como opción. En «Quién te responde» (columna izquierda) pulsa un agente para fijarlo: todos tus mensajes irán a él hasta que pulses «Automático» o «Fijado a… · Quitar». También puedes fijarlo con «Fijar a…» debajo de una respuesta."
+            },
+            {
+              "tipo": "texto",
+              "texto": "El orden de la lista «Quién te responde» no es casual. Primero van los agentes que son tuyos y después los de tu departamento que puedes usar. Si solo tienes un agente, no hay lista ni preguntas: solo ves la línea «Respondió»."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Cada agente guarda su propia conversación. Lo que le dices a uno no pasa a otro; si la app te cambia de agente, el hilo nuevo es el de ese agente."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Escribe un pedido de un tema claro, por ejemplo una factura, y mira la línea «Respondió».",
+              "Escribe algo ambiguo y contesta la pregunta con uno de los botones.",
+              "Pulsa «Fijar a…» y comprueba que el siguiente mensaje va a ese agente; luego pulsa «Automático»."
+            ]
+          },
+          "errores": [
+            "Dejar un agente fijado y extrañarse de que todo vaya a él: pulsa «Automático» para quitarlo.",
+            "Buscar la lista «Quién te responde» cuando solo tienes uno: en ese caso la columna muestra su nombre y no hay lista."
+          ]
         }
       ],
       "practica": [
@@ -70,6 +119,16 @@
             "Se borra la conversación anterior."
           ],
           "why": "Las sugerencias solo rellenan la caja y la enfocan. Puedes cambiarlas antes de enviar."
+        },
+        {
+          "q": "Tienes tres agentes y quieres que todos tus mensajes vayan a uno solo. ¿Qué haces?",
+          "options": [
+            "Lo fijas en «Quién te responde» o con «Fijar a…» debajo de una respuesta.",
+            "Escribes /cambiar en la caja.",
+            "Vas a la oficina en 3D.",
+            "Cierras sesión y vuelves a entrar."
+          ],
+          "why": "Con más de un agente la app elige sola; fijar uno envía todo a ese agente hasta que lo quitas."
         },
         {
           "q": "¿Qué dice la frase fija que aparece bajo la caja de escribir?",
@@ -91,7 +150,7 @@
         {
           "id": "pide-bien",
           "titulo": "Pedir bien un trabajo",
-          "minutos": 3,
+          "minutos": 2,
           "tipo": "concepto",
           "aprenderas": [
             "Escribir un pedido claro con objetivo, contexto y formato.",
@@ -363,7 +422,7 @@
           "tipo": "concepto",
           "aprenderas": [
             "Distinguir historial de memoria.",
-            "Guardar un dato con /recordar.",
+            "Guardar un dato en tu memoria con /recordar.",
             "Olvidar algo con /memoria.",
             "Ver, corregir y borrar lo que recuerdan de ti, y apagarlo."
           ],
@@ -374,7 +433,7 @@
             },
             {
               "tipo": "texto",
-              "texto": "Para guardar un dato, escribe /recordar y el dato. Ejemplo: /recordar el cliente prefiere entregas los lunes. Para ver, borrar u olvidar, está /memoria; por ejemplo /memoria olvidar precio."
+              "texto": "Para guardar un dato sobre ti, escribe /recordar y el dato. Ejemplo: /recordar prefiero las respuestas cortas. Se guarda en TU memoria, la de «Lo que recuerda tu agente», y respeta tu interruptor: si lo apagaste, el chat te avisa y te dice cómo encenderlo. Quien lidera un departamento puede guardar un dato para todo el departamento escribiendo /recordar departamento y el dato. Para ver, borrar u olvidar lo que recuerda el agente, está /memoria; por ejemplo /memoria olvidar precio."
             },
             {
               "tipo": "texto",
@@ -442,7 +501,7 @@
             "/limpiar",
             "/exportar"
           ],
-          "why": "/recordar guarda un dato en la memoria del agente; /memoria permite ver, borrar u olvidar."
+          "why": "/recordar guarda un dato en tu memoria personal; /memoria permite ver, borrar u olvidar."
         },
         {
           "q": "Una nota de memoria de alcance «persona» la puede ver...",

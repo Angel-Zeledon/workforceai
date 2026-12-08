@@ -19,6 +19,7 @@ import { Avatar, Bubble, ChatInput, LegacyDivider, legacyEdge, sendChat } from "
 import { useSession } from "@/lib/session";
 import { FileViewerPanel } from "../files/FileViewerPanel";
 import { useAgentColor, useAgentName, readable } from "../ui";
+import { DeskAsk } from "../desk/DeskAsk";
 import { PeopleChatsList, useChannelTitle } from "./PeopleChatsList"; // people chat (presence.md)
 import { PeopleChatPane } from "./PeopleChatPane";
 import { usePeopleChat } from "./peopleChatStore";
@@ -304,7 +305,7 @@ export function TypingNow({ thread }: { thread: string }) {
 
 /** simple: the agent of the simple home. There, how a turn was routed is not shown (one agent answers everything)
  *  and the assistant's notices read as that agent (chatsLogic.simpleAuthor). */
-export function Messages({ sel, onOpenPedido, empty, simple = "" }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode; simple?: string }) {
+export function Messages({ sel, onOpenPedido, empty, simple = "", answered }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode; simple?: string; answered?: (agentId: string) => ReactNode }) {
   const { t } = useT();
   const { msgs, hist } = useLiveMessages(sel);
   const loadOlder = useChats((s) => s.loadOlder);
@@ -382,6 +383,7 @@ export function Messages({ sel, onOpenPedido, empty, simple = "" }: { sel: Sel; 
             {(edge === "start" || (edge === "end" && sel.key !== GENERAL)) && <LegacyDivider start={edge === "start"} />}
             <div className="chats-in" data-testid="chats-msg" data-id={m.id} data-from={m.from} data-conv={m.conversation} data-badges={badges.join(",")}>
               <Bubble m={m} grouped={grouped} showRoute={!simple} asAgent={simple ? simpleAuthor(m, simple, assistant) : undefined} />
+              {simple && answered && !mine && (m.kind === "chat" || !m.kind) && m.from !== "system" && m.from !== "user" && <div className="pl-8">{answered(simpleAuthor(m, simple, assistant))}</div>}
               {mine && !simple && !(m.turn_id && routes[m.turn_id]) && <div className="pr-1"><RoutedTo ids={badges} /></div>}
               {m.request_id && anchors.has(m.id) && <div className={mine ? "flex justify-end" : "pl-8"}><PedidoCard requestId={m.request_id} onOpen={onOpenPedido} /></div>}
             </div>
@@ -405,6 +407,7 @@ export function ChatsView({ agentId }: { agentId?: string }) {
   const [showThread, setShowThread] = useState(!!agentId); // phones: list first, thread after picking
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [deskOpen, setDeskOpen] = useState(false); // «Preguntar a un departamento»
   const [searching, setSearching] = useState(false);
   // the open pedido (request id), beside the chat; mirrored in ?pedido=<id>
   const [pedido, setPedido] = useState<string | null>(null);
@@ -660,6 +663,7 @@ export function ChatsView({ agentId }: { agentId?: string }) {
                 ))}
               </section>
               <PeopleChatsList heading={t("chats.group.people")} onPicked={() => setShowThread(true)} />
+              <button type="button" data-testid="chats-desk" onClick={() => setDeskOpen(true)} className="mt-3 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] font-medium text-ink2 hover:bg-panel2"><Glyph name="office" size={13} />{t("desk.entry")}</button>
               <section aria-label={t("chats.group.pedidos")} data-testid="chats-pedidos" data-tour="chats.past" className="mt-4">
                 <GroupTitle action={archivedToggle}>{showArchived ? t("chats.pedidos.archived") : t("chats.group.pedidos")}</GroupTitle>
                 {!convsLoaded ? <Skeleton kind="list" rows={2} /> : pedidos.length === 0 ? (
@@ -674,6 +678,7 @@ export function ChatsView({ agentId }: { agentId?: string }) {
           )}
         </div>
       </aside>
+      {deskOpen && <DeskAsk onClose={() => setDeskOpen(false)} />}
 
       {/* ---- right: the open chat ---- */}
       {peopleOpen && (

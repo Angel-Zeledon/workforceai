@@ -9,8 +9,8 @@ import (
 	"aiworkforce/backend/internal/auth"
 )
 
-// The free trial is a sample company: the central office plus HR, sales, accounting and legal, each agent in its own
-// department (it goes through the same code that builds the departments of a company sign-up).
+// The free trial is a sample company: the central office plus HR, sales, accounting, legal, procurement and customer
+// support, each agent in its own department (it goes through the same code that builds the departments of a company sign-up).
 func TestTrialIsASampleCompanyWithItsDepartments(t *testing.T) {
 	e := newTeamsEnv(t, withOffices)
 	acct, err := e.svc.CreateTrial(context.Background(), "es")
@@ -21,7 +21,7 @@ func TestTrialIsASampleCompanyWithItsDepartments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := e.roles(s.AccessToken); !slices.Equal(got, []string{"accounting", "analyst", "assistant", "hr", "legal", "operations", "sales"}) {
+	if got := e.roles(s.AccessToken); !slices.Equal(got, []string{"accounting", "analyst", "assistant", "hr", "legal", "operations", "procurement", "sales", "support"}) {
 		t.Fatalf("roles = %v", got)
 	}
 	var deps struct {
@@ -40,7 +40,7 @@ func TestTrialIsASampleCompanyWithItsDepartments(t *testing.T) {
 		byName[d.Name] = d.ID
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"Contabilidad", "Legal", "RR. HH.", "Ventas"}) {
+	if !slices.Equal(names, []string{"Atención al cliente", "Compras", "Contabilidad", "Legal", "RR. HH.", "Ventas"}) {
 		t.Fatalf("departments = %v", names)
 	}
 	var agents []struct {
@@ -50,7 +50,7 @@ func TestTrialIsASampleCompanyWithItsDepartments(t *testing.T) {
 	if c := e.call("GET", "/api/v1/agents", s.AccessToken, nil, &agents); c != 200 {
 		t.Fatalf("agents = %d", c)
 	}
-	want := map[string]string{"hr": byName["RR. HH."], "sales": byName["Ventas"], "accounting": byName["Contabilidad"], "legal": byName["Legal"],
+	want := map[string]string{"hr": byName["RR. HH."], "sales": byName["Ventas"], "accounting": byName["Contabilidad"], "legal": byName["Legal"], "procurement": byName["Compras"], "support": byName["Atención al cliente"],
 		"analyst": "", "operations": "", "assistant": ""}
 	for _, a := range agents {
 		j, _ := e.chart.Job(application.WithOrg(context.Background(), s.OrgID), a.ID)
@@ -68,13 +68,13 @@ func TestTrialIsASampleCompanyWithItsDepartments(t *testing.T) {
 			private++
 		}
 	}
-	if private != 4 {
-		t.Fatalf("want 4 private offices besides General, got %+v", ol)
+	if private != 2 {
+		t.Fatalf("want 2 private offices (RR. HH., Legal); the other four are born open, got %+v", ol)
 	}
 	// Opening it again does not build it twice.
 	e.roles(s.AccessToken)
 	e.call("GET", "/api/v1/org/departments", s.AccessToken, nil, &deps)
-	if len(deps.Items) != 4 {
+	if len(deps.Items) != 6 {
 		t.Fatalf("departments = %d", len(deps.Items))
 	}
 }

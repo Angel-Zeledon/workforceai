@@ -5,6 +5,8 @@ import { agentShare, barWidth, deptStatus, parseBudget } from "@/lib/departmentB
 import { Btn } from "../ui";
 import { gov, type AgentSpend, type DepartmentSpend } from "./governanceApi";
 import { PersonQuotaPanel } from "./AdminQuota";
+import { CapModeSelect, PeriodNote, PeriodSettings, useCaps } from "./BudgetCapsParts";
+import type { CapsInfo } from "@/lib/budgetCapsLogic";
 import { inputCls, Notice, Panel, tdCls, thCls, useErrText, useLoad, usd } from "./AdminParts";
 
 const STATUS_TONE = { no_limit: "text-mute", ok: "text-ok", warning: "text-warn font-semibold", over: "text-err font-semibold" } as const;
@@ -35,8 +37,8 @@ function AgentLine({ a, share, editable, onDone, onError }: { a: AgentSpend; sha
 }
 
 /** The table of departments: spend of the month, budget, % used and state, with the breakdown by agent. */
-export function DepartmentBudgetTable({ departments, editable, onSaveLimit, onChanged, onError }: {
-  departments: DepartmentSpend[]; editable: boolean;
+export function DepartmentBudgetTable({ departments, editable, caps, onModeChanged, onSaveLimit, onChanged, onError }: {
+  departments: DepartmentSpend[]; editable: boolean; caps?: CapsInfo; onModeChanged?: () => void;
   onSaveLimit?: (id: string, usd: number) => Promise<void>; onChanged?: () => void; onError?: (e: unknown) => void;
 }) {
   const { t } = useT();
@@ -48,8 +50,9 @@ export function DepartmentBudgetTable({ departments, editable, onSaveLimit, onCh
       <table data-testid="adm-depts" className="w-full min-w-[720px] border-collapse">
         <thead className="bg-panel2"><tr>
           <th className={thCls}>{t("adm.spend.department")}</th><th className={thCls}>{t("adm.spend.spent")}</th>
-          <th className={thCls}>{t("adm.spend.limit")}</th><th className={thCls}>{t("adm.spend.pct")}</th>
+          <th className={thCls}>{caps ? t("capmode.limitHeader") : t("adm.spend.limit")}</th><th className={thCls}>{t("adm.spend.pct")}</th>
           <th className={thCls}>{t("adm.spend.state")}</th>
+          {caps && <th className={thCls}>{t("capmode.atCap")}</th>}
           {editable && <th className={thCls} />}
         </tr></thead>
         <tbody>
@@ -83,6 +86,7 @@ export function DepartmentBudgetTable({ departments, editable, onSaveLimit, onCh
                     ) : <span className="text-mute">—</span>}
                   </td>
                   <td className={`${tdCls} ${STATUS_TONE[status]}`}>{t(`adm.spend.status.${status}`)}</td>
+                  {caps && <td className={tdCls}>{d.limit_usd > 0 ? <CapModeSelect caps={caps} scope="department" id={d.id} officeId={d.id} onChanged={onModeChanged} onError={bad} /> : <span className="text-mute">—</span>}</td>}
                   {editable && (
                     <td className={tdCls}>
                       <Btn kind="primary" disabled={!dirty} onClick={async () => {
@@ -94,7 +98,7 @@ export function DepartmentBudgetTable({ departments, editable, onSaveLimit, onCh
                 </tr>
                 {isOpen && (
                   <tr data-testid="adm-dept-detail" className="border-t border-line bg-panel2/40">
-                    <td colSpan={editable ? 6 : 5} className="px-3 py-2">
+                    <td colSpan={(editable ? 6 : 5) + (caps ? 1 : 0)} className="px-3 py-2">
                       {d.members.length === 0 ? <p className="text-[12px] text-mute">{t("adm.spend.noAgents")}</p> : (
                         <table className="w-full border-collapse">
                           <thead><tr>
@@ -125,14 +129,17 @@ export function AdminSpend() {
   const [bad, setBad] = useState<string | null>(null);
   const fail = (e: unknown) => { setMsg(null); setBad(errText(e)); };
   const done = () => { setBad(null); setMsg(t("adm.saved")); reload(); };
+  const { caps, reload: reloadCaps } = useCaps();
   const saveLimit = async (id: string, value: number) => { await gov.setDepartmentLimit(id, value); done(); };
   return (
     <div className="space-y-5" data-testid="adm-spend">
       {(err || bad) && <Notice kind="err">{err || bad}</Notice>}
       {msg && <Notice kind="ok">{msg}</Notice>}
       <Panel title={t("adm.spend.deptTitle")} body={t("adm.spend.body")}>
-        <DepartmentBudgetTable departments={data?.departments ?? []} editable onSaveLimit={saveLimit} onChanged={done} onError={fail} />
-        <p className="text-[11.5px] text-mute">{t("adm.spend.enforceNote")}</p>
+        <PeriodSettings caps={caps} onSaved={() => { reloadCaps(); reload(); }} />
+        <p className="mb-2 text-[12px] text-ink2"><PeriodNote caps={caps} /></p>
+        <DepartmentBudgetTable departments={data?.departments ?? []} editable caps={caps} onModeChanged={() => { setBad(null); reloadCaps(); }} onSaveLimit={saveLimit} onChanged={done} onError={fail} />
+        <p className="text-[11.5px] text-mute">{t("capmode.enforceNote")}</p>
       </Panel>
       <PersonQuotaPanel />
     </div>
@@ -143,13 +150,15 @@ export function AdminSpend() {
 export function OfficeBudget({ officeId }: { officeId: string }) {
   const { t } = useT();
   const { data } = useLoad(() => gov.myDepartments().catch(() => null));
+  const { caps, reload: reloadCaps } = useCaps();
   const mine = data?.departments.filter((d) => d.id === officeId) ?? [];
   if (mine.length === 0) return null;
   return (
     <section data-testid="office-budget" className="mb-4 rounded-xl border border-line bg-panel p-4">
       <h2 className="text-[14px] font-semibold text-ink">{t("adm.spend.officeTitle")}</h2>
       <p className="mb-3 mt-1 text-[12.5px] text-mute">{t("adm.spend.officeBody")}</p>
-      <DepartmentBudgetTable departments={mine} editable={false} />
+      <p className="mb-2 text-[12px] text-ink2"><PeriodNote caps={caps} /></p>
+      <DepartmentBudgetTable departments={mine} editable={false} caps={caps} onModeChanged={reloadCaps} />
       <div className="mt-4"><PersonQuotaPanel officeId={officeId} /></div>
     </section>
   );

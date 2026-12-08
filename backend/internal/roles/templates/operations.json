@@ -104,18 +104,18 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_calendar",
+      "provider": "database",
       "capabilities": [
-        "calendar.read"
+        "db.read"
       ],
-      "why": "delivery dates and capacity"
+      "why": "the company's own inventory and delivery database, read-only"
     },
     {
-      "provider": "google_drive",
+      "provider": "custom_api",
       "capabilities": [
-        "drive.read"
+        "api.read"
       ],
-      "why": "supplier and inventory sheets"
+      "why": "the company's own logistics service, read-only"
     }
   ],
   "starter_files": [
@@ -125,5 +125,5 @@
       "en": "team,week,capacity_hours,committed_hours,risk\n"
     }
   ],
-  "default_skills": ["project-plan", "sop-writer", "risk-register", "inventory-reorder-plan", "supplier-evaluation", "rfq-request", "shipping-delay-notice", "business-continuity-plan"]
+  "default_skills": ["project-plan", "sop-writer", "risk-register", "inventory-reorder-plan", "supplier-evaluation", "vendor-comparison", "rfq-request", "purchase-order-draft", "shipping-delay-notice", "business-continuity-plan", "change-request"]
 }

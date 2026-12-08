@@ -22,7 +22,7 @@ func (s *server) mountCost(r chi.Router) {
 	r.With(s.can(auth.PermRequestsCreate), s.workRequest).Post("/requests/{id}/cancel", s.cancelRequest)
 	// Raising a cap spends money: same privilege as deciding approvals.
 	r.With(s.can(auth.PermApprovalsDecide), s.workRequest).Put("/requests/{id}/budget", s.putRequestBudget)
-	r.With(s.can(auth.PermApprovalsDecide)).Put("/agents/{id}/budget", s.putAgentBudget)
+	r.With(s.can(auth.PermAgentsRead)).Put("/agents/{id}/budget", s.putAgentBudget)
 }
 
 func (s *server) getBudget(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +113,18 @@ func (s *server) putAgentBudget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
+	aud, ok := s.agentRights(w, r, id, setSpendCap)
+	if !ok {
+		return
+	}
+	if body.MonthlyBudgetUSD < 0 || body.MonthlyBudgetUSD > 1e6 || body.MonthlyBudgetUSD != body.MonthlyBudgetUSD {
+		s.fail(w, errInvalid("the monthly cap must be between 0 and 1000000"))
+		return
+	}
+	if aud.lowerOnly(setSpendCap) && capRaises(s.agentCap(r, id), body.MonthlyBudgetUSD, s.Orch.Budget().AgentCeiling(r.Context(), id)) {
+		refuseLowerOnly(w)
+		return
+	}
 	ctx := r.Context() // the tenant middleware already set the actor
 	if err := s.Orch.Budget().SetCap(ctx, domain.ScopeAgent, id, body.MonthlyBudgetUSD); err != nil {
 		s.fail(w, err)

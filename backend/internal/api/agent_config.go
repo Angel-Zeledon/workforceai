@@ -12,6 +12,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/roles"
 	"aiworkforce/backend/internal/skills"
 )
@@ -48,6 +49,10 @@ type cfgSetting struct {
 	EditableByYou bool `json:"editable_by_you"`
 	// LowerOnly: the person may only lower it (a department leader on the autonomy level and the spend cap).
 	LowerOnly bool `json:"lower_only,omitempty"`
+	// CanReset: the value is the agent's own and there is an inherited one to go back to («Volver al valor del puesto»).
+	CanReset bool `json:"can_reset,omitempty"`
+	// ResetTo names where «Volver» goes back to (puesto, departamento, empresa, especialidad).
+	ResetTo string `json:"reset_to,omitempty"`
 }
 
 // cfgItem is one entry of a list setting (a skill, a folder, a connection): it has its own origin.
@@ -69,7 +74,10 @@ type agentConfigView struct {
 	OfficeID  string `json:"office_id"`
 	// ViewerLevel is "direction" or "leader": what the person asking is for this agent.
 	ViewerLevel string `json:"viewer_level"`
-	Settings    struct {
+	// ContentSealed: the agent belongs to a private department the person administers without being in it. The
+	// screen shows its configuration but not what it remembers or talked about (the department's own people do).
+	ContentSealed bool `json:"content_sealed"`
+	Settings      struct {
 		Instructions         cfgSetting  `json:"instructions"`
 		Tone                 cfgSetting  `json:"tone"`
 		Creativity           cfgSetting  `json:"creativity"`
@@ -89,58 +97,6 @@ type agentConfigView struct {
 
 func (s *server) mountAgentConfig(r chi.Router) {
 	r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}/config", s.agentConfig)
-}
-
-// cfgAudience is what the person asking is for the agent, and what follows from it.
-type cfgAudience struct {
-	level     string // direction | leader
-	direction bool
-}
-
-// can reports whether the audience edits a setting (the matrix of the owner decision).
-func (a cfgAudience) can(setting string) bool {
-	if a.direction {
-		return setting != "autonomy_ceiling" && setting != "house_rules" // the specialty and the company rules are set elsewhere
-	}
-	switch setting {
-	case "instructions", "tone", "creativity", "autonomy_level", "spend_cap", "skills", "folders", "connections", "position", "offices", "responsible":
-		return true
-	}
-	return false
-}
-
-func (a cfgAudience) lowerOnly(setting string) bool {
-	return !a.direction && (setting == "autonomy_level" || setting == "spend_cap")
-}
-
-// cfgAudienceOf decides who the person is for the agent: (audience, status). status 0 = allowed, else the HTTP status.
-func (s *server) cfgAudienceOf(r *http.Request, agentID string) (cfgAudience, *offices.Model, offices.EffectiveAccess, int) {
-	v := s.viewer(r)
-	var m *offices.Model
-	if s.Offices != nil {
-		var err error
-		if m, err = s.Offices.ModelFor(r.Context(), s.org(r), v.UserID); err != nil {
-			return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusInternalServerError
-		}
-	}
-	if m == nil {
-		if v.Admin {
-			return cfgAudience{level: "direction", direction: true}, nil, offices.EffectiveAccess{OfficeID: offices.GeneralID}, 0
-		}
-		return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusForbidden
-	}
-	// an agent of a private department the person is not in does not exist for them, whatever their role
-	if !m.CanSeeWork(v, agentID) || !m.Rights(v, agentID).See {
-		return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusNotFound
-	}
-	ea := m.Agent(agentID)
-	switch {
-	case v.Admin:
-		return cfgAudience{level: "direction", direction: true}, m, ea, 0
-	case ea.OfficeID != offices.GeneralID && m.IsLead(v.UserID, ea.OfficeID):
-		return cfgAudience{level: "leader"}, m, ea, 0
-	}
-	return cfgAudience{}, m, ea, http.StatusForbidden
 }
 
 func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
@@ -185,7 +141,8 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 		specialtyName = a.Role
 	}
 
-	out := agentConfigView{AgentID: a.ID, Name: a.Name, Specialty: specialtyName, OfficeID: ea.OfficeID, ViewerLevel: aud.level}
+	out := agentConfigView{AgentID: a.ID, Name: a.Name, Specialty: specialtyName, OfficeID: ea.OfficeID, ViewerLevel: aud.level,
+		ContentSealed: m != nil && !m.CanSeeWork(s.viewer(r), id)}
 	st := &out.Settings
 
 	var org application.OrgSettings
@@ -214,10 +171,31 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 	if !own {
 		st.Creativity.Source, st.Creativity.SourceName, st.Creativity.Inherited = srcSpecialty, specialtyName, true
 	}
+	ovr := s.ownSettings(r, id)
+	posName, posTone := "", ""
+	if s.Positions != nil {
+		if pv, err := s.Positions.Agent(ctx, s.positionActor(r), id); err == nil && pv.Position != nil {
+			posName, posTone = pv.Position.Name, pv.Position.DefaultTone
+		}
+	}
+	// the tone: "agente" only when it is a real own value (marked, or one set by hand before values were tracked that
+	// is not what the position hands down); otherwise it is the position's or the company's
 	tone := cfgFirst(profile.Tone, org.AgentTones[id])
-	if tone != "" {
+	switch {
+	case tone != "" && (ovr[overrides.SettingTone] || tone != posTone):
 		st.Tone = mk("tone", tone, srcAgent, "", false)
-	} else {
+		if ovr[overrides.SettingTone] {
+			st.Tone.CanReset = true
+			st.Tone.ResetTo = srcCompany
+			if posTone != "" {
+				st.Tone.ResetTo = srcPosition
+			}
+		}
+	case tone != "":
+		st.Tone = mk("tone", tone, srcPosition, posName, true)
+	case posTone != "":
+		st.Tone = mk("tone", posTone, srcPosition, posName, true)
+	default:
 		st.Tone = mk("tone", cfgFirst(org.Tone, "neutral"), srcCompany, "", true)
 	}
 
@@ -225,12 +203,16 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 	if s.Permissions != nil {
 		if pv, err := s.Permissions.View(ctx, id); err == nil {
 			level := mk("autonomy_level", map[string]any{"level": pv.Level, "ceiling": pv.Ceiling}, srcAgent, "", false)
-			if !pv.Factory {
-				if dl := cfgDefaultLevel(org); dl != "" {
-					level.Source, level.Inherited = srcCompany, true
-				} else {
-					level.Source, level.SourceName, level.Inherited = srcSpecialty, specialtyName, true
+			// "agente" only for a real own value: marked as such, or set by hand before values were tracked (it is
+			// not what the position, the department or the company hand down). Otherwise it follows its origin.
+			inhSrc, inhName, inhLevel := s.inheritedLevelOf(r, a, ea.OfficeID, deptName, posName, org, specialtyName)
+			isOwn := ovr[overrides.SettingLevel] || (inhLevel != "" && a.Autonomy != inhLevel && pv.Factory)
+			if isOwn {
+				if ovr[overrides.SettingLevel] && inhLevel != "" {
+					level.CanReset, level.ResetTo = true, inhSrc
 				}
+			} else {
+				level.Source, level.SourceName, level.Inherited = inhSrc, inhName, true
 			}
 			st.AutonomyLevel = &level
 			// The ceiling is the strictest of the limits that apply. Today only the specialty sets one; when a position
@@ -273,13 +255,30 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			deptLimit := 0.0
 			for _, d := range bs.Departments {
-				if deptName != "" && strings.EqualFold(strings.TrimSpace(d.Department), deptName) {
+				// the department budget is keyed by the office id (names only for limits written before that change)
+				if deptName != "" && (d.Department == ea.OfficeID || strings.EqualFold(strings.TrimSpace(d.Department), deptName)) {
 					deptLimit = d.LimitUSD
 				}
 			}
-			value := map[string]any{"monthly_usd": capUSD, "spent_usd": spent, "department_limit_usd": deptLimit}
+			// the strictest cap wins: the agent's own, the one of its department's rules and the one of its position
+			ruleCap, posCap := 0.0, 0.0
+			if s.DeptDefaults != nil {
+				ruleCap, _ = s.DeptDefaults.SpendCap(ctx, s.org(r), id)
+			}
+			if s.Positions != nil {
+				if l, err := s.Positions.PositionLimits(ctx, s.org(r), id); err == nil {
+					posCap = l.SpendCapUSD
+				}
+			}
+			value := map[string]any{"monthly_usd": capUSD, "spent_usd": spent, "department_limit_usd": deptLimit,
+				"department_rule_usd": ruleCap, "position_usd": posCap}
 			sp := mk("spend_cap", value, srcAgent, "", false)
 			switch {
+			case explicit && (capUSD > 0 || (ruleCap == 0 && posCap == 0)) && (ruleCap == 0 || capUSD <= ruleCap) && (posCap == 0 || capUSD <= posCap):
+			case ruleCap > 0 && (posCap == 0 || ruleCap <= posCap):
+				sp.Source, sp.SourceName, sp.Inherited = srcDept, deptName, true
+			case posCap > 0:
+				sp.Source, sp.SourceName, sp.Inherited = srcPosition, posName, true
 			case explicit:
 			case deptLimit > 0:
 				sp.Source, sp.SourceName, sp.Inherited = srcDept, deptName, true
@@ -424,6 +423,29 @@ func cfgListSetting(items []cfgItem, editable bool) cfgSetting {
 		out.SourceName = ""
 	}
 	return out
+}
+
+// inheritedLevelOf is the level an agent inherits and where it comes from: its position's starting level, else its
+// department's, else the company's, else the one of its specialty.
+func (s *server) inheritedLevelOf(r *http.Request, a domain.Agent, officeID, deptName, posName string, org application.OrgSettings, specialtyName string) (src, name, level string) {
+	ctx, o := r.Context(), s.org(r)
+	if s.Positions != nil {
+		if l, err := s.Positions.PositionLimits(ctx, o, a.ID); err == nil && l.DefaultLevel != "" {
+			return srcPosition, posName, l.DefaultLevel
+		}
+	}
+	if s.DeptDefaults != nil && deptName != "" {
+		if d, err := s.DeptDefaults.ForAgent(ctx, o, a.ID); err == nil && d.DefaultLevel != "" {
+			return srcDept, deptName, d.DefaultLevel
+		}
+	}
+	if dl := cfgDefaultLevel(org); dl != "" {
+		return srcCompany, "", application.AutonomyOfLevel(dl)
+	}
+	if t, ok := roles.Get(a.Role); ok {
+		return srcSpecialty, specialtyName, t.Autonomy.Default
+	}
+	return srcSpecialty, specialtyName, ""
 }
 
 func cfgDefaultLevel(org application.OrgSettings) string {
