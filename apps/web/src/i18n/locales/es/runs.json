@@ -1646,5 +1646,19 @@
       "truncated": "La búsqueda se detuvo en su límite de tiempo, así que puede haber un cambio más pequeño.",
       "caveat": "Nunca se sugieren atributos protegidos (como la edad o el sexo) ni identificadores."
     }
+  },
+  "gains": {
+    "title": "A quién atender primero",
+    "loading": "Midiendo con las filas reservadas…",
+    "headline": "Actuar sobre el {{share}} de filas con mayor puntuación de este modelo alcanza el {{captured}} de todos los casos \"{{positive}}\": {{lift}} veces lo que encontrarían las mismas filas elegidas al azar.",
+    "colTop": "Primeras filas",
+    "colFound": "Casos encontrados",
+    "colLift": "Frente al azar",
+    "colSays": "El modelo dice",
+    "colReally": "Pasó de verdad",
+    "calibrationOk": "Sus probabilidades coinciden con lo que ocurre: se desvían {{points}} puntos de media.",
+    "calibrationOff": "Sus probabilidades se desvían {{points}} puntos de media. Úsalo para ordenar filas, pero calíbralo antes de leer una puntuación como una frecuencia.",
+    "measured": "Medido con {{rows}} filas reservadas que el modelo nunca vio.",
+    "measuredRecent": "Medido con las {{rows}} filas más recientes ({{from}} a {{to}}), que el modelo nunca vio."
   }
 }

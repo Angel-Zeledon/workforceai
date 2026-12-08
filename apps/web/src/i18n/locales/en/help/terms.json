@@ -174,5 +174,10 @@
     "title": "Calibrated probabilities",
     "body": "A model is calibrated when its probabilities can be read as rates: of all the rows it gives 30%, about 3 in 10 really are positive. Many models rank rows well but are over- or under-confident, which matters as soon as a decision uses the number itself.",
     "example": "A 0.8 churn score should mean that 8 in 10 such customers leave."
+  },
+  "lift": {
+    "title": "Gains and lift",
+    "body": "Sort the rows from the highest score to the lowest. Gains is the share of all real cases you reach by acting on the top part of that list; lift is how many times better that is than picking the same number of rows at random.",
+    "example": "Lift 3 in the top 10%: calling those customers finds three times as many churners as calling 10% at random."
   }
 }

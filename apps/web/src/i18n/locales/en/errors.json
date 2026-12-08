@@ -1077,7 +1077,8 @@
     "cv_time_column_missing": "The date column '{{column}}' is not in this data.",
     "cv_time_split_one_class": "The earlier dates hold a single class, so there is nothing to learn before the test period. Use a larger training share or random validation.",
     "calibrate_needs_classification": "Only classification models give probabilities to calibrate.",
-    "calibrate_method_invalid": "The calibration method must be 'sigmoid' or 'isotonic'."
+    "calibrate_method_invalid": "The calibration method must be 'sigmoid' or 'isotonic'.",
+    "gains_classification_only": "Gains and lift are for classification models."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

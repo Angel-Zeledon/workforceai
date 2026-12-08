@@ -59,6 +59,7 @@ from pycaret_server.api import (
     image_predict,
     image_sources,
     decision,
+    gains,
     impact,
     whatif,
     integrations,
@@ -481,6 +482,8 @@ def create_app() -> FastAPI:
         project_state.router,
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
+        # Gains / lift / calibration of a classifier, in plain words.
+        gains.router,
         decision.router,
         # What-if explorer: move a row's values, find what would flip the outcome.
         whatif.router,

@@ -1646,5 +1646,19 @@
       "truncated": "The search stopped at its time limit, so a smaller change may exist.",
       "caveat": "Protected attributes (such as age or sex) and identifiers are never suggested."
     }
+  },
+  "gains": {
+    "title": "Who to act on first",
+    "loading": "Measuring on the held-out rows…",
+    "headline": "Acting on the top {{share}} of rows by this model's score reaches {{captured}} of all \"{{positive}}\" cases: {{lift}} times what the same number of rows picked at random would find.",
+    "colTop": "Top rows",
+    "colFound": "Cases found",
+    "colLift": "Vs. random",
+    "colSays": "Model says",
+    "colReally": "Really happened",
+    "calibrationOk": "Its probabilities match what happens: off by {{points}} points on average.",
+    "calibrationOff": "Its probabilities are off by {{points}} points on average. Rank rows with it, but calibrate it before reading a score as a rate.",
+    "measured": "Measured on {{rows}} held-out rows the model never saw.",
+    "measuredRecent": "Measured on the {{rows}} most recent rows ({{from}} to {{to}}), which the model never saw."
   }
 }

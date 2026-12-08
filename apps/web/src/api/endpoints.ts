@@ -5,6 +5,7 @@
  */
 
 import type { TrialImpact } from '@/components/impact/impactMath';
+import type { TrialGains } from '@/components/gains/gainsTypes';
 import type { AskSchema, AskTurn } from './askTypes';
 import type {
   FairnessAnalysis,
@@ -707,6 +708,13 @@ export const runsApi = {
   trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
     api
       .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {
+        params: positive_class ? { positive_class } : undefined,
+      })
+      .then((r) => r.data),
+  /** Gains, lift and calibration of a classifier on its holdout, by tenth of the rows. */
+  trialGains: (run_id: string, trial_id: string, positive_class?: string) =>
+    api
+      .get<TrialGains>(`/runs/${run_id}/trials/${trial_id}/gains`, {
         params: positive_class ? { positive_class } : undefined,
       })
       .then((r) => r.data),

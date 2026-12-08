@@ -174,5 +174,10 @@
     "title": "Probabilidades calibradas",
     "body": "Un modelo está calibrado cuando sus probabilidades se pueden leer como frecuencias: de todas las filas a las que da un 30%, unas 3 de cada 10 son de verdad positivas. Muchos modelos ordenan bien las filas pero se pasan o se quedan cortos de confianza, y eso importa en cuanto una decisión usa el número en sí.",
     "example": "Una puntuación de abandono de 0,8 debería significar que 8 de cada 10 de esos clientes se van."
+  },
+  "lift": {
+    "title": "Ganancia y lift",
+    "body": "Ordena las filas de mayor a menor puntuación. La ganancia es la parte de todos los casos reales que alcanzas actuando sobre las primeras de esa lista; el lift dice cuántas veces mejor es eso que elegir el mismo número de filas al azar.",
+    "example": "Lift 3 en el primer 10%: llamar a esos clientes encuentra tres veces más bajas que llamar a un 10% al azar."
   }
 }

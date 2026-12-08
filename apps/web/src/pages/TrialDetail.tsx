@@ -59,6 +59,7 @@ import {
   TuneDialog,
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
+import { GainsSummary } from '@/components/gains/GainsSummary';
 import { ModelDownloadButton } from '@/components/ModelDownload';
 import { ModelReportButton } from '@/components/ModelReportButton';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
@@ -1375,6 +1376,9 @@ function PlotsTab({
             </button>
           ))}
         </div>
+      )}
+      {visible?.key === 'curves' && task === 'classification' && (
+        <GainsSummary runId={runId} trialId={trialId} />
       )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {(visible?.kinds ?? []).map((k) => (

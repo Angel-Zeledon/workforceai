@@ -1077,7 +1077,8 @@
     "cv_time_column_missing": "La columna de fecha '{{column}}' no está en estos datos.",
     "cv_time_split_one_class": "Las fechas anteriores tienen una sola clase, así que no hay nada que aprender antes del periodo de prueba. Usa una parte de entrenamiento mayor o la validación al azar.",
     "calibrate_needs_classification": "Solo los modelos de clasificación dan probabilidades que se puedan calibrar.",
-    "calibrate_method_invalid": "El método de calibración debe ser 'sigmoid' o 'isotonic'."
+    "calibrate_method_invalid": "El método de calibración debe ser 'sigmoid' o 'isotonic'.",
+    "gains_classification_only": "La ganancia y el lift son para modelos de clasificación."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

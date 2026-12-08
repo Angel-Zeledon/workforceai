@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import time
 
+import pytest
 from _timeouts import scaled
 from test_recipes_api import (  # noqa: F401 — shared fixture and helpers
     _entry,
@@ -72,3 +73,35 @@ def test_calibrate_rejects_bad_requests(client) -> None:  # noqa: F811
     url = f"/api/v1/runs/{run_id}/trials/{source['id']}/calibrate"
     r = client.post(url, json={"method": "beta"}, headers=headers)
     assert r.status_code == 422 and r.json()["code"] == "calibrate_method_invalid", r.text
+
+
+# ------------------------------------------------------------------- gains
+
+
+def test_gains_table_in_plain_numbers() -> None:
+    from pycaret_server.api.gains import gains_table
+
+    # 100 rows, 20 positives, all ranked on top: the first fifth catches them all.
+    is_pos = [True] * 20 + [False] * 80
+    score = [0.9] * 20 + [0.1] * 80
+    g = gains_table(is_pos, score)
+    assert g["base_rate"] == 0.2 and len(g["groups"]) == 10
+    first, second, last = g["groups"][0], g["groups"][1], g["groups"][-1]
+    assert (first["share_to"], first["rate"], first["lift"]) == (0.1, 1.0, 5.0)
+    assert second["captured"] == 1.0 and last["captured"] == 1.0
+    # 0.9 said where 100 % happened, 0.1 where 0 %: 0.1 points off on average.
+    assert g["calibration_gap"] == pytest.approx(0.1) and g["brier"] == pytest.approx(0.01)
+    # Few rows: fewer groups, never empty ones.
+    assert len(gains_table([True, False] * 6, [0.6, 0.4] * 6)["groups"]) == 2
+
+
+def test_gains_endpoint(client) -> None:  # noqa: F811
+    headers, pid = _project(client)
+    run_id, source = _trained_run(client, headers, pid)
+    r = client.get(f"/api/v1/runs/{run_id}/trials/{source['id']}/gains", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["positive_class"] in body["classes"]
+    assert body["rows"] == body["rows_scored"] and body["groups"]
+    assert body["groups"][-1]["captured"] == 1.0
+    assert 0.0 <= body["calibration_gap"] <= 1.0
