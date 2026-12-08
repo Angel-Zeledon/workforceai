@@ -186,7 +186,9 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         task="time_series",
         sample_dataset="caso_ventas",
         target="ventas",
-        algorithms=("naive", "snaive", "ets", "theta"),
+        # v2: algorithms that read the holiday, weekend and promotion columns
+        # (naive / ETS / Theta ignored them, so "with holidays" changed nothing).
+        algorithms=("arima", "lr_cds_dt", "ridge_cds_dt"),
         steps=(
             _step("log-target", "log_transform", ["ventas"]),
             _step("fill-ads", _IMP, ["gasto_publicidad_miles"], strategy="median"),
@@ -469,13 +471,15 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
     ),
     UseCaseTemplate(
         id="store-daily-forecast",
-        version=1,
+        version=2,
         title="Daily store sales",
         description="Forecast the next two weeks of daily sales, with holidays and weekends.",
         task="time_series",
         sample_dataset="caso_tienda_diaria",
         target="ventas",
-        algorithms=("naive", "snaive", "ets", "theta"),
+        # v2: algorithms that read the holiday, weekend and promotion columns
+        # (naive / ETS / Theta ignored them, so "with holidays" changed nothing).
+        algorithms=("arima", "lr_cds_dt", "ridge_cds_dt"),
         steps=(
             _step("log-target", "log_transform", ["ventas"]),
             _step("fill-temp", _IMP, ["temperatura_media"], strategy="median"),
@@ -485,7 +489,7 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         icon="calendar-days",
         minutes=3,
         metric="MASE",
-        expected=(1.0, 1.6),
+        expected=(0.4, 1.6),
         columns=_cols(
             ("fecha", "date", "date"),
             ("ventas", "target", "numeric"),

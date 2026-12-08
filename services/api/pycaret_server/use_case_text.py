@@ -593,8 +593,9 @@ TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "metric_why": "MASE compares the error with the simplest forecast (repeating the last "
             "value). Below 1.0 the model beats it. It works at any sales level and is not "
             "distorted by quiet days.",
-            "models_why": "Naive and seasonal naive are honest yardsticks; exponential smoothing "
-            "(ETS) and Theta follow the weekly rhythm and the trend.",
+            "models_why": "ARIMA and the regression-based forecasters read the holiday, weekend "
+            "and promotion columns, so a holiday or a promotion changes their forecast; simpler "
+            "models such as naive, ETS or Theta would ignore those columns.",
             "columns": {
                 "fecha": "Day of sale. Orders the series; it is the date column.",
                 "ventas": "Target: sales of the day, in euros.",
@@ -626,8 +627,9 @@ TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "metric_why": "El MASE compara el error con el pronóstico más simple (repetir el último "
             "valor). Por debajo de 1,0 el modelo lo supera. Sirve para cualquier nivel de ventas y "
             "no se distorsiona con días flojos.",
-            "models_why": "Naive y naive estacional son referencias honestas; el suavizado exponencial "
-            "(ETS) y Theta siguen el ritmo semanal y la tendencia.",
+            "models_why": "ARIMA y los pronosticadores basados en regresión leen las columnas de "
+            "festivo, fin de semana y promoción, así que un festivo o una promoción cambian su "
+            "pronóstico; modelos más simples como naive, ETS o Theta ignorarían esas columnas.",
             "columns": {
                 "fecha": "Día de venta. Ordena la serie; es la columna de fecha.",
                 "ventas": "Objetivo: ventas del día, en euros.",
