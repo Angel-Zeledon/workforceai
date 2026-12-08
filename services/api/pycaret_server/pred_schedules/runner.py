@@ -207,9 +207,14 @@ def score_and_shape(
     if not preview:
         deployment.inference_count += int(len(df))
         deployment.last_inference_at = datetime.now(UTC)
-    scored, suppressed = suppression.filter_frame(
-        db, deployment.workspace_id, scored, source="scheduled", audit=not preview
-    )
+    try:
+        scored, suppressed = suppression.filter_frame(
+            db, deployment.workspace_id, scored, source="scheduled", audit=not preview
+        )
+    except suppression.NoIdentityColumn as exc:
+        raise RunError(
+            str(exc), code="opt_out_no_identity_column", source="scheduled", columns=", ".join(exc.available)
+        ) from exc
     table, matched = output.apply(scored, out_spec)
     return Shaped(
         table=table,

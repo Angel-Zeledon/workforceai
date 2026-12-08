@@ -279,8 +279,27 @@ def put_role(
     return _payload(db, d, lang, can_edit, is_admin)
 
 
+def no_identity_error(exc: suppression.NoIdentityColumn) -> ApiError:
+    """The coded 422 an output returns when it cannot be checked against the opt-out list."""
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "opt_out_no_identity_column",
+        str(exc),
+        source=exc.source,
+        columns=", ".join(exc.available),
+    )
+
+
+class OptOutColumns(BaseModel):
+    columns: list[str] = Field(
+        description="Columns that hold an email or customer id (up to 10). An empty list goes "
+        "back to detecting them by name (email, customer_id, ...)."
+    )
+
+
 def _opt_out_state(db: Session, workspace_id: str) -> dict[str, Any]:
     return {
+        "columns": suppression.configured_columns(db, workspace_id) or None,
         "count": suppression.count(db, workspace_id),
         "excluded_rows": suppression.excluded_total(db, workspace_id),
     }
@@ -332,6 +351,31 @@ def add_opt_outs(
     added, ignored = suppression.add(db, workspace_id, values)
     db.commit()
     return {**_opt_out_state(db, workspace_id), "added": added, "ignored": ignored}
+
+
+@router.put("/workspaces/{workspace_id}/opt-outs/columns", summary="Choose the identity columns")
+def put_opt_out_columns(
+    workspace_id: str,
+    payload: OptOutColumns,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Say which column(s) hold the email or customer id that the opt-out list is matched on.
+    While the list is not empty, an output with no such column is refused with 422
+    `opt_out_no_identity_column`. Needs a writing workspace role. Errors: 422 `opt_out_columns_invalid`.
+    """
+    require_workspace_writer(user, db, workspace_id)
+    cols = suppression.clean_columns(payload.columns)
+    if cols is None:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "opt_out_columns_invalid",
+            "give up to 10 column names of at most 128 characters",
+            limit=suppression.MAX_CONFIGURED_COLUMNS,
+        )
+    suppression.set_columns(db, workspace_id, cols)
+    db.commit()
+    return _opt_out_state(db, workspace_id)
 
 
 @router.post(
@@ -529,6 +573,10 @@ def export_records(
     if t1 is not None:
         count_stmt = count_stmt.where(PredictionLog.created_at < t1)
     total = db.scalar(count_stmt) or 0
+    try:
+        record_keeping.check_identity(db, d, t0, t1)
+    except suppression.NoIdentityColumn as exc:
+        raise no_identity_error(exc) from exc
     dep_id, slug = d.id, d.endpoint_slug
     db.close()  # the stream opens its own session
     stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in slug) or "deployment"

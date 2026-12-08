@@ -2968,6 +2968,7 @@ export interface RiskItem {
 }
 
 export interface OptOutState {
+  columns?: string[] | null;
   count: number;
   excluded_rows: number;
 }

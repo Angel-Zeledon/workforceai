@@ -935,7 +935,11 @@
       "hint": "Personas que se opusieron al perfilado de marketing (RGPD artículo 21). Las exportaciones, listas programadas, funciones de hoja de cálculo y envíos a CRM de este espacio las dejan fuera. Solo se guardan códigos cifrados, nunca los correos.",
       "counts": "{{count}} personas en la lista. {{excluded}} filas dejadas fuera de las salidas hasta ahora.",
       "placeholder": "Correos o ids de cliente, separados por comas o líneas",
-      "add": "Añadir a la lista"
+      "add": "Añadir a la lista",
+      "columnsHint": "¿Qué columnas contienen el correo o el id de cliente? Déjalo vacío para detectarlas por nombre (email, customer_id...). Mientras la lista no esté vacía, una salida sin esa columna se rechaza en lugar de enviarse sin comprobar.",
+      "columnsLabel": "Columnas de identidad",
+      "columnsPlaceholder": "email, customer_id",
+      "columnsSave": "Guardar columnas"
     }
   }
 }

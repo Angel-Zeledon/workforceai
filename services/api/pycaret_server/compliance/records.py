@@ -202,9 +202,10 @@ def export_stream(
             buf.truncate()
         dep = db.get(Deployment, deployment_id)
         listed = suppression.hashes(db, dep.workspace_id) if dep else frozenset()
+        configured = suppression.configured_columns(db, dep.workspace_id) if listed else []
         left_out = 0
         for log in db.scalars(stmt):
-            if listed and _opted_out(log.request_sample, dep.workspace_id, listed):
+            if listed and _opted_out(log.request_sample, dep.workspace_id, listed, configured):
                 left_out += 1
                 continue
             rec = _record(log, masked)
@@ -232,14 +233,41 @@ def _cell(value: Any) -> str:
     return "'" + text if text[:1] in ("=", "+", "-", "@") and text else text
 
 
-def _opted_out(sample: Any, workspace_id: str, listed: frozenset[str]) -> bool:
+def _opted_out(
+    sample: Any, workspace_id: str, listed: frozenset[str], configured: list[str] | None = None
+) -> bool:
     """True when an id or email column of the stored input belongs to an opted-out person."""
     rows = sample if isinstance(sample, list) else [sample]
     for row in rows:
         if not isinstance(row, dict):
             continue
-        for name in suppression.id_columns(row):
+        for name in suppression.resolve_columns(row, configured or []):
             h = suppression.hash_key(workspace_id, row[name])
             if h is not None and h in listed:
                 return True
     return False
+
+
+def check_identity(
+    db: Session, dep: Deployment, since: datetime | None, until: datetime | None
+) -> None:
+    """Raise :class:`suppression.NoIdentityColumn` when the opt-out list is not empty and the
+    stored inputs of the range carry no column that can be matched against it."""
+    if not suppression.hashes(db, dep.workspace_id):
+        return
+    stmt = select(PredictionLog.request_sample).where(
+        PredictionLog.deployment_id == dep.id, PredictionLog.request_sample.is_not(None)
+    )
+    if since is not None:
+        stmt = stmt.where(PredictionLog.created_at >= since)
+    if until is not None:
+        stmt = stmt.where(PredictionLog.created_at < until)
+    sample = db.scalar(stmt.order_by(PredictionLog.created_at.desc()).limit(1))
+    if sample is None:
+        return
+    configured = suppression.configured_columns(db, dep.workspace_id)
+    rows = sample if isinstance(sample, list) else [sample]
+    keys = [k for r in rows if isinstance(r, dict) for k in r]
+    if not suppression.resolve_columns(keys, configured):
+        raise suppression.NoIdentityColumn("records", [str(k) for k in keys])
+

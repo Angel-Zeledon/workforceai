@@ -1197,6 +1197,20 @@ def apply_decision_rule(d: Deployment, preds: list[dict]) -> dict | None:
     return apply_rule(d, preds)
 
 
+def _with_suppressed(preds: list, skipped: list[int], total: int) -> list:
+    """``preds`` with a null, ``suppressed`` entry back at each skipped input position."""
+    if not skipped:
+        return preds
+    gone, it, out = set(skipped), iter(preds), []
+    for i in range(total):
+        if i in gone:
+            out.append({"index": i, "prediction": None, "probabilities": None, "suppressed": True})
+        else:
+            item = next(it)
+            out.append({**item, "index": i} if isinstance(item, dict) and "index" in item else item)
+    return out
+
+
 def _execute_prediction(
     *,
     d: Deployment,
@@ -1253,6 +1267,34 @@ def _execute_prediction(
             "payload_must_include_a_non_empty_rows",
             "payload must include a non-empty 'rows' list",
         )
+
+    # Spreadsheet functions: people who objected to marketing profiling are not scored at all
+    # (no model call, no prediction record); they come back as `prediction: null`.
+    skipped: list[int] = []
+    n_requested = len(rows)
+    if "rows" not in payload and "columns" in payload:
+        from pycaret_server.api.compliance import no_identity_error
+        from pycaret_server.compliance import suppression
+
+        try:
+            skipped = suppression.mask_rows(
+                db, d.workspace_id, payload.get("columns") or [], payload.get("values") or [], source="sheets"
+            )
+        except suppression.NoIdentityColumn as exc:
+            raise no_identity_error(exc) from exc
+        if skipped:
+            gone = set(skipped)
+            rows = [r for i, r in enumerate(rows) if i not in gone]
+            if not rows:
+                return {
+                    "deployment_id": d.id,
+                    "endpoint_slug": d.endpoint_slug,
+                    "predictions": _with_suppressed([], skipped, n_requested),
+                    "latency_ms": 0.0,
+                    "request_id": str(uuid.uuid4()),
+                    "ignored_columns": list(dropped),
+                    "column_mapping": column_mapping,
+                }
 
     if authorised is None and image_features_of(db, d) is not None:
         raise ApiError(
@@ -1338,23 +1380,13 @@ def _execute_prediction(
             exc=exc,
         ) from exc
 
-    if "rows" not in payload and "columns" in payload:
-        # Spreadsheet functions: people who objected to marketing profiling get no score.
-        from pycaret_server.compliance import suppression
-
-        for i in suppression.mask_rows(
-            db, d.workspace_id, payload.get("columns") or [], payload.get("values") or [], source="sheets"
-        ):
-            if i < len(preds):
-                preds[i] = {"prediction": None, "probabilities": None, "suppressed": True}
-
     if not log_call:
         # Strangers get the yes/no, not the rule behind it (the threshold is the owner's).
         apply_decision_rule(d, preds)
         return {
             "deployment_id": d.id,
             "endpoint_slug": d.endpoint_slug,
-            "predictions": preds,
+            "predictions": _with_suppressed(preds, skipped, n_requested),
             "latency_ms": latency,
             "request_id": request_id,
             "ignored_columns": ignored,
@@ -1410,7 +1442,7 @@ def _execute_prediction(
     return {
         "deployment_id": d.id,
         "endpoint_slug": d.endpoint_slug,
-        "predictions": preds,
+        "predictions": _with_suppressed(preds, skipped, n_requested),
         "latency_ms": latency,
         "request_id": request_id,
         "ignored_columns": ignored,

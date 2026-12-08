@@ -64,6 +64,68 @@ def hash_key(workspace_id: str, value: Any) -> str | None:
     return hashlib.sha256(f"{workspace_id}:{key}".encode()).hexdigest()
 
 
+class NoIdentityColumn(Exception):
+    """An output has no column that can be checked against a non-empty opt-out list."""
+
+    def __init__(self, source: str, available: list[str]) -> None:
+        super().__init__(
+            f"{source}: none of the columns holds an email or customer id; "
+            "map the identity columns in the opt-out list settings"
+        )
+        self.source = source
+        self.available = available[:20]
+
+
+MAX_CONFIGURED_COLUMNS = 10
+
+
+def clean_columns(values: Any) -> list[str] | None:
+    """A cleaned identity-column list (up to 10 names of up to 128 chars), or ``None`` if invalid."""
+    if values is None:
+        return []
+    if not isinstance(values, list) or len(values) > MAX_CONFIGURED_COLUMNS:
+        return None
+    out: list[str] = []
+    for v in values:
+        if not isinstance(v, str) or not v.strip() or len(v.strip()) > 128:
+            return None
+        if v.strip() not in out:
+            out.append(v.strip())
+    return out
+
+
+def configured_columns(db: Session, workspace_id: str) -> list[str]:
+    """The workspace's identity columns; empty means name auto-detection."""
+    from pycaret_server.db import Workspace
+
+    ws = db.get(Workspace, workspace_id)
+    cols = (ws.config or {}).get("opt_out_columns") if ws is not None else None
+    return [str(c) for c in cols] if isinstance(cols, list) else []
+
+
+def set_columns(db: Session, workspace_id: str, columns: list[str]) -> None:
+    """Save the identity columns (empty list = auto-detect). Does not commit."""
+    from pycaret_server.db import Workspace
+
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return
+    cfg = dict(ws.config or {})
+    if columns:
+        cfg["opt_out_columns"] = columns
+    else:
+        cfg.pop("opt_out_columns", None)
+    ws.config = cfg
+
+
+def resolve_columns(names: Any, configured: list[str]) -> list[str]:
+    """The columns of ``names`` to check: the configured ones, else the ones named like an id."""
+    names = [str(n) for n in names]
+    if configured:
+        return [c for c in configured if c in names]
+    return id_columns(names)
+
+
 def id_columns(columns: Any) -> list[str]:
     """The column names that look like an email or an id."""
     return [str(c) for c in columns if ID_COLUMN.search(str(c))]
@@ -169,9 +231,11 @@ def filter_frame(
     name looks like an email or an id. A table with none is returned untouched.
     """
     listed = hashes(db, workspace_id)
-    cols = [c for c in (columns if columns is not None else id_columns(df.columns)) if c in df.columns]
-    if not listed or not cols or df.empty:
+    if not listed or df.empty:
         return df, 0
+    cols = [c for c in (columns if columns is not None else resolve_columns(df.columns, configured_columns(db, workspace_id))) if c in df.columns]
+    if not cols:
+        raise NoIdentityColumn(source, [str(c) for c in df.columns])
     hit = _mask({c: df[c].tolist() for c in cols}, listed, workspace_id, len(df))
     n = sum(hit)
     if n == 0:
@@ -192,9 +256,12 @@ def mask_rows(
 ) -> list[int]:
     """Indexes of spreadsheet ``rows`` that belong to an opted-out person (and audits them)."""
     listed = hashes(db, workspace_id)
-    idx = [i for i, h in enumerate(headers) if ID_COLUMN.search(str(h))]
-    if not listed or not idx:
+    if not listed or not rows:
         return []
+    wanted = set(resolve_columns(headers, configured_columns(db, workspace_id)))
+    idx = [i for i, h in enumerate(headers) if str(h) in wanted]
+    if not idx:
+        raise NoIdentityColumn(source, [str(h) for h in headers])
     out = [
         n
         for n, row in enumerate(rows)

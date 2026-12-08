@@ -2803,6 +2803,8 @@ export const complianceApi = {
     api
       .post<OptOutState & { added: number; ignored: number }>(`/workspaces/${workspace_id}/opt-outs`, { values })
       .then((r) => r.data),
+  saveOptOutColumns: (workspace_id: string, columns: string[]) =>
+    api.put<OptOutState>(`/workspaces/${workspace_id}/opt-outs/columns`, { columns }).then((r) => r.data),
   card: (deployment_id: string, lang: string) =>
     api
       .get<ComplianceCard>(`/deployments/${deployment_id}/model-card`, { params: { lang } })

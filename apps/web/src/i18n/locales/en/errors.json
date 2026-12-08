@@ -1023,6 +1023,8 @@
     "compliance_bad_role": "The role must be provider or deployer.",
     "opt_out_too_many": "Send up to {{limit}} values per call.",
     "opt_out_list_full": "The opt-out list is full (up to {{limit}} people).",
+    "opt_out_no_identity_column": "This output cannot be checked against the opt-out list because none of its columns holds an email or customer id. Choose the identity columns in Compliance > Marketing opt-out list, or add a column such as email.",
+    "opt_out_columns_invalid": "Give up to {{limit}} column names, each up to 128 characters.",
     "record_retention_invalid": "The retention must be at least 1 day.",
     "record_retention_over_plan": "Your plan keeps prediction records for {{cap}} days at most. Choose a shorter period or upgrade the plan.",
     "record_masked_columns_invalid": "Give up to {{limit}} column names, each up to 128 characters.",

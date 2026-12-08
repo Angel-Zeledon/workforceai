@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { complianceApi } from '@/api/endpoints';
-import type { AiRole, ComplianceState, RiskAnswer, RiskCategory, RiskQuestionnaire, RiskResult } from '@/api/types';
+import type { AiRole, RiskAnswer, RiskCategory, RiskQuestionnaire, RiskResult } from '@/api/types';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -12,7 +12,8 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { formatDate } from '@/i18n/format';
-import { INPUT, MUTED_ERROR, type SectionProps } from './shared';
+import { OptOutCard } from './OptOutCard';
+import { MUTED_ERROR, type SectionProps } from './shared';
 
 const CATEGORY_TONE: Record<RiskCategory, ChipTone> = {
   prohibited: 'danger',
@@ -131,60 +132,6 @@ function RoleControl({ deploymentId, state, lang }: SectionProps) {
       {save.error != null && (
         <span role="alert" className={MUTED_ERROR}>
           {errorMessage(save.error)}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** The workspace opt-out list (GDPR Article 21): people left out of every output. */
-function OptOutCard({ state }: { state: ComplianceState }) {
-  const { t } = useTranslation('deploy');
-  const qc = useQueryClient();
-  const [text, setText] = useState('');
-  const ws = state.workspace_id;
-  const add = useMutation({
-    mutationFn: () =>
-      complianceApi.addOptOuts(
-        ws as string,
-        text.split(/[\s,;]+/).filter((v) => v !== ''),
-      ),
-    onSuccess: () => {
-      setText('');
-      void qc.invalidateQueries({ queryKey: ['compliance', state.deployment_id] });
-    },
-  });
-  if (!ws) return null;
-  return (
-    <div className="space-y-1.5 border-t border-ink-100 pt-3 dark:border-ink-800" data-testid="optout-card">
-      <WithHelp id="deploy.optOutList">
-        <span className={SUBHEAD}>{t('compliance.optOut.title')}</span>
-      </WithHelp>
-      <p className="max-w-3xl text-[12.5px] text-ink-500">{t('compliance.optOut.hint')}</p>
-      <p className="text-[13px]" data-testid="optout-counts">
-        {t('compliance.optOut.counts', {
-          count: state.opt_out?.count ?? 0,
-          excluded: state.opt_out?.excluded_rows ?? 0,
-        })}
-      </p>
-      {state.can_edit && (
-        <div className="flex flex-wrap items-start gap-2">
-          <textarea
-            className={`${INPUT} max-w-md`}
-            rows={2}
-            value={text}
-            aria-label={t('compliance.optOut.title')}
-            placeholder={t('compliance.optOut.placeholder')}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <Button disabled={add.isPending || text.trim() === ''} onClick={() => add.mutate()}>
-            {t('compliance.optOut.add')}
-          </Button>
-        </div>
-      )}
-      {add.error != null && (
-        <span role="alert" className={MUTED_ERROR}>
-          {errorMessage(add.error)}
         </span>
       )}
     </div>

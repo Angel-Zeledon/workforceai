@@ -350,9 +350,17 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                 while name in out.columns:
                     name = f"{name}_predicted"
                 out[name] = preds[col].to_numpy()
-            out, _n_opt_out = suppression.filter_frame(
-                session, b.workspace_id, out, source="batch"
-            )
+            try:
+                out, _n_opt_out = suppression.filter_frame(
+                    session, b.workspace_id, out, source="batch"
+                )
+            except suppression.NoIdentityColumn as exc:
+                raise BatchError(
+                    str(exc),
+                    code="opt_out_no_identity_column",
+                    source="batch",
+                    columns=", ".join(exc.available),
+                ) from exc
             fmt = b.input_format
             stem = PurePosixPath(b.input_filename or "input").stem or "input"
             b.output_filename = f"{stem}_predictions{output_suffix(fmt)}"

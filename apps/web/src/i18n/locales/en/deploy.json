@@ -935,7 +935,11 @@
       "hint": "People who objected to marketing profiling (GDPR Article 21). Exports, scheduled lists, spreadsheet functions and CRM pushes of this workspace leave them out. Only salted hashes are kept, never the emails.",
       "counts": "{{count}} people on the list. {{excluded}} rows left out of outputs so far.",
       "placeholder": "Emails or customer ids, separated by commas or lines",
-      "add": "Add to the list"
+      "add": "Add to the list",
+      "columnsHint": "Which columns hold the email or customer id? Leave empty to detect them by name (email, customer_id...). While the list is not empty, an output with no such column is refused instead of sent unchecked.",
+      "columnsLabel": "Identity columns",
+      "columnsPlaceholder": "email, customer_id",
+      "columnsSave": "Save columns"
     }
   }
 }

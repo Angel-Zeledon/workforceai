@@ -456,3 +456,47 @@ def test_xls_is_rejected(client):
     tok, ws = _bootstrap(client)
     dep = _make_deployment(ws)
     assert _post(client, tok, dep, "old.xls", b"x").status_code == 415
+
+
+def _opt_out(client, tok, ws, *values):
+    r = client.post(f"/api/v1/workspaces/{ws}/opt-outs", headers=_auth(tok), json={"values": list(values)})
+    assert r.status_code == 200, r.text
+
+
+def test_batch_leaves_opted_out_people_out(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws)
+    _opt_out(client, tok, ws, "Gone@Shop.com")
+    df = _frame(4)
+    df["email"] = ["a@shop.com", "gone@shop.com", "b@shop.com", "c@shop.com"]
+    done = _wait(client, tok, _post(client, tok, dep, "people.csv", _csv(df)).json()["id"])
+    assert done["status"] == "succeeded", done
+    dl = client.get(f"/api/v1/batch-jobs/{done['id']}/download", headers=_auth(tok))
+    out = pd.read_csv(io.BytesIO(dl.content))
+    assert len(out) == 3 and "gone@shop.com" not in set(out["email"])
+    state = client.get(f"/api/v1/workspaces/{ws}/opt-outs", headers=_auth(tok)).json()
+    assert state["excluded_rows"] == 1
+
+
+def test_batch_without_identity_column_is_refused_not_sent(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws)
+    _opt_out(client, tok, ws, "gone@shop.com")
+    done = _wait(client, tok, _post(client, tok, dep, "anon.csv", _csv(_frame(3))).json()["id"])
+    assert done["status"] == "failed"
+    assert done["error_details"]["code"] == "opt_out_no_identity_column"
+    assert client.get(f"/api/v1/batch-jobs/{done['id']}/download", headers=_auth(tok)).status_code == 409
+    # Mapping a column that exists fixes it; an unrelated mapping keeps refusing.
+    put = lambda cols: client.put(  # noqa: E731
+        f"/api/v1/workspaces/{ws}/opt-outs/columns", headers=_auth(tok), json={"columns": cols}
+    )
+    assert put(["nope"]).status_code == 200
+    again = _wait(client, tok, _post(client, tok, dep, "anon.csv", _csv(_frame(3))).json()["id"])
+    assert again["status"] == "failed"
+    df = _frame(3)
+    df["buyer"] = ["gone@shop.com", "x@shop.com", "y@shop.com"]
+    assert put(["buyer"]).status_code == 200
+    ok = _wait(client, tok, _post(client, tok, dep, "mapped.csv", _csv(df)).json()["id"])
+    assert ok["status"] == "succeeded"
+    out = pd.read_csv(io.BytesIO(client.get(f"/api/v1/batch-jobs/{ok['id']}/download", headers=_auth(tok)).content))
+    assert len(out) == 2

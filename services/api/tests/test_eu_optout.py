@@ -7,7 +7,7 @@ import json
 import pandas as pd
 import pytest
 from _project_world import World, client, make_world  # noqa: F401
-from test_compliance import PREDICT, _deployment, _seed_logs, fake  # noqa: F401
+from test_compliance import PREDICT, _deployment, _logs, _seed_logs, fake  # noqa: F401
 
 from pycaret_server.compliance import questionnaire as Q
 from pycaret_server.compliance import suppression
@@ -105,9 +105,17 @@ def test_filter_frame_excludes_and_audits(world: World):
         )
         out, n = suppression.filter_frame(db, world.ws, df, source="scheduled")
         assert n == 2 and out["score"].tolist() == [1]
-        same, none = suppression.filter_frame(db, world.ws, df[["score"]], source="scheduled")
-        assert none == 0 and len(same) == 1  # no id column: untouched
+        with pytest.raises(suppression.NoIdentityColumn):  # no id column: refused, not sent unchecked
+            suppression.filter_frame(db, world.ws, df[["score"]], source="scheduled")
         assert suppression.excluded_total(db, world.ws) == 2
+        # A configured mapping replaces name detection.
+        renamed = pd.DataFrame({"buyer": ["gone@x.com", "z@x.com"], "score": [1, 2]})
+        with pytest.raises(suppression.NoIdentityColumn):
+            suppression.filter_frame(db, world.ws, renamed, source="scheduled")
+        suppression.set_columns(db, world.ws, ["buyer"])
+        db.commit()
+        out2, n2 = suppression.filter_frame(db, world.ws, renamed, source="scheduled")
+        assert n2 == 1 and out2["score"].tolist() == [2]
     got = world.client.get(f"/api/v1/workspaces/{world.ws}/opt-outs", headers=world.h("wsviewer")).json()
     assert got["excluded_rows"] == 2
 
@@ -131,7 +139,7 @@ def test_records_export_leaves_opted_out_people_out(world: World):
 
 
 def test_sheets_function_blanks_opted_out_rows(world: World, fake):  # noqa: F811
-    _deployment(world)
+    dep = _deployment(world)
     world.client.post(f"/api/v1/workspaces/{world.ws}/opt-outs", json={"values": ["no@x.com"]}, headers=world.h("editor"))
     body = {"columns": ["email", "x"], "values": [["yes@x.com", 1], ["NO@x.com", 2], ["yes@x.com", 3]]}
     r = world.client.post(PREDICT.format(slug="dep-a"), json=body, headers=world.h("editor"))
@@ -139,6 +147,9 @@ def test_sheets_function_blanks_opted_out_rows(world: World, fake):  # noqa: F81
     preds = r.json()["predictions"]
     assert preds[0]["prediction"] == "a" and preds[2]["prediction"] == "a"
     assert preds[1]["prediction"] is None and preds[1]["suppressed"] is True
+    assert [p["index"] for p in preds] == [0, 1, 2]
+    [log] = _logs(dep)  # the opted-out row was never scored or recorded
+    assert log.n_rows == 2
     # Plain JSON rows (online scoring) are not touched.
     r2 = world.client.post(PREDICT.format(slug="dep-a"), json={"rows": [{"email": "no@x.com", "x": 1}]}, headers=world.h("editor"))
     assert r2.json()["predictions"][0]["prediction"] == "a"
@@ -156,3 +167,42 @@ def test_migration_is_reversible():
     spec.loader.exec_module(mod)
     assert mod.down_revision == "e8b2d4f6a1c3" and callable(mod.upgrade) and callable(mod.downgrade)
     assert json.dumps(mod.revision)
+
+
+def test_sheets_all_rows_opted_out_makes_no_model_call_and_no_record(world: World, fake, monkeypatch):  # noqa: F811
+    from pycaret_server import serving
+
+    dep = _deployment(world)
+    world.client.post(f"/api/v1/workspaces/{world.ws}/opt-outs", json={"values": ["no@x.com"]}, headers=world.h("editor"))
+
+    def boom(self, slug, path, rows):  # noqa: ARG001
+        raise AssertionError("the model must not be called")
+
+    monkeypatch.setattr(serving.DeploymentRegistry, "predict", boom)
+    body = {"columns": ["email", "x"], "values": [["no@x.com", 1], ["NO@x.com", 2]]}
+    r = world.client.post(PREDICT.format(slug="dep-a"), json=body, headers=world.h("editor"))
+    assert r.status_code == 200, r.text
+    assert [p["suppressed"] for p in r.json()["predictions"]] == [True, True]
+    assert _logs(dep) == []
+
+
+def test_sheets_without_identity_column_returns_the_coded_error(world: World, fake):  # noqa: F811
+    _deployment(world)
+    world.client.post(f"/api/v1/workspaces/{world.ws}/opt-outs", json={"values": ["no@x.com"]}, headers=world.h("editor"))
+    r = world.client.post(PREDICT.format(slug="dep-a"), json={"columns": ["x"], "values": [[1]]}, headers=world.h("editor"))
+    assert r.status_code == 422 and r.json()["code"] == "opt_out_no_identity_column"
+
+
+def test_records_export_without_identity_column_is_refused(world: World):
+    dep = _deployment(world)
+    _seed_logs(world, dep, 2)
+    world.client.post(f"/api/v1/workspaces/{world.ws}/opt-outs", json={"values": ["no@x.com"]}, headers=world.h("editor"))
+    url = f"/api/v1/deployments/{dep}/records/export"
+    assert world.client.get(url, headers=world.h("wsadmin")).status_code == 200  # "email" is detected
+    put = world.client.put(f"/api/v1/workspaces/{world.ws}/opt-outs/columns", json={"columns": ["buyer"]}, headers=world.h("editor"))
+    assert put.status_code == 200 and put.json()["columns"] == ["buyer"]
+    r = world.client.get(url, headers=world.h("wsadmin"))
+    assert r.status_code == 422 and r.json()["code"] == "opt_out_no_identity_column"
+    bad = world.client.put(f"/api/v1/workspaces/{world.ws}/opt-outs/columns", json={"columns": ["a"] * 11}, headers=world.h("editor"))
+    assert bad.status_code == 422 and bad.json()["code"] == "opt_out_columns_invalid"
+    assert world.client.put(f"/api/v1/workspaces/{world.ws}/opt-outs/columns", json={"columns": []}, headers=world.h("wsviewer")).status_code == 403
