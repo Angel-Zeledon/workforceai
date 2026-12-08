@@ -159,15 +159,15 @@
     "singleSeries": "Single series",
     "gapFill": "Missing days",
     "gapFillAboutAria": "About missing days",
-    "gapFillAbout": "What a date with no row (or an empty value) means. Zero: nothing happened that day, as in a till export where a day without sales has no row; use it for sales, units or orders. Estimated: the reading was not taken, so it is estimated from its neighbours; use it for stock, prices or temperatures. Automatic picks from the name of the series.",
-    "gapFillAuto": "Automatic ({{rule}})",
+    "gapFillAbout": "What a date with no row (or an empty value) means. Zero: nothing happened that day, as in a till export where a day without sales has no row; use it for sales, units or orders. Estimated: the reading was not taken, so it is estimated from its neighbours; use it for stock, prices or temperatures. New pipelines whose series is named like sales start with zero; pipelines saved before this setting existed keep estimated values until you change it.",
+    "gapFillAuto": "Not chosen (estimated)",
     "gapFillRules": {
       "zero": "zero",
       "interpolate": "estimated"
     },
     "calendar": "Holidays",
     "calendarAboutAria": "About holidays",
-    "calendarAbout": "Adds three columns from the dates: national holidays of the country (with Easter and the holidays moved to Monday), bridge days between a holiday and the weekend, and, if ticked, retail events (Black Friday, Cyber Monday, Hot Sale, Buen Fin). Only algorithms that read extra columns use them, such as ARIMA and the regression-based forecasters. Regional holidays are not included.",
+    "calendarAbout": "Adds three columns from the dates: national holidays of the country (with Easter and the holidays moved to Monday), bridge days between a holiday and the weekend, and, if ticked, retail events (Black Friday, Cyber Monday, Hot Sale, Buen Fin). Only algorithms that read extra columns use them, such as ARIMA and the regression-based forecasters. Retail-event dates follow each campaign's typical pattern; regional holidays and holidays decreed for a single year are not included.",
     "calendarOff": "Off",
     "retailEvents": "Retail events",
     "countries": {

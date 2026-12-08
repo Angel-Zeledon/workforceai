@@ -1,4 +1,4 @@
-import type { CalendarCountry, FoldStrategy, ForecastSettings, GapFill } from '@/api/types';
+import type { CalendarCountry, FoldStrategy, ForecastSettings } from '@/api/types';
 
 /** Mirrors services/api/pycaret_server/api/model_selection.py. */
 export const DEFAULT_FH = 12;
@@ -36,33 +36,6 @@ export function resolveForecast(f: ForecastSettings | undefined): ResolvedForeca
 
 /** Countries with a holiday calendar (mirrors the server). */
 export const CALENDAR_COUNTRIES: CalendarCountry[] = ['AR', 'CL', 'CO', 'CR', 'ES', 'MX', 'PE', 'US'];
-
-// Mirrors services/api/pycaret_server/runs/time_series.py (`default_gap_fill`).
-const FLOW_WORDS = new Set([
-  'sales', 'sale', 'sold', 'units', 'unit', 'qty', 'quantity', 'orders', 'order', 'revenue',
-  'turnover', 'demand', 'transactions', 'tickets', 'visits', 'bookings', 'ventas', 'venta',
-  'vendido', 'vendidos', 'vendidas', 'unidades', 'cantidad', 'pedidos', 'importe', 'ingresos',
-  'facturacion', 'demanda', 'transacciones', 'reservas', 'visitas', 'consumo', 'llamadas', 'calls',
-]);
-const LEVEL_WORDS = new Set([
-  'stock', 'inventory', 'level', 'price', 'balance', 'temperature', 'rate', 'existencias',
-  'inventario', 'nivel', 'precio', 'saldo', 'temperatura', 'tasa', 'cotizacion', 'tipo',
-  'ocupacion', 'occupancy',
-]);
-
-/** The gap rule the server picks when none is set: zero for flows (sales,
- *  units), estimates for levels (stock, price) and anything else. */
-export function defaultGapFill(target: string | null | undefined): GapFill {
-  const words = (target ?? '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-  if (words.some((w) => LEVEL_WORDS.has(w))) return 'interpolate';
-  if (words.some((w) => FLOW_WORDS.has(w))) return 'zero';
-  return 'interpolate';
-}
 
 /** Fewest rows the series needs: the holdout and each fold take `fh` points,
  *  and at least one point must remain to train the first fold. */

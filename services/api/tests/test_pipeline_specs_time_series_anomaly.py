@@ -258,6 +258,8 @@ def test_time_series_pipeline_trains_with_forecast_settings_and_steps(client):
         "fh": 6,
         "fold": 2,
         "fold_strategy": "sliding",
+        # A new pipeline whose series is named like sales records the zero rule.
+        "_gap_fill": "zero",
         "_time_index": "date_column",
     }
     assert "forecast" not in run.snapshot["plan_params"]

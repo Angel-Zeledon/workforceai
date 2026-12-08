@@ -186,15 +186,19 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         task="time_series",
         sample_dataset="caso_ventas",
         target="ventas",
-        # v2: algorithms that read the holiday, weekend and promotion columns
-        # (naive / ETS / Theta ignored them, so "with holidays" changed nothing).
-        algorithms=("arima", "lr_cds_dt", "ridge_cds_dt"),
+        algorithms=("naive", "snaive", "ets", "theta"),
         steps=(
             _step("log-target", "log_transform", ["ventas"]),
             _step("fill-ads", _IMP, ["gasto_publicidad_miles"], strategy="median"),
             _step("scale", _SC, ["gasto_publicidad_miles", "temperatura_media"]),
         ),
-        forecast={"fh": 6, "fold": 3, "fold_strategy": "expanding", "date_column": "mes"},
+        forecast={
+            "fh": 6,
+            "fold": 3,
+            "fold_strategy": "expanding",
+            "date_column": "mes",
+            "gap_fill": "zero",
+        },
         icon="trending-up",
         minutes=3,
         metric="MASE",
@@ -485,7 +489,13 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
             _step("fill-temp", _IMP, ["temperatura_media"], strategy="median"),
             _step("scale", _SC, ["temperatura_media"]),
         ),
-        forecast={"fh": 14, "fold": 3, "fold_strategy": "expanding", "date_column": "fecha"},
+        forecast={
+            "fh": 14,
+            "fold": 3,
+            "fold_strategy": "expanding",
+            "date_column": "fecha",
+            "gap_fill": "zero",
+        },
         icon="calendar-days",
         minutes=3,
         metric="MASE",

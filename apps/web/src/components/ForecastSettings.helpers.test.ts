@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultGapFill, likelyDateColumns, resolveForecast } from './ForecastSettings.helpers';
+import { likelyDateColumns, resolveForecast } from './ForecastSettings.helpers';
 
 describe('likelyDateColumns', () => {
   it('finds datetime columns and date-like text, never the target or plain text', () => {
@@ -12,19 +12,6 @@ describe('likelyDateColumns', () => {
       { name: 'when', kind: 'categorical', sample_values: ['2021/03/04'] },
     ];
     expect(likelyDateColumns(cols, 'when')).toEqual(['month', 'at']);
-  });
-});
-
-describe('defaultGapFill', () => {
-  it('counts a missing day of sales as zero and estimates stock or prices', () => {
-    expect(defaultGapFill('ventas')).toBe('zero');
-    expect(defaultGapFill('Unidades_Vendidas')).toBe('zero');
-    expect(defaultGapFill('units sold')).toBe('zero');
-    expect(defaultGapFill('facturación')).toBe('zero');
-    expect(defaultGapFill('stock_units')).toBe('interpolate');
-    expect(defaultGapFill('precio')).toBe('interpolate');
-    expect(defaultGapFill('y')).toBe('interpolate');
-    expect(defaultGapFill(null)).toBe('interpolate');
   });
 });
 

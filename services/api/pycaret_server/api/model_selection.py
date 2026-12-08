@@ -60,7 +60,8 @@ BAD_DATES_SETUP_KEY = "_bad_dates"
 DROP_TEXT_SETUP_KEY = "_drop_text_targets"
 DUPLICATE_CHOICES = ("mean", "sum", "last")
 #: What a missing date / empty value of the series means (default: from the
-#: target's name, see ``runs.time_series.default_gap_fill``).
+#: target's name at creation, see ``with_new_pipeline_gap_fill``; unset =
+#: interpolate).
 GAP_FILL_SETUP_KEY = "_gap_fill"
 GAP_FILL_CHOICES = ("zero", "interpolate")
 #: Holiday calendar ``{"country": "MX", "events": true}`` added as columns.
@@ -413,6 +414,27 @@ def _validate_calendar(calendar: Any) -> None:
             f"calendar needs a country among {list(COUNTRIES)} (and optionally events: true/false)",
             countries=list(COUNTRIES),
         )
+
+
+def with_new_pipeline_gap_fill(
+    task: str, target: str | None, selection: dict[str, Any]
+) -> dict[str, Any]:
+    """``selection`` with the gap rule a new forecasting pipeline starts with.
+
+    Only at creation (create, template, use case; never a clone or an
+    update): a target named like sales (``ventas``, ``units``) records
+    ``gap_fill: zero``. Other names keep no rule, which means estimated, so
+    an unset rule is always the behaviour pipelines had before.
+    """
+    from pycaret_server.runs.time_series import GAP_FILL_ZERO, default_gap_fill
+
+    if task != TaskType.TIME_SERIES.value or not target:
+        return selection
+    forecast = selection.get("forecast")
+    forecast = dict(forecast) if isinstance(forecast, dict) else {}
+    if forecast.get("gap_fill") or default_gap_fill(target) != GAP_FILL_ZERO:
+        return selection
+    return {**selection, "forecast": {**forecast, "gap_fill": GAP_FILL_ZERO}}
 
 
 def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[str, Any]:

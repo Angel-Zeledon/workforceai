@@ -23,7 +23,6 @@ import {
   FH_RANGE,
   FORECAST_FOLDS_RANGE,
   NO_DATE_NOTICE_KEY,
-  defaultGapFill,
   minRowsForForecast,
   resolveForecast,
 } from './ForecastSettings.helpers';
@@ -86,8 +85,6 @@ export interface ForecastSettingsProps {
   dateColumns?: string[];
   /** Of those, the ones that look like dates (offered first). */
   dateCandidates?: string[];
-  /** The series being forecast: its name suggests the gap rule. */
-  target?: string | null;
   disabled?: boolean;
 }
 
@@ -97,7 +94,6 @@ export function ForecastSettings({
   rows,
   dateColumns = [],
   dateCandidates = [],
-  target = null,
   disabled,
 }: ForecastSettingsProps) {
   const { t } = useTranslation('experiments');
@@ -249,10 +245,7 @@ export function ForecastSettings({
               onChange(next);
             }}
             options={[
-              {
-                value: '',
-                label: t('forecast.gapFillAuto', { rule: t(`forecast.gapFillRules.${defaultGapFill(target)}`) }),
-              },
+              { value: '', label: t('forecast.gapFillAuto') },
               { value: 'zero', label: t('forecast.gapFillRules.zero') },
               { value: 'interpolate', label: t('forecast.gapFillRules.interpolate') },
             ]}

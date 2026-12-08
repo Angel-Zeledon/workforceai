@@ -1152,7 +1152,8 @@
     "data_series_found": "Se encontraron {{series}} series en '{{column}}'. Cada algoritmo se entrena con cada serie ({{used}} usadas, hasta {{cap}} por ejecución en esta cuenta) y se puntúa por serie y en promedio.",
     "data_intermittent_series": "{{count}} de {{total}} series no tienen ventas en muchos periodos (demanda intermitente). Croston está pensado para ese tipo de series.",
     "data_intermittent_demand": "El {{share}} de los periodos vale 0 (demanda intermitente). La mayoría de los modelos pronostica de más; Croston está pensado para esto.",
-    "data_models_ignore_exogenous": "Estos algoritmos ignoran las columnas extra ({{columns}}), así que los festivos o las promociones no cambian su pronóstico: {{models}}. ARIMA y los pronosticadores basados en regresión sí las usan."
+    "data_models_ignore_exogenous": "Estos algoritmos ignoran las columnas extra ({{columns}}), así que los festivos o las promociones no cambian su pronóstico: {{models}}. ARIMA y los pronosticadores basados en regresión sí las usan.",
+    "data_gaps_look_like_sales": "'{{column}}' parece de ventas: sus {{count}} día(s) sin dato probablemente significan que no se vendió nada, pero este pipeline los estima a partir de los días vecinos. Cuéntalos como cero para pronosticar lo que de verdad se vendió."
   },
   "preflight": {
     "title": "Comprobación con tus datos",

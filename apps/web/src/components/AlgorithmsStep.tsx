@@ -187,7 +187,6 @@ export function AlgorithmsStep({
             rows={datasetRows}
             dateColumns={dateColumns}
             dateCandidates={dateCandidates}
-            target={target ?? null}
             disabled={disabled}
           />
         )}

@@ -26,6 +26,7 @@ import pandas as pd
 
 from pycaret_server.runs.time_series import (
     DUPLICATE_RULES,
+    GAP_FILL_INTERPOLATE,
     GAP_FILL_ZERO,
     INTERMITTENT_ZERO_SHARE,
     MAX_GAP_SHARE_ZERO,
@@ -144,7 +145,7 @@ def prepare_panel(
     duplicates: str | None = None,
     bad_dates: str | None = None,
     drop_text: bool = False,
-    gap_fill: str = GAP_FILL_ZERO,
+    gap_fill: str = GAP_FILL_INTERPOLATE,
     calendar: dict[str, Any] | None = None,
     cap: int | None = None,
     min_rows: int = 0,

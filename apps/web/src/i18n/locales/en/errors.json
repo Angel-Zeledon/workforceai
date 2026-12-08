@@ -1152,7 +1152,8 @@
     "data_series_found": "{{series}} series found in '{{column}}'. Each algorithm is trained on every series ({{used}} used, up to {{cap}} per run on this account) and scored per series and on average.",
     "data_intermittent_series": "{{count}} of {{total}} series have no sales in many periods (intermittent demand). Croston is made for that kind of series.",
     "data_intermittent_demand": "{{share}} of the periods are 0 (intermittent demand). Most models forecast too much here; Croston is made for it.",
-    "data_models_ignore_exogenous": "These algorithms ignore the extra columns ({{columns}}), so holidays or promotions do not change their forecast: {{models}}. ARIMA and the regression-based forecasters use them."
+    "data_models_ignore_exogenous": "These algorithms ignore the extra columns ({{columns}}), so holidays or promotions do not change their forecast: {{models}}. ARIMA and the regression-based forecasters use them.",
+    "data_gaps_look_like_sales": "'{{column}}' looks like sales: its {{count}} missing day(s) probably mean nothing was sold, but this pipeline estimates them from the neighbouring days. Count them as zero to forecast what was really sold."
   },
   "preflight": {
     "title": "Check on your data",

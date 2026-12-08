@@ -1291,7 +1291,7 @@ def _load_panel(payload: dict[str, Any], run: Run) -> tuple[Any, RunSpec]:
     """The prepared series of a many-series trial, and its ``RunSpec``."""
     from pycaret_server.api.model_selection import time_series_choices
     from pycaret_server.runs.panel import prepare_panel
-    from pycaret_server.runs.time_series import GAP_FILL_RULES, default_gap_fill
+    from pycaret_server.runs.time_series import GAP_FILL_INTERPOLATE, GAP_FILL_RULES
 
     spec = _spec_from_payload(payload, run)
     df, target = get_orchestrator()._load_raw_data(spec)  # noqa: SLF001
@@ -1307,7 +1307,7 @@ def _load_panel(payload: dict[str, Any], run: Run) -> tuple[Any, RunSpec]:
         duplicates=choices["duplicates"],
         bad_dates=choices["bad_dates"],
         drop_text=choices["drop_text"],
-        gap_fill=rule if rule in GAP_FILL_RULES else default_gap_fill(target),
+        gap_fill=rule if rule in GAP_FILL_RULES else GAP_FILL_INTERPOLATE,
         calendar=choices.get("calendar"),
         cap=choices.get("series_cap"),
         min_rows=int(choices.get("series_min_rows") or 0),

@@ -31,6 +31,7 @@ from pycaret_server.api.model_selection import (
     min_rows_for_forecast,
     run_plan_from_selection,
     validate_model_selection,
+    with_new_pipeline_gap_fill,
 )
 from pycaret_server.api.project_access import (
     ProjectRole,
@@ -583,6 +584,8 @@ def create_spec_family(
         ) from e
     model_selection = checked_selection(model_selection, None)
     validate_model_selection(task, model_selection)
+    if forked_from is None:
+        model_selection = with_new_pipeline_gap_fill(task, target_column, model_selection)
     check_validation_columns(
         task,
         model_selection,
@@ -678,6 +681,7 @@ def create_pipeline_spec(
     check_spec_steps(list(payload.steps))
     selection = checked_selection(payload.model_selection, payload.recipe_variants)
     validate_model_selection(payload.task, selection)
+    selection = with_new_pipeline_gap_fill(payload.task, payload.target_column, selection)
     check_validation_columns(
         payload.task,
         selection,

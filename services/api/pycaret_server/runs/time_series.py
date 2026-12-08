@@ -380,7 +380,9 @@ def default_gap_fill(target: str | None) -> str:
 
     Sales exported from a till have no row for a day without sales, so that
     day is a zero. A level (stock, price) missing for a day is unknown and is
-    interpolated. Names that say neither keep the interpolation.
+    interpolated. Names that say neither keep the interpolation. Recorded on
+    new pipelines at creation and offered to older ones by the preflight;
+    never applied to a pipeline that has no rule.
     """
     words = _name_words(target or "")
     if words & _LEVEL_WORDS:
@@ -460,15 +462,17 @@ def prepare_time_series_frame(
     date column, the target is not a number, or the dates have missing /
     unparseable values or duplicates and no choice was made.
 
-    ``gap_fill`` (``zero`` / ``interpolate``, default from the target's name,
-    see :func:`default_gap_fill`) says what a missing date or empty value of
-    the series means. ``calendar`` (``{"country": "MX", "events": true}``)
+    ``gap_fill`` (``zero`` / ``interpolate``) says what a missing date or
+    empty value of the series means. Unset means ``interpolate``, so a
+    pipeline saved before the setting existed keeps its results; new
+    pipelines record the rule their target's name suggests when they are
+    created (:func:`default_gap_fill`). ``calendar`` (``{"country": "MX", "events": true}``)
     adds holiday, bridge-day and retail-event columns from the dates. With a
     ``series_column`` the data holds many series (one per SKU or store); the
     result is then their total per date, see
     :func:`pycaret_server.runs.panel.prepare_panel`.
     """
-    rule = gap_fill if gap_fill in GAP_FILL_RULES else default_gap_fill(target)
+    rule = gap_fill if gap_fill in GAP_FILL_RULES else GAP_FILL_INTERPOLATE
     if series_column:
         from pycaret_server.runs.panel import prepare_panel
 

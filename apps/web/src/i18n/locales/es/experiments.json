@@ -159,15 +159,15 @@
     "singleSeries": "Una sola serie",
     "gapFill": "Días que faltan",
     "gapFillAboutAria": "Sobre los días que faltan",
-    "gapFillAbout": "Qué significa una fecha sin fila (o un valor vacío). Cero: ese día no pasó nada, como en una exportación del TPV donde un día sin ventas no tiene fila; úsalo para ventas, unidades o pedidos. Estimado: no se tomó la lectura y se estima a partir de sus vecinos; úsalo para stock, precios o temperaturas. Automático elige según el nombre de la serie.",
-    "gapFillAuto": "Automático ({{rule}})",
+    "gapFillAbout": "Qué significa una fecha sin fila (o un valor vacío). Cero: ese día no pasó nada, como en una exportación del TPV donde un día sin ventas no tiene fila; úsalo para ventas, unidades o pedidos. Estimado: no se tomó la lectura y se estima a partir de sus vecinos; úsalo para stock, precios o temperaturas. Los pipelines nuevos cuya serie se llama como ventas empiezan con cero; los guardados antes de que existiera este ajuste siguen estimando hasta que lo cambies.",
+    "gapFillAuto": "Sin elegir (estimado)",
     "gapFillRules": {
       "zero": "cero",
       "interpolate": "estimado"
     },
     "calendar": "Festivos",
     "calendarAboutAria": "Sobre los festivos",
-    "calendarAbout": "Añade tres columnas a partir de las fechas: festivos nacionales del país (con Semana Santa y los festivos trasladados a lunes), días puente entre un festivo y el fin de semana y, si lo marcas, eventos comerciales (Black Friday, Cyber Monday, Hot Sale, Buen Fin). Solo los usan los algoritmos que leen columnas extra, como ARIMA y los pronosticadores basados en regresión. No incluye festivos regionales.",
+    "calendarAbout": "Añade tres columnas a partir de las fechas: festivos nacionales del país (con Semana Santa y los festivos trasladados a lunes), días puente entre un festivo y el fin de semana y, si lo marcas, eventos comerciales (Black Friday, Cyber Monday, Hot Sale, Buen Fin). Solo los usan los algoritmos que leen columnas extra, como ARIMA y los pronosticadores basados en regresión. Las fechas de los eventos comerciales siguen el patrón típico de cada campaña; no incluye festivos regionales ni festivos decretados para un solo año.",
     "calendarOff": "Desactivados",
     "retailEvents": "Eventos comerciales",
     "countries": {

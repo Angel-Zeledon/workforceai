@@ -64,7 +64,7 @@ def test_missing_days_of_sales_count_as_zero():
 
     df = _sales()
     raw = _one(df, "C")  # a slow SKU: most days have no row
-    out = prepare_time_series_frame(raw, "ventas", date_column="fecha")
+    out = prepare_time_series_frame(raw, "ventas", date_column="fecha", gap_fill="zero")
     assert isinstance(out.index, pd.PeriodIndex)
     first = pd.Timestamp(raw["fecha"].min())
     assert len(out) == (DAYS[-1] - first).days + 1
@@ -74,6 +74,17 @@ def test_missing_days_of_sales_count_as_zero():
     assert out["ventas"].sum() == raw["ventas"].sum()  # nothing was invented
     assert out.attrs["gap_fill"] == "zero"
     assert out.attrs["zero_share"] == pytest.approx(added / len(out))
+
+
+def test_no_rule_keeps_estimating_even_for_sales():
+    """A pipeline saved before the setting existed keeps its results."""
+    from pycaret_server.runs.time_series import prepare_time_series_frame
+
+    df = pd.DataFrame({"fecha": DAYS.strftime("%Y-%m-%d"), "ventas": 10.0}).drop(index=[5, 6])
+    out = prepare_time_series_frame(df, "ventas", date_column="fecha")
+    assert out.attrs["gap_fill"] == "interpolate"
+    assert out["ventas"].iloc[5] == 10.0
+    assert "preflight_dates_filled" in _codes(out)
 
 
 def test_levels_are_still_interpolated_and_the_user_can_choose():
@@ -100,7 +111,7 @@ def test_empty_cells_of_sales_are_zero_too():
 
     df = pd.DataFrame({"fecha": DAYS.strftime("%Y-%m-%d"), "ventas": 5.0})
     df.loc[[3, 4], "ventas"] = np.nan
-    out = prepare_time_series_frame(df, "ventas", date_column="fecha")
+    out = prepare_time_series_frame(df, "ventas", date_column="fecha", gap_fill="zero")
     assert out["ventas"].iloc[3] == 0 and out["ventas"].iloc[4] == 0
     assert _codes(out)["preflight_series_gaps_zero"] == {"count": 2}
 
@@ -143,7 +154,7 @@ def test_panel_splits_caps_and_zero_fills_every_series():
     from pycaret_server.runs.panel import prepare_panel
 
     df = _sales()
-    panel = prepare_panel(df, "ventas", "sku", date_column="fecha", cap=2)
+    panel = prepare_panel(df, "ventas", "sku", date_column="fecha", cap=2, gap_fill="zero")
     assert list(panel.series) == ["A", "B"]  # the largest two by total sales
     assert panel.capped == ["C"] and panel.total_series == 3
     notes = {n["code"]: n["params"] for n in panel.notes}
@@ -158,7 +169,7 @@ def test_panel_total_is_the_sum_per_date_with_the_series_attrs():
 
     df = _sales()
     total = prepare_time_series_frame(
-        df, "ventas", date_column="fecha", series_column="sku", series_cap=10
+        df, "ventas", date_column="fecha", series_column="sku", series_cap=10, gap_fill="zero"
     )
     assert total["ventas"].sum() == df["ventas"].sum()
     assert total.attrs["series_column"] == "sku"
@@ -173,10 +184,12 @@ def test_too_short_series_are_left_out_and_all_short_is_an_error():
     late = pd.DataFrame(
         {"fecha": DAYS[-5:].strftime("%Y-%m-%d"), "sku": "NEW", "ventas": [1, 2, 3, 4, 5]}
     )
-    panel = prepare_panel(pd.concat([df, late]), "ventas", "sku", date_column="fecha", min_rows=20)
+    panel = prepare_panel(
+        pd.concat([df, late]), "ventas", "sku", date_column="fecha", min_rows=20, gap_fill="zero"
+    )
     assert panel.too_short == ["NEW"] and "NEW" not in panel.series
     with pytest.raises(TimeSeriesDataError) as e:
-        prepare_panel(df, "ventas", "sku", date_column="fecha", min_rows=500)
+        prepare_panel(df, "ventas", "sku", date_column="fecha", min_rows=500, gap_fill="zero")
     assert e.value.code == "ts_series_all_too_short"
 
 
@@ -207,7 +220,9 @@ def test_repeated_date_within_a_series_needs_a_merge_rule():
     with pytest.raises(TimeSeriesDataError) as e:
         prepare_panel(df, "ventas", "sku", date_column="fecha")
     assert e.value.code == "ts_series_date_duplicates"
-    merged = prepare_panel(df, "ventas", "sku", date_column="fecha", duplicates="sum")
+    merged = prepare_panel(
+        df, "ventas", "sku", date_column="fecha", duplicates="sum", gap_fill="zero"
+    )
     assert merged.series["A"]["ventas"].sum() == df[df["sku"] == "A"]["ventas"].sum()
 
 
@@ -222,7 +237,7 @@ class _Stub:
 def test_fit_panel_scores_each_series_and_averages():
     from pycaret_server.runs.panel import PanelForecaster, fit_panel, prepare_panel
 
-    panel = prepare_panel(_sales(), "ventas", "sku", date_column="fecha")
+    panel = prepare_panel(_sales(), "ventas", "sku", date_column="fecha", gap_fill="zero")
 
     def fit_one(key, frame):
         if key == "C":
@@ -342,14 +357,14 @@ def _preflight(df, models, **setup):
 
 
 def test_intermittent_demand_suggests_croston():
-    found = _preflight(_one(_sales(), "C"), ["naive"], _date_column="fecha")
+    found = _preflight(_one(_sales(), "C"), ["naive"], _date_column="fecha", _gap_fill="zero")
     issue = found["data_intermittent_demand"]
     assert issue.fixes == [
         {"action": "add_model", "params": {"model_id": "croston", "name": "Croston"}}
     ]
     assert "data_target_zeros_mape" not in found
     # Already chosen: still said, without the button.
-    chosen = _preflight(_one(_sales(), "C"), ["croston"], _date_column="fecha")
+    chosen = _preflight(_one(_sales(), "C"), ["croston"], _date_column="fecha", _gap_fill="zero")
     assert chosen["data_intermittent_demand"].fixes == []
 
 
@@ -370,10 +385,77 @@ def test_series_column_is_found_and_offered():
     found = _preflight(df, ["naive"], _date_column="fecha")
     dup = next(i for code, i in found.items() if code.startswith("ts_date_duplicates"))
     assert {"action": "set_series_column", "params": {"column": "sku"}} in dup.fixes
-    with_series = _preflight(df, ["naive"], _date_column="fecha", _series_column="sku")
+    with_series = _preflight(
+        df, ["naive"], _date_column="fecha", _series_column="sku", _gap_fill="zero"
+    )
     seen = with_series["data_series_found"].params
     assert seen["column"] == "sku" and seen["series"] == 3 and seen["used"] == 3
     assert "data_intermittent_series" in with_series
+
+
+def test_older_sales_pipeline_gets_a_one_click_zero_suggestion():
+    df = _one(_sales(), "C")  # most days have no row
+    found = _preflight(df, ["naive"], _date_column="fecha")
+    issue = found["data_gaps_look_like_sales"]
+    assert issue.params["column"] == "ventas" and issue.params["count"] > 0
+    assert issue.fixes == [{"action": "set_gap_fill", "params": {"rule": "zero"}}]
+    # Chosen either way, or not named like sales: nothing to suggest.
+    assert "data_gaps_look_like_sales" not in _preflight(
+        df, ["naive"], _date_column="fecha", _gap_fill="interpolate"
+    )
+    assert "data_gaps_look_like_sales" not in _preflight(
+        df, ["naive"], _date_column="fecha", _gap_fill="zero"
+    )
+    stock = df.rename(columns={"ventas": "stock"})
+    from pycaret_server.runs.run_preflight import run_preflight
+
+    found = run_preflight(
+        stock,
+        task="time_series",
+        target="stock",
+        selection={"models": [{"id": "naive"}]},
+        setup_params={"fh": 7, "fold": 2, "_date_column": "fecha"},
+    )
+    assert "data_gaps_look_like_sales" not in {i.code for i in found}
+
+
+def test_only_new_pipelines_named_like_sales_start_with_zero():
+    from pycaret_server.api.model_selection import with_new_pipeline_gap_fill
+
+    sel = {"mode": "compare", "models": [{"id": "naive"}], "forecast": {"fh": 7}}
+    assert with_new_pipeline_gap_fill("time_series", "ventas", sel)["forecast"] == {
+        "fh": 7,
+        "gap_fill": "zero",
+    }
+    assert with_new_pipeline_gap_fill("time_series", "stock", sel) == sel
+    assert with_new_pipeline_gap_fill("time_series", None, sel) == sel
+    assert with_new_pipeline_gap_fill("regression", "ventas", sel) == sel
+    chosen = {**sel, "forecast": {"gap_fill": "interpolate"}}
+    assert with_new_pipeline_gap_fill("time_series", "ventas", chosen) == chosen
+    bare = with_new_pipeline_gap_fill("time_series", "units", {"mode": "single"})
+    assert bare == {"mode": "single", "forecast": {"gap_fill": "zero"}}
+
+
+def test_create_records_the_rule_but_updates_and_clones_do_not(client):  # noqa: F811 - fixture
+    headers, ws_id, pid = _bootstrap(client)
+    sel = {"mode": "compare", "models": [{"id": "naive"}], "forecast": {"fh": 3, "fold": 2}}
+    r = _create(client, headers, pid, task="time_series", target="ventas", selection=sel)
+    assert r.status_code == 201, r.text
+    spec = r.json()
+    assert spec["model_selection"]["forecast"]["gap_fill"] == "zero"
+    r = _create(client, headers, pid, task="time_series", target="nivel_stock", selection=sel)
+    assert "gap_fill" not in r.json()["model_selection"]["forecast"]
+    # An update that drops the rule (an older client) is not refilled.
+    r = client.patch(
+        f"/api/v1/pipeline-specs/{spec['id']}",
+        json={"model_selection": sel},
+        headers=headers,
+    )
+    assert r.status_code in (200, 201), r.text
+    assert "gap_fill" not in r.json()["model_selection"]["forecast"]
+    r = client.post(f"/api/v1/pipeline-specs/{r.json()['id']}/clone", json={}, headers=headers)
+    assert r.status_code in (200, 201), r.text
+    assert "gap_fill" not in r.json()["model_selection"]["forecast"]
 
 
 # ── end to end ─────────────────────────────────────────────────────────────

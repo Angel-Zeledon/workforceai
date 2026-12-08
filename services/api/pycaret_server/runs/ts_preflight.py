@@ -20,6 +20,7 @@ from pycaret_server.runs.time_series import (
     INTERMITTENT_ZERO_SHARE,
     TIME_INDEX_ROW_ORDER,
     TimeSeriesDataError,
+    default_gap_fill,
     numeric_target,
     prepare_time_series_frame,
 )
@@ -75,6 +76,7 @@ def time_series_issues(
         for n in frame.attrs.get("notes") or []
     ]
     issues += _series_and_demand_issues(frame, target, selected, warn)
+    issues += _looks_like_sales(df, target, steps, choices, warn)
     rows = len(frame)
     if "fh" in setup and "fold" in setup:
         needed = min_rows_for_forecast(setup)
@@ -128,7 +130,9 @@ def _series_and_demand_issues(
 ) -> list[Any]:
     """Many series found, intermittent demand, and algorithms blind to extra columns."""
     issues: list[Any] = []
-    croston = [] if "croston" in selected else [_fix("add_model", model_id="croston", name="Croston")]
+    croston = (
+        [] if "croston" in selected else [_fix("add_model", model_id="croston", name="Croston")]
+    )
     if frame.attrs.get("series_column"):
         issues.append(
             warn(
@@ -164,6 +168,46 @@ def _series_and_demand_issues(
             )
         )
     return issues
+
+
+_ZERO_NOTES = ("preflight_dates_filled_zero", "preflight_series_gaps_zero")
+
+
+def _looks_like_sales(
+    df: pd.DataFrame,
+    target: str,
+    steps: list[dict[str, Any]],
+    choices: dict[str, Any],
+    warn: Callable[..., Any],
+) -> list[Any]:
+    """A pipeline with no gap rule whose target is named like sales, and has holes.
+
+    Pipelines saved before the rule existed keep estimating missing days;
+    this says that those days probably sold nothing and offers the switch.
+    """
+    if choices.get("gap_fill") or default_gap_fill(target) != GAP_FILL_ZERO:
+        return []
+    try:
+        zero = prepare_time_series_frame(
+            df, target, steps=steps, **{**choices, "gap_fill": GAP_FILL_ZERO}
+        )
+    except TimeSeriesDataError:
+        return []
+    holes = sum(
+        int(n["params"].get("count") or 0)
+        for n in zero.attrs.get("notes") or []
+        if n["code"] in _ZERO_NOTES
+    )
+    if not holes:
+        return []
+    return [
+        warn(
+            "data_gaps_look_like_sales",
+            fixes=[_fix("set_gap_fill", rule=GAP_FILL_ZERO)],
+            column=str(target),
+            count=holes,
+        )
+    ]
 
 
 def _models_ignoring_exogenous(selected: list[str]) -> list[str]:
