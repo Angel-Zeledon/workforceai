@@ -6,8 +6,10 @@ import { Dialog } from '@/components/Dialog';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { errorMessage } from '@/api/client';
 import { evalApi } from '@/api/llmEval';
-import type { EvalCheck, EvalLimits, EvalSet } from '@/api/llmEval';
+import type { EvalLimits, EvalSet } from '@/api/llmEval';
 import type { LlmEndpoint } from '@/api/llmEndpoints';
+import { buildChecks } from './checks';
+import type { CheckType } from './checks';
 import { parseNumber } from './format';
 
 interface Cand {
@@ -15,8 +17,6 @@ interface Cand {
   label: string;
   system: string;
 }
-
-type CheckType = EvalCheck['type'];
 
 export interface RunDialogProps {
   open: boolean;
@@ -26,35 +26,6 @@ export interface RunDialogProps {
   endpoints: LlmEndpoint[];
   limits: EvalLimits;
   onStarted: (runId: string) => void;
-}
-
-/** Build the check list from the form; returns an error key when something is missing. */
-export function buildChecks(
-  types: Set<CheckType>,
-  form: { pattern: string; contains: string; schema: string; absTol: string; relTol: string },
-): { checks: EvalCheck[]; error?: 'schema' | 'pattern' } {
-  const checks: EvalCheck[] = [];
-  for (const type of ['exact', 'contains', 'regex', 'json_valid', 'json_schema', 'numeric'] as CheckType[]) {
-    if (!types.has(type)) continue;
-    if (type === 'regex') {
-      if (!form.pattern.trim()) return { checks, error: 'pattern' };
-      checks.push({ type, pattern: form.pattern });
-    } else if (type === 'contains') {
-      checks.push(form.contains.trim() ? { type, value: form.contains } : { type });
-    } else if (type === 'json_schema') {
-      try {
-        const schema = JSON.parse(form.schema) as Record<string, unknown>;
-        checks.push({ type, schema });
-      } catch {
-        return { checks, error: 'schema' };
-      }
-    } else if (type === 'numeric') {
-      checks.push({ type, abs_tol: parseNumber(form.absTol) ?? 0, rel_tol: parseNumber(form.relTol) ?? 0 });
-    } else {
-      checks.push({ type });
-    }
-  }
-  return { checks };
 }
 
 export function RunDialog({ open, onClose, wsId, set, endpoints, limits, onStarted }: RunDialogProps) {

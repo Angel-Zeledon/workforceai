@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { EvalCandidate } from '@/api/llmEval';
 import { LlmEvalPanel } from './LlmEvalPanel';
 import { EndpointQuality } from './EndpointQuality';
-import { buildChecks } from './RunDialog';
+import { buildChecks } from './checks';
 import { bestCandidate } from './format';
 
 const cand = (id: string, pass: number | null, cost = 0.01): EvalCandidate => ({
