@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -352,8 +353,8 @@ def test_explicit_dummy_and_baseline_have_distinct_artifacts(client):
         assert hashlib.sha256(Path(raw).read_bytes()).hexdigest() == t.sha256
     base = next(t for t in dummies if t.is_baseline)
     user_dummy = next(t for t in dummies if not t.is_baseline)
-    assert base.stored_path.endswith("/baseline.pkl")
-    assert user_dummy.stored_path.endswith("/dummy.pkl")
+    assert re.search(r"/baseline-[0-9a-f]+\.pkl$", base.stored_path)
+    assert re.search(r"/dummy-[0-9a-f]+\.pkl$", user_dummy.stored_path)
     # Ranks / best cover only the two user-selected trials.
     assert base.rank is None and base.is_best is False
     assert sorted(t.rank for t in trials if not t.is_baseline) == [1, 2]
