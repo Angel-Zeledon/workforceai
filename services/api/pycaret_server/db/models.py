@@ -3226,3 +3226,70 @@ class SuppressionExclusion(UUIDMixin, TimestampMixin, Base):
     )
     source: Mapped[str] = mapped_column(String(40), nullable=False)
     rows_excluded: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class Recommender(UUIDMixin, TimestampMixin, Base):
+    """A product recommender trained from an interactions table.
+
+    ``metrics`` holds the offline evaluation (precision@k and recall@k of the
+    model against the "most popular" baseline), notes and sampling counts;
+    ``model_b64`` is the compressed factor matrices (``recsys/engine.py``,
+    ``npz`` without pickle, base64), deferred so list pages never read it.
+    """
+
+    __tablename__ = "recommenders"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_recommender_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    user_column: Mapped[str] = mapped_column(String(200), nullable=False)
+    item_column: Mapped[str] = mapped_column(String(200), nullable=False)
+    value_column: Mapped[str | None] = mapped_column(String(200))
+    time_column: Mapped[str | None] = mapped_column(String(200))
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    k: Mapped[int] = mapped_column(Integer, nullable=False, default=10, server_default="10")
+    n_users: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    n_items: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    n_interactions: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    metrics: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # Base64 of the compressed factors: text, so the JSON backup round-trips it.
+    model_b64: Mapped[str | None] = mapped_column(Text, deferred=True)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    # Business rules. ``allow_repeat``: None = follow what the data shows (``metrics["repeat"]``),
+    # True / False = the person's choice. ``auto_refresh``: rebuild when the data source refreshes.
+    allow_repeat: Mapped[bool | None] = mapped_column(Boolean)
+    auto_refresh: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    refresh_info: Mapped[dict | None] = mapped_column(JSON)
+    catalog_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    catalog_summary: Mapped[dict | None] = mapped_column(JSON)
+
+
+class RecommenderCatalogItem(UUIDMixin, Base):
+    """One product of a recommender's optional catalogue (stock, discontinued, category, margin)."""
+
+    __tablename__ = "recommender_catalog_items"
+    __table_args__ = (UniqueConstraint("recommender_id", "item_id", name="uq_recsys_catalog_item"),)
+
+    recommender_id: Mapped[str] = mapped_column(
+        ForeignKey("recommenders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    available: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    discontinued: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    category: Mapped[str | None] = mapped_column(String(120))
+    margin: Mapped[float | None] = mapped_column(Float)

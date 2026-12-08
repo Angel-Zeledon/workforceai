@@ -306,5 +306,39 @@
   "optOutList": {
     "title": "Opt-out list",
     "body": "A list of people who said no to marketing based on profiling. The right is absolute: after it, you must not use their data for that purpose. We keep only a scrambled code of each email or id."
+  },
+  "recsysPrecision": {
+    "title": "Precision@k",
+    "body": "Of the k products suggested to a customer, the share they really went on to buy. Higher is better. It is measured on purchases the recommender did not see.",
+    "example": "Precision@10 of 0.2 means 2 of every 10 suggestions were bought."
+  },
+  "recsysRecall": {
+    "title": "Recall@k",
+    "body": "Of everything a customer bought in the hidden part, the share that appeared in the k suggestions. Higher is better."
+  },
+  "recsysCoverage": {
+    "title": "Catalogue coverage",
+    "body": "The share of your products that the recommender ever suggests. Low coverage means it keeps offering the same few items."
+  },
+  "recsysColdStart": {
+    "title": "New customers",
+    "body": "A customer the recommender has never seen has no history to learn from, so it offers the best sellers until they buy something and you rebuild it."
+  },
+  "recsysBestSellers": {
+    "title": "Best sellers baseline",
+    "body": "The simplest possible suggestion: offer everybody the products bought by the most customers. A recommender is only worth using if it beats this."
+  },
+  "recsysBuyAgain": {
+    "title": "Buy again",
+    "body": "For things people use up (food, cosmetics, pet supplies) the best suggestion is often what they bought before. Automatic turns it on when your table shows the same customers buying the same product more than once. You can force it on or off.",
+    "example": "A customer who buys coffee every month gets coffee suggested again."
+  },
+  "recsysCatalogue": {
+    "title": "Product list",
+    "body": "Tell the recommender what you sell today: which products are out of stock or discontinued (never suggested), and which are new. A new product has no purchases yet, so it takes a few of the slots, ranked by the customer's categories and then by margin."
+  },
+  "recsysAutoRefresh": {
+    "title": "Automatic update",
+    "body": "When the data source behind this recommender refreshes with new data, the recommender learns again by itself, so new purchases and new products count. The old version keeps serving if the update fails."
   }
 }

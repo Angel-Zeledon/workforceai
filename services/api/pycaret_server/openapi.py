@@ -123,6 +123,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
+    {"name": "recommenders", "description": "Product recommenders: suggest what to offer each customer, with an offline test against best sellers."},
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
     {"name": "compliance", "description": "EU compliance pack: model card, AI risk self-assessment and prediction record keeping. Documentation support, not legal advice."},
     {"name": "actions", "description": "Rules that send a message (Slack, Telegram, Zapier, Make, n8n, a signed webhook or email) when a prediction finishes, drift is found, retraining ends or a deployment fails."},

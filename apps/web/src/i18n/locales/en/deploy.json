@@ -17,7 +17,8 @@
     "tabs": {
       "label": "Deployment views",
       "endpoints": "Endpoints",
-      "health": "Health"
+      "health": "Health",
+      "recommender": "Recommender"
     },
     "breadcrumbWorkspaces": "Workspaces",
     "title": "Deployments",
@@ -1278,5 +1279,121 @@
     "policyTitle": "How we report incidents",
     "policyBody": "These checks run every 5 minutes from our own servers. A day with failed checks shows below 100%. We post what happened and what we changed after any disruption longer than 15 minutes.",
     "loadError": "We could not load the status. Try again in a minute."
+  },
+  "recsys": {
+    "title": "Product recommender",
+    "intro": "Learns from who bought what and suggests products for each customer. Start from a table with one row per purchase.",
+    "build": "Build a recommender",
+    "emptyTitle": "No recommenders yet",
+    "emptyBody": "Upload a table with one row per purchase (customer, product, and optionally quantity and date). In about a minute you get suggestions for every customer and a test of how good they are.",
+    "emptyAction": "Build a recommender",
+    "noTables": "Upload a table of orders first (Data page), then come back.",
+    "loadError": "We could not load the recommenders.",
+    "form": {
+      "title": "Build a recommender",
+      "name": "Name",
+      "namePlaceholder": "Shop suggestions",
+      "source": "Table of purchases",
+      "choose": "Choose…",
+      "customer": "Customer column",
+      "product": "Product column",
+      "quantity": "Quantity or rating (optional)",
+      "date": "Date (optional)",
+      "none": "None",
+      "more": "More options",
+      "method": "Method",
+      "methodAuto": "Automatic (tries both, keeps the better)",
+      "methodAls": "Buying patterns (ALS)",
+      "methodSvd": "Taste groups (SVD)",
+      "k": "Suggestions to test",
+      "submit": "Build",
+      "building": "Building. This can take up to a minute.",
+      "dateHint": "With a date, the latest purchases of each customer are hidden to test the suggestions."
+    },
+    "card": {
+      "summary": "{{users}} customers, {{products}} products, {{rows}} customer-product pairs",
+      "columns": "Customer: {{user}}. Product: {{item}}.",
+      "method": "Method: {{method}}",
+      "methodAls": "buying patterns (ALS)",
+      "methodSvd": "taste groups (SVD)"
+    },
+    "eval": {
+      "title": "How good are the suggestions?",
+      "model": "Recommender",
+      "popular": "Best sellers",
+      "precision": "Right suggestions (precision@{{k}})",
+      "recall": "Purchases found (recall@{{k}})",
+      "hit": "Customers with at least one hit",
+      "coverage": "Catalogue suggested",
+      "good": "Better than offering everybody the best sellers: {{model}} of the suggestions were bought, against {{base}}.",
+      "bad": "Not better than offering the best sellers. The table may have too few repeat purchases per customer. You can still use it, but check the numbers.",
+      "none": "There are not enough customers with several purchases to test the suggestions.",
+      "testedTime": "Tested on {{n}} customers: their most recent purchases were hidden and the recommender had to find them.",
+      "testedRandom": "Tested on {{n}} customers: a random fifth of their purchases was hidden and the recommender had to find them."
+    },
+    "notes": {
+      "sampled": "The table was larger than the limit, so a sample was used: {{usersBefore}} to {{usersAfter}} customers, {{itemsBefore}} to {{itemsAfter}} products.",
+      "time_ignored": "The date column could not be read as dates, so it was ignored.",
+      "items_sampled": "Only the most bought products were kept.",
+      "users_sampled": "A random sample of the most active customers was kept.",
+      "interactions_sampled": "A random sample of the purchases was kept."
+    },
+    "try": {
+      "title": "Try it",
+      "customer": "Customer",
+      "customerPlaceholder": "A customer from your table",
+      "suggest": "Suggest",
+      "product": "Product",
+      "productPlaceholder": "A product from your table",
+      "similar": "Also bought",
+      "known": "Suggestions for {{user}}",
+      "cold": "New customer: showing the best sellers.",
+      "similarTo": "People who bought {{item}} also bought",
+      "none": "Nothing to show.",
+      "score": "Score {{score}}",
+      "newBadge": "New"
+    },
+    "endpoint": {
+      "title": "Use it from your app",
+      "body": "Send a customer and get the products to suggest. A new customer gets the best sellers. Use an API key with the predict permission."
+    },
+    "delete": {
+      "action": "Delete recommender",
+      "title": "Delete this recommender?",
+      "body": "{{name}} stops answering. Your table is not touched."
+    },
+    "rules": {
+      "title": "Business rules",
+      "repeat": {
+        "title": "Suggest products again that the customer already bought",
+        "auto": "Automatic",
+        "yes": "Yes",
+        "no": "No",
+        "detected": "Your customers often buy the same product again.",
+        "notDetected": "Your customers rarely buy the same product again.",
+        "nowOn": "Suggestions can repeat past purchases.",
+        "nowOff": "Suggestions leave out what the customer already bought.",
+        "untested": "The test above only measures new products, not repeat purchases."
+      },
+      "catalog": {
+        "title": "Product list (stock and new products)",
+        "none": "No product list. Every product that was ever bought can be suggested.",
+        "summary": "{{count}} products listed, {{hidden}} hidden (out of stock or discontinued), {{fresh}} new without purchases.",
+        "upload": "Upload product list",
+        "replace": "Replace product list",
+        "remove": "Remove list",
+        "file": "Product list file",
+        "format": "A CSV with a product column and optionally: available (yes/no), discontinued (yes/no), category, margin. Out-of-stock and discontinued products are never suggested. Listed products nobody has bought yet can appear as new.",
+        "tooBig": "That file is too large (5 MB at most).",
+        "empty": "No products found in that file."
+      },
+      "refresh": {
+        "auto": "Update automatically when the data source refreshes",
+        "now": "Update now",
+        "running": "Updating. This can take up to a minute.",
+        "ok": "Last updated {{date}}.",
+        "failed": "The last update on {{date}} failed. The previous version keeps working."
+      }
+    }
   }
 }

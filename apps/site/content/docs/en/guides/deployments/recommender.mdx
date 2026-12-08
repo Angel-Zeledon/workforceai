@@ -1,0 +1,195 @@
+---
+title: "Product recommender"
+description: "Build a recommender from your orders table, see whether it beats offering the best sellers, and ask it for products to suggest to each customer."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+A product recommender answers one question for each customer: **which products should I suggest to this person?** It learns from who bought what. You give it a table with one row per purchase, and it builds a model that suggests products a customer is likely to want, and products that are bought together.
+
+Find it in **Deployments**, on the **Recommender** tab. You do not need to write code to build one. You can also call it from your own app once it is built.
+
+<Note>
+You need the Editor role in the workspace to build a recommender, and the Viewer role to see it. A recommender can update itself when its data source refreshes, or when you select **Update now** (see "Keeping it up to date").
+</Note>
+
+## What you need in your data
+
+The recommender reads a table of purchases, with one row per purchase. Upload it first on the **Data** page, as a CSV, Excel or Parquet file.
+
+| Column | Required | What it holds | Example |
+|---|---|---|---|
+| Customer | Yes | Who bought. Any id that is the same for the same customer | `customer_id` |
+| Product | Yes | What was bought. Any id that is the same for the same product | `sku` |
+| Quantity or rating | No | How much was bought, or a rating. If empty, every row counts once | `quantity` |
+| Date | No | When it was bought. Used to test the recommender on the latest purchases | `order_date` |
+
+The customer and product columns must be two different columns. You need at least 50 rows, 5 customers and 5 products.
+
+<Tip>
+You do not have to name the columns the same way as in this guide. The form suggests the columns from their names, and you choose the right one if the guess is wrong.
+</Tip>
+
+## Build a recommender
+
+<Steps>
+
+### Open the Recommender tab
+
+Select **Deployments**, then the **Recommender** tab. If you have no recommender yet, select **Build a recommender**. If you have no table yet, the tab asks you to upload one on the **Data** page first.
+
+### Fill in the form
+
+- **Name**: a name you will recognise, for example "Shop suggestions".
+- **Table of purchases**: the uploaded table to learn from.
+- **Customer column** and **Product column**: the two required columns.
+- **Quantity or rating (optional)**: pick a column, or **None**.
+- **Date (optional)**: pick a column, or **None**. With a date, the test hides each customer's latest purchases. Without one, it hides a random fifth.
+
+Open **More options** to change the **Method** and the **Suggestions to test** (the number of products k, from 1 to 50, default 10).
+
+- **Automatic** (default) trains both methods and keeps the one that suggests better.
+- **Buying patterns (ALS)** learns which products tend to be bought together by the same people.
+- **Taste groups (SVD)** learns groups of customers and products that behave alike.
+
+### Build it
+
+Select **Build**. This can take up to a minute. The recommender is ready when its card appears with its results.
+
+</Steps>
+
+## How good are the suggestions?
+
+Every recommender is tested before you use it. The test hides some purchases of each customer, asks the recommender to find them, and checks the answer. The result card shows two rows side by side:
+
+- **Recommender**: the model you built.
+- **Best sellers**: the simplest possible suggestion, offering everybody the products bought by the most customers.
+
+The card shows these measures:
+
+| Measure | What it means |
+|---|---|
+| **Right suggestions (precision@k)** | Of the k products suggested to a customer, the share they really went on to buy. Higher is better. |
+| **Purchases found (recall@k)** | Of everything a customer bought in the hidden part, the share that appeared in the k suggestions. Higher is better. |
+| **Customers with at least one hit** | The share of tested customers for whom at least one suggestion was bought. |
+| **Catalogue suggested** | The share of your products the recommender ever suggests. Low means it keeps offering the same few items. |
+
+The verdict is the key line:
+
+- **Better than offering everybody the best sellers**: the recommender's right suggestions beat the best sellers. It is worth using.
+- **Not better than offering the best sellers**: the table probably has too few repeat purchases per customer. You can still use it, but check the numbers before you rely on it. A recommender is only worth using if it beats the best sellers.
+- **Not enough customers with several purchases to test the suggestions**: the test needs customers with more than one purchase.
+
+The card also says how it was tested: on how many customers, and whether the latest purchases or a random fifth were hidden. If the table was too large, the card lists what was sampled (fewer customers, products or purchases). The final recommender is trained on all your data after the test.
+
+## Try it
+
+The **Try it** box on the recommender card lets you check the answers yourself.
+
+- **Customer**: type or pick a customer from your table, then select **Suggest**. You get the products to offer, each with a score. A customer the recommender has never seen gets the best sellers, with the note "New customer: showing the best sellers".
+- **Product**: type or pick a product, then select **Also bought**. You get the products that people who bought this one also bought.
+
+### New customers (cold start)
+
+A customer who has no purchase history has nothing to learn from. The recommender then offers the best sellers instead. This is a normal situation for a shop: a new customer gets useful suggestions from the start, and their own suggestions appear after the recommender is updated with their purchases.
+
+### Business rules
+
+The recommender follows three rules of your business, set on the **Business rules** part of the card.
+
+- **Product list.** Upload a CSV with a product column and, optionally, `available` (yes or no), `discontinued` (yes or no), `category` and `margin`. Products that are out of stock or discontinued are never suggested, for any customer, in "Also bought" or in the best sellers. The list takes effect at once, without rebuilding. To keep it current, upload it again (`PUT /recommenders/{id}/catalog`).
+- **New products.** A product that is in your list but has never been bought has no history, so the model cannot know it. It takes a few of the slots (about one in five, at least one), chosen by the categories the customer already buys from and then by margin, and is marked **New** (`"source": "new"`). Turn this off per request with `"include_new": false`.
+- **Buy again.** For things that get used up, the best suggestion is often what the customer bought before. The recommender looks at your table: when at least 15 in 100 customer-product pairs appear on more than one row, it suggests past purchases again. You can force it on or off (**Yes** or **No**) and return to **Automatic** at any time. A request that sends `exclude_seen` explicitly always wins. The test on the card hides whole customer-product pairs, so it measures new products only, and the card says so.
+
+### Keeping it up to date
+
+A recommender can learn again from the same table. Select **Update now**, or turn on **Update automatically when the data source refreshes**: after a refresh that brings new data, the recommender is rebuilt in place, with the same id, endpoint, settings and product list. If an update fails, the card says so and the previous version keeps answering.
+
+## Use it from your app
+
+The card has an **Endpoint** section, **Use it from your app**, with examples in curl and JavaScript. Use an API key with the **predict** permission (or the **read** permission). See [API keys and scopes](/docs/api/api-keys/).
+
+<Endpoint method="POST" path="/api/v1/recommenders/{recommender_id}/recommend" />
+
+```bash
+curl -s -X POST "https://app.mlflow.es/api/v1/recommenders/RECOMMENDER_ID/recommend" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user": "C123", "k": 10, "exclude_seen": true}'
+```
+
+`user` is the customer id as it appears in your table. `k` is how many products to return (1 to 50). With `exclude_seen` set to `true`, products the customer already bought are left out; leave it out of the request to follow the recommender's buy-again setting (products already bought are left out unless your data shows repeat buying).
+
+The answer lists the products with a score:
+
+```json
+{
+  "user": "C123",
+  "known": true,
+  "source": "model",
+  "items": [
+    {"item": "SKU-88", "score": 0.91234},
+    {"item": "SKU-17", "score": 0.84012}
+  ]
+}
+```
+
+For a new customer, `known` is `false` and `source` is `popular`: the answer is the best sellers.
+
+<Endpoint method="POST" path="/api/v1/recommenders/{recommender_id}/similar" />
+
+```bash
+curl -s -X POST "https://app.mlflow.es/api/v1/recommenders/RECOMMENDER_ID/similar" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"item": "SKU-88", "k": 10}'
+```
+
+This returns the products people who bought `SKU-88` also bought. If the product is not in the recommender, the answer is a `404` with the code `recsys_item_unknown`.
+
+## Manage recommenders
+
+The **Recommender** tab lists the recommenders of the workspace. Use **Delete recommender** to remove one. Deleting it stops the endpoint from answering. Your table is not touched.
+
+## Limits and errors
+
+These limits are defaults. On a self-hosted server an administrator can change them.
+
+| Limit | Default |
+|---|---|
+| Purchases (rows) per table | 300,000 (50,000 on demo accounts) |
+| Customers | 30,000 |
+| Products | 20,000 |
+| Time to build | 60 seconds |
+| Recommenders per workspace | 10 (2 on demo accounts) |
+| Builds | 6 per minute per user (2 on demo accounts). Two builds can run on the server at once, and one per workspace |
+| Suggestion requests | 600 per minute per user (120 on demo accounts) |
+
+When a table is over the row, customer or product limit, the recommender uses a sample and says so on the card. It keeps the most bought products, and a random part of the most active customers and of the purchases.
+
+If something goes wrong, the message says why. These are the codes you may see:
+
+| Code | What it means |
+|---|---|
+| `recsys_columns_invalid` | A chosen column is not usable. Pick columns that exist in the table. |
+| `recsys_same_column` | The customer and the product are the same column. Choose two different columns. |
+| `recsys_source_unreadable` | The table cannot be read. Upload it again as a CSV, Excel or Parquet file. |
+| `recsys_too_few_interactions` | Not enough usable purchases: at least 50 rows, 5 customers and 5 products are needed. |
+| `recsys_too_big` | The trained recommender is too large. Use fewer customers or products. |
+| `recsys_time_budget` | Building took longer than the time limit. Use a smaller table (HTTP 408). |
+| `recsys_limit` | The workspace already has the maximum number of recommenders. Delete one first. |
+| `recsys_name_taken` | A recommender with this name already exists. Choose another name. |
+| `recsys_build_busy` | Another recommender is being built. Try again in a moment (HTTP 429). |
+| `recsys_not_found` | The recommender does not exist, or you cannot see it. |
+| `recsys_item_unknown` | The product is not in this recommender. |
+| `recsys_catalog_invalid` | An entry of the product list is not usable: it needs a product id, and the margin must be a number. |
+| `recsys_catalog_too_big` | The product list has more than 50,000 products. |
+
+## Next steps
+
+<CardGrid>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">Put a prediction model behind an endpoint.</Card>
+<Card title="Batch predictions" href="/docs/guides/deployments/batch-predictions/">Score a whole file of customers at once.</Card>
+<Card title="Who it helps" href="/docs/guides/runs/uplift/">Find the customers a discount or an email actually changes.</Card>
+</CardGrid>

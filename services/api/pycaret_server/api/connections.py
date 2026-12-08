@@ -1216,6 +1216,7 @@ def refresh_dataset(
     ``refresh.status = "unchanged"``). A refresh pressed by a person always accepts changed
     columns; the ``refresh`` object lists them (added / removed / renamed / type changed).
     The same function runs on a schedule (see ``PUT /data-sources/{id}/auto-refresh``).
+    Product recommenders set to update automatically are rebuilt when the data changed.
     """
     ds = db.get(DataSource, data_source_id)
     if ds is None:
@@ -1240,6 +1241,9 @@ def refresh_dataset(
         queue_dependents(db, data_source_id, only_auto=True)
     except Exception:  # noqa: BLE001 - never fail a refresh because of a dependent
         _log.warning("could not queue dependents of %s", data_source_id, exc_info=True)
+    if result.changed and not result.held:
+        # "Refresh data" also refreshes the product recommenders set to follow this source.
+        body["refresh"]["recommenders"] = data_refresh.refresh_recommenders_after_change(db, ds)
     return body
 
 

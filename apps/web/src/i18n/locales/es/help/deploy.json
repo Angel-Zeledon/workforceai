@@ -306,5 +306,39 @@
   "optOutList": {
     "title": "Lista de oposición",
     "body": "Lista de personas que dijeron no al marketing basado en perfilado. El derecho es absoluto: después no puedes usar sus datos para ese fin. Solo guardamos un código cifrado de cada correo o id."
+  },
+  "recsysPrecision": {
+    "title": "Precisión@k",
+    "body": "De los k productos sugeridos a un cliente, la parte que de verdad compró después. Más alto es mejor. Se mide con compras que el recomendador no vio.",
+    "example": "Una precisión@10 de 0,2 significa que 2 de cada 10 sugerencias se compraron."
+  },
+  "recsysRecall": {
+    "title": "Exhaustividad@k",
+    "body": "De todo lo que un cliente compró en la parte oculta, la parte que apareció entre las k sugerencias. Más alto es mejor."
+  },
+  "recsysCoverage": {
+    "title": "Cobertura del catálogo",
+    "body": "La parte de tus productos que el recomendador llega a sugerir. Una cobertura baja significa que ofrece siempre los mismos pocos artículos."
+  },
+  "recsysColdStart": {
+    "title": "Clientes nuevos",
+    "body": "Un cliente que el recomendador no ha visto no tiene historial del que aprender, así que se le ofrecen los más vendidos hasta que compre algo y vuelvas a crearlo."
+  },
+  "recsysBestSellers": {
+    "title": "Referencia: los más vendidos",
+    "body": "La sugerencia más simple posible: ofrecer a todos los productos que compró el mayor número de clientes. Un recomendador solo vale la pena si la supera."
+  },
+  "recsysBuyAgain": {
+    "title": "Volver a comprar",
+    "body": "En lo que se gasta (comida, cosmética, mascotas) la mejor sugerencia suele ser lo que ya compraron. Automático lo activa cuando tu tabla muestra a los mismos clientes comprando el mismo producto más de una vez. Puedes forzarlo o apagarlo.",
+    "example": "A quien compra café cada mes se le vuelve a sugerir café."
+  },
+  "recsysCatalogue": {
+    "title": "Lista de productos",
+    "body": "Dile al recomendador qué vendes hoy: qué productos están agotados o descatalogados (nunca se sugieren) y cuáles son nuevos. Un producto nuevo aún no tiene compras, así que ocupa algunos huecos, ordenado por las categorías del cliente y luego por margen."
+  },
+  "recsysAutoRefresh": {
+    "title": "Actualización automática",
+    "body": "Cuando la fuente de datos de este recomendador se actualiza con datos nuevos, el recomendador vuelve a aprender solo, y así cuentan las compras y los productos nuevos. Si la actualización falla, sigue sirviendo la versión anterior."
   }
 }
