@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -63,7 +64,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
-from pycaret_server.ratelimit import enforce_limit
+from pycaret_server.ratelimit import enforce_limit, limit_by_ip
 
 _log = logging.getLogger(__name__)
 
@@ -151,9 +152,14 @@ def decrypt_workspace_secret(db: Session, secret_id: str | None, workspace_id: s
             )
         return None
     try:
-        return decrypt(s.value_encrypted)
+        plain = decrypt(s.value_encrypted)
     except Exception:  # noqa: BLE001
         return None
+    # A Shopify OAuth credential rotates on refresh; remember where to save the new pair.
+    from pycaret_server.datasources.shopify_auth import note_secret
+
+    note_secret(plain, s.id)
+    return plain
 
 
 def _get_connection(db: Session, workspace_id: str, connection_id: str) -> Connection:
@@ -231,7 +237,8 @@ _ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 
 
 _SERVER_WRITTEN = re.compile(
-    r"^(?:EgressBlockedError|BigQueryCredentialError|StoreApiError): (.+)$", re.S
+    r"^(?:EgressBlockedError|BigQueryCredentialError|StoreApiError|ShopifyAuthError): (.+)$",
+    re.S,
 )
 
 
@@ -679,15 +686,42 @@ def test_connection(
     secret = _resolve_secret(db, c)
     failure = _run_connection_test(driver, config, secret)
     ok = failure is None
+    warnings = _connection_warnings(driver, config, secret) if ok else []
     c.last_tested_at = datetime.now(UTC)
     c.last_test_status = "ok" if ok else "error"
-    c.last_test_error = None if failure is None else failure.message
+    # A warning (the test passed, but not everything is visible) is kept as the row's message
+    # so the list keeps showing it; its code comes back through ``last_test_error_code``.
+    c.last_test_error = (
+        failure.message if failure is not None else (warnings[0]["message"] if warnings else None)
+    )
     db.commit()
     return {
         "ok": ok,
         "error": None if failure is None else failure.message,
         "error_code": None if failure is None else failure.code,
+        "warnings": warnings,
     }
+
+
+def _connection_warnings(
+    driver: Any, config: dict[str, Any], secret: str | None
+) -> list[dict[str, str]]:
+    """``[{code, message}]`` of a passing connection that cannot see everything.
+
+    Shopify: without ``read_all_orders`` only the last 60 days of orders are returned, without
+    an error (``shopify_orders_limited_60d``).
+    """
+    from pycaret_server.datasources.connect_errors import MESSAGES
+
+    notices = getattr(driver, "connection_notices", None)
+    if not callable(notices):
+        return []
+    try:
+        codes = notices(config=config, secret_value=secret)
+    except Exception:  # noqa: BLE001
+        _log.warning("connection notices failed", exc_info=True)
+        return []
+    return [{"code": code, "message": MESSAGES[code]} for code in codes if code in MESSAGES]
 
 
 # Write-back may only touch fields we own: never HubSpot core properties or foreign meta keys.
@@ -829,6 +863,166 @@ def push_to_connection(
         "failed": result.failed,
         "errors": result.errors,
     }
+
+
+# ──────────────────────────────────────────────── Shopify authorization (agency apps)
+
+
+def _shopify_public_base() -> str:
+    from pycaret_server.config import get_settings
+
+    base = (get_settings().public_base_url or "").rstrip("/")
+    if not base:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "shopify_oauth_not_configured",
+            "authorizing in Shopify needs the server's public address (PYCARET_PUBLIC_BASE_URL)",
+        )
+    return base
+
+
+@router.post("/workspaces/{workspace_id}/connections/{connection_id}/shopify/authorize")
+def shopify_authorize(
+    workspace_id: str,
+    connection_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Start the Shopify authorization of a client's store (agency app, custom distribution).
+
+    The connection must be ``kind=shopify`` with ``config.auth = "oauth"`` and its secret the
+    agency app's ``client_id:client_secret``. Returns ``authorize_url``: the browser opens it,
+    the store owner (or a staff member with the rights) approves the app, and Shopify comes back
+    to ``/api/v1/connectors/shopify/callback``, which saves an expiring offline token and its
+    refresh token in the connection's encrypted secret. In the app's settings the redirect URL
+    must be ``<public address>/api/v1/connectors/shopify/callback``.
+    """
+    from pycaret_server.datasources import shopify_auth
+    from pycaret_server.datasources.shopify_driver import shop_host
+    from pycaret_server.datasources.sql_guard import InvalidNameError
+
+    require_workspace_writer(user, db, workspace_id)
+    _require_sql_role(user, db, workspace_id)
+    c = _get_connection(db, workspace_id, connection_id)
+    config = strip_server_only_keys(c.config) or {}
+    if c.kind != "shopify" or not shopify_auth.wants_oauth(config):
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "shopify_oauth_wrong_mode",
+            "only a Shopify connection set to a client's store (auth = oauth) is authorized here",
+        )
+    base = _shopify_public_base()
+    try:
+        shop = shop_host(config.get("shop"))
+        cred = shopify_auth.parse_credential(_resolve_secret(db, c), config)
+    except InvalidNameError as exc:
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+    state = shopify_auth.state_token(
+        workspace_id=workspace_id, connection_id=c.id, user_id=user.id, shop=shop
+    )
+    url = shopify_auth.authorize_url(
+        shop=shop,
+        client_id=str(cred.client_id),
+        redirect_uri=base + shopify_auth.CALLBACK_PATH,
+        state=state,
+    )
+    return {"authorize_url": url, "redirect_uri": base + shopify_auth.CALLBACK_PATH}
+
+
+_OAUTH_LIMIT = Depends(
+    limit_by_ip("shopify-oauth", "rate_limit_login_ip", "rate_limit_login_window_seconds")
+)
+
+
+@router.get("/connectors/shopify/callback", dependencies=[_OAUTH_LIMIT])
+def shopify_callback(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> RedirectResponse:
+    """Where Shopify sends the browser back after the store approved the app.
+
+    Checks the signed ``state`` (10 minutes, names the connection), Shopify's ``hmac`` (with the
+    app's client secret) and that ``shop`` is the connection's own shop, then exchanges the code
+    for an expiring offline token (``expiring=1``). Always answers with a redirect to the
+    connections page: ``?shopify=connected`` or ``?shopify_error=<code>``.
+    """
+    from urllib.parse import urlencode
+
+    from pycaret_server.datasources import shopify_auth
+    from pycaret_server.datasources.shopify_driver import shop_host
+
+    base = _shopify_public_base()
+    params = list(request.query_params.multi_items())
+    query = dict(params)
+    claims: dict[str, Any] = {}
+
+    def done(outcome: dict[str, str]) -> RedirectResponse:
+        ws = claims.get("ws")
+        page = f"/workspaces/{ws}/settings/connections" if ws else "/"
+        r = RedirectResponse(f"{base}{page}?{urlencode(outcome)}", status_code=302)
+        r.headers["Cache-Control"] = "no-store"
+        r.headers["Referrer-Policy"] = "no-referrer"
+        return r
+
+    try:
+        claims = shopify_auth.read_state(query.get("state"))
+        c = db.get(Connection, str(claims.get("cid")))
+        if c is None or c.workspace_id != claims.get("ws") or c.kind != "shopify":
+            raise shopify_auth.ShopifyAuthError("shopify_oauth_state", "connection not found")
+        config = strip_server_only_keys(c.config) or {}
+        shop = shop_host(config.get("shop"))
+        if query.get("error"):
+            raise shopify_auth.ShopifyAuthError("shopify_oauth_denied", "the store declined")
+        if shop_host(query.get("shop")) != shop or claims.get("shop") != shop:
+            raise shopify_auth.ShopifyAuthError("shopify_oauth_state", "another shop answered")
+        raw = _resolve_secret(db, c)
+        cred = shopify_auth.parse_credential(raw, config)
+        if not cred.client_secret or not shopify_auth.valid_hmac(params, cred.client_secret):
+            raise shopify_auth.ShopifyAuthError("shopify_oauth_state", "bad signature")
+        code = query.get("code") or ""
+        if not code:
+            raise shopify_auth.ShopifyAuthError("shopify_oauth_denied", "no code")
+        fresh = shopify_auth.exchange_code(shop, code, cred)
+    except shopify_auth.ShopifyAuthError as exc:
+        _log.info("shopify authorization refused: %s (%s)", exc.code, exc)
+        return done({"shopify_error": exc.code})
+    except Exception as exc:  # noqa: BLE001 - store, network or config errors: never a 500
+        _log.warning("shopify authorization failed: %s", type(exc).__name__)
+        return done({"shopify_error": "shopify_oauth_failed"})
+    _save_shopify_credential(db, c, fresh.to_secret())
+    return done({"shopify": "connected"})
+
+
+def _save_shopify_credential(db: Session, c: Connection, plaintext: str) -> None:
+    """Store the authorized credential in the connection's own secret.
+
+    When other connections share the secret (the same agency app used for several client
+    stores), a new secret is created for this connection instead, so the others keep theirs.
+    """
+    shared = db.scalars(
+        select(Connection.id).where(
+            Connection.secret_id == c.secret_id, Connection.id != c.id
+        )
+    ).first()
+    s = db.get(Secret, c.secret_id) if c.secret_id else None
+    if s is None or shared is not None:
+        s = Secret(
+            workspace_id=c.workspace_id,
+            name=f"{c.name[:90]} shopify {uuid.uuid4().hex[:8]}",
+            kind="api_key",
+            value_encrypted=encrypt(plaintext),
+            last4=None,
+            created_by=c.created_by,
+        )
+        db.add(s)
+        db.flush()
+        c.secret_id = s.id
+    else:
+        s.value_encrypted = encrypt(plaintext)
+        s.last4 = None
+    c.last_test_status = None
+    c.last_test_error = None
+    db.commit()
 
 
 def _run_connection_test(

@@ -53,36 +53,40 @@ CFG = {"shop": "my-store", "table": "orders"}
 
 @respx.mock
 def test_shopify_follows_link_header_and_flattens():
-    page2 = f"{SHOP}/orders.json?limit=250&page_info=abc"
-    first = respx.get(f"{SHOP}/orders.json", params={"limit": "250", "status": "any"}).mock(
+    page2 = f"{SHOP}/customers.json?limit=250&page_info=abc"
+    first = respx.get(f"{SHOP}/customers.json", params={"limit": "250"}).mock(
         return_value=httpx.Response(
             200,
-            json={"orders": [{"id": 1, "total": "9.5", "line_items": [{}, {}], "customer": {"id": 7}}]},
+            json={"customers": [{"id": 1, "addresses": [{}, {}], "default_address": {"id": 7}}]},
             headers={"Link": f'<{page2}>; rel="next"'},
         )
     )
     second = respx.get(page2).mock(
-        return_value=httpx.Response(200, json={"orders": [{"id": 2, "total": "3", "line_items": []}]})
+        return_value=httpx.Response(200, json={"customers": [{"id": 2, "addresses": []}]})
     )
-    df = ShopifyDriver().read_full(config=CFG, secret_value="shpat_x")
+    df = ShopifyDriver().read_full(
+        config={**CFG, "table": "customers"}, secret_value="shpat_x"
+    )
     assert list(df["id"]) == [1, 2]
-    assert list(df["line_items_count"]) == [2, 0]
-    assert "line_items" not in df.columns
-    assert df["customer_id"].iloc[0] == 7
+    assert list(df["addresses_count"]) == [2, 0]
+    assert "addresses" not in df.columns
+    assert df["default_address_id"].iloc[0] == 7
     assert first.calls[0].request.headers["x-shopify-access-token"] == "shpat_x"
     assert second.called
 
 
 @respx.mock
 def test_shopify_preview_reads_one_page_only():
-    respx.get(f"{SHOP}/orders.json").mock(
+    respx.get(f"{SHOP}/products.json").mock(
         return_value=httpx.Response(
             200,
-            json={"orders": [{"id": i} for i in range(5)]},
-            headers={"Link": f'<{SHOP}/orders.json?page_info=z>; rel="next"'},
+            json={"products": [{"id": i} for i in range(5)]},
+            headers={"Link": f'<{SHOP}/products.json?page_info=z>; rel="next"'},
         )
     )
-    d = ShopifyDriver().introspect(config=CFG, secret_value="t", sample_rows=3)
+    d = ShopifyDriver().introspect(
+        config={**CFG, "table": "products"}, secret_value="t", sample_rows=3
+    )
     assert d.row_count is None
     assert len(d.sample_rows) == 3
     assert [c["name"] for c in d.columns] == ["id"]
@@ -242,7 +246,7 @@ def test_woocommerce_pages_by_total_pages_header_and_basic_auth():
         ]
     )
     df = WooCommerceDriver().read_full(config=WCFG, secret_value="ck_1:cs_2")
-    assert list(df["id"]) == [1, 2]
+    assert list(df["order_id"]) == [1, 2]
     pages = [c.request.url.params["page"] for c in route.calls]
     assert pages == ["1", "2"]
     want = "Basic " + base64.b64encode(b"ck_1:cs_2").decode()
@@ -430,24 +434,38 @@ def test_shopify_connection_flow_through_the_routes(client: TestClient):
     base = f"/api/v1/workspaces/{ws}/connections/{cid}"
 
     respx.get(f"{SHOP}/shop.json").mock(return_value=httpx.Response(200, json={"shop": {}}))
+    respx.get("https://my-store.myshopify.com/admin/oauth/access_scopes.json").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "access_scopes": [
+                    {"handle": h}
+                    for h in ("read_orders", "read_all_orders", "read_customers", "read_products")
+                ]
+            },
+        )
+    )
     assert client.post(f"{base}/test", headers=h).json() == {
         "ok": True,
         "error": None,
         "error_code": None,
+        "warnings": [],
     }
 
     assert client.get(f"{base}/tables", headers=h).json()["tables"] == [
         "orders",
+        "order_lines",
+        "refunds",
         "customers",
         "products",
     ]
 
-    respx.get(f"{SHOP}/orders.json").mock(
-        return_value=httpx.Response(200, json={"orders": [{"id": 1, "total": "5"}]})
+    respx.get(f"{SHOP}/products.json").mock(
+        return_value=httpx.Response(200, json={"products": [{"id": 1, "title": "Mug"}]})
     )
-    r = client.post(f"{base}/preview", headers=h, json={"table": "orders"})
+    r = client.post(f"{base}/preview", headers=h, json={"table": "products"})
     assert r.status_code == 200, r.text
-    assert r.json()["sample_rows"] == [{"id": 1, "total": "5"}]
+    assert r.json()["sample_rows"] == [{"id": 1, "title": "Mug"}]
 
     respx.get(f"{SHOP}/shop.json").mock(return_value=httpx.Response(401))
     bad = client.post(f"{base}/test", headers=h).json()

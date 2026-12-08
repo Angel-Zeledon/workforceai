@@ -4,6 +4,10 @@ The customer brings a REST API key pair (``consumer_key:consumer_secret``, read 
 store address is the customer's own domain, so the egress guard is what keeps it off private
 networks; the address must be ``https`` (the keys travel in a Basic header) and a redirect is
 refused. Pages are 100 rows; the total is read from ``X-WP-TotalPages``.
+
+``orders``, ``order_lines`` and ``refunds`` come from the orders endpoint and are shaped by
+:mod:`store_orders`: net sales, cancelled and unpaid orders flagged, and guest checkouts
+identified by their billing e-mail instead of the shared ``customer_id`` 0.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from pycaret_server.datasources.store_common import (
     check_field,
     clean_value,
 )
+from pycaret_server.datasources.store_orders import ORDER_TABLES, woo_rows
 
 _PAGE = 100
 
@@ -67,7 +72,7 @@ def _since(config: dict[str, Any]) -> str | None:
 
 class WooCommerceDriver(StoreDriver):
     kind = "woocommerce"
-    tables = ("orders", "customers", "products")
+    tables = ("orders", "order_lines", "refunds", "customers", "products")
     push_tables = ("customers",)
     min_interval = 0.25
 
@@ -85,15 +90,22 @@ class WooCommerceDriver(StoreDriver):
         self, config: dict[str, Any], table: str, page_size: int | None
     ) -> tuple[str, dict[str, Any] | None]:
         params: dict[str, Any] = {"per_page": min(page_size or _PAGE, _PAGE), "page": 1}
+        resource = "orders" if table in ORDER_TABLES else table
         since = _since(config)
         if since:
-            params["modified_after"] = since
-        return f"{self._api(config)}/{table}", params
+            # Orders: placed since the date (sales history); the rest: changed since.
+            params["after" if resource == "orders" else "modified_after"] = since
+        return f"{self._api(config)}/{resource}", params
 
     def _extract(self, table: str, body: Any) -> list[dict[str, Any]]:  # noqa: ARG002
         if not isinstance(body, list):
             raise StoreApiError("The shop answered in an unexpected shape. Is WooCommerce active?")
         return [r for r in body if isinstance(r, dict)]
+
+    def _shape(self, table: str, batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if table not in ORDER_TABLES:
+            return batch
+        return [row for order in batch for row in woo_rows(order, table)]
 
     def _next(self, resp: Any, body: Any, rows: list[Any], url: str, params: Any):  # noqa: ARG002
         page = int((params or {}).get("page", 1))

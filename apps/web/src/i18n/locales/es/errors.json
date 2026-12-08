@@ -87,6 +87,8 @@
     "connector_push_too_many_records": "Envía como máximo {{max}} registros por llamada.",
     "connector_push_invalid_field": "El nombre del campo debe empezar por una letra y usar solo letras, números y guiones bajos.",
     "connector_push_field_not_allowed": "El nombre del campo debe empezar por mymlflow_ para no sobrescribir tus propias propiedades.",
+    "shopify_oauth_not_configured": "Para autorizar en Shopify el servidor necesita su dirección pública. Pide al operador que la configure.",
+    "shopify_oauth_wrong_mode": "Solo se autoriza en Shopify una conexión de Shopify configurada como tienda de un cliente.",
     "consultation_not_found": "No se encontró la consulta.",
     "content_must_be_a_json_object": "El contenido debe ser un objeto JSON.",
     "content_must_be_an_ipynb_nbformat_cells": "El contenido debe ser un archivo .ipynb (con nbformat y celdas).",

@@ -35,6 +35,14 @@ SSL_FAILED = "ssl_failed"
 HOST_BLOCKED = "host_blocked"
 DRIVER_UNAVAILABLE = "driver_unavailable"
 UNKNOWN = "unknown"
+# Shopify (2026 app model): the connection needs the authorization step, the app belongs to
+# another organisation than the store, or the token reads only part of the orders.
+SHOPIFY_NOT_AUTHORIZED = "shopify_not_authorized"
+SHOPIFY_SHOP_NOT_PERMITTED = "shopify_shop_not_permitted"
+#: Warnings: the test passes, but the reader must know (stored as the test message).
+SHOPIFY_ORDERS_LIMITED_60D = "shopify_orders_limited_60d"
+SHOPIFY_MISSING_SCOPES = "shopify_missing_scopes"
+WARNING_CODES = frozenset({SHOPIFY_ORDERS_LIMITED_60D, SHOPIFY_MISSING_SCOPES})
 
 MESSAGES: dict[str, str] = {
     AUTH_FAILED: "Authentication failed. Check the user name and the password or key.",
@@ -61,6 +69,22 @@ MESSAGES: dict[str, str] = {
         "or ask the operator to install it."
     ),
     UNKNOWN: "Could not connect. See the server log for details.",
+    SHOPIFY_NOT_AUTHORIZED: (
+        "This connection is not authorized in Shopify yet, or the authorization expired. "
+        "Press Authorize in Shopify."
+    ),
+    SHOPIFY_SHOP_NOT_PERMITTED: (
+        "Shopify only gives this app a token for stores of its own organisation. For a "
+        "client's store, edit the connection to 'A client's store' and authorize in Shopify."
+    ),
+    SHOPIFY_ORDERS_LIMITED_60D: (
+        "Connected, but you will only see orders from the last 60 days: the app lacks the "
+        "Read all orders permission (read_all_orders). Add it to the app and test again."
+    ),
+    SHOPIFY_MISSING_SCOPES: (
+        "Connected, but the app cannot read orders, customers or products. Give it read "
+        "access to orders (with all orders), customers and products, and test again."
+    ),
 }
 
 _MESSAGE_CODES = {message: code for code, message in MESSAGES.items()}
@@ -333,6 +357,10 @@ def classify_connect_error(exc: BaseException, user_values: Iterable[Any] = ()) 
         code = _structured(e)
         if code is not None:
             return failure(code)
+        # Shopify sign-in problems carry their own code (see shopify_auth.ShopifyAuthError).
+        own = getattr(e, "code", None)
+        if type(e).__name__ == "ShopifyAuthError" and isinstance(own, str) and own in MESSAGES:
+            return failure(own)
     values = list(user_values)
     for e in _chain(exc):
         code = classify_text(f"{type(e).__name__}: {e}", values)
@@ -340,6 +368,6 @@ def classify_connect_error(exc: BaseException, user_values: Iterable[Any] = ()) 
             return failure(code)
     # A store / CRM API answer worded by this server (rate limit, bad reply, redirect).
     for e in _chain(exc):
-        if type(e).__name__ == "StoreApiError":
+        if type(e).__name__ in ("StoreApiError", "ShopifyAuthError"):
             return ConnectFailure(INVALID_CONFIG, str(e))
     return failure(UNKNOWN)

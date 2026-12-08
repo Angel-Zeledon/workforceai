@@ -101,7 +101,12 @@ class StoreClient:
         url: str,
         params: dict[str, Any] | None = None,
         json: Any = None,
+        *,
+        form: dict[str, Any] | None = None,
+        raw: bool = False,
     ) -> Any:
+        """One request. ``form`` sends a urlencoded body; ``raw`` returns a 4xx answer unchecked
+        (the caller reads the provider's own error code, as the token endpoint needs)."""
         from pycaret_server.security.egress import check_url
 
         if _origin(url) != self.origin:
@@ -121,6 +126,7 @@ class StoreClient:
                 params,
                 MAX_RESPONSE_BYTES - self._bytes,
                 json_body=json,
+                form=form,
             )
             self._bytes += len(resp.content)
             status = resp.status_code
@@ -136,6 +142,8 @@ class StoreClient:
                     )
                 _sleep(max(wait, 0.0))
                 continue
+            if raw and 400 <= status < 500:
+                return resp
             return self._checked(resp)
         raise StoreApiError("The service kept limiting requests.", status=429)  # pragma: no cover
 
@@ -237,6 +245,10 @@ class StoreDriver(ProbedConnection):
     ) -> tuple[str, dict[str, Any] | None] | None:
         raise NotImplementedError
 
+    def _shape(self, table: str, batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Rows of ``table`` made from one page of API documents (default: as they are)."""
+        return batch
+
     def push(
         self,
         *,
@@ -285,7 +297,7 @@ class StoreDriver(ProbedConnection):
                 resp = client.request("GET", url, params)
                 body = json_body(resp)
                 batch = self._extract(table, body)
-                rows.extend(batch)
+                rows.extend(self._shape(table, batch))
                 pages += 1
                 if preview:
                     return rows[:PREVIEW_ROWS]
