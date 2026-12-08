@@ -531,6 +531,17 @@ class Settings(BaseSettings):
     actions_delivery_retention_days: int = Field(30, ge=1)
     rate_limit_actions_test_user: int = Field(10, ge=0)
     rate_limit_actions_test_window_seconds: int = Field(60, ge=1)
+    # --- Key drivers and narrated summaries (pycaret_server/drivers) ---
+    # Rows the analysis reads (a bigger source is refused), seconds it may run
+    # (it returns what it found so far), saved summaries per workspace, and
+    # per-user rate limits of the analysis and of "run now".
+    drivers_max_rows: int = Field(1_000_000, ge=1000)
+    drivers_time_limit_seconds: float = Field(20.0, ge=1)
+    drivers_max_digests_per_workspace: int = Field(10, ge=0)
+    rate_limit_drivers_user: int = Field(30, ge=0)
+    rate_limit_drivers_window_seconds: int = Field(60, ge=1)
+    rate_limit_drivers_run_now_user: int = Field(10, ge=0)
+    rate_limit_drivers_run_now_window_seconds: int = Field(600, ge=1)
     # --- public prediction forms (/f/{token}) ---
     form_max_per_workspace: int = Field(25, ge=1)
     form_max_fields: int = Field(80, ge=1)

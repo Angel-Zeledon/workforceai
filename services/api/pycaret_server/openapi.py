@@ -245,6 +245,10 @@ TAGS: list[dict[str, str]] = [
         "name": "Academy",
         "description": "Learner accounts, course progress, exams and certificates for learning.mymlflow.com (separate from app users).",
     },
+    {
+        "name": "drivers",
+        "description": "Why did a number change between two periods or groups (key drivers), and saved summaries that refresh and are mailed on a timetable.",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},

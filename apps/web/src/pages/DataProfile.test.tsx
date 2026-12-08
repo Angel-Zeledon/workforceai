@@ -12,6 +12,8 @@ vi.mock('react-plotly.js', () => ({ default: () => null }));
 vi.mock('@/api/endpoints', () => ({
   projectsApi: { list: () => Promise.resolve([]) },
   workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'WS' }) },
+  membersApi: { list: () => Promise.resolve([]) },
+  driversApi: {},
   dataSourcesApi: {
     get: () => Promise.resolve({ id: 'ds-1', name: 'churn.csv', description: null }),
     profile: (id: string, n: number) => profileMock(id, n),

@@ -38,6 +38,8 @@ import { AskDataPanel } from '@/components/AskDataPanel';
 import { LabelExtractPanel } from '@/components/LabelExtractPanel';
 import { CreateExperimentCta } from '@/components/CreateExperimentCta';
 import { TextClassifyCard } from '@/components/text/TextClassifyCard';
+import { DriversPanel } from '@/components/drivers/DriversPanel';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { DataDoctor } from '@/components/doctor/DataDoctor';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
@@ -55,7 +57,7 @@ import type {
   DatasetProfile,
 } from '@/api/endpoints';
 
-type Tab = 'overview' | 'columns' | 'correlations' | 'missing' | 'quality' | 'sample' | 'ask' | 'extract';
+type Tab = 'overview' | 'columns' | 'correlations' | 'missing' | 'quality' | 'sample' | 'ask' | 'extract' | 'why';
 
 // ─── Helpers ────────────────────────────────────────────────────
 
@@ -111,6 +113,7 @@ export function DataProfile() {
     dataSourceId: string;
   }>();
   const { t } = useTranslation('data');
+  const access = useWorkspaceAccess(wsId);
 
   const ds = useQuery({
     queryKey: ['data-source', dataSourceId],
@@ -140,6 +143,7 @@ export function DataProfile() {
       { value: 'sample', label: t('profile.tabs.sample') },
       { value: 'ask', label: t('profile.tabs.ask') },
       { value: 'extract', label: t('profile.tabs.extract') },
+      { value: 'why', label: t('profile.tabs.why') },
     ],
     'aria-label': t('profile.sectionsAria'),
   });
@@ -187,6 +191,7 @@ export function DataProfile() {
             {tab === 'sample' && <SampleTab profile={profile.data} />}
             {tab === 'ask' && <AskDataPanel dataSourceId={dataSourceId} />}
             {tab === 'extract' && <LabelExtractPanel dataSourceId={dataSourceId} />}
+            {tab === 'why' && <DriversPanel wsId={wsId} dataSourceId={dataSourceId} canWrite={access.canWrite} />}
             </div>
           </section>
         </>

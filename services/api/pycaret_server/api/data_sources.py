@@ -82,7 +82,15 @@ from pycaret_server.datasources.uploads import (
     upload_stamp,
     upload_uri,
 )
-from pycaret_server.db import Analysis, DataSource, Experiment, ScheduledJob, Workspace, get_db
+from pycaret_server.db import (
+    Analysis,
+    DataSource,
+    DriverDigest,
+    Experiment,
+    ScheduledJob,
+    Workspace,
+    get_db,
+)
 from pycaret_server.errors import ApiError, from_exception
 
 router = APIRouter(tags=["data-sources"])
@@ -1405,5 +1413,8 @@ def delete_data_source(
         delete_source_files(ds)
 
     invalidate_profile_cache(data_source_id)
+    from pycaret_server.drivers import digest as _digests
+
+    _digests.unschedule_where(db, DriverDigest.data_source_id == data_source_id)
     db.delete(ds)
     db.commit()

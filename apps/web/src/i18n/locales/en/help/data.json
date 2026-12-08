@@ -294,5 +294,56 @@
   "extractPrivacy": {
     "title": "Data sent to the AI provider",
     "body": "To read a row, its text must be sent to the AI provider set up for this workspace, under your own key. Hiding emails and phone numbers removes the most common personal data first. Do not process text you are not allowed to share with that provider."
+  },
+  "driversMetric": {
+    "title": "What to measure",
+    "body": "The number you want to explain: the sum of a numeric column (sales, tickets) or the number of rows.",
+    "example": "Example: the sum of amount."
+  },
+  "driversBaseline": {
+    "title": "Before",
+    "body": "The starting side of the comparison: the earlier period, or the first group."
+  },
+  "driversCurrent": {
+    "title": "Now",
+    "body": "The side you want to explain: the later period, or the second group."
+  },
+  "driversSegment": {
+    "title": "Part",
+    "body": "A slice of your data defined by one to three columns, such as region = North and channel = Web. Only slices with enough rows are shown.",
+    "example": "Example: region = North · channel = Web."
+  },
+  "driversShare": {
+    "title": "Share of the change",
+    "body": "How much of the total change this part carries. Parts overlap (North, and North on the web), so shares can add up to more than 100%. A negative share means it moved the other way."
+  },
+  "driversDimensions": {
+    "title": "Break it down by",
+    "body": "The columns used to cut the data into parts. Columns with a few distinct values work best, like region, channel or product type."
+  },
+  "driversDepth": {
+    "title": "Combine up to",
+    "body": "How many columns can be joined to describe one part. More columns find sharper parts but need more rows to be reliable."
+  },
+  "driversSupport": {
+    "title": "Smallest part to show",
+    "body": "A part must hold at least this share of the rows of both sides. It keeps tiny groups, which swing by chance, out of the list."
+  },
+  "driversNarrated": {
+    "title": "Written by your AI",
+    "body": "Your workspace AI rewrites the table as a few plain sentences. It only sees the computed numbers, and any sentence with a number that is not in the table is thrown away. It is a draft: you decide."
+  },
+  "driversBasis": {
+    "title": "Compare with",
+    "body": "The period the current one is measured against. The previous period is simple, but a month after a peak (January after December) always looks bad. The same period last year removes that season effect."
+  },
+  "driversRateMix": {
+    "title": "Own value and weight",
+    "body": "An average, a margin or a conversion rate can move because a segment changed (its own value) or because a segment became bigger or smaller in the total (its weight). The two parts add up to the change; they are never summed as plain amounts.",
+    "example": "Example: each store sells at a higher ticket, yet the average falls because the cheap store grew."
+  },
+  "driversPvm": {
+    "title": "Price, volume and mix",
+    "body": "Splits a revenue change into price (the same product sold for more or less), volume (more or fewer units), mix (a shift toward cheaper or dearer products), new and lost products. Whatever has no quantity is shown as not explained."
   }
 }

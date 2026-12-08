@@ -458,7 +458,8 @@
       "quality": "Quality",
       "sample": "Sample",
       "ask": "Ask",
-      "extract": "Label & extract"
+      "extract": "Label & extract",
+      "why": "Why it changed"
     },
     "kpi": {
       "quality": "Quality",
@@ -1282,5 +1283,150 @@
     },
     "jobs": "Earlier jobs",
     "noJobs": "No jobs yet."
+  },
+  "drivers": {
+    "loading": "Loading the columns...",
+    "title": "Why did it change?",
+    "intro": "Pick a number and two periods (or two groups) of this table. mlflow finds the parts of your data that moved the number the most. It shows where the change happened, not proof of why.",
+    "metric": "What to measure",
+    "countRows": "Number of rows",
+    "sumOf": "Sum of {{column}}",
+    "dateColumn": "Date column",
+    "compare": "Compare",
+    "mode": {
+      "last_period": "Last period",
+      "trailing": "Last days",
+      "dates": "Two date ranges",
+      "segments": "Two groups"
+    },
+    "unit": "Period",
+    "units": {
+      "week": "Week",
+      "month": "Month",
+      "quarter": "Quarter"
+    },
+    "unitHint": "The last complete period against the one before it.",
+    "days": "Window",
+    "lastDays": "Last {{count}} days",
+    "daysHint": "The last days of the data against the same number of days before them.",
+    "baseline": "Before",
+    "current": "Now",
+    "change": "Change",
+    "from": "From",
+    "to": "To",
+    "segmentColumn": "Column that defines the groups",
+    "dimensions": "Break it down by",
+    "dimensionsHint": "Leave all off and mlflow picks the columns with a few distinct values.",
+    "depth": "Combine up to",
+    "depthOption_one": "{{count}} column",
+    "depthOption_other": "{{count}} columns",
+    "support": "Smallest part to show",
+    "explain": "Explain the change",
+    "issue": {
+      "date": "Pick a date column.",
+      "dates": "Fill in all four dates.",
+      "segments": "Pick two different groups."
+    },
+    "rewriteWithAi": "Rewrite with my AI",
+    "aiOff": "Connect an AI key in the workspace settings to let it write the summary. The numbers always come from the table.",
+    "save": "Save as a recurring summary",
+    "summary": "Summary",
+    "summaryAria": "Written summary",
+    "byAi": "Written by your AI",
+    "byTemplate": "Automatic text",
+    "sourceRow": "Source: row {{row}} of the table",
+    "sourceTotals": "Source: the totals",
+    "fallback": {
+      "no_llm": "No AI key is connected, so this is the automatic text.",
+      "llm_failed": "Your AI did not answer, so this is the automatic text.",
+      "numbers_unverified": "The AI used a number that is not in the table, so this is the automatic text."
+    },
+    "cascade": "From before to now",
+    "cascadeAria": "Cascade of the change by segment",
+    "others": "Everything else",
+    "segments": "Parts that moved it",
+    "segmentsHint": "Combinations of up to {{count}} columns, from {{rows}} rows.",
+    "noSegments": "No part is big enough to show. Try a smaller part size in the advanced options.",
+    "segment": "Part",
+    "share": "Share of the change",
+    "kind": {
+      "new": "new",
+      "gone": "gone"
+    },
+    "warning": {
+      "metric_missing_values": "Some rows have no value for the number; they were counted as zero.",
+      "dimension_skipped_many_values": "A column with too many distinct values was left out.",
+      "time_limit": "The analysis stopped early; the table may be incomplete.",
+      "baseline_is_zero": "The starting value is zero, so there is no percentage change.",
+      "few_rows": "One side has very few rows: treat the result with care.",
+      "seasonal_repeat": "Last year the same period moved the same way, so part of this change may be the season."
+    },
+    "notCause": "This shows where the change happened, not why. Check what changed in those parts before acting.",
+    "digest": {
+      "title": "Save as a recurring summary",
+      "intro": "It re-reads this data on a timetable, rewrites the summary and can email it to your team.",
+      "create": "Save summary",
+      "namePlaceholder": "Weekly sales summary",
+      "language": "Language of the text",
+      "languages": {
+        "en": "English",
+        "es": "Spanish"
+      },
+      "useAi": "Let my AI write it",
+      "useAiHint": "Uses your workspace AI key. If it fails or uses a number that is not in the table, the automatic text is used instead.",
+      "listTitle": "Saved summaries",
+      "paused": "Paused",
+      "failed": "Failed",
+      "active": "Active",
+      "lastRun": "Last run {{when}}",
+      "neverRun": "Not run yet",
+      "runNow": "Run now",
+      "pause": "Pause",
+      "resume": "Resume",
+      "delete": "Delete",
+      "deleteTitle": "Delete this summary?",
+      "deleteBody": "It stops refreshing and its last result is removed. The data is not touched.",
+      "failedGeneric": "The last run failed.",
+      "noResult": "No result yet."
+    },
+    "basis": {
+      "label": "Compare with",
+      "auto": "Same period last year when there is a year of data",
+      "previous": "The previous period",
+      "year_ago": "The same period last year",
+      "hint": "Comparing with the same period last year avoids mistaking the season (January after December) for a problem."
+    },
+    "basisUsed": {
+      "previous": "Compared with the previous period:",
+      "year_ago": "Compared with the same period last year:",
+      "custom": "Compared with:"
+    },
+    "measure": {
+      "label": "Measure it as",
+      "sum": "Added up",
+      "average": "Average per row",
+      "ratio": "One column divided by another",
+      "denominator": "Divided by"
+    },
+    "pvm": {
+      "label": "Price, volume and mix",
+      "off": "Do not split by price",
+      "quantity": "Split using {{column}} as quantity",
+      "product": "Products are in",
+      "noProduct": "No product column",
+      "title": "Price, volume and mix",
+      "hint": "What moved the revenue from {{baseline}} to {{current}}.",
+      "part": {
+        "price": "Price",
+        "volume": "Volume",
+        "mix": "Product mix",
+        "new": "New products",
+        "lost": "Lost products",
+        "residual": "Not explained (no quantity)"
+      },
+      "productMoved": "price {{price}}, quantity {{volume}}"
+    },
+    "fromValue": "From its own value",
+    "fromWeight": "From its weight"
   }
 }

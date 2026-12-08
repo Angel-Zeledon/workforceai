@@ -176,6 +176,11 @@ import type {
   PredLink,
   PredPreview,
   PredRecipient,
+  DriverDigest,
+  DriverDigestInput,
+  DriversConfig,
+  DriversResult,
+  DriversSchema,
   PredRun,
   PredSchedule,
   ActionCatalog,
@@ -3015,4 +3020,40 @@ export const evaluationsApi = {
 /** Public service status (no sign-in). */
 export const statusApi = {
   get: () => api.get<PublicStatus>('/public/status').then((r) => r.data),
+};
+
+export const driversApi = {
+  schema: (data_source_id: string) =>
+    api.get<DriversSchema>(`/data-sources/${data_source_id}/drivers/schema`).then((r) => r.data),
+  analyze: (data_source_id: string, config: Partial<DriversConfig>) =>
+    api
+      .post<DriversResult>(
+        `/data-sources/${data_source_id}/drivers/analyze`,
+        { config },
+        { timeout: 60_000 },
+      )
+      .then((r) => r.data),
+  narrate: (data_source_id: string, config: Partial<DriversConfig>) =>
+    api
+      .post<DriversResult>(
+        `/llm/data-sources/${data_source_id}/drivers/narrate`,
+        { config },
+        { timeout: 120_000 },
+      )
+      .then((r) => r.data),
+  listDigests: (workspace_id: string, data_source_id?: string) =>
+    api
+      .get<{ items: DriverDigest[]; max: number }>(`/workspaces/${workspace_id}/driver-digests`, {
+        params: data_source_id ? { data_source_id } : undefined,
+      })
+      .then((r) => r.data),
+  createDigest: (workspace_id: string, body: DriverDigestInput) =>
+    api
+      .post<DriverDigest>(`/workspaces/${workspace_id}/driver-digests`, body, { timeout: 120_000 })
+      .then((r) => r.data),
+  patchDigest: (id: string, body: Partial<DriverDigestInput>) =>
+    api.patch<DriverDigest>(`/driver-digests/${id}`, body, { timeout: 120_000 }).then((r) => r.data),
+  deleteDigest: (id: string) => api.delete<void>(`/driver-digests/${id}`).then((r) => r.data),
+  runDigest: (id: string) =>
+    api.post<DriverDigest>(`/driver-digests/${id}/run-now`, undefined, { timeout: 120_000 }).then((r) => r.data),
 };

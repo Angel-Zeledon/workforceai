@@ -81,6 +81,7 @@ from pycaret_server.api import (
     plots,
     project_members,
     actions,
+    drivers,
     prediction_schedules,
     project_state,
     projects,
@@ -530,6 +531,8 @@ def create_app() -> FastAPI:
         prediction_schedules.router,
         # Actions after prediction: rules that message Slack, Telegram, Zapier, ...
         actions.router,
+        # Key drivers ("why did it change") and saved narrated summaries.
+        drivers.router,
         # Public prediction forms of a deployment (authed side + public JSON).
         public_forms.router,
         # Agency mode: clients, white-label profile, client view links, usage export.

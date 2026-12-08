@@ -191,3 +191,64 @@ curl -s -X POST "$BASE/deployments/churn-prod/predict" \
 Whole files: `POST /deployments/churn-prod/batch` with `-F file=@new.csv`,
 then poll `GET /batch-jobs/{id}` and fetch `GET /batch-jobs/{id}/download`.
 A `predict`-scoped key is enough for steps 6 and the batch flow.
+
+## Why did it change? (key drivers) and saved summaries
+
+Compare two periods, or two groups, of a table and rank the parts of the data that moved a
+number. It is plain arithmetic on the stored rows (no model, no LLM, CPU only), so the same
+request always gives the same answer. The result shows where the change happened, not proof of
+why it happened.
+
+```bash
+curl -s -X POST "$BASE/data-sources/$DS/drivers/analyze" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"config": {
+        "metric": {"column": "amount", "agg": "sum", "label": "Sales"},
+        "date_column": "date",
+        "compare": {"mode": "last_period", "unit": "month"},
+        "dimensions": ["region", "channel"], "max_depth": 2, "min_support": 0.01, "top": 10}}'
+```
+
+- `metric.agg` is `sum` (of a numeric column), `count` (rows) or `ratio`: `column` divided by
+  `denominator` (both summed per period; margin %, conversion), or the average of `column` per row
+  (average ticket) when there is no `denominator`. A ratio is never summed: each segment gets a
+  `rate_effect` (its own value changed) and a `mix_effect` (its weight in the total changed), and
+  the two add up to its `change`.
+- `compare.basis` (with `last_period` or `trailing`): `previous` (the period before),
+  `year_ago` (the same period one year earlier) or `auto` (default for `last_period`: year ago
+  when the data holds 13 or more months and reaches back that far, else previous). The answer
+  says which one was used in `basis.kind`; when a previous-period comparison repeats what happened
+  a year earlier, `seasonality.repeats` is true and the warning `seasonal_repeat` is raised.
+- `pvm: {"quantity": "units", "product": "sku"}` (with a `sum` metric of revenue) adds a
+  price-volume-mix bridge to the answer: `price`, `volume`, `mix`, `new`, `lost` and a
+  `residual` (revenue of products with no quantity) that add up to the change.
+- `compare.mode` is `last_period` (`unit`: `week`, `month` or `quarter`: the last complete
+  period against the previous one or the same one a year ago, see `basis`), `trailing` (`days`) or `custom` (a `baseline` and a `current`
+  side, each with `date_from` / `date_to` and/or `equals: {"store": "A"}`; use `equals` to
+  compare two groups).
+- A part is a combination of up to `max_depth` (1 to 3) columns, shown only when it holds at
+  least `min_support` of the rows of both sides. A deeper part that repeats its parent is dropped.
+- The answer has `totals`, `segments` (baseline, current, change, `share_of_change`),
+  a `waterfall` and a `narrative`: a few sentences, each with `refs` naming the table row
+  (`totals` or `segment:<index>`) its numbers come from. `GET /data-sources/{id}/drivers/schema`
+  lists the columns each role can use.
+
+`POST /llm/data-sources/{id}/drivers/narrate` runs the same analysis and lets the workspace's own
+LLM key write the text (editors only; it is advisory). The model sees only the computed numbers;
+any answer containing a number that is not in the analysis is discarded and the template text is
+returned with `llm_fallback` set to `numbers_unverified` (other values: `no_llm`, `llm_failed`).
+Without an LLM the template text is always available.
+
+Saved summaries refresh by themselves: `POST /workspaces/{id}/driver-digests` with `name`,
+`data_source_id`, the same `config`, a `timetable` (`daily`, `weekly` or `monthly`, with `hour`
+and `weekday` / `day`), `timezone`, `language` (`en` or `es`), `use_llm` and
+`delivery: {"email": {"enabled": true, "user_ids": [...]}}`. Mail goes only to workspace members
+with a verified address (see `GET /workspaces/{id}/prediction-recipients`), one message per
+person. `GET /driver-digests/{id}` returns the latest result, `POST /driver-digests/{id}/run-now`
+refreshes it, `PATCH` changes or pauses it and `DELETE` removes it. A summary that fails five times
+in a row is paused and its owner is mailed once; it also pauses when its owner can no longer edit
+the workspace (turn it back on to take it over).
+
+Limits: sources over 1,000,000 rows are refused, the analysis stops after 20 seconds with what it
+found (`warnings: ["time_limit"]`), 10 saved summaries per workspace, 30 analyses per minute and 10
+"run now" per 10 minutes per user. Demo accounts can analyse but cannot save summaries or use the LLM.

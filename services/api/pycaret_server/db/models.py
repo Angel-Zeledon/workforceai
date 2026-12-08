@@ -2317,6 +2317,47 @@ class PredictionSchedule(UUIDMixin, TimestampMixin, Base):
     )
 
 
+class DriverDigest(UUIDMixin, TimestampMixin, Base):
+    """A saved "why did it change" analysis that refreshes on a timetable.
+
+    Every run re-reads the data source, runs the key-driver analysis in
+    ``config`` (see ``pycaret_server.drivers``), writes the summary (with the
+    workspace's LLM when ``use_llm`` and one is configured, else a template),
+    keeps the newest result in ``latest`` and mails the chosen members.
+    ``created_by`` is the identity runs act as: the digest pauses when that
+    person can no longer edit the workspace.
+    """
+
+    __tablename__ = "driver_digests"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    config: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timetable: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    use_llm: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    delivery: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    latest: Mapped[dict | None] = mapped_column(JSON)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    last_error_code: Mapped[str | None] = mapped_column(String(64))
+    last_error_params: Mapped[dict | None] = mapped_column(JSON)
+    failure_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
 class PredictionRun(UUIDMixin, TimestampMixin, Base):
     """One execution of a :class:`PredictionSchedule`, with its result file."""
 
