@@ -71,7 +71,53 @@ type Exception struct {
 	CreatedAt time.Time `json:"created_at"`
 	// Source says where it was created: "panel", "settings" or "approval:<id>".
 	Source string `json:"source,omitempty"`
+	// An exception that raises autonomy (anything but "always ask") EXPIRES (ExpiresAt) and must be accepted by someone who is
+	// not the agent's responsible (Status): a leader proposes, an independent reviewer accepts. A zero ExpiresAt never
+	// expires (only "always ask" exceptions, which add supervision, are created that way).
+	ExpiresAt  time.Time `json:"expires_at,omitzero"`
+	Status     string    `json:"status,omitempty"` // "" or "active": in force; "proposed": waiting for the independent reviewer
+	ProposedBy string    `json:"proposed_by,omitempty"`
+	AcceptedBy string    `json:"accepted_by,omitempty"`
+	AcceptedAt time.Time `json:"accepted_at,omitzero"`
+	// RenewRequestedBy: somebody asked to extend it; it stays in force until it expires, and the reviewer extends it.
+	RenewRequestedBy string `json:"renew_requested_by,omitempty"`
 }
+
+// Statuses of an exception.
+const (
+	ExceptionActive   = "active"
+	ExceptionProposed = "proposed"
+)
+
+// Exception states as seen at a moment.
+const (
+	StateActive   = "active"
+	StateProposed = "proposed"
+	StateExpired  = "expired"
+)
+
+// DefaultExceptionDays is how long an exception that raises autonomy lasts when the organization did not choose.
+const DefaultExceptionDays = 90
+
+// ExceptionNoticeDays is how many days before the end the responsible is told so they can renew it.
+const ExceptionNoticeDays = 7
+
+// Raises reports whether the exception gives the agent more freedom than the level (everything but "always ask").
+func (e Exception) Raises() bool { return e.Mode != ModeAsk }
+
+// State is "proposed" (waiting for the independent reviewer), "expired" or "active" at now.
+func (e Exception) State(now time.Time) string {
+	switch {
+	case e.Status == ExceptionProposed:
+		return StateProposed
+	case !e.ExpiresAt.IsZero() && !now.Before(e.ExpiresAt):
+		return StateExpired
+	}
+	return StateActive
+}
+
+// Live reports whether the exception is in force at now: not waiting for acceptance and not expired.
+func (e Exception) Live(now time.Time) bool { return e.State(now) == StateActive }
 
 // MaxPerDay caps the "more than N per day" condition.
 const MaxPerDay = 10000
@@ -127,8 +173,16 @@ func (a AgentPermissions) Lifted(cat string) bool {
 	return false
 }
 
-// Exception returns the exception for cat, if any.
+// Exception returns the exception for cat that is IN FORCE now (a proposed or an expired one is not: the level decides).
 func (a AgentPermissions) Exception(cat string) (Exception, bool) {
+	if e, ok := a.ExceptionAny(cat); ok && e.Live(time.Now()) {
+		return e, true
+	}
+	return Exception{}, false
+}
+
+// ExceptionAny returns the exception for cat whatever its state (proposed, expired or in force).
+func (a AgentPermissions) ExceptionAny(cat string) (Exception, bool) {
 	for _, e := range a.Exceptions {
 		if e.Category == cat {
 			return e, true
@@ -164,6 +218,17 @@ type Permissions struct {
 	Agents       map[string]AgentPermissions `json:"agents,omitempty"`
 	// Scopes are "in this project / batch, do not ask for <category>" (section 10 extended to categories and batches).
 	Scopes []ScopeGrant `json:"scopes,omitempty"`
+	// ExceptionDays is how long an exception that raises autonomy lasts (0 = DefaultExceptionDays).
+	ExceptionDays int `json:"exception_days,omitempty"`
+}
+
+// ExceptionTTL is how long an exception that raises autonomy lasts in this organization.
+func (p *Permissions) ExceptionTTL() time.Duration {
+	d := DefaultExceptionDays
+	if p != nil && p.ExceptionDays > 0 {
+		d = p.ExceptionDays
+	}
+	return time.Duration(d) * 24 * time.Hour
 }
 
 // Scope kinds of a ScopeGrant.
@@ -231,7 +296,7 @@ func (p *Permissions) Clone() *Permissions {
 		return nil
 	}
 	out := &Permissions{DefaultLevel: p.DefaultLevel, Agents: make(map[string]AgentPermissions, len(p.Agents)),
-		Scopes: append([]ScopeGrant(nil), p.Scopes...)}
+		Scopes: append([]ScopeGrant(nil), p.Scopes...), ExceptionDays: p.ExceptionDays}
 	for k, v := range p.Agents {
 		out.Agents[k] = v.Clone()
 	}

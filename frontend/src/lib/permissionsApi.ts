@@ -4,9 +4,11 @@ import type { AskIf, Mode, PlainLevel } from "./permissionsLogic";
 /** Contract: backend/internal/api/permissions.go and docs/architecture/08-api.md (approval permissions, additive). */
 
 export interface LevelOption { level: PlainLevel; autonomy: string; allowed: boolean; reason?: string }
-export interface Exception { category: string; mode: Mode; if?: AskIf; created_by?: string; created_at: string; source?: string }
+export interface Exception { category: string; mode: Mode; if?: AskIf; created_by?: string; created_at: string; source?: string;
+  /** exceptions that raise autonomy end: when, and whether a leader only proposed it */
+  expires_at?: string; status?: "active" | "proposed"; proposed_by?: string; renew_requested_by?: string }
 export interface FloorLift { category: string; by: string; at: string }
-export interface CategoryView { category: string; floor: boolean; lifted?: FloorLift; exception?: Exception; effective: Mode }
+export interface CategoryView { category: string; floor: boolean; lifted?: FloorLift; exception?: Exception; effective: Mode; exception_state?: "active" | "proposed" | "expired" }
 export interface AgentPermissions {
   agent_id: string; name: string; autonomy: string; level: PlainLevel | ""; factory: boolean; ceiling: string;
   options: LevelOption[]; categories: CategoryView[]; can_edit: boolean; can_lift_floor: boolean; updated_by?: string; updated_at?: string;
@@ -30,6 +32,8 @@ export const permissionsApi = {
   level: (id: string, level: PlainLevel) => call<AgentPermissions>("PUT", `${base(id)}/level`, { level }),
   setException: (id: string, category: string, mode: Mode, cond?: AskIf, source = "panel") =>
     call<AgentPermissions>("PUT", `${base(id)}/exceptions/${enc(category)}`, { mode, ...(mode === "ask_if" ? { if: cond } : {}), source }),
+  acceptException: (id: string, category: string) => call<AgentPermissions>("POST", `${base(id)}/exceptions/${enc(category)}/accept`, {}),
+  renewException: (id: string, category: string) => call<AgentPermissions>("POST", `${base(id)}/exceptions/${enc(category)}/renew`, {}),
   removeException: (id: string, category: string) => call<AgentPermissions>("DELETE", `${base(id)}/exceptions/${enc(category)}`),
   liftFloor: (id: string, category: string) => call<AgentPermissions>("POST", `${base(id)}/floor/${enc(category)}`, { understood: true }),
   restoreFloor: (id: string, category: string) => call<AgentPermissions>("DELETE", `${base(id)}/floor/${enc(category)}`),

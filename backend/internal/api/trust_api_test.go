@@ -20,7 +20,7 @@ func TestTrustLadderOverHTTP(t *testing.T) {
 	now := func() time.Time { mu.Lock(); defer mu.Unlock(); return clock }
 	advance := func(d time.Duration) { mu.Lock(); clock = clock.Add(d); mu.Unlock() }
 	blocked := ""
-	e := newEnv(t, opts{auth: true, trust: true, trustClock: now, trustBlocked: &blocked})
+	e := newEnv(t, opts{auth: true, trust: true, trustClock: now, trustBlocked: &blocked, trustStrong: true})
 	owner := e.register("owner-tr@example.com", "OwnerTR")
 	admin := e.member(owner, "admin-tr@example.com", auth.RoleAdmin)
 	member := e.member(owner, "member-tr@example.com", auth.RoleMember)
@@ -45,12 +45,13 @@ func TestTrustLadderOverHTTP(t *testing.T) {
 		t.Fatalf("unknown agent = %d", s)
 	}
 
-	// 20 approvals after the probation: a promotion is suggested, nothing changes yet.
+	// Evidence after the probation: a passed employee test and a shadow mode that agrees. The 20 approvals (read for a
+	// minute each, so they count as decisions and end the probation) are information only: the promotion does not rest on them.
 	advance(15 * 24 * time.Hour)
 	for i := 0; i < 20; i++ {
 		at := now()
 		if err := e.store.CreateApproval(ctx, owner.OrgID, domain.Approval{ID: fmt.Sprintf("tr-ap-%d", i), AgentID: "data_analyst", Risk: "low",
-			Status: domain.ApprovalApproved, CreatedAt: at, ResolvedAt: &at}); err != nil {
+			Status: domain.ApprovalApproved, CreatedAt: at.Add(-time.Minute), ResolvedAt: &at}); err != nil {
 			t.Fatal(err)
 		}
 	}

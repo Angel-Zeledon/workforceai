@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { permissionsApi, statusOf, type AgentPermissions, type CategoryView } from "@/lib/permissionsApi";
+import { exceptionStatus } from "@/lib/promotionEvidence";
 import { exceptionLabel, exceptionsApply, validAskIf, type AskIf, type Mode, type PlainLevel } from "@/lib/permissionsLogic";
 import { Btn, Card, Loading } from "../ui";
 
@@ -71,7 +72,8 @@ export function PermissionsSection({ id }: { id: string }) {
             {v.categories.map((c) => (
               <CategoryRow key={c.category} agentId={id} c={c} disabled={!can || !active} canEdit={can} canLift={v.can_lift_floor && v.factory && !busy}
                 onSet={(m, cond) => run(() => m === "" ? permissionsApi.removeException(id, c.category) : permissionsApi.setException(id, c.category, m, cond))}
-                onLift={() => setLift(c.category)} onRestore={() => run(() => permissionsApi.restoreFloor(id, c.category))} />
+                onLift={() => setLift(c.category)} onRestore={() => run(() => permissionsApi.restoreFloor(id, c.category))}
+                onAccept={() => run(() => permissionsApi.acceptException(id, c.category))} onRenew={() => run(() => permissionsApi.renewException(id, c.category))} />
             ))}
           </ul>
         </div>
@@ -85,9 +87,9 @@ export function PermissionsSection({ id }: { id: string }) {
   );
 }
 
-function CategoryRow({ agentId, c, disabled, canEdit, canLift, onSet, onLift, onRestore }: {
+function CategoryRow({ agentId, c, disabled, canEdit, canLift, onSet, onLift, onRestore, onAccept, onRenew }: {
   agentId: string; c: CategoryView; disabled: boolean; canEdit: boolean; canLift: boolean;
-  onSet: (m: Mode | "", cond?: AskIf) => void; onLift: () => void; onRestore: () => void;
+  onSet: (m: Mode | "", cond?: AskIf) => void; onLift: () => void; onRestore: () => void; onAccept: () => void; onRenew: () => void;
 }) {
   const { t } = useT();
   const mode: Mode | "" = c.exception?.mode ?? "";
@@ -120,6 +122,17 @@ function CategoryRow({ agentId, c, disabled, canEdit, canLift, onSet, onLift, on
           </select>
         )}
       </div>
+      {(() => {
+        const ex = exceptionStatus(c.exception_state, c.exception?.expires_at);
+        if (!ex || !c.exception) return null;
+        return (
+          <p data-testid={`perm-expiry-${c.category}`} data-state={c.exception_state} className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-ink2">
+            <span>{t(ex.key, ex.vars)}</span>
+            {c.exception_state === "proposed" && canEdit && <button type="button" className="font-medium text-accent hover:underline" onClick={onAccept}>{t("evidence.exception.accept")}</button>}
+            {c.exception_state !== "proposed" && canEdit && <button type="button" className="font-medium text-accent hover:underline" onClick={onRenew}>{t("evidence.exception.renew")}</button>}
+          </p>
+        );
+      })()}
       {floored && <p className="mt-1 text-[11px] text-mute">{t("perm.floor.explain")}{canLift && <> <button type="button" data-testid={`perm-lift-${c.category}`} className="font-medium text-accent hover:underline" onClick={onLift}>{t("perm.floor.lift")}</button></>}</p>}
       {c.lifted && (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-err">

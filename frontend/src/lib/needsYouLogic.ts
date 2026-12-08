@@ -43,6 +43,10 @@ export interface NeedsYouResult {
 
 export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "overage", "agent_change", "desk", "connection", "xreq", "exceptional"];
 
+const EXPIRY_TITLE: Record<string, string> = {
+  expired: "evidence.needs.expired", proposed: "evidence.needs.proposed", renewal: "evidence.needs.renewal", expiring: "evidence.needs.expiring",
+};
+
 /** The existing live events that change what waits for a person (no channel of its own). */
 const FRAMES = new Set([
   "approval.requested", "approval.resolved", "approval.progress",
@@ -68,7 +72,10 @@ export type TitleRef = { text: string } | { key: string; vars: Record<string, st
 
 /** The title in plain words: the source's own text; a trust proposal composed in the viewer's language (the level is
  * an i18n key the caller translates). */
-export function titleRef(it: Pick<NeedsYouItem, "kind" | "title" | "proposal_kind" | "agent_name" | "agent_id" | "to_level">): TitleRef {
+export function titleRef(it: Pick<NeedsYouItem, "kind" | "title" | "proposal_kind" | "agent_name" | "agent_id" | "to_level"> & { params?: Record<string, string> }): TitleRef {
+  if (it.kind === "permission_expiry") {
+    return { key: EXPIRY_TITLE[it.params?.state ?? ""] ?? "evidence.needs.expiring", vars: { agent: it.agent_name || it.agent_id || "", category: `perm.cat.${it.params?.category ?? ""}` } };
+  }
   if (it.kind === "trust") {
     return { key: it.proposal_kind === "demotion" ? "needsYou.trust.demotion" : "needsYou.trust.promotion",
       vars: { agent: it.agent_name || it.agent_id || "", level: `autonomy.${it.to_level || ""}` } };
@@ -78,7 +85,7 @@ export function titleRef(it: Pick<NeedsYouItem, "kind" | "title" | "proposal_kin
 
 /** The label key of a kind (unknown kinds share one). */
 export const kindKey = (kind: string) =>
-  kind === "agent_change" ? "empchg.kind" : kind === "connection" ? "mcpoauth.needs.kind" : kind === "helper_ending" ? "helper2.kind.ending" : KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other";
+  kind === "agent_change" ? "empchg.kind" : kind === "connection" ? "mcpoauth.needs.kind" : kind === "helper_ending" ? "helper2.kind.ending" : kind === "permission_expiry" ? "evidence.needs.kind" : KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other";
 
 /** The tabs: everything, then each kind with something waiting (fixed order; newer kinds after). */
 export function kindTabs(r: Pick<NeedsYouResult, "total" | "counts">): { kind: string; count: number }[] {

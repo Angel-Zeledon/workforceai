@@ -193,6 +193,8 @@ type Deps struct {
 	Quality *quality.Service
 	// Trust serves /agents/{id}/trust, /trust/agents and /trust/proposals/* (trust.go): the trust ladder (B1). Optional.
 	Trust *trust.Service
+	// TrustShadow serves shadow mode (/agents/{id}/shadow/*): the agent proposes in rehearsal, a person decides alone first. Optional.
+	TrustShadow *trust.ShadowService
 	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
 	EmployeeTests *employeetest.Service
 	// Feedback keeps the thumbs of usefulness on the answers of the agents (feedback.go). Optional.
@@ -439,6 +441,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRewards(r)
 			s.mountQuality(r)
 			s.mountTrust(r)
+			s.mountTrustEvidence(r)
 			s.mountEmployeeTests(r)
 			s.mountFeedback(r) // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r) // company catalog of agents with a quality gate (agent_catalog.go)

@@ -191,6 +191,8 @@ func TestEveryAgentChangeRouteLeavesAVersion(t *testing.T) {
 		"POST /agents/{id}/offices/{officeID}/accept": "same: audited as agent.office_accepted",
 		"DELETE /agents/{id}/offices/{officeID}":      "same: audited as agent.office_removed",
 		"PUT /agents/{id}/rehearsal":                  "covered above",
+		"POST /agents/{id}/permissions/exceptions/{category}/accept": "an independent reviewer accepts an exception the leader proposed: the exception was already in the version when proposed; audited as permissions.exception_accepted",
+		"POST /agents/{id}/permissions/exceptions/{category}/renew":  "renews the end date of an exception (or asks for it): the category and mode do not change; audited as permissions.exception_renewed or exception_renewal",
 		"PUT /agents/{id}/profile":                    "covered above",
 		"PUT /agents/{id}/tone":                       "covered above",
 		"PUT /agents/{id}/budget":                     "covered above",

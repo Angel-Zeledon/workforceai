@@ -4,7 +4,10 @@ import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { trustApi, type AgentTrust, type Proposal, type TrustMethodology } from "@/lib/trustApi";
 import { daysUntil, progressPct, rungs, thresholdText, valueText } from "@/lib/trustLogic";
+import { criterionKey, orderCriteria, sampleText, triggerKey } from "@/lib/promotionEvidence";
 import { Card } from "../ui";
+import { ShadowPanel } from "./ShadowPanel";
+import { EvidenceSettings } from "./EvidenceSettings";
 import { useViewer } from "../connections/shared";
 
 const STATUS_COLOR = { met: "#2f7d55", unmet: "#b4443c", not_available: "#5b6678" } as const;
@@ -54,13 +57,14 @@ function TrustMethodologyPopover({ m }: { m: TrustMethodology }) {
 }
 
 function errKey(e: unknown): string {
+  if ((e as { code?: string })?.code === "not_independent") return "evidence.error.not_independent";
   const m = /-> (\d{3})/.exec(e instanceof Error ? e.message : "");
   return m?.[1] === "403" ? "trust.error.forbidden" : m?.[1] === "409" ? "trust.error.conflict" : "trust.error.action";
 }
 
 function Reasons({ p }: { p: Proposal }) {
   const { t } = useT();
-  return <span>{p.reasons.map((r) => (r === "criteria_met" ? t("trust.reason.criteria_met") : t(`trust.trigger.${r}`))).join(" · ")}</span>;
+  return <span>{p.reasons.map((r) => (r === "criteria_met" ? t("trust.reason.criteria_met") : t(triggerKey(r)))).join(" · ")}</span>;
 }
 
 /** Trust ladder card of the agent profile (B1): level, ceiling, probation, progress, and the human decision. */
@@ -157,18 +161,30 @@ export function TrustCard({ id }: { id: string }) {
               </div>
             )}
             <ul className="mt-2 space-y-1">
-              {a.criteria.map((c) => (
-                <li key={c.key} data-testid={`trust-crit-${c.key}`} data-status={c.status} className="flex items-baseline justify-between gap-2 text-[11px]">
-                  <span className="min-w-0 text-ink2"><span aria-hidden style={{ color: STATUS_COLOR[c.status] }}>●</span> {t(`trust.criterion.${c.key}`)}</span>
-                  <span className="shrink-0 text-mute">{c.status === "not_available" ? t("trust.na") : valueText(c.key, c.value)} / {thresholdText(c.key, c.op, c.threshold)}</span>
-                </li>
-              ))}
+              {orderCriteria(a.criteria).map((c) => {
+                const smp = sampleText(c);
+                return (
+                  <li key={c.key} data-testid={`trust-crit-${c.key}`} data-status={c.status} data-info={c.info ? "true" : undefined} className="flex items-baseline justify-between gap-2 text-[11px]">
+                    <span className="min-w-0 text-ink2">
+                      <span aria-hidden style={{ color: c.info ? "#5b6678" : STATUS_COLOR[c.status] }}>{c.info ? "○" : "●"}</span> {t(criterionKey(c.key))}
+                      {c.info && <span className="ml-1 text-[10px] text-mute">({t("evidence.info")})</span>}
+                    </span>
+                    <span className="shrink-0 text-right text-mute">
+                      {smp ? t(smp.key, smp.vars) : <>{c.status === "not_available" ? t("trust.na") : valueText(c.key, c.value)} / {thresholdText(c.key, c.op, c.threshold)}</>}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
             {a.triggers.some((x) => x.fired) && (
               <ul data-testid="trust-triggers" className="mt-2 space-y-0.5 text-[11px] text-[#b4443c]">
-                {a.triggers.filter((x) => x.fired).map((x) => <li key={x.key}>{t(`trust.trigger.${x.key}`)}: {valueText(x.key, x.value)}</li>)}
+                {a.triggers.filter((x) => x.fired).map((x) => <li key={x.key}>{t(triggerKey(x.key))}: {valueText(x.key, x.value)}</li>)}
               </ul>
             )}
+            {a.counts.hasty ? <p data-testid="trust-hasty" className="mt-1 text-[10.5px] text-mute">{t("evidence.hasty", { n: a.counts.hasty, s: a.settings?.hasty_seconds ?? 5 })}</p> : null}
+            <p className="mt-1 text-[10.5px] text-mute">{t("evidence.reviewer")}</p>
+            <ShadowPanel id={id} canAct={isAdmin} onChange={load} />
+            {isAdmin && <EvidenceSettings onSaved={load} />}
             <p className="mt-2 text-[10.5px] text-mute">{t("trust.since", { date: date(a.evidence_since) })} {t("trust.footer")}</p>
           </>
         )}

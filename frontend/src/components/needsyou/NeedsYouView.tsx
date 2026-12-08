@@ -117,7 +117,7 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
     if (it.kind === "connection") return t(it.signal === "oauth" ? "mcpoauth.needs.titleLogin" : "mcpoauth.needs.titleKey", { name: it.title });
     const r = titleRef(it);
     if ("text" in r) return r.text;
-    return t(r.key, { ...r.vars, level: r.vars.level ? t(r.vars.level) : "" });
+    return t(r.key, { ...r.vars, level: r.vars.level ? t(r.vars.level) : "", category: r.vars.category ? t(r.vars.category) : "" });
   })();
   // the same name the office shows: a local rename or nickname wins over the stored one
   const ap = usePreferences((s) => (it.agent_id ? s.prefs.agents[it.agent_id] : undefined));

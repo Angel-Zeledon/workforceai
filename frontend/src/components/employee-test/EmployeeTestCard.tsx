@@ -8,6 +8,7 @@ import {
   type CaseDraft, type CaseResult, type Estimate, type Overview, type TestCase, type TestRun,
 } from "@/lib/employeeTestLogic";
 import { Card } from "../ui";
+import { WorkCases } from "./WorkCases";
 
 const TONE = { good: "#2f7d55", mixed: "#a8741a", bad: "#b4443c" } as const;
 const EMPTY: CaseDraft = { title: "", prompt: "", must: "", must_not: "" };
@@ -20,6 +21,9 @@ function errKey(e: unknown): string {
   if (code === "already_running") return "empTest.error.running";
   if (code === "too_few_cases") return "empTest.error.few";
   if (code === "too_many_cases") return "empTest.error.many";
+  if (code === "rubber_stamp") return "evidence.error.rubber_stamp";
+  if (code === "already_a_case") return "evidence.error.already_a_case";
+  if (code === "not_decided" || code === "system_decision") return "evidence.error.not_decided";
   if (code.startsWith("blocked:")) return "empTest.error.stopped";
   if (status === 400) return "empTest.error.invalid";
   return "empTest.error.action";
@@ -188,6 +192,8 @@ export function EmployeeTestCard({ id }: { id: string }) {
                 )}
               </>
             )}
+
+            <WorkCases agentId={id} taken={ov.cases.length} onAdded={load} />
 
             <div className="mt-3 border-t border-line pt-3">
               {ov.running ? (

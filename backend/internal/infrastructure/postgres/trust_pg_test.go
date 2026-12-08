@@ -96,7 +96,7 @@ func TestTrustStorePostgres(t *testing.T) {
 		Details: map[string]any{"reason": "policy:no_payments"}}))
 	must(env.Store.AddAudit(ctx, "org-t1", domain.AuditLog{Actor: "sales", Action: "tool.denied", Entity: "task", EntityID: "t", TS: now.Add(-time.Minute),
 		Details: map[string]any{"reason": "kill_switch_active"}}))
-	c, err := st.Collect(ctx, "org-t1", "sales", since, now.Add(-20*time.Minute))
+	c, err := st.Collect(ctx, "org-t1", "sales", since, now.Add(-20*time.Minute), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestTrustStorePostgres(t *testing.T) {
 	if c != want {
 		t.Fatalf("collect = %+v, want %+v", c, want)
 	}
-	if c2, _ := st.Collect(ctx, "org-t2", "sales", since, since); c2 != (trust.Counts{}) {
+	if c2, _ := st.Collect(ctx, "org-t2", "sales", since, since, 0); c2 != (trust.Counts{}) {
 		t.Fatalf("evidence leaked across organizations: %+v", c2)
 	}
 

@@ -42,6 +42,9 @@ const (
 	// KindExceptional: someone of Cumplimiento asked to read a private department and the viewer (a second person with
 	// Cumplimiento or Dirección de negocio) approves or rejects it.
 	KindExceptional = "exceptional"
+	// KindPermissionExpiry: a permission exception that raises autonomy ends soon (the responsible renews it), ended, or waits
+	// for an independent reviewer to accept it (Params: state, category).
+	KindPermissionExpiry = "permission_expiry"
 )
 
 // Urgency of an item: high first, then normal, then low.

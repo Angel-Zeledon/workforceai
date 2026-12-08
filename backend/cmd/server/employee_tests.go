@@ -32,6 +32,20 @@ func wireEmployeeTests(ctx context.Context, cfg config.Config, log *slog.Logger,
 		Agent: func(ctx context.Context, org, id string) (domain.Agent, error) {
 			return store.GetAgent(application.WithOrg(ctx, org), org, id)
 		},
+		// An approved or rejected outcome of the agent's own past work can become a case with one click.
+		Approval: func(ctx context.Context, org, id string) (employeetest.ApprovalInfo, error) {
+			ap, err := store.GetApproval(application.WithOrg(ctx, org), org, id)
+			if err != nil {
+				return employeetest.ApprovalInfo{}, err
+			}
+			info := employeetest.ApprovalInfo{AgentID: ap.AgentID, Status: ap.Status, Note: ap.Note, Title: ap.Title, Details: ap.Details, CreatedAt: ap.CreatedAt, ResolvedAt: ap.ResolvedAt}
+			if t, err := store.GetTask(application.WithOrg(ctx, org), org, ap.TaskID); err == nil {
+				if rq, err := store.GetRequest(application.WithOrg(ctx, org), org, t.RequestID); err == nil {
+					info.Prompt = rq.Text
+				}
+			}
+			return info, nil
+		},
 		Audit: func(ctx context.Context, org, actor, action, id string, d map[string]any) {
 			rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: "agent", EntityID: id, Details: d})
 		}}
