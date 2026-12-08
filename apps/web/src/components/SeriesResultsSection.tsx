@@ -11,18 +11,12 @@ import { useTranslation } from 'react-i18next';
 import type { SeriesResults } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { formatDecimal, formatInteger, formatPercent } from '@/i18n/format';
+import { seriesMetricColumns } from './SeriesResultsSection.helpers';
 
 /** Rows shown before "show all". */
 const FOLDED = 20;
 /** Share of zero periods from which a series counts as intermittent (server: 0.3). */
 const INTERMITTENT = 0.3;
-
-/** The metrics worth a column: MASE first, then the scale-dependent ones. */
-export function seriesMetricColumns(results: SeriesResults): string[] {
-  const seen = new Set<string>();
-  for (const r of results.rows) for (const k of Object.keys(r.metrics ?? {})) seen.add(k);
-  return ['MASE', 'MAE', 'RMSE'].filter((m) => seen.has(m));
-}
 
 export function SeriesResultsSection({ results }: { results: SeriesResults }) {
   const { t } = useTranslation('runs');

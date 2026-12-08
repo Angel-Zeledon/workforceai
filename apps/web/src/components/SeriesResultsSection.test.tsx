@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { SeriesResults } from '@/api/types';
-import { SeriesResultsSection, seriesMetricColumns } from './SeriesResultsSection';
+import { SeriesResultsSection } from './SeriesResultsSection';
+import { seriesMetricColumns } from './SeriesResultsSection.helpers';
 
 function results(n: number, over: Partial<SeriesResults> = {}): SeriesResults {
   return {

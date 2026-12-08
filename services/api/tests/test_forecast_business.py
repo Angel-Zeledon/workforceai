@@ -443,7 +443,9 @@ def test_create_records_the_rule_but_updates_and_clones_do_not(client):  # noqa:
     assert r.status_code == 201, r.text
     spec = r.json()
     assert spec["model_selection"]["forecast"]["gap_fill"] == "zero"
-    r = _create(client, headers, pid, task="time_series", target="nivel_stock", selection=sel)
+    other = {**sel, "forecast": dict(sel["forecast"])}  # _create names a spec by id(selection)
+    r = _create(client, headers, pid, task="time_series", target="nivel_stock", selection=other)
+    assert r.status_code == 201, r.text
     assert "gap_fill" not in r.json()["model_selection"]["forecast"]
     # An update that drops the rule (an older client) is not refilled.
     r = client.patch(
