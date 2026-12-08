@@ -4,7 +4,6 @@
   "mainLabel": "Principal",
   "tabBar": "Secciones principales",
   "more": "Más",
-  "start": "Empezar con una pregunta",
   "help": "Ayuda",
   "learning": "Aprende",
   "collapseSidebar": "Contraer barra lateral",
@@ -58,6 +57,7 @@
     "upTo": "Subir a {{label}}"
   },
   "sections": {
+    "start": "Empezar con una pregunta",
     "projects": "Proyectos",
     "overview": "Resumen",
     "data": "Datos",

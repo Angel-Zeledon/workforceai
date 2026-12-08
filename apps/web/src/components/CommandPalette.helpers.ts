@@ -22,6 +22,7 @@ const KEYWORDS: Record<string, string> = {
   'workspace.data': 'datasets data sources upload files datos conjuntos de datos fuentes subir archivos',
   'workspace.models': 'registry register promote rollback versions registro registrar promover revertir versiones modelos',
   'workspace.deployments': 'endpoints serving drift monitoring despliegues servicio produccion deriva',
+  'workspace.start': 'question business answer begin pregunta negocio respuesta empezar',
   'workspace.useCases': 'templates gallery examples plantillas galeria ejemplos casos de uso',
   'project.pipelines': 'pipeline studio train transformaciones entrenar',
   'project.quickTrain': 'wizard experiment new train quick asistente experimento nuevo entrenamiento rapido',

@@ -41,6 +41,7 @@ SEEDS: dict[str, int] = {
     "caso_absentismo": 1111,
     "caso_reposicion": 1112,
     "caso_encuestas": 1113,
+    "caso_campana": 1114,
 }
 
 #: Fixed-date holidays used by the daily-sales case. Moving holidays (Easter,
@@ -639,6 +640,58 @@ def _reposicion(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
     return df, None
 
 
+def _campana(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    """A past discount campaign with a random control group (about 30%).
+
+    Example data for "who should get the discount?": the offer moves lapsing
+    buyers and coupon users, does nothing for loyal recent buyers and puts off
+    some store customers, so uplift has persuadables and sleeping dogs to find.
+    The offer was handed out at random, so the two groups are comparable.
+    """
+    n = 3000
+    region = _pick(rng, ["norte", "sur", "centro", "este"], [0.25, 0.25, 0.3, 0.2], n)
+    canal = _pick(rng, ["web", "tienda", "app"], [0.5, 0.3, 0.2], n)
+    meses = rng.integers(1, 73, n)
+    pedidos = rng.poisson(np.where(canal == "app", 6.0, 4.0), n)
+    ticket = np.clip(rng.gamma(4.0, 9.0, n), 5.0, None)
+    gasto = np.round(pedidos * ticket, 2)
+    dias = np.clip(rng.gamma(1.5, 45.0, n), 1, 365).round().astype(int)
+    cupones = rng.poisson(np.where(canal == "web", 1.5, 0.6), n)
+    oferta = (rng.random(n) < 0.7).astype(int)
+    base = (
+        -1.7
+        + 0.12 * np.minimum(pedidos, 12)
+        - 0.006 * dias
+        + 0.004 * meses
+        + np.where(canal == "app", 0.3, 0.0)
+        + rng.normal(0, 0.4, n)
+    )
+    efecto = (
+        1.1 * ((dias > 60) & (dias <= 200))
+        + 0.35 * np.minimum(cupones, 3)
+        - 0.6 * ((pedidos >= 8) & (dias <= 30))
+        - 0.4 * (canal == "tienda")
+    )
+    compro = (rng.random(n) < _sigmoid(base + oferta * efecto)).astype(int)
+    df = pd.DataFrame(
+        {
+            "id_cliente": [f"C{i + 1:05d}" for i in range(n)],
+            "region": region,
+            "canal": canal,
+            "meses_como_cliente": meses,
+            "pedidos_12m": pedidos,
+            "gasto_12m": gasto,
+            "dias_desde_ultima_compra": dias,
+            "cupones_usados_12m": cupones,
+            "recibio_oferta": oferta,
+            "compro": compro,
+        }
+    )
+    df["region"] = _blank(rng, df["region"], 0.04)
+    df["gasto_12m"] = _blank(rng, df["gasto_12m"], 0.03)
+    return df, None
+
+
 def _encuestas(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
     n = 1500
 
@@ -690,6 +743,7 @@ _GENERATORS: dict[str, Callable[[np.random.Generator], tuple[pd.DataFrame, np.nd
     "caso_absentismo": _absentismo,
     "caso_reposicion": _reposicion,
     "caso_encuestas": _encuestas,
+    "caso_campana": _campana,
     "caso_abandono": _abandono,
     "caso_ventas": _ventas,
     "caso_riesgo_pago": _riesgo_pago,

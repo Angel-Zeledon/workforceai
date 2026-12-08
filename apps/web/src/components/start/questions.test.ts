@@ -151,6 +151,31 @@ describe('matchColumns', () => {
     });
   });
 
+  it('discount on the example campaign: the group beats a coupon count, ids and counts are not the outcome', () => {
+    const q = questionById('discount');
+    expect(q.example).toBe('sample');
+    expect(q.sample).toBe('caso_campana');
+    const cols = [
+      'id_cliente',
+      'region',
+      'canal',
+      'meses_como_cliente',
+      'pedidos_12m',
+      'gasto_12m',
+      'dias_desde_ultima_compra',
+      'cupones_usados_12m',
+      'recibio_oferta',
+      'compro',
+    ];
+    expect(matchColumns(q, cols)).toEqual({ treatment: 'recibio_oferta', outcome: 'compro', id: 'id_cliente' });
+    // An id column is never read as a yes/no.
+    expect(matchColumns(q, ['offer_id', 'got_offer', 'bought'])).toEqual({
+      treatment: 'got_offer',
+      outcome: 'bought',
+      id: 'offer_id',
+    });
+  });
+
   it('lists the needs still missing and columns picked twice', () => {
     const q = questionById('leave');
     expect(missingRoles(q, { customer: 'c' })).toEqual(['date', 'amount']);

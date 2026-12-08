@@ -16,7 +16,6 @@ import {
   GraduationCap,
   Globe,
   Key,
-  Lightbulb,
   LogOut,
   Moon,
   PanelLeftClose,
@@ -157,18 +156,6 @@ export function Layout() {
         active: nav.section === 'settings',
       }
     : null;
-  // "Start with a question": the business-question start, reachable from any page.
-  const startTo = ctxWsId ? `/workspaces/${encodeURIComponent(ctxWsId)}/start` : null;
-  const start: ShellItem | null = startTo
-    ? {
-        key: 'start',
-        section: 'projects',
-        label: t('start'),
-        icon: Lightbulb,
-        to: startTo,
-        active: location.pathname === startTo,
-      }
-    : null;
   const homeTo = ctxWsId ? workspaceLandingPath(user?.id, ctxWsId) : landingPath(user?.id);
 
   // Revokes the session, wipes cached data and per-user storage, and signs
@@ -194,7 +181,6 @@ export function Layout() {
   const mobileTabs: TabItem[] = MOBILE_TAB_SECTIONS.map((sec) => items.find((i) => i.section === sec)!);
   const mobileMore: TabItem[] = [
     ...items.filter((i) => !MOBILE_TAB_SECTIONS.includes(i.section)),
-    ...(start ? [start] : []),
     ...(settings ? [settings] : []),
   ];
 
@@ -271,7 +257,6 @@ export function Layout() {
               collapsed ? 'flex flex-col items-center gap-1.5' : 'px-2.5 space-y-0.5'
             }`}
           >
-            {start && <SidebarLink item={start} collapsed={collapsed} />}
             {settings && <SidebarLink item={settings} collapsed={collapsed} />}
             <a
               href={HELP_URL}

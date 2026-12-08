@@ -257,20 +257,34 @@ export function StartFlow() {
               onRestart={() => update({ runId: undefined, done: false })}
             />
           ) : (
-            <DataStep
-              wsId={wsId}
-              question={question}
-              template={template}
-              dataSourceId={mine?.dataSourceId}
-              savedMap={mine?.map}
-              canWrite={canWrite}
-              busy={go.isPending || exampleRun.isPending}
-              error={go.error ?? exampleRun.error}
-              onSource={(id) => update({ dataSourceId: id || undefined, map: undefined })}
-              onMap={(map: ColumnMap) => update({ map })}
-              onUseExample={() => template && exampleRun.mutate()}
-              onGo={(choice) => go.mutate(choice)}
-            />
+            <>
+              {go.isPending && question.engine === 'recommender' ? (
+                // Built inside the request (about a minute): say so, so nobody leaves or clicks again.
+                <Card>
+                  <div role="status" className="flex items-start gap-3">
+                    <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-accent-600" aria-hidden />
+                    <div>
+                      <p className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('start.recommending.title')}</p>
+                      <p className="mt-1 text-[13px] text-ink-600 dark:text-ink-300">{t('start.recommending.hint')}</p>
+                    </div>
+                  </div>
+                </Card>
+              ) : null}
+              <DataStep
+                wsId={wsId}
+                question={question}
+                template={template}
+                dataSourceId={mine?.dataSourceId}
+                savedMap={mine?.map}
+                canWrite={canWrite}
+                busy={go.isPending || exampleRun.isPending}
+                error={go.error ?? exampleRun.error}
+                onSource={(id) => update({ dataSourceId: id || undefined, map: undefined })}
+                onMap={(map: ColumnMap) => update({ map })}
+                onUseExample={() => template && exampleRun.mutate()}
+                onGo={(choice) => go.mutate(choice)}
+              />
+            </>
           )}
         </>
       )}

@@ -625,7 +625,7 @@
       "optional": "Ayuda",
       "downloadExample": "Descargar un archivo de ejemplo",
       "downloadFailed": "No se pudo descargar el ejemplo. Inténtalo de nuevo.",
-      "discountNoTest": "Esto necesita una campaña anterior en la que unos clientes recibieron la oferta y otros no (un grupo de control).",
+      "discountNoTest": "Con tus propios datos, esto necesita una campaña anterior en la que unos clientes recibieron la oferta y otros no (un grupo de control).",
       "discountStartTest": "¿Aún no tienes campaña? Prepara una desde Mis clientes.",
       "bringTitle": "Trae tus datos",
       "useExample": "Probar con datos de ejemplo",
@@ -634,6 +634,8 @@
       "connectHint": "Shopify, WooCommerce, HubSpot y las bases de datos se conectan una vez y se mantienen al día.",
       "connectSettings": "Gestionar conexiones",
       "exampleIs": "El ejemplo es el caso «{{name}}» (unos {{minutes}} min).",
+      "sampleName": "Campaña de ejemplo (datos de ejemplo)",
+      "sampleIs": "El ejemplo es una campaña anterior inventada: 3.000 clientes, unos 7 de cada 10 recibieron un descuento y el resto fue el grupo de control.",
       "pickExisting": "O usa una tabla que ya está en este espacio",
       "pickPlaceholder": "Elige una tabla…",
       "checkTitle": "Revisión: {{name}}",
@@ -670,6 +672,10 @@
       "openUplift": "Ver a quién enviarlo",
       "openForecast": "Ver la previsión",
       "otherData": "Probar con otros datos"
+    },
+    "recommending": {
+      "title": "Preparando tus recomendaciones…",
+      "hint": "Tarda alrededor de un minuto. Quédate en esta página: cuando esté listo irás directamente a las recomendaciones."
     },
     "home": {
       "title": "Empezar con una pregunta",

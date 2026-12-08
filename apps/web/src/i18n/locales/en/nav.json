@@ -4,7 +4,6 @@
   "mainLabel": "Main",
   "tabBar": "Main sections",
   "more": "More",
-  "start": "Start with a question",
   "help": "Help",
   "learning": "Learning",
   "collapseSidebar": "Collapse sidebar",
@@ -58,6 +57,7 @@
     "upTo": "Up to {{label}}"
   },
   "sections": {
+    "start": "Start with a question",
     "projects": "Projects",
     "overview": "Overview",
     "data": "Data",

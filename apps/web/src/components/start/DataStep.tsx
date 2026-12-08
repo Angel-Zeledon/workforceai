@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import {
   customersApi,
   dataSourcesApi,
+  sampleDatasetsApi,
   useCaseTemplatesApi,
   type UseCaseTemplate,
 } from '@/api/endpoints';
@@ -40,7 +41,7 @@ import {
   type Question,
   type RoleId,
 } from './questions';
-import { datasetColumns, latestDataset, withFixes } from './startActions';
+import { datasetColumns, latestDataset, withFixes, withFreeName } from './startActions';
 
 /** Doctor fixes that only edit the pipeline we are about to create. */
 const AUTO_FIXES = new Set(['drop_columns', 'add_step', 'set_class_weight', 'drop_rare_classes', 'set_folds']);
@@ -140,7 +141,10 @@ export function DataStep({
   }, [trains, template, target, map, columns, recommended.data, country, fixes]);
 
   const example = useMutation({
-    mutationFn: () => customersApi.example(wsId),
+    mutationFn: () =>
+      q.example === 'sample' && q.sample
+        ? addSample(wsId, q.sample, t('start.data.sampleName'), sources.data ?? [])
+        : customersApi.example(wsId),
     onSuccess: (ds) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', wsId] });
       onSource(ds.id);
@@ -235,7 +239,7 @@ export function DataStep({
               {t('start.data.useExample')}
             </Button>
           ) : null}
-          {q.example === 'orders' ? (
+          {q.example === 'orders' || q.example === 'sample' ? (
             <Button
               variant="primary"
               icon={example.isPending ? Loader2 : Sparkles}
@@ -258,6 +262,9 @@ export function DataStep({
             {t('start.data.connectSettings')}
           </Link>
         </p>
+        {q.example === 'sample' ? (
+          <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">{t('start.data.sampleIs')}</p>
+        ) : null}
         {q.example === 'template' && template ? (
           <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">
             {t('start.data.exampleIs', { name: template.title, minutes: template.minutes })}
@@ -416,5 +423,23 @@ export function DataStep({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The bundled sample table for a question, added once: an earlier copy
+ * (registered from the same sample) is reused, otherwise a new one under a
+ * free name ("… (2)").
+ */
+async function addSample(
+  wsId: string,
+  sample: string,
+  name: string,
+  sources: readonly { id: string; config?: Record<string, unknown> | null }[],
+): Promise<{ id: string }> {
+  const earlier = sources.find((d) => d.config?.source === 'sample' && d.config?.sample_name === sample);
+  if (earlier) return earlier;
+  return withFreeName(name, 'data_source_display_name_already_exists_in', (n) =>
+    sampleDatasetsApi.register(wsId, sample, n),
   );
 }

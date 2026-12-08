@@ -77,12 +77,13 @@ const sidebar = () => within(screen.getByRole('complementary', { name: 'Sidebar'
 const tabBar = () => within(screen.getByRole('navigation', { name: 'Main sections' }));
 // Every sidebar item (links, or buttons that open the project picker).
 const navLinkNames = () => sidebarNav().getAllByRole('listitem').map((li) => li.textContent);
-const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments'];
+// "Start with a question" first since WAVE8-ONBOARD (controller decision, 8 items).
+const STABLE = ['Start with a question', 'Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments'];
 
 describe('<Layout> sidebar', () => {
   beforeEach(() => localStorage.clear());
 
-  it('project level: the stable seven items, active from the registry section', () => {
+  it('project level: the stable items, active from the registry section', () => {
     setup('/workspaces/w1/projects/p1/pipeline-studio');
     expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
@@ -98,7 +99,7 @@ describe('<Layout> sidebar', () => {
     );
   });
 
-  it('workspace level: the same seven items, Data active', () => {
+  it('workspace level: the same items, Data active', () => {
     setup('/workspaces/w1/datasets');
     expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page');
@@ -142,12 +143,13 @@ describe('<Layout> sidebar', () => {
     expect(sidebarNav().queryByRole('link', { current: 'page' })).toBeNull();
   });
 
-  it('"Start with a question" sits in the footer, outside the main list, and in the More sheet', () => {
+  it('"Start with a question" is the first main item (once) and is in the More sheet', () => {
     setup('/workspaces/w1/start');
-    const start = sidebar().getByRole('link', { name: 'Start with a question' });
+    const start = sidebarNav().getByRole('link', { name: 'Start with a question' });
     expect(start).toHaveAttribute('href', '/workspaces/w1/start');
     expect(start).toHaveAttribute('aria-current', 'page');
-    expect(sidebarNav().queryByRole('link', { name: 'Start with a question' })).toBeNull();
+    expect(sidebarNav().getByRole('link', { name: 'Projects' })).not.toHaveAttribute('aria-current');
+    expect(sidebar().getAllByRole('link', { name: 'Start with a question' })).toHaveLength(1);
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     expect(
       within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Start with a question' }),

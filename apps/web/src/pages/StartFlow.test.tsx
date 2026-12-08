@@ -25,6 +25,7 @@ const m = vi.hoisted(() => ({
   specCreate: vi.fn(),
   execute: vi.fn(),
   recCreate: vi.fn(),
+  register: vi.fn(),
   doctor: vi.fn(),
   access: { canWrite: true, isAdmin: true },
 }));
@@ -39,6 +40,7 @@ vi.mock('@/api/endpoints', () => ({
   projectsApi: { create: m.projectCreate },
   pipelineSpecsApi: { create: m.specCreate, execute: m.execute },
   recommendersApi: { create: m.recCreate },
+  sampleDatasetsApi: { register: m.register },
 }));
 vi.mock('@/api/doctor', () => ({
   doctorApi: { check: m.doctor },
@@ -62,6 +64,33 @@ const INVOICES = {
   ],
   model_selection: { mode: 'compare', sort: 'AUC' },
 };
+
+const LEADS = {
+  id: 'lead-scoring',
+  title: 'Lead scoring',
+  task: 'classification',
+  target: 'convertido',
+  minutes: 2,
+  preprocessing: [],
+  columns: [
+    { name: 'id_lead', role: 'id', kind: 'text', meaning: '' },
+    { name: 'convertido', role: 'target', kind: 'binary', meaning: '' },
+  ],
+  model_selection: { mode: 'compare', sort: 'AUC' },
+};
+
+const CAMPAIGN_COLUMNS = [
+  'id_cliente',
+  'region',
+  'canal',
+  'meses_como_cliente',
+  'pedidos_12m',
+  'gasto_12m',
+  'dias_desde_ultima_compra',
+  'cupones_usados_12m',
+  'recibio_oferta',
+  'compro',
+];
 
 function Where() {
   const loc = useLocation();
@@ -203,6 +232,81 @@ describe('StartFlow', () => {
       expect(m.use).toHaveBeenCalledWith('w1', 'invoice-late-payment', expect.objectContaining({ client_id: 'c1' })),
     );
     expect(await screen.findByRole('link', { name: 'See what to do and what it is worth' })).toBeInTheDocument();
+  });
+
+  it('discount on example data: adds the past campaign, guesses the groups and opens Who it helps', async () => {
+    const user = userEvent.setup();
+    m.templates.mockResolvedValue([INVOICES, LEADS]);
+    const added = { id: 'ds9', name: 'Example campaign (sample data)', kind: 'csv_upload', config: {} };
+    m.sources.mockResolvedValueOnce([]).mockResolvedValue([added]);
+    m.register.mockResolvedValue({ id: 'ds9', name: 'Example campaign (sample data)', kind: 'csv_upload', config: {} });
+    m.dsList.mockResolvedValue([
+      { id: 'v9', version: 1, status: 'active', schema_json: { columns: CAMPAIGN_COLUMNS.map((name) => ({ name })) } },
+    ]);
+    m.projectCreate.mockResolvedValue({ id: 'p1' });
+    m.specCreate.mockResolvedValue({ id: 'spec1' });
+    m.execute.mockResolvedValue({ id: 'run1', status: 'queued' });
+    renderAt('/workspaces/w1/start?q=discount');
+    expect(await screen.findByText(/a made-up past campaign/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try it with example data' }));
+    await waitFor(() =>
+      expect(m.register).toHaveBeenCalledWith('w1', 'caso_campana', 'Example campaign (sample data)'),
+    );
+    // "cupones_usados_12m" mentions coupons but is a count: the group is "recibio_oferta".
+    expect(await screen.findByRole('combobox', { name: 'Got the offer? (yes or no)' })).toHaveValue('recibio_oferta');
+    expect(screen.getByRole('combobox', { name: 'Bought? (yes or no)' })).toHaveValue('compro');
+    const go = screen.getByRole('button', { name: 'Get my answer' });
+    await waitFor(() => expect(go).toBeEnabled());
+    await user.click(go);
+    await waitFor(() => expect(m.execute).toHaveBeenCalledWith('spec1', {}));
+    expect(m.specCreate).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ target_column: 'compro', dataset_id: 'v9' }),
+    );
+    const open = await screen.findByRole('link', { name: 'See who to send it to' });
+    expect(open).toHaveAttribute('href', '/runs/run1/trials/t1?tab=uplift&treatment=recibio_oferta');
+  });
+
+  it('discount on example data: reuses the campaign added before', async () => {
+    const user = userEvent.setup();
+    m.templates.mockResolvedValue([LEADS]);
+    m.sources.mockResolvedValue([
+      { id: 'ds7', name: 'Campaña de ejemplo', kind: 'csv_upload', config: { source: 'sample', sample_name: 'caso_campana' } },
+    ]);
+    renderAt('/workspaces/w1/start?q=discount');
+    await screen.findByRole('option', { name: 'Campaña de ejemplo' });
+    await user.click(screen.getByRole('button', { name: 'Try it with example data' }));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Or use a table already in this workspace' })).toHaveValue('ds7'),
+    );
+    expect(m.register).not.toHaveBeenCalled();
+  });
+
+  it('recommendations: says it takes about a minute while they are built, then opens them', async () => {
+    const user = userEvent.setup();
+    m.dsList.mockResolvedValue([
+      { id: 'v1', version: 1, status: 'active', schema_json: { columns: [{ name: 'customer' }, { name: 'product' }] } },
+    ]);
+    let finish: (v: unknown) => void = () => {};
+    m.recCreate.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderAt('/workspaces/w1/start?q=recommend');
+    await screen.findByRole('option', { name: 'invoices.csv' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Or use a table already in this workspace' }), 'ds1');
+    const go = await screen.findByRole('button', { name: 'Build the recommendations' });
+    await waitFor(() => expect(go).toBeEnabled());
+    await user.click(go);
+    expect(await screen.findByText('Building your recommendations…')).toBeInTheDocument();
+    expect(screen.getByText(/This takes about a minute/)).toBeInTheDocument();
+    expect(m.recCreate).toHaveBeenCalledWith(
+      'w1',
+      expect.objectContaining({ data_source_id: 'ds1', user_column: 'customer', item_column: 'product' }),
+    );
+    finish({ id: 'r1' });
+    expect(await screen.findByTestId('where')).toHaveTextContent('/workspaces/w1/deployments?tab=recommender');
   });
 
   it('read-only members can look but not add data or train', async () => {

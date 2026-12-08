@@ -54,8 +54,12 @@ export interface Requirement {
   required: boolean;
 }
 
-/** Where "try it with example data" comes from. */
-export type ExampleSource = 'template' | 'orders' | 'none';
+/**
+ * Where "try it with example data" comes from: the template's own project,
+ * the customer pack's example orders, or a bundled sample table added to the
+ * workspace (then the normal own-data path runs on it).
+ */
+export type ExampleSource = 'template' | 'orders' | 'sample';
 
 export interface Question {
   id: QuestionId;
@@ -64,6 +68,8 @@ export interface Question {
   /** Template whose defaults (task, models, folds, metric, forecast) the question uses. */
   templateId?: string;
   example: ExampleSource;
+  /** `example: 'sample'`: the bundled sample table. */
+  sample?: string;
   requirements: Requirement[];
 }
 
@@ -92,7 +98,9 @@ export const QUESTIONS: readonly Question[] = [
     engine: 'uplift',
     // The yes/no defaults of the lead case (models, folds, AUC) train the outcome model.
     templateId: 'lead-scoring',
-    example: 'none',
+    // A past campaign with a random control group (example data).
+    example: 'sample',
+    sample: 'caso_campana',
     requirements: [req('treatment'), req('outcome'), opt('id')],
   },
   {
@@ -167,7 +175,9 @@ export function normalizeName(name: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
-const ID_HINT = /(^|_)(id|code|codigo|number|numero|no|ref|key)(_|$)|^(invoice|factura|lead|order|pedido)(_|$)/;
+/** A token that marks an identifier ("id", "code", "no"...): such a column is never a measure. */
+const ID_TOKEN = /(^|_)(id|code|codigo|number|numero|no|ref|key)(_|$)/;
+const ID_HINT = new RegExp(`${ID_TOKEN.source}|^(invoice|factura|lead|order|pedido)(_|$)`);
 
 /** Name hints (English and Spanish) per role; outcome hints depend on the question. */
 const HINTS: Record<Exclude<RoleId, 'outcome'>, RegExp> = {
@@ -181,10 +191,17 @@ const HINTS: Record<Exclude<RoleId, 'outcome'>, RegExp> = {
   id: ID_HINT,
 };
 
+/**
+ * Stronger treatment hints, tried first: "who got it" beats a mere mention of
+ * coupons ("cupones_usados_12m" is a count, "recibio_oferta" is the group).
+ */
+const TREATMENT_FIRST = /(recib|receiv|got_|sent_|enviad|treated|tratad|control|grupo|group|in_campaign|en_campana)/;
+
 const OUTCOME_HINTS: Record<QuestionId, RegExp | null> = {
   leave: null,
   sales: /(sales|ventas|venta|revenue|ingreso|amount|importe|total|units|unidades)/,
-  discount: /(bought|purchas|compr|convert|redeem|canje|respond|order|pedido)/,
+  // Whole first word only: "dias_desde_ultima_compra" or "pedidos_12m" are not the outcome.
+  discount: /^(bought|purchased|converted|redeemed|responded|compro|compra|convirtio|canjeo|respondio)(_|$)/,
   recommend: null,
   why: null,
   invoices: /(late|retras|mora|overdue|atras|delay)/,
@@ -201,6 +218,8 @@ function templateColumnFor(role: RoleId, tpl: UseCaseTemplate | undefined): stri
 }
 
 export type ColumnMap = Partial<Record<RoleId, string>>;
+
+const MEASURE_ROLES = new Set<RoleId>(['outcome', 'amount', 'quantity', 'date', 'treatment']);
 
 /**
  * Best guess of which column holds each role: the template's own column name
@@ -222,9 +241,11 @@ export function matchColumns(
   for (const { role } of ordered) {
     const exact = templateColumnFor(role, template);
     const hint = role === 'outcome' ? OUTCOME_HINTS[question.id] : HINTS[role];
-    const free = norm.filter((x) => !used.has(x.c));
+    // An identifier ("order_id", "invoice_no") is never a measure, a date or a yes/no.
+    const free = norm.filter((x) => !used.has(x.c) && !(MEASURE_ROLES.has(role) && ID_TOKEN.test(x.n)));
     const hit =
       (exact ? free.find((x) => x.n === normalizeName(exact)) : undefined) ??
+      (role === 'treatment' ? free.find((x) => TREATMENT_FIRST.test(x.n)) : undefined) ??
       (hint ? free.find((x) => hint.test(x.n)) : undefined);
     if (hit) {
       out[role] = hit.c;

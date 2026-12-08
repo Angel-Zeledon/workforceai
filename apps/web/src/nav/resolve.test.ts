@@ -38,8 +38,9 @@ describe('route registry', () => {
     }
   });
 
-  it('nav items point at registered routes and are the same 7 at every level', () => {
-    const sections = ['projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments'];
+  it('nav items point at registered routes and are the same 8 at every level', () => {
+    // "start" first since WAVE8-ONBOARD (controller decision).
+    const sections = ['start', 'projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments'];
     expect(navItemsFor('project').map((i) => i.section)).toEqual(sections);
     expect(navItemsFor('workspace').map((i) => i.section)).toEqual(sections);
     expect(navItemsFor('account')).toHaveLength(0);

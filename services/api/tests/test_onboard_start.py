@@ -26,6 +26,7 @@ def client(tmp_path, monkeypatch) -> Generator[TestClient]:
     monkeypatch.setenv("PYCARET_JWT_SECRET", "test-secret-only")
     monkeypatch.setenv("PYCARET_ARTIFACT_DIR", str(tmp_path / "artifacts"))
     monkeypatch.setenv("PYCARET_RATE_LIMIT_AGENCY_MANAGE", "10000")
+    monkeypatch.setenv("PYCARET_RUNS_BACKEND", "inprocess")
 
     from pycaret_server.config import get_settings
 
@@ -42,24 +43,22 @@ def client(tmp_path, monkeypatch) -> Generator[TestClient]:
 
     from pycaret_server.app import create_app
     from pycaret_server.db import Base
+    from pycaret_server.runs.orchestrator import reset_orchestrator
 
     Base.metadata.create_all(sess_mod.engine)
+    reset_orchestrator()
     with TestClient(create_app()) as c:
         yield c
+    reset_orchestrator()
 
 
 @pytest.fixture
-def plan(monkeypatch):
-    """Agency mode on (``team``) or off (``free``) for every workspace."""
+def agency(monkeypatch):
+    """Agency mode on or off through the shared check, whatever decides it on this build."""
     from pycaret_server.agency import core
-    from pycaret_server.config import DEFAULT_PLAN_LIMITS, PlanLimits
 
-    state = {"v": "team"}
-
-    def limits(db, workspace_id):
-        return state["v"], PlanLimits(**DEFAULT_PLAN_LIMITS[state["v"]])
-
-    monkeypatch.setattr(core.plans, "_workspace_limits", limits)
+    state = {"on": True}
+    monkeypatch.setattr(core, "agency_allowed", lambda db, workspace_id: state["on"])
     return state
 
 
@@ -109,7 +108,7 @@ def test_templates_expose_their_model_selection(client: TestClient) -> None:
     assert daily["forecast"]["date_column"] == "fecha" and daily["sort"] == "MASE"
 
 
-def test_use_template_with_client_sets_the_project_client(client: TestClient, plan) -> None:
+def test_use_template_with_client_sets_the_project_client(client: TestClient, agency) -> None:
     headers, ws = _auth(client)
     c = client.post(f"/api/v1/workspaces/{ws}/clients", headers=headers, json={"name": "Panaderia Sol"})
     assert c.status_code == 201, c.text
@@ -126,7 +125,7 @@ def test_use_template_with_client_sets_the_project_client(client: TestClient, pl
     assert [p["id"] for p in listed.json()] == [r.json()["project_id"]]
 
 
-def test_use_template_without_client_keeps_no_client(client: TestClient, plan) -> None:
+def test_use_template_without_client_keeps_no_client(client: TestClient, agency) -> None:
     headers, ws = _auth(client)
     r = client.post(f"/api/v1/workspaces/{ws}/use-case-templates/lead-scoring/use", headers=headers)
     assert r.status_code == 201, r.text
@@ -134,7 +133,7 @@ def test_use_template_without_client_keeps_no_client(client: TestClient, plan) -
     assert project.json()["client_id"] is None
 
 
-def test_use_template_with_unknown_client_is_404_and_creates_nothing(client: TestClient, plan) -> None:
+def test_use_template_with_unknown_client_is_404_and_creates_nothing(client: TestClient, agency) -> None:
     headers, ws = _auth(client)
     r = client.post(
         f"/api/v1/workspaces/{ws}/use-case-templates/lead-scoring/use",
@@ -146,17 +145,24 @@ def test_use_template_with_unknown_client_is_404_and_creates_nothing(client: Tes
     assert client.get(f"/api/v1/workspaces/{ws}/projects", headers=headers).json() == []
 
 
-def test_use_template_with_client_without_agency_mode_is_402(client: TestClient, plan) -> None:
+def test_use_template_with_client_without_agency_mode_uses_the_shared_refusal(client: TestClient, agency) -> None:
+    """Refused exactly as the shared agency gate refuses (no message of our own), nothing created."""
+    from pycaret_server.agency import core
+    from pycaret_server.errors import ApiError
+
     headers, ws = _auth(client)
     cid = client.post(f"/api/v1/workspaces/{ws}/clients", headers=headers, json={"name": "Acme"}).json()["id"]
-    plan["v"] = "free"
+    agency["on"] = False
+    with pytest.raises(ApiError) as gate:
+        core.require_agency(None, ws)  # type: ignore[arg-type]
     r = client.post(
         f"/api/v1/workspaces/{ws}/use-case-templates/lead-scoring/use",
         headers=headers,
         json={"client_id": cid},
     )
-    assert r.status_code == 402
-    assert r.json()["code"] == "agency_requires_team"
+    assert r.status_code == gate.value.status_code
+    assert r.json()["code"] == gate.value.code
+    assert client.get(f"/api/v1/workspaces/{ws}/projects", headers=headers).json() == []
 
 
 def _own_spec(client, headers, ws, df, name, template_id, *, target, steps, selection):
@@ -243,3 +249,78 @@ def test_yes_no_defaults_on_own_columns_drop_the_id(client: TestClient) -> None:
     assert [s["type"] for s in spec["steps"]] == ["drop_columns"]
     assert [m["id"] for m in spec["model_selection"]["models"]] == list(t.algorithms)
     assert spec["model_selection"]["sort"] == "AUC"
+
+
+# ── "Who should get the discount?" on example data ───────────────────────
+
+
+def test_campaign_sample_is_a_fair_experiment() -> None:
+    """Example data, deterministic, with a random ~30% control group and enough outcomes."""
+    from pycaret_server import use_case_data
+    from pycaret_server.api.sample_data import _read_catalog
+
+    frame, _ = use_case_data.generate("caso_campana")
+    row = {s.name: s for s in _read_catalog()}["caso_campana"]
+    assert row.available and row.instances == len(frame) and row.target_1 == "compro"
+    assert set(frame["recibio_oferta"].unique()) == {0, 1}
+    assert 0.2 < 1 - frame["recibio_oferta"].mean() < 0.4
+    by_arm = frame.groupby("recibio_oferta")["compro"].agg(["sum", "count"])
+    assert (by_arm["sum"] >= 100).all() and ((by_arm["count"] - by_arm["sum"]) >= 100).all()
+    # The offer helps on average (so the example has something to find).
+    rate = frame.groupby("recibio_oferta")["compro"].mean()
+    assert rate[1] > rate[0]
+
+
+def test_discount_question_runs_end_to_end_on_the_campaign_sample(client: TestClient) -> None:
+    """Sample table -> yes/no model with the lead-scoring defaults -> Who it helps (uplift)."""
+    from _timeouts import scaled
+
+    from pycaret_server.runs.orchestrator import get_orchestrator
+
+    headers, ws = _auth(client)
+    src = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources/from-sample",
+        headers=headers,
+        json={"sample_name": "caso_campana", "name": "Example campaign (sample data)"},
+    )
+    assert src.status_code == 201, src.text
+    dataset = _dataset_id(client, headers, src.json()["id"])
+    project = client.post(f"/api/v1/workspaces/{ws}/projects", headers=headers, json={"name": "Discount"})
+    assert project.status_code == 201, project.text
+    t = get_template("lead-scoring")
+    assert t is not None
+    spec = client.post(
+        f"/api/v1/projects/{project.json()['id']}/pipeline-specs",
+        headers=headers,
+        json={
+            "name": "Who the discount works for",
+            "task": "classification",
+            "target_column": "compro",
+            "dataset_id": dataset,
+            "steps": [
+                {"id": "start-drop-ids", "type": "drop_columns", "columns": ["id_cliente"], "params": {}, "enabled": True}
+            ],
+            "model_selection": t.model_selection(),
+        },
+    )
+    assert spec.status_code == 201, spec.text
+    run = client.post(f"/api/v1/pipeline-specs/{spec.json()['id']}/execute", headers=headers, json={})
+    assert run.status_code == 201, run.text
+    run_id = run.json()["id"]
+    get_orchestrator().wait_for(run_id, timeout=scaled(300))
+    assert client.get(f"/api/v1/runs/{run_id}", headers=headers).json()["status"] == "succeeded"
+
+    opts = client.get(f"/api/v1/runs/{run_id}/uplift", headers=headers)
+    assert opts.status_code == 200, opts.text
+    first = opts.json()["candidates"][0]
+    assert first["column"] == "recibio_oferta" and first["suggested_treated"] == "1"
+    res = client.post(
+        f"/api/v1/runs/{run_id}/uplift",
+        headers=headers,
+        json={"treatment": "recibio_oferta", "treated_value": "1"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["treatment"]["column"] == "recibio_oferta"
+    assert body["balance"]["verdict"] in ("ok", "review")
+    assert body["average_effect"] and body["targeting"]

@@ -625,7 +625,7 @@
       "optional": "Helps",
       "downloadExample": "Download an example file",
       "downloadFailed": "The example could not be downloaded. Try again.",
-      "discountNoTest": "This needs a past campaign where some customers got the offer and some did not (a control group).",
+      "discountNoTest": "With your own data, this needs a past campaign where some customers got the offer and some did not (a control group).",
       "discountStartTest": "No campaign yet? Prepare one from My customers.",
       "bringTitle": "Bring your data",
       "useExample": "Try it with example data",
@@ -634,6 +634,8 @@
       "connectHint": "Shopify, WooCommerce, HubSpot and databases connect once and stay up to date.",
       "connectSettings": "Manage connections",
       "exampleIs": "The example is the \"{{name}}\" case (about {{minutes}} min).",
+      "sampleName": "Example campaign (sample data)",
+      "sampleIs": "The example is a made-up past campaign: 3,000 customers, about 7 in 10 got a discount and the rest were the control group.",
       "pickExisting": "Or use a table already in this workspace",
       "pickPlaceholder": "Choose a table…",
       "checkTitle": "Check: {{name}}",
@@ -670,6 +672,10 @@
       "openUplift": "See who to send it to",
       "openForecast": "See the forecast",
       "otherData": "Try other data"
+    },
+    "recommending": {
+      "title": "Building your recommendations…",
+      "hint": "This takes about a minute. Stay on this page: when it is ready you go straight to the recommendations."
     },
     "home": {
       "title": "Start with a question",
