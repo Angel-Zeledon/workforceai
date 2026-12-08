@@ -484,15 +484,15 @@ class SupervisedExperiment(Experiment):
 
     def _rare_class(self) -> Any:
         """Encoded rare class of an imbalanced two-class target, else ``None``."""
-        from pycaret.core.imbalance import rare_class
+        from pycaret.core.imbalance import focus_class
 
-        y = (getattr(self, "_fit_state", None) or {}).get("y_train_transformed")
-        return rare_class(y) if y is not None else None
+        return focus_class(getattr(self, "_fit_state", None), getattr(self, "positive_class", None))
 
     def _default_classification_metric(self) -> str:
         """Ranking metric when none is given (audit H5).
 
-        PR-AUC when one of two classes is rare (under 10 % of the rows), else AUC.
+        PR-AUC when the class acted on (``positive_class``, else the minority of
+        two) is under 10 % of the rows, else AUC.
         """
         from pycaret.core.imbalance import PR_AUC
 

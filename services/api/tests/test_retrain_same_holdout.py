@@ -144,3 +144,16 @@ def test_pr_auc_is_the_average_precision_of_the_rare_class():
     assert metric_on(model, X, y, "PR-AUC", "classification") == pytest.approx(
         average_precision_score(y == "fraud", proba)
     )
+
+
+def test_pr_auc_follows_the_runs_positive_class():
+    from sklearn.metrics import average_precision_score
+
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=400)
+    label = np.where(x + rng.normal(scale=0.8, size=400) > 1.9, "fraud", "ok")
+    X, y = pd.DataFrame({"x": x}), pd.Series(label)
+    model = LogisticRegression().fit(X, y)
+    proba_ok = model.predict_proba(X)[:, list(model.classes_).index("ok")]
+    got = metric_on(model, X, y, "PR-AUC", "classification", positive_class="ok")
+    assert got == pytest.approx(average_precision_score(y == "ok", proba_ok))

@@ -671,6 +671,13 @@ class Experiment(BaseEstimator):
             )
             y_test_transformed = _pd.Series(y_test_encoded, index=y_test.index, name=y_test.name)
             is_multiclass = len(label_encoder.classes_) > 2
+            wanted = getattr(self, "positive_class", None)
+            if wanted is not None and str(wanted) not in [str(c) for c in label_encoder.classes_]:
+                raise ConfigurationError(
+                    f"positive_class {wanted!r} is not a class of the target.",
+                    code="positive_class_unknown",
+                    positive_class=str(wanted),
+                )
         else:
             y_train_transformed = y_train
             y_test_transformed = y_test
@@ -968,9 +975,14 @@ class Experiment(BaseEstimator):
             data = data.to_frame()
         X = data
 
-        # Detect numeric vs categorical columns.
+        # Detect numeric vs categorical columns; dates become date parts, the raw
+        # value is never a feature (same rule as the supervised path).
         numeric_cols = X.select_dtypes(include=["number", "bool"]).columns.tolist()
         categorical_cols = [c for c in X.columns if c not in numeric_cols]
+        from pycaret.steps.dtypes import infer_kind
+
+        date_cols = [c for c in categorical_cols if infer_kind(X[c]) == "datetime"]
+        categorical_cols = [c for c in categorical_cols if c not in date_cols]
 
         seed = self.session_id if self.session_id is not None else 0
 
@@ -1049,6 +1061,10 @@ class Experiment(BaseEstimator):
                     ]
                 )
                 transformers.append(("categorical_pipeline", cat_pipe, categorical_cols))
+            if date_cols:
+                from pycaret.steps.autoprep import AutoFeaturePrep
+
+                transformers.append(("date_pipeline", AutoFeaturePrep(), date_cols))
 
             if not transformers:
                 preprocess_pipeline = SkPipeline([("preprocess", "passthrough")])
@@ -1060,6 +1076,11 @@ class Experiment(BaseEstimator):
                 ct.fit(X)
                 preprocess_pipeline = SkPipeline([("preprocess", ct)])
                 ordered_cols = numeric_cols + categorical_cols
+                if date_cols:
+                    ordered_cols += [
+                        str(n)
+                        for n in ct.named_transformers_["date_pipeline"].get_feature_names_out()
+                    ]
                 X_transformed = _pd.DataFrame(ct.transform(X), columns=ordered_cols, index=X.index)
 
         # Model registry via the same proxy used in the supervised path.
@@ -3173,10 +3194,11 @@ class Experiment(BaseEstimator):
             return None
         if self.task == TaskType.CLASSIFICATION:
             # A rare class in a two-class target: also measure PR-AUC (audit H5).
-            from pycaret.core.imbalance import pr_auc_container, rare_class
+            from pycaret.core.imbalance import focus_class, pr_auc_container
 
-            y = (getattr(self, "_fit_state", None) or {}).get("y_train_transformed")
-            rare = rare_class(y) if y is not None else None
+            rare = focus_class(
+                getattr(self, "_fit_state", None), getattr(self, "positive_class", None)
+            )
             if rare is not None:
                 registry["prauc"] = pr_auc_container(rare)
 

@@ -40,6 +40,7 @@ class ClassificationExperiment(SupervisedExperiment):
         fold_strategy: str | object = "stratifiedkfold",
         fold_groups: object | None = None,
         time_column: str | None = None,
+        positive_class: str | int | None = None,
         preprocess: bool = True,
         normalize: bool = False,
         transformation: bool = False,
@@ -73,6 +74,10 @@ class ClassificationExperiment(SupervisedExperiment):
             log_experiment=log_experiment,
             verbose=verbose,
         )
+        #: The class the user acts on (fraud, churn). When it is under 10 % of
+        #: the rows, models are ranked and tuned by its PR-AUC. ``None``: the
+        #: minority of two classes.
+        self.positive_class = positive_class
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()

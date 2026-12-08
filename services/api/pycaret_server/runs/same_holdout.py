@@ -46,7 +46,9 @@ def supported(metric: str, task: str | None) -> bool:
     return False
 
 
-def _classification(pipe: Any, X: Any, y: Any, metric: str) -> float:
+def _classification(
+    pipe: Any, X: Any, y: Any, metric: str, positive_class: str | None = None
+) -> float:
     import numpy as np
     from sklearn import metrics as skm
 
@@ -58,7 +60,7 @@ def _classification(pipe: Any, X: Any, y: Any, metric: str) -> float:
     # The engine's positive class: the second of the sorted labels.
     positive = labels[1] if binary else None
     if metric == "PR-AUC":
-        return _rare_class_average_precision(pipe, X, y, y_true, labels)
+        return _rare_class_average_precision(pipe, X, y, y_true, labels, positive_class)
     if metric == "AUC":
         if not hasattr(pipe, "predict_proba"):
             raise NotComparable("a model gives no probabilities, so AUC can't be measured")
@@ -86,8 +88,11 @@ def _classification(pipe: Any, X: Any, y: Any, metric: str) -> float:
     return float(score(y_true, pred, average="weighted", zero_division=0))
 
 
-def _rare_class_average_precision(pipe: Any, X: Any, y: Any, y_true: Any, labels: list) -> float:
-    """Average precision of the rarer of two classes, as the engine's PR-AUC."""
+def _rare_class_average_precision(
+    pipe: Any, X: Any, y: Any, y_true: Any, labels: list, positive_class: str | None = None
+) -> float:
+    """Average precision of the class acted on (``positive_class`` when it is one
+    of the two, else the rarer), as the engine's PR-AUC."""
     import numpy as np
     from sklearn import metrics as skm
 
@@ -97,7 +102,10 @@ def _rare_class_average_precision(pipe: Any, X: Any, y: Any, y_true: Any, labels
         raise NotComparable("PR-AUC needs exactly two classes")
     if not hasattr(pipe, "predict_proba"):
         raise NotComparable("a model gives no probabilities, so PR-AUC can't be measured")
-    rare = min(labels, key=lambda c: int((y_true == c).sum()))
+    if positive_class is not None and str(positive_class) in labels:
+        rare = str(positive_class)
+    else:
+        rare = min(labels, key=lambda c: int((y_true == c).sum()))
     proba = np.asarray(pipe.predict_proba(X))
     classes = _classes(pipe, y)
     if proba.ndim != 2 or proba.shape[1] != len(classes) or rare not in classes:
@@ -122,14 +130,19 @@ def _regression(pipe: Any, X: Any, y: Any, metric: str) -> float:
     return float(skm.mean_absolute_percentage_error(y_true, pred))
 
 
-def metric_on(pipe: Any, X: Any, y: Any, metric: str, task: str | None) -> float:
+def metric_on(
+    pipe: Any, X: Any, y: Any, metric: str, task: str | None, positive_class: str | None = None
+) -> float:
     """``metric`` of ``pipe`` on ``(X, y)``. Raises :class:`NotComparable`."""
     import math
 
     if not supported(metric, task):
         raise NotComparable(f"{metric} can't be recomputed on held-out rows for {task}")
     try:
-        value = (_classification if task == "classification" else _regression)(pipe, X, y, metric)
+        if task == "classification":
+            value = _classification(pipe, X, y, metric, positive_class)
+        else:
+            value = _regression(pipe, X, y, metric)
     except NotComparable:
         raise
     except Exception as exc:  # noqa: BLE001 — any failure means "not comparable"
@@ -172,10 +185,12 @@ def compare_on_run_holdout(
     if len(X_test) > MAX_ROWS:
         X_test = X_test.sample(n=MAX_ROWS, random_state=0)
         y_test = y_test.loc[X_test.index]
+    positive = (snap.get("setup_params") or {}).get("positive_class")
+    positive = str(positive) if positive is not None else None
     return SameHoldout(
         metric=metric,
-        current=metric_on(current, X_test, y_test, metric, task),
-        candidate=metric_on(candidate, X_test, y_test, metric, task),
+        current=metric_on(current, X_test, y_test, metric, task, positive),
+        candidate=metric_on(candidate, X_test, y_test, metric, task, positive),
         rows=int(len(X_test)),
         period=period,
     )

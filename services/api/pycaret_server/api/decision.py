@@ -184,7 +184,10 @@ def put_decision(
         )
     df, target, snap = _holdout_frame(run, db)
     pipe = _load_pipe(stored)
-    h = holdout_scores(pipe, df, target, snap, None)
+    from pycaret_server.api.impact import saved_positive
+
+    # A decision saved before keeps its class; else the run's setting or the default.
+    h = holdout_scores(pipe, df, target, snap, None, saved_positive(db, trial_id, snap))
     if len(h["classes"]) != 2:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

@@ -86,11 +86,22 @@ def trial_gains(
     db: Annotated[Session, Depends(get_db)],
     positive_class: Annotated[
         str | None,
-        Query(max_length=200, description="Class to find; default: the rarer of two classes."),
+        Query(
+            max_length=200,
+            description=(
+                "Class to find. Default: the class of the trial's saved decision, else "
+                "the run's positive_class setting, else the rarer of two uneven classes."
+            ),
+        ),
     ] = None,
 ) -> dict[str, Any]:
     """Gains, lift and calibration of a classifier on its holdout, by tenth of the rows."""
-    from pycaret_server.api.impact import _holdout_frame, _load_pipe, holdout_scores
+    from pycaret_server.api.impact import (
+        _holdout_frame,
+        _load_pipe,
+        holdout_scores,
+        saved_positive,
+    )
     from pycaret_server.api.plots import _resolve_run_task
     from pycaret_server.api.runs import _trial_access, _trial_stored_path
     from pycaret_server.runs.holdout import holdout_period
@@ -111,7 +122,8 @@ def trial_gains(
             "trial has no stored pipeline artifact",
         )
     df, target, snap = _holdout_frame(run, db)
-    h = holdout_scores(_load_pipe(stored), df, target, snap, positive_class)
+    preferred = None if positive_class else saved_positive(db, trial_id, snap)
+    h = holdout_scores(_load_pipe(stored), df, target, snap, positive_class, preferred)
     return {
         "positive_class": h["positive"],
         "classes": h["classes"],

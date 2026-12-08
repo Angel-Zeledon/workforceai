@@ -194,3 +194,14 @@ def test_the_date_feeds_the_model_as_parts_never_as_a_raw_value(as_datetime):
     # A deployed pipeline gets raw rows and expands the date itself.
     pred = created.pipeline.predict(df.drop(columns=["target"]).head(5))
     assert len(pred) == 5
+
+
+@pytest.mark.parametrize("task", ["clustering", "anomaly"])
+def test_unsupervised_dates_are_parts_too(task):
+    from pycaret.tasks import AnomalyExperiment, ClusteringExperiment
+
+    df = _frame("regression").drop(columns=["target"])
+    cls = ClusteringExperiment if task == "clustering" else AnomalyExperiment
+    exp = cls(session_id=1, n_jobs=1).fit(df)
+    cols = list(exp._fit_state["X_transformed"].columns)
+    assert "invoice_date" not in cols and "invoice_date_month" in cols

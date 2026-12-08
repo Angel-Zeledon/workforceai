@@ -1078,7 +1078,8 @@
     "cv_time_split_one_class": "The earlier dates hold a single class, so there is nothing to learn before the test period. Use a larger training share or random validation.",
     "calibrate_needs_classification": "Only classification models give probabilities to calibrate.",
     "calibrate_method_invalid": "The calibration method must be 'sigmoid' or 'isotonic'.",
-    "gains_classification_only": "Gains and lift are for classification models."
+    "gains_classification_only": "Gains and lift are for classification models.",
+    "positive_class_unknown": "The class to act on ({{positive_class}}) is not one of the target's values."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

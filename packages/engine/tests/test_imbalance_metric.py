@@ -81,3 +81,33 @@ def test_balanced_two_classes_tune_on_auc_and_multiclass_on_accuracy():
     exp3 = _fit(three)
     lr3 = exp3.create_model("lr", verbose=False)
     assert exp3.tune_model(lr3.pipeline, n_iter=2, verbose=False).search.scoring == "accuracy"
+
+
+def test_the_class_the_user_acts_on_comes_first():
+    from pycaret.core.imbalance import rare_class
+
+    y = np.r_[np.zeros(95, int), np.ones(5, int)]
+    assert rare_class(y) == 1
+    assert rare_class(y, positive=1) == 1
+    # The user acts on the common class: nothing is rare, so AUC ranks.
+    assert rare_class(y, positive=0) is None
+
+
+@pytest.mark.slow
+def test_positive_class_setting_drives_pr_auc_and_is_checked():
+    from pycaret.core.errors import ConfigurationError
+    from pycaret.tasks import ClassificationExperiment
+
+    df = _frame()
+    exp = ClassificationExperiment(
+        target="label", session_id=1, n_jobs=1, fold=3, positive_class="fraud"
+    ).fit(df)
+    assert exp._default_classification_metric() == "PR-AUC"
+    common = ClassificationExperiment(
+        target="label", session_id=1, n_jobs=1, fold=3, positive_class="ok"
+    ).fit(df)
+    assert common._default_classification_metric() == "AUC"
+    assert "prauc" not in common._get_metric_registry()
+    with pytest.raises(ConfigurationError) as err:
+        ClassificationExperiment(target="label", n_jobs=1, fold=3, positive_class="nope").fit(df)
+    assert err.value.code == "positive_class_unknown"

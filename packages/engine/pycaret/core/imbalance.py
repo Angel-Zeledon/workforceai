@@ -1,6 +1,7 @@
 """Two-class targets where one class is rare (audit H5).
 
-When the class a business acts on (fraud, churn, a late payment) is under
+When the class a business acts on (fraud, churn, a late payment; the
+``positive_class`` setting when given, else the minority class) is under
 about 10 % of the rows, AUC stays high even for a model whose top-scored rows
 are mostly false alarms. The area under the precision-recall curve (average
 precision, "PR-AUC") measures how pure the top of the ranking is for that rare
@@ -19,8 +20,13 @@ RARE_CLASS_SHARE = 0.10
 PR_AUC = "PR-AUC"
 
 
-def rare_class(y: Any) -> int | None:
-    """Encoded label of the rare class of a two-class target, else ``None``."""
+def rare_class(y: Any, positive: Any = None) -> int | None:
+    """Encoded label of the rare class of a two-class target, else ``None``.
+
+    ``positive`` is the class the user acts on (``positive_class``), when set:
+    it is the one measured, and only when it is rare. Without it, the minority
+    class of the two.
+    """
     import numpy as np
 
     values = np.asarray(y)
@@ -29,10 +35,34 @@ def rare_class(y: Any) -> int | None:
     labels, counts = np.unique(values, return_counts=True)
     if len(labels) != 2:
         return None
-    i = int(np.argmin(counts))
+    if positive is not None:
+        hits = [i for i, label in enumerate(labels) if label == positive]
+        if not hits:
+            return None
+        i = hits[0]
+    else:
+        i = int(np.argmin(counts))
     if counts[i] / values.size >= RARE_CLASS_SHARE:
         return None
     return int(labels[i]) if np.issubdtype(labels.dtype, np.integer) else labels[i]
+
+
+def positive_code(positive_class: Any, label_encoder: Any) -> int | None:
+    """Encoded label of ``positive_class`` (compared as text), ``None`` if unset or unknown."""
+    if positive_class is None or label_encoder is None:
+        return None
+    classes = [str(c) for c in getattr(label_encoder, "classes_", [])]
+    wanted = str(positive_class)
+    return classes.index(wanted) if wanted in classes else None
+
+
+def focus_class(fit_state: dict | None, positive_class: Any = None) -> int | None:
+    """The rare class a fitted experiment ranks by PR-AUC on, else ``None``."""
+    state = fit_state or {}
+    y = state.get("y_train_transformed")
+    if y is None:
+        return None
+    return rare_class(y, positive_code(positive_class, state.get("label_encoder")))
 
 
 class RareClassAveragePrecision:

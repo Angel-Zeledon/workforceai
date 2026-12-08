@@ -115,3 +115,18 @@ def test_shared_snapshots_and_reports_name_the_calibrated_kind() -> None:
     assert page._map("en", "kinds")["calibrated"] == "Calibrated"
     assert page._map("es", "kinds")["calibrated"] == "Calibrado"
     assert TEXT["en"]["kind_calibrated"] == "calibrated"
+
+
+def test_the_class_to_find_follows_the_choice_already_made() -> None:
+    import pandas as pd
+
+    from pycaret_server.api.impact import default_positive
+
+    uneven = pd.Series(["ok"] * 90 + ["fraud"] * 10)
+    even = pd.Series(["no"] * 48 + ["yes"] * 52)
+    assert default_positive(["fraud", "ok"], uneven) == "fraud"  # the rare one
+    assert default_positive(["no", "yes"], even) == "yes"  # near even: "yes"
+    assert default_positive(["fraud", "ok"], uneven, preferred="ok") == "ok"  # saved choice
+    assert default_positive(["fraud", "ok"], uneven, preferred="gone") == "fraud"
+    three = pd.Series(["a"] * 5 + ["b"] * 30 + ["c"] * 20)
+    assert default_positive(["a", "b", "c"], three) == "a"
