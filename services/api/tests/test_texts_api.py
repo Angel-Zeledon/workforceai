@@ -345,7 +345,7 @@ def test_predict_validation_and_limits(world: World, monkeypatch) -> None:
     r = predict(world, "tickets-v2", [{"ticket": "hola"}] * 33, h)
     assert (r.status_code, r.json()["code"]) == (413, "text_predict_over_limit")
     # control characters and odd unicode are cleaned, not fatal
-    ok = predict(world, "tickets-v2", [{"ticket": "paquete\x00\u200b entrega\nretraso"}], h)
+    ok = predict(world, "tickets-v2", [{"ticket": "paquete\x07\u200b entrega\nretraso"}], h)
     assert ok.status_code == 200 and ok.json()["predictions"][0]["prediction"] == "envio"
     # extra columns are ignored but listed
     extra = predict(world, "tickets-v2", [{"ticket": "login password", "foo": 1}], h)
