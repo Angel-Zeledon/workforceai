@@ -103,6 +103,8 @@ from .review import build_review_prompt, normalize_review
 from .models import SplitPart, SplitRequest, SplitResponse
 from .split import _SplitLLM, build_split_prompt, split_backstory, split_rules
 from .routing import compose_reply, detect_locale, rules_route, validate_route
+from .desk import _DeskLLM, build_desk_prompt, build_desk_system_prompt, desk_passages, normalize_desk
+from .desk import _escalate_text as desk_escalate_text
 from .security import (
     PLAN_SIZE_RULE,
     build_chat_prompt,
@@ -1010,7 +1012,23 @@ class CrewAIEngine(AgentEngine):
             fallback.usage, fallback.provider, fallback.model = spent, spent.provider, spent.model
         return fallback
 
+    async def _desk_reply(self, req: ChatReplyRequest) -> ChatReplyResponse:
+        """Help desk: answer only from the published passages and cite them (app/desk.py). Without passages there is
+        nothing to ask the model: the question goes to a person at no cost."""
+        if not desk_passages(req):
+            return ChatReplyResponse(text=desk_escalate_text(req), cites=[], escalate=True, usage=Usage(
+                model="scripted", input_tokens=0, output_tokens=0, cost_usd=0.0, duration_ms=0))
+        res, usage = await self._run(
+            role=req.agent.title or req.agent.role, goal="Responder la ventanilla del departamento solo con sus documentos",
+            backstory=build_desk_system_prompt(req), description=build_desk_prompt(req),
+            expected="JSON con text, cites y escalate", schema=_DeskLLM,
+            policy=policy_from_request(req, req.agent.role), kind="chat", max_cost_usd=req.max_cost_usd)
+        text, cites, escalate = normalize_desk(res, req)
+        return ChatReplyResponse(text=text, cites=cites, escalate=escalate, usage=usage, provider=usage.provider, model=usage.model)
+
     async def chat_reply(self, req: ChatReplyRequest) -> ChatReplyResponse:
+        if req.desk is not None:  # the help desk has its own prompt and never the chat's context
+            return await self._desk_reply(req)
         if req.limit or req.handoff:  # "I can't" lines and handoffs are scripted: no LLM call, no cost
             text, kind, consult = compose_reply(req)
             return ChatReplyResponse(text=text, kind=kind, consult=consult, usage=Usage(

@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { fmtDateTime, fmtUsd, useT } from "@/lib/i18n";
+import { fmtDateTime, useT } from "@/lib/i18n";
 import { orgChartApi, type Chart } from "@/lib/orgChartApi";
 import { AGENT_SECTIONS, OFFICE_TABS, resolveOrgTab, type AgentSection, type OrgTab } from "@/lib/orgTabsLogic";
 import { PageHeader } from "../nav/ui2";
@@ -179,7 +179,6 @@ function AgentRoles({ agents, onOpen }: { agents: MemberAt[]; onOpen: (id: strin
                 {a.open === undefined ? <span>{t("org.hours.always")}</span>
                   : a.open ? <span className="font-semibold text-emerald-700">{t("org.hours.open")}</span>
                     : <span className="font-semibold text-amber-700">{a.next_open ? t("org.hours.closedUntil", { when: fmtDateTime(a.next_open) }) : t("org.hours.closed")}</span>}
-                {a.budget_usd != null && <span>{t("org.budget.perMonth", { amount: fmtUsd(a.budget_usd) })}</span>}
               </span>
             </button>
           </li>

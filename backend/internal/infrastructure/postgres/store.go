@@ -121,7 +121,7 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	sort.Strings(names)
+	sortMigrations(names)
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		// Serialize concurrent starters.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(727274)`); err != nil {
@@ -150,6 +150,28 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 			}
 		}
 		return nil
+	})
+}
+
+// sortMigrations orders migration files by their leading number (then by name), so 1000_x.sql runs after 999_x.sql
+// (a plain text sort would put it between 100 and 101). Every file name starts with digits and "_".
+func sortMigrations(names []string) {
+	num := func(n string) int {
+		v := 0
+		for _, c := range n {
+			if c < '0' || c > '9' {
+				break
+			}
+			v = v*10 + int(c-'0')
+		}
+		return v
+	}
+	sort.SliceStable(names, func(i, j int) bool {
+		a, b := num(names[i]), num(names[j])
+		if a != b {
+			return a < b
+		}
+		return names[i] < names[j]
 	})
 }
 

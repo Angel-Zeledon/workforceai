@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"aiworkforce/backend/internal/commands"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
+	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/skills"
 )
@@ -361,6 +363,35 @@ func cmdRemember(c *cmdCall) (*cmdResult, *cmdFail) {
 		return nil, f
 	}
 	text := c.str("text")
+	// By default /recordar saves to the person's OWN memory ("Lo que recuerda tu agente"): it respects their switch.
+	// Whoever manages the agent's department (its leader, the direction) saves to the department's with
+	// "/recordar departamento …"; for anybody else that word is part of what they want to remember.
+	var m *offices.Model
+	var v offices.Viewer
+	if c.s.Offices != nil {
+		v = c.s.viewer(c.r)
+		if mm, err := c.s.Offices.Model(c.ctx, c.org); err == nil {
+			m = mm
+		}
+	}
+	toDept := false
+	if rest, ok := departmentNote(text); ok && m != nil && m.CanManage(v, m.Agent(a.ID).OfficeID) {
+		text, toDept = rest, true
+	}
+	if m != nil && v.UserID != "" && !toDept {
+		if _, err := c.s.Offices.AddNoteVia(c.ctx, c.org, v, offices.ScopePerson, v.UserID, text, a.ID); err != nil {
+			if errors.Is(err, offices.ErrMemoryOff) {
+				return msgResult(c.t("Tu memoria está apagada", "Your memory is off"),
+					c.t("No guardé nada porque tu memoria está apagada. Para encenderla, abre «Lo que recuerda tu agente» en el menú de tu cuenta y activa el interruptor; después vuelve a escribir /recordar.",
+						"I saved nothing because your memory is off. To turn it on, open “What your agent remembers” in your account menu and switch it on; then write /remember again."),
+					map[string]any{"agent_id": a.ID, "memory_off": true}), nil
+			}
+			return nil, c.serviceFail(err)
+		}
+		return msgResult(c.t("Anotado en tu memoria", "Noted in your memory"),
+			fmt.Sprintf(c.t("%s lo recordará cuando trabaje contigo: «%s». Lo ves y lo corriges en «Lo que recuerda tu agente».", "%s will remember it when it works with you: “%s”. You can see and correct it in “What your agent remembers”."), a.Name, trunc(text, 120)),
+			map[string]any{"agent_id": a.ID, "scope": "person"}), nil
+	}
 	if lm := c.s.cmds.LongMemory; lm != nil {
 		if err := lm.Remember(c.ctx, c.org, a.ID, text); err != nil {
 			return nil, c.serviceFail(err)
@@ -372,7 +403,21 @@ func cmdRemember(c *cmdCall) (*cmdResult, *cmdFail) {
 			return nil, c.serviceFail(err)
 		}
 	}
-	return msgResult(c.t("Anotado", "Noted"), fmt.Sprintf(c.t("%s lo recordará: «%s»", "%s will remember it: “%s”"), a.Name, trunc(text, 120)), map[string]any{"agent_id": a.ID}), nil
+	return msgResult(c.t("Anotado", "Noted"), fmt.Sprintf(c.t("%s lo recordará: «%s»", "%s will remember it: “%s”"), a.Name, trunc(text, 120)), map[string]any{"agent_id": a.ID, "scope": "department"}), nil
+}
+
+// departmentNote reads "departamento …" / "department …" at the start of a /recordar: what follows is the text to save
+// in the department's memory.
+func departmentNote(text string) (string, bool) {
+	t := strings.TrimSpace(text)
+	for _, w := range []string{"departamento", "department"} {
+		if len(t) > len(w) && strings.EqualFold(t[:len(w)], w) && (t[len(w)] == ' ' || t[len(w)] == ':') {
+			if rest := strings.TrimSpace(strings.TrimLeft(t[len(w):], ": ")); rest != "" {
+				return rest, true
+			}
+		}
+	}
+	return "", false
 }
 
 // noteSeq makes the key of a remembered note unique within the process.

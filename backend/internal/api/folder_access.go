@@ -34,7 +34,8 @@ func (s *server) agentFolders() *drive.AgentFS {
 	return &drive.AgentFS{Svc: s.Drive} // no project directory: defaults without project folders
 }
 
-// canManageAgentAccess: admins/owner (files:grant), or the person who heads the agent's department.
+// canManageAgentAccess: admins/owner (files:grant), or the leader of the agent's department (the same rule as the
+// configuration screen: agentRights).
 func (s *server) canManageAgentAccess(r *http.Request, agentID string) bool {
 	if !s.AuthEnabled {
 		return true
@@ -46,7 +47,10 @@ func (s *server) canManageAgentAccess(r *http.Request, agentID string) bool {
 	if p.Can(auth.PermFilesGrant) {
 		return true
 	}
-	return s.headsTeamOf(r, p.UserID, agentID)
+	if aud, _, _, status := s.cfgAudienceOf(r, agentID); status == 0 && aud.can(setFolders) {
+		return true
+	}
+	return s.headsTeamOf(r, p.UserID, agentID) // the head of its department in the org chart (older structure)
 }
 
 // headsTeamOf reports whether userID heads the department (or a parent department) the agent belongs to.

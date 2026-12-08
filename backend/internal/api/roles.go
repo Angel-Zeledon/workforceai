@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -116,10 +117,22 @@ func (s *server) hireFromTemplate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, fmt.Errorf("%w: only an administrator hires agents", domain.ErrForbidden))
 		return
 	}
-	total := 0
-	for _, n := range s.hiredByRole(r) {
-		total += n
+	temporary := body.temporary()
+	if temporary { // checked before anything is created
+		if s.Tenure == nil {
+			s.fail(w, fmt.Errorf("%w: temporary helpers are not available", domain.ErrInvalid))
+			return
+		}
+		if _, err := s.Tenure.Plan(body.TemporaryDays, body.TemporaryUntil); err != nil {
+			s.tenureFail(w, err)
+			return
+		}
+		body.last = func(ctx context.Context, a domain.Agent) error {
+			_, err := s.Tenure.Set(ctx, s.actor(r), a.ID, body.TemporaryDays, body.TemporaryUntil)
+			return err
+		}
 	}
+	total := s.hiredTotal(r) // the helpers whose time is over do not count
 	if total >= maxAgentsPerOrg {
 		s.fail(w, fmt.Errorf("%w: the office is full (%d agents)", domain.ErrConflict, maxAgentsPerOrg))
 		return
