@@ -62,10 +62,13 @@ El resultado es la variable objetivo de la ejecución, que aparece como **Result
 
 El dinero es opcional y completa la sección **Dinero**:
 
-- **Dinero por cada buen resultado extra**: lo que vale para ti una venta extra o un buen resultado extra.
-- **Dinero por persona a la que actúas**: lo que cuesta el descuento, el correo o la llamada por persona.
+- **Margen por cada buen resultado extra**: lo que vale para ti una venta extra o un buen resultado extra (tu margen en ella).
+- **Coste por persona a la que actúas**: lo que cuesta el correo, el SMS o la llamada por persona.
+- **Coste que pagas por cada persona tratada que logra el buen resultado** (solo resultados sí/no): por ejemplo el descuento. Se paga a todos los que compran, también a quienes habrían comprado igual, así que se cobra sobre todos los compradores tratados, no solo sobre los extra.
 
-Completa los dos para obtener la sección de dinero.
+Completa los dos primeros para obtener la sección de dinero; el tercero es opcional.
+
+El beneficio se calcula así: personas a las que actúas x [(tasa con la acción - tasa sin ella) x margen - tasa con la acción x coste del descuento - coste por persona]. Ejemplo: una prueba 50/50 de 1.000 personas, compra el 6% con la acción y el 3% sin ella, margen 40 y coste 1 por persona: 30 ventas extra x 40 - 1.000 x 1 = +200.
 
 ### Encuentra a quién le sirve
 
@@ -97,7 +100,7 @@ Después la página muestra estas partes.
 - **Sin cambio real** harían lo mismo con o sin la acción.
 - **Mejor no molestar** lo hacen peor con la acción. Déjalos en paz.
 
-**Dinero.** Si completaste los campos de dinero, esta sección indica qué porcentaje da el mejor resultado, por ejemplo "Actuar sobre el 20% de arriba da el mejor resultado: 1.200 por cada 1.000 personas, frente a 300 al actuar sobre todas". Actuar sobre menos personas puede valer más que actuar sobre todas, porque el costo de contactar al resto es mayor de lo que aporta.
+**Dinero.** Si completaste los campos de dinero, esta sección indica qué porcentaje da el mejor resultado, por ejemplo "Actuar sobre el 20% de arriba da el mejor resultado: 1.200 por cada 1.000 personas, frente a 300 al actuar sobre todas". Actuar sobre menos personas puede valer más que actuar sobre todas, porque el costo de contactar al resto es mayor de lo que aporta. La sección da también un margen probable (95%) para ese resultado. Si el margen incluye el cero, el beneficio aún no está demostrado.
 
 **A quién actuar primero.** La lista de las personas del porcentaje de arriba, con el efecto que observaste en ellas frente a la media. Selecciona **Descargar la lista** para obtener el archivo CSV (para tu hoja de cálculo o tu CRM). La lista muestra como máximo 200 personas. Las celdas que empiezan por `=`, `+`, `-` o `@` se escriben con un apóstrofo delante, para que la hoja de cálculo no las ejecute como fórmulas.
 
@@ -126,7 +129,7 @@ Cuando los datos no parecen un experimento, el análisis se detiene y explica po
 | `uplift_treated_value_needed` | Indica qué valor significa "la recibió". El mensaje muestra los valores que tiene la columna. |
 | `uplift_unknown_treated_value` | El valor que escribiste no está en la columna. |
 | `uplift_group_too_small` | Uno de los dos grupos tiene menos de 100 filas. Reúne más filas de ese grupo. |
-| `uplift_groups_unbalanced` | El grupo más pequeño es menos del 10% de las filas. Equilibra la prueba. |
+| `uplift_groups_unbalanced` | El grupo más pequeño es menos del 3% de las filas. Añade filas a ese grupo. Entre el 3% y el 5% el análisis se hace con un aviso de potencia estadística (indica las filas necesarias para detectar el efecto observado). |
 | `uplift_outcome_too_rare` | Un grupo tiene menos de 20 resultados sí o 20 no. Espera a más resultados. |
 | `uplift_treatment_not_random` | Las otras columnas predicen casi a la perfección quién recibió la acción (puntuación 0,85 o más). No parece una prueba aleatoria. |
 | `uplift_unknown_class` | El resultado positivo que elegiste no es un valor de la columna de resultado. |
@@ -136,7 +139,7 @@ Cuando los datos no parecen un experimento, el análisis se detiene y explica po
 | `uplift_treatment_cannot_be_the_target` | La columna que dice quién recibió la acción no puede ser también el resultado. Este devuelve HTTP 400. |
 | `uplift_busy` | Otro análisis de uplift de este espacio de trabajo está en curso. Vuelve a intentarlo en un minuto (HTTP 429). |
 
-Los umbrales de arriba (100 filas por grupo, 10% para el grupo más pequeño, 20 resultados, 0,85 para la comprobación de azar) son valores iniciales. Los casos límite reciben un aviso más suave en lugar de un rechazo, por ejemplo cuando las otras columnas predicen el tratamiento con una puntuación entre 0,60 y 0,85.
+Los umbrales de arriba (100 filas por grupo, 3% para el grupo más pequeño (aviso por debajo del 5%), 20 resultados, 0,85 para la comprobación de azar) son valores iniciales. Los casos límite reciben un aviso más suave en lugar de un rechazo, por ejemplo cuando las otras columnas predicen el tratamiento con una puntuación entre 0,60 y 0,85.
 
 Límites: el análisis usa como máximo 50.000 filas (una muestra al azar, indicada en los avisos) y las primeras 100 columnas. Cada usuario puede iniciar 10 análisis cada 10 minutos, y un espacio de trabajo ejecuta un análisis a la vez.
 
@@ -173,7 +176,8 @@ Sustituye `RUN_ID` por el id de la ejecución y `$MLFLOW_API_KEY` por tu clave. 
 | `method` | No | `t_learner` (por defecto) o `s_learner` |
 | `model` | No | `gradient_boosting` (por defecto), `random_forest` o `linear` |
 | `top_percent` | No | Porcentaje de personas para la lista de a quién actuar, de 1 a 50 (por defecto 10) |
-| `value_per_outcome` y `cost_per_contact` | No | Envía los dos para obtener la sección de dinero. Si envías solo uno, el otro cuenta como 0 |
+| `value_per_outcome` y `cost_per_contact` | No | Margen por buen resultado extra y coste por persona a la que actúas. Envíalos para obtener la sección de dinero. Si envías solo uno, el otro cuenta como 0 |
+| `cost_per_redemption` | No | Solo resultados sí/no: coste que pagas por cada persona tratada que logra el buen resultado, también las que lo habrían logrado igual (un descuento). Se cobra sobre todos los compradores tratados |
 
 La respuesta contiene el efecto medio, el veredicto, las curvas, los grupos y la lista de a quién actuar. El servidor no guarda nada, así que guarda tú la respuesta si la necesitas.
 

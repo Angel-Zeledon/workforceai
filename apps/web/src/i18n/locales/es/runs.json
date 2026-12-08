@@ -1421,8 +1421,9 @@
       "linear": "Línea recta (solo método de dos modelos)"
     },
     "top": "Porcentaje a quien actuar primero (%)",
-    "value": "Dinero por cada buen resultado extra (opcional)",
-    "cost": "Dinero por persona a la que actúas (opcional)",
+    "value": "Margen por cada buen resultado extra, p. ej. por compra extra (opcional)",
+    "cost": "Coste por persona a la que actúas: mensaje, SMS, llamada (opcional)",
+    "redeem": "Coste que pagas por cada persona tratada que logra el buen resultado, p. ej. el descuento (opcional)",
     "run": "Encontrar a quién le sirve",
     "rerun": "Repetir",
     "running": "Trabajando...",
@@ -1442,7 +1443,9 @@
       "small_groups": "Uno de los grupos tiene menos de {{rows}} filas: los números son ruidosos, tómalos como una pista.",
       "treatment_not_random": "Quién recibió la acción se puede adivinar en parte con las otras columnas (puntuación {{auc}}). Puede que no fuera al azar, así que parte de la diferencia puede venir de a quién se eligió y no de la acción.",
       "no_average_effect": "De media la acción no cambió el resultado de una forma que se distinga del azar. Algunos grupos aún pueden responder, pero con cuidado.",
-      "negative_top": "Las personas del principio de la lista lo hicieron peor con la acción que sin ella. El orden no es fiable."
+      "negative_top": "Las personas del principio de la lista lo hicieron peor con la acción que sin ella. El orden no es fiable.",
+      "small_control_group": "Solo el {{share_pct}}% de las filas ({{rows}}) está en el grupo más pequeño. Un grupo de control pequeño hace la comparación ruidosa: puede no detectar un efecto real. Para distinguir el efecto medio del azar harían falta unas {{needed}} filas en ese grupo.",
+      "small_control_group_basic": "Solo el {{share_pct}}% de las filas ({{rows}}) está en el grupo más pequeño. Un grupo de control pequeño hace la comparación ruidosa: puede no detectar un efecto real."
     },
     "verdict": {
       "clear": {
@@ -1479,7 +1482,8 @@
     },
     "segments": "Persuadibles {{persuadables}}, sin cambio real {{neutral}}, mejor no molestar {{dogs}}.",
     "econ": "Dinero",
-    "econBody": "Actuar sobre el {{share}} de arriba da el mejor resultado: {{best}} por cada 1.000 personas, frente a {{all}} al actuar sobre todas.",
+    "econBody": "Actuar sobre el {{share}} de arriba da el mejor resultado: {{best}} por cada 1.000 personas, frente a {{all}} al actuar sobre todas. Cada persona a la que actúas cuenta como coste, también las que habrían comprado igual.",
+    "econRange": "Margen probable de ese resultado (95%): de {{low}} a {{high}} por cada 1.000 personas. Si el margen incluye el cero, el beneficio no está demostrado.",
     "targets": "A quién actuar primero (el {{top}}% de arriba)",
     "targetsBody": "{{n}} personas. Entre ellas la acción cambió de verdad el resultado en {{observed}}, frente a {{avg}} de la persona media.",
     "download": "Descargar la lista ({{count}} filas, CSV)",

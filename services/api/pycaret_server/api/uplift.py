@@ -34,7 +34,8 @@ MAX_ROWS = 50_000
 MAX_FEATURES = 100
 MIN_GROUP_ROWS = 100
 LIMITED_GROUP_ROWS = 500
-MIN_ARM_SHARE = 0.10
+MIN_ARM_SHARE = 0.03  # below this the smaller group is refused
+WARN_ARM_SHARE = 0.05  # below this we warn about statistical power
 MIN_EVENTS = 20
 AUC_REVIEW, AUC_RISK, AUC_REFUSE = 0.60, 0.70, 0.85
 MAX_TARGET_ROWS = 200
@@ -78,8 +79,15 @@ class UpliftRequest(BaseModel):
         "gradient_boosting", description="Model used inside the method."
     )
     top_percent: float = Field(10, ge=1, le=50, description="Share of people for the targeting list.")
-    value_per_outcome: float | None = Field(None, ge=0, le=1e9, description="Money per extra positive outcome.")
-    cost_per_contact: float | None = Field(None, ge=0, le=1e9, description="Money per person acted on.")
+    value_per_outcome: float | None = Field(None, ge=0, le=1e9, description="Margin earned per extra positive outcome (extra purchase).")
+    cost_per_contact: float | None = Field(None, ge=0, le=1e9, description="Money per person acted on (message, SMS, call).")
+    cost_per_redemption: float | None = Field(
+        None,
+        ge=0,
+        le=1e9,
+        description="Money paid for every treated person who gets the positive outcome, including those "
+        "who would have got it anyway (a discount). Yes/no outcomes only.",
+    )
 
 
 def _context(run: Any, db: Session) -> tuple[pd.DataFrame, str, str, set[str]]:
@@ -159,6 +167,7 @@ def get_uplift_options(
             "min_group_rows": MIN_GROUP_ROWS,
             "limited_group_rows": LIMITED_GROUP_ROWS,
             "min_arm_share": MIN_ARM_SHARE,
+            "warn_arm_share": WARN_ARM_SHARE,
             "min_events": MIN_EVENTS,
             "max_rows": MAX_ROWS,
             "balance_auc_review": AUC_REVIEW,
@@ -347,7 +356,7 @@ def analyze(df: pd.DataFrame, target: str, task: str, gone: set[str], p: UpliftR
     fine = E.curves(uplift, t_all, y_f, E.FINE)
     coef = E.qini_coefficient(fine, n)
     dec = E.deciles(uplift, t_all, y_f)
-    thr = 0.02 if binary else 0.1 * float(np.std(y_f))
+    thr = max(0.002, 0.1 * float(np.mean(y_f))) if binary else 0.1 * float(np.std(y_f))
     seg = E.segments(uplift, thr)
     sel = E.selection_effect(uplift, t_all, y_f, p.top_percent / 100.0)
     gain = None
@@ -371,11 +380,38 @@ def analyze(df: pd.DataFrame, target: str, task: str, gone: set[str], p: UpliftR
                 "values": {str(c): _json_value(X.iloc[int(i)][c]) for c in shown},
             }
         )
+    pw = E.power(t_all, y_f)
+    share = min(n_t, n_c) / n
+    if share < WARN_ARM_SHARE:
+        warnings.append(
+            {
+                "kind": "small_control_group" if pw["needed_control"] is not None else "small_control_group_basic",
+                "params": {
+                    "share_pct": round(share * 100, 1),
+                    "rows": min(n_t, n_c),
+                    "needed": None if pw["needed_control"] is None else int(pw["needed_control"] if n_c <= n_t else pw["needed_treated"]),
+                },
+            }
+        )
     econ = None
     if p.value_per_outcome is not None and p.cost_per_contact is not None:
-        econ = E.economics(uplift, t_all, y_f, p.value_per_outcome, p.cost_per_contact)
-        for k in ("best_fraction", "best_profit_per_1000", "contact_all_profit_per_1000"):
+        econ = E.economics(
+            uplift,
+            t_all,
+            y_f,
+            p.value_per_outcome,
+            p.cost_per_contact,
+            (p.cost_per_redemption or 0.0) if binary else 0.0,
+        )
+        for k in (
+            "best_fraction",
+            "best_profit_per_1000",
+            "best_incremental_per_1000",
+            "contact_all_profit_per_1000",
+        ):
             econ[k] = _r(econ[k], 4)
+        for grp in ("best_interval", "contact_all_interval"):
+            econ[grp] = {k: _r(v, 2) for k, v in econ[grp].items()}
         for pt in econ["curve"]:
             pt["fraction"], pt["profit_per_1000"] = _r(pt["fraction"], 4), _r(pt["profit_per_1000"], 2)
 
@@ -405,6 +441,7 @@ def analyze(df: pd.DataFrame, target: str, task: str, gone: set[str], p: UpliftR
             "ci_low": _r(ci[0]),
             "ci_high": _r(ci[1]),
             "significant": bool(ate_sig),
+            "min_detectable_effect": _r(pw["mde"]),
         },
         "curves": {
             "fraction": [_r(v, 3) for v in grid["fraction"]],
@@ -500,11 +537,13 @@ def run_uplift(
     )
     run = _run_access(run_id, user, db, "editor")
     df, target, task, gone = _context(run, db)
-    if (payload.value_per_outcome is None) != (payload.cost_per_contact is None):
+    money = (payload.value_per_outcome, payload.cost_per_contact, payload.cost_per_redemption)
+    if any(m is not None for m in money):
         payload = payload.model_copy(
             update={
                 "value_per_outcome": payload.value_per_outcome or 0.0,
                 "cost_per_contact": payload.cost_per_contact or 0.0,
+                "cost_per_redemption": payload.cost_per_redemption or 0.0,
             }
         )
     from pycaret_server.runs.orchestrator import _run_workspace_id

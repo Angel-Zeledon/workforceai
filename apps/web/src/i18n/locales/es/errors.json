@@ -960,7 +960,7 @@
     "uplift_treated_value_needed": "Indica qué valor de {{column}} significa que la persona recibió la acción. Tiene: {{values}}.",
     "uplift_unknown_treated_value": "{{value}} no es un valor de {{column}}.",
     "uplift_group_too_small": "Uno de los dos grupos tiene solo {{n}} filas. Hacen falta al menos {{minimum}} en cada grupo para decir algo fiable.",
-    "uplift_groups_unbalanced": "El grupo más pequeño es solo el {{share_pct}}% de las filas. Hace falta al menos el {{minimum_pct}}%, si no la comparacion es demasiado ruidosa.",
+    "uplift_groups_unbalanced": "El grupo más pequeño es solo el {{share_pct}}% de las filas. Hace falta al menos el {{minimum_pct}}% (un reparto 95/5 sirve), si no la comparación es demasiado ruidosa.",
     "uplift_outcome_too_rare": "Uno de los grupos tiene muy pocos resultados sí o no para comparar. Hacen falta al menos {{minimum}} de cada uno en cada grupo.",
     "uplift_treatment_not_random": "Quién recibió la acción se explica casi por completo con las otras columnas (puntuación {{auc}}), así que esto no parece un experimento. El uplift necesita que la acción se reparta al azar, por ejemplo un test A/B real.",
     "uplift_unknown_class": "{{positive_class}} no es un valor de la columna de resultado.",

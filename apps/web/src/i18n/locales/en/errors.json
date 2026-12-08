@@ -960,7 +960,7 @@
     "uplift_treated_value_needed": "Say which value of {{column}} means the person got the action. It has: {{values}}.",
     "uplift_unknown_treated_value": "{{value}} is not a value of {{column}}.",
     "uplift_group_too_small": "One of the two groups has only {{n}} rows. At least {{minimum}} in each group are needed to say anything reliable.",
-    "uplift_groups_unbalanced": "The smaller group is only {{share_pct}}% of the rows. At least {{minimum_pct}}% is needed, otherwise the comparison is too noisy.",
+    "uplift_groups_unbalanced": "The smaller group is only {{share_pct}}% of the rows. At least {{minimum_pct}}% is needed (a 95/5 split is fine), otherwise the comparison is too noisy.",
     "uplift_outcome_too_rare": "One of the groups has too few yes or no outcomes to compare. At least {{minimum}} of each are needed in each group.",
     "uplift_treatment_not_random": "Who got the action is almost fully explained by the other columns (score {{auc}}), so this does not look like an experiment. Uplift needs the action to be handed out at random, for example a real A/B test.",
     "uplift_unknown_class": "{{positive_class}} is not a value of the outcome column.",

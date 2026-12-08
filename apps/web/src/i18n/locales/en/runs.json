@@ -1421,8 +1421,9 @@
       "linear": "Straight line (two-model method only)"
     },
     "top": "Share to act on first (%)",
-    "value": "Money per extra good outcome (optional)",
-    "cost": "Money per person you act on (optional)",
+    "value": "Margin per extra good outcome, e.g. per extra purchase (optional)",
+    "cost": "Cost per person you act on: message, SMS, call (optional)",
+    "redeem": "Cost paid for every treated person who gets the good outcome, e.g. the discount (optional)",
     "run": "Find who it helps",
     "rerun": "Run again",
     "running": "Working...",
@@ -1442,7 +1443,9 @@
       "small_groups": "One of the groups has fewer than {{rows}} rows: the numbers are noisy, treat them as a hint.",
       "treatment_not_random": "Who got the action can be partly guessed from the other columns (score {{auc}}). It may not have been random, so part of the difference may come from who was chosen, not from the action.",
       "no_average_effect": "On average the action did not change the result in a way we can tell apart from chance. Some groups may still respond, but be careful.",
-      "negative_top": "The people ranked first did worse with the action than without it. The ranking is not reliable."
+      "negative_top": "The people ranked first did worse with the action than without it. The ranking is not reliable.",
+      "small_control_group": "Only {{share_pct}}% of the rows ({{rows}}) are in the smaller group. A small control group makes the comparison noisy: it may miss a real effect. To tell the average effect apart from chance you would need about {{needed}} rows in that group.",
+      "small_control_group_basic": "Only {{share_pct}}% of the rows ({{rows}}) are in the smaller group. A small control group makes the comparison noisy: it may miss a real effect."
     },
     "verdict": {
       "clear": {
@@ -1479,7 +1482,8 @@
     },
     "segments": "Persuadables {{persuadables}}, no real change {{neutral}}, do-not-disturb {{dogs}}.",
     "econ": "Money",
-    "econBody": "Acting on the top {{share}} gives the best result: {{best}} per 1,000 people, against {{all}} for acting on everyone.",
+    "econBody": "Acting on the top {{share}} gives the best result: {{best}} per 1,000 people, against {{all}} for acting on everyone. Every person you act on counts as a cost, including those who would have bought anyway.",
+    "econRange": "Likely range for that result (95%): {{low}} to {{high}} per 1,000 people. If the range includes zero, the profit is not proven.",
     "targets": "Who to act on first (top {{top}}%)",
     "targetsBody": "{{n}} people. Among them the action really changed the result by {{observed}}, against {{avg}} for the average person.",
     "download": "Download the list ({{count}} rows, CSV)",

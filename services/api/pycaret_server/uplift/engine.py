@@ -184,24 +184,106 @@ def deciles(uplift: np.ndarray, t: np.ndarray, y: np.ndarray) -> list[dict[str, 
 
 
 def economics(
-    uplift: np.ndarray, t: np.ndarray, y: np.ndarray, value: float, cost: float
+    uplift: np.ndarray,
+    t: np.ndarray,
+    y: np.ndarray,
+    value: float,
+    cost: float,
+    redemption_cost: float = 0.0,
 ) -> dict[str, Any]:
-    """Profit per 1000 people if the top ``f`` share is contacted (value per extra outcome, cost per contact)."""
+    """Profit per 1000 people if the top ``f`` share is acted on.
+
+    Acting on the top ``k`` people means treating all ``k`` of them. The extra outcomes
+    expected are ``k * (rate_treated - rate_control)`` measured inside that slice, which is
+    the uplift curve (not the Qini curve, which only counts the treated part)::
+
+        profit = k * [(ut - uc) * value - ut * redemption_cost - cost]
+
+    ``redemption_cost`` is paid for every treated person who gets the good outcome
+    (a discount is also redeemed by those who would have bought anyway); it only makes
+    sense for yes/no outcomes. ``value`` is earned only on the extra outcomes.
+    A 95 % interval of the extra outcomes comes from the two-group standard error.
+    """
     n = len(uplift)
-    c = curves(uplift, t, y, FINE)
-    profit = (c["qini"] * value - c["fraction"] * n * cost) * (1000.0 / n)
+    order = np.argsort(-uplift, kind="stable")
+    nt, nc, yt, yc = _cum(order, t, y)
+    fr = np.linspace(0, 1, FINE)
+    k = np.clip(np.ceil(fr * n).astype(int), 0, n)
+    idx = np.maximum(k - 1, 0)
+    ntk, nck, ytk, yck = nt[idx], nc[idx], yt[idx], yc[idx]
+    ut = np.divide(ytk, ntk, out=np.zeros_like(ytk), where=ntk > 0)
+    uc = np.divide(yck, nck, out=np.zeros_like(yck), where=nck > 0)
+    ut[k == 0] = uc[k == 0] = 0.0
+    inc = (ut - uc) * k
+    per_1000 = 1000.0 / n
+    profit = (inc * value - ut * k * redemption_cost - k * cost) * per_1000
     best = int(np.argmax(profit))
     grid = np.linspace(0, FINE - 1, GRID).astype(int)
+
+    def band(i: int) -> dict[str, float | None]:
+        """Interval of the extra outcomes and of the profit at point ``i``."""
+        sel = order[: int(k[i])]
+        if len(sel) == 0:  # acting on nobody: nothing earned, nothing spent, no uncertainty
+            return {"incremental": 0.0, "incremental_low": 0.0, "incremental_high": 0.0,
+                    "profit_low": 0.0, "profit_high": 0.0}
+        d = diff_in_means(t[sel], y[sel]) if len(sel) else {"se": None}
+        if d["se"] is None:
+            return {"incremental": float(inc[i]), "incremental_low": None, "incremental_high": None,
+                    "profit_low": None, "profit_high": None}
+        half = 1.96 * d["se"] * int(k[i])
+        fixed = float(ut[i] * k[i] * redemption_cost + k[i] * cost)
+        lo, hi = float(inc[i] - half), float(inc[i] + half)
+        return {
+            "incremental": float(inc[i]),
+            "incremental_low": lo,
+            "incremental_high": hi,
+            "profit_low": (lo * value - fixed) * per_1000,
+            "profit_high": (hi * value - fixed) * per_1000,
+        }
+
+    best_band, all_band = band(best), band(FINE - 1)
     return {
         "value_per_outcome": value,
         "cost_per_contact": cost,
-        "best_fraction": float(c["fraction"][best]),
+        "cost_per_redemption": redemption_cost,
+        "best_fraction": float(fr[best]),
         "best_profit_per_1000": float(profit[best]),
+        "best_incremental_per_1000": best_band["incremental"] * per_1000,
+        "best_interval": {
+            "incremental_low": None if best_band["incremental_low"] is None else best_band["incremental_low"] * per_1000,
+            "incremental_high": None if best_band["incremental_high"] is None else best_band["incremental_high"] * per_1000,
+            "profit_low": best_band["profit_low"],
+            "profit_high": best_band["profit_high"],
+        },
         "contact_all_profit_per_1000": float(profit[-1]),
+        "contact_all_interval": {
+            "profit_low": all_band["profit_low"],
+            "profit_high": all_band["profit_high"],
+        },
         "curve": [
-            {"fraction": float(c["fraction"][i]), "profit_per_1000": float(profit[i])} for i in grid
+            {"fraction": float(fr[i]), "profit_per_1000": float(profit[i])} for i in grid
         ],
     }
+
+
+def power(t: np.ndarray, y: np.ndarray) -> dict[str, float | None]:
+    """Smallest effect this design can detect (80 % power, 5 % level) and the rows needed.
+
+    ``needed_control`` / ``needed_treated`` keep the current group ratio and are the sizes
+    at which the observed average effect would be detected; ``None`` when there is no
+    positive observed effect to size for.
+    """
+    d = diff_in_means(t, y)
+    if d["se"] is None or d["se"] <= 0:
+        return {"mde": None, "needed_treated": None, "needed_control": None}
+    z = 1.96 + 0.84
+    out: dict[str, float | None] = {"mde": float(z * d["se"]), "needed_treated": None, "needed_control": None}
+    eff = abs(d["effect"] or 0.0)
+    if eff > 0:
+        scale = (z * d["se"] / eff) ** 2
+        out["needed_treated"] = float(np.ceil(int(t.sum()) * scale))
+        out["needed_control"] = float(np.ceil(int((~t).sum()) * scale))
+    return out
 
 
 def segments(uplift: np.ndarray, threshold: float) -> dict[str, float]:

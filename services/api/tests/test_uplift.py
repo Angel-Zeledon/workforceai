@@ -50,6 +50,54 @@ def test_economics_prefers_contacting_only_who_pays():
     assert e["best_profit_per_1000"] > e["contact_all_profit_per_1000"]
 
 
+def _fifty_fifty():
+    """1000 people, 50/50 test: 6 % buy when treated, 3 % in control (+30 extra purchases)."""
+    t = np.array([True] * 500 + [False] * 500)
+    y = np.zeros(1000)
+    y[:30] = 1.0  # treated buyers
+    y[500:515] = 1.0  # control buyers
+    return np.zeros(1000), t, y
+
+
+def test_profit_of_a_50_50_test_is_not_halved():
+    # 30 extra purchases * 40 EUR - 1000 contacts * 1 EUR = +200 (the old math said -400)
+    up, t, y = _fifty_fifty()
+    e = E.economics(up, t, y, value=40.0, cost=1.0)
+    assert e["contact_all_profit_per_1000"] == pytest.approx(200.0)
+    assert e["best_profit_per_1000"] >= 200.0
+
+
+def test_discount_cost_is_paid_to_those_who_would_have_bought_anyway():
+    up, t, y = _fifty_fifty()
+    # 10 EUR discount redeemed by every treated buyer (6 % of 1000 = 60): 1200 - 600 = +600
+    e = E.economics(up, t, y, value=40.0, cost=0.0, redemption_cost=10.0)
+    assert e["contact_all_profit_per_1000"] == pytest.approx(600.0)
+    # with a 15 EUR margin per extra purchase the same campaign loses money: 450 - 600
+    e = E.economics(up, t, y, value=15.0, cost=0.0, redemption_cost=10.0)
+    assert e["contact_all_profit_per_1000"] == pytest.approx(-150.0)
+    assert e["best_profit_per_1000"] >= e["contact_all_profit_per_1000"]
+
+
+def test_profit_has_an_interval_that_matches_the_standard_error():
+    up, t, y = _fifty_fifty()
+    e = E.economics(up, t, y, value=40.0, cost=1.0)
+    se = E.diff_in_means(t, y)["se"]
+    half = 1.96 * se * 1000  # extra purchases, interval half-width
+    lo, hi = e["contact_all_interval"]["profit_low"], e["contact_all_interval"]["profit_high"]
+    assert lo == pytest.approx(200.0 - 40.0 * half)
+    assert hi == pytest.approx(200.0 + 40.0 * half)
+    assert lo < 0 < hi  # +30 +/- ~25 purchases: the profit is not proven
+
+
+def test_power_reports_minimum_detectable_effect_and_rows_needed():
+    _, t, y = _fifty_fifty()
+    pw = E.power(t, y)
+    se = E.diff_in_means(t, y)["se"]
+    assert pw["mde"] == pytest.approx(2.8 * se)
+    # rows needed keep the 50/50 ratio and shrink the standard error to effect / 2.8
+    assert pw["needed_control"] == pw["needed_treated"] and pw["needed_control"] > 500
+
+
 # ---------------------------------------------------------------- API
 
 
@@ -160,12 +208,35 @@ def test_refuses_small_or_lopsided_groups(world: World) -> None:
     df = _frame()
     _setup(world, df.assign(discount=np.where(np.arange(len(df)) < 60, "yes", "no")))
     assert _code(_post(world, {"treatment": "discount"})) == "uplift_group_too_small"
-    _setup(world, df.assign(discount=np.where(np.arange(len(df)) < 200, "yes", "no")))  # 6.7 %
+    df = _frame(6000)
+    _setup(world, df.assign(discount=np.where(np.arange(len(df)) < 150, "yes", "no")))  # 2.5 %
     assert _code(_post(world, {"treatment": "discount"})) == "uplift_groups_unbalanced"
     rare = df.copy()
     rare["bought"] = np.where(rare["discount"] == "yes", np.where(np.arange(len(df)) % 100 == 0, "yes", "no"), "no")
     _setup(world, rare)
     assert _code(_post(world, {"treatment": "discount", "positive_class": "yes"})) == "uplift_outcome_too_rare"
+
+
+def test_accepts_a_95_5_test_with_a_power_warning(world: World) -> None:
+    df = _frame(4000)
+    _setup(world, df.assign(discount=np.where(np.arange(len(df)) < 200, "yes", "no")))  # 5 % -> no warning
+    r = _post(world, {"treatment": "discount", "positive_class": "yes"})
+    assert r.status_code == 200, r.text
+    assert "small_control_group" not in [w["kind"] for w in r.json()["warnings"]]
+    _setup(world, df.assign(discount=np.where(np.arange(len(df)) < 160, "yes", "no")))  # 4 %
+    r = _post(world, {"treatment": "discount", "positive_class": "yes", "value_per_outcome": 40,
+                      "cost_per_contact": 1, "cost_per_redemption": 10})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    w = [x for x in b["warnings"] if x["kind"].startswith("small_control_group")]
+    assert len(w) == 1 and w[0]["params"]["rows"] == 160 and w[0]["params"]["share_pct"] == 4.0
+    assert b["average_effect"]["min_detectable_effect"] > 0
+    assert b["economics"]["cost_per_redemption"] == 10
+    iv = b["economics"]["best_interval"]
+    if iv["profit_low"] is not None:  # None only when the interval cannot be computed
+        assert iv["profit_low"] <= b["economics"]["best_profit_per_1000"]
+    if iv["profit_high"] is not None:
+        assert b["economics"]["best_profit_per_1000"] <= iv["profit_high"]
 
 
 def test_refuses_when_treatment_is_not_random(world: World) -> None:
