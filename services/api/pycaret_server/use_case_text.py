@@ -20,8 +20,8 @@ TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "title": "Customer churn",
             "description": "Find the customers most likely to cancel, in time to keep them.",
             "problem": "Some customers cancel without warning. This case learns, from customers "
-            "who stayed or left, which ones look like they are about to go, so you can call "
-            "them or offer a deal before it happens.",
+            "who stayed or left, which ones look like they are about to go, so you can watch "
+            "them and learn what is wrong while there is still time.",
             "who": "Customer success, retention and marketing teams of subscription or service businesses.",
             "metric_why": "AUC says how well the model puts the customers who left above those "
             "who stayed (1.0 is perfect, 0.5 is a coin toss). It does not depend on a cut-off "
@@ -59,7 +59,7 @@ TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "description": "Detecta qué clientes tienen más probabilidad de irse, a tiempo de retenerlos.",
             "problem": "Algunos clientes se dan de baja sin avisar. Este caso aprende, de clientes "
             "que se quedaron o se fueron, cuáles se parecen a los que están a punto de irse, "
-            "para que puedas llamarles u ofrecerles algo antes de que ocurra.",
+            "para que puedas vigilarlos y saber qué falla mientras aún hay tiempo.",
             "who": "Equipos de atención al cliente, retención y marketing de negocios de suscripción o servicios.",
             "metric_why": "El AUC mide qué tan bien el modelo pone por encima a los clientes que se "
             "fueron respecto a los que se quedaron (1,0 es perfecto, 0,5 es lanzar una moneda). "
@@ -961,8 +961,8 @@ TEXT: dict[str, dict[str, dict[str, Any]]] = {
 # "What to do with the result" for the first eight cases, merged below.
 _RESULT_USE: dict[str, dict[str, str]] = {
     "churn-prediction": {
-        "en": "Call the customers at the top of the list first, with a retention offer. Check the columns behind the highest scores to see what drives cancellations.",
-        "es": "Llama primero a los clientes de lo alto de la lista, con una oferta de retención. Revisa las columnas detrás de las puntuaciones más altas para ver qué impulsa las bajas.",
+        "en": "Use the list to choose whom to watch and ask, not whom to give a discount: the customers most likely to leave are not the ones an offer moves most. Before any offer, leave a random 10-20% of the list uncontacted as a control group and compare afterwards with an uplift analysis. Check the columns behind the highest scores to see what drives cancellations.",
+        "es": "Usa la lista para elegir a quién vigilar y preguntar, no a quién regalar un descuento: los clientes con más probabilidad de irse no son los que más responden a una oferta. Antes de cualquier oferta, deja sin contactar a un 10-20% al azar como grupo de control y compara después con un análisis de uplift. Revisa las columnas detrás de las puntuaciones más altas para ver qué impulsa las bajas.",
     },
     "sales-forecast": {
         "en": "Use the forecast to set stock and staff for the coming months. Compare its error with the naive baseline before you rely on it.",
