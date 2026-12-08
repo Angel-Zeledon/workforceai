@@ -31,6 +31,7 @@ import os
 import re
 import sys
 import threading
+import unicodedata
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
@@ -162,9 +163,20 @@ def _int(v: Any, lo: int, hi: int) -> int:
     return v
 
 
+_BIDI = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
 def _text(v: Any, lo: int, hi: int) -> str:
+    """A bounded string without control characters, line separators or bidi overrides.
+
+    Labels and names reach the database, JSON answers and CSV/HTML views; a newline or a
+    right-to-left override in them would forge log lines or reorder what a person reads.
+    """
     if type(v) is not str or not lo <= len(v) <= hi:
         raise _bad("string out of range")
+    for c in v:
+        if c in _BIDI or unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp"):
+            raise _bad("control character in text")
     return v
 
 

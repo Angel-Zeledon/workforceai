@@ -34,6 +34,7 @@ READ_ONLY = {
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
+    "get_uplift_options",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -714,3 +715,26 @@ def test_check_dataset_returns_findings_with_fixes_and_passes_the_target():
     (finding,) = out["findings"]
     assert finding["severity"] == "blocker" and finding["fixes"][0]["action"] == "drop_columns"
     assert "secret-cell-value" not in json.dumps(out)
+
+
+def test_get_uplift_options_is_a_read_only_get():
+    route = respx.get(f"{API}/runs/r1/uplift").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "task": "classification",
+                "target": "bought",
+                "candidates": [{"column": "discount", "values": ["0", "1"], "suggested_treated": "1"}],
+                "limits": {"min_group_rows": 100},
+                "classes": ["no", "yes"],
+                "default_positive_class": "yes",
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_uplift_options", {"run_id": "r1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    assert out["outcome_column"] == "bought"
+    assert out["candidates"][0] == {"column": "discount", "values": ["0", "1"], "suggested_treated": "1"}
+    assert out["limits"]["min_group_rows"] == 100 and out["default_positive_class"] == "yes"
+    bad = call(build_server(CFG), "get_uplift_options", {"run_id": "../x"})
+    assert bad.is_error

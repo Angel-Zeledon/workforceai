@@ -87,6 +87,11 @@ def test_an_honest_reply_passes_validation():
         lambda d: d["images"][0].update(label="x" * 65),
         lambda d: d["images"][0].update(label=3),
         lambda d: d["images"][0].update(name="n" * 256),
+        lambda d: d["images"][0].update(label="red\nINFO forged"),
+        lambda d: d["images"][0].update(label="re\x00d"),
+        lambda d: d["images"][0].update(name="a\u202egpj.exe"),
+        lambda d: d["images"][0].update(name="a\u2028b.jpg"),
+        lambda d: d.update(warnings=[{"code": "unlabelled", "count": 1, "examples": ["x\ty\r"]}]),
         lambda d: d["images"][0].update(width=0),
         lambda d: d["images"][0].update(height=10**9),
         lambda d: d["images"][0].update(bytes=-1),
@@ -461,3 +466,18 @@ def test_neither_audit_nor_hygiene_reads_image_upload_or_predict_bodies(world, m
     for _path, payload in rows:
         assert payload is not None and payload.get("_body_stored") is False
         assert junk[:40] not in json.dumps(payload)
+
+
+def test_ordinary_unicode_names_still_pass():
+    d = _ok([_img(label="rojo ñandú", name="写真/👨‍👩 1.jpg")])
+    assert validate_reply(d, LIMITS).images[0].name.endswith("1.jpg")
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("label", "red\nINFO forged"), ("label", "re\x00d"), ("name", "a\u202egpj.exe"), ("name", "a\u2028b.jpg"), ("name", "a\tb.jpg")],
+)
+def test_control_characters_in_label_or_name_are_refused(field, value):
+    d = _ok([_img(**{field: value})])  # classes recounted, so only the text is wrong
+    with pytest.raises(ValueError, match="control character"):
+        validate_reply(d, LIMITS)

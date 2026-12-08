@@ -436,6 +436,44 @@ def analyze(df: pd.DataFrame, target: str, task: str, gone: set[str], p: UpliftR
     }
 
 
+def _run_with_budget(
+    ws: str, df: pd.DataFrame, target: str, task: str, gone: set[str], p: UpliftRequest, seconds: float
+) -> dict[str, Any]:
+    """Run the analysis in a worker thread and give up waiting after ``seconds`` (coded 408).
+
+    A thread cannot be killed, so the fit may finish in the background; the workspace stays
+    marked busy until it does (a retry gets 429 ``uplift_busy`` instead of piling up fits).
+    """
+    box: dict[str, Any] = {}
+
+    def work() -> None:
+        try:
+            box["value"] = analyze(df, target, task, gone, p)
+        except BaseException as exc:  # handed back to the request thread
+            box["error"] = exc
+        finally:
+            _leave(ws)
+
+    t = threading.Thread(target=work, name="uplift-fit", daemon=True)
+    try:
+        t.start()
+    except BaseException:
+        _leave(ws)
+        raise
+    t.join(seconds)
+    if t.is_alive():
+        raise ApiError(
+            status.HTTP_408_REQUEST_TIMEOUT,
+            "uplift_time_budget",
+            f"the uplift analysis took longer than {int(seconds)} seconds and was stopped; "
+            "try fewer rows, fewer columns or the simpler model",
+            seconds=int(seconds),
+        )
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
+
+
 @router.post("/runs/{run_id}/uplift")
 def run_uplift(
     run_id: str,
@@ -473,7 +511,4 @@ def run_uplift(
 
     ws = str(_run_workspace_id(run.id) or run.id)
     _enter(ws)
-    try:
-        return analyze(df, target, task, gone, payload)
-    finally:
-        _leave(ws)
+    return _run_with_budget(ws, df, target, task, gone, payload, settings.uplift_fit_seconds)
