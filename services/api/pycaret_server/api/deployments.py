@@ -929,6 +929,22 @@ def delete_deployment(
     _fire_webhook("deployment.deleted", event_payload)
 
 
+def _trial_of_pipeline(db: Session, d: Deployment, pipe: Pipeline) -> Trial | None:
+    """The trial behind ``pipe``: a former champion's record, or the trial that fitted it."""
+    from pycaret_server.db import DeploymentChallenger
+
+    tid = db.scalar(
+        select(DeploymentChallenger.trial_id).where(
+            DeploymentChallenger.deployment_id == d.id,
+            DeploymentChallenger.pipeline_id == pipe.id,
+            DeploymentChallenger.trial_id.is_not(None),
+        )
+    )
+    if tid is None:
+        tid = db.scalar(select(Trial.id).where(Trial.fitted_pipeline_id == pipe.id).limit(1))
+    return db.get(Trial, tid) if tid else None
+
+
 @router.post("/deployments/{deployment_id}/rollback")
 def rollback_deployment(
     deployment_id: str,
@@ -990,6 +1006,7 @@ def rollback_deployment(
         )
 
     previous_pipeline_id = d.pipeline_id
+    target_trial = _trial_of_pipeline(db, d, target)
     # A model that becomes the champion is no longer its own challenger.
     for other in db.scalars(
         select(DeploymentChallenger).where(
@@ -999,8 +1016,16 @@ def rollback_deployment(
     ).all():
         db.delete(other)
     d.pipeline_id = target.id
-    # The yes/no threshold was chosen for the previous model.
-    d.decision_rule = None
+    # The action rule follows the model that answers now (recalculated, never
+    # dropped silently); when we cannot tell which model that is, it is held
+    # for review instead of applying a cut-off chosen for another model.
+    from pycaret_server.api.decision import recalibrate_rule
+
+    if target_trial is not None:
+        d.trial_id, d.run_id = target_trial.id, target_trial.run_id
+        recalibrate_rule(db, d, actor_id=user.id)
+    else:
+        recalibrate_rule(db, d, actor_id=user.id, review="decision_model_unknown")
     # A new model is now serving: drift references restart from here.
     d.live_since = datetime.now(UTC)
     db.commit()

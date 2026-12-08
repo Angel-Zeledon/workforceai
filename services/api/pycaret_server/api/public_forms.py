@@ -803,7 +803,10 @@ def predict_for_form(
         )
     try:
         pipe = get_registry().get(d.endpoint_slug, pipe_row.stored_path)
-        result = explain.predict_with_reasons(pipe, form.fields, row, form.decision)
+        from pycaret_server.api.decision import form_rule
+
+        # One action rule: the deployment's cut-off (when on) wins over the form's own.
+        result = explain.predict_with_reasons(pipe, form.fields, row, form_rule(d, form.decision))
     except Exception:  # noqa: BLE001 - strangers see no internals
         log.warning("form prediction failed (deployment %s)", d.id, exc_info=True)
         _release_usage(db, form.workspace_id)

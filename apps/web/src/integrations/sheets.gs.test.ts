@@ -305,6 +305,36 @@ describe('PREDECIR_PROB', () => {
   });
 });
 
+describe('PREDECIR_DECISION', () => {
+  it('reads the yes/no the deployment rule added to each row', () => {
+    rig.reply = (c) => ({
+      code: 200,
+      body: {
+        predictions: c.body.values.map((v, i) => ({
+          index: i,
+          prediction: 1,
+          probabilities: { yes: 0.75, no: 0.25 },
+          decision: Number(v[0]) > 1 ? 'yes' : 'no',
+        })),
+      },
+    });
+    expect(rig.run('PREDECIR_DECISION', 'm', rangeOf(2))).toEqual([['decision'], ['no'], ['yes']]);
+  });
+  it('says how to turn the rule on when the deployment has none', () => {
+    expect(rig.run('PREDECIR_DECISION', 'm', rangeOf(1))[1]![0]).toMatch(/No action rule/);
+  });
+  it('asks again when the cached answer is older than the decision age', () => {
+    rig.run('PREDECIR', 'm', rangeOf(1));
+    for (const [k, v] of rig.cache) {
+      const item = JSON.parse(v);
+      item.t = Date.now() - 3_600_000;
+      rig.cache.set(k, JSON.stringify(item));
+    }
+    rig.run('PREDECIR_DECISION', 'm', rangeOf(1));
+    expect(rig.calls).toHaveLength(2);
+  });
+});
+
 describe('sidebar and key storage', () => {
   it('saves the key in user properties and never hands it back', () => {
     delete rig.user[KEY];

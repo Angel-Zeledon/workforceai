@@ -662,6 +662,10 @@ def promote_now(
             new_v.promoted_at = datetime.now(UTC)
             rm.current_version_id = new_v.id
     d.live_since = datetime.now(UTC)
+    # The action rule follows the new champion (recalculated, never dropped silently).
+    from pycaret_server.api.decision import recalibrate_rule
+
+    recalibrate_rule(db, d, actor_id=actor_id)
     db.delete(c)
     db.add(old)
     db.commit()

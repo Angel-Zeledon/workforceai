@@ -1,5 +1,5 @@
 /**
- * mymlflow for Google Sheets: =PREDECIR() and =PREDECIR_PROB().
+ * mymlflow for Google Sheets: =PREDECIR(), =PREDECIR_PROB() and =PREDECIR_DECISION().
  *
  * Install: Extensions > Apps Script, replace the content of Code.gs with this
  * file, save, reload the sheet, then mymlflow > API key to paste your key.
@@ -16,6 +16,8 @@ var MLFLOW_LIMITS = {
   MAX_ROWS: 5000,
   BUDGET_MS: 24000,
   CACHE_SECONDS: 21600,
+  // The yes/no follows the deployment's action rule, which can change: older answers are asked again.
+  DECISION_MAX_AGE_MS: 600000,
   CACHE_BATCH: 100
 };
 
@@ -38,6 +40,7 @@ var MLFLOW_TEXT = {
     tooBig: 'Too much data in one call: use a smaller range.',
     otherHost: 'This address is not the one this script came from. Do not paste a key for a server you do not trust.',
     noProba: 'This model does not return probabilities.',
+    noDecision: 'No action rule: turn on the yes/no decision of this deployment in mymlflow.',
     noClass: 'Class "%s" not found. Options: %s',
     unreadable: 'Unreadable answer from the server.'
   },
@@ -59,6 +62,7 @@ var MLFLOW_TEXT = {
     tooBig: 'Demasiados datos en una llamada: usa un rango más pequeño.',
     otherHost: 'Esta dirección no es la de la que viene este script. No pegues una clave de un servidor en el que no confíes.',
     noProba: 'Este modelo no devuelve probabilidades.',
+    noDecision: 'Sin regla de acción: activa la decisión sí/no de este despliegue en mymlflow.',
     noClass: 'No existe la clase "%s". Opciones: %s',
     unreadable: 'Respuesta ilegible del servidor.'
   }
@@ -260,7 +264,8 @@ function mlflowFetchRows_(url, headers, pending, apiKey, started, cache) {
     }
     var fresh = {};
     chunk.forEach(function (p, idx) {
-      var item = {p: preds[idx].prediction, pr: preds[idx].probabilities || null};
+      var d = preds[idx].decision;
+      var item = {p: preds[idx].prediction, pr: preds[idx].probabilities || null, d: d === undefined ? null : d, t: Date.now()};
       out[p.key] = item;
       fresh[p.key] = item;
     });
@@ -270,7 +275,7 @@ function mlflowFetchRows_(url, headers, pending, apiKey, started, cache) {
 }
 
 // One result per data row: {p, pr} | {e} | {blank: true}.
-function mlflowPredictRows_(endpoint, table) {
+function mlflowPredictRows_(endpoint, table, maxAgeMs) {
   var started = Date.now();
   var props = mlflowProps_();
   var url = mlflowEndpointUrl_(endpoint, props.base);
@@ -285,6 +290,12 @@ function mlflowPredictRows_(endpoint, table) {
     if (r.key && !firstCells[r.key]) { firstCells[r.key] = r.cells; keys.push(r.key); }
   });
   var results = mlflowCacheGet_(cache, keys);
+  if (maxAgeMs) {
+    Object.keys(results).forEach(function (k) {
+      var hit = results[k];
+      if (!hit || !hit.t || Date.now() - hit.t > maxAgeMs) delete results[k];
+    });
+  }
   var pending = keys.filter(function (k) { return !results[k]; })
     .map(function (k) { return {key: k, cells: firstCells[k]}; });
   if (pending.length) {
@@ -364,6 +375,27 @@ function PREDECIR_PROB(endpoint, data, values, className) {
       var hit = names.filter(function (n) { return n.toLowerCase() === wanted.toLowerCase(); })[0];
       if (hit === undefined) return 'ERROR: ' + mlflowMsg_('noClass', wanted, names.join(', '));
       return r.pr[hit];
+    });
+  });
+}
+
+/**
+ * Yes/no from the deployment's action rule (the cut-off saved in mymlflow), the
+ * same answer the API, batch files and scheduled lists give.
+ *
+ * @param {string} endpoint Model URL (.../predict) or slug.
+ * @param {A1:D10} data Range with a header row, or just the header cells.
+ * @param {A2:D10} values Optional: the rows when data holds only the headers.
+ * @return yes or no for each row.
+ * @customfunction
+ */
+function PREDECIR_DECISION(endpoint, data, values) {
+  return mlflowGuard_(function () {
+    var table = mlflowTable_(data, values);
+    var results = mlflowPredictRows_(endpoint, table, MLFLOW_LIMITS.DECISION_MAX_AGE_MS);
+    return mlflowShape_(table, 'decision', results, function (r) {
+      if (r.d === null || r.d === undefined) return 'ERROR: ' + mlflowMsg_('noDecision');
+      return r.d;
     });
   });
 }

@@ -45,6 +45,7 @@ VALID_EVENT_TYPES = {
     "deployment.deleted",
     "deployment.rollback",
     "deployment.challenger_promoted",
+    "deployment.decision_rule_recalibrated",
     "drift.alert",
     "retrain.decision",
     "schedule.failed",

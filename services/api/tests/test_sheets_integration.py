@@ -273,6 +273,8 @@ def test_sheets_kit_is_prefilled(world: World, monkeypatch) -> None:
     assert k["columns"] == ["age", "city"]
     assert k["formulas"]["sheets"] == '=PREDECIR("kit-dep", A1:B100)'
     assert k["formulas"]["excel"].startswith("=MLFLOW.PREDECIR(")
+    assert k["formulas"]["sheets_decision"] == '=PREDECIR_DECISION("kit-dep", A1:B100)'
+    assert k["formulas"]["excel_decision"] == '=MLFLOW.PREDECIR_DECISION("kit-dep", A1:B100)'
     assert '"endpoint": "kit-dep"' in k["apps_script"]
     assert '"columns": ["age", "city"]' in k["apps_script"]
     assert "function PREDECIR(" in k["apps_script"]
