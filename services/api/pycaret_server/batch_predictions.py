@@ -296,6 +296,7 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
     from pycaret_server.storage import get_object_store
 
     session = get_session()
+    monitor: dict | None = None
     try:
         b = session.get(BatchPrediction, batch_id)
         if b is None:
@@ -343,12 +344,49 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                     code="prediction_failed_exc",
                     exc=str(exc)[:300],
                 ) from exc
+            # The deployment's action rule, as on the online endpoint: ``decision``
+            # (yes/no) and ``rank`` next to the probabilities.
+            from pycaret_server import action_monitor
+            from pycaret_server.api.decision import apply_rule_frame
+
+            rule_cols = apply_rule_frame(d, preds)
+            opts = b.options or {}
+            id_cols = [opts["id_column"]] if opts.get("id_column") else []
+            if id_cols and id_cols[0] not in df.columns:
+                b.warnings = [
+                    *(b.warnings or []),
+                    f"the id column {id_cols[0]!r} is not in the file; "
+                    "outcomes cannot be matched to this batch",
+                ]
+                id_cols = []
+            ids = action_monitor.id_series(df, id_cols)
+            control = None
+            if opts.get("control_pct"):
+                eligible = (
+                    preds[rule_cols["decision"]] == "yes"
+                    if rule_cols
+                    else pd.Series(True, index=preds.index)
+                )
+                control = action_monitor.control_mask(
+                    d.id, ids, eligible, int(opts["control_pct"]), b.id
+                )
+                preds["control"] = control.astype(int)
             out = df.copy()
             for col in preds.columns:
                 name = col
                 while name in out.columns:
                     name = f"{name}_predicted"
                 out[name] = preds[col].to_numpy()
+            scored = preds.copy()
+            for c in id_cols:
+                scored[c] = df[c]
+            monitor = {
+                "model_input": model_input,
+                "scored": scored,
+                "rule_cols": rule_cols,
+                "id_cols": id_cols,
+                "control": control,
+            }
             fmt = b.input_format
             stem = PurePosixPath(b.input_filename or "input").stem or "input"
             b.output_filename = f"{stem}_predictions{output_suffix(fmt)}"
@@ -369,9 +407,38 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
             b.error = f"{type(exc).__name__}: {exc}"
         b.finished_at = datetime.now(UTC)
         session.commit()
+        if b.status == "succeeded" and monitor is not None:
+            _monitor_batch(session, b, monitor)
         return b.status, b.error
     finally:
         session.close()
+
+
+def _monitor_batch(session: Session, b: BatchPrediction, monitor: dict) -> None:
+    """Run log, drift check and scored ids of a finished batch (never fails the batch)."""
+    from pycaret_server import action_monitor
+
+    d = session.get(Deployment, b.deployment_id)
+    if d is None:
+        return
+    info = action_monitor.record_run(
+        session,
+        d,
+        source="batch",
+        source_id=b.id,
+        model_input=monitor["model_input"],
+        scored=monitor["scored"],
+        rule_cols=monitor["rule_cols"],
+        id_cols=monitor["id_cols"],
+        control=monitor["control"],
+        user_id=b.created_by,
+    )
+    try:
+        b.options = {**(b.options or {}), "monitoring": info}
+        session.commit()
+    except Exception:  # noqa: BLE001
+        _log.warning("could not store the monitoring summary of batch %s", b.id, exc_info=True)
+        session.rollback()
 
 
 # ------------------------------------------------------------------ dispatch

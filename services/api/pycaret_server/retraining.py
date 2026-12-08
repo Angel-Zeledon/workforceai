@@ -106,6 +106,9 @@ def retrain_config(spec: dict[str, Any] | None) -> dict[str, Any]:
         "margin": max(0.0, margin),
         "margin_type": margin_type,
         "timeout_hours": timeout if timeout > 0 else DEFAULT_TIMEOUT_HOURS,
+        # Leave out the rows of customers the action rule had you act on
+        # (their outcome is ours, not the model's); see ``action_monitor``.
+        "exclude_acted": spec.get("exclude_acted") is not False,
     }
 
 
@@ -797,6 +800,12 @@ def _promote(
         dep.registered_model_version_id = rmv_id
     dep.live_since = _now()
     decision.new_pipeline_id = pipe.id
+    # The action rule follows the new model (recalculated, never dropped silently).
+    from pycaret_server.api.decision import recalibrate_rule
+
+    rule = recalibrate_rule(db, dep, actor_id=decision.created_by)
+    if rule is not None:
+        decision.action_notes = {**(decision.action_notes or {}), "decision_rule": rule}
     db.commit()
     try:
         from pycaret_server.api.connections import record_lineage

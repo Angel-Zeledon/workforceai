@@ -122,6 +122,18 @@ def prune_expired(db: Session, now: datetime | None = None) -> int:
             db.execute(delete(PredictionLog).where(PredictionLog.id.in_(ids)))
             db.commit()
             total += len(ids)
+        # Business ids kept to match real outcomes follow the same retention.
+        from pycaret_server.db import PredictionOutcome, ScoredRow
+
+        db.execute(
+            delete(ScoredRow).where(ScoredRow.deployment_id == dep_id, ScoredRow.scored_at < cutoff)
+        )
+        db.execute(
+            delete(PredictionOutcome).where(
+                PredictionOutcome.deployment_id == dep_id, PredictionOutcome.observed_at < cutoff
+            )
+        )
+        db.commit()
     return total
 
 

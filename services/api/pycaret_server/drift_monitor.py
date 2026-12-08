@@ -205,6 +205,9 @@ def _log_filter(dep: Deployment) -> tuple[list[Any], datetime | None]:
         PredictionLog.deployment_id == dep.id,
         PredictionLog.status == "ok",
         PredictionLog.request_sample.isnot(None),
+        # Batch files and scheduled runs are checked one run at a time
+        # (``check_run_drift``), never mixed into the online windows.
+        PredictionLog.source.is_(None),
     ]
     if live_since is not None:
         conds.append(PredictionLog.created_at >= live_since)
@@ -295,56 +298,10 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
     if not current:
         return DriftCheckResult(None, not_enough, *not_enough_code)
 
-    feature_drift: dict[str, dict[str, Any]] = {}
-    scores: list[float] = []
-    for name in sorted(set(current) & set(reference)):
-        base_vals = reference[name]
-        cur_vals = current[name]
-        n_ref, n_cur = len(base_vals), len(cur_vals)
-        if n_ref < cfg.min_samples or n_cur < cfg.min_samples:
-            feature_drift[name] = {
-                "score": 0.0,
-                "kind": "insufficient_data",
-                "psi": None,
-                "n_reference": n_ref,
-                "n_current": n_cur,
-            }
-            continue
-        if _looks_numeric(cur_vals) and _looks_numeric(base_vals):
-            b = _to_floats(base_vals)
-            c = _to_floats(cur_vals)
-            # Few distinct levels: quantile edges would dedupe into a single
-            # bucket and hide any shift, so compare level frequencies.
-            psi = _psi_categorical(b, c) if len(set(b)) <= PSI_BINS else _psi(b, c)
-            score = psi
-            kind = "psi"
-        elif not _common_levels(base_vals):
-            # Every level is pooled into "other": PSI is 0 by construction and
-            # Cramer's V over hundreds of rare levels is sampling noise.
-            # (Low-cardinality numerics never get here: with at most PSI_BINS
-            # levels one holds at least 10% of the reference.)
-            feature_drift[name] = {
-                "score": 0.0,
-                "kind": "not_monitored",
-                "psi": None,
-                "reason": "no_common_level",
-                "n_reference": n_ref,
-                "n_current": n_cur,
-            }
-            continue
-        else:
-            score = _chi2_categorical(base_vals, cur_vals)
-            psi = _psi_categorical(base_vals, cur_vals)
-            kind = "chi2"
-        score = max(0.0, min(1.0, score))
-        feature_drift[name] = {
-            "score": round(score, 4),
-            "kind": kind,
-            "psi": round(psi, 4),
-            "n_reference": n_ref,
-            "n_current": n_cur,
-        }
-        scores.append(score)
+    def enough(n_ref: int, n_cur: int) -> bool:
+        return n_ref >= cfg.min_samples and n_cur >= cfg.min_samples
+
+    feature_drift, scores = _score_features(reference, current, enough)
 
     if not scores:
         # Nothing was measured: a stored 0.0 / "none" would read as "no drift".
@@ -412,6 +369,177 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
         _log.exception("drift alert evaluation failed for %s", deployment_id)
         db.rollback()
 
+    return DriftCheckResult(row)
+
+
+def _score_features(
+    reference: dict[str, list[Any]],
+    current: dict[str, list[Any]],
+    enough: Any,
+) -> tuple[dict[str, dict[str, Any]], list[float]]:
+    """Score every feature present on both sides; ``enough(n_ref, n_cur)`` gates each one."""
+    feature_drift: dict[str, dict[str, Any]] = {}
+    scores: list[float] = []
+    for name in sorted(set(current) & set(reference)):
+        base_vals = reference[name]
+        cur_vals = current[name]
+        n_ref, n_cur = len(base_vals), len(cur_vals)
+        if not enough(n_ref, n_cur):
+            feature_drift[name] = {
+                "score": 0.0,
+                "kind": "insufficient_data",
+                "psi": None,
+                "n_reference": n_ref,
+                "n_current": n_cur,
+            }
+            continue
+        if _looks_numeric(cur_vals) and _looks_numeric(base_vals):
+            b = _to_floats(base_vals)
+            c = _to_floats(cur_vals)
+            # Few distinct levels: quantile edges would dedupe into a single
+            # bucket and hide any shift, so compare level frequencies.
+            psi = _psi_categorical(b, c) if len(set(b)) <= PSI_BINS else _psi(b, c)
+            score = psi
+            kind = "psi"
+        elif not _common_levels(base_vals):
+            # Every level is pooled into "other": PSI is 0 by construction and
+            # Cramer's V over hundreds of rare levels is sampling noise.
+            # (Low-cardinality numerics never get here: with at most PSI_BINS
+            # levels one holds at least 10% of the reference.)
+            feature_drift[name] = {
+                "score": 0.0,
+                "kind": "not_monitored",
+                "psi": None,
+                "reason": "no_common_level",
+                "n_reference": n_ref,
+                "n_current": n_cur,
+            }
+            continue
+        else:
+            score = _chi2_categorical(base_vals, cur_vals)
+            psi = _psi_categorical(base_vals, cur_vals)
+            kind = "chi2"
+        score = max(0.0, min(1.0, score))
+        feature_drift[name] = {
+            "score": round(score, 4),
+            "kind": kind,
+            "psi": round(psi, 4),
+            "n_reference": n_ref,
+            "n_current": n_cur,
+        }
+        scores.append(score)
+
+    return feature_drift, scores
+
+
+def run_rows_needed(n_reference: int, min_samples: int) -> int | None:
+    """Rows a run needs against a reference of ``n_reference`` values (``None``: never enough).
+
+    A feature is scored when ``1/n_ref + 1/n_cur <= 2/min_samples``: the PSI
+    noise of ``min_samples`` values on each side (see the module docstring), so
+    a run checked against a large reference (the training data) needs far
+    fewer rows than one-row online traffic, at the same false-alarm rate.
+    """
+    budget = 2.0 / max(1, min_samples) - 1.0 / max(1, n_reference)
+    if budget <= 0:
+        return None
+    return max(MIN_ROWS_FOR_CHECK, math.ceil(1.0 / budget - 1e-9))
+
+
+def check_run_drift(
+    db: Session, deployment_id: str, source_id: str, user_id: str | None
+) -> DriftCheckResult:
+    """Drift of one batch file / scheduled run against the training data of the model.
+
+    The run's sampled rows (its ``PredictionLog`` with ``source`` set) are the
+    current side; the training data is the reference, or the first run since
+    the model went live when the training data cannot be read. Stores a
+    ``DriftReport`` and evaluates alerts like an online check.
+    """
+    dep = db.get(Deployment, deployment_id)
+    if dep is None:
+        raise ValueError(f"deployment {deployment_id!r} not found")
+    cfg = config_for(db, dep.id)
+    base = [
+        PredictionLog.deployment_id == dep.id,
+        PredictionLog.status == "ok",
+        PredictionLog.request_sample.isnot(None),
+        PredictionLog.source.isnot(None),
+    ]
+    log = db.scalar(
+        select(PredictionLog)
+        .where(*base, PredictionLog.request_id == source_id)
+        .order_by(PredictionLog.created_at.desc())
+        .limit(1)
+    )
+    if log is None:
+        return DriftCheckResult(
+            None, "This run kept no rows to compare.", "drift_run_not_logged", {}
+        )
+    current = _flatten_request_samples([log])
+    reference = _training_reference(db, dep)
+    if not reference:
+        live_since = dep.live_since or dep.created_at
+        conds = [*base, PredictionLog.id != log.id]
+        if live_since is not None:
+            conds.append(PredictionLog.created_at >= live_since)
+        first = db.scalar(
+            select(PredictionLog)
+            .where(*conds)
+            .order_by(PredictionLog.created_at.asc(), PredictionLog.id.asc())
+            .limit(1)
+        )
+        reference = _flatten_request_samples([first]) if first is not None else None
+    if not reference:
+        return DriftCheckResult(
+            None,
+            "There is nothing to compare this run with yet: the training data cannot be "
+            "read and this is the first run of this model. Nothing was recorded.",
+            "drift_run_no_reference",
+            {},
+        )
+    limit = 2.0 / max(1, cfg.min_samples)
+
+    def enough(n_ref: int, n_cur: int) -> bool:
+        return (
+            n_ref >= MIN_ROWS_FOR_CHECK
+            and n_cur >= MIN_ROWS_FOR_CHECK
+            and 1.0 / n_ref + 1.0 / n_cur <= limit + 1e-12
+        )
+
+    feature_drift, scores = _score_features(reference, current, enough)
+    if not scores:
+        n_ref = max((len(v) for v in reference.values()), default=0)
+        n_cur = max((len(v) for v in current.values()), default=0)
+        needed = run_rows_needed(n_ref, cfg.min_samples)
+        return DriftCheckResult(
+            None,
+            f"This run has {n_cur} rows to compare; about {needed} are needed against a "
+            f"reference of {n_ref} rows. Nothing was recorded.",
+            "drift_run_too_few_rows",
+            {"rows": n_cur, "needed": needed, "reference": n_ref},
+        )
+    drift_score = round(sum(scores) / len(scores), 4)
+    row = DriftReport(
+        deployment_id=deployment_id,
+        baseline_artifact_id=None,
+        window_start=log.created_at,
+        window_end=log.created_at,
+        drift_score=drift_score,
+        drift_status=bucket_status(drift_score),
+        feature_drift_json=feature_drift,
+        prediction_drift_json={"source": log.source, "source_id": source_id, "rows": log.n_rows},
+        sample_size=max((len(v) for v in current.values()), default=0),
+        created_by=user_id or _system_user_id(db),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    try:
+        evaluate_drift_report(db, row)
+    except Exception:  # noqa: BLE001 - alerting must never lose the report
+        _log.exception("drift alert evaluation failed for %s", deployment_id)
+        db.rollback()
     return DriftCheckResult(row)
 
 

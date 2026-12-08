@@ -59,6 +59,7 @@ from pycaret_server.api import (
     image_predict,
     image_sources,
     decision,
+    outcomes,
     impact,
     whatif,
     integrations,
@@ -482,6 +483,8 @@ def create_app() -> FastAPI:
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
         decision.router,
+        # Real outcomes by business id: how each scored list did, control group.
+        outcomes.router,
         # What-if explorer: move a row's values, find what would flip the outcome.
         whatif.router,
         # Automatic feature engineering: propose new columns, measure which help.

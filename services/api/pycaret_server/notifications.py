@@ -156,6 +156,7 @@ def notify_retrain_decision(db: Session, decision: RetrainDecision) -> dict[str,
         "margin_type": decision.margin_type,
         "new_pipeline_id": decision.new_pipeline_id,
         "reason": decision.reason,
+        "action_notes": decision.action_notes,
     }
     return {
         "webhook": _fire_webhook("retrain.decision", payload),

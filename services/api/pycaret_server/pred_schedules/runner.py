@@ -43,6 +43,8 @@ class Shaped:
     rows_matched: int
     sampled: bool
     warnings: list[str]
+    # For monitoring (``action_monitor.record_run``); not delivered.
+    monitor: dict[str, Any] | None = None
 
 
 def check_actor(db: Session, workspace_id: str, user_id: str | None, ds: DataSource) -> None:
@@ -122,7 +124,9 @@ def read_fresh_source(db: Session, ds: DataSource, user_id: str | None) -> pd.Da
     return df
 
 
-def _predict(db: Session, d: Deployment, df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+def _predict(
+    db: Session, d: Deployment, df: pd.DataFrame
+) -> tuple[pd.DataFrame, list[str], dict[str, Any]]:
     from pycaret.core.errors import PredictSchemaError
 
     from pycaret_server.batch_predictions import (
@@ -163,13 +167,21 @@ def _predict(db: Session, d: Deployment, df: pd.DataFrame) -> tuple[pd.DataFrame
             code="pred_prediction_failed",
             exc=str(exc)[:300],
         ) from exc
+    from pycaret_server.api.decision import apply_rule_frame
+
+    # The deployment's action rule, as on the online endpoint (``decision``, ``rank``).
+    rule_cols = apply_rule_frame(d, preds)
     out = df.copy()
+    renamed: dict[str, str] = {}
     for col in preds.columns:
         name = col
         while name in out.columns:
             name = f"{name}_predicted"
         out[name] = preds[col].to_numpy()
-    return out, warnings
+        renamed[str(col)] = str(name)
+    if rule_cols:
+        rule_cols = {k: renamed.get(v, v) for k, v in rule_cols.items()}
+    return out, warnings, {"model_input": model_input, "rule_cols": rule_cols}
 
 
 def score_and_shape(
@@ -201,11 +213,39 @@ def score_and_shape(
             rows=len(df),
             max=cap,
         )
-    scored, warnings = _predict(db, deployment, df)
+    scored, warnings, extra = _predict(db, deployment, df)
     if not preview:
         deployment.inference_count += int(len(df))
         deployment.last_inference_at = datetime.now(UTC)
-    table, matched = output.apply(scored, out_spec)
+    rule_cols = extra["rule_cols"]
+    listed, matched = output.select_rows(scored, out_spec)
+    in_list = pd.Series(scored.index.isin(listed.index), index=scored.index)
+    from pycaret_server import action_monitor
+
+    id_cols = list(out_spec.get("id_columns") or [])
+    ids = action_monitor.id_series(scored, id_cols)
+    control = None
+    keep: list[str] = []
+    if out_spec.get("control_pct"):
+        eligible = in_list & (scored[rule_cols["decision"]] == "yes" if rule_cols else True)
+        control = action_monitor.control_mask(
+            deployment.id, ids, eligible, int(out_spec["control_pct"]), str(time.time_ns())
+        )
+        name = "control" if "control" not in scored.columns else "control_group"
+        listed = listed.assign(**{name: control.loc[listed.index].astype(int)})
+        keep.append(name)
+    table = output.finish(listed, out_spec, keep)
+    monitor = None
+    if not preview:
+        filtered = bool(out_spec.get("filters") or out_spec.get("top_n"))
+        monitor = {
+            "model_input": extra["model_input"],
+            "scored": scored,
+            "rule_cols": rule_cols,
+            "id_cols": id_cols if ids is not None else [],
+            "listed": in_list if filtered else None,
+            "control": control,
+        }
     return Shaped(
         table=table,
         columns_all=[str(c) for c in scored.columns],
@@ -213,6 +253,7 @@ def score_and_shape(
         rows_matched=matched,
         sampled=sampled,
         warnings=warnings,
+        monitor=monitor,
     )
 
 
@@ -270,6 +311,36 @@ def _fail(run: PredictionRun, exc: BaseException) -> None:
             error_type=type(exc).__name__,
         )
     run.error, run.error_code, run.error_params = str(exc), exc.code, dict(exc.params)
+
+
+def _monitor_run(
+    session: Session, sched: PredictionSchedule, run: PredictionRun, monitor: dict[str, Any]
+) -> None:
+    """Run log, drift check and scored ids of a finished run (never fails the run)."""
+    from pycaret_server import action_monitor
+
+    d = session.get(Deployment, sched.deployment_id)
+    if d is None:
+        return
+    info = action_monitor.record_run(
+        session,
+        d,
+        source="schedule",
+        source_id=run.id,
+        model_input=monitor["model_input"],
+        scored=monitor["scored"],
+        rule_cols=monitor["rule_cols"],
+        id_cols=monitor["id_cols"],
+        listed=monitor["listed"],
+        control=monitor["control"],
+        user_id=sched.created_by,
+    )
+    try:
+        run.details = {**(run.details or {}), "monitoring": info}
+        session.commit()
+    except Exception:  # noqa: BLE001
+        _log.warning("could not store the monitoring summary of run %s", run.id, exc_info=True)
+        session.rollback()
 
 
 def execute_run(run_id: str) -> tuple[str, str | None]:
@@ -334,6 +405,13 @@ def execute_run(run_id: str) -> tuple[str, str | None]:
                 "warnings": shaped.warnings,
             }
             run.status = "succeeded"
+            if id_cols := list((sched.output or {}).get("id_columns") or []):
+                if shaped.monitor is not None and not shaped.monitor["id_cols"]:
+                    run.details["warnings"] = [
+                        *shaped.warnings,
+                        f"the id columns {', '.join(id_cols)} are not all in the data; "
+                        "outcomes cannot be matched to this run",
+                    ]
         except Exception as exc:  # noqa: BLE001
             if not isinstance(exc, RunError):
                 _log.exception("prediction run %s failed", run_id)
@@ -348,6 +426,8 @@ def execute_run(run_id: str) -> tuple[str, str | None]:
             # who sees "failed" can start the next run before they are recorded.
             delivery.after_run(session, sched, run, csv_bytes)
         session.commit()
+        if run.status == "succeeded" and shaped is not None and shaped.monitor is not None:
+            _monitor_run(session, sched, run, shaped.monitor)
         return run.status, run.error
     finally:
         session.close()
