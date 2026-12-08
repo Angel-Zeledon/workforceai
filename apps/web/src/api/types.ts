@@ -1473,8 +1473,9 @@ export interface RetrainSettingsUpdate {
   cron?: string | null;
   pipeline_spec_id?: string | null;
   primary_metric?: string | null;
-  margin: number;
-  margin_type: 'absolute' | 'relative';
+  /** Left out: the server default (1% of the current score). 0 means any improvement. */
+  margin?: number;
+  margin_type?: 'absolute' | 'relative';
   timeout_hours: number;
 }
 

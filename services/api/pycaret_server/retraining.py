@@ -100,16 +100,18 @@ DISPATCH_GRACE = timedelta(minutes=5)
 def retrain_config(spec: dict[str, Any] | None) -> dict[str, Any]:
     """Normalise a ``deployment_retrain`` schedule spec with defaults."""
     spec = dict(spec or {})
-    try:
-        margin = max(0.0, float(spec.get("margin") or 0.0))
-    except (TypeError, ValueError):
-        margin = 0.0
-    margin_type = spec.get("margin_type") or "absolute"
-    if margin_type not in MARGIN_TYPES:
-        margin_type = "absolute"
-    if margin == 0.0:
-        # No margin (or 0, the old default): any noise would swap the model.
+    if spec.get("margin") is None:
+        # Nothing chosen: 1 % of the current value, so noise alone never swaps the
+        # model. A margin saved on purpose, 0 included, is kept as chosen.
         margin, margin_type = DEFAULT_MARGIN, DEFAULT_MARGIN_TYPE
+    else:
+        try:
+            margin = max(0.0, float(spec["margin"]))
+        except (TypeError, ValueError):
+            margin = DEFAULT_MARGIN
+        margin_type = spec.get("margin_type") or "absolute"
+        if margin_type not in MARGIN_TYPES:
+            margin_type = "absolute"
     metric = spec.get("primary_metric")
     try:
         timeout = float(spec.get("timeout_hours", DEFAULT_TIMEOUT_HOURS))

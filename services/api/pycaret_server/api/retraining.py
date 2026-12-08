@@ -68,8 +68,8 @@ class RetrainSettingsUpdate(BaseModel):
             "Required improvement of the candidate over the current model, both scored "
             "on the same held-out rows of the retrain run. Metric units when margin_type "
             "is 'absolute'; a fraction of the current value when 'relative' (0.05 = 5%, "
-            "at most 1). Default 1% relative. Deprecated: 0 (the old default) no longer "
-            "means 'any improvement' and is read as the default."
+            "at most 1). Default 1% relative when no margin is given; 0, sent on purpose, "
+            "promotes on any improvement."
         ),
     )
     margin_type: str = Field(

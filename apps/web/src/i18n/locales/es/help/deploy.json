@@ -110,7 +110,7 @@
   },
   "requiredImprovement": {
     "title": "Mejora requerida",
-    "body": "Cuánto mejor debe puntuar el modelo nuevo que el actual, los dos medidos con las mismas filas reservadas, para sustituirlo. Por defecto es un 1% de la puntuación actual, así una ganancia diminuta, quizá casual, nunca cambia el modelo. 0 también significa el valor por defecto."
+    "body": "Cuánto mejor debe puntuar el modelo nuevo que el actual, los dos medidos con las mismas filas reservadas, para sustituirlo. Por defecto es un 1% de la puntuación actual, así una ganancia diminuta, quizá casual, nunca cambia el modelo. Pon 0 para sustituirlo con cualquier mejora."
   },
   "marginType": {
     "title": "Tipo de margen",

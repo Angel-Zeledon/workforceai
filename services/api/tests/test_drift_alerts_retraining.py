@@ -1467,11 +1467,15 @@ def test_retrain_default_margin_is_one_percent_of_the_current_value(
     assert d["reason_code"] == "retrain_promoted_same_rows"
 
 
-def test_old_zero_margin_reads_as_the_default():
+def test_no_margin_reads_as_the_default_and_an_explicit_zero_is_kept():
     from pycaret_server.retraining import retrain_config
 
-    assert retrain_config({"margin": 0.0, "margin_type": "absolute"})["margin"] == 0.01
-    assert retrain_config({"margin": 0.0})["margin_type"] == "relative"
+    assert retrain_config({})["margin"] == 0.01
+    assert retrain_config({})["margin_type"] == "relative"
+    assert retrain_config({"margin": None, "margin_type": "absolute"})["margin_type"] == "relative"
+    # A 0 saved on purpose keeps meaning "any improvement".
+    assert retrain_config({"margin": 0.0, "margin_type": "absolute"})["margin"] == 0.0
+    assert retrain_config({"margin": 0})["margin_type"] == "absolute"
     assert retrain_config({"margin": 0.03, "margin_type": "absolute"}) == {
         "pipeline_spec_id": None,
         "primary_metric": None,
