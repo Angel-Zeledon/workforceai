@@ -63,6 +63,7 @@ from pycaret_server.api import (
     image_predict,
     image_sources,
     sso as sso_api,
+    text_features,
     decision,
     impact,
     whatif,
@@ -447,6 +448,7 @@ def create_app() -> FastAPI:
         image_sources.router,
         image_predict.router,
         data_doctor.router,
+        text_features.router,
         data_import.router,
         # Runs logged from the user's own code (API key scope ``track``).
         tracking.router,

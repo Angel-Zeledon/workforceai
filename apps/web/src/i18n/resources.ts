@@ -21,6 +21,7 @@ import enDeploy from '@/i18n/locales/en/deploy.json';
 import enErrors from '@/i18n/locales/en/errors.json';
 import enExperiments from '@/i18n/locales/en/experiments.json';
 import enImages from '@/i18n/locales/en/images.json';
+import enText from '@/i18n/locales/en/text.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
 import enHelpRuns from '@/i18n/locales/en/help/runs.json';
@@ -45,6 +46,7 @@ import esDeploy from '@/i18n/locales/es/deploy.json';
 import esErrors from '@/i18n/locales/es/errors.json';
 import esExperiments from '@/i18n/locales/es/experiments.json';
 import esImages from '@/i18n/locales/es/images.json';
+import esText from '@/i18n/locales/es/text.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
 import esHelpRuns from '@/i18n/locales/es/help/runs.json';
@@ -69,6 +71,7 @@ export const en = {
   workspaces: enWorkspaces,
   data: enData,
   images: enImages,
+  text: enText,
   studio: enStudio,
   experiments: enExperiments,
   runs: enRuns,
@@ -100,6 +103,7 @@ export const es: Record<Namespace, ResourceKey> = {
   workspaces: esWorkspaces,
   data: esData,
   images: esImages,
+  text: esText,
   studio: esStudio,
   experiments: esExperiments,
   runs: esRuns,

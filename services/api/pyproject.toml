@@ -34,6 +34,7 @@ dependencies = [
   "python-multipart>=0.0.12",        # CSV upload support, the streaming image upload
   "pillow>=11.0",                    # image sources: decoding, cleaning and thumbnails (images/)
   "onnxruntime>=1.19",               # image embeddings on CPU, no torch (images/embedder.py)
+  "tokenizers>=0.20",                # text embeddings: the model tokenizer, used in the child process only (texts/embed_child.py)
   "python-dateutil>=2.9",            # date parsing
   "cryptography>=43",                # Fernet for at-rest secret encryption
   "apscheduler>=3.10",               # in-process scheduler for drift + retraining

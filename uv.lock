@@ -3783,6 +3783,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "pyyaml" },
     { name = "sqlalchemy" },
+    { name = "tokenizers" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -3935,6 +3936,7 @@ requires-dist = [
     { name = "snowflake-connector-python", extras = ["pandas"], marker = "extra == 'snowflake'", specifier = ">=3.12" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "stripe", marker = "extra == 'billing'", specifier = ">=11" },
+    { name = "tokenizers", specifier = ">=0.20" },
     { name = "types-requests", marker = "extra == 'dev'" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]

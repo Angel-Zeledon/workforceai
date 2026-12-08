@@ -93,6 +93,8 @@ SERVER_ONLY_CONFIG_KEYS = frozenset(
         "source",
         "manifest_uri",
         "image_features",
+        "text_prep",
+        "text_features",
         "_image_source_id",
         "refresh_url_secret",
         UPLOAD_WORKSPACE_KEY,

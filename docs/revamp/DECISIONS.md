@@ -620,3 +620,9 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 - **Decision:** Remove `create_api`, `create_app`, `create_docker`, `dashboard`, `check_drift`, `check_fairness`, `eda`, `convert_model`, `deploy_model`. Corresponding tests deleted.
 - **Alternatives:** Move to separate `pycaret-extras` package.
 - **Why:** These pulled in fastapi, uvicorn, gradio, docker, boto3, evidently, fairlearn, ydata-profiling, explainerdashboard, m2cgen — ~10 heavy deps for features that are either UI-duplicated or niche. If anything comes back, it goes in a separate package so core stays lean.
+
+## 2026-12-06 · Text classification on CPU: multilingual-e5-small int8 ONNX, and the `tokenizers` dependency
+
+- **Decision:** Text columns are embedded with `intfloat/multilingual-e5-small` (MIT, 384 dimensions, Spanish and English among ~100 languages), as the int8 ONNX conversion `Xenova/multilingual-e5-small` pinned at commit `761b726d...` (model sha256 `f80102d3...`, tokenizer sha256 `0b44a9d7...`, fetched with `ADD --checksum`, baked in `/opt/models/text`, manifest in `infra/models/text/`). Runs with onnxruntime inside a bounded child process; the derived numeric table goes through the normal tabular ranking. New runtime dependency: `tokenizers>=0.20` (Apache-2.0, Rust wheel, already in `uv.lock` through the engine), imported only by the child process.
+- **Alternatives:** paraphrase-multilingual-MiniLM-L12-v2 (older, weaker on classification); LaBSE (larger); sentence-transformers/torch (1-2 GB, kill-listed for the API image); a pure Python XLM-R tokenizer (the precompiled normaliser charsmap cannot be reproduced exactly).
+- **Why:** CPU only, small image (+120 MB), permissive licence, exact tokenization. The Xenova repo states no licence of its own (a conversion of the MIT upstream); the MIT text ships next to the files.

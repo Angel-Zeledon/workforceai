@@ -82,6 +82,14 @@ ADD --chmod=0644 --checksum=sha256:83141175ec78b4ff9a2bb58a4c7c264ba0054d1c2e122
 COPY --chmod=0644 infra/models/manifest.json /manifest.json
 COPY --chmod=0644 infra/models/LICENSE-dinov2.txt /LICENSE-dinov2.txt
 
+# Text classification (TEXTCLF): multilingual-e5-small (MIT), int8 ONNX converted
+# by the Xenova account, at a fixed commit; the tokenizer file likewise. The
+# checksums are those of the reviewed bytes (infra/models/text/manifest.json).
+ADD --chmod=0644 --checksum=sha256:f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193     https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/onnx/model_quantized.onnx     /text/model.onnx
+ADD --chmod=0644 --checksum=sha256:0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39     https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/tokenizer.json     /text/tokenizer.json
+COPY --chmod=0644 infra/models/text/manifest.json /text/manifest.json
+COPY --chmod=0644 infra/models/text/LICENSE-multilingual-e5.txt /text/LICENSE-multilingual-e5.txt
+
 ############################################################
 # Stage 2 — runtime
 ############################################################
@@ -159,6 +167,10 @@ RUN /app/.venv/bin/python -c "import hashlib, json; m = json.load(open('/opt/mod
     h = hashlib.sha256(open('/opt/models/dinov2-small.onnx', 'rb').read()).hexdigest(); \
     assert h == m['sha256'], h"
 
+# The text model (settings.texts_model_dir): same 0644 rule, hashes re-checked.
+COPY --chmod=0644 --from=models /text /opt/models/text
+RUN /app/.venv/bin/python -c "import hashlib, json; d = '/opt/models/text/'; m = json.load(open(d + 'manifest.json'));     assert hashlib.sha256(open(d + 'model.onnx', 'rb').read()).hexdigest() == m['sha256'];     assert hashlib.sha256(open(d + 'tokenizer.json', 'rb').read()).hexdigest() == m['tokenizer_sha256'];     import tokenizers"
+
 # Fail the build when a task the product offers would be missing its models.
 RUN /app/.venv/bin/python /app/services/api/scripts/check_image_models.py
 
@@ -179,7 +191,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 USER pycaret
 # Fail the build when the runtime user cannot read the model (the checks above run as root).
-RUN /app/.venv/bin/python -c "import os;     [open(p, 'rb').read(1) for p in ('/opt/models/dinov2-small.onnx', '/opt/models/manifest.json', '/opt/models/LICENSE-dinov2.txt')];     assert os.access('/opt/models/dinov2-small.onnx', os.R_OK)"
+RUN /app/.venv/bin/python -c "import os;     [open(p, 'rb').read(1) for p in ('/opt/models/dinov2-small.onnx', '/opt/models/manifest.json', '/opt/models/LICENSE-dinov2.txt', '/opt/models/text/model.onnx', '/opt/models/text/tokenizer.json', '/opt/models/text/manifest.json')];     assert os.access('/opt/models/dinov2-small.onnx', os.R_OK)"
 VOLUME ["/data"]
 # Port 8020 keeps pycaret out of resumly's way (8000) when both run
 # locally. Containers can still publish whatever host port they want.

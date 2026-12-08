@@ -259,5 +259,14 @@
   "doctorTimeOrder": {
     "title": "Data that changes over time",
     "body": "By default the check mixes old and new rows, so the model is tested on days that sit between days it trained on. Real predictions are always about the future. If the answer changes over time, the score can be too optimistic; check the newest rows by hand."
+  },
+  "textEmbedding": {
+    "title": "Reading text as numbers",
+    "body": "A ready-made model reads each text and writes down its meaning as a list of numbers (an embedding). Texts that mean similar things get similar numbers, in Spanish and in English. The classifier is trained on those numbers, which is why it is quick and runs on a normal server.",
+    "example": "Example: \"my parcel is late\" and \"mi paquete no llega\" end up close together."
+  },
+  "textTopClasses": {
+    "title": "Top classes",
+    "body": "For each text the model gives a score to every class. The top classes are the three it finds most likely, with how sure it is of each. When the first one is far ahead the answer is safe; when two are close, a person should look."
   }
 }

@@ -36,6 +36,7 @@ import type { HelpId } from '@/components/ui/HelpTip';
 
 import { AskDataPanel } from '@/components/AskDataPanel';
 import { CreateExperimentCta } from '@/components/CreateExperimentCta';
+import { TextClassifyCard } from '@/components/text/TextClassifyCard';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { DataDoctor } from '@/components/doctor/DataDoctor';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
@@ -170,6 +171,9 @@ export function DataProfile() {
           <KpiStrip profile={profile.data} />
 
           <DataDoctor dataSourceId={dataSourceId} target={profile.data.target ?? null} />
+          {wsId && ds.data?.kind === 'csv_upload' && (
+            <TextClassifyCard wsId={wsId} sourceId={dataSourceId} profile={profile.data} />
+          )}
 
           <section>
             <div {...urlTab.panelProps}>

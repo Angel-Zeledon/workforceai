@@ -166,6 +166,17 @@ def _refuse_images(ctx: ExportContext) -> None:
         )
 
 
+def _refuse_texts(ctx: ExportContext) -> None:
+    """A text classifier's features are sentence embeddings, not text."""
+    names = {c.get("name") for c in ctx.columns or []}
+    if "source_row" in names and "emb_0" in names:
+        raise OnnxNotSupportedError(
+            "ONNX export of a text classifier is not available yet: the model takes "
+            "text embeddings, not text. Use the prediction endpoint, which takes text.",
+            code="onnx_texts_not_supported",
+        )
+
+
 def support(ctx: ExportContext) -> None:
     """Raise :class:`OnnxNotSupportedError` when this trial cannot be exported (cheap).
 
@@ -173,6 +184,7 @@ def support(ctx: ExportContext) -> None:
     estimator or running the graph.
     """
     _refuse_images(ctx)
+    _refuse_texts(ctx)
     try:
         import onnx  # noqa: F401
         import skl2onnx  # noqa: F401
@@ -463,6 +475,7 @@ def verify(ctx: ExportContext, onnx_bytes: bytes) -> None:
 def render(ctx: ExportContext) -> bytes:
     """Convert ``ctx.pipeline`` to ONNX bytes, or raise :class:`OnnxNotSupportedError`."""
     _refuse_images(ctx)
+    _refuse_texts(ctx)
     try:
         import onnx  # noqa: F401
         import skl2onnx  # noqa: F401

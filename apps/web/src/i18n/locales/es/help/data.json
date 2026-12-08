@@ -259,5 +259,14 @@
   "doctorTimeOrder": {
     "title": "Datos que cambian con el tiempo",
     "body": "Por defecto la validación mezcla filas viejas y nuevas, así que el modelo se prueba con días que están entre días con los que entrenó. Las predicciones reales siempre son sobre el futuro. Si la respuesta cambia con el tiempo, la puntuación puede ser demasiado optimista; revisa a mano las filas más nuevas."
+  },
+  "textEmbedding": {
+    "title": "Leer texto como números",
+    "body": "Un modelo ya entrenado lee cada texto y anota su significado como una lista de números (un embedding). Los textos que significan algo parecido reciben números parecidos, en español y en inglés. El clasificador se entrena con esos números, por eso es rápido y corre en un servidor normal.",
+    "example": "Ejemplo: \"my parcel is late\" y \"mi paquete no llega\" quedan muy cerca."
+  },
+  "textTopClasses": {
+    "title": "Clases más probables",
+    "body": "Para cada texto el modelo da una puntuación a cada clase. Las clases más probables son las tres que le parecen mejores, con qué tan seguro está de cada una. Si la primera va muy por delante la respuesta es fiable; si dos están cerca, conviene que una persona lo revise."
   }
 }

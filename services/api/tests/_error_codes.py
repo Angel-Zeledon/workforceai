@@ -28,6 +28,7 @@ HELPERS = {
     "AnalysisProcedureError",
     "NormalizeError",
     "ImageError",
+    "TextError",
     "UrlImportError",
     "DataPrepError",
     "SyntheticError",

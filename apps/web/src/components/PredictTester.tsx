@@ -24,6 +24,7 @@ import { formatFixed } from '@/i18n/format';
 import { parseRows } from '@/components/deploy/rowsInput';
 import { isImageEndpoint } from '@/components/deploy/endpoint.helpers';
 import { ImagePredictTester } from '@/components/deploy/ImagePredictTester';
+import { TextPredictTester } from '@/components/deploy/TextPredictTester';
 
 const PROBLEM_KEY = {
   json: 'tester.jsonError',
@@ -56,6 +57,16 @@ export function PredictTester(props: PredictTesterProps) {
         endpointSlug={props.endpointSlug}
         active={props.active ?? true}
         limits={info.data?.image_limits ?? { max_images: 1, max_image_mb: 8 }}
+      />
+    );
+  }
+  if (info.data?.input_kind === 'text' && info.data.text_column) {
+    return (
+      <TextPredictTester
+        endpointSlug={props.endpointSlug}
+        column={info.data.text_column}
+        maxChars={info.data.text_limits?.max_chars ?? 2000}
+        active={props.active ?? true}
       />
     );
   }

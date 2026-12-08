@@ -398,6 +398,16 @@ def _handle_image_embed(job: Job, session) -> None:
 register_handler("image_embed", _handle_image_embed)
 
 
+def _handle_text_embed(job: Job, session) -> None:
+    """Text classification: turn a text column into its feature table (ONNX embeddings)."""
+    from pycaret_server.texts.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("text_embed", _handle_text_embed)
+
+
 def _handle_share_render(job: Job, session) -> None:
     """Draw the charts of a public share link in a child process (killed at a deadline)."""
     from pycaret_server.sharing.jobs import handle_job

@@ -1,0 +1,75 @@
+---
+sourceHash: "d9e1a8d17604"
+title: "Clasificar texto por HTTP"
+description: "Prepara una columna de texto de un CSV, entrena un clasificador y envía texto al endpoint con llamadas HTTP simples."
+status: complete
+updated: "2026-12-06"
+lessons: []
+---
+
+Todo lo que haces con texto en la aplicación también está disponible por HTTP. Para el mismo flujo en la aplicación y para los límites, consulta [Clasificar texto](/docs/guides/data/classify-text/). Las credenciales se envían como se describe en [Autenticación](/docs/api/authentication/). Las llamadas de escritura requieren el rol de editor o superior y las cuentas demo no pueden escribir. Una clave limitada al alcance `predict` solo puede llamar a las rutas de predicción. Todas las rutas empiezan por `/api/v1`.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /workspaces/{workspace_id}/text-features/capabilities` | Si el texto funciona en este servidor y los límites del espacio de trabajo. |
+| `POST /data-sources/{source_id}/text-features` | Inicia el trabajo que lee los textos. Cuerpo: `text_column`, `target_column`. |
+| `GET /data-sources/{source_id}/text-features` | Estado de ese trabajo: avance, notas sobre textos cortados y filas omitidas. |
+| `POST /data-sources/{source_id}/text-train` | Crea un proyecto e inicia la ejecución que ordena los clasificadores. |
+| `GET /runs/{run_id}/trials/{trial_id}/text-results` | Matriz de confusión, ejemplos de predicciones con sus tres clases más probables y notas. |
+
+## Preparar y entrenar
+
+<Endpoint method="POST" path="/api/v1/data-sources/{source_id}/text-features" />
+
+```json
+{ "text_column": "ticket", "target_column": "category" }
+```
+
+El origen debe ser un CSV subido. La llamada responde `202` con el estado del trabajo. Consulta `GET /data-sources/{source_id}/text-features` hasta que `status` sea `ready` (o `failed`, con un `error.code`). El texto original no se copia a la tabla derivada.
+
+<Endpoint method="POST" path="/api/v1/data-sources/{source_id}/text-train" />
+
+Responde con los ids del nuevo proyecto, experimento y ejecución. Sigue la ejecución como cualquier otra.
+
+## Predecir
+
+<Endpoint method="POST" path="/api/v1/deployments/{slug}/predict" />
+
+En un clasificador de texto las filas llevan la columna de texto. La tarjeta del endpoint indica el nombre de la columna, en `text_column`, y los límites, en `text_limits`.
+
+```json
+{ "rows": [{ "ticket": "Mi paquete no ha llegado" }] }
+```
+
+La respuesta trae los campos habituales y además `text_truncated`, una lista con un verdadero o falso por fila que indica si ese texto se cortó.
+
+```json
+{
+  "predictions": [{ "index": 0, "prediction": "shipping", "probabilities": { "shipping": 0.81, "billing": 0.12 } }],
+  "text_truncated": [false],
+  "latency_ms": 38.2
+}
+```
+
+Los registros de peticiones guardan los valores numéricos, nunca las palabras. Se aceptan como máximo 32 filas por petición.
+
+## Errores
+
+| Código | Estado | Significado |
+|---|---|---|
+| `text_model_unavailable` | 503 | Este servidor no tiene un modelo de texto instalado. |
+| `text_column_invalid` / `text_target_invalid` | 422 | La columna no existe, está vacía o no se puede usar. |
+| `text_need_two_classes`, `text_too_many_classes`, `text_too_few_rows` | 422 | Las etiquetas no permiten entrenar. |
+| `text_embed_busy` | 429 | Demasiados trabajos de texto o imágenes a la vez. Inténtalo más tarde. |
+| `text_features_already_running` | 409 | Ya hay un trabajo en marcha para este archivo. |
+| `text_features_not_ready` | 409 | Prepara el texto antes de entrenar. |
+| `text_embed_time_budget`, `text_embed_timeout` | 408 | Se alcanzó el presupuesto de tiempo del plan. |
+| `text_embed_failed`, `text_embed_too_heavy` | 500 / 422 | Falló la lectura o la entrada era demasiado pesada. |
+| `text_predict_busy` | 429 | La cola de predicciones está llena. |
+| `text_predict_workspace_busy`, `text_predict_budget_exceeded` | 429 | Tu espacio de trabajo usa su parte de los turnos, o se envió demasiado texto por ahora. Espera los segundos de `Retry-After`. |
+| `text_predict_over_limit` | 413 | Más de 32 filas en una petición. |
+| `text_predict_no_text` | 422 | Una fila no tiene texto en la columna de texto. |
+| `text_model_mismatch` | 409 | El modelo de texto del servidor no es el que se usó para entrenar el clasificador. |
+| `text_batch_unsupported` | 422 | Las predicciones por lotes y programadas no admiten texto. |
+| `onnx_texts_not_supported` | 422 | La exportación a ONNX no admite texto. |
+| `text_run_not_text` | 404 | La ejecución no se entrenó con texto. |
