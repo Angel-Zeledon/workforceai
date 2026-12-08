@@ -8,7 +8,10 @@ predictions call it too):
   the row cap and the egress policy of the driver apply) and written as a CSV snapshot;
 - a **link source** (``csv_upload`` created from a link, which keeps its link encrypted in
   ``config.refresh_url_secret``) is fetched again with the same guarded download;
-- a plain upload has nothing to fetch: its stored file is registered as version 1.
+- a plain upload has nothing to fetch: its stored file is registered as version 1;
+- a **customer-pack table** (``config.customers_recipe``) is made again from its orders
+  source (refreshed first when it can pull new data); a refresh of an orders source that
+  changed remakes every pack table built on it, so the weekly list follows the new orders.
 
 Every new snapshot is a ``Dataset`` row (version, content hash, schema, row count, bytes,
 ``snapshot_uri``). **Unchanged data creates no version** (same hash). Changed columns
@@ -252,6 +255,8 @@ def refresh_url(ds: DataSource) -> str | None:
 def refreshable(ds: DataSource) -> tuple[bool, str | None]:
     """``(True, None)`` when new data can be pulled, else ``(False, reason_code)``."""
     cfg = ds.config or {}
+    if cfg.get("customers_recipe"):
+        return True, None
     if ds.kind in _UPLOAD_KINDS:
         if cfg.get("refresh_url_secret"):
             return True, None
@@ -457,6 +462,9 @@ def refresh_data_source(
     keep: int = DEFAULT_KEEP,
     notify: bool = False,
     notify_user_id: str | None = None,
+    cascade: bool = True,
+    refresh_parent: bool = True,
+    _skip: frozenset[str] = frozenset(),
 ) -> RefreshResult:
     """Pull the source's current data and record it. Never raises for "nothing changed".
 
@@ -467,6 +475,10 @@ def refresh_data_source(
         is held back by ``schema_policy="pause"``; a person pressing Refresh accepts.
     notify
         Announce a first failure (webhook + email to ``notify_user_id``).
+    cascade
+        After a change, remake the customer-pack tables built on this source.
+    refresh_parent
+        For a customer-pack table: refresh its orders source first.
 
     Raises
     ------
@@ -480,8 +492,14 @@ def refresh_data_source(
         ds = found
     actor = user_id or ds.created_by
     try:
-        return _refresh(
-            db, ds, user_id=actor, trigger=trigger, schema_policy=schema_policy, keep=keep
+        result = _refresh(
+            db,
+            ds,
+            user_id=actor,
+            trigger=trigger,
+            schema_policy=schema_policy,
+            keep=keep,
+            refresh_parent=refresh_parent,
         )
     except Exception as exc:  # noqa: BLE001 - every failure becomes a coded, recorded one
         db.rollback()
@@ -493,6 +511,72 @@ def refresh_data_source(
             )
         _record_failure(db, ds, failed, notify=notify, notify_user_id=notify_user_id)
         raise failed from exc
+    if cascade and result.changed and not result.held:
+        refresh_dependents(db, ds, user_id=actor, trigger=trigger, skip=_skip)
+    return result
+
+
+def dependents(db: Session, ds: DataSource) -> list[DataSource]:
+    """Customer-pack tables of the workspace whose recipe reads ``ds``."""
+    rows = db.scalars(
+        select(DataSource).where(
+            DataSource.workspace_id == ds.workspace_id, DataSource.id != ds.id
+        )
+    ).all()
+    return [
+        r
+        for r in rows
+        if ((r.config or {}).get("customers_recipe") or {}).get("orders_source_id") == ds.id
+    ]
+
+
+def refresh_dependents(
+    db: Session, ds: DataSource, *, user_id: str, trigger: str, skip: frozenset[str] = frozenset()
+) -> list[dict[str, Any]]:
+    """Remake every table built on ``ds``; a failure is recorded on that table, not raised."""
+    out: list[dict[str, Any]] = []
+    for dep in dependents(db, ds):
+        if dep.id in skip:
+            continue
+        try:
+            r = refresh_data_source(
+                db, dep, user_id=user_id, trigger=trigger, cascade=False, refresh_parent=False
+            )
+            out.append({"data_source_id": dep.id, "status": r.status})
+        except RefreshFailed as exc:
+            out.append({"data_source_id": dep.id, "status": "failed", "reason": exc.code})
+    return out
+
+
+def _rebuild_customers(
+    db: Session, ds: DataSource, staging: Path, *, user_id: str, trigger: str, refresh_parent: bool
+) -> tuple[Path, str]:
+    """Make a customer-pack table again from its orders; returns ``(csv_path, content_hash)``."""
+    from pycaret_server.config import get_settings
+    from pycaret_server.customers import service as customers_service
+    from pycaret_server.customers.orders import OrdersError
+    from pycaret_server.customers.source import read_orders
+
+    recipe = dict((ds.config or {}).get("customers_recipe") or {})
+    parent = db.get(DataSource, str(recipe.get("orders_source_id") or ""))
+    if parent is None or parent.workspace_id != ds.workspace_id:
+        raise RefreshFailed(
+            "customers_orders_missing", "The orders this table is made from no longer exist."
+        )
+    if refresh_parent and refreshable(parent)[0]:
+        # The siblings (the other pack tables) follow the new orders too; this one is next.
+        refresh_data_source(db, parent, user_id=user_id, trigger=trigger, _skip=frozenset({ds.id}))
+    s = get_settings()
+    df = read_orders(db, parent, s.customers_max_rows, user_id)
+    try:
+        table = customers_service.rebuild(
+            df, recipe, max_rows=s.customers_max_rows, max_customers=s.customers_max_customers
+        )
+    except OrdersError as exc:
+        raise RefreshFailed(exc.code, exc.message, exc) from exc
+    target = staging / f"{uuid.uuid4()}.csv"
+    table.to_csv(target, index=False, encoding="utf-8")
+    return target, _row_multiset_hash(table)
 
 
 def _refresh(
@@ -503,6 +587,7 @@ def _refresh(
     trigger: str,
     schema_policy: str,
     keep: int,
+    refresh_parent: bool = True,
 ) -> RefreshResult:
     from pycaret_server.api.data_sources import (
         _store_upload,
@@ -519,8 +604,13 @@ def _refresh(
     version = (last.version + 1) if last else 1
     keep = max(1, min(int(keep), MAX_KEEP))
 
+    recipe = bool((ds.config or {}).get("customers_recipe"))
     # A plain upload (no link) has nothing to fetch: its stored file is version 1.
-    if ds.kind in _UPLOAD_KINDS and not (ds.config or {}).get("refresh_url_secret"):
+    if (
+        ds.kind in _UPLOAD_KINDS
+        and not (ds.config or {}).get("refresh_url_secret")
+        and not recipe
+    ):
         return _register_stored_upload(db, ds, prior, version, user_id, trigger)
     # A link source's file from when it was added is version 1, so the first fetch is
     # compared with it (same data: nothing new) and that file is pruned like any other.
@@ -530,7 +620,11 @@ def _refresh(
 
     with tempfile.TemporaryDirectory(prefix="refresh-") as tmp:
         staging = Path(tmp)
-        if ds.kind in _UPLOAD_KINDS:
+        if recipe:
+            target, content_hash = _rebuild_customers(
+                db, ds, staging, user_id=user_id, trigger=trigger, refresh_parent=refresh_parent
+            )
+        elif ds.kind in _UPLOAD_KINDS:
             target, _downloaded = _fetch_link(db, ds, staging, user_id)
             content_hash = _file_hash(target)
         else:
