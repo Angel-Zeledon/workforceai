@@ -18,6 +18,8 @@ export interface NeedsYouItem {
   created_at: string;
   risk?: string;
   double?: boolean;
+  /** Nobody else can decide this approval: the person who asked for it may, leaving a reason. */
+  self_only?: boolean;
   urgency: "high" | "normal" | "low";
   /** Route of the screen where the item is resolved. */
   target: string;

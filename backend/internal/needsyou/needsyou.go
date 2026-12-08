@@ -78,6 +78,8 @@ type Item struct {
 	// Risk is the approval's risk (low|medium|high); Double a double approval (two people decide).
 	Risk    string `json:"risk,omitempty"`
 	Double  bool   `json:"double,omitempty"`
+	// SelfOnly (approval): nobody else can decide it, so the requester may approve it leaving a written reason.
+	SelfOnly bool `json:"self_only,omitempty"`
 	Urgency string `json:"urgency"`
 	// Target is the route of the UI where the item is resolved.
 	Target string `json:"target"`

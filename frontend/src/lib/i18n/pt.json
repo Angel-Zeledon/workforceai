@@ -9617,5 +9617,9 @@
   "corpplan.loadError": "Não foi possível carregar o contrato. Tente novamente em instantes.",
   "corpplan.none": "Esta empresa ainda não tem um contrato registrado.",
   "corpplan.changes": "Para alterar a bolsa, os limites ou os dados de faturamento, escreva ao seu executivo de contas.",
-  "corpplan.extra.label": "Extra para este período ({currency})"
+  "corpplan.extra.label": "Extra para este período ({currency})",
+  "doa.selfOnly": "Ninguém mais pode aprovar: você pode aprovar deixando o motivo; ficará marcado para a direção.",
+  "doa.selfReason": "Motivo (pelo menos 10 letras)",
+  "doa.selfReasonHelp": "Escreva o motivo para poder aprovar.",
+  "doa.selfFlag": "Aprovada por quem a pediu porque ninguém mais podia. Motivo: {note}"
 }
