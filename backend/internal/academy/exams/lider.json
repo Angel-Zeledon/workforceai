@@ -299,7 +299,7 @@
         "Borra el trabajo",
         "La manda a otro agente"
       ],
-      "why": "Al vencer se rechaza por falta de respuesta; reintentar la pide de nuevo."
+      "why": "Si ningún nivel la decide, caduca sin hacer nada; reintentar la pide de nuevo."
     },
     {
       "id": "l-026",
@@ -424,14 +424,14 @@
     {
       "id": "l-036",
       "module": "aprobaciones",
-      "q": "¿Qué pasa con una aprobación de un pedido normal si nadie responde antes de que venza?",
+      "q": "¿Qué pasa con una aprobación si nadie responde dentro del plazo?",
       "options": [
-        "El sistema la rechaza con la nota «sin respuesta: tiempo de espera agotado»",
+        "Sube al líder del departamento superior y luego a la dirección",
         "Se aprueba sola",
         "Se queda esperando para siempre",
-        "Se pasa al dueño de la empresa"
+        "Se rechaza al instante"
       ],
-      "why": "No es una decisión de una persona: lo hace el sistema por falta de respuesta."
+      "why": "Sube de nivel con un aviso en «Te necesitan»; solo caduca después del último nivel."
     },
     {
       "id": "l-037",
@@ -570,12 +570,12 @@
       "module": "habilidades",
       "q": "¿Cuántos casos admite la «Prueba de empleado» de un agente?",
       "options": [
-        "Entre 3 y 10",
+        "Desde 3 para ejecutarla; para pedir más autonomía, al menos 20",
         "Entre 1 y 2",
-        "Hasta 100",
+        "Hasta 5",
         "Exactamente 3"
       ],
-      "why": "Menos de 3 dice poco del empleado; más de 10 no se permite."
+      "why": "Con menos de 3 casos no se ejecuta, y para subir la autonomía una muestra de menos de 20 dice poco: la empresa puede pedir más, nunca menos."
     },
     {
       "id": "l-049",
@@ -630,7 +630,7 @@
       "module": "trabajo-del-departamento",
       "q": "Una aprobación de un proyecto queda sin respuesta una noche. ¿Qué pasa?",
       "options": [
-        "Espera y avisa cada hora hasta que alguien decida",
+        "Espera, avisa cada hora y sube de nivel hasta que alguien decida",
         "Se rechaza a los 5 minutos",
         "Se aprueba sola",
         "Se cancela el proyecto"

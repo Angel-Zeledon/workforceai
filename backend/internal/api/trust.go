@@ -26,8 +26,9 @@ func (s *server) mountTrust(r chi.Router) {
 	r.With(read, s.workAgent).Get("/agents/{id}/trust", s.trustAgent)
 	r.With(read, s.workAgent).Get("/agents/{id}/trust/proposals", s.trustProposals)
 	r.With(write, s.workAgent).Post("/agents/{id}/trust/evaluate", s.trustEvaluate)
-	r.With(write, decide, s.workTrustProposal).Post("/trust/proposals/{id}/accept", s.trustDecide("accept"))
-	r.With(write, decide, s.workTrustProposal).Post("/trust/proposals/{id}/decline", s.trustDecide("decline"))
+	// Accepting or declining: the direction, or the agent's responsible when the proposal LOWERS its level (the service decides).
+	r.With(read, s.workTrustProposal, s.trustDeciderOrResponsible).Post("/trust/proposals/{id}/accept", s.trustDecide("accept"))
+	r.With(read, s.workTrustProposal, s.trustDeciderOrResponsible).Post("/trust/proposals/{id}/decline", s.trustDecide("decline"))
 	r.With(write, decide, s.workTrustProposal).Post("/trust/proposals/{id}/revert", s.trustDecide("revert"))
 }
 
@@ -35,6 +36,10 @@ func (s *server) trustFail(w http.ResponseWriter, err error) {
 	var be trust.BlockedError
 	if errors.As(err, &be) {
 		codeErr(w, http.StatusConflict, be.Code, err.Error())
+		return
+	}
+	if errors.Is(err, trust.ErrNotIndependent) {
+		codeErr(w, http.StatusForbidden, "not_independent", err.Error())
 		return
 	}
 	if errors.Is(err, trust.ErrEvidenceChanged) {
@@ -87,7 +92,7 @@ func (s *server) trustEvaluate(w http.ResponseWriter, r *http.Request) {
 		s.trustFail(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"methodology": trust.Describe(), "agent": v})
+	writeJSON(w, 200, map[string]any{"methodology": s.Trust.Methodology(r.Context()), "agent": v})
 }
 
 func (s *server) trustDecide(action string) http.HandlerFunc {

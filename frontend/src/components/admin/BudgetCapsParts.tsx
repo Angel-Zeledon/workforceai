@@ -84,7 +84,7 @@ export function PeriodSettings({ caps, onSaved }: { caps: CapsInfo; onSaved: () 
 }
 
 /** In "Te necesitan": the budget owner approves an extra amount for the period, or says no. */
-export function OverageDecision({ id, suggested, onAnswered, onError }: { id: string; suggested: number; onAnswered: () => void; onError: (e: unknown) => void }) {
+export function OverageDecision({ id, suggested, currency, onAnswered, onError }: { id: string; suggested: number; currency?: string; onAnswered: () => void; onError: (e: unknown) => void }) {
   const { t } = useT();
   const [extra, setExtra] = useState(String(suggested > 0 ? suggested : 5));
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,7 @@ export function OverageDecision({ id, suggested, onAnswered, onError }: { id: st
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); onAnswered(); } catch (e) { onError(e); } setBusy(false); };
   return (
     <div data-testid={`overage-decision-${id}`} className="flex flex-wrap items-end gap-2">
-      <label className="text-[12px] text-ink2">{t("capmode.extra.label")}
+      <label className="text-[12px] text-ink2">{currency ? t("corpplan.extra.label", { currency }) : t("capmode.extra.label")}
         <input className={`${inputCls} mt-1 block w-24`} type="number" min={1} step="1" value={extra} onChange={(e) => setExtra(e.target.value)} /></label>
       <Btn kind="primary" disabled={busy || v === null} data-testid={`overage-approve-${id}`} onClick={() => void run(() => budgetCapsApi.approve(id, v ?? 0))}>{t("capmode.extra.approve")}</Btn>
       <Btn kind="ghost" disabled={busy} data-testid={`overage-deny-${id}`} onClick={() => void run(() => budgetCapsApi.deny(id))}>{t("capmode.extra.deny")}</Btn>

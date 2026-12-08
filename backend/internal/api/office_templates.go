@@ -698,10 +698,6 @@ func (s *server) installOfficeTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	newCount := plan.view.NewCount
 	counted := s.countedAgents(ctx, plan.agents) // helpers whose time is over do not count
-	if counted+newCount > maxAgentsPerOrg {
-		s.fail(w, fmt.Errorf("%w: the office is full (%d agents)", domain.ErrConflict, maxAgentsPerOrg))
-		return
-	}
 	if pl := s.planLimits(ctx, org); pl.MaxAgents > 0 && newCount > 0 && policy.AtLimit(counted+newCount-1, pl.MaxAgents) {
 		s.fail(w, &domain.PlanLimitError{Kind: policy.LimitAgents, Limit: pl.MaxAgents, Plan: pl.ID})
 		return

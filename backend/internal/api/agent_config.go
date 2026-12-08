@@ -49,6 +49,9 @@ type cfgSetting struct {
 	EditableByYou bool `json:"editable_by_you"`
 	// LowerOnly: the person may only lower it (a department leader on the autonomy level and the spend cap).
 	LowerOnly bool `json:"lower_only,omitempty"`
+	// ProposeOnly: the person may propose it, but somebody who is not the agent's responsible has to accept it (a department
+	// leader on the permission exceptions that raise autonomy).
+	ProposeOnly bool `json:"propose_only,omitempty"`
 	// CanReset: the value is the agent's own and there is an inherited one to go back to («Volver al valor del puesto»).
 	CanReset bool `json:"can_reset,omitempty"`
 	// ResetTo names where «Volver» goes back to (puesto, departamento, empresa, especialidad).
@@ -134,7 +137,7 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	mk := func(name string, value any, source, sourceName string, inherited bool) cfgSetting {
 		return cfgSetting{Value: value, Source: source, SourceName: sourceName, Inherited: inherited,
-			EditableByYou: aud.can(name), LowerOnly: aud.lowerOnly(name)}
+			EditableByYou: aud.can(name), LowerOnly: aud.lowerOnly(name), ProposeOnly: aud.proposeOnly(name)}
 	}
 	specialtyName := a.Title
 	if specialtyName == "" {
@@ -225,7 +228,7 @@ func (s *server) agentConfig(w http.ResponseWriter, r *http.Request) {
 			exc := []map[string]any{}
 			for _, c := range pv.Categories {
 				if c.Exception != nil {
-					exc = append(exc, map[string]any{"category": c.Category, "mode": c.Exception.Mode})
+					exc = append(exc, map[string]any{"category": c.Category, "mode": c.Exception.Mode, "state": c.ExceptionState, "expires_at": c.Exception.ExpiresAt})
 				}
 			}
 			ex := mk("permission_exceptions", exc, srcAgent, "", false)

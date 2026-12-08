@@ -15,6 +15,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/needsyou"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/trust"
 )
 
 // "Te necesitan" (docs/architecture/needs-you.md): one list of what waits for the person who looks and that they may
@@ -91,7 +92,7 @@ func (s *server) collectNeedsYou(r *http.Request, o needsyou.Options) needsyou.R
 		return needsyou.Collect(r.Context(), o)
 	}
 	res := needsyou.Collect(r.Context(), o,
-		s.nyApprovals(r, v), s.nyQuestions(r, v), s.nySuggestions(r, v), s.nyTrust(r, v), s.nyHelpers(r, v), s.nyQuota(r), s.nyXreq(r), s.nyOverage(r), s.nyUnowned(r, v), s.nyDesk(r, v), s.nyAgentChange(r), s.nyConnections(r, v), s.nyHelperEnding(r, v), s.nyIntakeReview(r, v), s.nyIntakeCard(r, v))
+		s.nyApprovals(r, v), s.nyQuestions(r, v), s.nySuggestions(r, v), s.nyTrust(r, v), s.nyHelpers(r, v), s.nyQuota(r), s.nyXreq(r), s.nyOverage(r), s.nyUnowned(r, v), s.nyDesk(r, v), s.nyAgentChange(r), s.nyConnections(r, v), s.nyHelperEnding(r, v), s.nyExceptional(r, v), s.nyPermissionExpiry(r, v), s.nyIntakeReview(r, v), s.nyIntakeCard(r, v))
 	if len(res.Unavailable) > 0 && s.Log != nil {
 		s.Log.Warn("needs-you: a source could not be read", "sources", res.Unavailable)
 	}
@@ -226,9 +227,10 @@ func (s *server) nySuggestions(r *http.Request, v nyViewer) needsyou.Source {
 // service's rule: admin or owner, never an agent) of agents whose work they see. Deciding one changes how much an agent
 // may do alone: the list only links to the agent's trust card.
 func (s *server) nyTrust(r *http.Request, v nyViewer) needsyou.Source {
-	if s.Trust == nil || !v.can(auth.PermAgentsWrite) || !v.can(auth.PermApprovalsDecide) {
+	if s.Trust == nil {
 		return needsyou.Source{}
 	}
+	direction := v.can(auth.PermAgentsWrite) && v.can(auth.PermApprovalsDecide)
 	return needsyou.Source{Kind: needsyou.KindTrust, Collect: func(ctx context.Context, _ bool) ([]needsyou.Item, error) {
 		if err := v.ws.load(); err != nil {
 			return nil, err
@@ -239,11 +241,52 @@ func (s *server) nyTrust(r *http.Request, v nyViewer) needsyou.Source {
 		}
 		var out []needsyou.Item
 		for _, p := range ps {
-			if !v.ws.agent(p.AgentID) || !s.Trust.MayDecide(ctx, p.AgentID) {
+			// a promotion only shows to who may really accept it (not the responsible nor who wrote the cases); a suggested
+			// demotion also shows to the agent's responsible, who needs no administrator role to lower the level
+			if !v.ws.agent(p.AgentID) || !s.Trust.CanAccept(ctx, p) || (!direction && p.Kind != trust.KindDemotion) {
 				continue
 			}
 			out = append(out, needsyou.Item{ID: p.ID, AgentID: p.AgentID, CreatedAt: p.CreatedAt, ProposalKind: p.Kind,
 				FromLevel: p.FromLevel, ToLevel: p.ToLevel, Target: "/?agent=" + url.QueryEscape(p.AgentID)})
+		}
+		return out, nil
+	}}
+}
+
+// nyPermissionExpiry: the permission exceptions that raise autonomy and need a person. The ones that end within 7 days (or ended)
+// go to whoever may edit the agent's permissions (its responsible, its leader, the direction) so they can renew them; the ones
+// proposed by a leader, and the renewals asked for, go to whoever may accept them (an administrator who is not the agent's
+// responsible nor the proposer).
+func (s *server) nyPermissionExpiry(r *http.Request, v nyViewer) needsyou.Source {
+	if s.Permissions == nil {
+		return needsyou.Source{}
+	}
+	return needsyou.Source{Kind: needsyou.KindPermissionExpiry, Collect: func(ctx context.Context, _ bool) ([]needsyou.Item, error) {
+		if err := v.ws.load(); err != nil {
+			return nil, err
+		}
+		ns, err := s.Permissions.Notices(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var out []needsyou.Item
+		for _, n := range ns {
+			if !v.ws.agent(n.AgentID) {
+				continue
+			}
+			show := false
+			switch n.State {
+			case "expiring", "expired":
+				pv, err := s.Permissions.View(ctx, n.AgentID)
+				show = err == nil && pv.CanEdit
+			default: // proposed, renewal
+				show = s.Permissions.MayAccept(ctx, n.AgentID, n.By)
+			}
+			if !show {
+				continue
+			}
+			out = append(out, needsyou.Item{ID: n.AgentID + ":" + n.Category, AgentID: n.AgentID, CreatedAt: n.ExpiresAt,
+				Params: map[string]string{"state": n.State, "category": n.Category}, Target: "/?agent=" + url.QueryEscape(n.AgentID)})
 		}
 		return out, nil
 	}}

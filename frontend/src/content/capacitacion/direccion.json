@@ -3,8 +3,8 @@
   "nivel": "experto",
   "horas": 4,
   "titulo": "Administración de la empresa",
-  "resumen": "Para el dueño y los administradores: cómo se organizan las oficinas, quién entra y con qué rol, quién aprueba qué, cuánto gasta la IA, qué datos salen y cómo se audita todo.",
-  "para_quien": "Dueño y administradores del corporativo, por encima de los líderes de departamento. Es la ruta de quien responde por toda la empresa: ve todos los departamentos y decide las reglas que valen para todos.",
+  "resumen": "Para el dueño y los administradores según su función (dirección de negocio, plataforma, cumplimiento o finanzas): cómo se organizan las oficinas, quién entra y con qué rol, quién aprueba qué, cuánto gasta la IA, qué datos salen y cómo se audita todo.",
+  "para_quien": "Dueño y administradores del corporativo, por encima de los líderes de departamento. La dirección se reparte en funciones que se dan por separado: Dirección de negocio ve todos los departamentos y aprueba lo que las reglas le envían; Administración de la plataforma (TI) lleva personas, conexiones y seguridad sin leer el contenido de los departamentos; Cumplimiento lleva la conservación legal, la auditoría y el acceso excepcional; Finanzas lleva el contrato, los presupuestos y el gasto. El dueño tiene todas.",
   "objetivos": [
     "Organizar la empresa en oficinas, con responsables, y decidir cuáles son abiertas y cuáles privadas.",
     "Dar acceso con el rol justo y exigir una entrada segura: dominio verificado, SSO, verificación en dos pasos y SCIM.",
@@ -36,7 +36,7 @@
           "bloques": [
             {
               "tipo": "texto",
-              "texto": "La empresa se ve en tres niveles, de abajo arriba. El empleado trabaja en un chat sencillo con su agente, o con sus agentes si tiene varios. El líder de departamento ve y lleva su oficina: su gente, sus agentes, sus archivos y lo que espera su aprobación. Dirección, es decir el dueño y los administradores, ve todos los departamentos."
+              "texto": "La empresa se ve en tres niveles, de abajo arriba. El empleado trabaja en un chat sencillo con su agente, o con sus agentes si tiene varios. El líder de departamento ve y lleva su oficina: su gente, sus agentes, sus archivos y lo que espera su aprobación. Dirección ve todos los departamentos: el dueño y los administradores con la función de Dirección de negocio. Los demás administradores tienen solo su parte: TI lleva a las personas y las conexiones, Cumplimiento la auditoría y la conservación legal, Finanzas el contrato y el gasto."
             },
             {
               "tipo": "texto",
@@ -380,7 +380,7 @@
             },
             {
               "tipo": "texto",
-              "texto": "Nadie puede dar un rol por encima del suyo. El dueño puede dar cualquiera. Un administrador solo puede dar miembro o solo lectura, y solo gestiona a personas por debajo de administrador. La empresa siempre conserva al menos un dueño."
+              "texto": "Nadie puede dar un rol por encima del suyo. El dueño puede dar cualquiera. Un administrador solo puede dar miembro o solo lectura, y solo gestiona a personas por debajo de administrador. La empresa siempre conserva al menos un dueño. Además, un administrador tiene solo las funciones que el dueño le dio (Dirección de negocio, Administración de la plataforma, Cumplimiento o Finanzas); cada cambio de funciones queda en la auditoría."
             },
             {
               "tipo": "nota",
@@ -696,7 +696,7 @@
             },
             {
               "tipo": "texto",
-              "texto": "Según la documentación de seguridad, una aprobación de una solicitud interactiva caduca por defecto a los 30 minutos y la caducidad cuenta como rechazo. Las de proyectos no caducan por defecto; el sistema recuerda cada hora que siguen pendientes."
+              "texto": "Según la documentación de seguridad, una aprobación sin respuesta no caduca de inmediato: tiene un plazo por nivel (24 horas hábiles por defecto, que se cambia en Administración › Políticas) y, si nadie responde, sube del líder al líder del departamento superior y a la dirección, con un aviso en «Te necesitan». Solo caduca después del último nivel, y entonces se avisa a quien la pidió. Quien pide algo no puede aprobarlo: esa regla está activa en todas las empresas y solo la dirección puede desactivarla, con registro en la auditoría."
             },
             {
               "tipo": "nota",
@@ -705,7 +705,7 @@
           ],
           "errores": [
             "Dejar solo a Dirección como aprobadora de todo. Cada oficina debería resolver las suyas.",
-            "Esperar que una aprobación caduque y se apruebe sola: la caducidad es un rechazo."
+            "Esperar que una aprobación caduque y se apruebe sola: si ningún nivel la decide, no se hace nada."
           ]
         },
         {

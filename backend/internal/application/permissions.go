@@ -77,6 +77,9 @@ type PermissionsService struct {
 	// PositionLimits gives the limits of the position an agent holds; its autonomy ceiling joins the specialty's and the
 	// strictest wins. Optional (nil = only the specialty's ceiling).
 	PositionLimits PositionLimitsFunc
+	// Responsible returns the person who answers for an agent ("" = unknown). An exception that raises autonomy can
+	// never be accepted by them. Optional.
+	Responsible func(ctx context.Context, org, agentID string) string
 	// Overrides (optional) records the level a person chose just for an agent: an own value that a position or a
 	// department no longer changes (internal/overrides).
 	Overrides overrides.Store
@@ -121,6 +124,8 @@ type CategoryView struct {
 	Floor     bool              `json:"floor"`
 	Lifted    *policy.FloorLift `json:"lifted,omitempty"`
 	Exception *policy.Exception `json:"exception,omitempty"`
+	// ExceptionState: active | proposed (waiting for the independent reviewer) | expired; "" without an exception.
+	ExceptionState string `json:"exception_state,omitempty"`
 	// Effective is what happens now: ask | never | ask_if.
 	Effective string `json:"effective"`
 }
@@ -161,6 +166,8 @@ type PermissionsOverview struct {
 	Floor          []string                  `json:"floor"`
 	CanEditDefault bool                      `json:"can_edit_default"`
 	Scopes         []policy.ScopeGrant       `json:"scopes"`
+	ExceptionDays  int                       `json:"exception_days"` // how long an exception that raises autonomy lasts
+	NoticeDays     int                       `json:"notice_days"`    // how many days before the end the responsible is told
 }
 
 // ExceptionInput is the body of PUT /agents/{id}/permissions/exceptions/{category}.
@@ -168,6 +175,32 @@ type ExceptionInput struct {
 	Mode   string        `json:"mode"`
 	If     *policy.AskIf `json:"if,omitempty"`
 	Source string        `json:"source,omitempty"` // panel | settings | approval:<id>
+}
+
+// independentOf reports whether the acting person can accept an exception that raises autonomy: a person with the
+// admin role or above who is neither the agent's responsible nor the author of the exception.
+func (s *PermissionsService) independentOf(ctx context.Context, org, agentID, author string) bool {
+	actor := ActorFrom(ctx, "")
+	if actor == "" || isMachine(actor) || strings.EqualFold(actor, agentID) {
+		return false
+	}
+	if policy.RoleRank(ActorRoleFrom(ctx, policy.RoleOwner)) < policy.RoleRank(policy.RoleAdmin) {
+		return false
+	}
+	if s.Responsible != nil && strings.EqualFold(strings.TrimSpace(s.Responsible(ctx, org, agentID)), strings.TrimSpace(actor)) {
+		return false
+	}
+	return author == "" || !strings.EqualFold(strings.TrimSpace(author), strings.TrimSpace(actor))
+}
+
+// MayAccept reports whether the acting person could accept an exception of the agent proposed (or asked to renew) by author.
+func (s *PermissionsService) MayAccept(ctx context.Context, agentID, author string) bool {
+	return s.independentOf(ctx, s.org(ctx), agentID, author)
+}
+
+func (s *PermissionsService) ttl(ctx context.Context, org string) time.Duration {
+	p, _ := s.permissions(ctx, org)
+	return p.ExceptionTTL()
 }
 
 func (s *PermissionsService) permissions(ctx context.Context, org string) (*policy.Permissions, error) {
@@ -196,7 +229,7 @@ func (s *PermissionsService) update(ctx context.Context, org string, fn func(p *
 	if err := fn(p); err != nil {
 		return err
 	}
-	if p.DefaultLevel == "" && len(p.Agents) == 0 && len(p.Scopes) == 0 {
+	if p.DefaultLevel == "" && len(p.Agents) == 0 && len(p.Scopes) == 0 && p.ExceptionDays == 0 {
 		p = nil
 	}
 	st.Rules.Permissions = p
@@ -290,9 +323,10 @@ func (s *PermissionsService) view(ctx context.Context, org string, a domain.Agen
 	}
 	for _, c := range policy.PermissionCategories {
 		cv := CategoryView{Category: c, Floor: policy.IsFloor(c), Effective: effective(a, ap, factory, c)}
-		if e, ok := ap.Exception(c); ok {
+		if e, ok := ap.ExceptionAny(c); ok {
 			e := e
 			cv.Exception = &e
+			cv.ExceptionState = e.State(s.now())
 		}
 		for _, l := range ap.FloorLifts {
 			if l.Category == c {
@@ -340,6 +374,7 @@ func (s *PermissionsService) Overview(ctx context.Context) (PermissionsOverview,
 	out := PermissionsOverview{Agents: []AgentPermissionsSummary{}, Categories: policy.PermissionCategories, Floor: policy.FloorCategories,
 		CanEditDefault: policy.RoleRank(ActorRoleFrom(ctx, policy.RoleOwner)) >= policy.RoleRank(policy.RoleAdmin) && !isMachine(ActorFrom(ctx, ""))}
 	out.Scopes = []policy.ScopeGrant{}
+	out.ExceptionDays, out.NoticeDays = int(p.ExceptionTTL().Hours()/24), policy.ExceptionNoticeDays
 	if p != nil {
 		out.DefaultLevel = PlainLevel(p.DefaultLevel)
 		now := s.now()
@@ -428,6 +463,15 @@ func (s *PermissionsService) SetException(ctx context.Context, agentID, cat stri
 	if err := ex.Validate(); err != nil {
 		return AgentPermissionsView{}, fmt.Errorf("%w: %v", domain.ErrInvalid, err)
 	}
+	if ex.Raises() {
+		// It raises autonomy: it expires, and it is in force only once somebody who is not the agent's responsible accepts
+		// it. A leader (or the responsible) proposes; an independent administrator creates it directly.
+		if s.independentOf(ctx, org, agentID, "") {
+			ex.Status, ex.AcceptedBy, ex.AcceptedAt, ex.ExpiresAt = policy.ExceptionActive, actor, now, now.Add(s.ttl(ctx, org))
+		} else {
+			ex.Status, ex.ProposedBy = policy.ExceptionProposed, actor
+		}
+	}
 	if err := s.update(ctx, org, func(p *policy.Permissions) error {
 		ap, ok := p.Agents[agentID]
 		if !ok {
@@ -447,8 +491,173 @@ func (s *PermissionsService) SetException(ctx context.Context, agentID, cat stri
 			d["amount_over"] = *ex.If.AmountOver
 		}
 	}
+	d["status"], d["expires_at"] = ex.Status, ex.ExpiresAt
 	s.audit(ctx, "permissions.exception_set", agentID, d)
 	return s.View(ctx, agentID)
+}
+
+// ErrNotIndependent: the exception raises autonomy and the person is the agent's responsible, its author or not an administrator.
+var ErrNotIndependent = fmt.Errorf("%w: an exception that raises autonomy must be accepted by an administrator who is not the agent's responsible nor the person who proposed it", domain.ErrForbidden)
+
+// AcceptException puts a proposed exception in force (or extends one whose renewal was requested). Only an independent
+// reviewer: an administrator who is not the agent's responsible nor who proposed it. It lasts the organization's period
+// from now.
+func (s *PermissionsService) AcceptException(ctx context.Context, agentID, cat string) (AgentPermissionsView, error) {
+	org := s.org(ctx)
+	if _, err := s.Agents.GetAgent(ctx, org, agentID); err != nil {
+		return AgentPermissionsView{}, err
+	}
+	actor, now := ActorFrom(ctx, "user"), s.now()
+	var refused error
+	var action string
+	if err := s.update(ctx, org, func(p *policy.Permissions) error {
+		ap, ok := p.Agents[agentID]
+		if !ok {
+			return fmt.Errorf("%w: no exception to accept", domain.ErrNotFound)
+		}
+		for i, e := range ap.Exceptions {
+			if e.Category != cat {
+				continue
+			}
+			pending := e.Status == policy.ExceptionProposed
+			renewal := e.RenewRequestedBy != ""
+			if !pending && !renewal {
+				return fmt.Errorf("%w: nothing waits for acceptance", domain.ErrConflict)
+			}
+			author := e.ProposedBy
+			if renewal && !pending {
+				author = e.RenewRequestedBy
+			}
+			if !s.independentOf(ctx, org, agentID, author) {
+				refused = ErrNotIndependent
+				return nil
+			}
+			e.Status, e.AcceptedBy, e.AcceptedAt, e.RenewRequestedBy = policy.ExceptionActive, actor, now, ""
+			e.ExpiresAt = now.Add(p.ExceptionTTL())
+			ap.Exceptions[i] = e
+			p.Agents[agentID] = touch(ap, actor, now)
+			action = "permissions.exception_accepted"
+			if !pending {
+				action = "permissions.exception_renewed"
+			}
+			return nil
+		}
+		return fmt.Errorf("%w: no exception for %s", domain.ErrNotFound, cat)
+	}); err != nil {
+		return AgentPermissionsView{}, err
+	}
+	if refused != nil {
+		s.audit(ctx, "permissions.refused", agentID, map[string]any{"what": "accept_exception", "category": cat, "reason": "not_independent"})
+		return AgentPermissionsView{}, refused
+	}
+	s.audit(ctx, action, agentID, map[string]any{"category": cat})
+	return s.View(ctx, agentID)
+}
+
+// RenewException asks to extend an exception that raises autonomy before (or after) it ends. An independent
+// administrator extends it at once; anybody else who may edit the agent (its leader) leaves the request for one.
+func (s *PermissionsService) RenewException(ctx context.Context, agentID, cat string) (AgentPermissionsView, error) {
+	org := s.org(ctx)
+	if err := s.mayEdit(ctx, org, agentID, "renew"); err != nil {
+		return AgentPermissionsView{}, err
+	}
+	actor, now := ActorFrom(ctx, "user"), s.now()
+	direct := s.independentOf(ctx, org, agentID, "")
+	if err := s.update(ctx, org, func(p *policy.Permissions) error {
+		ap := p.Agents[agentID]
+		for i, e := range ap.Exceptions {
+			if e.Category != cat {
+				continue
+			}
+			if !e.Raises() {
+				return fmt.Errorf("%w: this exception never expires", domain.ErrConflict)
+			}
+			switch {
+			case direct:
+				e.Status, e.AcceptedBy, e.AcceptedAt, e.RenewRequestedBy, e.ExpiresAt = policy.ExceptionActive, actor, now, "", now.Add(p.ExceptionTTL())
+			case e.State(now) == policy.StateExpired:
+				e.Status, e.ProposedBy = policy.ExceptionProposed, actor // it has to be accepted again
+			default:
+				e.RenewRequestedBy = actor
+			}
+			ap.Exceptions[i] = e
+			p.Agents[agentID] = touch(ap, actor, now)
+			return nil
+		}
+		return fmt.Errorf("%w: no exception for %s", domain.ErrNotFound, cat)
+	}); err != nil {
+		return AgentPermissionsView{}, err
+	}
+	s.audit(ctx, "permissions.exception_renewal", agentID, map[string]any{"category": cat, "direct": direct})
+	return s.View(ctx, agentID)
+}
+
+// SetExceptionDays changes how long exceptions that raise autonomy last (7 to 365 days). Administrators only; it does not
+// move the ends of the exceptions that already exist.
+func (s *PermissionsService) SetExceptionDays(ctx context.Context, days int) (PermissionsOverview, error) {
+	org := s.org(ctx)
+	actor := ActorFrom(ctx, "")
+	if actor == "" || isMachine(actor) || policy.RoleRank(ActorRoleFrom(ctx, policy.RoleOwner)) < policy.RoleRank(policy.RoleAdmin) {
+		return PermissionsOverview{}, fmt.Errorf("%w: only an administrator can change how long exceptions last", domain.ErrForbidden)
+	}
+	if days < policy.ExceptionNoticeDays || days > 365 {
+		return PermissionsOverview{}, fmt.Errorf("%w: between %d and 365 days", domain.ErrInvalid, policy.ExceptionNoticeDays)
+	}
+	if err := s.update(ctx, org, func(p *policy.Permissions) error {
+		p.ExceptionDays = days
+		if p.ExceptionDays == policy.DefaultExceptionDays {
+			p.ExceptionDays = 0
+		}
+		return nil
+	}); err != nil {
+		return PermissionsOverview{}, err
+	}
+	s.audit(ctx, "permissions.exception_days_changed", "", map[string]any{"days": days})
+	return s.Overview(ctx)
+}
+
+// ExceptionNotice is an exception that needs a person: it ends soon (or ended), or waits for the independent reviewer.
+type ExceptionNotice struct {
+	AgentID   string    `json:"agent_id"`
+	Category  string    `json:"category"`
+	State     string    `json:"state"` // expiring | expired | proposed | renewal
+	ExpiresAt time.Time `json:"expires_at,omitzero"`
+	By        string    `json:"by,omitempty"` // who proposed or asked for the renewal
+}
+
+// Notices lists the exceptions that raise autonomy and need attention now: ending within ExceptionNoticeDays or ended
+// (the responsible renews them), proposed or with a renewal waiting (an independent reviewer accepts them).
+func (s *PermissionsService) Notices(ctx context.Context) ([]ExceptionNotice, error) {
+	p, err := s.permissions(ctx, s.org(ctx))
+	if err != nil || p == nil {
+		return nil, err
+	}
+	now := s.now()
+	soon := now.Add(policy.ExceptionNoticeDays * 24 * time.Hour)
+	var out []ExceptionNotice
+	for id, ap := range p.Agents {
+		for _, e := range ap.Exceptions {
+			if !e.Raises() {
+				continue
+			}
+			n := ExceptionNotice{AgentID: id, Category: e.Category, ExpiresAt: e.ExpiresAt}
+			switch {
+			case e.Status == policy.ExceptionProposed:
+				n.State, n.By = "proposed", e.ProposedBy
+			case e.State(now) == policy.StateExpired:
+				n.State = "expired"
+			case e.RenewRequestedBy != "":
+				n.State, n.By = "renewal", e.RenewRequestedBy
+			case !e.ExpiresAt.IsZero() && e.ExpiresAt.Before(soon):
+				n.State = "expiring"
+			default:
+				continue
+			}
+			out = append(out, n)
+		}
+	}
+	slices.SortFunc(out, func(a, b ExceptionNotice) int { return strings.Compare(a.AgentID+a.Category, b.AgentID+b.Category) })
+	return out, nil
 }
 
 // RemoveException removes the exception of one category (the level decides again).

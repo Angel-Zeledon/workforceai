@@ -11,6 +11,8 @@ export type { CaseDraft, Estimate, Overview, TestCase, TestRun } from "./employe
 const enc = encodeURIComponent;
 
 const real = {
+  /** An approved or rejected outcome of the agent's own work becomes a case with one click. */
+  fromApproval: (id: string, approvalId: string) => call<TestCase>("POST", `/agents/${enc(id)}/employee-test/cases/from-approval`, { approval_id: approvalId }),
   overview: (id: string) => call<Overview>("GET", `/agents/${enc(id)}/employee-test`),
   saveCase: (id: string, c: CaseDraft, caseId = "") => caseId
     ? call<TestCase>("PUT", `/agents/${enc(id)}/employee-test/cases/${enc(caseId)}`, c)
@@ -26,8 +28,9 @@ function mockTests(): typeof real {
   const running = new Map<string, Progress>();
   let seq = 0;
   const now = () => new Date().toISOString();
-  const limits = { min_cases: 3, max_cases: 10, title: 120, prompt: 2000, criterion: 1000 };
+  const limits = { min_cases: 3, max_cases: 200, title: 120, prompt: 2000, criterion: 1000 };
   return {
+    fromApproval: async (id, approvalId) => ({ id: `etc_mock_${++seq}`, agent_id: id, title: "", prompt: approvalId, must: "", must_not: "", created_at: now(), updated_at: now() }),
     overview: async (id) => ({ cases: cases.get(id) ?? [], runs: runs.get(id) ?? [], running: running.get(id) ?? null, limits }),
     saveCase: async (id, c, caseId = "") => {
       const list = cases.get(id) ?? [];

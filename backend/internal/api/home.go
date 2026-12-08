@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/offices"
 )
@@ -43,7 +44,8 @@ func personAgentIDs(agents []domain.Agent, m *offices.Model, v offices.Viewer) [
 //
 //	level "person"     an employee: a ChatGPT-like chat with their agent, or their agents (a list to switch between).
 //	level "department" the lead of a department: lands on their department (office_ids).
-//	level "direction"  owners and admins: the whole office, every department.
+//	level "direction"  the owner and the administrators with Dirección de negocio: every department.
+//	level "administration" an administrator without it (TI, Cumplimiento, Finanzas): lands in Administración.
 //
 // view keeps the old contract so a frontend that predates levels still works: "simple" exactly when level is "person"
 // and there is an agent to talk to, "full" otherwise (the old frontend sends leads to the office, as before).
@@ -59,6 +61,14 @@ func (s *server) mountHome(r chi.Router) { r.Get("/me/home", s.getHome) }
 
 func (s *server) getHome(w http.ResponseWriter, r *http.Request) {
 	direction := homeView{View: "full", Level: "direction", AgentIDs: []string{}, OfficeIDs: []string{}}
+	if s.AuthEnabled {
+		// an administrator without Dirección de negocio (TI, compliance, finance) lands in Administración, not in the
+		// direction of the business: they see no department
+		if p, ok := auth.PrincipalFrom(r.Context()); ok && p.Role == auth.RoleAdmin && !p.HasFunction(auth.FuncBusiness) {
+			writeJSON(w, http.StatusOK, homeView{View: "full", Level: "administration", AgentIDs: []string{}, OfficeIDs: []string{}})
+			return
+		}
+	}
 	v := s.viewer(r)
 	if v.Admin || v.UserID == "" { // an admin who also leads a department is direction: they see all of them
 		writeJSON(w, http.StatusOK, direction)

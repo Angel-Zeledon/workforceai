@@ -116,19 +116,21 @@ func (q *TrustStore) Reset(ctx context.Context, org string) error {
 // Collect implements trust.Signals with the same definitions as trust.StoreSignals: evidence strictly after since,
 // system rejections (timeout, restart) not held against the agent, high risk from approvals.risk, and only
 // tool.denied entries whose reason names a policy rule ("policy:...").
-func (q *TrustStore) Collect(ctx context.Context, org, agentID string, since, burstSince time.Time) (trust.Counts, error) {
+func (q *TrustStore) Collect(ctx context.Context, org, agentID string, since, burstSince time.Time, hasty time.Duration) (trust.Counts, error) {
 	var c trust.Counts
 	err := q.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT
-				count(*) FILTER (WHERE status = 'approved'),
+				count(*) FILTER (WHERE status = 'approved' AND NOT rushed),
+				count(*) FILTER (WHERE status = 'approved' AND rushed),
 				count(*) FILTER (WHERE human),
 				count(*) FILTER (WHERE human AND lower(risk) = 'high'),
 				count(*) FILTER (WHERE human AND resolved_at >= $4)
 			FROM (SELECT status, risk, resolved_at,
+					($5::float8 > 0 AND status = 'approved' AND resolved_at - created_at < make_interval(secs => $5::float8)) AS rushed,
 					status = 'rejected' AND lower(note) NOT LIKE 'sin respuesta%' AND lower(note) NOT LIKE 'superseded:%' AS human
 				FROM approvals
 				WHERE org_id=$1 AND agent_id=$2 AND status IN ('approved','rejected') AND resolved_at > $3) a`,
-			org, agentID, since, burstSince).Scan(&c.Approved, &c.Rejected, &c.HighRiskRejected, &c.RecentRejected); err != nil {
+			org, agentID, since, burstSince, hasty.Seconds()).Scan(&c.Approved, &c.Hasty, &c.Rejected, &c.HighRiskRejected, &c.RecentRejected); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx, `SELECT

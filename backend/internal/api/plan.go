@@ -85,6 +85,8 @@ func (s *server) planView(r *http.Request) (planView, error) {
 	v := planView{Plan: usage.Plan, Limits: lim, Used: s.planUsed(r, org), Usage: usage, Catalog: policy.Catalog,
 		SelfServe: s.PlanSelfServe && s.Billing == nil, Billing: "none"}
 	switch {
+	case policy.IsContractPlan(lim.ID):
+		v.Billing, v.SelfServe = "contract", false // sold by contract: no card, no self-serve; the operator changes it
 	case s.Billing != nil:
 		st := s.Billing.StatusOf(r.Context(), org)
 		v.Billing, v.Subscription, v.Available = "onvo", &st, s.Billing.Available()
@@ -121,8 +123,14 @@ func (s *server) putOrgPlan(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if policy.IsContractPlan(body.Plan) || !s.guardNotContract(w, r) {
+		if policy.IsContractPlan(body.Plan) {
+			s.fail(w, errors.Join(domain.ErrForbidden, errors.New("the Corporativo plan is contracted with sales")))
+		}
+		return
+	}
 	org, actor := s.org(r), s.actor(r)
-	before := s.planLimits(r.Context(), org).ID
+	before :=s.planLimits(r.Context(), org).ID
 	if _, err := s.Notify.Plans.Change(r.Context(), org, body.Plan, actor); err != nil {
 		if errors.Is(err, notify.ErrUnknownPlan) {
 			err = errors.Join(domain.ErrInvalid, err)

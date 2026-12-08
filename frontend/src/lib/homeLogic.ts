@@ -1,6 +1,6 @@
 // Pure logic of the three levels of home (GET /me/home): person (chat with their agents), department (lead), direction.
 
-export type HomeLevel = "person" | "department" | "direction";
+export type HomeLevel = "person" | "department" | "direction" | "administration";
 export interface HomeView {
   view: "simple" | "full";
   level: HomeLevel;
@@ -20,6 +20,7 @@ export function normalizeHome(raw: unknown): HomeView {
   const ids = strings(h.agent_ids);
   const agent_ids = ids.length ? ids : one ? [one] : [];
   const office_ids = strings(h.office_ids);
+  if (h.level === "administration") return { view: "full", level: "administration", agent_id: "", agent_ids: [], office_ids: [] };
   if (h.level === "department" && office_ids.length) return { view: "full", level: "department", agent_id: "", agent_ids: [], office_ids };
   if (h.view === "simple" && agent_ids.length && h.level !== "direction") return { view: "simple", level: "person", agent_id: agent_ids[0], agent_ids, office_ids: [] };
   return { ...FULL_HOME };

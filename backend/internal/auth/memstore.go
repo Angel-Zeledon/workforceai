@@ -143,7 +143,7 @@ func (s *MemoryStore) ListMembers(_ context.Context, orgID string) ([]Member, er
 			continue
 		}
 		u := s.users[m.UserID]
-		out = append(out, Member{UserID: u.ID, Email: u.Email, Name: u.Name, Role: m.Role, CreatedAt: m.CreatedAt})
+		out = append(out, Member{UserID: u.ID, Email: u.Email, Name: u.Name, Role: m.Role, CreatedAt: m.CreatedAt, Functions: EffectiveFunctions(m.Role, m.Functions)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Email < out[j].Email })
 	return out, nil
@@ -188,6 +188,20 @@ func (s *MemoryStore) SetMemberRole(_ context.Context, orgID, userID string, rol
 		return ErrLastOwner
 	}
 	m.Role = role
+	m.Functions = nil // a role change starts from the default again
+	s.memberships[k] = m
+	return nil
+}
+
+func (s *MemoryStore) SetMemberFunctions(_ context.Context, orgID, userID string, fns []Function) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := [2]string{orgID, userID}
+	m, ok := s.memberships[k]
+	if !ok {
+		return ErrNotFound
+	}
+	m.Functions = append([]Function{}, fns...)
 	s.memberships[k] = m
 	return nil
 }

@@ -135,7 +135,7 @@ func (o *Orchestrator) reviewPlanSince(ctx context.Context, rs *run, tasks []dom
 	org := o.org(ctx)
 	// A project's plan review waits like its approvals (W2): no 30-minute expiry
 	// unless PROJECT_APPROVAL_TIMEOUT is set.
-	wait := o.cfg.ApprovalTimeout
+	wait := o.cfg.ApprovalWait()
 	if o.projectOwned(ctx, rs) {
 		wait = o.cfg.ProjectApprovalTimeout
 	}

@@ -101,7 +101,8 @@
           "`GET /requests`, `GET /requests/{id}`: alcance `requests:read` (también lo cubre `requests:write`).",
           "`POST /requests`: alcance `requests:write`. Mismo cuerpo que la API de sesión (`text`, `budget_cap_usd`); responde 202 con `request_id`.",
           "`GET /reports`, `GET /reports/{id}`: alcance `reports:read`.",
-          "`GET /usage`: alcance `usage:read`."
+          "`GET /usage`: alcance `usage:read`.",
+          "`GET /approvals`, `POST /approvals/{id}/decision`: alcance `approvals:decide` (ver «Decidir aprobaciones desde un sistema externo»)."
         ],
         "code": {
           "lang": "bash",
@@ -109,6 +110,24 @@
           "text": "# Create a token (admin session); the plaintext is returned once\ncurl -X POST http://localhost:8080/api/v1/governance/tokens \\\n  -H 'Authorization: Bearer <session token>' -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"crm-sync\",\"scopes\":[\"requests:write\",\"reports:read\"],\"expires_in_days\":90}'\n# 201 {\"token\":\"<api token>\",\"item\":{...},\"note\":\"shown once\"}\n\n# Use it against the public API\ncurl -X POST http://localhost:8080/api/public/v1/requests \\\n  -H 'Authorization: Bearer <api token>' -H 'Content-Type: application/json' \\\n  -d '{\"text\":\"Summarize the open deals of this week\"}'\n# 202 {\"request_id\":\"<id>\"}"
         },
         "warning": "El token en texto plano se devuelve una sola vez, al crearlo. Guárdalo en tu gestor de secretos; si se filtra, revócalo con `DELETE /governance/tokens/{id}`."
+      },
+      {
+        "h": "Decidir aprobaciones desde un sistema externo",
+        "paras": [
+          "Un sistema de la empresa (un ERP, un gestor de compras o de tickets) puede decidir una aprobación pendiente con un token de API que tenga el alcance `approvals:decide`. El token solo identifica al sistema: la persona que decide va en el cuerpo, por `email` o por `scim_id`, y debe ser un aprobador válido de esa aprobación según la matriz de autoridad de la empresa (el responsable del presupuesto, el líder del departamento o del superior, la persona o el puesto que nombre la regla, o la dirección). Un administrador de la plataforma no decide por serlo.",
+          "Además, quien pidió el trabajo no puede aprobarlo (la regla «el que pide no aprueba» está activa en todas las empresas), y si el correo o el identificador no corresponde a exactamente una persona de la empresa, la petición se rechaza. Cada decisión y cada rechazo quedan en la auditoría como «decidido desde sistema externo», con el `external_ref` que mandes (por ejemplo, el número del documento en tu sistema)."
+        ],
+        "list": [
+          "`GET /approvals`: lista las aprobaciones pendientes. Alcance `approvals:decide`.",
+          "`POST /approvals/{id}/decision`: cuerpo `decision` (`approve` o `reject`), `email` o `scim_id`, y opcionales `note` y `external_ref`. Alcance `approvals:decide`.",
+          "Una aprobación sin respuesta sube de nivel (líder, líder del departamento superior, dirección) antes de caducar; el sistema externo puede decidirla en cualquier nivel si la persona indicada es aprobadora en ese momento."
+        ],
+        "code": {
+          "lang": "bash",
+          "title": "Decidir una aprobación desde un sistema externo",
+          "text": "# Pending approvals\ncurl http://localhost:8080/api/public/v1/approvals \\\n  -H 'Authorization: Bearer <api token>'\n\n# Decide one, on behalf of a person who is a valid approver of it\ncurl -X POST http://localhost:8080/api/public/v1/approvals/<id>/decision \\\n  -H 'Authorization: Bearer <api token>' -H 'Content-Type: application/json' \\\n  -d '{\"decision\":\"approve\",\"email\":\"marta.soto@example.com\",\"external_ref\":\"PO-4471\",\"note\":\"approved in the ERP\"}'\n# 200 the updated approval; use \"scim_id\" instead of \"email\" to name the person by their directory id"
+        },
+        "warning": "El alcance `approvals:decide` equivale a decidir en nombre de personas de la empresa: dáselo solo a un sistema de confianza, con caducidad, y revoca el token si deja de usarse."
       },
       {
         "h": "Errores, límites y convenciones",
@@ -253,7 +272,7 @@
       {
         "h": "Aprobaciones y agentes",
         "paras": [
-          "Decidir una aprobación es una acción privilegiada: solo admin u owner. Al aprobar puedes pedir además un permiso permanente (`always_allow`) para acciones internas y reversibles; si no es elegible, la aprobación se mantiene y la respuesta incluye `standing_error`. Una aprobación puede exigir dos personas distintas (`required_approvals`)."
+          "Decidir una aprobación es una acción privilegiada: solo quien sea aprobador válido de esa aprobación según la matriz de autoridad de la empresa (responsable del presupuesto, líder del departamento o del superior, o la dirección); quien la pidió no puede aprobarla. Al aprobar puedes pedir además un permiso permanente (`always_allow`) para acciones internas y reversibles; si no es elegible, la aprobación se mantiene y la respuesta incluye `standing_error`. Una aprobación puede exigir dos personas distintas (`required_approvals`)."
         ],
         "code": {
           "lang": "bash",
@@ -593,7 +612,8 @@
           "`GET /requests`, `GET /requests/{id}`: scope `requests:read` (also covered by `requests:write`).",
           "`POST /requests`: scope `requests:write`. Same body as the session API (`text`, `budget_cap_usd`); answers 202 with `request_id`.",
           "`GET /reports`, `GET /reports/{id}`: scope `reports:read`.",
-          "`GET /usage`: scope `usage:read`."
+          "`GET /usage`: scope `usage:read`.",
+          "`GET /approvals`, `POST /approvals/{id}/decision`: scope `approvals:decide` (see \"Deciding approvals from an external system\")."
         ],
         "code": {
           "lang": "bash",
@@ -601,6 +621,24 @@
           "text": "# Create a token (admin session); the plaintext is returned once\ncurl -X POST http://localhost:8080/api/v1/governance/tokens \\\n  -H 'Authorization: Bearer <session token>' -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"crm-sync\",\"scopes\":[\"requests:write\",\"reports:read\"],\"expires_in_days\":90}'\n# 201 {\"token\":\"<api token>\",\"item\":{...},\"note\":\"shown once\"}\n\n# Use it against the public API\ncurl -X POST http://localhost:8080/api/public/v1/requests \\\n  -H 'Authorization: Bearer <api token>' -H 'Content-Type: application/json' \\\n  -d '{\"text\":\"Summarize the open deals of this week\"}'\n# 202 {\"request_id\":\"<id>\"}"
         },
         "warning": "The plaintext token is returned once, at creation. Store it in your secret manager; if it leaks, revoke it with `DELETE /governance/tokens/{id}`."
+      },
+      {
+        "h": "Deciding approvals from an external system",
+        "paras": [
+          "A company system (an ERP, a procurement or ticketing tool) can decide a pending approval with an API token that has the `approvals:decide` scope. The token only identifies the system: the person who decides goes in the body, by `email` or `scim_id`, and must be a valid approver of that approval under the company's delegation-of-authority matrix (the budget owner, the leader of the department or of the one above, the person or position the rule names, or the direction). A platform administrator does not decide just for being one.",
+          "Also, whoever asked for the work cannot approve it (the rule \"whoever asks does not approve\" is on in every company), and if the e-mail or id does not match exactly one person in the company the request is refused. Every decision and every refusal is on the audit trail as \"decided from an external system\", with the `external_ref` you send (for example, the document number in your system)."
+        ],
+        "list": [
+          "`GET /approvals`: lists the pending approvals. Scope `approvals:decide`.",
+          "`POST /approvals/{id}/decision`: body `decision` (`approve` or `reject`), `email` or `scim_id`, and optional `note` and `external_ref`. Scope `approvals:decide`.",
+          "An unanswered approval goes up a level (leader, leader of the department above, direction) before it expires; the external system can decide it at any level if the named person is an approver at that moment."
+        ],
+        "code": {
+          "lang": "bash",
+          "title": "Deciding an approval from an external system",
+          "text": "# Pending approvals\ncurl http://localhost:8080/api/public/v1/approvals \\\n  -H 'Authorization: Bearer <api token>'\n\n# Decide one, on behalf of a person who is a valid approver of it\ncurl -X POST http://localhost:8080/api/public/v1/approvals/<id>/decision \\\n  -H 'Authorization: Bearer <api token>' -H 'Content-Type: application/json' \\\n  -d '{\"decision\":\"approve\",\"email\":\"marta.soto@example.com\",\"external_ref\":\"PO-4471\",\"note\":\"approved in the ERP\"}'\n# 200 the updated approval; use \"scim_id\" instead of \"email\" to name the person by their directory id"
+        },
+        "warning": "The `approvals:decide` scope is equivalent to deciding on behalf of people in the company: give it only to a trusted system, with an expiry, and revoke the token when it is no longer used."
       },
       {
         "h": "Errors, limits and conventions",
@@ -745,7 +783,7 @@
       {
         "h": "Approvals and agents",
         "paras": [
-          "Deciding an approval is a privileged action: admin or owner only. When approving you can also request a standing permission (`always_allow`) for internal, reversible actions; if it is not eligible, the approval stands and the response includes `standing_error`. An approval can require two distinct people (`required_approvals`)."
+          "Deciding an approval is a privileged action: only a valid approver of that approval under the company's delegation-of-authority matrix (budget owner, leader of the department or of the one above, or the direction); whoever asked for it cannot approve it. When approving you can also request a standing permission (`always_allow`) for internal, reversible actions; if it is not eligible, the approval stands and the response includes `standing_error`. An approval can require two distinct people (`required_approvals`)."
         ],
         "code": {
           "lang": "bash",

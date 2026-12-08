@@ -323,6 +323,17 @@ type Approval struct {
 	// persisted: it is set when the approval is requested and re-attached by
 	// GET /approvals while the process that created it is alive.
 	Context map[string]any `json:"context,omitempty"`
+
+	// Delegation of authority. ApproverKind/ApproverRef say who the rule that asked for this approval names
+	// (policy.Approver; "" = the default of the agent's department). DeadlineHours is how long, in business hours,
+	// each level has before the approval goes up one level; Levels is how many levels it can go through (the
+	// chain of approvers when it was asked, the direction last); EscalationLevel is the level it has reached
+	// (0 = the first approvers). Only after the last level's deadline does it expire.
+	ApproverKind    string `json:"approver_kind,omitempty"`
+	ApproverRef     string `json:"approver_ref,omitempty"`
+	DeadlineHours   int    `json:"deadline_hours,omitempty"`
+	Levels          int    `json:"levels,omitempty"`
+	EscalationLevel int    `json:"escalation_level,omitempty"`
 }
 
 // ApprovalDecision is one human approval counted towards the quorum.
@@ -335,6 +346,12 @@ type ApprovalDecision struct {
 	// of A"): By stays the person who really decided.
 	ByName     string     `json:"by_name,omitempty"`
 	OnBehalfOf []OnBehalf `json:"on_behalf_of,omitempty"`
+	// Via is "external_system" when the decision came from the company's own system (ERP, purchasing, ServiceNow)
+	// through the API; ExternalRef is that system's own reference ("" otherwise). By is still the person who decided.
+	Via         string `json:"via,omitempty"`
+	ExternalRef string `json:"external_ref,omitempty"`
+	// Authority is what let By decide this (the approver kind, the level it had reached): the evidence an auditor asks for.
+	Authority string `json:"authority,omitempty"`
 }
 
 // OnBehalf is an absent person someone decides for (substitute approver).
@@ -466,6 +483,8 @@ const (
 	EvApprovalProgress = "approval.progress"
 	// EvApprovalReminder: a project approval is still pending (it never expires).
 	EvApprovalReminder = "approval.reminder"
+	// EvApprovalEscalated: nobody answered in time and the approval went up one level (payload {approval, level}).
+	EvApprovalEscalated = "approval.escalated"
 	// Needs your help (additive): a task asked a person (question.asked, payload {question, task}), the question was
 	// answered or closed (question.resolved), a still open question reminds (question.reminder) and the coalesced
 	// notice for people (help.notice, payload {asked_for, group, count, question_ids, reminder}): push and the

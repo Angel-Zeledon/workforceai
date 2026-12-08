@@ -12,6 +12,7 @@ const SCOPE_LABEL: Record<string, string> = {
   "reports:read": "adm.api.scope.reportsRead",
   "agents:read": "adm.api.scope.agentsRead",
   "usage:read": "adm.api.scope.usageRead",
+  "approvals:decide": "doa.scope.approvalsDecide",
 };
 
 /** Copy button that never throws (clipboard can be blocked); the text stays selectable. */

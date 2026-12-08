@@ -25,11 +25,14 @@ type Cert struct {
 	ID    string
 	Title string
 	Level string
+	// Retired: the certification is no longer sat (no exam), but the certificates already issued stay valid and
+	// verifiable. The employee route became a short training with a completion record (training.go).
+	Retired bool
 }
 
 // Certs are the three certifications, one per level of view of the corporate.
 var Certs = []Cert{
-	{ID: "empleado", Title: "Usuario certificado de AI Workforce", Level: "fundamentos"},
+	{ID: "empleado", Title: "Usuario certificado de AI Workforce", Level: "fundamentos", Retired: true},
 	{ID: "lider", Title: "Líder de departamento certificado", Level: "asociado"},
 	{ID: "direccion", Title: "Administrador certificado de AI Workforce", Level: "experto"},
 }
@@ -52,8 +55,10 @@ type CertInfo struct {
 	Questions int    `json:"questions"`
 	Minutes   int    `json:"minutes"`
 	Pass      int    `json:"pass"`
-	// Available is false while the question bank of the certification is missing or invalid.
+	// Available is false while the question bank of the certification is missing or invalid (or it is retired).
 	Available bool `json:"available"`
+	// Retired is true for a certification that is no longer sat; the certificates already issued stay valid.
+	Retired bool `json:"retired,omitempty"`
 }
 
 // Item is one question of an exam as stored: the options in the order shown and the index (in that order) of the
@@ -103,6 +108,8 @@ var (
 	ErrNotAvailable = errors.New("academy: certification not available")
 	// ErrAlreadyPassed: the person already holds the certification (409).
 	ErrAlreadyPassed = errors.New("academy: already passed")
+	// ErrTrainingIncomplete: the person has not finished every unit of the training yet (409).
+	ErrTrainingIncomplete = errors.New("academy: training not finished")
 	// ErrClosed: the exam was submitted or its time (plus the margin) ran out (409).
 	ErrClosed = errors.New("academy: exam closed")
 )

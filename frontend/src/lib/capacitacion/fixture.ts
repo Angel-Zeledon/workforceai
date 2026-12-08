@@ -8,7 +8,7 @@ export const FIXTURE_RUTA: Ruta = {
   id: "empleado", nivel: "fundamentos", horas: 1, titulo: "Trabajar con tu agente (ejemplo)",
   resumen: "Ruta de ejemplo para ver las pantallas.", para_quien: "Quien trabaja con su agente.",
   objetivos: ["Pedir un trabajo", "Revisar la respuesta"],
-  certificacion: { id: "empleado", titulo: "Usuario certificado de AI Workforce" },
+  constancia: { titulo: "Formación completada" }, version: 1, cambios: [],
   modulos: [
     { id: "primeros-pasos", titulo: "Primeros pasos", descripcion: "Abre tu chat y pide tu primer trabajo.",
       unidades: [

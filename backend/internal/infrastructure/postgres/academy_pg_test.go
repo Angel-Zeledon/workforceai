@@ -142,3 +142,62 @@ func TestAcademyStoreRLSAndPublicVerification(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Migration 1090: the completion records of the employee training are per person and version, append-only and
+// invisible to other organizations; its down drops the table.
+func TestAcademyTrainingRecords(t *testing.T) {
+	env := testStore(t)
+	ctx := context.Background()
+	seedOrg(t, env.Store, "org-a")
+	seedOrg(t, env.Store, "org-b")
+	st := &AcademyStore{S: env.Store}
+	at := time.Now().UTC().Truncate(time.Millisecond)
+
+	v1 := academy.TrainingRecord{UserID: "u1", Module: "empleado", Version: 1, CompletedAt: at}
+	if err := st.AddTrainingRecord(ctx, "org-a", v1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrainingRecord(ctx, "org-a", v1); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("the same version twice: %v", err)
+	}
+	v2 := academy.TrainingRecord{UserID: "u1", Module: "empleado", Version: 2, FromVersion: 1, CompletedAt: at.Add(time.Hour)}
+	if err := st.AddTrainingRecord(ctx, "org-a", v2); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrainingRecord(ctx, "org-a", academy.TrainingRecord{UserID: "u2", Module: "empleado", Version: 1, CompletedAt: at}); err != nil {
+		t.Fatal(err)
+	}
+	l, err := st.ListTrainingRecords(ctx, "org-a", "u1")
+	if err != nil || len(l) != 2 || l[0].Version != 1 || l[1].Version != 2 || l[1].FromVersion != 1 || !l[0].CompletedAt.Equal(at) {
+		t.Fatalf("person records: %+v %v", l, err)
+	}
+	if all, _ := st.ListOrgTrainingRecords(ctx, "org-a"); len(all) != 3 {
+		t.Fatalf("org records: %+v", all)
+	}
+	if l, _ := st.ListTrainingRecords(ctx, "org-b", "u1"); len(l) != 0 {
+		t.Fatalf("another organization sees the records: %+v", l)
+	}
+	if all, _ := st.ListOrgTrainingRecords(ctx, "org-b"); len(all) != 0 {
+		t.Fatalf("another organization lists the records: %+v", all)
+	}
+	// writing into another organization's rows is refused by row-level security
+	if err := env.Store.WithOrgTx(ctx, "org-b", func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO academy_training_records (org_id, user_id, module, version) VALUES ('org-a','u9','empleado',1)`)
+		return err
+	}); err == nil {
+		t.Fatal("org-b wrote a record of org-a")
+	}
+	// append-only: the application role cannot rewrite or delete a record
+	if err := env.Store.WithOrgTx(ctx, "org-a", func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE academy_training_records SET version = 9`)
+		return err
+	}); err == nil {
+		t.Fatal("a record was updated")
+	}
+	if err := env.Store.WithOrgTx(ctx, "org-a", func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM academy_training_records`)
+		return err
+	}); err == nil {
+		t.Fatal("a record was deleted")
+	}
+}

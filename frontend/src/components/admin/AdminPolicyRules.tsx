@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
-import { policyRules } from "@/lib/policyRulesApi";
-import { isDirty, nextTier, preview, toDraft, validate, type RulesDraft, type RulesView } from "@/lib/policyRulesLogic";
+import { budgetOwnersApi, loadApproverChoices, policyRules, type BudgetOwnerRow } from "@/lib/policyRulesApi";
+import { APPROVER_KINDS, COMMITMENTS, DEFAULT_DEADLINE_HOURS, isDirty, nextTier, preview, toDraft, validate, type ApproverKind, type RulesDraft, type RulesView } from "@/lib/policyRulesLogic";
 import { Btn } from "../ui";
 import { inputCls, Notice, Panel, useErrText, useLoad } from "./AdminParts";
 
@@ -33,6 +33,7 @@ export function AdminPolicyRules() {
   const errText = useErrText();
   const canEdit = useCan("policy:manage");
   const { data, err, reload } = useLoad(() => policyRules.get());
+  const choices = useLoad(() => loadApproverChoices()).data;
   const [base, setBase] = useState<RulesView | null>(null);
   const [draft, setDraft] = useState<RulesDraft | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -41,7 +42,10 @@ export function AdminPolicyRules() {
   useEffect(() => { if (data) { setBase(data); setDraft(toDraft(data)); } }, [data]);
 
   const issues = useMemo(() => (draft && base ? validate(draft, base) : []), [draft, base]);
-  const lines = useMemo(() => (draft ? preview(draft, base ?? undefined, locale) : []), [draft, base, locale]);
+  const nameOf = (kind: ApproverKind, ref: string) =>
+    (kind === "person" ? choices?.people.find((p) => p.id === ref)?.name : choices?.positions.find((p) => p.id === ref)?.name) ?? ref;
+  const lines = useMemo(() => (draft ? preview(draft, base ?? undefined, locale, nameOf) : []), [draft, base, locale, choices]); // eslint-disable-line react-hooks/exhaustive-deps
+  const who = (kind: string, ref: string) => (ref && (kind === "person" || kind === "position") ? t(`doa.who.${kind}`, { name: ref }) : t(`doa.who.${kind}`));
   const dirty = !!(draft && base && isDirty(draft, toDraft(base)));
   if (!draft || !base) return err ? <Notice kind="err">{err}</Notice> : <p className="text-[12.5px] text-mute">{t("adm.rules.loading")}</p>;
 
@@ -78,26 +82,79 @@ export function AdminPolicyRules() {
         </div>
       </Rule>
 
-      <Rule title={t("adm.rules.tiers.title")} what={t("adm.rules.tiers.what")} example={t("adm.rules.tiers.example")}>
-        {draft.tiers.length === 0 && <p className="text-[12.5px] text-mute">{t("adm.rules.tiers.none")}</p>}
+      <Rule title={t("doa.tiers.title")} what={t("doa.tiers.what")} example={t("doa.tiers.example")}>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 text-[11.5px] font-medium text-mute">
+            <span className="mb-1 block">{t("doa.currency.label")}</span>
+            <input data-testid="rules-currency" maxLength={3} className={`${inputCls} w-24 uppercase ${bad("currency") ? "border-err" : ""}`} placeholder="USD" value={draft.currency} disabled={off} onChange={(e) => set({ currency: e.target.value })} />
+          </label>
+          <p className="max-w-md pb-1.5 text-[12px] text-mute">{t("doa.currency.help")}</p>
+        </div>
+        {draft.tiers.length === 0 && <p className="text-[12.5px] text-mute">{t("doa.tiers.none")}</p>}
         {draft.tiers.map((tier, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-2" data-testid={`rules-tier-${i}`}>
-            <label className="min-w-0 text-[11.5px] font-medium text-mute">
-              <span className="mb-1 block">{t("adm.rules.tier.amount")}</span>
-              <input data-testid={`rules-tier-amount-${i}`} inputMode="decimal" className={`${inputCls} w-32 ${bad(`tier${i}`) ? "border-err" : ""}`} value={tier.amount} disabled={off} onChange={(e) => setTier(i, { amount: e.target.value })} />
-            </label>
-            <label className="min-w-0 text-[11.5px] font-medium text-mute">
-              <span className="mb-1 block">{t("adm.rules.tier.role")}</span>
-              <select data-testid={`rules-tier-role-${i}`} className={`${inputCls} w-44`} value={tier.role} disabled={off} onChange={(e) => setTier(i, { role: e.target.value })}>
-                <option value="admin">{t("adm.rules.tier.admin")}</option>
-                <option value="owner">{t("adm.rules.tier.owner")}</option>
-              </select>
-            </label>
-            <Btn disabled={off} onClick={() => set({ tiers: draft.tiers.filter((_, j) => j !== i) })}>{t("adm.rules.tier.remove", { n: i + 1 })}</Btn>
+          <div key={i} className="space-y-2 rounded-md border border-line p-3" data-testid={`rules-tier-${i}`}>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                <span className="mb-1 block">{t("adm.rules.tier.amount")}</span>
+                <input data-testid={`rules-tier-amount-${i}`} inputMode="decimal" className={`${inputCls} w-32 ${bad(`tier${i}`) ? "border-err" : ""}`} value={tier.amount} disabled={off} onChange={(e) => setTier(i, { amount: e.target.value })} />
+              </label>
+              <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                <span className="mb-1 block">{t("doa.tier.currency")}</span>
+                <input data-testid={`rules-tier-currency-${i}`} maxLength={3} className={`${inputCls} w-20 uppercase`} placeholder={(draft.currency || "USD").toUpperCase()} value={tier.currency} disabled={off} onChange={(e) => setTier(i, { currency: e.target.value })} />
+              </label>
+              <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                <span className="mb-1 block">{t("doa.tier.approver")}</span>
+                <select data-testid={`rules-tier-approver-${i}`} className={`${inputCls} w-72 max-w-full`} value={tier.kind} disabled={off} onChange={(e) => setTier(i, { kind: e.target.value as ApproverKind | "", ref: "" })}>
+                  <option value="">{t("doa.tier.choose")}</option>
+                  {APPROVER_KINDS.map((k) => <option key={k} value={k}>{t(`doa.kind.${k}`)}</option>)}
+                </select>
+              </label>
+              {tier.kind === "person" && (
+                <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                  <span className="mb-1 block">{t("doa.tier.person")}</span>
+                  <select data-testid={`rules-tier-person-${i}`} className={`${inputCls} w-52`} value={tier.ref} disabled={off} onChange={(e) => setTier(i, { ref: e.target.value })}>
+                    <option value="">{t("doa.tier.choose")}</option>
+                    {(choices?.people ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+              )}
+              {tier.kind === "position" && (
+                <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                  <span className="mb-1 block">{t("doa.tier.position")}</span>
+                  <select data-testid={`rules-tier-position-${i}`} className={`${inputCls} w-60`} value={tier.ref} disabled={off} onChange={(e) => setTier(i, { ref: e.target.value })}>
+                    <option value="">{t("doa.tier.choose")}</option>
+                    {(choices?.positions ?? []).map((p) => <option key={p.id} value={p.id}>{p.office} · {p.name}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                <span className="mb-1 block">{t("doa.tier.commitment")}</span>
+                <select data-testid={`rules-tier-commitment-${i}`} className={`${inputCls} w-56`} value={tier.commitment} disabled={off} onChange={(e) => setTier(i, { commitment: e.target.value })}>
+                  <option value="">{t("doa.commitment.any")}</option>
+                  {COMMITMENTS.map((c) => <option key={c} value={c}>{t(`doa.commitment.${c}`)}</option>)}
+                </select>
+              </label>
+              <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                <span className="mb-1 block">{t("doa.tier.hours")}</span>
+                <input data-testid={`rules-tier-hours-${i}`} inputMode="numeric" className={`${inputCls} w-24`} placeholder={draft.hours || String(DEFAULT_DEADLINE_HOURS)} value={tier.hours} disabled={off} onChange={(e) => setTier(i, { hours: e.target.value })} />
+              </label>
+              <Btn disabled={off} onClick={() => set({ tiers: draft.tiers.filter((_, j) => j !== i) })}>{t("adm.rules.tier.remove", { n: i + 1 })}</Btn>
+            </div>
           </div>
         ))}
         <div><Btn data-testid="rules-tier-add" disabled={off} onClick={() => set({ tiers: [...draft.tiers, nextTier(draft)] })}>{t("adm.rules.tier.add")}</Btn></div>
       </Rule>
+
+      <Rule title={t("doa.deadline.title")} what={t("doa.deadline.what")} example={t("doa.deadline.example")}>
+        <label className="block text-[11.5px] font-medium text-mute">
+          <span className="mb-1 block">{t("doa.deadline.hours")}</span>
+          <input data-testid="rules-hours" inputMode="numeric" className={`${inputCls} w-28 ${bad("hours") ? "border-err" : ""}`} placeholder={String(DEFAULT_DEADLINE_HOURS)} value={draft.hours} disabled={off} onChange={(e) => set({ hours: e.target.value })} />
+        </label>
+      </Rule>
+
+      <BudgetOwners />
 
       <Rule title={t("adm.rules.dual.title")} what={t("adm.rules.dual.what")} example={t("adm.rules.dual.example")}>
         <Check id="rules-dual" checked={draft.dualOn} disabled={off} onChange={(v) => set({ dualOn: v })} label={t("adm.rules.dual.on")} />
@@ -117,8 +174,10 @@ export function AdminPolicyRules() {
         <Check id="rules-recip" checked={draft.newRecipient} disabled={off} onChange={(v) => set({ newRecipient: v })} label={t("adm.rules.recip.on")} />
       </Rule>
 
-      <Rule title={t("adm.rules.self.title")} what={t("adm.rules.self.what")} example="">
-        <Check id="rules-self" checked={draft.noSelfApproval} disabled={off} onChange={(v) => set({ noSelfApproval: v })} label={t("adm.rules.self.on")} />
+      <Rule title={t("doa.self.title")} what={t("doa.self.what")} example={t("doa.self.example")}>
+        <p className="rounded-md border border-ok/30 bg-ok/5 px-3 py-2 text-[12.5px] text-ink" data-testid="rules-self-state">{draft.selfOk ? t("doa.self.stateOff") : t("doa.self.stateOn")}</p>
+        <Check id="rules-self" checked={draft.selfOk} disabled={off} onChange={(v) => set({ selfOk: v })} label={t("doa.self.allow")} />
+        <p className="text-[12px] text-mute">{t("doa.self.direction")}</p>
       </Rule>
 
       {extraN > 0 && <p className="text-[12px] text-mute">{t("adm.rules.extras", { n: extraN })}</p>}
@@ -126,7 +185,7 @@ export function AdminPolicyRules() {
       <div className="rounded-[10px] border border-accent/30 bg-accent/5 p-4" data-testid="rules-preview">
         <h3 className="text-[13px] font-semibold text-ink">{t("adm.rules.pv.title")}</h3>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-[12.5px] leading-relaxed text-ink2">
-          {lines.map((l, i) => <li key={i}>{t(l.key, l.vars)}</li>)}
+          {lines.map((l, i) => <li key={i}>{t(l.key, l.vars && "kind" in l.vars ? { ...l.vars, who: who(String(l.vars.kind), String(l.vars.ref ?? "")), commitment: l.vars.commitment ? t(`doa.commitment.${l.vars.commitment}`) : "" } : l.vars)}</li>)}
         </ul>
       </div>
 
@@ -155,5 +214,41 @@ export function AdminPolicyRules() {
         </div>
       )}
     </Panel>
+  );
+}
+
+/** Who answers for the budget of each department: the approvals that a rule sends to «el responsable del presupuesto» go to them. */
+function BudgetOwners() {
+  const { t } = useT();
+  const errText = useErrText();
+  const canEdit = useCan("members:manage");
+  const { data, err } = useLoad(() => budgetOwnersApi.list());
+  const people = useLoad(() => loadApproverChoices()).data?.people ?? [];
+  const [rows, setRows] = useState<BudgetOwnerRow[] | null>(null);
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  useEffect(() => { if (data) setRows(data); }, [data]);
+  const change = async (dept: string, user: string) => {
+    setMsg(null);
+    try { setRows(await budgetOwnersApi.set(dept, user)); setMsg({ kind: "ok", text: t("doa.budget.saved") }); } catch (e) { setMsg({ kind: "err", text: errText(e) }); }
+  };
+  return (
+    <Rule title={t("doa.budget.title")} what={t("doa.budget.what")} example={t("doa.budget.example")}>
+      {err && <Notice kind="err">{err}</Notice>}
+      {rows && rows.length === 0 && <p className="text-[12.5px] text-mute">{t("doa.budget.none")}</p>}
+      <ul className="space-y-2" data-testid="rules-budget-owners">
+        {(rows ?? []).map((r) => (
+          <li key={r.department_id} className="flex flex-wrap items-center gap-2">
+            <span className="w-56 text-[12.5px] text-ink">{r.department_name}</span>
+            <select aria-label={t("doa.budget.pick", { name: r.department_name })} data-testid={`rules-budget-${r.department_id}`} className={`${inputCls} w-56`}
+              value={r.owner_id} disabled={!canEdit} onChange={(e) => change(r.department_id, e.target.value)}>
+              <option value="">{r.effective_name ? t("doa.budget.leader", { name: r.effective_name }) : t("doa.budget.noLeader")}</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </li>
+        ))}
+      </ul>
+      {!canEdit && <p className="text-[12px] text-mute">{t("doa.budget.direction")}</p>}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </Rule>
   );
 }

@@ -28,6 +28,8 @@ type Config struct {
 	// People lists the members of an organization (nil = nobody is known: certificates carry a generic name).
 	People func(ctx context.Context, org string) ([]Person, error)
 	Now    func() time.Time
+	// Training is the current version of the employee training module (zero = the embedded formacion.json).
+	Training TrainingModule
 }
 
 // Service is the training centre.
@@ -49,6 +51,9 @@ func New(cfg Config) *Service {
 	if cat == nil {
 		cat = Embedded()
 	}
+	if cfg.Training.Module == "" {
+		cfg.Training = EmbeddedTraining()
+	}
 	return &Service{cfg: cfg, cat: cat}
 }
 
@@ -62,7 +67,7 @@ func (s *Service) Certifications() []CertInfo {
 	out := make([]CertInfo, 0, len(Certs))
 	for _, c := range Certs {
 		_, ok := s.cat.Bank(c.ID)
-		out = append(out, CertInfo{ID: c.ID, Title: c.Title, Level: c.Level, Questions: ExamQuestions, Minutes: ExamMinutes, Pass: PassMark, Available: ok})
+		out = append(out, CertInfo{ID: c.ID, Title: c.Title, Level: c.Level, Questions: ExamQuestions, Minutes: ExamMinutes, Pass: PassMark, Available: ok, Retired: c.Retired})
 	}
 	return out
 }
@@ -92,8 +97,9 @@ type CertState struct {
 
 // Me is GET /academy/me.
 type Me struct {
-	Progress []string    `json:"progress"`
-	Certs    []CertState `json:"certs"`
+	Progress []string      `json:"progress"`
+	Certs    []CertState   `json:"certs"`
+	Training TrainingState `json:"training"`
 }
 
 // Me returns the progress and the state of every certification of one person. An attempt whose time ran out is
@@ -113,8 +119,12 @@ func (s *Service) Me(ctx context.Context, org, user string) (Me, error) {
 	if err != nil {
 		return Me{}, err
 	}
+	training, err := s.trainingState(ctx, org, user)
+	if err != nil {
+		return Me{}, err
+	}
 	now := s.now()
-	me := Me{Progress: []string{}, Certs: []CertState{}}
+	me := Me{Progress: []string{}, Certs: []CertState{}, Training: training}
 	for _, u := range prog {
 		if s.cat.HasUnit(u) {
 			me.Progress = append(me.Progress, u)
@@ -489,6 +499,7 @@ type TeamRow struct {
 	Progress    map[string]int `json:"progress"`
 	Certs       []TeamCert     `json:"certs"`
 	LastAttempt *Attempt       `json:"last_attempt"`
+	Training    TeamTraining   `json:"training"`
 }
 
 // Team builds Mi equipo. scope decides who is listed: it returns the departments of a person and whether they are
@@ -513,6 +524,14 @@ func (s *Service) Team(ctx context.Context, org string, scope func(userID string
 	if err != nil {
 		return nil, err
 	}
+	records, err := s.cfg.Store.ListOrgTrainingRecords(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	byUser := map[string][]TrainingRecord{}
+	for _, r := range records {
+		byUser[r.UserID] = append(byUser[r.UserID], r)
+	}
 	rows := []TeamRow{}
 	idx := map[string]int{}
 	for _, p := range people {
@@ -528,7 +547,7 @@ func (s *Service) Team(ctx context.Context, org string, scope func(userID string
 		for _, c := range Certs {
 			pr[c.ID] = 0
 		}
-		rows = append(rows, TeamRow{UserID: p.UserID, Name: p.Name, Email: p.Email, Offices: offs, Progress: pr, Certs: []TeamCert{}})
+		rows = append(rows, TeamRow{UserID: p.UserID, Name: p.Name, Email: p.Email, Offices: offs, Progress: pr, Certs: []TeamCert{}, Training: teamTraining(s.cfg.Training, byUser[p.UserID])})
 	}
 	for _, p := range prog {
 		i, ok := idx[p.UserID]

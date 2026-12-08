@@ -26,10 +26,12 @@ import (
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
+	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
@@ -192,6 +194,8 @@ type Deps struct {
 	Quality *quality.Service
 	// Trust serves /agents/{id}/trust, /trust/agents and /trust/proposals/* (trust.go): the trust ladder (B1). Optional.
 	Trust *trust.Service
+	// TrustShadow serves shadow mode (/agents/{id}/shadow/*): the agent proposes in rehearsal, a person decides alone first. Optional.
+	TrustShadow *trust.ShadowService
 	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
 	EmployeeTests *employeetest.Service
 	// Feedback keeps the thumbs of usefulness on the answers of the agents (feedback.go). Optional.
@@ -267,6 +271,10 @@ type Deps struct {
 	TenantData *tenantdata.Service
 	// --- governance (BEGIN): admin console, reports, retention, API tokens, webhooks (governance_wire.go) ---
 	Governance *GovernanceDeps
+	// Contracts (optional) keeps the contract of the organizations on the Corporativo plan: GET /contract (contract.go).
+	Contracts contract.Store
+	// Exceptional (optional) is the exceptional access to a private department (functions.go); nil leaves the routes off.
+	Exceptional *exceptional.Service
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
 	// BudgetCaps (optional) is the mode and period of the spending caps and the requests for an extra amount
@@ -424,6 +432,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountWeb(r)
 			s.mountOrgChart(r) // corporate organization model
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
+			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
@@ -435,6 +444,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRewards(r)
 			s.mountQuality(r)
 			s.mountTrust(r)
+			s.mountTrustEvidence(r)
 			s.mountEmployeeTests(r)
 			s.mountFeedback(r) // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r) // company catalog of agents with a quality gate (agent_catalog.go)

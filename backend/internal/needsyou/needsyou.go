@@ -44,6 +44,12 @@ const (
 	KindIntake = "intake"
 	// KindIntakeCard: the ficha of an agent is missing or was returned and the viewer must fill it in.
 	KindIntakeCard = "intake_card"
+	// KindExceptional: someone of Cumplimiento asked to read a private department and the viewer (a second person with
+	// Cumplimiento or Dirección de negocio) approves or rejects it.
+	KindExceptional = "exceptional"
+	// KindPermissionExpiry: a permission exception that raises autonomy ends soon (the responsible renews it), ended, or waits
+	// for an independent reviewer to accept it (Params: state, category).
+	KindPermissionExpiry = "permission_expiry"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -120,7 +126,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindDesk, KindAgentChange, KindConnection, KindXreq, KindOverage:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindDesk, KindAgentChange, KindConnection, KindXreq, KindOverage, KindExceptional:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}

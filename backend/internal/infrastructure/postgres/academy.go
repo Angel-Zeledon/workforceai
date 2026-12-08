@@ -154,3 +154,27 @@ func (d *AcademyStore) CertificateByCode(ctx context.Context, code string) (acad
 	}
 	return c, err
 }
+
+func (d *AcademyStore) AddTrainingRecord(ctx context.Context, org string, r academy.TrainingRecord) error {
+	err := d.S.exec(ctx, org, `INSERT INTO academy_training_records (org_id, user_id, module, version, from_version, completed_at)
+		VALUES ($1,$2,$3,$4,$5,$6)`, org, r.UserID, r.Module, r.Version, r.FromVersion, r.CompletedAt)
+	if isUnique(err) {
+		return domain.ErrConflict
+	}
+	return err
+}
+
+func scanAcTraining(r scanner) (academy.TrainingRecord, error) {
+	var t academy.TrainingRecord
+	return t, r.Scan(&t.UserID, &t.Module, &t.Version, &t.FromVersion, &t.CompletedAt)
+}
+
+func (d *AcademyStore) ListTrainingRecords(ctx context.Context, org, user string) ([]academy.TrainingRecord, error) {
+	return many(ctx, d.S, org, scanAcTraining, `SELECT user_id, module, version, from_version, completed_at FROM academy_training_records
+		WHERE org_id=$1 AND user_id=$2 ORDER BY version`, org, user)
+}
+
+func (d *AcademyStore) ListOrgTrainingRecords(ctx context.Context, org string) ([]academy.TrainingRecord, error) {
+	return many(ctx, d.S, org, scanAcTraining, `SELECT user_id, module, version, from_version, completed_at FROM academy_training_records
+		WHERE org_id=$1 ORDER BY user_id, version`, org)
+}

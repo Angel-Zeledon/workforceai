@@ -172,7 +172,7 @@ func (o *Orchestrator) confirmEstimateFrom(ctx context.Context, rs *run, tasks [
 	o.setRequestStatus(ctx, rs, domain.RequestAwaitingConfirmation)
 	o.setState(ctx, assistantID, domain.StateWaiting, "Esperando tu confirmación del costo estimado", nil, 20)
 	o.emitMetrics(ctx)
-	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalTimeout)), 0))
+	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalWait())), 0))
 	defer timer.Stop()
 	select {
 	case c := <-ch:
@@ -372,12 +372,21 @@ func (o *Orchestrator) announceExceeded(ctx context.Context, rs *run, ex *Exceed
 			tid = &ex.TaskID
 		}
 		o.setState(ctx, ex.AgentID, domain.StateBlocked, "Pausado: presupuesto mensual del departamento "+ex.ScopeID, tid, 0)
+	case domain.ScopeContract:
+		var tid *string
+		if ex.TaskID != "" {
+			tid = &ex.TaskID
+		}
+		o.setState(ctx, ex.AgentID, domain.StateBlocked, "Pausado: espera la aprobación de un extra de la bolsa del contrato", tid, 0)
 	}
 	o.sendMessage(ctx, rs, "system", "user", "chat", msg, nil)
 	o.emitMetrics(ctx)
 }
 
 func (o *Orchestrator) exceededMessage(ex *Exceeded) string {
+	if ex.Scope == domain.ScopeContract { // no amounts: the pool is in the contract's currency, not in our cost
+		return "Se llegó a la bolsa de consumo del contrato. Se pidió a la dirección que autorice un extra solo para este periodo; el trabajo nuevo espera esa respuesta y lo que ya está en marcha sigue."
+	}
 	if ex.Mode == domain.CapModeApprove && (ex.Scope == domain.ScopeDepartment || ex.Scope == domain.ScopeAgent) {
 		who := "el agente " + ex.ScopeID
 		if ex.Scope == domain.ScopeDepartment {

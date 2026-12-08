@@ -192,6 +192,14 @@ func (s *server) can(p auth.Permission) func(http.Handler) http.Handler {
 	return auth.RequirePermission(p)
 }
 
+// requireFunction requires one of the functions of direction when auth is enabled (the owner holds them all).
+func (s *server) requireFunction(fs ...auth.Function) func(http.Handler) http.Handler {
+	if !s.AuthEnabled {
+		return passthrough
+	}
+	return auth.RequireFunction(fs...)
+}
+
 // requireRole requires at least the given role when auth is enabled.
 func (s *server) requireRole(min auth.Role) func(http.Handler) http.Handler {
 	if !s.AuthEnabled {

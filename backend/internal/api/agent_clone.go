@@ -70,10 +70,6 @@ func (s *server) cloneAgent(w http.ResponseWriter, r *http.Request) {
 	for _, n := range s.hiredByRole(r) {
 		total += n
 	}
-	if total >= maxAgentsPerOrg {
-		s.fail(w, fmt.Errorf("%w: the office is full (%d agents)", domain.ErrConflict, maxAgentsPerOrg))
-		return
-	}
 	if t := s.planLimits(ctx, org); policy.AtLimit(total, t.MaxAgents) {
 		s.fail(w, &domain.PlanLimitError{Kind: policy.LimitAgents, Limit: t.MaxAgents, Plan: t.ID})
 		return

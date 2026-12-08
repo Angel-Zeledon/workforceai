@@ -37,6 +37,8 @@ type fixture struct {
 	clk     *clock
 	blocked string
 	test    *trust.EmployeeTest // the employee test the ladder reads (nil = none)
+	shadow  *trust.ShadowEvidence
+	resp    string // who answers for every agent
 	org    string
 	ctx     context.Context
 	n       int
@@ -61,9 +63,22 @@ func newFixture(t *testing.T) *fixture {
 	f.svc = trust.New(trust.Config{Store: trust.NewMemStore(), Signals: trust.StoreSignals{Store: mem, Audit: mem}, Agents: mem,
 		SetAutonomy: mem.SetAgentAutonomy, Rec: rec, OrgID: domain.DemoOrgID, Now: f.clk.now, Log: log,
 		Blocked: func(context.Context, string, string) string { return f.blocked },
-		Test:    func(context.Context, string, string) (*trust.EmployeeTest, error) { return f.test, nil }})
+		Test:    func(context.Context, string, string) (*trust.EmployeeTest, error) { return f.test, nil },
+		Shadow: func(context.Context, string, string, time.Time, trust.Settings) (*trust.ShadowEvidence, error) {
+			return f.shadow, nil
+		},
+		Responsible: func(context.Context, string, string) string { return f.resp }})
+	f.resp = "lead-1"
 	f.ctx = application.WithActor(application.WithOrg(context.Background(), f.org), "owner-1")
 	return f
+}
+
+// strong gives the agent what a promotion needs besides a clean record: an acceptance test of 20 cases (6 from its
+// own work, written by "writer") with 18 right, and 19 coincidences out of 20 shadow tasks.
+func (f *fixture) strong() {
+	f.clk.add(time.Second)
+	f.test = &trust.EmployeeTest{RunID: "etr_s", Score: 90, Passed: 18, Failed: 2, Total: 20, Real: 6, At: f.clk.now(), Authors: []string{"writer"}}
+	f.shadow = &trust.ShadowEvidence{Target: 20, Done: 20, Agreed: 19}
 }
 
 func (f *fixture) decide(agent string, st domain.ApprovalStatus, risk string, n int) {
@@ -109,7 +124,7 @@ func TestEmployeeTestIsEvidenceNeverASwitch(t *testing.T) {
 	f.eval(a)
 	f.clk.add(15 * day)
 	f.decide(a, domain.ApprovalApproved, "low", 20)
-	f.test = &trust.EmployeeTest{RunID: "etr_1", Score: 90, Passed: 9, Total: 10, At: f.clk.now()}
+	f.strong()
 	v := f.eval(a)
 	cited := false
 	for _, c := range v.Criteria {
@@ -129,7 +144,7 @@ func TestEmployeeTestIsEvidenceNeverASwitch(t *testing.T) {
 		t.Fatalf("the proposal's evidence must carry the test: %+v", v.Pending.Evidence)
 	}
 	f.clk.add(time.Hour)
-	f.test = &trust.EmployeeTest{RunID: "etr_2", Score: 30, Passed: 3, Total: 10, At: f.clk.now()}
+	f.test = &trust.EmployeeTest{RunID: "etr_2", Score: 30, Passed: 6, Failed: 14, Total: 20, Real: 6, At: f.clk.now()}
 	v = f.eval(a)
 	if v.Recommendation != trust.RecDemote || f.level(a) != trust.LevelApproveEach {
 		t.Fatalf("a failed test suggests, it never applies: %s level %s", v.Recommendation, f.level(a))
@@ -152,6 +167,7 @@ func TestPromotionIsSuggestedNeverApplied(t *testing.T) {
 	}
 	f.clk.add(15 * day)
 	f.decide(a, domain.ApprovalApproved, "low", 20)
+	f.strong()
 	v := f.eval(a)
 	if v.Recommendation != trust.RecPromote || v.Pending == nil || v.Pending.ToLevel != trust.LevelRules {
 		t.Fatalf("strong evidence: %+v", v)
@@ -338,6 +354,7 @@ func TestSuggestedDemotionDeclineAndCooldown(t *testing.T) {
 	f.eval(b)
 	f.clk.add(15 * day)
 	f.decide(b, domain.ApprovalApproved, "low", 20)
+	f.strong()
 	v = f.eval(b)
 	if _, err := f.svc.Decline(f.ctx, v.Pending.ID, "not yet"); err != nil {
 		t.Fatal(err)
@@ -347,6 +364,7 @@ func TestSuggestedDemotionDeclineAndCooldown(t *testing.T) {
 	}
 	f.clk.add(8 * day)
 	f.decide(b, domain.ApprovalApproved, "low", 20)
+	f.strong()
 	if v = f.eval(b); v.Pending == nil {
 		t.Fatalf("after cooldown: %+v", v.Recommendation)
 	}
@@ -358,6 +376,7 @@ func TestLevelChangedElsewhereSupersedesAndResetRestores(t *testing.T) {
 	f.eval(a)
 	f.clk.add(15 * day)
 	f.decide(a, domain.ApprovalApproved, "low", 20)
+	f.strong()
 	v := f.eval(a)
 	// an onboarding pack moves the agent: the proposal is stale
 	_ = f.mem.SetAgentAutonomy(context.Background(), f.org, a, trust.LevelSuggest)

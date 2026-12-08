@@ -31,7 +31,11 @@ func wireOffices(pg *postgres.Store, store application.Store, authStore auth.Sto
 	if pg != nil {
 		st = &postgres.OfficesStore{S: pg}
 	}
-	cfg := offices.Config{Store: st, CleanNote: cleanNote, MultiOffice: multiOffice,
+	var bo offices.BudgetOwnerStore = offices.NewMemBudgetOwners()
+	if pg != nil {
+		bo = &postgres.BudgetOwnersStore{S: pg}
+	}
+	cfg := offices.Config{Store: st, BudgetOwners: bo, CleanNote: cleanNote, MultiOffice: multiOffice,
 		Agents: func(ctx context.Context, org string) ([]offices.AgentRef, error) {
 			as, err := store.ListAgents(application.WithOrg(ctx, org), org)
 			out := make([]offices.AgentRef, 0, len(as))
@@ -49,7 +53,7 @@ func wireOffices(pg *postgres.Store, store application.Store, authStore auth.Sto
 			ds, err := cs.ListDepartments(ctx, org)
 			out := make([]offices.Dept, 0, len(ds))
 			for _, d := range ds {
-				x := offices.Dept{ID: d.ID, Name: d.Name}
+				x := offices.Dept{ID: d.ID, Name: d.Name, ParentID: d.ParentID}
 				if d.Head.Kind == orgchart.KindPerson {
 					x.HeadUser = d.Head.ID
 				}
@@ -79,7 +83,7 @@ func wireOffices(pg *postgres.Store, store application.Store, authStore auth.Sto
 			ms, err := authStore.ListMembers(ctx, org)
 			out := make([]offices.Person, 0, len(ms))
 			for _, m := range ms {
-				out = append(out, offices.Person{UserID: m.UserID, Name: m.Name, Admin: m.Role == auth.RoleOwner || m.Role == auth.RoleAdmin})
+				out = append(out, offices.Person{UserID: m.UserID, Name: m.Name, Admin: m.Role == auth.RoleOwner || m.Role == auth.RoleAdmin && slices.Contains(m.Functions, auth.FuncBusiness)})
 			}
 			return out, err
 		}
@@ -116,7 +120,7 @@ type departmentWiring struct {
 // a request resumed by durable execution emits events, asks for approvals and writes memory right away.
 func wireDepartments(w departmentWiring) *offices.Service {
 	svc := wireOffices(w.PG, w.Store, w.AuthStore, w.Chart, w.Rec, noteCleaner(w.Memory), w.MultiOffice)
-	wireApprovers(w.Orch, w.Notify, w.Slack, svc, w.AuthStore, w.AuthOn, w.Absences, func(c context.Context, org, id string) (string, error) {
+	wireApprovers(w.Orch, w.Notify, w.Slack, svc, w.AuthStore, w.AuthOn, w.Absences, positionHolders(w.PG, svc), func(c context.Context, org, id string) (string, error) {
 		t, err := w.Store.GetTask(c, org, id)
 		if errors.Is(err, domain.ErrNotFound) {
 			return "", nil
@@ -209,11 +213,11 @@ func officeRecall(m *memory.Service, svc *offices.Service) {
 // its approvals. The e-mail notice also goes to those responsibles. Without authentication there are no people, so
 // nothing changes.
 func wireApprovers(orch *application.Orchestrator, notifySvc *notify.Service, slackSvc *slackapp.Service, svc *offices.Service, authStore auth.Store, authOn bool,
-	absSvc *absences.Service, taskOffice func(ctx context.Context, org, taskID string) (string, error)) {
+	absSvc *absences.Service, holders func(ctx context.Context, org, positionID string) ([]string, error), taskOffice func(ctx context.Context, org, taskID string) (string, error)) {
 	if !authOn || svc == nil || authStore == nil {
 		return
 	}
-	pol := offices.ApprovalPolicy{Svc: svc, TaskOffice: taskOffice, Roles: func(ctx context.Context, org string) (map[string]string, error) {
+	pol := offices.ApprovalPolicy{Svc: svc, TaskOffice: taskOffice, BudgetOwners: svc.BudgetOwners, PositionHolders: holders, Roles: func(ctx context.Context, org string) (map[string]string, error) {
 		ms, err := authStore.ListMembers(ctx, org)
 		out := make(map[string]string, len(ms))
 		for _, m := range ms {

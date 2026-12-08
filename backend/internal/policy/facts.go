@@ -15,6 +15,7 @@ import (
 type facts struct {
 	amounts        []float64
 	amountInvalid  bool // an amount-like field was present but unparseable/negative
+	currency       string // ISO code the call declares for its amount ("" = not declared)
 	recipients     []string
 	hasRecipientKy bool
 	categories     map[string]bool
@@ -25,6 +26,8 @@ var amountKeys = map[string]bool{
 	"deal_value": true, "budget": true, "payment_amount": true, "salary": true, "cost": true,
 	"monto": true, "importe": true, "precio": true,
 }
+
+var currencyKeys = map[string]bool{"currency": true, "currency_code": true, "moneda": true, "divisa": true}
 
 var recipientKeys = map[string]bool{
 	"to": true, "cc": true, "bcc": true, "recipient": true, "recipients": true,
@@ -103,6 +106,9 @@ func walk(v any, depth int, f *facts, key string) {
 			}
 		}
 		if s, ok := t.(string); ok {
+			if currencyKeys[k] && validCurrency(s) && f.currency == "" {
+				f.currency = NormalizeCurrency(s)
+			}
 			if textKeys[k] {
 				low := strings.ToLower(s)
 				for _, w := range legalWords {

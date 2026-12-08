@@ -72,6 +72,9 @@ func (s *server) mountNotify(r chi.Router) {
 			r.With(s.can(auth.PermMetricsRead)).Get("/plan/usage", a.PlanUsage)
 			r.With(s.can(auth.PermMetricsRead)).Get("/plan", s.getOrgPlan)
 			r.With(s.can(auth.PermBillingManage)).Put("/plan", s.putOrgPlan)
+			if s.Contracts != nil {
+				r.With(s.can(auth.PermContractRead)).Get("/contract", s.getContract)
+			}
 			if s.Billing != nil {
 				r.With(s.can(auth.PermBillingManage)).Post("/plan/subscribe", s.planSubscribe)
 				r.With(s.can(auth.PermBillingManage)).Post("/plan/confirm", s.planConfirm)

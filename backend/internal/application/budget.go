@@ -64,6 +64,9 @@ type Budget struct {
 	// Caps (optional) gives the mode, the period and the approved extras of the department and agent caps
 	// (budget_modes.go). nil = monthly and every cap stops.
 	Caps CapPolicy
+	// ContractPoolFor (optional) is the AI pool of the organization's contract in the model's cost (ok=false: no pool).
+	// It is checked like a cap whose mode comes from the contract's overage rule (budget_modes.go).
+	ContractPoolFor func(ctx context.Context, org string) (ContractPool, bool)
 }
 
 // NewBudget builds the manager. Config zero values disable the optional caps.
@@ -255,6 +258,12 @@ func (b *Budget) reserve(ctx context.Context, requestID, agentID string, estimat
 	} else if ok {
 		checks = append(checks, check{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, requestID, agentID, dc.mode})
 	}
+	// The AI pool of the organization's contract: «aprobar» asks for an extra for new work, «avisar» never blocks.
+	var poolSince time.Time
+	if p, pcap, ok := b.contractCheck(ctx, org); ok {
+		poolSince = p.PeriodStart
+		checks = append(checks, check{domain.ScopeContract, org, pcap, p.SpentUSD, requestID, agentID, p.Mode})
+	}
 	// The hard cap of a helper group (only for the parts, never for the joining task: it must run with what exists).
 	if hc := helperCtxFrom(ctx); hc != nil && hc.enforce && b.groups != nil {
 		g, err := b.groups.GetHelperGroup(ctx, org, hc.groupID)
@@ -283,6 +292,9 @@ func (b *Budget) reserve(ctx context.Context, requestID, agentID string, estimat
 			if room := c.cap - c.spent - held; blocked == nil || room < blockedRoom {
 				blocked, blockedRoom = &Exceeded{Scope: c.scope, ScopeID: c.id, RequestID: requestID, AgentID: agentID,
 					CapUSD: c.cap, SpentUSD: c.spent, ReservedUSD: held, NeededUSD: c.spent + held + estimate, Mode: c.mode, PeriodStart: since}, room
+				if c.scope == domain.ScopeContract {
+					blocked.PeriodStart = poolSince
+				}
 				if c.mode == domain.CapModeApprove {
 					blocked.ExtraUSD = SuggestExtra(c.cap, blocked.NeededUSD)
 				}
@@ -374,6 +386,9 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 			ws = append(ws, w{domain.ScopeOrg, org, oc, used, domain.CapModeStop})
 		}
 	}
+	if p, pcap, ok := b.contractCheck(ctx, org); ok {
+		ws = append(ws, w{domain.ScopeContract, org, pcap, p.SpentUSD, p.Mode})
+	}
 	for _, x := range ws {
 		pct := x.spent / x.cap * 100
 		level := warnLevel(pct)
@@ -395,8 +410,15 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 			Payload: map[string]any{"scope": x.scope, "scope_id": x.id, "request_id": requestID, "agent_id": agentID,
 				"spent_usd": x.spent, "cap_usd": x.cap, "pct": math.Round(pct*10) / 10},
 			Text: fmt.Sprintf("Aviso de presupuesto: %.0f%% del tope (%s)", pct, x.scope)}
+		if x.scope == domain.ScopeContract { // the pool is told in percent: its amounts are in the contract's currency, not our cost
+			act.Text = fmt.Sprintf("La bolsa de consumo de tu contrato va en el %.0f%%.", pct)
+			if level >= 100 {
+				act.Text = fmt.Sprintf("Pasaste la bolsa de consumo de tu contrato (%.0f%%). El trabajo que ya corre sigue.", pct)
+			}
+			act.Payload = map[string]any{"scope": x.scope, "scope_id": x.id, "pct": math.Round(pct*10) / 10}
+		}
 		if x.scope == domain.ScopeDepartment {
-			act.Text = fmt.Sprintf("El departamento %s va en el %.0f%% de su presupuesto del periodo ($%.2f de $%.2f).", x.id, pct, x.spent, x.cap)
+			act.Text =fmt.Sprintf("El departamento %s va en el %.0f%% de su presupuesto del periodo ($%.2f de $%.2f).", x.id, pct, x.spent, x.cap)
 			if level >= 100 && x.mode == domain.CapModeWarn {
 				act.Text = fmt.Sprintf("El departamento %s superó su presupuesto del periodo: lleva $%.2f de $%.2f (%.0f%%). El trabajo sigue.", x.id, x.spent, x.cap, pct)
 			}

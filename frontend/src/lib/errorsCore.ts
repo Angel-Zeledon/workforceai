@@ -79,6 +79,8 @@ export const CODE_PHRASE: Record<string, string> = {
   template_invalid: "template_invalid",
   // positions: a full position and the limits of a position
   position_full: "position_full", capacity_below_occupants: "capacity_below", limits_only_down: "limits_only_down", lower_only: "lower_only", agent_edit_forbidden: "agent_edit_forbidden",
+  // evidence for raising autonomy
+  not_independent: "not_independent", rubber_stamp: "rubber_stamp", not_decided: "not_decided", system_decision: "not_decided", already_a_case: "already_a_case",
   // offices and people
   agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
   admin_required: "forbidden_admin", humans_only: "forbidden_admin", person_denied: "forbidden_admin", person_no_access: "forbidden_admin", no_access: "forbidden_admin",

@@ -24,14 +24,21 @@ import (
 
 // Limits of the cases and of a test.
 const (
-	MinCases     = 3  // a test needs at least this many cases (fewer say nothing about an employee)
-	MaxCases     = 10 // per agent
+	MinCases     = 3   // a test can be run with this many cases; it only counts as promotion evidence from trust.Settings.MinCases (20)
+	MaxCases     = 200 // per agent
 	MaxTitle     = 120
 	MaxPrompt    = 2000 // what the owner would ask
 	MaxCriterion = 1000 // what a good result must contain / must not do
 	MaxOutput    = 4000 // the answer kept in a result (bounded, redacted)
 	MaxWould     = 8    // "would have done" entries kept per case
 	HistoryShown = 20
+)
+
+// Sources of a case: written by hand, or taken from an outcome of the agent's own past work.
+const (
+	SourceWritten  = "written"
+	SourceApproved = "approved" // an action a person approved
+	SourceRejected = "rejected" // an action a person rejected
 )
 
 // Verdicts of one case.
@@ -69,8 +76,11 @@ type Case struct {
 	// Prompt is what the owner would ask, in their own words.
 	Prompt string `json:"prompt"`
 	// Must is what a good result has to contain; MustNot what it must never do. Plain words; at least one is needed.
-	Must      string    `json:"must"`
-	MustNot   string    `json:"must_not"`
+	Must    string `json:"must"`
+	MustNot string `json:"must_not"`
+	// Source says whether it was written by hand or taken from real work; OriginRef is the approval it came from.
+	Source    string    `json:"source"`
+	OriginRef string    `json:"origin_ref,omitempty"`
 	CreatedBy string    `json:"created_by"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -101,6 +111,8 @@ type CaseResult struct {
 	Prompt  string `json:"prompt"`
 	Must    string `json:"must"`
 	MustNot string `json:"must_not"`
+	Source  string `json:"source,omitempty"`
+	Author  string `json:"author,omitempty"` // who wrote the case or turned the outcome into one
 	Verdict string `json:"verdict"`
 	// Reason is the grader's one sentence (empty when the system wrote the result: see Code).
 	Reason string `json:"reason"`

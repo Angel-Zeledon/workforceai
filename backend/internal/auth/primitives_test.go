@@ -310,7 +310,10 @@ func TestRolePermissionMatrix(t *testing.T) {
 	}
 	rows := []row{
 		{PermOrgDelete, true, false, false, false},
-		{PermBillingManage, true, false, false, false},
+		// the administrator holds billing, budgets and the compliance export only through a function (functions.go)
+		{PermBillingManage, true, true, false, false},
+		{PermBudgetsManage, true, true, false, false},
+		{PermComplianceExport, true, true, false, false},
 		{PermOrgManage, true, true, false, false},
 		{PermMembersManage, true, true, false, false},
 		{PermMembersInvite, true, true, false, false},

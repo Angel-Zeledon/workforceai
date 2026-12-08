@@ -17,10 +17,12 @@ type Principal struct {
 	UserID string `json:"user_id"`
 	OrgID  string `json:"org_id"`
 	Role   Role   `json:"role"`
+	// Functions of an administrator; nil = every function (not narrowed, or a literal built without them).
+	Functions []Function `json:"-"`
 }
 
 // Can reports whether the principal's role grants perm.
-func (p Principal) Can(perm Permission) bool { return p.Role.Has(perm) }
+func (p Principal) Can(perm Permission) bool { return roleCan(p.Role, p.Functions, perm) }
 
 type ctxKey struct{}
 

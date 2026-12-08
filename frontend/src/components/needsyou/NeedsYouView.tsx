@@ -11,6 +11,7 @@ import { useNeedsYou } from "@/lib/needsYou";
 import { actionsOf, filterKind, kindKey, kindTabs, titleRef, type NeedsYouAction, type NeedsYouItem } from "@/lib/needsYouLogic";
 import { QuotaDecision } from "../admin/AdminQuota";
 import { OverageDecision } from "../admin/BudgetCapsParts";
+import { ExceptionalDecision } from "../admin/ExceptionalDecision";
 import { AgentChangeDecision } from "../simple/AgentChange";
 import { PageHeader } from "../nav/ui2";
 import { useCurrentOffice } from "@/lib/currentOffice";
@@ -116,7 +117,7 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
     if (it.kind === "connection") return t(it.signal === "oauth" ? "mcpoauth.needs.titleLogin" : "mcpoauth.needs.titleKey", { name: it.title });
     const r = titleRef(it);
     if ("text" in r) return r.text;
-    return t(r.key, { ...r.vars, level: r.vars.level ? t(r.vars.level) : "" });
+    return t(r.key, { ...r.vars, level: r.vars.level ? t(r.vars.level) : "", category: r.vars.category ? t(r.vars.category) : "" });
   })();
   // the same name the office shows: a local rename or nickname wins over the stored one
   const ap = usePreferences((s) => (it.agent_id ? s.prefs.agents[it.agent_id] : undefined));
@@ -139,13 +140,14 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
       {meta && <p className="mt-0.5 truncate text-[12px] text-mute">{meta}</p>}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {it.kind === "quota" && <QuotaDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("quota", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
-        {it.kind === "overage" && <OverageDecision id={it.id} suggested={Number(it.params?.suggested) || 0} onAnswered={() => { useNeedsYou.getState().drop("overage", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
+        {it.kind === "overage" && <OverageDecision id={it.id} suggested={Number(it.params?.suggested) || 0} currency={it.params?.currency || undefined} onAnswered={() => { useNeedsYou.getState().drop("overage", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
+        {it.kind === "exceptional" && <ExceptionalDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("exceptional", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {actions.map((a, i) => (
           <Btn key={a} kind={i === 0 && (a === "approve" || a === "accept") ? "primary" : "ghost"} disabled={busy} data-testid={`needs-you-${a}-${it.id}`} onClick={() => onAct(a)}>{label[a]}</Btn>
         ))}
         {it.kind === "agent_change" && it.agent_id && <AgentChangeDecision id={it.id} agentId={it.agent_id} onOpenAgent={(a) => go(`/agents/${encodeURIComponent(a)}`)}
           onAnswered={() => { useNeedsYou.getState().drop("agent_change", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
-        {it.kind !== "quota" && it.kind !== "overage" && it.kind !== "agent_change" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{it.kind === "connection" ? t("mcpoauth.needs.open") : t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
+        {it.kind !== "quota" && it.kind !== "overage" && it.kind !== "exceptional" && it.kind !== "agent_change" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{it.kind === "connection" ? t("mcpoauth.needs.open") : t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
       </div>
     </li>
   );

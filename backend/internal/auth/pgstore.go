@@ -142,7 +142,7 @@ func (s *PGStore) OrgName(ctx context.Context, orgID string) (string, error) {
 
 func (s *PGStore) MembershipsOf(ctx context.Context, userID string) ([]Membership, error) {
 	rows, err := s.db.Query(ctx,
-		`SELECT org_id, user_id, role, created_at FROM memberships WHERE user_id = $1 ORDER BY created_at, org_id`, userID)
+		`SELECT org_id, user_id, role, created_at, functions FROM memberships WHERE user_id = $1 ORDER BY created_at, org_id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -151,10 +151,12 @@ func (s *PGStore) MembershipsOf(ctx context.Context, userID string) ([]Membershi
 	for rows.Next() {
 		var m Membership
 		var role string
-		if err := rows.Scan(&m.OrgID, &m.UserID, &role, &m.CreatedAt); err != nil {
+		var fns []string
+		if err := rows.Scan(&m.OrgID, &m.UserID, &role, &m.CreatedAt, &fns); err != nil {
 			return nil, err
 		}
 		m.Role = Role(role)
+		m.Functions = functionsFromDB(fns)
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -163,18 +165,20 @@ func (s *PGStore) MembershipsOf(ctx context.Context, userID string) ([]Membershi
 func (s *PGStore) GetMembership(ctx context.Context, orgID, userID string) (Membership, error) {
 	var m Membership
 	var role string
+	var fns []string
 	err := s.db.QueryRow(ctx,
-		`SELECT org_id, user_id, role, created_at FROM memberships WHERE org_id = $1 AND user_id = $2`, orgID, userID).
-		Scan(&m.OrgID, &m.UserID, &role, &m.CreatedAt)
+		`SELECT org_id, user_id, role, created_at, functions FROM memberships WHERE org_id = $1 AND user_id = $2`, orgID, userID).
+		Scan(&m.OrgID, &m.UserID, &role, &m.CreatedAt, &fns)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Membership{}, ErrNotFound
 	}
 	m.Role = Role(role)
+	m.Functions = functionsFromDB(fns)
 	return m, err
 }
 
 func (s *PGStore) ListMembers(ctx context.Context, orgID string) ([]Member, error) {
-	rows, err := s.db.Query(ctx, `SELECT u.id, u.email, u.name, m.role, m.created_at
+	rows, err := s.db.Query(ctx, `SELECT u.id, u.email, u.name, m.role, m.created_at, m.functions
 		FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = $1 ORDER BY u.email`, orgID)
 	if err != nil {
 		return nil, err
@@ -184,10 +188,12 @@ func (s *PGStore) ListMembers(ctx context.Context, orgID string) ([]Member, erro
 	for rows.Next() {
 		var m Member
 		var role string
-		if err := rows.Scan(&m.UserID, &m.Email, &m.Name, &role, &m.CreatedAt); err != nil {
+		var fns []string
+		if err := rows.Scan(&m.UserID, &m.Email, &m.Name, &role, &m.CreatedAt, &fns); err != nil {
 			return nil, err
 		}
 		m.Role = Role(role)
+		m.Functions = EffectiveFunctions(m.Role, functionsFromDB(fns))
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -234,7 +240,7 @@ func (s *PGStore) SetMemberRole(ctx context.Context, orgID, userID string, role 
 		if owners[userID] && role != RoleOwner && len(owners) <= 1 {
 			return ErrLastOwner
 		}
-		tag, err := tx.Exec(ctx, `UPDATE memberships SET role = $3 WHERE org_id = $1 AND user_id = $2`, orgID, userID, string(role))
+		tag, err := tx.Exec(ctx, `UPDATE memberships SET role = $3, functions = NULL WHERE org_id = $1 AND user_id = $2`, orgID, userID, string(role))
 		if err != nil {
 			return err
 		}
@@ -466,4 +472,31 @@ func (s *PGStore) ConsumeRecoveryCode(ctx context.Context, userID, codeHash stri
 func (s *PGStore) DeleteMFA(ctx context.Context, userID string) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM user_mfa WHERE user_id = $1`, userID)
 	return err
+}
+
+// functionsFromDB turns the functions column (NULL = not narrowed) into the in-memory form (nil = not narrowed).
+func functionsFromDB(v []string) []Function {
+	if v == nil {
+		return nil
+	}
+	out := make([]Function, 0, len(v))
+	for _, f := range v {
+		out = append(out, Function(f))
+	}
+	return out
+}
+
+func (s *PGStore) SetMemberFunctions(ctx context.Context, orgID, userID string, fns []Function) error {
+	v := make([]string, 0, len(fns))
+	for _, f := range fns {
+		v = append(v, string(f))
+	}
+	tag, err := s.db.Exec(ctx, `UPDATE memberships SET functions = $3 WHERE org_id = $1 AND user_id = $2`, orgID, userID, v)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

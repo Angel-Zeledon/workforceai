@@ -31,7 +31,8 @@ import (
 //	GET  /intake/export.csv             the inventory of AI systems with every ficha (the direction only)
 //
 // An agent the viewer may not see answers 404. Every change is audited. Direction is, for now, the owner and the
-// administrators: when the «Cumplimiento» function exists it takes over the medium and high reviews (intakeMayDecide).
+// administrators: medium and high reviews and the inventory belong to «Cumplimiento» and «Dirección de negocio»
+// (intakeMayDecide, intakeDirection).
 
 func (s *server) mountAgentIntake(r chi.Router) {
 	if s.Intake == nil {
@@ -58,10 +59,20 @@ func (s *server) intakeFail(w http.ResponseWriter, err error) {
 	}
 }
 
-// intakeMayDecide: low risk is decided by the leader of the agent's department (or the direction); medium and high
-// by the direction.
-func (s *server) intakeMayDecide(m *offices.Model, v offices.Viewer, agentID, level string) bool {
-	if v.Admin {
+// intakeDirection: the person holds Cumplimiento or Dirección de negocio (the owner holds both). Without
+// authentication (the open demo) everybody does.
+func (s *server) intakeDirection(r *http.Request) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	return ok && p.HasAnyFunction(auth.FuncCompliance, auth.FuncBusiness)
+}
+
+// intakeMayDecide: low risk is decided by the leader of the agent's department or by Cumplimiento / Dirección de
+// negocio; medium and high only by them (an administrator of the platform who holds neither does not decide it).
+func (s *server) intakeMayDecide(r *http.Request, m *offices.Model, v offices.Viewer, agentID, level string) bool {
+	if s.intakeDirection(r) {
 		return true
 	}
 	if m == nil || intake.RouteOf(level) != intake.RouteLeader {
@@ -82,11 +93,11 @@ type intakeOut struct {
 	CanDecide   bool   `json:"can_decide"`
 }
 
-func (s *server) intakeOutOf(m *offices.Model, v offices.Viewer, a domain.Agent, view intake.View) intakeOut {
+func (s *server) intakeOutOf(r *http.Request, m *offices.Model, v offices.Viewer, a domain.Agent, view intake.View) intakeOut {
 	o := intakeOut{View: view, AgentID: a.ID, AgentName: a.Name}
 	if m == nil {
 		o.CanEdit = v.Admin
-		o.CanDecide = v.Admin && view.Status == intake.StatusReview
+		o.CanDecide = s.intakeDirection(r) && view.Status == intake.StatusReview
 		return o
 	}
 	ea := m.Agent(a.ID)
@@ -100,7 +111,7 @@ func (s *server) intakeOutOf(m *offices.Model, v offices.Viewer, a domain.Agent,
 		}
 	}
 	o.CanEdit = s.mayManageStay(m, v, a.ID)
-	o.CanDecide = view.Exists && view.Status == intake.StatusReview && s.intakeMayDecide(m, v, a.ID, view.Level)
+	o.CanDecide = view.Exists && view.Status == intake.StatusReview && s.intakeMayDecide(r, m, v, a.ID, view.Level)
 	return o
 }
 
@@ -138,7 +149,7 @@ func (s *server) getIntake(w http.ResponseWriter, r *http.Request) {
 		s.intakeFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.intakeOutOf(m, v, a, view))
+	writeJSON(w, http.StatusOK, s.intakeOutOf(r, m, v, a, view))
 }
 
 func (s *server) putIntake(w http.ResponseWriter, r *http.Request) {
@@ -163,7 +174,7 @@ func (s *server) putIntake(w http.ResponseWriter, r *http.Request) {
 		s.intakeFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.intakeOutOf(m, v, a, view))
+	writeJSON(w, http.StatusOK, s.intakeOutOf(r, m, v, a, view))
 }
 
 func (s *server) decideIntake(w http.ResponseWriter, r *http.Request) {
@@ -188,7 +199,7 @@ func (s *server) decideIntake(w http.ResponseWriter, r *http.Request) {
 		s.intakeFail(w, fmt.Errorf("%w: this ficha is not waiting for a decision", intake.ErrInvalid))
 		return
 	}
-	if !s.intakeMayDecide(m, v, a.ID, cur.Level) {
+	if !s.intakeMayDecide(r, m, v, a.ID, cur.Level) {
 		codeErr(w, http.StatusForbidden, "forbidden", "this risk level is decided by the direction")
 		return
 	}
@@ -197,7 +208,7 @@ func (s *server) decideIntake(w http.ResponseWriter, r *http.Request) {
 		s.intakeFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.intakeOutOf(m, v, a, view))
+	writeJSON(w, http.StatusOK, s.intakeOutOf(r, m, v, a, view))
 }
 
 // intakeRecheck sends an approved agent to review again when what it can do outside changed (a connection grant).
@@ -245,7 +256,7 @@ func (s *server) intakeRows(ctx context.Context, r *http.Request, m *offices.Mod
 		row := intakeRow{AgentID: a.ID, AgentName: a.Name, Status: intake.StatusPending, Exists: has}
 		if has {
 			row.Status, row.Held, row.Level = x.Status, x.Held, x.Level
-			row.CanDecide = x.Status == intake.StatusReview && s.intakeMayDecide(m, v, a.ID, x.Level)
+			row.CanDecide = x.Status == intake.StatusReview && s.intakeMayDecide(r, m, v, a.ID, x.Level)
 		}
 		if m != nil {
 			ea := m.Agent(a.ID)
@@ -279,7 +290,7 @@ func (s *server) listIntake(w http.ResponseWriter, r *http.Request) {
 	for _, x := range rows {
 		counts[x.Status]++
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"agents": rows, "counts": counts, "can_export": v.Admin})
+	writeJSON(w, http.StatusOK, map[string]any{"agents": rows, "counts": counts, "can_export": s.intakeDirection(r)})
 }
 
 // ---- the inventory of AI systems (CSV) ----
@@ -326,9 +337,8 @@ func csvCell(x string) string {
 }
 
 func (s *server) exportIntake(w http.ResponseWriter, r *http.Request) {
-	v := s.viewer(r)
-	if !v.Admin {
-		codeErr(w, http.StatusForbidden, "forbidden", "only the direction can export the inventory of AI systems")
+	if !s.intakeDirection(r) {
+		codeErr(w, http.StatusForbidden, "forbidden", "only Cumplimiento or the business direction can export the inventory of AI systems")
 		return
 	}
 	ctx, org := r.Context(), s.org(r)
@@ -441,7 +451,7 @@ func (s *server) nyIntakeReview(r *http.Request, v nyViewer) needsyou.Source {
 		words := intakeNoticeText[s.orgLang(ctx)]
 		var out []needsyou.Item
 		for _, x := range views {
-			if x.Status != intake.StatusReview || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(m, viewer, x.AgentID, x.Level) {
+			if x.Status != intake.StatusReview || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(r, m, viewer, x.AgentID, x.Level) {
 				continue
 			}
 			a, err := s.Store.GetAgent(ctx, s.org(r), x.AgentID)

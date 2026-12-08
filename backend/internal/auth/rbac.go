@@ -17,6 +17,14 @@ const (
 	PermOrgManage         Permission = "org:manage"
 	PermOrgDelete         Permission = "org:delete"
 	PermBillingManage     Permission = "billing:manage"
+	// Finanzas (read only): the permissions of the finance function. The role system has no per-person grants yet, so
+	// today they come with the owner and administrator roles; the direction-functions model maps «Finanzas» to
+	// FinancePermissions so a person can hold them without being an administrator. billing:read is the plan, the
+	// consumption and the invoices; contract:read the contract of the Corporativo plan (GET /contract).
+	PermBillingRead  Permission = "billing:read"
+	PermContractRead Permission = "contract:read"
+	// PermBudgetsManage reads and sets budgets and spending caps (function Finanzas for an administrator).
+	PermBudgetsManage Permission = "budgets:manage"
 	PermMembersRead       Permission = "members:read"
 	PermMembersInvite     Permission = "members:invite"
 	PermMembersManage     Permission = "members:manage"
@@ -87,6 +95,10 @@ const (
 	PermShopBuy  Permission = "shop:buy"
 )
 
+// FinancePermissions is what the «Finanzas» function reads: billing, the contract and the budgets (metrics:read already
+// shows the spend of each department). Read only: nothing here changes a plan, a contract or a budget.
+var FinancePermissions = []Permission{PermBillingRead, PermContractRead, PermMetricsRead}
+
 func set(ps ...Permission) map[Permission]struct{} {
 	m := make(map[Permission]struct{}, len(ps))
 	for _, p := range ps {
@@ -122,11 +134,13 @@ var (
 	)
 	adminPerms = union(memberPerms,
 		PermOrgManage, PermMembersInvite, PermMembersManage, PermAgentsWrite,
-		PermTasksManage, PermApprovalsDecide, PermAuditRead,
+		PermTasksManage, PermApprovalsDecide, PermAuditRead, PermBillingRead, PermContractRead,
 		PermConnectionsManage, PermConnectionsGrant, PermConnectionsGrantWrite, PermConnectionsRevoke,
 		PermConnectionsUsageRead, PermControlsPause, PermControlsKillSwitch,
 		PermArtifactsApprove, PermArtifactsDelete,
 		PermFilesDelete, PermFilesGrant, PermSkillsReview, PermConversationsDelete,
+		// held by an administrator only through the function that opens them (functions.go)
+		PermBillingManage, PermBudgetsManage, PermComplianceExport,
 	)
 	ownerPerms = union(adminPerms, PermOrgDelete, PermBillingManage, PermControlsRelease, PermPolicyManage, PermComplianceExport)
 

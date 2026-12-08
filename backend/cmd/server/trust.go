@@ -7,6 +7,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/controls"
+	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/quality"
@@ -18,10 +19,11 @@ import (
 // the application store and its audit trail and the state is kept in memory. The store must be able to write
 // agents.autonomy (application.ConfigStore); otherwise the ladder is off.
 func wireTrust(cfg config.Config, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder,
-	ctl *controls.Service, qualitySvc *quality.Service, tests *employeetest.Service) *trust.Service {
+	ctl *controls.Service, qualitySvc *quality.Service, tests *employeetest.Service, rehearsal *application.RehearsalService,
+	queries *application.Queries) (*trust.Service, *trust.ShadowService) {
 	cs, ok := store.(application.ConfigStore)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	tcfg := trust.Config{Agents: store, SetAutonomy: cs.SetAgentAutonomy, Rec: rec, OrgID: cfg.App.OrgID, Log: log}
 	if pg != nil {
@@ -53,5 +55,58 @@ func wireTrust(cfg config.Config, log *slog.Logger, pg *postgres.Store, store ap
 			return ""
 		}
 	}
-	return trust.New(tcfg)
+	var shadow *trust.ShadowService
+	if rehearsal != nil {
+		shadow = trust.NewShadow(trust.ShadowConfig{Store: tcfg.Store.(trust.ShadowStore), OrgID: cfg.App.OrgID, Log: log, Rec: rec,
+			Settings: func(ctx context.Context, org string) (trust.Settings, error) { return tcfg.Store.GetSettings(ctx, org) },
+			Agent:    func(ctx context.Context, org, id string) (domain.Agent, error) { return store.GetAgent(application.WithOrg(ctx, org), org, id) },
+			// Shadow mode is the rehearsal switch ("Probar sin enviar"): nothing the agent proposes is executed.
+			Switch: func(ctx context.Context, org, agentID string, on bool, actor string) error {
+				_, err := rehearsal.SetAgent(application.WithOrg(ctx, org), agentID, on, actor)
+				return err
+			},
+			// The tasks the agent rehearsed: what was asked and what it would have done.
+			Source: func(ctx context.Context, org, agentID string) ([]trust.ShadowSeed, error) {
+				octx := application.WithOrg(ctx, org)
+				as, err := rehearsal.List(octx, domain.RehearsalQuery{AgentID: agentID})
+				if err != nil {
+					return nil, err
+				}
+				byTask := map[string]*trust.ShadowSeed{}
+				var order []string
+				for i := len(as) - 1; i >= 0; i-- { // oldest first
+					a := as[i]
+					sd := byTask[a.TaskID]
+					if sd == nil {
+						sd = &trust.ShadowSeed{Key: a.TaskID, TaskID: a.TaskID, RequestID: a.RequestID, At: a.CreatedAt}
+						if t, err := store.GetTask(octx, org, a.TaskID); err == nil {
+							sd.Prompt = t.Title
+							if t.Description != "" {
+								sd.Prompt += "\n" + t.Description
+							}
+							if rq, err := store.GetRequest(octx, org, t.RequestID); err == nil {
+								sd.Prompt = rq.Text + "\n\n" + sd.Prompt
+							}
+							if t.Output != nil {
+								sd.Summary = t.Output.Summary
+							}
+						}
+						byTask[a.TaskID] = sd
+						order = append(order, a.TaskID)
+					}
+					sd.Actions = append(sd.Actions, trust.ShadowAction{Tool: a.Tool, Action: a.Action, Recipients: a.Recipients, Preview: a.Preview, Risk: a.Risk})
+				}
+				out := make([]trust.ShadowSeed, 0, len(order))
+				for _, k := range order {
+					out = append(out, *byTask[k])
+				}
+				return out, nil
+			}})
+		tcfg.Shadow = shadow.Evidence
+	}
+	svc := trust.New(tcfg)
+	if tests != nil {
+		tests.SetHastyAfter(svc.HastyAfter) // an approval decided in seconds can never become a test case
+	}
+	return svc, shadow
 }

@@ -10,11 +10,11 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"aiworkforce/backend/internal/application"
-	"aiworkforce/backend/internal/compliance"
-	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/webhooks"
 )
@@ -40,6 +40,9 @@ type GovernanceDeps struct {
 	Delegates  governance.DelegateStore
 	// Directory (optional) resolves the real departments (offices): spend, reports and budgets group by them.
 	Directory governance.Directory
+	// ExternalApprovals (optional) lets the company's own system decide approvals through the public API (scope
+	// approvals:decide; internal/extapproval).
+	ExternalApprovals governance.ExternalApprovals
 }
 
 // governanceHandler adapts the router to the governance package (tenancy, permissions, audit).
@@ -47,7 +50,7 @@ func (s *server) governanceHandler() *governance.Handler {
 	g := s.Governance
 	h := &governance.Handler{
 		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange, PeriodStart: g.PeriodStart, Directory: g.Directory,
-		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates,
+		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates, Approvals: g.ExternalApprovals,
 		Env: governance.Env{
 			Org:    s.org,
 			Actor:  func(r *http.Request) string { return application.ActorFrom(r.Context(), "user") },
@@ -58,10 +61,15 @@ func (s *server) governanceHandler() *governance.Handler {
 					s.Rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: entity, EntityID: id, Details: details})
 				}
 			},
-			Admin:     s.requireRole(auth.RoleAdmin),
-			Owner:     s.requireRole(auth.RoleOwner),
-			Metrics:   s.can(auth.PermMetricsRead),
-			AuditRead: s.can(auth.PermAuditRead),
+			Admin:      s.requireRole(auth.RoleAdmin),
+			Owner:      s.requireRole(auth.RoleOwner),
+			Platform:   s.requireFunction(auth.FuncPlatform),
+			Finance:    s.requireFunction(auth.FuncFinance),
+			Legal:      s.requireFunction(auth.FuncCompliance, auth.FuncBusiness), // what an administrator could do before
+			AfterDelegates: s.mirrorDelegates,
+			GuardQuery: s.guardPrivateSearch,
+			Metrics:    s.can(auth.PermMetricsRead),
+			AuditRead:  s.can(auth.PermAuditRead),
 			// The compliance search and export: the owner (compliance:export) and the administrators the owner allowed.
 			Compliance:    s.complianceGuard(),
 			CanCompliance: s.canCompliance,
@@ -73,7 +81,7 @@ func (s *server) governanceHandler() *governance.Handler {
 					return true
 				}
 				p, ok := auth.PrincipalFrom(r.Context())
-				return ok && p.Role.Rank() >= auth.RoleAdmin.Rank()
+				return ok && p.Role.Rank() >= auth.RoleAdmin.Rank() && p.HasAnyFunction(auth.FuncBusiness, auth.FuncFinance)
 			},
 			Person: func(r *http.Request) string { return application.PersonFrom(r.Context()) },
 		},
@@ -102,7 +110,7 @@ func (s *server) governanceHandler() *governance.Handler {
 }
 
 // canCompliance reports whether the caller may search and export for the legal department: the owner always, an
-// administrator only when the owner delegated it to them.
+// administrator only with the function Cumplimiento (it replaces the old per-person delegation).
 func (s *server) canCompliance(r *http.Request) bool {
 	if !s.AuthEnabled {
 		return true
@@ -111,14 +119,7 @@ func (s *server) canCompliance(r *http.Request) bool {
 	if !ok {
 		return false
 	}
-	if p.Can(auth.PermComplianceExport) {
-		return true
-	}
-	if p.Role != auth.RoleAdmin || s.Governance == nil || s.Governance.Delegates == nil {
-		return false
-	}
-	ids, err := s.Governance.Delegates.Delegates(r.Context(), s.org(r))
-	return err == nil && slices.Contains(ids, p.UserID)
+	return p.Can(auth.PermComplianceExport)
 }
 
 func (s *server) complianceGuard() func(http.Handler) http.Handler {
@@ -128,7 +129,7 @@ func (s *server) complianceGuard() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !s.canCompliance(r) {
-				codeErr(w, http.StatusForbidden, "forbidden", "the compliance search and export are for the owner, or an administrator the owner allowed")
+				codeErr(w, http.StatusForbidden, "forbidden", "the compliance search and export are for the owner, or an administrator with the function Cumplimiento")
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -240,4 +241,32 @@ func (b publicBackend) Report(ctx context.Context, id string) (any, error) {
 		return nil, cmp.Or(ws.err, notFound("report", v.ID))
 	}
 	return v, nil
+}
+
+// mirrorDelegates keeps the old compliance delegation (PUT /governance/compliance/delegates, owner only) and the function
+// Cumplimiento in step: the people named gain it, the ones no longer named lose it (administrators only).
+func (s *server) mirrorDelegates(r *http.Request, ids []string) {
+	p, ok := auth.PrincipalFrom(r.Context())
+	if !ok || s.Auth == nil {
+		return
+	}
+	ms, err := s.Auth.ListMembers(r.Context(), p)
+	if err != nil {
+		return
+	}
+	for _, m := range ms {
+		if m.Role != auth.RoleAdmin {
+			continue
+		}
+		has := slices.Contains(m.Functions, auth.FuncCompliance)
+		want := slices.Contains(ids, m.UserID)
+		if has == want {
+			continue
+		}
+		next := slices.DeleteFunc(slices.Clone(m.Functions), func(f auth.Function) bool { return f == auth.FuncCompliance })
+		if want {
+			next = append(next, auth.FuncCompliance)
+		}
+		_, _ = s.Auth.SetMemberFunctions(r.Context(), p, m.UserID, next)
+	}
 }

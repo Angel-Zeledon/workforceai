@@ -59,6 +59,14 @@ type Evidence struct {
 	Since    time.Time   `json:"since"`
 	Counts   Counts      `json:"counts"`
 	Quality  *Quality    `json:"quality,omitempty"`
+	// Test and Shadow are the evidence of results the proposal rests on; Authors are the people who wrote or chose the
+	// cases (they can never accept the promotion) and Responsible is who answered for the agent when it was made (a
+	// demotion is suggested to them).
+	Test        *EmployeeTest   `json:"test,omitempty"`
+	Shadow      *ShadowEvidence `json:"shadow,omitempty"`
+	Authors     []string        `json:"authors,omitempty"`
+	Responsible string          `json:"responsible,omitempty"`
+	MinCases    int             `json:"min_cases,omitempty"`
 	Criteria []Criterion `json:"criteria"`
 	Triggers []Trigger   `json:"triggers"`
 	Ceiling  string      `json:"ceiling"`
@@ -79,6 +87,9 @@ type Store interface {
 	ListProposals(ctx context.Context, org, agentID, status string, limit int) ([]Proposal, error)
 	// Reset removes the records and proposals of the organization (demo reset).
 	Reset(ctx context.Context, org string) error
+	// GetSettings returns the organization's evidence rules (the defaults when it never chose).
+	GetSettings(ctx context.Context, org string) (Settings, error)
+	PutSettings(ctx context.Context, org string, s Settings) error
 }
 
 // MemStore keeps the ladder in memory (demo mode and tests).
@@ -86,16 +97,21 @@ type MemStore struct {
 	mu        sync.Mutex
 	records   map[string]map[string]Record // org -> agent -> record
 	proposals map[string][]Proposal        // org -> proposals in insertion order
+	settings  map[string]Settings
+	shadow    map[string]map[string]ShadowMode // org -> agent -> mode
+	cases     map[string][]ShadowCase          // org -> cases in insertion order
 }
 
 // NewMemStore builds an empty store.
 func NewMemStore() *MemStore {
-	return &MemStore{records: map[string]map[string]Record{}, proposals: map[string][]Proposal{}}
+	return &MemStore{records: map[string]map[string]Record{}, proposals: map[string][]Proposal{}, settings: map[string]Settings{},
+		shadow: map[string]map[string]ShadowMode{}, cases: map[string][]ShadowCase{}}
 }
 
 var _ Store = (*MemStore)(nil)
 
 func clone(p Proposal) Proposal {
+	p.Evidence.Authors = append([]string(nil), p.Evidence.Authors...)
 	p.Reasons = append([]string{}, p.Reasons...)
 	p.Evidence.Criteria = append([]Criterion{}, p.Evidence.Criteria...)
 	p.Evidence.Triggers = append([]Trigger{}, p.Evidence.Triggers...)
@@ -187,5 +203,23 @@ func (m *MemStore) Reset(_ context.Context, org string) error {
 	defer m.mu.Unlock()
 	delete(m.records, org)
 	delete(m.proposals, org)
+	delete(m.shadow, org)
+	delete(m.cases, org)
+	return nil
+}
+
+func (m *MemStore) GetSettings(_ context.Context, org string) (Settings, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s, ok := m.settings[org]; ok {
+		return s.Normalized(), nil
+	}
+	return DefaultSettings(), nil
+}
+
+func (m *MemStore) PutSettings(_ context.Context, org string, s Settings) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.settings[org] = s
 	return nil
 }

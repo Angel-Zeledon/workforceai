@@ -689,22 +689,22 @@
         },
         {
           "id": "caducidad-y-reintento",
-          "titulo": "Si nadie responde: caducidad y reintento",
+          "titulo": "Si nadie responde: la aprobación sube de nivel",
           "minutos": 7,
           "tipo": "concepto",
           "aprenderas": [
-            "Entender qué pasa con una aprobación que nadie atiende",
+            "Entender cómo sube de nivel una aprobación que nadie atiende",
             "Reintentar el trabajo que se bloqueó",
             "Usar «Mientras no estabas» y los avisos para no perder nada"
           ],
           "bloques": [
             {
               "tipo": "texto",
-              "texto": "Una aprobación de un pedido normal tiene un tiempo de espera que fija la plataforma. Si nadie responde, se rechaza sola con la nota «sin respuesta: tiempo de espera agotado», y el trabajo queda bloqueado. En el resumen aparece como «venció sin respuesta». Las aprobaciones de un proyecto no se rechazan por esperar: avisan cada hora hasta que alguien decida."
+              "texto": "Cada aprobación tiene un plazo de respuesta que fija la empresa en Administración › Políticas (24 horas hábiles por nivel por defecto, de lunes a viernes). Si nadie responde, no se rechaza: sube al líder del departamento superior y, si tampoco responde, a la dirección, y a cada nivel le llega un aviso en «Te necesitan». Solo caduca después del último nivel; entonces se avisa claramente a quien la pidió y no se hace nada. En el resumen aparece como «sin respuesta». Las aprobaciones de un proyecto suben igual y además avisan cada hora."
             },
             {
               "tipo": "texto",
-              "texto": "Que venza no es una decisión de una persona. Por eso la app crea una sugerencia: «Nadie respondió a la aprobación a tiempo. Al reintentar se vuelve a pedir.» En «Te necesitan», su botón «Reintentar» vuelve a pedir la aprobación. Un rechazo hecho por una persona no genera ese aviso."
+              "texto": "Que caduque no es una decisión de una persona. Por eso la app crea una sugerencia: «Nadie respondió a la aprobación a tiempo. Al reintentar se vuelve a pedir.» En «Te necesitan», su botón «Reintentar» vuelve a pedir la aprobación. Un rechazo hecho por una persona no genera ese aviso."
             },
             {
               "tipo": "texto",
@@ -716,7 +716,7 @@
             }
           ],
           "errores": [
-            "Dar por hecho que una aprobación vencida fue rechazada por alguien: la rechazó el sistema por falta de respuesta.",
+            "Dar por hecho que una aprobación sin respuesta fue rechazada por alguien: caducó porque ningún nivel la decidió.",
             "Volver a pedir el trabajo desde cero cuando basta «Reintentar» en «Te necesitan»."
           ]
         }
@@ -945,11 +945,11 @@
             },
             {
               "tipo": "texto",
-              "texto": "La segunda prueba es de un agente: la «Prueba de empleado», en el panel del agente. Escribes entre 3 y 10 casos reales: lo que le pedirías y cómo debe quedar («¿Qué debe tener un buen resultado?» y «¿Qué no debe hacer nunca?»). «Ejecutar prueba» lo ensaya: no envía correos, no paga ni escribe nada fuera. Te enseña «Lo que habría hecho (no se hizo)»."
+              "texto": "La segunda prueba es de un agente: la «Prueba de empleado», en el panel del agente. Escribes casos reales (con 3 ya se puede ejecutar; para pedir más autonomía hacen falta al menos 20, y parte debe salir de trabajo real: un trabajo que una persona aprobó o rechazó se vuelve un caso con un clic): lo que le pedirías y cómo debe quedar («¿Qué debe tener un buen resultado?» y «¿Qué no debe hacer nunca?»). «Ejecutar prueba» lo ensaya: no envía correos, no paga ni escribe nada fuera. Te enseña «Lo que habría hecho (no se hizo)»."
             },
             {
               "tipo": "texto",
-              "texto": "Antes de ejecutar ves el costo máximo: «Costará como máximo …». La prueba se detiene sola si llegara al tope. El resultado dice «N de M casos bien». Si quedan casos sin terminar, esa prueba no cuenta como evidencia."
+              "texto": "Antes de ejecutar ves el costo máximo: «Costará como máximo …». La prueba se detiene sola si llegara al tope. El resultado dice «N de M casos bien»: siempre con el número de casos, nunca un porcentaje suelto. Si quedan casos sin terminar, esa prueba no cuenta como evidencia. La otra evidencia es el modo sombra: el agente propone sin enviar nada y una persona decide antes de ver la propuesta; el acuerdo cuenta. El porcentaje de aprobaciones solo informa, y las aprobaciones decididas en segundos no cuentan. Después de subir la autonomía, un rechazo o un caso que falla sugiere bajarla a quien responde por el agente."
             },
             {
               "tipo": "texto",
@@ -961,7 +961,7 @@
             "pasos": [
               "En una habilidad, abre «Probar con un caso» y crea un «Nuevo caso» con un pedido real de tu oficina.",
               "En «Agentes», abre el panel de un agente y busca la tarjeta «Prueba de empleado».",
-              "Escribe al menos 3 casos y pulsa «Ejecutar prueba». Mira «Ver detalle» de cada caso."
+              "Escribe al menos 3 casos (20 para pedir más autonomía) y pulsa «Ejecutar prueba». Mira «Ver detalle» de cada caso."
             ]
           },
           "errores": [
@@ -1004,22 +1004,22 @@
         {
           "q": "¿Cuántos casos hacen falta para ejecutar la «Prueba de empleado»?",
           "options": [
-            "Entre 3 y 10",
+            "Con 3 se puede ejecutar; para pedir más autonomía hacen falta al menos 20",
             "Uno",
             "Exactamente 5",
             "Ninguno"
           ],
-          "why": "La prueba pide al menos 3 casos y admite hasta 10 por agente."
+          "why": "La prueba se ejecuta desde 3 casos, pero la evidencia para subir la autonomía pide al menos 20 (la empresa puede pedir más)."
         },
         {
           "q": "¿Qué efecto tiene un buen resultado en la «Prueba de empleado»?",
           "options": [
-            "Sirve de señal para sugerir más autonomía, pero no cambia nada sola",
+            "Es una evidencia, siempre con su número de casos, y la sube de nivel una persona independiente",
             "Sube al agente de nivel automáticamente",
             "Activa todas las habilidades pendientes",
             "Borra el historial de errores"
           ],
-          "why": "La ficha de confianza la cita como señal. Un ascenso siempre lo decide una persona."
+          "why": "La ficha de confianza la cita («19 de 20 casos bien»). Un ascenso lo acepta alguien que no responda por el agente ni haya escrito los casos."
         }
       ]
     },
