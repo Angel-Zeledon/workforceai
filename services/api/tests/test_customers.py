@@ -66,7 +66,8 @@ def test_cleaning_counts_what_it_drops_and_merges_lines():
         }
     )
     orders, stats = clean_orders(df, {"customer": "c", "date": "d", "amount": "v", "order_id": "o"}, **CAPS)
-    assert stats["dropped_customer"] == 1 and stats["dropped_date"] == 1 and stats["refunds"] == 1
+    # The row without a customer is a guest order (counted apart), not merged or silently lost.
+    assert stats["guest_orders"] == 1 and stats["dropped_date"] == 1 and stats["refunds"] == 1
     assert stats["merged_lines"] == 1
     assert len(orders) == 2 and orders.loc[orders.customer == "a", "amount"].iloc[0] == 15
 
@@ -167,10 +168,12 @@ def test_labels_look_only_forward():
 def test_training_tables_for_the_example(shop):
     a = service.analyse(shop, None, **CAPS)
     t = service.training_tables(a)
-    assert {"churned"} <= set(t["churn"].columns) and "value_next" in t["value"].columns
-    assert "churned" not in t["value"].columns and "value_next" not in t["churn"].columns
-    assert list(t["scoring"].columns) == ["customer_id", *features.FEATURES]
-    assert 0 < t["churn_rate"] < 1 and len(t["scoring"]) == 600
+    assert {"churned"} <= set(t["churn"].columns) and "spend_next" in t["value"].columns
+    assert "churned" not in t["value"].columns and "spend_next" not in t["churn"].columns
+    assert list(t["scoring"].columns) == ["customer_id", "snapshot_date", *features.FEATURES]
+    assert 0 < t["churn_rate"] < 1 and 0 < len(t["scoring"]) <= 600
+    assert len(t["scoring"]) + t["inactive_not_scored"] == 600
+    assert "spend_next" in t["value"].columns
     assert pd.Timestamp(t["cutoff"]) < a.orders["date"].max()
 
 
@@ -242,7 +245,8 @@ def test_example_analyze_export_and_build(env):
     b = c.post(f"{base}/build", json={"lang": "es"}, headers=h)
     assert b.status_code == 201, b.text
     out = b.json()
-    assert out["training_rows"] > 100 and out["scoring_rows"] > out["training_rows"] * 0.5
+    assert out["training_rows"] > 100 and out["scoring_rows"] > 50
+    assert len(out["cutoffs"]) >= 2 and out["value_target"] == "spend_next"
     spec = c.get(f"/api/v1/pipeline-specs/{out['churn_pipeline_spec_id']}", headers=h)
     assert spec.status_code == 200 and spec.json()["name"] == "Riesgo de abandono"
     names = [d["name"] for d in c.get(f"/api/v1/workspaces/{ws}/data-sources", headers=h).json()]
