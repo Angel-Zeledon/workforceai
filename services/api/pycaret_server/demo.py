@@ -180,6 +180,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/connections/{connection_id}/preview"): _CONNECT,
     ("GET", "/workspaces/{workspace_id}/connections/{connection_id}/tables"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/connections/{connection_id}/test"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/connections/{connection_id}/push"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/data-sources"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/data-sources/from-connection"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/data-sources/from-url"): _CONNECT,

@@ -31,7 +31,11 @@
       "unknown": "No se pudo conectar. Consulta el registro del servidor para más detalles.",
       "ssl_failed": "Falló la conexión segura (SSL/TLS). Comprueba que la base de datos acepte conexiones cifradas, o cambia el ajuste de SSL.",
       "host_blocked": "Esta dirección no está permitida. Este servicio solo se conecta a direcciones públicas; el operador puede permitir las privadas.",
-      "driver_unavailable": "Este tipo de base de datos no está instalado en este servidor. Usa otro tipo o pide al operador que lo instale."
+      "driver_unavailable": "Este tipo de base de datos no está instalado en este servidor. Usa otro tipo o pide al operador que lo instale.",
+      "shopify_not_authorized": "Esta conexión aún no está autorizada en Shopify, o la autorización caducó. Pulsa Autorizar en Shopify.",
+      "shopify_shop_not_permitted": "Shopify solo da token a esta app para tiendas de su propia organización. Para la tienda de un cliente, configura la conexión como 'La tienda de un cliente' y autoriza en Shopify.",
+      "shopify_orders_limited_60d": "Conectado, pero solo verás los pedidos de los últimos 60 días: a la app le falta el permiso Read all orders (read_all_orders). Añádelo a la app y vuelve a probar.",
+      "shopify_missing_scopes": "Conectado, pero la app no puede leer pedidos, clientes o productos. Dale acceso de lectura a pedidos (con todos los pedidos), clientes y productos, y vuelve a probar."
     },
     "browse": {
       "title": "Explorar tablas · {{name}}",
@@ -54,6 +58,21 @@
       "namePlaceholder": "prod-postgres",
       "kindLabel": "Tipo",
       "missing": "Falta: {{fields}}"
+    },
+    "shopify": {
+      "authorize": "Autorizar en Shopify",
+      "authorizing": "Abriendo Shopify…",
+      "connected": "Shopify autorizó la conexión. Pulsa Probar para ver qué puede leer.",
+      "errors": {
+        "shopify_oauth_state": "El enlace de autorización caducó o no era válido. Pulsa Autorizar en Shopify otra vez.",
+        "shopify_oauth_denied": "La tienda no aprobó la app.",
+        "shopify_oauth_failed": "Shopify no completó la autorización. Inténtalo de nuevo en unos minutos.",
+        "shopify_not_authorized": "Shopify ya no acepta la autorización. Pulsa Autorizar en Shopify otra vez.",
+        "shopify_shop_not_permitted": "Shopify rechazó esta app para esa tienda.",
+        "auth_failed": "Shopify rechazó el ID de cliente o el secreto de cliente de la app."
+      },
+      "redirectHint": "En la app de tu agencia (Dev Dashboard, distribución personalizada) añade esta URL de redirección:",
+      "noPublicAddress": "Este servidor no tiene dirección pública, así que aquí no se puede autorizar la tienda de un cliente. Pide al operador que la configure."
     }
   },
   "connectionForm": {
@@ -92,7 +111,21 @@
       "url": "URL",
       "recordsPath": "Ruta de los registros",
       "uri": "URI",
-      "sslMode": "Conexión segura (SSL)"
+      "sslMode": "Conexión segura (SSL)",
+      "shop": "Tienda (nombre o nombre.myshopify.com)",
+      "siteUrl": "Dirección de la tienda (https)",
+      "since": "Fecha de inicio (opcional)",
+      "shopifyAuth": "De quién es la tienda"
+    },
+    "secretLabels": {
+      "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
+      "woocommerce": "Claves de la API REST (clave de cliente:secreto de cliente)",
+      "hubspot": "Token de app privada"
+    },
+    "storeHints": {
+      "shopify": "En el Dev Dashboard de Shopify crea una app con acceso de lectura a pedidos (y a todos los pedidos), clientes y productos, instálala en la tienda y pega su ID de cliente, dos puntos y su secreto de cliente. También sirve el token de una app creada en el panel antes de 2026. Para la tienda de un cliente, elige 'La tienda de un cliente' y pulsa Autorizar en Shopify.",
+      "woocommerce": "En WooCommerce ve a Ajustes, Avanzado, API REST y crea una clave con permiso de lectura. Pégala como clave de cliente, dos puntos y secreto de cliente. La dirección debe empezar por https.",
+      "hubspot": "En HubSpot crea una app privada con acceso de lectura a contactos, empresas y negocios, y pega su token. Para escribir puntuaciones de vuelta, dale también permiso de escritura en contactos."
     },
     "readOnlyHint": {
       "sqlserver": "Usa un inicio de sesión que solo pueda leer (por ejemplo, db_datareader). SQL Server no tiene una sesión de solo lectura que el servidor pueda imponer.",
@@ -104,6 +137,10 @@
       "default": "Predeterminada",
       "require": "Siempre cifrar",
       "verify": "Cifrar y comprobar el certificado"
+    },
+    "shopifyAuthModes": {
+      "app": "Mi propia tienda (una app de mi Dev Dashboard)",
+      "oauth": "La tienda de un cliente (la app de mi agencia, autorizada en Shopify)"
     }
   },
   "secrets": {

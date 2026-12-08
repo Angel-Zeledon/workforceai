@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   tables: vi.fn(),
   register: vi.fn(),
   sources: vi.fn(),
+  authorize: vi.fn(),
   canWrite: { value: true },
 }));
 
@@ -22,6 +23,11 @@ vi.mock('@/api/endpoints', () => ({
     delete: m.del,
     tables: m.tables,
     registerAsDataSource: m.register,
+    shopifyAuthorize: m.authorize,
+    shopifySetup: vi.fn().mockResolvedValue({
+      redirect_uri: 'https://self.example.org/api/v1/connectors/shopify/callback',
+      scopes: [],
+    }),
     kinds: vi.fn().mockResolvedValue({ kinds: [], catalogue: [] }),
   },
   dataSourcesApi: { list: m.sources },
@@ -43,11 +49,11 @@ const conn = {
   last_test_error_code: null,
 };
 
-function renderPage() {
+function renderPage(path = '/workspaces/ws-1/connections') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/workspaces/ws-1/connections']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/workspaces/:wsId/connections" element={<Connections />} />
         </Routes>
@@ -64,6 +70,54 @@ beforeEach(() => {
   m.del.mockResolvedValue(undefined);
   m.tables.mockResolvedValue({ tables: ['orders'] });
   m.register.mockResolvedValue({ name: 'warehouse:orders' });
+});
+
+describe('Connections: Shopify', () => {
+  const shop = {
+    ...conn,
+    id: 's1',
+    name: 'client shop',
+    kind: 'shopify',
+    config: { shop: 'client', auth: 'oauth' },
+  };
+
+  it('offers Authorize in Shopify for a client store and starts it', async () => {
+    m.list.mockResolvedValue([shop, { ...shop, id: 's2', name: 'own', config: { shop: 'own' } }]);
+    m.authorize.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    const buttons = await screen.findAllByRole('button', { name: 'Authorize in Shopify' });
+    expect(buttons).toHaveLength(1); // only the client store needs it
+    await userEvent.setup().click(buttons[0]);
+    expect(m.authorize).toHaveBeenCalledWith('ws-1', 's1');
+    expect(await screen.findByRole('button', { name: 'Opening Shopify…' })).toBeDisabled();
+    // The agency copies this install's own redirect URL (from the server, not hard-coded).
+    expect(await screen.findByTestId('shopify-redirect-hint')).toHaveTextContent(
+      'https://self.example.org/api/v1/connectors/shopify/callback',
+    );
+  });
+
+  it('warns, without failing, when only 60 days of orders are visible', async () => {
+    m.list.mockResolvedValue([
+      {
+        ...shop,
+        config: { shop: 'own' },
+        last_test_status: 'ok',
+        last_test_error: 'server text',
+        last_test_error_code: 'shopify_orders_limited_60d',
+      },
+    ]);
+    renderPage();
+    const msg = await screen.findByTestId('connection-test-message');
+    expect(msg).toHaveTextContent(/only see orders from the last 60 days/);
+    expect(msg.className).toMatch(/amber/);
+  });
+
+  it('shows the result of the authorization when Shopify sends the browser back', async () => {
+    renderPage('/workspaces/ws-1/connections?shopify_error=shopify_oauth_denied');
+    expect(await screen.findByTestId('shopify-authorization-result')).toHaveTextContent(
+      'The store did not approve the app.',
+    );
+  });
 });
 
 describe('Connections', () => {

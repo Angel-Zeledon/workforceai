@@ -100,7 +100,10 @@ def _bootstrap() -> None:
     from pycaret_server.datasources.parquet_driver import ParquetUploadDriver
     from pycaret_server.datasources.postgres_driver import PostgresDriver
     from pycaret_server.datasources.redshift_driver import RedshiftDriver
+    from pycaret_server.datasources.hubspot_driver import HubSpotDriver
+    from pycaret_server.datasources.shopify_driver import ShopifyDriver
     from pycaret_server.datasources.snowflake_driver import SnowflakeDriver
+    from pycaret_server.datasources.woocommerce_driver import WooCommerceDriver
 
     register("csv_upload", CsvUploadDriver())
     register("derived", CsvUploadDriver())
@@ -115,6 +118,9 @@ def _bootstrap() -> None:
     register("snowflake", SnowflakeDriver())
     register("http", HttpApiDriver())
     register("images", ImagesDriver())
+    register("shopify", ShopifyDriver())
+    register("woocommerce", WooCommerceDriver())
+    register("hubspot", HubSpotDriver())
 
 
 _bootstrap()

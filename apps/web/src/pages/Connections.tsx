@@ -12,17 +12,19 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
-import { useConnectionTestError } from '@/components/connectionTestError';
+import { isTestWarning, useConnectionTestError } from '@/components/connectionTestError';
 import { Button } from '@/components/ui/Button';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
+import { ShopifyRedirectHint } from '@/components/ShopifyRedirectHint';
 import {
   buildConnectionConfig,
   missingRequiredFields,
+  needsShopifyAuthorization,
   secretKindFor,
   useKindLabel,
   useMaturity,
@@ -55,6 +57,16 @@ export function Connections() {
     mutationFn: (cid: string) => connectionsApi.test(wsId, cid),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['connections', wsId] }),
   });
+
+  // Shopify, client's store: the owner approves the agency app in Shopify, which comes back
+  // to this page with ?shopify=connected or ?shopify_error=<code>.
+  const authorize = useMutation({
+    mutationFn: (cid: string) => connectionsApi.shopifyAuthorize(wsId, cid),
+    onSuccess: (r) => window.location.assign(r.authorize_url),
+  });
+  const [params, setParams] = useSearchParams();
+  const shopifyDone = params.get('shopify') === 'connected';
+  const shopifyError = params.get('shopify_error');
 
   const remove = useMutation({
     mutationFn: (cid: string) => connectionsApi.delete(wsId, cid),
@@ -94,6 +106,37 @@ export function Connections() {
           {errorMessage(list.error)}
         </div>
       )}
+      {(shopifyDone || shopifyError) && (
+        <div
+          role={shopifyError ? 'alert' : 'status'}
+          data-testid="shopify-authorization-result"
+          className={
+            shopifyError
+              ? 'card flex items-start justify-between gap-3 text-sm text-danger-700 dark:text-danger-400'
+              : 'card flex items-start justify-between gap-3 text-sm text-success-700 dark:text-success-400'
+          }
+        >
+          <span>
+            {shopifyError
+              ? t(`connections.shopify.errors.${shopifyError}` as 'connections.shopify.errors.shopify_oauth_failed', {
+                  defaultValue: t('connections.shopify.errors.shopify_oauth_failed'),
+                })
+              : t('connections.shopify.connected')}
+          </span>
+          <button
+            type="button"
+            className="text-xs text-ink-500 hover:underline"
+            onClick={() => setParams({}, { replace: true })}
+          >
+            {t('actions.close', { ns: 'common' })}
+          </button>
+        </div>
+      )}
+      {authorize.error && (
+        <div role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
+          {errorMessage(authorize.error)}
+        </div>
+      )}
       {testConn.error && (
         <div role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
           {errorMessage(testConn.error)}
@@ -116,6 +159,12 @@ export function Connections() {
               connection={c}
               maturity={maturityOf(c.kind)}
               onTest={canWrite ? () => testConn.mutate(c.id) : undefined}
+              onAuthorize={
+                canWrite && needsShopifyAuthorization(c.kind, c.config)
+                  ? () => authorize.mutate(c.id)
+                  : undefined
+              }
+              authorizing={authorize.isPending && authorize.variables === c.id}
               onBrowse={canWrite ? () => setBrowseConn(c) : undefined}
               onDelete={canWrite ? () => setDeleting(c) : undefined}
               testing={testConn.isPending && testConn.variables === c.id}
@@ -198,6 +247,8 @@ function ConnectionRow({
   connection,
   maturity,
   onTest,
+  onAuthorize,
+  authorizing = false,
   onBrowse,
   onDelete,
   testing,
@@ -206,6 +257,9 @@ function ConnectionRow({
   maturity?: string;
   /** Test, browse and delete are absent for read-only workspace roles. */
   onTest?: () => void;
+  /** Shopify connection to a client's store: open Shopify to approve the app. */
+  onAuthorize?: () => void;
+  authorizing?: boolean;
   onBrowse?: () => void;
   onDelete?: () => void;
   testing: boolean;
@@ -234,9 +288,21 @@ function ConnectionRow({
             .join(' · ') || t('connections.noConfig')}
         </p>
         {connection.last_test_error && (
-          <p className="text-xs text-danger-700 dark:text-danger-400 mt-1">
+          <p
+            className={
+              status === 'ok' && isTestWarning(connection.last_test_error_code)
+                ? 'text-xs text-amber-700 dark:text-amber-300 mt-1'
+                : 'text-xs text-danger-700 dark:text-danger-400 mt-1'
+            }
+            data-testid="connection-test-message"
+          >
             {testErrorText(connection.last_test_error_code, connection.last_test_error)}
           </p>
+        )}
+        {onAuthorize && (
+          <div className="mt-2">
+            <ShopifyRedirectHint />
+          </div>
         )}
         {connection.last_tested_at && (
           <p className="text-xs text-ink-500 mt-1">
@@ -245,6 +311,16 @@ function ConnectionRow({
         )}
       </div>
       <div className="flex flex-col gap-1 shrink-0">
+        {onAuthorize && (
+          <button
+            type="button"
+            className="btn-secondary text-xs"
+            onClick={onAuthorize}
+            disabled={authorizing}
+          >
+            {authorizing ? t('connections.shopify.authorizing') : t('connections.shopify.authorize')}
+          </button>
+        )}
         {onTest && (
           <button
             type="button"
@@ -449,6 +525,9 @@ const NEW_CONNECTION_KINDS = [
   'redshift',
   'snowflake',
   'bigquery',
+  'shopify',
+  'woocommerce',
+  'hubspot',
   'http',
   'csv_upload',
 ];

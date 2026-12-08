@@ -378,6 +378,11 @@ def _read_database(db: Session, ds: DataSource, staging: Path) -> tuple[Path, st
     df = driver.read_full(config=config, secret_value=secret)
     if df is None or len(df.columns) == 0:
         raise RefreshFailed("source_empty", "The source returned no columns.")
+    # Store connectors: re-check what the key can see (Shopify's 60-day order window), so a
+    # scheduled refresh shows the warning on the data source, not only a manual Test.
+    from pycaret_server.api.connections import record_connection_warnings
+
+    record_connection_warnings(db, config.get("connection_id"), driver, config, secret)
     check_upload_rows(len(df))
     target = staging / f"{uuid.uuid4()}.csv"
     df.to_csv(target, index=False, encoding="utf-8")

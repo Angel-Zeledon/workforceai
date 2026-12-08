@@ -26,10 +26,79 @@ Two things make this possible:
 | Snowflake | Experimental |
 | BigQuery | Experimental |
 | HTTP JSON API | Experimental |
+| Shopify | Experimental |
+| WooCommerce | Experimental |
+| HubSpot | Experimental |
 
 **Stable** means the connector is tested against a real database. **Experimental** connectors are built against the vendor's documented interface but are not yet verified against the real service. The app shows an **Experimental** badge next to them. Try them on non-critical data first.
 
 An HTTP JSON API connection reads records from a URL (you give the **URL** and a **Records path**, for example `data.items`). It reads tables, not SQL queries.
+
+## Stores and CRM: Shopify, WooCommerce, HubSpot
+
+Read your orders, customers, products, contacts and deals as a table, without exporting a file. You use **your own key or app**: no marketplace app is needed. Pick the connector in **Add data**, paste the key, test it and choose what to read.
+
+| Connector | What you can read | The key you paste |
+|---|---|---|
+| Shopify | Orders, order lines, refunds, customers, products | The **client ID and client secret** of an app made in the Shopify **Dev Dashboard**, joined by a colon. See [Shopify: your store or a client's store](#shopify-your-store-or-a-clients-store). Type the shop as `my-store` or `my-store.myshopify.com`. |
+| WooCommerce | Orders, order lines, refunds, customers, products | **Consumer key and consumer secret** joined by a colon (`ck_...:cs_...`), made in **Settings, Advanced, REST API** with Read access. The address must start with `https`. |
+| HubSpot | Contacts, companies, deals | A **private app token** with read access to those objects. |
+
+- **Start date** (Shopify and WooCommerce, optional): a date like `2026-01-01`, to read less. For orders it means orders placed since that day; for customers and products, changed since that day.
+- Customers and products are flattened: nested details become columns, and lists become a count (for example `addresses_count`). Orders are shaped as sales, see below.
+- The preview shows the first 100 rows. **Refresh** and the scheduled refresh read everything again, so you can retrain every week on new orders.
+- The connectors are **Experimental**: they follow each provider's public documentation and are not yet verified against a live shop.
+
+### Orders as sales
+
+The order tables are built to match the sales report of your shop, not the raw API answer:
+
+| Table | One row per | Main columns |
+|---|---|---|
+| `orders` | Order | `gross_sales`, `discounts`, `returns`, `net_sales`, `taxes`, `shipping`, `refunded_amount`, `currency`, `cancelled`, `counts_as_sale`, `customer_key` |
+| `order_lines` | Product line | `product_id`, `variant_id`, `sku`, `product`, `quantity`, `unit_price`, `discount`, `net_sales` (Shopify also `refunded_quantity` and `returns`) |
+| `refunds` | Refund | `created_at`, `refunded_amount`, `returns`, `shipping_refunded` (Shopify), `order_id` |
+
+- **Net sales** = gross sales (price x quantity, without tax) minus discounts minus returns. Taxes and shipping are separate columns, so a lifetime value is not inflated by VAT or delivery.
+- **Test orders** (Shopify) are left out. **Cancelled orders** stay as rows with `cancelled = true` and `counts_as_sale = false`; unpaid, failed and draft WooCommerce orders also have `counts_as_sale = false`. To add up sales, keep the rows where `counts_as_sale` is true.
+- **Who bought**: group by `customer_key`, the e-mail in lower case, or the customer id when there is no e-mail. Guest checkouts keep their own e-mail; they are never merged into one customer (WooCommerce gives every guest the id `0`, which is dropped). Because the e-mail comes first, a buyer's guest orders and account orders with the same e-mail count as one customer, as Shopify does.
+- Amounts are in the shop currency (`currency`). Shopify counts a return on the day of the refund; here `returns` sits on the order's row and each refund keeps its own date in `refunds`.
+- WooCommerce only reports refunds as totals: its `returns` is the refunded money, tax and shipping included.
+
+### Shopify: your store or a client's store
+
+Since 1 January 2026 apps can no longer be created inside the Shopify admin; they are made in the **Dev Dashboard**. In the connection, **Whose store** chooses how mymlflow signs in:
+
+- **My own store**: in the Dev Dashboard of the store's organisation create an app, give it the read permissions `read_orders`, `read_all_orders`, `read_customers` and `read_products`, release it and install it on the store. Paste `client ID:client secret`. mymlflow asks Shopify for a key that lasts 24 hours and asks again before it runs out, so scheduled refreshes keep working. This only works when the app and the store belong to the same organisation.
+- **A client's store** (agencies): use your agency's app with **custom distribution**, add this install's redirect URL to the app: `<public address>/api/v1/connectors/shopify/callback`, which is `https://app.mymlflow.com/api/v1/connectors/shopify/callback` on the hosted service and uses your own host on a self-hosted install (the connection form and the connection show the exact URL to copy), paste its `client ID:client secret`, save, and press **Authorize in Shopify**. The store owner approves the app once; mymlflow keeps a key that lasts 1 hour and renews it with a refresh key (90 days, renewed on every use), so nobody has to sign in again while the connection is used.
+- **An existing token**: an Admin API access token (`shpat_...`) of an app created in the admin before 2026 still works; paste it as it is.
+
+**Only 60 days of orders?** Without the **Read all orders** permission (`read_all_orders`) Shopify returns only the orders of the last 60 days, without any error. **Test** and every refresh, scheduled ones too, check the permissions; the connection and each data source read through it warn: *Connected, but you will only see orders from the last 60 days*. Add the permission to the app (an app of your own organisation does not need Shopify's approval; a partner app requests it under **Settings, Access requests**), install the new version and test again.
+
+### Limits and safety
+
+- Reading respects each provider's request limits: mlflow spaces its calls and waits when the service asks it to. If the service keeps refusing, you get a clear message and nothing is saved.
+- A read stops with an error, never a silent cut, when it is larger than the server allows (rows, pages or time). Narrow it with a start date.
+- Keys are saved encrypted as secrets. Only public addresses are used, and a redirect is never followed, so a key cannot be sent to another address.
+- Only editors and above can test, preview or refresh these connections, because they read customer data and use your provider quota.
+
+### Write a result back
+
+You can write one value per customer back, for example a churn score. With the API, send `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+
+```json
+{
+  "target": "contacts",
+  "field": "churn_score",
+  "records": [{ "id": "jane@example.com", "value": "0.82" }],
+  "id_property": "email",
+  "dry_run": true
+}
+```
+
+- `target` is `contacts` for HubSpot (sets that property, which you create in HubSpot first; `id_property: "email"` lets `id` be an email) and `customers` for Shopify (adds the tag `field:value`, replacing an older tag with the same `field:`) and WooCommerce (sets a customer meta field).
+- `dry_run` is on by default: it checks the values and counts what would be sent. Set it to `false` to write. The key needs write access.
+- At most 200 records per call and 10 real runs per person per hour. Single failures are listed in `errors`.
 
 ## Create a connection
 

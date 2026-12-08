@@ -345,5 +345,13 @@
   "driversPvm": {
     "title": "Precio, volumen y mezcla",
     "body": "Separa un cambio de ingresos en precio (el mismo producto vendido más caro o más barato), volumen (más o menos unidades), mezcla (un giro hacia productos más baratos o más caros), productos nuevos y perdidos. Lo que no tiene cantidad se muestra como sin explicar."
+  },
+  "storeKey": {
+    "title": "Clave de la tienda o del CRM",
+    "body": "La clave que permite a mlflow leer tus pedidos, clientes o contactos. Sale de tu propia tienda o cuenta de HubSpot, se guarda cifrada y no se vuelve a mostrar. Dale solo permiso de lectura salvo que quieras escribir resultados de vuelta."
+  },
+  "shopifyAuth": {
+    "title": "De quién es la tienda",
+    "body": "Desde 2026 las apps de Shopify se crean en el Dev Dashboard. Tu tienda: pega el ID y el secreto de cliente; la clave se renueva sola. Tienda de un cliente (agencias): tu app de distribución personalizada, aprobada una vez con Autorizar en Shopify. Sin Read all orders, solo se ven 60 días de pedidos."
   }
 }

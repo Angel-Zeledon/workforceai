@@ -683,12 +683,14 @@ def test_dc6_dataset_sample_rows_hidden_from_read_only_roles(
     ds_id = _insert_ds(ws, "http", {"url": "https://x.invalid"})
     r = client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=h)
     assert r.status_code == 201, r.text
-    assert r.json()["schema_json"]["sample_rows"] == [{"a": 1}]
+    # A refresh of an http source reads the full table (3 rows) and samples it.
+    full = [{"a": 1}, {"a": 2}, {"a": 3}]
+    assert r.json()["schema_json"]["sample_rows"] == full
     rows = client.get(f"/api/v1/data-sources/{ds_id}/datasets", headers=hv).json()
     assert rows and not rows[0]["schema_json"].get("sample_rows")
     assert rows[0]["schema_json"]["columns"]
     rows = client.get(f"/api/v1/data-sources/{ds_id}/datasets", headers=h).json()
-    assert rows[0]["schema_json"]["sample_rows"] == [{"a": 1}]
+    assert rows[0]["schema_json"]["sample_rows"] == full
 
 
 # ====================================================================== DC-7

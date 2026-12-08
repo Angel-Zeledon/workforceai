@@ -345,5 +345,13 @@
   "driversPvm": {
     "title": "Price, volume and mix",
     "body": "Splits a revenue change into price (the same product sold for more or less), volume (more or fewer units), mix (a shift toward cheaper or dearer products), new and lost products. Whatever has no quantity is shown as not explained."
+  },
+  "storeKey": {
+    "title": "Store or CRM key",
+    "body": "The key that lets mlflow read your orders, customers or contacts. It comes from your own shop or HubSpot account, is stored encrypted and is never shown again. Give it read access only unless you want to write results back."
+  },
+  "shopifyAuth": {
+    "title": "Whose store",
+    "body": "Since 2026 Shopify apps are made in the Dev Dashboard. Your own store: paste the app's client ID and secret; the key renews itself. A client's store (agencies): your custom-distribution app, approved once with Authorize in Shopify. Without Read all orders, only 60 days of orders are visible."
   }
 }

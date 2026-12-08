@@ -14,13 +14,15 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
 import { AdvancedSection } from './ui/AdvancedSection';
+import { ShopifyRedirectHint } from './ShopifyRedirectHint';
 import {
   KIND_SCHEMAS,
-  SSL_MODES,
   kindUsesSecret,
   readOnlyLoginHint,
   secretIsOptional,
   secretLabel,
+  selectChoices,
+  storeKeyHint,
 } from './connectionForm.helpers';
 
 /** Pill shown next to connector kinds that have not been proven against the
@@ -80,6 +82,7 @@ export function ConnectionFields({
   );
   const schema = KIND_SCHEMAS[kind] ?? [];
   const loginHint = readOnlyLoginHint(kind);
+  const keyHint = storeKeyHint(kind);
 
   return (
     <div className="space-y-3">
@@ -87,15 +90,17 @@ export function ConnectionFields({
         f.type === 'select' ? (
           <div key={f.key}>
             <span className="field">
-              <WithHelp id="data.sslMode">{t(`connectionForm.fields.${f.label}`)}</WithHelp>
+              <WithHelp id={selectChoices(f.key).help}>
+                {t(`connectionForm.fields.${f.label}`)}
+              </WithHelp>
             </span>
             <Select
               aria-label={t(`connectionForm.fields.${f.label}`)}
               value={values[f.key] ?? ''}
               onChange={(v) => onValuesChange({ ...values, [f.key]: v })}
-              options={SSL_MODES.map((m) => ({
-                value: m,
-                label: t(`connectionForm.sslModes.${m || 'default'}`),
+              options={selectChoices(f.key).options.map((o) => ({
+                value: o.value,
+                label: t(o.label),
               }))}
             />
           </div>
@@ -117,6 +122,12 @@ export function ConnectionFields({
           {t(loginHint)}
         </p>
       )}
+      {keyHint && (
+        <p className="text-xs text-ink-500" data-testid="store-key-hint">
+          {t(keyHint)}
+        </p>
+      )}
+      {kind === 'shopify' && values.auth === 'oauth' && <ShopifyRedirectHint />}
       {kindUsesSecret(kind) && (
         <>
           <AdvancedSection
@@ -139,9 +150,13 @@ export function ConnectionFields({
           {!secretId && (
             <div>
               <label className="field" htmlFor="connection-password">
-                {secretIsOptional(kind)
-                  ? t('connectionForm.secretOptional', { label: t(secretLabel(kind)) })
-                  : t(secretLabel(kind))}
+                {keyHint ? (
+                  <WithHelp id="data.storeKey">{t(secretLabel(kind))}</WithHelp>
+                ) : secretIsOptional(kind) ? (
+                  t('connectionForm.secretOptional', { label: t(secretLabel(kind)) })
+                ) : (
+                  t(secretLabel(kind))
+                )}
               </label>
               {kind === 'bigquery' ? (
                 <textarea

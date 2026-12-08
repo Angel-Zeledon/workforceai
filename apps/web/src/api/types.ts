@@ -980,6 +980,9 @@ export interface DataSource {
   config: Record<string, unknown>;
   created_at: string;
   created_by: string;
+  /** The source works but cannot see everything (e.g. Shopify: only the last 60 days of
+   *  orders), from the last test or refresh of its connection. */
+  warnings?: { code: string; message: string }[];
 }
 
 // ───────────────────────────────────────────────────────────────── runs form

@@ -19,7 +19,21 @@ export const CONNECTION_TEST_ERROR_CODES = [
   'host_blocked',
   'driver_unavailable',
   'unknown',
+  'shopify_not_authorized',
+  'shopify_shop_not_permitted',
+  'shopify_orders_limited_60d',
+  'shopify_missing_scopes',
 ] as const;
+
+/** Codes of a test that passed but warns: the connection cannot see everything. */
+export const CONNECTION_TEST_WARNING_CODES = [
+  'shopify_orders_limited_60d',
+  'shopify_missing_scopes',
+] as const;
+
+export function isTestWarning(code: string | null | undefined): boolean {
+  return !!code && (CONNECTION_TEST_WARNING_CODES as readonly string[]).includes(code);
+}
 
 type KnownCode = (typeof CONNECTION_TEST_ERROR_CODES)[number];
 

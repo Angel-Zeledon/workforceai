@@ -27,10 +27,79 @@ Dos cosas hacen esto posible:
 | Snowflake | Experimental |
 | BigQuery | Experimental |
 | API HTTP JSON | Experimental |
+| Shopify | Experimental |
+| WooCommerce | Experimental |
+| HubSpot | Experimental |
 
 **Estable** significa que el conector se prueba contra una base de datos real. Los conectores **Experimental** están construidos según la interfaz documentada del proveedor, pero todavía no se verificaron contra el servicio real. La aplicación muestra una insignia **Experimental** junto a ellos. Pruébalos primero con datos no críticos.
 
 Una conexión a una API HTTP JSON lee registros de una URL (indicas la **URL** y la **Ruta de los registros**, por ejemplo `data.items`). Lee tablas, no consultas SQL.
+
+## Tiendas y CRM: Shopify, WooCommerce, HubSpot
+
+Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin exportar un archivo. Usas **tu propia clave o app**: no hace falta una app de marketplace. Elige el conector en **Añadir datos**, pega la clave, pruébala y elige qué leer.
+
+| Conector | Qué puedes leer | La clave que pegas |
+|---|---|---|
+| Shopify | Pedidos, líneas de pedido, devoluciones, clientes, productos | El **ID de cliente y el secreto de cliente** de una app creada en el **Dev Dashboard** de Shopify, unidos por dos puntos. Mira [Shopify: tu tienda o la de un cliente](#shopify-tu-tienda-o-la-de-un-cliente). Escribe la tienda como `mi-tienda` o `mi-tienda.myshopify.com`. |
+| WooCommerce | Pedidos, líneas de pedido, devoluciones, clientes, productos | **Clave de cliente y secreto de cliente** unidos por dos puntos (`ck_...:cs_...`), creados en **Ajustes, Avanzado, API REST** con permiso de lectura. La dirección debe empezar por `https`. |
+| HubSpot | Contactos, empresas, negocios | Un **token de app privada** con acceso de lectura a esos objetos. |
+
+- **Fecha de inicio** (Shopify y WooCommerce, opcional): una fecha como `2026-01-01`, para leer menos. En pedidos son los pedidos hechos desde ese día; en clientes y productos, los cambiados desde ese día.
+- Clientes y productos se aplanan: los detalles anidados pasan a ser columnas y las listas, un recuento (por ejemplo `addresses_count`). Los pedidos llegan como ventas, mira abajo.
+- La vista previa muestra las primeras 100 filas. **Actualizar** y la actualización programada leen todo de nuevo, así puedes reentrenar cada semana con los pedidos nuevos.
+- Los conectores son **Experimentales**: siguen la documentación pública de cada proveedor y aún no se han verificado contra una tienda real.
+
+### Pedidos como ventas
+
+Las tablas de pedidos están hechas para cuadrar con el informe de ventas de tu tienda, no con la respuesta en bruto de la API:
+
+| Tabla | Una fila por | Columnas principales |
+|---|---|---|
+| `orders` | Pedido | `gross_sales`, `discounts`, `returns`, `net_sales`, `taxes`, `shipping`, `refunded_amount`, `currency`, `cancelled`, `counts_as_sale`, `customer_key` |
+| `order_lines` | Línea de producto | `product_id`, `variant_id`, `sku`, `product`, `quantity`, `unit_price`, `discount`, `net_sales` (en Shopify también `refunded_quantity` y `returns`) |
+| `refunds` | Devolución | `created_at`, `refunded_amount`, `returns`, `shipping_refunded` (Shopify), `order_id` |
+
+- **Ventas netas** = ventas brutas (precio por cantidad, sin impuestos) menos descuentos menos devoluciones. Impuestos y envío van en columnas aparte, así el valor de un cliente no se infla con el IVA ni con el envío.
+- Los **pedidos de prueba** (Shopify) se dejan fuera. Los **pedidos cancelados** quedan como filas con `cancelled = true` y `counts_as_sale = false`; los pedidos de WooCommerce sin pagar, fallidos o en borrador también tienen `counts_as_sale = false`. Para sumar ventas, quédate con las filas donde `counts_as_sale` es verdadero.
+- **Quién compró**: agrupa por `customer_key`, el correo en minúsculas, o el id del cliente cuando no hay correo. Las compras como invitado conservan su propio correo; nunca se juntan en un único cliente (WooCommerce da a todos los invitados el id `0`, que se descarta). Como el correo va primero, los pedidos como invitado y los de la cuenta de un comprador con el mismo correo cuentan como un solo cliente, igual que en Shopify.
+- Los importes van en la moneda de la tienda (`currency`). Shopify cuenta una devolución el día del reembolso; aquí `returns` está en la fila del pedido y cada devolución conserva su fecha en `refunds`.
+- WooCommerce solo informa las devoluciones como totales: su `returns` es el dinero devuelto, con impuestos y envío.
+
+### Shopify: tu tienda o la de un cliente
+
+Desde el 1 de enero de 2026 ya no se pueden crear apps dentro del panel de Shopify; se crean en el **Dev Dashboard**. En la conexión, **De quién es la tienda** elige cómo entra mymlflow:
+
+- **Mi propia tienda**: en el Dev Dashboard de la organización de la tienda crea una app, dale los permisos de lectura `read_orders`, `read_all_orders`, `read_customers` y `read_products`, publícala e instálala en la tienda. Pega `ID de cliente:secreto de cliente`. mymlflow pide a Shopify una clave que dura 24 horas y pide otra antes de que caduque, así las actualizaciones programadas siguen funcionando. Solo funciona si la app y la tienda son de la misma organización.
+- **La tienda de un cliente** (agencias): usa la app de tu agencia con **distribución personalizada**, añade a la app la URL de redirección de esta instalación: `<dirección pública>/api/v1/connectors/shopify/callback`, que en el servicio alojado es `https://app.mymlflow.com/api/v1/connectors/shopify/callback` y en una instalación propia usa tu propio dominio (el formulario de la conexión y la conexión muestran la URL exacta para copiarla), pega su `ID de cliente:secreto de cliente`, guarda y pulsa **Autorizar en Shopify**. El dueño de la tienda aprueba la app una vez; mymlflow guarda una clave que dura 1 hora y la renueva con una clave de renovación (90 días, que se renueva en cada uso), así nadie tiene que volver a entrar mientras se use la conexión.
+- **Un token que ya tengas**: un token de acceso de la API Admin (`shpat_...`) de una app creada en el panel antes de 2026 sigue funcionando; pégalo tal cual.
+
+**¿Solo 60 días de pedidos?** Sin el permiso **Read all orders** (`read_all_orders`), Shopify devuelve solo los pedidos de los últimos 60 días, sin ningún error. **Probar** y cada actualización, también las programadas, revisan los permisos; la conexión y cada fuente de datos que lee a través de ella avisan: *Conectado, pero solo verás los pedidos de los últimos 60 días*. Añade el permiso a la app (una app de tu propia organización no necesita la aprobación de Shopify; una app de partner lo solicita en **Settings, Access requests**), instala la nueva versión y vuelve a probar.
+
+### Límites y seguridad
+
+- La lectura respeta los límites de peticiones de cada proveedor: mlflow espacia las llamadas y espera cuando el servicio se lo pide. Si el servicio sigue rechazando, recibes un mensaje claro y no se guarda nada.
+- Una lectura se detiene con un error, nunca con un corte silencioso, cuando supera lo que permite el servidor (filas, páginas o tiempo). Redúcela con una fecha de inicio.
+- Las claves se guardan cifradas como secretos. Solo se usan direcciones públicas y nunca se sigue una redirección, así que una clave no puede enviarse a otra dirección.
+- Solo editores y roles superiores pueden probar, previsualizar o actualizar estas conexiones, porque leen datos de clientes y gastan tu cuota del proveedor.
+
+### Escribir un resultado de vuelta
+
+Puedes escribir un valor por cliente, por ejemplo una puntuación de abandono. Con la API, envía `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+
+```json
+{
+  "target": "contacts",
+  "field": "churn_score",
+  "records": [{ "id": "ana@ejemplo.com", "value": "0.82" }],
+  "id_property": "email",
+  "dry_run": true
+}
+```
+
+- `target` es `contacts` en HubSpot (escribe esa propiedad, que creas antes en HubSpot; `id_property: "email"` permite que `id` sea un email) y `customers` en Shopify (añade la etiqueta `field:value`, sustituyendo una anterior con el mismo `field:`) y WooCommerce (escribe un campo meta del cliente).
+- `dry_run` está activo por defecto: comprueba los valores y cuenta lo que se enviaría. Ponlo en `false` para escribir. La clave necesita permiso de escritura.
+- Como máximo 200 registros por llamada y 10 ejecuciones reales por persona y hora. Los fallos sueltos aparecen en `errors`.
 
 ## Crea una conexión
 

@@ -31,7 +31,11 @@
       "unknown": "Could not connect. See the server log for details.",
       "ssl_failed": "The secure (SSL/TLS) connection failed. Check that the database accepts encrypted connections, or change the SSL setting.",
       "host_blocked": "This address is not allowed. This service connects only to public addresses; the operator can allow private ones.",
-      "driver_unavailable": "This database type is not installed on this server. Use another type, or ask the operator to install it."
+      "driver_unavailable": "This database type is not installed on this server. Use another type, or ask the operator to install it.",
+      "shopify_not_authorized": "This connection is not authorized in Shopify yet, or the authorization expired. Press Authorize in Shopify.",
+      "shopify_shop_not_permitted": "Shopify only gives this app a token for stores of its own organisation. For a client's store, set the connection to 'A client's store' and authorize in Shopify.",
+      "shopify_orders_limited_60d": "Connected, but you will only see orders from the last 60 days: the app lacks the Read all orders permission (read_all_orders). Add it to the app and test again.",
+      "shopify_missing_scopes": "Connected, but the app cannot read orders, customers or products. Give it read access to orders (with all orders), customers and products, and test again."
     },
     "browse": {
       "title": "Browse tables · {{name}}",
@@ -54,6 +58,21 @@
       "namePlaceholder": "prod-postgres",
       "kindLabel": "Kind",
       "missing": "Missing: {{fields}}"
+    },
+    "shopify": {
+      "authorize": "Authorize in Shopify",
+      "authorizing": "Opening Shopify…",
+      "connected": "Shopify authorized the connection. Press Test to check what it can read.",
+      "errors": {
+        "shopify_oauth_state": "The authorization link expired or was not valid. Press Authorize in Shopify again.",
+        "shopify_oauth_denied": "The store did not approve the app.",
+        "shopify_oauth_failed": "Shopify did not complete the authorization. Try again in a few minutes.",
+        "shopify_not_authorized": "Shopify no longer accepts the authorization. Press Authorize in Shopify again.",
+        "shopify_shop_not_permitted": "Shopify refused this app for that store.",
+        "auth_failed": "Shopify rejected the app's client ID or client secret."
+      },
+      "redirectHint": "In your agency app (Dev Dashboard, custom distribution) add this redirect URL:",
+      "noPublicAddress": "This server has no public address, so a client's store cannot be authorized here. Ask the operator to set it."
     }
   },
   "connectionForm": {
@@ -92,7 +111,21 @@
       "url": "URL",
       "recordsPath": "Records path",
       "uri": "URI",
-      "sslMode": "Secure connection (SSL)"
+      "sslMode": "Secure connection (SSL)",
+      "shop": "Shop (name or name.myshopify.com)",
+      "siteUrl": "Shop address (https)",
+      "since": "Start date (optional)",
+      "shopifyAuth": "Whose store"
+    },
+    "secretLabels": {
+      "shopify": "App client ID:client secret (or an existing Admin API token)",
+      "woocommerce": "REST API keys (consumer key:consumer secret)",
+      "hubspot": "Private app token"
+    },
+    "storeHints": {
+      "shopify": "In the Shopify Dev Dashboard create an app with read access to orders (and all orders), customers and products, install it on the store, and paste its client ID, a colon, then its client secret. A token from an app created in the admin before 2026 also works. For a client's store, choose 'A client's store' and then press Authorize in Shopify.",
+      "woocommerce": "In WooCommerce go to Settings, Advanced, REST API and create a key with Read access. Paste it as consumer key, a colon, then consumer secret. The address must start with https.",
+      "hubspot": "In HubSpot create a private app with read access to contacts, companies and deals, and paste its token. To write scores back, also give it write access to contacts."
     },
     "readOnlyHint": {
       "sqlserver": "Use a login that can only read (for example db_datareader). SQL Server has no read-only session the server can enforce.",
@@ -104,6 +137,10 @@
       "default": "Default",
       "require": "Always encrypt",
       "verify": "Encrypt and check the certificate"
+    },
+    "shopifyAuthModes": {
+      "app": "My own store (an app in my Dev Dashboard)",
+      "oauth": "A client's store (my agency's app, authorized in Shopify)"
     }
   },
   "secrets": {
