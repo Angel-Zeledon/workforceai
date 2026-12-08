@@ -1,0 +1,76 @@
+---
+title: "Start with a question"
+description: "Pick a business question in plain words, bring the data it needs and get the answer as an action and its money, without choosing a target or a task."
+status: complete
+updated: "2026-12-08"
+lessons:
+  - "craft/ml-workflow"
+---
+
+You do not need to know machine learning to get an answer from mymlflow. **Start with a question** begins with what you want to know about your business, such as "which customers are about to leave?" or "how much will I sell in the coming weeks?". It tells you which columns your data needs, runs the right feature with sensible settings and opens the answer on the screen that shows what to do and what it is worth.
+
+## Where to find it
+
+- In the sidebar, select **Start with a question** (on phones, it is under **More**).
+- In a workspace with no projects yet, the **Projects** page shows the questions as cards.
+- If you started a question and did not open its answer, the **Projects** page shows **Continue where you left off**.
+
+Your place in the flow is remembered on this device, per workspace, until you sign out.
+
+## The questions
+
+| Question | What you get | Data it needs |
+|---|---|---|
+| Which customers are about to leave? | The overdue list in [My customers](/docs/guides/data/customers/): who stopped buying on their usual rhythm and what they used to spend | One row per order: customer, date, amount |
+| How much will I sell in the coming weeks? | A daily sales forecast that knows your country's holidays, and its usual error | One row per day (or per day and store): date and sales |
+| Who should get the discount? | Who buys because of the offer, from a past campaign ([Who it helps](/docs/guides/runs/uplift/)) | One row per customer of a past campaign: got the offer (yes or no), bought (yes or no) |
+| What should I recommend to each customer? | A [recommender](/docs/guides/deployments/recommender/) with the products each customer is likely to buy next | One row per order line: customer and product |
+| Why did my sales change? | Why it changed: which product, store or channel explains the change, in money | One row per sale: date and amount |
+| Which invoices will be paid late? | A risk for each open invoice and what chasing the riskiest ones first is worth | One row per past invoice and whether it was paid late |
+| Which leads will buy? | A score for each new lead and what calling the top of the list is worth | One row per past lead and whether it became a customer |
+| How many units should I reorder? | The units each product will need, with the usual error in units and money | One row per product and period and the units it needed |
+
+Every question runs a feature that is also available on its own: the use cases, My customers, the recommender, Who it helps and Why it changed. Nothing new is trained behind your back, and the projects it creates are ordinary projects you can open, change or delete.
+
+## Get an answer
+
+<Steps>
+
+### Pick the question
+
+Open **Start with a question** and select the card that matches what you want to know.
+
+### Bring the data
+
+The **What your data needs** card lists the columns, marked **Needed** or **Helps**. Select **Download an example file** to see the shape. Then choose one of these:
+
+- **Try it with example data** runs the question on a bundled example, so you can see the answer before you bring your own data.
+- **Upload a file** adds a CSV or Excel file.
+- **Connect your shop or database** connects Shopify, WooCommerce, HubSpot or a database once; it stays up to date. See [Connections](/docs/guides/data/connections/).
+- **Or use a table already in this workspace** picks data you added before.
+
+### Check the columns
+
+mymlflow guesses which column holds each need, in English or Spanish names. Change any guess with its list. If something is missing, the message says what in plain words, for example "Still missing: Customer (id or e-mail)". For the questions that train a model, the [data doctor](/docs/guides/data/data-doctor/) checks the table; select **Apply the suggested fixes** to accept its fixes in one go. For the sales forecast, pick the **Country for holidays**.
+
+### Get the answer
+
+Select the button at the bottom (for example **Get my answer** or **Show who is about to leave**). Questions that train a model show their progress; you can leave the page and come back. When training ends, select **See what to do and what it is worth** to open the answer on the best model.
+
+</Steps>
+
+## The discount question needs a past campaign
+
+To know who buys because of a discount, mymlflow compares customers who got the offer with similar customers who did not. If you have never held some customers back, prepare a campaign with a control group from [My customers](/docs/guides/data/customers/) first, and come back when it has finished.
+
+## Setting it up for a client
+
+If your workspace works for clients (agency mode), the flow shows **Setting this up for a client?**. Pick the client and the project the flow creates goes under their name, with their logo on reports, share links and forms. Workspace admins can add clients from the same card.
+
+## Who can use it
+
+Anyone can look at the questions. Adding data and training need a role that can edit the workspace; read-only members see the steps with the buttons turned off. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
+
+## When you know what to train
+
+The flow uses the settings of the matching use case. To choose the target, task, steps and algorithms yourself, start from **Start from a use case** or a new project instead; see [Templates and wizard](/docs/guides/pipelines/templates-and-wizard/).

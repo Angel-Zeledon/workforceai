@@ -1,0 +1,77 @@
+---
+sourceHash: "1b2ecc16e921"
+title: "Empezar con una pregunta"
+description: "Elige una pregunta de negocio con tus palabras, trae los datos que necesita y recibe la respuesta como una acción y su dinero, sin elegir un objetivo ni una tarea."
+status: complete
+updated: "2026-12-08"
+lessons:
+  - "craft/ml-workflow"
+---
+
+No necesitas saber de machine learning para obtener una respuesta de mymlflow. **Empezar con una pregunta** parte de lo que quieres saber de tu negocio, como «¿qué clientes están por irse?» o «¿cuánto voy a vender las próximas semanas?». Te dice qué columnas necesitan tus datos, ejecuta la función adecuada con ajustes sensatos y abre la respuesta en la pantalla que muestra qué hacer y cuánto vale.
+
+## Dónde encontrarlo
+
+- En la barra lateral, selecciona **Empezar con una pregunta** (en el móvil, está en **Más**).
+- En un espacio de trabajo sin proyectos, la página **Proyectos** muestra las preguntas como tarjetas.
+- Si empezaste una pregunta y no abriste su respuesta, la página **Proyectos** muestra **Sigue donde lo dejaste**.
+
+Tu progreso se guarda en este dispositivo, por espacio de trabajo, hasta que cierres sesión.
+
+## Las preguntas
+
+| Pregunta | Qué obtienes | Datos que necesita |
+|---|---|---|
+| ¿Qué clientes están por irse? | La lista de atrasados de [Mis clientes](/docs/guides/data/customers/): quién dejó de comprar a su ritmo habitual y cuánto gastaba | Una fila por pedido: cliente, fecha, importe |
+| ¿Cuánto voy a vender las próximas semanas? | Una previsión diaria de ventas que conoce los festivos de tu país, y su error habitual | Una fila por día (o por día y tienda): fecha y ventas |
+| ¿A quién le doy el descuento? | Quién compra gracias a la oferta, a partir de una campaña anterior ([A quién le sirve](/docs/guides/runs/uplift/)) | Una fila por cliente de una campaña anterior: recibió la oferta (sí o no), compró (sí o no) |
+| ¿Qué le recomiendo a cada cliente? | Un [recomendador](/docs/guides/deployments/recommender/) con los productos que cada cliente probablemente comprará | Una fila por línea de pedido: cliente y producto |
+| ¿Por qué cambiaron mis ventas? | Por qué cambió: qué producto, tienda o canal explica el cambio, en dinero | Una fila por venta: fecha e importe |
+| ¿Qué facturas se van a pagar tarde? | Un riesgo para cada factura abierta y lo que vale reclamar primero las más arriesgadas | Una fila por factura pasada y si se pagó tarde |
+| ¿Qué contactos van a comprar? | Una puntuación para cada contacto nuevo y lo que vale llamar primero a los de arriba de la lista | Una fila por contacto pasado y si se hizo cliente |
+| ¿Cuántas unidades tengo que reponer? | Las unidades que va a necesitar cada producto, con el error habitual en unidades y dinero | Una fila por producto y periodo y las unidades que necesitó |
+
+Cada pregunta ejecuta una función que también puedes usar por separado: los casos de uso, Mis clientes, el recomendador, A quién le sirve y Por qué cambió. No se entrena nada a tus espaldas, y los proyectos que crea son proyectos normales que puedes abrir, cambiar o borrar.
+
+## Obtener una respuesta
+
+<Steps>
+
+### Elige la pregunta
+
+Abre **Empezar con una pregunta** y selecciona la tarjeta que corresponde a lo que quieres saber.
+
+### Trae los datos
+
+La tarjeta **Qué necesitan tus datos** lista las columnas, marcadas como **Necesaria** o **Ayuda**. Selecciona **Descargar un archivo de ejemplo** para ver la forma. Luego elige una de estas opciones:
+
+- **Probar con datos de ejemplo** ejecuta la pregunta sobre un ejemplo incluido, para que veas la respuesta antes de traer tus datos.
+- **Subir un archivo** añade un archivo CSV o Excel.
+- **Conectar tu tienda o base de datos** conecta Shopify, WooCommerce, HubSpot o una base de datos una sola vez; se mantiene al día. Consulta [Conexiones](/docs/guides/data/connections/).
+- **O usa una tabla que ya está en este espacio** elige datos que añadiste antes.
+
+### Revisa las columnas
+
+mymlflow adivina qué columna contiene cada dato, con nombres en español o en inglés. Cambia cualquier suposición con su lista. Si falta algo, el mensaje lo dice con palabras sencillas, por ejemplo «Todavía falta: Cliente (id o e-mail)». En las preguntas que entrenan un modelo, el [doctor de datos](/docs/guides/data/data-doctor/) revisa la tabla; selecciona **Aplicar los arreglos sugeridos** para aceptarlos de una vez. Para la previsión de ventas, elige el **País para los festivos**.
+
+### Obtén la respuesta
+
+Selecciona el botón de abajo (por ejemplo **Obtener mi respuesta** o **Ver quién está por irse**). Las preguntas que entrenan un modelo muestran su progreso; puedes salir de la página y volver. Cuando termina el entrenamiento, selecciona **Ver qué hacer y cuánto vale** para abrir la respuesta sobre el mejor modelo.
+
+</Steps>
+
+## La pregunta del descuento necesita una campaña anterior
+
+Para saber quién compra gracias a un descuento, mymlflow compara a los clientes que recibieron la oferta con clientes parecidos que no la recibieron. Si nunca dejaste a algunos clientes fuera, prepara primero una campaña con grupo de control desde [Mis clientes](/docs/guides/data/customers/) y vuelve cuando haya terminado.
+
+## Prepararlo para un cliente
+
+Si tu espacio de trabajo trabaja para clientes (modo agencia), el flujo muestra **¿Lo preparas para un cliente?**. Elige el cliente y el proyecto que crea el flujo queda a su nombre, con su logo en informes, enlaces compartidos y formularios. Los administradores del espacio pueden añadir clientes desde la misma tarjeta.
+
+## Quién puede usarlo
+
+Cualquiera puede ver las preguntas. Añadir datos y entrenar requiere un rol que pueda editar el espacio de trabajo; los miembros de solo lectura ven los pasos con los botones desactivados. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+
+## Cuando sabes qué entrenar
+
+El flujo usa los ajustes del caso de uso correspondiente. Para elegir tú el objetivo, la tarea, los pasos y los algoritmos, empieza desde **Empezar desde un caso de uso** o un proyecto nuevo; consulta [Plantillas y asistente](/docs/guides/pipelines/templates-and-wizard/).
