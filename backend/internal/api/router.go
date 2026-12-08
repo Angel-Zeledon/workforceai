@@ -24,6 +24,7 @@ import (
 	"aiworkforce/backend/internal/agenthistory"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
+	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/houserules"
@@ -82,8 +83,8 @@ type Deps struct {
 	Standing *application.StandingService
 	// Initiative serves the proactive suggestions and their budget (initiative.go). Optional.
 	Initiative *application.InitiativeService
-	// ROI serves the AI payroll and return report and its model (roi.go, B15). Optional.
-	ROI *application.ROIService
+	// Outcomes keeps the baselines of the kinds of work and the per-person usage detail switch (outcomes.go). Optional.
+	Outcomes outcomes.Store
 	// InitiativeScanner evaluates the metric signals on demand (POST /initiatives/scan). Optional.
 	InitiativeScanner *application.InitiativeScanner
 	// Watchdog serves /stalled-work and /tasks/{id}/stall (watchdog.go): stalled work and its recovery. Optional.
@@ -369,7 +370,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountStanding(r)
 			s.mountInitiative(r)
 			s.mountWatchdog(r) // F6: stalled work and its recovery (watchdog.go)
-			s.mountROI(r)
+			s.mountOutcomes(r)
 			s.mountDevilsAdvocate(r)
 			s.mountRehearsal(r)
 			s.mountDebates(r)

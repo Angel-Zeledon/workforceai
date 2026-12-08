@@ -12,6 +12,7 @@ import (
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/outcomes"
 )
 
 type adoWeek struct {
@@ -100,6 +101,10 @@ func TestDirectionAdoption(t *testing.T) {
 		}
 	})
 	e, ctx := p.e, context.Background()
+	// names of people only appear when the company declared its legal basis (the default, aggregated, is tested in outcomes_api_test.go)
+	if err := e.store.PutUsageDetail(ctx, p.org, outcomes.UsageDetail{Enabled: true, LegalBasis: "Acuerdo con la representación de los trabajadores"}); err != nil {
+		t.Fatal(err)
+	}
 	plainTok := e.member(p.owner, "plain-ado@example.com", auth.RoleMember)
 	plain := e.userID(plainTok)
 	ana, owner, beto, carla := e.userID(p.ana), e.userID(p.owner.AccessToken), e.userID(p.beto), e.userID(p.carla)
