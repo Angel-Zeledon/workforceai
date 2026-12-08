@@ -616,6 +616,13 @@ class Experiment(BaseEstimator):
         # Detect numeric vs categorical columns.
         numeric_cols = X.select_dtypes(include=["number", "bool"]).columns.tolist()
         categorical_cols = [c for c in X.columns if c not in numeric_cols]
+        # Dates (real date columns and date strings) become year / month / day /
+        # day-of-week parts; the raw value is never a feature, so the model
+        # cannot learn "later rows are different" from it (audit H1).
+        from pycaret.steps.dtypes import infer_kind
+
+        date_cols = [c for c in categorical_cols if infer_kind(X[c]) == "datetime"]
+        categorical_cols = [c for c in categorical_cols if c not in date_cols]
 
         if self.custom_preprocessing is not None and (
             self.normalize or self.transformation or self.remove_outliers or self.feature_selection
@@ -748,6 +755,10 @@ class Experiment(BaseEstimator):
                     ]
                 )
                 transformers.append(("categorical_pipeline", cat_pipe, categorical_cols))
+            if date_cols:
+                from pycaret.steps.autoprep import AutoFeaturePrep
+
+                transformers.append(("date_pipeline", AutoFeaturePrep(), date_cols))
 
             # Edge case: no columns at all (defensive — train_test_split would've
             # already failed). Fall through with an identity transform.
@@ -763,6 +774,11 @@ class Experiment(BaseEstimator):
                 preprocess_pipeline = SkPipeline([("preprocess", ct)])
 
                 ordered_cols = numeric_cols + categorical_cols
+                if date_cols:
+                    ordered_cols += [
+                        str(n)
+                        for n in ct.named_transformers_["date_pipeline"].get_feature_names_out()
+                    ]
                 X_train_transformed = _pd.DataFrame(
                     ct.transform(X_train),
                     columns=ordered_cols,

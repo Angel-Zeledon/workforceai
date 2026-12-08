@@ -178,3 +178,19 @@ def test_time_series_task_refuses_time_holdout():
     with pytest.raises(ConfigurationError) as err:
         exp._check_fold_strategy_for_time_series()
     assert err.value.code == "cv_strategy_not_for_ts"
+
+
+@pytest.mark.parametrize("as_datetime", [False, True])
+def test_the_date_feeds_the_model_as_parts_never_as_a_raw_value(as_datetime):
+    """Owner decision: the date column becomes year / month / day / day-of-week."""
+    df = _frame("classification")
+    if as_datetime:
+        df["invoice_date"] = pd.to_datetime(df["invoice_date"])
+    exp = _exp("classification").fit(df)
+    cols = list(exp._fit_state["X_train_transformed"].columns)
+    assert "invoice_date" not in cols
+    assert {"invoice_date_year", "invoice_date_month", "invoice_date_dayofweek"} <= set(cols)
+    created = exp.create_model("lr", verbose=False)
+    # A deployed pipeline gets raw rows and expands the date itself.
+    pred = created.pipeline.predict(df.drop(columns=["target"]).head(5))
+    assert len(pred) == 5
