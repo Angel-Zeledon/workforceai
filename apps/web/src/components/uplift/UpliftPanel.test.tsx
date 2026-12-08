@@ -25,7 +25,7 @@ const OPTIONS: UpliftOptions = {
   limits: {
     min_group_rows: 100,
     limited_group_rows: 500,
-    min_arm_share: 0.1,
+    min_arm_share: 0.03,
     min_events: 20,
     max_rows: 50000,
     balance_auc_review: 0.6,

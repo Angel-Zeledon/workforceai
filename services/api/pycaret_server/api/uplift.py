@@ -385,7 +385,7 @@ def analyze(df: pd.DataFrame, target: str, task: str, gone: set[str], p: UpliftR
     if share < WARN_ARM_SHARE:
         warnings.append(
             {
-                "kind": "small_control_group",
+                "kind": "small_control_group" if pw["needed_control"] is not None else "small_control_group_basic",
                 "params": {
                     "share_pct": round(share * 100, 1),
                     "rows": min(n_t, n_c),

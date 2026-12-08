@@ -228,7 +228,7 @@ def test_accepts_a_95_5_test_with_a_power_warning(world: World) -> None:
                       "cost_per_contact": 1, "cost_per_redemption": 10})
     assert r.status_code == 200, r.text
     b = r.json()
-    w = [x for x in b["warnings"] if x["kind"] == "small_control_group"]
+    w = [x for x in b["warnings"] if x["kind"].startswith("small_control_group")]
     assert len(w) == 1 and w[0]["params"]["rows"] == 160 and w[0]["params"]["share_pct"] == 4.0
     assert b["average_effect"]["min_detectable_effect"] > 0
     assert b["economics"]["cost_per_redemption"] == 10

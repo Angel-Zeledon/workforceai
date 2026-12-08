@@ -61,10 +61,13 @@ The outcome is the target of the run, shown as **Outcome you want more of**. The
 
 Money is optional and fills in the **Money** section:
 
-- **Money per extra good outcome**: what one extra sale, or one extra good result, is worth to you.
-- **Money per person you act on**: what the discount, email or call costs per person.
+- **Margin per extra good outcome**: what one extra sale, or one extra good result, is worth to you (your margin on it).
+- **Cost per person you act on**: what the email, SMS or call costs per person.
+- **Cost paid for every treated person who gets the good outcome** (yes/no outcomes only): for example the discount. It is paid to everyone who buys, including people who would have bought anyway, so it is charged on all treated buyers, not only on the extra ones.
 
-Fill in both to get the money section.
+Fill in the first two to get the money section; the third is optional.
+
+The profit is calculated as: people acted on x [(rate with the action - rate without it) x margin - rate with the action x redemption cost - cost per person]. Example: a 50/50 test of 1,000 people, 6% buy with the action and 3% without, margin 40 and cost 1 per person: 30 extra sales x 40 - 1,000 x 1 = +200.
 
 ### Find who it helps
 
@@ -96,7 +99,7 @@ Then the page shows these parts.
 - **No real change** would do the same with or without the action.
 - **Do-not-disturb** do worse with the action. Leave them alone.
 
-**Money.** If you filled in the money fields, this section says which share gives the best result, for example "Acting on the top 20% gives the best result: 1,200 per 1,000 people, against 300 for acting on everyone." Acting on fewer people can be worth more than acting on everyone, because the cost of contacting the rest is larger than what they add.
+**Money.** If you filled in the money fields, this section says which share gives the best result, for example "Acting on the top 20% gives the best result: 1,200 per 1,000 people, against 300 for acting on everyone." Acting on fewer people can be worth more than acting on everyone, because the cost of contacting the rest is larger than what they add. The section also gives a likely range (95%) for that result. If the range includes zero, the profit is not proven yet.
 
 **Who to act on first.** The list of the people in the top share, with the effect you observed for them against the average. Select **Download the list** to get the CSV file (for your spreadsheet or your CRM). The list shows at most 200 people. Cells that begin with `=`, `+`, `-` or `@` are written with a leading apostrophe, so a spreadsheet will not run them as formulas.
 
@@ -125,7 +128,7 @@ When the data does not look like an experiment, the analysis stops and says why.
 | `uplift_treated_value_needed` | Say which value means "got it". The message lists the values the column has. |
 | `uplift_unknown_treated_value` | The value you typed is not in the column. |
 | `uplift_group_too_small` | One of the two groups has fewer than 100 rows. Collect more rows for that group. |
-| `uplift_groups_unbalanced` | The smaller group is less than 10% of the rows. Balance the test. |
+| `uplift_groups_unbalanced` | The smaller group is less than 3% of the rows. Add rows to that group. Between 3% and 5% the analysis runs with a warning about statistical power (the warning gives the rows needed to detect the effect you observed). |
 | `uplift_outcome_too_rare` | One group has fewer than 20 yes or 20 no outcomes. Wait for more results. |
 | `uplift_treatment_not_random` | The other columns predict who got the action almost perfectly (score 0.85 or more). It does not look like a random test. |
 | `uplift_unknown_class` | The positive outcome you chose is not a value of the outcome column. |
@@ -135,7 +138,7 @@ When the data does not look like an experiment, the analysis stops and says why.
 | `uplift_treatment_cannot_be_the_target` | The column that says who got the action cannot also be the outcome. This one returns HTTP 400. |
 | `uplift_busy` | Another uplift analysis of this workspace is running. Try again in a minute (HTTP 429). |
 
-The thresholds above (100 rows per group, 10% for the smaller group, 20 outcomes, 0.85 for the random check) are starting defaults. Borderline cases get a softer warning instead of a refusal, for example when the other columns predict the treatment with a score between 0.60 and 0.85.
+The thresholds above (100 rows per group, 3% for the smaller group (warning below 5%), 20 outcomes, 0.85 for the random check) are starting defaults. Borderline cases get a softer warning instead of a refusal, for example when the other columns predict the treatment with a score between 0.60 and 0.85.
 
 Limits: the analysis uses at most 50,000 rows (a random sample, reported in the warnings) and the first 100 columns. Each user can start 10 analyses every 10 minutes, and a workspace runs one analysis at a time.
 
@@ -172,7 +175,8 @@ Replace `RUN_ID` with the run's id and `$MLFLOW_API_KEY` with your key. The body
 | `method` | No | `t_learner` (default) or `s_learner` |
 | `model` | No | `gradient_boosting` (default), `random_forest` or `linear` |
 | `top_percent` | No | Share of people for the targeting list, from 1 to 50 (default 10) |
-| `value_per_outcome` and `cost_per_contact` | No | Send both to get the money section. If you send only one, the other counts as 0 |
+| `value_per_outcome` and `cost_per_contact` | No | Margin per extra good outcome and cost per person acted on. Send them to get the money section. If you send only one, the other counts as 0 |
+| `cost_per_redemption` | No | Yes/no outcomes only: cost paid for every treated person who gets the good outcome, including those who would have got it anyway (a discount). Charged on all treated buyers |
 
 The response contains the average effect, the verdict, the curves, the groups and the targeting list. Nothing is stored on the server, so save the response yourself if you need it.
 

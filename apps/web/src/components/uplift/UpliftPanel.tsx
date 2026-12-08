@@ -31,6 +31,7 @@ export function UpliftPanel({ runId }: { runId: string }) {
   const [top, setTop] = useState('10');
   const [value, setValue] = useState('');
   const [cost, setCost] = useState('');
+  const [redeem, setRedeem] = useState('');
   const loaded = opts.data;
   const cand = loaded?.candidates.find((c) => c.column === treatment);
 
@@ -47,6 +48,7 @@ export function UpliftPanel({ runId }: { runId: string }) {
     mutationFn: () => {
       const v = Number.parseFloat(value);
       const c = Number.parseFloat(cost);
+      const r = Number.parseFloat(redeem);
       return runsApi.runUplift(runId, {
         treatment,
         treated_value: treated || undefined,
@@ -57,6 +59,7 @@ export function UpliftPanel({ runId }: { runId: string }) {
         top_percent: Math.min(50, Math.max(1, Number.parseFloat(top) || 10)),
         value_per_outcome: Number.isFinite(v) ? v : undefined,
         cost_per_contact: Number.isFinite(c) ? c : undefined,
+        cost_per_redemption: Number.isFinite(r) ? r : undefined,
       });
     },
   });
@@ -159,6 +162,12 @@ export function UpliftPanel({ runId }: { runId: string }) {
               <span className="flex items-center gap-1">{t('uplift.cost')}</span>
               <input className="input mt-1 w-full py-1 text-sm" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
             </label>
+            {loaded?.task === 'classification' && (
+              <label className="block text-sm">
+                <span className="flex items-center gap-1">{t('uplift.redeem')}</span>
+                <input className="input mt-1 w-full py-1 text-sm" inputMode="decimal" value={redeem} onChange={(e) => setRedeem(e.target.value)} />
+              </label>
+            )}
           </div>
         )}
         {data.candidates.length > 0 && (
@@ -323,6 +332,14 @@ function Results({ res }: { res: UpliftResult }) {
               all: formatNumber(res.economics.contact_all_profit_per_1000, { maximumFractionDigits: 0 }),
             })}
           </p>
+          {res.economics.best_interval?.profit_low != null && res.economics.best_interval.profit_high != null && (
+            <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+              {t('uplift.econRange', {
+                low: formatNumber(res.economics.best_interval.profit_low, { maximumFractionDigits: 0 }),
+                high: formatNumber(res.economics.best_interval.profit_high, { maximumFractionDigits: 0 }),
+              })}
+            </p>
+          )}
         </Card>
       )}
 

@@ -20,6 +20,7 @@ export interface UpliftOptions {
     min_group_rows: number;
     limited_group_rows: number;
     min_arm_share: number;
+    warn_arm_share?: number;
     min_events: number;
     max_rows: number;
     balance_auc_review: number;
@@ -36,6 +37,7 @@ export interface UpliftRequest {
   top_percent: number;
   value_per_outcome?: number;
   cost_per_contact?: number;
+  cost_per_redemption?: number;
 }
 
 export interface UpliftDecile {
@@ -100,6 +102,8 @@ export interface UpliftResult {
   economics: {
     value_per_outcome: number;
     cost_per_contact: number;
+    cost_per_redemption?: number;
+    best_interval?: { profit_low: number | null; profit_high: number | null };
     best_fraction: number;
     best_profit_per_1000: number;
     contact_all_profit_per_1000: number;
