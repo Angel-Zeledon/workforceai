@@ -112,6 +112,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     items: [
       'monitoring/drift-and-alerts',
       'monitoring/retraining',
+      'monitoring/real-results',
       'monitoring/external-models',
     ],
   },

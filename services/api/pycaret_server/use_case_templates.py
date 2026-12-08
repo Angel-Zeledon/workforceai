@@ -69,6 +69,8 @@ class UseCaseTemplate:
         Engine metric name the case recommends (``share_flagged`` for anomaly).
     columns : tuple of ColumnSpec
         The dataset's columns in file order.
+    control_pct : int
+        Default control group (percent) for its batch files and scheduled lists.
     expected : tuple of float
         ``(low, high)`` score range measured by training this case on its own
         sample (``scripts/measure_use_cases.py`` and the ``slow`` test in ``test_use_case_cases.py``).
@@ -89,6 +91,9 @@ class UseCaseTemplate:
     metric: str = ""
     columns: tuple[ColumnSpec, ...] = field(default_factory=tuple)
     expected: tuple[float, float] = (0.0, 0.0)
+    #: Control group suggested for the lists of this case, in percent. Retention
+    #: cases hold out 10% by default so the effect of acting can be measured.
+    control_pct: int = 0
 
     def model_selection(self) -> dict[str, Any]:
         """Model selection in the ``models`` list form used by Pipeline Studio."""
@@ -133,7 +138,7 @@ _SC = "standard_scaler"
 TEMPLATES: tuple[UseCaseTemplate, ...] = (
     UseCaseTemplate(
         id="churn-prediction",
-        version=2,
+        version=3,
         title="Customer churn",
         description="Find the customers most likely to cancel, in time to keep them.",
         task="classification",
@@ -162,6 +167,7 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         minutes=3,
         metric="AUC",
         expected=(0.65, 0.75),
+        control_pct=10,
         columns=_cols(
             ("id_cliente", "id", "text"),
             ("fecha_alta", "date", "date"),
@@ -713,3 +719,13 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
 def get_template(template_id: str) -> UseCaseTemplate | None:
     """Return the template with ``template_id`` or ``None``."""
     return next((t for t in TEMPLATES if t.id == template_id), None)
+
+
+def control_pct_for_sample(sample_name: str | None) -> int:
+    """The default control group of the case whose bundled sample is ``sample_name``."""
+    if not sample_name:
+        return 0
+    for t in TEMPLATES:
+        if t.sample_dataset == sample_name:
+            return int(t.control_pct)
+    return 0

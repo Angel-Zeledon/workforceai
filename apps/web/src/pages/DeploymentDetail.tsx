@@ -9,6 +9,7 @@
  */
 
 import { DeploymentDecisionCard } from '@/components/impact/DeploymentDecisionCard';
+import { RuleReviewBanner } from '@/components/impact/RuleReviewBanner';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 import { useState } from 'react';
@@ -38,6 +39,7 @@ import {
 } from '@/components/deploy/deploymentStatus';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
+import { OutcomesPanel } from '@/components/monitoring/OutcomesPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
 import { ActionsTab } from '@/components/actions/ActionsTab';
@@ -250,6 +252,7 @@ export function DeploymentDetail() {
 
       {d && (
         <div {...tab.panelProps} className="min-w-0 space-y-5">
+          <RuleReviewBanner deployment={d} canWrite={canWrite} />
           {depTab === 'overview' && <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} />}
           {depTab === 'overview' && (
             <PublicFormCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
@@ -319,6 +322,7 @@ export function DeploymentDetail() {
                 active={d.status === 'active'}
                 pipelineId={d.pipeline_id}
                 canWrite={canWrite}
+                defaultControlPct={d.default_control_pct ?? 0}
               />
               <SavedBatchCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
               <HoldoutPanel deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
@@ -331,6 +335,7 @@ export function DeploymentDetail() {
               workspaceId={d.workspace_id}
               active={d.status === 'active'}
               canWrite={canWrite}
+              defaultControlPct={d.default_control_pct ?? 0}
             />
           )}
           {depTab === 'actions' && (
@@ -346,6 +351,7 @@ export function DeploymentDetail() {
             <div className="space-y-5">
               <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />
               <DriftReportsCard deploymentId={d.id} canWrite={canWrite} />
+              <OutcomesPanel deploymentId={d.id} canWrite={canWrite} />
               <RetrainingPanel deploymentId={d.id} canAdmin={isAdmin} />
             </div>
           )}

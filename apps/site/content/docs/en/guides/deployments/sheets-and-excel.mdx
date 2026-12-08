@@ -2,7 +2,7 @@
 title: "Use a model in Google Sheets and Excel"
 description: "Call a deployed model from a spreadsheet cell with =PREDECIR() in Google Sheets or =MLFLOW.PREDECIR() in Excel, with your API key kept out of the file."
 status: complete
-updated: "2026-11-30"
+updated: "2026-12-07"
 lessons:
   - "mlops/deployment"
 ---
@@ -11,8 +11,11 @@ If your data already lives in a spreadsheet, you do not need to export it to get
 
 - `PREDECIR(endpoint, range)` returns the model's prediction for every row of the range.
 - `PREDECIR_PROB(endpoint, range, [class])` returns the probability of a class, or the confidence in the predicted class when you leave the class out. It works with classification models that return probabilities.
+- `PREDECIR_DECISION(endpoint, range)` returns `yes` or `no` for every row: the [action rule](/docs/monitoring/real-results/#one-action-rule-everywhere) of the deployment, with the same cut-off as the API, batch files and scheduled lists. It needs the rule turned on in the deployment's **Overview** tab; otherwise the cell says how to turn it on.
 
 In Google Sheets the names are `=PREDECIR()` and `=PREDECIR_PROB()`. In Excel they live in the `MLFLOW` namespace: `=MLFLOW.PREDECIR()` and `=MLFLOW.PREDECIR_PROB()`.
+
+`PREDECIR_DECISION` is `=PREDECIR_DECISION()` in Google Sheets and `=MLFLOW.PREDECIR_DECISION()` in Excel. It never reuses an answer older than 10 minutes, so a cut-off recalculated after a model change reaches the sheet quickly.
 
 Everything you need is in the deployment page, on the **Sheets and Excel** tab. It shows the install steps with your endpoint and the model's column order already filled in, the formulas to copy and a sample sheet to download.
 

@@ -273,7 +273,10 @@
     "reasons": {
       "drift_not_enough_logs": "Not enough logged predictions since this model went live: {{total}} of {{needed}} needed with one-row requests ({{min_samples}} values per feature on each side). Nothing was recorded.",
       "drift_no_monitorable_feature": "No feature can be scored: {{unmonitored}} feature(s) have no category holding {{min_share}}% of the reference values, so PSI cannot monitor them. Nothing was recorded.",
-      "drift_too_few_values": "No feature has {{min_samples}} values on both sides yet: {{short}} feature(s) are below the minimum after {{total}} logged predictions since this model went live. Nothing was recorded."
+      "drift_too_few_values": "No feature has {{min_samples}} values on both sides yet: {{short}} feature(s) are below the minimum after {{total}} logged predictions since this model went live. Nothing was recorded.",
+      "drift_run_not_logged": "This run kept no rows to compare (record keeping is off or the daily log budget was used). Nothing was recorded.",
+      "drift_run_no_reference": "There is nothing to compare this run with yet: the training data cannot be read and this is the first run of this model. Nothing was recorded.",
+      "drift_run_too_few_rows": "This run has {{rows}} rows to compare; about {{needed}} are needed against a reference of {{reference}} rows. Nothing was recorded."
     },
     "adminOnly": "Only workspace admins can save thresholds or run a drift check.",
     "featureDuplicate": "\"{{name}}\" appears twice in the per-feature thresholds. Keep one row for it."
@@ -359,6 +362,36 @@
     "runStatus": {
       "failed": "failed",
       "cancelled": "cancelled"
+    },
+    "notes": {
+      "excluded": "{{n}} rows were left out of the new training data because you acted on those customers (they would teach the model the result of your action).",
+      "excludedSkipped": "{{n}} acted-on rows were kept: leaving them out would remove more than half of the data.",
+      "ruleRecalculated": "Action rule recalculated for the new model: cut-off {{before}} → {{after}}.",
+      "ruleReview": "The action rule could not be recalculated for the new model, so predictions have no yes/no until you save a decision for it."
+    },
+    "excludeActed": "Leave out customers you acted on",
+    "excludeActedHint": "Recommended. Rows of customers a list told you to act on in the last year (not the control group) are left out of the new training data when it has the same id column. Never more than half the rows."
+  },
+  "outcomes": {
+    "title": "Real results",
+    "about": "Batch files with an id column and scheduled lists with a row id column keep the ids they scored. Send what really happened to each id later and see how each list did. Groups: acted (the rule said yes), not acted (no) and control (yes, held out on purpose). The gap between acted and control is the effect of acting.",
+    "upload": "Send outcomes (CSV)",
+    "sending": "Sending…",
+    "uploadHint": "Columns: id, value and optionally observed_at (date). Value is what happened: yes/no, the class, or a number.",
+    "sent": "{{accepted}} outcomes saved, {{matched}} match ids you scored.",
+    "emptyTitle": "No lists with ids yet",
+    "empty": "Run a batch file with an id column, or a scheduled list with a row id column, to start tracking real results.",
+    "listBatch": "Batch file, {{date}}",
+    "listSchedule": "Scheduled list, {{date}}",
+    "counts": "{{scored}} ids scored, {{withOutcome}} with a real result.",
+    "accuracy": "Right {{pct}} of the time.",
+    "mae": "Average error {{mae}}.",
+    "groups": "{{positive}}: {{actedRate}} among the {{acted}} acted on, {{notActedRate}} among the rest.",
+    "control": "Control group ({{n}}): {{rate}}.",
+    "parse": {
+      "empty": "The file has no rows with an id and a value.",
+      "noColumns": "The file needs at least two columns: id and value.",
+      "tooMany": "The file has more than 100,000 rows. Split it and send the parts."
     }
   }
 }

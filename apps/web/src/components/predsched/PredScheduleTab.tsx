@@ -36,9 +36,17 @@ export interface PredScheduleTabProps {
   /** Only active deployments can run schedules. */
   active: boolean;
   canWrite: boolean;
+  /** Control group a new schedule starts with (10 for retention cases). */
+  defaultControlPct?: number;
 }
 
-export function PredScheduleTab({ deploymentId, workspaceId, active, canWrite }: PredScheduleTabProps) {
+export function PredScheduleTab({
+  deploymentId,
+  workspaceId,
+  active,
+  canWrite,
+  defaultControlPct = 0,
+}: PredScheduleTabProps) {
   const { t } = useTranslation('deploy');
   const [wizard, setWizard] = useState<{ open: boolean; schedule: PredSchedule | null }>({
     open: false,
@@ -114,6 +122,7 @@ export function PredScheduleTab({ deploymentId, workspaceId, active, canWrite }:
         onClose={() => setWizard({ open: false, schedule: null })}
         workspaceId={workspaceId}
         deploymentId={deploymentId}
+        defaultControlPct={defaultControlPct}
         schedule={wizard.schedule}
         onSaved={(saved, link) => {
           setWizard({ open: false, schedule: null });

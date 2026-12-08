@@ -810,15 +810,19 @@ def predict_for_form(
         )
     try:
         pipe = get_registry().get(d.endpoint_slug, pipe_row.stored_path)
+        from pycaret_server.api.decision import form_rule
+
+        # One action rule: the deployment's cut-off (when on) wins over the form's own.
+        rule = form_rule(d, form.decision)
         text_info = text_features_of(db, d)
         if text_info is not None:
             from pycaret_server.texts import predict as text_predict
 
             feat_rows, _cut = text_predict.embed_rows([row], text_info, d.workspace_id)
             # No per-field explanation for a text: the prediction and its sureness only.
-            result = explain.predict_with_reasons(pipe, [], feat_rows[0], form.decision)
+            result = explain.predict_with_reasons(pipe, [], feat_rows[0], rule)
         else:
-            result = explain.predict_with_reasons(pipe, form.fields, row, form.decision)
+            result = explain.predict_with_reasons(pipe, form.fields, row, rule)
     except Exception:  # noqa: BLE001 - strangers see no internals
         log.warning("form prediction failed (deployment %s)", d.id, exc_info=True)
         _release_usage(db, form.workspace_id)

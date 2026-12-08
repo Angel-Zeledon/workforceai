@@ -177,8 +177,8 @@
     "example": "En Google Sheets: =IMPORTDATA(\"enlace\")."
   },
   "decisionRule": {
-    "title": "Decisión sí/no",
-    "body": "Si está activa, cada predicción dice además sí o no, con el corte que guardaste para este modelo en su pestaña Impacto. La probabilidad sigue ahí. Desactivada por defecto."
+    "title": "Regla de acción (sí/no)",
+    "body": "El corte guardado para este modelo en su pestaña Impacto decide a quién actuar en todas las salidas: API, lotes, listas programadas, Sheets, Excel y formulario público. Si el modelo cambia, se recalcula con la misma regla y te avisamos. Desactivada por defecto."
   },
   "challenger": {
     "title": "Retador",
@@ -340,5 +340,17 @@
   "recsysAutoRefresh": {
     "title": "Actualización automática",
     "body": "Cuando la fuente de datos de este recomendador se actualiza con datos nuevos, el recomendador vuelve a aprender solo, y así cuentan las compras y los productos nuevos. Si la actualización falla, sigue sirviendo la versión anterior."
+  },
+  "controlGroup": {
+    "title": "Grupo de control",
+    "body": "Una pequeña parte de las personas a las que la regla dice sí, elegidas al azar y marcadas con control = 1: no actúes sobre ellas. Comparar lo que les pasa con las que sí contactaste muestra si actuar funciona. El mismo cliente queda dentro o fuera del grupo en cada ejecución."
+  },
+  "realResults": {
+    "title": "Resultados reales",
+    "body": "Lo que de verdad pasó con cada id que puntuaste (volvió a comprar, se fue, pagó), enviado más tarde con el mismo id. Muestra cuántas veces acertó el modelo en tus propias listas, no en datos de prueba."
+  },
+  "excludeActed": {
+    "title": "Dejar fuera a los clientes sobre los que actuaste",
+    "body": "Si contactaste o retuviste a un cliente porque una lista lo indicaba, lo que pasó después es fruto de tu acción, no de cómo es. Entrenar con esas filas empeora el modelo en cada reentrenamiento, así que se dejan fuera. El grupo de control se mantiene."
   }
 }

@@ -1317,11 +1317,70 @@ class PredictionLog(UUIDMixin, Base):
     user_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+    # Where the rows came from: NULL = an online call (REST, Sheets, form);
+    # ``batch`` = a batch file, ``schedule`` = a scheduled prediction run. A run
+    # log keeps a sample of its rows and ``request_id`` is the batch / run id.
+    source: Mapped[str | None] = mapped_column(String(16), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         index=True,
         default=lambda: datetime.now(UTC),
+    )
+
+
+class ScoredRow(UUIDMixin, Base):
+    """One business id scored by a batch file or a scheduled run of a deployment.
+
+    Kept so real outcomes sent later by the same id (``PredictionOutcome``) can
+    be matched to what the model said and what was done: ``decision`` is the
+    action rule's yes/no (or, without a rule, whether the row made the
+    delivered list), ``control`` marks a row held out on purpose (not acted on).
+    """
+
+    __tablename__ = "scored_rows"
+    __table_args__ = (Index("ix_scored_rows_deployment_business", "deployment_id", "business_id"),)
+
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source: Mapped[str] = mapped_column(String(16), nullable=False)  # batch | schedule
+    source_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    business_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    predicted: Mapped[str | None] = mapped_column(String(200))
+    score: Mapped[float | None] = mapped_column(Float)
+    decision: Mapped[str | None] = mapped_column(String(8))
+    control: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    trial_id: Mapped[str | None] = mapped_column(String(36))
+    scored_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True, default=lambda: datetime.now(UTC)
+    )
+
+
+class PredictionOutcome(UUIDMixin, Base):
+    """What really happened to a business id (bought again, churned, paid), sent later."""
+
+    __tablename__ = "prediction_outcomes"
+    __table_args__ = (
+        Index("ix_prediction_outcomes_deployment_business", "deployment_id", "business_id"),
+    )
+
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    business_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    value: Mapped[str] = mapped_column(String(200), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
 
 
@@ -2627,6 +2686,8 @@ class RetrainDecision(UUIDMixin, TimestampMixin, Base):
         ForeignKey("datasets.id", ondelete="SET NULL"), index=True
     )
     dataset_version: Mapped[int | None] = mapped_column(Integer)
+    # What else the retrain did: ``{"excluded_acted_rows": n, "decision_rule": {...}}``.
+    action_notes: Mapped[dict | None] = mapped_column(JSON)
     reason: Mapped[str | None] = mapped_column(Text)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(

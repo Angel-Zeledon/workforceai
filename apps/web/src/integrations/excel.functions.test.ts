@@ -100,8 +100,8 @@ beforeEach(() => {
 
 describe('registration and metadata', () => {
   it('registers both functions and every one is described in functions.json', () => {
-    expect(Object.keys(rig.associated).sort()).toEqual(['PREDECIR', 'PREDECIR_PROB']);
-    expect(METADATA.functions.map((f) => f.id).sort()).toEqual(['PREDECIR', 'PREDECIR_PROB']);
+    expect(Object.keys(rig.associated).sort()).toEqual(['PREDECIR', 'PREDECIR_DECISION', 'PREDECIR_PROB']);
+    expect(METADATA.functions.map((f) => f.id).sort()).toEqual(['PREDECIR', 'PREDECIR_DECISION', 'PREDECIR_PROB']);
     for (const f of METADATA.functions) {
       expect(f.name).toBe(f.id);
       expect(f.parameters[0]!.name).toBe('endpoint');
@@ -299,6 +299,26 @@ describe('PREDECIR_PROB', () => {
     await rig.call('PREDECIR', 'm', rangeOf(2));
     await rig.call('PREDECIR_PROB', 'm', rangeOf(2));
     expect(rig.calls).toHaveLength(1);
+  });
+});
+
+describe('PREDECIR_DECISION', () => {
+  it('reads the yes/no the deployment rule added to each row', async () => {
+    rig.reply = (c) => ({
+      status: 200,
+      body: {
+        predictions: c.body.values.map((v, i) => ({
+          index: i,
+          prediction: 1,
+          probabilities: { yes: 0.75, no: 0.25 },
+          decision: Number(v[0]) > 1 ? 'yes' : 'no',
+        })),
+      },
+    });
+    expect(await rig.call('PREDECIR_DECISION', 'm', rangeOf(2))).toEqual([['decision'], ['no'], ['yes']]);
+  });
+  it('says how to turn the rule on when the deployment has none', async () => {
+    expect((await rig.call('PREDECIR_DECISION', 'm', rangeOf(1)))[1]![0]).toMatch(/No action rule/);
   });
 });
 

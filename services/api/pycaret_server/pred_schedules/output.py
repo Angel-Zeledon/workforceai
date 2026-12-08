@@ -2,7 +2,10 @@
 
 ``filters`` rows are ``{"column", "op", "value"}`` (all must hold). The column
 names are those of the *scored* table: the data source's own columns plus
-``prediction`` and, for classifiers, ``probability_<class>``.
+``prediction`` and, for classifiers, ``probability_<class>``; with the
+deployment's action rule on, also ``decision`` (yes/no) and ``rank``.
+``control_pct`` (0-50) holds that share of the listed rows the rule says yes
+to out on purpose; they get ``control`` = 1 (do not act on them).
 """
 
 from __future__ import annotations
@@ -88,6 +91,18 @@ def normalise(output: Any) -> dict[str, Any]:
         ):
             raise _bad("pred_output_invalid", f"{key} must be a list of column names", field=key)
         out[key] = cols
+    control = output.get("control_pct")
+    if control not in (None, "", 0):
+        from pycaret_server.action_monitor import clean_control_pct
+
+        try:
+            out["control_pct"] = clean_control_pct(control)
+        except ValueError:
+            raise _bad(
+                "pred_output_invalid",
+                "control_pct must be a whole number from 0 to 50",
+                field="control_pct",
+            ) from None
     return out
 
 
@@ -126,6 +141,12 @@ def _compare(series: pd.Series, op: str, value: Any) -> pd.Series:
 
 def apply(df: pd.DataFrame, output: dict[str, Any]) -> tuple[pd.DataFrame, int]:
     """``(result, rows_matched)``: filters, sort, top N, then column selection."""
+    out, matched = select_rows(df, output)
+    return finish(out, output), matched
+
+
+def select_rows(df: pd.DataFrame, output: dict[str, Any]) -> tuple[pd.DataFrame, int]:
+    """The listed rows (filters, sort, top N) with ``df``'s own index, and how many matched."""
     mask = pd.Series(True, index=df.index)
     for f in output.get("filters") or []:
         if f["column"] not in df.columns:
@@ -148,6 +169,13 @@ def apply(df: pd.DataFrame, output: dict[str, Any]) -> tuple[pd.DataFrame, int]:
         out = out.sort_values(sort["column"], ascending=not sort["descending"], kind="mergesort")
     if output.get("top_n"):
         out = out.head(int(output["top_n"]))
+    return out, matched
+
+
+def finish(
+    out: pd.DataFrame, output: dict[str, Any], keep: list[str] | None = None
+) -> pd.DataFrame:
+    """Column selection (plus the ``keep`` columns, e.g. ``control``) and a fresh index."""
     cols = output.get("columns") or []
     if cols:
         missing = [c for c in cols if c not in out.columns]
@@ -157,8 +185,8 @@ def apply(df: pd.DataFrame, output: dict[str, Any]) -> tuple[pd.DataFrame, int]:
                 code="pred_column_missing",
                 column=missing[0],
             )
-        out = out[cols]
-    return out.reset_index(drop=True), matched
+        out = out[[*cols, *(c for c in keep or [] if c not in cols and c in out.columns)]]
+    return out.reset_index(drop=True)
 
 
 def _safe_cell(value: Any) -> Any:

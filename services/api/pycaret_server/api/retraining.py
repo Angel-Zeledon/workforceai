@@ -73,6 +73,14 @@ class RetrainSettingsUpdate(BaseModel):
         gt=0,
         description="A retrain still running after this long is settled as failed.",
     )
+    exclude_acted: bool = Field(
+        default=True,
+        description=(
+            "Leave out of the retrain data the rows of ids the action rule had you act on "
+            "(kept by batch files and scheduled lists with an id column), so the model does "
+            "not learn from your own actions. Never more than half the rows."
+        ),
+    )
 
 
 def _deployment(db: Session, deployment_id: str) -> Deployment:
@@ -138,6 +146,7 @@ def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) 
             higher_is_better(effective, deployment_task(db, dep)) if effective else None
         ),
         "timeout_hours": cfg["timeout_hours"],
+        "exclude_acted": cfg["exclude_acted"],
         "margin": cfg["margin"],
         "margin_type": cfg["margin_type"],
         "current_pipeline": (
@@ -192,6 +201,7 @@ def put_retrain_settings(
         "margin": payload.margin,
         "margin_type": payload.margin_type,
         "timeout_hours": payload.timeout_hours,
+        "exclude_acted": payload.exclude_acted,
     }
     validate_spec("deployment_retrain", spec)
     if spec["primary_metric"]:
@@ -275,6 +285,9 @@ def _serialise_decision(db: Session, d: RetrainDecision) -> dict[str, Any]:
         "reason": d.reason,
         "reason_code": reason_code,
         "reason_params": reason_params,
+        # What else the retrain did: rows left out because you acted on them
+        # (``excluded_acted_rows``) and the action rule after a promotion.
+        "action_notes": d.action_notes,
         "created_at": _iso(d.created_at),
         "decided_at": _iso(d.decided_at),
     }

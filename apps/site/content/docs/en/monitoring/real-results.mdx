@@ -1,0 +1,52 @@
+---
+title: "Real results and the control group"
+description: "One action rule in every output, real accuracy matched by customer id, and a control group to measure what acting does."
+status: complete
+updated: "2026-12-07"
+lessons:
+  - "mlops/monitoring"
+---
+
+A model is only useful if acting on it pays off. This page covers three things that make that measurable: one action rule for every output, real results sent later by customer id, and a control group.
+
+## One action rule everywhere
+
+When you save a decision for a model in its **Impact** tab (the cut-off that pays off, given what acting costs and what a hit is worth), you can turn it on for the deployment in the **Overview** tab under **Action rule (yes/no)**. It is off by default. Once on, the same cut-off decides who to act on in every output:
+
+- the API: each prediction gets `decision` (`yes` or `no`) and the response has `decision_rule`;
+- [batch files](/docs/guides/deployments/batch-predictions/) and [scheduled lists](/docs/guides/deployments/scheduled-predictions/): columns `decision` and `rank` (1 is the most likely row);
+- [Google Sheets and Excel](/docs/guides/deployments/sheets-and-excel/): `=PREDECIR_DECISION()`;
+- the public form: its yes/no uses the deployment's cut-off and keeps its own texts.
+
+When the model changes (a retraining promotion, a challenger promotion or a rollback), the cut-off is recalculated for the new model on its test data with the same numbers. If you had accepted the recommended cut-off, the new one is the most profitable for the new model. If you had picked your own, the new one acts on the same share of cases. If the new model has its own saved decision, that one is used. The **Overview** card shows the change ("cut-off 0.4200 → 0.3900"), the retraining log says it, and a `deployment.decision_rule_recalibrated` webhook event is sent. When it cannot be recalculated, the rule is kept but adds no yes/no, a warning stays at the top of every tab of the deployment and the webhook event says `"status": "needs_review"`. The warning goes away when you save a decision for the new model (its **Impact** tab) or turn the rule off. Rollbacks and promotions are never blocked by it, and the rule is never dropped silently.
+
+## Real results by customer id
+
+Batch files with an **id column** and scheduled lists with a **row id column** keep the ids they scored (up to 20,000 per run). Later, send what really happened to each id from the **Monitor** tab (**Send outcomes**, a CSV with `id`, `value` and optionally `observed_at`) or from the API:
+
+```bash
+curl -X POST "$BASE/api/v1/deployments/$DEPLOYMENT_ID/outcomes" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"outcomes": [{"id": "C-1001", "value": "yes", "observed_at": "2026-12-01"}]}'
+```
+
+`value` is what happened: the real class (`yes`, `1`, `churned`) or a number. Up to 10,000 outcomes per call; editors and admins of the workspace can send them. An outcome counts for a list when it was observed after the list was scored, within 90 days (`window_days` on `GET /deployments/{id}/outcomes`, up to 730).
+
+The **Real results** card shows, per list: how many ids were scored, how many have a real result, how often the model was right (or the average error for numbers) and, for lists with the action rule, the rate of the positive class among the ones acted on, the rest and the control group.
+
+When your record-keeping settings hide inputs or mask the id column, ids are stored hashed; outcomes sent with the plain id still match.
+
+## Control group
+
+A control group is a small share of the people the rule says yes to, picked at random and marked `control` = 1: do not act on them. Comparing what happens to them with the ones you acted on shows whether acting works: if both groups churn at the same rate, the action is not helping.
+
+Set it in the batch panel or the schedule wizard (**Control group**, up to 50%). With an id column the choice is a stable hash of the deployment and the id, so the same customer is in or out of the group on every run. Retention models (built from the customer churn template) start at 10%, because without a control group there is no way to tell whether contacting customers works; the panel says so. Every other model starts at 0%. You can always set 0.
+
+## Retraining without your own actions
+
+Customers you acted on changed because of your action, so their outcome would teach the model the wrong thing. A [guarded retraining](/docs/monitoring/retraining/) leaves out the rows whose id was acted on in the last year (decision `yes`, not in the control group) when the training data has the same id column. It never removes more than half the rows, and the retraining log shows how many were left out. Turn it off with **Leave out customers you acted on** in the retraining settings (`exclude_acted: false` in the API).
+
+## Next steps
+
+- [Drift and alerts](/docs/monitoring/drift-and-alerts/): batch files and scheduled lists are checked for drift too.
+- [Retraining](/docs/monitoring/retraining/)

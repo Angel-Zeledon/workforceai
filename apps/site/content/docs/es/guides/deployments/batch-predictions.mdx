@@ -3,7 +3,7 @@ sourceHash: "192b14fd376c"
 title: "Predicciones por lotes"
 description: "Puntúa un archivo CSV, Excel o Parquet completo con un despliegue y descarga los resultados."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-07"
 lessons:
   - "mlops/deployment"
 ---
@@ -68,6 +68,15 @@ El panel explica la causa con palabras sencillas:
 <Note title="Las comprobaciones de columnas pueden omitirse">
 Los nombres de columna se comparan con lo que el modelo registró durante el entrenamiento. Si el modelo no registra sus columnas de entrada, mymlflow usa los datos de entrenamiento como respaldo; si tampoco están disponibles, omite la comprobación y añade una advertencia al trabajo. En ese caso, una columna incorrecta aparece como una predicción fallida.
 </Note>
+
+## Regla de acción, ids y grupo de control
+
+Si la [regla de acción](/docs/monitoring/real-results/#una-regla-de-acción-en-todas-partes) del despliegue está activada, el archivo de resultados también lleva `decision` (`yes` o `no`, el mismo corte que la API) y `rank` (1 es la fila más probable). Dos opciones en el panel (`id_column` y `control_pct` en la API):
+
+- **Columna de id**: la columna que identifica cada fila, como `id_cliente`. Guardamos los ids para que más tarde envíes lo que pasó de verdad y veas cómo le fue a este archivo. Consulta [Resultados reales](/docs/monitoring/real-results/).
+- **Grupo de control**: un porcentaje (hasta el 50) de las filas a las que la regla dice sí, apartadas a propósito. Llevan `control` = 1: no actúes sobre ellas. El mismo cliente queda dentro o fuera del grupo en cada archivo.
+
+Además, cada archivo se revisa por sí solo en busca de deriva frente a los datos de entrenamiento. Consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/#archivos-por-lotes-y-listas-programadas).
 
 ## Límites
 

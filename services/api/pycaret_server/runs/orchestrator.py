@@ -120,6 +120,23 @@ class RunSpec:
     cancel_event: Any | None = None
 
 
+def _without_acted_rows(run_id: str | None, df: pd.DataFrame) -> pd.DataFrame:
+    """A scheduled retrain does not learn from customers someone acted on (``action_monitor``)."""
+    if not run_id:
+        return df
+    try:
+        from pycaret_server.action_monitor import exclude_acted
+
+        session = get_session()
+        try:
+            return exclude_acted(session, run_id, df)
+        finally:
+            session.close()
+    except Exception:  # noqa: BLE001 - never block training on this
+        _log.warning("could not leave acted-on rows out of run %s", run_id, exc_info=True)
+        return df
+
+
 def _set_slot_job(job_id: str | None, status: str) -> None:
     """Move an action's concurrency-slot Job to ``status``. Best-effort."""
     if not job_id:
@@ -817,6 +834,8 @@ class RunOrchestrator:
 
     def _load_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
         df, target = self._load_raw_data(spec)
+        if spec.task != TaskType.TIME_SERIES:  # a series needs every period
+            df = _without_acted_rows(spec.run_id, df)
         if spec.task == TaskType.TIME_SERIES:
             from pycaret_server.api.model_selection import time_series_choices
             from pycaret_server.runs.time_series import prepare_time_series_frame

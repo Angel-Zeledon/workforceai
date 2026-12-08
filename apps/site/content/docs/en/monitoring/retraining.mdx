@@ -2,7 +2,7 @@
 title: "Retraining"
 description: "Guarded retraining: rerun a recipe on new data and promote only when it beats the current model."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-07"
 lessons:
   - "mlops/retraining"
 ---
@@ -93,6 +93,11 @@ The **Decision log** lists every scheduled or manual retraining, newest first. E
 Every entry links to the run with **View run**, so you can open the leaderboard and see the candidate yourself. Each settled decision (promoted, kept or failed) also sends a `retrain.decision` event to your webhooks. See [Integrations and automation](/docs/guides/settings/integrations-and-automation/).
 
 To undo a promotion, open the **Versions** tab and select **Rollback to v** followed by the earlier version number. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/#versions-and-rollback). Rolling back restarts the drift reference too.
+
+### What else a promotion does
+
+- **The action rule follows the new model.** If the deployment has its [action rule](/docs/monitoring/real-results/#one-action-rule-everywhere) on, the cut-off is recalculated for the new model with the same numbers, and the entry says so ("cut-off 0.4200 → 0.3900"). If it cannot be recalculated, the rule is kept but stops adding `yes`/`no` until you save a decision for the new model, and the entry says that too. The same happens on rollback and when a challenger is promoted. A `deployment.decision_rule_recalibrated` webhook event is sent.
+- **Customers you acted on are left out.** Rows whose id was on a list with `decision` = `yes` (and not in the control group) in the last year are removed from the new training data, because their outcome reflects your action, not the model. It needs the training data to have the same id column. Never more than half the rows are removed; the entry shows how many. It is on by default; turn it off with the **Leave out customers you acted on** switch in the retraining settings (`exclude_acted: false` in the API).
 
 ### Combine it with drift monitoring
 

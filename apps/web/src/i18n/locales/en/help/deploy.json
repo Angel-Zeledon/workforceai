@@ -177,8 +177,8 @@
     "example": "In Google Sheets: =IMPORTDATA(\"link\")."
   },
   "decisionRule": {
-    "title": "Yes/no decision",
-    "body": "When on, each prediction also says yes or no, using the cut-off you saved for this model in its Impact tab. The probability is still there. Off by default."
+    "title": "Action rule (yes/no)",
+    "body": "The cut-off saved for this model in its Impact tab decides who to act on in every output: API, batch files, scheduled lists, Sheets, Excel and the public form. When the model changes, the cut-off is recalculated with the same rule and you are told. Off by default."
   },
   "challenger": {
     "title": "Challenger",
@@ -340,5 +340,17 @@
   "recsysAutoRefresh": {
     "title": "Automatic update",
     "body": "When the data source behind this recommender refreshes with new data, the recommender learns again by itself, so new purchases and new products count. The old version keeps serving if the update fails."
+  },
+  "controlGroup": {
+    "title": "Control group",
+    "body": "A small share of the people the rule says yes to, picked at random and marked control = 1: do not act on them. Comparing what happens to them with the ones you did act on shows whether acting works. The same customer stays in or out of the group on every run."
+  },
+  "realResults": {
+    "title": "Real results",
+    "body": "What really happened to each id you scored (bought again, left, paid), sent later by the same id. It shows how often the model was right on your own lists, not on test data."
+  },
+  "excludeActed": {
+    "title": "Leave out customers you acted on",
+    "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
   }
 }

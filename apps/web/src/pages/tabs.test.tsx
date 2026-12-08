@@ -81,6 +81,7 @@ vi.mock('@/components/deploy/BatchPredictPanel', () => ({
     <div>batch-predict-panel {active ? 'active' : 'inactive'}</div>
   ),
 }));
+vi.mock('@/components/monitoring/OutcomesPanel', () => ({ OutcomesPanel: () => null }));
 vi.mock('@/components/monitoring/RetrainingPanel', () => ({
   RetrainingPanel: () => <div>retraining-panel</div>,
 }));

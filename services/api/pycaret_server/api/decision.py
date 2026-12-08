@@ -149,7 +149,6 @@ def put_decision(
     Yes/no models only. When `threshold` is omitted the recommended one (highest
     expected profit that fits your capacity) is saved. Editors only.
     """
-    from pycaret_server.api.impact import _holdout_frame, _load_pipe, holdout_scores
     from pycaret_server.api.plots import _resolve_run_task
     from pycaret_server.api.runs import _trial_access, _trial_stored_path
 
@@ -182,9 +181,54 @@ def put_decision(
             "trial_has_no_stored_pipeline_artifact",
             "trial has no stored pipeline artifact",
         )
+    h, counts, best = _price(db, run, stored, values, None)
+    threshold = best["threshold"] if body.threshold is None else round(float(body.threshold), 4)
+    summary = _summary(h, counts, best, values, threshold)
+    raw_values = body.values.model_dump()
+    row = load(db, trial_id)
+    if row is None:
+        row = TrialDecision(trial_id=trial_id, run_id=run_id, workspace_id=trial.workspace_id)
+        db.add(row)
+    row.positive_class = h["positive"]
+    row.currency = body.currency
+    row.threshold = threshold
+    row.values = raw_values
+    row.summary = summary
+    row.updated_by = getattr(user, "id", None)
+    # Deployments that opted in follow the model's threshold. A rule held for
+    # review after a model change is confirmed by saving a decision for the
+    # model the deployment serves now.
+    for d in db.scalars(select(Deployment).where(Deployment.decision_rule.is_not(None))):
+        rule = d.decision_rule or {}
+        if rule.get("trial_id") == trial_id or (
+            rule.get("needs_review") and d.trial_id == trial_id
+        ):
+            d.decision_rule = _rule(trial_id, h["positive"], threshold, mode_of(row))
+    db.commit()
+    db.refresh(row)
+    return _out(row)
+
+
+def _counts(h: dict[str, Any]) -> dict[str, Any]:
+    from pycaret_server.runs import impact as agg
+
+    out = agg.threshold_counts(h["is_pos"], h["score"])
+    out["rank"] = dec.rank_counts(h["is_pos"], h["score"])
+    return out
+
+
+def _price(
+    db: Session, run: Any, stored: str, values: dec.Values, positive: str | None
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Score ``stored`` on the run's holdout: ``(scores, counts, best)`` for ``values``.
+
+    Raises the coded ``ApiError`` of the cause when it cannot be priced.
+    """
+    from pycaret_server.api.impact import _holdout_frame, _load_pipe, holdout_scores
+
     df, target, snap = _holdout_frame(run, db)
     pipe = _load_pipe(stored)
-    h = holdout_scores(pipe, df, target, snap, None)
+    h = holdout_scores(pipe, df, target, snap, positive)
     if len(h["classes"]) != 2:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -199,41 +243,47 @@ def put_decision(
             "decision_no_positives",
             "the holdout has no real positives, so no decision can be priced",
         )
-    threshold = best["threshold"] if body.threshold is None else round(float(body.threshold), 4)
+    return h, counts, best
+
+
+def _summary(
+    h: dict[str, Any],
+    counts: dict[str, Any],
+    best: dict[str, Any],
+    values: dec.Values,
+    threshold: float,
+) -> dict[str, Any]:
     tp, fp = dec.counts_at(h["is_pos"], h["score"], threshold)
     summary = dec.summarize(counts["n_pos"], counts["n_neg"], tp, fp, threshold, values, best)
     summary["rows_scored"] = h["rows_scored"]
     summary["rows_total"] = h["rows_total"]
-    raw_values = body.values.model_dump()
-    row = load(db, trial_id)
-    if row is None:
-        row = TrialDecision(trial_id=trial_id, run_id=run_id, workspace_id=trial.workspace_id)
-        db.add(row)
-    row.positive_class = h["positive"]
-    row.currency = body.currency
-    row.threshold = threshold
-    row.values = raw_values
-    row.summary = summary
-    row.updated_by = getattr(user, "id", None)
-    # Deployments that opted in follow the model's threshold.
-    for d in db.scalars(select(Deployment).where(Deployment.decision_rule.is_not(None))):
-        if (d.decision_rule or {}).get("trial_id") == trial_id:
-            d.decision_rule = _rule(trial_id, h["positive"], threshold)
-    db.commit()
-    db.refresh(row)
-    return _out(row)
+    return summary
 
 
-def _counts(h: dict[str, Any]) -> dict[str, Any]:
-    from pycaret_server.runs import impact as agg
+#: How a rule follows a new model: the most profitable cut-off for the same numbers, or
+#: the same share of cases acted on (the person picked their own cut-off).
+RULE_MODES = ("recommended", "share")
 
-    out = agg.threshold_counts(h["is_pos"], h["score"])
-    out["rank"] = dec.rank_counts(h["is_pos"], h["score"])
+
+def mode_of(row: TrialDecision) -> str:
+    """``recommended`` when the saved cut-off is the optimizer's, else ``share``."""
+    rec = ((row.summary or {}).get("recommended") or {}).get("threshold")
+    if rec is not None and abs(float(rec) - float(row.threshold)) < 1e-9:
+        return "recommended"
+    return "share"
+
+
+def _rule(
+    trial_id: str, positive: str, threshold: float, mode: str = "recommended", **extra: Any
+) -> dict[str, Any]:
+    out = {
+        "trial_id": trial_id,
+        "positive_class": positive,
+        "threshold": threshold,
+        "mode": mode,
+    }
+    out.update({k: v for k, v in extra.items() if v is not None})
     return out
-
-
-def _rule(trial_id: str, positive: str, threshold: float) -> dict[str, Any]:
-    return {"trial_id": trial_id, "positive_class": positive, "threshold": threshold}
 
 
 @router.delete(
@@ -291,9 +341,23 @@ def put_deployment_decision(
             "decision_not_saved_for_model",
             "save a decision for this deployment's model first (Impact tab)",
         )
-    d.decision_rule = _rule(row.trial_id, row.positive_class, row.threshold)
+    d.decision_rule = _rule(row.trial_id, row.positive_class, row.threshold, mode_of(row))
     db.commit()
     return {"enabled": True, "decision_rule": d.decision_rule}
+
+
+def active_rule(d: Deployment) -> dict[str, Any] | None:
+    """The deployment's action rule when it applies to the model it serves now, else ``None``.
+
+    Off when the deployment did not opt in, when the rule was saved for another
+    model and could not be recalculated (``needs_review``), or is malformed.
+    """
+    rule = d.decision_rule
+    if not rule or rule.get("needs_review") or rule.get("trial_id") != d.trial_id:
+        return None
+    if rule.get("positive_class") is None or rule.get("threshold") is None:
+        return None
+    return rule
 
 
 def apply_rule(d: Deployment, preds: list[dict]) -> dict[str, Any] | None:
@@ -302,8 +366,8 @@ def apply_rule(d: Deployment, preds: list[dict]) -> dict[str, Any] | None:
     Off when the deployment did not opt in, when it now serves a different
     model than the rule was saved for, or when the rows carry no probabilities.
     """
-    rule = d.decision_rule
-    if not rule or rule.get("trial_id") != d.trial_id:
+    rule = active_rule(d)
+    if rule is None:
         return None
     pos, thr = str(rule["positive_class"]), float(rule["threshold"])
     used = False
@@ -313,3 +377,246 @@ def apply_rule(d: Deployment, preds: list[dict]) -> dict[str, Any] | None:
             row["decision"] = "yes" if float(probs[pos]) >= thr else "no"
             used = True
     return {"positive_class": pos, "threshold": thr} if used else None
+
+
+def _free_name(df: Any, name: str) -> str:
+    while name in df.columns:
+        name = f"{name}_predicted"
+    return name
+
+
+def apply_rule_frame(d: Deployment, scored: Any) -> dict[str, str] | None:
+    """Add ``decision`` (yes/no) and ``rank`` (1 = most likely) to a scored table, in place.
+
+    The same rule as the online endpoint, for batch files and scheduled lists.
+    ``scored`` has ``probability_<class>`` columns (``serving.predict_frame``).
+    Returns ``{"decision", "rank", "score"}``: the column names used (a name
+    already taken by the data gets ``_predicted``), or ``None`` when off.
+    """
+    rule = active_rule(d)
+    if rule is None:
+        return None
+    pos, thr = str(rule["positive_class"]), float(rule["threshold"])
+    score_col = f"probability_{pos}"
+    if score_col not in scored.columns:
+        # A class label stored as text may have come back as a number column name.
+        match = [c for c in scored.columns if str(c) == score_col]
+        if not match:
+            return None
+        score_col = match[0]
+    import pandas as pd
+
+    score = pd.to_numeric(scored[score_col], errors="coerce")
+    names = {"decision": _free_name(scored, "decision")}
+    scored[names["decision"]] = (score >= thr).map({True: "yes", False: "no"})
+    names["rank"] = _free_name(scored, "rank")
+    scored[names["rank"]] = score.rank(ascending=False, method="first").astype("Int64")
+    names["score"] = str(score_col)
+    return names
+
+
+def form_rule(d: Deployment | None, form_decision: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The public form's yes/no: the deployment's action rule wins over the form's own cut-off.
+
+    The form keeps its texts (``yes_text`` / ``no_text``); with no form decision
+    the form shows no yes/no, as before.
+    """
+    if not form_decision:
+        return form_decision
+    rule = active_rule(d) if d is not None else None
+    if rule is None:
+        return form_decision
+    return {
+        **form_decision,
+        "positive_class": str(rule["positive_class"]),
+        "threshold": float(rule["threshold"]),
+    }
+
+
+# ----------------------------------------------------------- model changes
+
+
+class _Review(Exception):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _same_share(counts: dict[str, Any], target: Any, fallback: float) -> float:
+    """The cut-off whose share of cases acted on is closest to ``target`` (ties: stricter)."""
+    if not isinstance(target, (int, float)):
+        return fallback
+    total = int(counts["n_pos"]) + int(counts["n_neg"])
+    if total <= 0:
+        return fallback
+    best_t, best_gap = fallback, None
+    for t, tp, fp in dec.candidates(counts):
+        gap = abs((tp + fp) / total - float(target))
+        if best_gap is None or gap < best_gap - 1e-12 or (abs(gap - best_gap) <= 1e-12 and t > best_t):
+            best_t, best_gap = t, gap
+    return float(best_t)
+
+
+def _carry(db: Session, d: Deployment, old: TrialDecision, mode: str, actor_id: str | None) -> dict:
+    """Price the old decision's numbers on the new model's holdout and save it for that model."""
+    from pycaret_server.api.plots import _resolve_run_task
+    from pycaret_server.db import Run
+
+    trial = db.get(Trial, d.trial_id) if d.trial_id else None
+    run = db.get(Run, trial.run_id) if trial is not None else None
+    if trial is None or run is None or not trial.stored_path:
+        raise _Review("decision_model_unknown")
+    if _resolve_run_task(run) != "classification":
+        raise _Review("decision_needs_yes_no_model")
+    try:
+        values = dec.clean_values(dict(old.values or {}))
+    except ValueError as exc:
+        raise _Review("decision_bad_value") from exc
+    h, counts, best = _price(db, run, trial.stored_path, values, old.positive_class)
+    threshold = (
+        _same_share(counts, (old.summary or {}).get("share"), best["threshold"])
+        if mode == "share"
+        else best["threshold"]
+    )
+    summary = _summary(h, counts, best, values, threshold)
+    summary["recalibrated_from"] = {
+        "trial_id": old.trial_id,
+        "threshold": old.threshold,
+        "mode": mode,
+    }
+    row = TrialDecision(
+        trial_id=trial.id,
+        run_id=run.id,
+        workspace_id=trial.workspace_id,
+        positive_class=h["positive"],
+        currency=old.currency,
+        threshold=threshold,
+        values=dict(old.values or {}),
+        summary=summary,
+        updated_by=actor_id,
+    )
+    db.add(row)
+    return _rule(trial.id, h["positive"], threshold, mode, status="recalculated")
+
+
+def recalibrate_rule(
+    db: Session,
+    d: Deployment,
+    *,
+    actor_id: str | None = None,
+    review: str | None = None,
+) -> dict[str, Any] | None:
+    """Carry the action rule of ``d`` to the model it serves now; the new rule (not committed).
+
+    Called after a retrain promotion, a challenger promotion or a rollback. The
+    rule is never dropped silently: the new model's own saved decision is used
+    when it has one; otherwise the same numbers are priced on its holdout,
+    keeping the rule's ``mode`` (most profitable cut-off, or the same share of
+    cases acted on), and saved as that model's decision. When that is not
+    possible the rule stays, is not applied, and carries ``needs_review`` (a
+    code) until someone saves a decision for the new model. ``review`` forces
+    that outcome (the caller could not tell which model now answers).
+    """
+    from datetime import UTC, datetime
+
+    rule = d.decision_rule
+    if not rule:
+        return None
+    if review is None and rule.get("trial_id") == d.trial_id and not rule.get("needs_review"):
+        return None
+    now = datetime.now(UTC).isoformat()
+    prev_trial = rule.get("previous_trial_id") if rule.get("needs_review") else rule.get("trial_id")
+    prev_thr = rule.get("previous_threshold") if rule.get("needs_review") else rule.get("threshold")
+    old = load(db, prev_trial) if prev_trial else None
+    mode = rule.get("mode") if rule.get("mode") in RULE_MODES else None
+    if mode is None:
+        mode = mode_of(old) if old is not None else "recommended"
+    history = {
+        "previous_trial_id": prev_trial,
+        "previous_threshold": prev_thr,
+        "recalibrated_at": now,
+    }
+    try:
+        if review is not None:
+            raise _Review(review)
+        mine = load(db, d.trial_id) if d.trial_id else None
+        if mine is not None:
+            new_rule = _rule(
+                mine.trial_id, mine.positive_class, mine.threshold, mode_of(mine), status="saved"
+            )
+        elif old is None:
+            raise _Review("decision_not_saved_for_model")
+        else:
+            new_rule = _carry(db, d, old, mode, actor_id)
+        new_rule.update(history)
+    except (_Review, ApiError) as exc:
+        new_rule = {
+            **{k: v for k, v in rule.items() if k not in ("status", "needs_review")},
+            "trial_id": prev_trial,
+            "threshold": prev_thr,
+            "mode": mode,
+            "needs_review": getattr(exc, "code", None) or "decision_recalc_failed",
+            **history,
+        }
+    except Exception:  # noqa: BLE001 - a model change must not fail on the rule
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "action rule of deployment %s could not be recalculated", d.id, exc_info=True
+        )
+        new_rule = {
+            **{k: v for k, v in rule.items() if k not in ("status", "needs_review")},
+            "trial_id": prev_trial,
+            "threshold": prev_thr,
+            "mode": mode,
+            "needs_review": "decision_recalc_failed",
+            **history,
+        }
+    d.decision_rule = new_rule
+    _announce(d, new_rule)
+    return new_rule
+
+
+def describe_change(rule: dict[str, Any] | None) -> str | None:
+    """One English sentence for logs and the retrain reason (``None``: nothing changed)."""
+    if not rule or not rule.get("recalibrated_at"):
+        return None
+    before = rule.get("previous_threshold")
+    if rule.get("needs_review"):
+        return (
+            "The action rule could not be recalculated for the new model "
+            f"({rule['needs_review']}); it is off until a decision is saved for that model."
+        )
+    if rule.get("status") == "saved":
+        return f"The action rule now uses the cut-off saved for this model: {rule['threshold']:.4f}."
+    how = (
+        "most profitable cut-off for the same numbers"
+        if rule.get("mode") == "recommended"
+        else "same share of cases acted on"
+    )
+    was = f"{before:.4f}" if isinstance(before, (int, float)) else "none"
+    return f"The action rule was recalculated for the new model ({how}): cut-off {was} -> {rule['threshold']:.4f}."
+
+
+def _announce(d: Deployment, rule: dict[str, Any]) -> None:
+    """``deployment.decision_rule_recalibrated`` webhook (best effort)."""
+    try:
+        from pycaret_server.notifications import _fire_webhook
+
+        _fire_webhook(
+            "deployment.decision_rule_recalibrated",
+            {
+                "workspace_id": d.workspace_id,
+                "deployment_id": d.id,
+                # ``recalculated`` / ``saved``, or ``needs_review``: the rule is off
+                # until someone confirms it (``needs_review_code`` says why).
+                "status": "needs_review" if rule.get("needs_review") else rule.get("status"),
+                "needs_review_code": rule.get("needs_review"),
+                "decision_rule": {k: v for k, v in rule.items()},
+                "summary": describe_change(rule),
+            },
+        )
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).debug("decision rule webhook failed", exc_info=True)

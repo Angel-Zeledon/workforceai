@@ -48,6 +48,7 @@ VALID_EVENT_TYPES = {
     "approval.requested",
     "approval.approved",
     "approval.rejected",
+    "deployment.decision_rule_recalibrated",
     "drift.alert",
     "llm.alert",
     "retrain.decision",

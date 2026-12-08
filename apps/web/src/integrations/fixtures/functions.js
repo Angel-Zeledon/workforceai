@@ -33,6 +33,7 @@ var MLFLOW_TEXT = {
     rejected: 'The model could not score these rows (HTTP %s). Check that the headers and values match the model columns.',
     tooBig: 'Too much data in one call: use a smaller range.',
     noProba: 'This model does not return probabilities.',
+    noDecision: 'No action rule: turn on the yes/no decision of this deployment in mymlflow.',
     noClass: 'Class "%s" not found. Options: %s',
     unreadable: 'Unreadable answer from the server.',
     cancelled: 'Cancelled.'
@@ -53,6 +54,7 @@ var MLFLOW_TEXT = {
     rejected: 'El modelo no pudo puntuar estas filas (HTTP %s). Revisa que las cabeceras y los valores coincidan con las columnas del modelo.',
     tooBig: 'Demasiados datos en una llamada: usa un rango más pequeño.',
     noProba: 'Este modelo no devuelve probabilidades.',
+    noDecision: 'Sin regla de acción: activa la decisión sí/no de este despliegue en mymlflow.',
     noClass: 'No existe la clase "%s". Opciones: %s',
     unreadable: 'Respuesta ilegible del servidor.',
     cancelled: 'Cancelado.'
@@ -233,7 +235,8 @@ async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
       continue;
     }
     chunk.forEach(function (p, idx) {
-      var item = {p: preds[idx].prediction, pr: preds[idx].probabilities || null};
+      var d = preds[idx].decision;
+      var item = {p: preds[idx].prediction, pr: preds[idx].probabilities || null, d: d === undefined ? null : d, t: Date.now()};
       out[p.key] = item;
       cache.set(p.key, item);
     });
@@ -241,7 +244,10 @@ async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
   return out;
 }
 
-async function mlflowPredictRows(endpoint, table, signal) {
+// The yes/no follows the deployment's action rule, which can change: older answers are asked again.
+var MLFLOW_DECISION_MAX_AGE_MS = 600000;
+
+async function mlflowPredictRows(endpoint, table, signal, maxAgeMs) {
   var base = mlflowOrigin(await mlflowStoreGet(MLFLOW_STORE_BASE)) || mlflowOrigin(MLFLOW_DEFAULTS.baseUrl) || 'https://app.mymlflow.com';
   var apiKey = await mlflowStoreGet(MLFLOW_STORE_KEY + base);
   var url = mlflowEndpointUrl(endpoint, base);
@@ -258,7 +264,9 @@ async function mlflowPredictRows(endpoint, table, signal) {
   keyed.forEach(function (r) {
     if (!r.key || seen[r.key]) return;
     seen[r.key] = true;
-    if (cache.has(r.key)) results[r.key] = cache.get(r.key);
+    var hit = cache.has(r.key) ? cache.get(r.key) : null;
+    var fresh = hit && (!maxAgeMs || (hit.t && Date.now() - hit.t <= maxAgeMs));
+    if (fresh) results[r.key] = hit;
     else pending.push({key: r.key, cells: r.cells});
   });
   if (pending.length) {
@@ -352,7 +360,31 @@ async function PREDECIR_PROB(endpoint, data, values, className, invocation) {
   });
 }
 
+/**
+ * Yes/no from the deployment's action rule (the cut-off saved in mymlflow), the
+ * same answer the API, batch files and scheduled lists give.
+ * @customfunction PREDECIR_DECISION
+ * @param {string} endpoint Model URL (.../predict) or slug.
+ * @param {any[][]} data Range with a header row, or just the header cells.
+ * @param {any[][]} [values] The rows, when data holds only the headers.
+ * @param {CustomFunctions.CancelableInvocation} invocation
+ * @returns {any[][]} yes or no for each row.
+ */
+async function PREDECIR_DECISION(endpoint, data, values, invocation) {
+  var signal = {cancelled: false};
+  if (invocation) invocation.onCanceled = function () { signal.cancelled = true; };
+  return mlflowGuard(async function () {
+    var table = mlflowTable(data, values);
+    var results = await mlflowPredictRows(endpoint, table, signal, MLFLOW_DECISION_MAX_AGE_MS);
+    return mlflowShape(table, 'decision', results, function (r) {
+      if (r.d === null || r.d === undefined) return 'ERROR: ' + mlflowMsg('noDecision');
+      return r.d;
+    });
+  });
+}
+
 if (typeof CustomFunctions !== 'undefined') {
   CustomFunctions.associate('PREDECIR', PREDECIR);
   CustomFunctions.associate('PREDECIR_PROB', PREDECIR_PROB);
+  CustomFunctions.associate('PREDECIR_DECISION', PREDECIR_DECISION);
 }

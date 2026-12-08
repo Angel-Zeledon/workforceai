@@ -2,7 +2,7 @@
 title: "Batch predictions"
 description: "Score a whole CSV, Excel or Parquet file against a deployment and download the results."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-07"
 lessons:
   - "mlops/deployment"
 ---
@@ -67,6 +67,15 @@ The panel explains the cause in plain words:
 <Note title="Column checks may be skipped">
 Column names are checked against what the model recorded during training. If the model does not record its input columns, mymlflow falls back to the training data, and if that is not available either, it skips the check and adds a warning to the job. In that case a wrong column shows up as a failed prediction instead.
 </Note>
+
+## Action rule, ids and control group
+
+When the deployment's [action rule](/docs/monitoring/real-results/#one-action-rule-everywhere) is on, the result file also has `decision` (`yes` or `no`, the same cut-off as the API) and `rank` (1 is the most likely row). Two optional settings in the panel (`id_column` and `control_pct` in the API):
+
+- **Id column**: the column that names each row, such as `customer_id`. The ids are kept so you can send what really happened later and see how this file did. See [Real results](/docs/monitoring/real-results/).
+- **Control group**: a percent (up to 50) of the rows the rule says yes to, held out on purpose. They get `control` = 1: do not act on them. The same customer is in or out of the group on every file.
+
+Every file is also checked for drift on its own, against the training data. See [Drift and alerts](/docs/monitoring/drift-and-alerts/#batch-files-and-scheduled-lists).
 
 ## Limits
 

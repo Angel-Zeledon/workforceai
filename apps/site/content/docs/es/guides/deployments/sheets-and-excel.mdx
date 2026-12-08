@@ -3,7 +3,7 @@ sourceHash: "a2b0d2f7c9bf"
 title: "Usa un modelo en Google Sheets y Excel"
 description: "Llama a un modelo desplegado desde una celda con =PREDECIR() en Google Sheets o =MLFLOW.PREDECIR() en Excel, con tu clave de API fuera del archivo."
 status: complete
-updated: "2026-11-30"
+updated: "2026-12-07"
 lessons:
   - "mlops/deployment"
 ---
@@ -12,8 +12,11 @@ Si tus datos ya viven en una hoja de cálculo, no necesitas exportarlos para obt
 
 - `PREDECIR(endpoint, rango)` devuelve la predicción del modelo para cada fila del rango.
 - `PREDECIR_PROB(endpoint, rango, [clase])` devuelve la probabilidad de una clase, o la confianza en la clase predicha si omites la clase. Funciona con modelos de clasificación que devuelven probabilidades.
+- `PREDECIR_DECISION(endpoint, rango)` devuelve `yes` o `no` para cada fila: la [regla de acción](/docs/monitoring/real-results/#una-regla-de-acción-en-todas-partes) del despliegue, con el mismo corte que la API, los archivos por lotes y las listas programadas. Necesita la regla activada en la pestaña **Resumen** del despliegue; si no, la celda dice cómo activarla.
 
 En Google Sheets los nombres son `=PREDECIR()` y `=PREDECIR_PROB()`. En Excel están en el espacio de nombres `MLFLOW`: `=MLFLOW.PREDECIR()` y `=MLFLOW.PREDECIR_PROB()`.
+
+`PREDECIR_DECISION` es `=PREDECIR_DECISION()` en Google Sheets y `=MLFLOW.PREDECIR_DECISION()` en Excel. Nunca reutiliza una respuesta de hace más de 10 minutos, así que un corte recalculado tras un cambio de modelo llega pronto a la hoja.
 
 Todo lo necesario está en la página del despliegue, en la pestaña **Sheets y Excel**. Allí ves los pasos de instalación con tu endpoint y el orden de columnas del modelo ya rellenados, las fórmulas para copiar y una hoja de ejemplo para descargar.
 

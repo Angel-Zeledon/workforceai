@@ -106,6 +106,9 @@ def sheets_kit(
             "sheets_prob": f'=PREDECIR_PROB("{slug}", {rng})',
             "excel": f'=MLFLOW.PREDECIR("{slug}", {rng})',
             "excel_prob": f'=MLFLOW.PREDECIR_PROB("{slug}", {rng})',
+            # Yes/no of the deployment's action rule (the same cut-off as the API).
+            "sheets_decision": f'=PREDECIR_DECISION("{slug}", {rng})',
+            "excel_decision": f'=MLFLOW.PREDECIR_DECISION("{slug}", {rng})',
         },
         "limits": {"rows_per_call": 5000, "rows_per_request": 500, "seconds": 30},
     }

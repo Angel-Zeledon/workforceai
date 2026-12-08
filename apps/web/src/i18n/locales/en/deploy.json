@@ -48,12 +48,21 @@
   },
   "detail": {
     "decision": {
-      "title": "Yes/no decision",
+      "title": "Action rule (yes/no)",
       "switch": "Add a yes/no decision to predictions",
       "on": "On: each prediction also says yes or no, from {{threshold}}.",
       "off": "Off: predictions give only the probability.",
       "saved": "Cut-off saved for this model: {{threshold}}. Change it in the model's Impact tab.",
-      "none": "No decision saved for this model yet. Set your numbers in the model's Impact tab (yes/no models only) to use it here."
+      "none": "No decision saved for this model yet. Set your numbers in the model's Impact tab (yes/no models only) to use it here.",
+      "everywhere": "This rule decides who to act on in every output: the API, batch files, scheduled lists, spreadsheets and the public form. If the model changes, we recalculate the cut-off with the same rule.",
+      "recalculated": "Recalculated on {{date}} for the new model: cut-off {{before}} → {{after}} ({{how}}).",
+      "usedSaved": "The model changed on {{date}}: the rule now uses the cut-off saved for this model, {{after}}.",
+      "howRecommended": "most profitable cut-off for the same numbers",
+      "howShare": "same share of cases acted on",
+      "needsReview": "The model changed on {{date}} and we could not recalculate the cut-off for it, so predictions have no yes/no for now. Save a decision for this model in its Impact tab.",
+      "reviewTitle": "The action rule needs your review",
+      "reviewOpen": "Set the cut-off for this model",
+      "reviewOff": "Turn the rule off"
     },
     "openInPipeline": "Open in pipeline",
     "access": "Access: {{mode}}",
@@ -270,7 +279,13 @@
       "generic": "The batch prediction failed."
     },
     "stepDone": "(completed)",
-    "stepFailed": "(failed)"
+    "stepFailed": "(failed)",
+    "idColumn": "Id column (optional)",
+    "idColumnPlaceholder": "customer_id",
+    "idColumnHint": "The column that names each row. We keep the ids so you can send what really happened later and see how this list did.",
+    "controlPct": "Control group",
+    "controlPctHint": "Optional: hold out this share (up to 50%) of the rows the rule says yes to. They get control = 1: do not act on them.",
+    "controlPctRetention": "Starts at {{pct}}% because this is a retention model: comparing the held-out customers with the ones you contact is the only way to know if contacting them works. Set 0 to act on everyone."
   },
   "copyField": {
     "copyAria": "Copy {{label}}",
@@ -534,7 +549,7 @@
       "columnsAll": "All columns",
       "columnsHint": "Choose the id columns you want to see, plus the prediction and probability.",
       "idColumn": "Row id column",
-      "idColumnHint": "Used to say how many rows are new since the last run.",
+      "idColumnHint": "Used to say how many rows are new since the last run, and to match what really happened to each row later.",
       "noId": "None",
       "testData": "Try it on the data",
       "testing": "Reading the data...",
@@ -565,7 +580,10 @@
       "deliveryEmail": "Email to {{count}} people",
       "deliveryLink": "Private link",
       "deliveryWebhook": "Webhook",
-      "deliveryNone": "Not delivered anywhere: results stay in the history"
+      "deliveryNone": "Not delivered anywhere: results stay in the history",
+      "controlPct": "Control group",
+      "controlPctHint": "Optional: hold out this share (up to 50%) of the listed rows the rule says yes to. They get control = 1: do not act on them. Needs a row id column to keep the same people out every run.",
+      "controlPctRetention": "Starts at {{pct}}% because this is a retention model: comparing the held-out customers with the ones you contact is the only way to know if contacting them works. Set 0 to act on everyone."
     },
     "detail": {
       "history": "History",
@@ -708,7 +726,8 @@
       "step4": "Write the formula next to your data:",
       "script": "Apps Script",
       "formula": "Formula",
-      "formulaProb": "Probability of the predicted class"
+      "formulaProb": "Probability of the predicted class",
+      "formulaDecision": "Yes/no from the action rule"
     },
     "xl": {
       "title": "3. Excel",
@@ -720,7 +739,8 @@
       "download": "Open manifest",
       "formula": "Formula",
       "formulaProb": "Probability of the predicted class",
-      "note": "Excel needs the add-in files to be reachable over https."
+      "note": "Excel needs the add-in files to be reachable over https.",
+      "formulaDecision": "Yes/no from the action rule"
     },
     "template": {
       "title": "Sample sheet",

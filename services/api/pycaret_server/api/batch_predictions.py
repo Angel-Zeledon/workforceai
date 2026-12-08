@@ -26,6 +26,7 @@ from fastapi import (
     Depends,
     File,
     Header,
+    Query,
     Request,
     Response,
     UploadFile,
@@ -146,6 +147,8 @@ async def create_batch_job(
     request: Request,
     response: Response,
     ignore_extra_columns: bool | None = None,
+    id_column: Annotated[str | None, Query(max_length=200)] = None,
+    control_pct: Annotated[int | None, Query(ge=0, le=50)] = None,
     idempotency_key: Annotated[str | None, Header(alias=idempotency.HEADER)] = None,
 ) -> dict:
     """Upload a CSV / Excel / Parquet file and queue a batch prediction.
@@ -156,6 +159,15 @@ async def create_batch_job(
     output file untouched and are named in the job's ``ignored_columns``.
     Send ``ignore_extra_columns=false`` explicitly to make them fail the job
     instead (strict mode). Poll ``GET /batch-jobs/{id}``.
+
+    When the deployment's action rule is on, the result has ``decision``
+    (yes/no, the same cut-off as the online endpoint) and ``rank`` (1 = most
+    likely). ``id_column`` names the column that identifies each row (a
+    customer id): the scored ids are kept so real outcomes sent later to
+    ``POST /deployments/{id}/outcomes`` are matched to this batch.
+    ``control_pct`` (0-50) holds that percent of the rows the rule says yes to
+    out on purpose: they get ``control`` = 1 (do not act on them), so the
+    effect of acting can be measured.
 
     An ``Idempotency-Key`` header makes retries safe: a repeat with the same
     key, deployment, file (name and SHA-256 of its contents) and options
@@ -174,7 +186,7 @@ async def create_batch_job(
         user_id=user.id,
         route=f"batch:{d.id}",
         key=idempotency_key,
-        fingerprint=[file.filename, content_hash, ignore_extra_columns],
+        fingerprint=[file.filename, content_hash, ignore_extra_columns, id_column, control_pct],
     )
     if idem.replay_id is not None:
         replayed = _find_batch(db, idem.replay_id)
@@ -183,7 +195,18 @@ async def create_batch_job(
             return _serialise(replayed)
         idem.reclaim()  # the job it created was deleted: queue a new one
     try:
-        b = await _queue_batch_job(db, d, user, file, ignore_extra_columns, on_staged=idem.touch)
+        b = await _queue_batch_job(
+            db,
+            d,
+            user,
+            file,
+            ignore_extra_columns,
+            on_staged=idem.touch,
+            extra={
+                **({"id_column": id_column.strip()} if id_column and id_column.strip() else {}),
+                **({"control_pct": int(control_pct)} if control_pct else {}),
+            },
+        )
     except BaseException:
         idem.release()
         raise
@@ -199,6 +222,7 @@ async def _queue_batch_job(
     ignore_extra_columns: bool,
     *,
     on_staged: Callable[[], None] | None = None,
+    extra: dict | None = None,
 ) -> BatchPrediction:
     """Stage the upload, create the Job + BatchPrediction rows and submit.
 
@@ -257,7 +281,7 @@ async def _queue_batch_job(
         input_filename=(file.filename or "")[:255] or None,
         input_uri=input_uri,
         input_bytes=size,
-        options={"ignore_extra_columns": ignore_extra_columns},
+        options={"ignore_extra_columns": ignore_extra_columns, **(extra or {})},
         created_by=user.id,
     )
     db.add(b)

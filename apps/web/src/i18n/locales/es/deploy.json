@@ -48,12 +48,21 @@
   },
   "detail": {
     "decision": {
-      "title": "Decisión sí/no",
+      "title": "Regla de acción (sí/no)",
       "switch": "Añadir una decisión sí/no a las predicciones",
       "on": "Activada: cada predicción dice además sí o no, desde {{threshold}}.",
       "off": "Desactivada: las predicciones dan solo la probabilidad.",
       "saved": "Corte guardado para este modelo: {{threshold}}. Cámbialo en la pestaña Impacto del modelo.",
-      "none": "Aún no hay una decisión guardada para este modelo. Indica tus números en su pestaña Impacto (solo modelos de sí/no) para usarla aquí."
+      "none": "Aún no hay una decisión guardada para este modelo. Indica tus números en su pestaña Impacto (solo modelos de sí/no) para usarla aquí.",
+      "everywhere": "Esta regla decide a quién actuar en todas tus salidas: la API, los archivos por lotes, las listas programadas, las hojas de cálculo y el formulario público. Si el modelo cambia, recalculamos el corte con la misma regla.",
+      "recalculated": "Recalculada el {{date}} para el modelo nuevo: corte {{before}} → {{after}} ({{how}}).",
+      "usedSaved": "El modelo cambió el {{date}}: la regla usa ahora el corte guardado para este modelo, {{after}}.",
+      "howRecommended": "el corte más rentable con los mismos números",
+      "howShare": "la misma parte de casos sobre los que actuar",
+      "needsReview": "El modelo cambió el {{date}} y no pudimos recalcular el corte para él, así que por ahora las predicciones no llevan sí/no. Guarda una decisión para este modelo en su pestaña Impacto.",
+      "reviewTitle": "La regla de acción necesita tu revisión",
+      "reviewOpen": "Fijar el corte para este modelo",
+      "reviewOff": "Desactivar la regla"
     },
     "openInPipeline": "Abrir en el pipeline",
     "access": "Acceso: {{mode}}",
@@ -270,7 +279,13 @@
       "generic": "La predicción por lotes falló."
     },
     "stepDone": "(completado)",
-    "stepFailed": "(falló)"
+    "stepFailed": "(falló)",
+    "idColumn": "Columna de id (opcional)",
+    "idColumnPlaceholder": "id_cliente",
+    "idColumnHint": "La columna que identifica cada fila. Guardamos los ids para que más tarde envíes lo que pasó de verdad y veas cómo le fue a esta lista.",
+    "controlPct": "Grupo de control",
+    "controlPctHint": "Opcional: aparta esta parte (hasta el 50 %) de las filas a las que la regla dice sí. Llevan control = 1: no actúes sobre ellas.",
+    "controlPctRetention": "Empieza en el {{pct}} % porque es un modelo de retención: comparar los clientes apartados con los que contactas es la única forma de saber si contactarlos funciona. Pon 0 para actuar sobre todos."
   },
   "copyField": {
     "copyAria": "Copiar {{label}}",
@@ -534,7 +549,7 @@
       "columnsAll": "Todas las columnas",
       "columnsHint": "Elige las columnas de identificación que quieres ver, más la predicción y la probabilidad.",
       "idColumn": "Columna que identifica la fila",
-      "idColumnHint": "Sirve para decir cuántas filas son nuevas desde la última ejecución.",
+      "idColumnHint": "Sirve para decir cuántas filas son nuevas desde la última ejecución y para unir más tarde lo que de verdad pasó con cada fila.",
       "noId": "Ninguna",
       "testData": "Probar con los datos",
       "testing": "Leyendo los datos...",
@@ -565,7 +580,10 @@
       "deliveryEmail": "Correo a {{count}} personas",
       "deliveryLink": "Enlace privado",
       "deliveryWebhook": "Webhook",
-      "deliveryNone": "No se envía a ningún sitio: los resultados quedan en el historial"
+      "deliveryNone": "No se envía a ningún sitio: los resultados quedan en el historial",
+      "controlPct": "Grupo de control",
+      "controlPctHint": "Opcional: aparta esta parte (hasta el 50 %) de las filas de la lista a las que la regla dice sí. Llevan control = 1: no actúes sobre ellas. Necesita una columna de id para dejar fuera a las mismas personas en cada ejecución.",
+      "controlPctRetention": "Empieza en el {{pct}} % porque es un modelo de retención: comparar los clientes apartados con los que contactas es la única forma de saber si contactarlos funciona. Pon 0 para actuar sobre todos."
     },
     "detail": {
       "history": "Historial",
@@ -708,7 +726,8 @@
       "step4": "Escribe la fórmula junto a tus datos:",
       "script": "Script de Apps Script",
       "formula": "Fórmula",
-      "formulaProb": "Probabilidad de la clase predicha"
+      "formulaProb": "Probabilidad de la clase predicha",
+      "formulaDecision": "Sí/no de la regla de acción"
     },
     "xl": {
       "title": "3. Excel",
@@ -720,7 +739,8 @@
       "download": "Abrir manifiesto",
       "formula": "Fórmula",
       "formulaProb": "Probabilidad de la clase predicha",
-      "note": "Excel necesita que los archivos del complemento sean accesibles por https."
+      "note": "Excel necesita que los archivos del complemento sean accesibles por https.",
+      "formulaDecision": "Sí/no de la regla de acción"
     },
     "template": {
       "title": "Hoja de ejemplo",
