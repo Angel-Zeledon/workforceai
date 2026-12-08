@@ -81,6 +81,17 @@ func (s *server) intakeMayDecide(r *http.Request, m *offices.Model, v offices.Vi
 	return m.CanManage(v, m.Agent(agentID).OfficeID)
 }
 
+// intakeOpen: the ficha waits for somebody: a medium or high one in review, or a low one that went live by itself and the
+// leader has not looked at yet (a registration).
+func intakeOpen(v intake.View) bool {
+	return v.Exists && (v.Status == intake.StatusReview || (v.Status == intake.StatusApproved && v.Registered))
+}
+
+// intakeSelf: the person who hired the agent or wrote its ficha does not approve a medium or high one.
+func intakeSelf(actor string, v intake.View) bool {
+	return v.Status == intake.StatusReview && actor != "" && (actor == v.CreatedBy || actor == v.SubmittedBy)
+}
+
 type intakeOut struct {
 	intake.View
 	AgentID    string `json:"agent_id"`
@@ -97,7 +108,7 @@ func (s *server) intakeOutOf(r *http.Request, m *offices.Model, v offices.Viewer
 	o := intakeOut{View: view, AgentID: a.ID, AgentName: a.Name}
 	if m == nil {
 		o.CanEdit = v.Admin
-		o.CanDecide = s.intakeDirection(r) && view.Status == intake.StatusReview
+		o.CanDecide = s.intakeDirection(r) && intakeOpen(view) && !intakeSelf(s.actor(r), view)
 		return o
 	}
 	ea := m.Agent(a.ID)
@@ -111,7 +122,7 @@ func (s *server) intakeOutOf(r *http.Request, m *offices.Model, v offices.Viewer
 		}
 	}
 	o.CanEdit = s.mayManageStay(m, v, a.ID)
-	o.CanDecide = view.Exists && view.Status == intake.StatusReview && s.intakeMayDecide(r, m, v, a.ID, view.Level)
+	o.CanDecide = intakeOpen(view) && !intakeSelf(s.actor(r), view) && s.intakeMayDecide(r, m, v, a.ID, view.Level)
 	return o
 }
 
@@ -195,7 +206,7 @@ func (s *server) decideIntake(w http.ResponseWriter, r *http.Request) {
 		s.intakeFail(w, err)
 		return
 	}
-	if !cur.Exists || cur.Status != intake.StatusReview {
+	if !intakeOpen(cur) {
 		s.intakeFail(w, fmt.Errorf("%w: this ficha is not waiting for a decision", intake.ErrInvalid))
 		return
 	}
@@ -209,6 +220,19 @@ func (s *server) decideIntake(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.intakeOutOf(r, m, v, a, view))
+}
+
+// intakePrefill gives the agents the platform sets up by itself (the assistant at sign-up, the starting team of an
+// industry) the ficha of their template, registered without a notice: they work from the first minute.
+func (s *server) intakePrefill(ctx context.Context, org string, agents ...domain.Agent) {
+	if s.Intake == nil {
+		return
+	}
+	for _, a := range agents {
+		if err := s.Intake.Prefill(ctx, org, a); err != nil && s.Log != nil {
+			s.Log.Warn("intake: the ficha of a starter agent could not be opened", "agent", a.ID, "err", err)
+		}
+	}
 }
 
 // intakeRecheck sends an approved agent to review again when what it can do outside changed (a connection grant).
@@ -256,7 +280,7 @@ func (s *server) intakeRows(ctx context.Context, r *http.Request, m *offices.Mod
 		row := intakeRow{AgentID: a.ID, AgentName: a.Name, Status: intake.StatusPending, Exists: has}
 		if has {
 			row.Status, row.Held, row.Level = x.Status, x.Held, x.Level
-			row.CanDecide = x.Status == intake.StatusReview && s.intakeMayDecide(r, m, v, a.ID, x.Level)
+			row.CanDecide = intakeOpen(x) && !intakeSelf(s.actor(r), x) && s.intakeMayDecide(r, m, v, a.ID, x.Level)
 		}
 		if m != nil {
 			ea := m.Agent(a.ID)
@@ -427,9 +451,9 @@ func (s *server) exportIntake(w http.ResponseWriter, r *http.Request) {
 // ---- "Te necesitan" ----
 
 var intakeNoticeText = map[string]map[string]string{
-	"es": {"review": "Ficha para aprobar · riesgo %s", "card": "Falta la ficha del agente: sin ella solo trabaja en prueba", "cardOld": "Ficha pendiente: complétala (el agente sigue trabajando)", "returned": "Ficha devuelta: corrígela y envíala de nuevo",
+	"es": {"review": "Ficha para aprobar · riesgo %s", "card": "Falta la ficha del agente: sin ella solo trabaja en prueba", "cardOld": "Ficha pendiente: complétala (el agente sigue trabajando)", "returned": "Ficha devuelta: corrígela y envíala de nuevo", "registered": "Agente nuevo registrado (riesgo bajo): ya trabaja; revísalo y, si no te convence, devuélvelo",
 		"low": "bajo", "medium": "medio", "high": "alto"},
-	"en": {"review": "Ficha to approve · %s risk", "card": "The agent's ficha is missing: until it is filled in it works only in test", "cardOld": "Ficha pending: fill it in (the agent keeps working)", "returned": "Ficha returned: fix it and send it again",
+	"en": {"review": "Ficha to approve · %s risk", "card": "The agent's ficha is missing: until it is filled in it works only in test", "cardOld": "Ficha pending: fill it in (the agent keeps working)", "returned": "Ficha returned: fix it and send it again", "registered": "New agent registered (low risk): it already works; look at it and send it back if you disagree",
 		"low": "low", "medium": "medium", "high": "high"},
 }
 
@@ -451,15 +475,19 @@ func (s *server) nyIntakeReview(r *http.Request, v nyViewer) needsyou.Source {
 		words := intakeNoticeText[s.orgLang(ctx)]
 		var out []needsyou.Item
 		for _, x := range views {
-			if x.Status != intake.StatusReview || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(r, m, viewer, x.AgentID, x.Level) {
+			if !intakeOpen(x) || intakeSelf(s.actor(r), x) || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(r, m, viewer, x.AgentID, x.Level) {
 				continue
+			}
+			text := fmt.Sprintf(words["review"], words[x.Level])
+			if x.Status == intake.StatusApproved {
+				text = words["registered"]
 			}
 			a, err := s.Store.GetAgent(ctx, s.org(r), x.AgentID)
 			if err != nil {
 				continue
 			}
 			ea := m.Agent(x.AgentID)
-			it := needsyou.Item{ID: x.AgentID, Title: a.Name, Detail: fmt.Sprintf(words["review"], words[x.Level]), AgentID: x.AgentID, AgentName: a.Name,
+			it := needsyou.Item{ID: x.AgentID, Title: a.Name, Detail: text, AgentID: x.AgentID, AgentName: a.Name,
 				OfficeID: ea.OfficeID, Risk: x.Level, Target: "/agents/" + url.PathEscape(x.AgentID) + "?tab=intake", CreatedAt: x.SubmittedAt}
 			if o, ok := m.Office(ea.OfficeID); ok {
 				it.OfficeName = o.Name

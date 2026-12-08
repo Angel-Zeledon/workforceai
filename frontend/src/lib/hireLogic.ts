@@ -4,7 +4,11 @@
 
 /** The ficha of step 4 (same rule as intakeLogic.ficheIssue: a purpose of 10 to 600 characters and some data; kept here so the
  *  tests of this pure module need no import). */
-const ficheIssue = (purpose: string, data: string[]): boolean => { const n = [...purpose.trim()].length; return n < 10 || n > 600 || data.length === 0; };
+const ficheIssue = (purpose: string, data: string[]): boolean => {
+  if (purpose.trim() === "" && data.length === 0) return false; // empty: the ficha of the template is used
+  const n = [...purpose.trim()].length;
+  return n < 10 || n > 600 || data.length === 0;
+};
 
 export const HIRE_STEPS = [1, 2, 3, 4] as const;
 export type HireStep = (typeof HIRE_STEPS)[number];
@@ -85,7 +89,7 @@ export function hireBody(d: HireDraft, suggested: { id: string }[], locale: stri
     skills: skills.length ? skills : undefined,
     visibility: d.visibility,
     shares: d.visibility === "people" ? d.people.map((user_id) => ({ user_id, level: "chat" as const })) : undefined,
-    intake: { purpose: d.purpose.trim(), data: d.data },
+    intake: d.purpose.trim() === "" && d.data.length === 0 ? undefined : { purpose: d.purpose.trim(), data: d.data },
   };
 }
 

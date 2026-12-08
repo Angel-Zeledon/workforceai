@@ -83,7 +83,7 @@ export function IntakeSection({ id }: { id: string }) {
           <h2 id="ficha-risk" className="text-[14px] font-semibold">{t("intake.risk")}</h2>
           <p className={`text-[13px] font-semibold ${RISK_TONE[f.level]}`}>{t(`intake.level.${f.level}`)}</p>
           <ul className="mt-1 list-disc pl-5 text-[12.5px] text-ink2">{f.reasons.map((r) => <li key={r}>{t(reasonKey(r))}</li>)}</ul>
-          <p className="mt-1 text-[12.5px] text-mute">{t("intake.approves", { who: t(`intake.approver.${f.route}`) })}</p>
+          <p className="mt-1 text-[12.5px] text-mute">{t(f.route === "leader" ? "intake.approves.low" : "intake.approves", { who: t(`intake.approver.${f.route}`) })}</p>
         </section>
       )}
 
@@ -121,7 +121,7 @@ export function IntakeSection({ id }: { id: string }) {
           <h2 className="text-[14px] font-semibold">{t("intake.decide")}</h2>
           {returning && <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={t("intake.return.placeholder")} data-testid="ficha-return-note" className={inputCls} />}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => void run(() => intakeApi.decide(id, true, ""))} data-testid="ficha-approve" className={btnPrimary}>{t("intake.approve")}</button>
+            <button type="button" disabled={busy} onClick={() => void run(() => intakeApi.decide(id, true, ""))} data-testid="ficha-approve" className={btnPrimary}>{t(f.registered ? "intake.seen" : "intake.approve")}</button>
             {returning
               ? <button type="button" disabled={busy || !note.trim()} onClick={() => void run(() => intakeApi.decide(id, false, note.trim()))} data-testid="ficha-return-send" className={btnGhost}>{t("intake.return.send")}</button>
               : <button type="button" disabled={busy} onClick={() => setReturning(true)} data-testid="ficha-return" className={btnGhost}>{t("intake.return")}</button>}

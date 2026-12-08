@@ -36,7 +36,7 @@ func wireIntake(cfg config.Config, log *slog.Logger, pg *postgres.Store, rec *ap
 	if rehearsal != nil {
 		rehearsal.SetHold(func(ctx context.Context, org, agentID string) (bool, error) { return svc.Held(ctx, org, agentID) })
 		orch.SetOnHire(func(ctx context.Context, a domain.Agent) {
-			if err := svc.Open(ctx, application.OrgFrom(ctx, cfg.App.OrgID), a.ID, application.ActorFrom(ctx, "user")); err != nil {
+			if err := svc.OpenFor(ctx, application.OrgFrom(ctx, cfg.App.OrgID), a, application.ActorFrom(ctx, "user"), application.IsStarter(ctx)); err != nil {
 				log.Warn("intake: the ficha of a new agent could not be opened", "agent", a.ID, "err", err)
 			}
 		})

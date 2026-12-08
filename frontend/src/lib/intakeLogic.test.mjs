@@ -18,8 +18,8 @@ test("data categories keep their order and toggle", () => {
 
 test("what is known before hiring: only public data is low, and who approves follows the level", () => {
   assert.equal(previewLevel(["public"]), "low");
-  assert.equal(previewLevel(["public", "financial"]), "medium");
-  assert.equal(previewLevel(["personal_customers"]), "medium");
+  assert.equal(previewLevel(["public", "financial"]), "low");
+  assert.equal(previewLevel(["personal_customers"]), "low");
   assert.equal(approverOf("low"), "leader");
   assert.equal(approverOf("medium"), "direction");
   assert.equal(approverOf("high"), "direction");

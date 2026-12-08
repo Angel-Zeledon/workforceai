@@ -23,6 +23,8 @@ export interface Intake {
   purpose: string;
   data: DataCategory[];
   status: IntakeStatus;
+  /** riesgo bajo que entró solo («registro»): trabaja y el líder del departamento aún no lo ha visto */
+  registered: boolean;
   /** el agente existía antes de la ficha: sigue trabajando mientras se completa */
   legacy: boolean;
   /** alguna vez se abrió una ficha (false: «ficha pendiente» de un agente anterior) */
@@ -54,17 +56,19 @@ export function ficheIssue(purpose: string, data: string[]): "purpose" | "data" 
   return data.length === 0 ? "data" : null;
 }
 
-/** Nivel de riesgo que ya se sabe sin conexiones (el servidor suma las acciones con efecto fuera cuando existan). */
-export function previewLevel(data: string[]): RiskLevel {
-  return data.some((d) => d === "personal_employees" || d === "personal_customers" || d === "financial" || d === "confidential") ? "medium" : "low";
+/** Nivel de riesgo que ya se sabe al contratar: sin conexiones el agente no hace nada fuera de la plataforma, así que es
+ *  bajo, lleve los datos que lleve; el servidor lo sube cuando una conexión envíe, pague, firme o cambie registros. */
+export function previewLevel(_data: string[]): RiskLevel {
+  return "low";
 }
 
 /** Quién aprueba un nivel: el líder del departamento (riesgo bajo) o la dirección. */
 export const approverOf = (level: RiskLevel): "leader" | "direction" => (level === "low" ? "leader" : "direction");
 
 /** Etiqueta del estado en la ficha: clave de i18n. */
-export function statusKey(i: Pick<Intake, "status" | "exists" | "held" | "legacy">): string {
+export function statusKey(i: Pick<Intake, "status" | "exists" | "held" | "legacy"> & { registered?: boolean }): string {
   if (!i.exists) return "intake.status.none";
+  if (i.status === "approved" && i.registered) return "intake.status.registered";
   if (i.status === "approved") return "intake.status.approved";
   if (i.status === "returned") return "intake.status.returned";
   if (i.status === "review") return i.held ? "intake.status.review.test" : "intake.status.review";

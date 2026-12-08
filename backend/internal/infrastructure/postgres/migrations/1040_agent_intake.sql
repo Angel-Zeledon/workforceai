@@ -1,5 +1,5 @@
--- "Ficha del agente" (intake): the record a corporation needs before an agent does real work: purpose, data categories it
--- uses, who approved it and at which risk. The systems and the outside actions are derived from the connections and are
+-- "Ficha del agente" (intake): the record a corporation keeps of an agent: purpose, data categories it uses, who approved
+-- it (or that it was registered, when low risk) and at which risk. The systems and the outside actions are derived from the connections and are
 -- not stored; only the fingerprint of what was approved is (a later change re-opens the review). An agent without a row
 -- is one from before the ficha ("ficha pendiente") and keeps working; `legacy` keeps an agent working while its first
 -- ficha is in review.
@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS agent_intake (
     data          JSONB NOT NULL DEFAULT '[]',
     status        TEXT NOT NULL DEFAULT 'pending',
     legacy        BOOLEAN NOT NULL DEFAULT false,
+    registered    BOOLEAN NOT NULL DEFAULT false,
     fingerprint   TEXT NOT NULL DEFAULT '',
     level         TEXT NOT NULL DEFAULT '',
     route         TEXT NOT NULL DEFAULT '',

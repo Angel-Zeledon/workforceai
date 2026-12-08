@@ -177,6 +177,7 @@ func (s *server) ensureSeeded(ctx context.Context, org string) error {
 		if err := s.Store.Seed(ctx, o, seed); err != nil {
 			return err
 		}
+		s.intakePrefill(ctx, org, seed...)
 	}
 	s.seeded.Store(org, struct{}{})
 	return nil

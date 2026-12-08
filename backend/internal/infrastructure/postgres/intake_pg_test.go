@@ -24,12 +24,13 @@ func TestPGIntakeStoreRLSAndMigration(t *testing.T) {
 	if err := st.Put(ctx, "org-a", c); err != nil {
 		t.Fatal(err)
 	}
+	c.Registered = true
 	c.Purpose, c.Data, c.Status, c.Fingerprint, c.SubmittedAt, c.DecidedAt, c.DecidedBy = "Concilia facturas", []string{intake.DataFinancial}, intake.StatusApproved, "financial|send", now, now, "luis"
 	if err := st.Put(ctx, "org-a", c); err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
 	got, err := st.Get(ctx, "org-a", "a1")
-	if err != nil || got.Purpose != "Concilia facturas" || len(got.Data) != 1 || got.Status != intake.StatusApproved || got.Fingerprint != "financial|send" || got.DecidedBy != "luis" || got.SubmittedAt.IsZero() {
+	if err != nil || got.Purpose != "Concilia facturas" || len(got.Data) != 1 || got.Status != intake.StatusApproved || got.Fingerprint != "financial|send" || got.DecidedBy != "luis" || !got.Registered || got.SubmittedAt.IsZero() {
 		t.Fatalf("get = %+v %v", got, err)
 	}
 	if _, err := st.Get(ctx, "org-b", "a1"); !errors.Is(err, intake.ErrNotFound) {

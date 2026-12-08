@@ -12,8 +12,10 @@ test("each step says what is missing; going back needs nothing", () => {
   assert.equal(stepIssue({ ...d, template: "t", visibility: "people" }, 3), "people");
   assert.equal(stepIssue({ ...d, template: "t", name: "x".repeat(41) }, 3), "name");
   assert.equal(firstIssueStep({ ...d, office: "legal" }), 3);
-  assert.equal(firstIssueStep({ ...d, office: "legal", template: "t" }), 4, "the ficha is required to hire");
-  assert.equal(stepIssue(d, 4), "ficha");
+  assert.equal(firstIssueStep({ ...d, office: "legal", template: "t" }), null, "an empty ficha uses the one of the template");
+  assert.equal(stepIssue(d, 4), null);
+  assert.equal(stepIssue({ ...d, purpose: "corto", data: ["public"] }, 4), "ficha");
+  assert.equal(hireBody({ ...d, template: "t" }, [], "es").intake, undefined);
   assert.equal(stepIssue({ ...d, purpose: "Concilia facturas", data: [] }, 4), "ficha");
   assert.equal(stepIssue({ ...d, purpose: "Concilia facturas", data: ["financial"] }, 4), null);
   assert.equal(firstIssueStep({ ...d, office: "legal", template: "t", purpose: "Concilia facturas", data: ["public"] }), null);

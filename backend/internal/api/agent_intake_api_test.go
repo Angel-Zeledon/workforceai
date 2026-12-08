@@ -26,7 +26,10 @@ func intakeItems(e *env, tok, kind string) []map[string]any {
 // private department is invisible to outsiders; a change of the data re-opens the review; the inventory is for the
 // direction only.
 func TestAgentIntakeApprovalRouting(t *testing.T) {
-	svc := intake.New(intake.Config{Store: intake.NewMemStore(), OrgID: "org"})
+	var acts []string // the outside actions every agent's connections allow in this test
+	svc := intake.New(intake.Config{Store: intake.NewMemStore(), OrgID: "org", Derive: func(context.Context, string, string) (intake.Derived, error) {
+		return intake.Derived{Actions: append([]string{}, acts...)}, nil
+	}})
 	p := newPrivateWork(t, func(o *opts) {
 		prev := o.deps
 		o.deps = func(d *api.Deps) {
@@ -54,23 +57,29 @@ func TestAgentIntakeApprovalRouting(t *testing.T) {
 	e.json("PUT", api1+"/agents/legal/intake", lead, map[string]any{"purpose": "corto", "data": []string{"public"}}, 400)
 	e.json("PUT", api1+"/agents/legal/intake", lead, map[string]any{"purpose": "Revisa contratos de proveedores", "data": []string{}}, 400)
 
-	// low risk: the leader approves it; still working all along (it is from before the ficha)
+	// low risk is a registration: it goes live at once and the leader gets a notice; the leader sees it and may send it back
 	got = e.json("PUT", api1+"/agents/legal/intake", lead, map[string]any{"purpose": "Revisa contratos de proveedores", "data": []string{"public"}}, 200)
-	if got["status"] != "review" || got["level"] != "low" || got["route"] != "leader" || got["held"] != false || got["can_decide"] != true {
+	if got["status"] != "approved" || got["registered"] != true || got["level"] != "low" || got["route"] != "leader" || got["held"] != false || got["can_decide"] != true {
 		t.Fatalf("saved = %v", got)
 	}
 	if n := len(intakeItems(e, lead, "intake")); n != 1 {
-		t.Fatalf("the leader should be asked to approve it: %d", n)
+		t.Fatalf("the leader should be told about the registration: %d", n)
 	}
 	e.json("POST", api1+"/agents/legal/intake/decision", emp, map[string]any{"approve": true}, 403)
-	got = e.json("POST", api1+"/agents/legal/intake/decision", lead, map[string]any{"approve": true}, 200)
-	if got["status"] != "approved" || got["held"] != false {
-		t.Fatalf("approved = %v", got)
+	got = e.json("POST", api1+"/agents/legal/intake/decision", lead, map[string]any{"approve": false, "note": "No es para este equipo."}, 200)
+	if got["status"] != "returned" || got["held"] != true {
+		t.Fatalf("sent back = %v", got)
+	}
+	e.json("PUT", api1+"/agents/legal/intake", lead, map[string]any{"purpose": "Revisa contratos de proveedores", "data": []string{"public"}}, 200)
+	got = e.json("POST", api1+"/agents/legal/intake/decision", lead, map[string]any{"approve": true}, 200) // "I saw it"
+	if got["status"] != "approved" || got["registered"] != false || got["held"] != false {
+		t.Fatalf("acknowledged = %v", got)
 	}
 	e.json("POST", api1+"/agents/legal/intake/decision", lead, map[string]any{"approve": true}, 400) // nothing waits
 
-	// a change of the data re-opens the review, now at medium risk: the leader may not decide it, the direction does
-	got = e.json("PUT", api1+"/agents/legal/intake", lead, map[string]any{"purpose": "Revisa contratos de proveedores", "data": []string{"personal_employees"}}, 200)
+	// a connection that sends re-opens the review at medium risk: the leader may not decide it, the direction does
+	acts = []string{"send"}
+	got = e.json("GET", api1+"/agents/legal/intake", lead, nil, 200)
 	if got["status"] != "review" || got["level"] != "medium" || got["route"] != "direction" || got["held"] != true || got["can_decide"] != false {
 		t.Fatalf("re-review = %v", got)
 	}
@@ -91,11 +100,21 @@ func TestAgentIntakeApprovalRouting(t *testing.T) {
 	}
 	e.json("PUT", api1+"/agents/legal/intake", lead, map[string]any{"purpose": "Revisa contratos de proveedores", "data": []string{"personal_employees"}}, 200)
 	got = e.json("POST", api1+"/agents/legal/intake/decision", owner, map[string]any{"approve": true}, 200)
-	if got["status"] != "approved" || got["held"] != false {
+	if got["status"] != "approved" || got["held"] != false || got["level"] != "high" {
 		t.Fatalf("approved by the direction = %v", got)
 	}
 	if h, _ := svc.Held(context.Background(), "org", "legal"); h {
 		t.Fatal("approved agent is held")
+	}
+
+	// whoever wrote the ficha of a medium agent does not approve it, not even the owner
+	got = e.json("PUT", api1+"/agents/sales/intake", owner, map[string]any{"purpose": "Prepara propuestas comerciales", "data": []string{"public"}}, 200)
+	if got["status"] != "review" || got["can_decide"] != false {
+		t.Fatalf("own ficha = %v", got)
+	}
+	e.json("POST", api1+"/agents/sales/intake/decision", owner, map[string]any{"approve": true}, 403)
+	if n := len(intakeItems(e, owner, "intake")); n != 0 {
+		t.Fatalf("the author is asked to approve their own ficha: %d", n)
 	}
 
 	// the inventory: the direction only, a CSV with the ficha and a spreadsheet-safe text
@@ -113,7 +132,7 @@ func TestAgentIntakeApprovalRouting(t *testing.T) {
 	}
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()
-	if !strings.Contains(string(body), "Nivel de riesgo") || !strings.Contains(string(body), "Datos personales de empleados") || !strings.Contains(string(body), "Medio") {
+	if !strings.Contains(string(body), "Nivel de riesgo") || !strings.Contains(string(body), "Datos personales de empleados") || !strings.Contains(string(body), "Alto") {
 		t.Fatalf("csv = %s", body)
 	}
 }

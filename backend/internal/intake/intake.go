@@ -1,11 +1,17 @@
-// Package intake is the "ficha del agente": the record a corporation needs before an agent does real work (design:
+// Package intake is the "ficha del agente": the record a corporation needs about an agent that does real work (design:
 // docs/auditoria-negocio/modelo-de-trabajo.md, errors 4 and 5). Putting an agent to work is a change of system with
-// risk, so it needs a purpose, someone who answers for it (the responsible, kept by internal/offices), the data it
-// uses, the systems and outside actions it reaches (derived from its connections, never typed), and a level of risk
-// computed from those. Low risk is approved by the leader of the department; medium and high by the direction. Until it
-// is approved a NEW agent works only in test (the rehearsal hook of application.RehearsalService); agents that existed
-// before the ficha keep working and only get a notice. A change in the data categories or in the outside actions of an
-// approved agent sends it to review again.
+// risk, so it has a purpose, someone who answers for it (the responsible, kept by internal/offices), the data it uses,
+// the systems and outside actions it reaches (derived from its connections, never typed), and a level of risk computed
+// from those.
+//
+// Low risk is a REGISTRATION, not an approval (decision 2026-12-08): the agent goes live as soon as its ficha is
+// complete, the leader of its department is told and may send it back (then the agent works only in test). The ficha of
+// a new agent is pre-filled from its template (purpose and data categories), so most agents are low from minute one.
+// Medium and high risk (the agent can send, change records, pay or sign outside) need the approval of Cumplimiento or
+// Dirección de negocio, and never of the person who hired it; until then the agent works only in test (the hold of
+// application.RehearsalService). A custom agent without template stays in test until somebody writes its ficha. Agents
+// that existed before the ficha keep working and only get a notice. A change in the data categories or in the outside
+// actions of an agent re-evaluates the ficha (a new registration or a new review).
 package intake
 
 import (
@@ -17,6 +23,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/roles"
 )
 
 // Data categories an agent may use.
@@ -51,20 +60,21 @@ const (
 
 // Statuses of a ficha.
 const (
-	// StatusPending: the ficha was not filled in (a new agent from a path without the step, or an agent that existed before).
+	// StatusPending: nobody wrote the ficha (a custom agent without template). A new agent in this state works only in test.
 	StatusPending = "pending"
-	// StatusReview: filled in and waiting for whoever approves (also after a change that needs a new review).
+	// StatusReview: medium or high risk, waiting for Cumplimiento / Dirección de negocio (also after a change).
 	StatusReview = "review"
-	// StatusReturned: the approver sent it back with a note; the person corrects it and sends it again.
+	// StatusReturned: sent back with a note (by the approver, or by the leader who looked at a registration); the person
+	// corrects it and sends it again.
 	StatusReturned = "returned"
-	// StatusApproved: approved; the agent may do real work.
+	// StatusApproved: the agent may do real work: approved by a person, or registered (low risk, Card.Registered).
 	StatusApproved = "approved"
 )
 
-// Routes: who approves.
+// Routes: who decides.
 const (
-	RouteLeader    = "leader"    // the leader of the agent's department (or the direction)
-	RouteDirection = "direction" // the direction (owner and administrators)
+	RouteLeader    = "leader"    // low risk: the leader of the agent's department looks at the registration
+	RouteDirection = "direction" // medium and high: Cumplimiento / Dirección de negocio
 )
 
 // Reasons of the level, as stable codes; the screens write them in words.
@@ -79,6 +89,7 @@ const (
 	ReasonPersonalOut   = "personal_with_outside"
 	ReasonSensitiveOut  = "sensitive_with_send"
 	ReasonLowOnly       = "low_only_public"
+	ReasonLowInside     = "low_inside"
 )
 
 // Limits.
@@ -92,11 +103,11 @@ var (
 	ErrInvalid   = errors.New("invalid")
 	ErrNotFound  = errors.New("not found")
 	ErrForbidden = errors.New("forbidden")
+	// ErrSelfApproval: the person who hired the agent (or wrote its ficha) cannot approve it.
+	ErrSelfApproval = fmt.Errorf("%w: the person who hired the agent cannot approve its ficha", ErrForbidden)
 )
 
-func invalid(format string, a ...any) error {
-	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
-}
+func invalid(format string, a ...any) error { return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...)) }
 
 // Card is the stored part of a ficha (what a person wrote and what was decided).
 type Card struct {
@@ -104,20 +115,24 @@ type Card struct {
 	Purpose string   `json:"purpose"`
 	Data    []string `json:"data"`
 	Status  string   `json:"status"`
+	// Registered: a low-risk ficha that went live by itself and the leader of the department has not looked at yet. The
+	// leader may acknowledge it or send it back (it is then held).
+	Registered bool `json:"registered"`
 	// Legacy: the agent existed before the ficha. While it is true the agent keeps working whatever the status says.
 	Legacy bool `json:"legacy"`
-	// Fingerprint is what was approved: the data categories and the outside actions at that moment.
+	// Fingerprint is what was approved or registered: the data categories and the outside actions at that moment.
 	Fingerprint string `json:"-"`
-	// Level and Route at the last send to review (the view recomputes them from the current data).
-	Level        string    `json:"level"`
-	Route        string    `json:"route"`
+	// Level and Route at the last evaluation (the view recomputes them from the current data).
+	Level string `json:"level"`
+	Route string `json:"route"`
+	// CreatedBy is who hired the agent (or first wrote its ficha); SubmittedBy who wrote the ficha last. Neither can approve it.
 	CreatedBy    string    `json:"created_by"`
 	SubmittedBy  string    `json:"submitted_by"`
 	SubmittedAt  time.Time `json:"submitted_at"`
 	DecidedBy    string    `json:"decided_by"`
 	DecidedAt    time.Time `json:"decided_at"`
 	DecisionNote string    `json:"decision_note"`
-	// ReviewReason says why the ficha is in review: first | changed.
+	// ReviewReason says why the ficha was evaluated: first | changed.
 	ReviewReason string    `json:"review_reason"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
@@ -200,8 +215,8 @@ func (s *Service) audit(ctx context.Context, org, actor, action, agent string, d
 //
 //	high:   it pays or signs; or it touches personal data and acts outside (sends, changes records);
 //	        or it handles financial or confidential data and sends outside
-//	medium: it acts outside, or it handles personal, financial or confidential data
-//	low:    only public data (or none) and no effect outside the platform
+//	medium: it acts outside (sends or changes records) without the combinations above
+//	low:    it has no effect outside the platform, whatever data it reads: it only prepares work inside
 func Assess(data, actions []string) (level string, reasons []string) {
 	has := func(list []string, v string) bool { return slices.Contains(list, v) }
 	personal := has(data, DataPersonalEmployees) || has(data, DataPersonalCustomers)
@@ -238,13 +253,16 @@ func Assess(data, actions []string) (level string, reasons []string) {
 		return RiskHigh, append(reasons, ReasonPersonalOut)
 	case (money || secret) && send:
 		return RiskHigh, append(reasons, ReasonSensitiveOut)
-	case outside || personal || money || secret:
+	case outside:
 		return RiskMedium, reasons
+	case personal || money || secret:
+		return RiskLow, append(reasons, ReasonLowInside)
 	}
 	return RiskLow, []string{ReasonLowOnly}
 }
 
-// RouteOf says who approves a level: the leader of the department for low, the direction for medium and high.
+// RouteOf says who decides a level: the leader of the department looks at a low registration, Cumplimiento / Dirección
+// de negocio approve medium and high.
 func RouteOf(level string) string {
 	if level == RiskLow {
 		return RouteLeader
@@ -314,6 +332,48 @@ func CleanData(in []string) []string {
 	return out
 }
 
+// TemplateDefaults gives the purpose and the data categories an agent of a role template starts with: the purpose is the
+// description of the template (or its responsibilities), the data come from the sensitive data the template declares
+// (nothing sensitive: public). ok is false for an agent without template (a custom one): nobody can guess its ficha.
+func TemplateDefaults(a domain.Agent) (purpose string, data []string, ok bool) {
+	t, found := roles.Get(a.Role)
+	if !found {
+		return "", nil, false
+	}
+	purpose = strings.TrimSpace(a.Description)
+	if len([]rune(purpose)) < PurposeMin {
+		purpose = strings.TrimSpace(strings.Join(a.Responsibilities, "; "))
+	}
+	if r := []rune(purpose); len(r) > PurposeMax {
+		purpose = string(r[:PurposeMax])
+	}
+	if len([]rune(purpose)) < PurposeMin {
+		return "", nil, false
+	}
+	var d []string
+	for _, x := range t.SensitiveData {
+		switch strings.ToLower(x) {
+		case "financial":
+			d = append(d, DataFinancial)
+		case "pii", "personal", "personal_data":
+			if a.Role == "hr" {
+				d = append(d, DataPersonalEmployees)
+			} else {
+				d = append(d, DataPersonalCustomers)
+			}
+		default: // legal privilege, health, secrets...
+			d = append(d, DataConfidential)
+		}
+	}
+	if a.Role == "hr" {
+		d = append(d, DataPersonalEmployees)
+	}
+	if len(d) == 0 {
+		d = []string{DataPublic}
+	}
+	return purpose, CleanData(d), true
+}
+
 // ---- service ----
 
 func (s *Service) derive(ctx context.Context, org, agentID string) Derived {
@@ -347,9 +407,34 @@ func (s *Service) viewOf(ctx context.Context, org string, c Card, exists bool) V
 	return v
 }
 
-// Open creates the empty ficha of a NEW agent: until it is filled in and approved the agent works only in test.
-// Idempotent: an agent that already has one is left as it is.
-func (s *Service) Open(ctx context.Context, org, agentID, actor string) error {
+// evaluate applies the ficha written in c (purpose and data already set) to its state: low risk goes live as a
+// registration, medium and high wait for approval. quiet registers without a notice for the leader (agents the platform
+// itself creates). It returns the audit action to write ("" when nothing changed).
+func (s *Service) evaluate(c *Card, d Derived, actor, reason string, quiet bool, now time.Time) string {
+	lvl, _ := Assess(c.Data, d.Actions)
+	fp := Fingerprint(c.Data, d.Actions)
+	c.Level, c.Route = lvl, RouteOf(lvl)
+	if c.Status == StatusApproved && c.Fingerprint == fp {
+		return "" // only the wording changed
+	}
+	c.ReviewReason, c.SubmittedBy, c.SubmittedAt = reason, actor, now
+	c.DecidedBy, c.DecidedAt, c.DecisionNote = "", time.Time{}, ""
+	if lvl == RiskLow {
+		c.Status, c.Registered, c.Legacy, c.Fingerprint = StatusApproved, !quiet, false, fp
+		c.DecidedBy, c.DecidedAt = "registro", now
+		return "agent.intake_registered"
+	}
+	c.Status, c.Registered, c.Fingerprint = StatusReview, false, ""
+	if reason == "changed" {
+		return "agent.intake_rereview"
+	}
+	return "agent.intake_saved"
+}
+
+// Open creates the ficha of a NEW agent. With defaults (purpose and data of its template) the ficha is evaluated at
+// once: a low-risk agent works from the first minute and the leader gets a registration notice (unless quiet); without
+// them (a custom agent) the ficha stays empty and the agent works only in test until somebody writes it. Idempotent.
+func (s *Service) Open(ctx context.Context, org, agentID, actor string, purpose string, data []string, quiet bool) error {
 	org = s.org(org)
 	if _, err := s.c.Store.Get(ctx, org, agentID); err == nil {
 		return nil
@@ -358,11 +443,31 @@ func (s *Service) Open(ctx context.Context, org, agentID, actor string) error {
 	}
 	now := s.c.Now().UTC()
 	c := Card{AgentID: agentID, Data: []string{}, Status: StatusPending, CreatedBy: actor, CreatedAt: now, UpdatedAt: now}
+	action := "agent.intake_opened"
+	if p, d, err := Validate(purpose, data); err == nil {
+		c.Purpose, c.Data = p, d
+		action = s.evaluate(&c, s.derive(ctx, org, agentID), actor, "first", quiet, now)
+	}
 	if err := s.c.Store.Put(ctx, org, c); err != nil {
 		return err
 	}
-	s.audit(ctx, org, actor, "agent.intake_opened", agentID, map[string]any{"held": true})
+	s.audit(ctx, org, actor, action, agentID, map[string]any{"level": c.Level, "data": c.Data, "held": held(c), "prefilled": purpose != ""})
 	return nil
+}
+
+// OpenFor opens the ficha of an agent hired from a template with the defaults of the template.
+func (s *Service) OpenFor(ctx context.Context, org string, a domain.Agent, actor string, quiet bool) error {
+	p, d, _ := TemplateDefaults(a)
+	return s.Open(ctx, org, a.ID, actor, p, d, quiet)
+}
+
+// Prefill gives an agent that exists and has no ficha (the starter agents of a new company) the ficha of its template,
+// registered without a notice: they work as they did. Agents without a template and agents that have one are left alone.
+func (s *Service) Prefill(ctx context.Context, org string, a domain.Agent) error {
+	if _, _, ok := TemplateDefaults(a); !ok {
+		return nil
+	}
+	return s.OpenFor(ctx, org, a, "system", true)
 }
 
 // Get returns the ficha of an agent with what is derived and computed. An agent without one gets Exists=false and the
@@ -383,8 +488,8 @@ func (s *Service) Get(ctx context.Context, org, agentID string) (View, error) {
 	return s.viewOf(ctx, org, c, true), nil
 }
 
-// Recheck sends an approved agent to review again when its data categories or outside actions changed since the
-// approval (a new connection that can send, say). Without a ficha or when nothing changed it does nothing.
+// Recheck re-evaluates an approved agent whose data categories or outside actions changed since (a new connection that
+// can send, say). Without a ficha or when nothing changed it does nothing.
 func (s *Service) Recheck(ctx context.Context, org, agentID string) error {
 	org = s.org(org)
 	c, err := s.c.Store.Get(ctx, org, agentID)
@@ -406,19 +511,19 @@ func (s *Service) recheck(ctx context.Context, org string, c Card, actor string)
 	if Fingerprint(c.Data, d.Actions) == c.Fingerprint {
 		return c, nil
 	}
-	lvl, _ := Assess(c.Data, d.Actions)
-	c.Status, c.ReviewReason, c.Level, c.Route = StatusReview, "changed", lvl, RouteOf(lvl)
-	c.SubmittedAt, c.UpdatedAt = s.c.Now().UTC(), s.c.Now().UTC()
+	now := s.c.Now().UTC()
+	action := s.evaluate(&c, d, actor, "changed", false, now)
+	c.UpdatedAt = now
 	if err := s.c.Store.Put(ctx, org, c); err != nil {
 		return c, err
 	}
-	s.audit(ctx, org, actor, "agent.intake_rereview", c.AgentID, map[string]any{"level": lvl, "actions": d.Actions, "data": c.Data})
+	s.audit(ctx, org, actor, action, c.AgentID, map[string]any{"level": c.Level, "actions": d.Actions, "data": c.Data})
 	return c, nil
 }
 
-// Save writes the purpose and the data categories. For a new agent it sends the ficha to review; for an approved one
-// a change of the data categories sends it to review again (a rewritten purpose alone does not); an agent from before
-// the ficha enters review and keeps working.
+// Save writes the purpose and the data categories and evaluates them: low risk goes live (the leader is told), medium
+// and high wait for approval. A rewritten purpose alone does not change the state of an approved ficha. An agent from
+// before the ficha keeps working while its first ficha is in review.
 func (s *Service) Save(ctx context.Context, org, agentID, actor, purpose string, data []string) (View, error) {
 	org = s.org(org)
 	purpose, data, err := Validate(purpose, data)
@@ -433,32 +538,28 @@ func (s *Service) Save(ctx context.Context, org, agentID, actor, purpose string,
 	case err != nil:
 		return View{}, err
 	}
-	d := s.derive(ctx, org, agentID)
-	lvl, _ := Assess(data, d.Actions)
-	reason := ""
-	switch {
-	case c.Status == StatusApproved && Fingerprint(data, d.Actions) == c.Fingerprint:
-		// only the wording changed: stays approved
-	case c.Status == StatusApproved:
-		c.Status, reason = StatusReview, "changed"
-	default:
-		c.Status, reason = StatusReview, "first"
+	reason := "changed"
+	if c.Status != StatusApproved {
+		reason = "first"
 	}
 	c.Purpose, c.Data = purpose, data
-	if reason != "" {
-		c.ReviewReason, c.Level, c.Route, c.SubmittedBy, c.SubmittedAt = reason, lvl, RouteOf(lvl), actor, now
-		c.DecidedBy, c.DecidedAt, c.DecisionNote = "", time.Time{}, ""
-	}
+	d := s.derive(ctx, org, agentID)
+	action := s.evaluate(&c, d, actor, reason, false, now)
 	c.UpdatedAt = now
 	if err := s.c.Store.Put(ctx, org, c); err != nil {
 		return View{}, err
 	}
-	s.audit(ctx, org, actor, "agent.intake_saved", agentID, map[string]any{"level": lvl, "data": data, "status": c.Status, "review_reason": reason})
+	if action == "" {
+		action = "agent.intake_saved"
+	}
+	s.audit(ctx, org, actor, action, agentID, map[string]any{"level": c.Level, "data": data, "status": c.Status, "review_reason": reason})
 	return s.viewOf(ctx, org, c, true), nil
 }
 
-// Decide approves a ficha in review or sends it back with a note. The API checks who may decide it (Route); the
-// service refuses a ficha that is not waiting.
+// Decide answers a ficha. For one in review (medium and high): approve it or send it back with a note; the person who
+// hired the agent or wrote the ficha never approves it. For a registration of a low-risk agent (it already works):
+// approve = "I saw it" (clears the notice), not approve = send it back with a note (the agent goes back to test only).
+// The API checks who may decide each level.
 func (s *Service) Decide(ctx context.Context, org, agentID, actor string, approve bool, note string) (View, error) {
 	org = s.org(org)
 	note = strings.TrimSpace(note)
@@ -466,7 +567,8 @@ func (s *Service) Decide(ctx context.Context, org, agentID, actor string, approv
 	if err != nil {
 		return View{}, err
 	}
-	if c.Status != StatusReview {
+	registration := c.Status == StatusApproved && c.Registered
+	if c.Status != StatusReview && !registration {
 		return View{}, invalid("this ficha is not waiting for a decision")
 	}
 	if !approve && note == "" {
@@ -475,21 +577,28 @@ func (s *Service) Decide(ctx context.Context, org, agentID, actor string, approv
 	if len([]rune(note)) > 500 {
 		return View{}, invalid("the note is too long")
 	}
+	if approve && c.Status == StatusReview && actor != "" && (actor == c.CreatedBy || actor == c.SubmittedBy) {
+		return View{}, ErrSelfApproval
+	}
 	d := s.derive(ctx, org, agentID)
 	now := s.c.Now().UTC()
 	lvl, _ := Assess(c.Data, d.Actions)
-	if approve {
-		c.Status, c.Legacy, c.Fingerprint = StatusApproved, false, Fingerprint(c.Data, d.Actions)
-	} else {
-		c.Status = StatusReturned
+	switch {
+	case approve:
+		c.Status, c.Registered, c.Legacy, c.Fingerprint = StatusApproved, false, false, Fingerprint(c.Data, d.Actions)
+	default:
+		c.Status, c.Registered, c.Fingerprint = StatusReturned, false, ""
 	}
 	c.Level, c.Route, c.DecidedBy, c.DecidedAt, c.DecisionNote, c.UpdatedAt = lvl, RouteOf(lvl), actor, now, note, now
 	if err := s.c.Store.Put(ctx, org, c); err != nil {
 		return View{}, err
 	}
 	action := "agent.intake_approved"
-	if !approve {
+	switch {
+	case !approve:
 		action = "agent.intake_returned"
+	case registration:
+		action = "agent.intake_seen"
 	}
 	s.audit(ctx, org, actor, action, agentID, map[string]any{"level": lvl, "route": RouteOf(lvl), "note": note})
 	return s.viewOf(ctx, org, c, true), nil

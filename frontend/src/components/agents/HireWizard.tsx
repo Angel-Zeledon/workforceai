@@ -283,7 +283,8 @@ export function HireWizard({ onClose, officeId, positionId }: { onClose: () => v
             <div className="grid gap-4" data-testid="hire-step-ficha">
               <section aria-labelledby="hire-ficha-h">
                 <h3 id="hire-ficha-h" className="text-[13px] font-semibold">{t("hire.step.4")}</h3>
-                <p className="mb-2 text-[12px] text-mute">{t("intake.hire.help")}</p>
+                <p className="mb-1 text-[12px] text-mute">{t("intake.hire.help")}</p>
+                <p className="mb-2 text-[12px] text-mute">{t("intake.hire.prefilled")}</p>
                 <FichaFields purpose={draft.purpose} data={draft.data} onPurpose={(v) => set((d) => ({ ...d, purpose: v }))} onData={(v) => set((d) => ({ ...d, data: v }))} showIssue={showIssue} />
                 {draft.data.length > 0 && (
                   <p className="mt-2 text-[12.5px] text-ink2" data-testid="hire-ficha-approver">{t("intake.hire.approver", { who: t(`intake.approver.${approverOf(previewLevel(draft.data))}`) })}</p>
