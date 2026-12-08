@@ -27,6 +27,8 @@ type Plan struct {
 	ProviderRef     string `json:"-"`
 	ProviderSub     string `json:"-"`
 	ProviderPending string `json:"-"`
+	// Own are the limits of this organization's contract (org_limits), on top of the plan's: filled by Resolve.
+	Own policy.OrgLimits `json:"-"`
 }
 
 // Billing is who charges a plan: the provider, its customer, the subscription in force and a pending one.
@@ -61,6 +63,9 @@ type Plans struct {
 	// CacheTTL bounds how stale a cached plan may be (default 20 s). The budget
 	// hook runs on every reservation, so it must not hit the database each time.
 	CacheTTL time.Duration
+	// OwnLimits (optional) reads the limits of one organization's contract (org_limits, migration 1030). A read error
+	// leaves the plan's own limits in force.
+	OwnLimits func(ctx context.Context, org string) (policy.OrgLimits, bool, error)
 	Now      func() time.Time
 
 	mu    sync.Mutex
@@ -101,6 +106,11 @@ func (s *Plans) Resolve(ctx context.Context, org string) Plan {
 			p = sp
 		}
 	}
+	if s.OwnLimits != nil {
+		if l, ok, err := s.OwnLimits(ctx, org); err == nil && ok {
+			p.Own = l
+		}
+	}
 	s.mu.Lock()
 	if s.cache == nil {
 		s.cache = map[string]cachedPlan{}
@@ -116,8 +126,9 @@ func (s *Plans) Limits(ctx context.Context, org string) policy.Tier {
 	if s == nil {
 		return policy.Tier{ID: policy.PlanPaid}
 	}
-	t, _ := policy.TierOf(s.Resolve(ctx, org).Plan)
-	return t
+	p := s.Resolve(ctx, org)
+	t, _ := policy.TierOf(p.Plan)
+	return p.Own.Apply(t)
 }
 
 // ErrUnknownPlan is returned by Change for a plan outside the catalog.

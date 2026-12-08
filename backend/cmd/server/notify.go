@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/infrastructure/postgres"
@@ -53,6 +54,13 @@ func wireNotify(log *slog.Logger, cfg config.Config, pg *postgres.Store, store a
 		freeCap = free.AIAllowanceUSD
 	}
 	plans := &notify.Plans{Store: planStore, DefaultFreeCapUSD: freeCap}
+	// The limits of an organization's contract (org_limits) sit on top of its plan's: every limit comes from the plan or
+	// the contract, there is no constant.
+	orgContracts = contract.NewMem()
+	if pg != nil {
+		orgContracts = &contract.PG{DB: pg}
+	}
+	plans.OwnLimits = orgContracts.GetLimits
 	orgPlans = plans
 	// The free plan cap is enforced where every call is reserved (Budget.Reserve): never silent, never over.
 	orch.Budget().OrgCapFor = plans.OrgCap
@@ -147,6 +155,9 @@ func startNotifyJobs(ctx context.Context, log *slog.Logger, svc *notify.Service,
 // orgPlans is the plan of every organization (set by wireNotify, which runs before the services that check the plan's
 // limits). planLimits is nil-safe: without plans nothing is limited by a plan.
 var orgPlans *notify.Plans
+
+// orgContracts keeps the limits and the contract of every organization (internal/contract), set by wireNotify.
+var orgContracts contract.Store
 
 func planLimits(ctx context.Context, org string) policy.Tier { return orgPlans.Limits(ctx, org) }
 

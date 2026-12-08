@@ -29,6 +29,7 @@ import (
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
+	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
@@ -251,6 +252,8 @@ type Deps struct {
 	TenantData *tenantdata.Service
 	// --- governance (BEGIN): admin console, reports, retention, API tokens, webhooks (governance_wire.go) ---
 	Governance *GovernanceDeps
+	// Contracts (optional) keeps the contract of the organizations on the Corporativo plan: GET /contract (contract.go).
+	Contracts contract.Store
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
 	// Desk (optional) is the department help desk, «Ventanilla» (desk.go); nil leaves the routes off. DeskLibrary is

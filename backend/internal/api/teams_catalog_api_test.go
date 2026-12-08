@@ -10,6 +10,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/infrastructure/memory"
+	"aiworkforce/backend/internal/notify"
 	rolecat "aiworkforce/backend/internal/roles"
 )
 
@@ -360,9 +361,16 @@ func TestTeamInstallRespectsAPrivateDepartment(t *testing.T) {
 	}
 }
 
+// withPlans puts the organizations on plans (Free by default): the agents of an office are limited by the plan only.
+func withPlans(d *api.Deps) {
+	plans := &notify.Plans{Store: notify.NewMemPlans(), DefaultFreeCapUSD: 1}
+	d.Notify = &notify.Service{Plans: plans}
+}
+
 func TestTeamPreviewCapacityStopsAFullOffice(t *testing.T) {
-	e, s := newTeamCatalogEnv(t)
-	for i := 0; i < 19; i++ { // the office holds 20 and already has its assistant
+	e := newTeamsEnv(t, withOffices, withPlans)
+	s := e.signup(auth.RegisterInput{Email: "dueno@empresa.com", Name: "Dueño", OrgName: "Empresa", Audience: auth.AudienceTeam, Locale: "es"})
+	for i := 0; i < 19; i++ { // the Free plan holds 20 and the office already has its assistant
 		a := domain.Agent{ID: "x" + string(rune('a'+i)), Name: "Extra " + string(rune('a'+i)), Role: "operations", Title: "Operaciones"}
 		if err := e.store.CreateAgent(context.Background(), s.OrgID, a); err != nil {
 			t.Fatal(err)

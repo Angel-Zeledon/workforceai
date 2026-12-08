@@ -73,12 +73,12 @@ func TestRoleTemplatesAndHiring(t *testing.T) {
 		t.Fatal("hiring is not audited")
 	}
 
-	// The office has a ceiling.
+	// No constant ceiling: without a plan nothing limits the agents (the plan or the contract does, see plan_test.go).
 	for i := 0; i < 20; i++ {
 		e.status("POST", api1+"/agents/from-template", tok, map[string]any{"template_id": "data_analyst"})
 	}
-	if c := e.status("POST", api1+"/agents/from-template", tok, map[string]any{"template_id": "data_analyst"}); c != 409 {
-		t.Fatalf("full office = %d", c)
+	if c := e.status("POST", api1+"/agents/from-template", tok, map[string]any{"template_id": "data_analyst"}); c != 201 {
+		t.Fatalf("hiring past 20 without a plan limit = %d", c)
 	}
 }
 
