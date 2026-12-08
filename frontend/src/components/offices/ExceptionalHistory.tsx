@@ -1,4 +1,5 @@
 "use client";
+import { reasonText } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { exceptionalApi } from "@/lib/exceptionalApi";
@@ -19,7 +20,7 @@ export function ExceptionalHistory({ officeId }: { officeId: string }) {
         {cases.map((c) => (
           <li key={c.id} className="py-1.5" data-state={c.state}>
             <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">{t(stateKey(c.state))}</span>
-            <span className="ml-2 text-ink2">{c.reason}</span>
+            <span className="ml-2 text-ink2">{reasonText(c.reason)}</span>
             <span className="block text-mute">{new Date(c.requested_at).toLocaleString()}{c.expires_at ? ` → ${new Date(c.expires_at).toLocaleString()}` : ""}</span>
           </li>
         ))}

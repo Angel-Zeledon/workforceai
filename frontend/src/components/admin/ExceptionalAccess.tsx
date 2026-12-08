@@ -5,7 +5,7 @@ import { Btn } from "../ui";
 import { ErrorLine, inputCls } from "../connections/shared";
 import { exceptionalApi } from "@/lib/exceptionalApi";
 import { DEFAULT_HOURS, canSendRequest, isOpen, parseHours, stateKey, type ExceptionalCase } from "@/lib/exceptionalLogic";
-import { errorText } from "@/lib/errors";
+import { errorText, reasonText } from "@/lib/errors";
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : "");
 
@@ -73,7 +73,7 @@ export function ExceptionalAccess() {
               {c.state === "active" && c.expires_at && <span className="text-mute">{t("func.xa.until", { when: when(c.expires_at) })}</span>}
               {asks && isOpen(c) && c.state === "active" && <Btn kind="danger" disabled={busy} onClick={() => run(() => exceptionalApi.revoke(c.id))} data-testid={`xa-revoke-${c.id}`}>{t("func.xa.revoke")}</Btn>}
             </div>
-            <p className="text-ink2">{c.reason}</p>
+            <p className="text-ink2">{reasonText(c.reason)}</p>
             <p className="text-mute">{t("func.xa.asked", { when: when(c.requested_at), hours: c.hours })}</p>
           </li>
         ))}

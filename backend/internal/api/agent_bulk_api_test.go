@@ -43,6 +43,7 @@ func newBulkEnv(t *testing.T) *bulkEnv {
 					id := m.Agent(agent).OfficeID
 					return err == nil && id != offices.GeneralID && m.IsLead(user, id)
 				}}
+			withPlans(d) // the agent limit comes from the plan (Free); an organization without a plan has none
 			docs := longmem.NewMemStore()
 			d.Memory = longmem.New(longmem.Config{Docs: docs, Retriever: &longmem.FTS{Docs: docs}})
 			b.mem = d.Memory
