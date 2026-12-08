@@ -618,8 +618,13 @@ def build_server(
         trained: key numbers (customers, orders, revenue, repeat rate), RFM
         segments with customers and revenue share, ABC classes, retention by
         first-order month, how many repeat customers are overdue, and findings
-        about the data (short history, few repeat buyers). Columns are detected
-        by name unless given. Only uploaded or imported files are supported."""
+        about the data (short history, few repeat buyers, guest orders, gross
+        amounts). Revenue is net: cancelled and test orders are left out, refunds
+        are subtracted from their order, and guest checkouts are never merged
+        into one customer (they fall back to the e-mail or are counted apart).
+        ``value_outlook`` is what each segment spent after a past cut-off: use it
+        as money per group, not per person. Columns are detected by name unless
+        given. Works on a CSV file, a link, a database table or a store connection."""
         mapping = {
             k: v
             for k, v in (("customer", customer_column), ("date", date_column), ("amount", amount_column))
@@ -644,6 +649,9 @@ def build_server(
             ],
             "overdue_customers": res.get("watch_total"),
             "overdue_top": (res.get("watch_list") or [])[:10],
+            "churn_window": res.get("churn_window"),
+            "rfm_cuts": res.get("rfm_cuts"),
+            "value_outlook": res.get("value_outlook"),
         }
 
     # ------------------------------------------------------------ data in

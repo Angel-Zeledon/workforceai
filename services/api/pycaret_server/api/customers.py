@@ -8,13 +8,13 @@
   training tables, the "customers now" scoring table and a project with two
   ready pipelines.
 
-Only file data sources (uploaded or imported) are accepted; import a database
-table as a file first.
+Any CSV file, link, database table or store connection (Shopify, WooCommerce) can be
+the orders table. The built tables are a *recipe* on it (``config.customers_recipe``): when
+the orders refresh they are made again, so the weekly list follows the new orders.
 """
 
 from __future__ import annotations
 
-import io
 import uuid
 from typing import Annotated, Any, Literal
 
@@ -37,12 +37,12 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count
 from pycaret_server.config import get_settings
 from pycaret_server.customers import service
+from pycaret_server.customers import source as orders_source
 from pycaret_server.customers.example import example_orders
 from pycaret_server.customers.features import FEATURES
 from pycaret_server.customers.orders import OrdersError
 from pycaret_server.datasources.uploads import (
     delete_upload,
-    read_upload_bytes,
     upload_is_shared,
     upload_uri,
 )
@@ -71,16 +71,48 @@ class ColumnMapping(BaseModel):
     order_id: str | None = Field(default=None, max_length=200)
     product: str | None = Field(default=None, max_length=200)
     channel: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=200, description="E-mail: identifies guest checkouts.")
+    status: str | None = Field(
+        default=None, max_length=200, description="Order status or cancelled date: cancelled, pending and test orders are left out."
+    )
+    test: str | None = Field(default=None, max_length=200, description="Yes/no test-order flag.")
+    refund: str | None = Field(default=None, max_length=200, description="Amount refunded on the order (subtracted).")
+    tax: str | None = Field(default=None, max_length=200, description="Tax (subtracted from a gross total).")
+    shipping: str | None = Field(default=None, max_length=200, description="Shipping (subtracted from a gross total).")
+    cost: str | None = Field(default=None, max_length=200, description="Cost of goods: value is margin, not revenue.")
+    currency: str | None = Field(default=None, max_length=200, description="Currency: one currency per analysis.")
 
 
 class AnalyzeBody(BaseModel):
-    mapping: ColumnMapping | None = None
-    churn_days: int = Field(default=service.DEFAULT_CHURN_DAYS, description="Days without an order that count as lost (30-365).")
+    mapping: ColumnMapping | None = Field(
+        default=None, description="Roles left out are detected by column name; null means unused."
+    )
+    churn_days: int | None = Field(
+        default=None,
+        description=(
+            "Store inactivity window in days (30-365), used for one-time buyers (and for everybody "
+            "with churn_mode=fixed). Leave empty to derive it from the orders: the days within "
+            "which 8 in 10 returning customers order again (90 when there are too few)."
+        ),
+    )
+    churn_mode: Literal["rhythm", "fixed"] = Field(
+        default="rhythm",
+        description="rhythm: a repeat customer is lost after twice their own usual gap; fixed: the store window for all.",
+    )
     value_days: int = Field(default=service.DEFAULT_VALUE_DAYS, description="Days ahead the value estimate covers (30-730).")
 
 
 class ExportBody(AnalyzeBody):
     kind: Literal["segments", "watch_list"] = "segments"
+    control_percent: int = Field(
+        default=0,
+        ge=0,
+        le=service.MAX_CONTROL_PERCENT,
+        description=(
+            "Keep this share of customers (0-50 %) as a control group: a `group` column says "
+            "contact or control, the same customers every time. Compare them after the campaign."
+        ),
+    )
 
 
 class BuildBody(AnalyzeBody):
@@ -101,39 +133,21 @@ def _load_source(db: Session, user: Any, data_source_id: str, *, write: bool) ->
         require_workspace_writer(user, db, ds.workspace_id)
     else:
         _require_access(user, db, ds.workspace_id)
-    if ds.kind != "csv_upload":
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "customers_source_unsupported",
-            "Only uploaded or imported files can be analysed. Import this data as a file first.",
-        )
+    orders_source.check_source(ds)
     return ds
 
 
-def _read_frame(db: Session, ds: DataSource, max_rows: int) -> pd.DataFrame:
-    try:
-        blob = read_upload_bytes(ds.config or {}, workspace_id=ds.workspace_id, db=db)
-        return pd.read_csv(io.BytesIO(blob), nrows=max_rows + 1)
-    except ApiError:
-        raise
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError(
-            status.HTTP_400_BAD_REQUEST,
-            "could_not_read_the_uploaded_csv_check",
-            "could not read the uploaded CSV; check the file or upload it again",
-        ) from exc
-
-
-def _analyse(db: Session, ds: DataSource, body: AnalyzeBody) -> service.Analysis:
+def _analyse(db: Session, ds: DataSource, body: AnalyzeBody, user_id: str | None = None) -> service.Analysis:
     s = get_settings()
-    df = _read_frame(db, ds, s.customers_max_rows)
-    given = body.mapping.model_dump() if body.mapping else None
+    df = orders_source.read_orders(db, ds, s.customers_max_rows, user_id)
+    given = body.mapping.model_dump(exclude_unset=True) if body.mapping else None
     try:
         return service.analyse(
             df,
             given,
             churn_days=body.churn_days,
             value_days=body.value_days,
+            churn_mode=body.churn_mode,
             max_rows=s.customers_max_rows,
             max_customers=s.customers_max_customers,
         )
@@ -210,7 +224,7 @@ def analyze(
     enforce_limit(
         request, "customers-analyze", str(user.id), s.rate_limit_customers_analyze, s.rate_limit_customers_window_seconds
     )
-    return _analyse(db, ds, body).result
+    return _analyse(db, ds, body, str(user.id)).result
 
 
 @router.post(
@@ -229,8 +243,10 @@ def export(
     enforce_limit(
         request, "customers-analyze", str(user.id), s.rate_limit_customers_analyze, s.rate_limit_customers_window_seconds
     )
-    a = _analyse(db, ds, body)
-    text = service.segments_csv(a.summary, watch_only=body.kind == "watch_list")
+    a = _analyse(db, ds, body, str(user.id))
+    text = service.segments_csv(
+        a.summary, watch_only=body.kind == "watch_list", control_percent=body.control_percent, salt=ds.id
+    )
     fname = "customers-watch-list.csv" if body.kind == "watch_list" else "customers-segments.csv"
     return Response(
         content=text.encode("utf-8-sig"),
@@ -243,20 +259,22 @@ _TEXT = {
     "en": {
         "project": "Customers: {name}",
         "churn": "Churn risk",
-        "value": "Next-{days}-day value",
+        "value": "Next-{days}-day spend (net revenue)",
+        "margin": "Next-{days}-day margin",
         "churn_ds": "{name} - churn training",
         "value_ds": "{name} - value training",
         "now_ds": "{name} - customers now",
-        "desc": "Built from the orders in {name}: features as of {cutoff}, results looked at over the following days.",
+        "desc": "Made from the orders in {name} (data up to {until}); remade when those orders refresh. Training uses active customers at {cuts} cut-off dates.",
     },
     "es": {
         "project": "Clientes: {name}",
         "churn": "Riesgo de abandono",
-        "value": "Valor a {days} dias",
+        "value": "Gasto a {days} dias (ingresos netos)",
+        "margin": "Margen a {days} dias",
         "churn_ds": "{name} - entrenamiento abandono",
         "value_ds": "{name} - entrenamiento valor",
         "now_ds": "{name} - clientes hoy",
-        "desc": "Creado a partir de los pedidos de {name}: datos hasta {cutoff}, resultado observado en los dias siguientes.",
+        "desc": "Hecho con los pedidos de {name} (datos hasta {until}); se rehace cuando esos pedidos se actualizan. El entrenamiento usa los clientes activos en {cuts} fechas de corte.",
     },
 }
 
@@ -266,9 +284,11 @@ def _step(step_id: str, kind: str, columns: list[str], **params: Any) -> dict[st
 
 
 def _steps() -> list[dict[str, Any]]:
+    # ``customer_id`` is the cross-validation group (one customer never sits in two folds, as
+    # the stacked cut-offs repeat customers) and is kept out of the features by the engine.
     nums = [c for c in FEATURES if c != "main_channel"]
     return [
-        _step("drop-ids", "drop_columns", ["customer_id"]),
+        _step("drop-ids", "drop_columns", ["snapshot_date"]),
         _step("fill-num", "imputation", ["avg_gap_days", "lapse_ratio", "active_months", "distinct_products"], strategy="median"),
         _step("one-hot", "one_hot_encoding", ["main_channel"]),
         _step("scale", "standard_scaler", nums),
@@ -283,6 +303,7 @@ async def _register(
     name: str,
     description: str,
     created_ids: list[str],
+    recipe: dict[str, Any],
 ) -> DataSource:
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
@@ -307,7 +328,7 @@ async def _register(
             source_format="customers",
             source_filename=f"{file_id}.csv",
             convert=csv_convert,
-            extra_config={"source": "customers_pack"},
+            extra_config={"source": "customers_pack", "customers_recipe": recipe},
         )
     created_ids.append(created["id"])
     return db.get(DataSource, created["id"])  # type: ignore[return-value]
@@ -359,23 +380,37 @@ async def build(
     # Three datasets and a project or nothing: refuse before creating the first one.
     check_dataset_count(db, ds.workspace_id, adding=3)
 
-    def compute() -> dict[str, Any]:
-        a = _analyse(db, ds, body)
+    def compute() -> tuple[service.Analysis, dict[str, Any]]:
+        a = _analyse(db, ds, body, str(user.id))
         try:
-            return service.training_tables(a)
+            return a, service.training_tables(a)
         except OrdersError as exc:
             raise _err(exc) from exc
 
-    tables = await run_in_threadpool(compute)
+    a, tables = await run_in_threadpool(compute)
+    from pycaret_server.data_refresh import _row_multiset_hash, refreshable
+
     created_ids: list[str] = []
     try:
         text = _TEXT[body.lang]
-        desc = text["desc"].format(name=ds.name, cutoff=tables["cutoff"])
-        churn_ds = await _register(db, user, ds.workspace_id, tables["churn"], text["churn_ds"].format(name=ds.name), desc, created_ids)
-        value_ds = await _register(db, user, ds.workspace_id, tables["value"], text["value_ds"].format(name=ds.name), desc, created_ids)
-        now_ds = await _register(db, user, ds.workspace_id, tables["scoring"], text["now_ds"].format(name=ds.name), desc, created_ids)
+        desc = text["desc"].format(name=ds.name, until=tables["data_until"], cuts=len(tables["cutoffs"]))
+        frames: dict[str, pd.DataFrame] = {}
+        sources: dict[str, DataSource] = {}
+        for role, key in (("churn", "churn_ds"), ("value", "value_ds"), ("scoring", "now_ds")):
+            frames[role] = tables[role]
+            sources[role] = await _register(
+                db,
+                user,
+                ds.workspace_id,
+                tables[role],
+                text[key].format(name=ds.name),
+                desc,
+                created_ids,
+                service.recipe_of(a, body.churn_days, role, ds.id),
+            )
+        churn_ds, value_ds, now_ds = sources["churn"], sources["value"], sources["scoring"]
 
-        def dataset_row(src: DataSource) -> Dataset:
+        def dataset_row(src: DataSource, frame: pd.DataFrame) -> Dataset:
             cfg = src.config or {}
             row = Dataset(
                 workspace_id=src.workspace_id,
@@ -385,12 +420,16 @@ async def build(
                 schema_json={"columns": [{"name": c} for c in cfg.get("columns") or []], "sample_rows": []},
                 row_count=cfg.get("rows"),
                 byte_count=cfg.get("size_bytes"),
+                # Same content hash a refresh computes, so unchanged orders make no new version.
+                content_hash=_row_multiset_hash(frame),
                 created_by=user.id,
             )
             db.add(row)
             return row
 
-        churn_row, value_row, _now_row = dataset_row(churn_ds), dataset_row(value_ds), dataset_row(now_ds)
+        churn_row = dataset_row(churn_ds, frames["churn"])
+        value_row = dataset_row(value_ds, frames["value"])
+        dataset_row(now_ds, frames["scoring"])
         project = Project(
             workspace_id=ds.workspace_id,
             name=_unique_project_name(db, ds.workspace_id, text["project"].format(name=ds.name)[:180]),
@@ -401,11 +440,14 @@ async def build(
         db.flush()
         db.add(ProjectMember(project_id=project.id, user_id=user.id, role="owner"))
         specs: dict[str, str] = {}
-        for key, row, task, target, algos, metric in (
-            ("churn", churn_row, "classification", "churned", ("lr", "rf", "gbc"), "AUC"),
-            ("value", value_row, "regression", "value_next", ("lr", "rf", "gbr"), "MAE"),
+        # Value is ranked by R2 (squared error): with most customers spending 0 next year,
+        # MAE rewards predicting about 0 for everybody (the median) and loses the ranking.
+        value_name = "margin" if tables["value_target"] == "margin_next" else "value"
+        for key, row, task, target, algos, metric, strategy in (
+            ("churn", churn_row, "classification", "churned", ("lr", "rf", "gbc"), "AUC", "stratifiedgroupkfold"),
+            ("value", value_row, "regression", tables["value_target"], ("lr", "rf", "gbr"), "R2", "groupkfold"),
         ):
-            name = text[key].format(days=tables["value_days"])
+            name = text[value_name if key == "value" else key].format(days=tables["value_days"])
             exp = Experiment(
                 project_id=project.id,
                 name=f"pipeline-studio:{name}",
@@ -425,7 +467,7 @@ async def build(
                 steps_json=_steps(),
                 model_selection_json={
                     "models": [{"id": m, "mode": "auto", "params": {}} for m in algos],
-                    "validation": {"fold": 5},
+                    "validation": {"fold": 5, "fold_strategy": strategy, "fold_groups": "customer_id"},
                     "sort": metric,
                 },
                 created_by=user.id,
@@ -446,9 +488,16 @@ async def build(
         "value_data_source_id": value_ds.id,
         "scoring_data_source_id": now_ds.id,
         "cutoff": tables["cutoff"],
+        "cutoffs": tables["cutoffs"],
+        "data_until": tables["data_until"],
         "churn_days": tables["churn_days"],
+        "churn_mode": tables["churn_mode"],
         "value_days": tables["value_days"],
+        "value_target": tables["value_target"],
         "churn_rate": tables["churn_rate"],
         "training_rows": int(len(tables["churn"])),
         "scoring_rows": int(len(tables["scoring"])),
+        "inactive_not_scored": tables["inactive_not_scored"],
+        # The orders can pull new data, so the tables follow them (a plain upload cannot).
+        "auto_refresh": refreshable(ds)[0],
     }
