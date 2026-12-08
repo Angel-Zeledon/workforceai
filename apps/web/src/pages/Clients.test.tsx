@@ -78,10 +78,10 @@ describe('Clients settings', () => {
     expect(screen.getByText(/2 projects/)).toBeInTheDocument();
   });
 
-  it('shows the Team upsell instead of the list when the plan lacks agency mode', async () => {
+  it('shows the unavailable notice instead of the list when agency mode is off', async () => {
     vi.mocked(agencyApi.overview).mockResolvedValue(overview({ enabled: false, clients: [] }));
     setup();
-    expect(await screen.findByText('Agency mode is part of the Team plan')).toBeInTheDocument();
+    expect(await screen.findByText('Agency mode is not available on this account. Ask sales@mlflow.es for a license.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add client' })).not.toBeInTheDocument();
   });
 
