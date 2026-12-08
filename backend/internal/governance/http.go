@@ -35,6 +35,9 @@ type Env struct {
 	Platform, Finance, Legal func(http.Handler) http.Handler
 	// GuardQuery (optional) may refuse a compliance search or export (a private department needs an exceptional access).
 	GuardQuery func(r *http.Request, q compliance.Query) error
+	// AfterDelegates (optional) runs after the compliance delegates changed: the old delegation is now the function
+	// Cumplimiento, so the host mirrors it there.
+	AfterDelegates func(r *http.Request, userIDs []string)
 	// Compliance guards the search and the export of the legal department: the owner, and the administrators the
 	// owner allowed. nil = owner only. CanCompliance tells the screen whether the caller has it.
 	Compliance    func(http.Handler) http.Handler

@@ -144,11 +144,14 @@ func (s *server) capsSetMode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"scope": body.Scope, "id": body.ID, "mode": body.Mode})
 }
 
-// capsMayDecide: the direction answers every request; a leader those of the departments they lead.
+// capsMayDecide: the direction and whoever holds Finanzas answer every request; a leader those of the departments they lead.
 func (s *server) capsMayDecide(r *http.Request, m *offices.Model, o budgetcaps.Overage) bool {
 	v := s.viewer(r)
 	if v.Admin {
 		return true
+	}
+	if p, ok := auth.PrincipalFrom(r.Context()); ok && p.Role == auth.RoleAdmin && p.HasFunction(auth.FuncFinance) {
+		return true // Finanzas answers the overages too
 	}
 	return o.OfficeID != "" && m != nil && m.CanManage(v, o.OfficeID)
 }

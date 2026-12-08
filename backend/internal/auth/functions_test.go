@@ -15,6 +15,10 @@ func TestFunctionGatesForAdministrators(t *testing.T) {
 	}{
 		{"owner keeps everything", Principal{Role: RoleOwner, Functions: []Function{}}, PermBillingManage, true},
 		{"admin not narrowed yet keeps what it had", Principal{Role: RoleAdmin}, PermMembersInvite, true},
+		{"admin not set cannot bill (only the owner could)", Principal{Role: RoleAdmin}, PermBillingManage, false},
+		{"admin not set cannot export for compliance", Principal{Role: RoleAdmin}, PermComplianceExport, false},
+		{"admin not set still decides approvals", Principal{Role: RoleAdmin}, PermApprovalsDecide, true},
+		{"admin not set still reads the audit log", Principal{Role: RoleAdmin}, PermAuditRead, true},
 		{"TI invites people", Principal{Role: RoleAdmin, Functions: []Function{FuncPlatform}}, PermMembersInvite, true},
 		{"TI does not decide business approvals", Principal{Role: RoleAdmin, Functions: []Function{FuncPlatform}}, PermApprovalsDecide, false},
 		{"TI does not read the audit log", Principal{Role: RoleAdmin, Functions: []Function{FuncPlatform}}, PermAuditRead, false},
@@ -94,8 +98,8 @@ func TestSetMemberFunctionsRules(t *testing.T) {
 	}
 	ms, _ := e.svc.ListMembers(ctx, op)
 	for _, x := range ms {
-		if x.UserID == adm1 && len(x.Functions) != len(AllFunctions) {
-			t.Errorf("a promoted administrator starts with every function: %v", x.Functions)
+		if x.UserID == adm1 && len(x.Functions) != len(DefaultAdminFunctions) {
+			t.Errorf("a promoted administrator starts with business and platform: %v", x.Functions)
 		}
 		if x.UserID == mem && len(x.Functions) != 0 {
 			t.Errorf("a member lists functions: %v", x.Functions)

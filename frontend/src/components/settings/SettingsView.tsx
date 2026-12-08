@@ -29,15 +29,17 @@ import { MyCosts } from "./MyCosts";
 import { ApprovalSettings } from "./ApprovalSettings";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { LeadDelegation } from "./LeadDelegation";
+import { ExceptionalAccess } from "../admin/ExceptionalAccess";
+import { exceptionalApi } from "@/lib/exceptionalApi";
 import { useViewMode } from "@/lib/viewMode";
 import { useOffice3d } from "@/lib/preferences";
 
 /** Sub-pages of Settings. The URL (/settings?s=...) says which one is open, so the browser's Back button and the
  *  sidebar both just work: nothing needs a "Close" button. */
-const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules"] as const;
+const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional"] as const;
 type Sub = (typeof SUBS)[number];
 const SUB_TITLE: Record<Sub, string> = {
-  officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
+  exceptional: "func.xa.title", officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
   office: "settings.title", hire: "hire.open", templates: "tpl.open", members: "members.title",
   kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title",
 };
@@ -91,6 +93,8 @@ export function SettingsView() {
   const signedIn = session.status === "authenticated";
   const noSession = session.status === "disabled"; // the open demo: no accounts, so no members nor sign-in rules
   const canMembers = useCan("members:read");
+  const [hasXa, setHasXa] = useState(false); // Cumplimiento or Dirección de negocio: the exceptional access screen
+  useEffect(() => { exceptionalApi.functions().then((f) => setHasXa(f.includes("compliance") || f.includes("business"))).catch(() => setHasXa(false)); }, []);
   const canPlan = useCan("metrics:read");
   // The Plan row only where the deployment has plans (every plan of the catalog has a hard AI cap).
   const [hasPlan, setHasPlan] = useState(false);
@@ -141,6 +145,7 @@ export function SettingsView() {
             {sub === "office" && <OfficeSettingsPanel onClose={() => open(null)} />}
             {sub === "hire" && <HireWizard onClose={() => open(null)} />}
             {sub === "members" && (noSession ? <NeedsSession /> : <MembersDialog onClose={() => open(null)} />)}
+            {sub === "exceptional" && <ExceptionalAccess />}
             {sub === "kill" && <KillSwitchDialog onClose={() => open(null)} />}
           </PageModeCtx.Provider>
         </div>
@@ -158,6 +163,7 @@ export function SettingsView() {
     { id: "office", group: "workspace", tour: "settings.office", testid: "settings-office", icon: "edit", title: t("settings.title"), body: t("settings.page.office"), run: () => open("office") },
     { id: "members", group: "workspace", testid: "settings-members", icon: "users", title: t("members.title"), body: t("settings.page.members"), hidden: !signedIn || !canMembers, run: () => open("members") },
     { id: "delegation", group: "workspace", testid: "settings-delegation", icon: "users", title: t("deleg.title"), body: t("deleg.rowBody"), hidden: !isAdmin, run: () => open("delegation") },
+    { id: "exceptional", group: "safety", testid: "settings-exceptional", icon: "shield", title: t("func.xa.title"), body: t("func.xa.rowBody"), hidden: !signedIn || !hasXa, run: () => open("exceptional") },
     { id: "plan", group: "workspace", testid: "settings-plan", icon: "bag", title: t("planpage.title"), body: t("settings.page.plan"), hidden: !hasPlan, run: () => open("plan") },
     { id: "rules", group: "workspace", testid: "settings-rules", icon: "edit", title: t("rules.title"), body: t("rules.settings.rowBody"), hidden: !isAdmin, run: () => open("rules") },
     { id: "officeTemplate", group: "workspace", testid: "settings-office-template", icon: "layers", title: t("otpl.save.titleCompany"), body: t("otpl.settings.rowBody"), hidden: !isAdmin, run: () => open("officeTemplate") },

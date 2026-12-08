@@ -62,7 +62,8 @@ func (s *server) governanceHandler() *governance.Handler {
 			Owner:      s.requireRole(auth.RoleOwner),
 			Platform:   s.requireFunction(auth.FuncPlatform),
 			Finance:    s.requireFunction(auth.FuncFinance),
-			Legal:      s.requireFunction(auth.FuncCompliance),
+			Legal:      s.requireFunction(auth.FuncCompliance, auth.FuncBusiness), // what an administrator could do before
+			AfterDelegates: s.mirrorDelegates,
 			GuardQuery: s.guardPrivateSearch,
 			Metrics:    s.can(auth.PermMetricsRead),
 			AuditRead:  s.can(auth.PermAuditRead),
@@ -237,4 +238,32 @@ func (b publicBackend) Report(ctx context.Context, id string) (any, error) {
 		return nil, cmp.Or(ws.err, notFound("report", v.ID))
 	}
 	return v, nil
+}
+
+// mirrorDelegates keeps the old compliance delegation (PUT /governance/compliance/delegates, owner only) and the function
+// Cumplimiento in step: the people named gain it, the ones no longer named lose it (administrators only).
+func (s *server) mirrorDelegates(r *http.Request, ids []string) {
+	p, ok := auth.PrincipalFrom(r.Context())
+	if !ok || s.Auth == nil {
+		return
+	}
+	ms, err := s.Auth.ListMembers(r.Context(), p)
+	if err != nil {
+		return
+	}
+	for _, m := range ms {
+		if m.Role != auth.RoleAdmin {
+			continue
+		}
+		has := slices.Contains(m.Functions, auth.FuncCompliance)
+		want := slices.Contains(ids, m.UserID)
+		if has == want {
+			continue
+		}
+		next := slices.DeleteFunc(slices.Clone(m.Functions), func(f auth.Function) bool { return f == auth.FuncCompliance })
+		if want {
+			next = append(next, auth.FuncCompliance)
+		}
+		_, _ = s.Auth.SetMemberFunctions(r.Context(), p, m.UserID, next)
+	}
 }

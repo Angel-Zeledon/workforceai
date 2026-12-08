@@ -80,3 +80,49 @@ func TestExceptionalAccessPostgres(t *testing.T) {
 		}
 	}
 }
+
+// Migration 1050 keeps exactly what administrators had: business and platform; compliance only for the delegates of the
+// old delegation; finance for nobody.
+func TestMemberFunctionsMigrationKeepsAccess(t *testing.T) {
+	env := testStore(t)
+	st := env.Store
+	ctx := context.Background()
+	seedOrg(t, st, "org-a")
+	owner := env.owner(t)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := owner.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	for _, u := range []string{"adm1", "adm2", "mem1"} {
+		exec(`INSERT INTO users (id, email, name, password_hash) VALUES ($1, $1 || '@x.test', $1, 'h')`, u)
+	}
+	exec(`INSERT INTO memberships (org_id, user_id, role) VALUES ('org-a','adm1','admin'), ('org-a','adm2','admin'), ('org-a','mem1','member')`)
+	exec(`INSERT INTO compliance_delegates (org_id, user_id) VALUES ('org-a','adm2')`)
+	up, err := migrationsFS.ReadFile("migrations/1050_member_functions.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`UPDATE memberships SET functions = NULL`)
+	exec(string(up))
+	fns := func(u string) string {
+		var s *string
+		if err := owner.QueryRow(ctx, `SELECT array_to_string(functions, ',') FROM memberships WHERE org_id='org-a' AND user_id=$1`, u).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		if s == nil {
+			return "NULL"
+		}
+		return *s
+	}
+	if got := fns("adm1"); got != "business,platform" {
+		t.Fatalf("an administrator keeps business and platform only: %s", got)
+	}
+	if got := fns("adm2"); got != "business,platform,compliance" {
+		t.Fatalf("a compliance delegate keeps compliance: %s", got)
+	}
+	if got := fns("mem1"); got != "NULL" {
+		t.Fatalf("a member has no functions: %s", got)
+	}
+}

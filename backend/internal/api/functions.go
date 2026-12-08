@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/exceptional"
+	"aiworkforce/backend/internal/needsyou"
 	"aiworkforce/backend/internal/offices"
 )
 
@@ -30,6 +33,7 @@ func (s *server) mountFunctions(r chi.Router) {
 		either := s.requireFunction(auth.FuncCompliance, auth.FuncBusiness)
 		r.With(legal).Post("/compliance/exceptional-access", s.requestExceptional)
 		r.With(either).Get("/compliance/exceptional-access", s.listExceptional)
+		r.With(legal).Get("/compliance/exceptional-access/offices", s.privateOffices)
 		r.With(either).Post("/compliance/exceptional-access/{id}/decision", s.decideExceptional)
 		r.With(legal).Post("/compliance/exceptional-access/{id}/revoke", s.revokeExceptional)
 		r.With(legal).Post("/compliance/exceptional-access/{id}/search", s.searchExceptional)
@@ -327,3 +331,56 @@ func (s *server) guardPrivateSearch(r *http.Request, q compliance.Query) error {
 }
 
 var errPrivateNeedsAccess = errors.New("a private department needs an exceptional access")
+
+// nyExceptional: the pending requests of exceptional access a second person (Cumplimiento or Dirección de negocio, never
+// the one who asked) decides.
+func (s *server) nyExceptional(r *http.Request, v nyViewer) needsyou.Source {
+	if s.Exceptional == nil || !v.person {
+		return needsyou.Source{}
+	}
+	if s.AuthEnabled {
+		if p, ok := auth.PrincipalFrom(r.Context()); !ok || !p.HasAnyFunction(auth.FuncCompliance, auth.FuncBusiness) {
+			return needsyou.Source{}
+		}
+	}
+	return needsyou.Source{Kind: needsyou.KindExceptional, Collect: func(ctx context.Context, full bool) ([]needsyou.Item, error) {
+		cs, err := s.Exceptional.List(ctx, s.org(r), "")
+		if err != nil {
+			return nil, err
+		}
+		var out []needsyou.Item
+		for _, c := range cs {
+			if c.Status != exceptional.StatusPending || c.RequestedBy == v.uid {
+				continue
+			}
+			it := needsyou.Item{ID: c.ID, CreatedAt: c.RequestedAt, Target: "/settings?s=exceptional",
+				Params: map[string]string{"office": c.OfficeName, "hours": fmt.Sprint(c.Hours)}}
+			if full {
+				it.Title = fmt.Sprintf("Piden acceso excepcional al departamento %s", c.OfficeName)
+				it.Detail = fmt.Sprintf("Motivo: %s. Durará %d horas y quedará registrado. Lo decide una segunda persona.", c.Reason, c.Hours)
+			}
+			out = append(out, it)
+		}
+		return out, nil
+	}}
+}
+
+// GET /compliance/exceptional-access/offices: the private departments a request can name (id and name only).
+func (s *server) privateOffices(w http.ResponseWriter, r *http.Request) {
+	m, err := s.Offices.Model(r.Context(), s.org(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	type row struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	out := []row{}
+	for _, o := range m.Offices() {
+		if o.Visibility == offices.Private && !o.General {
+			out = append(out, row{o.ID, o.Name})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"offices": out})
+}

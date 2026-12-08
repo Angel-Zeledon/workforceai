@@ -153,9 +153,8 @@ function ComplianceSearch({ people, depts }: { people: Member[]; depts: { id: st
   const errText = useLegalErr();
   const role = useSession((s) => s.role) ?? undefined;
   const signedIn = useSession((s) => s.status === "authenticated");
-  const { data: access, reload: reloadAccess } = useLoad<ComplianceAccess | null>(() => legalApi.access().catch(() => null));
+  const { data: access } = useLoad<ComplianceAccess | null>(() => legalApi.access().catch(() => null));
   const allowed = !signedIn || canExport(role, access);
-  const owner = !signedIn || role === "owner";
   const [f, setF] = useState({ person: "", department: "", from: "", to: "", text: "" });
   const [kinds, setKinds] = useState<string[]>([...KINDS]);
   const [res, setRes] = useState<ComplianceSummary | null>(null);
@@ -172,12 +171,6 @@ function ComplianceSearch({ people, depts }: { people: Member[]; depts: { id: st
   const search = () => { if (check()) void guard(async () => setRes(await legalApi.search(q))); };
   const exportZip = () => { if (check()) void guard(async () => { await legalApi.exportZip(q); setMsg({ kind: "ok", text: t("legal.search.exported") }); }); };
   const toggle = (k: string) => setKinds((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
-  const admins = people.filter((m) => m.role === "admin");
-  const delegates = access?.delegates ?? [];
-  const setDelegate = (id: string, on: boolean) => guard(async () => {
-    await legalApi.setDelegates(on ? [...delegates, id] : delegates.filter((x) => x !== id));
-    reloadAccess();
-  });
   return (
     <Panel title={t("legal.search.title")} body={t("legal.search.body")} testid="adm-legal-search">
       {!allowed && <Notice kind="warn">{t("legal.search.noAccess")}</Notice>}
@@ -238,24 +231,7 @@ function ComplianceSearch({ people, depts }: { people: Member[]; depts: { id: st
           ))}
         </div>
       )}
-      {owner && access?.can_delegate && (
-        <div className="border-t border-line pt-3" data-testid="adm-legal-delegates">
-          <h3 className="text-[12.5px] font-semibold text-ink">{t("legal.deleg.title")}</h3>
-          <p className="mt-1 text-[12px] text-mute">{t("legal.deleg.body")}</p>
-          {admins.length === 0 ? <p className="mt-2 text-[12.5px] text-mute">{t("legal.deleg.none")}</p> : (
-            <ul className="mt-2 space-y-1">
-              {admins.map((m) => (
-                <li key={m.user_id}>
-                  <label className="flex items-center gap-2 text-[13px] text-ink">
-                    <input type="checkbox" checked={delegates.includes(m.user_id)} onChange={(e) => void setDelegate(m.user_id, e.target.checked)} />
-                    {m.name || m.email}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      <p className="border-t border-line pt-3 text-[12px] text-mute" data-testid="adm-legal-functions">{t("func.legal.hint")}</p>
     </Panel>
   );
 }

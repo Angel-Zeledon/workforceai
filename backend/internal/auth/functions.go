@@ -26,6 +26,11 @@ const (
 	FuncFinance Function = "finance"
 )
 
+// DefaultAdminFunctions are what an administrator holds until the owner changes it (least privilege, owner decision
+// 2026-12-07): the business and the platform, exactly what an administrator could do before. Compliance and finance
+// are given on purpose.
+var DefaultAdminFunctions = []Function{FuncBusiness, FuncPlatform}
+
 // AllFunctions lists the functions in the order the screens show them.
 var AllFunctions = []Function{FuncBusiness, FuncPlatform, FuncCompliance, FuncFinance}
 
@@ -67,9 +72,9 @@ var functionGate = map[Permission][]Function{
 	// business: what the rules send to direction
 	PermApprovalsDecide: {FuncBusiness},
 	// compliance
-	PermAuditRead:        {FuncCompliance},
+	PermAuditRead:        {FuncCompliance, FuncBusiness},
 	PermComplianceExport: {FuncCompliance},
-	// finance
+	// finance (the owner had it alone: an administrator gets it only on purpose)
 	PermBillingManage: {FuncFinance},
 	PermBudgetsManage: {FuncFinance},
 }
@@ -78,15 +83,17 @@ var functionGate = map[Permission][]Function{
 func GatedBy(perm Permission) []Function { return functionGate[perm] }
 
 // roleCan reports whether a person with this role and these functions holds perm. functions == nil means "not set
-// yet": an administrator keeps every function until the owner narrows them (what every administrator had before the
-// functions existed). A non-nil empty slice is an administrator with none.
+// yet": an administrator holds DefaultAdminFunctions. A non-nil empty slice is an administrator with none.
 func roleCan(role Role, functions []Function, perm Permission) bool {
 	if !role.Has(perm) {
 		return false
 	}
 	gate, gated := functionGate[perm]
-	if !gated || role != RoleAdmin || functions == nil {
+	if !gated || role != RoleAdmin {
 		return true
+	}
+	if functions == nil {
+		functions = DefaultAdminFunctions
 	}
 	for _, f := range gate {
 		if slices.Contains(functions, f) {
@@ -104,7 +111,7 @@ func EffectiveFunctions(role Role, set []Function) []Function {
 		return slices.Clone(AllFunctions)
 	case RoleAdmin:
 		if set == nil {
-			return slices.Clone(AllFunctions)
+			return slices.Clone(DefaultAdminFunctions)
 		}
 		return slices.Clone(set)
 	}
@@ -120,7 +127,10 @@ func (p Principal) HasFunction(f Function) bool {
 	case RoleOwner:
 		return true
 	case RoleAdmin:
-		return p.Functions == nil || slices.Contains(p.Functions, f)
+		if p.Functions == nil {
+			return slices.Contains(DefaultAdminFunctions, f)
+		}
+		return slices.Contains(p.Functions, f)
 	}
 	return false
 }

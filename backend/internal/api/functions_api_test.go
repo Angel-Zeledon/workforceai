@@ -7,7 +7,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 )
 
-// Functions of direction: an existing administrator keeps every power; a narrowed one only has its own; only the owner
+// Functions of direction: an administrator holds exactly what they had (business and platform); a narrowed one only has its own; only the owner
 // (or an administrator inside their own functions) assigns them; the change is audited.
 func TestFunctionsOfDirection(t *testing.T) {
 	e := newPermEnv(t)
@@ -28,10 +28,8 @@ func TestFunctionsOfDirection(t *testing.T) {
 		t.Fatalf("admin not narrowed changes settings = %d", c)
 	}
 	_, raw := e.do("GET", "/api/v1/me/functions", admin, nil, nil)
-	for _, f := range []string{"business", "platform", "compliance", "finance"} {
-		if !strings.Contains(string(raw), `"`+f+`"`) {
-			t.Fatalf("an existing administrator must hold %s: %s", f, raw)
-		}
+	if !strings.Contains(string(raw), `"functions":["business","platform"]`) {
+		t.Fatalf("an administrator holds business and platform by default: %s", raw)
 	}
 
 	put := func(token, id string, fns ...string) int {

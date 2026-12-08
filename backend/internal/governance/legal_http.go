@@ -158,6 +158,9 @@ func (h *Handler) putDelegates(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if h.Env.AfterDelegates != nil {
+		h.Env.AfterDelegates(r, ids)
+	}
 	h.audit(r, "compliance.delegates_set", "org", org, map[string]any{"user_ids": ids})
 	writeJSON(w, http.StatusOK, map[string]any{"delegates": append([]string{}, ids...)})
 }
