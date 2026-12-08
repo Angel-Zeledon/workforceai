@@ -337,13 +337,13 @@ def test_out_of_fold_target_encoding_helps_and_an_id_column_cannot_cheat():
     n, levels = 1500, 60
     g = rng.integers(0, levels, n)
     effect = rng.normal(scale=5, size=levels)
-    df = pd.DataFrame({"cat": [f"c{i}" for i in rng.permutation(levels)[g]]})
+    df = pd.DataFrame({"cat": [f"c{i}" for i in rng.permutation(levels)[g]], "noise": rng.normal(size=n)})
     df["y"] = effect[g] + rng.normal(scale=1, size=n)
     enc = _cand("target_encoding", "target_encoding", ["cat"], {"smoothing": 10.0}, ["cat"])
     r = _measure(df, "y", enc, "regression")
     assert r.status == "helps" and r.gain > 0.02
     # A different value on every row, and a target that is pure noise: no gain may appear.
-    ids = pd.DataFrame({"rid": [f"r{i}" for i in range(n)], "y": rng.normal(size=n)})
+    ids = pd.DataFrame({"rid": [f"r{i}" for i in range(n)], "noise": rng.normal(size=n), "y": rng.normal(size=n)})
     r = _measure(ids, "y", _cand("target_encoding", "target_encoding", ["rid"], {"smoothing": 10.0}, ["rid"]), "regression")
     assert r.status != "helps"
 
