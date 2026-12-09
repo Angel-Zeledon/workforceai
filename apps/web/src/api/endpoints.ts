@@ -207,6 +207,9 @@ import type {
   PipelineSpecStep,
   AutoFeLimitsRead,
   AutoFeStart,
+  EvidencePack,
+  EvidencePackCreate,
+  EvidenceVerifyResult,
 } from './types';
 
 // ───────────────────────────── setup
@@ -3001,6 +3004,24 @@ export const compliancePaths = {
   cardPdf: (id: string, lang: string) => `/deployments/${id}/model-card.pdf?lang=${lang}`,
   records: (id: string, format: 'csv' | 'jsonl') =>
     `/deployments/${id}/records/export?format=${format}`,
+};
+
+/** Evidence packs: signed ZIPs for auditors, and their verification. */
+export const evidenceApi = {
+  list: (deployment_id: string) =>
+    api.get<EvidencePack[]>(`/deployments/${deployment_id}/evidence-packs`).then((r) => r.data),
+  create: (deployment_id: string, body: EvidencePackCreate) =>
+    api.post<EvidencePack>(`/deployments/${deployment_id}/evidence-packs`, body).then((r) => r.data),
+  verify: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post<EvidenceVerifyResult>('/evidence/verify', fd, { timeout: 0 }).then((r) => r.data);
+  },
+};
+
+/** Path of an evidence pack download (see `fetchFile`). */
+export const evidencePaths = {
+  download: (id: string) => `/evidence-packs/${id}/download`,
 };
 
 /** Model approvals: the setting, the inbox, the history and the decisions. */

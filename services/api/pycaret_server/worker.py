@@ -418,6 +418,16 @@ def _handle_llm_extract(job: Job, session) -> None:
 register_handler("llm_extract", _handle_llm_extract)
 
 
+def _handle_evidence_pack(job: Job, session) -> None:
+    """Build an evidence pack ZIP (``pycaret_server.evidence``)."""
+    from pycaret_server.evidence.runner import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("evidence_pack", _handle_evidence_pack)
+
+
 def _handle_share_render(job: Job, session) -> None:
     """Draw the charts of a public share link in a child process (killed at a deadline)."""
     from pycaret_server.sharing.jobs import handle_job

@@ -1250,6 +1250,9 @@ class AuditLog(UUIDMixin, Base):
     """
 
     __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("ix_audit_logs_chain", "chain_scope", "chain_seq", unique=True),
+    )
 
     # Both nullable: workspace-less events (login) + unauth events (failed
     # login attempts — useful for intrusion forensics).
@@ -1274,6 +1277,49 @@ class AuditLog(UUIDMixin, Base):
         index=True,
         default=lambda: datetime.now(UTC),
     )
+    # Tamper-evident chain (``pycaret_server.audit_chain``). Rows written before the
+    # migration keep NULL here; the chain starts at the first row written after it.
+    chain_scope: Mapped[str | None] = mapped_column(String(36))
+    # Plain copy of ``user_id`` (no FK): survives the user's deletion and is part of the hash.
+    chain_actor: Mapped[str | None] = mapped_column(String(36))
+    chain_seq: Mapped[int | None] = mapped_column(Integer)
+    prev_hash: Mapped[str | None] = mapped_column(String(64))
+    entry_hash: Mapped[str | None] = mapped_column(String(64))
+
+
+class EvidencePack(UUIDMixin, TimestampMixin, Base):
+    """An evidence pack (ZIP + signed manifest) of one deployment and period.
+
+    Built by a background job (package ``evidence``); the file lives under
+    ``artifact_dir/evidence``. ``status``: queued -> running -> succeeded | failed.
+    """
+
+    __tablename__ = "evidence_packs"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pipeline_id: Mapped[str | None] = mapped_column(String(36))
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    lang: Mapped[str] = mapped_column(String(2), nullable=False, default="en")
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="queued", index=True)
+    job_id: Mapped[str | None] = mapped_column(String(36))
+    stored_path: Mapped[str | None] = mapped_column(String(1024))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    manifest_sha256: Mapped[str | None] = mapped_column(String(64))
+    key_id: Mapped[str | None] = mapped_column(String(16))
+    file_count: Mapped[int | None] = mapped_column(Integer)
+    chain_head: Mapped[dict | None] = mapped_column(JSON)
+    providers: Mapped[list | None] = mapped_column(JSON)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    requested_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PredictionLog(UUIDMixin, Base):

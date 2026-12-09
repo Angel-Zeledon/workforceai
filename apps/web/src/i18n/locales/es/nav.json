@@ -115,6 +115,7 @@
     "apiKeys": "Claves de API",
     "platformAdmin": "Administración de la plataforma",
     "platformUsers": "Usuarios",
+    "evidenceVerify": "Verificar evidencia",
     "auditLog": "Registro de auditoría",
     "queues": "Colas y workers",
     "trackingCompare": "Comparar",

@@ -1,0 +1,28 @@
+---
+title: "Registro de auditoría a prueba de manipulación"
+description: "Cómo se enlazan con SHA-256 las nuevas entradas de auditoría para detectar una entrada editada o eliminada, y cómo comprobar la cadena."
+status: complete
+updated: "2026-12-09"
+---
+
+El registro de auditoría guarda cada cambio hecho por la API. Desde esta versión, cada entrada nueva queda además **enlazada con la anterior** mediante un hash SHA-256, con una cadena por espacio de trabajo (los eventos sin espacio de trabajo tienen su propia cadena). Si alguien edita una entrada, o elimina una del medio, la cadena se rompe en esa entrada y la comprobación le dice cuál.
+
+<Warning title="Qué prueba y qué no">
+Hace visible la manipulación; no la impide. Quien controle la base de datos puede reescribir toda la cadena. Guarde fuera del servidor una copia de la cabeza de la cadena: cada paquete de evidencia la guarda en su manifiesto firmado.
+</Warning>
+
+## Comprobar la cadena
+
+Propietarios, administradores y validadores pueden llamar a `GET /api/v1/workspaces/{id}/audit-chain/verify`. La respuesta incluye:
+
+- `status`: `ok`, `broken` o `empty`;
+- `first_bad`: el número de secuencia, el id de la entrada y el motivo (`hash_mismatch`, `link_mismatch` o `gap`) del primer problema;
+- `head`: el número y el hash de la entrada verificada más reciente;
+- `unchained_rows`: entradas anteriores, escritas antes de que existiera la cadena.
+
+## Límites
+
+- **La cadena empieza con la actualización.** Las entradas anteriores no están enlazadas y no se pueden comprobar así. No hay relleno retroactivo.
+- **La retención puede eliminar las entradas más antiguas.** La verificación empieza entonces en la primera entrada que queda (`verified_from_seq`).
+- **Eliminar las entradas más recientes no se ve solo con la cadena.** Compare la cabeza con la guardada en un paquete de evidencia anterior: registra el número de secuencia y el hash del momento en que se generó.
+- El id de un usuario se guarda en el hash como texto, así que borrar al usuario no rompe la cadena.

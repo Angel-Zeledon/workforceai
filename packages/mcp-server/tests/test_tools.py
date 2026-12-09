@@ -34,6 +34,7 @@ READ_ONLY = {
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
+    "list_evidence_packs",
     "get_uplift_options",
     "analyze_customers",
 }
@@ -641,6 +642,33 @@ def test_action_rules_list_and_confirmed_test():
     assert asked["status"] == "preview" and not sent.called
     done = payload(call(build_server(CFG), "test_action_rule", {"rule_id": "r1", "confirm": True}))
     assert done["status"] == "sent" and sent.called
+
+
+@respx.mock
+def test_list_evidence_packs_summarises_without_leaking_paths():
+    listing = respx.get(f"{API}/deployments/d1/evidence-packs").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "p1",
+                    "status": "succeeded",
+                    "period_start": "2026-09-01T00:00:00Z",
+                    "period_end": "2026-12-01T00:00:00Z",
+                    "created_at": "2026-12-01T00:00:00Z",
+                    "size_bytes": 1234,
+                    "sha256": "a" * 64,
+                    "key_id": "0123456789abcdef",
+                    "file_count": 12,
+                    "stored_path": "/srv/must-not-leak.zip",
+                    "providers": [{"provider": "identity"}],
+                }
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_evidence_packs", {"deployment_id": "d1"}))
+    assert listing.called and out["packs"][0]["pack_id"] == "p1" and out["packs"][0]["key_id"]
+    assert "must-not-leak" not in json.dumps(out)
 
 
 @respx.mock

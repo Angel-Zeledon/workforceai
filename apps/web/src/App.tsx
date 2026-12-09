@@ -38,6 +38,7 @@ const WorkspacePipelines = lazy(() => import('@/pages/WorkspacePipelines').then(
 const ProjectRuns = lazy(() => import('@/pages/ProjectRuns').then((m) => ({ default: m.ProjectRuns })));
 const RunDetail = lazy(() => import('@/pages/RunDetail').then((m) => ({ default: m.RunDetail })));
 const TrialRoute = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialRoute })));
+const EvidenceVerify = lazy(() => import('@/pages/EvidenceVerify').then((m) => ({ default: m.EvidenceVerify })));
 const ModelCard = lazy(() => import('@/pages/ModelCard').then((m) => ({ default: m.ModelCard })));
 const DataProfile = lazy(() => import('@/pages/DataProfile').then((m) => ({ default: m.DataProfile })));
 const WorkspaceSettings = lazy(() => import('@/pages/WorkspaceSettings').then((m) => ({ default: m.WorkspaceSettings })));
@@ -208,6 +209,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/deployments" element={<Deployments />} />
         <Route path="/deployments/:deploymentId" element={<DeploymentDetail />} />
         <Route path="/account" element={<AccountSettings />} />
+        <Route path="/evidence/verify" element={<EvidenceVerify />} />
         <Route path="/account/api-keys" element={<Redirect to="/account" search={{ tab: 'api-keys' }} />} />
         <Route path="/admin/audit" element={<Redirect to="/admin/users" search={{ tab: 'audit' }} />} />
         <Route path="/admin/users" element={<AdminUsers />} />

@@ -19,6 +19,16 @@
     "503": "The service is temporarily unavailable. Try again in a moment."
   },
   "codes": {
+    "evidence_role_required": "Evidence packs are for workspace owners, admins and validators.",
+    "evidence_pack_not_found": "We could not find that evidence pack.",
+    "evidence_pack_in_progress": "An evidence pack for this deployment is still being built. Wait for it to finish.",
+    "evidence_pack_not_ready": "The evidence pack is not ready yet.",
+    "evidence_pack_failed": "This evidence pack could not be built. Start a new one.",
+    "evidence_pack_file_missing": "The file of this evidence pack is no longer stored. Start a new one.",
+    "evidence_pack_too_large": "The evidence pack is larger than the allowed size. Try a shorter period or ask an administrator to raise the limit.",
+    "evidence_period_invalid": "The period must start before it ends and cover at most 10 years.",
+    "evidence_upload_empty": "The file is empty.",
+    "evidence_upload_too_large": "The file is larger than an evidence pack can be ({{limit_mb}} MB).",
     "autofe_already_running": "A feature search is already running in this workspace. Wait for it to finish or stop it.",
     "autofe_job_not_found": "This feature search was not found.",
     "autofe_not_finished": "The feature search has not finished yet. Wait for it to complete.",

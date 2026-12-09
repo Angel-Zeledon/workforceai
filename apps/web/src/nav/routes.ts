@@ -252,6 +252,7 @@ export const ROUTES: readonly RouteDef[] = [
 
   // â”€â”€ account (user menu)
   { id: 'account.profile', path: '/account', level: 'account', section: 'account', title: 'app.pageTitles.account', crumb: 'account' },
+  { id: 'account.evidenceVerify', path: '/evidence/verify', level: 'account', section: 'account', title: 'app.pageTitles.evidenceVerify', crumb: 'evidenceVerify' },
 
   // â”€â”€ platform admin (superusers, user menu)
   { id: 'admin.hub', path: '/admin', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },

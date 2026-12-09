@@ -352,5 +352,17 @@
   "excludeActed": {
     "title": "Leave out customers you acted on",
     "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
+  },
+  "evidenceManifest": {
+    "title": "Manifest",
+    "body": "A list of every file in the pack with its SHA-256 fingerprint. If a file changes by even one character, its fingerprint no longer matches the list."
+  },
+  "evidenceSignature": {
+    "title": "Signature",
+    "body": "The server signs the manifest with a private key. Anyone can check the signature with the public key, but only the server can make a valid one. It proves the pack is unchanged since it was made."
+  },
+  "auditChain": {
+    "title": "Audit chain",
+    "body": "Each audit entry stores a fingerprint of the previous one. Editing or removing an entry breaks the links after it, so tampering becomes visible. Entries from before this feature are not chained."
   }
 }

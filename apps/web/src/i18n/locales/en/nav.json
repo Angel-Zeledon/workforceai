@@ -115,6 +115,7 @@
     "apiKeys": "API keys",
     "platformAdmin": "Platform admin",
     "platformUsers": "Users",
+    "evidenceVerify": "Verify evidence",
     "auditLog": "Audit log",
     "queues": "Queues & workers",
     "trackingCompare": "Compare",

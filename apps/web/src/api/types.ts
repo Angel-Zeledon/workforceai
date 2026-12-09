@@ -3557,3 +3557,65 @@ export interface DecisionRule {
   /** The model changed and the cut-off could not be recalculated: the rule is off until fixed. */
   needs_review?: string;
 }
+
+/** Evidence pack of a deployment (signed ZIP for auditors). */
+export type EvidencePackStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+export interface EvidenceProviderInfo {
+  provider: string;
+  title: string;
+  status: 'ok' | 'empty' | 'failed';
+  note: string | null;
+  files: number;
+}
+
+export interface EvidencePack {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  pipeline_id: string | null;
+  period_start: string;
+  period_end: string;
+  lang: 'en' | 'es';
+  status: EvidencePackStatus;
+  size_bytes: number | null;
+  sha256: string | null;
+  manifest_sha256: string | null;
+  key_id: string | null;
+  file_count: number | null;
+  chain_head: { scope?: string; status?: string; seq?: number; hash?: string } | null;
+  providers: EvidenceProviderInfo[] | null;
+  error_code: string | null;
+  requested_by: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface EvidencePackCreate {
+  period_start?: string;
+  period_end?: string;
+  pipeline_id?: string;
+  lang: 'en' | 'es';
+}
+
+export type EvidenceVerifyStatus = 'intact' | 'altered' | 'unverified_key' | 'invalid';
+
+export interface EvidenceVerifyResult {
+  status: EvidenceVerifyStatus;
+  reasons: string[];
+  zip_sha256?: string;
+  signature: {
+    present: boolean;
+    valid: boolean;
+    key_id: string | null;
+    key_matches_server: boolean | null;
+  };
+  manifest: {
+    pack_id: string | null;
+    generated_at: string | null;
+    deployment_id: string | null;
+    period: { start: string; end: string } | null;
+    file_count: number;
+  } | null;
+  files: { total: number; ok: number; modified: string[]; missing: string[]; extra: string[] };
+}

@@ -72,6 +72,14 @@ export const DOCS_NAV: DocsNavSection[] = [
     ],
   },
   {
+    id: 'model-validation',
+    title: { en: 'Model validation', es: 'Validación de modelos' },
+    items: [
+      'guides/model-validation/evidence-pack',
+      'guides/model-validation/audit-log-integrity',
+    ],
+  },
+  {
     id: 'tasks',
     title: { en: 'Machine learning tasks', es: 'Tareas de machine learning' },
     items: [
