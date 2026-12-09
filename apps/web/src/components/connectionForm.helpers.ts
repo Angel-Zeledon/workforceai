@@ -15,7 +15,7 @@ export type ConfigField = {
 };
 
 /** Store and CRM connectors: read with the customer's own key, no data science needed. */
-export const STORE_KINDS = ['shopify', 'woocommerce', 'hubspot'] as const;
+export const STORE_KINDS = ['shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded'] as const;
 export type StoreKind = (typeof STORE_KINDS)[number];
 
 export function isStoreKind(kind: string): kind is StoreKind {
@@ -120,6 +120,8 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'since', label: 'since', placeholder: '2026-01-01' },
   ],
   hubspot: [],
+  klaviyo: [{ key: 'since', label: 'since', placeholder: '2026-01-01' }],
+  holded: [{ key: 'since', label: 'since', placeholder: '2026-01-01' }],
   http: [
     { key: 'url', label: 'url', placeholder: 'https://api.example.com/items' },
     { key: 'records_path', label: 'recordsPath', placeholder: 'data.items' },
@@ -139,6 +141,8 @@ const KIND_LABELS: Record<string, string> = {
   shopify: 'Shopify',
   woocommerce: 'WooCommerce',
   hubspot: 'HubSpot',
+  klaviyo: 'Klaviyo',
+  holded: 'Holded',
   http: 'HTTP JSON API',
   csv_upload: 'CSV file (URI)',
 };
@@ -182,6 +186,8 @@ export function secretLabel(kind: string) {
   if (kind === 'shopify') return 'connectionForm.secretLabels.shopify' as const;
   if (kind === 'woocommerce') return 'connectionForm.secretLabels.woocommerce' as const;
   if (kind === 'hubspot') return 'connectionForm.secretLabels.hubspot' as const;
+  if (kind === 'klaviyo') return 'connectionForm.secretLabels.klaviyo' as const;
+  if (kind === 'holded') return 'connectionForm.secretLabels.holded' as const;
   return kind === 'bigquery' ? ('connectionForm.serviceAccountKey' as const) : ('connectionForm.password' as const);
 }
 

@@ -120,12 +120,16 @@
     "secretLabels": {
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
       "woocommerce": "Claves de la API REST (clave de cliente:secreto de cliente)",
-      "hubspot": "Token de app privada"
+      "hubspot": "Token de app privada",
+      "klaviyo": "Clave privada de API (pk_...)",
+      "holded": "Clave de API de Holded"
     },
     "storeHints": {
       "shopify": "En el Dev Dashboard de Shopify crea una app con acceso de lectura a pedidos (y a todos los pedidos), clientes y productos, instálala en la tienda y pega su ID de cliente, dos puntos y su secreto de cliente. También sirve el token de una app creada en el panel antes de 2026. Para la tienda de un cliente, elige 'La tienda de un cliente' y pulsa Autorizar en Shopify.",
       "woocommerce": "En WooCommerce ve a Ajustes, Avanzado, API REST y crea una clave con permiso de lectura. Pégala como clave de cliente, dos puntos y secreto de cliente. La dirección debe empezar por https.",
-      "hubspot": "En HubSpot crea una app privada con acceso de lectura a contactos, empresas y negocios, y pega su token. Para escribir puntuaciones de vuelta, dale también permiso de escritura en contactos."
+      "hubspot": "En HubSpot crea una app privada con acceso de lectura a contactos, empresas y negocios, y pega su token. Para escribir puntuaciones de vuelta, dale también permiso de escritura en contactos.",
+      "klaviyo": "En Klaviyo ve a Ajustes, Claves de API, y crea una clave privada con lectura de perfiles, eventos y métricas. Para escribir puntuaciones de vuelta, añade escritura en perfiles. Pega la clave (empieza por pk_). Leer gasta la cuota de API de la cuenta.",
+      "holded": "En Holded abre Configuración, Más, Desarrolladores, crea una clave de API y pégala. mymlflow solo lee contactos y documentos de venta; nunca escribe en Holded."
     },
     "readOnlyHint": {
       "sqlserver": "Usa un inicio de sesión que solo pueda leer (por ejemplo, db_datareader). SQL Server no tiene una sesión de solo lectura que el servidor pueda imponer.",

@@ -377,6 +377,7 @@ def execute(
     people = plan.people
     total = len(people)
     failed: set[str] = set()
+    skipped: set[str] = set()  # the destination refused them on purpose (unsubscribed ...)
     errors: list[dict[str, str]] = []
     done = 0
     stop: StoreApiError | None = None
@@ -399,6 +400,7 @@ def execute(
                     id_property=spec.id_property,
                 )
                 failed.update(res.failed_ids)
+                skipped.update(getattr(res, "skipped_ids", ()))
                 errors.extend({**e, "field": field_name} for e in res.errors)
         except StoreApiError as exc:
             stop, unsure = exc, len(chunk)
@@ -406,13 +408,13 @@ def execute(
         done = start + len(chunk)
         run.counts = {
             **plan.counts,
-            "written": done - len(failed),
+            "written": done - len(failed | skipped),
             "failed": len(failed),
             "progress": {"done": done, "total": total},
         }
         run.errors = errors[:20]
         db.commit()
-    written_ids = {p["id"] for p in people[:done]} - failed
+    written_ids = {p["id"] for p in people[:done]} - failed - skipped
     cleared = clear_failed = 0
     if stop is None:
         try:
@@ -425,6 +427,7 @@ def execute(
         **plan.counts,
         "written": len(written_ids),
         "failed": len(failed),
+        "suppressed_at_destination": len(skipped),
         "cleared": cleared,
         "clear_failed": clear_failed,
         "progress": {"done": done, "total": total},

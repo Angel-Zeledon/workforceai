@@ -282,6 +282,8 @@ SQL_SOURCE_KINDS = frozenset(
         "shopify",
         "woocommerce",
         "hubspot",
+        "klaviyo",
+        "holded",
     }
 )
 

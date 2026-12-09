@@ -29,12 +29,14 @@ Two things make this possible:
 | Shopify | Experimental |
 | WooCommerce | Experimental |
 | HubSpot | Experimental |
+| Klaviyo | Experimental |
+| Holded | Experimental |
 
 **Stable** means the connector is tested against a real database. **Experimental** connectors are built against the vendor's documented interface but are not yet verified against the real service. The app shows an **Experimental** badge next to them. Try them on non-critical data first.
 
 An HTTP JSON API connection reads records from a URL (you give the **URL** and a **Records path**, for example `data.items`). It reads tables, not SQL queries.
 
-## Stores and CRM: Shopify, WooCommerce, HubSpot
+## Stores and CRM: Shopify, WooCommerce, HubSpot, Klaviyo, Holded
 
 Read your orders, customers, products, contacts and deals as a table, without exporting a file. You use **your own key or app**: no marketplace app is needed. Pick the connector in **Add data**, paste the key, test it and choose what to read.
 
@@ -43,11 +45,36 @@ Read your orders, customers, products, contacts and deals as a table, without ex
 | Shopify | Orders, order lines, refunds, customers, products | The **client ID and client secret** of an app made in the Shopify **Dev Dashboard**, joined by a colon. See [Shopify: your store or a client's store](#shopify-your-store-or-a-clients-store). Type the shop as `my-store` or `my-store.myshopify.com`. |
 | WooCommerce | Orders, order lines, refunds, customers, products | **Consumer key and consumer secret** joined by a colon (`ck_...:cs_...`), made in **Settings, Advanced, REST API** with Read access. The address must start with `https`. |
 | HubSpot | Contacts, companies, deals | A **private app token** with read access to those objects. |
+| Klaviyo | Profiles, orders, email opens and clicks, unsubscribes | A **private API key**. See [Klaviyo and Holded](#klaviyo-and-holded). |
+| Holded | Contacts, orders, order lines, refunds | An **API key** from Holded. Read only. |
 
 - **Start date** (Shopify and WooCommerce, optional): a date like `2026-01-01`, to read less. For orders it means orders placed since that day; for customers and products, changed since that day.
 - Customers and products are flattened: nested details become columns, and lists become a count (for example `addresses_count`). Orders are shaped as sales, see below.
 - The preview shows the first 100 rows. **Refresh** and the scheduled refresh read everything again, so you can retrain every week on new orders.
 - The connectors are **Experimental**: they follow each provider's public documentation and are not yet verified against a live shop.
+
+### Klaviyo and Holded
+
+**Klaviyo** (email marketing). Paste a **private API key** (starts with `pk_`; read access to profiles, events and metrics, and write access to profiles to send scores back). Tables:
+
+- `profiles`: one row per person with `email`, `customer_key`, dates, country, `email_consent` and `email_suppressed` (unsubscribed, bounced, spam), plus `mymlflow_score` and `mymlflow_decision` when they were written before.
+- `orders`: the **Placed Order** events in the same shape as store orders (`order_id`, `created_at`, `customer_key`, `net_sales`, `counts_as_sale`). Klaviyo only keeps the value the shop sent, so `net_sales` is that value (it may include tax or shipping); for exact net sales read the store itself.
+- `email_opens`, `email_clicks`, `unsubscribes`: the **Opened Email**, **Clicked Email** and **Unsubscribed** events, one row each. `events` reads any other metric: put its name in the connection's `metric`.
+
+If the account has no such metric (for example no store sends orders to Klaviyo), you get a clear message instead of an empty table. Reads use the account's API quota and wait when Klaviyo answers "too many requests".
+
+**Send scores to Klaviyo.** The deployment's **Send to CRM** tab (or `POST /deployments/{id}/crm-push`) works as for any CRM: opt-out list first, yes/no rule, stable control group, preview and confirmation, background run with a log, and clearing of people who opt out later. For Klaviyo the target is `profiles`, the id is the Klaviyo profile id or, with `id_property: "email"`, the email, and the two fields are saved as profile properties `mymlflow_score` and `mymlflow_decision` (Klaviyo creates them on first write). Clearing removes the properties.
+
+**Unsubscribes.** A person unsubscribed or suppressed in Klaviyo is **not written** and is counted as `suppressed_at_destination` (shown as "Unsubscribed in the destination"). Their Klaviyo unsubscribe is not copied into the workspace opt-out list, because an email unsubscribe is not the same as asking not to be scored; add people to the opt-out list yourself when they ask for it. Reading the `profiles` table gives you the suppressed list if you want to do so.
+
+**Holded** (invoicing and ERP, Spain), read only. Paste the **API key** from Holded (Settings, More, Developers). Tables:
+
+- `contacts`: id, name, email, tax id, type.
+- `orders`: invoices and simplified invoices. `net_sales` is the amount **without VAT**; drafts and cancelled documents have `counts_as_sale = false`; a credit note that points at an invoice is taken off it (`returns`). `customer_key` is the contact's email, else the contact id. If your cancelled invoices are not recognised, list the Holded status numbers in the connection's `cancelled_status`.
+- `order_lines`: one row per product line with units, unit price, discount, VAT rate and net amount.
+- `refunds`: credit notes (positive amount, without VAT).
+
+Both connectors are **Experimental** and follow the vendors' public documentation; they have not been tried against a live account.
 
 ### Orders as sales
 

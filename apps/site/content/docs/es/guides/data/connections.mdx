@@ -30,12 +30,14 @@ Dos cosas hacen esto posible:
 | Shopify | Experimental |
 | WooCommerce | Experimental |
 | HubSpot | Experimental |
+| Klaviyo | Experimental |
+| Holded | Experimental |
 
 **Estable** significa que el conector se prueba contra una base de datos real. Los conectores **Experimental** están construidos según la interfaz documentada del proveedor, pero todavía no se verificaron contra el servicio real. La aplicación muestra una insignia **Experimental** junto a ellos. Pruébalos primero con datos no críticos.
 
 Una conexión a una API HTTP JSON lee registros de una URL (indicas la **URL** y la **Ruta de los registros**, por ejemplo `data.items`). Lee tablas, no consultas SQL.
 
-## Tiendas y CRM: Shopify, WooCommerce, HubSpot
+## Tiendas y CRM: Shopify, WooCommerce, HubSpot, Klaviyo, Holded
 
 Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin exportar un archivo. Usas **tu propia clave o app**: no hace falta una app de marketplace. Elige el conector en **Añadir datos**, pega la clave, pruébala y elige qué leer.
 
@@ -44,11 +46,36 @@ Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin e
 | Shopify | Pedidos, líneas de pedido, devoluciones, clientes, productos | El **ID de cliente y el secreto de cliente** de una app creada en el **Dev Dashboard** de Shopify, unidos por dos puntos. Mira [Shopify: tu tienda o la de un cliente](#shopify-tu-tienda-o-la-de-un-cliente). Escribe la tienda como `mi-tienda` o `mi-tienda.myshopify.com`. |
 | WooCommerce | Pedidos, líneas de pedido, devoluciones, clientes, productos | **Clave de cliente y secreto de cliente** unidos por dos puntos (`ck_...:cs_...`), creados en **Ajustes, Avanzado, API REST** con permiso de lectura. La dirección debe empezar por `https`. |
 | HubSpot | Contactos, empresas, negocios | Un **token de app privada** con acceso de lectura a esos objetos. |
+| Klaviyo | Perfiles, pedidos, aperturas y clics de email, bajas | Una **clave privada de API**. Mira [Klaviyo y Holded](#klaviyo-y-holded). |
+| Holded | Contactos, pedidos, líneas de pedido, devoluciones | Una **clave de API** de Holded. Solo lectura. |
 
 - **Fecha de inicio** (Shopify y WooCommerce, opcional): una fecha como `2026-01-01`, para leer menos. En pedidos son los pedidos hechos desde ese día; en clientes y productos, los cambiados desde ese día.
 - Clientes y productos se aplanan: los detalles anidados pasan a ser columnas y las listas, un recuento (por ejemplo `addresses_count`). Los pedidos llegan como ventas, mira abajo.
 - La vista previa muestra las primeras 100 filas. **Actualizar** y la actualización programada leen todo de nuevo, así puedes reentrenar cada semana con los pedidos nuevos.
 - Los conectores son **Experimentales**: siguen la documentación pública de cada proveedor y aún no se han verificado contra una tienda real.
+
+### Klaviyo y Holded
+
+**Klaviyo** (email marketing). Pega una **clave privada de API** (empieza por `pk_`; lectura de perfiles, eventos y métricas, y escritura de perfiles para devolver puntuaciones). Tablas:
+
+- `profiles`: una fila por persona con `email`, `customer_key`, fechas, país, `email_consent` y `email_suppressed` (baja, rebote, spam), y `mymlflow_score` y `mymlflow_decision` si se escribieron antes.
+- `orders`: los eventos **Placed Order** con la misma forma que los pedidos de una tienda (`order_id`, `created_at`, `customer_key`, `net_sales`, `counts_as_sale`). Klaviyo solo guarda el valor que envió la tienda, así que `net_sales` es ese valor (puede incluir impuestos o envío); para ventas netas exactas lee la tienda.
+- `email_opens`, `email_clicks`, `unsubscribes`: los eventos **Opened Email**, **Clicked Email** y **Unsubscribed**, una fila cada uno. `events` lee cualquier otra métrica: indica su nombre en `metric` de la conexión.
+
+Si la cuenta no tiene esa métrica (por ejemplo, ninguna tienda envía pedidos a Klaviyo), recibes un mensaje claro en vez de una tabla vacía. Leer gasta la cuota de API de la cuenta y espera cuando Klaviyo responde "demasiadas peticiones".
+
+**Enviar puntuaciones a Klaviyo.** La pestaña **Enviar al CRM** del despliegue (o `POST /deployments/{id}/crm-push`) funciona como con cualquier CRM: primero la lista de oposición, la regla sí/no, el grupo de control estable, vista previa y confirmación, ejecución en segundo plano con registro y vaciado de quien se oponga después. En Klaviyo el destino es `profiles`, el id es el id de perfil de Klaviyo o, con `id_property: "email"`, el email, y los dos campos se guardan como propiedades del perfil `mymlflow_score` y `mymlflow_decision` (Klaviyo las crea en la primera escritura). Vaciar elimina las propiedades.
+
+**Bajas.** Una persona dada de baja o suprimida en Klaviyo **no se escribe** y se cuenta como `suppressed_at_destination` (se muestra como "Dadas de baja en el destino"). Su baja de Klaviyo no se copia a la lista de oposición del espacio de trabajo, porque darse de baja de los emails no es lo mismo que pedir no ser puntuado; añade tú a la lista de oposición a quien lo pida. La tabla `profiles` te da la lista de suprimidos si quieres hacerlo.
+
+**Holded** (facturación y ERP, España), solo lectura. Pega la **clave de API** de Holded (Configuración, Más, Desarrolladores). Tablas:
+
+- `contacts`: id, nombre, email, NIF, tipo.
+- `orders`: facturas y facturas simplificadas. `net_sales` es el importe **sin IVA**; los borradores y los documentos anulados tienen `counts_as_sale = false`; una factura rectificativa que apunta a una factura se descuenta de ella (`returns`). `customer_key` es el email del contacto o, si no tiene, su id. Si tus facturas anuladas no se reconocen, indica los números de estado de Holded en `cancelled_status` de la conexión.
+- `order_lines`: una fila por línea con unidades, precio unitario, descuento, IVA e importe neto.
+- `refunds`: facturas rectificativas (importe positivo, sin IVA).
+
+Ambos conectores son **Experimentales** y siguen la documentación pública de cada proveedor; no se han probado con una cuenta real.
 
 ### Pedidos como ventas
 

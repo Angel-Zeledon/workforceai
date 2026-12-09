@@ -359,7 +359,7 @@
   },
   "crmIdColumn": {
     "title": "Id column",
-    "body": "The column that says who each row is in the destination: the contact id or email in HubSpot, the customer number in Shopify or WooCommerce. It must be in the data source you score."
+    "body": "The column that says who each row is in the destination: the contact id or email in HubSpot, the profile id or email in Klaviyo, the customer number in Shopify or WooCommerce. It must be in the data source you score."
   },
   "crmCleared": {
     "title": "Emptied",
