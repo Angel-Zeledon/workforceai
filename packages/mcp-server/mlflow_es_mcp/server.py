@@ -121,6 +121,10 @@ EndpointSlug = Annotated[
     str, Field(description="Deployment endpoint slug, from list_deployments.", pattern=_SLUG)
 ]
 Limit = Annotated[int, Field(description="Maximum items to return.", ge=1, le=200)]
+NotebookId = Annotated[str, Field(description="Notebook id (from the Notebooks page).", pattern=_ID)]
+NotebookRunId = Annotated[
+    str, Field(description="Notebook run id, from list_notebook_runs.", pattern=_ID)
+]
 Confirm = Annotated[
     bool,
     Field(description="false returns a preview and changes nothing; true performs the action."),
@@ -274,6 +278,23 @@ def _fail(exc: MlflowEsError) -> ToolError:
     # The API's own code and a one-line fix go with the message, so an agent
     # knows what to change instead of retrying blindly.
     return ToolError(clean_text(quick.describe_error(exc, str(exc)), MAX_ERROR))
+
+
+def _notebook_run_row(r: Any) -> dict[str, Any]:
+    return {
+        "run_id": r.id,
+        "notebook_id": r.notebook_id,
+        "status": r.status,
+        "trigger": r.trigger,
+        "version": r.version,
+        "parameters": r.parameters,
+        "error_cells": r.error_cells,
+        "error": r.error,
+        "has_output": r.has_output,
+        "started_at": r.started_at,
+        "finished_at": r.finished_at,
+        "duration_ms": r.duration_ms,
+    }
 
 
 def _column_names(columns: Any) -> list[Any]:
@@ -560,6 +581,49 @@ def build_server(
                 "total": total,
                 "truncated": total > len(items),
             }
+
+    @tool(title="List notebook servers", annotations=read_only)
+    def list_notebook_servers(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """List your notebook servers in a workspace (status, size, idle-stop countdown).
+
+        Servers run on the workspace's compute agents. Starting or stopping one is done in the app.
+        """
+        with sdk(ctx) as c:
+            servers = c.notebooks.list_servers(workspace_id)
+            return {
+                "servers": [
+                    {
+                        "server_id": s.id,
+                        "status": s.status,
+                        "flavor": s.flavor,
+                        "size": s.size,
+                        "access": s.access,
+                        "idle_stop_in_seconds": s.idle_stop_in_seconds,
+                        "started_at": s.started_at,
+                        "error": s.error,
+                    }
+                    for s in servers
+                ],
+                "total": len(servers),
+            }
+
+    @tool(title="List notebook runs", annotations=read_only)
+    def list_notebook_runs(
+        ctx: Context, notebook_id: NotebookId, limit: Limit = 20
+    ) -> dict[str, Any]:
+        """List a notebook's job runs, newest first (status, parameters, duration, failed cells)."""
+        with sdk(ctx) as c:
+            runs = c.notebooks.list_runs(notebook_id)
+            return {
+                "runs": [_notebook_run_row(r) for r in runs[:limit]],
+                **page(runs, limit),
+            }
+
+    @tool(title="Get a notebook run", annotations=read_only)
+    def get_notebook_run(ctx: Context, run_id: NotebookRunId) -> dict[str, Any]:
+        """Status and result of one notebook run (the executed notebook is downloaded in the app)."""
+        with sdk(ctx) as c:
+            return _notebook_run_row(c.notebooks.get_run(run_id))
 
     @tool(title="List models", annotations=read_only)
     def list_models(ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50) -> dict[str, Any]:

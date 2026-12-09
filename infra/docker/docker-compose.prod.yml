@@ -185,6 +185,13 @@ services:
       PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:-}
       PYCARET_TRACKING_ONNX_ENABLED: ${PYCARET_TRACKING_ONNX_ENABLED:-}
       PYCARET_AGENT_ONNX_VERIFY: ${PYCARET_AGENT_ONNX_VERIFY:-}
+      # Real server-side notebooks (JupyterLab / code-server per user, run by YOUR compute agents,
+      # never on this host). Off by default. To turn on, set (see docs/notebooks/README.md):
+      #   PYCARET_NOTEBOOK_SERVERS_ENABLED=true
+      #   PYCARET_NOTEBOOK_SERVER_RUNTIME=agent
+      #   PYCARET_NOTEBOOK_SERVER_IMAGE=mymlflow/notebook-server:latest
+      #   PYCARET_NOTEBOOK_SERVER_ORIGIN=https://nb.<domain>   (proxy-only origin, see the Caddyfile example)
+      # and start agents with MLFLOW_AGENT_NOTEBOOKS=1 MLFLOW_AGENT_NOTEBOOK_IMAGE=<same image>.
     networks:
       - default
       - onnx-sandbox

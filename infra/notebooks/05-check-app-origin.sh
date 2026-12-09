@@ -12,3 +12,16 @@ if ! printf '%s' "${APP_ORIGIN:-}" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)
   echo "APP_ORIGIN must be an origin like https://app.example.com (got: '${APP_ORIGIN:-}')" >&2
   exit 1
 fi
+
+# Optional: the API origin browser notebooks may call (lands in connect-src).
+# Empty means none; otherwise it must be a plain origin on one line.
+if [ -n "${NOTEBOOK_API_ORIGIN:-}" ]; then
+  if [ "$(printf '%s' "${NOTEBOOK_API_ORIGIN}" | wc -l)" -ne 0 ] || printf '%s' "${NOTEBOOK_API_ORIGIN}" | grep -q "$(printf '')"; then
+    echo "NOTEBOOK_API_ORIGIN must be a single line" >&2
+    exit 1
+  fi
+  if ! printf '%s' "${NOTEBOOK_API_ORIGIN}" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$'; then
+    echo "NOTEBOOK_API_ORIGIN must be an origin like https://api.example.com (got: '${NOTEBOOK_API_ORIGIN}')" >&2
+    exit 1
+  fi
+fi

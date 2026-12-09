@@ -1,0 +1,76 @@
+# syntax=docker/dockerfile:1.7
+#
+# Notebook server image: one JupyterLab (or code-server) per user, started by a
+# compute agent (never on the API host). Also the image notebook JOBS run in
+# (papermill), so the pycaret engine and the mlflow_es SDK are preinstalled.
+#
+# Build from the repo root:
+#   docker build -f infra/docker/Dockerfile.notebook-server -t mymlflow/notebook-server:latest .
+#   # with the optional VS Code in the browser flavor (MIT):
+#   docker build -f infra/docker/Dockerfile.notebook-server --build-arg INSTALL_CODE_SERVER=1 ...
+#   # from prebuilt wheels instead of the checked-out sources:
+#   docker build ... --build-arg ENGINE_SPEC=/wheels/pycaret-*.whl --build-arg SDK_SPEC=/wheels/mlflow_es-*.whl
+#
+# Runtime contract (set by the platform, see docs): JUPYTER_TOKEN, JUPYTER_BASE_URL,
+# NB_FLAVOR (jupyterlab | code-server), MLFLOW_ES_URL, MLFLOW_ES_WORKSPACE_ID. The API key is NOT in
+# the environment: the agent writes ~/.config/mymlflow/credentials.json, which mlflow_es reads.
+
+FROM python:3.13-slim AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/home/jovyan
+
+ARG NB_UID=1000
+ARG NB_GID=100
+ARG INSTALL_CODE_SERVER=0
+ARG CODE_SERVER_VERSION=4.96.4
+# Optional sha256 of the code-server .deb (set it when bumping the version).
+ARG CODE_SERVER_SHA256=
+# What to pip install: a path of the copied sources, or a wheel glob under /wheels.
+ARG ENGINE_SPEC=/src/engine
+ARG SDK_SPEC=/src/sdk-python
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git tini curl ca-certificates build-essential libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# uid 1000 / gid 100 ("users"), the convention of the Jupyter images, so volumes line up.
+RUN (getent group ${NB_GID} >/dev/null || groupadd -g ${NB_GID} users) \
+    && useradd -m -s /bin/bash -u ${NB_UID} -g ${NB_GID} jovyan \
+    && mkdir -p /home/jovyan/work && chown -R ${NB_UID}:${NB_GID} /home/jovyan
+
+COPY packages/engine /src/engine
+COPY packages/sdk-python /src/sdk-python
+# Optional prebuilt wheels (directory may be empty); a build arg points at them.
+RUN mkdir -p /wheels
+RUN pip install \
+      "jupyterlab>=4.2" "jupyter-server>=2.14" ipykernel papermill nbclient \
+    && pip install ${ENGINE_SPEC} ${SDK_SPEC} \
+    && rm -rf /src
+
+RUN if [ "${INSTALL_CODE_SERVER}" = "1" ]; then \
+      curl -fsSL -o /tmp/cs.deb "https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server_${CODE_SERVER_VERSION}_amd64.deb" \
+      && if [ -n "${CODE_SERVER_SHA256}" ]; then echo "${CODE_SERVER_SHA256}  /tmp/cs.deb" | sha256sum -c -; fi \
+      && apt-get update && apt-get install -y --no-install-recommends /tmp/cs.deb \
+      && rm -rf /tmp/cs.deb /var/lib/apt/lists/*; \
+    fi
+
+# The kernel the notebooks reference ("python3") and the jobs' --kernel default.
+RUN python -m ipykernel install --sys-prefix --name python3 --display-name "Python 3"
+
+COPY --chmod=0755 infra/docker/notebook-server-entrypoint.sh /usr/local/bin/notebook-server-entrypoint
+
+LABEL org.opencontainers.image.title="mymlflow-notebook-server"
+LABEL org.opencontainers.image.description="JupyterLab / code-server with the pycaret engine and mlflow_es"
+LABEL org.opencontainers.image.source="https://github.com/pycaret/pycaret"
+
+USER ${NB_UID}:${NB_GID}
+WORKDIR /home/jovyan
+ENV NB_FLAVOR=jupyterlab \
+    JUPYTER_BASE_URL=/
+EXPOSE 8888
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s \
+  CMD curl -fsS "http://127.0.0.1:8888${JUPYTER_BASE_URL%/}/api/status" -H "Authorization: token ${JUPYTER_TOKEN}" >/dev/null || curl -fsS "http://127.0.0.1:8888${JUPYTER_BASE_URL%/}/healthz" >/dev/null || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/notebook-server-entrypoint"]

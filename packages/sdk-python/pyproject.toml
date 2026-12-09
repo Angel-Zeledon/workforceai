@@ -24,6 +24,9 @@ dependencies = [
   "httpx>=0.27",
 ]
 
+[project.scripts]
+mymlflow = "mlflow_es.cli:entry"
+
 [project.optional-dependencies]
 test = ["pytest>=8.3", "respx>=0.21"]
 
@@ -37,7 +40,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 # `pycaret_client` is the deprecated pre-v2 import name, kept as a shim.
-packages = ["mlflow_es", "pycaret_client"]
+packages = ["mlflow_es", "mlflow_es_lite", "pycaret_client"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

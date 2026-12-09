@@ -11,6 +11,7 @@ import httpx
 from mlflow_es._http import HTTPTransport
 from mlflow_es._version import __version__
 from mlflow_es.errors import ConfigurationError
+from mlflow_es.credentials import read_credentials
 from mlflow_es.models import Run
 from mlflow_es.resources import (
     Auth,
@@ -19,6 +20,7 @@ from mlflow_es.resources import (
     Drift,
     Experiments,
     Models,
+    Notebooks,
     Projects,
     Runs,
     Workspaces,
@@ -110,9 +112,15 @@ class Client:
         require_auth: bool = True,
     ) -> None:
         env = os.environ
-        self.base_url = (base_url or env.get(ENV_URL) or DEFAULT_BASE_URL).rstrip("/")
         api_key = api_key if api_key is not None else env.get(ENV_API_KEY)
         token = token if token is not None else env.get(ENV_TOKEN)
+        stored: dict[str, str] = {}
+        if not (api_key or token):
+            # Last resort: the credentials file (``mymlflow login``, or a notebook server's own key).
+            stored = read_credentials()
+            api_key = stored.get("api_key")
+        self.base_url = (base_url or env.get(ENV_URL) or stored.get("url") or DEFAULT_BASE_URL).rstrip("/")
+        self.workspace_id: str | None = env.get("MLFLOW_ES_WORKSPACE_ID") or stored.get("workspace_id")
         if require_auth and not (api_key or token):
             raise ConfigurationError(
                 f"no credentials: pass api_key= or token=, or set {ENV_API_KEY}"
@@ -145,12 +153,21 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        self.notebooks = Notebooks(self._http)
 
     # ------------------------------------------------------------ construction
 
     @classmethod
     def from_env(cls, **overrides: Any) -> Client:
         """Build from ``MLFLOW_ES_*`` environment variables (overrides win)."""
+        return cls(**overrides)
+
+    @classmethod
+    def from_environment(cls, **overrides: Any) -> Client:
+        """Environment variables first, then ``~/.config/mymlflow/credentials.json``.
+
+        Inside a notebook server this is the already signed-in client of your workspace.
+        """
         return cls(**overrides)
 
     @classmethod

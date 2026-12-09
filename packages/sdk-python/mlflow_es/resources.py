@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 import httpx
 
 from mlflow_es._pagination import paginate
-from mlflow_es.errors import RunFailedError, WaitTimeoutError
+from mlflow_es.errors import MlflowEsError, RunFailedError, WaitTimeoutError
 from mlflow_es.models import (
     ApiKey,
     BatchJob,
@@ -29,6 +29,9 @@ from mlflow_es.models import (
     Deployment,
     DriftReport,
     Experiment,
+    NotebookRun,
+    NotebookServer,
+    NotebookVersion,
     Prediction,
     Project,
     RegisteredModel,
@@ -830,3 +833,237 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+# ---------------------------------------------------------------- notebooks
+
+
+class Notebooks(_Resource):
+    """Notebook servers (real Jupyter on your compute agents), versions, jobs and git sync.
+
+    Servers run on a compute agent of the workspace, never on the API host. Starting one needs an
+    interactive session (``Client.login`` / a browser sign-in), not an API key: a kernel's own key
+    cannot start servers.
+    """
+
+    # ---- servers
+
+    def sizes(self, workspace_id: str, *, agent_id: str | None = None) -> dict[str, Any]:
+        """CPU / RAM / GPU sizes with ``available`` and a ``reason`` code when not."""
+        return self._http.json(
+            "GET", f"/workspaces/{workspace_id}/notebook-servers/sizes", params={"agent_id": agent_id}
+        )
+
+    def usage(self, workspace_id: str) -> dict[str, Any]:
+        """Servers, server hours and job runs used against the limits."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/notebook-servers/usage")
+
+    def list_servers(self, workspace_id: str, *, all: bool = False) -> list[NotebookServer]:
+        rows = self._http.json(
+            "GET", f"/workspaces/{workspace_id}/notebook-servers", params={"all": "true" if all else None}
+        )
+        return [NotebookServer.from_dict(r) for r in rows]
+
+    def start_server(
+        self,
+        workspace_id: str,
+        *,
+        size: str = "small",
+        flavor: str = "jupyterlab",
+        agent_id: str | None = None,
+        idle_timeout_seconds: int | None = None,
+        access: str = "full",
+        name: str | None = None,
+        env: Mapping[str, str] | None = None,
+        wait: bool = False,
+        timeout: float = 600.0,
+    ) -> NotebookServer:
+        """Start your server. ``access="read_only"`` gives the kernel a read-only API key."""
+        body: dict[str, Any] = {"size": size, "flavor": flavor, "access": access}
+        for k, v in (
+            ("agent_id", agent_id),
+            ("idle_timeout_seconds", idle_timeout_seconds),
+            ("name", name),
+            ("env", dict(env) if env else None),
+        ):
+            if v is not None:
+                body[k] = v
+        srv = NotebookServer.from_dict(
+            self._http.json("POST", f"/workspaces/{workspace_id}/notebook-servers", json=body)
+        )
+        return self.wait_running(srv.id, timeout=timeout) if wait else srv
+
+    def get_server(self, server_id: str) -> NotebookServer:
+        return NotebookServer.from_dict(self._http.json("GET", f"/notebook-servers/{server_id}"))
+
+    def stop_server(self, server_id: str) -> NotebookServer:
+        """Stop it; the home volume is kept for the next start."""
+        return NotebookServer.from_dict(self._http.json("DELETE", f"/notebook-servers/{server_id}"))
+
+    def open_server(self, server_id: str) -> dict[str, Any]:
+        """``{"url", "expires_in"}``: load the URL in a browser within a minute."""
+        return self._http.json("POST", f"/notebook-servers/{server_id}/open")
+
+    def wait_running(
+        self,
+        server_id: str,
+        *,
+        timeout: float = 600.0,
+        poll_interval: float = 2.0,
+        max_poll_interval: float = 10.0,
+    ) -> NotebookServer:
+        """Poll until ``running``; raises when it ends as ``failed`` / ``stopped``."""
+        srv = _poll(
+            lambda: self.get_server(server_id),
+            lambda s: s.is_running or s.is_terminal,
+            timeout=timeout,
+            poll_interval=poll_interval,
+            max_poll_interval=max_poll_interval,
+            backoff=1.5,
+            sleep=self._http.sleep,
+            what=f"notebook server {server_id}",
+        )
+        if not srv.is_running:
+            raise MlflowEsError(f"notebook server {server_id} is {srv.status}: {srv.error or srv.stop_reason}")
+        return srv
+
+    # ---- versions
+
+    def versions(self, notebook_id: str) -> list[NotebookVersion]:
+        rows = self._http.json("GET", f"/notebooks/{notebook_id}/versions")
+        return [NotebookVersion.from_dict(r) for r in rows]
+
+    def get_version(self, notebook_id: str, version: int) -> dict[str, Any]:
+        """The version's metadata plus its ``content`` (the .ipynb JSON)."""
+        return self._http.json("GET", f"/notebooks/{notebook_id}/versions/{version}")
+
+    def restore_version(self, notebook_id: str, version: int) -> dict[str, Any]:
+        return self._http.json("POST", f"/notebooks/{notebook_id}/versions/{version}/restore")
+
+    def diff_versions(self, notebook_id: str, a: int, b: int) -> dict[str, Any]:
+        """Cell-level changes from version ``a`` to ``b``."""
+        return self._http.json("GET", f"/notebooks/{notebook_id}/versions/{a}/diff/{b}")
+
+    def save(self, notebook_id: str, content: Mapping[str, Any], *, message: str | None = None) -> dict[str, Any]:
+        """Save ``.ipynb`` JSON as a new version."""
+        body: dict[str, Any] = {"content": dict(content)}
+        if message:
+            body["message"] = message
+        return self._http.json("PUT", f"/notebooks/{notebook_id}/content", json=body)
+
+    # ---- parameters, runs (jobs)
+
+    def parameters(self, notebook_id: str) -> dict[str, Any]:
+        """The ``parameters`` cell as ``{name: {type, default}}``."""
+        return self._http.json("GET", f"/notebooks/{notebook_id}/parameters")["parameters"]
+
+    def submit_run(
+        self,
+        notebook_id: str,
+        *,
+        parameters: Mapping[str, Any] | None = None,
+        version: int | None = None,
+        agent_id: str | None = None,
+        wait: bool = False,
+        timeout: float = 3600.0,
+    ) -> NotebookRun:
+        """Queue a parameterised run on a compute agent; the executed notebook is stored."""
+        body: dict[str, Any] = {"parameters": dict(parameters or {})}
+        if version is not None:
+            body["version"] = version
+        if agent_id is not None:
+            body["agent_id"] = agent_id
+        run = NotebookRun.from_dict(self._http.json("POST", f"/notebooks/{notebook_id}/runs", json=body))
+        return self.wait_run(run.id, timeout=timeout) if wait else run
+
+    def list_runs(self, notebook_id: str) -> list[NotebookRun]:
+        return [NotebookRun.from_dict(r) for r in self._http.json("GET", f"/notebooks/{notebook_id}/runs")]
+
+    def get_run(self, run_id: str) -> NotebookRun:
+        return NotebookRun.from_dict(self._http.json("GET", f"/notebook-runs/{run_id}"))
+
+    def cancel_run(self, run_id: str) -> NotebookRun:
+        return NotebookRun.from_dict(self._http.json("POST", f"/notebook-runs/{run_id}/cancel"))
+
+    def run_output(self, run_id: str) -> bytes:
+        """The executed ``.ipynb`` of a finished run."""
+        return self._http.request("GET", f"/notebook-runs/{run_id}/output").content
+
+    def wait_run(
+        self,
+        run_id: str,
+        *,
+        timeout: float = 3600.0,
+        poll_interval: float = 2.0,
+        max_poll_interval: float = 30.0,
+        raise_on_failure: bool = True,
+    ) -> NotebookRun:
+        run = _poll(
+            lambda: self.get_run(run_id),
+            lambda r: r.is_terminal,
+            timeout=timeout,
+            poll_interval=poll_interval,
+            max_poll_interval=max_poll_interval,
+            backoff=1.5,
+            sleep=self._http.sleep,
+            what=f"notebook run {run_id}",
+        )
+        if raise_on_failure and not run.succeeded:
+            raise RunFailedError(run)
+        return run
+
+    def schedule(
+        self,
+        workspace_id: str,
+        notebook_id: str,
+        *,
+        interval_seconds: int | None = None,
+        cron: str | None = None,
+        parameters: Mapping[str, Any] | None = None,
+        version: int | None = None,
+        agent_id: str | None = None,
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """Run the notebook on a schedule (``kind="notebook_run"`` of the schedules API; UTC cron)."""
+        if (interval_seconds is None) == (cron is None):
+            raise ValueError("pass exactly one of interval_seconds or cron")
+        spec: dict[str, Any] = {"parameters": dict(parameters or {})}
+        if version is not None:
+            spec["version"] = version
+        if agent_id is not None:
+            spec["agent_id"] = agent_id
+        body = {
+            "kind": "notebook_run",
+            "target_id": notebook_id,
+            "schedule": {"interval_seconds": interval_seconds} if cron is None else {"cron": cron},
+            "spec": spec,
+            "enabled": enabled,
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/schedules", json=body)
+
+    # ---- pipeline step, export, git
+
+    def pipeline_step(self, notebook_id: str) -> dict[str, Any]:
+        """The notebook as a declarative pipeline step (``kind: "notebook"``)."""
+        return self._http.json("GET", f"/notebooks/{notebook_id}/pipeline-step")
+
+    def export_script(self, notebook_id: str) -> str:
+        return self._http.request("GET", f"/notebooks/{notebook_id}/export.py").text
+
+    def git_push(
+        self, notebook_id: str, *, message: str | None = None, strip_outputs: bool = True
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"strip_outputs": strip_outputs}
+        if message:
+            body["message"] = message
+        return self._http.json("POST", f"/notebooks/{notebook_id}/git/push", json=body)
+
+    def git_pull(self, notebook_id: str) -> dict[str, Any]:
+        """Import the repository's copy as a new version."""
+        return self._http.json("POST", f"/notebooks/{notebook_id}/git/pull")
+
+    # ---- browser notebooks
+
+    def lite_key(self, workspace_id: str) -> dict[str, Any]:
+        """A short-lived read + tracking key for ``mlflow_es_lite.connect`` (needs a session)."""
+        return self._http.json("POST", f"/workspaces/{workspace_id}/notebook-lite-key")

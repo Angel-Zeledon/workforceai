@@ -37,6 +37,29 @@ app.mymlflow.com {
 	}
 }
 
+# --- Notebook servers (optional; PYCARET_NOTEBOOK_SERVERS_ENABLED=true) ---
+# A separate origin on purpose: notebook output is untrusted JavaScript, so it must never
+# share an origin with the app. Set PYCARET_NOTEBOOK_SERVER_ORIGIN=https://nb.mymlflow.com.
+# Only the ticket exchange and the proxy are reachable here; everything else is 404.
+# Caddy proxies WebSockets (kernels, terminals) with no extra setting; the long flush keeps
+# streaming output flowing.
+#
+# nb.mymlflow.com {
+# 	encode zstd gzip
+# 	@notebook path_regexp nb ^/api/v1/notebook-servers/[^/]+/(enter|proxy(/.*)?)$
+# 	handle @notebook {
+# 		reverse_proxy api:8020 {
+# 			flush_interval -1
+# 			transport http {
+# 				read_timeout 0
+# 			}
+# 		}
+# 	}
+# 	handle {
+# 		respond "not found" 404
+# 	}
+# }
+
 # --- Legacy redirects: old mlflow.es hosts -> same path on the new host (301) ---
 mlflow.es {
 	redir https://mymlflow.com{uri} permanent

@@ -36,6 +36,9 @@ READ_ONLY = {
     "list_action_rules",
     "get_uplift_options",
     "analyze_customers",
+    "list_notebook_servers",
+    "list_notebook_runs",
+    "get_notebook_run",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -766,3 +769,51 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_notebook_tools_are_read_only_views_of_servers_and_runs():
+    respx.get(f"{API}/workspaces/w1/notebook-servers").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "s1",
+                    "status": "running",
+                    "flavor": "jupyterlab",
+                    "size": "small",
+                    "access": "full",
+                    "idle_stop_in_seconds": 900,
+                    "home_volume": "secret-volume-name",
+                }
+            ],
+        )
+    )
+    respx.get(f"{API}/notebooks/nb1/runs").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "r2", "notebook_id": "nb1", "status": "failed", "parameters": {"a": 1}, "error_cells": 2},
+                {"id": "r1", "notebook_id": "nb1", "status": "succeeded", "duration_ms": 1500.0},
+            ],
+        )
+    )
+    respx.get(f"{API}/notebook-runs/r1").mock(
+        return_value=httpx.Response(
+            200, json={"id": "r1", "notebook_id": "nb1", "status": "succeeded", "has_output": True}
+        )
+    )
+    server = build_server(CFG)
+    servers = payload(call(server, "list_notebook_servers", {"workspace_id": "w1"}))
+    assert servers["servers"][0]["server_id"] == "s1" and servers["servers"][0]["idle_stop_in_seconds"] == 900
+    assert "secret-volume-name" not in json.dumps(servers)
+    runs = payload(call(server, "list_notebook_runs", {"notebook_id": "nb1", "limit": 1}))
+    assert runs["runs"][0]["run_id"] == "r2" and runs["runs"][0]["error_cells"] == 2
+    assert runs["total"] == 2 and runs["truncated"] is True
+    one = payload(call(server, "get_notebook_run", {"run_id": "r1"}))
+    assert one["status"] == "succeeded" and one["has_output"] is True
+
+
+def test_notebook_tool_ids_cannot_escape_the_path():
+    server = build_server(CFG)
+    assert call(server, "get_notebook_run", {"run_id": "../x"}).is_error

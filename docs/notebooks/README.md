@@ -1,0 +1,155 @@
+# Notebooks: servers, jobs and your own IDE
+
+Español: [README.es.md](README.es.md)
+
+Two kinds of notebook live side by side:
+
+- **Browser notebooks** (JupyterLite): run in your browser tab, nothing to set up. Good for
+  small data and quick looks. See [JupyterLite limits](#jupyterlite-limits).
+- **Notebook servers**: a real JupyterLab (or VS Code in the browser) with the full `pycaret`
+  engine and the `mlflow_es` SDK, running on **your workspace's compute agents**.
+
+## Notebook servers
+
+One server per person and workspace. **Start** it from the Notebooks page, pick a size and
+**Open**. Your files live in a private **home volume** that survives stops and restarts: stop a
+server and start it again and everything is where you left it.
+
+| Concept | Meaning |
+|---|---|
+| Size | CPU / memory / GPU preset. Sizes the chosen machine cannot offer are shown disabled with the reason. |
+| Idle shutdown | A server with no kernel activity stops by itself (default 60 min; you can set 5 min to 24 h). The page shows the countdown. Output of a running cell counts as activity. |
+| Access | `full` (can write and track) or `read_only` (the kernel's key can only read and log metrics). |
+| Flavor | `jupyterlab` or `code-server` (VS Code in the browser, only when the image was built with it). |
+
+### Security model
+
+- Servers run on **your compute agents, never on the API host**. The agent only makes outbound
+  connections: nothing on your machine is exposed to the internet.
+- The browser reaches a server through the API **proxy**, on a **separate origin**
+  (`PYCARET_NOTEBOOK_SERVER_ORIGIN`), because notebook output is untrusted JavaScript and must
+  never share an origin with the app. Opening a server exchanges a 60-second signed ticket for a
+  path-scoped, HttpOnly cookie.
+- Inside the server the SDK uses a **short-lived key bound to that workspace** (8 h, renewed
+  while the server runs). It is written to `~/.config/mymlflow/credentials.json`, not into the
+  environment, and stops working when the server stops.
+- Containers run as a non-root user with all capabilities dropped and `no-new-privileges`; the
+  port is published on the agent's loopback only. Start and stop are written to the audit log.
+
+### Run it on an agent
+
+Start the agent with notebook support (image `mymlflow/notebook-server`, built with
+`infra/docker/Dockerfile.notebook-server`):
+
+```yaml
+# docker-compose example for the machine that runs the agent
+services:
+  agent:
+    image: <the mymlflow image> agent
+    environment:
+      MLFLOW_AGENT_URL: https://app.example.com
+      MLFLOW_AGENT_TOKEN: mlfa_...
+      MLFLOW_AGENT_NOTEBOOKS: "1"
+      MLFLOW_AGENT_NOTEBOOK_IMAGE: mymlflow/notebook-server:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # the agent starts the notebook containers
+```
+
+On the API side (all `PYCARET_`-prefixed):
+
+| Variable | Meaning |
+|---|---|
+| `PYCARET_NOTEBOOK_SERVERS_ENABLED` | `true` turns the feature on (default off). |
+| `PYCARET_NOTEBOOK_SERVER_RUNTIME` | `agent` (default): servers run on compute agents. |
+| `PYCARET_NOTEBOOK_SERVER_IMAGE` | Image agents start (default `mymlflow/notebook-server:latest`). |
+| `PYCARET_NOTEBOOK_SERVER_ORIGIN` | Origin that serves the proxy only, e.g. `https://nb.example.com`. |
+
+Route that origin to the API with only `/api/v1/notebook-servers/*/(enter|proxy/*)` allowed
+(WebSockets included); `infra/docker/Caddyfile.mymlflow.example` has a ready block.
+
+## Notebook jobs and schedules
+
+Tag one cell `parameters` (View > Cell toolbar > Tags) with the defaults:
+
+```python
+alpha = 0.1
+target = "churn"
+```
+
+A **run** executes the notebook headless on a compute agent with your values injected right
+after that cell (papermill style), stores the executed notebook and records the duration and the
+number of cells that failed.
+
+```bash
+mymlflow runs submit NOTEBOOK_ID -p alpha=0.5 -p target=churn --wait -o out.ipynb
+```
+
+```python
+client.notebooks.submit_run(nb_id, parameters={"alpha": 0.5}, wait=True)
+client.notebooks.schedule(workspace_id, nb_id, cron="0 6 * * *", parameters={"alpha": 0.5})
+```
+
+A schedule is a regular schedule of kind `notebook_run` (UTC cron or fixed interval).
+
+## Versions and git sync
+
+Every save records a version (the last 50 are kept on evaluation accounts; licensed installs
+keep all). List them, compare two (a cell-level diff), or **restore** one: restoring adds a new
+version, nothing is lost. `git push` writes the notebook (outputs stripped by default) to the
+workspace's connected repository; `git pull` imports the repository copy as a new version.
+
+## Notebooks in pipelines
+
+`GET /notebooks/{id}/pipeline-step` (`client.notebooks.pipeline_step(id)`) describes a notebook
+as a pipeline step: `kind: "notebook"`, the pinned version, its `parameters` (from the tagged
+cell), declared inputs and outputs, and the resources it needs. A pipeline passes parameters in;
+the run executes it on an agent like any other job.
+
+## JupyterLite limits
+
+Browser notebooks run Python in WebAssembly (Pyodide): no `pycaret` engine, no GPU, a single
+thread, memory limited by the tab, and no access to the network except what the page allows.
+For data and tracking there is `mlflow_es_lite` (no dependencies):
+
+```python
+import mlflow_es_lite as mlf
+c = mlf.connect(api_key=key, base_url="https://app.example.com", workspace_id=ws)
+df = await c.datasets.to_dataframe(dataset_id)
+await c.tracking.log_metric(run_id, "auc", 0.93)
+```
+
+The browser may call the API only if the operator set `NOTEBOOK_API_ORIGIN` on the notebooks
+origin (it is added to the page's `connect-src`) and allowed the notebooks origin in the API CORS
+list. Otherwise you get a `BlockedByBrowserError` that says exactly this. Use a notebook server
+for anything heavy.
+
+## Your own IDE
+
+```bash
+pip install mlflow-es
+mymlflow login --url https://app.example.com   # approve the code in your browser
+mymlflow whoami
+```
+
+`login` stores a 30-day key in `~/.config/mymlflow/credentials.json` (owner-only); the SDK reads
+it, so `Client()` works in any script. `mymlflow logout` removes it.
+
+- **VS Code**: `mymlflow ide vscode` prints a settings snippet; `mymlflow ide devcontainer`
+  writes `.devcontainer/devcontainer.json` and `.env.example` for Dev Containers / Remote.
+  Or open a `code-server` flavor server in the browser.
+- **JetBrains Gateway / PyCharm**: use the same dev container, or connect to the notebook
+  server's address from the IDE's Jupyter integration. The server is behind the platform proxy,
+  so use the URL that **Open** gives (it carries a one-minute ticket).
+- Servers: `mymlflow servers list|start|stop|open`.
+
+## Evaluation accounts
+
+Evaluation accounts have every feature and these limits; licensed installs have none.
+
+| Limit | Evaluation |
+|---|---|
+| Notebook servers at once | 1 |
+| Server hours per month | 40 |
+| Notebook job runs per month | 30 |
+| Largest server | 2 CPU / 4 GB |
+| Versions kept per notebook | 50 |
