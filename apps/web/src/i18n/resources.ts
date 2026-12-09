@@ -20,6 +20,7 @@ import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
 import enErrors from '@/i18n/locales/en/errors.json';
 import enExperiments from '@/i18n/locales/en/experiments.json';
+import enHpo from '@/i18n/locales/en/hpo.json';
 import enImages from '@/i18n/locales/en/images.json';
 import enText from '@/i18n/locales/en/text.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
@@ -45,6 +46,7 @@ import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
 import esErrors from '@/i18n/locales/es/errors.json';
 import esExperiments from '@/i18n/locales/es/experiments.json';
+import esHpo from '@/i18n/locales/es/hpo.json';
 import esImages from '@/i18n/locales/es/images.json';
 import esText from '@/i18n/locales/es/text.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
@@ -78,6 +80,7 @@ export const en = {
   models: enModels,
   llm: enLlm,
   deploy: enDeploy,
+  hpo: enHpo,
   monitoring: enMonitoring,
   automation: enAutomation,
   settings: enSettings,
@@ -110,6 +113,7 @@ export const es: Record<Namespace, ResourceKey> = {
   models: esModels,
   llm: esLlm,
   deploy: esDeploy,
+  hpo: esHpo,
   monitoring: esMonitoring,
   automation: esAutomation,
   settings: esSettings,

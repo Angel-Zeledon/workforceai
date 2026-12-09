@@ -330,5 +330,18 @@
   "whatIfProtected": {
     "title": "Atributo protegido",
     "body": "Un rasgo personal del que no deberían depender las decisiones, como la edad, el sexo, la raza o la religión. Puede ser una entrada del modelo, pero nunca se sugiere como cambio."
+  },
+  "hpoSampler": {
+    "title": "Método de búsqueda",
+    "body": "Cómo se eligen los siguientes ajustes a probar. Aleatorio prueba cualquier valor del rango. Cuadrícula prueba todas las combinaciones. Bayesiano (TPE) aprende de los ensayos anteriores y se centra en las zonas prometedoras. CMA-ES afina los ajustes numéricos poco a poco."
+  },
+  "hpoPruner": {
+    "title": "Parada temprana",
+    "body": "Detiene un ensayo que va claramente por detrás de los demás antes de que termine, para dedicar el tiempo a mejores candidatos. Mediana corta los que quedan por debajo de la mediana en el mismo paso. ASHA y Hyperband dan más tiempo solo a los mejores.",
+    "example": "Requiere un solo objetivo."
+  },
+  "hpoConstraint": {
+    "title": "Límite",
+    "body": "Una condición que debe cumplir un candidato para contar, como un tope de tiempo de predicción o de tamaño del modelo. Un ensayo que la incumple se queda en la tabla, pero nunca se elige como el mejor."
   }
 }

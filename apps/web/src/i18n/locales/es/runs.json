@@ -922,7 +922,9 @@
       "showFewer": "Mostrar menos"
     },
     "calibrate": "Calibrar probabilidades",
-    "calibrateHint": "Que sus probabilidades coincidan con lo observado"
+    "calibrateHint": "Que sus probabilidades coincidan con lo observado",
+    "optimize": "Optimizar ajustes",
+    "optimizeHint": "Busca los mejores ajustes con búsqueda bayesiana y parada temprana"
   },
   "modelCardExport": {
     "title": "Ficha del modelo — {{model}}",

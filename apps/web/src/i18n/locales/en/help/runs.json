@@ -330,5 +330,18 @@
   "whatIfProtected": {
     "title": "Protected attribute",
     "body": "A personal trait that decisions should not depend on, such as age, sex, race or religion. It can still be an input of the model, but it is never suggested as a change."
+  },
+  "hpoSampler": {
+    "title": "Search method",
+    "body": "How the next settings to try are chosen. Random tries anything in range. Grid tries every combination. Bayesian (TPE) learns from past trials and focuses on promising areas. CMA-ES refines numeric settings step by step."
+  },
+  "hpoPruner": {
+    "title": "Early stopping",
+    "body": "Stops a trial that is clearly behind the others before it finishes, so time goes to better candidates. Median stops trials below the median at the same step. ASHA and Hyperband give more time only to the top trials.",
+    "example": "Needs a single goal."
+  },
+  "hpoConstraint": {
+    "title": "Limit",
+    "body": "A condition a candidate must meet to count, such as a prediction time or model size ceiling. A trial that breaks it is kept in the table but is never picked as the best one."
   }
 }

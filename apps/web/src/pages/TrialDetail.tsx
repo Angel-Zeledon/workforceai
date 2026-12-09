@@ -534,6 +534,15 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
                       onSelect: () => setTuneOpen(true),
                     },
                     {
+                      label: t('trialDetail.optimize'),
+                      hint: t('trialDetail.optimizeHint'),
+                      disabled: !canRunActions || !run.data?.project_id || !['classification', 'regression'].includes(td.task ?? ''),
+                      onSelect: () =>
+                        nav(
+                          `/workspaces/${run.data?.workspace_id}/projects/${run.data?.project_id}/optimization?run=${runId}&trial=${trialId}`,
+                        ),
+                    },
+                    {
                       label: t('trialDetail.ensemble'),
                       hint: t('trialDetail.ensembleHint'),
                       disabled: !canRunActions,

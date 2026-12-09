@@ -922,7 +922,9 @@
       "showFewer": "Show fewer"
     },
     "calibrate": "Calibrate probabilities",
-    "calibrateHint": "Make its probabilities match observed rates"
+    "calibrateHint": "Make its probabilities match observed rates",
+    "optimize": "Optimize settings",
+    "optimizeHint": "Search the best settings with Bayesian search and early stopping"
   },
   "modelCardExport": {
     "title": "Model card — {{model}}",
