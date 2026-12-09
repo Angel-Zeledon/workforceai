@@ -103,6 +103,10 @@ TOOL_SCOPES = {
     "explain_run": "read",
     "check_fairness": "write",
     "get_uplift_options": "read",
+    "list_prompts": "read",
+    "get_prompt": "read",
+    "list_traces": "read",
+    "get_trace": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1459,6 +1463,178 @@ def build_server(
         if not out["candidates"]:
             out["note"] = "No two-valued column: this data cannot show who an action helps."
         return out
+
+    # -------------------------------------------------------- prompts and traces
+
+    @tool(title="List prompts", annotations=read_only)
+    def list_prompts(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        search: Annotated[
+            str | None, Field(description="Part of the prompt name.", max_length=80)
+        ] = None,
+    ) -> dict[str, Any]:
+        """The registered prompts of a workspace: name, latest version number and aliases
+        (production, staging...) with the version each one points at."""
+        with sdk(ctx) as c:
+            rows = c.request(
+                "GET", f"/workspaces/{workspace_id}/genai/prompts", params={"q": search}
+            )
+        return {
+            "prompts": [
+                {
+                    "prompt_id": p["id"],
+                    "name": p["name"],
+                    "description": p.get("description"),
+                    "latest_version": p.get("latest_version"),
+                    "aliases": p.get("aliases") or {},
+                }
+                for p in (rows or [])[:200]
+            ]
+        }
+
+    @tool(title="Get a prompt version", annotations=read_only)
+    def get_prompt(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        name: Annotated[
+            str,
+            Field(
+                description="Prompt name, from list_prompts.",
+                pattern=r"^[a-z0-9][a-z0-9._-]{0,79}$",
+            ),
+        ],
+        alias: Annotated[
+            str | None,
+            Field(
+                description="An alias such as production; omit for the latest.",
+                pattern=r"^[a-z][a-z0-9_-]{0,39}$",
+            ),
+        ] = None,
+        version: Annotated[
+            int | None, Field(description="A version number instead of an alias.", ge=1)
+        ] = None,
+    ) -> dict[str, Any]:
+        """One version of a registered prompt: its template or chat messages, the
+        {{ variables }} it expects, model settings, commit message and aliases."""
+        with sdk(ctx) as c:
+            v = c.request(
+                "GET",
+                f"/workspaces/{workspace_id}/genai/prompts/by-name/{name}",
+                params={"alias": alias, "version": version},
+            )
+        return {
+            "name": v.get("prompt_name"),
+            "version": v.get("version"),
+            "reference": v.get("uri"),
+            "kind": v.get("kind"),
+            "template": v.get("template"),
+            "messages": v.get("messages"),
+            "variables": v.get("variables") or [],
+            "model_settings": v.get("model_settings"),
+            "commit_message": v.get("commit_message"),
+            "aliases": v.get("aliases") or [],
+        }
+
+    @tool(title="List LLM traces", annotations=read_only)
+    def list_traces(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        search: Annotated[
+            str | None,
+            Field(description="Text in the name, input or output, or a trace id.", max_length=200),
+        ] = None,
+        status: Annotated[
+            str | None, Field(description="ok or error.", pattern=r"^(ok|error)$")
+        ] = None,
+        feedback: Annotated[
+            str | None,
+            Field(
+                description="up, down, any, none or judged.", pattern=r"^(up|down|any|none|judged)$"
+            ),
+        ] = None,
+        limit: Annotated[int, Field(description="How many, newest first.", ge=1, le=50)] = 20,
+    ) -> dict[str, Any]:
+        """Recent traces of LLM applications in a workspace (one per request the app
+        handled): name, status, duration, tokens, cost, thumbs and judge score, plus a short
+        preview of the input and output."""
+        params = {"q": search, "status": status, "feedback": feedback, "limit": limit}
+        with sdk(ctx) as c:
+            page = c.request("GET", f"/workspaces/{workspace_id}/genai/traces", params=params)
+        return {
+            "total": (page or {}).get("total", 0),
+            "traces": [
+                {
+                    "trace_id": t["id"],
+                    "name": t.get("name"),
+                    "started_at": t.get("started_at"),
+                    "status": t.get("status"),
+                    "duration_ms": t.get("duration_ms"),
+                    "tokens_in": t.get("tokens_in"),
+                    "tokens_out": t.get("tokens_out"),
+                    "cost_usd": t.get("cost_usd"),
+                    "thumbs_up": t.get("thumbs_up"),
+                    "thumbs_down": t.get("thumbs_down"),
+                    "judge_score": t.get("judge_score"),
+                    "input_preview": t.get("input_preview"),
+                    "output_preview": t.get("output_preview"),
+                }
+                for t in (page or {}).get("items", [])
+            ],
+        }
+
+    @tool(title="Get an LLM trace", annotations=read_only)
+    def get_trace(
+        ctx: Context,
+        trace_id: Annotated[str, Field(description="Trace id, from list_traces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """One trace step by step: each span's kind (llm, retrieval, tool...), parent,
+        timing, model, tokens, cost, status and linked prompt version, with inputs and
+        outputs cut to 2000 characters, plus people's feedback and judge verdicts."""
+
+        def cut(v: Any) -> Any:
+            return v if not isinstance(v, str) or len(v) <= 2000 else v[:2000] + " [truncated]"
+
+        with sdk(ctx) as c:
+            t = c.request("GET", f"/genai/traces/{trace_id}")
+        return {
+            "trace_id": t.get("id"),
+            "name": t.get("name"),
+            "status": t.get("status"),
+            "duration_ms": t.get("duration_ms"),
+            "cost_usd": t.get("cost_usd"),
+            "spans": [
+                {
+                    "span_id": s.get("span_id"),
+                    "parent_span_id": s.get("parent_span_id"),
+                    "name": s.get("name"),
+                    "kind": s.get("kind"),
+                    "status": s.get("status"),
+                    "error": s.get("status_message"),
+                    "offset_ms": s.get("offset_ms"),
+                    "duration_ms": s.get("duration_ms"),
+                    "model": s.get("model"),
+                    "tokens_in": s.get("tokens_in"),
+                    "tokens_out": s.get("tokens_out"),
+                    "prompt": s.get("prompt"),
+                    "input": cut(s.get("input")),
+                    "output": cut(s.get("output")),
+                }
+                for s in (t.get("spans") or [])[:200]
+            ],
+            "feedback": [
+                {
+                    "source": f.get("source"),
+                    "thumb": f.get("thumb"),
+                    "label": f.get("label"),
+                    "comment": cut(f.get("comment")),
+                    "score": f.get("score"),
+                    "reason": f.get("reason"),
+                    "judge_name": f.get("judge_name"),
+                }
+                for f in (t.get("feedback") or [])[:50]
+            ],
+        }
 
     devpath.register(
         devpath.Helpers(

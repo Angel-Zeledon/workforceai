@@ -2148,6 +2148,10 @@ export interface PlanLimits {
   max_endpoint_predictions_per_month?: number | null;
   max_training_cpu_minutes_per_month?: number | null;
   max_agency_clients?: number | null;
+  /** LLM traces stored per workspace per UTC day. */
+  max_traces_per_day?: number | null;
+  /** Days a trace is kept before it is deleted. */
+  max_trace_retention_days?: number | null;
 }
 
 export interface UsageItem {
@@ -2160,14 +2164,15 @@ export interface UsageItem {
     | 'deployments'
     | 'training_minutes'
     | 'endpoint_predictions'
-    | 'agency_clients';
+    | 'agency_clients'
+    | 'traces';
   label: string;
   current: number;
   /** `null` means unlimited. */
   max: number | null;
   unit: 'count' | 'bytes' | 'minutes';
-  /** `month` when the counter starts again every UTC month. */
-  period?: 'month' | null;
+  /** `month` / `day` when the counter starts again every UTC month / day. */
+  period?: 'month' | 'day' | null;
 }
 
 export interface BillingOverview {

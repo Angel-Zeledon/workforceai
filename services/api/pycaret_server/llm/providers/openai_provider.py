@@ -97,6 +97,12 @@ class OpenAILLMProvider:
                 {"role": "user", "content": user},
             ],
         )
+        usage = getattr(resp, "usage", None)
+        # Read by the platform tracer (genai.tracer): tokens of the last call, if reported.
+        self.last_usage = (
+            int(getattr(usage, "prompt_tokens", 0) or 0),
+            int(getattr(usage, "completion_tokens", 0) or 0),
+        )
         if not resp.choices:
             raise RuntimeError("OpenAI response had no choices.")
         raw = resp.choices[0].message.content

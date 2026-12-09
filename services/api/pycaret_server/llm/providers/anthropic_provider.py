@@ -93,6 +93,12 @@ class AnthropicLLMProvider:
             tool_choice={"type": "tool", "name": "return_advice"},
             messages=[{"role": "user", "content": user}],
         )
+        usage = getattr(resp, "usage", None)
+        # Read by the platform tracer (genai.tracer): tokens of the last call, if reported.
+        self.last_usage = (
+            int(getattr(usage, "input_tokens", 0) or 0),
+            int(getattr(usage, "output_tokens", 0) or 0),
+        )
         for block in resp.content:
             # anthropic.types.ToolUseBlock
             if getattr(block, "type", None) == "tool_use":

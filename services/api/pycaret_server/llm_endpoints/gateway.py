@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
@@ -85,6 +86,17 @@ async def _read_json(request: Request) -> dict[str, Any]:
             "the request body must be a JSON object",
         )
     return data
+
+
+_TRACEPARENT = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
+
+
+def parse_traceparent(value: str | None) -> tuple[str, str] | None:
+    """``(trace_id, parent_span_id)`` of a W3C ``traceparent`` header, or ``None``."""
+    m = _TRACEPARENT.match((value or "").strip().lower())
+    if m is None or set(m.group(1)) == {"0"} or set(m.group(2)) == {"0"}:
+        return None
+    return m.group(1), m.group(2)
 
 
 def _invalid(message: str) -> ApiError:
@@ -616,6 +628,7 @@ async def _call(request: Request, user: Any, db: Session, workspace: str | None,
         core.prepare, db, user, api_key_id, workspace, alias, kind=kind, stream=stream, req=req,
         ip=client_ip(request),
     )  # fmt: skip
+    plan.trace_parent = parse_traceparent(request.headers.get("traceparent"))
     # Nothing below holds a database connection while the provider answers.
     await _thread(db.close)
     release = await _admit(request, plan)

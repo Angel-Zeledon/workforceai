@@ -136,6 +136,7 @@ from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_agent_sweep,
     schedule_demo_purge,
+    schedule_genai_maintenance,
     schedule_llm_maintenance,
     schedule_onvo_sync,
     schedule_record_retention,
@@ -222,6 +223,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("llm maintenance scheduling failed")
+    try:
+        schedule_genai_maintenance()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("genai maintenance scheduling failed")
     try:
         schedule_record_retention()
     except Exception:  # noqa: BLE001
@@ -589,6 +596,12 @@ def create_app() -> FastAPI:
     from pycaret_server.api import knowledge as knowledge_api
 
     app.include_router(knowledge_api.router, prefix="/api/v1")
+    # GenAI ops: prompt registry, LLM traces (OTLP receiver), feedback and judges on traces.
+    from pycaret_server.api import genai_prompts as genai_prompts_api
+    from pycaret_server.api import genai_traces as genai_traces_api
+
+    app.include_router(genai_prompts_api.router, prefix="/api/v1")
+    app.include_router(genai_traces_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

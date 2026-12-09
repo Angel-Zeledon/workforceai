@@ -92,6 +92,9 @@ class Plan:
     source: str = "api"
     #: Monitoring options of the endpoint (schema, sampling), or ``None`` when never set.
     monitor: dict[str, Any] | None = None
+    #: ``(trace_id, parent_span_id)`` from the caller's W3C ``traceparent`` header: the call is
+    #: then added to that trace as an ``llm`` span (metadata only, see genai).
+    trace_parent: tuple[str, str] | None = None
 
     def cost_for(self, attempt: Attempt | None, tokens_in: int, tokens_out: int) -> int:
         if attempt is None or attempt.price is None:
@@ -436,7 +439,68 @@ def finalize(
         except IntegrityError:
             if user_id is None and key_id is None:
                 raise
+    if plan.trace_parent is not None:
+        _trace_call(
+            plan,
+            status_,
+            error_code,
+            tokens_in,
+            tokens_out,
+            cost,
+            attempt,
+            latency_ms,
+            fallback_used,
+        )
     return cost
+
+
+def _trace_call(
+    plan: Plan,
+    status_: str,
+    error_code: str | None,
+    tokens_in: int,
+    tokens_out: int,
+    cost: int,
+    attempt: Attempt | None,
+    latency_ms: int,
+    fallback_used: bool,
+) -> None:
+    """Add this call to the caller's trace: model, tokens, cost, latency; never the text."""
+    try:
+        from pycaret_server.genai.ingest import ingest
+        from pycaret_server.genai.otlp import RawSpan
+        from pycaret_server.genai.tracer import new_span_id
+
+        trace_id, parent = plan.trace_parent  # type: ignore[misc]
+        end = time.time_ns()
+        attrs: dict[str, Any] = {
+            "mymlflow.span.kind": "embedding" if plan.kind == "embeddings" else "llm",
+            "mymlflow.gateway.endpoint": plan.endpoint_name,
+            "mymlflow.gateway.request_id": plan.request_id,
+            "mymlflow.gateway.fallback_used": bool(fallback_used),
+            "gen_ai.usage.input_tokens": int(tokens_in),
+            "gen_ai.usage.output_tokens": int(tokens_out),
+            "mymlflow.cost_usd": micro_to_usd(cost),
+            "mymlflow.redacted": True,
+        }
+        if attempt is not None:
+            attrs["gen_ai.request.model"] = attempt.model
+        span = RawSpan(
+            trace_id=trace_id,
+            span_id=new_span_id(),
+            parent_span_id=parent,
+            name=f"gateway {plan.endpoint_name}",
+            start_ns=end - int(latency_ms) * 1_000_000,
+            end_ns=end,
+            attributes=attrs,
+            status_code=1 if status_ == "ok" else 2,
+            status_message="" if status_ == "ok" else (error_code or status_),
+            resource={"service.name": "mymlflow-gateway"},
+        )
+        with session_factory()() as db:
+            ingest(db, plan.workspace_id, [span], source="gateway")
+    except Exception:  # noqa: BLE001 - tracing must never break a gateway call
+        _log.exception("could not add a gateway call to its trace (%s)", plan.request_id)
 
 
 # ------------------------------------------------------------ concurrency

@@ -625,6 +625,33 @@ def schedule_llm_maintenance() -> None:
     )
 
 
+#: APScheduler id of the GenAI ops maintenance (expired traces, interrupted judge jobs).
+GENAI_MAINTENANCE_JOB_ID = "system:genai-maintenance"
+
+
+def run_genai_maintenance() -> None:
+    """Delete traces past their retention and fail judge jobs nothing works on (idempotent)."""
+    from pycaret_server.genai.service import run_maintenance
+
+    run_maintenance()
+
+
+def schedule_genai_maintenance() -> None:
+    """Run :func:`run_genai_maintenance` every 15 minutes while GenAI ops are enabled."""
+    from pycaret_server.config import get_settings
+
+    if not get_settings().genai_enabled:
+        return
+    get_scheduler().add_job(
+        run_genai_maintenance,
+        IntervalTrigger(minutes=15),
+        id=GENAI_MAINTENANCE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the daily deletion of prediction records past their retention.
 RECORD_RETENTION_JOB_ID = "system:record-retention"
 

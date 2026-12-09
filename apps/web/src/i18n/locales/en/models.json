@@ -134,6 +134,8 @@
     "registry": "Registry",
     "approvals": "Approvals",
     "lineage": "Lineage",
-    "llms": "LLMs"
+    "llms": "LLMs",
+    "prompts": "Prompts",
+    "traces": "Traces"
   }
 }

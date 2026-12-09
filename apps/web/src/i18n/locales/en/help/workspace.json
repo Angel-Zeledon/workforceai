@@ -300,5 +300,71 @@
   "quotaClients": {
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
+  },
+  "genaiPrompt": {
+    "title": "Prompt",
+    "body": "The instructions an app sends to a language model, kept here instead of inside the app. Every saved change becomes a new numbered version that never changes, so you can always see and go back to what ran before.",
+    "example": "Example: support-reply, version 4."
+  },
+  "genaiAlias": {
+    "title": "Alias",
+    "body": "A name such as production or staging that points at one version of a prompt. Apps load the alias; moving it to another version changes what they use on their next load, with no new release of the app."
+  },
+  "genaiVariables": {
+    "title": "Variables",
+    "body": "Parts of a prompt that change on every call, written as a name between double curly braces. The app gives their values when it uses the prompt; any value it leaves out stays as written."
+  },
+  "genaiModelSettings": {
+    "title": "Model settings",
+    "body": "Suggested settings saved with a version, such as temperature or the maximum answer length. They travel with the prompt so the app can use the same settings that were tested.",
+    "example": "Example: temperature 0.2, max_tokens 400."
+  },
+  "genaiDiff": {
+    "title": "Compare versions",
+    "body": "Shows line by line what was added or removed between two versions, plus the variables and model settings that changed."
+  },
+  "genaiLineage": {
+    "title": "Where it is used",
+    "body": "Evaluation runs, apps and LLM endpoints that used a version of this prompt, collected automatically. Check it before moving an alias to know who will be affected."
+  },
+  "genaiTrace": {
+    "title": "Trace",
+    "body": "The record of one request your LLM app handled: every step with its input, output, timing, tokens and cost. Apps send traces with OpenTelemetry, a standard most LLM tools already support."
+  },
+  "genaiSpan": {
+    "title": "Step",
+    "body": "One piece of work inside a trace, such as a model call, a document search or a tool. Steps can contain other steps; the indentation shows which step started which."
+  },
+  "genaiTimeline": {
+    "title": "Timeline",
+    "body": "Each bar starts when its step started and is as long as the step took, compared with the whole trace. Long bars are where the time went; red bars are steps that failed."
+  },
+  "genaiOtlp": {
+    "title": "OpenTelemetry (OTLP)",
+    "body": "An open standard for sending traces. Many LLM frameworks and libraries already produce it: point their exporter at this server's address with your API key and traces arrive here, with no code written for this platform."
+  },
+  "genaiPromptAttribute": {
+    "title": "Linked prompt",
+    "body": "A step that sets the attribute mymlflow.prompt to a prompt name with a version (name@3) or an alias (name:production) is linked to that version. The prompt then lists the app under Where it is used."
+  },
+  "genaiJudge": {
+    "title": "LLM judge",
+    "body": "A model that reads a trace's question and answer and scores the answer from 0 to 1 against what you describe as a good answer, with a short reason. Useful to review many traces quickly; check its scores before trusting them."
+  },
+  "genaiExpected": {
+    "title": "Expected answer",
+    "body": "The answer the app should have given. When you add traces to a test set, it becomes the row's expected answer, so later versions can be checked against it."
+  },
+  "genaiRetention": {
+    "title": "Retention",
+    "body": "How long traces are kept. Older traces, with their steps and feedback, are deleted automatically. Export the ones you want to keep, or add them to a test set."
+  },
+  "genaiDailyCap": {
+    "title": "Daily trace limit",
+    "body": "How many new traces this workspace stores per day (UTC). Once reached, new traces are refused until the next day; steps of traces already started still arrive."
+  },
+  "quotaTraces": {
+    "title": "Traces per day",
+    "body": "LLM traces stored today by this workspace. It starts again every day at 00:00 UTC."
   }
 }

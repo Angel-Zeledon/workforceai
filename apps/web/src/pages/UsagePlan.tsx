@@ -56,6 +56,7 @@ const USAGE_LABEL_KEYS = {
   training_minutes: 'usagePlan.usageLabels.trainingMinutes',
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
+  traces: 'usagePlan.usageLabels.traces',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -68,6 +69,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   training_minutes: Timer,
   endpoint_predictions: Activity,
   agency_clients: Building2,
+  traces: Activity,
 };
 
 const QUOTA_HELP = {
@@ -80,6 +82,7 @@ const QUOTA_HELP = {
   training_minutes: 'workspace.quotaTrainingMinutes',
   endpoint_predictions: 'workspace.quotaPredictions',
   agency_clients: 'workspace.quotaClients',
+  traces: 'workspace.quotaTraces',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {
@@ -154,6 +157,8 @@ function UsageMeter({ item }: { item: UsageItem }) {
       )}
       {item.period === 'month' ? (
         <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perMonth')}</p>
+      ) : item.period === 'day' ? (
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perDay')}</p>
       ) : null}
     </div>
   );

@@ -300,5 +300,71 @@
   "quotaClients": {
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
+  },
+  "genaiPrompt": {
+    "title": "Prompt",
+    "body": "Las instrucciones que una app envía a un modelo de lenguaje, guardadas aquí en lugar de dentro de la app. Cada cambio guardado es una nueva versión numerada que ya no cambia, así siempre puedes ver y volver a lo que se usó antes.",
+    "example": "Ejemplo: support-reply, versión 4."
+  },
+  "genaiAlias": {
+    "title": "Alias",
+    "body": "Un nombre como production o staging que apunta a una versión de un prompt. Las apps cargan el alias; moverlo a otra versión cambia lo que usan en su próxima carga, sin publicar otra versión de la app."
+  },
+  "genaiVariables": {
+    "title": "Variables",
+    "body": "Partes de un prompt que cambian en cada llamada, escritas como un nombre entre dobles llaves. La app da sus valores al usar el prompt; las que no rellena quedan tal cual."
+  },
+  "genaiModelSettings": {
+    "title": "Ajustes del modelo",
+    "body": "Ajustes sugeridos que se guardan con una versión, como la temperatura o la longitud máxima de la respuesta. Viajan con el prompt para que la app use los mismos ajustes que se probaron.",
+    "example": "Ejemplo: temperature 0.2, max_tokens 400."
+  },
+  "genaiDiff": {
+    "title": "Comparar versiones",
+    "body": "Muestra línea a línea qué se añadió o quitó entre dos versiones, y las variables y ajustes del modelo que cambiaron."
+  },
+  "genaiLineage": {
+    "title": "Dónde se usa",
+    "body": "Ejecuciones de evaluación, apps y endpoints LLM que usaron una versión de este prompt, reunidos automáticamente. Revísalo antes de mover un alias para saber a quién afecta."
+  },
+  "genaiTrace": {
+    "title": "Traza",
+    "body": "El registro de una petición que atendió tu app LLM: cada paso con su entrada, salida, tiempo, tokens y coste. Las apps envían trazas con OpenTelemetry, un estándar que la mayoría de herramientas LLM ya admite."
+  },
+  "genaiSpan": {
+    "title": "Paso",
+    "body": "Una parte del trabajo dentro de una traza, como una llamada al modelo, una búsqueda de documentos o una herramienta. Un paso puede contener otros; la sangría muestra qué paso inició cuál."
+  },
+  "genaiTimeline": {
+    "title": "Línea de tiempo",
+    "body": "Cada barra empieza cuando empezó su paso y mide lo que tardó, en relación con toda la traza. Las barras largas muestran dónde se fue el tiempo; las rojas son pasos que fallaron."
+  },
+  "genaiOtlp": {
+    "title": "OpenTelemetry (OTLP)",
+    "body": "Un estándar abierto para enviar trazas. Muchos frameworks y bibliotecas LLM ya lo generan: apunta su exportador a la dirección de este servidor con tu clave de API y las trazas llegan aquí, sin escribir código para esta plataforma."
+  },
+  "genaiPromptAttribute": {
+    "title": "Prompt vinculado",
+    "body": "Un paso que pone el atributo mymlflow.prompt con el nombre de un prompt y una versión (nombre@3) o un alias (nombre:production) queda vinculado a esa versión. El prompt muestra entonces la app en Dónde se usa."
+  },
+  "genaiJudge": {
+    "title": "Juez LLM",
+    "body": "Un modelo que lee la pregunta y la respuesta de una traza y puntúa la respuesta de 0 a 1 según lo que describes como buena respuesta, con un motivo breve. Sirve para revisar muchas trazas rápido; comprueba sus puntuaciones antes de fiarte."
+  },
+  "genaiExpected": {
+    "title": "Respuesta esperada",
+    "body": "La respuesta que la app debería haber dado. Al añadir trazas a un conjunto de prueba se convierte en la respuesta esperada de la fila, para comprobar con ella las versiones siguientes."
+  },
+  "genaiRetention": {
+    "title": "Conservación",
+    "body": "Cuánto tiempo se guardan las trazas. Las más antiguas, con sus pasos y valoraciones, se eliminan solas. Exporta las que quieras conservar o añádelas a un conjunto de prueba."
+  },
+  "genaiDailyCap": {
+    "title": "Límite diario de trazas",
+    "body": "Cuántas trazas nuevas guarda este espacio de trabajo por día (UTC). Al llegar al límite, las trazas nuevas se rechazan hasta el día siguiente; los pasos de trazas ya empezadas siguen llegando."
+  },
+  "quotaTraces": {
+    "title": "Trazas por día",
+    "body": "Trazas LLM guardadas hoy por este espacio de trabajo. Vuelve a contar cada día a las 00:00 UTC."
   }
 }

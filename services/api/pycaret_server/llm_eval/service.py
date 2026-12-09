@@ -289,9 +289,27 @@ def create_run(
         enabled_endpoint(db, set_.workspace_id, judge["endpoint"])
     seen: set[tuple[str, str]] = set()
     cand_rows: list[LlmEvalCandidate] = []
+    #: Registered prompt versions used by candidates: ``(prompt_id, version_id)`` (lineage).
+    used_prompts: list[tuple[str, str]] = []
     for i, c in enumerate(candidates):
         ep = enabled_endpoint(db, set_.workspace_id, c["endpoint"])
         system = (c.get("system_prompt") or "").strip() or None
+        prompt_ref = (c.get("prompt") or "").strip() or None
+        prompt_label = None
+        if prompt_ref:
+            if system:
+                raise ApiError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "llm_eval_candidates_invalid",
+                    "give either a registered prompt or a system prompt, not both",
+                    reason="prompt_and_system_prompt",
+                )
+            from pycaret_server.genai import prompts as genai_prompts
+
+            p, v = genai_prompts.resolve_ref(db, set_.workspace_id, prompt_ref)
+            system = genai_prompts.as_system_prompt(v).strip()[:MAX_SYSTEM_PROMPT] or None
+            used_prompts.append((p.id, v.id))
+            prompt_label = f"{p.name}@{v.version}"
         key = (ep.name, system or "")
         if key in seen:
             raise ApiError(
@@ -302,7 +320,9 @@ def create_run(
             )
         seen.add(key)
         label = (c.get("label") or "").strip() or (
-            ep.name if not system else f"{ep.name} #{i + 1}"
+            f"{ep.name} / {prompt_label}"
+            if prompt_label
+            else (ep.name if not system else f"{ep.name} #{i + 1}")
         )
         cand_rows.append(
             LlmEvalCandidate(
@@ -329,6 +349,14 @@ def create_run(
     for c in cand_rows:
         c.run_id = run.id
         db.add(c)
+    if used_prompts:
+        from pycaret_server.genai.prompts import add_link
+
+        for prompt_id, version_id in used_prompts:
+            add_link(
+                db, workspace_id=set_.workspace_id, prompt_id=prompt_id, version_id=version_id,
+                kind="eval_run", ref=run.id, label=set_.name,
+            )  # fmt: skip
     db.commit()
     from pycaret_server.llm_eval import runner
 

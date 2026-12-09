@@ -130,6 +130,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/text-classification',
       'api/llm-endpoints',
       'api/llm-evaluation',
+      'api/prompts',
+      'api/llm-tracing',
     ],
   },
   {

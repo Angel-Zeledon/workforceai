@@ -216,6 +216,12 @@ TAGS: list[dict[str, str]] = [
         "description": "Test sets and evaluation runs for LLM endpoints, live quality monitoring, samples and alerts.",
     },
     {
+        "name": "genai",
+        "description": "GenAI ops: prompt registry (immutable versions, aliases, diff, lineage), "
+        "LLM traces received over OpenTelemetry OTLP/HTTP and from the platform's own AI calls, "
+        "human feedback, LLM judges on traces, exports and test sets built from traces.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },

@@ -73,13 +73,14 @@ class UsageItem(BaseModel):
         "training_minutes",
         "endpoint_predictions",
         "agency_clients",
+        "traces",
     ]
     label: str
     current: int
     max: int | None
     unit: Literal["count", "bytes", "minutes"]
-    # How often the counter starts again: ``month`` (UTC), or ``None`` (a stock).
-    period: Literal["month"] | None = None
+    # How often the counter starts again: ``month`` / ``day`` (UTC), or ``None`` (a stock).
+    period: Literal["month", "day"] | None = None
 
 
 class PlanLimitsRead(BaseModel):
@@ -104,6 +105,9 @@ class PlanLimitsRead(BaseModel):
     max_training_cpu_minutes_per_month: int | None = None
     max_agency_clients: int | None = None
     max_form_predictions_per_month: int | None = None
+    # LLM traces accepted per UTC day, and the days one is kept.
+    max_traces_per_day: int | None = None
+    max_trace_retention_days: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -262,6 +266,12 @@ def _require_billing_manager(
     return ws
 
 
+def _traces_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.genai.service import traces_today
+
+    return traces_today(db, workspace_id)
+
+
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
@@ -392,6 +402,14 @@ def get_billing(
                 current=account_limits.client_count(db, ws.id),
                 max=cap("max_agency_clients"),
                 unit="count",
+            ),
+            UsageItem(
+                key="traces",
+                label="LLM traces today",
+                current=_traces_today(db, ws.id),
+                max=cap("max_traces_per_day"),
+                unit="count",
+                period="day",
             ),
         ]
     options: list[PlanOption] = []

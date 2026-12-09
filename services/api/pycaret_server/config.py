@@ -136,6 +136,10 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # LLM traces (``genai``): new traces accepted per workspace per UTC day, and the
+    # longest time (days) one is kept. ``None`` = the install's settings.
+    max_traces_per_day: int | None = Field(default=None, ge=0)
+    max_trace_retention_days: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -176,6 +180,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_action_rules": 5,
         "max_action_destinations": 5,
         "max_forecast_series": 20,
+        "max_traces_per_day": 1_000,
+        "max_trace_retention_days": 14,
         "model_approvals": True,
         "agency": True,
         "max_deployments": 5,
@@ -1134,6 +1140,32 @@ class Settings(BaseSettings):
     llm_monitor_max_sample_rate: float = Field(0.2, gt=0, le=1)
     llm_monitor_max_retention_days: int = Field(30, ge=1, le=365)
     llm_monitor_per_minute: int = Field(30, ge=1)
+    # --- GenAI ops: prompt registry, LLM traces, feedback, judges on traces (package ``genai``) ---
+    genai_enabled: bool = True
+    #: Record the platform's own LLM calls (advisors, copilot, ask data, documents) as traces.
+    genai_trace_platform: bool = True
+    #: Days a trace is kept (the evaluation account's ``max_trace_retention_days`` may lower it).
+    genai_trace_retention_days: int = Field(30, ge=1, le=3650)
+    genai_max_request_bytes: int = Field(5 * _MB, ge=1024)
+    genai_max_spans_per_request: int = Field(2000, ge=1)
+    genai_max_spans_per_trace: int = Field(1000, ge=1)
+    #: Characters kept of a span's input and of its output.
+    genai_max_payload_chars: int = Field(16_000, ge=100)
+    genai_max_attributes: int = Field(64, ge=1)
+    genai_max_attribute_bytes: int = Field(8000, ge=256)
+    genai_max_events: int = Field(20, ge=0)
+    genai_ingest_per_minute: int = Field(600, ge=1)
+    genai_max_prompts: int = Field(200, ge=1)
+    genai_max_versions: int = Field(500, ge=1)
+    genai_max_template_chars: int = Field(20_000, ge=100)
+    genai_max_links_per_version: int = Field(200, ge=1)
+    genai_judge_max_traces: int = Field(50, ge=1, le=500)
+    genai_judge_max_active: int = Field(1, ge=1)
+    genai_judge_start_per_minute: int = Field(10, ge=1)
+    genai_judge_default_budget_usd: float = Field(1.0, gt=0)
+    genai_judge_max_budget_usd: float = Field(20.0, gt=0)
+    genai_export_max_rows: int = Field(5000, ge=1)
+    genai_export_per_minute: int = Field(20, ge=1)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)

@@ -11,6 +11,7 @@ import httpx
 from mlflow_es._http import HTTPTransport
 from mlflow_es._version import __version__
 from mlflow_es.errors import ConfigurationError
+from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
 from mlflow_es.resources import (
     Auth,
@@ -145,6 +146,8 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        self.prompts = Prompts(self._http)
+        self.traces = Traces(self._http)
 
     # ------------------------------------------------------------ construction
 
@@ -202,6 +205,16 @@ class Client:
         return f"Client(base_url={self.base_url!r})"
 
     # ------------------------------------------------------------ escape hatch
+
+    def tracer(
+        self, workspace_id: str | None = None, *, service: str = "app", enabled: bool = True
+    ) -> Tracer:
+        """A :class:`~mlflow_es.genai.Tracer` sending finished traces to this server.
+
+        ``workspace_id`` is needed unless the API key is limited to one workspace; the
+        key needs the ``track`` scope.
+        """
+        return Tracer(self._http, workspace_id, service=service, enabled=enabled)
 
     def request(self, method: str, path: str, **kwargs: Any) -> Any:
         """Call any endpoint (path relative to the API prefix) with the same
