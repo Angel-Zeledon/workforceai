@@ -15,6 +15,8 @@ import { useViewer } from "../connections/shared";
 import { AdoptionTab } from "./AdoptionTab";
 import { OutcomesPanel } from "./OutcomesPanel";
 import { ChargebackPanel } from "./ChargebackPanel";
+import { useMyFunctions } from "@/lib/useMyFunctions";
+import { showArea } from "@/lib/functionsLogic";
 
 /**
  * Panel de dirección: every department (General included) on one screen so the owner and the admins know where to look
@@ -29,6 +31,9 @@ export function DirectionPanel() {
   const [sort, setSort] = useState<DirectionSort>("attention");
   const [now, setNow] = useState(() => Date.now());
   const { isAdmin } = useViewer();
+  const held = useMyFunctions();
+  // «Imputación» is for Finanzas and the business direction (the server decides; null while loading shows it)
+  const adminTabs: DirTab[] = showArea(held, "billing") ? ["today", "outcomes", "adoption", "chargeback"] : ["today", "outcomes", "adoption"];
   const [tab, setTab] = useState<DirTab>("today");
   useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); }, []);
 
@@ -65,7 +70,7 @@ export function DirectionPanel() {
             ))}
           </div>
         ) : undefined} />
-      <Tabs tab={tab} setTab={setTab} kinds={["today", "outcomes", "adoption", "chargeback"]} />
+      <Tabs tab={tab} setTab={setTab} kinds={adminTabs} />
       {tab === "adoption" && <AdoptionTab />}
       {tab === "outcomes" && <OutcomesPanel />}
       {tab === "chargeback" && <ChargebackPanel />}

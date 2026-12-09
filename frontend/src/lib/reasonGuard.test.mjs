@@ -18,6 +18,7 @@ const ALLOW = {
   "chat/ChatThread.tsx :: x.reason": "why a colleague was chosen to answer (routing note), not a failure",
   "projects/PlanChangesPanel.tsx :: c.reason": "why a plan change was proposed, written by the proposer; not a failure",
   "files/FilesScreen.tsx :: up.error": "built by errorText in useDriveUpload / the screen's own errorText calls",
+  "direction/ChargebackPanel.tsx :: e.reason": "the reason a person typed to re-open a closed month, not a failure",
   "drive/DriveView.tsx :: v.message": "a version's commit-style note typed by a person",
   "skills/SkillReview.tsx :: w.detail": "a skill review warning's parameter (a file or tool name), not an error",
   "teams/OfficeTemplatePreviewPanel.tsx :: i.detail": "a schedule description in a template preview",
