@@ -411,6 +411,40 @@ class WorkspaceMember(UUIDMixin, TimestampMixin, Base):
     user: Mapped[User] = relationship(back_populates="memberships")
 
 
+class WorkspaceOwnershipTransfer(UUIDMixin, TimestampMixin, Base):
+    """A proposal to hand a workspace to a new owner (GTM-5).
+
+    The recipient is a user id, an email, or both (an email that matches an
+    account is resolved when the transfer is made). ``status`` is one of
+    ``pending | accepted | declined | cancelled | expired``; expiry is
+    evaluated on read. ``impact`` is the snapshot written on accept (keys
+    revoked, connections and secrets the previous owner created).
+    """
+
+    __tablename__ = "workspace_ownership_transfers"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    from_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    to_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    to_email: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    leave_workspace: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending", index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[str | None] = mapped_column(String(36))
+    impact: Mapped[dict | None] = mapped_column(JSON)
+
+
 class DataSource(UUIDMixin, TimestampMixin, Base):
     """Registered CSV / S3 / Postgres source a Project can point at.
 

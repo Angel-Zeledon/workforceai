@@ -77,6 +77,7 @@ from pycaret_server.api import (
     model_report,
     monitoring,
     notebooks,
+    ownership,
     pipeline_spec_diff,
     pipeline_specs,
     pipeline_steps,
@@ -440,6 +441,8 @@ def create_app() -> FastAPI:
         describe.router,
         workspaces.router,
         members.router,
+        ownership.router,
+        ownership.incoming_router,
         projects.router,
         # Studio v2 Task 27 — project roles + comments.
         project_members.router,

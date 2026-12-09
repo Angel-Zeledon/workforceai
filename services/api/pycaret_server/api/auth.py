@@ -855,7 +855,9 @@ def delete_me(
         ).all()
         if not others:
             sole.append(ws)
-        elif m.role == "admin" and not any(o.role == "admin" for o in others):
+        elif m.role in ("admin", "owner") and not any(
+            o.role in ("admin", "owner") for o in others
+        ):
             blocking.append(ws.name)
     if blocking:
         names = ", ".join(sorted(blocking))
@@ -864,6 +866,18 @@ def delete_me(
             "you_are_the_only_admin_of_names",
             f"You are the only admin of {names}, which has other members. "
             "Promote another admin or remove the other members first.",
+            names=names,
+        )
+
+    owned = sorted(ws.name for ws in db.scalars(select(Workspace).where(Workspace.created_by == user.id))
+                   if ws not in sole)
+    if owned:
+        names = ", ".join(owned)
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "you_own_workspaces_names",
+            f"You own {names}, which has other members. Transfer its ownership "
+            "(Settings > General) or delete it first.",
             names=names,
         )
 
@@ -880,6 +894,9 @@ def delete_me(
                 "You are the last active superuser. Promote another superuser first.",
             )
 
+    from pycaret_server.api.ownership import close_transfers_of
+
+    close_transfers_of(db, user)
     stored = collect_workspace_objects(db, [ws.id for ws in sole])
     for ws in sole:
         db.delete(ws)

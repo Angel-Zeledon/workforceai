@@ -124,6 +124,7 @@ from pycaret_server.db.models import (
     WebhookSubscription,
     Workspace,
     WorkspaceMember,
+    WorkspaceOwnershipTransfer,
 )
 from pycaret_server.db.session import (
     engine,
@@ -240,6 +241,7 @@ __all__ = [
     "WebhookSubscription",
     "Workspace",
     "WorkspaceMember",
+    "WorkspaceOwnershipTransfer",
     "engine",
     "get_db",
     "get_session",
