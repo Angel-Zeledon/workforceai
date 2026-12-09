@@ -1,173 +1,234 @@
 /**
- * /workspaces/:wsId/projects/:projectId/tracking/compare?runs=a,b,c: runs logged
- * from code side by side: the params that differ, the final value of every
- * metric, and each metric over steps with all runs on the same chart.
+ * /workspaces/:wsId/projects/:projectId/tracking/compare?runs=a,b,c: 2 to 20
+ * runs logged from code side by side: params that differ, final metrics with
+ * the best run marked, metric curves overlaid, parallel coordinates, a
+ * scatter of any two params / metrics, confusion matrices and system metrics.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { trackingApi } from '@/api/endpoints';
-import { SERIES_COLORS } from '@/components/tracking/chartMath';
-import { StepLineChart } from '@/components/tracking/StepLineChart';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { MAX_COMPARE_RUNS, trackingReportsApi, type CompareData } from '@/api/trackingReports';
+import {
+  AxisChecklist,
+  AxisSelect,
+  ConfusionCompare,
+  FinalMetricsTable,
+  MetricCharts,
+  ParallelView,
+  ParamsDiffTable,
+  RunLegend,
+  ScatterView,
+} from '@/components/tracking/compare/compareViews';
+import { buildAxes, defaultParallelColumns, isSystemKey, runIdsOf } from '@/components/tracking/compare/compareData';
+import { Tabs } from '@/components/ui/Tabs';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
-import { EMPTY_VALUE, formatDecimal } from '@/i18n/format';
+
+type Tab = 'params' | 'metrics' | 'parallel' | 'scatter' | 'confusion' | 'system';
 
 export function TrackingCompare() {
-  const { t } = useTranslation('runs');
+  const { t } = useTranslation('reports');
   const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
   const [search] = useSearchParams();
-  const ids = (search.get('runs') ?? '').split(',').filter(Boolean);
-  const [onlyDiff, setOnlyDiff] = useState(true);
+  const all = runIdsOf(search);
+  const ids = all.slice(0, MAX_COMPARE_RUNS);
+  const [tab, setTab] = useState<Tab>('params');
   const back = `/workspaces/${wsId}/projects/${projectId}/runs`;
 
   const cmp = useQuery({
     queryKey: ['tracking-compare', ids.join(',')],
-    queryFn: () => trackingApi.compare(ids),
+    queryFn: () => trackingReportsApi.compare(ids),
     enabled: ids.length >= 2,
   });
 
   if (ids.length < 2)
     return (
       <div className="space-y-4">
-        <PageHeader title={t('tracking.compareTitle')} />
+        <PageHeader title={t('compare.title')} />
         <p className="text-sm text-ink-500">
-          {t('tracking.comparePick')}{' '}
+          {t('compare.pick')}{' '}
           <Link to={back} className="text-accent-600 hover:underline dark:text-accent-400">
-            {t('tracking.allRuns')}
+            {t('compare.allRuns')}
           </Link>
         </p>
       </div>
     );
-  if (cmp.isLoading) return <p className="py-6 text-sm text-ink-500">{t('tracking.loading')}</p>;
+  if (cmp.isLoading) return <p className="py-6 text-sm text-ink-500">{t('states.loading')}</p>;
   if (cmp.isError || !cmp.data) return <RetryErrorCard error={cmp.error} onRetry={() => void cmp.refetch()} />;
 
-  const d = cmp.data;
-  const label = (i: number) => d.runs[i]?.name || d.runs[i]!.id.slice(0, 8);
-  const params = onlyDiff ? d.params.filter((p) => p.differs) : d.params;
-
-  const legend = (
-    <span className="inline-flex flex-wrap gap-x-4 gap-y-1">
-      {d.runs.map((r, i) => (
-        <Link key={r.id} to={`/runs/${r.id}`} className="inline-flex items-center gap-1.5 hover:underline">
-          <span
-            aria-hidden
-            className="inline-block h-2.5 w-2.5 rounded-full"
-            style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }}
-          />
-          {label(i)}
-        </Link>
-      ))}
-    </span>
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('compare.title')} meta={<RunLegend d={cmp.data} />} />
+      {all.length > MAX_COMPARE_RUNS && (
+        <p role="status" className="text-sm text-ink-500">
+          {t('compare.tooMany', { max: MAX_COMPARE_RUNS })}
+        </p>
+      )}
+      <CompareTabs d={cmp.data} tab={tab} onTab={setTab} />
+    </div>
   );
+}
+
+function CompareTabs({ d, tab, onTab }: { d: CompareData; tab: Tab; onTab: (t: Tab) => void }) {
+  const { t } = useTranslation('reports');
+  const hasConfusion = d.runs.some((r) => (r.confusion_matrices ?? []).length > 0);
+  const systemKeys = Object.keys(d.series).filter(isSystemKey);
+  const hasSystem = systemKeys.length > 0 || d.runs.some((r) => (r.system_metrics ?? []).length > 0);
 
   return (
-    <div className="space-y-8">
-      <PageHeader title={t('tracking.compareTitle')} meta={legend} />
-
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <Tabs
+      aria-label={t('compare.tabsAria')}
+      value={tab}
+      onChange={onTab}
+      tabs={[
+        { value: 'params', label: t('compare.tabs.params') },
+        { value: 'metrics', label: t('compare.tabs.metrics') },
+        { value: 'parallel', label: t('compare.tabs.parallel') },
+        { value: 'scatter', label: t('compare.tabs.scatter') },
+        { value: 'confusion', label: t('compare.tabs.confusion'), disabled: !hasConfusion },
+        { value: 'system', label: t('compare.tabs.system'), disabled: !hasSystem },
+      ]}
+    >
+      {tab === 'params' && <ParamsTab d={d} />}
+      {tab === 'metrics' && <MetricsTab d={d} />}
+      {tab === 'parallel' && <ParallelTab d={d} />}
+      {tab === 'scatter' && <ScatterTab d={d} />}
+      {tab === 'confusion' && (
+        <section className="space-y-2">
           <h2 className="text-sm font-semibold">
-            <WithHelp id="runs.trackingParamsDiff">{t('tracking.params')}</WithHelp>
+            <WithHelp id="workspace.trkConfusion">{t('compare.tabs.confusion')}</WithHelp>
           </h2>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
-            {t('tracking.onlyDifferences')}
-          </label>
-        </div>
-        {params.length === 0 ? (
-          <p className="text-sm text-ink-500">
-            {d.params.length === 0 ? t('tracking.noParams') : t('tracking.sameParams')}
-          </p>
-        ) : (
-          <div className="card overflow-x-auto p-0">
-            <table className="w-full text-sm">
-              <thead className="border-b border-ink-200 text-ink-500 dark:border-ink-800">
-                <tr>
-                  <th className="px-4 py-2 text-left font-medium">{t('tracking.param')}</th>
-                  {d.runs.map((_, i) => (
-                    <th key={i} className="px-4 py-2 text-left font-medium">
-                      {label(i)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {params.map((p) => (
-                  <tr
-                    key={p.key}
-                    data-differs={p.differs || undefined}
-                    className="border-b border-ink-100 last:border-0 dark:border-ink-800"
-                  >
-                    <td className="px-4 py-2 font-mono text-xs">{p.key}</td>
-                    {p.values.map((v, i) => (
-                      <td
-                        key={i}
-                        className={`break-all px-4 py-2 font-mono text-xs ${
-                          p.differs ? 'bg-accent-50/60 dark:bg-accent-500/10' : ''
-                        }`}
-                      >
-                        {v ?? EMPTY_VALUE}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+          <ConfusionCompare d={d} />
+        </section>
+      )}
+      {tab === 'system' && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">
+            <WithHelp id="workspace.trkSystem">{t('compare.tabs.system')}</WithHelp>
+          </h2>
+          <MetricCharts d={d} keys={systemKeys} />
+        </section>
+      )}
+    </Tabs>
+  );
+}
 
+function ParamsTab({ d }: { d: CompareData }) {
+  const { t } = useTranslation('reports');
+  const [onlyDiff, setOnlyDiff] = useState(true);
+  return (
+    <section className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">
+          <WithHelp id="runs.trackingParamsDiff">{t('compare.params')}</WithHelp>
+        </h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
+          {t('compare.onlyDifferences')}
+        </label>
+      </div>
+      <ParamsDiffTable d={d} onlyDiff={onlyDiff} />
+    </section>
+  );
+}
+
+function MetricsTab({ d }: { d: CompareData }) {
+  const { t } = useTranslation('reports');
+  const [smoothing, setSmoothing] = useState(0);
+  const [logY, setLogY] = useState(false);
+  const [x, setX] = useState<'step' | 'time'>('step');
+  const keys = Object.keys(d.series).filter((k) => !isSystemKey(k));
+  return (
+    <div className="space-y-6">
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">
-          <WithHelp id="runs.trackingFinalMetrics">{t('tracking.finalMetrics')}</WithHelp>
+          <WithHelp id="runs.trackingFinalMetrics">{t('compare.finalMetrics')}</WithHelp>
         </h2>
-        {d.metrics.length === 0 ? (
-          <p className="text-sm text-ink-500">{t('tracking.noMetricsTitle')}</p>
-        ) : (
-          <div className="card overflow-x-auto p-0">
-            <table className="w-full text-sm">
-              <thead className="border-b border-ink-200 text-ink-500 dark:border-ink-800">
-                <tr>
-                  <th className="px-4 py-2 text-left font-medium">{t('tracking.metric')}</th>
-                  {d.runs.map((_, i) => (
-                    <th key={i} className="px-4 py-2 text-right font-medium">
-                      {label(i)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {d.metrics.map((m) => (
-                  <tr key={m.key} className="border-b border-ink-100 last:border-0 dark:border-ink-800">
-                    <td className="px-4 py-2 font-mono text-xs">{m.key}</td>
-                    {m.values.map((v, i) => (
-                      <td key={i} className="px-4 py-2 text-right tabular-nums">
-                        {v == null ? EMPTY_VALUE : formatDecimal(v, 4)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <FinalMetricsTable d={d} />
       </section>
-
-      {Object.keys(d.series).length > 0 && (
-        <section className="grid gap-4 lg:grid-cols-2">
-          {Object.entries(d.series).map(([key, perRun]) => (
-            <div key={key} className="card">
-              <StepLineChart
-                title={key}
-                series={perRun.map((points, i) => ({ label: label(i), points }))}
+      {keys.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+            <div>
+              <span className="mb-1 block text-xs text-ink-500 dark:text-ink-400">{t('chart.xAxis')}</span>
+              <SegmentedControl
+                aria-label={t('chart.xAxis')}
+                value={x}
+                onChange={setX}
+                options={[
+                  { value: 'step', label: t('chart.xStep') },
+                  { value: 'time', label: t('chart.xTime') },
+                ]}
               />
             </div>
-          ))}
+            <label className="text-xs text-ink-500 dark:text-ink-400">
+              <span className="mb-1 flex items-center gap-1">
+                {t('chart.smoothing')}
+                <HelpTip id="workspace.trkSmoothing" />
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={0.95}
+                step={0.05}
+                value={smoothing}
+                aria-label={t('chart.smoothing')}
+                onChange={(e) => setSmoothing(Number(e.target.value))}
+              />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={logY} onChange={(e) => setLogY(e.target.checked)} />
+              <WithHelp id="workspace.trkLogY">{t('chart.logY')}</WithHelp>
+            </label>
+          </div>
+          <MetricCharts d={d} keys={keys} x={x} smoothing={smoothing} logY={logY} />
         </section>
       )}
     </div>
+  );
+}
+
+function ParallelTab({ d }: { d: CompareData }) {
+  const { t } = useTranslation('reports');
+  const axes = useMemo(() => buildAxes(d), [d]);
+  const [cols, setCols] = useState<string[]>(() => defaultParallelColumns(d));
+  return (
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold">
+        <WithHelp id="workspace.trkParallel">{t('parallel.title')}</WithHelp>
+      </h2>
+      <AxisChecklist axes={axes} selected={cols} onChange={setCols} legend={t('parallel.axes')} />
+      <ParallelView d={d} columns={cols} />
+    </section>
+  );
+}
+
+function ScatterTab({ d }: { d: CompareData }) {
+  const { t } = useTranslation('reports');
+  const axes = useMemo(() => buildAxes(d), [d]);
+  const firstDiff = d.params.find((p) => p.differs)?.key;
+  const firstMetric = d.metrics.find((m) => !isSystemKey(m.key))?.key;
+  const [x, setX] = useState(firstDiff ? `params.${firstDiff}` : (axes[0]?.id ?? ''));
+  const [y, setY] = useState(firstMetric ? `metrics.${firstMetric}` : (axes[1]?.id ?? axes[0]?.id ?? ''));
+  return (
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold">
+        <WithHelp id="workspace.trkScatter">{t('scatter.title')}</WithHelp>
+      </h2>
+      {axes.length === 0 ? (
+        <p className="text-sm text-ink-500">{t('scatter.none')}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-4">
+            <AxisSelect axes={axes} value={x} onChange={setX} label={t('scatter.x')} />
+            <AxisSelect axes={axes} value={y} onChange={setY} label={t('scatter.y')} />
+          </div>
+          <ScatterView d={d} x={x} y={y} />
+        </>
+      )}
+    </section>
   );
 }

@@ -1,0 +1,191 @@
+{
+  "states": {
+    "loading": "Cargando..."
+  },
+  "actions": {
+    "cancel": "Cancelar"
+  },
+  "compare": {
+    "title": "Comparar ejecuciones",
+    "pick": "Elige dos o más ejecuciones desde código en la lista de ejecuciones para compararlas.",
+    "allRuns": "Todas las ejecuciones",
+    "tooMany": "Solo se comparan las primeras {{max}} ejecuciones.",
+    "tabsAria": "Vistas de la comparación",
+    "tabs": {
+      "params": "Parámetros",
+      "metrics": "Métricas",
+      "parallel": "Coordenadas paralelas",
+      "scatter": "Dispersión",
+      "confusion": "Matrices de confusión",
+      "system": "Sistema"
+    },
+    "params": "Parámetros",
+    "onlyDifferences": "Solo diferencias",
+    "param": "Parámetro",
+    "metric": "Métrica",
+    "noParams": "No se registró ningún parámetro.",
+    "sameParams": "Todos los parámetros son iguales.",
+    "noMetrics": "Aún no se registró ninguna métrica.",
+    "best": "(la mejor)",
+    "finalMetrics": "Métricas finales"
+  },
+  "chart": {
+    "viewTable": "Ver como tabla",
+    "hideTable": "Ocultar tabla",
+    "run": "Ejecución",
+    "xAxis": "Eje X",
+    "xStep": "Paso",
+    "xTime": "Tiempo desde el inicio",
+    "smoothing": "Suavizado",
+    "logY": "Escala logarítmica"
+  },
+  "parallel": {
+    "needAxes": "Elige al menos dos parámetros o métricas para dibujar las líneas.",
+    "aria": "{{title}}: {{runs}} ejecuciones en {{axes}} ejes",
+    "title": "Coordenadas paralelas",
+    "axes": "Ejes"
+  },
+  "scatter": {
+    "empty": "Ninguna ejecución tiene valor en los dos ejes.",
+    "aria": "Dispersión de {{y}} frente a {{x}}, {{n}} ejecuciones",
+    "pick": "Elige qué poner en cada eje.",
+    "title": "Dispersión",
+    "none": "No hay parámetros ni métricas para dibujar.",
+    "x": "Eje X",
+    "y": "Eje Y"
+  },
+  "table": {
+    "noColumns": "Elige los parámetros y métricas que quieres mostrar."
+  },
+  "confusion": {
+    "none": "Ninguna de estas ejecuciones registró una matriz de confusión.",
+    "pick": "Matriz",
+    "failed": "No se pudo cargar esta matriz."
+  },
+  "blocks": {
+    "pickMetric": "Elige una métrica para el gráfico.",
+    "emptyText": "Bloque de texto vacío.",
+    "noRuns": "Elige las ejecuciones que muestra este bloque.",
+    "block": "Bloque",
+    "types": {
+      "markdown": "Texto",
+      "chart": "Gráfico de métrica",
+      "table": "Tabla",
+      "params_diff": "Parámetros que difieren",
+      "scatter": "Dispersión",
+      "parallel": "Coordenadas paralelas"
+    },
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "remove": "Quitar bloque",
+    "text": "Texto (admite formato sencillo)",
+    "chooseRuns": "Elegir ejecuciones",
+    "runCount_one": "{{count}} ejecución",
+    "runCount_other": "{{count}} ejecuciones",
+    "metric": "Métrica",
+    "columns": "Columnas"
+  },
+  "picker": {
+    "title": "Elegir ejecuciones",
+    "description": "Elige hasta {{max}} ejecuciones de un proyecto.",
+    "chosen_one": "{{count}} ejecución elegida",
+    "chosen_other": "{{count}} ejecuciones elegidas",
+    "use": "Usar estas ejecuciones",
+    "project": "Proyecto",
+    "search": "Buscar por nombre de ejecución",
+    "failed": "No se pudieron cargar las ejecuciones.",
+    "none": "No se encontraron ejecuciones."
+  },
+  "editor": {
+    "saved": "Guardado como versión {{version}}.",
+    "version": "Versión {{version}}",
+    "readOnly": "Solo lectura",
+    "unsaved": "Cambios sin guardar",
+    "save": "Guardar",
+    "saveFirst": "Guarda primero tus cambios: el archivo se genera con la versión guardada.",
+    "export_html": "Exportar HTML",
+    "export_pdf": "Exportar PDF",
+    "title": "Título",
+    "empty": "Este informe aún no tiene bloques. Añade texto, gráficos o tablas abajo.",
+    "emptyReadOnly": "Este informe aún no tiene bloques.",
+    "addBlock": "Añadir un bloque",
+    "saveTitle": "Guardar una versión nueva",
+    "saveVersion": "Guardar versión",
+    "note": "Nota (opcional)",
+    "noteHint": "Las versiones anteriores se conservan y se pueden restaurar."
+  },
+  "versions": {
+    "restoredNote": "Restaurada desde la versión {{version}}",
+    "open": "Versiones",
+    "viewing": "Estás viendo la versión {{version}} del {{date}}. Es de solo lectura.",
+    "restore": "Restaurar esta versión",
+    "backToCurrent": "Volver a la actual",
+    "title": "Versiones",
+    "description": "Cada guardado se conserva. Abre uno para leerlo y restáuralo si lo quieres de vuelta.",
+    "viewVersion": "Ver versión {{version}}",
+    "view": "Ver"
+  },
+  "list": {
+    "title": "Informes",
+    "subtitle": "Gráficos y tablas de tus ejecuciones, guardados por versiones",
+    "new": "Nuevo informe",
+    "emptyTitle": "Aún no hay informes",
+    "emptyBody": "Un informe reúne gráficos, tablas y notas de tus ejecuciones en una página que puedes compartir y exportar.",
+    "name": "Nombre",
+    "versions": "Versiones",
+    "updated": "Actualizado",
+    "actions": "Acciones",
+    "deleteNamed": "Eliminar {{name}}",
+    "delete": "Eliminar",
+    "newTitle": "Nuevo informe",
+    "create": "Crear",
+    "titleField": "Título",
+    "projectField": "Proyecto (opcional)",
+    "noProject": "Sin proyecto",
+    "deleteTitle": "¿Eliminar este informe?",
+    "deleteBody": "Se eliminarán \"{{name}}\" y todas sus versiones. Las ejecuciones que muestra no se tocan."
+  },
+  "import": {
+    "open": "Importar ejecuciones",
+    "title": "Importar ejecuciones",
+    "description": "Trae ejecuciones de otra herramienta de seguimiento a un proyecto. Las importadas se ven como cualquier otra ejecución.",
+    "project": "Proyecto",
+    "tabsAria": "Desde dónde importar",
+    "tabs": {
+      "mlflow": "Desde un servidor de seguimiento",
+      "wandb": "Desde archivos exportados de W&B"
+    },
+    "serverLead": "Traer ejecuciones de un servidor",
+    "url": "Dirección del servidor",
+    "token": "Token de acceso (opcional)",
+    "experiments": "Experimentos (opcional)",
+    "experimentsHint": "Nombres separados por comas; vacío importa todos",
+    "maxRuns": "Máximo de ejecuciones a importar",
+    "includeFiles": "Incluir archivos",
+    "includeModels": "Incluir modelos",
+    "starting": "Iniciando...",
+    "start": "Iniciar importación",
+    "wandbLead": "Cargar archivos exportados de W&B",
+    "csvFile": "Tabla de ejecuciones (CSV)",
+    "historyFiles": "Archivos de historial (JSON)",
+    "uploading": "Subiendo...",
+    "upload": "Subir e importar",
+    "jobs": "Importaciones",
+    "noJobs": "Aún no hay importaciones.",
+    "status": {
+      "queued": "En cola",
+      "running": "En curso",
+      "succeeded": "Lista",
+      "partial": "Lista con huecos",
+      "failed": "Fallida"
+    },
+    "counts": {
+      "runs": "Ejecuciones",
+      "metrics": "Métricas",
+      "files": "Archivos",
+      "models": "Modelos",
+      "skipped": "Omitidas",
+      "failed": "Fallidas"
+    }
+  }
+}
