@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, FileText, Loader2, Plus, Trash2, Wand2 } from 'lucide-react';
-import { errorMessage } from '@/api/client';
+import { errorMessage } from '@/api/errors';
 import {
   reasonCodesApi,
   type Baseline,
