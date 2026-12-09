@@ -264,7 +264,11 @@
       "batch_predict": "Predicción por lotes",
       "batch_prediction": "Predicción por lotes",
       "dataset_refresh": "Actualización de datos",
-      "drift_check": "Comprobación de deriva"
+      "drift_check": "Comprobación de deriva",
+      "dataset_version": "Versión de datos",
+      "pipeline_spec": "Receta",
+      "pipeline": "Archivo de modelo",
+      "prediction_run": "Predicción programada"
     },
     "relations": {
       "produced": "produjo",
@@ -275,6 +279,11 @@
       "batch_predict_input": "entrada por lotes",
       "batch_predict_output": "salida por lotes",
       "run_produced_model": "la ejecución produjo el modelo"
+    },
+    "impact": {
+      "title": "Impacto",
+      "summary": "Lo usan {{runs}} ejecución(es), {{models}} modelo(s) y {{deployments}} despliegue(s) ({{live}} en vivo).",
+      "none": "Nada depende de esto todavía."
     }
   },
   "gitRepositories": {

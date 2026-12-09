@@ -417,5 +417,21 @@
   "customersPricesIncludeTax": {
     "title": "Prices include tax",
     "body": "Turn this on when the amounts in your file include VAT, as in most European shops, so revenue matches your accounts. With a tax column, it is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
+  },
+  "validationSuite": {
+    "title": "Data checks",
+    "body": "A list of rules your data must follow, like \"no empty amounts\" or \"price between 0 and 1000\". Each rule ends as pass, warning or fail. You choose what each step does when a check fails: skip, warn only, or block."
+  },
+  "validationStage": {
+    "title": "What happens at each step",
+    "body": "Skip ignores the checks at that step. Warn only records the result and tells you. Block stops it: a refreshed copy is held aside, a training run or scoring is not started. The first copy of a source is never held."
+  },
+  "datasetVersion": {
+    "title": "Dataset version",
+    "body": "A copy of the data at one moment. Versions never change after they are saved, so a model can always be traced to the exact data it learned from. The fingerprint is the same only when the data is the same."
+  },
+  "lineageImpact": {
+    "title": "Impact",
+    "body": "Everything built from this item: runs, models and deployments. Use it before changing or deleting a data source to see which models would be affected."
   }
 }

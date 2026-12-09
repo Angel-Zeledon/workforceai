@@ -1,0 +1,43 @@
+---
+title: "Comprobaciones de datos, versiones e impacto"
+description: "Reglas que deben cumplir tus datos, versiones que nunca cambian, comparación de dos versiones y qué depende de una fuente de datos."
+status: complete
+updated: "2026-12-09"
+---
+
+Esta página explica tres herramientas que mantienen tus modelos ligados a datos correctos: **comprobaciones**, **versiones** e **impacto**. Las tres están en la página de perfil de una fuente de datos (ábrela y elige la pestaña **Comprobaciones** o **Versiones**). El impacto está en la página **Linaje**.
+
+## Comprobaciones
+
+Una suite es una lista con nombre de reglas que tus datos deben cumplir. Cada regla termina en correcto, aviso o falla.
+
+1. Abre la fuente de datos y elige **Comprobaciones**.
+2. Pulsa **Sugerir comprobaciones con mis datos**. mymlflow mira los datos actuales y propone reglas de valores vacíos, rangos, valores permitidos y duplicados. Puedes ajustarlas con **Editar reglas**.
+3. Pulsa **Ejecutar ahora** para ver el resultado de cada regla, con los valores problemáticos.
+
+Tipos de regla: la columna existe o tiene un tipo, porcentaje de vacíos, único, rango, valores permitidos, patrón de texto, número de filas, frescura, cambio de distribución frente a la versión anterior (PSI o KS) y comparación entre dos columnas. Una regla marcada como aviso nunca hace fallar la suite.
+
+### Qué pasa en cada paso
+
+En **Qué pasa en cada paso** elige, para cada paso, **Omitir**, **Solo avisar** o **Bloquear**:
+
+- **Datos nuevos** y **Actualización**: Bloquear deja la copia nueva retenida y mantiene en uso la versión anterior. La primera copia de una fuente nunca se retiene.
+- **Antes de entrenar**: Bloquear impide iniciar la ejecución e indica qué regla falló.
+- **Antes de predecir**: Bloquear no inicia la predicción.
+- **Horario**: ejecuta la suite con horario (cada hora, día o semana).
+
+Cuando una suite falla o solo avisa, se disparan los eventos de webhook `data_validation.failed` y `data_validation.warning` y quien creó la suite recibe un correo. Se avisa una vez por cada cambio de resultado, no en cada ejecución.
+
+Las cuentas de evaluación incluyen hasta 10 suites y 50 ejecuciones al día. Pasado el límite, crear una suite o ejecutarla a mano se rechaza con un mensaje claro; los pasos automáticos se omiten en lugar de detener tu trabajo.
+
+## Versiones
+
+Cada actualización guarda una versión que nunca cambia: una huella del contenido, las filas y columnas, la versión de la que viene y su origen. Elige **Versiones** para verlas. Para comparar dos, elígelas en **Comparar dos versiones**. Añade columnas clave (por ejemplo `id`) para ver también cuántas filas se añadieron, eliminaron o modificaron. Sin los archivos guardados solo se comparan columnas y totales.
+
+## Impacto
+
+Elige un nodo en la página **Linaje**. La tarjeta **Impacto** muestra las ejecuciones, versiones de modelo y despliegues construidos a partir de él. Úsala antes de cambiar o borrar una fuente de datos.
+
+## API
+
+Las rutas llevan las etiquetas `data-validation`, `data-versions` y `lineage-graph`. En el cliente de Python usa `client.data_quality` (`suites`, `create_suite`, `suggest`, `run`, `versions`, `diff_versions`, `lineage`, `impact`). El servidor MCP ofrece las herramientas de lectura `list_validation_suites`, `get_validation_run`, `list_dataset_versions` y `get_lineage_impact`.

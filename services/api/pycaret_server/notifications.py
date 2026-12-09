@@ -261,7 +261,11 @@ def _email_data_validation(db: Session, payload: dict[str, Any]) -> str:
     if payload.get("blocked"):
         lines.append("The step that needed this data was not started.")
     base = mailer.web_base_url()
-    link = f"{base}/data-sources/{payload.get('data_source_id')}/validation" if base else None
+    link = (
+        f"{base}/workspaces/{payload.get('workspace_id')}/datasets/{payload.get('data_source_id')}/profile?tab=checks"
+        if base
+        else None
+    )
     text, page = mailer.notification_message(
         heading=subject, lines=lines, link=link, link_label="View the results"
     )

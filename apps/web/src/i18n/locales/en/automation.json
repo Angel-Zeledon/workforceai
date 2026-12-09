@@ -264,7 +264,11 @@
       "batch_predict": "Batch prediction",
       "batch_prediction": "Batch prediction",
       "dataset_refresh": "Dataset refresh",
-      "drift_check": "Drift check"
+      "drift_check": "Drift check",
+      "dataset_version": "Data version",
+      "pipeline_spec": "Recipe",
+      "pipeline": "Model file",
+      "prediction_run": "Scheduled scoring"
     },
     "relations": {
       "produced": "produced",
@@ -275,6 +279,11 @@
       "batch_predict_input": "batch input",
       "batch_predict_output": "batch output",
       "run_produced_model": "run produced model"
+    },
+    "impact": {
+      "title": "Impact",
+      "summary": "Used by {{runs}} run(s), {{models}} model(s) and {{deployments}} deployment(s) ({{live}} live).",
+      "none": "Nothing depends on this yet."
     }
   },
   "gitRepositories": {

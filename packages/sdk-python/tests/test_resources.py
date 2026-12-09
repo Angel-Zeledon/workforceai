@@ -369,3 +369,30 @@ def test_prediction_values_flatten_row_objects():
     )
     assert p.values == ["yes", "no"]
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
+
+
+@respx.mock
+def test_data_quality_endpoints(client):
+    respx.post(f"{API}/data-sources/d1/validation/suites").mock(
+        return_value=httpx.Response(201, json={"id": "s1", "name": "q"})
+    )
+    respx.post(f"{API}/validation/suites/s1/run").mock(
+        return_value=httpx.Response(200, json={"id": "r1", "status": "warn", "results": []})
+    )
+    diff = respx.get(f"{API}/data-sources/d1/versions/diff").mock(
+        return_value=httpx.Response(200, json={"identical": False})
+    )
+    impact = respx.get(f"{API}/workspaces/w1/lineage/impact").mock(
+        return_value=httpx.Response(200, json={"summary": {"models": 1}})
+    )
+    dq = client.data_quality
+    made = dq.create_suite("d1", "q", [{"type": "not_null", "column": "a"}], policy={"train": "block"})
+    assert made["id"] == "s1"
+    sent = json.loads(respx.calls[0].request.content)
+    assert sent["policy"] == {"train": "block"} and sent["rules"][0]["type"] == "not_null"
+    assert dq.run("s1")["status"] == "warn"
+    assert dq.diff_versions("d1", "v1", "v2", key=["id", "day"]) == {"identical": False}
+    q = diff.calls.last.request.url.params
+    assert (q["from"], q["to"], q["key"]) == ("v1", "v2", "id,day")
+    assert dq.impact("w1", "data_source", "d1")["summary"]["models"] == 1
+    assert impact.calls.last.request.url.params["node_kind"] == "data_source"
