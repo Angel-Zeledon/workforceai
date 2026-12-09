@@ -80,6 +80,12 @@ TOOL_SCOPES = {
     "check_dataset": "read",
     "list_pipelines": "read",
     "list_runs": "read",
+    "tracking_search_runs": "read",
+    "tracking_get_run": "read",
+    "tracking_metric_history": "read",
+    "tracking_compare_runs": "read",
+    "tracking_list_experiments": "read",
+    "tracking_list_reports": "read",
     "list_models": "read",
     "list_deployments": "predict",
     "describe_deployment": "predict",
@@ -120,6 +126,10 @@ RunId = Annotated[
 EndpointSlug = Annotated[
     str, Field(description="Deployment endpoint slug, from list_deployments.", pattern=_SLUG)
 ]
+TrackedRunId = Annotated[
+    str,
+    Field(description="Id of a run logged from code, from tracking_search_runs.", pattern=_ID),
+]
 Limit = Annotated[int, Field(description="Maximum items to return.", ge=1, le=200)]
 Confirm = Annotated[
     bool,
@@ -143,6 +153,11 @@ describe_dataset (check the target and suggested task) -> start_training_run
 register_model (best trial) -> deploy_model -> predict. list_pipelines,
 list_runs and list_models show what is already there; get_drift_report reads
 monitoring for a deployment.
+
+Runs logged from code (experiment tracking) are read with tracking_list_experiments
+-> tracking_search_runs (filter and order_by; see its description for the filter
+language) -> tracking_get_run, tracking_metric_history and tracking_compare_runs.
+tracking_list_reports lists the saved reports. These tools only read.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -245,6 +260,34 @@ def _limiter() -> anyio.CapacityLimiter:
         limiter = anyio.CapacityLimiter(TOOL_CONCURRENCY)
         _tool_limiter.set(limiter)
         return limiter
+
+
+#: Params / tags / metrics shown per run before a mapping is cut (the rest is counted).
+MAX_KV = 40
+
+
+def _cap(mapping: Any, limit: int = MAX_KV) -> dict[str, Any]:
+    """The first ``limit`` entries of a mapping, with ``_more`` when some were left out."""
+    items = list((mapping or {}).items()) if isinstance(mapping, dict) else []
+    out = dict(items[:limit])
+    if len(items) > limit:
+        out["_more"] = len(items) - limit
+    return out
+
+
+def _metric_value(v: Any) -> Any:
+    return v.get("value") if isinstance(v, dict) else v
+
+
+def _items(body: Any, *keys: str) -> list[Any]:
+    """The list in an answer that is either a bare list or an object holding it under a key."""
+    if isinstance(body, list):
+        return body
+    if isinstance(body, dict):
+        for k in keys:
+            if isinstance(body.get(k), list):
+                return body[k]
+    return []
 
 
 def _offload(fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -559,6 +602,255 @@ def build_server(
                 "runs": [{"run_id": r.get("id"), **{k: r.get(k) for k in keep}} for r in items],
                 "total": total,
                 "truncated": total > len(items),
+            }
+
+    # -------------------------------------------------- tracked runs (read only)
+
+    @tool(title="List tracked experiments", annotations=read_only)
+    def tracking_list_experiments(
+        ctx: Context,
+        workspace_id: WorkspaceId | None = None,
+        project_id: ProjectId | None = None,
+        limit: Limit = 50,
+    ) -> dict[str, Any]:
+        """List the experiments that hold runs logged from code (give a workspace or a project).
+
+        experiment_id is what tracking_search_runs takes in experiment_ids.
+        """
+        if bool(workspace_id) == bool(project_id):
+            raise ToolError("give exactly one of workspace_id or project_id")
+        with sdk(ctx) as c:
+            body = c.request(
+                "GET",
+                "/tracking/experiments",
+                params={"workspace_id": workspace_id, "project_id": project_id},
+            )
+            items = _items(body, "experiments", "items")
+            return {
+                "experiments": [
+                    {
+                        "experiment_id": e.get("id"),
+                        "name": e.get("name"),
+                        "project_id": e.get("project_id"),
+                        "runs": e.get("runs", e.get("run_count")),
+                        "created_at": e.get("created_at"),
+                    }
+                    for e in items[:limit]
+                    if isinstance(e, dict)
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="Search tracked runs", annotations=read_only)
+    def tracking_search_runs(
+        ctx: Context,
+        experiment_ids: Annotated[
+            list[Annotated[str, Field(pattern=_ID)]] | None,
+            Field(description="Experiments to search (1 to 50), from tracking_list_experiments."),
+        ] = None,
+        project_id: ProjectId | None = None,
+        workspace_id: WorkspaceId | None = None,
+        filter: Annotated[  # noqa: A002 - the name the REST API uses
+            str,
+            Field(
+                description=(
+                    "Clauses joined by AND. Left side: metrics.<key>, params.<key>, tags.<key>, "
+                    "attributes.<run_id|run_name|status|start_time|end_time|duration|user_id|"
+                    "parent_run_id|experiment_id> or datasets.<name|digest|context>; put keys with "
+                    "spaces or dots in backticks. Operators: = != < <= > >= (numbers), "
+                    "= != LIKE ILIKE IN NOT IN (text), IS NULL, IS NOT NULL. Values: numbers, "
+                    "'quoted text', ('a','b'). Example: metrics.rmse < 0.3 AND params.model = 'xgb'"
+                ),
+                max_length=2000,
+            ),
+        ] = "",
+        order_by: Annotated[
+            list[Annotated[str, Field(max_length=200)]] | None,
+            Field(
+                description="Up to 5 entries like 'metrics.rmse ASC' or 'attributes.start_time DESC'.",
+                max_length=5,
+            ),
+        ] = None,
+        max_results: Annotated[int, Field(description="Runs to return.", ge=1, le=100)] = 20,
+        include_tags: Annotated[bool, Field(description="Also return each run's tags.")] = False,
+    ) -> dict[str, Any]:
+        """Search runs logged from code by filter and order, with params and last metric values.
+
+        Give experiment_ids, a project_id or a workspace_id (the first 50 experiments of
+        the workspace are searched). Read-only. The result lists up to max_results runs.
+        """
+        scopes = [bool(experiment_ids), bool(project_id), bool(workspace_id)]
+        if sum(scopes) != 1:
+            raise ToolError("give exactly one of experiment_ids, project_id or workspace_id")
+        with sdk(ctx) as c:
+            body: dict[str, Any] = {
+                "filter": filter,
+                "max_results": max_results,
+                "include": ["params", "metrics", *(["tags"] if include_tags else [])],
+            }
+            if order_by:
+                body["order_by"] = order_by
+            if experiment_ids:
+                body["experiment_ids"] = experiment_ids
+            elif project_id:
+                body["project_id"] = project_id
+            else:
+                exps = _items(
+                    c.request("GET", "/tracking/experiments", params={"workspace_id": workspace_id}),
+                    "experiments",
+                    "items",
+                )
+                ids = [e["id"] for e in exps if isinstance(e, dict) and e.get("id")][:50]
+                if not ids:
+                    return {"runs": [], "total": 0, "truncated": False}
+                body["experiment_ids"] = ids
+            res = c.request("POST", "/tracking/runs/search", json=body)
+            runs = _items(res, "runs")
+            total = res.get("total", len(runs)) if isinstance(res, dict) else len(runs)
+            return {
+                "runs": [
+                    {
+                        "run_id": r.get("id"),
+                        "name": r.get("name"),
+                        "experiment_id": r.get("experiment_id"),
+                        "status": r.get("status"),
+                        "started_at": r.get("started_at"),
+                        "duration_ms": r.get("duration_ms"),
+                        "parent_run_id": r.get("parent_run_id"),
+                        "params": _cap(r.get("params")),
+                        "metrics": _cap({k: _metric_value(v) for k, v in (r.get("metrics") or {}).items()}),
+                        **({"tags": _cap(r.get("tags"))} if include_tags else {}),
+                    }
+                    for r in runs
+                    if isinstance(r, dict)
+                ],
+                "total": total,
+                "truncated": bool(res.get("next_page_token")) if isinstance(res, dict) else False,
+            }
+
+    @tool(title="Get tracked run", annotations=read_only)
+    def tracking_get_run(ctx: Context, run_id: TrackedRunId) -> dict[str, Any]:
+        """One run logged from code: status, params, tags, last value of each metric, notes,
+        parent and child count, datasets used, logged models and file names."""
+        with sdk(ctx) as c:
+            r = c.request("GET", f"/tracking/runs/{run_id}")
+            files = [f.get("name") for f in (r.get("files") or []) if isinstance(f, dict)]
+            return {
+                "run_id": r.get("id"),
+                "name": r.get("name"),
+                "experiment_id": r.get("experiment_id"),
+                "experiment_name": r.get("experiment_name"),
+                "status": r.get("status"),
+                "started_at": r.get("started_at"),
+                "finished_at": r.get("finished_at"),
+                "duration_ms": r.get("duration_ms"),
+                "parent_run_id": r.get("parent_run_id"),
+                "children": r.get("children"),
+                "notes": clean_text(r.get("notes") or "", 2000) or None,
+                "params": _cap(r.get("params")),
+                "tags": _cap(r.get("tags")),
+                "metrics": _cap({k: _metric_value(v) for k, v in (r.get("metrics") or {}).items()}),
+                "datasets": [
+                    {"name": i.get("name"), "digest": i.get("digest"), "context": i.get("context")}
+                    for i in (r.get("inputs") or [])[:20]
+                    if isinstance(i, dict)
+                ],
+                "models": [
+                    {"model_id": m.get("id"), "name": m.get("name"), "status": m.get("status")}
+                    for m in (r.get("models") or [])[:20]
+                    if isinstance(m, dict)
+                ],
+                "files": files[:50],
+                "files_total": len(files),
+            }
+
+    @tool(title="Get metric history", annotations=read_only)
+    def tracking_metric_history(
+        ctx: Context,
+        run_id: TrackedRunId,
+        metric: Annotated[
+            str | None,
+            Field(description="Metric name; leave out for every metric of the run.", max_length=250),
+        ] = None,
+        max_points: Annotated[
+            int, Field(description="Points per metric (long series are thinned).", ge=2, le=500)
+        ] = 100,
+    ) -> dict[str, Any]:
+        """Values of a metric over steps (step, value, timestamp in ms) for one run."""
+        with sdk(ctx) as c:
+            body = c.request(
+                "GET",
+                f"/tracking/runs/{run_id}/metrics",
+                params={"key": metric, "max_points": max_points},
+            )
+            series = (body.get("metrics") if isinstance(body, dict) else None) or {}
+            return {
+                "run_id": run_id,
+                "metrics": {
+                    k: [
+                        {"step": p.get("step"), "value": p.get("value"), "timestamp": p.get("timestamp")}
+                        for p in pts[:max_points]
+                        if isinstance(p, dict)
+                    ]
+                    for k, pts in list(series.items())[:50]
+                    if isinstance(pts, list)
+                },
+            }
+
+    @tool(title="Compare tracked runs", annotations=read_only)
+    def tracking_compare_runs(
+        ctx: Context,
+        run_ids: Annotated[
+            list[Annotated[str, Field(pattern=_ID)]],
+            Field(description="2 to 20 runs logged from code.", min_length=2, max_length=20),
+        ],
+        only_differing_params: Annotated[
+            bool, Field(description="List only params whose value differs between the runs.")
+        ] = True,
+    ) -> dict[str, Any]:
+        """Compare runs side by side: attributes, params and last metric values per run.
+
+        Values are in the same order as `runs`; null means the run has no such value.
+        """
+        with sdk(ctx) as c:
+            body = c.request("GET", "/tracking/compare", params={"run_id": run_ids})
+            params = [p for p in _items(body.get("params")) if isinstance(p, dict)]
+            if only_differing_params:
+                params = [p for p in params if p.get("differs")]
+            metrics = [m for m in _items(body.get("metrics")) if isinstance(m, dict)]
+            return {
+                "runs": [
+                    {"run_id": r.get("id"), "name": r.get("name"), "status": r.get("status")}
+                    for r in _items(body.get("runs"))
+                    if isinstance(r, dict)
+                ],
+                "attributes": _items(body.get("attributes"))[:30],
+                "params": [{"key": p.get("key"), "values": p.get("values")} for p in params[:100]],
+                "params_total": len(params),
+                "metrics": [{"key": m.get("key"), "values": m.get("values")} for m in metrics[:100]],
+                "metrics_total": len(metrics),
+            }
+
+    @tool(title="List tracking reports", annotations=read_only)
+    def tracking_list_reports(
+        ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50
+    ) -> dict[str, Any]:
+        """List the saved experiment reports of a workspace (title, project, version, last change)."""
+        with sdk(ctx) as c:
+            items = _items(c.request("GET", f"/workspaces/{workspace_id}/tracking/reports"), "reports", "items")
+            return {
+                "reports": [
+                    {
+                        "report_id": r.get("id"),
+                        "title": r.get("title"),
+                        "project_id": r.get("project_id"),
+                        "version": r.get("current_version"),
+                        "updated_at": r.get("updated_at"),
+                    }
+                    for r in items[:limit]
+                    if isinstance(r, dict)
+                ],
+                **page(items, limit),
             }
 
     @tool(title="List models", annotations=read_only)
