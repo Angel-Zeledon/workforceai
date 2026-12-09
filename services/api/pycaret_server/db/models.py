@@ -1780,6 +1780,8 @@ class RegisteredModel(UUIDMixin, TimestampMixin, Base):
         index=True,
     )
     tags: Mapped[list[str] | None] = mapped_column(JSON)
+    # Key/value tags (``tags`` above stays the list of labels the UI shows).
+    kv_tags: Mapped[dict | None] = mapped_column(JSON)
     owner_user_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
@@ -1828,6 +1830,17 @@ class RegisteredModelVersion(UUIDMixin, TimestampMixin, Base):
     )
     promoted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str | None] = mapped_column(Text)
+    # False for a version made from files logged from code: the server never loads
+    # those bytes (no deployment, challenger or batch scoring from it).
+    deployable: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    # Where the version came from when registered from code (``runs:/<id>/model``, ``models:/<id>``).
+    source: Mapped[str | None] = mapped_column(String(1024))
+    logged_model_id: Mapped[str | None] = mapped_column(
+        ForeignKey("tracking_logged_models.id", ondelete="SET NULL"), index=True
+    )
+    kv_tags: Mapped[dict | None] = mapped_column(JSON)
 
 
 class GitRepository(UUIDMixin, TimestampMixin, Base):
@@ -3022,6 +3035,14 @@ class TrackingRun(Base):
     file_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     last_metric_key: Mapped[str | None] = mapped_column(String(250))
     last_metric_value: Mapped[float | None] = mapped_column(Float)
+    # Nested runs: the run this one was started under (a sweep, a CV fold, ...).
+    parent_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), index=True
+    )
+    # Free markdown notes about the run (the protocol's ``mlflow.note.content`` tag lands here).
+    notes: Mapped[str | None] = mapped_column(Text)
+    # Soft delete: hidden from lists and search until restored.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TrackingKV(Base):
@@ -3065,6 +3086,191 @@ class TrackingFile(UUIDMixin, TimestampMixin, Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str | None] = mapped_column(String(64))
     content_type: Mapped[str | None] = mapped_column(String(128))
+
+
+class TrackingExperiment(Base):
+    """Tags and lifecycle of a tracking experiment (created on first use)."""
+
+    __tablename__ = "tracking_experiments"
+
+    experiment_id: Mapped[str] = mapped_column(
+        ForeignKey("experiments.id", ondelete="CASCADE"), primary_key=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tags: Mapped[dict | None] = mapped_column(JSON)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TrackingMetricLatest(Base):
+    """Last value of each metric of a run (highest step, then latest logged): search and sort read it."""
+
+    __tablename__ = "tracking_metric_latest"
+    __table_args__ = (Index("ix_tracking_metric_latest_key_value", "key", "value"),)
+
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(250), primary_key=True)
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    step: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Id of the ``tracking_metrics`` row the value came from (ties on step: the later row wins).
+    point_id: Mapped[int] = mapped_column(_BigId, nullable=False, default=0)
+
+
+class TrackingInput(Base):
+    """A dataset a tracked run used: a dataset version of this workspace or an outside description."""
+
+    __tablename__ = "tracking_inputs"
+    __table_args__ = (
+        UniqueConstraint("run_id", "name", "digest", "context", name="uq_tracking_input"),
+    )
+
+    id: Mapped[int] = mapped_column(_BigId, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dataset_id: Mapped[str | None] = mapped_column(
+        ForeignKey("datasets.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    digest: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    source_type: Mapped[str | None] = mapped_column(String(32))
+    source: Mapped[str | None] = mapped_column(Text)
+    schema_json: Mapped[dict | None] = mapped_column(JSON)
+    profile: Mapped[dict | None] = mapped_column(JSON)
+    context: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+
+
+class TrackingLoggedModel(UUIDMixin, TimestampMixin, Base):
+    """A model logged from code: its files, flavor, signature and input example (never loaded)."""
+
+    __tablename__ = "tracking_logged_models"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    experiment_id: Mapped[str] = mapped_column(
+        ForeignKey("experiments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(256), nullable=False)
+    flavor: Mapped[str | None] = mapped_column(String(64))
+    model_type: Mapped[str | None] = mapped_column(String(64))
+    # pending (files still uploading) | ready | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    signature: Mapped[dict | None] = mapped_column(JSON)
+    input_example: Mapped[dict | list | None] = mapped_column(JSON)
+    params: Mapped[dict | None] = mapped_column(JSON)
+    tags: Mapped[dict | None] = mapped_column(JSON)
+    metrics: Mapped[list | None] = mapped_column(JSON)
+    file_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    file_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TrackingModelFile(UUIDMixin, TimestampMixin, Base):
+    """A file of a logged model; ``uri`` is the object-store location."""
+
+    __tablename__ = "tracking_model_files"
+    __table_args__ = (UniqueConstraint("model_id", "name", name="uq_tracking_model_file"),)
+
+    model_id: Mapped[str] = mapped_column(
+        ForeignKey("tracking_logged_models.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(512), nullable=False)
+    uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    content_type: Mapped[str | None] = mapped_column(String(128))
+
+
+class RegisteredModelAlias(Base):
+    """A named pointer (``champion``, ``candidate``...) to one version of a registered model."""
+
+    __tablename__ = "registered_model_aliases"
+
+    registered_model_id: Mapped[str] = mapped_column(
+        ForeignKey("registered_models.id", ondelete="CASCADE"), primary_key=True
+    )
+    alias: Mapped[str] = mapped_column(String(256), primary_key=True)
+    version_id: Mapped[str] = mapped_column(
+        ForeignKey("registered_model_versions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+
+class TrackingReport(UUIDMixin, TimestampMixin, Base):
+    """A shareable document mixing text with live charts and tables of tracked runs."""
+
+    __tablename__ = "tracking_reports"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    current_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class TrackingReportVersion(UUIDMixin, Base):
+    """One saved version of a report (every save adds one; old versions never change)."""
+
+    __tablename__ = "tracking_report_versions"
+    __table_args__ = (UniqueConstraint("report_id", "version", name="uq_tracking_report_version"),)
+
+    report_id: Mapped[str] = mapped_column(
+        ForeignKey("tracking_reports.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    content: Mapped[dict] = mapped_column(JSON, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(280))
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+
+
+class TrackingImport(UUIDMixin, TimestampMixin, Base):
+    """A job bringing runs in from another tracking server or from export files."""
+
+    __tablename__ = "tracking_imports"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # mlflow | wandb
+    # Where the runs came from (a URL without credentials, or file names). Never a token.
+    source: Mapped[str | None] = mapped_column(String(1024))
+    # queued | running | succeeded | failed | partial
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
+    options: Mapped[dict | None] = mapped_column(JSON)
+    counts: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TrialDecision(UUIDMixin, TimestampMixin, Base):
