@@ -19,7 +19,7 @@ func TestOrgChartAPI(t *testing.T) {
 	e.json("POST", api1+"/org/departments", member, map[string]any{"name": "Nope"}, 403)
 	fin := e.json("POST", api1+"/org/departments", owner.AccessToken, map[string]any{"name": "Finance", "parent_id": hqID, "cost_center": "CC-100"}, 201)
 	finID := fin["id"].(string)
-	e.json("POST", api1+"/org/departments", owner.AccessToken, map[string]any{"name": "finance"}, 400)
+	e.json("POST", api1+"/org/departments", owner.AccessToken, map[string]any{"name": "finance", "parent_id": hqID}, 400) // the name is unique among siblings
 	e.json("PUT", api1+"/org/departments/"+hqID, owner.AccessToken, map[string]any{"name": "HQ", "parent_id": finID}, 400)
 	e.json("PUT", api1+"/org/departments/ghost", owner.AccessToken, map[string]any{"name": "X"}, 404)
 
