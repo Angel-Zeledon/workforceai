@@ -291,6 +291,12 @@ def run_purge() -> None:
     except Exception:  # noqa: BLE001 - the next tick retries
         _log.exception("prediction purge failed")
     try:
+        from pycaret_server import crm_push
+
+        crm_push.reap_stuck()
+    except Exception:  # noqa: BLE001
+        _log.exception("crm push clean-up failed")
+    try:
         from pycaret_server.actions import dispatch
 
         dispatch.purge()

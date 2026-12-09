@@ -41,7 +41,14 @@ export interface CrmPushPreview {
   max_people: number;
 }
 
-export type CrmPushStatus = 'queued' | 'running' | 'succeeded' | 'partial' | 'failed';
+export type CrmPushStatus =
+  | 'queued'
+  | 'running'
+  | 'cancelling'
+  | 'succeeded'
+  | 'partial'
+  | 'failed'
+  | 'cancelled';
 
 export interface CrmPushRun {
   id: string;
@@ -74,9 +81,15 @@ export const CRM_KINDS = ['hubspot', 'klaviyo', 'shopify', 'woocommerce'] as con
 /** What the destination calls the people: HubSpot contacts, store customers. */
 export const crmTarget = (kind: string): string => (kind === 'hubspot' ? 'contacts' : kind === 'klaviyo' ? 'profiles' : 'customers');
 
-export const isLive = (s: CrmPushStatus): boolean => s === 'queued' || s === 'running';
+export const isLive = (s: CrmPushStatus): boolean =>
+  s === 'queued' || s === 'running' || s === 'cancelling';
 
 export const crmPushApi = {
+  /** Stops a push: at once while it waits, after the current batch while it runs. */
+  cancel: (deploymentId: string, runId: string) =>
+    api
+      .post<{ id: string; status: CrmPushStatus }>(`/deployments/${deploymentId}/crm-pushes/${runId}/cancel`)
+      .then((r) => r.data),
   send: (deploymentId: string, body: CrmPushBody) =>
     api.post<CrmPushPreview>(`/deployments/${deploymentId}/crm-push`, body).then((r) => r.data),
   list: (deploymentId: string) =>

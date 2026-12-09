@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pandas as pd
@@ -41,6 +41,9 @@ CHUNK = 100
 RETRY_WAITS = (5.0, 15.0, 45.0)
 #: People emptied at the destination per push (opted out after being written).
 CLEAR_MAX = 5000
+#: A push that shows no sign of life for this long is failed by the clean-up tick.
+STUCK_AFTER = timedelta(minutes=30)
+LIVE = ("queued", "running", "cancelling")
 
 
 @dataclass
@@ -234,6 +237,10 @@ def _push_retrying(driver: Any, **kwargs: Any) -> Any:
     raise AssertionError("unreachable")  # pragma: no cover
 
 
+def _beat() -> str:
+    return datetime.now(UTC).isoformat()
+
+
 def _fail(db: Session, run: CrmPushRun, code: str, message: str) -> None:
     run.status = "failed"
     run.error_code = code
@@ -373,6 +380,7 @@ def execute(
     interrupted batch is reported as ``unsure``).
     """
     from pycaret_server.datasources.store_common import StoreApiError
+    from pycaret_server.pred_schedules.errors import RunError
 
     people = plan.people
     total = len(people)
@@ -383,7 +391,12 @@ def execute(
     stop: StoreApiError | None = None
     unsure = 0
     run.status = "running"
+    halt: str | None = None
     for start in range(0, total, CHUNK):
+        db.refresh(run)  # cancelled by the user (or failed by the clean-up) from another session?
+        if run.status in ("cancelling", "cancelled", "failed"):
+            halt = run.status
+            break
         chunk = people[start : start + CHUNK]
         try:
             for field_name, key in ((spec.decision_field, "decision"), (spec.score_field, "score")):
@@ -411,12 +424,13 @@ def execute(
             "written": done - len(failed | skipped),
             "failed": len(failed),
             "progress": {"done": done, "total": total},
+            "heartbeat": _beat(),
         }
         run.errors = errors[:20]
         db.commit()
     written_ids = {p["id"] for p in people[:done]} - failed - skipped
     cleared = clear_failed = 0
-    if stop is None:
+    if stop is None and halt is None:
         try:
             cleared, clear_failed = _clear_opted_out(
                 db, d, plan, driver=driver, config=config, secret=secret, spec=spec
@@ -431,14 +445,21 @@ def execute(
         "cleared": cleared,
         "clear_failed": clear_failed,
         "progress": {"done": done, "total": total},
+        "heartbeat": _beat(),
     }
     if unsure:
         counts["unsure"] = unsure
     run.counts = counts
     run.errors = errors[:20]
     run.finished_at = datetime.now(UTC)
-    if stop is not None:
-        run.status, run.error_code = "failed", "crm_push_failed"
+    if halt == "failed":
+        pass  # the clean-up tick already failed it and wrote why
+    elif halt is not None:
+        run.status = "cancelled"
+    elif stop is not None:
+        run.status = "failed"
+        # The same coded error every other run failure uses (``crm_push_failed`` in errors.json).
+        run.error_code = RunError(str(stop), code="crm_push_failed").code
         run.errors = [*errors[:19], {"error": str(stop)[:300]}]
     else:
         run.status = "succeeded" if not failed and not clear_failed else "partial"
@@ -459,6 +480,8 @@ def run_job(run_id: str) -> tuple[str, str | None]:
         run = db.get(CrmPushRun, run_id)
         if run is None:
             return "failed", "run not found"
+        if run.status == "cancelled":
+            return "cancelled", None  # cancelled while it was waiting in the queue
         run.status = "running"
         db.commit()
         try:
@@ -473,12 +496,19 @@ def run_job(run_id: str) -> tuple[str, str | None]:
             plan = build_plan(db, d, ds, run.created_by, spec, dry=False)
             if plan.to_write > int((run.fields or {}).get("confirmed") or 0):
                 # Never write more people than the user confirmed (fewer is fine).
-                db.rollback()
-                _fail(db, run, "crm_push_counts_changed", "the list grew since it was confirmed")
-                return "failed", "counts changed"
+                raise RunError(
+                    "the list grew since it was confirmed",
+                    code="crm_push_counts_changed",
+                    to_write=plan.to_write,
+                    confirmed=int((run.fields or {}).get("confirmed") or 0),
+                )
             if plan.counts["opted_out"]:
                 suppression.record(d.workspace_id, SOURCE, plan.counts["opted_out"])
-            run.counts = {**plan.counts, "progress": {"done": 0, "total": plan.to_write}}
+            run.counts = {
+                **plan.counts,
+                "progress": {"done": 0, "total": plan.to_write},
+                "heartbeat": _beat(),
+            }
             db.commit()
             execute(
                 db,
@@ -501,6 +531,55 @@ def run_job(run_id: str) -> tuple[str, str | None]:
         return run.status, run.errors[-1]["error"] if run.status == "failed" and run.errors else None
     finally:
         db.close()
+
+
+# ------------------------------------------------------------- cancelling and stuck runs
+
+
+def request_cancel(db: Session, run: CrmPushRun) -> str | None:
+    """Cancel ``run``: at once while queued, after the current batch while running.
+
+    Returns the new status, or ``None`` when it is already over (nothing to cancel). Commits.
+    """
+    if run.status == "queued":
+        run.status, run.finished_at = "cancelled", datetime.now(UTC)
+    elif run.status in ("running", "cancelling"):
+        run.status = "cancelling"
+    else:
+        return None
+    db.commit()
+    return run.status
+
+
+def _last_sign_of_life(run: CrmPushRun) -> datetime:
+    beat = (run.counts or {}).get("heartbeat")
+    try:
+        when = datetime.fromisoformat(beat) if beat else None
+    except (TypeError, ValueError):
+        when = None
+    when = when or run.created_at
+    return when if when.tzinfo is not None else when.replace(tzinfo=UTC)
+
+
+def reap_stuck(now: datetime | None = None) -> int:
+    """Fail pushes that are waiting or running with no progress for :data:`STUCK_AFTER`.
+
+    Called by the prediction clean-up tick (``pred_schedules.jobs.run_purge``). A worker that
+    died mid-push leaves the run in ``running`` for ever otherwise.
+    """
+    from pycaret_server.db import get_session
+    from pycaret_server.pred_schedules.errors import RunError
+
+    now = now or datetime.now(UTC)
+    n = 0
+    with get_session() as db:
+        for run in db.scalars(select(CrmPushRun).where(CrmPushRun.status.in_(LIVE))).all():
+            if now - _last_sign_of_life(run) <= STUCK_AFTER:
+                continue
+            err = RunError("the push stopped making progress", code="crm_push_stuck")
+            _fail(db, run, err.code, str(err))
+            n += 1
+    return n
 
 
 # ----------------------------------------------------------------------- queueing

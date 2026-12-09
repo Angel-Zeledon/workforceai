@@ -1314,7 +1314,10 @@
     "crm_push_counts_changed": "The list changed since the preview ({{to_write}} people now, you confirmed {{confirmed}}). Check the new numbers and confirm again.",
     "crm_push_failed": "The write to the service stopped. Some people may already have been written; see the run in the history.",
     "crm_push_id_column_missing": "The id column {{column}} is not in the data.",
-    "crm_push_source_gone": "The deployment, data source or connection of this push no longer exists."
+    "crm_push_source_gone": "The deployment, data source or connection of this push no longer exists.",
+    "crm_push_stuck": "The push stopped making progress for 30 minutes and was marked as failed. Some people may already have been written.",
+    "crm_push_not_cancellable": "This push is already over, so there is nothing to cancel.",
+    "crm_push_not_found": "Push not found."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -1470,14 +1470,17 @@
       "suppressedAtDestination": "Dadas de baja en el destino",
       "unsure": "Sin confirmar",
       "progress": "{{done}} de {{total}} personas",
-      "errors": "Primeros problemas"
+      "errors": "Primeros problemas",
+      "cancel": "Cancelar envío"
     },
     "status": {
       "queued": "En espera",
       "running": "Enviando",
       "succeeded": "Hecho",
       "partial": "Hecho con problemas",
-      "failed": "Detenido"
+      "failed": "Detenido",
+      "cancelling": "Cancelando",
+      "cancelled": "Cancelado"
     },
     "stopped": "El servicio dejó de responder o rechazó la clave. Es posible que ya se haya escrito a algunas personas."
   }

@@ -116,7 +116,7 @@ def _wait(w: World, dep: str, run_id: str, timeout: float = 60) -> dict:
     while time.time() < deadline:
         runs = w.client.get(f"/api/v1/deployments/{dep}/crm-pushes", headers=w.h("admin")).json()["runs"]
         run = next(r for r in runs if r["id"] == run_id)
-        if run["status"] in ("succeeded", "partial", "failed"):
+        if run["status"] in ("succeeded", "partial", "failed", "cancelled"):
             return run
         time.sleep(0.1)
     raise AssertionError("the push did not finish")
@@ -619,6 +619,105 @@ def test_drivers_clear_a_field() -> None:
     assert json.loads(woo.calls[0].request.content) == {
         "meta_data": [{"key": "mymlflow_score", "value": ""}]
     }
+
+
+# ------------------------------------------------------------ cancelling and stuck pushes
+
+
+def _fake_run(w: World, dep: str, status: str, counts: dict | None = None) -> str:
+    from pycaret_server.db import CrmPushRun
+
+    s = _db()
+    try:
+        run = CrmPushRun(
+            workspace_id=w.ws,
+            deployment_id=dep,
+            kind="hubspot",
+            target="contacts",
+            id_column="customer_id",
+            fields={"score": "mymlflow_score", "decision": "mymlflow_decision", "confirmed": 1},
+            status=status,
+            counts=counts,
+        )
+        s.add(run)
+        s.commit()
+        return run.id
+    finally:
+        s.close()
+
+
+def test_a_waiting_push_is_cancelled_at_once_and_a_finished_one_cannot_be(world: World) -> None:
+    w = world
+    dep = _make_deployment(w.ws)
+    rid = _fake_run(w, dep, "queued")
+    url = f"/api/v1/deployments/{dep}/crm-pushes/{rid}/cancel"
+    assert w.client.post(url, headers=w.h("wsviewer")).status_code == 403
+    r = w.client.post(url, headers=w.h("admin"))
+    assert r.status_code == 200 and r.json()["status"] == "cancelled"
+    again = w.client.post(url, headers=w.h("admin"))
+    assert again.status_code == 409 and again.json()["code"] == "crm_push_not_cancellable"
+    gone = w.client.post(f"/api/v1/deployments/{dep}/crm-pushes/nope/cancel", headers=w.h("admin"))
+    assert gone.status_code == 404 and gone.json()["code"] == "crm_push_not_found"
+
+
+@respx.mock
+def test_a_running_push_stops_after_the_current_batch(world: World, monkeypatch) -> None:
+    from pycaret_server import crm_push
+    from pycaret_server.db import CrmPushRun, ScoredRow
+
+    monkeypatch.setattr(crm_push, "CHUNK", 10)
+    w = world
+    dep = _make_deployment(w.ws)
+    _rule(w, dep)
+    reply, written = _hubspot_mock()
+    calls = {"n": 0}
+
+    def cancel_during_batch_two(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 3:  # second batch, decision field: the user clicks Cancel
+            s = _db()
+            try:
+                run = s.query(CrmPushRun).one()
+                assert crm_push.request_cancel(s, run) == "cancelling"
+            finally:
+                s.close()
+        return reply(request)
+
+    respx.post(HS).mock(side_effect=cancel_during_batch_two)
+    run = _real(w, dep, _hubspot_body(w, dep), N)
+    assert run["status"] == "cancelled"
+    assert run["counts"]["written"] == 20 and run["counts"]["progress"] == {"done": 20, "total": N}
+    assert len(written["mymlflow_score"]) == 20  # the batch in hand was finished, nothing after it
+    s = _db()
+    try:
+        assert s.query(ScoredRow).filter_by(source_id=run["id"]).count() == 20
+    finally:
+        s.close()
+
+
+def test_a_push_with_no_progress_for_30_minutes_is_failed(world: World) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from pycaret_server import crm_push
+    from pycaret_server.db import CrmPushRun
+
+    w = world
+    dep = _make_deployment(w.ws)
+    old = (datetime.now(UTC) - timedelta(minutes=45)).isoformat()
+    fresh = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    stuck = _fake_run(w, dep, "running", {"heartbeat": old})
+    cancelling = _fake_run(w, dep, "cancelling", {"heartbeat": old})
+    alive = _fake_run(w, dep, "running", {"heartbeat": fresh})
+    done = _fake_run(w, dep, "succeeded", {"heartbeat": old})
+    assert crm_push.reap_stuck() == 2
+    s = _db()
+    try:
+        by = {r.id: r for r in s.query(CrmPushRun).all()}
+        assert by[stuck].status == "failed" and by[stuck].error_code == "crm_push_stuck"
+        assert by[cancelling].status == "failed"
+        assert by[alive].status == "running" and by[done].status == "succeeded"
+    finally:
+        s.close()
 
 
 def test_migration_follows_the_actmon_head() -> None:

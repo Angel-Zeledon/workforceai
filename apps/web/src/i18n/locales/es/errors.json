@@ -1314,7 +1314,10 @@
     "crm_push_counts_changed": "La lista cambió desde la vista previa (ahora {{to_write}} personas, confirmaste {{confirmed}}). Revisa los números nuevos y confirma otra vez.",
     "crm_push_failed": "La escritura en el servicio se detuvo. Es posible que ya se haya escrito a algunas personas; mira la ejecución en el historial.",
     "crm_push_id_column_missing": "La columna de id {{column}} no está en los datos.",
-    "crm_push_source_gone": "El despliegue, la fuente de datos o la conexión de este envío ya no existe."
+    "crm_push_source_gone": "El despliegue, la fuente de datos o la conexión de este envío ya no existe.",
+    "crm_push_stuck": "El envío dejó de avanzar durante 30 minutos y se marcó como fallido. Es posible que ya se haya escrito a algunas personas.",
+    "crm_push_not_cancellable": "Este envío ya terminó, así que no hay nada que cancelar.",
+    "crm_push_not_found": "Envío no encontrado."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
