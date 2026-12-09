@@ -292,7 +292,10 @@
       "cookies": "Cookie Policy",
       "notFound": "Page not found",
       "error": "Error",
+      "tracking": "Runs from code",
       "trackingCompare": "Compare runs from code",
+      "reports": "Reports",
+      "report": "Report",
       "prepareData": "Prepare data",
       "status": "Service status",
       "customers": "My customers"

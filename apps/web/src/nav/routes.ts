@@ -19,6 +19,7 @@ import {
   Database,
   FolderKanban,
   LayoutDashboard,
+  FileBarChart,
   Package,
   Play,
   Rocket,
@@ -66,6 +67,7 @@ export type NavSection =
   | 'runs'
   | 'models'
   | 'deployments'
+  | 'reports'
   | 'settings'
   | 'account'
   | 'admin';
@@ -153,6 +155,8 @@ export const ROUTES: readonly RouteDef[] = [
 
   // Workspace-wide lists across every project (the sidebar lands here when no project can be picked for the user).
   { id: 'workspace.pipelines', path: `${W}/pipelines`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.pipelines', crumb: 'pipelines' },
+  { id: 'workspace.reports', path: `${W}/reports`, level: 'workspace', section: 'reports', title: 'app.pageTitles.reports', crumb: 'reports' },
+  { id: 'workspace.report', path: `${W}/reports/:reportId`, level: 'workspace', section: 'reports', title: 'app.pageTitles.report', crumb: 'report', parent: 'workspace.reports' },
   { id: 'workspace.runs', path: `${W}/runs`, level: 'workspace', section: 'runs', title: 'app.pageTitles.runs', crumb: 'runs' },
 
   { id: 'workspace.data', path: `${W}/datasets`, level: 'auto', section: 'data', title: 'app.pageTitles.datasets', crumb: 'data' },
@@ -236,6 +240,7 @@ export const ROUTES: readonly RouteDef[] = [
       entities.experiment ? displayExperimentName(entities.experiment.name) : t('experiment'),
     parent: 'project.runs',
   },
+  { id: 'project.tracking', path: `${P}/tracking`, level: 'project', section: 'runs', title: 'app.pageTitles.tracking', crumb: 'tracking', parent: 'project.runs' },
   { id: 'project.trackingCompare', path: `${P}/tracking/compare`, level: 'project', section: 'runs', title: 'app.pageTitles.trackingCompare', crumb: 'trackingCompare', parent: 'project.runs' },
   // Runs have flat URLs; the project comes from the loaded run.
   { id: 'project.run', path: '/runs/:runId', level: 'auto', section: 'runs', title: 'app.pageTitles.run', crumb: runLabel, parent: 'project.runs' },
@@ -299,6 +304,7 @@ export const MAIN_NAV: readonly NavItemDef[] = [
   { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project', workspaceRouteId: 'workspace.runs' },
   { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models', scope: 'either' },
   { section: 'deployments', label: 'deployments', icon: Rocket, routeId: 'workspace.deployments', scope: 'either' },
+  { section: 'reports', label: 'reports', icon: FileBarChart, routeId: 'workspace.reports', scope: 'workspace' },
 ];
 
 /** Mobile bottom tab bar: fixed set (the rest goes under More). */
