@@ -30,6 +30,7 @@ import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { CompliancePanel } from '@/components/compliance/CompliancePanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { SheetsTab } from '@/components/deploy/SheetsTab';
+import { CrmPushTab } from '@/components/deploy/CrmPushTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
 import {
@@ -63,6 +64,7 @@ type DepTab =
   | 'sheets'
   | 'whatif'
   | 'schedule'
+  | 'crm'
   | 'actions'
   | 'monitor'
   | 'challengers'
@@ -81,6 +83,7 @@ export function DeploymentDetail() {
       { value: 'sheets', label: t('detail.tabs.sheets') },
       { value: 'whatif', label: t('detail.tabs.whatif') },
       { value: 'schedule', label: t('detail.tabs.schedule') },
+      { value: 'crm', label: t('detail.tabs.crm') },
       { value: 'actions', label: t('detail.tabs.actions') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'challengers', label: t('detail.tabs.challengers') },
@@ -338,6 +341,15 @@ export function DeploymentDetail() {
           {depTab === 'whatif' && d.status === 'active' && <WhatIfPanel target={{ kind: 'deployment', deploymentId: d.id }} />}
           {depTab === 'schedule' && (
             <PredScheduleTab
+              deploymentId={d.id}
+              workspaceId={d.workspace_id}
+              active={d.status === 'active'}
+              canWrite={canWrite}
+              defaultControlPct={d.default_control_pct ?? 0}
+            />
+          )}
+          {depTab === 'crm' && (
+            <CrmPushTab
               deploymentId={d.id}
               workspaceId={d.workspace_id}
               active={d.status === 'active'}

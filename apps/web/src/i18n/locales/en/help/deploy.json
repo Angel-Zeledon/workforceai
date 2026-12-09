@@ -356,5 +356,17 @@
   "backtestVerdict": {
     "title": "Still as good?",
     "body": "Compares the model's numbers on new data with the numbers it was approved with. It is called worse only when the drop is bigger than 5% and bigger than the chance noise of a file that size, so a small file never raises a false alarm."
+  },
+  "crmPush": {
+    "title": "Send to CRM",
+    "body": "Writes each person's score and yes/no decision into your CRM or store. People on the opt-out list are never written, and anyone who opted out after being written is emptied. The control group is written as control, with no score."
+  },
+  "crmIdColumn": {
+    "title": "Id column",
+    "body": "The column that says who each row is in the destination: the contact id or email in HubSpot, the customer number in Shopify or WooCommerce. It must be in the data source you score."
+  },
+  "crmCleared": {
+    "title": "Emptied",
+    "body": "A person who opts out after you wrote them has their score and decision emptied at the destination on the next push, so nobody keeps working them. It repeats on every push, so it is safe to run again."
   }
 }

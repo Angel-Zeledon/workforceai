@@ -356,5 +356,17 @@
   "backtestVerdict": {
     "title": "¿Sigue igual de bueno?",
     "body": "Compara las cifras del modelo con datos nuevos con las que tenía al aprobarse. Solo se considera peor si la caída supera el 5% y el ruido del azar de un archivo de ese tamaño, así un archivo pequeño nunca da una falsa alarma."
+  },
+  "crmPush": {
+    "title": "Enviar al CRM",
+    "body": "Escribe la puntuación y la decisión sí/no de cada persona en tu CRM o tienda. Quien está en la lista de oposición nunca se escribe, y a quien se oponga después de haberse escrito se le vacían los campos. El grupo de control se escribe como control, sin puntuación."
+  },
+  "crmIdColumn": {
+    "title": "Columna de id",
+    "body": "La columna que dice quién es cada fila en el destino: el id o el email del contacto en HubSpot, el número de cliente en Shopify o WooCommerce. Debe estar en la fuente de datos que puntúas."
+  },
+  "crmCleared": {
+    "title": "Vaciadas",
+    "body": "A quien se oponga después de haberlo escrito se le vacían la puntuación y la decisión en el destino en el siguiente envío, para que nadie siga trabajándolo. Se repite en cada envío, así que es seguro volver a ejecutarlo."
   }
 }

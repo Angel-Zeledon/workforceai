@@ -1342,7 +1342,17 @@
     "backtest_not_finished": "La comprobación aún no ha terminado. Espera a que se complete.",
     "backtest_retrain_no_recipe": "Este modelo no tiene una receta de pipeline guardada, así que no se puede reentrenar desde aquí.",
     "backtest_retrain_already_started": "Ya se inició un reentrenamiento desde esta comprobación.",
-    "backtest_retrain_original_unavailable": "Los datos con los que se entrenó este modelo ya no están disponibles, así que no se pueden combinar con las filas nuevas. Reentrena solo con los datos nuevos."
+    "backtest_retrain_original_unavailable": "Los datos con los que se entrenó este modelo ya no están disponibles, así que no se pueden combinar con las filas nuevas. Reentrena solo con los datos nuevos.",
+    "crm_push_too_many_rows": "Se pueden escribir como máximo {{max}} personas por envío; esta lista tiene {{rows}}. Reduce la lista.",
+    "crm_push_nothing_to_write": "Tras la lista de oposición y las filas omitidas no queda nadie a quien escribir.",
+    "crm_push_confirm_required": "Haz primero una vista previa y confirma el número de personas que muestra ({{to_write}}).",
+    "crm_push_counts_changed": "La lista cambió desde la vista previa (ahora {{to_write}} personas, confirmaste {{confirmed}}). Revisa los números nuevos y confirma otra vez.",
+    "crm_push_failed": "La escritura en el servicio se detuvo. Es posible que ya se haya escrito a algunas personas; mira la ejecución en el historial.",
+    "crm_push_id_column_missing": "La columna de id {{column}} no está en los datos.",
+    "crm_push_source_gone": "El despliegue, la fuente de datos o la conexión de este envío ya no existe.",
+    "crm_push_stuck": "El envío dejó de avanzar durante 30 minutos y se marcó como fallido. Es posible que ya se haya escrito a algunas personas.",
+    "crm_push_not_cancellable": "Este envío ya terminó, así que no hay nada que cancelar.",
+    "crm_push_not_found": "Envío no encontrado."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

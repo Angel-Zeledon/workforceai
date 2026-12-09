@@ -82,14 +82,43 @@ Since 1 January 2026 apps can no longer be created inside the Shopify admin; the
 - Keys are saved encrypted as secrets. Only public addresses are used, and a redirect is never followed, so a key cannot be sent to another address.
 - Only editors and above can test, preview or refresh these connections, because they read customer data and use your provider quota.
 
-### Write a result back
+### Write a model's list back (score, yes/no, control group)
 
-You can write one value per customer back, for example a churn score. With the API, send `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+To write what a model says about each person, use the deployment, not the raw pairs below. In the app, open the deployment and use the **Send to CRM** tab: pick the destination, the people to score and the id column, set a control group if you want one (retention models suggest 10%), look at the counts and the first rows, confirm, and follow the push in the history. The same thing through the API: `POST /api/v1/deployments/{deployment}/crm-push` scores a data source and writes two fields per person, under the same rules as [batch files and scheduled lists](/docs/guides/deployments/scheduled-predictions/):
+
+1. **Opt-out list first.** People on the workspace opt-out list are never written and are counted as `opted_out`. For HubSpot with `id_property: "email"` the id column is checked as an email.
+2. **The saved decision rule.** `mymlflow_decision` gets `yes` or `no` at the cut-off, and `mymlflow_score` the score. With no rule turned on, only the score is written (and the response warns you).
+3. **The control group.** With `control_pct` (0 to 50) the same stable group as in your lists is held out. Those people are written with `mymlflow_decision = control` and no score, so nobody works them by mistake. HubSpot, Shopify (tag `mymlflow_decision:control`) and WooCommerce can all hold the marker. The group is not applied on its own: pick it, and the response suggests one for retention models.
+4. **A logged run.** Each real push is saved with counts (`written`, `skipped`, `opted_out`, `control`, `failed`) and goes into the monitoring, so [real results by id](/docs/monitoring/real-results/) cover it. People whose write failed are not counted as acted on.
+
+It is a preview first: `dry_run` is on by default and returns the counts and ten sample rows without writing anything. To write, send `dry_run: false` and `confirm_write` with the preview's `to_write` number. If the list changed in between, you get the new numbers and confirm again. Field names must start with `mymlflow_` and the properties must exist in HubSpot.
+
+A real push answers at once and runs as a background job, in batches of 100 people with the service's own limits: it waits when the service says so and retries a batch after a rate limit or a server error. Progress is saved after each batch. You can cancel a waiting or running push with **Cancel push** in the history (or `POST /api/v1/deployments/{deployment}/crm-pushes/{run}/cancel`): it stops after the current batch, and what was already written stays. A push that shows no progress for 30 minutes (for example because the server restarted) is marked as failed by the clean-up that runs every few minutes. A rejected key stops it; the history shows what was written and how many people in the interrupted batch are unsure. The safety maximum is 50,000 people per push (the server setting `PYCARET_CRM_PUSH_MAX_PEOPLE`) and evaluation accounts are also held to their prediction-rows limit.
+
+```json
+{
+  "connection_id": "…",
+  "data_source_id": "…",
+  "target": "contacts",
+  "id_column": "email",
+  "id_property": "email",
+  "control_pct": 10,
+  "dry_run": true
+}
+```
+
+`GET /api/v1/deployments/{deployment}/crm-pushes` lists the runs.
+
+**People who opt out after being written.** On every push, anyone on the opt-out list who this workspace wrote before gets `mymlflow_score` and `mymlflow_decision` emptied at the destination (HubSpot: property cleared; Shopify: the tags removed; WooCommerce: the meta emptied). They are counted as `cleared` in the run. It checks the people in the list you are sending now and the ids of earlier pushes, up to 5,000 per push, and repeats on every push, so it is safe to run again. It only empties the two fields it wrote under the names you used; anything else in your CRM is left alone. Google Sheets and Excel pull predictions with formulas, so the server writes nothing there.
+
+### Write single values back (advanced)
+
+You can write one value per customer back, for example a churn score. These raw writes only drop people on the opt-out list (`opted_out` in the answer); they know nothing of the model. With the API, send `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
 
 ```json
 {
   "target": "contacts",
-  "field": "churn_score",
+  "field": "mymlflow_churn_score",
   "records": [{ "id": "jane@example.com", "value": "0.82" }],
   "id_property": "email",
   "dry_run": true

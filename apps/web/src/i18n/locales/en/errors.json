@@ -1342,7 +1342,17 @@
     "backtest_not_finished": "The check has not finished yet. Wait for it to complete.",
     "backtest_retrain_no_recipe": "This model has no saved pipeline recipe, so it cannot be retrained from here.",
     "backtest_retrain_already_started": "A retrain was already started from this check.",
-    "backtest_retrain_original_unavailable": "The data this model was trained on is no longer available, so it cannot be combined with the new rows. Retrain with only the new data instead."
+    "backtest_retrain_original_unavailable": "The data this model was trained on is no longer available, so it cannot be combined with the new rows. Retrain with only the new data instead.",
+    "crm_push_too_many_rows": "At most {{max}} people can be written per push; this list has {{rows}}. Narrow the list.",
+    "crm_push_nothing_to_write": "After the opt-out list and the skipped rows there is nobody to write.",
+    "crm_push_confirm_required": "Run a preview first and confirm the number of people it shows ({{to_write}}).",
+    "crm_push_counts_changed": "The list changed since the preview ({{to_write}} people now, you confirmed {{confirmed}}). Check the new numbers and confirm again.",
+    "crm_push_failed": "The write to the service stopped. Some people may already have been written; see the run in the history.",
+    "crm_push_id_column_missing": "The id column {{column}} is not in the data.",
+    "crm_push_source_gone": "The deployment, data source or connection of this push no longer exists.",
+    "crm_push_stuck": "The push stopped making progress for 30 minutes and was marked as failed. Some people may already have been written.",
+    "crm_push_not_cancellable": "This push is already over, so there is nothing to cancel.",
+    "crm_push_not_found": "Push not found."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

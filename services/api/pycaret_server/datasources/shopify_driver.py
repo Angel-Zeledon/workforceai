@@ -172,8 +172,12 @@ class ShopifyDriver(StoreDriver):
         field_name: str,
         records: list[dict[str, str]],
         id_property: str | None = None,  # noqa: ARG002
+        clear: bool = False,
     ) -> PushResult:
-        """Tag customers ``<field>:<value>``; an older tag with the same prefix is replaced."""
+        """Tag customers ``<field>:<value>``; an older tag with the same prefix is replaced.
+
+        ``clear=True`` removes the tag with that prefix and adds nothing.
+        """
         field = check_field(field_name)
         prefix = f"{field}:"
         result = PushResult(total=len(records))
@@ -182,7 +186,7 @@ class ShopifyDriver(StoreDriver):
             for rec in records:
                 rid = str(rec["id"])
                 try:
-                    value = clean_value(rec["value"])
+                    value = "" if clear else clean_value(rec["value"])
                     if "," in value:
                         raise InvalidNameError("A tag value cannot contain a comma.")
                     if not rid.isdigit():
@@ -195,7 +199,8 @@ class ShopifyDriver(StoreDriver):
                         for t in str((got.get("customer") or {}).get("tags") or "").split(",")
                         if t.strip() and not t.strip().startswith(prefix)
                     ]
-                    tags.append(f"{prefix}{value}")
+                    if not clear:
+                        tags.append(f"{prefix}{value}")
                     client.request(
                         "PUT",
                         f"{base}/customers/{rid}.json",

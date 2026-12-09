@@ -1246,6 +1246,8 @@ class Settings(BaseSettings):
     store_connector_max_pages: int = Field(400, ge=1)
     store_connector_max_total_seconds: float = Field(300.0, gt=0, le=3600)
     store_connector_push_max_records: int = Field(200, ge=1, le=5000)
+    #: Most people one CRM push (``/deployments/{id}/crm-push``) may write; it runs as a background job.
+    crm_push_max_people: int = Field(50_000, ge=1, le=1_000_000)
     rate_limit_connector_push_user: int = Field(10, ge=0)
     rate_limit_connector_push_window_seconds: int = Field(3600, ge=1)
     # Rows a synthetic copy may have; the source is sampled to this many rows to learn from.

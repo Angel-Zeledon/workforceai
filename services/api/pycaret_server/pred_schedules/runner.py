@@ -45,6 +45,7 @@ class Shaped:
     sampled: bool
     warnings: list[str]
     suppressed: int = 0  # rows left out because the person objected to marketing profiling
+    suppressed_ids: list[Any] | None = None  # their values of ``keep_suppressed_column``
     # For monitoring (``action_monitor.record_run``); not delivered.
     monitor: dict[str, Any] | None = None
 
@@ -201,8 +202,20 @@ def score_and_shape(
     user_id: str | None,
     out_spec: dict[str, Any],
     preview: bool = False,
+    sample: bool = True,
+    want_monitor: bool = False,
+    audit_source: str = "scheduled",
+    audit: bool | None = None,
+    extra_identity: tuple[str, ...] = (),
+    keep_suppressed_column: str | None = None,
 ) -> Shaped:
-    """Read the source, score it with the deployment and apply the output spec."""
+    """Read the source, score it with the deployment and apply the output spec.
+
+    ``preview`` changes nothing (no audit row, no inference count) and reads the source as it is;
+    ``sample=False`` keeps every row (the CRM push preview counts the whole list) and
+    ``want_monitor`` still returns the data ``record_run`` needs. ``audit_source`` names the output in
+    the opt-out audit (``audit`` overrides whether a row is written); ``extra_identity`` are columns that hold an email by declaration.
+    """
     if deployment.status != "active":
         raise RunError(
             f"the deployment is {deployment.status!r}, not active", code="pred_deployment_inactive"
@@ -212,7 +225,7 @@ def score_and_shape(
     check_actor(db, deployment.workspace_id, user_id, ds)
     df = read_source(db, ds) if preview else read_fresh_source(db, ds, user_id)
     sampled = False
-    if preview and len(df) > PREVIEW_SAMPLE_ROWS:
+    if preview and sample and len(df) > PREVIEW_SAMPLE_ROWS:
         df, sampled = df.head(PREVIEW_SAMPLE_ROWS), True
     cap = limits.rows_limit(db, deployment.workspace_id)
     if len(df) > cap:
@@ -229,24 +242,36 @@ def score_and_shape(
     # Opted-out people (GDPR Art. 21) leave the table before any filter, top-N or control
     # group, and the run's monitoring; a marker column says which rows stayed.
     pos = "__mymlflow_row__"
+    marked = scored.assign(**{pos: range(len(scored))})
+    id_check: list[str] | None = None
+    if extra_identity:
+        id_check = suppression.resolve_columns(
+            marked.columns, suppression.configured_columns(db, deployment.workspace_id)
+        )
+        id_check += [c for c in extra_identity if c in marked.columns and c not in id_check]
     try:
         kept, suppressed = suppression.filter_frame(
             db,
             deployment.workspace_id,
-            scored.assign(**{pos: range(len(scored))}),
-            source="scheduled",
-            audit=not preview,
+            marked,
+            source=audit_source,
+            columns=id_check,
+            audit=(not preview) if audit is None else audit,
         )
     except suppression.NoIdentityColumn as exc:
         raise RunError(
             str(exc),
             code="opt_out_no_identity_column",
-            source="scheduled",
+            source=audit_source,
             columns=", ".join(c for c in exc.available if c != pos),
         ) from exc
     model_input = extra["model_input"]
+    suppressed_ids: list[Any] | None = None
     if suppressed:
         keep_pos = kept.pop(pos).to_numpy()
+        if keep_suppressed_column and keep_suppressed_column in marked.columns:
+            gone = ~marked[pos].isin(keep_pos)
+            suppressed_ids = marked.loc[gone, keep_suppressed_column].tolist()
         scored = kept
         model_input = model_input.iloc[keep_pos].reset_index(drop=True)
     rule_cols = extra["rule_cols"]
@@ -272,7 +297,7 @@ def score_and_shape(
         keep.append(name)
     table = output.finish(listed, out_spec, keep)
     monitor = None
-    if not preview:
+    if not preview or want_monitor:
         filtered = bool(out_spec.get("filters") or out_spec.get("top_n"))
         monitor = {
             "model_input": model_input,
@@ -290,6 +315,7 @@ def score_and_shape(
         sampled=sampled,
         warnings=warnings,
         suppressed=suppressed,
+        suppressed_ids=suppressed_ids,
         monitor=monitor,
     )
 

@@ -97,7 +97,8 @@
       "whatif": "What if",
       "sheets": "Sheets and Excel",
       "compliance": "Compliance",
-      "approvals": "Approvals"
+      "approvals": "Approvals",
+      "crm": "Send to CRM"
     },
     "details": "Details",
     "deploymentId": "Deployment ID",
@@ -1415,5 +1416,69 @@
         "failed": "The last update on {{date}} failed. The previous version keeps working."
       }
     }
+  },
+  "crm": {
+    "title": "Send to your CRM or store",
+    "intro": "Write each person's score and yes/no decision into HubSpot, Shopify or WooCommerce. People who opted out are never written, the control group is marked so nobody contacts it by mistake, and every push is saved here.",
+    "readOnly": "You can see the pushes. Editors can send a list.",
+    "inactive": "Only an active deployment can send a list.",
+    "noConnection": "Connect HubSpot, Shopify or WooCommerce first (workspace settings, Connections).",
+    "noSource": "Add the data source with the people to score first.",
+    "connection": "Destination",
+    "dataSource": "People to score",
+    "idColumn": "Id column",
+    "idColumnPh": "customer_id",
+    "idColumnHint": "The column with each person's id in the destination: the contact id or email in HubSpot, the customer number in Shopify or WooCommerce.",
+    "idIsEmail": "The id column holds emails (HubSpot)",
+    "control": "Control group (%)",
+    "controlSuggested": "Suggested for this model: {{pct}}%",
+    "fields": "Fields written: {{score}} (score) and {{decision}} (yes, no or control). Create them in HubSpot first.",
+    "preview": "Preview",
+    "previewing": "Counting...",
+    "result": {
+      "title": "What would be written",
+      "toWrite": "People to write",
+      "optedOut": "Left out (opted out)",
+      "control": "Control group",
+      "skipped": "Skipped",
+      "rowsRead": "Rows read"
+    },
+    "sample": {
+      "title": "First rows",
+      "id": "Id",
+      "score": "Score",
+      "decision": "Decision"
+    },
+    "warning": {
+      "no_action_rule": "This deployment has no yes/no rule turned on, so only the score is written.",
+      "control_group_suggested": "Retention lists work best with a control group. Suggested: {{pct}}%.",
+      "control_group_used_before": "An earlier list of this model used a control group and this one has none: those people could be contacted."
+    },
+    "tooMany": "This list is over the limit of {{max}} people per push. Narrow the data source.",
+    "confirm": "Send to {{count}} people",
+    "confirmNote": "This writes to your {{kind}} account. It runs in the background and you can follow it below.",
+    "sending": "Starting...",
+    "started": "The push started. Follow it in the history.",
+    "history": {
+      "title": "History",
+      "empty": "No pushes yet.",
+      "written": "Written",
+      "failed": "Failed",
+      "cleared": "Emptied (opted out later)",
+      "unsure": "Unsure",
+      "progress": "{{done}} of {{total}} people",
+      "errors": "First problems",
+      "cancel": "Cancel push"
+    },
+    "status": {
+      "queued": "Waiting",
+      "running": "Sending",
+      "succeeded": "Done",
+      "partial": "Done with problems",
+      "failed": "Stopped",
+      "cancelling": "Cancelling",
+      "cancelled": "Cancelled"
+    },
+    "stopped": "The service stopped answering or refused the key. Some people may already have been written."
   }
 }

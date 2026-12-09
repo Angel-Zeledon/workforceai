@@ -83,14 +83,43 @@ Desde el 1 de enero de 2026 ya no se pueden crear apps dentro del panel de Shopi
 - Las claves se guardan cifradas como secretos. Solo se usan direcciones públicas y nunca se sigue una redirección, así que una clave no puede enviarse a otra dirección.
 - Solo editores y roles superiores pueden probar, previsualizar o actualizar estas conexiones, porque leen datos de clientes y gastan tu cuota del proveedor.
 
-### Escribir un resultado de vuelta
+### Escribir la lista de un modelo (puntuación, sí/no, grupo de control)
 
-Puedes escribir un valor por cliente, por ejemplo una puntuación de abandono. Con la API, envía `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+Para escribir lo que dice un modelo de cada persona, usa el despliegue, no los pares sueltos de más abajo. En la aplicación, abre el despliegue y usa la pestaña **Enviar al CRM**: elige el destino, las personas a puntuar y la columna de id, fija un grupo de control si quieres (los modelos de retención sugieren 10%), mira las cifras y las primeras filas, confirma y sigue el envío en el historial. Lo mismo por la API: `POST /api/v1/deployments/{deployment}/crm-push` puntúa una fuente de datos y escribe dos campos por persona, con las mismas reglas que los [archivos por lotes y las listas programadas](/docs/guides/deployments/scheduled-predictions/):
+
+1. **Primero, la lista de oposición.** Las personas de la lista de oposición del espacio de trabajo nunca se escriben y se cuentan como `opted_out`. En HubSpot con `id_property: "email"` la columna de id se comprueba como email.
+2. **La regla de decisión guardada.** `mymlflow_decision` recibe `yes` o `no` según el umbral y `mymlflow_score` la puntuación. Sin regla activada solo se escribe la puntuación (y la respuesta te avisa).
+3. **El grupo de control.** Con `control_pct` (0 a 50) se aparta el mismo grupo estable que en tus listas. Esas personas se escriben con `mymlflow_decision = control` y sin puntuación, para que nadie las trabaje por error. HubSpot, Shopify (etiqueta `mymlflow_decision:control`) y WooCommerce pueden guardar la marca. El grupo no se aplica solo: elígelo; para modelos de retención la respuesta sugiere uno.
+4. **Una ejecución registrada.** Cada envío real se guarda con sus cifras (`written`, `skipped`, `opted_out`, `control`, `failed`) y entra en la monitorización, así que los [resultados reales por id](/docs/monitoring/real-results/) también lo cubren. Quien falló al escribirse no cuenta como contactado.
+
+Primero va una vista previa: `dry_run` está activo por defecto y devuelve las cifras y diez filas de ejemplo sin escribir nada. Para escribir, envía `dry_run: false` y `confirm_write` con el número `to_write` de la vista previa. Si la lista cambió entre medias, recibes las cifras nuevas y confirmas de nuevo. Los nombres de campo deben empezar por `mymlflow_` y las propiedades deben existir en HubSpot.
+
+Un envío real responde al instante y se ejecuta como tarea en segundo plano, por lotes de 100 personas y respetando los límites del servicio: espera cuando el servicio lo pide y repite un lote tras un límite de peticiones o un error del servidor. El progreso se guarda tras cada lote. Puedes cancelar un envío en espera o en curso con **Cancelar envío** en el historial (o `POST /api/v1/deployments/{deployment}/crm-pushes/{run}/cancel`): se detiene tras el lote actual y lo ya escrito se queda. Un envío sin avance durante 30 minutos (por ejemplo porque el servidor se reinició) lo marca como fallido la limpieza que se ejecuta cada pocos minutos. Una clave rechazada lo detiene; el historial muestra lo escrito y cuántas personas del lote interrumpido quedan sin confirmar. El máximo de seguridad es 50.000 personas por envío (el ajuste del servidor `PYCARET_CRM_PUSH_MAX_PEOPLE`) y las cuentas de evaluación también tienen el límite de filas de predicción.
+
+```json
+{
+  "connection_id": "…",
+  "data_source_id": "…",
+  "target": "contacts",
+  "id_column": "email",
+  "id_property": "email",
+  "control_pct": 10,
+  "dry_run": true
+}
+```
+
+`GET /api/v1/deployments/{deployment}/crm-pushes` lista las ejecuciones.
+
+**Quien se opone después de haberse escrito.** En cada envío, a quien esté en la lista de oposición y este espacio de trabajo haya escrito antes se le vacían `mymlflow_score` y `mymlflow_decision` en el destino (HubSpot: propiedad vaciada; Shopify: etiquetas quitadas; WooCommerce: meta vaciado). Se cuentan como `cleared` en la ejecución. Se comprueban las personas de la lista que envías ahora y los ids de envíos anteriores, hasta 5.000 por envío, y se repite en cada envío, así que es seguro volver a ejecutarlo. Solo vacía los dos campos que escribió con los nombres que usaste; el resto de tu CRM no se toca. Google Sheets y Excel piden las predicciones con fórmulas, así que el servidor no escribe nada ahí.
+
+### Escribir valores sueltos (avanzado)
+
+Puedes escribir un valor por cliente, por ejemplo una puntuación de abandono. Estas escrituras sueltas solo dejan fuera a la lista de oposición (`opted_out` en la respuesta); no saben nada del modelo. Con la API, envía `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
 
 ```json
 {
   "target": "contacts",
-  "field": "churn_score",
+  "field": "mymlflow_churn_score",
   "records": [{ "id": "ana@ejemplo.com", "value": "0.82" }],
   "id_property": "email",
   "dry_run": true
