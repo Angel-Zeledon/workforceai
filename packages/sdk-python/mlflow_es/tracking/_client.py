@@ -553,7 +553,7 @@ class TrackingClient:
             body: dict[str, Any] = {
                 "name": name,
                 "flavor": flavor,
-                "model_type": f"{type(model).__module__}.{type(model).__qualname__}"[:200],
+                "model_type": f"{type(model).__module__}.{type(model).__qualname__}"[-64:],
             }
             if run_id:
                 body["run_id"] = run_id
