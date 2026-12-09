@@ -1010,6 +1010,8 @@
     "public_address_not_configured_for_the_add_in": "This server's public address is not configured, so the Excel add-in cannot be served. Ask an administrator to set it.",
     "tracking_key_invalid": "A {{kind}} name must have 1 to {{max}} characters and no control characters.",
     "tracking_value_too_long": "The {{kind}} {{key}} is too long (the limit is {{max}} characters).",
+    "tracking_search_invalid": "The search is not valid at position {{position}}: {{reason}}.",
+    "tracking_page_token_invalid": "This results page no longer matches the search. Start again from the first page.",
     "tracking_metric_invalid": "The metric {{key}} needs a finite number as its value and whole numbers as its step and timestamp.",
     "tracking_file_path_invalid": "A file path must be relative, use / between folders, have no .. and be at most 512 characters.",
     "tracking_experiment_name_taken": "An experiment named {{name}} already exists in this project and it is not a code experiment.",
