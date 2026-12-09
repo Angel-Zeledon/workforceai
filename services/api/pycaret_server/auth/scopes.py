@@ -57,7 +57,7 @@ _EXPANDS = {
 }
 _ADMIN_PREFIX = "/api/v1/admin/"
 #: Route families a ``track`` key may use: native tracking and the MLflow-protocol layer.
-_TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/")
+_TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/", "/api/2.0/mlflow-artifacts/")
 
 #: ``(method, route path) -> accepted scopes`` exceptions to the method rule.
 #: A route listing several scopes accepts a key holding any one of them.
@@ -107,8 +107,33 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # A model version is a registry change: a logging-only key must not make one.
     ("POST", "/api/v1/tracking/runs/{run_id}/models"): frozenset({"write"}),
     ("POST", "/api/v1/tracking/models/{model_id}/register"): frozenset({"write"}),
+    # The registry of the MLflow-protocol layer: a logging-only (``track``) key may read it,
+    # never change it.
+    **{
+        (method, f"/api/2.0/mlflow/{path}"): frozenset({"write"})
+        for method, path in (
+            ("POST", "registered-models/create"),
+            ("POST", "registered-models/rename"),
+            ("PATCH", "registered-models/update"),
+            ("DELETE", "registered-models/delete"),
+            ("POST", "registered-models/set-tag"),
+            ("DELETE", "registered-models/delete-tag"),
+            ("POST", "registered-models/alias"),
+            ("DELETE", "registered-models/alias"),
+            ("POST", "model-versions/create"),
+            ("PATCH", "model-versions/update"),
+            ("DELETE", "model-versions/delete"),
+            ("POST", "model-versions/transition-stage"),
+            ("POST", "model-versions/set-tag"),
+            ("DELETE", "model-versions/delete-tag"),
+        )
+    },
+    ("POST", "/api/2.0/mlflow/registered-models/get-latest-versions"): frozenset({"read", "track"}),
     # Searching runs is a read sent as POST (the filter does not fit a URL).
     ("POST", "/api/v1/tracking/runs/search"): frozenset({"read", "track"}),
+    ("POST", "/api/2.0/mlflow/runs/search"): frozenset({"read", "track"}),
+    ("POST", "/api/2.0/mlflow/experiments/search"): frozenset({"read", "track"}),
+    ("POST", "/api/2.0/mlflow/logged-models/search"): frozenset({"read", "track"}),
     # Account, credential and billing routes: interactive session only. A key
     # that could mint keys would survive its own revocation.
     ("POST", "/api/v1/auth/api-keys"): frozenset({SESSION_ONLY}),

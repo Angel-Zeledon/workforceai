@@ -1,0 +1,30 @@
+{
+  "registered_model_keys": [
+    "name", "creation_timestamp", "last_updated_timestamp", "user_id", "description",
+    "latest_versions", "tags", "aliases"
+  ],
+  "model_version_keys": [
+    "name", "version", "creation_timestamp", "last_updated_timestamp", "user_id",
+    "current_stage", "description", "source", "run_id", "status", "status_message",
+    "tags", "run_link", "aliases"
+  ],
+  "tag_entry_keys": ["key", "value"],
+  "alias_entry_keys": ["alias", "version"],
+  "error_keys": ["error_code", "message"],
+  "stages_shown": ["Staging", "Production", "Archived"],
+  "stage_map": {
+    "None": "Staging",
+    "none": "Staging",
+    "Staging": "Staging",
+    "STAGING": "Staging",
+    "Production": "Production",
+    "Archived": "Archived"
+  },
+  "errors": {
+    "missing_model": {"status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    "name_taken": {"status": 409, "error_code": "RESOURCE_ALREADY_EXISTS"},
+    "refused_state": {"status": 400, "error_code": "INVALID_STATE"},
+    "not_admin": {"status": 403, "error_code": "PERMISSION_DENIED"},
+    "bad_argument": {"status": 400, "error_code": "INVALID_PARAMETER_VALUE"}
+  }
+}

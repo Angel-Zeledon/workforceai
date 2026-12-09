@@ -585,6 +585,14 @@ def create_app() -> FastAPI:
     from pycaret_server.api import tracking_compat
 
     app.include_router(tracking_compat.router)
+    # Logged models and the artifact service of the same protocol.
+    from pycaret_server.api import tracking_compat_artifacts, tracking_compat_models
+
+    app.include_router(tracking_compat_models.router)
+    app.include_router(tracking_compat_artifacts.router)
+    from pycaret_server.api import tracking_compat_registry
+
+    app.include_router(tracking_compat_registry.router)
     # Import runs from a server that speaks the protocol, or from W&B export files.
     from pycaret_server.api import tracking_import
 
