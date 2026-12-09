@@ -50,6 +50,7 @@ from pycaret_server.billing.webhook import apply_event
 from pycaret_server.config import get_settings
 from pycaret_server.db import BillingPayment, User, Workspace, get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.tracking import service as tracking_svc
 
 _log = logging.getLogger(__name__)
 
@@ -73,6 +74,8 @@ class UsageItem(BaseModel):
         "training_minutes",
         "endpoint_predictions",
         "agency_clients",
+        "tracking_runs",
+        "tracking_storage",
     ]
     label: str
     current: int
@@ -104,6 +107,8 @@ class PlanLimitsRead(BaseModel):
     max_training_cpu_minutes_per_month: int | None = None
     max_agency_clients: int | None = None
     max_form_predictions_per_month: int | None = None
+    max_tracking_runs: int | None = None
+    max_tracking_bytes: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -392,6 +397,24 @@ def get_billing(
                 current=account_limits.client_count(db, ws.id),
                 max=cap("max_agency_clients"),
                 unit="count",
+            ),
+            UsageItem(
+                key="tracking_runs",
+                label="Runs logged from code",
+                current=tracking_svc.workspace_run_count(db, ws.id),
+                max=tracking_svc.workspace_cap(
+                    db, ws.id, "max_tracking_runs", get_settings().tracking_max_runs_per_workspace
+                ),
+                unit="count",
+            ),
+            UsageItem(
+                key="tracking_storage",
+                label="Files logged from code",
+                current=tracking_svc.workspace_tracking_bytes(db, ws.id),
+                max=tracking_svc.workspace_cap(
+                    db, ws.id, "max_tracking_bytes", get_settings().tracking_max_bytes_per_workspace
+                ),
+                unit="bytes",
             ),
         ]
     options: list[PlanOption] = []

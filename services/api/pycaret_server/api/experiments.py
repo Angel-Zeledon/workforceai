@@ -207,11 +207,16 @@ def delete_experiment(
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
 
     from pycaret_server.storage.purge import purge_objects
-    from pycaret_server.tracking.service import delete_rows_of_runs, purge_run_files
+    from pycaret_server.tracking.service import (
+        delete_rows_of_experiments,
+        delete_rows_of_runs,
+        purge_run_files,
+    )
 
     trial_ids = trial_ids_for(db, experiment_ids=[e.id])
     tracked_files = purge_run_files(db, experiment_ids=[e.id])
     delete_rows_of_runs(db, list(db.scalars(select(Run.id).where(Run.experiment_id == e.id))))
+    delete_rows_of_experiments(db, [e.id])
     from pycaret_server.agents.service import purge_trial_artifacts
 
     purge_trial_artifacts(db, trial_ids)  # compute agents' files of these trials

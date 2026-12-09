@@ -2148,6 +2148,8 @@ export interface PlanLimits {
   max_endpoint_predictions_per_month?: number | null;
   max_training_cpu_minutes_per_month?: number | null;
   max_agency_clients?: number | null;
+  max_tracking_runs?: number | null;
+  max_tracking_bytes?: number | null;
 }
 
 export interface UsageItem {
@@ -2160,7 +2162,9 @@ export interface UsageItem {
     | 'deployments'
     | 'training_minutes'
     | 'endpoint_predictions'
-    | 'agency_clients';
+    | 'agency_clients'
+    | 'tracking_runs'
+    | 'tracking_storage';
   label: string;
   current: number;
   /** `null` means unlimited. */

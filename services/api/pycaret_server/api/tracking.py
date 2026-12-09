@@ -83,6 +83,10 @@ class RunIn(BaseModel):
     start_time: int | None = Field(default=None, ge=0, description="Unix time in milliseconds.")
     params: dict[str, Any] = Field(default_factory=dict)
     tags: dict[str, Any] = Field(default_factory=dict)
+    parent_run_id: str | None = Field(
+        default=None, max_length=64, description="Run this one is nested under (same workspace)."
+    )
+    notes: str | None = Field(default=None, description="Markdown notes about the run.")
 
 
 class BatchIn(BaseModel):
@@ -251,8 +255,13 @@ def create_run(
     _new_run_limit(request, user)
     exp = svc.experiment_for_write(db, user, payload.experiment_id)
     run, tr = svc.create_run(db, user, exp, name=payload.name, start_ms=payload.start_time)
-    if payload.params or payload.tags:
+    if payload.params or payload.tags or payload.parent_run_id or payload.notes:
         try:
+            if payload.parent_run_id or payload.notes:
+                svc.set_parent(db, user, tr, payload.parent_run_id)
+                if payload.notes:
+                    svc.set_notes(tr, payload.notes)
+                db.commit()
             svc.log_batch(
                 db, run.id, params=payload.params.items(), tags=payload.tags.items()
             )
@@ -365,6 +374,7 @@ def finish_run(
     """Set the final status (``succeeded``, ``failed`` or ``cancelled``)."""
     _writes(request, user)
     run, tr, _ws = svc.code_run(db, user, run_id, "editor")
+    svc.require_live_run(tr)
     svc.finish_run(db, run, payload.status, payload.end_time)
     return svc.run_view(db, run, tr)
 
@@ -378,6 +388,7 @@ def _prepare_upload(
     """Authorise and check the ceilings BEFORE the body is read; then give the session back."""
     _writes(request, user)
     run, _tr, ws = svc.code_run(db, user, run_id, "editor")
+    svc.require_live_run(_tr)
     cap = svc.file_cap(db, ws)
     if declared is not None:
         if declared > cap:
@@ -416,6 +427,7 @@ def _finalise_upload(ctx: dict[str, Any], path: str, size: int, digest: str, tmp
         if ctx["dropped_superuser"]:
             drop_superuser_bypass(user)
         run, _tr, ws = svc.code_run(db, user, ctx["run_id"], "editor")
+        svc.require_live_run(_tr)
         # One upload at a time per workspace decides the ceilings (no race between runs).
         db.execute(select(Workspace.id).where(Workspace.id == ws).with_for_update())
         tr = svc.lock_tracking_run(db, run.id)
@@ -765,19 +777,21 @@ def compare_runs(
     db: Annotated[Session, Depends(get_db)],
     run_id: Annotated[list[str], Query(max_length=64)],
 ) -> dict[str, Any]:
-    """Params diff, final metrics and metric series of 2 to 6 runs logged from code."""
+    """Params diff, final metrics and metric series of 2 to 20 runs logged from code."""
     _reads(request, user)
     ids = list(dict.fromkeys(run_id))
-    if not 2 <= len(ids) <= 6:
+    top = get_settings().tracking_max_compare_runs
+    if not 2 <= len(ids) <= top:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "tracking_compare_needs_runs",
-            "pick between 2 and 6 runs to compare",
+            f"pick between 2 and {top} runs to compare",
             min=2,
-            max=6,
+            max=top,
         )
     pairs: list[tuple[Run, TrackingRun]] = []
     for rid in ids:
         run, tr, _ws = svc.code_run(db, user, rid, "viewer")
         pairs.append((run, tr))
-    return svc.compare(db, pairs)
+    max_points = 500 if len(pairs) <= 6 else 200
+    return svc.compare(db, pairs, max_points=max_points)

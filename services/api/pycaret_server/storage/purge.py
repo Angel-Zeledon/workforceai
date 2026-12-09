@@ -135,6 +135,16 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
             .where(TrackingRun.workspace_id.in_(ids))
         ).all()
     )
+    # Files of models logged from code.
+    from pycaret_server.db import TrackingLoggedModel, TrackingModelFile
+
+    uris.update(
+        db.scalars(
+            select(TrackingModelFile.uri)
+            .join(TrackingLoggedModel, TrackingLoggedModel.id == TrackingModelFile.model_id)
+            .where(TrackingLoggedModel.workspace_id.in_(ids))
+        ).all()
+    )
     # Derived plot caches (row-level anomaly scores) go with their trials.
     project_ids = db.scalars(select(Project.id).where(Project.workspace_id.in_(ids))).all()
     uris.update(

@@ -573,7 +573,11 @@ def create_app() -> FastAPI:
     from pycaret_server.api import llm_eval as llm_eval_api
 
     app.include_router(llm_eval_api.router, prefix="/api/v1")
-    # The core logging calls of the open-source MLflow tracking REST protocol.
+    # Tracking at parity: experiments lifecycle, nested runs, search, inputs, artifacts, models.
+    from pycaret_server.api import tracking_v2
+
+    app.include_router(tracking_v2.router, prefix="/api/v1")
+    # Calls of the MLflow tracking REST protocol, for clients that speak it.
     from pycaret_server.api import tracking_compat
 
     app.include_router(tracking_compat.router)

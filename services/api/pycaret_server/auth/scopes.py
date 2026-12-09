@@ -98,6 +98,9 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),
     # A model version is a registry change: a logging-only key must not make one.
     ("POST", "/api/v1/tracking/runs/{run_id}/models"): frozenset({"write"}),
+    ("POST", "/api/v1/tracking/models/{model_id}/register"): frozenset({"write"}),
+    # Searching runs is a read sent as POST (the filter does not fit a URL).
+    ("POST", "/api/v1/tracking/runs/search"): frozenset({"read", "track"}),
     # Account, credential and billing routes: interactive session only. A key
     # that could mint keys would survive its own revocation.
     ("POST", "/api/v1/auth/api-keys"): frozenset({SESSION_ONLY}),

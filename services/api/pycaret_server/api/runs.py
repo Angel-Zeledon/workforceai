@@ -373,7 +373,13 @@ def _runs_page(
 ) -> ProjectRunListResponse:
     if not project_ids:
         return ProjectRunListResponse(items=[], total=0, limit=limit, offset=offset)
-    cond = [Experiment.project_id.in_(project_ids)]
+    from pycaret_server.db import TrackingRun as _TR
+
+    cond = [
+        Experiment.project_id.in_(project_ids),
+        # Runs logged from code that were deleted (soft) stay out of the list.
+        Run.id.notin_(select(_TR.run_id).where(_TR.deleted_at.is_not(None))),
+    ]
     if run_status:
         cond.append(Run.status == run_status)
     if experiment_id:
