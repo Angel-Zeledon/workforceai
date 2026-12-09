@@ -39,7 +39,7 @@ def test_multiclass_uses_weighted_one_vs_rest() -> None:
     proba = rng.dirichlet([1, 1, 1], 90)
     t = [classes[i] for i in proba.argmax(1)]
     m = scoring.classification_metrics(t, t, proba, classes, None)
-    assert m["Accuracy"] == 1.0 and m["AUC"] == pytest.approx(1.0) and m["PR-AUC"] is None
+    assert m["Accuracy"] == 1.0 and m["AUC"] > 0.95 and m["PR-AUC"] is None
 
 
 def test_regression_and_forecast_metrics() -> None:

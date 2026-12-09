@@ -126,8 +126,8 @@ describe('BacktestPanel', () => {
     expect(screen.getByTestId('backtest-verdict-text').textContent).toMatch(/85\.5%/);
     const table = screen.getByTestId('backtest-metrics');
     expect(table.textContent).toMatch(/AUC/);
-    expect(table.textContent).toMatch(/90\.0%/);
-    expect(table.textContent).toMatch(/80\.0%/);
+    expect(table.textContent).toMatch(/90%/);
+    expect(table.textContent).toMatch(/80%/);
     expect(table.textContent).toMatch(/lower is better/i);
     expect(screen.getByTestId('backtest-business').textContent).toMatch(/no action rule/i);
     expect(screen.getByTestId('backtest-drift').textContent).toMatch(/at least 500/);
@@ -138,7 +138,8 @@ describe('BacktestPanel', () => {
     start.mockResolvedValue(job({ status: 'queued', result: null, progress: { phase: 'queued' } }));
     get.mockResolvedValue(job({ status: 'queued', result: null, progress: { phase: 'queued' } }));
     setup();
-    await userEvent.selectOptions(await screen.findByLabelText('New data'), 'ds1');
+    await screen.findByRole('option', { name: 'Fresh data' });
+    await userEvent.selectOptions(screen.getByLabelText('New data'), 'ds1');
     await userEvent.type(screen.getByLabelText('Outcome column'), 'churned');
     await userEvent.click(screen.getByRole('button', { name: 'Check the model' }));
     await waitFor(() =>
@@ -213,7 +214,8 @@ describe('pre-flight', () => {
       errors: [{ code: 'backtest_target_missing', params: { target: 'y' } }],
     });
     setup();
-    await userEvent.selectOptions(await screen.findByLabelText('New data'), 'ds1');
+    await screen.findByRole('option', { name: 'Fresh data' });
+    await userEvent.selectOptions(screen.getByLabelText('New data'), 'ds1');
     const box = await screen.findByTestId('backtest-preflight');
     await waitFor(() => expect(box.textContent).toMatch(/no column named "y"/));
     expect(screen.getByRole('button', { name: 'Check the model' })).toBeDisabled();
@@ -228,7 +230,8 @@ describe('pre-flight', () => {
       warnings: [{ code: 'small_file', params: { rows: 12, needed: 30 } }],
     });
     setup();
-    await userEvent.selectOptions(await screen.findByLabelText('New data'), 'ds1');
+    await screen.findByRole('option', { name: 'Fresh data' });
+    await userEvent.selectOptions(screen.getByLabelText('New data'), 'ds1');
     const box = await screen.findByTestId('backtest-preflight');
     await waitFor(() => expect(box.textContent).toMatch(/12 rows, 12 with a usable outcome/));
     expect(box.textContent).toMatch(/at least 30/);

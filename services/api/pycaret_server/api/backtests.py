@@ -358,8 +358,24 @@ def retrain_with_new_data(
         plan = service.retrain_plan(db, p, body.mode)
     except ConfigurationError as exc:
         code, params = coded_params(exc)
+        if code == "backtest_target_missing":
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "backtest_target_missing",
+                str(exc),
+                target=str(params.get("target", "")),
+            ) from exc
+        if code == "backtest_file_unreadable":
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "backtest_file_unreadable",
+                str(exc),
+                reason=str(params.get("reason", "")),
+            ) from exc
         raise ApiError(
-            status.HTTP_409_CONFLICT, code or "backtest_retrain_failed", str(exc), **params
+            status.HTTP_409_CONFLICT,
+            "backtest_retrain_original_unavailable",
+            "the data this model was trained on is not available to combine",
         ) from exc
     frame = plan.pop("frame", None)
     preview = {

@@ -1327,8 +1327,7 @@
     "backtest_not_finished": "The check has not finished yet. Wait for it to complete.",
     "backtest_retrain_no_recipe": "This model has no saved pipeline recipe, so it cannot be retrained from here.",
     "backtest_retrain_already_started": "A retrain was already started from this check.",
-    "backtest_retrain_original_unavailable": "The data this model was trained on is no longer available, so it cannot be combined with the new rows. Retrain with only the new data instead.",
-    "backtest_retrain_failed": "The retrain could not be prepared. Try again or retrain from the pipeline."
+    "backtest_retrain_original_unavailable": "The data this model was trained on is no longer available, so it cannot be combined with the new rows. Retrain with only the new data instead."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

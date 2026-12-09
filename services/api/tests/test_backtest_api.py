@@ -68,7 +68,7 @@ def world(client) -> World:  # noqa: F811
 
 def test_a_check_puts_new_numbers_next_to_the_original_ones(world: World) -> None:
     job = _check(world, _new_data(), "fresh")
-    assert job["status"] == "succeeded", job
+    assert job["status"] == "succeeded", job.get("error")
     res = job["result"]
     assert res["task"] == "classification" and res["target"] == "y"
     by = {m["name"]: m for m in res["metrics"]}
@@ -368,7 +368,7 @@ def test_a_deployment_is_checked_at_its_action_rule(world: World) -> None:
     r = world.client.post(url, json={"data_source_id": ds}, headers=world.h("editor"))
     assert r.status_code == 202, r.text
     job = _wait(world, r.json()["id"])
-    assert job["status"] == "succeeded", job
+    assert job["status"] == "succeeded", job.get("error")
     res = job["result"]
     assert res["subject"]["kind"] == "deployment" and res["subject"]["deployment_id"] == dep_id
     assert res["business"]["source"] == "deployment_rule" and res["business"]["threshold"] == 0.7
@@ -420,7 +420,7 @@ def test_a_forecast_is_scored_against_the_actuals_that_arrived_later(client) -> 
     new = pd.DataFrame({"ds": later.strftime("%Y-%m-%d"), "y": y[48:].to_numpy()})
     old = train.tail(3)  # rows the model already knew are ignored, and counted
     job = _check(w, pd.concat([old, new], ignore_index=True), "later")
-    assert job["status"] == "succeeded", job
+    assert job["status"] == "succeeded", job.get("error")
     res = job["result"]
     assert res["task"] == "time_series" and res["data"]["rows_scored"] == 12
     by = {m["name"]: m for m in res["metrics"]}

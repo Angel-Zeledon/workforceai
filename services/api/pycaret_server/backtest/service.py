@@ -311,13 +311,20 @@ def _load_model(subject: Subject) -> Any:
 
     if not subject.stored_path:
         raise ConfigurationError("this model has no saved file", code="backtest_no_model_file")
-    try:
-        return get_registry()._load(subject.stored_path)  # noqa: SLF001
-    except Exception as exc:  # noqa: BLE001
-        _log.warning("backtest could not load the model", exc_info=True)
-        raise ConfigurationError(
-            "the model could not be loaded", code="backtest_no_model_file"
-        ) from exc
+    # Trial artifacts are joblib files; the serving registry reads plain pickles.
+    # joblib reads both, so try it first and fall back to the registry.
+    from pycaret_server.api.plots import _load_pipeline_artifact
+
+    errors: list[BaseException] = []
+    for loader in (_load_pipeline_artifact, get_registry()._load):  # noqa: SLF001
+        try:
+            return get_registry()._checked(loader(subject.stored_path))  # noqa: SLF001
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+    _log.warning("backtest could not load the model", exc_info=errors[0])
+    raise ConfigurationError(
+        "the model could not be loaded", code="backtest_no_model_file"
+    ) from errors[0]
 
 
 def _decision_for(session: Session, subject: Subject) -> tuple[dict[str, Any] | None, Any]:
