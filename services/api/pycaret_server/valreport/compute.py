@@ -304,6 +304,9 @@ def split(ctx: ModelContext) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]
 
 def score(ctx: ModelContext, X: pd.DataFrame) -> np.ndarray:
     """Probability of the positive class (classification) or the prediction (regression)."""
+    fitted = getattr(ctx.pipeline, "feature_names_in_", None)
+    if fitted is not None and all(str(c) in X.columns for c in fitted):
+        X = X[[str(c) for c in fitted]]  # extra columns (dates, segments) never reach the model
     try:
         if ctx.task == "regression":
             return np.asarray(ctx.pipeline.predict(X), dtype=float)
@@ -799,12 +802,20 @@ def live_from_outcomes(
         for form in id_forms(bid):
             by_id[form].append((when, value))
     window = timedelta(days=window_days)
+    # A stored score is the probability of the action rule's class: flip it when the
+    # report measures the other class of a yes/no model.
+    rule_pos = (getattr(deployment, "decision_rule", None) or {}).get("positive_class")
+    flip = ctx.task == "classification" and rule_pos is not None and not same_label(rule_pos, ctx.positive)
     period, matured_s, matured_y = [], [], []
+    without_score = 0
     for bid, sc, predicted, scored_at in rows:
         scored_at = _aware(scored_at)
-        value_s = sc if ctx.task == "classification" else _float(predicted)
+        value_s = _float(sc) if ctx.task == "classification" else _float(predicted)
         if value_s is None:
+            without_score += 1
             continue
+        if flip:
+            value_s = 1.0 - value_s
         if scored_at >= period_from:
             period.append(float(value_s))
         value = next((v for w, v in by_id.get(bid, ()) if scored_at <= w <= scored_at + window), None)
@@ -836,6 +847,7 @@ def live_from_outcomes(
         "lookback_days": lookback_days,
         "window_days": window_days,
         "scored_rows": len(rows),
+        "scored_rows_without_score": without_score,
         "scored_rows_period": len(period),
         "matured_rows": len(matured_y),
         "logged_rows_period": max((len(v) for v in cols.values()), default=0),

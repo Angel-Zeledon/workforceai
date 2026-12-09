@@ -55,12 +55,23 @@ def _iso(v: datetime | None) -> str | None:
 def _plain(value: Any) -> Any:
     """JSON-native copy (numpy scalars become numbers), so the stored hash reads back the same."""
 
+    import math
+
     def default(o: Any) -> Any:
         if hasattr(o, "item"):
             return o.item()
         return str(o)
 
-    return json.loads(json.dumps(value, default=default))
+    def finite(v: Any) -> Any:  # NaN / inf are not JSON (Postgres refuses them): null
+        if isinstance(v, float) and not math.isfinite(v):
+            return None
+        if isinstance(v, dict):
+            return {k: finite(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [finite(x) for x in v]
+        return v
+
+    return finite(json.loads(json.dumps(value, default=default)))
 
 
 def _name(db: Session, user_id: str | None) -> str | None:
