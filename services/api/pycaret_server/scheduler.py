@@ -461,7 +461,43 @@ def run_deployment_retrain(job_id: str) -> None:
         s.commit()
 
 
+@_emits_schedule_failed
+def run_notebook_run(job_id: str) -> None:
+    """Scheduled notebook job: queue a parameterised run on a compute agent (never on this host)."""
+    from pycaret_server.db import Notebook, ScheduledJob as _SJ
+    from pycaret_server.notebooks import jobs as nb_jobs
+
+    with get_session() as s:
+        sched = s.get(_SJ, job_id)
+        if sched is None or not sched.enabled:
+            return
+        spec = sched.spec or {}
+        nb = s.get(Notebook, sched.target_id or "")
+        status_text, err = "ok", None
+        run_id = None
+        try:
+            if nb is None:
+                raise ValueError("notebook not found")
+            run = nb_jobs.submit_run(
+                s, nb=nb, user_id=sched.created_by or nb.created_by, parameters=spec.get("parameters"),
+                version=spec.get("version"), agent_id=spec.get("agent_id"), trigger="schedule",
+                schedule_id=sched.id,
+            )
+            run_id = run.id
+        except Exception as exc:  # noqa: BLE001 - recorded on the schedule, next tick retries
+            s.rollback()
+            status_text, err = "error", f"{type(exc).__name__}: {getattr(exc, 'detail', None) or exc}"[:500]
+        sched = s.get(_SJ, job_id)
+        if sched is not None:
+            sched.last_run_at = datetime.now(UTC)
+            sched.last_status = status_text
+            sched.last_error = err
+            sched.last_run_run_id = run_id
+            s.commit()
+
+
 JOB_HANDLERS = {
+    "notebook_run": run_notebook_run,
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
     "drift_check": run_drift_check,
@@ -702,6 +738,42 @@ def schedule_status_probe() -> None:
         run_status_probe,
         IntervalTrigger(minutes=5),
         id=STATUS_PROBE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
+#: APScheduler id of the notebook-server housekeeping tick (meter, idle shutdown, lost commands).
+NOTEBOOK_REAPER_JOB_ID = "system:notebook-reaper"
+
+
+def run_notebook_reaper() -> None:
+    from pycaret_server.config import get_settings
+    from pycaret_server.db import session as _sess
+    from pycaret_server.notebooks import jobs as nb_jobs
+    from pycaret_server.notebooks import servers
+
+    if not get_settings().notebook_servers_enabled:
+        return
+    try:
+        with _sess.session_factory() as db:
+            servers.reap(db)
+            nb_jobs.sweep_stale(db)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("notebook reaper failed")
+
+
+def schedule_notebook_reaper() -> None:
+    from pycaret_server.config import get_settings
+
+    s = get_settings()
+    if not s.notebook_servers_enabled:
+        return
+    get_scheduler().add_job(
+        run_notebook_reaper,
+        IntervalTrigger(seconds=s.notebook_server_reap_interval_seconds),
+        id=NOTEBOOK_REAPER_JOB_ID,
         replace_existing=True,
         max_instances=1,
         coalesce=True,

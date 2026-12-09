@@ -117,6 +117,10 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/workspaces/{workspace_id}/billing/portal"): frozenset({SESSION_ONLY}),
     # A public link outlives the key that made it: browser session only.
     ("POST", "/api/v1/runs/{run_id}/shares"): frozenset({SESSION_ONLY}),
+    # Notebook servers run user code: a kernel's own key must not start servers, open them or mint keys.
+    # (start / open accept a person's key, but refuse a notebook kernel's own key in the handler.)
+    ("POST", "/api/v1/workspaces/{workspace_id}/notebook-lite-key"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/auth/device/approve"): frozenset({SESSION_ONLY}),
     # Compute agents: a leaked API key must not mint or re-key a machine that trains.
     ("POST", "/api/v1/workspaces/{workspace_id}/compute-agents"): frozenset({SESSION_ONLY}),
     (

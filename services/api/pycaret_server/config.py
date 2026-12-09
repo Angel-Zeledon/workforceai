@@ -133,6 +133,15 @@ class PlanLimits(BaseModel):
     max_record_retention_days: int | None = Field(default=None, ge=1)
     # Whether the workspace may require an approval before a model goes live.
     model_approvals: bool = True
+    # Notebook servers (real Jupyter on compute agents): concurrent servers per
+    # workspace, server hours and notebook-job runs per UTC month, the biggest
+    # size a server may have, and saved versions kept per notebook.
+    max_notebook_servers: int | None = Field(default=None, ge=0)
+    max_notebook_hours_per_month: int | None = Field(default=None, ge=0)
+    max_notebook_runs_per_month: int | None = Field(default=None, ge=0)
+    max_notebook_cpu: float | None = Field(default=None, ge=0)
+    max_notebook_memory_mb: int | None = Field(default=None, ge=0)
+    max_notebook_versions: int | None = Field(default=None, ge=1)
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
@@ -182,6 +191,12 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_notebook_servers": 1,
+        "max_notebook_hours_per_month": 40,
+        "max_notebook_runs_per_month": 30,
+        "max_notebook_cpu": 2,
+        "max_notebook_memory_mb": 4096,
+        "max_notebook_versions": 50,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -909,6 +924,35 @@ class Settings(BaseSettings):
     notebook_data_dir: str | None = None
     notebook_network: str | None = None
     notebook_idle_timeout_seconds: int = 1800
+    # --- Real server-side notebooks ("notebook servers") ---
+    # Off by default. ``agent`` (production: the server runs on one of the workspace's
+    # compute agents) or ``docker`` (dev / single box; never with public signup).
+    notebook_servers_enabled: bool = False
+    notebook_server_runtime: str = "agent"
+    notebook_server_image: str = "mymlflow/notebook-server:latest"
+    # Origin that serves the proxy only (scheme://host[:port]); notebook output is untrusted JS.
+    notebook_server_origin: str | None = None
+    notebook_server_idle_default_seconds: int = Field(3600, ge=60)
+    notebook_server_idle_min_seconds: int = Field(300, ge=60)
+    notebook_server_idle_max_seconds: int = Field(86_400, ge=300)
+    notebook_server_max_hours: int = Field(12, ge=1, le=168)
+    notebook_server_key_ttl_seconds: int = Field(8 * 3600, ge=300, le=7 * 86_400)
+    notebook_server_start_timeout_seconds: int = Field(600, ge=30)
+    notebook_server_max_per_workspace: int = Field(25, ge=1)
+    notebook_proxy_ticket_ttl_seconds: int = Field(3600, ge=60)
+    notebook_proxy_max_body_bytes: int = Field(100 * 1024 * 1024, ge=1024)
+    notebook_server_reap_interval_seconds: int = Field(60, ge=5)
+    # JSON object overriding / extending the size catalogue (see notebooks/sizes.py).
+    notebook_sizes_json: str | None = None
+    # Notebook jobs (papermill-style runs on a compute agent).
+    notebook_job_max_seconds: int = Field(3600, ge=10)
+    notebook_job_max_output_bytes: int = Field(50 * 1024 * 1024, ge=1024)
+    notebook_job_max_parameters_bytes: int = Field(64 * 1024, ge=64)
+    notebook_versions_max: int = Field(200, ge=1)
+    notebook_lite_key_ttl_seconds: int = Field(8 * 3600, ge=300, le=86_400)
+    # CLI sign-in (device flow).
+    device_code_ttl_seconds: int = Field(600, ge=60, le=3600)
+    device_poll_interval_seconds: int = Field(5, ge=1, le=30)
     # ``lite`` — notebooks run in the user's browser (JupyterLite + Pyodide)
     # served from a SEPARATE origin, ``notebook_origin`` (scheme://host[:port],
     # e.g. https://notebooks.mymlflow.com). Nothing executes on this server.
@@ -1466,7 +1510,7 @@ class Settings(BaseSettings):
             )
         return v.rstrip("/")
 
-    @field_validator("notebook_origin", mode="before")
+    @field_validator("notebook_origin", "notebook_server_origin", mode="before")
     @classmethod
     def _validate_notebook_origin(cls, v: object) -> object:
         """An origin only: ``scheme://host[:port]``, no path, query or wildcard."""
@@ -1490,6 +1534,11 @@ class Settings(BaseSettings):
                 "with no path, query, credentials or wildcard"
             )
         return f"{parts.scheme}://{parts.netloc}".lower()
+
+    @field_validator("notebook_server_runtime", mode="before")
+    @classmethod
+    def _normalise_server_runtime(cls, v: object) -> object:
+        return v.strip().lower() if isinstance(v, str) and v.strip() else v
 
     @field_validator("notebook_backend", mode="before")
     @classmethod
@@ -1673,6 +1722,19 @@ class Settings(BaseSettings):
                 problems.append("PYCARET_NOTEBOOK_ORIGIN is required when NOTEBOOK_BACKEND=lite")
             elif not self.notebook_origin.startswith("https://"):
                 problems.append("PYCARET_NOTEBOOK_ORIGIN must be https in production")
+        if self.notebook_servers_enabled:
+            runtime = self.notebook_server_runtime.strip().lower()
+            if runtime != "agent":
+                problems.append(
+                    "PYCARET_NOTEBOOK_SERVER_RUNTIME must be 'agent' when "
+                    "PYCARET_NOTEBOOK_SERVERS_ENABLED is on (notebooks never run on the API host)"
+                )
+            if not self.notebook_server_origin:
+                problems.append(
+                    "PYCARET_NOTEBOOK_SERVER_ORIGIN is required when notebook servers are enabled"
+                )
+            elif not self.notebook_server_origin.startswith("https://"):
+                problems.append("PYCARET_NOTEBOOK_SERVER_ORIGIN must be https in production")
         # Half-configured ONVO would silently leave payments off.
         problems.extend(self.onvo_problems())
         if problems:

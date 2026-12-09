@@ -23,6 +23,8 @@ from pycaret_server import __version__
 from pycaret_server.api import (
     academy,
     admin,
+    device_auth,
+    agent_notebooks,
     agent_protocol,
     agency,
     agent_tools,
@@ -77,6 +79,8 @@ from pycaret_server.api import (
     model_library,
     model_report,
     monitoring,
+    notebook_mgmt,
+    notebook_servers,
     notebooks,
     pipeline_spec_diff,
     pipeline_specs,
@@ -135,6 +139,7 @@ from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_agent_sweep,
+    schedule_notebook_reaper,
     schedule_demo_purge,
     schedule_llm_maintenance,
     schedule_onvo_sync,
@@ -234,6 +239,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("onvo sync scheduling failed")
+    try:
+        schedule_notebook_reaper()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("notebook reaper scheduling failed")
     try:
         schedule_agent_sweep()
     except Exception:  # noqa: BLE001
@@ -555,6 +566,11 @@ def create_app() -> FastAPI:
         # Bring-your-own compute: agent management (users) and protocol (agents).
         compute_agents.router,
         agent_protocol.router,
+        # Real server-side notebooks, notebook versions / runs / git, agent notebook protocol, CLI sign-in.
+        notebook_servers.router,
+        notebook_mgmt.router,
+        agent_notebooks.router,
+        device_auth.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

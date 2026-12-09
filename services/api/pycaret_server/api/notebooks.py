@@ -578,7 +578,14 @@ def save_notebook_content(
                 current_sha256=current,
             )
     try:
-        uri = store.put_bytes(f"notebooks/{notebook_id}.ipynb", blob)
+        # Every save is an immutable version (identical content adds none); the notebook points at the newest.
+        from pycaret_server.notebooks import versions as _versions
+
+        msg = payload.get("message")
+        _versions.record(
+            db, n, content, user_id=user.id, source="save", message=msg if isinstance(msg, str) else None
+        )
+        uri = n.object_uri or store.put_bytes(f"notebooks/{notebook_id}.ipynb", blob)
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_502_BAD_GATEWAY,
