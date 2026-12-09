@@ -213,7 +213,7 @@ def _options(db: Session, run: Run, trial: Trial, deployment: Deployment | None 
     try:
         ctx = C.load_context(db, run, trial, deployment=deployment)
     except ApiError as exc:
-        out.update({"supported": False, "reason": exc.code})
+        out.update({"supported": False, "reason": exc.code, "reason_params": exc.params})
         return out
     df = ctx.df
     columns = []

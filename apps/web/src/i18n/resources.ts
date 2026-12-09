@@ -27,6 +27,7 @@ import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
 import enHelpRuns from '@/i18n/locales/en/help/runs.json';
 import enHelpStudio from '@/i18n/locales/en/help/studio.json';
 import enHelpTerms from '@/i18n/locales/en/help/terms.json';
+import enHelpValreport from '@/i18n/locales/en/help/valreport.json';
 import enHelpWorkspace from '@/i18n/locales/en/help/workspace.json';
 import enLlm from '@/i18n/locales/en/llm.json';
 import enModels from '@/i18n/locales/en/models.json';
@@ -35,6 +36,7 @@ import enNav from '@/i18n/locales/en/nav.json';
 import enRuns from '@/i18n/locales/en/runs.json';
 import enSettings from '@/i18n/locales/en/settings.json';
 import enStudio from '@/i18n/locales/en/studio.json';
+import enValreport from '@/i18n/locales/en/valreport.json';
 import enWorkspaces from '@/i18n/locales/en/workspaces.json';
 import esAccount from '@/i18n/locales/es/account.json';
 import esAdmin from '@/i18n/locales/es/admin.json';
@@ -52,6 +54,7 @@ import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
 import esHelpRuns from '@/i18n/locales/es/help/runs.json';
 import esHelpStudio from '@/i18n/locales/es/help/studio.json';
 import esHelpTerms from '@/i18n/locales/es/help/terms.json';
+import esHelpValreport from '@/i18n/locales/es/help/valreport.json';
 import esHelpWorkspace from '@/i18n/locales/es/help/workspace.json';
 import esLlm from '@/i18n/locales/es/llm.json';
 import esModels from '@/i18n/locales/es/models.json';
@@ -60,6 +63,7 @@ import esNav from '@/i18n/locales/es/nav.json';
 import esRuns from '@/i18n/locales/es/runs.json';
 import esSettings from '@/i18n/locales/es/settings.json';
 import esStudio from '@/i18n/locales/es/studio.json';
+import esValreport from '@/i18n/locales/es/valreport.json';
 import esWorkspaces from '@/i18n/locales/es/workspaces.json';
 
 export const en = {
@@ -82,12 +86,14 @@ export const en = {
   automation: enAutomation,
   settings: enSettings,
   admin: enAdmin,
+  valreport: enValreport,
   help: {
     data: enHelpData,
     deploy: enHelpDeploy,
     runs: enHelpRuns,
     studio: enHelpStudio,
     terms: enHelpTerms,
+    valreport: enHelpValreport,
     workspace: enHelpWorkspace,
   },
 } as const;
@@ -114,12 +120,14 @@ export const es: Record<Namespace, ResourceKey> = {
   automation: esAutomation,
   settings: esSettings,
   admin: esAdmin,
+  valreport: esValreport,
   help: {
     data: esHelpData,
     deploy: esHelpDeploy,
     runs: esHelpRuns,
     studio: esHelpStudio,
     terms: esHelpTerms,
+    valreport: esHelpValreport,
     workspace: esHelpWorkspace,
   },
 };

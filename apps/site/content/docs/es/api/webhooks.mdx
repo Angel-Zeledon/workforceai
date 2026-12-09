@@ -63,6 +63,7 @@ mymlflow guarda el secreto cifrado. No es posible leerlo de nuevo; para cambiarl
 | `drift.alert` | Se abre una alerta de deriva de un despliegue: el PSI de una variable superó por primera vez su umbral |
 | `llm.alert` | Se abre una alerta de calidad de un endpoint de LLM (errores, latencia, rechazos, respuestas vacías o fallos de esquema por encima de tu límite) |
 | `retrain.decision` | Un reentrenamiento programado resolvió su decisión |
+| `validation.monitoring` | Un informe de seguimiento programado o bajo demanda de un despliegue salió ámbar o rojo |
 
 También puedes suscribirte a `deployment.created`, `deployment.deleted`, `deployment.rollback` y `schedule.failed`. Estos nombres se aceptan, pero la versión actual todavía no los envía, así que un webhook que solo escuche esos eventos no recibe nada. Revisa esta página después de una actualización.
 
@@ -99,6 +100,7 @@ Cada envío es una solicitud HTTP `POST` con un cuerpo JSON en este sobre:
 | `run.succeeded`, `run.failed`, `run.cancelled` | `workspace_id`, `run_id`, `experiment_id`, `status`, `duration_ms`, `error` (el mensaje de una ejecución fallida; si no, `null`) |
 | `drift.alert` | `workspace_id`, `deployment_id`, `event` (`opened`), `alert_id`, `status`, `report_id`, `drift_score`, `drift_status`, `psi_threshold`, `max_psi`, `breached_features` (una lista de objetos con la variable, su PSI y su umbral) |
 | `retrain.decision` | `workspace_id`, `deployment_id`, `decision_id`, `status`, `run_id`, `primary_metric`, `current_value`, `candidate_value`, `margin`, `margin_type`, `new_pipeline_id`, `reason` |
+| `validation.monitoring` | `workspace_id`, `deployment_id`, `endpoint_slug`, `report_id`, `version`, `overall`, `tests` (clave, semáforo y valor de cada prueba ámbar o roja) |
 | `test.ping` (el botón **Test**) | `workspace_id` y `test: true` |
 
 Se pueden agregar campos nuevos en cualquier momento; ignora los que no uses. La solicitud también lleva estos encabezados:
