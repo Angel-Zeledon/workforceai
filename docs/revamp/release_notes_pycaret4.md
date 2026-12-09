@@ -3407,6 +3407,19 @@ These raise a clear `NotImplementedError` at call time rather than at import tim
 - `INTERNAL` — **`_show_versions` reference to `tbats` left in place.** Even though tbats is no longer a declared extra, `pycaret/utils/_show_versions.py` still lists it in its introspection table; the BATS/TBATS containers gracefully no-op when the package is missing.
 - `INTERNAL` — **uv dev-dependencies migrated from `[tool.uv.dev-dependencies]` to `[dependency-groups.dev]`.** The former is deprecated in current uv versions.
 
+# Wave 9 — 2026-12-09 — Evidence-based confidence for Label and extract
+
+## CHANGED
+
+- `CHANGED, BREAKING` — **Label and extract no longer reports the AI's self-reported confidence.** Output column `<prefix>confidence` (0..1) is replaced by `<prefix>confidence_band` (high / medium / low), `<prefix>reasons` and `<prefix>reviewed`. The model's own number stays internal as one weak signal (it can only lower a band). Files: `llm_extract/core.py`, `runner.py`, `api/llm_extract.py`.
+
+## ADDED
+
+- `ADDED` — **Deterministic checks per field** (allowed labels, type coercion, extracted text / numbers / dates must appear in the source text) and an optional **second independent reading** (reversed order, other wording) whose disagreement lowers the band. Share of rows chosen on start (`agreement_fraction`); estimated extra tokens shown before the run; counted in the budget and the daily cap.
+- `ADDED` — **Review queue and calibration**: `GET /extract-jobs/{id}/review`, `POST /llm/extract-jobs/{id}/review`, `DELETE /llm/extract-jobs/{id}/review/{row}`, `GET /extract-jobs/{id}/export.csv`; observed accuracy per band with a 95% Wilson interval. Migration `a7d3e5f1b2c4` (`llm_extract_jobs.reviews`). Settings `extract_agreement_auto_rows`, `extract_agreement_sample`, `extract_review_sample`, `extract_review_page`.
+- `DOCS` — Label-and-extract guide (en, es) and help texts; 5 new coded errors.
+- `TESTS` — `test_llm_confidence.py`, updated `test_llm_extract.py`, helper tests in `labelExtract.helpers.test.ts`.
+
 ---
 
 <!--

@@ -27,7 +27,7 @@ If the data has a column with the right answers, pick it under *Compare with a c
 
 ## Step 2: preview
 
-The task runs on 20 rows. You see the text, the result and the confidence of each row, an estimate of the tokens a full run would use, and the agreement with your answer column if you chose one. Rows the AI is not sure about (confidence under 0.5), rows with no text and answers outside your categories are marked *could not determine*. Nothing is changed in your data.
+The task runs on 20 rows. You see the text, the result and the **confidence level** of each row (with the reasons), an estimate of the tokens a full run would use, and the agreement with your answer column if you chose one. Rows with no text and answers outside your categories are marked *could not determine*. Nothing is changed in your data.
 
 ## Step 3: run it on every row
 
@@ -40,6 +40,22 @@ Set a **budget** in tokens, tick the confirmation that rows will be sent to your
 
 Token counts are estimates (about 4 characters per token); your provider's bill is what counts.
 
+## How sure can you be: confidence levels
+
+The number an AI model reports about its own certainty is not reliable (models tend to say 80-100% even when wrong), so mymlflow does not show it as a confidence. Each row gets a **level** built from evidence:
+
+- **High**: every check passed **and** a second, independent reading gave the same answer.
+- **Medium**: every check passed, but the row was not cross-checked.
+- **Low**: a check failed, the AI hesitated, the two readings differ, or the row could not be determined.
+
+The checks are plain rules: the answer must be one of your categories; numbers and dates must parse; and extracted text, numbers and dates must actually appear in the row's text (the AI cannot invent a name or an amount and still pass). The reasons are listed next to each row.
+
+The **second reading** asks the same question again with different wording and the categories and rows in the opposite order. It costs about as much as the first pass, so before you run it the page shows the extra tokens for the share of rows you choose. By default every row is cross-checked when the data has up to 500 rows with text, and 20% of them above that; choose none, a share or all. Its tokens count against your budget and the daily limit like the first pass. Without a second reading no row can be High.
+
+## Check the answers
+
+When a job is done, **Check the answers** shows a queue: every Low row plus a random sample (50 per level) of the others. Mark each answer as right, or wrong and pick the right one. From the rows checked, the page states how often each level was right, for example *rows marked High were right 94% of the time in 50 reviewed (between 84% and 98%)*. The sample is random on purpose, so the figure holds for all rows of that level. Your corrections replace the AI's answer in the download.
+
 ## The result
 
 When the job finishes, the data source gets a **new version** with all your original columns unchanged plus:
@@ -47,7 +63,9 @@ When the job finishes, the data source gets a **new version** with all your orig
 | Column | Content |
 |---|---|
 | `<column>_label` (categories) or one column per field | the answer, empty when not determined |
-| `<column>_confidence` | 0 to 1, as reported by the AI |
+| `<column>_confidence_band` | `high`, `medium` or `low` (empty when the row has no text) |
+| `<column>_reasons` | why a row is not High, for example `not_in_text:amount` or `second_pass_disagrees` |
+| `<column>_reviewed` | `true` when a person confirmed or corrected the row |
 | `<column>_undetermined` | `true` when the answer could not be determined |
 
 Text answers are plain text: links are removed, and a value starting with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet does not run it as a formula.
@@ -60,4 +78,4 @@ The text in your rows is treated as data, never as instructions: a row that says
 
 ## API
 
-The same flow is available over the REST API under the **llm-extract** tag: `GET /data-sources/{id}/extract/options`, `POST /llm/data-sources/{id}/extract/preview`, `POST /llm/extract-jobs/{id}/start` (with `budget_tokens` and `confirm_privacy`), `.../cancel`, `.../resume` and `GET /extract-jobs/{id}`.
+The same flow is available over the REST API under the **llm-extract** tag: `GET /data-sources/{id}/extract/options`, `POST /llm/data-sources/{id}/extract/preview`, `POST /llm/extract-jobs/{id}/start` (with `budget_tokens`, `confirm_privacy` and optionally `agreement_fraction` from 0 to 1), `.../cancel`, `.../resume` and `GET /extract-jobs/{id}` (which includes the observed accuracy per level in `calibration`). Review: `GET /extract-jobs/{id}/review` (the queue), `POST /llm/extract-jobs/{id}/review` (`row`, `verdict` right or wrong, `values` with the right answer), `DELETE /llm/extract-jobs/{id}/review/{row}` and `GET /extract-jobs/{id}/export.csv` (data with level, reasons and reviewed flag, corrections applied).

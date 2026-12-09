@@ -116,8 +116,9 @@ def _call(
     user_id: str,
     spec: dict[str, Any],
     items: list[tuple[int, str]],
+    variant: str = "a",
 ) -> BatchOutcome:
-    system, user = core.build_prompts(spec, items)
+    system, user = core.build_prompts(spec, items, variant)
     ctx = ConsultationContext(
         workspace_id=workspace_id,
         user_id=user_id,
@@ -147,7 +148,10 @@ def _call(
         + core.estimate_tokens(json.dumps(advice.suggested_config_json, default=str))
     )
     return BatchOutcome(
-        core.validate_batch(spec, [i for i, _ in items], advice.suggested_config_json), tokens
+        core.validate_batch(
+            spec, [i for i, _ in items], advice.suggested_config_json, dict(items)
+        ),
+        tokens,
     )
 
 
@@ -237,7 +241,8 @@ def preview(
             "row": i + 1,
             "snippet": cells[i][:SNIPPET_CHARS],
             "values": res.values,
-            "confidence": round(res.confidence, 3),
+            "band": res.band,
+            "reasons": res.reasons,
             "undetermined": res.undetermined,
             "reason": res.reason,
         }
@@ -260,6 +265,10 @@ def preview(
         "tokens_in": est_in,
         "tokens_out": est_out,
         "tokens_total": est_in + est_out,
+        # A second, independent pass over a share of the rows costs about the same per row.
+        "agreement_tokens_full": est_in + est_out,
+        "agreement_default_fraction": default_agreement_fraction(len(filled)),
+        "agreement_auto_rows": settings.extract_agreement_auto_rows,
     }
     job = LLMExtractJob(
         workspace_id=ds.workspace_id,
@@ -284,6 +293,12 @@ def preview(
     db.commit()
     db.refresh(job)
     return job
+
+
+def default_agreement_fraction(rows_with_text: int) -> float:
+    """Every row when that is cheap (few rows), otherwise a share of them."""
+    s = get_settings()
+    return 1.0 if rows_with_text <= s.extract_agreement_auto_rows else float(s.extract_agreement_sample)
 
 
 class _NoSetting:
@@ -495,8 +510,7 @@ def _run(session: Session, job: LLMExtractJob) -> str:
             "this workspace does not allow sending rows to the AI provider",
         )
     results: dict[int, core.RowResult] = {
-        int(k): core.RowResult(v["v"], v["c"], v["u"], v.get("r"))
-        for k, v in (job.results or {}).items()
+        int(k): core.RowResult.from_json(v) for k, v in (job.results or {}).items()
     }
     cells = _clean_cells(df, spec, [i for i in range(len(df)) if i not in results])
     todo = [i for i in range(len(df)) if i not in results]
@@ -521,50 +535,76 @@ def _run(session: Session, job: LLMExtractJob) -> str:
             tokens_used=tokens,
         )
 
-    for chunk in _chunks(pending, settings.extract_batch_rows):
-        session.refresh(job)
-        if job.status != "running":
-            return job.status  # cancelled
-        items = [(i, cells[i]) for i in chunk]
-        system, user = core.build_prompts(spec, items)
-        need = (
-            core.estimate_tokens(system)
-            + core.estimate_tokens(user)
-            + len(items) * core.answer_tokens_per_item(spec)
-        )
-        if budget and tokens + need > budget:
-            checkpoint()
-            return _pause(session, job.id, "budget", None)
-        if daily and others + tokens + need > daily:
-            checkpoint()
-            return _pause(session, job.id, "daily_cap", None)
+    def call_with_retry(items: list[tuple[int, str]], variant: str) -> BatchOutcome:
+        kwargs = {
+            "workspace_id": job.workspace_id,
+            "user_id": job.user_id,
+            "spec": spec,
+            "items": items,
+            "variant": variant,
+        }
         try:
-            out = _call(
-                session, workspace_id=job.workspace_id, user_id=job.user_id, spec=spec, items=items
-            )
+            return _call(session, **kwargs)
         except ApiError as exc:
-            if exc.code == "extract_llm_failed":
-                try:
-                    out = _call(
-                        session,
-                        workspace_id=job.workspace_id,
-                        user_id=job.user_id,
-                        spec=spec,
-                        items=items,
-                    )
-                except ApiError as exc2:
-                    checkpoint()
-                    return _pause(session, job.id, "provider_error", exc2.code)
-            else:
+            if exc.code != "extract_llm_failed":
+                raise
+            return _call(session, **kwargs)  # one retry of a failed call
+
+    def run_pass(rows: list[int], variant: str, on_done: Any) -> str | None:
+        """Send ``rows`` in batches; ``None`` when all went through, else the status to stop with."""
+        nonlocal tokens, batches_since
+        for chunk in _chunks(rows, settings.extract_batch_rows):
+            session.refresh(job)
+            if job.status != "running":
+                return job.status  # cancelled
+            items = [(i, cells[i]) for i in chunk]
+            system, user = core.build_prompts(spec, items, variant)
+            need = (
+                core.estimate_tokens(system)
+                + core.estimate_tokens(user)
+                + len(items) * core.answer_tokens_per_item(spec)
+            )
+            if budget and tokens + need > budget:
+                checkpoint()
+                return _pause(session, job.id, "budget", None)
+            if daily and others + tokens + need > daily:
+                checkpoint()
+                return _pause(session, job.id, "daily_cap", None)
+            try:
+                out = call_with_retry(items, variant)
+            except ApiError as exc:
                 checkpoint()
                 return _pause(session, job.id, "provider_error", exc.code)
-        tokens += out.tokens
-        results.update(out.results)
-        batches_since += 1
-        if batches_since >= CHECKPOINT_EVERY:
-            batches_since = 0
-            if not checkpoint():
-                return "cancelled"
+            tokens += out.tokens
+            on_done(out.results)
+            batches_since += 1
+            if batches_since >= CHECKPOINT_EVERY:
+                batches_since = 0
+                if not checkpoint():
+                    return "cancelled"
+        return None
+
+    stopped = run_pass(pending, "a", results.update)
+    if stopped:
+        return stopped
+
+    # Second, independent reading of a share of the rows: disagreement lowers the band.
+    fraction = float(spec.get("agreement_fraction") or 0)
+    picked = [
+        i
+        for i in core.pick_for_agreement(job.id, core.agreement_candidates(results), fraction)
+        if results[i].agree is None
+    ]
+    if picked:
+        cells.update(_clean_cells(df, spec, [i for i in picked if i not in cells]))
+
+        def second_opinion(second: dict[int, core.RowResult]) -> None:
+            for i, other in second.items():
+                core.apply_agreement(spec, results[i], other)
+
+        stopped = run_pass(picked, "b", second_opinion)
+        if stopped:
+            return stopped
     if not checkpoint():
         session.refresh(job)
         return job.status
@@ -585,20 +625,57 @@ def _cell(value: Any) -> str:
     return str(value)
 
 
+def output_frame(
+    job: LLMExtractJob, df: Any, results: dict[int, core.RowResult], reviews: dict[int, dict[str, Any]]
+) -> tuple[Any, list[str]]:
+    """The data with the added columns: answer(s), confidence band, reasons, reviewed, undetermined.
+
+    People's corrections win over the AI's answer. Columns added by an earlier build of the same
+    job are replaced, so an export after a finished run does not repeat them.
+    """
+    spec = job.spec
+    base = df.drop(columns=[c for c in (job.output_columns or []) if c in df.columns])
+    expected = (1 if spec["mode"] == "classify" else len(spec["fields"])) + 4
+    names = (
+        list(job.output_columns)
+        if job.output_columns and len(job.output_columns) == expected
+        else core.output_columns(spec, [str(c) for c in base.columns])
+    )
+    out = base.copy()
+    n = len(out)
+    finals = [core.final_values(spec, results[i], reviews.get(i)) for i in range(n)]
+    if spec["mode"] == "classify":
+        out[names[0]] = [_cell(finals[i].get("label")) for i in range(n)]
+    else:
+        for f, name in zip(spec["fields"], names, strict=False):
+            out[name] = [_cell(finals[i].get(f["name"])) for i in range(n)]
+    bands = [results[i].band for i in range(n)]
+    out[names[-4]] = ["" if b == "none" else b for b in bands]
+    out[names[-3]] = ["; ".join(results[i].reasons) for i in range(n)]
+    out[names[-2]] = ["true" if i in reviews else "false" for i in range(n)]
+    und: list[str] = []
+    for i in range(n):
+        flag = results[i].undetermined
+        rv = reviews.get(i)
+        if rv and rv.get("verdict") == "incorrect":
+            flag = all(v is None for v in finals[i].values())
+        und.append("true" if flag else "false")
+    out[names[-1]] = und
+    return out, names
+
+
+def parse_reviews(job: LLMExtractJob) -> dict[int, dict[str, Any]]:
+    return {int(k): v for k, v in (job.reviews or {}).items()}
+
+
+def parse_results(job: LLMExtractJob) -> dict[int, core.RowResult]:
+    return {int(k): core.RowResult.from_json(v) for k, v in (job.results or {}).items()}
+
+
 def _finish(
     session: Session, job: LLMExtractJob, ds: DataSource, df: Any, results: dict[int, core.RowResult]
 ) -> str:
-    spec = job.spec
-    names = core.output_columns(spec, [str(c) for c in df.columns])
-    out = df.copy()
-    n = len(out)
-    if spec["mode"] == "classify":
-        out[names[0]] = [_cell(results[i].values.get("label")) for i in range(n)]
-    else:
-        for f, name in zip(spec["fields"], names, strict=False):
-            out[name] = [_cell(results[i].values.get(f["name"])) for i in range(n)]
-    out[names[-2]] = [f"{results[i].confidence:.2f}" if results[i].reason != "empty_text" else "" for i in range(n)]
-    out[names[-1]] = ["true" if results[i].undetermined else "false" for i in range(n)]
+    out, names = output_frame(job, df, results, parse_reviews(job))
     try:
         snap = _write_version(session, ds, job.user_id, out)
     except ApiError:
@@ -675,3 +752,46 @@ def _write_version(session: Session, ds: DataSource, user_id: str, frame: Any) -
     session.commit()
     session.refresh(snap)
     return snap
+
+
+# ------------------------------------------------------------------- review
+
+
+def row_texts(db: Session, job: LLMExtractJob, rows: list[int], cap: int = 400) -> dict[int, str | None]:
+    """The text of ``rows`` as the reviewer should read it (``None`` when the data changed shape)."""
+    ds = db.get(DataSource, job.data_source_id)
+    if ds is None:
+        return dict.fromkeys(rows)
+    try:
+        df = read_frame(source_bytes(db, ds))
+    except ApiError:
+        return dict.fromkeys(rows)
+    col = job.spec.get("text_column")
+    if len(df) != job.total_rows or col not in df.columns:
+        return dict.fromkeys(rows)
+    out: dict[int, str | None] = {}
+    for i in rows:
+        text, _cut = core.prepare_cell(df[col].iloc[i], {"mask_pii": False}, cap)
+        out[i] = text
+    return out
+
+
+def calibration_of(job: LLMExtractJob) -> dict[str, Any]:
+    return core.calibration(parse_results(job), parse_reviews(job))
+
+
+def export_csv(db: Session, job: LLMExtractJob) -> str:
+    """The data plus answers, confidence band, reasons and reviewed flag, with corrections applied."""
+    ds = db.get(DataSource, job.data_source_id)
+    if ds is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    df = read_frame(source_bytes(db, ds))
+    results = parse_results(job)
+    if len(df) != job.total_rows or len(results) != job.total_rows:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "extract_export_unavailable",
+            "the data changed or the job is not finished, so it cannot be exported",
+        )
+    out, _names = output_frame(job, df, results, parse_reviews(job))
+    return out.to_csv(index=False)

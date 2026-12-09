@@ -111,7 +111,8 @@ def test_classify_validation_and_low_confidence():
     out = core.validate_batch(spec, [0, 1, 2, 3], cfg)
     assert out[0].values["label"] == "positive" and not out[0].undetermined
     assert out[1].undetermined and out[1].reason == "invalid_label" and out[1].values["label"] is None
-    assert out[2].undetermined and out[2].reason == "low_confidence"
+    # The model's own number is one weak signal: it keeps the answer but lowers the band.
+    assert not out[2].undetermined and out[2].reasons == ["model_hesitant"] and out[2].band == "low"
     assert out[3].undetermined
     assert core.validate_batch(spec, [0], "not json")[0].undetermined
 
@@ -133,12 +134,14 @@ def test_output_columns_do_not_collide_and_accuracy():
     spec = core.normalize_spec(
         {"mode": "classify", "text_column": "review", "labels": LABELS, "true_label_column": "sentiment",
          "output_prefix": "z_"}, _cols())
-    assert core.output_columns(spec, ["z_label"]) == ["z_label_2", "z_confidence", "z_undetermined"]
+    assert core.output_columns(spec, ["z_label"]) == [
+        "z_label_2", "z_confidence_band", "z_reasons", "z_reviewed", "z_undetermined",
+    ]
     R = core.RowResult
     acc = core.accuracy(spec, [
         ("positive", R({"label": "positive"}, 0.9, False)),
         ("Negative", R({"label": "positive"}, 0.9, False)),
-        ("negative", R({"label": None}, 0, True, "low_confidence")),
+        ("negative", R({"label": None}, 0, True, "model_unsure")),
         ("other", R({"label": "negative"}, 0.9, False)),
         ("", R({"label": "negative"}, 0.9, False)),
     ])
@@ -291,11 +294,14 @@ def test_full_run_writes_a_new_version_with_added_columns(client, provider):
     done = _wait(client, h, job["id"], {"succeeded", "failed", "paused"})
     assert done["status"] == "succeeded", done
     assert done["done_rows"] == 31 and done["output_dataset_id"]
-    assert done["output_columns"] == ["review_label", "review_confidence", "review_undetermined"]
+    assert done["output_columns"] == [
+        "review_label", "review_confidence_band", "review_reasons", "review_reviewed", "review_undetermined",
+    ]
     # The blank cell and the injected cell are flagged "could not determine".
     assert done["undetermined_rows"] == 2
     cols = {c["name"] for c in client.get(f"/api/v1/data-sources/{ds}/ask/schema", headers=h).json()["columns"]}
-    assert {"id", "review", "sentiment", "review_label", "review_confidence", "review_undetermined"} <= cols
+    assert {"id", "review", "sentiment", "review_label", "review_confidence_band", "review_reasons",
+            "review_reviewed", "review_undetermined"} <= cols
     # Already approved and finished: starting again is a state error.
     assert client.post(url, headers=h, json={"budget_tokens": 100000, "confirm_privacy": True}).json()["code"] == "extract_job_state"
 

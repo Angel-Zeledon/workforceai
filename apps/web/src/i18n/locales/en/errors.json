@@ -1307,7 +1307,12 @@
     "ts_step_uses_series_column": "Step {{step_id}} uses the series column \"{{column}}\", which only says which series a row belongs to. Remove it from that step.",
     "ts_series_needs_dates": "Several series need a date column to line them up. Choose it in the forecast settings.",
     "ts_series_date_duplicates": "The series \"{{series}}\" has {{n_duplicates}} rows that share a date (for example {{example}}). Choose how to merge them (sum for sales) in the forecast settings.",
-    "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds."
+    "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds.",
+    "extract_review_invalid": "The review is not valid. Pick one of your categories or fill each field with a value of its type.",
+    "extract_review_row_invalid": "That row is not in the review queue.",
+    "extract_review_not_ready": "There are no finished rows to review yet.",
+    "extract_review_read_only": "Your workspace role cannot review results.",
+    "extract_export_unavailable": "The data changed or the job is not finished, so it cannot be exported."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

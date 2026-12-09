@@ -2931,6 +2931,8 @@ class LLMExtractJob(UUIDMixin, TimestampMixin, Base):
     provider: Mapped[str | None] = mapped_column(String(32))
     preview: Mapped[dict | None] = mapped_column(JSON)
     results: Mapped[dict | None] = mapped_column(JSON)
+    # Human review: row index -> {"verdict": correct|incorrect, "values": corrected, "by", "at"}.
+    reviews: Mapped[dict | None] = mapped_column(JSON)
     error_code: Mapped[str | None] = mapped_column(String(64))
     output_dataset_id: Mapped[str | None] = mapped_column(
         ForeignKey("datasets.id", ondelete="SET NULL")

@@ -288,8 +288,8 @@
     "body": "Un tope de tokens que puede usar la ejecución. Los tokens son los trozos de texto que el modelo de IA lee y escribe, y lo que cobra tu proveedor. La ejecución se pausa si fuera a superarlo y puedes continuar con más presupuesto."
   },
   "extractConfidence": {
-    "title": "Confianza",
-    "body": "Lo segura que dice estar la IA, de 0 a 1. Las filas por debajo de 0,5 se marcan como no determinadas para que las revises."
+    "title": "Nivel de confianza",
+    "body": "No es el número que la IA dice de sí misma, que no es fiable. Alta: pasó las comprobaciones y una segunda lectura coincidió. Media: pasó las comprobaciones, sin contraste. Baja: falló una comprobación o las lecturas difieren."
   },
   "extractPrivacy": {
     "title": "Datos enviados al proveedor de IA",
@@ -417,5 +417,13 @@
   "customersPricesIncludeTax": {
     "title": "Precios con impuestos",
     "body": "Actívalo si los importes de tu archivo incluyen el IVA, como en la mayoría de tiendas europeas, para que los ingresos cuadren con tu contabilidad. Con una columna de impuestos, se resta; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
+  },
+  "extractAgreement": {
+    "title": "Segunda lectura",
+    "body": "Las mismas filas se leen otra vez con otras palabras y otro orden. Si las dos lecturas dan lo mismo, la respuesta es más fiable; si no, la fila queda en Baja. Cuesta lo mismo por fila que la primera pasada, así que eliges a cuántas filas se aplica."
+  },
+  "extractReview": {
+    "title": "Revisar las respuestas",
+    "body": "Confirmas o corriges todas las filas Bajas y una muestra al azar del resto. Con las filas revisadas mostramos cuántas veces acertó cada nivel. La muestra es al azar a propósito, para que la cifra valga para todas las filas de ese nivel."
   }
 }

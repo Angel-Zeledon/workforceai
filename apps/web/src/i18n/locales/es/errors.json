@@ -1307,7 +1307,12 @@
     "ts_step_uses_series_column": "El paso {{step_id}} usa la columna de series \"{{column}}\", que solo indica a qué serie pertenece cada fila. Quítala de ese paso.",
     "ts_series_needs_dates": "Varias series necesitan una columna de fecha para alinearlas. Elígela en los ajustes del pronóstico.",
     "ts_series_date_duplicates": "La serie \"{{series}}\" tiene {{n_duplicates}} filas con la misma fecha (por ejemplo {{example}}). Elige cómo unirlas (suma para ventas) en los ajustes del pronóstico.",
-    "ts_series_all_too_short": "Ninguna de las {{series}} series tiene las {{needed}} fechas que piden estos ajustes. Reduce el horizonte o el número de pliegues."
+    "ts_series_all_too_short": "Ninguna de las {{series}} series tiene las {{needed}} fechas que piden estos ajustes. Reduce el horizonte o el número de pliegues.",
+    "extract_review_invalid": "La revisión no es válida. Elige una de tus categorías o rellena cada campo con un valor de su tipo.",
+    "extract_review_row_invalid": "Esa fila no está en la cola de revisión.",
+    "extract_review_not_ready": "Todavía no hay filas terminadas para revisar.",
+    "extract_review_read_only": "Tu rol en el espacio no permite revisar resultados.",
+    "extract_export_unavailable": "Los datos cambiaron o el trabajo no ha terminado, así que no se puede exportar."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

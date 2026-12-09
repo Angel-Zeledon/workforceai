@@ -28,7 +28,7 @@ Si los datos tienen una columna con las respuestas correctas, elígela en *Compa
 
 ## Paso 2: vista previa
 
-La tarea se ejecuta en 20 filas. Ves el texto, el resultado y la confianza de cada fila, una estimación de los tokens que usaría la ejecución completa y la coincidencia con tu columna de respuestas si elegiste una. Las filas de las que la IA no está segura (confianza menor de 0,5), las filas sin texto y las respuestas fuera de tus categorías se marcan como *no se pudo determinar*. No se cambia nada en tus datos.
+La tarea se ejecuta en 20 filas. Ves el texto, el resultado y el **nivel de confianza** de cada fila (con los motivos), una estimación de los tokens que usaría la ejecución completa y la coincidencia con tu columna de respuestas si elegiste una. Las filas sin texto y las respuestas fuera de tus categorías se marcan como *no se pudo determinar*. No se cambia nada en tus datos.
 
 ## Paso 3: ejecútala en todas las filas
 
@@ -41,6 +41,22 @@ Fija un **presupuesto** en tokens, marca la confirmación de que las filas se en
 
 Los tokens son estimaciones (unos 4 caracteres por token); lo que cuenta es la factura de tu proveedor.
 
+## Qué tan seguro puedes estar: niveles de confianza
+
+El número que un modelo de IA dice sobre su propia seguridad no es fiable (los modelos suelen decir 80-100% incluso cuando se equivocan), así que mymlflow no lo muestra como confianza. Cada fila recibe un **nivel** construido con evidencia:
+
+- **Alta**: pasó todas las comprobaciones **y** una segunda lectura independiente dio la misma respuesta.
+- **Media**: pasó todas las comprobaciones, pero la fila no se contrastó.
+- **Baja**: falló una comprobación, la IA dudó, las dos lecturas difieren o la fila no se pudo determinar.
+
+Las comprobaciones son reglas simples: la respuesta debe ser una de tus categorías; los números y las fechas deben poder leerse; y el texto, los números y las fechas extraídos deben aparecer de verdad en el texto de la fila (la IA no puede inventar un nombre o un importe y aprobar). Los motivos aparecen junto a cada fila.
+
+La **segunda lectura** hace la misma pregunta con otras palabras y con las categorías y las filas en orden inverso. Cuesta casi lo mismo que la primera pasada, así que antes de ejecutarla la página muestra los tokens extra para la parte de filas que elijas. Por defecto se contrastan todas las filas si los datos tienen hasta 500 filas con texto, y el 20% por encima de eso; puedes elegir ninguna, una parte o todas. Sus tokens cuentan contra tu presupuesto y el límite diario igual que la primera pasada. Sin segunda lectura ninguna fila puede ser Alta.
+
+## Revisa las respuestas
+
+Cuando el trabajo termina, **Revisa las respuestas** muestra una cola: todas las filas Bajas más una muestra al azar (50 por nivel) del resto. Marca cada respuesta como correcta, o incorrecta y elige la correcta. Con las filas revisadas, la página indica cuántas veces acertó cada nivel, por ejemplo *las filas con confianza Alta acertaron el 94% de las veces en 50 revisadas (entre 84% y 98%)*. La muestra es al azar a propósito, para que la cifra valga para todas las filas de ese nivel. Tus correcciones sustituyen la respuesta de la IA en la descarga.
+
 ## El resultado
 
 Al terminar, la fuente de datos tiene una **nueva versión** con todas tus columnas originales sin cambios y además:
@@ -48,7 +64,9 @@ Al terminar, la fuente de datos tiene una **nueva versión** con todas tus colum
 | Columna | Contenido |
 |---|---|
 | `<columna>_label` (categorías) o una columna por campo | la respuesta, vacía si no se pudo determinar |
-| `<columna>_confidence` | de 0 a 1, según la IA |
+| `<columna>_confidence_band` | `high`, `medium` o `low` (vacío si la fila no tiene texto) |
+| `<columna>_reasons` | por qué una fila no es High, por ejemplo `not_in_text:amount` o `second_pass_disagrees` |
+| `<columna>_reviewed` | `true` si una persona confirmó o corrigió la fila |
 | `<columna>_undetermined` | `true` si la respuesta no se pudo determinar |
 
 Las respuestas de texto son texto plano: se quitan los enlaces y un valor que empieza por `=`, `+`, `-` o `@` recibe un apóstrofo delante para que una hoja de cálculo no lo ejecute como fórmula.
@@ -61,4 +79,4 @@ El texto de tus filas se trata como datos, nunca como instrucciones: una fila qu
 
 ## API
 
-El mismo flujo está disponible por la API REST bajo la etiqueta **llm-extract**: `GET /data-sources/{id}/extract/options`, `POST /llm/data-sources/{id}/extract/preview`, `POST /llm/extract-jobs/{id}/start` (con `budget_tokens` y `confirm_privacy`), `.../cancel`, `.../resume` y `GET /extract-jobs/{id}`.
+El mismo flujo está disponible por la API REST bajo la etiqueta **llm-extract**: `GET /data-sources/{id}/extract/options`, `POST /llm/data-sources/{id}/extract/preview`, `POST /llm/extract-jobs/{id}/start` (con `budget_tokens`, `confirm_privacy` y, opcionalmente, `agreement_fraction` de 0 a 1), `.../cancel`, `.../resume` y `GET /extract-jobs/{id}` (incluye en `calibration` la exactitud observada por nivel). Revisión: `GET /extract-jobs/{id}/review` (la cola), `POST /llm/extract-jobs/{id}/review` (`row`, `verdict` correcta o incorrecta, `values` con la respuesta correcta), `DELETE /llm/extract-jobs/{id}/review/{row}` y `GET /extract-jobs/{id}/export.csv` (datos con nivel, motivos y marca de revisada, con las correcciones aplicadas).

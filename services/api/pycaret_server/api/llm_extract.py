@@ -21,14 +21,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import demo
 from pycaret_server.api.ask_data import _data_source, _schema
-from pycaret_server.api.llm import _require_llm_caller
+from pycaret_server.api.llm import READ_ONLY_WORKSPACE_ROLES, _require_llm_caller
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
@@ -72,6 +72,24 @@ class PreviewBody(BaseModel):
 class StartBody(BaseModel):
     budget_tokens: int = Field(ge=1, le=100_000_000)
     confirm_privacy: bool = False
+    agreement_fraction: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description=(
+            "Share of the rows that get a second, independent reading (0 = none, 1 = all). "
+            "Default: every row when the data is small, otherwise a share. Its cost is "
+            "counted in the budget."
+        ),
+    )
+
+
+class ReviewBody(BaseModel):
+    row: int = Field(ge=1, description="Row number as the queue shows it (first data row = 1)")
+    verdict: str = Field(description="correct | incorrect")
+    values: dict[str, Any] | None = Field(
+        default=None, description="The right answer when incorrect: {label} or {field: value}"
+    )
 
 
 class ResumeBody(BaseModel):
@@ -132,6 +150,8 @@ def _serialise(job: LLMExtractJob) -> dict[str, Any]:
         "undetermined_rows": job.undetermined_rows,
         "tokens_used": job.tokens_used,
         "budget_tokens": job.budget_tokens,
+        "agreement_fraction": spec.get("agreement_fraction"),
+        "calibration": runner.calibration_of(job) if job.results else None,
         "preview": job.preview,
         "output_dataset_id": job.output_dataset_id,
         "output_columns": job.output_columns,
@@ -215,6 +235,9 @@ def extract_options(
             "max_examples": core.MAX_EXAMPLES,
             "cell_chars": s.extract_cell_chars,
             "min_budget_tokens": core.MIN_BUDGET_TOKENS,
+            "agreement_auto_rows": s.extract_agreement_auto_rows,
+            "agreement_sample": s.extract_agreement_sample,
+            "review_sample": s.extract_review_sample,
         },
         "field_types": list(core.FIELD_TYPES),
         "llm_available": usable and allowed and not demo.is_demo(user),
@@ -277,6 +300,10 @@ def extract_start(
     _llm_ready(db, ds)
     _require_job_slot(db, job)
     _daily_check(db, job)
+    fraction = body.agreement_fraction
+    if fraction is None:
+        fraction = ((job.preview or {}).get("estimate") or {}).get("agreement_default_fraction", 0.0)
+    job.spec = {**job.spec, "agreement_fraction": float(fraction)}
     job.budget_tokens = body.budget_tokens
     job.started_at = datetime.now(UTC)
     runner.enqueue(db, job)
@@ -389,3 +416,145 @@ def delete_extract_job(
         raise _state_error(job)
     db.delete(job)
     db.commit()
+
+
+# ------------------------------------------------------------------- review
+
+
+def _reviewable(db: Session, user: Any, job_id: str, *, write: bool) -> LLMExtractJob:
+    job = _get_job(db, user, job_id)
+    if write:
+        member = _require_access(user, db, job.workspace_id)
+        if not user.is_superuser and member is not None and member.role in READ_ONLY_WORKSPACE_ROLES:
+            raise ApiError(
+                status.HTTP_403_FORBIDDEN,
+                "extract_review_read_only",
+                "your workspace role cannot review results",
+            )
+    if job.status in runner.ACTIVE or not job.results:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "extract_review_not_ready",
+            "there are no finished rows to review yet",
+        )
+    return job
+
+
+def _progress(job: LLMExtractJob) -> dict[str, Any]:
+    pool = core.review_pool(job.id, runner.parse_results(job), get_settings().extract_review_sample)
+    reviews = runner.parse_reviews(job)
+    return {
+        "pool_total": len(pool),
+        "pool_low": sum(1 for v in pool.values() if v == "low"),
+        "pool_reviewed": sum(1 for i in pool if i in reviews),
+        "reviewed_total": len(reviews),
+        "calibration": runner.calibration_of(job),
+    }
+
+
+@router.get("/extract-jobs/{job_id}/review")
+def review_queue(
+    job_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Next rows to check: every low-confidence row plus a random sample of the others."""
+    job = _reviewable(db, user, job_id, write=False)
+    s = get_settings()
+    results = runner.parse_results(job)
+    reviews = runner.parse_reviews(job)
+    pool = core.review_pool(job.id, results, s.extract_review_sample)
+    page = max(1, min(limit or s.extract_review_page, 50))
+    todo = [i for i in pool if i not in reviews][:page]
+    texts = runner.row_texts(db, job, todo)
+    items = [
+        {
+            "row": i + 1,
+            "kind": pool[i],
+            "text": texts.get(i),
+            "band": results[i].band,
+            "reasons": results[i].reasons,
+            "values": results[i].values,
+            "undetermined": results[i].undetermined,
+        }
+        for i in todo
+    ]
+    return {
+        "mode": job.mode,
+        "labels": (job.spec or {}).get("labels") or [],
+        "fields": (job.spec or {}).get("fields") or [],
+        "items": items,
+        **_progress(job),
+    }
+
+
+@router.post("/llm/extract-jobs/{job_id}/review")
+def review_row(
+    job_id: str,
+    body: ReviewBody,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Confirm or correct the answer of one row of the queue. Nothing else changes."""
+    job = _reviewable(db, user, job_id, write=True)
+    results = runner.parse_results(job)
+    index = body.row - 1
+    pool = core.review_pool(job.id, results, get_settings().extract_review_sample)
+    if index not in pool:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "extract_review_row_invalid",
+            "that row is not in the review queue",
+        )
+    try:
+        verdict, values = core.check_review(job.spec, body.verdict, body.values)
+    except core.SpecError as exc:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "extract_review_invalid",
+            "the review is not valid",
+        ) from exc
+    reviews = dict(job.reviews or {})
+    reviews[str(index)] = {
+        "verdict": verdict,
+        "values": values,
+        "by": user.id,
+        "at": datetime.now(UTC).isoformat(),
+    }
+    job.reviews = reviews
+    db.commit()
+    db.refresh(job)
+    return _progress(job)
+
+
+@router.delete("/llm/extract-jobs/{job_id}/review/{row}")
+def undo_review(
+    job_id: str,
+    row: int,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Take back the review of one row."""
+    job = _reviewable(db, user, job_id, write=True)
+    reviews = dict(job.reviews or {})
+    reviews.pop(str(row - 1), None)
+    job.reviews = reviews
+    db.commit()
+    db.refresh(job)
+    return _progress(job)
+
+
+@router.get("/extract-jobs/{job_id}/export.csv")
+def export_job(
+    job_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """The data with the answers, confidence band, reasons and reviewed flag (corrections applied)."""
+    job = _reviewable(db, user, job_id, write=False)
+    return Response(
+        runner.export_csv(db, job),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="labeled.csv"'},
+    )

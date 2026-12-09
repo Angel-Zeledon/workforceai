@@ -6,7 +6,13 @@
 
 import type { TrialImpact } from '@/components/impact/impactMath';
 import type { AskSchema, AskTurn } from './askTypes';
-import type { ExtractJob, ExtractOptions, ExtractSpecInput } from './extractTypes';
+import type {
+  ExtractJob,
+  ExtractOptions,
+  ExtractSpecInput,
+  ReviewProgress,
+  ReviewQueue,
+} from './extractTypes';
 import type {
   Recommender,
   RecommenderCreate,
@@ -2752,10 +2758,29 @@ export const extractApi = {
     api
       .post<ExtractJob>(`/llm/data-sources/${data_source_id}/extract/preview`, spec)
       .then((r) => r.data),
-  start: (job_id: string, budget_tokens: number) =>
+  start: (job_id: string, budget_tokens: number, agreement_fraction?: number) =>
     api
-      .post<ExtractJob>(`/llm/extract-jobs/${job_id}/start`, { budget_tokens, confirm_privacy: true })
+      .post<ExtractJob>(`/llm/extract-jobs/${job_id}/start`, {
+        budget_tokens,
+        confirm_privacy: true,
+        agreement_fraction,
+      })
       .then((r) => r.data),
+  reviewQueue: (job_id: string) =>
+    api.get<ReviewQueue>(`/extract-jobs/${job_id}/review`).then((r) => r.data),
+  reviewRow: (
+    job_id: string,
+    row: number,
+    verdict: 'correct' | 'incorrect',
+    values?: Record<string, string | number | null>,
+  ) =>
+    api
+      .post<ReviewProgress>(`/llm/extract-jobs/${job_id}/review`, { row, verdict, values })
+      .then((r) => r.data),
+  undoReview: (job_id: string, row: number) =>
+    api.delete<ReviewProgress>(`/llm/extract-jobs/${job_id}/review/${row}`).then((r) => r.data),
+  exportCsv: (job_id: string, filename: string) =>
+    downloadBlob(`/extract-jobs/${job_id}/export.csv`, filename),
   resume: (job_id: string, budget_tokens?: number) =>
     api
       .post<ExtractJob>(`/llm/extract-jobs/${job_id}/resume`, { budget_tokens, confirm_privacy: true })
