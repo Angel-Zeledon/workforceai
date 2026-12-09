@@ -58,6 +58,7 @@ client that can, or the `mcp-remote` bridge.
 | `predict` | Score rows (up to 1000) | logged | `predict` |
 | `get_drift_report` | Latest drift report and score history | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
+| `get_fairness_summary` | Stored fairness evidence of a model version (stable JSON: decision-level rates, four-fifths flags, monitoring history) | read-only | `read` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |
 | `start_training_run` | Experiment + compare run | costly, `confirm` | `write` |
 | `register_model` | Register a trial (best by default) as a model version | `confirm` | `write` (preview: `read`) |

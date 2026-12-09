@@ -461,6 +461,33 @@ def run_deployment_retrain(job_id: str) -> None:
         s.commit()
 
 
+@_emits_schedule_failed
+def run_fairness_check(job_id: str) -> None:
+    """Check the fairness of a deployment's recent decisions (`fairness.monitor`)."""
+    from pycaret_server.fairness.monitor import run_check
+
+    with get_session() as s:
+        job = s.get(ScheduledJob, job_id)
+        if job is None or not job.enabled:
+            return
+        deployment_id = (job.target_id or "").strip()
+        try:
+            result = run_check(s, deployment_id, job.spec, source="scheduled")
+            job.last_run_at = datetime.now(UTC)
+            job.last_status = "ok" if result.check is not None else "skipped"
+            job.last_error = result.reason
+        except Exception as exc:  # noqa: BLE001
+            _log.exception("fairness_check job %s failed", job_id)
+            s.rollback()
+            job = s.get(ScheduledJob, job_id)
+            if job is None:
+                return
+            job.last_run_at = datetime.now(UTC)
+            job.last_status = "error"
+            job.last_error = f"{type(exc).__name__}: {exc}"
+        s.commit()
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -468,6 +495,7 @@ JOB_HANDLERS = {
     "batch_predict": run_batch_predict,
     "dataset_refresh": run_dataset_refresh,
     "deployment_retrain": run_deployment_retrain,
+    "fairness_check": run_fairness_check,
 }
 
 

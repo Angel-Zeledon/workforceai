@@ -1508,6 +1508,93 @@
     "download": "Descargar la lista ({{count}} filas, CSV)",
     "caveat": "Esto solo dice quién respondió en tu experimento. No es una prueba para otros periodos, productos o clientes: compruébalo con un test nuevo antes de gastar mucho."
   },
+  "fairnessDecision": {
+    "title": "Equidad en la decisión",
+    "lead": "Revisa quién recibe la respuesta favorable con el corte que realmente usas, no solo cuántas veces acierta el modelo. Las columnas protegidas pueden venir de un archivo aparte que el modelo nunca ve. Es evidencia de cribado, no una determinación legal.",
+    "cutoff": "Corte vigente",
+    "cutoffNone": "La respuesta propia del modelo (sin corte definido)",
+    "cutoffSource": {
+      "explicit": "valor que escribiste",
+      "deployment_rule": "regla del despliegue",
+      "saved_decision": "decisión guardada",
+      "model_default": "la respuesta propia del modelo"
+    },
+    "favourable": "Respuesta favorable",
+    "favYes": "sí (aprobado)",
+    "favNo": "no (aprobado)",
+    "positive": "Respuesta que significa sí",
+    "threshold": "Corte (opcional)",
+    "pick": "Grupos a comparar",
+    "pickHint": "Hasta {{count}}. Las edades se agrupan solas por tramos.",
+    "testOnly": "Columnas protegidas de un archivo aparte",
+    "testOnlyHint": "Opcional. Sube el archivo como fuente de datos. Se une por id después de puntuar y nunca se usa para entrenar ni predecir.",
+    "source": "Fuente de datos",
+    "sourceNone": "Ninguna",
+    "idColumn": "Columna de id en ese archivo",
+    "joinColumn": "El mismo id en este conjunto (si se llama distinto)",
+    "testColumns": "Columnas a tomar (separadas por comas)",
+    "testOnlyBadge": "archivo aparte",
+    "run": "Revisar equidad en la decisión",
+    "rerun": "Revisar de nuevo",
+    "running": "Revisando...",
+    "resultTitle": "Resultado",
+    "checkedOn": "Revisado el {{date}} con {{rows}} filas.",
+    "matched": "{{matched}} de {{rows}} filas coincidieron con un id ({{rate}}).",
+    "reference": "Comparado con {{group}} (la tasa de aprobación más alta).",
+    "flagsTitle": "Alertas",
+    "noFlags": "Ningún grupo tiene alerta.",
+    "adviceNote": "Solo consejos: no se cambió ni se aplicó nada.",
+    "status": {
+      "ok": "OK",
+      "inconclusive": "Sin conclusión",
+      "flag": "Alerta",
+      "insufficient": "Muy pocas filas",
+      "reference": "Referencia"
+    },
+    "col": {
+      "group": "Grupo",
+      "rows": "Filas",
+      "approval": "Tasa de aprobación",
+      "air": "Razón de impacto",
+      "tpr": "Aprobados cuando debían serlo",
+      "fpr": "Aprobados por error",
+      "status": "Estado"
+    },
+    "flagText": {
+      "adverse_impact_ratio": "{{group}}: razón de impacto {{value}}, por debajo de 0,80 (intervalo {{low}} a {{high}}).",
+      "equal_opportunity_difference": "{{group}}: entre quienes debían ser aprobados, se aprueba {{value}} menos que en el mejor grupo.",
+      "fpr_difference": "{{group}}: la tasa de aprobados por error difiere en {{value}} del grupo más bajo."
+    },
+    "warn": {
+      "small_groups": "Los grupos con menos de {{rows}} filas se listan pero nunca se comparan: {{groups}}.",
+      "no_comparison": "Hay menos de dos grupos comparables para {{attribute}}.",
+      "test_only_low_match": "Solo {{rate}} de las filas coincidió con un id del archivo aparte, así que los números pueden no representar a todos."
+    },
+    "advice": {
+      "review_cutoff": "Revisa el corte con tu equipo de riesgos: otro corte cambia a quién se aprueba.",
+      "check_labels": "Comprueba si las decisiones pasadas detrás de las etiquetas de entrenamiento ya eran desiguales.",
+      "human_review": "Mantén a una persona revisando los casos cercanos al corte.",
+      "collect_more_data": "Reúne más filas de los grupos pequeños o inciertos antes de sacar una conclusión."
+    },
+    "monitor": {
+      "title": "Monitor de equidad",
+      "lead": "Revisa cada día las decisiones recientes del despliegue que sirve este modelo y envía el webhook fairness.flag cuando aparece una alerta nueva. Necesita ids en los archivos puntuados y el archivo aparte de arriba.",
+      "noDeployment": "Todavía no hay un despliegue activo que sirva este modelo.",
+      "needsDecision": "Activa primero la regla de sí/no del despliegue.",
+      "enabled": "Activado",
+      "disabled": "Desactivado",
+      "lastCheck": "Última revisión {{date}}: {{status}}.",
+      "never": "Aún no hay revisiones.",
+      "flagsNow": "Alertas: {{count}}",
+      "skipped": "La última ejecución no tuvo nada que revisar: {{reason}}",
+      "save": "Guardar el monitor con estas opciones",
+      "saving": "Guardando...",
+      "turnOff": "Desactivar",
+      "checkNow": "Revisar ahora",
+      "checking": "Revisando...",
+      "needTestOnly": "Elige primero arriba el archivo aparte y sus columnas."
+    }
+  },
   "fairness": {
     "loading": "Cargando...",
     "lead": "¿El modelo trata distinto a grupos de personas? Elige los atributos a comparar (sexo, edad, región...). Todo se mide con filas de prueba que el modelo nunca vio. Estas medidas pueden señalar un problema; no demuestran que el modelo sea justo.",

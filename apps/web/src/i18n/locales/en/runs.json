@@ -1508,6 +1508,93 @@
     "download": "Download the list ({{count}} rows, CSV)",
     "caveat": "This only tells you who responded in your experiment. It is not proof for other periods, products or customers: check it with a new test before spending a lot."
   },
+  "fairnessDecision": {
+    "title": "Fairness at the decision",
+    "lead": "Checks who gets the favourable answer at the cut-off you actually use, not only how often the model is right. Protected columns can come from a separate file the model never sees. This is screening evidence, not a legal determination.",
+    "cutoff": "Cut-off in force",
+    "cutoffNone": "The model's own answer (no cut-off set)",
+    "cutoffSource": {
+      "explicit": "value you typed",
+      "deployment_rule": "deployment rule",
+      "saved_decision": "saved decision",
+      "model_default": "the model's own answer"
+    },
+    "favourable": "Favourable answer",
+    "favYes": "yes (approved)",
+    "favNo": "no (approved)",
+    "positive": "Answer that means yes",
+    "threshold": "Cut-off (optional)",
+    "pick": "Groups to compare",
+    "pickHint": "Up to {{count}}. Ages are banded automatically.",
+    "testOnly": "Protected columns from a separate file",
+    "testOnlyHint": "Optional. Upload the file as a data source. It is joined by id after scoring and is never used to train or predict.",
+    "source": "Data source",
+    "sourceNone": "None",
+    "idColumn": "Id column in that file",
+    "joinColumn": "Same id in this dataset (if named differently)",
+    "testColumns": "Columns to take (comma separated)",
+    "testOnlyBadge": "separate file",
+    "run": "Check fairness at the decision",
+    "rerun": "Check again",
+    "running": "Checking...",
+    "resultTitle": "Result",
+    "checkedOn": "Checked on {{date}} with {{rows}} rows.",
+    "matched": "{{matched}} of {{rows}} rows matched an id ({{rate}}).",
+    "reference": "Compared with {{group}} (highest approval rate).",
+    "flagsTitle": "Flags",
+    "noFlags": "No group is flagged.",
+    "adviceNote": "Advice only: nothing was changed or applied.",
+    "status": {
+      "ok": "OK",
+      "inconclusive": "Not conclusive",
+      "flag": "Flag",
+      "insufficient": "Too few rows",
+      "reference": "Reference"
+    },
+    "col": {
+      "group": "Group",
+      "rows": "Rows",
+      "approval": "Approval rate",
+      "air": "Impact ratio",
+      "tpr": "Approved when they should be",
+      "fpr": "Wrongly approved",
+      "status": "Status"
+    },
+    "flagText": {
+      "adverse_impact_ratio": "{{group}}: impact ratio {{value}}, below 0.80 (interval {{low}} to {{high}}).",
+      "equal_opportunity_difference": "{{group}}: among people who should be approved, approved {{value}} less often than the best group.",
+      "fpr_difference": "{{group}}: wrongly approved rate differs by {{value}} from the lowest group."
+    },
+    "warn": {
+      "small_groups": "Groups under {{rows}} rows are listed but never compared: {{groups}}.",
+      "no_comparison": "Fewer than two groups can be compared for {{attribute}}.",
+      "test_only_low_match": "Only {{rate}} of the rows matched an id in the separate file, so the numbers may not represent everyone."
+    },
+    "advice": {
+      "review_cutoff": "Review the cut-off with your risk team: a different cut-off changes who is approved.",
+      "check_labels": "Check whether the past decisions behind the training labels were themselves unequal.",
+      "human_review": "Keep a person reviewing the cases near the cut-off.",
+      "collect_more_data": "Collect more rows for the small or uncertain groups before drawing a conclusion."
+    },
+    "monitor": {
+      "title": "Fairness monitor",
+      "lead": "Re-checks the recent decisions of the deployment that serves this model every day and raises the fairness.flag webhook when a new flag appears. Needs ids on the scored files and the separate file above.",
+      "noDeployment": "No active deployment serves this model yet.",
+      "needsDecision": "Turn on the deployment's yes/no rule first.",
+      "enabled": "On",
+      "disabled": "Off",
+      "lastCheck": "Last check {{date}}: {{status}}.",
+      "never": "No check yet.",
+      "flagsNow": "Flags: {{count}}",
+      "skipped": "The last run found nothing to check: {{reason}}",
+      "save": "Save monitor with these choices",
+      "saving": "Saving...",
+      "turnOff": "Turn off",
+      "checkNow": "Check now",
+      "checking": "Checking...",
+      "needTestOnly": "Choose the separate file and its columns above first."
+    }
+  },
   "fairness": {
     "loading": "Loading...",
     "lead": "Does the model treat groups of people differently? Pick the attributes to compare (sex, age, region...). Everything is measured on test rows the model never saw. These measures can point at a problem; they cannot prove the model is fair.",

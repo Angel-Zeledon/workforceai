@@ -164,6 +164,25 @@ def notify_retrain_decision(db: Session, decision: RetrainDecision) -> dict[str,
     }
 
 
+def notify_fairness_flag(db: Session, check: Any) -> dict[str, str]:
+    """Announce new fairness flags of a check (`fairness.flag` webhook + email hook)."""
+    payload = {
+        "workspace_id": check.workspace_id,
+        "deployment_id": check.deployment_id,
+        "trial_id": check.trial_id,
+        "check_id": check.id,
+        "status": check.status,
+        "rows_scored": check.rows_scored,
+        "new_flags": list(check.new_flags or []),
+    }
+    outcome = {
+        "webhook": _fire_webhook("fairness.flag", payload),
+        "email": _send_email(db, "fairness_flag", payload),
+    }
+    check.notifications = outcome
+    return outcome
+
+
 # ------------------------------------------------------- per-user switches
 
 DEFAULT_PREFS: dict[str, bool] = {"run_finished": False, "run_failed": True, "drift_alert": False}

@@ -149,6 +149,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "monitoring", "description": "Deployment metrics and alert rules."},
     {"name": "drift", "description": "Data-drift reports."},
     {"name": "drift-alerts", "description": "Drift thresholds and alerts."},
+    {
+        "name": "fairness",
+        "description": "Fairness at the decision: approval and error rates per group, test-only protected columns, scheduled checks and the summary for validation reports.",
+    },
     {"name": "retraining", "description": "Guarded scheduled retraining."},
     {"name": "pipeline-specs", "description": "Visual pipeline definitions."},
     {
