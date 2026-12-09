@@ -43,7 +43,7 @@ GATED_CONTENT_TYPES = frozenset(
 API_PREFIX = "/api/v1/"
 #: Tracking bodies are gated whatever their content type (a raw file can claim to be JSON),
 #: on the native routes and on the MLflow-protocol routes.
-TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/")
+TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/", "/api/2.0/mlflow-artifacts/")
 
 #: Routes that accept such bodies WITHOUT a user credential (they have their own
 #: gate: none, a deployment key, a payment signature or a learner account).
@@ -79,6 +79,8 @@ _RESTORE = re.compile(r"^/api/v1/admin/restore/?$")
 _IMAGE_UPLOAD = re.compile(r"^/api/v1/workspaces/[^/]+/image-sources/?$")
 _IMAGE_PREDICT = re.compile(r"^/api/v1/(deployments/[^/]+|inference/[^/]+/[^/]+)/predict-image/?$")
 _TRACKING_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
+#: A file put through the protocol's artifact service (a run's or a logged model's file).
+_COMPAT_ARTIFACT = re.compile(r"^/api/2\.0/mlflow-artifacts/artifacts/.+$")
 #: Cap of a tracking JSON body (a log-batch of 1000 points is about 100 KB).
 _TRACKING_JSON_CAP = 2 * _MIB
 #: A compute agent's result upload: raw bytes, authenticated by the AGENT token (not a
@@ -94,7 +96,7 @@ def is_public_body_route(path: str) -> bool:
 def body_cap(path: str) -> int:
     """Largest request body (bytes) the route at ``path`` may receive."""
     settings = get_settings()
-    if _TRACKING_FILE.match(path):
+    if _TRACKING_FILE.match(path) or _COMPAT_ARTIFACT.match(path):
         return settings.tracking_max_file_bytes
     if path.startswith(TRACKING_PREFIXES):
         return _TRACKING_JSON_CAP
@@ -263,11 +265,11 @@ class UploadGateMiddleware:
         from pycaret_server.errors import api_error_handler
 
         exc.headers = {**(exc.headers or {}), "Connection": "close"}
-        if scope["path"].startswith("/api/2.0/mlflow/"):
+        if scope["path"].startswith(("/api/2.0/mlflow/", "/api/2.0/mlflow-artifacts/")):
             # The protocol's own error body for the clients that speak it.
             from pycaret_server.api.tracking_compat import _error
 
-            response = _error(exc.status_code, exc.detail, exc.headers)
+            response = _error(exc.status_code, exc.detail, exc.headers, getattr(exc, "code", None))
         else:
             response = await api_error_handler(Request(scope), exc)
         await response(scope, receive, send)

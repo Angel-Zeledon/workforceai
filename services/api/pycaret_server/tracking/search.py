@@ -20,7 +20,7 @@ import json
 import math
 import operator
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -247,9 +247,11 @@ def _tokenize(text: str) -> list[_Tok]:
 
 
 class _Parser:
-    def __init__(self, toks: list[_Tok]) -> None:
+    def __init__(self, toks: list[_Tok], extra: Mapping[str, bool] | None = None) -> None:
         self.toks = toks
         self.i = 0
+        #: Extra attribute names a caller accepts (``name -> is numeric``), for other record kinds.
+        self.extra: Mapping[str, bool] = extra or {}
 
     def peek(self) -> _Tok:
         return self.toks[self.i]
@@ -273,6 +275,8 @@ class _Parser:
         word: str = tok.value
         if "." not in word:
             alias = _ATTR_ALIASES.get(word.lower(), word.lower())
+            if word.lower() in self.extra:
+                return "attribute", word.lower(), tok.pos
             if bare_attributes and alias in _ORDER_ATTRS:
                 return "attribute", alias, tok.pos
             raise _err(
@@ -297,7 +301,9 @@ class _Parser:
             raise _err(tok.pos, "the name is empty")
         if len(rest) > MAX_KEY_LENGTH:
             raise _err(tok.pos, f"the name is longer than {MAX_KEY_LENGTH} characters")
-        if kind == "attribute":
+        if kind == "attribute" and rest.lower() in self.extra:
+            rest = rest.lower()
+        elif kind == "attribute":
             rest = _ATTR_ALIASES.get(rest.lower(), rest.lower())
             if rest not in _STRING_ATTRS | _NUMERIC_ATTRS:
                 allowed = ", ".join(sorted(_STRING_ATTRS | _NUMERIC_ATTRS))
@@ -368,7 +374,9 @@ class _Parser:
     def clause(self) -> Clause:
         kind, key, pos = self.field()
         op, op_pos, raw = self.operator()
-        numeric = kind == "metric" or (kind == "attribute" and key in _NUMERIC_ATTRS)
+        numeric = kind == "metric" or (
+            kind == "attribute" and (key in _NUMERIC_ATTRS or bool(self.extra.get(key)))
+        )
         allowed = _NUMERIC_OPS if numeric else _STRING_OPS
         if op not in allowed:
             if numeric:
@@ -385,7 +393,7 @@ class _Parser:
                 value = tuple(self._text(t) for t in raw)
             else:
                 value = self._text(raw)
-            if kind == "attribute" and key == "status" and op in ("=", "!=", "in", "not in"):
+            if kind == "attribute" and key == "status" and key not in self.extra and op in ("=", "!=", "in", "not in"):
                 value = self._status(value, raw)
         return Clause(kind, key, op, value, pos)
 
@@ -429,19 +437,26 @@ class _Parser:
                 raise _err(self.peek().pos, "a condition is missing after AND")
 
 
-def parse_filter(text: str | None) -> list[Clause]:
-    """Parse a filter string into clauses (empty list for no filter)."""
+def parse_filter(text: str | None, extra: Mapping[str, bool] | None = None) -> list[Clause]:
+    """Parse a filter string into clauses (empty list for no filter).
+
+    ``extra`` adds attribute names (``{"name": False, "created": True}``: True = numeric) that
+    may be written bare or as ``attributes.<name>``, for records other than runs.
+    """
     if text is None or not text.strip():
         return []
     if not isinstance(text, str):
         raise _err(0, "the filter must be text")
     if len(text) > MAX_FILTER_LENGTH:
         raise _err(MAX_FILTER_LENGTH, f"the filter is longer than {MAX_FILTER_LENGTH} characters")
-    return _Parser(_tokenize(text)).clauses()
+    return _Parser(_tokenize(text), extra).clauses()
 
 
-def parse_order_by(items: list[str] | None) -> list[Order]:
-    """Parse ``<field> [ASC|DESC]`` items; default is ``start_time DESC``."""
+def parse_order_by(items: list[str] | None, extra: Mapping[str, bool] | None = None) -> list[Order]:
+    """Parse ``<field> [ASC|DESC]`` items; default is ``start_time DESC``.
+
+    ``extra`` has the same meaning as in :func:`parse_filter`.
+    """
     if not items:
         return [Order("attribute", "start_time", True)]
     if len(items) > MAX_ORDER_BY:
@@ -450,11 +465,11 @@ def parse_order_by(items: list[str] | None) -> list[Order]:
     for item in items:
         if not isinstance(item, str) or not item.strip():
             raise _err(0, "a sort key must be text such as 'metrics.acc DESC'")
-        p = _Parser(_tokenize(item))
+        p = _Parser(_tokenize(item), extra)
         kind, key, pos = p.field(bare_attributes=True)
         if kind == "dataset":
             raise _err(pos, "datasets cannot be used to sort")
-        if kind == "attribute" and key not in _ORDER_ATTRS:
+        if kind == "attribute" and key not in _ORDER_ATTRS and key not in (extra or {}):
             allowed = ", ".join(sorted(_ORDER_ATTRS))
             raise _err(pos, f"cannot sort by '{key}'; use one of {allowed}")
         desc = False
@@ -524,6 +539,7 @@ def match_clauses(
     tags: dict[str, Any],
     attributes: dict[str, Any],
     datasets: list[dict[str, Any]] | None = None,
+    numeric_attrs: frozenset[str] = frozenset(),
 ) -> bool:
     """True when every clause holds for the given values (same rules as ``search_runs``).
 
@@ -544,8 +560,8 @@ def match_clauses(
                 c.op,
                 attributes.get(c.key),
                 c.value,
-                numeric=c.key in _NUMERIC_ATTRS,
-                is_status=c.key == "status",
+                numeric=c.key in _NUMERIC_ATTRS or c.key in numeric_attrs,
+                is_status=c.key == "status" and c.key not in numeric_attrs,
             )
         elif c.op == "is null":
             ok = not inputs
@@ -725,12 +741,18 @@ def search_runs(
     max_results: int,
     page_token: str | None,
     view: str = "active",
+    clauses: list[Clause] | None = None,
+    orders: list[Order] | None = None,
 ) -> SearchResult:
-    """Tracked runs of the given experiments matching the filter, ordered and paged."""
+    """Tracked runs of the given experiments matching the filter, ordered and paged.
+
+    ``clauses`` / ``orders`` take already parsed objects (a caller that rewrote some of them);
+    ``filter_string`` / ``order_by`` are still what the page token is bound to.
+    """
     if view not in _VIEWS:
         raise _err(0, "view must be active, deleted or all")
-    clauses = parse_filter(filter_string)
-    orders = parse_order_by(order_by)
+    clauses = parse_filter(filter_string) if clauses is None else clauses
+    orders = parse_order_by(order_by) if orders is None else orders
     limit = max(1, min(int(max_results), MAX_RESULTS_CAP))
     fingerprint = _fingerprint(experiment_ids, filter_string, order_by, view)
     offset = _decode_token(page_token, fingerprint) if page_token else 0

@@ -651,10 +651,31 @@ def _final_metrics_from_points(db: Session, run_id: str) -> dict[str, dict[str, 
     }
 
 
+def metric_points_page(
+    db: Session, run_id: str, key: str, offset: int, limit: int
+) -> list[dict[str, Any]]:
+    """Exact points of one metric ordered by step then logging order: ``limit`` rows from ``offset``."""
+    rows = db.execute(
+        select(TrackingMetric.step, TrackingMetric.value, TrackingMetric.ts_ms)
+        .where(TrackingMetric.run_id == run_id, TrackingMetric.key == key)
+        .order_by(TrackingMetric.step, TrackingMetric.id)
+        .offset(max(0, offset))
+        .limit(max(1, limit))
+    ).all()
+    return [{"step": st, "value": v, "timestamp": ts} for st, v, ts in rows]
+
+
 def metric_history(
-    db: Session, run_id: str, key: str | None = None, max_points: int = 1000
+    db: Session,
+    run_id: str,
+    key: str | None = None,
+    max_points: int = 1000,
+    start_step: int | None = None,
+    end_step: int | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Points of one metric (or all) ordered by step, at most about ``max_points`` per metric.
+
+    ``start_step`` / ``end_step`` (inclusive) cut the range before thinning.
 
     The thinning happens in SQL (a stride over the row number, the last point always kept),
     so a metric with 100 000 points is never loaded whole.
@@ -674,6 +695,10 @@ def metric_history(
     ).where(TrackingMetric.run_id == run_id)
     if key is not None:
         base = base.where(TrackingMetric.key == key)
+    if start_step is not None:
+        base = base.where(TrackingMetric.step >= start_step)
+    if end_step is not None:
+        base = base.where(TrackingMetric.step <= end_step)
     sub = base.subquery()
     m = max(2, max_points)
     stride = cast((sub.c.cnt - 1 + (m - 2)) // (m - 1), Integer)  # ceil((cnt - 1) / (m - 1))
@@ -778,7 +803,7 @@ def compare(
                 "metrics": final_metrics(db, run.id),
                 "series": metric_history(db, run.id, max_points=max_points),
                 "confusion_matrices": [
-                    f.name
+                    f.name.removeprefix("confusion_matrices/")
                     for f in files_of(db, run.id)
                     if f.name.startswith("confusion_matrices/") and f.name.endswith(".json")
                 ],
@@ -1166,21 +1191,21 @@ def set_parent(db: Session, user: Any, tr: TrackingRun, parent_run_id: str | Non
         tr.parent_run_id = None
         return
     if parent_run_id == tr.run_id:
-        raise _bad_parent("a run cannot be its own parent")
+        raise _bad_parent("self", "a run cannot be its own parent")
     try:
         _prun, ptr, pws = code_run(db, user, parent_run_id, "viewer")
     except ApiError as err:
-        raise _bad_parent("the parent run was not found") from err
+        raise _bad_parent("not_found", "the parent run was not found") from err
     if pws != tr.workspace_id:
-        raise _bad_parent("the parent run was not found")
+        raise _bad_parent("not_found", "the parent run was not found")
     depth, cur = 1, ptr
     limit = get_settings().tracking_max_nesting_depth
     while cur.parent_run_id is not None:
         if cur.parent_run_id == tr.run_id:
-            raise _bad_parent("this parent would make a loop")
+            raise _bad_parent("loop", "this parent would make a loop")
         depth += 1
         if depth >= limit:
-            raise _bad_parent(f"runs nest at most {limit} levels deep")
+            raise _bad_parent("depth", f"runs nest at most {limit} levels deep")
         nxt = db.get(TrackingRun, cur.parent_run_id)
         if nxt is None:
             break
@@ -1188,12 +1213,14 @@ def set_parent(db: Session, user: Any, tr: TrackingRun, parent_run_id: str | Non
     tr.parent_run_id = parent_run_id
 
 
-def _bad_parent(reason: str) -> ApiError:
+def _bad_parent(reason: str, detail: str) -> ApiError:
+    """``reason`` is a stable word (self | not_found | loop | depth) for clients."""
     return ApiError(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
         "tracking_parent_invalid",
-        f"the parent run cannot be used: {reason}",
+        f"the parent run cannot be used: {detail}",
         reason=reason,
+        max=get_settings().tracking_max_nesting_depth,
     )
 
 
@@ -1211,10 +1238,8 @@ def set_notes(tr: TrackingRun, text: Any) -> None:
     if len(value) > cap:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "tracking_value_too_long",
-            f"the notes notes is too long (limit {cap} characters)",
-            kind="notes",
-            key="notes",
+            "tracking_notes_too_long",
+            f"the notes are too long (limit {cap} characters)",
             max=cap,
         )
     tr.notes = value or None
@@ -1445,6 +1470,21 @@ def delete_run_file(db: Session, tr: TrackingRun, path: str) -> str:
     tr.file_count = max(0, tr.file_count - 1)
     tr.file_bytes = max(0, tr.file_bytes - row.size_bytes)
     uri = row.uri
+    db.delete(row)
+    db.commit()
+    return uri
+
+
+def delete_model_file(db: Session, m: TrackingLoggedModel, path: str) -> str:
+    """Remove a file row of a logged model (returns its URI: delete the object after the commit)."""
+    row = db.scalar(
+        select(TrackingModelFile).where(TrackingModelFile.model_id == m.id, TrackingModelFile.name == path)
+    )
+    if row is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "tracking_file_not_found", "file not found")
+    uri = row.uri
+    m.file_count = max(0, m.file_count - 1)
+    m.file_bytes = max(0, m.file_bytes - row.size_bytes)
     db.delete(row)
     db.commit()
     return uri

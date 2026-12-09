@@ -1012,6 +1012,7 @@
     "tracking_value_too_long": "The {{kind}} {{key}} is too long (the limit is {{max}} characters).",
     "tracking_search_invalid": "The search is not valid at position {{position}}: {{reason}}.",
     "tracking_page_token_invalid": "This results page no longer matches the search. Start again from the first page.",
+    "tracking_artifact_uri_invalid": "The artifact path must have the form experiment/run/artifacts/file or experiment/models/model/artifacts/file.",
     "tracking_metric_invalid": "The metric {{key}} needs a finite number as its value and whole numbers as its step and timestamp.",
     "tracking_file_path_invalid": "A file path must be relative, use / between folders, have no .. and be at most 512 characters.",
     "tracking_experiment_name_taken": "An experiment named {{name}} already exists in this project and it is not a code experiment.",

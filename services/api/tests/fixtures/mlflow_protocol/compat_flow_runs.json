@@ -1,0 +1,200 @@
+{
+  "description": "A client session against the protocol: experiment, run, logging, inputs, search, history, artifacts. Own hand-written content.",
+  "steps": [
+    {
+      "name": "create experiment",
+      "method": "POST", "path": "/experiments/create",
+      "json": {"name": "fx-exp"},
+      "status": 200,
+      "shape": {"experiment_id": "str"},
+      "save": {"exp": "experiment_id"}
+    },
+    {
+      "name": "get experiment",
+      "method": "GET", "path": "/experiments/get",
+      "query": {"experiment_id": "${exp}"},
+      "status": 200,
+      "shape": {"experiment": {
+        "experiment_id": "str", "name": "str", "artifact_location": "str", "lifecycle_stage": "str",
+        "creation_time": "int", "last_update_time": "int", "tags": [{"key": "str", "value": "str"}]
+      }},
+      "equals": {"experiment.lifecycle_stage": "active", "experiment.name": "fx-exp"}
+    },
+    {
+      "name": "tag experiment",
+      "method": "POST", "path": "/experiments/set-experiment-tag",
+      "json": {"experiment_id": "${exp}", "key": "team", "value": "ml"},
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "start a run",
+      "method": "POST", "path": "/runs/create",
+      "json": {
+        "experiment_id": "${exp}", "start_time": 1700000000000,
+        "tags": [{"key": "mlflow.runName", "value": "fx-run"}, {"key": "team", "value": "ml"}]
+      },
+      "status": 200,
+      "shape": {"run": {
+        "info": {
+          "run_id": "str", "run_uuid": "str", "run_name": "str", "experiment_id": "str", "user_id": "str",
+          "status": "str", "start_time": "int", "end_time": "null|int", "artifact_uri": "str", "lifecycle_stage": "str"
+        },
+        "data": {"metrics": "list", "params": "list", "tags": [{"key": "str", "value": "str"}]},
+        "inputs": {"dataset_inputs": "list"}
+      }},
+      "equals": {"run.info.status": "RUNNING", "run.info.run_name": "fx-run", "run.info.lifecycle_stage": "active"},
+      "save": {"rid": "run.info.run_id"}
+    },
+    {
+      "name": "log a batch",
+      "method": "POST", "path": "/runs/log-batch",
+      "json": {
+        "run_id": "${rid}",
+        "metrics": [
+          {"key": "acc", "value": 0.7, "timestamp": 1700000001000, "step": 0},
+          {"key": "acc", "value": 0.9, "timestamp": 1700000002000, "step": 1}
+        ],
+        "params": [{"key": "lr", "value": "0.1"}],
+        "tags": [{"key": "mlflow.note.content", "value": "fixture notes"}]
+      },
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "log inputs",
+      "method": "POST", "path": "/runs/log-inputs",
+      "json": {"run_id": "${rid}", "datasets": [{
+        "tags": [{"key": "mlflow.data.context", "value": "training"}],
+        "dataset": {
+          "name": "iris", "digest": "abc123", "source_type": "local", "source": "{\"uri\": \"iris.csv\"}",
+          "schema": "{\"columns\": [\"a\", \"b\"]}", "profile": "{\"num_rows\": 150}"
+        }
+      }]},
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "log model description",
+      "method": "POST", "path": "/runs/log-model",
+      "json": {"run_id": "${rid}", "model_json": "{\"artifact_path\": \"model\", \"utc_time_created\": \"2026-01-01 00:00:00.000000\"}"},
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "read the run",
+      "method": "GET", "path": "/runs/get",
+      "query": {"run_id": "${rid}"},
+      "status": 200,
+      "shape": {"run": {
+        "info": {"artifact_uri": "str"},
+        "data": {
+          "metrics": [{"key": "str", "value": "num", "timestamp": "int", "step": "int"}],
+          "params": [{"key": "str", "value": "str"}],
+          "tags": [{"key": "str", "value": "str"}]
+        },
+        "inputs": {"dataset_inputs": [{
+          "tags": [{"key": "str", "value": "str"}],
+          "dataset": {"name": "str", "digest": "str", "source_type": "str", "source": "str", "schema": "str", "profile": "str"}
+        }]}
+      }},
+      "equals": {
+        "run.info.artifact_uri": "mlflow-artifacts:/${exp}/${rid}/artifacts",
+        "run.inputs.dataset_inputs.0.dataset.name": "iris",
+        "run.inputs.dataset_inputs.0.tags.0.value": "training",
+        "run.data.metrics.0.value": 0.9
+      }
+    },
+    {
+      "name": "search runs",
+      "method": "POST", "path": "/runs/search",
+      "json": {"experiment_ids": ["${exp}"], "filter": "metrics.acc > 0.5 and params.lr = '0.1'", "max_results": 10, "order_by": ["metrics.acc DESC"]},
+      "status": 200,
+      "shape": {"runs": [{"info": {"run_id": "str", "status": "str"}, "data": {"metrics": "list", "params": "list", "tags": "list"}}]},
+      "equals": {"runs.0.info.run_id": "${rid}"}
+    },
+    {
+      "name": "search experiments",
+      "method": "POST", "path": "/experiments/search",
+      "json": {"max_results": 10, "filter": "name = 'fx-exp'", "view_type": "ACTIVE_ONLY"},
+      "status": 200,
+      "shape": {"experiments": [{"experiment_id": "str", "name": "str", "lifecycle_stage": "str", "tags": "list"}]},
+      "equals": {"experiments.0.experiment_id": "${exp}"}
+    },
+    {
+      "name": "metric history",
+      "method": "GET", "path": "/metrics/get-history",
+      "query": {"run_id": "${rid}", "metric_key": "acc", "max_results": 10},
+      "status": 200,
+      "shape": {"metrics": [{"key": "str", "value": "num", "timestamp": "int", "step": "int"}]},
+      "equals": {"metrics.1.step": 1}
+    },
+    {
+      "name": "metric history for several runs",
+      "method": "GET", "path": "/metrics/get-history-bulk-interval",
+      "query": {"run_ids": ["${rid}"], "metric_key": "acc", "start_step": 0, "end_step": 5, "max_results": 10},
+      "status": 200,
+      "shape": {"metrics": [{"key": "str", "value": "num", "timestamp": "int", "step": "int", "run_id": "str"}]},
+      "equals": {"metrics.0.run_id": "${rid}"}
+    },
+    {
+      "name": "upload a file through the artifact service",
+      "base": "artifacts", "method": "PUT", "path": "/${exp}/${rid}/artifacts/sub/data.txt",
+      "content": "fixture bytes",
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "list run files",
+      "method": "GET", "path": "/artifacts/list",
+      "query": {"run_id": "${rid}"},
+      "status": 200,
+      "shape": {"root_uri": "str", "files": [{"path": "str", "is_dir": "bool"}]},
+      "equals": {"files.0.path": "sub", "files.0.is_dir": true}
+    },
+    {
+      "name": "list the folder through the artifact service",
+      "base": "artifacts", "method": "GET", "path": "",
+      "query": {"path": "${exp}/${rid}/artifacts/sub"},
+      "status": 200,
+      "shape": {"files": [{"path": "str", "is_dir": "bool", "?file_size": "int"}]},
+      "equals": {"files.0.path": "data.txt", "files.0.file_size": 13}
+    },
+    {
+      "name": "download the file",
+      "base": "artifacts", "method": "GET", "path": "/${exp}/${rid}/artifacts/sub/data.txt",
+      "status": 200,
+      "body_equals": "fixture bytes"
+    },
+    {
+      "name": "end the run",
+      "method": "POST", "path": "/runs/update",
+      "json": {"run_id": "${rid}", "status": "FINISHED", "end_time": 1700000009000},
+      "status": 200,
+      "shape": {"run_info": {"run_id": "str", "status": "str", "end_time": "int"}},
+      "equals": {"run_info.status": "FINISHED"}
+    },
+    {
+      "name": "delete the run",
+      "method": "POST", "path": "/runs/delete",
+      "json": {"run_id": "${rid}"},
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "a deleted run refuses writes",
+      "method": "POST", "path": "/runs/log-metric",
+      "json": {"run_id": "${rid}", "key": "acc", "value": 1, "timestamp": 1, "step": 5},
+      "status": 400,
+      "shape": {"error_code": "str", "message": "str"},
+      "equals": {"error_code": "INVALID_STATE"}
+    },
+    {
+      "name": "restore the run",
+      "method": "POST", "path": "/runs/restore",
+      "json": {"run_id": "${rid}"},
+      "status": 200,
+      "exact": {}
+    }
+  ]
+}

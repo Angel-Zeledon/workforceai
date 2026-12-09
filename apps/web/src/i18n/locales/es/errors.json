@@ -1012,6 +1012,7 @@
     "tracking_value_too_long": "El valor de {{kind}} {{key}} es demasiado largo (el límite es {{max}} caracteres).",
     "tracking_search_invalid": "La búsqueda no es válida en la posición {{position}}: {{reason}}.",
     "tracking_page_token_invalid": "Esta página de resultados ya no corresponde a la búsqueda. Empieza de nuevo desde la primera página.",
+    "tracking_artifact_uri_invalid": "La ruta del artefacto debe tener la forma experimento/ejecución/artifacts/archivo o experimento/models/modelo/artifacts/archivo.",
     "tracking_metric_invalid": "La métrica {{key}} necesita un número finito como valor y números enteros como paso y marca de tiempo.",
     "tracking_file_path_invalid": "La ruta de un archivo debe ser relativa, usar / entre carpetas, no tener .. y medir como máximo 512 caracteres.",
     "tracking_experiment_name_taken": "Ya existe un experimento llamado {{name}} en este proyecto y no es un experimento de código.",

@@ -1,0 +1,88 @@
+{
+  "description": "Logged models: create, upload files through the artifact service, finalize, search, browse. Own hand-written content.",
+  "steps": [
+    {
+      "name": "create experiment",
+      "method": "POST", "path": "/experiments/create",
+      "json": {"name": "fx-models"},
+      "status": 200,
+      "save": {"exp": "experiment_id"}
+    },
+    {
+      "name": "start a run",
+      "method": "POST", "path": "/runs/create",
+      "json": {"experiment_id": "${exp}"},
+      "status": 200,
+      "save": {"rid": "run.info.run_id"}
+    },
+    {
+      "name": "create a logged model",
+      "method": "POST", "path": "/logged-models",
+      "json": {
+        "experiment_id": "${exp}", "name": "fx-model", "model_type": "sklearn", "source_run_id": "${rid}",
+        "params": [{"key": "depth", "value": "3"}], "tags": [{"key": "stage", "value": "dev"}]
+      },
+      "status": 200,
+      "shape": {"model": {
+        "info": {
+          "model_id": "str", "experiment_id": "str", "name": "str", "artifact_uri": "str",
+          "creation_timestamp_ms": "int", "last_updated_timestamp_ms": "int", "status": "str",
+          "model_type": "str", "source_run_id": "str", "creator_id": "str", "tags": [{"key": "str", "value": "str"}]
+        },
+        "data": {"params": [{"key": "str", "value": "str"}], "metrics": "list"}
+      }},
+      "equals": {
+        "model.info.status": "LOGGED_MODEL_PENDING",
+        "model.info.artifact_uri": "mlflow-artifacts:/${exp}/models/${mid}/artifacts",
+        "model.info.source_run_id": "${rid}"
+      },
+      "save": {"mid": "model.info.model_id"}
+    },
+    {
+      "name": "upload the model file",
+      "base": "artifacts", "method": "PUT", "path": "/${exp}/models/${mid}/artifacts/MLmodel",
+      "content": "flavors: {}",
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "upload a nested model file",
+      "base": "artifacts", "method": "PUT", "path": "/${exp}/models/${mid}/artifacts/data/model.bin",
+      "content": "binary-ish",
+      "status": 200,
+      "exact": {}
+    },
+    {
+      "name": "finalize",
+      "method": "PATCH", "path": "/logged-models/${mid}",
+      "json": {"status": "LOGGED_MODEL_READY"},
+      "status": 200,
+      "equals": {"model.info.status": "LOGGED_MODEL_READY"}
+    },
+    {
+      "name": "search",
+      "method": "POST", "path": "/logged-models/search",
+      "json": {
+        "experiment_ids": ["${exp}"], "filter": "name = 'fx-model' and params.depth = '3'",
+        "order_by": [{"field_name": "creation_timestamp", "ascending": false}], "max_results": 5
+      },
+      "status": 200,
+      "shape": {"models": [{"info": {"model_id": "str"}, "data": {"params": "list", "metrics": "list"}}]},
+      "equals": {"models.0.info.model_id": "${mid}"}
+    },
+    {
+      "name": "list the model folders",
+      "method": "GET", "path": "/logged-models/${mid}/artifacts/directories",
+      "status": 200,
+      "shape": {"root_uri": "str", "files": [{"path": "str", "is_dir": "bool"}]}
+    },
+    {
+      "name": "the run lists the model as an output",
+      "method": "GET", "path": "/runs/get",
+      "query": {"run_id": "${rid}"},
+      "status": 200,
+      "shape": {"run": {"outputs": {"model_outputs": [{"model_id": "str", "step": "int"}]}}},
+      "equals": {"run.outputs.model_outputs.0.model_id": "${mid}"}
+    }
+  ]
+}

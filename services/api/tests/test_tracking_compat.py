@@ -215,14 +215,13 @@ def test_caps_apply_to_the_compat_calls_too(make) -> None:  # noqa: F811
     assert r.status_code == 400
 
 
-def test_unsupported_calls_do_not_exist(w: World) -> None:
+def test_calls_outside_the_protocol_do_not_exist(w: World) -> None:
     h = _bearer_key(w)
     for method, path in (
-        ("POST", "runs/search"),
-        ("POST", "runs/delete"),
-        ("POST", "experiments/search"),
-        ("POST", "experiments/delete"),
-        ("GET", "registered-models/list"),
+        ("POST", "runs/bulk-delete"),
+        ("POST", "experiments/purge"),
+        ("GET", "experiments/list-all"),
+        ("POST", "runs/log-artifact"),
     ):
         r = w.c.request(method, f"{M}/{path}", json={}, headers=h)
         assert r.status_code in (404, 405), (path, r.status_code)

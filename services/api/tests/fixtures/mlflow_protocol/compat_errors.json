@@ -1,0 +1,20 @@
+{
+  "description": "Error bodies of the protocol layer: every failure is {error_code, message}. Own hand-written content.",
+  "cases": [
+    {"method": "GET", "path": "/runs/get", "query": {"run_id": "no-such-run"}, "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "GET", "path": "/experiments/get", "query": {"experiment_id": "no-such-exp"}, "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "POST", "path": "/runs/search", "json": {"experiment_ids": []}, "status": 400, "error_code": "INVALID_PARAMETER_VALUE"},
+    {"method": "POST", "path": "/runs/search", "json": {"experiment_ids": ["no-such-exp"]}, "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "POST", "path": "/runs/delete", "json": {}, "status": 400, "error_code": "INVALID_PARAMETER_VALUE"},
+    {"method": "POST", "path": "/runs/delete", "json": {"run_id": "no-such-run"}, "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "POST", "path": "/experiments/search", "json": {"filter": "name ~ 'x'"}, "status": 400, "error_code": "INVALID_PARAMETER_VALUE"},
+    {"method": "POST", "path": "/experiments/search", "json": {"view_type": "SOME"}, "status": 400, "error_code": "INVALID_PARAMETER_VALUE"},
+    {"method": "POST", "path": "/experiments/update", "json": {"experiment_id": "no-such-exp", "new_name": "x"}, "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "GET", "path": "/metrics/get-history", "query": {"run_id": "no-such-run", "metric_key": "m"}, "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "GET", "path": "/logged-models/no-such-model", "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "POST", "path": "/logged-models/search", "json": {"experiment_ids": ["no-such-exp"]}, "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
+    {"method": "POST", "path": "/logged-models", "json": {"name": "x"}, "status": 400, "error_code": "INVALID_PARAMETER_VALUE"},
+    {"base": "artifacts", "method": "GET", "path": "/not/an/artifact/path", "status": 400, "error_code": "INVALID_PARAMETER_VALUE"},
+    {"base": "artifacts", "method": "GET", "path": "/1/no-such-run/artifacts/x.txt", "status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"}
+  ]
+}
