@@ -37,7 +37,8 @@ type directionRow struct {
 	PendingApproval int         `json:"pending_approvals"`
 	OldestPendingAt *time.Time  `json:"oldest_pending_at"`
 	SpentMonthUSD   float64     `json:"spent_month_usd"`
-	Certified       *int        `json:"certified"` // nil when the training centre is not there
+	Certified       *int        `json:"certified"` // leaders and direction with an exam certificate; nil when the training centre is not there
+	Trained         *int        `json:"trained"`   // people whose employee training is up to date; nil when the training centre is not there
 	FolderPath      string      `json:"folder_path"`
 	NeedsAttention  bool        `json:"needs_attention"`
 	// Utility is the thumbs of the last 30 days (nil when feedback is not there); without votes useful_pct is null.
@@ -131,16 +132,19 @@ func (s *server) directionDepartments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, row := range out {
-			n := 0
-			row.Certified = &n
+			n, t := 0, 0
+			row.Certified, row.Trained = &n, &t
 		}
+		tm := s.Academy.Training()
 		for _, p := range team {
-			if len(p.Certs) == 0 {
-				continue
-			}
 			for _, o := range p.Offices {
 				if row, ok := rows[o]; ok {
-					*row.Certified++
+					if p.HasLeaderCert(tm) {
+						*row.Certified++
+					}
+					if p.UpToDate() {
+						*row.Trained++
+					}
 				}
 			}
 		}

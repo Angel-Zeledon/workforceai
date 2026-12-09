@@ -5,6 +5,8 @@ import { useSession } from "@/lib/session";
 import { Btn } from "../ui";
 import { download, gov, type PurgeResult } from "./governanceApi";
 import { Field, inputCls, Notice, Panel, useErrText, useLoad, when } from "./AdminParts";
+import { showArea } from "@/lib/functionsLogic";
+import { useMyFunctions } from "@/lib/useMyFunctions";
 import { AdminLegal } from "./AdminLegal";
 import { AdminUsageDetail } from "./AdminUsageDetail";
 
@@ -15,6 +17,7 @@ export function AdminRetention() {
   const role = useSession((s) => s.role);
   const signedIn = useSession((s) => s.status === "authenticated");
   const owner = !signedIn || role === "owner";
+  const held = useMyFunctions();
   const { data, err, reload } = useLoad(() => gov.retention());
   const [enabled, setEnabled] = useState(false);
   const [chats, setChats] = useState("0");
@@ -76,7 +79,7 @@ export function AdminRetention() {
         <div><Btn onClick={exportAll}>{t("adm.ret.exportBtn")}</Btn></div>
       </Panel>
       <AdminUsageDetail />
-      <AdminLegal />
+      {showArea(held, "legal") && <AdminLegal />}
     </div>
   );
 }
