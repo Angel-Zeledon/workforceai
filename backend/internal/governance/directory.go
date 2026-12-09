@@ -14,6 +14,17 @@ import (
 type DeptRef struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Path is the branch of the department («Finanzas › Cuentas por pagar»), unique in the company; the budget guard
+	// speaks in it. "" = the name (a flat or legacy department).
+	Path string `json:"path,omitempty"`
+}
+
+// Key is what the budget guard calls the department: its path.
+func (d DeptRef) Key() string {
+	if d.Path != "" {
+		return d.Path
+	}
+	return d.Name
 }
 
 // Directory tells the console which departments exist and where each agent works. Spend, reports and budgets
@@ -43,7 +54,7 @@ func (d OfficeDirectory) Departments(ctx context.Context, org string) ([]DeptRef
 	}
 	var out []DeptRef
 	for _, o := range m.Offices() {
-		out = append(out, DeptRef{ID: o.ID, Name: o.Name})
+		out = append(out, DeptRef{ID: o.ID, Name: o.Name, Path: o.Path})
 	}
 	return out, nil
 }
@@ -69,7 +80,7 @@ func (d OfficeDirectory) DepartmentOf(ctx context.Context, org, agentID, tag str
 	if !ok {
 		return DeptRef{}, false
 	}
-	return DeptRef{ID: o.ID, Name: o.Name}, true
+	return DeptRef{ID: o.ID, Name: o.Name, Path: o.Path}, true
 }
 
 func (d OfficeDirectory) Notified(ctx context.Context, org, deptID string) []string {

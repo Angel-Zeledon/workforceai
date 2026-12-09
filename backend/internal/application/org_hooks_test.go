@@ -219,3 +219,36 @@ func TestDepartmentBudgetUsesTheRealOfficeAndWarnsItsLeaders(t *testing.T) {
 		t.Fatalf("the department budget must pause its agents: %+v", ex)
 	}
 }
+
+// The limit of a department above counts for the whole branch: the agent sits in «Finanzas › Tesorería» (no limit of
+// its own), and the limit of «Finanzas» blocks it; a sibling branch with the same leaf name is not touched.
+func TestDepartmentLimitOfTheBranchAboveBlocksTheChild(t *testing.T) {
+	h := newHarness(t, &fakeRuntime{plan: proposalPlan()}, nil)
+	ctx := context.Background()
+	dept := "Finanzas › Tesorería"
+	if err := h.store.SetAgentDepartment(ctx, domain.DemoOrgID, "sales", &dept); err != nil {
+		t.Fatal(err)
+	}
+	other := "Ventas › Tesorería"
+	if err := h.store.SetAgentDepartment(ctx, domain.DemoOrgID, "legal", &other); err != nil {
+		t.Fatal(err)
+	}
+	b := h.orch.Budget()
+	b.DepartmentLimitsFor = func(context.Context, string) map[string]float64 { return map[string]float64{"Finanzas": 0.10} }
+	if got := b.AgentCeiling(ctx, "sales"); !near(got, 0.10) {
+		t.Fatalf("the ceiling comes from the branch above: %v", got)
+	}
+	r1, ex, err := b.Reserve(ctx, "r1", "sales", 0.06)
+	if err != nil || ex != nil {
+		t.Fatalf("first reservation fits: ex=%v err=%v", ex, err)
+	}
+	defer r1.Release()
+	if _, ex, _ = b.Reserve(ctx, "r1", "sales", 0.06); ex == nil || ex.Scope != domain.ScopeDepartment || ex.ScopeID != "Finanzas" {
+		t.Fatalf("the limit of the branch must block the child: %+v", ex)
+	}
+	if r, ex, _ := b.Reserve(ctx, "r1", "legal", 0.06); ex != nil {
+		t.Fatalf("another branch is not limited: %v", ex)
+	} else {
+		r.Release()
+	}
+}

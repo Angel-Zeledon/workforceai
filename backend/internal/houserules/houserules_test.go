@@ -168,3 +168,40 @@ func TestEffectiveIsCompanyPlusOwnOffice(t *testing.T) {
 		t.Errorf("another organization = %+v", got)
 	}
 }
+
+// The rules of the departments above flow down to the child, top first, and the total is capped.
+func TestEffectiveFlowsDownTheTree(t *testing.T) {
+	ctx := context.Background()
+	depts := []offices.Dept{{ID: "d-fin", Name: "Finanzas"}, {ID: "d-cxp", Name: "Cuentas por pagar", ParentID: "d-fin"}, {ID: "d-other", Name: "Ventas"}}
+	of := offices.New(offices.Config{Store: offices.NewMemStore(), TTL: 1,
+		Departments: func(context.Context, string) ([]offices.Dept, error) { return depts, nil },
+		Placements:  func(context.Context, string) (map[string]string, error) { return map[string]string{}, nil },
+		AgentDepts:  func(context.Context, string) (map[string]string, error) { return map[string]string{}, nil },
+		People:      func(context.Context, string) ([]offices.Person, error) { return []offices.Person{{UserID: "u-owner", Name: "Dueña", Admin: true}}, nil },
+		Agents:      func(context.Context, string) ([]offices.AgentRef, error) { return nil, nil },
+	})
+	for _, d := range depts {
+		if _, err := of.Enable(ctx, org, owner, d.ID, offices.Open); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &Service{Store: NewMemStore(), Offices: of}
+	for id, text := range map[string]string{"d-fin": "PADRE", "d-cxp": "HIJO", "d-other": "AJENO"} {
+		if _, err := s.Set(ctx, org, owner, ScopeOffice, id, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := s.Effective(ctx, org, "d-cxp")
+	if !strings.Contains(got.Office, "PADRE") || !strings.Contains(got.Office, "HIJO") || strings.Index(got.Office, "PADRE") > strings.Index(got.Office, "HIJO") || strings.Contains(got.Office, "AJENO") {
+		t.Fatalf("child text = %q", got.Office)
+	}
+	if got := s.Effective(ctx, org, "d-fin"); got.Office != "PADRE" {
+		t.Fatalf("the parent keeps only its own: %q", got.Office)
+	}
+	if _, err := s.Set(ctx, org, owner, ScopeOffice, "d-fin", strings.Repeat("x", 3900)); err != nil {
+		t.Fatal(err)
+	}
+	if len([]rune(s.Effective(ctx, org, "d-cxp").Office)) > MaxChainLen {
+		t.Fatal("the chain must be capped")
+	}
+}

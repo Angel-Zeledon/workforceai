@@ -264,10 +264,40 @@ func (s *Service) Effective(ctx context.Context, org, office string) Text {
 	if !ok {
 		return t
 	}
-	if cur, ok, err := s.Store.Latest(ctx, org, ScopeOffice, office); err == nil && ok {
-		t.Office, t.OfficeName = cur.Body, o.Name
+	// «Cómo trabajamos» flows down the tree: the company's text, then each department above (top first), then the
+	// office's own. A child cannot drop or contradict what is above it; the total is capped for the prompt.
+	var parts []string
+	chain := m.Ancestors(office) // nearest first
+	for i := len(chain) - 1; i >= 0; i-- {
+		a, ok := m.Office(chain[i])
+		if !ok {
+			continue
+		}
+		if cur, ok, err := s.Store.Latest(ctx, org, ScopeOffice, chain[i]); err == nil && ok && strings.TrimSpace(cur.Body) != "" {
+			parts = append(parts, "["+a.Name+"] "+strings.TrimSpace(cur.Body))
+		}
+	}
+	if cur, ok, err := s.Store.Latest(ctx, org, ScopeOffice, office); err == nil && ok && strings.TrimSpace(cur.Body) != "" {
+		if len(parts) == 0 {
+			parts = append(parts, cur.Body)
+		} else {
+			parts = append(parts, "["+o.Name+"] "+strings.TrimSpace(cur.Body))
+		}
+	}
+	if len(parts) > 0 {
+		t.Office, t.OfficeName = limitRunes(strings.Join(parts, "\n\n"), MaxChainLen), o.Name
 	}
 	return t
+}
+
+// MaxChainLen caps the text an agent receives from the departments of its branch together.
+const MaxChainLen = 12000
+
+func limitRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
 
 // MemStore is the in-memory Store (tests and the demo without a database).

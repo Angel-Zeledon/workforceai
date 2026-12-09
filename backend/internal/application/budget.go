@@ -253,10 +253,12 @@ func (b *Budget) reserve(ctx context.Context, requestID, agentID string, estimat
 		{domain.ScopeAgent, agentID, agCap, agSpent, requestID, agentID, b.capMode(ctx, org, domain.ScopeAgent, agentID)},
 		{domain.ScopeOrg, org, b.orgCap(ctx, org), used, requestID, agentID, domain.CapModeStop},
 	}
-	if dc, ok, err := b.departmentCheck(ctx, org, agentID); err != nil {
+	if dcs, err := b.departmentChecks(ctx, org, agentID); err != nil {
 		return nil, nil, err
-	} else if ok {
-		checks = append(checks, check{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, requestID, agentID, dc.mode})
+	} else {
+		for _, dc := range dcs { // the department and every one above it that has a limit: the strictest blocks first
+			checks = append(checks, check{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, requestID, agentID, dc.mode})
+		}
 	}
 	// The AI pool of the organization's contract: «aprobar» asks for an extra for new work, «avisar» never blocks.
 	var poolSince time.Time
@@ -378,8 +380,10 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 			ws = append(ws, w{domain.ScopeAgent, agentID, c, agentSpend(usage, agentID, since), b.capMode(ctx, org, domain.ScopeAgent, agentID)})
 		}
 	}
-	if dc, ok, err := b.departmentCheck(ctx, org, agentID); err == nil && ok {
-		ws = append(ws, w{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, dc.mode})
+	if dcs, err := b.departmentChecks(ctx, org, agentID); err == nil {
+		for _, dc := range dcs {
+			ws = append(ws, w{domain.ScopeDepartment, dc.name, dc.limit, dc.spent, dc.mode})
+		}
 	}
 	if oc := b.orgCap(ctx, org); oc > 0 {
 		if used, err := b.OrgSpent(ctx, org); err == nil {

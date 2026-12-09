@@ -80,36 +80,76 @@ func deptSpend(usage []domain.UsageEntry, members map[string]bool, since time.Ti
 	return s
 }
 
-// departmentCheck resolves the department limit that applies to agentID: ok=false when the agent has no
-// department or its department has no limit. Called with b.mu held (Reserve).
-func (b *Budget) departmentCheck(ctx context.Context, org, agentID string) (deptCheck, bool, error) {
+// deptPathSep joins the names of a branch: «Finanzas › Cuentas por pagar». The guard speaks in these paths, which are
+// unique in the company (two «Proveedores nacionales» live under different branches); a top-level department's path is
+// its name, so a flat company behaves exactly as before.
+const deptPathSep = " › "
+
+// deptChain returns the department and the ones above it, the nearest first: «A › B › C» gives A › B › C, A › B, A.
+func deptChain(dept string) []string {
+	parts := strings.Split(dept, deptPathSep)
+	out := make([]string, 0, len(parts))
+	for i := len(parts); i >= 1; i-- {
+		out = append(out, strings.Join(parts[:i], deptPathSep))
+	}
+	return out
+}
+
+// inBranch reports whether the department dept is root or lies under it.
+func inBranch(dept, root string) bool {
+	d, r := deptKey(dept), deptKey(root)
+	return d == r || strings.HasPrefix(d, r+deptPathSep)
+}
+
+// branchAgents lists the ids of the agents that work in dept or anywhere under it.
+func (b *Budget) branchAgents(ctx context.Context, org string, agents []domain.Agent, dept string) map[string]bool {
+	out := map[string]bool{}
+	for _, a := range agents {
+		if d := b.deptOf(ctx, org, a); d != "" && inBranch(d, dept) {
+			out[a.ID] = true
+		}
+	}
+	return out
+}
+
+// departmentChecks resolves every department limit that applies to agentID: the one of its department and the ones of
+// the departments above it. The spend of a branch is its own plus its descendants', so the strictest limit of the chain
+// blocks first. Empty when the agent has no department or nobody in its chain has a limit. Called with b.mu held.
+func (b *Budget) departmentChecks(ctx context.Context, org, agentID string) ([]deptCheck, error) {
 	limits := b.deptLimits(ctx, org)
 	if len(limits) == 0 {
-		return deptCheck{}, false, nil
+		return nil, nil
 	}
 	a, err := b.store.GetAgent(ctx, org, agentID)
 	if err != nil {
-		return deptCheck{}, false, nil // unknown agent (the assistant): no department limit
+		return nil, nil // unknown agent (the assistant): no department limit
 	}
 	dept := b.deptOf(ctx, org, a)
 	if dept == "" {
-		return deptCheck{}, false, nil // no department: no department limit
+		return nil, nil // no department: no department limit
 	}
-	name, limit := deptLimitOf(limits, dept)
-	if limit <= 0 {
-		return deptCheck{}, false, nil
+	var chain []deptCheck
+	var agents []domain.Agent
+	var usage []domain.UsageEntry
+	var since time.Time
+	for _, node := range deptChain(dept) {
+		name, limit := deptLimitOf(limits, node)
+		if limit <= 0 {
+			continue
+		}
+		if agents == nil {
+			if agents, err = b.store.ListAgents(ctx, org); err != nil {
+				return nil, err
+			}
+			if usage, err = b.store.ListUsage(ctx, org); err != nil {
+				return nil, err
+			}
+			since = b.periodStart(ctx, org)
+		}
+		chain = append(chain, deptCheck{name: name, limit: b.withExtra(ctx, org, domain.ScopeDepartment, name, limit, since), mode: b.capMode(ctx, org, domain.ScopeDepartment, name),
+			spent: deptSpend(usage, b.branchAgents(ctx, org, agents, name), since)})
 	}
-	agents, err := b.store.ListAgents(ctx, org)
-	if err != nil {
-		return deptCheck{}, false, err
-	}
-	usage, err := b.store.ListUsage(ctx, org)
-	if err != nil {
-		return deptCheck{}, false, err
-	}
-	since := b.periodStart(ctx, org)
-	return deptCheck{name: name, limit: b.withExtra(ctx, org, domain.ScopeDepartment, name, limit, since), mode: b.capMode(ctx, org, domain.ScopeDepartment, name),
-		spent: deptSpend(usage, b.agentsOfDept(ctx, org, agents, name), since)}, true, nil
+	return chain, nil
 }
 
 // AgentCeiling is the lowest positive limit above an agent's own cap: its department's monthly limit or the
@@ -120,8 +160,10 @@ func (b *Budget) AgentCeiling(ctx context.Context, agentID string) float64 {
 	c := b.orgCap(ctx, org)
 	if limits := b.deptLimits(ctx, org); len(limits) > 0 {
 		if a, err := b.store.GetAgent(ctx, org, agentID); err == nil && b.deptOf(ctx, org, a) != "" {
-			if _, l := deptLimitOf(limits, b.deptOf(ctx, org, a)); l > 0 && (c <= 0 || l < c) {
-				c = l
+			for _, node := range deptChain(b.deptOf(ctx, org, a)) { // the limit of a department above counts too
+				if _, l := deptLimitOf(limits, node); l > 0 && (c <= 0 || l < c) {
+					c = l
+				}
 			}
 		}
 	}
@@ -170,9 +212,10 @@ func (b *Budget) departmentStatus(ctx context.Context, org string, agents []doma
 	out := make([]DepartmentBudget, 0, len(names))
 	for _, n := range names {
 		members := b.agentsOfDept(ctx, org, agents, n)
+		branch := b.branchAgents(ctx, org, agents, n)
 		_, base := deptLimitOf(limits, n)
 		limit := b.withExtra(ctx, org, domain.ScopeDepartment, n, base, since)
-		d := DepartmentBudget{Department: n, LimitUSD: limit, ExtraUSD: limit - base, Mode: b.capMode(ctx, org, domain.ScopeDepartment, n), Agents: len(members), SpentUSD: deptSpend(usage, members, since),
+		d := DepartmentBudget{Department: n, LimitUSD: limit, ExtraUSD: limit - base, Mode: b.capMode(ctx, org, domain.ScopeDepartment, n), Agents: len(members), SpentUSD: deptSpend(usage, branch, since),
 			ReservedUSD: b.reserved[bkey(org, domain.ScopeDepartment, n)]}
 		_, d.Paused = b.pauses[bkey(org, domain.ScopeDepartment, n)]
 		if limit > 0 {

@@ -61,3 +61,37 @@ func TestMoveDepartmentKeepsTheBranchAndTheAudit(t *testing.T) {
 		t.Fatalf("to the top level: %+v %v", top, err)
 	}
 }
+
+func TestDeletingAParentWithChildrenIsRefusedAndMovingTooDeepToo(t *testing.T) {
+	ctx := context.Background()
+	svc, _, _ := newSvc(t)
+	fin, _ := svc.CreateDepartment(ctx, DepartmentInput{Name: "Finanzas"})
+	cxp, err := svc.CreateDepartment(ctx, DepartmentInput{Name: "Cuentas por pagar", ParentID: fin.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteDepartment(ctx, fin.ID); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("a parent with children is not deleted: %v", err)
+	}
+	// a chain as deep as allowed; moving the whole of Finanzas under its end would pass the limit
+	last := cxp
+	for i := 3; i <= MaxDepth; i++ {
+		if last, err = svc.CreateDepartment(ctx, DepartmentInput{Name: "Nivel " + string(rune('A'+i)), ParentID: last.ID}); err != nil {
+			t.Fatalf("level %d must be accepted: %v", i, err)
+		}
+	}
+	if _, err := svc.CreateDepartment(ctx, DepartmentInput{Name: "Demasiado profundo", ParentID: last.ID}); err == nil {
+		t.Fatal("one level past the limit must be refused")
+	}
+	other, _ := svc.CreateDepartment(ctx, DepartmentInput{Name: "Ventas"})
+	child, _ := svc.CreateDepartment(ctx, DepartmentInput{Name: "Mayoreo", ParentID: other.ID})
+	if _, err := svc.MoveDepartment(ctx, other.ID, last.ID); err == nil {
+		t.Fatal("moving a branch past the depth limit must be refused")
+	}
+	if err := svc.DeleteDepartment(ctx, child.ID); err != nil {
+		t.Fatalf("a leaf is deleted: %v", err)
+	}
+	if err := svc.DeleteDepartment(ctx, other.ID); err != nil {
+		t.Fatalf("it is now a leaf too: %v", err)
+	}
+}
