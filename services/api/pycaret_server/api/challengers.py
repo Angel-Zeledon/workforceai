@@ -145,6 +145,8 @@ def add_challenger(
     pipeline_id = body_fields.text(payload, "pipeline_id", max_length=36)
     if version_id:
         v = db.get(RegisteredModelVersion, version_id)
+        if v is not None and not v.deployable:
+            v = None  # files logged from code are never served
         trial = db.get(Trial, v.trial_id) if v is not None and v.trial_id else None
         if trial is not None and trial.fitted_pipeline_id:
             pipe = db.get(Pipeline, trial.fitted_pipeline_id)

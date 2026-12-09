@@ -241,7 +241,7 @@ def _artifact_uri(db: Session, d: Deployment) -> str:
             return pipe.stored_path
     if d.registered_model_version_id:
         v = db.get(RegisteredModelVersion, d.registered_model_version_id)
-        if v is not None and v.stored_path:
+        if v is not None and v.stored_path and v.deployable:
             return v.stored_path
     raise BatchError("deployment has no resolvable model artifact", code="batch_model_not_found")
 
