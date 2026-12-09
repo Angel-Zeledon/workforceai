@@ -230,6 +230,8 @@ type Task struct {
 	Helper *TaskHelper `json:"helper,omitempty"`
 	// OfficeID is the office of its request ("" = General or unknown).
 	OfficeID string `json:"office_id,omitempty"`
+	// SignOff marks a step of a workflow that a person signs instead of an agent doing it (application/signoff.go).
+	SignOff bool `json:"signoff,omitempty"`
 
 	Depth   int    `json:"-"` // delegation depth, 1-based
 	CostUSD float64 `json:"-"`

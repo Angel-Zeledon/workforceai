@@ -1,50 +1,141 @@
 {
   "schema": "aiw.workflow_template/1",
   "key": "collections",
-  "version": 1,
+  "version": 2,
   "category": "finance",
   "name_key": "tpl.name",
   "description_key": "tpl.description",
   "request_key": "tpl.request",
   "params": [
-    { "key": "scope", "label_key": "param.scope", "required": false, "default_key": "param.scope.default" }
+    {
+      "key": "scope",
+      "label_key": "param.scope",
+      "required": false,
+      "default_key": "param.scope.default"
+    }
   ],
   "steps": [
-    { "key": "aging", "title_key": "step.aging.title", "description_key": "step.aging.desc", "agent_role": "accounting", "depends_on": [] },
-    { "key": "risk", "title_key": "step.risk.title", "description_key": "step.risk.desc", "agent_role": "analyst", "depends_on": ["aging"] },
-    { "key": "reminders", "title_key": "step.reminders.title", "description_key": "step.reminders.desc", "agent_role": "sales", "depends_on": ["aging"] },
-    { "key": "plan", "title_key": "step.plan.title", "description_key": "step.plan.desc", "agent_role": "assistant", "depends_on": ["risk", "reminders"] }
+    {
+      "key": "aging",
+      "title_key": "step.aging.title",
+      "description_key": "step.aging.desc",
+      "agent_role": "accounting",
+      "depends_on": []
+    },
+    {
+      "key": "disputes",
+      "title_key": "step.disputes.title",
+      "description_key": "step.disputes.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "aging"
+      ]
+    },
+    {
+      "key": "risk",
+      "title_key": "step.risk.title",
+      "description_key": "step.risk.desc",
+      "agent_role": "analyst",
+      "depends_on": [
+        "aging"
+      ]
+    },
+    {
+      "key": "promises",
+      "title_key": "step.promises.title",
+      "description_key": "step.promises.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "risk"
+      ]
+    },
+    {
+      "key": "reminders",
+      "title_key": "step.reminders.title",
+      "description_key": "step.reminders.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "disputes",
+        "risk"
+      ]
+    },
+    {
+      "key": "escalation",
+      "title_key": "step.escalation.title",
+      "description_key": "step.escalation.desc",
+      "agent_role": "analyst",
+      "depends_on": [
+        "risk",
+        "promises"
+      ]
+    },
+    {
+      "key": "approve_escalation",
+      "title_key": "step.approve_escalation.title",
+      "description_key": "step.approve_escalation.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "escalation"
+      ],
+      "signoff": true
+    },
+    {
+      "key": "plan",
+      "title_key": "step.plan.title",
+      "description_key": "step.plan.desc",
+      "agent_role": "assistant",
+      "depends_on": [
+        "reminders",
+        "approve_escalation"
+      ]
+    }
   ],
   "i18n": {
     "es": {
       "tpl.name": "Cobranza",
-      "tpl.description": "Clasifica las cuentas por cobrar, prioriza el riesgo y redacta recordatorios (el envío siempre pide tu aprobación).",
+      "tpl.description": "Clasifica la cartera, separa las facturas en disputa, prioriza el riesgo y redacta recordatorios según el historial de cada cliente; la retención de crédito y el paso a legal los decide una persona.",
       "tpl.request": "Gestionar la cobranza de cuentas por cobrar ({{scope}})",
       "param.scope": "Alcance",
       "param.scope.default": "todas las cuentas vencidas",
       "step.aging.title": "Clasificar cuentas por antigüedad",
-      "step.aging.desc": "Agrupar las cuentas por cobrar ({{scope}}) por tramos de antigüedad: 0-30, 31-60, 61-90 y más de 90 días.",
+      "step.aging.desc": "Agrupar las cuentas por cobrar ({{scope}}) por tramos de antigüedad: 0-30, 31-60, 61-90 y más de 90 días, indicando la fuente (auxiliar o reporte y fecha de corte).",
+      "step.disputes.title": "Separar facturas en disputa",
+      "step.disputes.desc": "Identificar las facturas ({{scope}}) que el cliente disputa o que tienen un error de facturación, una nota de crédito pendiente o una entrega incompleta. Esas facturas no reciben recordatorios: se listan con el motivo y el responsable de resolverlas (facturación, ventas u operaciones).",
       "step.risk.title": "Priorizar cuentas por riesgo de impago",
-      "step.risk.desc": "Ordenar las cuentas ({{scope}}) por monto y probabilidad de impago, con la evidencia usada.",
+      "step.risk.desc": "Ordenar las cuentas ({{scope}}) por monto, antigüedad, historial de pago y promesas de pago incumplidas, con la evidencia usada. Un cliente que siempre paga en fecha no recibe el mismo trato que uno con dos promesas incumplidas.",
+      "step.promises.title": "Registrar promesas de pago",
+      "step.promises.desc": "Listar las promesas de pago vigentes y vencidas de las cuentas ({{scope}}): fecha prometida, importe y si se cumplió. Una promesa incumplida sube la prioridad de la cuenta.",
       "step.reminders.title": "Redactar recordatorios de cobro",
-      "step.reminders.desc": "Preparar borradores de recordatorio cordiales y firmes para las cuentas ({{scope}}). No enviar sin aprobación.",
+      "step.reminders.desc": "Preparar borradores de recordatorio solo para las cuentas sin disputa ({{scope}}), con un tono según el tramo y el historial: cordial al principio, firme después, siempre profesional y sin amenazas. Incluir el detalle de las facturas y la forma de pago y pedir una fecha de compromiso de pago. No enviar sin aprobación.",
+      "step.escalation.title": "Proponer retención de crédito y escalamiento",
+      "step.escalation.desc": "Proponer qué cuentas ({{scope}}) deberían quedar con el crédito retenido (sin nuevos pedidos a crédito) y cuáles pasan a legal o a una agencia, según la política de la empresa (por ejemplo, más de 90 días o dos promesas incumplidas). Es una propuesta con su motivo, no una decisión.",
+      "step.approve_escalation.title": "Decisión sobre retención de crédito y escalamiento",
+      "step.approve_escalation.desc": "Una persona de crédito y cobranza, distinta de quien pidió la gestión, decide qué cuentas quedan con el crédito retenido y cuáles pasan a legal. Sin esta firma no se retiene crédito ni se escala ninguna cuenta.",
       "step.plan.title": "Armar el plan de cobranza",
-      "step.plan.desc": "Consolidar prioridades y borradores en un plan de seguimiento con fechas y responsables."
+      "step.plan.desc": "Consolidar las disputas con su responsable, los recordatorios, las promesas de pago y las decisiones firmadas en un plan de seguimiento con fechas y responsables."
     },
     "en": {
       "tpl.name": "Collections",
-      "tpl.description": "Ages receivables, ranks the risk and drafts reminders (sending always asks for your approval).",
+      "tpl.description": "Ages the receivables, separates disputed invoices, ranks the risk and drafts reminders by each client's history; a person decides credit holds and escalation to legal.",
       "tpl.request": "Manage collections of receivables ({{scope}})",
       "param.scope": "Scope",
       "param.scope.default": "all overdue accounts",
       "step.aging.title": "Age receivables",
-      "step.aging.desc": "Group receivables ({{scope}}) into aging buckets: 0-30, 31-60, 61-90 and 90+ days.",
+      "step.aging.desc": "Group receivables ({{scope}}) into aging buckets: 0-30, 31-60, 61-90 and 90+ days, stating the source (sub-ledger or report and cut-off date).",
+      "step.disputes.title": "Separate disputed invoices",
+      "step.disputes.desc": "Identify the invoices ({{scope}}) the client disputes or that have a billing error, a pending credit note or an incomplete delivery. Those invoices get no reminders: list them with the reason and who must resolve them (billing, sales or operations).",
       "step.risk.title": "Rank accounts by default risk",
-      "step.risk.desc": "Sort accounts ({{scope}}) by amount and likelihood of non-payment, with the evidence used.",
+      "step.risk.desc": "Sort accounts ({{scope}}) by amount, age, payment history and broken promises to pay, with the evidence used. A client that always pays on time is not treated like one with two broken promises.",
+      "step.promises.title": "Record promises to pay",
+      "step.promises.desc": "List the current and overdue promises to pay of the accounts ({{scope}}): promised date, amount and whether it was kept. A broken promise raises the account's priority.",
       "step.reminders.title": "Draft payment reminders",
-      "step.reminders.desc": "Prepare friendly but firm reminder drafts for the accounts ({{scope}}). Do not send without approval.",
+      "step.reminders.desc": "Prepare reminder drafts only for the undisputed accounts ({{scope}}), with a tone by bucket and history: friendly first, firm later, always professional and without threats. Include the invoice detail and how to pay, and ask for a payment commitment date. Do not send without approval.",
+      "step.escalation.title": "Propose credit holds and escalation",
+      "step.escalation.desc": "Propose which accounts ({{scope}}) should have their credit held (no new orders on credit) and which go to legal or an agency, by company policy (for example, over 90 days or two broken promises). It is a proposal with its reason, not a decision.",
+      "step.approve_escalation.title": "Decision on credit holds and escalation",
+      "step.approve_escalation.desc": "A person in credit and collections, other than whoever asked for the work, decides which accounts get their credit held and which go to legal. Without this signature no credit is held and no account is escalated.",
       "step.plan.title": "Build the collections plan",
-      "step.plan.desc": "Consolidate priorities and drafts into a follow-up plan with dates and owners."
+      "step.plan.desc": "Consolidate the disputes with their owner, the reminders, the promises to pay and the signed decisions into a follow-up plan with dates and owners."
     }
   }
 }

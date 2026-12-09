@@ -31,8 +31,9 @@ const (
 	SchemaPack     = "aiw.onboarding_pack/1"
 	SchemaTax      = "aiw.tax_template/1"
 
-	// MaxDepth mirrors the orchestrator delegation depth limit.
-	MaxDepth = 5
+	// MaxDepth bounds the longest chain of steps of a template. It stays under the orchestrator's limit for a plan
+	// (Config.MaxPlanDepth, 30): a professional close or onboarding chains reviews and sign-offs.
+	MaxDepth = 12
 	// MaxParamLen bounds one template parameter value.
 	MaxParamLen = 200
 )
@@ -66,6 +67,8 @@ type rawStep struct {
 	DescriptionKey string   `json:"description_key"`
 	AgentRole      string   `json:"agent_role"`
 	DependsOn      []string `json:"depends_on"`
+	// SignOff: a person signs this step (what the steps it depends on produced); no agent does it.
+	SignOff bool `json:"signoff,omitempty"`
 }
 
 type rawWorkflow struct {
@@ -171,6 +174,8 @@ type StepView struct {
 	DependsOn      []string `json:"depends_on"`
 	// Stage is the 1-based longest-path level: steps sharing a stage can run in parallel.
 	Stage int `json:"stage"`
+	// SignOff: a person signs this step instead of an agent doing it.
+	SignOff bool `json:"signoff,omitempty"`
 }
 
 type WorkflowView struct {
@@ -249,6 +254,7 @@ type Task struct {
 	Description string
 	AgentID     string
 	DependsOn   []string
+	SignOff     bool
 }
 
 // Plan is a template instantiated with parameters, ready to be executed.
@@ -460,6 +466,9 @@ func validateWorkflow(w rawWorkflow, roles map[string]bool) error {
 		if !roles[s.AgentRole] {
 			return fmt.Errorf("step %q: unknown agent_role %q", s.Key, s.AgentRole)
 		}
+		if s.SignOff && len(s.DependsOn) == 0 {
+			return fmt.Errorf("step %q: a sign-off needs something to sign (depends_on)", s.Key)
+		}
 		idx[s.Key] = i
 		keys = append(keys, s.TitleKey, s.DescriptionKey)
 	}
@@ -659,7 +668,7 @@ func (c *Catalog) workflowView(w rawWorkflow, locale string) WorkflowView {
 		}
 		v.Steps = append(v.Steps, StepView{Key: s.Key, TitleKey: pub(w.Key, s.TitleKey), Title: cat[s.TitleKey],
 			DescriptionKey: pub(w.Key, s.DescriptionKey), Description: cat[s.DescriptionKey],
-			AgentID: s.AgentRole, DependsOn: dep, Stage: st[s.Key]})
+			AgentID: s.AgentRole, DependsOn: dep, Stage: st[s.Key], SignOff: s.SignOff})
 		if width[st[s.Key]] > 1 {
 			v.ParallelSteps++
 		}
@@ -726,7 +735,7 @@ func (c *Catalog) Instantiate(key string, params map[string]string, locale strin
 	for _, s := range w.Steps {
 		dep := append([]string(nil), s.DependsOn...)
 		plan.Tasks = append(plan.Tasks, Task{Key: s.Key, Title: subst(cat[s.TitleKey], vars),
-			Description: subst(cat[s.DescriptionKey], vars), AgentID: s.AgentRole, DependsOn: dep})
+			Description: subst(cat[s.DescriptionKey], vars), AgentID: s.AgentRole, DependsOn: dep, SignOff: s.SignOff})
 	}
 	return plan, nil
 }
