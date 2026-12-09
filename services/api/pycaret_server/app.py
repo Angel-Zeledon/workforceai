@@ -577,6 +577,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import tracking_v2
 
     app.include_router(tracking_v2.router, prefix="/api/v1")
+    # Shareable reports of tracked runs (versions, HTML / PDF export).
+    from pycaret_server.api import tracking_reports
+
+    app.include_router(tracking_reports.router, prefix="/api/v1")
     # Calls of the MLflow tracking REST protocol, for clients that speak it.
     from pycaret_server.api import tracking_compat
 

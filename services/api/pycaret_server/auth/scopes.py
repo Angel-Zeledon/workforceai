@@ -77,6 +77,14 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Which models an agent holding a predict-only key may call, and how.
     ("GET", "/api/v1/agent-tools"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/agent-tools/{endpoint_slug}"): frozenset({"read", "predict"}),
+    # Reports of tracked runs: editing needs ``write`` (a logging-only ``track`` key cannot);
+    # reading accepts ``read``.
+    ("PUT", "/api/v1/tracking/reports/{report_id}"): frozenset({"write"}),
+    ("DELETE", "/api/v1/tracking/reports/{report_id}"): frozenset({"write"}),
+    ("GET", "/api/v1/tracking/reports/{report_id}"): frozenset({"read"}),
+    ("GET", "/api/v1/tracking/reports/{report_id}/versions"): frozenset({"read"}),
+    ("GET", "/api/v1/tracking/reports/{report_id}/versions/{version}"): frozenset({"read"}),
+    ("GET", "/api/v1/tracking/reports/{report_id}/export"): frozenset({"read"}),
     # LLM endpoints gateway (OpenAI format): its own scope, spends money.
     ("POST", "/llm/v1/chat/completions"): frozenset({"llm"}),
     ("POST", "/llm/v1/embeddings"): frozenset({"llm"}),

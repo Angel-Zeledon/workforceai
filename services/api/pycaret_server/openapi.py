@@ -234,6 +234,11 @@ TAGS: list[dict[str, str]] = [
         "ONNX models) with an API key of scope `track`; they show next to the AutoML runs.",
     },
     {
+        "name": "tracking-reports",
+        "description": "Shareable reports of tracked runs: text with live charts and tables, "
+        "saved as versions and exported as a self-contained HTML or PDF file.",
+    },
+    {
         "name": "tracking-compat",
         "description": "Core logging calls of the open-source MLflow tracking REST protocol "
         "under /api/2.0/mlflow, for clients that speak it (see the tracking guide for what is "
