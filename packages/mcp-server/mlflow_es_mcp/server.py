@@ -103,6 +103,9 @@ TOOL_SCOPES = {
     "explain_run": "read",
     "check_fairness": "write",
     "get_uplift_options": "read",
+    "list_feature_views": "read",
+    "get_feature_view": "read",
+    "get_online_features": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1119,6 +1122,108 @@ def build_server(
                 for x in (body or {}).get("items", [])
             ]
             return {"schedules": items}
+
+    @tool(title="List feature views", annotations=read_only)
+    def list_feature_views(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        query: Annotated[
+            str | None,
+            Field(description="Optional search in names, descriptions, features and tags.", max_length=200),
+        ] = None,
+    ) -> dict[str, Any]:
+        """The feature store catalogue: reusable features defined over datasets, with their
+        entity keys, version, freshness of the online values and drifted features."""
+        with sdk(ctx) as c:
+            params = {"q": query} if query else None
+            body = c.request("GET", f"/workspaces/{workspace_id}/feature-views", params=params)
+            items = [
+                {
+                    "feature_view_id": x["id"],
+                    "name": x["name"],
+                    "version": x["version"],
+                    "description": x.get("description"),
+                    "entity_keys": x.get("entity_keys", []),
+                    "features": [f["name"] for f in x.get("features", [])][:MAX_COLUMNS],
+                    "tags": x.get("tags", []),
+                    "freshness": (x.get("freshness") or {}).get("state"),
+                    "drifted_features": x.get("drifted_features", []),
+                }
+                for x in (body or {}).get("items", [])
+            ]
+            return {"feature_views": items}
+
+    @tool(title="Describe feature view", annotations=read_only)
+    def get_feature_view(
+        ctx: Context,
+        feature_view_id: Annotated[
+            str, Field(description="Feature view id, from list_feature_views.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """One feature view: source dataset, entity keys, time column, lookback, features with
+        types, freshness, per-feature statistics and drift, and what uses it (training sets,
+        models, deployments)."""
+        with sdk(ctx) as c:
+            v = c.request("GET", f"/feature-views/{feature_view_id}") or {}
+            lin = c.request("GET", f"/feature-views/{feature_view_id}/lineage") or {}
+            stats = (v.get("stats") or {}).get("features") or {}
+            drift = ((v.get("stats") or {}).get("drift") or {}).get("features") or {}
+            return {
+                "feature_view_id": v.get("id"),
+                "name": v.get("name"),
+                "version": v.get("version"),
+                "description": v.get("description"),
+                "dataset": v.get("data_source_name"),
+                "entity_keys": v.get("entity_keys", []),
+                "timestamp_column": v.get("timestamp_column"),
+                "lookback_seconds": v.get("ttl_seconds"),
+                "features": [
+                    {
+                        "name": f["name"],
+                        "type": f.get("dtype"),
+                        "description": f.get("description"),
+                        "null_share": (stats.get(f["name"]) or {}).get("null_share"),
+                        "psi": (drift.get(f["name"]) or {}).get("psi"),
+                        "drifted": bool((drift.get(f["name"]) or {}).get("drifted")),
+                    }
+                    for f in v.get("features", [])[:MAX_COLUMNS]
+                ],
+                "freshness": v.get("freshness"),
+                "online_rows": v.get("online_row_count"),
+                "used_by": {
+                    "training_sets": [t.get("name") for t in lin.get("training_sets", [])],
+                    "models": [m.get("name") for m in lin.get("models", [])],
+                    "deployments": [d.get("endpoint_slug") for d in lin.get("deployments", [])],
+                },
+            }
+
+    @tool(title="Get online features", annotations=read_only)
+    def get_online_features(
+        ctx: Context,
+        feature_view_id: Annotated[
+            str, Field(description="Feature view id, from list_feature_views.", pattern=_ID)
+        ],
+        entities: Annotated[
+            list[dict[str, Any]],
+            Field(
+                description='Entity key values, e.g. [{"customer_id": "C1"}] (at most 100).',
+                min_length=1,
+                max_length=100,
+            ),
+        ],
+    ) -> dict[str, Any]:
+        """The newest published feature values for each entity (status found, missing,
+        expired or no_key), as a deployment would read them at prediction time."""
+        with sdk(ctx) as c:
+            body = c.request(
+                "POST", f"/feature-views/{feature_view_id}/online", json={"entities": entities}
+            ) or {}
+            return {
+                "feature_view": body.get("name"),
+                "version": body.get("version"),
+                "freshness": (body.get("freshness") or {}).get("state"),
+                "results": body.get("results", []),
+            }
 
     @tool(
         title="Create scheduled prediction",

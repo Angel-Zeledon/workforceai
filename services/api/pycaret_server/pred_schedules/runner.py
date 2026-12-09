@@ -147,6 +147,10 @@ def _predict(
             "this deployment classifies raw text; scheduled predictions are not supported",
             code="text_batch_unsupported",
         )
+    from pycaret_server.featstore.online import enrich_frame
+
+    # Feature store: the deployment's declared features come from the online store.
+    df, _lookup = enrich_frame(db, d, df)
     try:
         uri = _artifact_uri(db, d)
         expected, warnings = _expected_columns(db, d, uri)

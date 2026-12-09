@@ -242,6 +242,82 @@ def check_training_minutes(db: Session, workspace_id: str, limits: PlanLimits) -
         )
 
 
+# ---------------------------------------------------------- feature store
+
+
+def feature_view_count(db: Session, workspace_id: str) -> int:
+    """Feature views of the workspace (latest version of each name, not archived)."""
+    from pycaret_server.db import FeatureView
+
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(FeatureView)
+            .where(
+                FeatureView.workspace_id == workspace_id,
+                FeatureView.is_latest.is_(True),
+                FeatureView.status != "archived",
+            )
+        )
+        or 0
+    )
+
+
+def online_feature_row_count(db: Session, workspace_id: str, *, excluding_view: str | None = None) -> int:
+    """Rows held in the workspace's online feature store (optionally without one view)."""
+    from pycaret_server.db import FeatureOnlineRow
+
+    q = select(func.count()).select_from(FeatureOnlineRow).where(
+        FeatureOnlineRow.workspace_id == workspace_id
+    )
+    if excluding_view is not None:
+        q = q.where(FeatureOnlineRow.feature_view_id != excluding_view)
+    return int(db.scalar(q) or 0)
+
+
+def check_feature_view_create(db: Session, workspace_id: str) -> None:
+    """402 when the workspace already holds as many feature views as its limits allow."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_feature_views
+    if cap is None:
+        return
+    used = feature_view_count(db, workspace_id)
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "feature_view_limit_reached",
+            f"This workspace already has {used} of the {cap} feature views the evaluation "
+            "allows. Archive one you no longer use, or ask sales@mlflow.es for a license (no limits).",
+            used=used,
+            cap=cap,
+        )
+
+
+def check_online_feature_rows(
+    db: Session, workspace_id: str, *, view_id: str, rows: int
+) -> None:
+    """402 when writing ``rows`` entities for ``view_id`` would pass the online-row limit.
+
+    The view's own current rows do not count: a refresh replaces them.
+    """
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_online_feature_rows
+    if cap is None:
+        return
+    used = online_feature_row_count(db, workspace_id, excluding_view=view_id)
+    if used + rows > cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "online_feature_rows_limit_reached",
+            f"Publishing {rows} rows would hold {used + rows} rows in the online feature store; "
+            f"the evaluation allows {cap}. Turn off online serving for a view you do not use, "
+            "or ask sales@mlflow.es for a license (no limits).",
+            rows=rows,
+            used=used,
+            cap=cap,
+        )
+
+
 # --------------------------------------------------------------- datasets
 
 

@@ -57,6 +57,9 @@ client that can, or the `mcp-remote` bridge.
 | `describe_deployment` | Input columns, types, categories and an example request | read-only | `predict` or `read` |
 | `predict` | Score rows (up to 1000) | logged | `predict` |
 | `get_drift_report` | Latest drift report and score history | read-only | `read` |
+| `list_feature_views` | Feature store catalogue: features, entity keys, freshness, drift | read-only | `read` |
+| `get_feature_view` | One feature view: features, statistics, drift, freshness, what uses it | read-only | `read` |
+| `get_online_features` | Newest published feature values for up to 100 entities | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |
 | `start_training_run` | Experiment + compare run | costly, `confirm` | `write` |

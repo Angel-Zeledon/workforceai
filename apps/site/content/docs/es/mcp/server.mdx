@@ -40,6 +40,9 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_action_rules` | Lista las acciones (reglas de mensajes) de un despliegue | `read` |
 | `test_action_rule` | Envía un evento de prueba por una regla de acción (pide confirmación) | `write` |
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
+| `list_feature_views` | Lista el catálogo del [almacén de variables](/docs/guides/data/feature-store/): variables, claves de entidad, frescura y variables con deriva | `read` |
+| `get_feature_view` | Describe una vista de variables: variables con su tipo, estadísticas y deriva, frescura, y los conjuntos de entrenamiento, modelos y despliegues que la usan | `read` |
+| `get_online_features` | Lee los últimos valores publicados de hasta 100 entidades | `read` |
 
 No hay herramientas que eliminen nada.
 

@@ -3354,3 +3354,168 @@ class RecommenderCatalogItem(UUIDMixin, Base):
     )
     category: Mapped[str | None] = mapped_column(String(120))
     margin: Mapped[float | None] = mapped_column(Float)
+
+
+# -----------------------------------------------------------------------------
+# feature store (``pycaret_server.featstore``)
+# -----------------------------------------------------------------------------
+
+
+class FeatureView(UUIDMixin, TimestampMixin, Base):
+    """One version of a named set of features defined over a data source.
+
+    A definition change (source, entity keys, timestamp, features, lookback)
+    adds a new row with ``version + 1`` and moves ``is_latest``; older versions
+    stay readable and keep serving the deployments and training sets pinned to
+    them. Description, owner, tags, the online flag and the schedule are edited
+    in place. ``project_id`` NULL = workspace-wide (workspace roles apply),
+    otherwise project roles apply.
+    """
+
+    __tablename__ = "feature_views"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "name", "version", name="uq_feature_view_version"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    is_latest: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true(), index=True
+    )
+    description: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    tags: Mapped[list | None] = mapped_column(JSON)
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    entity_keys: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    timestamp_column: Mapped[str | None] = mapped_column(String(200))
+    # ``[{"name", "dtype", "description"}]``; ``name`` is a column of the source.
+    features: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    ttl_seconds: Mapped[int | None] = mapped_column(Integer)
+    online_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    status: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="active", server_default="active"
+    )
+    # The ``ScheduledJob`` (kind ``feature_materialize``) that refreshes the online store.
+    schedule_job_id: Mapped[str | None] = mapped_column(String(36))
+    last_materialized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_materialization_status: Mapped[str | None] = mapped_column(String(16))
+    last_error_code: Mapped[str | None] = mapped_column(String(64))
+    online_row_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    newest_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Latest per-feature statistics and the reference sample drift is measured against.
+    stats: Mapped[dict | None] = mapped_column(JSON)
+    baseline: Mapped[dict | None] = mapped_column(JSON, deferred=True)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
+class FeatureOnlineRow(UUIDMixin, Base):
+    """The newest feature values of one entity in one feature view (the online store)."""
+
+    __tablename__ = "feature_online_rows"
+    __table_args__ = (
+        UniqueConstraint("feature_view_id", "entity_key", name="uq_feature_online_key"),
+    )
+
+    feature_view_id: Mapped[str] = mapped_column(
+        ForeignKey("feature_views.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Canonical JSON list of the key values as text, in ``entity_keys`` order.
+    entity_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    values: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    materialized_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class FeatureMaterialization(UUIDMixin, TimestampMixin, Base):
+    """One refresh of a feature view's online store: counts, statistics and drift."""
+
+    __tablename__ = "feature_materializations"
+
+    feature_view_id: Mapped[str] = mapped_column(
+        ForeignKey("feature_views.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    trigger: Mapped[str] = mapped_column(String(16), nullable=False)  # manual | schedule
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # running | ok | error
+    rows_read: Mapped[int | None] = mapped_column(Integer)
+    rows_written: Mapped[int | None] = mapped_column(Integer)
+    rows_deleted: Mapped[int | None] = mapped_column(Integer)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stats: Mapped[dict | None] = mapped_column(JSON)
+    drift: Mapped[dict | None] = mapped_column(JSON)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class FeatureTrainingSet(UUIDMixin, TimestampMixin, Base):
+    """A point-in-time correct training table built from a label table and feature views."""
+
+    __tablename__ = "feature_training_sets"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    label_data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    output_data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    # ``{entity key: label column}`` and the label table's time column (NULL = now).
+    key_map: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    timestamp_column: Mapped[str | None] = mapped_column(String(200))
+    # ``[{"feature_view_id", "name", "version", "features": [...]}]``
+    feature_refs: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    row_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # ``{feature_view_id: rows with a match}`` plus notes (renamed columns).
+    summary: Mapped[dict | None] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
+class DeploymentFeatureLookup(UUIDMixin, TimestampMixin, Base):
+    """Features a deployment reads from the online store at prediction time."""
+
+    __tablename__ = "deployment_feature_lookups"
+    __table_args__ = (
+        UniqueConstraint("deployment_id", "feature_view_id", name="uq_deployment_feature_view"),
+    )
+
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    feature_view_id: Mapped[str] = mapped_column(
+        ForeignKey("feature_views.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    features: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    # ``{entity key: request field}``; a key missing here is read from the field of its own name.
+    key_map: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

@@ -73,6 +73,8 @@ class UsageItem(BaseModel):
         "training_minutes",
         "endpoint_predictions",
         "agency_clients",
+        "feature_views",
+        "online_feature_rows",
     ]
     label: str
     current: int
@@ -104,6 +106,8 @@ class PlanLimitsRead(BaseModel):
     max_training_cpu_minutes_per_month: int | None = None
     max_agency_clients: int | None = None
     max_form_predictions_per_month: int | None = None
+    max_feature_views: int | None = None
+    max_online_feature_rows: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -391,6 +395,20 @@ def get_billing(
                 label="Agency clients",
                 current=account_limits.client_count(db, ws.id),
                 max=cap("max_agency_clients"),
+                unit="count",
+            ),
+            UsageItem(
+                key="feature_views",
+                label="Feature views",
+                current=account_limits.feature_view_count(db, ws.id),
+                max=cap("max_feature_views"),
+                unit="count",
+            ),
+            UsageItem(
+                key="online_feature_rows",
+                label="Online feature rows",
+                current=account_limits.online_feature_row_count(db, ws.id),
+                max=cap("max_online_feature_rows"),
                 unit="count",
             ),
         ]

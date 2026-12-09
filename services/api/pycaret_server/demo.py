@@ -151,10 +151,18 @@ _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
 _BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
+_FEATURES = "The feature store is read-only in the demo."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
+    # Feature store: every change (definitions, online store, training sets, lookups).
+    ("POST", "/workspaces/{workspace_id}/feature-views"): _FEATURES,
+    ("PATCH", "/feature-views/{view_id}"): _FEATURES,
+    ("DELETE", "/feature-views/{view_id}"): _FEATURES,
+    ("POST", "/feature-views/{view_id}/materialize"): _FEATURES,
+    ("POST", "/workspaces/{workspace_id}/training-sets"): _FEATURES,
+    ("PUT", "/deployments/{deployment_id}/feature-lookups"): _FEATURES,
     ("POST", "/projects/{project_id}/autofe-jobs"): _AUTOFE,
     ("PUT", "/workspaces/{workspace_id}/sso"): _SSO,
     ("DELETE", "/workspaces/{workspace_id}/sso"): _SSO,

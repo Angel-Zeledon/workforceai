@@ -29,10 +29,13 @@ from mlflow_es.models import (
     Deployment,
     DriftReport,
     Experiment,
+    FeatureView,
+    OnlineFeatures,
     Prediction,
     Project,
     RegisteredModel,
     Run,
+    TrainingSet,
     Trial,
     User,
     Workspace,
@@ -830,3 +833,146 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+class FeatureStore(_Resource):
+    """Feature views, point-in-time training sets and online feature values.
+
+    A feature view names features (columns) of a dataset, the entity keys
+    that identify a row (``customer_id``) and, optionally, the event time
+    column. Training sets join a label table with feature views as of each
+    label's time (no future values). The online store holds the newest values
+    per entity for prediction time.
+    """
+
+    def create_feature_view(
+        self,
+        workspace_id: str,
+        name: str,
+        data_source_id: str,
+        entity_keys: Sequence[str],
+        *,
+        timestamp_column: str | None = None,
+        features: Sequence[str | Mapping[str, Any]] | None = None,
+        description: str | None = None,
+        tags: Sequence[str] | None = None,
+        ttl_seconds: int | None = None,
+        project_id: str | None = None,
+        online: bool = True,
+        every_minutes: int | None = None,
+        materialize: bool = False,
+    ) -> FeatureView:
+        body: dict[str, Any] = {
+            "name": name,
+            "data_source_id": data_source_id,
+            "entity_keys": list(entity_keys),
+            "timestamp_column": timestamp_column,
+            "description": description,
+            "tags": list(tags or []),
+            "ttl_seconds": ttl_seconds,
+            "project_id": project_id,
+            "online_enabled": online,
+            "materialize": materialize,
+        }
+        if features is not None:
+            body["features"] = [{"name": f} if isinstance(f, str) else dict(f) for f in features]
+        if every_minutes:
+            body["schedule"] = {"every_minutes": every_minutes}
+        return FeatureView.from_dict(
+            self._http.json("POST", f"/workspaces/{workspace_id}/feature-views", json=body)
+        )
+
+    def list_feature_views(
+        self, workspace_id: str, *, q: str | None = None, tag: str | None = None
+    ) -> list[FeatureView]:
+        params = {k: v for k, v in {"q": q, "tag": tag}.items() if v}
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/feature-views", params=params)
+        return [FeatureView.from_dict(x) for x in (body or {}).get("items", [])]
+
+    def get_feature_view(self, view_id: str) -> FeatureView:
+        return FeatureView.from_dict(self._http.json("GET", f"/feature-views/{view_id}"))
+
+    def find_feature_view(self, workspace_id: str, name: str) -> FeatureView | None:
+        """The newest version of the view called ``name``, or ``None``."""
+        for v in self.list_feature_views(workspace_id, q=name):
+            if v.name == name:
+                return v
+        return None
+
+    def update_feature_view(self, view_id: str, **changes: Any) -> FeatureView:
+        """PATCH; a change of source, keys, time column, features or lookback makes a new version."""
+        return FeatureView.from_dict(self._http.json("PATCH", f"/feature-views/{view_id}", json=changes))
+
+    def materialize(self, view_id: str) -> dict[str, Any]:
+        """Refresh the online store now; returns the refresh record (rows, drift)."""
+        body = self._http.json("POST", f"/feature-views/{view_id}/materialize")
+        return (body or {}).get("materialization", {})
+
+    def stats(self, view_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/feature-views/{view_id}/stats") or {}
+
+    def lineage(self, view_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/feature-views/{view_id}/lineage") or {}
+
+    def get_online_features(
+        self,
+        view_id: str,
+        entities: Sequence[Mapping[str, Any]],
+        *,
+        features: Sequence[str] | None = None,
+    ) -> OnlineFeatures:
+        body: dict[str, Any] = {"entities": [dict(e) for e in entities]}
+        if features:
+            body["features"] = list(features)
+        return OnlineFeatures.from_dict(
+            self._http.json("POST", f"/feature-views/{view_id}/online", json=body)
+        )
+
+    def build_training_set(
+        self,
+        workspace_id: str,
+        label_data_source_id: str,
+        features: Sequence[str | Mapping[str, Any]],
+        *,
+        name: str = "training set",
+        timestamp_column: str | None = None,
+        key_map: Mapping[str, str] | None = None,
+        project_id: str | None = None,
+        preview: bool = False,
+    ) -> TrainingSet | dict[str, Any]:
+        """Join ``label_data_source_id`` with feature views as of each label's time.
+
+        ``features``: feature view ids, or ``{"feature_view_id", "features": [...]}``.
+        Returns the saved :class:`TrainingSet` (its ``data_source_id`` is a
+        normal dataset), or with ``preview=True`` the first rows, unsaved.
+        """
+        body: dict[str, Any] = {
+            "name": name,
+            "label_data_source_id": label_data_source_id,
+            "timestamp_column": timestamp_column,
+            "key_map": dict(key_map or {}),
+            "project_id": project_id,
+            "features": [
+                {"feature_view_id": f} if isinstance(f, str) else dict(f) for f in features
+            ],
+        }
+        if preview:
+            return self._http.json(
+                "POST", f"/workspaces/{workspace_id}/training-sets/preview", json=body
+            ) or {}
+        return TrainingSet.from_dict(
+            self._http.json("POST", f"/workspaces/{workspace_id}/training-sets", json=body)
+        )
+
+    def set_feature_lookups(
+        self, deployment_id: str, lookups: Sequence[Mapping[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Features a deployment reads at prediction time: ``[{"feature_view_id", "features"?, "key_map"?}]``."""
+        body = self._http.json(
+            "PUT", f"/deployments/{deployment_id}/feature-lookups", json={"lookups": [dict(x) for x in lookups]}
+        )
+        return list((body or {}).get("items", []))
+
+    def get_feature_lookups(self, deployment_id: str) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/deployments/{deployment_id}/feature-lookups")
+        return list((body or {}).get("items", []))
