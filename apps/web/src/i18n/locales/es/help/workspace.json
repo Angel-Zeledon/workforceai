@@ -300,5 +300,9 @@
   "quotaClients": {
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
+  },
+  "quotaFinetune": {
+    "title": "Trabajos de ajuste fino",
+    "body": "Cuántos trabajos de ajuste fino puede iniciar este espacio al mes en la evaluación. Cuentan los fallidos y los borrados. Vuelve a empezar el día 1 (UTC)."
   }
 }

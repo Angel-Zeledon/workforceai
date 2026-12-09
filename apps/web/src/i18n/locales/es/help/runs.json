@@ -330,5 +330,41 @@
   "whatIfProtected": {
     "title": "Atributo protegido",
     "body": "Un rasgo personal del que no deberían depender las decisiones, como la edad, el sexo, la raza o la religión. Puede ser una entrada del modelo, pero nunca se sugiere como cambio."
+  },
+  "ftLicense": {
+    "title": "Licencia del modelo",
+    "body": "Las condiciones con las que se pueden usar los pesos del modelo. Abierta: uso comercial permitido (Apache-2.0, MIT). Con condiciones: lee la licencia antes. No comercial: solo investigación, no la uses en un producto."
+  },
+  "ftGated": {
+    "title": "Modelo con acceso restringido",
+    "body": "El autor del modelo pide aceptar sus condiciones en el repositorio de modelos antes de descargarlo. El agente de cómputo necesita un token de acceso al que se haya dado permiso."
+  },
+  "ftLora": {
+    "title": "LoRA y QLoRA",
+    "body": "En vez de cambiar todos los pesos, LoRA entrena un pequeño complemento (adaptador) sobre el modelo. Necesita mucha menos memoria de GPU. QLoRA además reduce el modelo base a 4 bits: un modelo de 7B cabe en una tarjeta de 12 GB."
+  },
+  "ftEvalSplit": {
+    "title": "Parte de evaluación",
+    "body": "Una parte de tus filas se aparta del entrenamiento y solo sirve para puntuar el modelo. El modelo base y el ajustado se puntúan con exactamente las mismas filas, así que la comparación es justa."
+  },
+  "ftBase": {
+    "title": "Modelo base",
+    "body": "El modelo preentrenado del que partes. El ajuste fino lo adapta a tus datos. En clasificación de texto, la puntuación de 'antes' es la de un modelo que siempre responde la etiqueta más común."
+  },
+  "ftEpochs": {
+    "title": "Épocas",
+    "body": "Cuántas veces recorre el entrenamiento todas tus filas. Más épocas aprenden más pero pueden memorizar los ejemplos. Empieza con 2 o 3 y mira la pérdida de evaluación: si sube, para antes."
+  },
+  "ftLoss": {
+    "title": "Pérdida",
+    "body": "Un número que baja a medida que el modelo se ajusta a tus ejemplos. La pérdida de entrenamiento debe bajar. Si la de evaluación empieza a subir mientras la de entrenamiento sigue bajando, hay sobreajuste."
+  },
+  "ftHosted": {
+    "title": "Alojado por el proveedor",
+    "body": "El proveedor de IA entrena el modelo en sus servidores y se lo queda. Tus filas se suben a ese proveedor y se lo pagas a él. Obtienes un nombre de modelo que puedes usar desde tus endpoints de LLM."
+  },
+  "ftVram": {
+    "title": "Memoria de GPU",
+    "body": "La memoria de la tarjeta gráfica que necesita el trabajo. Si tu agente de cómputo tiene menos, el trabajo se rechaza antes de empezar. QLoRA y los modelos pequeños necesitan menos."
   }
 }

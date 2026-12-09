@@ -369,3 +369,52 @@ def test_prediction_values_flatten_row_objects():
     )
     assert p.values == ["yes", "no"]
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
+
+
+@respx.mock
+def test_foundation_models_and_finetuning_map_to_routes(client):
+    cat = respx.get(f"{API}/workspaces/w1/foundation-models").mock(
+        return_value=httpx.Response(200, json={"items": [{"slug": "m1", "commercial_use": "yes"}]})
+    )
+    assert client.foundation_models.list("w1", kind="llm", commercial_only=True)[0]["slug"] == "m1"
+    params = cat.calls.last.request.url.params
+    assert params["kind"] == "llm" and params["commercial_only"] == "true"
+
+    imp = respx.post(f"{API}/workspaces/w1/foundation-models/import").mock(
+        return_value=httpx.Response(201, json={"version": 1})
+    )
+    client.foundation_models.import_model("w1", "command-r7b", acknowledge_license=True)
+    assert json.loads(imp.calls.last.request.content)["acknowledge_license"] is True
+
+    create = respx.post(f"{API}/workspaces/w1/finetune/jobs").mock(
+        return_value=httpx.Response(201, json={"id": "j1", "status": "queued"})
+    )
+    job = client.finetuning.create(
+        "w1", mode="classification", base_model="distilbert-base-uncased", data_source_id="d1",
+        config={"text_column": "t", "label_column": "y"}, agent_id="a1",
+    )
+    assert job["id"] == "j1"
+    body = json.loads(create.calls.last.request.content)
+    assert body["mode"] == "classification" and body["agent_id"] == "a1"
+
+    respx.get(f"{API}/finetune/jobs/j1/compare").mock(
+        return_value=httpx.Response(200, json={"verdict": "better"})
+    )
+    assert client.finetuning.compare("j1")["verdict"] == "better"
+
+
+@respx.mock
+def test_finetune_wait_polls_until_done_or_times_out(client, monkeypatch):
+    monkeypatch.setattr("mlflow_es.resources.time.sleep", lambda s: None)
+    respx.post(f"{API}/finetune/jobs/j1/refresh").mock(
+        side_effect=[
+            httpx.Response(200, json={"status": "running"}),
+            httpx.Response(200, json={"status": "succeeded"}),
+        ]
+    )
+    assert client.finetuning.wait("j1", poll=0)["status"] == "succeeded"
+    respx.post(f"{API}/finetune/jobs/j2/refresh").mock(
+        return_value=httpx.Response(200, json={"status": "running"})
+    )
+    with pytest.raises(WaitTimeoutError):
+        client.finetuning.wait("j2", timeout=0, poll=0)

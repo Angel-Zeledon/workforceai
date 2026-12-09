@@ -300,5 +300,9 @@
   "quotaClients": {
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
+  },
+  "quotaFinetune": {
+    "title": "Fine-tuning jobs",
+    "body": "How many fine-tuning jobs this workspace can start per month in the evaluation. Failed and deleted jobs count. It starts again on the 1st (UTC)."
   }
 }

@@ -104,6 +104,7 @@ class PlanLimitsRead(BaseModel):
     max_training_cpu_minutes_per_month: int | None = None
     max_agency_clients: int | None = None
     max_form_predictions_per_month: int | None = None
+    max_finetune_jobs_per_month: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -383,6 +384,14 @@ def get_billing(
                 label="Endpoint predictions",
                 current=account_limits.endpoint_predictions_this_month(db, ws.id),
                 max=cap("max_endpoint_predictions_per_month"),
+                unit="count",
+                period="month",
+            ),
+            UsageItem(
+                key="finetune_jobs",
+                label="Fine-tuning jobs",
+                current=account_limits.finetune_jobs_this_month(db, ws.id),
+                max=cap("max_finetune_jobs_per_month"),
                 unit="count",
                 period="month",
             ),

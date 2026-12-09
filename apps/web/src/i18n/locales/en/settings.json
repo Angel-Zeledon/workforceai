@@ -304,7 +304,8 @@
       "deployments": "Deployments",
       "trainingMinutes": "Training minutes this month",
       "endpointPredictions": "Endpoint predictions this month",
-      "agencyClients": "Agency clients"
+      "agencyClients": "Agency clients",
+      "finetuneJobs": "Fine-tuning jobs this month"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

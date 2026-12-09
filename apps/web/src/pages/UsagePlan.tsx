@@ -26,6 +26,7 @@ import {
   Mail,
   Rocket,
   Server,
+  Sparkles,
   Timer,
   Users,
 } from 'lucide-react';
@@ -56,6 +57,7 @@ const USAGE_LABEL_KEYS = {
   training_minutes: 'usagePlan.usageLabels.trainingMinutes',
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
+  finetune_jobs: 'usagePlan.usageLabels.finetuneJobs',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -68,6 +70,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   training_minutes: Timer,
   endpoint_predictions: Activity,
   agency_clients: Building2,
+  finetune_jobs: Sparkles,
 };
 
 const QUOTA_HELP = {
@@ -80,6 +83,7 @@ const QUOTA_HELP = {
   training_minutes: 'workspace.quotaTrainingMinutes',
   endpoint_predictions: 'workspace.quotaPredictions',
   agency_clients: 'workspace.quotaClients',
+  finetune_jobs: 'workspace.quotaFinetune',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

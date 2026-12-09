@@ -673,6 +673,129 @@ class Models(_Resource):
         )
 
 
+# ---------------------------------------------------- foundation models
+
+
+class FoundationModels(_Resource):
+    """Catalog of open models (license, size, hardware) and import into the registry."""
+
+    def list(
+        self,
+        workspace_id: str,
+        *,
+        kind: str | None = None,
+        task: str | None = None,
+        q: str | None = None,
+        commercial_only: bool = False,
+        finetunable: bool = False,
+        max_vram_gb: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """Models of the catalog. Each has ``license``, ``commercial_use`` (yes / conditions / no),
+        ``gated``, ``vram_infer_gb`` and ``vram_finetune_gb``."""
+        params: dict[str, Any] = {"commercial_only": commercial_only, "finetunable": finetunable}
+        for k, v in (("kind", kind), ("task", task), ("q", q), ("max_vram_gb", max_vram_gb)):
+            if v is not None:
+                params[k] = v
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/foundation-models", params=params)
+        return list((body or {}).get("items", []))
+
+    def get(self, workspace_id: str, slug: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/foundation-models/{slug}") or {})
+
+    def lookup(self, workspace_id: str, hub_id: str) -> dict[str, Any]:
+        """License facts of any ``owner/name`` model on the hub."""
+        return dict(
+            self._http.json(
+                "GET", f"/workspaces/{workspace_id}/foundation-models/lookup", params={"hub_id": hub_id}
+            )
+            or {}
+        )
+
+    def import_model(
+        self,
+        workspace_id: str,
+        model: str,
+        *,
+        name: str | None = None,
+        acknowledge_license: bool = False,
+    ) -> dict[str, Any]:
+        """Record a model in the registry (no weights are stored). A non-commercial license needs
+        ``acknowledge_license=True``."""
+        body = {"model": model, "name": name, "acknowledge_license": acknowledge_license}
+        return dict(
+            self._http.json("POST", f"/workspaces/{workspace_id}/foundation-models/import", json=body) or {}
+        )
+
+
+class FineTuning(_Resource):
+    """Fine-tuning jobs (compute agent or provider-hosted) and the base-vs-tuned comparison."""
+
+    def config(self, workspace_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/finetune/config") or {})
+
+    def list(self, workspace_id: str, *, status: str | None = None) -> list[dict[str, Any]]:
+        params = {"status": status} if status else None
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/finetune/jobs", params=params)
+        return list((body or {}).get("items", []))
+
+    def get(self, job_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/finetune/jobs/{job_id}") or {})
+
+    def create(
+        self,
+        workspace_id: str,
+        *,
+        mode: str,
+        base_model: str,
+        data_source_id: str,
+        config: Mapping[str, Any] | None = None,
+        agent_id: str | None = None,
+        provider_id: str | None = None,
+        name: str | None = None,
+        register_as: str | None = None,
+        acknowledge_license: bool = False,
+    ) -> dict[str, Any]:
+        """Start a job. ``mode``: classification, ner, llm_lora, llm_qlora (need ``agent_id``) or
+        hosted (needs ``provider_id``). ``config`` holds the column names and hyperparameters."""
+        body = {
+            "mode": mode,
+            "base_model": base_model,
+            "data_source_id": data_source_id,
+            "config": dict(config or {}),
+            "agent_id": agent_id,
+            "provider_id": provider_id,
+            "name": name,
+            "register_as": register_as,
+            "acknowledge_license": acknowledge_license,
+        }
+        return dict(self._http.json("POST", f"/workspaces/{workspace_id}/finetune/jobs", json=body) or {})
+
+    def cancel(self, job_id: str) -> dict[str, Any]:
+        return dict(self._http.json("POST", f"/finetune/jobs/{job_id}/cancel") or {})
+
+    def refresh(self, job_id: str) -> dict[str, Any]:
+        """Ask the provider how a hosted job is doing."""
+        return dict(self._http.json("POST", f"/finetune/jobs/{job_id}/refresh") or {})
+
+    def compare(self, job_id: str) -> dict[str, Any]:
+        """Base and fine-tuned metrics side by side, with a verdict and sample answers."""
+        return dict(self._http.json("GET", f"/finetune/jobs/{job_id}/compare") or {})
+
+    def register(self, job_id: str, name: str) -> dict[str, Any]:
+        return dict(self._http.json("POST", f"/finetune/jobs/{job_id}/register", json={"name": name}) or {})
+
+    def wait(self, job_id: str, *, timeout: float = 3600.0, poll: float = 15.0) -> dict[str, Any]:
+        """Poll until the job leaves queued / running."""
+        deadline = time.monotonic() + timeout
+        while True:
+            job = self.refresh(job_id)
+            if job.get("status") not in ("queued", "running"):
+                return job
+            if time.monotonic() >= deadline:
+                raise WaitTimeoutError(f"fine-tuning job {job_id} still {job.get('status')}")
+            time.sleep(poll)
+
+
 # ---------------------------------------------------------------- serving
 
 

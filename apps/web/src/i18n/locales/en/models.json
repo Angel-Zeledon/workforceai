@@ -134,6 +134,96 @@
     "registry": "Registry",
     "approvals": "Approvals",
     "lineage": "Lineage",
-    "llms": "LLMs"
+    "llms": "LLMs",
+    "finetune": "Fine-tuning"
+  },
+  "finetune": {
+    "title": "Foundation models and fine-tuning",
+    "intro": "Start from an open model, adapt it to your data and compare it with the original on the same rows.",
+    "catalog": "Model catalog",
+    "jobs": "Fine-tuning jobs",
+    "new": "New fine-tuning job",
+    "search": "Search models",
+    "allKinds": "All kinds",
+    "commercialOnly": "Commercial use only",
+    "finetunableOnly": "Can be fine-tuned",
+    "kind": {
+      "classifier": "Text classifier",
+      "ner": "Entity recognition",
+      "embedding": "Embeddings",
+      "llm": "Language model",
+      "vision": "Vision"
+    },
+    "commercial": {
+      "yes": "Open license",
+      "conditions": "Terms apply",
+      "no": "Non-commercial"
+    },
+    "gated": "Access request needed",
+    "size": "{{gb}} GB",
+    "params": "{{m}} M params",
+    "gpu": "{{gb}} GB GPU to run",
+    "import": "Add to registry",
+    "importDone": "Added to the registry.",
+    "licenseAck": "I read the license and accept its terms ({{license}}).",
+    "nonCommercialWarn": "This license does not allow commercial use. Use it for research only.",
+    "noModels": "No models match.",
+    "noJobs": "No fine-tuning jobs yet.",
+    "usage": "{{used}} of {{max}} jobs used this month.",
+    "usageNoCap": "{{used}} jobs this month.",
+    "mode": {
+      "classification": "Text classification",
+      "ner": "Entity recognition",
+      "llm_lora": "Language model (LoRA)",
+      "llm_qlora": "Language model (QLoRA, 4-bit)",
+      "hosted": "Provider-hosted"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Done",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "f": {
+      "mode": "Method",
+      "base": "Base model",
+      "data": "Training data",
+      "agent": "GPU agent",
+      "provider": "Provider",
+      "name": "Name in the registry",
+      "text": "Text column",
+      "label": "Label column",
+      "tokens": "Words column",
+      "tags": "Tags column",
+      "prompt": "Prompt column",
+      "response": "Response column",
+      "epochs": "Epochs",
+      "noAgent": "No online GPU agent.",
+      "pick": "Select..."
+    },
+    "create": "Start job",
+    "cancel": "Cancel",
+    "refresh": "Update status",
+    "delete": "Remove",
+    "compare": "Compare with base",
+    "close": "Close",
+    "cmp": {
+      "title": "Base vs fine-tuned",
+      "metric": "Metric",
+      "base": "Base",
+      "tuned": "Fine-tuned",
+      "delta": "Change",
+      "verdict": {
+        "better": "The fine-tuned model is better on every metric.",
+        "mixed": "Mixed result: better on some metrics, worse on others.",
+        "worse": "The fine-tuned model is not better than the base.",
+        "none": "No comparison available yet."
+      },
+      "samples": "Examples",
+      "expected": "Expected"
+    },
+    "error": "Failed: {{code}}",
+    "progress": "{{pct}}% done"
   }
 }
