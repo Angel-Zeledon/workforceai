@@ -1354,7 +1354,12 @@
     "finetune_provider_unsupported": "Only OpenAI-compatible providers can fine-tune.",
     "finetune_source_unreadable": "The data could not be read.",
     "finetune_too_few_rows": "At least {{min}} complete rows are needed; this data has {{rows}}.",
-    "finetune_too_many_rows": "This data has more than {{max}} rows, the limit of one job."
+    "finetune_too_many_rows": "This data has more than {{max}} rows, the limit of one job.",
+    "finetune_dependency_missing": "A library the training needs is missing on the GPU agent. Install it there and start the job again. {{detail}}",
+    "finetune_out_of_memory": "The GPU ran out of memory. Use a smaller model, QLoRA, a smaller batch size or an agent with more GPU memory. {{detail}}",
+    "finetune_data_invalid": "The training data could not be used. Check the selected columns and that no values are empty. {{detail}}",
+    "finetune_model_download_failed": "The base model could not be downloaded on the agent. For a gated model, check that the agent has an access token with permission. {{detail}}",
+    "finetune_training_failed": "The training stopped with an error. {{detail}}"
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -339,6 +339,9 @@ def test_failure_and_cancel_paths(client: TestClient):
         service.record_result(db, j1["id"], {"error": "CUDA out of memory", "error_code": "finetune_out_of_memory"})
     f = client.get(f"{API}/finetune/jobs/{j1['id']}", headers=h).json()
     assert f["status"] == "failed" and f["error_code"] == "finetune_out_of_memory"
+    reg = client.post(f"{API}/finetune/jobs/{j1['id']}/register", headers=h, json={"name": "x"})
+    assert reg.status_code == 409 and reg.json()["code"] == "finetune_out_of_memory"
+    assert "CUDA" in reg.json()["params"]["detail"]
     j2 = client.post(f"{API}/workspaces/{ws}/finetune/jobs", headers=h, json=_job_body(ds, agent)).json()
     assert client.post(f"{API}/finetune/jobs/{j2['id']}/cancel", headers=h).json()["status"] == "cancelled"
     with sess_mod.session_factory() as db:

@@ -1354,7 +1354,12 @@
     "finetune_provider_unsupported": "Solo los proveedores compatibles con OpenAI pueden ajustar modelos.",
     "finetune_source_unreadable": "No se pudieron leer los datos.",
     "finetune_too_few_rows": "Hacen falta al menos {{min}} filas completas; estos datos tienen {{rows}}.",
-    "finetune_too_many_rows": "Estos datos tienen más de {{max}} filas, el límite de un trabajo."
+    "finetune_too_many_rows": "Estos datos tienen más de {{max}} filas, el límite de un trabajo.",
+    "finetune_dependency_missing": "Falta una librería que necesita el entrenamiento en el agente con GPU. Instálala allí y vuelve a iniciar el trabajo. {{detail}}",
+    "finetune_out_of_memory": "La GPU se quedó sin memoria. Usa un modelo más pequeño, QLoRA, un lote menor o un agente con más memoria de GPU. {{detail}}",
+    "finetune_data_invalid": "No se pudieron usar los datos de entrenamiento. Revisa las columnas elegidas y que no haya valores vacíos. {{detail}}",
+    "finetune_model_download_failed": "No se pudo descargar el modelo base en el agente. Si es un modelo con acceso restringido, comprueba que el agente tenga un token con permiso. {{detail}}",
+    "finetune_training_failed": "El entrenamiento se detuvo con un error. {{detail}}"
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

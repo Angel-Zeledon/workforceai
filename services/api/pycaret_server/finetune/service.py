@@ -663,8 +663,25 @@ def _register_version(
     return v
 
 
+def failure_error(job: FinetuneJob) -> ApiError:
+    """The recorded failure of a job as a coded error, so clients show a translated cause."""
+    detail = str((job.error_params or {}).get("detail") or "")
+    code = job.error_code
+    if code == "finetune_dependency_missing":
+        return ApiError(409, "finetune_dependency_missing", "a library is missing on the agent", detail=detail)
+    if code == "finetune_out_of_memory":
+        return ApiError(409, "finetune_out_of_memory", "the GPU ran out of memory", detail=detail)
+    if code == "finetune_data_invalid":
+        return ApiError(409, "finetune_data_invalid", "the training data could not be used", detail=detail)
+    if code == "finetune_model_download_failed":
+        return ApiError(409, "finetune_model_download_failed", "the base model could not be downloaded", detail=detail)
+    return ApiError(409, "finetune_training_failed", "the training failed", detail=detail)
+
+
 def register(db: Session, job: FinetuneJob, name: str, *, user_id: str | None) -> RegisteredModelVersion:
     """Record a finished job's model (adapter, merged model or provider model) in the registry."""
+    if job.status == "failed":
+        raise failure_error(job)
     if job.status != "succeeded":
         raise ApiError(
             status.HTTP_409_CONFLICT,
