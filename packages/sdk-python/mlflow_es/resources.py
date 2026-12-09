@@ -47,8 +47,16 @@ FileInput = str | os.PathLike[str] | bytes | BinaryIO | Any
 _PARQUET_SUFFIXES = frozenset({".parquet", ".pq"})
 _EXCEL_SUFFIXES = frozenset({".xlsx", ".xls"})
 
-#: Fold strategies the engine understands (``setup(fold_strategy=...)``).
-FOLD_STRATEGIES = ("kfold", "stratifiedkfold", "groupkfold", "timeseries")
+#: Fold strategies the server accepts for classification / regression.
+#: ``time_holdout`` tests on the most recent rows of ``setup_params["time_column"]``
+#: (out-of-time validation); the group ones need ``setup_params["fold_groups"]``.
+FOLD_STRATEGIES = (
+    "kfold",
+    "stratifiedkfold",
+    "groupkfold",
+    "stratifiedgroupkfold",
+    "time_holdout",
+)
 
 
 class _Resource:
@@ -438,6 +446,8 @@ class Experiments(_Resource):
             Engine ``setup`` options (``train_size``, ``normalize`` ...).
         fold_strategy, fold, session_id
             Shorthands merged into ``setup_params``; explicit keys there win.
+            ``fold_strategy="time_holdout"`` needs ``setup_params["time_column"]``
+            (the date column): the newest rows become the test.
         """
         params: dict[str, Any] = {}
         if fold_strategy is not None:

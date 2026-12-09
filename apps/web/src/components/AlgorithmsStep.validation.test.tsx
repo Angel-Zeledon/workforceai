@@ -10,6 +10,8 @@ import {
   resolveValidation,
   validationProblem,
   withGroupColumn,
+  withStrategy,
+  withTimeHoldout,
 } from './ValidationSettings.helpers';
 
 vi.mock('@/api/endpoints', () => ({
@@ -34,7 +36,7 @@ function card(id: string, task: TaskType): ModelCard {
 
 const LR: ModelSelection = { mode: 'compare', models: [{ id: 'lr', mode: 'auto', params: {} }] };
 
-function setup(task: TaskType, selection: ModelSelection = LR) {
+function setup(task: TaskType, selection: ModelSelection = LR, dateCandidates?: string[]) {
   const onTrain = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -46,6 +48,8 @@ function setup(task: TaskType, selection: ModelSelection = LR) {
           modelSelection={selection}
           onTrain={onTrain}
           groupColumns={['patient', 'region']}
+          dateCandidates={dateCandidates}
+          dateColumns={dateCandidates}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -82,7 +86,58 @@ describe('AlgorithmsStep cross-validation settings', () => {
     const options = Array.from(
       (screen.getByLabelText('Fold strategy') as HTMLSelectElement).options,
     ).map((o) => o.value);
-    expect(options).toEqual(['kfold', 'groupkfold']);
+    expect(options).toEqual(['kfold', 'groupkfold', 'time_holdout']);
+  });
+
+  it('suggests testing on the most recent dates when the data has a date', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup('classification', LR, ['invoice_date']);
+    expect(screen.getByText(/Your data has dates \(invoice_date\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Test on the most recent dates' }));
+    expect(screen.getByLabelText('Fold strategy')).toHaveValue('time_holdout');
+    expect(screen.getByLabelText('Date column')).toHaveValue('invoice_date');
+    expect(screen.queryByLabelText('Group column')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Train/ }));
+    expect(onTrain).toHaveBeenCalledWith(
+      expect.objectContaining({
+        validation: { fold: 10, fold_strategy: 'time_holdout', time_column: 'invoice_date' },
+      }),
+    );
+  });
+
+  it('keeps the random split available and says nothing without dates', async () => {
+    const user = userEvent.setup();
+    setup('regression', {
+      ...LR,
+      validation: { fold: 5, fold_strategy: 'time_holdout', time_column: 'day' },
+    });
+    expect(screen.queryByRole('button', { name: 'Test on the most recent dates' })).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Fold strategy'), 'kfold');
+    expect(screen.queryByLabelText('Date column')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Group column')).toBeInTheDocument();
+  });
+
+  it('a pipeline started on the date split explains it and goes back to random in one click', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup('classification', {
+      ...LR,
+      validation: { fold_strategy: 'time_holdout', time_column: 'invoice_date' },
+    });
+    expect(screen.getByText(/New pipelines start this way when the data has dates/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use a random split instead' }));
+    expect(screen.getByLabelText('Fold strategy')).toHaveValue('stratifiedkfold');
+    expect(screen.queryByLabelText('Date column')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Train/ }));
+    expect(onTrain.mock.calls[0][0].validation).toMatchObject({ fold_strategy: 'stratifiedkfold' });
+    expect(onTrain.mock.calls[0][0].validation).not.toHaveProperty('time_column');
+  });
+
+  it('blocks Train while the date split has no date column', async () => {
+    const user = userEvent.setup();
+    setup('regression');
+    await user.selectOptions(screen.getByLabelText('Fold strategy'), 'time_holdout');
+    expect(screen.getByRole('alert')).toHaveTextContent('needs a date column');
+    expect(screen.getByRole('button', { name: /Train/ })).toBeDisabled();
   });
 
   it('picking a group column switches to a group strategy and is saved on Train', async () => {
@@ -132,6 +187,26 @@ describe('ValidationSettings helpers', () => {
       validationProblem({ fold: 5, fold_strategy: 'kfold', fold_groups: 'patient' }),
     ).toBe('validation.needsGroupStrategy');
     expect(validationProblem({ fold: 5, fold_strategy: 'kfold' })).toBeNull();
+  });
+
+  it('the date split and groups are one at a time', () => {
+    const grouped = withGroupColumn(resolveValidation(undefined, 'regression'), 'patient', 'regression');
+    const timed = withTimeHoldout(grouped, 'day');
+    expect(timed).toEqual({ fold: 10, fold_strategy: 'time_holdout', time_column: 'day' });
+    expect(withStrategy(timed, 'kfold')).toEqual({ fold: 10, fold_strategy: 'kfold' });
+    expect(withGroupColumn(timed, 'patient', 'regression')).toEqual({
+      fold: 10,
+      fold_strategy: 'groupkfold',
+      fold_groups: 'patient',
+    });
+    expect(withStrategy(resolveValidation(undefined, 'regression'), 'time_holdout', ['ds'])).toEqual({
+      fold: 10,
+      fold_strategy: 'time_holdout',
+      time_column: 'ds',
+    });
+    expect(validationProblem({ fold: 5, fold_strategy: 'time_holdout' })).toBe(
+      'validation.needsTimeColumn',
+    );
   });
 
   it('never offers the target or a column a step uses', () => {

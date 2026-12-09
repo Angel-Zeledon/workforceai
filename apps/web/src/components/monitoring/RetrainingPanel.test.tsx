@@ -117,6 +117,25 @@ describe('<RetrainingPanel>', () => {
     );
   });
 
+  it('an empty margin asks for the default; 0 typed on purpose is sent as 0', async () => {
+    saveMock.mockResolvedValue(SETTINGS);
+    const user = userEvent.setup();
+    render(wrap(<RetrainingPanel deploymentId="d-1" />));
+    const margin = await screen.findByLabelText('Required improvement');
+    await user.clear(margin);
+    await user.click(screen.getByRole('button', { name: /save schedule/i }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(saveMock.mock.calls[0][1]).not.toHaveProperty('margin');
+    expect(saveMock.mock.calls[0][1]).not.toHaveProperty('margin_type');
+
+    const again = screen.getByLabelText('Required improvement');
+    await user.clear(again);
+    await user.type(again, '0');
+    await user.click(screen.getByRole('button', { name: /save schedule/i }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    expect(saveMock.mock.calls[1][1]).toMatchObject({ margin: 0, margin_type: 'relative' });
+  });
+
   it('confirms before running now', async () => {
     runNowMock.mockResolvedValue({});
     const user = userEvent.setup();

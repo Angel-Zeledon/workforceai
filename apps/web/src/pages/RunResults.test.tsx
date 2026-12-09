@@ -184,16 +184,39 @@ describe('<RunLeaderboard>', () => {
     expect(rowNames()[0]).toContain('b');
   });
 
-  it('classification: Accuracy descending by default', async () => {
+  it('classification: AUC descending by default (audit H5), Accuracy when there is no AUC', async () => {
     setRun({ snapshot: { task: 'classification' } });
     setTrials([
-      trial('low', { metrics: { AUC: 0.99, Accuracy: 0.7 } }),
-      trial('high', { metrics: { AUC: 0.5, Accuracy: 0.95 } }),
+      trial('ranks', { metrics: { AUC: 0.99, Accuracy: 0.7 } }),
+      trial('majority', { metrics: { AUC: 0.5, Accuracy: 0.95 } }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('ranks');
+    expect(rowNames()[0]).toContain('ranks');
+  });
+
+  it('classification with a rare class ranks by PR-AUC and says why', async () => {
+    setRun({ snapshot: { task: 'classification' } });
+    setTrials([
+      trial('auc', { metrics: { 'PR-AUC': 0.2, AUC: 0.95, Accuracy: 0.97 } }),
+      trial('pure', { metrics: { 'PR-AUC': 0.6, AUC: 0.9, Accuracy: 0.96 } }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('pure');
+    expect(screen.getByText(/Ranked by PR-AUC: the class the models look for is under 10%/)).toBeInTheDocument();
+  });
+
+  it('classification without AUC falls back to Accuracy', async () => {
+    setRun({ snapshot: { task: 'classification' } });
+    setTrials([
+      trial('low', { metrics: { Accuracy: 0.7 } }),
+      trial('high', { metrics: { Accuracy: 0.95 } }),
     ]);
     renderPage();
     await screen.findByText('Best model');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('high');
-    expect(rowNames()[0]).toContain('high');
   });
 
   it('prefers the server rank over the engine default', async () => {

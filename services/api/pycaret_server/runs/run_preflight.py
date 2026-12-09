@@ -131,6 +131,7 @@ def run_preflight(
     folds = _folds(setup)
     if task in _SUPERVISED:
         issues += _group_issues(df, setup)
+        issues += _time_issues(df, setup, target, steps)
         data, found = _supervised_data(df, target, task, setup, steps)
         issues += found
     elif task == TaskType.TIME_SERIES.value:
@@ -436,6 +437,103 @@ def _group_issues(df: pd.DataFrame, setup: dict[str, Any]) -> list[Issue]:
     if n_groups == len(df):
         return [_warn("cv_group_per_row", column=groups, fixes=[clear])]
     return []
+
+
+#: Share of sampled values that must read as dates for a column to count as one.
+DATE_LIKE_SHARE = 0.9
+#: Values sampled per column when looking for a date column.
+DATE_SAMPLE = 200
+
+
+def date_like_columns(
+    df: pd.DataFrame, target: str | None, skip: set[str] | None = None
+) -> list[str]:
+    """Columns that hold dates (a date type, or text such as ``2025-03-01``).
+
+    Numbers are left out: a year or an amount can't be told apart.
+    """
+    import re
+
+    from pycaret.core.time_split import order_key
+
+    punct = re.compile(r"[-/:.]")
+    out: list[str] = []
+    for col in df.columns:
+        if col == target or str(col) in (skip or set()):
+            continue
+        s = df[col]
+        if pd.api.types.is_datetime64_any_dtype(s):
+            if s.nunique(dropna=True) >= 3:
+                out.append(str(col))
+            continue
+        if not (pd.api.types.is_object_dtype(s) or pd.api.types.is_string_dtype(s)):
+            continue
+        sample = s.dropna().astype(str).head(DATE_SAMPLE)
+        if len(sample) < 3 or not sample.map(lambda v: bool(punct.search(v))).all():
+            continue
+        if not sample.str.contains(r"\d", regex=True).all():
+            continue
+        parsed = order_key(sample)
+        if parsed.notna().mean() >= DATE_LIKE_SHARE and parsed.nunique() >= 3:
+            out.append(str(col))
+    return out
+
+
+def _time_issues(
+    df: pd.DataFrame, setup: dict[str, Any], target: str | None, steps: list[dict[str, Any]]
+) -> list[Issue]:
+    """Out-of-time validation on the real data, or the suggestion to use it.
+
+    Data with a date column evaluated on a random split scores the model on the
+    same months it learned from; the warning offers the time split in one click.
+    """
+    from pycaret.core.time_split import TIME_HOLDOUT, time_holdout_cut
+
+    strategy = setup.get("fold_strategy")
+    column = setup.get("time_column")
+    clear = _fix("clear_time_holdout")
+    if strategy == TIME_HOLDOUT:
+        if not isinstance(column, str) or column not in df.columns:
+            return [
+                _block(
+                    ApiError(
+                        _UNPROCESSABLE,
+                        "cv_time_column_missing",
+                        f"time_column {column!r} is not in the data",
+                        column=str(column),
+                    ),
+                    [clear],
+                )
+            ]
+        train_size = setup.get("train_size", 0.7)
+        train_size = float(train_size) if isinstance(train_size, (int, float)) else 0.7
+        try:
+            cut = time_holdout_cut(df[column], train_size, column=column)
+        except ValueError as exc:
+            issue = _from_exception(exc, [clear])
+            return [issue] if issue is not None else []
+        period = cut.to_dict()
+        return [
+            _warn(
+                "cv_time_holdout_period",
+                column=column,
+                test_from=period["test_from"],
+                test_to=period["test_to"],
+                test_rows=period["test_rows"],
+            )
+        ]
+    if setup.get("fold_groups") or (strategy is not None and not isinstance(strategy, str)):
+        return []
+    dates = date_like_columns(df, target, _dropped_by(steps))
+    if not dates:
+        return []
+    return [
+        _warn(
+            "cv_dates_random_split",
+            column=dates[0],
+            fixes=[_fix("set_time_holdout", column=dates[0])],
+        )
+    ]
 
 
 # ------------------------------------------------------------------- steps

@@ -1075,12 +1075,28 @@ class _FakeDispatch:
         return run
 
 
+def _stored_scores(db, run, dep, winner, metric, task):
+    """Stands in for scoring both model files on the run's holdout (no files here):
+    the current model's recorded value and the candidate's, as if measured on 50 rows.
+    The real scoring is covered in ``test_retrain_same_holdout.py``."""
+    from pycaret_server.retraining import _numeric, current_model_metrics
+    from pycaret_server.runs.same_holdout import NotComparable, SameHoldout
+
+    cur = _numeric((current_model_metrics(db, dep) or {}).get(metric))
+    cand = _numeric((winner.metrics or {}).get(metric))
+    if cur is None or cand is None:
+        raise NotComparable(f"{metric} is not recorded for the current model")
+    return SameHoldout(metric=metric, current=cur, candidate=cand, rows=50)
+
+
 @pytest.fixture
 def fake_dispatch(monkeypatch) -> _FakeDispatch:
+    import pycaret_server.retraining as retraining_mod
     import pycaret_server.runs.dispatch as dispatch_mod
 
     fake = _FakeDispatch()
     monkeypatch.setattr(dispatch_mod, "dispatch_run", fake)
+    monkeypatch.setattr(retraining_mod, "score_same_holdout", _stored_scores)
     return fake
 
 
@@ -1377,6 +1393,116 @@ def test_retrain_never_picks_a_baseline_trial(client, fake_dispatch, monkeypatch
     assert d["candidate_model_id"] == "rf" and d["candidate_value"] == pytest.approx(0.85)
 
 
+def _same_rows(monkeypatch, current: float | None, candidate: float, rows: int = 80) -> list:
+    """Score both models on "the same rows" with fixed values; records each call."""
+    import pycaret_server.retraining as rt
+    from pycaret_server.runs.same_holdout import NotComparable, SameHoldout
+
+    calls: list = []
+
+    def fake(db, run, dep, winner, metric, task):
+        calls.append((run.id, winner.model_id, metric))
+        if current is None:
+            raise NotComparable("could not load the holdout dataset")
+        return SameHoldout(metric=metric, current=current, candidate=candidate, rows=rows)
+
+    monkeypatch.setattr(rt, "score_same_holdout", fake)
+    return calls
+
+
+def test_retrain_never_promotes_on_a_stale_stored_score(client, fake_dispatch, monkeypatch):
+    """Audit H5: the deployed model's stored 0.60 was measured on old data. On the
+    retrain run's rows it scores 0.80 and the candidate 0.79, so it is kept."""
+    from pycaret_server.db import Deployment
+    from pycaret_server.scheduler import run_deployment_retrain
+
+    tok, ws = _bootstrap(client)
+    ids = _seed(ws, current_metrics={"Accuracy": 0.60})
+    dep = ids["deployment"]
+    sched_id = _retrain_schedule(client, tok, dep)
+    calls = _same_rows(monkeypatch, current=0.80, candidate=0.79, rows=120)
+    run_deployment_retrain(job_id=sched_id)
+    run_id = _decisions(client, tok, dep)[0]["run_id"]
+    _finish_run(run_id, [{"model_id": "rf", "metrics": {"Accuracy": 0.95}}])
+    d = _decisions(client, tok, dep)[0]
+    assert calls == [(run_id, "rf", "Accuracy")]
+    assert d["status"] == "kept", d["reason"]
+    assert d["current_value"] == pytest.approx(0.80) and d["candidate_value"] == pytest.approx(0.79)
+    assert "on the same 120 held-out rows" in d["reason"]
+    assert d["reason_code"] == "retrain_kept_same_rows"
+    s = _session()
+    try:
+        assert s.get(Deployment, dep).pipeline_id == ids["pipeline"]
+    finally:
+        s.close()
+
+
+def test_retrain_default_margin_is_one_percent_of_the_current_value(
+    client, fake_dispatch, monkeypatch
+):
+    from pycaret_server.scheduler import run_deployment_retrain
+
+    tok, ws = _bootstrap(client)
+    ids = _seed(ws)
+    dep = ids["deployment"]
+    sched_id = _retrain_schedule(client, tok, dep)
+    settings = client.get(f"/api/v1/deployments/{dep}/retrain-settings", headers=_auth(tok))
+    assert settings.json()["margin"] == pytest.approx(0.01)
+    assert settings.json()["margin_type"] == "relative"
+
+    # 0.805 vs 0.800 is +0.005, under 1 % of 0.80 (0.008): noise, kept.
+    _same_rows(monkeypatch, current=0.80, candidate=0.805)
+    run_deployment_retrain(job_id=sched_id)
+    _finish_run(_decisions(client, tok, dep)[0]["run_id"], [{"metrics": {"Accuracy": 0.9}}])
+    d = _decisions(client, tok, dep)[0]
+    assert d["status"] == "kept" and d["margin"] == pytest.approx(0.01), d["reason"]
+    assert "required margin 0.0080" in d["reason"]
+
+    # 0.82 clears it.
+    _same_rows(monkeypatch, current=0.80, candidate=0.82)
+    run_deployment_retrain(job_id=sched_id)
+    _finish_run(_decisions(client, tok, dep)[0]["run_id"], [{"metrics": {"Accuracy": 0.9}}])
+    d = _decisions(client, tok, dep)[0]
+    assert d["status"] == "promoted", d["reason"]
+    assert d["reason_code"] == "retrain_promoted_same_rows"
+
+
+def test_no_margin_reads_as_the_default_and_an_explicit_zero_is_kept():
+    from pycaret_server.retraining import retrain_config
+
+    assert retrain_config({})["margin"] == 0.01
+    assert retrain_config({})["margin_type"] == "relative"
+    assert retrain_config({"margin": None, "margin_type": "absolute"})["margin_type"] == "relative"
+    # A 0 saved on purpose keeps meaning "any improvement".
+    assert retrain_config({"margin": 0.0, "margin_type": "absolute"})["margin"] == 0.0
+    assert retrain_config({"margin": 0})["margin_type"] == "absolute"
+    assert retrain_config({"margin": 0.03, "margin_type": "absolute"}) == {
+        "pipeline_spec_id": None,
+        "primary_metric": None,
+        "margin": 0.03,
+        "margin_type": "absolute",
+        "timeout_hours": 6.0,
+    }
+
+
+def test_retrain_keeps_the_model_when_the_same_rows_cannot_be_scored(
+    client, fake_dispatch, monkeypatch
+):
+    from pycaret_server.scheduler import run_deployment_retrain
+
+    tok, ws = _bootstrap(client)
+    ids = _seed(ws, current_metrics={"Accuracy": 0.50})
+    dep = ids["deployment"]
+    sched_id = _retrain_schedule(client, tok, dep)
+    _same_rows(monkeypatch, current=None, candidate=0.99)
+    run_deployment_retrain(job_id=sched_id)
+    _finish_run(_decisions(client, tok, dep)[0]["run_id"], [{"metrics": {"Accuracy": 0.99}}])
+    d = _decisions(client, tok, dep)[0]
+    assert d["status"] == "kept" and d["new_pipeline"] is None, d["reason"]
+    assert d["reason_code"] == "retrain_not_comparable"
+    assert d["reason_params"]["detail"] == "could not load the holdout dataset"
+
+
 def test_metric_direction_comes_from_the_engine_with_fallback():
     from pycaret_server.retraining import higher_is_better
 
@@ -1587,5 +1713,20 @@ def test_retrain_decision_reasons_carry_stable_codes():
         "retrain_timed_out",
         {"hours": "6"},
     )
+    code, params = c(
+        "Candidate AUC 0.8600 beats current 0.8000 by 0.0600 on the same 120 held-out rows "
+        "(higher is better; required margin 0.0080). Deployment now serves iris v3."
+    )
+    assert code == "retrain_promoted_same_rows" and params["rows"] == "120"
+    code, params = c(
+        "Candidate AUC 0.8050 vs current 0.8000 on the same 50 held-out rows: improvement "
+        "0.0050 does not reach the required margin 0.0080 (higher is better); kept the "
+        "current model."
+    )
+    assert code == "retrain_kept_same_rows" and params["margin"] == "0.0080"
+    assert c(
+        "The current model and the candidate could not be scored on the same rows "
+        "(a model file is missing); kept the current model."
+    ) == ("retrain_not_comparable", {"detail": "a model file is missing"})
     assert c("something new") == (None, {})
     assert c(None) == (None, {})

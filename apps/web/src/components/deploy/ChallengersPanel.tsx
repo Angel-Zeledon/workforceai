@@ -11,7 +11,13 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, FlaskConical, Plus, Trophy } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { challengersApi, pipelinesApi } from '@/api/endpoints';
-import type { Challenger, ChallengerComparison, ChallengerMode, ChallengerStats } from '@/api/types';
+import type {
+  Challenger,
+  ChallengerComparison,
+  ChallengerMode,
+  ChallengerStats,
+  ChallengerVerdict,
+} from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { modelSummary } from '@/components/deploy/modelIdentity';
 import { StatusChip } from '@/components/deploy/StatusChip';
@@ -407,6 +413,7 @@ function ComparisonCard({
         errors: data.champion.error_rate,
         metric: data.champion.with_actuals,
         delta: null,
+        verdict: undefined,
         enough: data.champion.with_actuals.n >= data.min_actuals,
       },
     },
@@ -424,12 +431,19 @@ function ComparisonCard({
           errors: c.error_rate,
           metric: c.with_actuals,
           delta: c.delta,
+          verdict: c.verdict,
           enough: c.enough_actuals,
         },
       })),
   ];
-  const better = (d: number | null) =>
-    d == null || d === 0 ? null : (d > 0) === data.higher_is_better;
+  // The server's verdict (same requests, past a 1% margin, enough outcomes);
+  // older servers only send the raw difference.
+  const better = (s: Row): boolean | null | undefined => {
+    if (s.verdict === 'not_enough_data') return undefined;
+    if (s.verdict) return s.verdict === 'no_clear_difference' ? null : s.verdict === 'better';
+    const d = s.delta;
+    return d == null || d === 0 ? null : (d > 0) === data.higher_is_better;
+  };
   return (
     <Card
       header={
@@ -461,7 +475,7 @@ function ComparisonCard({
           </thead>
           <tbody>
             {rows.map((r) => {
-              const b = better(r.s.delta);
+              const b = better(r.s);
               return (
                 <tr key={r.key} className="border-t border-[#f1f1f3] dark:border-ink-800">
                   <td className={TD}>
@@ -483,7 +497,7 @@ function ComparisonCard({
                         <span className="text-[11.5px] text-ink-500">
                           {t('challengers.actualsCount', { n: r.s.metric.n })}
                         </span>
-                        {r.key !== 'champion' && r.s.delta != null && (
+                        {r.key !== 'champion' && r.s.delta != null && b !== undefined && (
                           <div
                             className={`text-[11.5px] ${
                               b == null
@@ -530,6 +544,7 @@ type Row = {
   errors: number | null;
   metric: { n: number; value: number | null };
   delta: number | null;
+  verdict: ChallengerVerdict | undefined;
   enough: boolean;
 };
 

@@ -693,7 +693,7 @@
     "dropped": "Se omitieron {{count}} copias en sombra porque la cola estaba llena.",
     "better": "Mejor que el campeón en las mismas peticiones",
     "worse": "Peor que el campeón en las mismas peticiones",
-    "sameQuality": "Igual que el campeón",
+    "sameQuality": "Prácticamente igual que el campeón (menos de un 1% de diferencia en las mismas peticiones)",
     "stickyNote": "Para mantener a un cliente con el mismo modelo, envía una clave de ruta: la cabecera X-Routing-Key o el campo routing_key de la petición.",
     "loadError": "No se pudieron cargar los retadores.",
     "viewOnly": "Puedes verlo, pero solo los editores pueden cambiarlo.",

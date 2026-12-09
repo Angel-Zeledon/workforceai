@@ -13,15 +13,28 @@ from __future__ import annotations
 import pytest
 
 
+def _data(name: str):
+    """The repo's copy of a sample dataset, so the test runs without network."""
+    from pathlib import Path
+
+    import pandas as pd
+
+    local = Path(__file__).resolve().parents[3] / "datasets" / f"{name}.csv"
+    if local.is_file():
+        return pd.read_csv(local)
+    import pycaret.datasets
+
+    return pycaret.datasets.get_data(name, verbose=False)
+
+
 @pytest.mark.slow
 def test_compare_models_returns_top_n_pipelines_classification():
     """compare_models(include=['lr', 'dt'], n_select=2) returns 2 fitted Pipelines."""
-    import pycaret.datasets
     from pycaret.core import CompareResult
     from pycaret.tasks import ClassificationExperiment
     from sklearn.pipeline import Pipeline as SkPipeline
 
-    df = pycaret.datasets.get_data("juice", verbose=False)
+    df = _data("juice")
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     result: CompareResult = exp.compare_models(include=["lr", "dt"], n_select=2, verbose=False)
     assert isinstance(result, CompareResult)
@@ -36,19 +49,18 @@ def test_compare_models_returns_top_n_pipelines_classification():
 
 
 @pytest.mark.slow
-def test_compare_models_default_sort_is_accuracy_classification():
-    """Default `sort` for classification is `Accuracy`; leaderboard
-    should be sorted desc by it.
+def test_compare_models_default_sort_is_auc_classification():
+    """Default `sort` for classification is `AUC` (audit H5: Accuracy favours
+    the majority class); leaderboard should be sorted desc by it.
     """
-    import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
 
-    df = pycaret.datasets.get_data("juice", verbose=False)
+    df = _data("juice")
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     # Force two distinguishable models.
     result = exp.compare_models(include=["lr", "dt"], n_select=2, verbose=False)
-    accs = result.leaderboard["Accuracy"].tolist()
-    assert accs == sorted(accs, reverse=True)
+    aucs = result.leaderboard["AUC"].tolist()
+    assert aucs == sorted(aucs, reverse=True)
     # ranked_ids matches the leaderboard order.
     assert result.ranked_ids == result.leaderboard["Model"].astype(str).tolist()
 
@@ -56,10 +68,9 @@ def test_compare_models_default_sort_is_accuracy_classification():
 @pytest.mark.slow
 def test_compare_models_regression_default_sort_is_r2():
     """Regression default `sort` is R2 (greater-is-better)."""
-    import pycaret.datasets
     from pycaret.tasks import RegressionExperiment
 
-    df = pycaret.datasets.get_data("boston", verbose=False)
+    df = _data("boston")
     exp = RegressionExperiment(target="medv", session_id=42, n_jobs=1, fold=3).fit(df)
     result = exp.compare_models(include=["lr", "ridge"], n_select=2, verbose=False)
     # R2 column present + sorted desc.
@@ -73,10 +84,9 @@ def test_compare_models_regression_default_sort_is_r2():
 @pytest.mark.slow
 def test_compare_models_sort_with_ascending_metric():
     """`sort='MAE'` (regression error) → leaderboard sorted ASCENDING."""
-    import pycaret.datasets
     from pycaret.tasks import RegressionExperiment
 
-    df = pycaret.datasets.get_data("boston", verbose=False)
+    df = _data("boston")
     exp = RegressionExperiment(target="medv", session_id=42, n_jobs=1, fold=3).fit(df)
     result = exp.compare_models(include=["lr", "ridge"], n_select=2, sort="MAE", verbose=False)
     maes = result.leaderboard["MAE"].tolist()
@@ -86,10 +96,9 @@ def test_compare_models_sort_with_ascending_metric():
 @pytest.mark.slow
 def test_compare_models_exclude_drops_models():
     """exclude= drops a model from the registry walk."""
-    import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
 
-    df = pycaret.datasets.get_data("juice", verbose=False)
+    df = _data("juice")
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     result = exp.compare_models(
         include=["lr", "dt", "knn"],
@@ -104,10 +113,9 @@ def test_compare_models_exclude_drops_models():
 @pytest.mark.slow
 def test_compare_models_turbo_skips_slow_models():
     """turbo=True skips rbfsvm / gpc / mlp by default."""
-    import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
 
-    df = pycaret.datasets.get_data("juice", verbose=False)
+    df = _data("juice")
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     # Pass them in include= but rely on turbo=True (default) to skip them.
     result = exp.compare_models(include=["lr", "rbfsvm", "gpc", "mlp"], n_select=4, verbose=False)
@@ -120,10 +128,9 @@ def test_compare_models_turbo_skips_slow_models():
 @pytest.mark.slow
 def test_compare_models_does_not_call_legacy_compare_models(monkeypatch):
     """Drain-lock: self._legacy.compare_models must NOT be invoked."""
-    import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
 
-    df = pycaret.datasets.get_data("juice", verbose=False)
+    df = _data("juice")
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
 
     def _poison(*a, **kw):
@@ -144,10 +151,9 @@ def test_compare_models_predict_chain_from_best():
     """compare_models → predict_model on result.best works without
     transitional branches (best is a real Pipeline).
     """
-    import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
 
-    df = pycaret.datasets.get_data("juice", verbose=False)
+    df = _data("juice")
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     result = exp.compare_models(include=["lr", "dt"], n_select=1, verbose=False)
     preds = exp.predict_model(result.best)
@@ -158,10 +164,9 @@ def test_compare_models_predict_chain_from_best():
 @pytest.mark.slow
 def test_compare_models_errors_ignore_skips_failing_model():
     """A model that raises during create_model is skipped, the rest succeed."""
-    import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
 
-    df = pycaret.datasets.get_data("juice", verbose=False)
+    df = _data("juice")
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     # Inject a fake "bogus" string id alongside a real one. Bogus → ConfigurationError
     # in create_model → swallowed by errors='ignore'.

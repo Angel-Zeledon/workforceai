@@ -5,6 +5,7 @@
  */
 
 import type { TrialImpact } from '@/components/impact/impactMath';
+import type { TrialGains } from '@/components/gains/gainsTypes';
 import type { AskSchema, AskTurn } from './askTypes';
 import type { ExtractJob, ExtractOptions, ExtractSpecInput } from './extractTypes';
 import type {
@@ -661,6 +662,16 @@ export const runsApi = {
         status: string;
       }>(`/runs/${run_id}/trials/${trial_id}/ensemble`, body)
       .then((r) => r.data),
+  /** Calibrate a classifier's probabilities as a new trial of the same run. */
+  trialCalibrate: (run_id: string, trial_id: string, body: { method: 'sigmoid' | 'isotonic' }) =>
+    api
+      .post<{
+        action: string;
+        run_id: string;
+        source_trial_id: string;
+        status: string;
+      }>(`/runs/${run_id}/trials/${trial_id}/calibrate`, body)
+      .then((r) => r.data),
   /** Blend / Stack options for the results screen (eligibility per trial). */
   ensembleOptions: (run_id: string) =>
     api
@@ -729,6 +740,13 @@ export const runsApi = {
   trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
     api
       .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {
+        params: positive_class ? { positive_class } : undefined,
+      })
+      .then((r) => r.data),
+  /** Gains, lift and calibration of a classifier on its holdout, by tenth of the rows. */
+  trialGains: (run_id: string, trial_id: string, positive_class?: string) =>
+    api
+      .get<TrialGains>(`/runs/${run_id}/trials/${trial_id}/gains`, {
         params: positive_class ? { positive_class } : undefined,
       })
       .then((r) => r.data),

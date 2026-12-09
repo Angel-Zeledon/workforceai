@@ -164,5 +164,25 @@
   "random_seed": {
     "title": "Semilla aleatoria",
     "body": "Un número que fija las elecciones 'al azar', como qué filas caen en la prueba. Con la misma semilla obtienes el mismo resultado; si la dejas vacía, el reparto cambia cada vez."
+  },
+  "out_of_time": {
+    "title": "Probar con las fechas más recientes",
+    "body": "El modelo aprende con las filas más antiguas y se evalúa con las más nuevas, que nunca ve. Así es como se usará: entrenado con el pasado, aplicado al mes siguiente. Una prueba al azar mezcla los mismos meses en los dos lados y da una puntuación demasiado buena.",
+    "example": "Aprender con las facturas de enero a septiembre y probar con las de octubre a diciembre."
+  },
+  "calibration": {
+    "title": "Probabilidades calibradas",
+    "body": "Un modelo está calibrado cuando sus probabilidades se pueden leer como frecuencias: de todas las filas a las que da un 30%, unas 3 de cada 10 son de verdad positivas. Muchos modelos ordenan bien las filas pero se pasan o se quedan cortos de confianza, y eso importa en cuanto una decisión usa el número en sí.",
+    "example": "Una puntuación de abandono de 0,8 debería significar que 8 de cada 10 de esos clientes se van."
+  },
+  "lift": {
+    "title": "Ganancia y lift",
+    "body": "Ordena las filas de mayor a menor puntuación. La ganancia es la parte de todos los casos reales que alcanzas actuando sobre las primeras de esa lista; el lift dice cuántas veces mejor es eso que elegir el mismo número de filas al azar.",
+    "example": "Lift 3 en el primer 10%: llamar a esos clientes encuentra tres veces más bajas que llamar a un 10% al azar."
+  },
+  "pr_auc": {
+    "title": "PR-AUC (AUC de precisión y exhaustividad)",
+    "body": "Lo limpio que es el principio de la lista del modelo para una clase poco frecuente. Promedia, en cada punto de corte, la parte de las filas señaladas que son de verdad la clase que buscas. Cuando esa clase es menos del 10% de las filas, muestra diferencias que AUC y Accuracy ocultan.",
+    "example": "Fraude en el 2% de los pagos: un modelo que siempre dice 'no hay fraude' tiene un 98% de Accuracy, pero su PR-AUC ronda 0,02."
   }
 }

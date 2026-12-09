@@ -27,11 +27,12 @@ import { errorMessage } from '@/api/client';
 import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText';
 import { MAX_ESTIMATORS, MIN_ESTIMATORS, clampEstimators } from './trialActionLimits';
 import { formatFixed } from '@/i18n/format';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 // ─── Tune ────────────────────────────────────────────────────────
 
 const TUNE_OPTIMIZE_CHOICES: Record<string, string[]> = {
-  classification: ['Accuracy', 'AUC', 'Recall', 'Precision', 'F1', 'Kappa', 'MCC'],
+  classification: ['AUC', 'PR-AUC', 'Accuracy', 'Recall', 'Precision', 'F1', 'Kappa', 'MCC'],
   regression: ['R2', 'MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE'],
 };
 
@@ -58,10 +59,12 @@ export function TuneDialog({
   const [nIter, setNIter] = useState(10);
   const [optimize, setOptimize] = useState<string>('');
 
-  // Suggest a sensible default optimize metric on open.
+  // Suggest a sensible default optimize metric on open. Classification is left
+  // automatic: PR-AUC when the class looked for is rare, AUC for two classes,
+  // Accuracy for more (audit H5).
   useEffect(() => {
     if (!open) return;
-    if (task === 'classification') setOptimize('Accuracy');
+    if (task === 'classification') setOptimize('');
     else if (task === 'regression') setOptimize('R2');
   }, [open, task]);
 
@@ -133,7 +136,10 @@ export function TuneDialog({
               ))}
             </select>
             <p id={`${uid}-optimize-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
-              {t('trialActions.optimizeHint')}
+              {task === 'classification' && !optimize
+                ? t('trialActions.optimizeAutoClassification')
+                : t('trialActions.optimizeHint')}
+              {task === 'classification' && !optimize && <HelpTip id="terms.pr_auc" />}
             </p>
           </div>
         </div>
@@ -248,6 +254,97 @@ export function EnsembleDialog({
           onClose={onClose}
           submitting={mut.isPending}
           submitLabel={t(`trialActions.start${method}`)}
+        />
+      </form>
+    </Dialog>
+  );
+}
+
+// ─── Calibrate (probabilities that match observed rates) ─────────
+
+const CALIBRATION_METHODS = ['sigmoid', 'isotonic'] as const;
+
+export function CalibrateDialog({
+  open,
+  onClose,
+  onSubmitted,
+  runId,
+  trialId,
+  modelLabel,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmitted?: () => void;
+  runId: string;
+  trialId: string;
+  modelLabel: string;
+}) {
+  const { t } = useTranslation('runs');
+  const uid = useId();
+  const qc = useQueryClient();
+  const [method, setMethod] = useState<(typeof CALIBRATION_METHODS)[number]>('sigmoid');
+  const mut = useMutation({
+    mutationFn: () => runsApi.trialCalibrate(runId, trialId, { method }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+      onClose();
+      onSubmitted?.();
+    },
+  });
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('trialActions.calibrateTitle', { model: modelLabel })}
+      description={t('trialActions.calibrateDescription')}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          mut.mutate();
+        }}
+      >
+        <fieldset>
+          <legend className="mb-1 flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+            {t('trialActions.calibrationMethod')}
+            <HelpTip id="terms.calibration" />
+          </legend>
+          <div className="space-y-2">
+            {CALIBRATION_METHODS.map((m) => (
+              <label
+                key={m}
+                htmlFor={`${uid}-${m}`}
+                className="flex cursor-pointer items-start gap-2 rounded-md border border-ink-200 p-2.5 text-[13px] dark:border-ink-800"
+              >
+                <input
+                  id={`${uid}-${m}`}
+                  type="radio"
+                  name={`${uid}-method`}
+                  className="mt-0.5"
+                  checked={method === m}
+                  onChange={() => setMethod(m)}
+                />
+                <span>
+                  <span className="block font-medium text-ink-900 dark:text-ink-50">
+                    {t(`trialActions.calibrationMethods.${m}`)}
+                  </span>
+                  <span className="block text-[11.5px] text-ink-500 dark:text-ink-400">
+                    {t(`trialActions.calibrationMethodHints.${m}`)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {mut.error && (
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+        )}
+        <DialogFooter
+          onClose={onClose}
+          submitting={mut.isPending}
+          submitLabel={t('trialActions.calibrateSubmit')}
         />
       </form>
     </Dialog>

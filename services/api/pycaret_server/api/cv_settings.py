@@ -14,6 +14,11 @@ so it can't be the target or a column a pipeline step works on. Group-aware CV
 does not apply to time series (folds follow time order) or to unsupervised
 tasks (no CV).
 
+``fold_strategy: "time_holdout"`` with ``time_column`` is out-of-time
+validation: the most recent rows (by that date) are the test, and the folds
+follow time order, so the scores say how the model will do next month rather
+than on a random mix of the same months.
+
 Mirrored by ``apps/web/src/components/ValidationSettings.helpers.ts``.
 """
 
@@ -25,7 +30,7 @@ from pycaret.core.tasks import TaskType
 
 from pycaret_server.errors import ApiError
 
-VALIDATION_KEYS = ("fold", "fold_strategy", "fold_groups")
+VALIDATION_KEYS = ("fold", "fold_strategy", "fold_groups", "time_column")
 #: ``validation.drop_rare_classes``: leave out classes with a single row (they
 #: cannot be in both the training and the test part). Not an engine argument.
 DROP_RARE_CLASSES = "drop_rare_classes"
@@ -33,10 +38,17 @@ DROP_RARE_CLASSES = "drop_rare_classes"
 #: is text in a column of numbers ("N/D"). Not an engine argument.
 DROP_TEXT_TARGET = "drop_text_target"
 GROUP_FOLD_STRATEGIES = ("groupkfold", "stratifiedgroupkfold")
+TIME_HOLDOUT = "time_holdout"
 MIN_CV_FOLDS, MAX_CV_FOLDS = 2, 20
 _STRATEGIES: dict[TaskType, tuple[str, ...]] = {
-    TaskType.CLASSIFICATION: ("stratifiedkfold", "kfold", "groupkfold", "stratifiedgroupkfold"),
-    TaskType.REGRESSION: ("kfold", "groupkfold"),
+    TaskType.CLASSIFICATION: (
+        "stratifiedkfold",
+        "kfold",
+        "groupkfold",
+        "stratifiedgroupkfold",
+        TIME_HOLDOUT,
+    ),
+    TaskType.REGRESSION: ("kfold", "groupkfold", TIME_HOLDOUT),
 }
 _TS_GROUPS = (
     "group-aware cross-validation is not available for time series: folds must follow time order"
@@ -60,6 +72,67 @@ def fold_strategies(task: str) -> tuple[str, ...]:
     return _STRATEGIES.get(parsed, ()) if parsed is not None else ()
 
 
+def check_time_settings(
+    task: str,
+    settings: dict[str, Any],
+    *,
+    where: str,
+    target: str | None = None,
+    columns: list[str] | None = None,
+) -> None:
+    """Raise 422 when ``fold_strategy: time_holdout`` / ``time_column`` can't work.
+
+    Settings that mention neither keep their current behaviour.
+    """
+    strategy = settings.get("fold_strategy")
+    column = settings.get("time_column")
+    if strategy != TIME_HOLDOUT and column is None:
+        return
+    if strategy != TIME_HOLDOUT:
+        raise _unprocessable(
+            "cv_time_column_ignored",
+            f"{where}: time_column is set but fold_strategy {strategy!r} ignores it; "
+            "use 'time_holdout'",
+            where=where,
+            strategy=str(strategy),
+        )
+    if _task(task) not in _STRATEGIES:
+        raise _unprocessable(
+            "cv_time_holdout_task",
+            f"{where}: fold_strategy 'time_holdout' is for classification and regression",
+            where=where,
+        )
+    if not isinstance(column, str) or not column.strip():
+        raise _unprocessable(
+            "cv_time_holdout_needs_column",
+            f"{where}: fold_strategy 'time_holdout' needs time_column, the column with each "
+            "row's date",
+            where=where,
+        )
+    if settings.get("fold_groups") is not None:
+        raise _unprocessable(
+            "cv_time_holdout_no_groups",
+            f"{where}: fold_strategy 'time_holdout' can't be combined with fold_groups; "
+            "pick one way to keep the test rows apart",
+            where=where,
+        )
+    if target is not None and column == target:
+        raise _unprocessable(
+            "cv_time_column_is_target",
+            f"{where}: time_column {column!r} is the target column; pick the column with "
+            "each row's date",
+            where=where,
+            column=column,
+        )
+    if columns is not None and column not in columns:
+        raise _unprocessable(
+            "cv_time_column_missing",
+            f"{where}: time_column {column!r} is not in the data",
+            where=where,
+            column=column,
+        )
+
+
 def check_group_settings(
     task: str,
     settings: dict[str, Any],
@@ -76,6 +149,7 @@ def check_group_settings(
     ``columns`` (the dataset's) and ``steps`` (the pipeline's) are checked
     when given.
     """
+    check_time_settings(task, settings, where=where, target=target, columns=columns)
     strategy = settings.get("fold_strategy")
     groups = settings.get("fold_groups")
     is_group = isinstance(strategy, str) and strategy in GROUP_FOLD_STRATEGIES

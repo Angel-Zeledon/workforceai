@@ -104,7 +104,7 @@ T: dict[str, dict[str, str]] = {
         "desc": "{task} pipeline on {rows} rows. Best model: {best}.",
         "desc_short": "{task} pipeline. Best model: {best}.",
         "tasks": "classification:Classification|regression:Regression|clustering:Clustering|anomaly:Anomaly detection|time_series:Forecasting",
-        "kinds": "compare:Compared|tuned:Tuned|ensembled:Ensemble|blended:Blend|stacked:Stack|manual:Manual",
+        "kinds": "compare:Compared|tuned:Tuned|ensembled:Ensemble|blended:Blend|stacked:Stack|manual:Manual|calibrated:Calibrated",
         "plots": "confusion_matrix:Confusion matrix|roc_curve:ROC curve|feature_importance:What matters most|prediction_error:Predicted vs real|residuals:Residuals|cluster_distribution:Group sizes|embedding_2d:Groups in 2D|pr_curve:Precision and recall|calibration_curve:Calibration|learning_curve:Learning curve|ranking_bars:Models compared",
     },
     "es": {
@@ -139,7 +139,7 @@ T: dict[str, dict[str, str]] = {
         "desc": "Pipeline de {task} sobre {rows} filas. Mejor modelo: {best}.",
         "desc_short": "Pipeline de {task}. Mejor modelo: {best}.",
         "tasks": "classification:Clasificación|regression:Regresión|clustering:Agrupación|anomaly:Detección de anomalías|time_series:Pronóstico",
-        "kinds": "compare:Comparado|tuned:Ajustado|ensembled:Conjunto|blended:Mezcla|stacked:Apilado|manual:Manual",
+        "kinds": "compare:Comparado|tuned:Ajustado|ensembled:Conjunto|blended:Mezcla|stacked:Apilado|manual:Manual|calibrated:Calibrado",
         "plots": "confusion_matrix:Matriz de confusión|roc_curve:Curva ROC|feature_importance:Qué pesa más|prediction_error:Predicho vs real|residuals:Residuos|cluster_distribution:Tamaño de los grupos|embedding_2d:Grupos en 2D|pr_curve:Precisión y exhaustividad|calibration_curve:Calibración|learning_curve:Curva de aprendizaje|ranking_bars:Modelos comparados",
     },
 }

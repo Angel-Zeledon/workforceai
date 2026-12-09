@@ -222,7 +222,7 @@ export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancell
 
 /** What kind of training event produced a Trial row.
  *  - ``compare`` — born from a compare_models / search / standalone create.
- *  - ``tuned`` / ``ensembled`` — follow-on action on one source trial.
+ *  - ``tuned`` / ``ensembled`` / ``calibrated`` — follow-on action on one source trial.
  *  - ``blended`` / ``stacked`` — follow-on action on multiple source trials.
  *  - ``manual`` — reserved for future hand-uploaded pipelines.
  */
@@ -230,6 +230,7 @@ export type TrialKind =
   | 'compare'
   | 'tuned'
   | 'ensembled'
+  | 'calibrated'
   | 'blended'
   | 'stacked'
   | 'manual';
@@ -1494,8 +1495,9 @@ export interface RetrainSettingsUpdate {
   cron?: string | null;
   pipeline_spec_id?: string | null;
   primary_metric?: string | null;
-  margin: number;
-  margin_type: 'absolute' | 'relative';
+  /** Left out: the server default (1% of the current score). 0 means any improvement. */
+  margin?: number;
+  margin_type?: 'absolute' | 'relative';
   timeout_hours: number;
   exclude_acted?: boolean;
 }
@@ -1729,7 +1731,12 @@ export interface SeriesResults {
 
 /** Cross-validation splitters of a classification / regression pipeline. The
  *  group ones keep every group (see `fold_groups`) inside a single fold. */
-export type CvFoldStrategy = 'stratifiedkfold' | 'kfold' | 'groupkfold' | 'stratifiedgroupkfold';
+export type CvFoldStrategy =
+  | 'stratifiedkfold'
+  | 'kfold'
+  | 'groupkfold'
+  | 'stratifiedgroupkfold'
+  | 'time_holdout';
 
 /** `model_selection.validation` of a classification / regression pipeline. */
 export interface ValidationSettings {
@@ -1738,6 +1745,8 @@ export interface ValidationSettings {
   fold_strategy?: CvFoldStrategy;
   /** Column naming each row's group (a patient, a store); not used as a feature. */
   fold_groups?: string;
+  /** `time_holdout`: the date column; the most recent rows are the test. */
+  time_column?: string;
   /** Classification: leave out classes with a single row. */
   drop_rare_classes?: boolean;
   /** Regression: leave out rows whose target is text in a column of numbers. */
@@ -2699,15 +2708,23 @@ export interface ChallengerStats extends Challenger {
   agreement_rows: number;
   with_actuals: ActualsMetric;
   champion_same_requests: ActualsMetric;
+  /** The challenger on the same requests as `champion_same_requests` (newer servers). */
+  challenger_same_requests?: ActualsMetric;
   delta: number | null;
+  /** Same requests, more than `verdict_margin` apart, enough outcomes (newer servers). */
+  verdict?: ChallengerVerdict;
   enough_actuals: boolean;
 }
+
+export type ChallengerVerdict = 'better' | 'worse' | 'no_clear_difference' | 'not_enough_data';
 
 export interface ChallengerComparison {
   days: number;
   metric: 'accuracy' | 'mae';
   higher_is_better: boolean;
   min_actuals: number;
+  /** Share of the champion's value a challenger must differ by to be called better / worse. */
+  verdict_margin?: number;
   champion: {
     requests: number;
     rows: number;

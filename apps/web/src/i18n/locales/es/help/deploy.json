@@ -110,7 +110,7 @@
   },
   "requiredImprovement": {
     "title": "Mejora requerida",
-    "body": "Cuánto mejor debe puntuar el modelo nuevo para sustituir al actual. Un margen mayor evita cambiar por ganancias diminutas, quizá casuales."
+    "body": "Cuánto mejor debe puntuar el modelo nuevo que el actual, los dos medidos con las mismas filas reservadas, para sustituirlo. Por defecto es un 1% de la puntuación actual, así una ganancia diminuta, quizá casual, nunca cambia el modelo. Pon 0 para sustituirlo con cualquier mejora."
   },
   "marginType": {
     "title": "Tipo de margen",

@@ -355,7 +355,7 @@ describe('no raw literals: trials and ensembles', () => {
         'n_estimators',
         'Logistic Regression',
         /AUC [\d.,]+/,
-        ...['Accuracy', 'AUC', 'Recall', 'Precision', 'F1', 'Kappa', 'MCC'],
+        ...['Accuracy', 'AUC', 'PR-AUC', 'Recall', 'Precision', 'F1', 'Kappa', 'MCC'],
       ],
     });
   });

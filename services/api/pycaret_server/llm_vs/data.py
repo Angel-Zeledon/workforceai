@@ -91,14 +91,21 @@ def setup_split(setup_params: dict[str, Any]) -> tuple[int, float]:
 def engine_split(
     df: pd.DataFrame, target: str, setup_params: dict[str, Any]
 ) -> tuple[pd.DataFrame, pd.DataFrame, int, float]:
-    """``(train, holdout, seed, train_size)`` rows of ``df`` as the engine split them."""
-    from sklearn.model_selection import train_test_split
+    """``(train, holdout, seed, train_size)`` rows of ``df`` as the engine split them
+    (an out-of-time run keeps its most recent rows as the holdout)."""
+    from pycaret.core.time_split import holdout_split
 
     seed, train_size = setup_split(setup_params)
     y = df[target]
     X = df.drop(columns=[target])
-    x_train, x_test, _, _ = train_test_split(
-        X, y, train_size=train_size, random_state=seed, stratify=y
+    x_train, x_test, _, _, _period = holdout_split(
+        X,
+        y,
+        classification=True,
+        train_size=train_size,
+        seed=seed,
+        fold_strategy=setup_params.get("fold_strategy"),
+        time_column=setup_params.get("time_column"),
     )
     return df.loc[x_train.index], df.loc[x_test.index], seed, train_size
 

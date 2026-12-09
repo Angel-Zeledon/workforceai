@@ -6,6 +6,14 @@ deployed model's Pipeline Studio recipe (latest live version of its
 data source, then promotes the best candidate **only if** it beats the
 deployment's current model on the primary metric by the configured margin.
 
+Both models are scored on the **same** rows, the retrain run's own holdout
+(the newest rows when the recipe tests on the most recent dates), right
+before the decision; the score stored for the current model when it was
+trained (on older data, maybe another split) is never compared with the
+candidate's. When the two can't be scored on the same rows the current
+model is kept. The margin defaults to 1 % of the current value, so noise
+alone never swaps the model.
+
 Two phases, because runs are asynchronous:
 
 1. :func:`start_retrain` (a schedule tick) settles any pending decision,
@@ -72,8 +80,12 @@ KNOWN_LOWER_IS_BETTER = {
     "tt (sec)",
 }
 # Default primary metric: first of these the current model reports.
-PREFERRED_METRICS = ("Accuracy", "AUC", "F1", "R2", "MAE", "RMSE", "MSE")
+PREFERRED_METRICS = ("PR-AUC", "AUC", "Accuracy", "F1", "R2", "MAE", "RMSE", "MSE")
 MARGIN_TYPES = ("absolute", "relative")
+#: Margin used when none is set: a candidate must be
+#: at least 1 % better than the current model on the same rows.
+DEFAULT_MARGIN = 0.01
+DEFAULT_MARGIN_TYPE = "relative"
 DEFAULT_TIMEOUT_HOURS = 6.0
 # A ``deciding`` row older than this crashed mid-decision.
 DECIDING_STALE_AFTER = timedelta(hours=1)
@@ -88,13 +100,18 @@ DISPATCH_GRACE = timedelta(minutes=5)
 def retrain_config(spec: dict[str, Any] | None) -> dict[str, Any]:
     """Normalise a ``deployment_retrain`` schedule spec with defaults."""
     spec = dict(spec or {})
-    try:
-        margin = float(spec.get("margin", 0.0))
-    except (TypeError, ValueError):
-        margin = 0.0
-    margin_type = spec.get("margin_type") or "absolute"
-    if margin_type not in MARGIN_TYPES:
-        margin_type = "absolute"
+    if spec.get("margin") is None:
+        # Nothing chosen: 1 % of the current value, so noise alone never swaps the
+        # model. A margin saved on purpose, 0 included, is kept as chosen.
+        margin, margin_type = DEFAULT_MARGIN, DEFAULT_MARGIN_TYPE
+    else:
+        try:
+            margin = max(0.0, float(spec["margin"]))
+        except (TypeError, ValueError):
+            margin = DEFAULT_MARGIN
+        margin_type = spec.get("margin_type") or "absolute"
+        if margin_type not in MARGIN_TYPES:
+            margin_type = "absolute"
     metric = spec.get("primary_metric")
     try:
         timeout = float(spec.get("timeout_hours", DEFAULT_TIMEOUT_HOURS))
@@ -103,7 +120,7 @@ def retrain_config(spec: dict[str, Any] | None) -> dict[str, Any]:
     return {
         "pipeline_spec_id": spec.get("pipeline_spec_id") or None,
         "primary_metric": str(metric) if metric else None,
-        "margin": max(0.0, margin),
+        "margin": margin,
         "margin_type": margin_type,
         "timeout_hours": timeout if timeout > 0 else DEFAULT_TIMEOUT_HOURS,
         # Leave out the rows of customers the action rule had you act on
@@ -300,6 +317,25 @@ _REASON_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("retrain_no_current_metrics", r"^The current model has no recorded metrics"),
         ("retrain_metric_missing", r"^(?P<metric>\S+) is not recorded for the current model"),
         ("retrain_no_candidate_metric", r"^No retrained candidate reported (?P<metric>\S+);"),
+        (
+            "retrain_not_comparable",
+            r"^The current model and the candidate could not be scored "
+            r"on the same rows \((?P<detail>.*)\); kept the current model\.$",
+        ),
+        (
+            "retrain_promoted_same_rows",
+            rf"^Candidate (?P<metric>\S+) (?P<candidate>{_N}) beats current (?P<current>{_N}) "
+            rf"by (?P<improvement>{_N}) on the same (?P<rows>\d+) held-out rows "
+            rf"\((?P<direction>higher|lower) is better; required margin (?P<margin>{_N})\)\. "
+            r"Deployment now serves (?P<name>.+) v(?P<version>\d+)\.$",
+        ),
+        (
+            "retrain_kept_same_rows",
+            rf"^Candidate (?P<metric>\S+) (?P<candidate>{_N}) vs current (?P<current>{_N}) "
+            rf"on the same (?P<rows>\d+) held-out rows: improvement (?P<improvement>{_N}) "
+            rf"does not reach the required margin (?P<margin>{_N}) "
+            rf"\((?P<direction>higher|lower) is better\)",
+        ),
         (
             "retrain_promoted",
             rf"^Candidate (?P<metric>\S+) (?P<candidate>{_N}) beats current (?P<current>{_N}) "
@@ -655,15 +691,16 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
     current = current_model_metrics(db, dep)
     experiment = db.get(Experiment, run.experiment_id)
     task = experiment.task if experiment is not None else None
-    from pycaret_server.runs.ranking import run_ranked_by
+    from pycaret_server.runs.ranking import default_metric, run_ranked_by
 
-    # The run's own ranking metric first (what the user chose), then task default.
-    metric = decision.primary_metric
-    if not metric:
-        ranked_by = run_ranked_by(run)
-        if ranked_by and _numeric((current or {}).get(ranked_by)) is not None:
-            metric = ranked_by
-    metric = pick_primary_metric(metric, current, task)
+    # The configured metric, else the run's own ranking metric (what the user
+    # chose), else what the current model reports, else the task default.
+    metric = (
+        decision.primary_metric
+        or run_ranked_by(run)
+        or pick_primary_metric(None, current, task)
+        or default_metric(task)
+    )
     if metric is None:
         _settle(
             db,
@@ -676,16 +713,7 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
     hib = higher_is_better(metric, task)
     decision.primary_metric = metric
     decision.higher_is_better = hib
-    cur = _numeric((current or {}).get(metric))
-    if cur is None:
-        _settle(
-            db,
-            decision,
-            "kept",
-            f"{metric} is not recorded for the current model; kept the current model.",
-        )
-        return
-    decision.current_value = cur
+    # The run's own (cross-validated) score picks the best candidate of the run.
     scored = [(t, _numeric((t.metrics or {}).get(metric))) for t in candidates]
     scored = [(t, v) for t, v in scored if v is not None]
     if not scored:
@@ -696,20 +724,39 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
             f"No retrained candidate reported {metric}; kept the current model.",
         )
         return
-    winner, cand = (max if hib else min)(scored, key=lambda tv: tv[1])
+    winner, cv_value = (max if hib else min)(scored, key=lambda tv: tv[1])
     decision.candidate_trial_id = winner.id
+    decision.candidate_value = cv_value
+
+    # Then both models are scored on the same rows: never a stale stored score.
+    from pycaret_server.runs.same_holdout import NotComparable
+
+    try:
+        same = score_same_holdout(db, run, dep, winner, metric, task)
+    except NotComparable as exc:
+        _settle(
+            db,
+            decision,
+            "kept",
+            "The current model and the candidate could not be scored on the same rows "
+            f"({exc}); kept the current model.",
+        )
+        return
+    cur, cand = same.current, same.candidate
+    decision.current_value = cur
     decision.candidate_value = cand
 
     improvement = (cand - cur) if hib else (cur - cand)
     required = decision.margin * abs(cur) if decision.margin_type == "relative" else decision.margin
     direction = "higher is better" if hib else "lower is better"
+    rows = f"on the same {same.rows} held-out rows"
     if improvement > 0 and improvement >= required:
         from pycaret_server import model_approvals
 
         gated = model_approvals.is_required(db, dep.workspace_id)
         pipe = _promote(db, dep, winner, run, decision, gated=gated)
         beats = (
-            f"Candidate {metric} {cand:.4f} beats current {cur:.4f} by {improvement:.4f} "
+            f"Candidate {metric} {cand:.4f} beats current {cur:.4f} by {improvement:.4f} {rows} "
             f"({direction}; required margin {required:.4f})."
         )
         if gated:
@@ -732,8 +779,30 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
         db,
         decision,
         "kept",
-        f"Candidate {metric} {cand:.4f} vs current {cur:.4f}: improvement {improvement:.4f} "
-        f"does not reach the required margin {required:.4f} ({direction}); kept the current model.",
+        f"Candidate {metric} {cand:.4f} vs current {cur:.4f} {rows}: improvement "
+        f"{improvement:.4f} does not reach the required margin {required:.4f} ({direction}); "
+        "kept the current model.",
+    )
+
+
+def score_same_holdout(
+    db: Session, run: Run, dep: Deployment, winner: Trial, metric: str, task: str | None
+) -> Any:
+    """Current model and ``winner`` on the retrain run's holdout (a ``SameHoldout``).
+
+    Raises ``NotComparable`` when they can't be scored on the same rows. A
+    module-level function so tests can stand in for the model files.
+    """
+    from pycaret_server.runs.same_holdout import compare_on_run_holdout
+
+    pipe = current_pipeline(db, dep)
+    return compare_on_run_holdout(
+        db,
+        run,
+        pipe.stored_path if pipe is not None else None,
+        winner.stored_path,
+        metric,
+        task,
     )
 
 

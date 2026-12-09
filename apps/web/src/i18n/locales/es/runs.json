@@ -395,7 +395,20 @@
     "metaDefault": "— predeterminado del motor (logístico / lineal) —",
     "metaHint": "Los modelos lineales suelen funcionar mejor como metamodelo; los basados en árboles pueden sobreajustarse con rankings pequeños.",
     "stackSubmit": "Iniciar apilamiento",
-    "submitting": "Enviando…"
+    "submitting": "Enviando…",
+    "calibrateTitle": "Calibrar probabilidades · {{model}}",
+    "calibrateDescription": "Entrena una copia de este modelo cuyas probabilidades coinciden con lo que de verdad ocurre: de las filas a las que da un 70%, unas 7 de cada 10 resultan positivas. Úsalo cuando una decisión lee la probabilidad (un umbral, un valor esperado, una lista de los N primeros). El modelo nuevo aparece en esta ejecución; el orden apenas cambia, las probabilidades sí.",
+    "calibrationMethod": "Método",
+    "calibrationMethods": {
+      "sigmoid": "Curva suave (sigmoide)",
+      "isotonic": "Escalones libres (isotónica)"
+    },
+    "calibrationMethodHints": {
+      "sigmoid": "Seguro con pocas filas. Buena opción por defecto.",
+      "isotonic": "Se adapta a cualquier forma; necesita unos miles de filas o se sobreajusta."
+    },
+    "calibrateSubmit": "Calibrar",
+    "optimizeAutoClassification": "Automático: PR-AUC cuando la clase que buscas es menos del 10% de las filas, AUC con dos clases y Accuracy con más."
   },
   "trialKind": {
     "compare": "comparación",
@@ -403,7 +416,8 @@
     "ensembled": "ensamblado",
     "blended": "combinado",
     "stacked": "apilado",
-    "manual": "manual"
+    "manual": "manual",
+    "calibrated": "calibrado"
   },
   "trialsCard": {
     "title": "Pruebas",
@@ -523,7 +537,8 @@
     "seed": "Semilla aleatoria",
     "defaults": "Predeterminada",
     "when": "Cuándo",
-    "took": "duró {{duration}}"
+    "took": "duró {{duration}}",
+    "timeColumn": "probado con las filas más recientes según {{column}}"
   },
   "downloads": {
     "downloadModel": "Descargar {{model}}",
@@ -672,7 +687,8 @@
     "allFailedWhy": "Por qué fallaron",
     "editPipeline": "Editar pipeline",
     "failedGroup_one": "{{count}} modelo falló por este motivo",
-    "failedGroup_other": "{{count}} modelos fallaron por este motivo"
+    "failedGroup_other": "{{count}} modelos fallaron por este motivo",
+    "rankedByPrAuc": "Ordenado por PR-AUC: la clase que buscan los modelos es menos del 10% de las filas, y ahí AUC y Accuracy hacen que un modelo parezca mejor de lo que es."
   },
   "forecastWorkbench": {
     "title": "Mesa de trabajo de pronósticos",
@@ -879,7 +895,8 @@
       "ensembled": "Ensamblado a partir de",
       "blended": "Combinado a partir de",
       "stacked": "Apilado a partir de",
-      "derived": "Derivado de"
+      "derived": "Derivado de",
+      "calibrated": "Calibrado a partir de"
     },
     "delta": "Δ",
     "sha256": "SHA-256",
@@ -903,7 +920,9 @@
       "zeroShare": "Porcentaje de ceros",
       "showAll": "Mostrar las {{count}}",
       "showFewer": "Mostrar menos"
-    }
+    },
+    "calibrate": "Calibrar probabilidades",
+    "calibrateHint": "Que sus probabilidades coincidan con lo observado"
   },
   "modelCardExport": {
     "title": "Ficha del modelo — {{model}}",
@@ -1654,5 +1673,19 @@
       "truncated": "La búsqueda se detuvo en su límite de tiempo, así que puede haber un cambio más pequeño.",
       "caveat": "Nunca se sugieren atributos protegidos (como la edad o el sexo) ni identificadores."
     }
+  },
+  "gains": {
+    "title": "A quién atender primero",
+    "loading": "Midiendo con las filas reservadas…",
+    "headline": "Actuar sobre el {{share}} de filas con mayor puntuación de este modelo alcanza el {{captured}} de todos los casos \"{{positive}}\": {{lift}} veces lo que encontrarían las mismas filas elegidas al azar.",
+    "colTop": "Primeras filas",
+    "colFound": "Casos encontrados",
+    "colLift": "Frente al azar",
+    "colSays": "El modelo dice",
+    "colReally": "Pasó de verdad",
+    "calibrationOk": "Sus probabilidades coinciden con lo que ocurre: se desvían {{points}} puntos de media.",
+    "calibrationOff": "Sus probabilidades se desvían {{points}} puntos de media. Úsalo para ordenar filas, pero calíbralo antes de leer una puntuación como una frecuencia.",
+    "measured": "Medido con {{rows}} filas reservadas que el modelo nunca vio.",
+    "measuredRecent": "Medido con las {{rows}} filas más recientes ({{from}} a {{to}}), que el modelo nunca vio."
   }
 }

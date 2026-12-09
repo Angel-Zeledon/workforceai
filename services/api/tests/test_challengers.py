@@ -348,8 +348,31 @@ def test_comparison_with_actuals(world: World, fake: FakeModels) -> None:
     assert c["with_actuals"] == {"n": 40, "value": 1.0}
     assert c["champion_same_requests"]["value"] == pytest.approx(0.5)
     assert c["delta"] == pytest.approx(0.5) and c["enough_actuals"] is True
+    assert c["challenger_same_requests"] == {"n": 40, "value": 1.0}
+    assert c["verdict"] == "better" and cmp["verdict_margin"] == pytest.approx(0.01)
     assert cmp["champion"]["with_actuals"] == {"n": 40, "value": pytest.approx(0.5)}
     assert cmp["champion"]["requests"] == 40
+
+
+def test_verdict_needs_the_same_requests_and_more_than_noise() -> None:
+    """Audit H5: a challenger is "better" only on the same rows, by more than 1 %."""
+    from pycaret_server.challengers import MIN_ACTUALS, verdict
+
+    n = MIN_ACTUALS
+    acc = {"higher_is_better": True}
+    assert verdict({"n": n, "value": 0.91}, {"n": n, "value": 0.80}, **acc) == "better"
+    assert verdict({"n": n, "value": 0.70}, {"n": n, "value": 0.80}, **acc) == "worse"
+    # +0.005 on 0.80 is under 1 % of it: no clear difference.
+    tiny = verdict({"n": n, "value": 0.805}, {"n": n, "value": 0.80}, **acc)
+    assert tiny == "no_clear_difference"
+    few = verdict({"n": n - 1, "value": 1.0}, {"n": n - 1, "value": 0.5}, **acc)
+    assert few == "not_enough_data"
+    assert verdict({"n": n, "value": None}, {"n": n, "value": 0.5}, **acc) == "not_enough_data"
+    # Mean absolute error: lower is better.
+    mae = {"higher_is_better": False}
+    assert verdict({"n": n, "value": 9.0}, {"n": n, "value": 10.0}, **mae) == "better"
+    close = verdict({"n": n, "value": 10.05}, {"n": n, "value": 10.0}, **mae)
+    assert close == "no_clear_difference"
 
 
 def test_actuals_validation(world: World, fake: FakeModels) -> None:

@@ -110,7 +110,7 @@
   },
   "requiredImprovement": {
     "title": "Required improvement",
-    "body": "How much better the new model must score before it replaces the current one. A larger margin avoids swapping for tiny, possibly random gains."
+    "body": "How much better the new model must score than the current one, both measured on the same held-out rows, before it replaces it. The default is 1% of the current score, so a tiny, possibly random gain never swaps the model. Set 0 to replace it on any improvement."
   },
   "marginType": {
     "title": "Margin type",

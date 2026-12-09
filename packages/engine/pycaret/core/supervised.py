@@ -36,6 +36,10 @@ if TYPE_CHECKING:
 #: caller passes another ``max_grid_size``. The control plane reuses it as its
 #: own limit (``pycaret_server.tuning_limits.MAX_GRID_COMBINATIONS``).
 DEFAULT_MAX_GRID_SIZE = 500
+#: ``compare_models`` ranks classification by this metric when no ``sort`` is
+#: given. The control plane ranks a run's trials by the same default
+#: (``pycaret_server.runs.ranking.TASK_DEFAULT_METRIC``).
+DEFAULT_CLASSIFICATION_SORT = "AUC"
 
 
 class _LogUniformInt:
@@ -171,7 +175,11 @@ class SupervisedExperiment(Experiment):
         sort : str, optional
             Metric column to rank by. Accepts PyCaret display names
             (``"Accuracy"``, ``"AUC"``, ``"R2"``, ...). Default:
-            ``"Accuracy"`` for classification, ``"R2"`` for regression.
+            ``"AUC"`` for classification (``"Accuracy"`` when no model
+            reports an AUC), ``"R2"`` for regression. Accuracy rewards a
+            model that always predicts the common class on imbalanced data;
+            AUC measures how well it ranks the rows, which is what a
+            threshold or a "contact the top N" decision uses.
         n_select : int, default=1
             How many top-ranked models to return.
         turbo : bool, default=True
@@ -266,8 +274,13 @@ class SupervisedExperiment(Experiment):
             ]
 
         # ---- default sort metric per task
+        default_sort = sort is None
         if sort is None:
-            sort = "Accuracy" if self.task == TaskType.CLASSIFICATION else "R2"
+            sort = (
+                self._default_classification_metric()
+                if self.task == TaskType.CLASSIFICATION
+                else "R2"
+            )
 
         self.logger.log(
             EventKind.MODEL_COMPARE_STARTED,
@@ -366,6 +379,12 @@ class SupervisedExperiment(Experiment):
         # ---- assemble leaderboard
         leaderboard = _pd.DataFrame(rows)
         # Sort: descending for greater-is-better metrics, ascending for error.
+        if default_sort and self.task == TaskType.CLASSIFICATION:
+            # PR-AUC, then AUC, then Accuracy: the first one the models reported.
+            for name in (sort, DEFAULT_CLASSIFICATION_SORT, "Accuracy"):
+                if name in leaderboard.columns and leaderboard[name].notna().sum() > 0:
+                    sort = name
+                    break
         ascending = self._sort_metric_is_ascending(sort)
         if sort in leaderboard.columns:
             leaderboard = leaderboard.sort_values(by=sort, ascending=ascending).reset_index(
@@ -459,7 +478,43 @@ class SupervisedExperiment(Experiment):
         "precision": "precision",
         "F1": "f1",
         "f1": "f1",
+        "PR-AUC": "average_precision",
+        "average_precision": "average_precision",
     }
+
+    def _rare_class(self) -> Any:
+        """Encoded rare class of an imbalanced two-class target, else ``None``."""
+        from pycaret.core.imbalance import focus_class
+
+        return focus_class(getattr(self, "_fit_state", None), getattr(self, "positive_class", None))
+
+    def _default_classification_metric(self) -> str:
+        """Ranking metric when none is given (audit H5).
+
+        PR-AUC when the class acted on (``positive_class``, else the minority of
+        two) is under 10 % of the rows, else AUC.
+        """
+        from pycaret.core.imbalance import PR_AUC
+
+        return PR_AUC if self._rare_class() is not None else DEFAULT_CLASSIFICATION_SORT
+
+    def _classification_scoring(self, optimize: str | None) -> Any:
+        """Search scorer for ``optimize``; by default PR-AUC (rare class), AUC
+        (two classes) or Accuracy (more than two, where AUC is not one number).
+        """
+        from pycaret.core.imbalance import PR_AUC, pr_auc_scorer
+
+        rare = self._rare_class()
+        if optimize is None:
+            if rare is not None:
+                return pr_auc_scorer(rare)
+            y = (getattr(self, "_fit_state", None) or {}).get("y_train_transformed")
+            two_classes = y is not None and len(set(y)) == 2
+            return "roc_auc" if two_classes else "accuracy"
+        if optimize in (PR_AUC, "average_precision") and rare is not None:
+            return pr_auc_scorer(rare)
+        return self._CLF_OPTIMIZE_SKLEARN.get(optimize, "accuracy")
+
     # Regression. Default "R2".
     _REG_OPTIMIZE_SKLEARN = {
         "R2": "r2",
@@ -701,7 +756,7 @@ class SupervisedExperiment(Experiment):
 
         # ---- resolve scoring
         if self.task == TaskType.CLASSIFICATION:
-            scoring = self._CLF_OPTIMIZE_SKLEARN.get(optimize or "Accuracy", "accuracy")
+            scoring = self._classification_scoring(optimize)
         else:
             scoring = self._REG_OPTIMIZE_SKLEARN.get(optimize or "R2", "r2")
 
@@ -1128,6 +1183,15 @@ class SupervisedExperiment(Experiment):
         )
 
         cv = self._resolve_cv(fold, groups)
+        from sklearn.model_selection import TimeSeriesSplit
+
+        if isinstance(cv, TimeSeriesSplit):
+            # Stacking needs every training row predicted once (a partition);
+            # an expanding window leaves the oldest rows out. Contiguous
+            # blocks in time order are the closest partition.
+            from sklearn.model_selection import KFold
+
+            cv = KFold(n_splits=cv.n_splits, shuffle=False)
         if self.task == TaskType.CLASSIFICATION:
             from sklearn.ensemble import StackingClassifier
 

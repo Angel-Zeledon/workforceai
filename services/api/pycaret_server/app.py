@@ -68,6 +68,7 @@ from pycaret_server.api import (
     text_features,
     decision,
     outcomes,
+    gains,
     impact,
     whatif,
     integrations,
@@ -518,6 +519,8 @@ def create_app() -> FastAPI:
         project_state.router,
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
+        # Gains / lift / calibration of a classifier, in plain words.
+        gains.router,
         decision.router,
         # Real outcomes by business id: how each scored list did, control group.
         outcomes.router,

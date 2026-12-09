@@ -123,7 +123,9 @@ function ScheduleCard({
 
   const save = useMutation({
     mutationFn: () => {
-      const raw = Number(margin.trim() || '0');
+      // An empty field means "use the default"; 0 typed on purpose means any improvement.
+      const blank = margin.trim() === '';
+      const raw = Number(blank ? '0' : margin.trim());
       if (!Number.isFinite(raw) || raw < 0) throw new Error(t('retrain.marginInvalid'));
       if (marginType === 'relative' && raw > 100) {
         throw new Error(t('retrain.relativeTooHigh'));
@@ -136,8 +138,9 @@ function ScheduleCard({
         enabled,
         pipeline_spec_id: settings.pipeline_spec_id,
         primary_metric: metric || null,
-        margin: marginType === 'relative' ? raw / 100 : raw,
-        margin_type: marginType,
+        ...(blank
+          ? {}
+          : { margin: marginType === 'relative' ? raw / 100 : raw, margin_type: marginType }),
         timeout_hours: timeout,
         exclude_acted: excludeActed,
         ...frequencyToBody(frequency),

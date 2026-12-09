@@ -181,7 +181,7 @@ def put_decision(
             "trial_has_no_stored_pipeline_artifact",
             "trial has no stored pipeline artifact",
         )
-    h, counts, best = _price(db, run, stored, values, None)
+    h, counts, best = _price(db, run, stored, values, None, trial_id)
     threshold = best["threshold"] if body.threshold is None else round(float(body.threshold), 4)
     summary = _summary(h, counts, best, values, threshold)
     raw_values = body.values.model_dump()
@@ -218,7 +218,12 @@ def _counts(h: dict[str, Any]) -> dict[str, Any]:
 
 
 def _price(
-    db: Session, run: Any, stored: str, values: dec.Values, positive: str | None
+    db: Session,
+    run: Any,
+    stored: str,
+    values: dec.Values,
+    positive: str | None,
+    trial_id: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Score ``stored`` on the run's holdout: ``(scores, counts, best)`` for ``values``.
 
@@ -228,7 +233,12 @@ def _price(
 
     df, target, snap = _holdout_frame(run, db)
     pipe = _load_pipe(stored)
-    h = holdout_scores(pipe, df, target, snap, positive)
+    from pycaret_server.api.impact import saved_positive
+
+    # An explicit class wins; else a decision saved before keeps its class, else
+    # the run's ``positive_class`` setting, else the default.
+    preferred = saved_positive(db, trial_id, snap) if positive is None and trial_id else None
+    h = holdout_scores(pipe, df, target, snap, positive, preferred)
     if len(h["classes"]) != 2:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

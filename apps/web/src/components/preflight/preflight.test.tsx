@@ -294,6 +294,12 @@ describe('applyFix', () => {
     expect(applyFix({ action: 'clear_groups', params: {} }, grouped)?.selection?.validation).toEqual({
       fold: 5,
     });
+    const timed = applyFix({ action: 'set_time_holdout', params: { column: 'day' } }, grouped)?.selection;
+    expect(timed?.validation).toEqual({ fold: 5, fold_strategy: 'time_holdout', time_column: 'day' });
+    expect(
+      applyFix({ action: 'clear_time_holdout', params: {} }, { ...ctx, selection: timed! })?.selection
+        ?.validation,
+    ).toEqual({ fold: 5 });
   });
 
   it('many series, missing days, holidays and Croston', () => {

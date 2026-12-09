@@ -54,10 +54,12 @@ import { errorMessage } from '@/api/client';
 import { trialNotes } from '@/api/errors';
 import { Dialog } from '@/components/Dialog';
 import {
+  CalibrateDialog,
   EnsembleDialog,
   TuneDialog,
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
+import { GainsSummary } from '@/components/gains/GainsSummary';
 import { ModelDownloadButton } from '@/components/ModelDownload';
 import { ModelReportButton } from '@/components/ModelReportButton';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
@@ -339,6 +341,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
   // ─── trial action dialogs (tune / ensemble) ────────────────────
   const [tuneOpen, setTuneOpen] = useState(false);
   const [ensembleOpen, setEnsembleOpen] = useState(false);
+  const [calibrateOpen, setCalibrateOpen] = useState(false);
 
   // ─── event log drawer ──────────────────────────────────────────
   // Same drawer the run page uses. Tune / Ensemble pop it open on
@@ -536,6 +539,16 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
                       disabled: !canRunActions,
                       onSelect: () => setEnsembleOpen(true),
                     },
+                    ...(td.task === 'classification'
+                      ? [
+                          {
+                            label: t('trialDetail.calibrate'),
+                            hint: t('trialDetail.calibrateHint'),
+                            disabled: !canRunActions,
+                            onSelect: () => setCalibrateOpen(true),
+                          },
+                        ]
+                      : []),
                   ] satisfies MenuEntry[],
                 },
               ]
@@ -826,6 +839,14 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       <EnsembleDialog
         open={ensembleOpen}
         onClose={() => setEnsembleOpen(false)}
+        onSubmitted={() => setLogOpen(true)}
+        runId={runId}
+        trialId={trialId}
+        modelLabel={friendlyName || td.model_id}
+      />
+      <CalibrateDialog
+        open={calibrateOpen}
+        onClose={() => setCalibrateOpen(false)}
         onSubmitted={() => setLogOpen(true)}
         runId={runId}
         trialId={trialId}
@@ -1359,6 +1380,9 @@ function PlotsTab({
             </button>
           ))}
         </div>
+      )}
+      {visible?.key === 'curves' && task === 'classification' && (
+        <GainsSummary runId={runId} trialId={trialId} />
       )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {(visible?.kinds ?? []).map((k) => (
@@ -2739,6 +2763,7 @@ const TRIAL_KIND_CHIP: Record<string, string> = {
   stacked:
     'pill bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-500/15 dark:text-fuchsia-300',
   manual: 'pill-neutral',
+  calibrated: 'pill-accent',
 };
 
 function ParentLineage({
@@ -2771,6 +2796,8 @@ function ParentLineage({
       ? t('trialDetail.from.tuned')
       : kind === 'ensembled'
         ? t('trialDetail.from.ensembled')
+        : kind === 'calibrated'
+          ? t('trialDetail.from.calibrated')
         : kind === 'blended'
           ? t('trialDetail.from.blended')
           : kind === 'stacked'

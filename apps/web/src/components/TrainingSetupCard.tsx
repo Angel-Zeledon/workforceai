@@ -36,7 +36,13 @@ interface Snapshot {
   pipeline_spec_steps?: PipelineSpecStep[];
 }
 
-const STRATEGIES = ['stratifiedkfold', 'kfold', 'groupkfold', 'stratifiedgroupkfold'] as const;
+const STRATEGIES = [
+  'stratifiedkfold',
+  'kfold',
+  'groupkfold',
+  'stratifiedgroupkfold',
+  'time_holdout',
+] as const;
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -138,6 +144,8 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
   const fold = typeof setup.fold === 'number' ? setup.fold : null;
   const strategy = STRATEGIES.find((s) => s === setup.fold_strategy) ?? null;
   const groups = typeof setup.fold_groups === 'string' ? setup.fold_groups : null;
+  const timeColumn =
+    strategy === 'time_holdout' && typeof setup.time_column === 'string' ? setup.time_column : null;
   const trainSize = typeof setup.train_size === 'number' ? setup.train_size : null;
   const horizon = typeof setup.fh === 'number' ? setup.fh : null;
   const validation = [
@@ -145,6 +153,7 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
     fold !== null ? t('trainingSetup.folds', { count: fold, n: formatInteger(fold) }) : null,
     strategy ? t(`validation.strategies.${strategy}`, { ns: 'experiments' }) : null,
     groups ? t('trainingSetup.groups', { column: groups }) : null,
+    timeColumn ? t('trainingSetup.timeColumn', { column: timeColumn }) : null,
     trainSize !== null ? t('trainingSetup.trainSize', { percent: formatNumber(trainSize * 100) }) : null,
   ].filter(Boolean);
   const seed = setup.session_id;

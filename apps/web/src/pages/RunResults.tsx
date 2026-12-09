@@ -53,6 +53,7 @@ import {
   sortTrials,
   type ResultTrial,
   metricSlug,
+  PR_AUC,
 } from './runResults.helpers';
 import type { RunResultsData } from './useRunResults';
 import { Pagination } from '@/components/ui/Pagination';
@@ -465,6 +466,13 @@ export function RunLeaderboard({
               ensembleOptions.data.reason_params,
               ensembleOptions.data.reason,
             )}
+          </p>
+        ) : null}
+        {(primary ?? engineMetric) === PR_AUC ? (
+          <p className="inline-flex items-start gap-1.5 text-[12.5px] text-ink-500 dark:text-ink-400">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t('runResults.rankedByPrAuc')}</span>
+            <HelpTip id="terms.pr_auc" />
           </p>
         ) : null}
         {unranked && items.length > 0 ? (

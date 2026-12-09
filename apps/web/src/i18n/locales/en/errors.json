@@ -1309,7 +1309,20 @@
     "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds.",
     "deployment_limit_reached": "This workspace already has {{used}} of the {{cap}} deployments the evaluation allows. Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
     "monthly_prediction_limit_reached": "This workspace scored {{used}} of the {{cap}} rows the evaluation allows per month. The counter starts again on the 1st (UTC), or ask sales@mlflow.es for a license.",
-    "training_minutes_limit_reached": "This workspace used {{used}} of the {{cap}} training minutes the evaluation allows per month. The counter starts again on the 1st (UTC), or ask sales@mlflow.es for a license."
+    "training_minutes_limit_reached": "This workspace used {{used}} of the {{cap}} training minutes the evaluation allows per month. The counter starts again on the 1st (UTC), or ask sales@mlflow.es for a license.",
+    "cv_time_column_unreadable": "The column '{{column}}' does not hold readable dates for most rows ({{unreadable}} of {{rows}}), so it can't order the data in time. Pick the column with each row's date.",
+    "cv_time_column_one_date": "The column '{{column}}' has a single date, so there is no later period to test on. Pick a column whose dates change.",
+    "cv_time_holdout_task": "Testing on the most recent dates is for classification and regression.",
+    "cv_time_holdout_needs_column": "Testing on the most recent dates needs a date column. Pick the column with each row's date.",
+    "cv_time_holdout_no_groups": "Testing on the most recent dates can't be combined with a group column. Pick one of the two.",
+    "cv_time_column_is_target": "The date column '{{column}}' is the target. Pick the column with each row's date.",
+    "cv_time_column_ignored": "A date column is set, but the validation '{{strategy}}' does not use it. Choose \"Most recent dates\" or clear the date column.",
+    "cv_time_column_missing": "The date column '{{column}}' is not in this data.",
+    "cv_time_split_one_class": "The earlier dates hold a single class, so there is nothing to learn before the test period. Use a larger training share or random validation.",
+    "calibrate_needs_classification": "Only classification models give probabilities to calibrate.",
+    "calibrate_method_invalid": "The calibration method must be 'sigmoid' or 'isotonic'.",
+    "gains_classification_only": "Gains and lift are for classification models.",
+    "positive_class_unknown": "The class to act on ({{positive_class}}) is not one of the target's values."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
@@ -1386,7 +1399,9 @@
     "data_intermittent_series": "{{count}} of {{total}} series have no sales in many periods (intermittent demand). Croston is made for that kind of series.",
     "data_intermittent_demand": "{{share}} of the periods are 0 (intermittent demand). Most models forecast too much here; Croston is made for it.",
     "data_models_ignore_exogenous": "These algorithms ignore the extra columns ({{columns}}), so holidays or promotions do not change their forecast: {{models}}. ARIMA and the regression-based forecasters use them.",
-    "data_gaps_look_like_sales": "'{{column}}' looks like sales: its {{count}} missing day(s) probably mean nothing was sold, but this pipeline estimates them from the neighbouring days. Count them as zero to forecast what was really sold."
+    "data_gaps_look_like_sales": "'{{column}}' looks like sales: its {{count}} missing day(s) probably mean nothing was sold, but this pipeline estimates them from the neighbouring days. Count them as zero to forecast what was really sold.",
+    "cv_time_holdout_period": "The model is tested on the most recent rows by '{{column}}': {{test_from}} to {{test_to}} ({{test_rows}} rows), which it never sees while it learns.",
+    "cv_dates_random_split": "Your data has dates ('{{column}}'). A random test mixes the same months the model learns from, so the score comes out too good. Test on the most recent dates to see how it will do next month."
   },
   "preflight": {
     "title": "Check on your data",
@@ -1438,7 +1453,9 @@
       "add_model": "Add {{name}}",
       "set_series_column": "Use '{{column}}' as the series column",
       "clear_series_column": "Forecast a single series",
-      "clear_calendar": "Turn holidays off"
+      "clear_calendar": "Turn holidays off",
+      "set_time_holdout": "Test on the most recent dates",
+      "clear_time_holdout": "Use random validation"
     },
     "setParam": {
       "n_neighbors": "Use {{value}} neighbors",

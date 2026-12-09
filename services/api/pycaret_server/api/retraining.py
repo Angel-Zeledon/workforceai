@@ -34,6 +34,8 @@ from pycaret_server.db import (
 )
 from pycaret_server.errors import ApiError
 from pycaret_server.retraining import (
+    DEFAULT_MARGIN,
+    DEFAULT_MARGIN_TYPE,
     DEFAULT_TIMEOUT_HOURS,
     classify_decision_reason,
     current_model_metrics,
@@ -60,14 +62,20 @@ class RetrainSettingsUpdate(BaseModel):
     pipeline_spec_id: str | None = None
     primary_metric: str | None = None
     margin: float = Field(
-        default=0.0,
+        default=DEFAULT_MARGIN,
         ge=0,
         description=(
-            "Required improvement. Metric units when margin_type is 'absolute'; a "
-            "fraction of the current value when 'relative' (0.05 = 5%, at most 1)."
+            "Required improvement of the candidate over the current model, both scored "
+            "on the same held-out rows of the retrain run. Metric units when margin_type "
+            "is 'absolute'; a fraction of the current value when 'relative' (0.05 = 5%, "
+            "at most 1). Default 1% relative when no margin is given; 0, sent on purpose, "
+            "promotes on any improvement."
         ),
     )
-    margin_type: str = "absolute"
+    margin_type: str = Field(
+        default=DEFAULT_MARGIN_TYPE,
+        description="'relative' (default) or 'absolute'.",
+    )
     timeout_hours: float = Field(
         default=DEFAULT_TIMEOUT_HOURS,
         gt=0,

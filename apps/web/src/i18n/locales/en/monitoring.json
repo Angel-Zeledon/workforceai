@@ -290,7 +290,7 @@
     "timeoutInvalid": "The timeout must be a number of hours above 0.",
     "title": "Scheduled retraining",
     "aboutAria": "About scheduled retraining",
-    "about": "On each run the deployed model's pipeline is retrained on the latest version of its dataset. The best new model replaces the deployed one only if it beats it on the primary metric by at least the margin; error metrics such as RMSE or MAE count lower as better. A promotion creates a new pipeline version, so the previous one stays available under Versions for rollback. Every decision is logged below.",
+    "about": "On each run the deployed model's pipeline is retrained on the latest version of its dataset. The deployed model and the best new one are then both scored on the same held-out rows of that data (the most recent ones when the pipeline tests on recent dates), never on a score saved earlier. The new model replaces the deployed one only if it beats it on the primary metric by at least the margin (1% of the current score unless you set another); error metrics such as RMSE or MAE count lower as better. A promotion creates a new pipeline version, so the previous one stays available under Versions for rollback. Every decision is logged below.",
     "switchAria": "Scheduled retraining",
     "switch": "Retrain on a schedule",
     "lastRun": "Last run {{date}}",
@@ -356,7 +356,10 @@
       "retrain_metric_missing": "{{metric}} is not recorded for the current model. The current model was kept.",
       "retrain_no_candidate_metric": "No retrained candidate reported {{metric}}. The current model was kept.",
       "retrain_promoted": "Candidate {{metric}} {{candidate}} beats the current {{current}} by {{improvement}} (required margin {{margin}}). The deployment now serves {{name}} v{{version}}.",
-      "retrain_kept": "Candidate {{metric}} {{candidate}} vs current {{current}}: the improvement of {{improvement}} does not reach the required margin of {{margin}}. The current model was kept."
+      "retrain_kept": "Candidate {{metric}} {{candidate}} vs current {{current}}: the improvement of {{improvement}} does not reach the required margin of {{margin}}. The current model was kept.",
+      "retrain_promoted_same_rows": "Scored on the same {{rows}} held-out rows, candidate {{metric}} {{candidate}} beats the current {{current}} by {{improvement}} (required margin {{margin}}). The deployment now serves {{name}} v{{version}}.",
+      "retrain_kept_same_rows": "Scored on the same {{rows}} held-out rows, candidate {{metric}} {{candidate}} vs current {{current}}: the improvement of {{improvement}} does not reach the required margin of {{margin}}. The current model was kept.",
+      "retrain_not_comparable": "The current model and the candidate could not be scored on the same rows ({{detail}}), so they were not compared. The current model was kept."
     },
     "adminOnly": "Only workspace admins can save retraining settings or run a retrain.",
     "runStatus": {

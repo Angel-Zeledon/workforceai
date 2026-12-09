@@ -1874,6 +1874,70 @@ def ensemble_trial(
     }
 
 
+#: Calibration methods (``sigmoid`` = Platt scaling, fine for small data;
+#: ``isotonic`` bends freely and needs more rows).
+CALIBRATION_METHODS = ("sigmoid", "isotonic")
+
+
+@router.post(
+    "/runs/{run_id}/trials/{trial_id}/calibrate",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def calibrate_trial(
+    run_id: str,
+    trial_id: str,
+    payload: dict,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Calibrate a classifier's probabilities as a new trial of the same run.
+
+    A model's "70 %" often does not mean 7 in 10: trees and boosting are
+    over- or under-confident. When a decision uses the probability (a
+    threshold, an expected value, a "contact the top N" list), calibration
+    re-maps it so it matches how often the event really happens. Body:
+    ``{method: "sigmoid" | "isotonic"}`` (default ``sigmoid``). Classification
+    only; same access, quota and queueing as tune / ensemble.
+    """
+    r, t = _trial_access(run_id, trial_id, user, db, "editor", loads=True)
+    if r.status != "succeeded":
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "run_status_is_status",
+            f"run status is {r.status!r}",
+            status_=r.status,
+        )
+    snap = r.snapshot or {}
+    if (snap.get("task") or snap.get("task_type")) != "classification":
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "calibrate_needs_classification",
+            "only classification models give probabilities to calibrate",
+        )
+    method = payload.get("method", "sigmoid")
+    if method not in CALIBRATION_METHODS:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "calibrate_method_invalid",
+            "method must be 'sigmoid' or 'isotonic'",
+        )
+    action_params: dict[str, Any] = {"method": method}
+    fold = body_fields.integer(payload, "fold", ge=MIN_TUNING_FOLDS, le=MAX_TUNING_FOLDS)
+    if fold is not None:
+        action_params["fold"] = fold
+    spec = _build_action_spec_from_trial(
+        r, t, action="calibrate", action_params=action_params, db=db
+    )
+    _check_action_quota(db, spec, user.id)
+    _submit_action(spec)
+    return {
+        "action": "calibrate",
+        "run_id": run_id,
+        "source_trial_id": trial_id,
+        "status": "queued",
+    }
+
+
 # Blend / Stack across N trials live in ``api/ensembles.py``
 # (``POST /runs/{run_id}/ensembles``).
 
@@ -2254,27 +2318,13 @@ def trial_cohorts(
             exc=exc,
         ) from exc
 
-    # Re-derive the holdout using the snapshot's session_id so we score the
+    # Re-derive the holdout with the run's own split settings so we score the
     # same rows the run did.
-    from sklearn.model_selection import train_test_split
+    from pycaret_server.runs.holdout import holdout_split
 
-    seed = int(snap.get("session_id") or 0)
-    train_size = float(snap.get("train_size") or 0.7)
     y = df[target]
     X = df.drop(columns=[target])
-    try:
-        if task == "classification":
-            X_train, X_test, _y_train, y_test = train_test_split(
-                X, y, train_size=train_size, random_state=seed, stratify=y
-            )
-        else:
-            X_train, X_test, _y_train, y_test = train_test_split(
-                X, y, train_size=train_size, random_state=seed
-            )
-    except Exception:  # noqa: BLE001 — fall back to no-stratify
-        X_train, X_test, _y_train, y_test = train_test_split(
-            X, y, train_size=train_size, random_state=seed
-        )
+    X_train, X_test, _y_train, y_test, _period = holdout_split(df, target, task, snap)
 
     # Bucketise numeric columns into quartiles for grouping.
     series = X_test[column]

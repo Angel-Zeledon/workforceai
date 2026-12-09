@@ -395,7 +395,20 @@
     "metaDefault": "— engine default (logistic / linear) —",
     "metaHint": "Linear models usually meta-learn best; tree-based metas can overfit on small leaderboards.",
     "stackSubmit": "Start stacking",
-    "submitting": "Submitting…"
+    "submitting": "Submitting…",
+    "calibrateTitle": "Calibrate probabilities · {{model}}",
+    "calibrateDescription": "Trains a copy of this model whose probabilities match how often things really happen: of the rows it gives 70%, about 7 in 10 turn out positive. Use it when a decision reads the probability (a threshold, an expected value, a top-N list). The new model appears in this run; the ranking does not change much, the probabilities do.",
+    "calibrationMethod": "Method",
+    "calibrationMethods": {
+      "sigmoid": "Smooth curve (sigmoid)",
+      "isotonic": "Free-form steps (isotonic)"
+    },
+    "calibrationMethodHints": {
+      "sigmoid": "Safe with few rows. Good default.",
+      "isotonic": "Fits any shape; needs a few thousand rows or it overfits."
+    },
+    "calibrateSubmit": "Calibrate",
+    "optimizeAutoClassification": "Automatic: PR-AUC when the class you look for is under 10% of the rows, AUC for two classes, Accuracy for more."
   },
   "trialKind": {
     "compare": "compare",
@@ -403,7 +416,8 @@
     "ensembled": "ensembled",
     "blended": "blended",
     "stacked": "stacked",
-    "manual": "manual"
+    "manual": "manual",
+    "calibrated": "calibrated"
   },
   "trialsCard": {
     "title": "Trials",
@@ -523,7 +537,8 @@
     "seed": "Random seed",
     "defaults": "Default",
     "when": "When",
-    "took": "took {{duration}}"
+    "took": "took {{duration}}",
+    "timeColumn": "tested on the most recent rows by {{column}}"
   },
   "downloads": {
     "downloadModel": "Download {{model}}",
@@ -672,7 +687,8 @@
     "allFailedWhy": "Why they failed",
     "editPipeline": "Edit pipeline",
     "failedGroup_one": "{{count}} model failed for this reason",
-    "failedGroup_other": "{{count}} models failed for this reason"
+    "failedGroup_other": "{{count}} models failed for this reason",
+    "rankedByPrAuc": "Ranked by PR-AUC: the class the models look for is under 10% of the rows, where AUC and Accuracy make a model look better than it is."
   },
   "forecastWorkbench": {
     "title": "Forecast workbench",
@@ -879,7 +895,8 @@
       "ensembled": "Ensembled from",
       "blended": "Blended from",
       "stacked": "Stacked from",
-      "derived": "Derived from"
+      "derived": "Derived from",
+      "calibrated": "Calibrated from"
     },
     "delta": "Δ",
     "sha256": "SHA-256",
@@ -903,7 +920,9 @@
       "zeroShare": "Share of zeros",
       "showAll": "Show all {{count}}",
       "showFewer": "Show fewer"
-    }
+    },
+    "calibrate": "Calibrate probabilities",
+    "calibrateHint": "Make its probabilities match observed rates"
   },
   "modelCardExport": {
     "title": "Model card — {{model}}",
@@ -1654,5 +1673,19 @@
       "truncated": "The search stopped at its time limit, so a smaller change may exist.",
       "caveat": "Protected attributes (such as age or sex) and identifiers are never suggested."
     }
+  },
+  "gains": {
+    "title": "Who to act on first",
+    "loading": "Measuring on the held-out rows…",
+    "headline": "Acting on the top {{share}} of rows by this model's score reaches {{captured}} of all \"{{positive}}\" cases: {{lift}} times what the same number of rows picked at random would find.",
+    "colTop": "Top rows",
+    "colFound": "Cases found",
+    "colLift": "Vs. random",
+    "colSays": "Model says",
+    "colReally": "Really happened",
+    "calibrationOk": "Its probabilities match what happens: off by {{points}} points on average.",
+    "calibrationOff": "Its probabilities are off by {{points}} points on average. Rank rows with it, but calibrate it before reading a score as a rate.",
+    "measured": "Measured on {{rows}} held-out rows the model never saw.",
+    "measuredRecent": "Measured on the {{rows}} most recent rows ({{from}} to {{to}}), which the model never saw."
   }
 }

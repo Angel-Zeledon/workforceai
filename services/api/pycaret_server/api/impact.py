@@ -58,23 +58,12 @@ def _holdout_frame(run: Any, db: Session) -> tuple[Any, str, dict[str, Any]]:
 
 
 def _split(task: str, df: Any, target: str, snap: dict[str, Any]) -> tuple[Any, Any, Any, Any]:
-    """``X_train, X_test, y_train, y_test`` as the engine split them."""
-    from sklearn.model_selection import train_test_split
+    """``X_train, X_test, y_train, y_test`` as the engine split them (random, group or
+    out-of-time: the run's own validation settings)."""
+    from pycaret_server.runs.holdout import holdout_split
 
-    seed = int(snap.get("session_id") or 0)
-    train_size = float(snap.get("train_size") or 0.7)
-    y = df[target]
-    X = df.drop(columns=[target])
-    try:
-        return train_test_split(
-            X,
-            y,
-            train_size=train_size,
-            random_state=seed,
-            stratify=y if task == "classification" else None,
-        )
-    except Exception:  # noqa: BLE001 - a class too small to stratify
-        return train_test_split(X, y, train_size=train_size, random_state=seed)
+    X_train, X_test, y_train, y_test, _period = holdout_split(df, target, task, snap)
+    return X_train, X_test, y_train, y_test
 
 
 def _load_pipe(stored: str) -> Any:
@@ -135,11 +124,53 @@ def _no_probabilities() -> ApiError:
     )
 
 
+#: Below this share of the rows the rarer of two classes is the default class to
+#: find; closer to even, the second of the sorted labels ("yes", "1", "true").
+MINORITY_SHARE = 0.4
+
+
+def default_positive(classes: list[str], y: Any, preferred: str | None = None) -> str:
+    """The class acted on when the request names none (audit H5).
+
+    ``preferred`` is the one the person already chose (a saved decision, or the
+    run's ``positive_class`` setting) when it is a class of the model; else the
+    rarer of two clearly uneven classes, else the second sorted label; with
+    more than two classes, the rarest.
+    """
+    if preferred is not None and str(preferred) in classes:
+        return str(preferred)
+    counts = y.astype(str).value_counts()
+    rarest = min(classes, key=lambda c: int(counts.get(c, 0)))
+    if len(classes) != 2:
+        return rarest
+    total = int(sum(int(counts.get(c, 0)) for c in classes)) or 1
+    return rarest if int(counts.get(rarest, 0)) / total < MINORITY_SHARE else classes[-1]
+
+
+def saved_positive(db: Session, trial_id: str, snap: dict[str, Any]) -> str | None:
+    """The class the person acts on, if already chosen: the trial's saved
+    decision, else the run's ``positive_class`` setting."""
+    from pycaret_server.db import TrialDecision
+
+    row = db.scalar(select(TrialDecision).where(TrialDecision.trial_id == trial_id))
+    if row is not None and row.positive_class:
+        return str(row.positive_class)
+    value = (snap.get("setup_params") or {}).get("positive_class")
+    return str(value) if value is not None else None
+
+
 def holdout_scores(
-    pipe: Any, df: Any, target: str, snap: dict[str, Any], positive: str | None
+    pipe: Any,
+    df: Any,
+    target: str,
+    snap: dict[str, Any],
+    positive: str | None,
+    preferred: str | None = None,
 ) -> dict[str, Any]:
     """The holdout (never training rows) scored by ``pipe``: labels and P(positive).
 
+    ``positive`` is the class asked for (checked); without it, ``preferred`` (a
+    choice already saved) when it is a class, else :func:`default_positive`.
     At most ``agg.MAX_ROWS`` holdout rows are scored (sampled, and reported).
     """
     import numpy as np
@@ -149,10 +180,7 @@ def holdout_scores(
         raise _no_probabilities()
     classes = _classes(pipe, df[target])
     if positive is None:
-        counts = df[target].astype(str).value_counts()
-        positive = (
-            classes[-1] if len(classes) == 2 else min(classes, key=lambda c: int(counts.get(c, 0)))
-        )
+        positive = default_positive(classes, df[target], preferred)
     if positive not in classes:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -193,8 +221,9 @@ def _classification(
     target: str,
     snap: dict[str, Any],
     positive: str | None,
+    preferred: str | None = None,
 ) -> dict[str, Any]:
-    h = holdout_scores(pipe, df, target, snap, positive)
+    h = holdout_scores(pipe, df, target, snap, positive, preferred)
     out = agg.threshold_counts(h["is_pos"], h["score"])
     out.update(
         classes=h["classes"],
@@ -313,9 +342,13 @@ def trial_impact(
     df, target, snap = _holdout_frame(run, db)
     pipe = _load_pipe(stored)
     if kind == "classification":
-        body = _classification(run_id, db, pipe, df, target, snap, positive_class)
+        preferred = None if positive_class else saved_positive(db, trial_id, snap)
+        body = _classification(run_id, db, pipe, df, target, snap, positive_class, preferred)
     elif kind == "regression":
         body = _regression(pipe, df, target, snap)
     else:
         body = _forecast(pipe, df, target, snap)
-    return {"task": task, "kind": kind, **body}
+    from pycaret_server.runs.holdout import holdout_period
+
+    # Out-of-time runs say which dates the numbers were measured on.
+    return {"task": task, "kind": kind, "holdout_period": holdout_period(snap, df), **body}

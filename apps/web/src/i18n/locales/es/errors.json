@@ -1309,7 +1309,20 @@
     "ts_series_all_too_short": "Ninguna de las {{series}} series tiene las {{needed}} fechas que piden estos ajustes. Reduce el horizonte o el número de pliegues.",
     "deployment_limit_reached": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} despliegues que permite la evaluación. Elimina uno que ya no uses o pide una licencia (sin límites) a sales@mlflow.es.",
     "monthly_prediction_limit_reached": "Este espacio de trabajo calculó {{used}} de las {{cap}} filas que permite la evaluación al mes. El contador vuelve a empezar el día 1 (UTC), o pide una licencia a sales@mlflow.es.",
-    "training_minutes_limit_reached": "Este espacio de trabajo usó {{used}} de los {{cap}} minutos de entrenamiento que permite la evaluación al mes. El contador vuelve a empezar el día 1 (UTC), o pide una licencia a sales@mlflow.es."
+    "training_minutes_limit_reached": "Este espacio de trabajo usó {{used}} de los {{cap}} minutos de entrenamiento que permite la evaluación al mes. El contador vuelve a empezar el día 1 (UTC), o pide una licencia a sales@mlflow.es.",
+    "cv_time_column_unreadable": "La columna '{{column}}' no tiene fechas legibles en la mayoría de las filas ({{unreadable}} de {{rows}}), así que no sirve para ordenar los datos en el tiempo. Elige la columna con la fecha de cada fila.",
+    "cv_time_column_one_date": "La columna '{{column}}' tiene una sola fecha, así que no hay un periodo posterior con el que probar. Elige una columna cuyas fechas cambien.",
+    "cv_time_holdout_task": "Probar con las fechas más recientes es para clasificación y regresión.",
+    "cv_time_holdout_needs_column": "Probar con las fechas más recientes necesita una columna de fecha. Elige la columna con la fecha de cada fila.",
+    "cv_time_holdout_no_groups": "Probar con las fechas más recientes no se puede combinar con una columna de grupos. Elige una de las dos.",
+    "cv_time_column_is_target": "La columna de fecha '{{column}}' es el objetivo. Elige la columna con la fecha de cada fila.",
+    "cv_time_column_ignored": "Hay una columna de fecha, pero la validación '{{strategy}}' no la usa. Elige \"Fechas más recientes\" o quita la columna de fecha.",
+    "cv_time_column_missing": "La columna de fecha '{{column}}' no está en estos datos.",
+    "cv_time_split_one_class": "Las fechas anteriores tienen una sola clase, así que no hay nada que aprender antes del periodo de prueba. Usa una parte de entrenamiento mayor o la validación al azar.",
+    "calibrate_needs_classification": "Solo los modelos de clasificación dan probabilidades que se puedan calibrar.",
+    "calibrate_method_invalid": "El método de calibración debe ser 'sigmoid' o 'isotonic'.",
+    "gains_classification_only": "La ganancia y el lift son para modelos de clasificación.",
+    "positive_class_unknown": "La clase sobre la que actuar ({{positive_class}}) no es uno de los valores del objetivo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
@@ -1386,7 +1399,9 @@
     "data_intermittent_series": "{{count}} de {{total}} series no tienen ventas en muchos periodos (demanda intermitente). Croston está pensado para ese tipo de series.",
     "data_intermittent_demand": "El {{share}} de los periodos vale 0 (demanda intermitente). La mayoría de los modelos pronostica de más; Croston está pensado para esto.",
     "data_models_ignore_exogenous": "Estos algoritmos ignoran las columnas extra ({{columns}}), así que los festivos o las promociones no cambian su pronóstico: {{models}}. ARIMA y los pronosticadores basados en regresión sí las usan.",
-    "data_gaps_look_like_sales": "'{{column}}' parece de ventas: sus {{count}} día(s) sin dato probablemente significan que no se vendió nada, pero este pipeline los estima a partir de los días vecinos. Cuéntalos como cero para pronosticar lo que de verdad se vendió."
+    "data_gaps_look_like_sales": "'{{column}}' parece de ventas: sus {{count}} día(s) sin dato probablemente significan que no se vendió nada, pero este pipeline los estima a partir de los días vecinos. Cuéntalos como cero para pronosticar lo que de verdad se vendió.",
+    "cv_time_holdout_period": "El modelo se prueba con las filas más recientes según '{{column}}': del {{test_from}} al {{test_to}} ({{test_rows}} filas), que no ve mientras aprende.",
+    "cv_dates_random_split": "Tus datos tienen fechas ('{{column}}'). Una prueba al azar mezcla los mismos meses con los que aprende el modelo, y la puntuación sale demasiado buena. Prueba con las fechas más recientes para saber cómo funcionará el mes que viene."
   },
   "preflight": {
     "title": "Comprobación con tus datos",
@@ -1438,7 +1453,9 @@
       "add_model": "Añadir {{name}}",
       "set_series_column": "Usar '{{column}}' como columna de series",
       "clear_series_column": "Pronosticar una sola serie",
-      "clear_calendar": "Desactivar los festivos"
+      "clear_calendar": "Desactivar los festivos",
+      "set_time_holdout": "Probar con las fechas más recientes",
+      "clear_time_holdout": "Usar validación al azar"
     },
     "setParam": {
       "n_neighbors": "Usar {{value}} vecinos",
