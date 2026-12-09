@@ -98,6 +98,10 @@ TOOL_SCOPES = {
     "deploy_model": "write",
     "predict": "predict",
     "get_drift_report": "read",
+    "list_validation_suites": "read",
+    "get_validation_run": "read",
+    "list_dataset_versions": "read",
+    "get_lineage_impact": "read",
     "quick_train": "write",
     "deploy_best": "write",
     "explain_run": "read",
@@ -1360,6 +1364,94 @@ def build_server(
                     for r in reports
                 ],
             }
+
+    @tool(title="List data validation suites", annotations=read_only)
+    def list_validation_suites(
+        ctx: Context,
+        data_source_id: Annotated[
+            str, Field(description="Data source id, from list_datasets.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Validation suites of a data source: rules count, what each stage does
+        (off, warn or block), schedule and the latest result (pass, warn or fail)."""
+        with sdk(ctx) as c:
+            suites = c.data_quality.suites(data_source_id)
+            return {
+                "data_source_id": data_source_id,
+                "suites": [
+                    {
+                        "suite_id": x["id"],
+                        "name": x["name"],
+                        "enabled": x["enabled"],
+                        "rules": len(x.get("rules") or []),
+                        "policy": x.get("policy"),
+                        "schedule": (x.get("schedule") or {}).get("frequency"),
+                        "last_run": x.get("last_run"),
+                    }
+                    for x in suites
+                ],
+            }
+
+    @tool(title="Get a data validation run", annotations=read_only)
+    def get_validation_run(
+        ctx: Context,
+        run_id: Annotated[
+            str, Field(description="Validation run id, from list_validation_suites.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """One validation run: overall status and, for every rule, pass / warn / fail
+        with the numbers behind it (violations, percentage, examples)."""
+        with sdk(ctx) as c:
+            return c.data_quality.get_run(run_id)
+
+    @tool(title="List dataset versions", annotations=read_only)
+    def list_dataset_versions(
+        ctx: Context,
+        data_source_id: Annotated[
+            str, Field(description="Data source id, from list_datasets.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Immutable versions of a data source (newest first): content hash, rows,
+        columns, parent version, and what changed in the columns."""
+        with sdk(ctx) as c:
+            versions = c.data_quality.versions(data_source_id)
+            return {
+                "data_source_id": data_source_id,
+                "versions": [
+                    {
+                        "dataset_id": v["id"],
+                        "version": v["version"],
+                        "parent_id": v.get("parent_id"),
+                        "status": v.get("status"),
+                        "rows": v.get("row_count"),
+                        "columns": v.get("column_count"),
+                        "content_hash": v.get("content_hash"),
+                        "schema_changes": v.get("schema_changes"),
+                        "created_at": v.get("created_at"),
+                    }
+                    for v in versions
+                ],
+            }
+
+    @tool(title="Impact of changing a data item", annotations=read_only)
+    def get_lineage_impact(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        node_kind: Annotated[
+            str,
+            Field(
+                description="Kind of item: data_source, dataset_version, pipeline_spec, run, "
+                "registered_model_version or deployment.",
+                pattern=r"^[a-z_]{3,40}$",
+            ),
+        ],
+        node_id: Annotated[str, Field(description="Id of the item.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """What depends on an item: the runs, model versions, deployments and predictions
+        affected if it changes (for example a data source). Answers 'which models are
+        affected if this source changes'."""
+        with sdk(ctx) as c:
+            return c.data_quality.impact(workspace_id, node_kind, node_id)
 
     @tool(
         title="Check a model for bias between groups",

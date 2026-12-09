@@ -680,6 +680,20 @@ def _refresh(
     db.add(snap)
     db.flush()
     if not held:
+        # Validation suites (stage ingest for the first copy, refresh after): a `block`
+        # policy that fails keeps the new version aside like a breaking column change.
+        from pycaret_server.dataval import service as dataval
+
+        if dataval.hold_new_version(
+            db,
+            ds,
+            snap,
+            stage="ingest" if trigger in ("create", "first_use") else "refresh",
+            has_prior=prior is not None,
+        ):
+            snap.status = "held"
+            held = True
+    if not held:
         _activate(ds, snap, size=size)
     now = _now()
     ds.last_checked_at = now
@@ -745,6 +759,12 @@ def _register_stored_upload(
         created_by=user_id,
     )
     db.add(snap)
+    db.flush()
+    from pycaret_server.dataval import service as dataval
+
+    dataval.hold_new_version(
+        db, ds, snap, stage="ingest" if trigger in ("create", "first_use") else "refresh", has_prior=False
+    )
     ds.last_checked_at = ds.last_refresh_at = _now()
     ds.last_refresh_status = "ok"
     db.commit()

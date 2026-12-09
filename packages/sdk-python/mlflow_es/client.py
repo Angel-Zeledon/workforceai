@@ -14,6 +14,7 @@ from mlflow_es.errors import ConfigurationError
 from mlflow_es.models import Run
 from mlflow_es.resources import (
     Auth,
+    DataQuality,
     Datasets,
     Deployments,
     Drift,
@@ -145,6 +146,7 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        self.data_quality = DataQuality(self._http)
 
     # ------------------------------------------------------------ construction
 

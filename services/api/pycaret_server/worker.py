@@ -331,6 +331,11 @@ def _handle_batch_predict(job: Job, session) -> None:
     if df is None or getattr(df, "empty", False):
         raise ValueError("input data source returned no rows")
 
+    # Validation suites with a `block` policy for batch scoring stop the run here.
+    from pycaret_server.dataval import service as dataval
+
+    dataval.enforce(session, ds, stage="batch_score", df=df)
+
     preds = model.predict(df)
 
     # Write predictions as CSV to object storage.

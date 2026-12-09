@@ -216,6 +216,22 @@ TAGS: list[dict[str, str]] = [
         "description": "Test sets and evaluation runs for LLM endpoints, live quality monitoring, samples and alerts.",
     },
     {
+        "name": "data-validation",
+        "description": "Validation suites for a data source (rules such as not null, unique, range, allowed values, "
+        "pattern, row count, freshness, drift against an earlier version), suggested from the data, run on new data, "
+        "before training and scoring, and on a schedule. Each stage can warn or block.",
+    },
+    {
+        "name": "data-versions",
+        "description": "Immutable versions of a data source with content hash, columns, row count and parent, "
+        "and a comparison of two versions (columns, statistics, rows added, removed and changed by key).",
+    },
+    {
+        "name": "lineage-graph",
+        "description": "End-to-end lineage from data source to dataset version, recipe, run, model version, "
+        "deployment and predictions, and impact analysis: which models are affected if a source changes.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },

@@ -154,6 +154,7 @@ def dispatch_run(
         )
 
     data_source_path: str | None = None
+    dataset_version: dict[str, Any] | None = None
     image_features: dict[str, Any] | None = None
     text_features: dict[str, Any] | None = None
     if payload.data_source_id:
@@ -228,6 +229,12 @@ def dispatch_run(
                 "the_data_source_s_file_could_not",
                 "the data source's file could not be read; upload it again",
             )
+        # Validation suites with a `block` policy for training stop the run before any row exists.
+        from pycaret_server.dataval import service as dataval
+
+        if payload.plan != "setup":
+            dataval.enforce(db, ds, stage="train", user_id=user_id)
+        dataset_version = dataval.version_stamp(db, ds)
 
     if pipeline_spec is not None:
         variants = (pipeline_spec.model_selection_json or {}).get("recipe_variants")
@@ -261,6 +268,7 @@ def dispatch_run(
         "data_inline_rows": len(payload.data_inline) if payload.data_inline else 0,
         "data_source_id": payload.data_source_id,
         "data_source_path": data_source_path,
+        "dataset_version": dataset_version,
         "image_features": image_features,
         "text_features": text_features,
         "triggered_by": triggered_by or "user",
@@ -352,6 +360,17 @@ def dispatch_run(
                 relation="trained_on",
                 metadata={"plan": payload.plan},
             )
+            if dataset_version:
+                record_lineage(
+                    db,
+                    workspace_id=ws_id,
+                    source_kind="dataset_version",
+                    source_id=dataset_version["id"],
+                    target_kind="run",
+                    target_id=r.id,
+                    relation="trained_on",
+                    metadata={"version": dataset_version["version"]},
+                )
     except Exception:  # noqa: BLE001
         pass
 

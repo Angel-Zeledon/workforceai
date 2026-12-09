@@ -213,6 +213,8 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
         return "not_configured"
     if kind in ("data_source_changed", "data_source_refresh_failed"):
         return _email_data_source(db, kind, payload)
+    if kind == "data_validation_failed":
+        return _email_data_validation(db, payload)
     if kind != "drift_alert":
         return "skipped"
     dep = db.get(Deployment, payload.get("deployment_id") or "")
@@ -235,6 +237,33 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
     link = f"{base}/deployments/{dep.id}" if base else None
     text, page = mailer.notification_message(
         heading=subject, lines=lines, link=link, link_label="View the deployment"
+    )
+    mailer.send_async(user.email, subject, text, page)
+    return "sent"
+
+
+def _email_data_validation(db: Session, payload: dict[str, Any]) -> str:
+    """Mail the person who made a validation suite when new data breaks (or only worries) it."""
+    user = db.get(User, payload.get("notify_user_id") or "")
+    if user is None or not user.is_active or user.email.endswith("@invalid"):
+        return "skipped"
+    name = str(payload.get("name") or "data source")
+    suite = str(payload.get("suite") or "validation suite")
+    failed = payload.get("status") == "fail"
+    subject = f"{'Data check failed' if failed else 'Data check warning'}: {name}"
+    lines = [
+        f"The data of {name} {'does not pass' if failed else 'passes with warnings'} the suite {suite} "
+        f"({payload.get('failed', 0)} failed, {payload.get('warned', 0)} warnings; stage "
+        f"{str(payload.get('stage') or '').replace('_', ' ')})."
+    ]
+    for r in [r for r in payload.get("rules") or [] if isinstance(r, dict)][:6]:
+        lines.append(f"{r.get('status')}: {r.get('message')}")
+    if payload.get("blocked"):
+        lines.append("The step that needed this data was not started.")
+    base = mailer.web_base_url()
+    link = f"{base}/data-sources/{payload.get('data_source_id')}/validation" if base else None
+    text, page = mailer.notification_message(
+        heading=subject, lines=lines, link=link, link_label="View the results"
     )
     mailer.send_async(user.email, subject, text, page)
     return "sent"

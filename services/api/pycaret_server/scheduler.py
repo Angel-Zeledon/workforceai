@@ -461,7 +461,16 @@ def run_deployment_retrain(job_id: str) -> None:
         s.commit()
 
 
+@_emits_schedule_failed
+def run_data_validation(job_id: str) -> None:
+    """Scheduled run of a data validation suite (target = the suite id)."""
+    from pycaret_server.dataval.service import run_scheduled
+
+    run_scheduled(job_id)
+
+
 JOB_HANDLERS = {
+    "data_validation": run_data_validation,
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
     "drift_check": run_drift_check,

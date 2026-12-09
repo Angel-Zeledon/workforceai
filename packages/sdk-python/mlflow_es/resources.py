@@ -830,3 +830,93 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+class DataQuality(_Resource):
+    """Validation suites, dataset versions and lineage of the data behind your models."""
+
+    # --- validation suites
+    def suites(self, data_source_id: str) -> list[dict[str, Any]]:
+        """Validation suites of a data source with their latest result."""
+        body = self._http.json("GET", f"/data-sources/{data_source_id}/validation/suites")
+        return list((body or {}).get("suites", []))
+
+    def create_suite(
+        self,
+        data_source_id: str,
+        name: str,
+        rules: Sequence[Mapping[str, Any]],
+        *,
+        policy: Mapping[str, str] | None = None,
+        description: str | None = None,
+        reference_dataset_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a suite. ``policy`` maps a stage (ingest, refresh, train, batch_score,
+        schedule) to ``off``, ``warn`` or ``block``."""
+        body: dict[str, Any] = {"name": name, "rules": [dict(r) for r in rules]}
+        if policy is not None:
+            body["policy"] = dict(policy)
+        if description is not None:
+            body["description"] = description
+        if reference_dataset_id is not None:
+            body["reference_dataset_id"] = reference_dataset_id
+        return self._http.json("POST", f"/data-sources/{data_source_id}/validation/suites", json=body)
+
+    def suggest(self, data_source_id: str) -> dict[str, Any]:
+        """Rules proposed from the current data (not saved)."""
+        return self._http.json("POST", f"/data-sources/{data_source_id}/validation/suggest")
+
+    def run(self, suite_id: str, *, dataset_id: str | None = None) -> dict[str, Any]:
+        """Run a suite now; the result lists every rule as pass, warn or fail."""
+        return self._http.json(
+            "POST", f"/validation/suites/{suite_id}/run", json={"dataset_id": dataset_id}
+        )
+
+    def runs(self, suite_id: str, *, limit: int = 20) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/validation/suites/{suite_id}/runs", params={"limit": limit})
+        return list((body or {}).get("runs", []))
+
+    def get_run(self, run_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/validation/runs/{run_id}")
+
+    def delete_suite(self, suite_id: str) -> None:
+        self._http.json("DELETE", f"/validation/suites/{suite_id}")
+
+    # --- dataset versions
+    def versions(self, data_source_id: str) -> list[dict[str, Any]]:
+        """Immutable versions of a data source (hash, rows, columns, parent), newest first."""
+        body = self._http.json("GET", f"/data-sources/{data_source_id}/versions")
+        return list((body or {}).get("versions", []))
+
+    def diff_versions(
+        self, data_source_id: str, from_id: str, to_id: str, *, key: Sequence[str] | None = None
+    ) -> dict[str, Any]:
+        """Compare two versions; with ``key`` columns also rows added, removed and changed."""
+        params: dict[str, Any] = {"from": from_id, "to": to_id}
+        if key:
+            params["key"] = ",".join(key)
+        return self._http.json("GET", f"/data-sources/{data_source_id}/versions/diff", params=params)
+
+    # --- lineage
+    def lineage(
+        self,
+        workspace_id: str,
+        node_kind: str | None = None,
+        node_id: str | None = None,
+        *,
+        direction: str = "both",
+        depth: int = 4,
+    ) -> dict[str, Any]:
+        """The lineage graph (nodes with labels, edges), optionally rooted at one item."""
+        params: dict[str, Any] = {"direction": direction, "depth": depth}
+        if node_kind and node_id:
+            params.update(node_kind=node_kind, node_id=node_id)
+        return self._http.json("GET", f"/workspaces/{workspace_id}/lineage/graph", params=params)
+
+    def impact(self, workspace_id: str, node_kind: str, node_id: str) -> dict[str, Any]:
+        """What is affected if this item changes: runs, models, deployments, predictions."""
+        return self._http.json(
+            "GET",
+            f"/workspaces/{workspace_id}/lineage/impact",
+            params={"node_kind": node_kind, "node_id": node_id},
+        )

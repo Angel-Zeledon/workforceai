@@ -1322,7 +1322,21 @@
     "calibrate_needs_classification": "Only classification models give probabilities to calibrate.",
     "calibrate_method_invalid": "The calibration method must be 'sigmoid' or 'isotonic'.",
     "gains_classification_only": "Gains and lift are for classification models.",
-    "positive_class_unknown": "The class to act on ({{positive_class}}) is not one of the target's values."
+    "positive_class_unknown": "The class to act on ({{positive_class}}) is not one of the target's values.",
+    "validation_suite_not_found": "That validation suite was not found.",
+    "validation_run_not_found": "That validation run was not found.",
+    "validation_suite_exists": "This data source already has a suite with that name.",
+    "validation_rule_invalid": "A rule is not valid: {{reason}}",
+    "validation_policy_invalid": "The stage policy is not valid: {{reason}}",
+    "validation_suite_limit": "This workspace already has {{used}} of the {{cap}} validation suites the evaluation allows. Delete one, or ask sales@mlflow.es for a license (no limits).",
+    "validation_daily_run_limit": "This workspace ran its {{cap}} validation runs for today (evaluation limit). The counter starts again at 00:00 UTC, or ask sales@mlflow.es for a license.",
+    "validation_no_data": "The data source has no rows to check.",
+    "dataset_version_file_gone": "The file of this version was removed to save space, so it cannot be checked.",
+    "version_diff_key_invalid": "The key can have at most 5 columns.",
+    "lineage_node_kind_invalid": "Unknown kind of item: {{kind}}.",
+    "lineage_node_not_found": "That item is not in the lineage graph.",
+    "data_validation_blocked": "The data of {{name}} does not pass the validation suite {{suite}} ({{failed}} rule(s) failed), so this {{stage}} was not started.",
+    "validation_suite_target_not_in_workspace": "Validation suite '{{target_id}}' is not in workspace '{{workspace_id}}'."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -59,6 +59,8 @@ _VALID_KINDS = {
     "dataset_refresh",
     # Task 24 — guarded retrain + promotion of a deployment.
     "deployment_retrain",
+    # Data validation suite run (own endpoints: /validation/suites/{id}/schedule).
+    "data_validation",
 }
 
 
@@ -178,6 +180,18 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
                 status.HTTP_400_BAD_REQUEST,
                 "external_deployments_cannot_be_retrained_and_pro",
                 "external deployments cannot be retrained and promoted from Studio",
+            )
+    elif kind == "data_validation":
+        from pycaret_server.dataval.models import DataSuite
+
+        suite = db.get(DataSuite, target_id)
+        if suite is None or suite.workspace_id != workspace_id:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "validation_suite_target_not_in_workspace",
+                f"validation suite {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
             )
     elif kind == "dataset_refresh":
         from pycaret_server.db import DataSource
