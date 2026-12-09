@@ -617,6 +617,26 @@
       "revokeConfirm": "Revoke"
     }
   },
+  "validation": {
+    "title": "Independent validation",
+    "subtitle": "Require someone who did not build a model to challenge and approve it before it goes live.",
+    "switch": "Require independent validation before a model goes live",
+    "switchNote": "Endpoints, challenger promotions and registry moves wait for a validator's approval. Rolling back to a model validated before stays possible.",
+    "validatorsTitle": "Validators",
+    "validatorsNote": "A validator is a person you trust to challenge models. It can be an outside reviewer with the read-only Viewer role.",
+    "noValidators": "No validators yet.",
+    "add": "Add a validator",
+    "pick": "Choose a person",
+    "remove": "Remove {{name}}",
+    "scopeTitle": "Which models",
+    "scopeAll": "Every model of this workspace.",
+    "scopeSome": "Only the models of these projects.",
+    "addProject": "Limit to a project",
+    "pickProject": "Choose a project",
+    "removeProject": "Remove project",
+    "adminOnly": "Only workspace owners and admins change this setting.",
+    "loadFailed": "We could not load the validation settings."
+  },
   "approvals": {
     "title": "Model approvals",
     "subtitle": "Make sure a second person looks at a model before it answers real requests.",

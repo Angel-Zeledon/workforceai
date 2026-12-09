@@ -1,0 +1,77 @@
+---
+sourceHash: "54081aa54404"
+title: "Validación independiente"
+description: "Haz que alguien que no construyó un modelo lo cuestione, registre hallazgos y deje evidencia antes de ponerlo en marcha."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "responsible-ml/privacy"
+---
+
+A bancos, fintech y cooperativas de crédito les hacen la misma pregunta sobre cada modelo de crédito o de fraude: **¿quién, además de quienes lo construyeron, lo cuestionó antes de que llegara a los clientes?** La validación independiente es la forma en que mymlflow registra esa respuesta. Te ayuda a producir la evidencia que pide tu regulador o auditor; por sí sola no te hace cumplir ninguna norma concreta.
+
+Viene desactivada. Mientras lo esté, nada cambia en mymlflow.
+
+## Actívala
+
+Abre **Ajustes > General > Validación independiente** (solo propietarios y administradores).
+
+- Activa **Exigir validación independiente antes de poner un modelo en marcha**.
+- Si quieres, limítala a algunos proyectos. Sin proyectos seleccionados cubre todos los modelos del espacio.
+- Elige los **validadores**. Validador es una *capacidad*, no un rol: cualquier miembro puede tenerla, también una persona externa con el rol de solo lectura **viewer**, que puede leer modelos pero no exportar datos ni cambiar nada más.
+
+## Quién es independiente
+
+Una persona solo puede decidir una validación si es validadora y **no** es quien construyó el modelo (quien creó su pipeline o su entrenamiento) ni **pidió** la validación. Al poner el modelo en marcha, quien lo hace tampoco puede ser el validador.
+
+## La revisión
+
+1. Cualquiera que pueda editar pide la validación de un modelo. Los validadores reciben un correo.
+2. El validador registra **hallazgos**: gravedad (alta, media o baja), descripción, fecha límite opcional y responsable opcional. Un hallazgo nunca se edita ni se borra.
+3. Quien construyó el modelo responde cada hallazgo. El hallazgo queda esperando al validador.
+4. El validador lo **revisa de nuevo**: lo cierra, o lo reabre con una nota.
+5. El validador decide, siempre con una justificación escrita (al menos 10 caracteres):
+   - **Aprobar**: sin hallazgos abiertos.
+   - **Aprobar con condiciones**: solo quedan abiertos hallazgos de gravedad media o baja; se copian a la decisión como condiciones con su fecha límite.
+   - **Rechazar**.
+
+Un hallazgo de gravedad alta sin cerrar bloquea cualquier aprobación. Una decisión no se puede cambiar; para revisar de nuevo, pide una validación nueva.
+
+## Dónde se aplica
+
+Mientras se exija validación, un modelo debe estar aprobado antes de cualquiera de estos cambios de lo que sirve un endpoint: crear un endpoint, hacer que un challenger sea el modelo que responde, enviarle tráfico real (split), un reentrenamiento programado (el modelo nuevo espera como challenger en pausa y se pide una validación por ti) y llevar una versión del registro a producción.
+
+**Volver** a un modelo que ya fue validado en algún momento está permitido sin una validación nueva, para que un incidente nunca quede bloqueado.
+
+## Anulación de emergencia
+
+Una persona **propietaria** del espacio puede poner un modelo en marcha sin validación añadiendo un motivo escrito (de 10 a 500 caracteres) a la acción (`emergency_override` en la petición, o la opción "Anulación de emergencia" del diálogo). Nunca es silenciosa:
+
+- el endpoint muestra un aviso rojo de **Anulación de emergencia** con el motivo, la persona y la hora, hasta que una validación apruebe el modelo que sirve;
+- se escribe un evento `override` en el registro de validación y en el registro de auditoría, propietarios y administradores reciben un correo y se dispara el webhook `validation.override`;
+- el PDF de la ficha del modelo imprime la anulación en su sección **Validación independiente**.
+
+## Evidencia
+
+Cada petición, hallazgo, respuesta, revisión, decisión y anulación es una entrada de solo añadir con quién, cuándo y qué. Las entradas se encadenan con un hash SHA-256, así que una entrada cambiada o eliminada se detecta (`chain_ok` en la validación). Los mismos datos aparecen en el registro de auditoría, en la ficha del modelo y con la herramienta MCP `get_model_validation`.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET` / `PUT /workspaces/{id}/validation-settings` | Lee o cambia `required`, `project_ids`, `validator_ids` (propietarios y administradores). |
+| `GET` / `POST /workspaces/{id}/validations` | Lista validaciones o pide una (`pipeline_id` o `registered_model_version_id`). |
+| `GET /validations/{id}` | Una validación con hallazgos, historial y `chain_ok`. |
+| `POST /validations/{id}/findings` | Validador: `severity`, `text`, `due_date?`, `owner_user_id?`. |
+| `POST /validation-findings/{id}/respond` | Quien construyó el modelo: `response`. |
+| `POST /validation-findings/{id}/recheck` | Validador: `outcome` (`close` o `reopen`) y `note`. |
+| `POST /validations/{id}/decision` | Validador: `decision` (`approve`, `approve_with_conditions`, `reject`) y `rationale`. |
+| `GET /deployments/{id}/validation` | Estado del modelo que sirve un endpoint, con la anulación si la hay. |
+| `GET /workspaces/{id}/validation-overrides` | Todas las anulaciones de emergencia. |
+
+Webhooks: `validation.requested`, `validation.decided`, `validation.override`.
+
+<CardGrid>
+<Card title="Aprobación de modelos" href="/docs/guides/deployments/model-approvals/">Un segundo par de ojos en cada cambio de modelo en vivo.</Card>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">El rol de solo lectura viewer que usan los validadores externos.</Card>
+</CardGrid>

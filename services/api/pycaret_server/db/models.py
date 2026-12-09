@@ -1033,6 +1033,75 @@ class ModelApproval(UUIDMixin, TimestampMixin, Base):
     decision_reason: Mapped[str | None] = mapped_column(String(500))
 
 
+class ModelValidation(UUIDMixin, TimestampMixin, Base):
+    """An independent validation of one model (SR 11-7 "effective challenge").
+
+    ``state`` is ``open`` until a validator decides; then ``approved``,
+    ``approved_conditions`` or ``rejected``. A decided row is frozen.
+    """
+
+    __tablename__ = "model_validations"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pipeline_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    registered_model_version_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    model_label: Mapped[str | None] = mapped_column(String(160))
+    requested_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    request_note: Mapped[str | None] = mapped_column(String(500))
+    state: Mapped[str] = mapped_column(String(20), default="open", nullable=False, index=True)
+    decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rationale: Mapped[str | None] = mapped_column(Text)
+    builder_ids: Mapped[list | None] = mapped_column(JSON)
+    conditions: Mapped[list | None] = mapped_column(JSON)
+
+
+class ValidationFinding(UUIDMixin, TimestampMixin, Base):
+    """One finding of a validator. Content never changes; ``status`` mirrors the event log."""
+
+    __tablename__ = "validation_findings"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    validation_id: Mapped[str] = mapped_column(
+        ForeignKey("model_validations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    severity: Mapped[str] = mapped_column(String(8), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    due_date: Mapped[str | None] = mapped_column(String(10))
+    owner_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(12), default="open", nullable=False)
+    response: Mapped[str | None] = mapped_column(Text)
+    closed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ValidationEvent(UUIDMixin, TimestampMixin, Base):
+    """Append-only, hash-chained log of everything that happens in validations."""
+
+    __tablename__ = "validation_events"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    validation_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    finding_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    deployment_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    pipeline_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    payload: Mapped[dict | None] = mapped_column(JSON)
+    prev_hash: Mapped[str | None] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class BatchJobDefinition(UUIDMixin, TimestampMixin, Base):
     """A named, saved way of scoring a file with a deployment."""
 

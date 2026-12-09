@@ -364,7 +364,19 @@ def decide(db: Session, row: ModelApproval, user: Any, approve: bool, reason: st
 def _apply(db: Session, row: ModelApproval, d: Deployment, user: Any) -> None:
     from pycaret_server.serving import get_registry
 
+    from pycaret_server import validation
+
     if row.kind == GO_LIVE:
+        validation.require_validated(
+            db,
+            workspace_id=d.workspace_id,
+            pipeline_id=d.pipeline_id,
+            version_id=d.registered_model_version_id,
+            actor_id=row.requested_by,
+            deployment=d,
+            action="deploy",
+            override_since=row.created_at,
+        )
         d.status = "active"
         d.live_since = datetime.now(UTC)
         db.flush()
@@ -392,6 +404,17 @@ def _apply(db: Session, row: ModelApproval, d: Deployment, user: Any) -> None:
                 "approval_target_gone",
                 "the model of this request is no longer a challenger of the endpoint",
             )
+        validation.require_validated(
+            db,
+            workspace_id=d.workspace_id,
+            pipeline_id=c.pipeline_id,
+            version_id=c.registered_model_version_id,
+            actor_id=row.requested_by,
+            deployment=d,
+            action="rollback" if c.former_champion else "promote_challenger",
+            rollback=bool(c.former_champion),
+            override_since=row.created_at,
+        )
         from pycaret_server.api.challengers import promote_and_report
 
         promote_and_report(db, d, c, user)

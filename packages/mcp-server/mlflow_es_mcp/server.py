@@ -1343,6 +1343,41 @@ def build_server(
                 ],
             }
 
+    @tool(title="Get a deployment's independent validation status", annotations=read_only)
+    def get_model_validation(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """Read-only. Whether the model a deployment serves needs and has an independent
+        validation (segregation of duties): status (not_required, none, open, approved,
+        approved_conditions, rejected), who validated and when, the rationale, open findings
+        with severity and due date, and any emergency override that put it live without
+        validation. Only people holding the validator capability decide; nothing is changed here."""
+        with sdk(ctx) as c:
+            s = c.request("GET", f"/deployments/{deployment_id}/validation")
+        v = s.get("validation") or {}
+        return {
+            "deployment_id": deployment_id,
+            "endpoint_slug": s.get("endpoint_slug"),
+            "required": s.get("required"),
+            "status": s.get("status"),
+            "validated_by": (v.get("decided_by") or {}).get("name"),
+            "decided_at": v.get("decided_at"),
+            "rationale": v.get("rationale"),
+            "conditions": v.get("conditions"),
+            "counts": v.get("counts"),
+            "open_findings": [
+                {k: f.get(k) for k in ("seq", "severity", "text", "due_date", "overdue", "status")}
+                for f in v.get("findings") or []
+                if f.get("status") != "closed"
+            ],
+            "emergency_override": s.get("override"),
+            "evidence_chain_ok": v.get("chain_ok"),
+        }
+
     @tool(
         title="Check a model for bias between groups",
         annotations=ToolAnnotations(

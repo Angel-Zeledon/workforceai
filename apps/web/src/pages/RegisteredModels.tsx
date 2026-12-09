@@ -26,6 +26,7 @@ import { EMPTY_VALUE, formatDate } from '@/i18n/format';
 import { useNavContext } from '@/nav/useNavContext';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ApprovalsPanel } from '@/pages/Approvals';
+import { ValidationInbox } from '@/components/deploy/ValidationPanel';
 import { LineagePanel } from '@/pages/Lineage';
 import { LlmPanel } from '@/components/llm/LlmPanel';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
@@ -116,6 +117,7 @@ export function RegisteredModels() {
 
       <div {...tab.panelProps} className="space-y-5">
         {tab.value === 'approvals' && <ApprovalsPanel />}
+        {tab.value === 'approvals' && <ValidationInbox workspaceId={wsId} />}
         {tab.value === 'lineage' && <LineagePanel />}
         {tab.value === 'llms' && <LlmPanel wsId={wsId} />}
         {tab.value === 'registry' && (

@@ -25,6 +25,7 @@ import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { HoldoutPanel } from '@/components/deploy/HoldoutPanel';
 import { SavedBatchCard } from '@/components/deploy/SavedBatchCard';
 import { ApprovalsPanel } from '@/components/deploy/ApprovalsPanel';
+import { ValidationOverrideBanner, ValidationPanel } from '@/components/deploy/ValidationPanel';
 import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { CompliancePanel } from '@/components/compliance/CompliancePanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
@@ -252,6 +253,7 @@ export function DeploymentDetail() {
 
       {d && (
         <div {...tab.panelProps} className="min-w-0 space-y-5">
+          <ValidationOverrideBanner override={d.validation_override} />
           <RuleReviewBanner deployment={d} canWrite={canWrite} />
           {depTab === 'overview' && <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} />}
           {depTab === 'overview' && (
@@ -367,6 +369,9 @@ export function DeploymentDetail() {
           )}
           {depTab === 'approvals' && (
             <ApprovalsPanel deploymentId={d.id} status={d.status} canWrite={canWrite} />
+          )}
+          {depTab === 'approvals' && (
+            <ValidationPanel deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} />
           )}
           {depTab === 'versions' && (
             <DeploymentVersionsCard

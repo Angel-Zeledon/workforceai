@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields, challengers, model_approvals
+from pycaret_server import body_fields, challengers, model_approvals, validation
 from pycaret_server.api.deployments import (
     _emit_deployment_event,
     _get_internal_deployment,
@@ -184,6 +184,16 @@ def add_challenger(
     challengers.check_can_add(db, d)
     if mode == "split":
         model_approvals.require_approved_for_traffic(db, d, pipe.id)
+        validation.require_validated(
+            db,
+            workspace_id=d.workspace_id,
+            pipeline_id=pipe.id,
+            actor=user,
+            deployment=d,
+            action="split",
+            override=validation.override_from(payload),
+            label=pipe.name,
+        )
         challengers.check_split(db, d, percent)
     if champion is not None:
         challengers.check_same_schema(champion, pipe, d.endpoint_slug)
@@ -241,6 +251,15 @@ def update_challenger(
             )
         if not c.former_champion:
             model_approvals.require_approved_for_traffic(db, d, c.pipeline_id)
+            validation.require_validated(
+                db,
+                workspace_id=d.workspace_id,
+                pipeline_id=c.pipeline_id,
+                actor=user,
+                deployment=d,
+                action="split",
+                override=validation.override_from(payload),
+            )
         challengers.check_split(db, d, percent, excluding=c.id)
     c.mode = mode
     c.split_percent = percent if mode == "split" else 0
@@ -314,6 +333,19 @@ def promote_challenger(
     require_workspace_writer(user, db, d.workspace_id)
     c = _get_challenger(db, d, challenger_id)
     comment = body_fields.text(payload or {}, "comment", max_length=500)
+    # Independent validation: a former champion coming back is a rollback (validated before).
+    validation.require_validated(
+        db,
+        workspace_id=d.workspace_id,
+        pipeline_id=c.pipeline_id,
+        version_id=c.registered_model_version_id,
+        actor=user,
+        deployment=d,
+        action="rollback" if c.former_champion else "promote_challenger",
+        rollback=bool(c.former_champion),
+        override=validation.override_from(payload),
+        label=c.label,
+    )
 
     if model_approvals.is_required(db, d.workspace_id):
         # The workspace wants a second pair of eyes on every champion change.

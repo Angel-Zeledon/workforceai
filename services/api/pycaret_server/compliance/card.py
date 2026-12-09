@@ -144,6 +144,24 @@ def _approvals(db: Session, d: Deployment) -> dict[str, Any]:
     return out
 
 
+def _validation(db: Session, d: Deployment) -> dict[str, Any]:
+    """Independent validation evidence: who validated, the outcome, findings and any emergency override."""
+    from pycaret_server import validation
+
+    s = validation.deployment_summary(db, d)
+    v = s["validation"]
+    return {
+        "required": s["required"],
+        "status": s["status"],
+        "validated_by": v["decided_by"] if v else None,
+        "decided_at": v["decided_at"] if v else None,
+        "rationale": v["rationale"] if v else None,
+        "conditions": v["conditions"] if v else None,
+        "findings": v["counts"] if v else None,
+        "override": s["override"],
+    }
+
+
 def build(db: Session, d: Deployment, lang: str, *, timeout: float = 25.0) -> dict[str, Any]:
     """The card of deployment ``d`` in ``lang`` (``en`` or ``es``)."""
     from pycaret_server.model_report.names import algorithm_name, step_name
@@ -202,6 +220,7 @@ def build(db: Session, d: Deployment, lang: str, *, timeout: float = 25.0) -> di
             "contact": cfg.contact if cfg else None,
         },
         "approvals": _approvals(db, d),
+        "validation": _validation(db, d),
         "monitoring": _monitoring(db, d),
         "record_keeping": record_keeping_summary(cfg),
         "risk": risk_summary(d, cfg, lang),

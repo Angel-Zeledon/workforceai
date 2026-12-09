@@ -617,6 +617,26 @@
       "revokeConfirm": "Revocar"
     }
   },
+  "validation": {
+    "title": "Validación independiente",
+    "subtitle": "Exige que alguien que no construyó un modelo lo cuestione y lo apruebe antes de ponerlo en marcha.",
+    "switch": "Exigir validación independiente antes de poner un modelo en marcha",
+    "switchNote": "Los endpoints, las promociones de challengers y los cambios del registro esperan la aprobación de un validador. Volver a un modelo ya validado sigue siendo posible.",
+    "validatorsTitle": "Validadores",
+    "validatorsNote": "Un validador es una persona de confianza para cuestionar modelos. Puede ser una persona externa con el rol de solo lectura Viewer.",
+    "noValidators": "Aún no hay validadores.",
+    "add": "Añadir un validador",
+    "pick": "Elige una persona",
+    "remove": "Quitar a {{name}}",
+    "scopeTitle": "Qué modelos",
+    "scopeAll": "Todos los modelos de este espacio.",
+    "scopeSome": "Solo los modelos de estos proyectos.",
+    "addProject": "Limitar a un proyecto",
+    "pickProject": "Elige un proyecto",
+    "removeProject": "Quitar proyecto",
+    "adminOnly": "Solo propietarios y administradores del espacio cambian este ajuste.",
+    "loadFailed": "No pudimos cargar los ajustes de validación."
+  },
   "approvals": {
     "title": "Aprobación de modelos",
     "subtitle": "Asegura que una segunda persona revise un modelo antes de que responda peticiones reales.",

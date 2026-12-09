@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields, challengers, model_approvals
+from pycaret_server import body_fields, challengers, model_approvals, validation
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -295,6 +295,8 @@ def _serialise_deployment(
         "decision_rule": d.decision_rule,
         # Control group the batch panel and schedule wizard start with (retention cases: 10).
         "default_control_pct": _default_control_pct(db, d),
+        # Emergency override of independent validation still flagging this endpoint (else null).
+        "validation_override": validation.override_of_deployment(db, d) if db is not None else None,
     }
 
 
@@ -650,6 +652,17 @@ def create_deployment(
             rmv_id = rmv.id
             rm_id = rmv.registered_model_id
 
+    validation.require_validated(
+        db,
+        workspace_id=p.workspace_id,
+        pipeline_id=p.id,
+        version_id=rmv_id,
+        actor=user,
+        slug=slug,
+        action="deploy",
+        override=validation.override_from(payload),
+        label=p.name,
+    )
     d = Deployment(
         workspace_id=p.workspace_id,
         pipeline_id=p.id,
@@ -723,6 +736,17 @@ def create_deployment_from_version(
         if src_trial is not None and src_trial.fitted_pipeline_id:
             pipe_id = src_trial.fitted_pipeline_id
 
+    validation.require_validated(
+        db,
+        workspace_id=m.workspace_id,
+        pipeline_id=pipe_id,
+        version_id=version_id,
+        actor=user,
+        slug=slug,
+        action="deploy",
+        override=validation.override_from(payload),
+        label=m.name,
+    )
     d = Deployment(
         workspace_id=m.workspace_id,
         pipeline_id=pipe_id,
@@ -1064,6 +1088,17 @@ def rollback_deployment(
             "target pipeline is not in the same family/name as the current pipeline",
         )
 
+    validation.require_validated(
+        db,
+        workspace_id=d.workspace_id,
+        pipeline_id=target.id,
+        actor=user,
+        deployment=d,
+        action="rollback",
+        rollback=True,
+        override=validation.override_from(payload),
+        label=target.name,
+    )
     previous_pipeline_id = d.pipeline_id
     target_trial = _trial_of_pipeline(db, d, target)
     # A model that becomes the champion is no longer its own challenger.
