@@ -244,6 +244,12 @@ TAGS: list[dict[str, str]] = [
         "under /api/2.0/mlflow, for clients that speak it (see the tracking guide for what is "
         "not supported).",
     },
+    {
+        "name": "tracking-import",
+        "description": "Bring runs in from a server that speaks the MLflow REST protocol, or from "
+        "W&B export files (runs CSV and history JSON). Imports run as background jobs; a token "
+        "is used for the job only and never stored.",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},

@@ -585,6 +585,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import tracking_compat
 
     app.include_router(tracking_compat.router)
+    # Import runs from a server that speaks the protocol, or from W&B export files.
+    from pycaret_server.api import tracking_import
+
+    app.include_router(tracking_import.router, prefix="/api/v1")
     # Ask your data: plain-language questions run as validated query plans.
     from pycaret_server.api import ask_data as ask_data_api
 
