@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { GitCompare, Play } from 'lucide-react';
+import { Cpu, GitCompare, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -31,6 +31,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export function ProjectRuns() {
   const { t } = useTranslation('runs');
+  const { t: tt } = useTranslation('training');
   const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
   // Filters and page live in the URL: leaving the list and coming back keeps them.
   const { params, patch, page, setPage } = useUrlState();
@@ -82,8 +83,8 @@ export function ProjectRuns() {
         title={t('projectRuns.title')}
         meta={t('projectRuns.subtitle')}
         primary={train}
-        secondary={
-          hasCode
+        secondary={[
+          ...(hasCode
             ? [
                 {
                   label: t('tracking.runsList.compare', { count: picked.length }),
@@ -93,8 +94,10 @@ export function ProjectRuns() {
                   title: picked.length < 2 ? t('tracking.runsList.compareHint') : undefined,
                 },
               ]
-            : undefined
-        }
+            : []),
+          // Training jobs: your own code on your machines (their runs are listed here too).
+          { label: tt('jobs.fromCode'), icon: Cpu, to: `${base}/training-jobs` },
+        ]}
       />
 
       <div className="flex flex-wrap items-end gap-3">

@@ -112,6 +112,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "api-keys", "description": "Create, list and revoke personal API keys."},
     {"name": "compute-agents", "description": "Your own machines that train for a workspace: add, list, new token, remove."},
     {"name": "compute-agent", "description": "The protocol a compute agent speaks (agent token only): claim jobs, heartbeats, data, uploads, results."},
+    {"name": "training", "description": "Training from code: versioned environments, training jobs on your own compute agents (multi-GPU and multi-machine), model packages for PyTorch, TensorFlow, Hugging Face, XGBoost, LightGBM, CatBoost, scikit-learn and ONNX, imports, serving on an agent."},
     {"name": "workspaces", "description": "Workspaces: the tenancy boundary."},
     {"name": "workspace-members", "description": "Who belongs to a workspace, and their role."},
     {"name": "projects", "description": "Projects group experiments inside a workspace."},

@@ -264,6 +264,10 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
     ("POST", "/workspaces/{workspace_id}/compute-agents"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/compute-agents/{agent_id}/rotate-token"): _AGENT,
+    ("POST", "/workspaces/{workspace_id}/training-environments"): _AGENT,
+    ("PUT", "/workspaces/{workspace_id}/training-code"): _AGENT,
+    ("POST", "/workspaces/{workspace_id}/training-jobs"): _AGENT,
+    ("POST", "/workspaces/{workspace_id}/model-packages/import"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/checkout"): _BILLING,
@@ -273,8 +277,11 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
 
 #: ``(method, path prefix) -> reason`` for whole route families.
 _TRACKING = "Logging runs from your own code is not available in the demo."
+_DLTRAIN = "Training jobs and model packages run on your own compute and are not available in the demo."
 RESTRICTED_PREFIXES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/llm/", _LLM),
+    *((m, p, _DLTRAIN) for m in ("POST", "PUT", "PATCH", "DELETE")
+      for p in ("/training-", "/model-packages/", "/package-batches/")),
     *((m, p, _TRACKING) for m in ("POST", "PUT", "PATCH", "DELETE") for p in ("/tracking/", "/api/2.0/mlflow/")),
 )
 

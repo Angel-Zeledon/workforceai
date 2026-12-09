@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Boxes, Plus } from 'lucide-react';
+import { Boxes, Package, Plus } from 'lucide-react';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Dialog } from '@/components/Dialog';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -34,6 +34,7 @@ export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms';
 
 export function RegisteredModels() {
   const { t } = useTranslation('models');
+  const { t: tt } = useTranslation('training');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const nav = useNavContext();
@@ -111,6 +112,7 @@ export function RegisteredModels() {
             ? { label: t('registeredModels.newModel'), icon: Plus, onClick: () => setNewOpen(true) }
             : undefined
         }
+        secondary={[{ label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` }]}
         tabs={<Tabs {...tab.tabsProps} />}
       />
 

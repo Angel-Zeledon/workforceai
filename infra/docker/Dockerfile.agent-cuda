@@ -1,0 +1,150 @@
+# syntax=docker/dockerfile:1.7
+#
+# mymlflow compute agent, CUDA variant: the same `pycaret-server agent` process
+# as the API image (infra/docker/Dockerfile.api runs it with `... <image> agent`),
+# on an NVIDIA CUDA + cuDNN runtime base so training jobs and served packages can
+# use the GPUs of the machine (or Kubernetes node) it runs on.
+#
+# The operator builds this image; we do not publish it. Build from the repo root:
+#
+#   docker build -f infra/docker/Dockerfile.agent-cuda \
+#     --build-arg CUDA_TAG=12.6.3-cudnn-runtime-ubuntu24.04 \
+#     -t <registry>/mymlflow-agent-cuda:<version> .
+#
+# Run on a host with the NVIDIA driver and the NVIDIA Container Toolkit:
+#
+#   docker run -d --gpus all \
+#     -e MLFLOW_AGENT_URL=https://<your-domain> \
+#     -e MLFLOW_AGENT_TOKEN=<token from Workspace settings> \
+#     -e MLFLOW_AGENT_ADVERTISE_ADDR=<this machine's address, multi-node jobs only> \
+#     -v mymlflow-agent-envs:/var/cache/mymlflow-agent/envs \
+#     <registry>/mymlflow-agent-cuda:<version>
+#
+# Licensing: the base image (CUDA runtime, cuDNN) is NVIDIA's, distributed by
+# NVIDIA under its own licence terms (the CUDA EULA and the cuDNN licence, see
+# the NVIDIA notices inside the base image). It is pulled from NVIDIA's registry
+# when YOU build this file; mymlflow does not redistribute any NVIDIA component.
+# Accepting those terms is the operator's decision. Python comes from uv's
+# managed CPython builds (PSF licence); everything else is installed from this
+# repository's lock file, exactly as in Dockerfile.api.
+#
+# What is NOT in this image: the API server's bundled ONNX embedding models, the
+# SQL Server ODBC driver, and GPU frameworks (torch, TensorFlow, ...). Jobs get
+# those from their own training environment (pip / conda / image), built once
+# per spec into MLFLOW_AGENT_ENV_CACHE. PyTorch and TensorFlow wheels carry
+# their own CUDA libraries; the CUDA runtime here serves everything that links
+# the system one. conda environments need conda on the agent (not included).
+
+ARG CUDA_TAG=12.6.3-cudnn-runtime-ubuntu24.04
+ARG PYTHON_VERSION=3.13
+
+############################################################
+# Stage 1 — deps: managed Python + the locked dependencies
+############################################################
+FROM nvidia/cuda:${CUDA_TAG} AS deps
+ARG PYTHON_VERSION
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON=${PYTHON_VERSION} \
+    UV_PYTHON_PREFERENCE=only-managed \
+    UV_PYTHON_INSTALL_DIR=/opt/uv-python
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /uvx /usr/local/bin/
+
+# A uv-managed CPython at a fixed path: the venv below points at it, and the
+# runtime stage copies both (Ubuntu's own Python is not 3.13).
+RUN uv python install ${PYTHON_VERSION}
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY packages/engine/pyproject.toml ./packages/engine/pyproject.toml
+COPY packages/engine/README.md ./packages/engine/README.md
+COPY packages/engine/pycaret/__init__.py ./packages/engine/pycaret/__init__.py
+COPY services/api/pyproject.toml ./services/api/pyproject.toml
+COPY services/api/pycaret_server/__init__.py ./services/api/pycaret_server/__init__.py
+COPY packages/sdk-python/pyproject.toml packages/sdk-python/README.md ./packages/sdk-python/
+
+# Same lock file and the same model libraries as the API image, so AutoML
+# trials run on this agent exactly as they would on the server. No database
+# drivers or object-store clients: an agent only talks HTTPS to the API.
+RUN uv sync --package pycaret-server --no-dev --frozen --no-install-project
+RUN uv sync --inexact --package pycaret --extra boosting --extra anomaly --extra timeseries --extra interpret --extra tuning --no-dev --no-default-groups --frozen --no-install-workspace
+RUN uv sync --inexact --package pycaret-server --extra export --extra parquet --no-dev --no-default-groups --frozen --no-install-workspace
+
+############################################################
+# Stage 2 — runtime
+############################################################
+FROM nvidia/cuda:${CUDA_TAG} AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_PYTHON_PREFERENCE=only-managed \
+    UV_PYTHON_INSTALL_DIR=/opt/uv-python \
+    PATH="/app/.venv/bin:${PATH}" \
+    MLFLOW_AGENT_ENV_CACHE=/var/cache/mymlflow-agent/envs
+
+# libgomp1: LightGBM / XGBoost. git: training jobs whose code comes from a
+# linked Git repository (the agent clones it). Leave git out with WITH_GIT=0
+# if every job uploads its code.
+ARG WITH_GIT=1
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates libgomp1 && \
+    if [ "$WITH_GIT" = "1" ]; then apt-get install -y --no-install-recommends git; fi && \
+    rm -rf /var/lib/apt/lists/*
+
+# Optional Docker CLI (client only, Apache-2.0, static build from Docker's
+# download site) for "image" environments: bring-your-own container. It also
+# needs MLFLOW_AGENT_DOCKER=1 and the host's Docker socket mounted, which gives
+# this container root-equivalent access to the host: opt in knowingly.
+ARG WITH_DOCKER_CLI=0
+ARG DOCKER_CLI_VERSION=27.3.1
+RUN if [ "$WITH_DOCKER_CLI" = "1" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends curl && \
+      arch="$(uname -m)" && \
+      curl -fsSL "https://download.docker.com/linux/static/stable/${arch}/docker-${DOCKER_CLI_VERSION}.tgz" -o /tmp/docker.tgz && \
+      tar -xzf /tmp/docker.tgz -C /tmp docker/docker && \
+      install -m 0755 /tmp/docker/docker /usr/local/bin/docker && \
+      rm -rf /tmp/docker /tmp/docker.tgz && \
+      apt-get purge -y --auto-remove curl && rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# uv stays in the image: the agent builds pip environments (venvs) with it, and
+# can fetch another managed Python when an environment asks for one.
+COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /uvx /usr/local/bin/
+
+# Non-root runtime user. With the Docker socket mounted, add the socket's group
+# at run time (`--group-add <gid>`) instead of running as root.
+RUN useradd --create-home --uid 10001 agent
+
+COPY --from=deps /opt/uv-python /opt/uv-python
+COPY --from=deps /app/.venv /app/.venv
+
+WORKDIR /app
+COPY --chown=agent:agent packages/engine ./packages/engine
+COPY --chown=agent:agent services/api ./services/api
+COPY --chown=agent:agent packages/sdk-python ./packages/sdk-python
+COPY --chown=agent:agent pyproject.toml uv.lock README.md LICENSE ./
+
+# Editable install of the workspace members, nothing resolved against an index.
+RUN uv pip install --python /app/.venv/bin/python --no-deps \
+        -e ./packages/engine \
+        -e ./services/api \
+        -e ./packages/sdk-python && \
+    /app/.venv/bin/python -c "import pycaret_server.agents.client, mlflow_es" && \
+    mkdir -p "$MLFLOW_AGENT_ENV_CACHE" && chown -R agent:agent /var/cache/mymlflow-agent
+
+USER agent
+VOLUME ["/var/cache/mymlflow-agent/envs"]
+
+# The agent only dials out (HTTPS to the API); nothing listens here except the
+# torchrun rendezvous port of a multi-node job on rank 0, opened by that job.
+ENTRYPOINT ["pycaret-server", "agent"]

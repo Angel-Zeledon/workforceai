@@ -123,6 +123,12 @@
     "prepareData": "Prepare data",
     "security": "Security",
     "knowledge": "Knowledge",
-    "customers": "My customers"
+    "customers": "My customers",
+    "trainingJobs": "Training jobs",
+    "newTrainingJob": "New training job",
+    "trainingJob": "Training job",
+    "modelPackages": "Model packages",
+    "modelPackage": "Model package",
+    "environments": "Environments"
   }
 }

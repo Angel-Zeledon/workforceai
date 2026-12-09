@@ -18,9 +18,12 @@ from mlflow_es.resources import (
     Deployments,
     Drift,
     Experiments,
+    ModelPackages,
     Models,
     Projects,
     Runs,
+    TrainingEnvironments,
+    TrainingJobs,
     Workspaces,
 )
 
@@ -145,6 +148,9 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        self.training_environments = TrainingEnvironments(self._http)
+        self.training_jobs = TrainingJobs(self._http)
+        self.model_packages = ModelPackages(self._http)
 
     # ------------------------------------------------------------ construction
 

@@ -65,8 +65,61 @@ worker:
       cpu: 2000m
       memory: 4Gi
   queues: "default,cpu-heavy"
-  # Set replicaCount > 0 + queues="gpu" on a GPU node pool for Phase 14
-  # workload separation.
+  # The worker runs on CPU nodes only. GPU training jobs and GPU-served model
+  # packages run on compute agents: see `gpuAgents` below.
+
+# ─────────────────────── gpuAgents (CUDA compute agents on a GPU node pool)
+
+# Compute agents with GPUs, run as a Deployment on GPU nodes. Each replica is
+# an ordinary workspace compute agent (`pycaret-server agent`) that dials out
+# to the API; training jobs and model packages of that workspace run on them.
+# Needs: GPU nodes with the NVIDIA driver and the NVIDIA device plugin (so
+# `nvidia.com/gpu` is schedulable), and the CUDA agent image, which you build
+# yourself from infra/docker/Dockerfile.agent-cuda (NVIDIA's CUDA base image is
+# pulled under NVIDIA's licence terms at build time; we do not ship it).
+gpuAgents:
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: registry.example.com/mymlflow-agent-cuda
+    tag: ""  # falls back to global.imageTag
+  # Secret holding the agent token shown when the agent was added in
+  # Workspace settings, e.g.
+  #   kubectl create secret generic mymlflow-agent-token --from-literal=token=<token>
+  tokenSecretRef:
+    name: mymlflow-agent-token
+    key: token
+  # Address the agents call. Empty = https://<global.domain> (the app host).
+  serverUrl: ""
+  # GPUs each agent pod requests (the `nvidia.com/gpu` limit is set from this).
+  gpusPerAgent: 1
+  nodeSelector:
+    nvidia.com/gpu.present: "true"
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  affinity: {}
+  # CPU / memory of each agent pod; `nvidia.com/gpu` is added from gpusPerAgent.
+  resources:
+    requests:
+      cpu: "4"
+      memory: 16Gi
+    limits:
+      memory: 64Gi
+  # emptyDir for MLFLOW_AGENT_ENV_CACHE: environments are built once per spec
+  # and reused while the pod lives.
+  envCacheSize: 50Gi
+  # Shared memory for data loaders and NCCL (memory-backed emptyDir at /dev/shm).
+  shmSize: 8Gi
+  # Set MLFLOW_AGENT_ADVERTISE_ADDR to the pod IP (downward API), the address
+  # other agents use to reach rank 0 of a multi-node job. Pods must be able to
+  # reach each other on the job's master port (check your NetworkPolicies).
+  advertiseFromPodIP: true
+  # Extra environment variables for the agent container (name/value list).
+  extraEnv: []
+  # "image" environments (bring your own container) need the Docker socket and
+  # MLFLOW_AGENT_DOCKER=1; they are not enabled in these pods.
 
 # ─────────────────────── web (React UI)
 

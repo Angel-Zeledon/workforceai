@@ -22,11 +22,13 @@ import enErrors from '@/i18n/locales/en/errors.json';
 import enExperiments from '@/i18n/locales/en/experiments.json';
 import enImages from '@/i18n/locales/en/images.json';
 import enText from '@/i18n/locales/en/text.json';
+import enTraining from '@/i18n/locales/en/training.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
 import enHelpRuns from '@/i18n/locales/en/help/runs.json';
 import enHelpStudio from '@/i18n/locales/en/help/studio.json';
 import enHelpTerms from '@/i18n/locales/en/help/terms.json';
+import enHelpTraining from '@/i18n/locales/en/help/training.json';
 import enHelpWorkspace from '@/i18n/locales/en/help/workspace.json';
 import enLlm from '@/i18n/locales/en/llm.json';
 import enModels from '@/i18n/locales/en/models.json';
@@ -47,11 +49,13 @@ import esErrors from '@/i18n/locales/es/errors.json';
 import esExperiments from '@/i18n/locales/es/experiments.json';
 import esImages from '@/i18n/locales/es/images.json';
 import esText from '@/i18n/locales/es/text.json';
+import esTraining from '@/i18n/locales/es/training.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
 import esHelpRuns from '@/i18n/locales/es/help/runs.json';
 import esHelpStudio from '@/i18n/locales/es/help/studio.json';
 import esHelpTerms from '@/i18n/locales/es/help/terms.json';
+import esHelpTraining from '@/i18n/locales/es/help/training.json';
 import esHelpWorkspace from '@/i18n/locales/es/help/workspace.json';
 import esLlm from '@/i18n/locales/es/llm.json';
 import esModels from '@/i18n/locales/es/models.json';
@@ -82,12 +86,14 @@ export const en = {
   automation: enAutomation,
   settings: enSettings,
   admin: enAdmin,
+  training: enTraining,
   help: {
     data: enHelpData,
     deploy: enHelpDeploy,
     runs: enHelpRuns,
     studio: enHelpStudio,
     terms: enHelpTerms,
+    training: enHelpTraining,
     workspace: enHelpWorkspace,
   },
 } as const;
@@ -114,12 +120,14 @@ export const es: Record<Namespace, ResourceKey> = {
   automation: esAutomation,
   settings: esSettings,
   admin: esAdmin,
+  training: esTraining,
   help: {
     data: esHelpData,
     deploy: esHelpDeploy,
     runs: esHelpRuns,
     studio: esHelpStudio,
     terms: esHelpTerms,
+    training: esHelpTraining,
     workspace: esHelpWorkspace,
   },
 };

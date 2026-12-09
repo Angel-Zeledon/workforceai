@@ -1,0 +1,223 @@
+---
+title: "Training jobs from your own code"
+description: "Run your own training script on your own machines: code from Git or a folder, an environment, inputs, hyperparameters, live logs, metrics and a registered model at the end."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+A **training job** runs a command you write (for example `python train.py --epochs 10`) on one of your own machines, with your code, your libraries and your data. mymlflow sends the job to the machine, streams its log back, keeps the metrics your code reports and, when your code leaves a model package behind, registers it as a model version.
+
+Use it when the built-in AutoML is not enough: a deep learning model, a custom loss, a framework mymlflow does not train for you, or a training loop you already have.
+
+## Where jobs run
+
+Jobs run only on the **compute agents** of your workspace: machines you connect under **Settings**, **Compute**, **Add machine**. The agent connects out to mymlflow, so you open no port. The mymlflow server itself never runs your code.
+
+When you submit a job you either pick the agents yourself or let mymlflow choose online agents that have the CPU, memory and GPUs you asked for. A job with several nodes takes one agent per node.
+
+## What a job is made of
+
+| Part | What you give |
+|---|---|
+| **Source** | A Git repository linked to the project, with a branch or tag (`ref`) and an optional subfolder (`subdir`); or a folder you upload as a `.zip` or `.tar.gz` (at most 200 MB and 5000 files). |
+| **Command** | The shell command that starts training, run from the source folder. |
+| **Environment** | The Python packages, conda environment or container image the command needs. See [Environments](/docs/training/environments/). |
+| **Inputs** | Datasets or data sources of the workspace. Each one is downloaded as `<name>.csv` into the input folder. |
+| **Hyperparameters** | Names and values (text, numbers or true/false) your code reads. |
+| **Environment variables** | Plain values your code reads. Do not put secrets here: use connections. |
+| **Connections** | Saved connections of the workspace. Their fields reach your code as `MLFLOW_CONN_<NAME>_<FIELD>` and are never written to the log or the job. |
+| **Resources** | CPU, memory in GB, number of GPUs and GPU type. They decide which agents can take the job. |
+| **Distribution** | One process, or `torchrun` on one or several machines. See [Distributed training](/docs/training/distributed/). |
+| **Retries** | How many times a failed attempt is started again, from 0 to 5 (default 0). A cancelled job is never retried. |
+| **Timeout** | From 1 to 10080 minutes (default 240). A job still running at the deadline fails. |
+| **Register** | A model name. When set, the package your job writes becomes a new version of that model. |
+
+The Git access token of the repository and the secrets of the connections travel only to the agent that runs the job, inside the job's start message.
+
+## Submit a job
+
+<Steps>
+
+### Open the project
+
+In the project, open **Training jobs** and select **New training job**.
+
+### Choose the source and the command
+
+Pick a linked repository and a branch, or upload a folder. Write the command, for example `python train.py`.
+
+### Choose the environment and the inputs
+
+Pick an environment version, then add the datasets your code reads and the hyperparameters.
+
+### Set resources, retries and timeout
+
+Ask for the GPUs you need, how many retries you accept and when the job should give up. Add a model name under register if you want the result in the registry.
+
+### Submit
+
+The job starts as `queued`, becomes `running` when an agent takes it, and ends as `succeeded`, `failed` or `cancelled`.
+
+</Steps>
+
+### From the REST API
+
+Upload a folder first when your code is not in Git. The body is the raw archive.
+
+<Endpoint method="PUT" path="/api/v1/workspaces/{workspace_id}/training-code" />
+
+```bash
+curl -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/training-code?filename=code.zip" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  --data-binary @code.zip
+```
+
+The answer holds the bundle `id`, its `sha256`, `size_bytes` and `file_count`. Then submit the job:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-jobs" />
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/training-jobs" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "project_id": "<project id>",
+    "name": "image-classifier-baseline",
+    "source": {"kind": "upload", "bundle_id": "<bundle id>", "subdir": null},
+    "command": "python train.py --epochs 10",
+    "environment_id": "<environment id>",
+    "inputs": [{"name": "train", "kind": "dataset", "id": "<dataset id>"}],
+    "hyperparameters": {"learning_rate": 0.001, "batch_size": 64},
+    "env": {"LOG_LEVEL": "info"},
+    "resources": {"cpu": 8, "memory_gb": 32, "gpu_count": 1, "gpu_type": null},
+    "max_retries": 1,
+    "timeout_minutes": 240,
+    "register": {"name": "image-classifier", "description": "Baseline from train.py"}
+  }'
+```
+
+For code in Git, use `"source": {"kind": "git", "repository_id": "<repository id>", "ref": "main", "subdir": "training"}`. Leave out `agent_ids` to let mymlflow choose the agents.
+
+Listing and reading jobs needs the viewer role in the workspace; submitting, cancelling and retrying needs the editor role. Demo accounts cannot submit jobs.
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/v1/workspaces/{workspace_id}/training-jobs` | Jobs, newest first. Filter with `project_id`, `status` and `limit` (default 100). |
+| `GET /api/v1/training-jobs/{id}` | One job, with its nodes, attempt, tracking run, package and registry version. |
+| `GET /api/v1/training-jobs/{id}/logs` | Log lines (see below). |
+| `POST /api/v1/training-jobs/{id}/cancel` | Stops every node of the job. |
+| `POST /api/v1/training-jobs/{id}/retry` | Submits a new job with the same settings. Its `retry_of` points to the old one. |
+
+## What your code finds on the machine
+
+The agent prepares a work folder, installs or reuses the environment, downloads the inputs and starts your command with these variables:
+
+| Variable | What it holds |
+|---|---|
+| `MLFLOW_TRACKING_URL` | The mymlflow address your code reports to. |
+| `MLFLOW_RUN_ID` | The tracking run that belongs to this job. |
+| `MLFLOW_TRACKING_TOKEN` | A short-lived key that can only log to this workspace's tracking. It expires at the job's deadline and is revoked when the job ends. |
+| `MLFLOW_OUTPUT_DIR` | Folder for the model package. Write `mymlflow-package.json` and the model files here to register a model. |
+| `MLFLOW_INPUT_DIR` | Folder with one `<name>.csv` per input. |
+| `MLFLOW_HYPERPARAMETERS` | Path of `hyperparameters.json`, with every hyperparameter. |
+| `HP_<NAME>` | One variable per hyperparameter, for example `HP_LEARNING_RATE`. |
+| `MLFLOW_CONN_<NAME>_<FIELD>` | The fields of each connection you attached. |
+| `MASTER_ADDR`, `MASTER_PORT`, `WORLD_SIZE`, `NODE_RANK`, `NNODES` | Set for `torchrun` jobs. See [Distributed training](/docs/training/distributed/). |
+
+## Logs
+
+While the job runs, the job page shows its log live: the standard output and error of every node, plus system lines from the agent (environment build, download, exit code). From the API, read it with a cursor:
+
+<Endpoint method="GET" path="/api/v1/training-jobs/{id}/logs?after=0&limit=500" />
+
+The answer is `lines` (each with `seq`, `node`, `stream`, `text` and `at`), `next` (pass it as `after` in the next call) and `done` (true when the job has finished and no more lines will come). The number of lines kept per job is limited, so log progress, not every batch.
+
+## Log metrics from your code
+
+Each job owns a tracking run. Your code logs parameters, tags and metric points to it with two routes, using `MLFLOW_TRACKING_TOKEN` as the `X-API-Key` header:
+
+- `POST /api/v1/tracking/runs/{run_id}/log-batch` with `params`, `tags` and `metrics` (a list of `key`, `value`, `step` and `timestamp` in milliseconds). At most 1000 metric points per request.
+- `PUT /api/v1/tracking/runs/{run_id}/files/{path}` with the raw file as the body, for plots, reports or checkpoints you want to keep next to the run.
+
+This example uses only the Python standard library. It collects points and sends them in groups, so a long loop makes few requests:
+
+```python title="track.py"
+import json
+import os
+import time
+import urllib.request
+
+URL = os.environ["MLFLOW_TRACKING_URL"].rstrip("/")
+RUN = os.environ["MLFLOW_RUN_ID"]
+KEY = os.environ["MLFLOW_TRACKING_TOKEN"]
+# In a distributed job only the first process reports.
+LEADER = os.environ.get("RANK", "0") == "0"
+_points = []
+
+
+def _send(method, path, body, content_type):
+    req = urllib.request.Request(
+        f"{URL}/api/v1/tracking/runs/{RUN}{path}",
+        data=body,
+        method=method,
+        headers={"X-API-Key": KEY, "Content-Type": content_type},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        resp.read()
+
+
+def log_params(params):
+    if LEADER:
+        body = json.dumps({"params": params}).encode()
+        _send("POST", "/log-batch", body, "application/json")
+
+
+def log_metric(key, value, step):
+    if not LEADER:
+        return
+    _points.append({"key": key, "value": float(value), "step": step,
+                    "timestamp": int(time.time() * 1000)})
+    if len(_points) >= 500:
+        flush()
+
+
+def flush():
+    if LEADER and _points:
+        body = json.dumps({"metrics": _points}).encode()
+        _send("POST", "/log-batch", body, "application/json")
+        _points.clear()
+
+
+def log_file(local_path, name):
+    if LEADER:
+        with open(local_path, "rb") as f:
+            _send("PUT", f"/files/{name}", f.read(), "application/octet-stream")
+```
+
+Call `flush()` once more at the end of training. In a distributed job every process runs the same script; only the process with rank 0 should log, as above, or each metric appears several times.
+
+## Register the result
+
+When your command exits with code 0, the agent checks `MLFLOW_OUTPUT_DIR`. If it holds a `mymlflow-package.json` file, the folder is uploaded as a **model package**. mymlflow checks the file list and the description, stores the package and, when the job has a register name, adds a new version of that model to the registry. The package format is described in [Model packages](/docs/training/model-packages/).
+
+A job that succeeds without a package simply has no model: its metrics and files stay in the tracking run.
+
+## Retries, cancel and failures
+
+- A failed attempt (exit code other than 0, or an agent that stops answering) starts again while the attempt number is within `max_retries`. The job's `attempt` field tells you which one is running.
+- **Cancel** stops every node: the agent asks the process to stop, then ends it if it does not.
+- A failed job shows `error_code` and `error`, and the exit code of each node. The log is the best place to see why.
+
+## Evaluation limits
+
+On the hosted evaluation, each workspace can run at most **2 training jobs at the same time** and use **10 GPU hours per month**. GPU hours are the number of GPUs of each node multiplied by the time it ran, measured while the job reports in. When the month is used up, new jobs are refused, and a job's timeout is cut to the hours left. Both numbers are shown under **Usage & limits** in the workspace settings. A licensed self-hosted server has no evaluation limits.
+
+## Related
+
+<CardGrid>
+<Card title="Distributed training" href="/docs/training/distributed/">Several GPUs or several machines with torchrun.</Card>
+<Card title="Environments" href="/docs/training/environments/">The packages and images your command runs with.</Card>
+<Card title="Model packages" href="/docs/training/model-packages/">What to write so a job registers a model.</Card>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Create a key to submit jobs from scripts.</Card>
+</CardGrid>

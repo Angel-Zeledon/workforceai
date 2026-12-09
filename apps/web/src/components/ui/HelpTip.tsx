@@ -5,6 +5,7 @@ import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
 import type helpRuns from '@/i18n/locales/en/help/runs.json';
 import type helpStudio from '@/i18n/locales/en/help/studio.json';
 import type helpTerms from '@/i18n/locales/en/help/terms.json';
+import type helpTraining from '@/i18n/locales/en/help/training.json';
 import type helpWorkspace from '@/i18n/locales/en/help/workspace.json';
 import { InfoTooltip } from './InfoTooltip';
 
@@ -15,7 +16,8 @@ export type HelpId =
   | `studio.${Extract<keyof typeof helpStudio, string>}`
   | `runs.${Extract<keyof typeof helpRuns, string>}`
   | `deploy.${Extract<keyof typeof helpDeploy, string>}`
-  | `workspace.${Extract<keyof typeof helpWorkspace, string>}`;
+  | `workspace.${Extract<keyof typeof helpWorkspace, string>}`
+  | `training.${Extract<keyof typeof helpTraining, string>}`;
 
 export interface HelpTipProps {
   /** Entry with `title`, `body` and optionally `example`. */

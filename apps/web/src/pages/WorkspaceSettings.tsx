@@ -33,6 +33,9 @@ const ApprovalSettingsCard = lazy(() => import('@/components/ApprovalSettingsCar
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
+const TrainingEnvironments = lazy(() =>
+  import('@/pages/TrainingEnvironments').then((m) => ({ default: m.TrainingEnvironments })),
+);
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
 const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
 const Clients = lazy(() => import('@/pages/Clients').then((m) => ({ default: m.Clients })));
@@ -99,6 +102,8 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       return <Schedules />;
     case 'compute':
       return <ComputeAgents />;
+    case 'environments':
+      return <TrainingEnvironments />;
     case 'templates':
       return <ExperimentTemplates />;
     case 'clients':

@@ -36,6 +36,10 @@ READ_ONLY = {
     "list_action_rules",
     "get_uplift_options",
     "analyze_customers",
+    "list_training_jobs",
+    "get_training_job",
+    "list_model_packages",
+    "list_training_environments",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -766,3 +770,124 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_training_job_tools_are_read_only_gets():
+    lst = respx.get(f"{API}/workspaces/w1/training-jobs").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": f"j{i}",
+                    "name": "bert",
+                    "project_id": "p1",
+                    "status": "running",
+                    "nodes": [{"rank": 0}, {"rank": 1}],
+                    "gpu_hours": 1.5,
+                }
+                for i in range(3)
+            ],
+        )
+    )
+    out = payload(
+        call(
+            build_server(CFG),
+            "list_training_jobs",
+            {"workspace_id": "w1", "project_id": "p1", "status": "running", "limit": 2},
+        )
+    )
+    params = lst.calls.last.request.url.params
+    assert params["project_id"] == "p1" and params["status"] == "running"
+    assert [j["job_id"] for j in out["training_jobs"]] == ["j0", "j1"]
+    assert out["training_jobs"][0]["nodes"] == 2 and out["truncated"] is True
+
+    respx.get(f"{API}/training-jobs/j1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "j1",
+                "name": "bert",
+                "status": "failed",
+                "error_code": "exit_code",
+                "error": "node 1 exited with 1",
+                "environment": {"id": "e1", "name": "torch", "version": 2, "kind": "pip", "gpu": True},
+                "nodes": [
+                    {"rank": 0, "agent_name": "gpu-a", "status": "cancelled", "exit_code": None, "job_id": "x"},
+                    {"rank": 1, "agent_name": "gpu-b", "status": "failed", "exit_code": 1},
+                ],
+                "package_id": None,
+                "tracking_run_id": "r9",
+            },
+        )
+    )
+    logs = respx.get(f"{API}/training-jobs/j1/logs").mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "lines": [{"seq": i, "node": 1, "stream": "stderr", "text": f"line {i}"} for i in range(1, 4)],
+                    "next": 3,
+                    "done": True,
+                },
+            ),
+            httpx.Response(200, json={"lines": [], "next": 3, "done": True}),
+        ]
+    )
+    job = payload(call(build_server(CFG), "get_training_job", {"job_id": "j1", "log_lines": 2}))
+    assert job["error_code"] == "exit_code" and job["tracking_run_id"] == "r9"
+    assert job["environment"] == {"name": "torch", "version": 2, "kind": "pip", "gpu": True}
+    assert job["nodes"][1] == {
+        "rank": 1,
+        "agent_name": "gpu-b",
+        "status": "failed",
+        "exit_code": 1,
+        "started_at": None,
+        "finished_at": None,
+    }
+    assert job["last_log_lines"] == ["[node 1 stderr] line 2", "[node 1 stderr] line 3"]
+    assert logs.calls[0].request.url.params["after"] == "0"
+    assert all(c.request.method == "GET" for c in logs.calls)
+    no_logs = payload(call(build_server(CFG), "get_training_job", {"job_id": "j1", "log_lines": 0}))
+    assert no_logs["last_log_lines"] == [] and logs.call_count == 2
+    assert call(build_server(CFG), "get_training_job", {"job_id": "../x"}).is_error
+
+
+@respx.mock
+def test_model_package_and_environment_listings():
+    respx.get(f"{API}/workspaces/w1/model-packages").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "m1",
+                    "name": "churn",
+                    "flavor": "pytorch",
+                    "origin": "training_job",
+                    "gpu": True,
+                    "signature": {"inputs": [{"name": "age", "type": "long"}], "outputs": []},
+                    "serving": {"status": "ready", "agent_id": "a1"},
+                    "registered_model_version": 3,
+                }
+            ],
+        )
+    )
+    pkgs = payload(call(build_server(CFG), "list_model_packages", {"workspace_id": "w1"}))
+    (row,) = pkgs["model_packages"]
+    assert row["package_id"] == "m1" and row["serving"] == "ready" and row["inputs"] == ["age"]
+    assert row["registered_model_version"] == 3 and pkgs["truncated"] is False
+
+    envs = respx.get(f"{API}/workspaces/w1/training-environments").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "e2", "name": "torch", "version": 2, "kind": "pip", "spec": "torch==2.5", "archived_at": None},
+                {"id": "e1", "name": "torch", "version": 1, "kind": "pip", "archived_at": "2026-12-01"},
+            ],
+        )
+    )
+    out = payload(
+        call(build_server(CFG), "list_training_environments", {"workspace_id": "w1", "include_archived": True})
+    )
+    assert envs.calls.last.request.url.params["include_archived"] == "true"
+    assert [(e["environment_id"], e["archived"]) for e in out["environments"]] == [("e2", False), ("e1", True)]

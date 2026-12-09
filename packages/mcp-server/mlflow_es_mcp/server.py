@@ -68,6 +68,10 @@ MAX_INLINE_CSV_CHARS = 2_000_000
 MAX_CONCURRENT_DOWNLOADS = 2
 #: Columns listed per dataset / model before the list is cut.
 MAX_COLUMNS = 200
+#: Log pages (500 lines each) get_training_job reads to find the last lines.
+MAX_LOG_PAGES = 20
+#: Environment versions listed at most.
+MAX_ENVIRONMENTS = 200
 _TASKS = ("classification", "regression", "clustering", "anomaly", "time_series")
 
 #: API-key scope each tool needs (``write`` implies ``read`` and ``predict``;
@@ -103,6 +107,10 @@ TOOL_SCOPES = {
     "explain_run": "read",
     "check_fairness": "write",
     "get_uplift_options": "read",
+    "list_training_jobs": "read",
+    "get_training_job": "read",
+    "list_model_packages": "read",
+    "list_training_environments": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -143,6 +151,11 @@ describe_dataset (check the target and suggested task) -> start_training_run
 register_model (best trial) -> deploy_model -> predict. list_pipelines,
 list_runs and list_models show what is already there; get_drift_report reads
 monitoring for a deployment.
+
+Training from code (jobs your own code runs on the workspace's compute agents):
+list_training_jobs -> get_training_job (status, nodes, error, last log lines,
+package); list_model_packages and list_training_environments show what exists.
+These are read-only: jobs are started from the web app or the REST API.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -278,6 +291,12 @@ def _fail(exc: MlflowEsError) -> ToolError:
 
 def _column_names(columns: Any) -> list[Any]:
     return [c.get("name") if isinstance(c, dict) else c for c in list(columns)[:MAX_COLUMNS]]
+
+
+def _log_line(line: dict[str, Any]) -> str:
+    """One training-job log line as ``[node 0 stderr] text``."""
+    stream = line.get("stream") or "stdout"
+    return f"[node {line.get('node', 0)} {stream}] {line.get('text', '')}"
 
 
 def _trial_row(t: Any) -> dict[str, Any]:
@@ -1459,6 +1478,179 @@ def build_server(
         if not out["candidates"]:
             out["note"] = "No two-valued column: this data cannot show who an action helps."
         return out
+
+    # ------------------------------------------------------------ training from code
+
+    @tool(title="List training jobs", annotations=read_only)
+    def list_training_jobs(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        project_id: Annotated[
+            str | None, Field(description="Only this project; omit for all.", pattern=_ID)
+        ] = None,
+        status: Literal["queued", "running", "succeeded", "failed", "cancelled"] | None = None,
+        limit: Annotated[int, Field(description="Maximum jobs to return.", ge=1, le=100)] = 20,
+    ) -> dict[str, Any]:
+        """List the training jobs of a workspace (your own code run on the workspace's
+        compute agents), newest first: status, attempt, nodes, GPU hours, the model
+        package it produced. Use get_training_job for logs and node details."""
+        with sdk(ctx) as c:
+            jobs = c.training_jobs.list(
+                workspace_id, project_id=project_id, status=status, limit=limit
+            )
+            return {
+                "training_jobs": [
+                    {
+                        "job_id": j.id,
+                        "name": j.name,
+                        "project_id": j.project_id,
+                        "status": j.status,
+                        "attempt": j.attempt,
+                        "nodes": len(j.nodes) or (j.distribution or {}).get("nodes", 1),
+                        "gpu_hours": j.gpu_hours,
+                        "error_code": j.error_code,
+                        "package_id": j.package_id,
+                        "registered_model_version": j.registered_model_version,
+                        "created_at": j.created_at,
+                        "finished_at": j.finished_at,
+                    }
+                    for j in jobs[:limit]
+                ],
+                **page(jobs, limit),
+            }
+
+    @tool(title="Get training job", annotations=read_only)
+    def get_training_job(
+        ctx: Context,
+        job_id: Annotated[
+            str, Field(description="Training job id, from list_training_jobs.", pattern=_ID)
+        ],
+        log_lines: Annotated[
+            int, Field(description="Last log lines to include (0 = none).", ge=0, le=200)
+        ] = 50,
+    ) -> dict[str, Any]:
+        """Status of one training job: each node (agent, status, exit code), the error,
+        the last log lines, the tracking run with its metrics, and the model package and
+        registry version it produced."""
+        with sdk(ctx) as c:
+            j = c.training_jobs.get(job_id)
+            tail: list[str] = []
+            more = False
+            if log_lines:
+                cursor = 0
+                for _ in range(MAX_LOG_PAGES):
+                    chunk = c.training_jobs.logs(job_id, after=cursor, limit=500)
+                    lines = list(chunk.get("lines") or [])
+                    tail = (tail + [_log_line(x) for x in lines])[-log_lines:]
+                    nxt = chunk.get("next")
+                    if not lines or not isinstance(nxt, int) or nxt <= cursor:
+                        break
+                    cursor = nxt
+                else:
+                    more = True
+        env = j.environment or {}
+        return {
+            "job_id": j.id,
+            "name": j.name,
+            "status": j.status,
+            "command": j.command,
+            "source": j.source,
+            "environment": (
+                {k: env.get(k) for k in ("name", "version", "kind", "gpu")} if env else None
+            ),
+            "resources": j.resources,
+            "distribution": j.distribution,
+            "attempt": j.attempt,
+            "max_retries": j.max_retries,
+            "gpu_hours": j.gpu_hours,
+            "error_code": j.error_code,
+            "error": j.error,
+            "nodes": [
+                {
+                    k: n.get(k)
+                    for k in ("rank", "agent_name", "status", "exit_code", "started_at", "finished_at")
+                }
+                for n in j.nodes
+            ],
+            "tracking_run_id": j.tracking_run_id,
+            "package_id": j.package_id,
+            "registered_model_id": j.registered_model_id,
+            "registered_model_version": j.registered_model_version,
+            "retry_of": j.retry_of,
+            "created_at": j.created_at,
+            "started_at": j.started_at,
+            "finished_at": j.finished_at,
+            "last_log_lines": tail,
+            "log_scan_stopped_early": more,
+        }
+
+    @tool(title="List model packages", annotations=read_only)
+    def list_model_packages(
+        ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50
+    ) -> dict[str, Any]:
+        """List the model packages of a workspace: models trained by a training job or
+        imported from elsewhere (scikit-learn, PyTorch, TensorFlow, Hugging Face, boosters,
+        ONNX). Shows the flavor, where it came from, whether it is being served on an
+        agent, and its registry version. Packages are served on the workspace's own agents."""
+        with sdk(ctx) as c:
+            pkgs = c.model_packages.list(workspace_id)
+            return {
+                "model_packages": [
+                    {
+                        "package_id": p.id,
+                        "name": p.name,
+                        "flavor": p.flavor,
+                        "framework": p.framework,
+                        "framework_version": p.framework_version,
+                        "origin": p.origin,
+                        "training_job_id": p.training_job_id,
+                        "gpu": p.gpu,
+                        "serving": p.serving_status,
+                        "inputs": [
+                            i.get("name") for i in ((p.signature or {}).get("inputs") or [])
+                        ][:MAX_COLUMNS],
+                        "registered_model_id": p.registered_model_id,
+                        "registered_model_version": p.registered_model_version,
+                        "server_model_id": p.server_model_id,
+                        "size_bytes": p.size_bytes,
+                        "created_at": p.created_at,
+                    }
+                    for p in pkgs[:limit]
+                ],
+                **page(pkgs, limit),
+            }
+
+    @tool(title="List training environments", annotations=read_only)
+    def list_training_environments(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        include_archived: Annotated[
+            bool, Field(description="Also list archived versions.")
+        ] = False,
+    ) -> dict[str, Any]:
+        """List the software environments training jobs run in, every version, newest
+        first: kind (pip requirements, conda file or container image), Python version,
+        GPU, the spec itself and how many jobs use it."""
+        with sdk(ctx) as c:
+            envs = c.training_environments.list(workspace_id, include_archived=include_archived)
+            return {
+                "environments": [
+                    {
+                        "environment_id": e.id,
+                        "name": e.name,
+                        "version": e.version,
+                        "kind": e.kind,
+                        "python_version": e.python_version,
+                        "gpu": e.gpu,
+                        "spec": e.spec,
+                        "archived": e.archived_at is not None,
+                        "jobs_using": e.jobs_using,
+                        "created_at": e.created_at,
+                    }
+                    for e in envs[:MAX_ENVIRONMENTS]
+                ],
+                **page(envs, MAX_ENVIRONMENTS),
+            }
 
     devpath.register(
         devpath.Helpers(

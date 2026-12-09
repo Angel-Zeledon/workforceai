@@ -278,3 +278,103 @@ class DriftReport(_Model):
     prediction_drift_json: dict[str, Any] | None = None
     sample_size: int | None = None
     created_at: str | None = None
+
+
+# ---------------------------------------------------------------- training from code
+
+TERMINAL_TRAINING_JOB_STATUSES = frozenset({"succeeded", "failed", "cancelled"})
+
+
+@dataclass(frozen=True)
+class TrainingEnvironment(_Model):
+    """One immutable version of a named environment (pip, conda or a container image)."""
+
+    id: str = ""
+    workspace_id: str = ""
+    name: str = ""
+    version: int = 0
+    kind: str = ""
+    python_version: str | None = None
+    spec: str = ""
+    gpu: bool = False
+    description: str | None = None
+    spec_hash: str = ""
+    archived_at: str | None = None
+    jobs_using: int = 0
+    created_at: str | None = None
+    created_by: str | None = None
+
+
+@dataclass(frozen=True)
+class TrainingJob(_Model):
+    """A command run on the workspace's own compute agents (one or several nodes)."""
+
+    id: str = ""
+    workspace_id: str = ""
+    project_id: str = ""
+    name: str = ""
+    status: str = ""
+    source: dict[str, Any] = field(default_factory=dict)
+    command: str = ""
+    environment: dict[str, Any] | None = None
+    inputs: list[dict[str, Any]] = field(default_factory=list)
+    hyperparameters: dict[str, Any] = field(default_factory=dict)
+    resources: dict[str, Any] = field(default_factory=dict)
+    distribution: dict[str, Any] = field(default_factory=dict)
+    agent_ids: list[str] = field(default_factory=list)
+    max_retries: int = 0
+    attempt: int = 0
+    timeout_seconds: int = 0
+    tracking_run_id: str | None = None
+    register: dict[str, Any] | None = None
+    package_id: str | None = None
+    registered_model_id: str | None = None
+    registered_model_version: int | None = None
+    gpu_hours: float = 0.0
+    error_code: str | None = None
+    error: str | None = None
+    retry_of: str | None = None
+    nodes: list[dict[str, Any]] = field(default_factory=list)
+    created_at: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    created_by: str | None = None
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status in TERMINAL_TRAINING_JOB_STATUSES
+
+    @property
+    def succeeded(self) -> bool:
+        return self.status == "succeeded"
+
+
+@dataclass(frozen=True)
+class ModelPackage(_Model):
+    """A model in our package format, trained by a job or imported; served on agents."""
+
+    id: str = ""
+    workspace_id: str = ""
+    name: str = ""
+    flavor: str = ""
+    framework: str | None = None
+    framework_version: str | None = None
+    signature: dict[str, Any] | None = None
+    files: list[dict[str, Any]] = field(default_factory=list)
+    size_bytes: int | None = None
+    sha256: str | None = None
+    gpu: bool = False
+    environment_id: str | None = None
+    origin: str | None = None
+    training_job_id: str | None = None
+    registered_model_id: str | None = None
+    registered_model_version: int | None = None
+    server_model_id: str | None = None
+    serving: dict[str, Any] | None = None
+    created_at: str | None = None
+    created_by: str | None = None
+
+    @property
+    def serving_status(self) -> str:
+        """``off``, ``starting``, ``ready`` or ``failed``."""
+        return str((self.serving or {}).get("status") or "off")

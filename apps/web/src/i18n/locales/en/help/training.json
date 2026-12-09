@@ -1,0 +1,140 @@
+{
+  "trainingJob": {
+    "title": "Training job",
+    "body": "Your own training code, run on one of the workspace's machines. You give the code and the command; we prepare the machine, pass in your data, keep the logs and save the metrics and the model it writes."
+  },
+  "codeSource": {
+    "title": "Code",
+    "body": "Where the job takes your code from: a linked Git repository at a branch, tag or commit, or a folder you upload as a .zip or .tar.gz file."
+  },
+  "command": {
+    "title": "Command",
+    "body": "What the machine runs to train, from the code folder. Your code reads its data from MLFLOW_INPUT_DIR and writes the model to MLFLOW_OUTPUT_DIR.",
+    "example": "Example: python train.py --epochs 10"
+  },
+  "environment": {
+    "title": "Environment",
+    "body": "The Python packages or the container image the job runs in. The machine prepares it once and reuses it for later jobs with the same spec."
+  },
+  "environmentKind": {
+    "title": "Kind",
+    "body": "pip installs a requirements.txt list, conda builds an environment.yml, and a container image runs your own image (the machine needs Docker for that)."
+  },
+  "environmentVersion": {
+    "title": "Version",
+    "body": "Saving a different spec under the same name makes a new version. Old versions never change, so a job can always be run again the same way."
+  },
+  "inputs": {
+    "title": "Data",
+    "body": "Data sources the job reads. Each one arrives as a CSV file named after it in the folder given by MLFLOW_INPUT_DIR.",
+    "example": "Example: name train, your code reads $MLFLOW_INPUT_DIR/train.csv"
+  },
+  "hyperparameters": {
+    "title": "Hyperparameters",
+    "body": "Settings for your training code, such as the learning rate or the number of epochs. They arrive as HP_<NAME> environment variables and in a hyperparameters.json file."
+  },
+  "envVars": {
+    "title": "Environment variables",
+    "body": "Extra plain values your code reads with os.environ. Do not put passwords here: use a connection, whose secrets never reach the logs."
+  },
+  "connections": {
+    "title": "Connections",
+    "body": "Saved credentials (databases, storage) the job may use. They arrive as MLFLOW_CONN_<NAME>_<FIELD> environment variables and are never written to logs."
+  },
+  "resources": {
+    "title": "Resources",
+    "body": "What each machine must offer to run the job. Only machines with at least this many CPUs, this much memory and these GPUs are picked."
+  },
+  "distributed": {
+    "title": "Distributed training",
+    "body": "Trains on several GPUs or machines at once with torchrun. Your code must use PyTorch distributed. Machines that work together must reach each other on the network."
+  },
+  "agentPins": {
+    "title": "Machines to use",
+    "body": "Run only on these machines. Leave empty to let us pick online machines that match the resources."
+  },
+  "retries": {
+    "title": "Retries",
+    "body": "How many times a failed attempt runs again, for example when a machine goes offline. A job you cancel never runs again."
+  },
+  "timeout": {
+    "title": "Time limit",
+    "body": "The job is stopped and marked failed if it runs longer than this. On the evaluation account it is also cut to the GPU hours left this month."
+  },
+  "registerAs": {
+    "title": "Save the model",
+    "body": "If your code writes a model package to MLFLOW_OUTPUT_DIR, it becomes a new version of this model in the registry, ready to serve."
+  },
+  "gpuHours": {
+    "title": "GPU hours",
+    "body": "Time on GPUs: the number of GPUs used multiplied by how long they ran. Two GPUs for 30 minutes is one GPU hour."
+  },
+  "logs": {
+    "title": "Logs",
+    "body": "What your code printed, line by line, from every machine. The number in brackets is the machine's rank. Lines update every few seconds while the job runs."
+  },
+  "rank": {
+    "title": "Rank",
+    "body": "The position of each machine in a distributed job. Rank 0 coordinates the others and saves the model."
+  },
+  "exitCode": {
+    "title": "Exit code",
+    "body": "The number the command returned when it stopped. 0 means it finished well; anything else means it failed."
+  },
+  "trackingRun": {
+    "title": "Metrics and files",
+    "body": "Each job has a run in this project. Metrics, parameters and files your code logs appear there, with charts per step."
+  },
+  "modelPackage": {
+    "title": "Model package",
+    "body": "A trained model with what it needs to run: its files, its framework and a description of its inputs and outputs. It runs on your own machines."
+  },
+  "flavor": {
+    "title": "Framework",
+    "body": "The library the model was made with, such as scikit-learn, PyTorch or ONNX. It decides how the model is loaded to predict."
+  },
+  "signature": {
+    "title": "Inputs and outputs",
+    "body": "The columns (or tensors) the model expects and what it returns, with their types. Predictions are checked against it."
+  },
+  "serving": {
+    "title": "Serving",
+    "body": "Keeps the model loaded on one of your machines so it answers predictions right away. The machine must stay online."
+  },
+  "gpuServing": {
+    "title": "Use the GPU",
+    "body": "Loads the model on the machine's GPU when it has one. Faster for deep learning models; scikit-learn style models do not need it."
+  },
+  "testPrediction": {
+    "title": "Try a prediction",
+    "body": "Send a few rows as JSON and see what the model answers, without writing code. The model must be serving."
+  },
+  "batchScoring": {
+    "title": "Score a dataset",
+    "body": "Runs the model over every row of a data source on one of your machines and gives you the results as a CSV file."
+  },
+  "serverModel": {
+    "title": "Server model",
+    "body": "An ONNX model can also run on the server itself. This makes a copy you can deploy and monitor like the models trained here, without a machine of your own."
+  },
+  "importModel": {
+    "title": "Import a model",
+    "body": "Bring a model trained elsewhere. Its files are stored apart and only loaded on your own machines, so the server never runs code from them."
+  },
+  "quotaTrainingJobs": {
+    "title": "Training jobs running",
+    "body": "How many training jobs can wait or run at the same time. Another job can start when one finishes."
+  },
+  "quotaGpuHours": {
+    "title": "GPU hours this month",
+    "body": "GPU time training jobs can use each month on your machines. The counter starts again on the 1st (UTC)."
+  },
+  "capabilities": {
+    "title": "Can run",
+    "body": "The kinds of work this machine accepts. Update the machine to the latest version to run training jobs and serve models."
+  },
+  "advertiseAddr": {
+    "title": "Address for other machines",
+    "body": "The address other machines use to reach this one in a distributed training job. Set it with MLFLOW_AGENT_ADVERTISE_ADDR on the machine."
+  }
+}

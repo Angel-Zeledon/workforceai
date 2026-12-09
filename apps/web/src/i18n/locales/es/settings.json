@@ -304,7 +304,9 @@
       "deployments": "Despliegues",
       "trainingMinutes": "Minutos de entrenamiento este mes",
       "endpointPredictions": "Predicciones de endpoints este mes",
-      "agencyClients": "Clientes de agencia"
+      "agencyClients": "Clientes de agencia",
+      "trainingJobs": "Trabajos de entrenamiento en curso",
+      "trainingGpuHours": "Horas de GPU este mes"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
@@ -318,6 +320,7 @@
     "forecastSeries": "Series por ejecución de pronóstico",
     "perMonth": "Vuelve a contar desde el día 1 de cada mes (UTC).",
     "minutes": "{{value}} min",
+    "hours": "{{value}} h",
     "license": {
       "title": "¿Necesitas más, o tu propio servidor?",
       "body": "Una licencia ejecuta mymlflow en tus propios servidores, sin los límites de evaluación, y tus datos se quedan allí. Escríbenos y respondemos en días hábiles.",
@@ -379,6 +382,14 @@
     "revokedOn": "Eliminada el {{date}}",
     "lastSeen": "Vista por última vez: {{date}}",
     "neverSeen": "Todavía no se ha conectado",
+    "capabilities": "Puede ejecutar",
+    "advertiseAddr": "Dirección para otras máquinas: {{addr}}",
+    "capability": {
+      "trial": "Entrenamiento AutoML",
+      "custom_train": "Trabajos de entrenamiento",
+      "pkg_serve": "Servir modelos",
+      "pkg_batch": "Puntuación por lotes"
+    },
     "rotate": "Nuevo token",
     "rotateTitle": "¿Reemplazar el token?",
     "rotateConfirm": "{{name}} deja de funcionar hasta que la reinicies con el nuevo token. El token anterior se cancela de inmediato.",

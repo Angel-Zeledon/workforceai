@@ -1,5 +1,5 @@
 ---
-sourceHash: "1b1f64ba03ce"
+sourceHash: "012fd5627c8d"
 title: "Instalar en Kubernetes"
 description: "Instala la plataforma con el chart de Helm."
 status: complete
@@ -132,6 +132,69 @@ El comando `doctor` comprueba la base de datos, Redis y el almacenamiento de art
 El PostgreSQL y el Redis del clúster son instancias únicas sin replicación. Para una instalación de producción, usa servicios gestionados para ambos, y haz copias de seguridad.
 
 Las comprobaciones de salud usan dos direcciones de la API: `/healthz` le indica a Kubernetes si el proceso está vivo, y `/readyz` si la base de datos es alcanzable. Un pod que no puede llegar a la base de datos no recibe tráfico.
+
+## Agentes de cómputo con GPU
+
+Los [trabajos de entrenamiento con tu propio código](/docs/training/custom-jobs/) y los [paquetes de modelo](/docs/training/model-packages/) que se sirven se ejecutan en agentes de cómputo, nunca en la API ni en los workers. El chart puede ejecutar agentes en un grupo de nodos con GPU de tu clúster.
+
+### Construye la imagen del agente con CUDA
+
+Tu instalación incluye un Dockerfile para agentes con GPU, `Dockerfile.agent-cuda`. Construye la misma aplicación que la imagen de la API sobre una imagen de ejecución CUDA de NVIDIA. Constrúyela desde la raíz de los archivos de instalación y súbela a tu registro:
+
+```bash
+docker build -f infra/docker/Dockerfile.agent-cuda \
+  --build-arg CUDA_TAG=12.6.3-cudnn-runtime-ubuntu24.04 \
+  -t registry.example.com/mymlflow-agent-cuda:<version> .
+docker push registry.example.com/mymlflow-agent-cuda:<version>
+```
+
+Los componentes de CUDA vienen de las imágenes de NVIDIA, bajo los términos de licencia de NVIDIA. Se descargan al construir la imagen; mymlflow no los incluye ni los redistribuye.
+
+Los nodos con GPU necesitan el driver de NVIDIA y el device plugin de NVIDIA, para que Kubernetes ofrezca el recurso `nvidia.com/gpu`.
+
+### Activa los agentes
+
+Añade una máquina en **Ajustes**, **Cómputo**, **Añadir máquina** del espacio de trabajo que usará las GPU, y guarda su token en un secreto:
+
+```bash
+kubectl -n mlflow create secret generic mymlflow-agent-token --from-literal=token=<agent token>
+```
+
+Después activa `gpuAgents` en tu archivo de valores:
+
+```yaml title="values-mine.yaml"
+gpuAgents:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: registry.example.com/mymlflow-agent-cuda
+    tag: "<version>"
+  tokenSecretRef:
+    name: mymlflow-agent-token
+    key: token
+  serverUrl: ""            # vacío: https://<global.domain>
+  gpusPerAgent: 1
+  nodeSelector:
+    nvidia.com/gpu.present: "true"
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  envCacheSize: 50Gi       # emptyDir para la caché de construcción de entornos
+  advertiseFromPodIP: true # dirección que usan los otros agentes en trabajos de varios nodos
+```
+
+Cada réplica se conecta a mymlflow con el token del secreto. `gpuAgents` está desactivado por defecto.
+
+| Valor | Qué hace |
+|---|---|
+| `gpuAgents.serverUrl` | La dirección a la que se conectan los agentes (`MLFLOW_AGENT_URL`). Vacío significa `https://` más `global.domain`. |
+| `gpuAgents.tokenSecretRef` | El secreto y la clave que guardan el token del agente (`MLFLOW_AGENT_TOKEN`). |
+| `gpuAgents.gpusPerAgent` | Las GPU que pide cada pod de agente. El chart fija con este valor el límite `nvidia.com/gpu` del pod; `gpuAgents.resources` solo lleva CPU y memoria. |
+| `gpuAgents.envCacheSize` | Tamaño del volumen temporal que se usa como caché de construcción de entornos (`MLFLOW_AGENT_ENV_CACHE`). Se vacía cuando el pod se reinicia. |
+| `gpuAgents.advertiseFromPodIP` | Pone en `MLFLOW_AGENT_ADVERTISE_ADDR` la IP del pod, para que los agentes se encuentren en los [trabajos de varios nodos](/docs/training/distributed/). |
+
+Estos pods no tienen acceso al socket de Docker, así que los entornos de tipo `image` no se ejecutan en ellos. Usa [entornos](/docs/training/environments/) `pip` (la imagen de agente con CUDA no incluye conda), o ejecuta un agente aparte en una máquina donde permitas Docker (`MLFLOW_AGENT_DOCKER=1`).
 
 ## Ingress y TLS
 

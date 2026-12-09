@@ -28,6 +28,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{/* api / worker / web names */}}
 {{- define "pycaret.api.name" -}}{{ printf "%s-api" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.worker.name" -}}{{ printf "%s-worker" (include "pycaret.fullname" .) }}{{- end -}}
+{{- define "pycaret.gpuAgent.name" -}}{{ printf "%s-gpu-agent" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.web.name" -}}{{ printf "%s-web" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.site.name" -}}{{ printf "%s-site" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.postgres.name" -}}{{ printf "%s-postgres" (include "pycaret.fullname" .) }}{{- end -}}

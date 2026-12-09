@@ -6,6 +6,11 @@ Outbound HTTPS only. Configuration comes from the environment:
 * ``MLFLOW_AGENT_TOKEN``  the agent token shown when the agent was added
 * ``MLFLOW_AGENT_UPLOAD_MODEL``  ``0`` to keep the trained model on this machine only
 * ``MLFLOW_AGENT_MODEL_DIR``     keep a copy of every trained model in this folder
+* ``MLFLOW_AGENT_CAPABILITIES``  work beyond AutoML trials, default ``custom_train,pkg_serve``
+  (training jobs from code; serving model packages); empty to run trials only
+* ``MLFLOW_AGENT_ADVERTISE_ADDR``  address other agents reach this one on (multi-machine jobs)
+* ``MLFLOW_AGENT_ENV_CACHE``     where job environments (virtualenvs, conda) are cached
+* ``MLFLOW_AGENT_DOCKER``        ``1`` to allow jobs that run in a container image
 
 The loop: say hello (hardware), long-poll for a job, download its data from the
 signed URL, train, upload the result, repeat. A heartbeat thread keeps the job's
@@ -75,7 +80,16 @@ def collect_info() -> dict[str, Any]:
         "ram_gb": ram_gb,
         "gpus": gpus,
         "frameworks": frameworks,
+        "capabilities": capabilities(),
+        "advertise_addr": (os.environ.get("MLFLOW_AGENT_ADVERTISE_ADDR") or "").strip()[:255] or None,
     }
+
+
+def capabilities() -> list[str]:
+    raw = os.environ.get("MLFLOW_AGENT_CAPABILITIES")
+    if raw is None:
+        raw = "custom_train,pkg_serve"
+    return sorted({c.strip() for c in raw.split(",") if c.strip() in ("custom_train", "pkg_serve")})
 
 
 class AgentClient:
@@ -242,6 +256,7 @@ def run_agent(
             sleep(backoff)
             backoff = min(30.0, backoff * 2)
     backoff = 1.0
+    servers: list[threading.Thread] = []
     while not stop.is_set():
         try:
             wait = wait_seconds if wait_seconds is not None else int(hello["long_poll_seconds"])
@@ -252,12 +267,30 @@ def run_agent(
                 continue
             _check(r, "ask for work")
             job = r.json()
-            _log.info("job %s: %s", job["job_id"], job.get("model_id"))
-            outcome = process_job(
-                client, job, upload_model=upload_model, model_dir=model_dir,
-                want_onnx=bool(hello.get("onnx_upload", True)),
-                heartbeat_interval=heartbeat_interval,
-            )
+            kind = job.get("kind") or "trial"
+            _log.info("job %s: %s", job["job_id"], job.get("model_id") or kind)
+            if kind == "custom_train":
+                from pycaret_server.agents.train_exec import run_training
+
+                outcome = run_training(client, job, base_url, stop=stop)
+            elif kind == "pkg_serve":
+                from pycaret_server.agents.package_exec import Server
+
+                servers = [t for t in servers if t.is_alive()]
+                srv = Server(client, job, stop)
+                srv.start()
+                servers.append(srv)
+                outcome = "serving"
+            elif kind == "pkg_batch":
+                from pycaret_server.agents.package_exec import run_batch
+
+                outcome = run_batch(client, job)
+            else:
+                outcome = process_job(
+                    client, job, upload_model=upload_model, model_dir=model_dir,
+                    want_onnx=bool(hello.get("onnx_upload", True)),
+                    heartbeat_interval=heartbeat_interval,
+                )
             _log.info("job %s %s", job["job_id"], outcome)
             backoff = 1.0
             if once:

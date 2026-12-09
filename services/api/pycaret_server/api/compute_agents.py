@@ -73,6 +73,10 @@ class ComputeAgentRead(BaseModel):
     frameworks: dict[str, bool] = {}
     has_gpu: bool = False
     active_jobs: int = 0
+    #: Work beyond AutoML trials: ``custom_train`` (training jobs), ``pkg_serve`` (model packages).
+    capabilities: list[str] = []
+    #: Address other agents reach this one on (multi-machine training).
+    advertise_addr: str | None = None
 
 
 class ComputeAgentCreated(ComputeAgentRead):
@@ -168,6 +172,8 @@ def _serialise(db: Session, a: ComputeAgent) -> ComputeAgentRead:
         frameworks=dict(info.get("frameworks") or {}),
         has_gpu=bool(gpus),
         active_jobs=int(active or 0),
+        capabilities=[str(c) for c in info.get("capabilities") or []],
+        advertise_addr=info.get("advertise_addr") or None,
     )
 
 

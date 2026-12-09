@@ -67,6 +67,8 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/data-sources/{data_source_id}/customers/export"): frozenset({"read"}),
     # Deployment inference: what a ``predict`` key exists for.
     ("POST", "/api/v1/deployments/{endpoint_slug}/predict"): frozenset({"predict"}),
+    # A model package served on a compute agent: the same inference scope.
+    ("POST", "/api/v1/model-packages/{package_id}/predict"): frozenset({"predict"}),
     ("POST", "/api/v1/inference/{workspace_id}/{model_name}/predict"): frozenset({"predict"}),
     ("POST", "/api/v1/deployments/{deployment_ref}/batch"): frozenset({"predict"}),
     # What a predict-only client needs to follow its batch jobs and shape rows.

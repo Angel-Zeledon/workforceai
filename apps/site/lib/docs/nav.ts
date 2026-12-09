@@ -94,6 +94,16 @@ export const DOCS_NAV: DocsNavSection[] = [
     ],
   },
   {
+    id: 'training',
+    title: { en: 'Training from code', es: 'Entrenamiento desde código' },
+    items: [
+      'training/custom-jobs',
+      'training/distributed',
+      'training/environments',
+      'training/model-packages',
+    ],
+  },
+  {
     id: 'deploy',
     title: { en: 'Deploy anywhere', es: 'Despliega donde quieras' },
     items: [

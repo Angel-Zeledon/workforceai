@@ -49,6 +49,7 @@ from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
 from pycaret_server.config import get_settings
 from pycaret_server.db import BillingPayment, User, Workspace, get_db
+from pycaret_server.dltrain import jobs as dltrain_jobs
 from pycaret_server.errors import ApiError
 
 _log = logging.getLogger(__name__)
@@ -73,11 +74,14 @@ class UsageItem(BaseModel):
         "training_minutes",
         "endpoint_predictions",
         "agency_clients",
+        "training_jobs",
+        "training_gpu_hours",
     ]
     label: str
-    current: int
+    # Whole numbers, except GPU hours (one decimal).
+    current: int | float
     max: int | None
-    unit: Literal["count", "bytes", "minutes"]
+    unit: Literal["count", "bytes", "minutes", "hours"]
     # How often the counter starts again: ``month`` (UTC), or ``None`` (a stock).
     period: Literal["month"] | None = None
 
@@ -104,6 +108,8 @@ class PlanLimitsRead(BaseModel):
     max_training_cpu_minutes_per_month: int | None = None
     max_agency_clients: int | None = None
     max_form_predictions_per_month: int | None = None
+    max_concurrent_training_jobs: int | None = None
+    max_training_gpu_hours_per_month: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -392,6 +398,21 @@ def get_billing(
                 current=account_limits.client_count(db, ws.id),
                 max=cap("max_agency_clients"),
                 unit="count",
+            ),
+            UsageItem(
+                key="training_jobs",
+                label="Training jobs running",
+                current=dltrain_jobs.active_jobs(db, ws.id),
+                max=cap("max_concurrent_training_jobs"),
+                unit="count",
+            ),
+            UsageItem(
+                key="training_gpu_hours",
+                label="GPU hours (training jobs)",
+                current=round(dltrain_jobs.gpu_hours_this_month(db, ws.id), 1),
+                max=cap("max_training_gpu_hours_per_month"),
+                unit="hours",
+                period="month",
             ),
         ]
     options: list[PlanOption] = []

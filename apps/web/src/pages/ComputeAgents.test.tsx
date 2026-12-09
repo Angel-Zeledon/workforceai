@@ -41,6 +41,8 @@ function agent(over: Partial<ComputeAgent> = {}): ComputeAgent {
     frameworks: { torch: true },
     has_gpu: true,
     active_jobs: 0,
+    capabilities: [],
+    advertise_addr: null,
     ...over,
   };
 }
@@ -69,6 +71,23 @@ describe('<ComputeAgents>', () => {
     // a removed machine offers no actions
     const li = screen.getByText('Old').closest('li') as HTMLElement;
     expect(within(li).queryByRole('button')).toBeNull();
+  });
+
+  it('shows what each machine can run and its address for other machines', async () => {
+    listMock.mockResolvedValue([
+      agent({ capabilities: ['trial', 'custom_train', 'pkg_serve', 'future_kind'], advertise_addr: '10.0.0.5' }),
+      agent({ id: 'a2', name: 'Old agent', capabilities: [], advertise_addr: null }),
+    ]);
+    render(wrap(<ComputeAgents />));
+    const li = (await screen.findByText('GPU box')).closest('li') as HTMLElement;
+    expect(within(li).getByText('Can run')).toBeInTheDocument();
+    expect(within(li).getByText('AutoML training')).toBeInTheDocument();
+    expect(within(li).getByText('Training jobs')).toBeInTheDocument();
+    expect(within(li).getByText('Model serving')).toBeInTheDocument();
+    expect(within(li).getByText('future_kind')).toBeInTheDocument();
+    expect(within(li).getByText('Address for other machines: 10.0.0.5')).toBeInTheDocument();
+    const old = screen.getByText('Old agent').closest('li') as HTMLElement;
+    expect(within(old).queryByText('Can run')).not.toBeInTheDocument();
   });
 
   it('shows the command with the token once after adding a machine', async () => {

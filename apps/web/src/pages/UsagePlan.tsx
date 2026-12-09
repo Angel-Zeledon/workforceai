@@ -20,6 +20,7 @@ import {
   Database,
   FileUp,
   FolderKanban,
+  Gauge,
   HardDrive,
   Infinity as InfinityIcon,
   KeyRound,
@@ -35,13 +36,14 @@ import { LICENSE_URL, SALES_EMAIL } from '@/config';
 import type { UsageItem } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card } from '@/components/ui/Card';
-import { formatBytes } from '@/pages/usagePlan.helpers';
+import { formatBytes, formatHours } from '@/pages/usagePlan.helpers';
 import { formatInteger } from '@/i18n/format';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 
 function formatValue(value: number, unit: UsageItem['unit'], t: TFunction<'settings'>): string {
   if (unit === 'bytes') return formatBytes(value);
   if (unit === 'minutes') return t('usagePlan.minutes', { value: formatInteger(value) });
+  if (unit === 'hours') return t('usagePlan.hours', { value: formatHours(value) });
   return formatInteger(value);
 }
 
@@ -56,6 +58,8 @@ const USAGE_LABEL_KEYS = {
   training_minutes: 'usagePlan.usageLabels.trainingMinutes',
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
+  training_jobs: 'usagePlan.usageLabels.trainingJobs',
+  training_gpu_hours: 'usagePlan.usageLabels.trainingGpuHours',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -68,6 +72,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   training_minutes: Timer,
   endpoint_predictions: Activity,
   agency_clients: Building2,
+  training_jobs: Cpu,
+  training_gpu_hours: Gauge,
 };
 
 const QUOTA_HELP = {
@@ -80,6 +86,8 @@ const QUOTA_HELP = {
   training_minutes: 'workspace.quotaTrainingMinutes',
   endpoint_predictions: 'workspace.quotaPredictions',
   agency_clients: 'workspace.quotaClients',
+  training_jobs: 'training.quotaTrainingJobs',
+  training_gpu_hours: 'training.quotaGpuHours',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

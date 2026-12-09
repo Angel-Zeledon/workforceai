@@ -642,7 +642,9 @@ def _claim_and_run(job_id: str, *, worker_id: str, redis_url: str) -> None:
         now = datetime.now(UTC)
         res = session.execute(
             update(Job)
-            .where(Job.id == job_id, Job.status == "queued")
+            # A job assigned to a compute agent (training jobs, agent trials) never runs
+            # on this server, whatever reached the queue.
+            .where(Job.id == job_id, Job.status == "queued", Job.agent_id.is_(None))
             .values(
                 status="running",
                 locked_by=worker_id,

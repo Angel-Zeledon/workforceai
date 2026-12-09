@@ -295,7 +295,12 @@
       "trackingCompare": "Compare runs from code",
       "prepareData": "Prepare data",
       "status": "Service status",
-      "customers": "My customers"
+      "customers": "My customers",
+      "trainingJobs": "Training jobs",
+      "newTrainingJob": "New training job",
+      "trainingJob": "Training job",
+      "modelPackages": "Model packages",
+      "modelPackage": "Model package"
     }
   },
   "access": {

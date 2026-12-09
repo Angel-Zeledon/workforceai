@@ -1,0 +1,88 @@
+---
+sourceHash: "305b1badb18b"
+title: "Entornos de entrenamiento"
+description: "Describe los paquetes de Python, el entorno conda o la imagen de contenedor que necesita tu código de entrenamiento, guarda versiones y deja que los agentes reutilicen lo que ya construyeron."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un **entorno** dice qué necesita tu comando de entrenamiento para ejecutarse: paquetes de Python, un entorno conda o una imagen de contenedor completa. Lo creas una vez en el espacio de trabajo y lo eliges al enviar un [trabajo de entrenamiento](/docs/training/custom-jobs/). El agente que ejecuta el trabajo lo construye la primera vez y después lo reutiliza.
+
+Los entornos se listan en los ajustes del espacio de trabajo, en **Entornos**.
+
+## Tipos
+
+| Tipo | Qué escribes en la especificación | Qué hace el agente |
+|---|---|---|
+| `pip` | El texto de un archivo `requirements.txt`, un paquete por línea. | Crea un entorno virtual con la versión de Python que elegiste e instala los paquetes. |
+| `conda` | El texto de un archivo `environment.yml`. | Crea el entorno conda. La máquina necesita conda; sin él, el trabajo falla con un error claro. |
+| `image` | Una referencia de imagen, por ejemplo `nvcr.io/nvidia/pytorch:24.05-py3`. | Ejecuta tu comando dentro de esa imagen con Docker. Solo toman estos trabajos los agentes con permiso para usar Docker; consulta [Usa tu propia imagen de contenedor](/docs/training/distributed/#usa-tu-propia-imagen-de-contenedor). |
+
+Otros campos:
+
+- **Versión de Python**, para entornos `pip` (por ejemplo `3.12`).
+- **GPU**, una marca que indica que el entorno es para máquinas con GPU.
+- **Descripción**, texto libre para tu equipo.
+
+## Versiones
+
+Los entornos tienen versiones por nombre. Cada versión queda fija para siempre: nunca editas una, añades una versión nueva.
+
+- Guardar un entorno con un nombre nuevo crea la versión 1.
+- Guardar con un nombre que ya existe y una especificación distinta crea la versión siguiente.
+- Guardar con un nombre que ya existe y la misma especificación que la última versión no crea nada: recibes esa última versión.
+
+Un trabajo guarda la versión exacta que usó, así que volver a lanzar o reintentar un trabajo siempre usa los mismos paquetes.
+
+## Caché de construcción en el agente
+
+Cada versión tiene una huella de su especificación (`spec_hash`). El agente guarda lo que construye en su carpeta de caché de entornos, una subcarpeta por huella, y lo reutiliza en todos los trabajos posteriores con la misma especificación. Solo el primer trabajo en cada máquina espera a la construcción.
+
+La carpeta de caché se define en el agente con `MLFLOW_AGENT_ENV_CACHE`. Dale suficiente disco: un entorno de deep learning con GPU puede ocupar varios gigabytes. Borrar la carpeta no causa problemas; el siguiente trabajo vuelve a construir.
+
+<Tip>
+
+Fija las versiones en tus requisitos (`torch==2.5.1`, no `torch`). Una especificación sin versiones mantiene la misma huella mientras los paquetes que instala cambian con el tiempo, y dos máquinas pueden acabar con construcciones distintas.
+
+</Tip>
+
+## Archivar
+
+Archiva una versión que ya no quieras ofrecer. Las versiones archivadas siguen unidas a los trabajos que las usaron y puedes seguir listándolas. No se puede archivar una versión que usa un trabajo activo (error `training_environment_in_use`); espera a que el trabajo termine o cancélalo.
+
+## Desde la API REST
+
+Listar requiere el rol de lector; crear y archivar requiere el rol de editor en el espacio de trabajo.
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-environments" />
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/training-environments" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "torch-gpu",
+    "kind": "pip",
+    "python_version": "3.12",
+    "spec": "torch==2.5.1\ntorchvision==0.20.1\npandas==2.2.3\n",
+    "gpu": true,
+    "description": "PyTorch para los modelos de imagen"
+  }'
+```
+
+La respuesta es `201` con la nueva versión, o `200` con la última versión si la especificación no cambió. Incluye `id`, `version`, `spec_hash` y `jobs_using`.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/v1/workspaces/{workspace_id}/training-environments` | Todas las versiones, de la más reciente a la más antigua. Añade `include_archived=true` para ver las archivadas. |
+| `GET /api/v1/training-environments/{id}` | Una versión. |
+| `DELETE /api/v1/training-environments/{id}` | Archiva la versión (`204`), o `409` mientras la usa un trabajo activo. |
+
+## Relacionado
+
+<CardGrid>
+<Card title="Trabajos de entrenamiento" href="/docs/training/custom-jobs/">Usa un entorno en un trabajo.</Card>
+<Card title="Entrenamiento distribuido" href="/docs/training/distributed/">Imágenes de contenedor y GPU.</Card>
+<Card title="Paquetes de modelo" href="/docs/training/model-packages/">Indica lo que necesita el modelo para servirse.</Card>
+</CardGrid>

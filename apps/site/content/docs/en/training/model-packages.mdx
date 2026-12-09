@@ -1,0 +1,148 @@
+---
+title: "Model packages"
+description: "The folder format that turns a model trained anywhere into a registered model: flavors, signature, importing a file, serving it on your own GPU, batch scoring and ONNX."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+A **model package** is a folder that holds a trained model and a small description file, `mymlflow-package.json`. A [training job](/docs/training/custom-jobs/) produces one by writing that folder into `MLFLOW_OUTPUT_DIR`; you can also import one you trained somewhere else. Either way the package can be registered as a model version, served on your own machines (with a GPU if you have one) and used for batch scoring.
+
+Packages are listed under **Model packages** in the workspace.
+
+## The package format
+
+The folder looks like this:
+
+```text
+outputs/
+  mymlflow-package.json
+  model.pt
+  model_def.py
+```
+
+And the description file:
+
+```json title="mymlflow-package.json"
+{
+  "format": "mymlflow-package/1",
+  "flavor": "pytorch",
+  "files": ["model.pt", "model_def.py"],
+  "state_dict": "model.pt",
+  "module": "model_def:ImageNet",
+  "init_kwargs": {"num_classes": 10},
+  "signature": {
+    "inputs": [{"name": "pixels", "type": "tensor", "shape": [-1, 3, 224, 224]}],
+    "outputs": [{"name": "scores", "type": "float", "shape": [-1, 10]}]
+  },
+  "input_example": null,
+  "requirements": ["torch==2.5.1"],
+  "gpu": true
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `format` | Always `mymlflow-package/1`. |
+| `flavor` | The kind of model (see below). |
+| `files` | Every file of the package, as paths relative to the folder. No absolute paths and no `..`. |
+| flavor options | Which file is the model and how to rebuild it (see below). |
+| `signature` | Optional. The inputs and outputs, so callers and the app know what to send. |
+| `input_example` | Optional. One example input, shown when you test the model. |
+| `requirements` | Optional. The Python packages the model needs to load, one per entry. |
+| `gpu` | `true` to prefer a GPU when the model is served and one is available. |
+
+### Flavors
+
+| Flavor | What the package holds |
+|---|---|
+| `sklearn` | A scikit-learn model saved with pickle or joblib. |
+| `xgboost` | An XGBoost model file (`.json` or `.ubj`). |
+| `lightgbm` | A LightGBM model file (`.txt`). |
+| `catboost` | A CatBoost model file (`.cbm`). |
+| `pytorch` | Either a TorchScript file (`torchscript`), or the weights (`state_dict`) plus the class that builds the network (`module`, written as `package.module:Class`) and the arguments to build it with (`init_kwargs`). |
+| `tensorflow` | A SavedModel folder or a `.keras` file. |
+| `transformers` | A Hugging Face model folder and its pipeline `task` (for example `text-classification`). |
+| `onnx` | An `.onnx` file. |
+| `python_function` | Your own code: `python_function` names a class as `module:Class` with a `load(path)` method that reads the folder and a `predict(df)` method that returns one prediction per row. |
+
+### Signature
+
+Each input and output has a `name`, a `type` and, for arrays, an optional `shape` (use `-1` for a size that varies, such as the number of rows). The types are `double`, `float`, `long`, `integer`, `boolean`, `string`, `binary`, `datetime` and `tensor`. For a table, give one input per column.
+
+mymlflow checks the description file when a package arrives: the format, the flavor, the file paths, the signature types and the size. A package that fails the check is refused with an error that names the problem.
+
+## Import a model trained elsewhere
+
+You can bring a model you already have. Send the file as the raw body and describe it in the query:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/model-packages/import" />
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/model-packages/import?name=churn-xgb&flavor=xgboost&filename=model.json&register=true&gpu=false" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  --data-binary @model.json
+```
+
+| Query | Meaning |
+|---|---|
+| `name` | The model name. With `register=true` (the default) the package becomes a new version of this model in the registry. |
+| `flavor` | One of the flavors above. |
+| `filename` | The name of the file you send; its extension tells mymlflow what it is. |
+| `signature` | Optional, the signature as JSON (URL-encoded). |
+| `gpu` | Optional, `true` to prefer a GPU when serving. |
+
+Accepted files: `.pkl` or `.joblib` (scikit-learn), `.pt` or `.pth` (a TorchScript file), `.keras` or `.h5` (TensorFlow), `.json` or `.ubj` (XGBoost), `.txt` (LightGBM), `.cbm` (CatBoost), `.onnx`; or a `.zip` or `.tar.gz` of a package folder, a SavedModel folder or a Hugging Face model folder. An archive that already holds `mymlflow-package.json` keeps its own description. Importing needs the editor role.
+
+## Why the server never opens your model files
+
+Files saved with pickle, joblib or `torch.save` can run code the moment they are loaded. Anyone who can upload such a file could make the loading machine do anything. So the mymlflow server stores every package in a separate, closed-off area and never loads it. Only the compute agents of your own workspace load packages, on machines you control.
+
+The one exception is ONNX: an ONNX file is a description of a computation, not code. The server reads it in an isolated process with limits on size and time, and only then can it become a model the server serves itself.
+
+## Serve a package on your own machine
+
+To answer predictions online, start the package on one of your agents:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/serve" />
+
+Send `{"agent_id": "<agent id>", "gpu": true}`, or leave out `agent_id` to let mymlflow choose. The package's `serving.status` goes from `off` to `starting` to `ready` (or `failed`, with an `error`). With `gpu: true` the agent loads the model on a GPU when it has one.
+
+Then send rows:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/predict" />
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/model-packages/$PKG/predict" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 3, "plan": "basic", "monthly_spend": 42.5}]}'
+```
+
+The answer has `predictions`, the `agent_id` that answered and `latency_ms`. A request can hold up to 1000 rows. A key with only the `predict` scope can call this route. mymlflow passes each request to the agent and returns its answer; the agent connects out to mymlflow as always, so you open no port.
+
+`POST /api/v1/model-packages/{id}/stop` stops serving.
+
+## Batch scoring
+
+To score a whole dataset of the workspace on an agent:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/batch" />
+
+Send `{"input": {"kind": "dataset", "id": "<dataset id>"}}` (optionally with `agent_id`). The answer is `202` with a `job_id`. `GET /api/v1/model-packages/{id}/batches` lists the batches with their status and number of rows, and `GET /api/v1/package-batches/{job_id}/download` returns the result as CSV.
+
+## From ONNX to a server model
+
+A package with flavor `onnx` can also become an ordinary mymlflow model, served by the server itself like the models trained in the app:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/server-model" />
+
+Send `{"name": "churn-onnx"}`, optionally with `input_columns`, `classes` (the class labels in output order) and `task` (`classification` or `regression`). The result is a registered model you can [deploy](/docs/guides/deployments/deploy-and-test/), monitor and score in batches with the usual tools. Other flavors are always served on your agents.
+
+## Related
+
+<CardGrid>
+<Card title="Training jobs" href="/docs/training/custom-jobs/">Produce a package from your training code.</Card>
+<Card title="Model registry" href="/docs/guides/models/registry/">Versions, stages and approvals.</Card>
+<Card title="Security and trust" href="/docs/security/trust/">What the server does with files you send.</Card>
+</CardGrid>

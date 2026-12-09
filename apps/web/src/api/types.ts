@@ -2148,6 +2148,9 @@ export interface PlanLimits {
   max_endpoint_predictions_per_month?: number | null;
   max_training_cpu_minutes_per_month?: number | null;
   max_agency_clients?: number | null;
+  /** Training jobs (your own code on your machines) waiting or running at once. */
+  max_concurrent_training_jobs?: number | null;
+  max_training_gpu_hours_per_month?: number | null;
 }
 
 export interface UsageItem {
@@ -2160,12 +2163,15 @@ export interface UsageItem {
     | 'deployments'
     | 'training_minutes'
     | 'endpoint_predictions'
-    | 'agency_clients';
+    | 'agency_clients'
+    | 'training_jobs'
+    | 'training_gpu_hours';
   label: string;
   current: number;
   /** `null` means unlimited. */
   max: number | null;
-  unit: 'count' | 'bytes' | 'minutes';
+  /** `hours`: a decimal number of hours (GPU hours), shown with one decimal. */
+  unit: 'count' | 'bytes' | 'minutes' | 'hours';
   /** `month` when the counter starts again every UTC month. */
   period?: 'month' | null;
 }
@@ -2519,6 +2525,10 @@ export interface ComputeAgent {
   frameworks: Record<string, boolean>;
   has_gpu: boolean;
   active_jobs: number;
+  /** Kinds of work the agent accepts (`trial`, `custom_train`, `pkg_serve`, `pkg_batch`). */
+  capabilities: string[];
+  /** Address other agents use to reach this one (multi-machine training); null when not set. */
+  advertise_addr: string | null;
 }
 
 /** Returned once on create and on rotate: the token is never shown again. */

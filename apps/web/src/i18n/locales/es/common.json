@@ -295,7 +295,12 @@
       "trackingCompare": "Comparar ejecuciones desde código",
       "prepareData": "Preparar datos",
       "status": "Estado del servicio",
-      "customers": "Mis clientes"
+      "customers": "Mis clientes",
+      "trainingJobs": "Trabajos de entrenamiento",
+      "newTrainingJob": "Nuevo trabajo de entrenamiento",
+      "trainingJob": "Trabajo de entrenamiento",
+      "modelPackages": "Paquetes de modelo",
+      "modelPackage": "Paquete de modelo"
     }
   },
   "access": {

@@ -183,6 +183,10 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'workspace.models',
   },
 
+  // Models trained from code (training jobs) or imported: served on the workspace's machines.
+  { id: 'workspace.modelPackages', path: `${W}/model-packages`, level: 'auto', section: 'models', title: 'app.pageTitles.modelPackages', crumb: 'modelPackages' },
+  { id: 'workspace.modelPackage', path: `${W}/model-packages/:packageId`, level: 'auto', section: 'models', title: 'app.pageTitles.modelPackage', crumb: 'modelPackage', parent: 'workspace.modelPackages' },
+
   { id: 'workspace.deployments', path: `${W}/deployments`, level: 'auto', section: 'deployments', title: 'app.pageTitles.deployments', crumb: 'deployments' },
   {
     id: 'workspace.deployment',
@@ -237,6 +241,10 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'project.runs',
   },
   { id: 'project.trackingCompare', path: `${P}/tracking/compare`, level: 'project', section: 'runs', title: 'app.pageTitles.trackingCompare', crumb: 'trackingCompare', parent: 'project.runs' },
+  // Training jobs: your own code on the workspace's machines.
+  { id: 'project.trainingJobs', path: `${P}/training-jobs`, level: 'project', section: 'runs', title: 'app.pageTitles.trainingJobs', crumb: 'trainingJobs', parent: 'project.runs' },
+  { id: 'project.trainingJobNew', path: `${P}/training-jobs/new`, level: 'project', section: 'runs', title: 'app.pageTitles.newTrainingJob', crumb: 'newTrainingJob', parent: 'project.trainingJobs' },
+  { id: 'project.trainingJob', path: `${P}/training-jobs/:jobId`, level: 'project', section: 'runs', title: 'app.pageTitles.trainingJob', crumb: 'trainingJob', parent: 'project.trainingJobs' },
   // Runs have flat URLs; the project comes from the loaded run.
   { id: 'project.run', path: '/runs/:runId', level: 'auto', section: 'runs', title: 'app.pageTitles.run', crumb: runLabel, parent: 'project.runs' },
   { id: 'project.runModelCard', path: '/runs/:runId/model-card', level: 'auto', section: 'runs', title: 'app.pageTitles.modelCard', crumb: 'modelCard', parent: 'project.run' },

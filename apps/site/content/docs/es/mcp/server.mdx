@@ -1,5 +1,5 @@
 ---
-sourceHash: "b3c30793fb71"
+sourceHash: "16e95027033c"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -40,6 +40,10 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_action_rules` | Lista las acciones (reglas de mensajes) de un despliegue | `read` |
 | `test_action_rule` | Envía un evento de prueba por una regla de acción (pide confirmación) | `write` |
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
+| `list_training_jobs` | Lista los [trabajos de entrenamiento](/docs/training/custom-jobs/) de un espacio de trabajo, si quieres solo los de un proyecto o un estado: nombre, estado, nodos, horas de GPU y paquete | `read` |
+| `get_training_job` | Muestra un trabajo de entrenamiento: estado, nodos, error, las últimas líneas del registro, y su paquete y versión en el registro de modelos | `read` |
+| `list_model_packages` | Lista los [paquetes de modelo](/docs/training/model-packages/) de un espacio de trabajo: tipo de modelo (flavor), origen, estado del servicio y versión en el registro de modelos | `read` |
+| `list_training_environments` | Lista los [entornos](/docs/training/environments/) de un espacio de trabajo y sus versiones: tipo, versión de Python, GPU y si están archivados | `read` |
 
 No hay herramientas que eliminen nada.
 
