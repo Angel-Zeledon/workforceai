@@ -14,6 +14,7 @@ import { ErrorNote } from "../ui/ErrorNote";
 import { useViewer } from "../connections/shared";
 import { AdoptionTab } from "./AdoptionTab";
 import { OutcomesPanel } from "./OutcomesPanel";
+import { ChargebackPanel } from "./ChargebackPanel";
 
 /**
  * Panel de dirección: every department (General included) on one screen so the owner and the admins know where to look
@@ -28,8 +29,8 @@ export function DirectionPanel() {
   const [sort, setSort] = useState<DirectionSort>("attention");
   const [now, setNow] = useState(() => Date.now());
   const { isAdmin } = useViewer();
-  const [tab, setTab] = useState<"today" | "adoption" | "outcomes">("today");
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); }, []);
+  const [tab, setTab] = useState<DirTab>("today");
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); }, []);
 
   const load = useCallback(async () => {
     if (!isAdmin) return; // a department lead only has the adoption of their departments (the server decides what is theirs)
@@ -47,8 +48,8 @@ export function DirectionPanel() {
     return (
       <div data-testid="direction-panel" className="h-full overflow-y-auto bg-bg">
         <PageHeader testid="direction-header" title={t("adop.title.lead")} description={t("adop.description.lead")} />
-        <Tabs tab={tab === "outcomes" ? "outcomes" : "adoption"} setTab={setTab} kinds={["outcomes", "adoption"]} />
-        {tab === "outcomes" ? <OutcomesPanel /> : <AdoptionTab />}
+        <Tabs tab={tab === "outcomes" || tab === "chargeback" ? tab : "adoption"} setTab={setTab} kinds={["outcomes", "adoption", "chargeback"]} />
+        {tab === "outcomes" ? <OutcomesPanel /> : tab === "chargeback" ? <ChargebackPanel /> : <AdoptionTab />}
       </div>
     );
   }
@@ -64,9 +65,10 @@ export function DirectionPanel() {
             ))}
           </div>
         ) : undefined} />
-      <Tabs tab={tab} setTab={setTab} kinds={["today", "outcomes", "adoption"]} />
+      <Tabs tab={tab} setTab={setTab} kinds={["today", "outcomes", "adoption", "chargeback"]} />
       {tab === "adoption" && <AdoptionTab />}
       {tab === "outcomes" && <OutcomesPanel />}
+      {tab === "chargeback" && <ChargebackPanel />}
       {tab === "today" && <div className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
         {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "dir.err.load" }} />}
         {!rows && err == null && <Loading rows={4} />}
@@ -83,7 +85,7 @@ export function DirectionPanel() {
   );
 }
 
-type DirTab = "today" | "adoption" | "outcomes";
+type DirTab = "today" | "adoption" | "outcomes" | "chargeback";
 
 function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void; kinds: DirTab[] }) {
   const { t } = useT();
@@ -91,7 +93,7 @@ function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void
     <div role="tablist" aria-label={t("dir.tabs.label")} className="flex gap-1 border-b border-line bg-panel px-4 sm:px-6">
       {kinds.map((k) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`direction-tab-${k}`} onClick={() => setTab(k)}
-          className={`min-h-11 border-b-2 px-3 text-[13.5px] font-medium transition ${tab === k ? "border-accent text-accent" : "border-transparent text-ink2 hover:text-ink"}`}>{t(`dir.tab.${k}`)}</button>
+          className={`min-h-11 border-b-2 px-3 text-[13.5px] font-medium transition ${tab === k ? "border-accent text-accent" : "border-transparent text-ink2 hover:text-ink"}`}>{k === "chargeback" ? t("chargeback.tab") : t(`dir.tab.${k}`)}</button>
       ))}
     </div>
   );
