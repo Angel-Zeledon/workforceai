@@ -8,10 +8,12 @@ import { CrmPushTab } from './CrmPushTab';
 
 const sendMock = vi.fn();
 const listMock = vi.fn();
+const cancelMock = vi.fn();
 
 vi.mock('@/api/crmPush', async (orig) => ({
   ...(await orig<typeof import('@/api/crmPush')>()),
   crmPushApi: {
+    cancel: (...a: unknown[]) => cancelMock(...a),
     send: (...a: unknown[]) => sendMock(...a),
     list: (id: string) => listMock(id),
   },
@@ -82,6 +84,7 @@ describe('CrmPushTab', () => {
   beforeEach(() => {
     sendMock.mockReset();
     listMock.mockReset();
+    cancelMock.mockReset();
     listMock.mockResolvedValue([]);
   });
 
@@ -168,10 +171,26 @@ describe('CrmPushTab', () => {
     ]);
     renderTab({ pollMs: 50 });
     expect(await screen.findByText('Done')).toBeInTheDocument();
-    expect(screen.getByText('Emptied (opted out later)')).toBeInTheDocument();
+    expect(screen.getAllByText('Emptied (opted out later)')).toHaveLength(2);
     expect(screen.getByText('93')).toBeInTheDocument();
     expect(screen.getByText('Sending')).toBeInTheDocument();
     expect(screen.getByText('4 of 10 people')).toBeInTheDocument();
+  });
+
+  it('cancels a running push', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue([run({ status: 'running' })]);
+    cancelMock.mockResolvedValue({ id: 'r-1', status: 'cancelling' });
+    renderTab();
+    await user.click(await screen.findByRole('button', { name: 'Cancel push' }));
+    expect(cancelMock).toHaveBeenCalledWith('d-1', 'r-1');
+  });
+
+  it('offers no cancel on finished pushes or to viewers', async () => {
+    listMock.mockResolvedValue([run({ status: 'running' }), run({ id: 'r-3', status: 'cancelled' })]);
+    renderTab({ canWrite: false });
+    expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel push' })).toBeNull();
   });
 
   it('is read only for viewers and for inactive deployments', async () => {
@@ -187,6 +206,6 @@ describe('CrmPushTab', () => {
     await i18n.changeLanguage('es');
     renderTab();
     expect(await screen.findByText('Enviar a tu CRM o tienda')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Vista previa' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Vista previa' })).toBeInTheDocument();
   });
 });

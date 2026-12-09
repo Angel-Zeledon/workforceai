@@ -46,9 +46,11 @@ export interface CrmPushTabProps {
 const TONE: Record<CrmPushStatus, ChipTone> = {
   queued: 'neutral',
   running: 'accent',
+  cancelling: 'warn',
   succeeded: 'success',
   partial: 'warn',
   failed: 'danger',
+  cancelled: 'neutral',
 };
 
 const WARNINGS = ['no_action_rule', 'control_group_suggested', 'control_group_used_before'] as const;
@@ -266,7 +268,7 @@ export function CrmPushTab({
           )}
         </div>
       </Card>
-      <HistoryCard runs={runs.data ?? []} />
+      <HistoryCard runs={runs.data ?? []} deploymentId={deploymentId} canWrite={canWrite} />
     </div>
   );
 }
@@ -357,7 +359,15 @@ function PreviewBlock({
   );
 }
 
-function HistoryCard({ runs }: { runs: CrmPushRun[] }) {
+function HistoryCard({
+  runs,
+  deploymentId,
+  canWrite,
+}: {
+  runs: CrmPushRun[];
+  deploymentId: string;
+  canWrite: boolean;
+}) {
   const { t } = useTranslation('deploy');
   return (
     <Card
@@ -373,7 +383,7 @@ function HistoryCard({ runs }: { runs: CrmPushRun[] }) {
       ) : (
         <ul className="space-y-3">
           {runs.map((r) => (
-            <RunRow key={r.id} run={r} />
+            <RunRow key={r.id} run={r} deploymentId={deploymentId} canWrite={canWrite} />
           ))}
         </ul>
       )}
@@ -381,8 +391,13 @@ function HistoryCard({ runs }: { runs: CrmPushRun[] }) {
   );
 }
 
-function RunRow({ run }: { run: CrmPushRun }) {
+function RunRow({ run, deploymentId, canWrite }: { run: CrmPushRun; deploymentId: string; canWrite: boolean }) {
   const { t } = useTranslation('deploy');
+  const qc = useQueryClient();
+  const cancel = useMutation({
+    mutationFn: () => crmPushApi.cancel(deploymentId, run.id),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['crm-pushes', deploymentId] }),
+  });
   const c: CrmPushCounts | null = run.counts;
   const pairs: [string, number | null | undefined][] = c
     ? [
@@ -409,6 +424,16 @@ function RunRow({ run }: { run: CrmPushRun }) {
           </span>
         )}
       </div>
+      {canWrite && (run.status === 'queued' || run.status === 'running') && (
+        <Button disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+          {t('crm.history.cancel')}
+        </Button>
+      )}
+      {cancel.error && (
+        <p role="alert" className="text-danger-700 dark:text-danger-500">
+          {errorMessage(cancel.error)}
+        </p>
+      )}
       {pairs.length > 0 && <CountGrid counts={pairs} />}
       {run.status === 'failed' && <p className="text-danger-700 dark:text-danger-500">{t('crm.stopped')}</p>}
       {!!c?.unsure && (

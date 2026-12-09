@@ -1467,14 +1467,17 @@
       "cleared": "Emptied (opted out later)",
       "unsure": "Unsure",
       "progress": "{{done}} of {{total}} people",
-      "errors": "First problems"
+      "errors": "First problems",
+      "cancel": "Cancel push"
     },
     "status": {
       "queued": "Waiting",
       "running": "Sending",
       "succeeded": "Done",
       "partial": "Done with problems",
-      "failed": "Stopped"
+      "failed": "Stopped",
+      "cancelling": "Cancelling",
+      "cancelled": "Cancelled"
     },
     "stopped": "The service stopped answering or refused the key. Some people may already have been written."
   }

@@ -235,6 +235,35 @@ def crm_push_route(
     return {"dry_run": False, "run_id": run.id, "status": "queued", **out}
 
 
+@router.post(
+    "/deployments/{deployment_id}/crm-pushes/{run_id}/cancel",
+    summary="Cancel a push that is waiting or running",
+)
+def cancel_crm_push(
+    deployment_id: str,
+    run_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Stop a push: at once while it waits, after the current batch of 100 people while it runs.
+
+    What was already written stays written (and is in the history); nobody is emptied.
+    """
+    d = _deployment(db, deployment_id)
+    require_workspace_writer(user, db, d.workspace_id)
+    run = db.get(CrmPushRun, run_id)
+    if run is None or run.deployment_id != d.id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "crm_push_not_found", "push not found")
+    new = crm_push.request_cancel(db, run)
+    if new is None:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "crm_push_not_cancellable",
+            "this push is already over, so there is nothing to cancel",
+        )
+    return {"id": run.id, "status": new}
+
+
 @router.get("/deployments/{deployment_id}/crm-pushes", summary="Writes to CRMs and stores, newest first")
 def list_crm_pushes(
     deployment_id: str,
