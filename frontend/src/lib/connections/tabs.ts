@@ -7,7 +7,7 @@ export const CONN_PAGE_TABS = ["connections", "access", "usage"] as const;
 export type ConnPageTab = (typeof CONN_PAGE_TABS)[number];
 
 /** Parts inside a tab: sections of the Conexiones page, the two views of "Quién puede usar qué", the two blocks of "Uso y límites". */
-export type ConnSection = "accounts" | "inboxes" | "links" | "databases" | "connectors" | "matrix" | "capabilities" | "log" | "limits";
+export type ConnSection = "accounts" | "inboxes" | "links" | "documents" | "databases" | "connectors" | "matrix" | "capabilities" | "log" | "limits";
 
 export interface ConnTarget { tab: ConnPageTab; section?: ConnSection }
 
@@ -23,6 +23,10 @@ const MAP: Record<string, ConnTarget> = {
   links: { tab: "connections", section: "links" },
   imports: { tab: "connections", section: "links" },
   "link-imports": { tab: "connections", section: "links" },
+  documents: { tab: "connections", section: "documents" },
+  microsoft365: { tab: "connections", section: "documents" },
+  m365: { tab: "connections", section: "documents" },
+  googledrive: { tab: "connections", section: "documents" },
   databases: { tab: "connections", section: "databases" },
   database: { tab: "connections", section: "databases" },
   db: { tab: "connections", section: "databases" },

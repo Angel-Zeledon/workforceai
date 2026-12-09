@@ -336,13 +336,13 @@ func (s *Store) UpdateAgentState(ctx context.Context, orgID, id string, st domai
 
 // ---- tasks ----
 
-const taskCols = `id, request_id, workflow_id, title, description, agent_id, status, depends_on, parent_task_id, depth, cost_usd, output, created_at, started_at, finished_at, assigned_reason, helper, COALESCE(office_id, '')`
+const taskCols = `id, request_id, workflow_id, title, description, agent_id, status, depends_on, parent_task_id, depth, cost_usd, output, created_at, started_at, finished_at, assigned_reason, helper, COALESCE(office_id, ''), signoff`
 
 func scanTask(r scanner) (domain.Task, error) {
 	var t domain.Task
 	var status string
 	var deps, out, helper []byte
-	err := r.Scan(&t.ID, &t.RequestID, &t.WorkflowID, &t.Title, &t.Description, &t.AgentID, &status, &deps, &t.ParentTaskID, &t.Depth, &t.CostUSD, &out, &t.CreatedAt, &t.StartedAt, &t.FinishedAt, &t.AssignedReason, &helper, &t.OfficeID)
+	err := r.Scan(&t.ID, &t.RequestID, &t.WorkflowID, &t.Title, &t.Description, &t.AgentID, &status, &deps, &t.ParentTaskID, &t.Depth, &t.CostUSD, &out, &t.CreatedAt, &t.StartedAt, &t.FinishedAt, &t.AssignedReason, &helper, &t.OfficeID, &t.SignOff)
 	t.Status = domain.TaskStatus(status)
 	unmarshal(deps, &t.DependsOn)
 	t.DependsOn = strs(t.DependsOn)
@@ -359,9 +359,9 @@ func scanTask(r scanner) (domain.Task, error) {
 }
 
 func (s *Store) CreateTask(ctx context.Context, orgID string, t domain.Task) error {
-	return s.exec(ctx, orgID, `INSERT INTO tasks (id, org_id, request_id, workflow_id, title, description, agent_id, status, depends_on, parent_task_id, depth, output, created_at, started_at, finished_at, assigned_reason, helper, office_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NULLIF($18,''))`,
-		t.ID, orgID, t.RequestID, t.WorkflowID, t.Title, t.Description, t.AgentID, string(t.Status), jb(strs(t.DependsOn)), t.ParentTaskID, t.Depth, outJSON(t.Output), t.CreatedAt, t.StartedAt, t.FinishedAt, t.AssignedReason, jbOpt(t.Helper), t.OfficeID)
+	return s.exec(ctx, orgID, `INSERT INTO tasks (id, org_id, request_id, workflow_id, title, description, agent_id, status, depends_on, parent_task_id, depth, output, created_at, started_at, finished_at, assigned_reason, helper, office_id, signoff)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NULLIF($18,''),$19)`,
+		t.ID, orgID, t.RequestID, t.WorkflowID, t.Title, t.Description, t.AgentID, string(t.Status), jb(strs(t.DependsOn)), t.ParentTaskID, t.Depth, outJSON(t.Output), t.CreatedAt, t.StartedAt, t.FinishedAt, t.AssignedReason, jbOpt(t.Helper), t.OfficeID, t.SignOff)
 }
 
 func outJSON(o *domain.StructuredOutput) []byte {

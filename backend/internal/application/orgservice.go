@@ -381,7 +381,7 @@ func (s *OrgConfig) InstantiateTemplateNotice(ctx context.Context, key string, p
 func planResponse(p catalog.Plan) PlanResponse {
 	out := PlanResponse{Objectives: p.Objectives, ClarifyingQuestions: []string{}}
 	for _, t := range p.Tasks {
-		out.Tasks = append(out.Tasks, PlannedTask{Key: t.Key, Title: t.Title, Description: t.Description, AgentID: t.AgentID, DependsOn: t.DependsOn})
+		out.Tasks = append(out.Tasks, PlannedTask{Key: t.Key, Title: t.Title, Description: t.Description, AgentID: t.AgentID, DependsOn: t.DependsOn, SignOff: t.SignOff})
 	}
 	return out
 }

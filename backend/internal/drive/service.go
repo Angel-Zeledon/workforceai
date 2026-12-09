@@ -83,6 +83,9 @@ type Config struct {
 	// AgentOffices (optional) tells the office of each agent: its folder /Offices/<office> is its work area
 	// (agent_offices.go). nil = agents have no office folder.
 	AgentOffices AgentOffices
+	// External (optional) adds the passages of the company's own SharePoint/OneDrive and Google Drive to fs.search
+	// (external.go). nil = only the drive.
+	External ExternalSearcher
 	// AgentLibraries (optional) tells the library of each agent's position (library.go). nil = no positions: every
 	// agent keeps the defaults.
 	AgentLibraries AgentLibraries
