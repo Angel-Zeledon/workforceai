@@ -146,7 +146,7 @@ def test_errors_use_the_protocol_body(w: World) -> None:
         (f"{M}/runs/log-metric", {"key": "m", "value": 1}, 400, "INVALID_PARAMETER_VALUE"),
         (f"{M}/runs/log-metric", {"run_id": "nope", "key": "m", "value": 1}, 404, "RESOURCE_DOES_NOT_EXIST"),
         (f"{M}/runs/log-parameter", {"run_id": rid, "key": "p", "value": "1"}, 200, None),
-        (f"{M}/runs/log-parameter", {"run_id": rid, "key": "p", "value": "2"}, 409, "RESOURCE_ALREADY_EXISTS"),
+        (f"{M}/runs/log-parameter", {"run_id": rid, "key": "p", "value": "2"}, 400, "RESOURCE_ALREADY_EXISTS"),
         (f"{M}/runs/create", {}, 400, "INVALID_PARAMETER_VALUE"),
         (f"{M}/runs/create", {"experiment_id": "nope"}, 404, "RESOURCE_DOES_NOT_EXIST"),
     ]

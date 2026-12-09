@@ -22,7 +22,7 @@
   },
   "errors": {
     "missing_model": {"status": 404, "error_code": "RESOURCE_DOES_NOT_EXIST"},
-    "name_taken": {"status": 409, "error_code": "RESOURCE_ALREADY_EXISTS"},
+    "name_taken": {"status": 400, "error_code": "RESOURCE_ALREADY_EXISTS"},
     "refused_state": {"status": 400, "error_code": "INVALID_STATE"},
     "not_admin": {"status": 403, "error_code": "PERMISSION_DENIED"},
     "bad_argument": {"status": 400, "error_code": "INVALID_PARAMETER_VALUE"}

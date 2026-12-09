@@ -95,7 +95,8 @@ def _error(
     message = detail.get("message") if isinstance(detail, dict) else detail
     invalid_state = code in _INVALID_STATE_CODES
     name = "INVALID_STATE" if invalid_state else _ERROR_NAMES.get(status_code, "INTERNAL_ERROR")
-    shown = 400 if invalid_state or status_code in (413, 422) else status_code  # the protocol knows only 400
+    # the protocol answers 400 for invalid state, an existing name and every refused value
+    shown = 400 if invalid_state or status_code in (409, 413, 422) else status_code
     return JSONResponse(
         {"error_code": name, "message": str(message)},
         status_code=shown,
@@ -598,7 +599,7 @@ def runs_create(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = 
     exp = svc.experiment_for_write(db, user, str(body["experiment_id"]))
     special, plain = _special(_pairs(body.get("tags")))
     name = body.get("run_name") or special.pop(TAG_RUN_NAME, None)
-    start = body.get("start_time")
+    start = _whole(body.get("start_time"))
     run, tr = svc.create_run(
         db, user, exp, name=str(name) if name else None, start_ms=start if isinstance(start, int) else None
     )
@@ -639,7 +640,7 @@ def runs_update(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = 
         db.commit()
     final = _FROM_MLFLOW.get(str(body.get("status", "")).upper())
     if final:
-        end = body.get("end_time")
+        end = _whole(body.get("end_time"))
         svc.finish_run(db, run, final, end if isinstance(end, int) else None)
     db.refresh(tr)
     return {"run_info": _run_json(db, run, tr)["info"]}

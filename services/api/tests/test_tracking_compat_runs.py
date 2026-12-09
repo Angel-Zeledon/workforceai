@@ -346,7 +346,7 @@ def test_experiment_search_update_and_tags(w: World) -> None:
     got = c.get(f"{M}/experiments/get-by-name", params={"experiment_name": "beta2"}, headers=h)
     assert got.json()["experiment"]["experiment_id"] == ids["beta"]
     clash = _post(c, h, "experiments/update", {"experiment_id": ids["alpha"], "new_name": "gamma"})
-    assert clash.status_code == 409 and clash.json()["error_code"] == "RESOURCE_ALREADY_EXISTS"
+    assert clash.status_code == 400 and clash.json()["error_code"] == "RESOURCE_ALREADY_EXISTS"
     assert _post(c, h, "experiments/update", {"experiment_id": ids["alpha"]}).status_code == 400
 
     # delete tag, delete / restore and the views
@@ -570,7 +570,7 @@ def test_logged_model_lifecycle_search_and_files(w: World) -> None:
     assert _post(c, h, f"logged-models/{a}/params", {"params": [{"key": "lr", "value": "0.1"}]}).json() == {}
     assert _post(c, h, f"logged-models/{a}/params", {"params": [{"key": "lr", "value": "0.1"}]}).status_code == 200
     clash = _post(c, h, f"logged-models/{a}/params", {"params": [{"key": "depth", "value": "4"}]})
-    assert clash.status_code == 409 and clash.json()["error_code"] == "RESOURCE_ALREADY_EXISTS"
+    assert clash.status_code == 400 and clash.json()["error_code"] == "RESOURCE_ALREADY_EXISTS"
     r = c.patch(f"{M}/logged-models/{a}/tags", json={"tags": [{"key": "owner", "value": "me"}]}, headers=h)
     assert r.json() == {}
     assert c.delete(f"{M}/logged-models/{a}/tags/stage", headers=h).json() == {}
