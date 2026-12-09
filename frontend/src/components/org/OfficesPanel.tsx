@@ -5,7 +5,9 @@ import type { ChartDept } from "@/lib/orgChartApi";
 import { flattenDepartments } from "@/lib/orgChartLogic";
 import { splitBySpace } from "@/lib/orgTabsLogic";
 import { officesApi } from "@/lib/officesApi";
-import { addableMembers, convertibleDepartments, officeBadge, sortOffices, type OfficeView, type OfficeVisibility, type OfficesResponse, type PersonRef } from "@/lib/officesLogic";
+import { treeOrder } from "@/lib/currentOfficeLogic";
+import { errorText } from "@/lib/errors";
+import { addableMembers, convertibleDepartments, moveTargets, officeBadge, sortOffices, type OfficeView, type OfficeVisibility, type OfficesResponse, type PersonRef } from "@/lib/officesLogic";
 import { Icon } from "../icons";
 import { TeamMemory } from "./TeamMemory";
 import { SaveTemplatePanel } from "../teams/SaveTemplatePanel";
@@ -68,8 +70,15 @@ export function OfficesPanel({ people, onChanged, depts = [], onEditDept, focusD
   const ordered = flattenDepartments(depts.map((d) => ({ id: d.id, name: d.name, parent_id: d.parent_id }))).map((f) => byId.get(f.id)!);
   const { withoutSpace } = splitBySpace(ordered, data?.offices ?? []);
   const convertible = data ? convertibleDepartments(data) : [];
-  const offices = data ? sortOffices(data.offices) : [];
+  // with a department tree each office comes right under its department; a flat company keeps "mine first"
+  const sorted = data ? sortOffices(data.offices) : [];
+  const offices = sorted.some((o) => o.parent_id) ? [...sorted.filter((o) => o.general), ...treeOrder(sorted.filter((o) => !o.general))] : sorted;
   const editable = new Set(depts.map((d) => d.id));
+  // the tree actions (a sub-department, a move) show the plain sentence of what happened, never the raw error
+  const runTree = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setError(null);
+    try { await fn(); load(); onChanged?.(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
 
   if (officeId) {
     const o = data?.offices.find((x) => x.id === officeId);
@@ -96,7 +105,7 @@ export function OfficesPanel({ people, onChanged, depts = [], onEditDept, focusD
         {data && (
           <ul className="grid gap-3 md:grid-cols-2">
             {offices.map((o) => (
-              <OfficeCard key={o.id} o={o} people={people} admin={data.me.admin} meId={data.me.user_id} busy={busy} run={run} onMemory={() => setMemoryOf(o.id)}
+              <OfficeCard key={o.id} o={o} all={data.offices} people={people} admin={data.me.admin} meId={data.me.user_id} busy={busy} run={run} runTree={runTree} onMemory={() => setMemoryOf(o.id)}
                 onEdit={onEditDept && !o.general && editable.has(o.id) ? () => onEditDept(o.id) : undefined}
                 onSaveTemplate={o.can_enter && o.can_manage ? () => setSaveOf(o.id) : undefined} />
             ))}
@@ -237,18 +246,21 @@ function SectionTitle({ title, count, hint }: { title: string; count?: number; h
   );
 }
 
-function OfficeCard({ o, people, admin, meId, busy, run, onMemory, onEdit, onSaveTemplate }: {
-  o: OfficeView; people: PersonRef[]; admin: boolean; meId: string; busy: boolean;
-  run: (fn: () => Promise<unknown>, err?: string) => Promise<void>; onMemory: () => void; onEdit?: () => void; onSaveTemplate?: () => void;
+function OfficeCard({ o, all, people, admin, meId, busy, run, runTree, onMemory, onEdit, onSaveTemplate }: {
+  o: OfficeView; all: OfficeView[]; people: PersonRef[]; admin: boolean; meId: string; busy: boolean;
+  run: (fn: () => Promise<unknown>, err?: string) => Promise<void>; runTree: (fn: () => Promise<unknown>) => Promise<void>; onMemory: () => void; onEdit?: () => void; onSaveTemplate?: () => void;
 }) {
   const { t } = useT();
   const [add, setAdd] = useState("");
   const [confirmClose, setConfirmClose] = useState(false);
+  const [subName, setSubName] = useState("");
+  const [moveTo, setMoveTo] = useState("");
+  const targets = o.can_manage && !o.general ? moveTargets(all, o.id) : [];
   const badge = officeBadge(o);
   const leadIds = new Set(o.leads.map((l) => l.user_id));
   const manage = o.can_manage && !o.general;
   return (
-    <li data-testid={`office-${o.id}`} className="flex flex-col gap-2 rounded-[10px] border border-line bg-panel p-4">
+    <li data-testid={`office-${o.id}`} style={(o.depth ?? 1) > 1 ? { marginLeft: Math.min((o.depth ?? 1) - 1, 3) * 12 } : undefined} className="flex flex-col gap-2 rounded-[10px] border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-[14px] font-semibold">
           <Icon name={o.can_enter ? "office" : "shield"} size={14} />{o.general ? t("offices.general") : o.name}
@@ -261,6 +273,7 @@ function OfficeCard({ o, people, admin, meId, busy, run, onMemory, onEdit, onSav
         {o.is_lead && !o.general && <span className="font-semibold text-accent">{t("offices.youLead")}</span>}
         {!o.is_lead && o.is_member && !o.general && <span className="font-semibold text-accent">{t("offices.youMember")}</span>}
       </div>
+      {!o.general && (o.depth ?? 1) > 1 && o.path && <p data-testid={`office-path-${o.id}`} className="text-[12px] text-mute">{o.path}</p>}
       {o.general && <p className="text-[12px] text-mute">{t("offices.general.hint")}</p>}
       {!o.can_enter && <p data-testid={`office-door-${o.id}`} className="text-[12px] text-mute">{t("offices.closedDoor")}</p>}
       {o.can_enter && !o.general && (
@@ -296,6 +309,25 @@ function OfficeCard({ o, people, admin, meId, busy, run, onMemory, onEdit, onSav
             onClick={() => void run(() => officesApi.setVisibility(o.id, o.visibility === "open" ? "private" : "open"))}>
             {o.visibility === "open" ? t("offices.makePrivate") : t("offices.makeOpen")}
           </button>
+        </div>
+      )}
+      {o.can_create_child && (
+        <div className="flex flex-wrap items-center gap-2" data-testid={`office-sub-${o.id}`}>
+          <input aria-label={t("offices.tree.subName")} data-testid={`office-sub-name-${o.id}`} value={subName} maxLength={80} onChange={(e) => setSubName(e.target.value)}
+            placeholder={t("offices.tree.subName")} className={`${inputCls} max-w-[200px] py-1 text-[12px]`} />
+          <button type="button" disabled={!subName.trim() || busy} data-testid={`office-sub-go-${o.id}`} className={btnGhost}
+            onClick={() => void runTree(async () => { await officesApi.createChild(o.id, subName.trim(), "open"); setSubName(""); })}>{t("offices.tree.create")}</button>
+        </div>
+      )}
+      {(targets.length > 0 || (o.can_manage && !o.general && admin && o.parent_id)) && (
+        <div className="flex flex-wrap items-center gap-2" data-testid={`office-move-${o.id}`}>
+          <select aria-label={t("offices.tree.moveTo")} data-testid={`office-move-to-${o.id}`} value={moveTo} onChange={(e) => setMoveTo(e.target.value)} className={`${inputCls} max-w-[240px] py-1 text-[12px]`}>
+            <option value="">{t("offices.tree.moveTo")}</option>
+            {admin && o.parent_id && <option value="general">{t("offices.tree.topLevel")}</option>}
+            {targets.map((x) => <option key={x.id} value={x.id}>{x.path || x.name}</option>)}
+          </select>
+          <button type="button" disabled={!moveTo || busy} data-testid={`office-move-go-${o.id}`} className={btnGhost}
+            onClick={() => void runTree(async () => { await officesApi.move(o.id, moveTo); setMoveTo(""); })}>{t("offices.tree.move")}</button>
         </div>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">

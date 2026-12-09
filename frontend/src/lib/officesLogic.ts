@@ -15,6 +15,9 @@ export interface OfficeView {
   can_enter: boolean; can_manage: boolean; is_member: boolean; is_lead: boolean;
   /** Drive folder of the office ("/Offices/<name>"); empty or missing when it has none. */
   folder_path?: string;
+  /** The department tree (backend/internal/api/offices.go): the office above ("" = top level), the level (1 = top level),
+   *  the path «Finanzas › Cuentas por pagar», how many offices hang from it and whether the viewer may create one under it. */
+  parent_id?: string; depth?: number; path?: string; child_count?: number; can_create_child?: boolean;
 }
 /** What the direction lets the responsible of a department do on their own (off until an owner or admin turns it on). */
 export interface LeadDelegation { leads_invite: boolean; leads_hire: boolean }
@@ -76,6 +79,19 @@ export function sortOffices(list: OfficeView[]): OfficeView[] {
 /** Departments an admin can still turn into an office. */
 export function convertibleDepartments(r: Pick<OfficesResponse, "departments">): { id: string; name: string }[] {
   return r.departments.filter((d) => !d.office).map(({ id, name }) => ({ id, name }));
+}
+
+/** The offices an office can move under: not itself, not one of its own descendants (that would be a cycle), not General
+ *  (the top level is offered apart), not where it already is, and only the ones the viewer may manage. The server decides
+ *  in the end; this only keeps the list honest. */
+export function moveTargets(list: OfficeView[], id: string): OfficeView[] {
+  const under = new Set<string>([id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const o of list) if (o.parent_id && under.has(o.parent_id) && !under.has(o.id)) { under.add(o.id); grew = true; }
+  }
+  const self = list.find((o) => o.id === id);
+  return list.filter((o) => !o.general && !under.has(o.id) && o.can_manage && o.id !== (self?.parent_id ?? ""));
 }
 
 /** People of the organization not yet members of the office (for "add member"). */

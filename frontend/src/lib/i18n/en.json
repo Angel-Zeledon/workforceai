@@ -9706,5 +9706,10 @@
   "doa.selfOnly": "Nobody else can approve it: you can approve it yourself by leaving a reason; it will be flagged for the direction.",
   "doa.selfReason": "Reason (at least 10 characters)",
   "doa.selfReasonHelp": "Write the reason to be able to approve.",
-  "doa.selfFlag": "Approved by whoever asked for it because nobody else could. Reason: {note}"
+  "doa.selfFlag": "Approved by whoever asked for it because nobody else could. Reason: {note}",
+  "offices.tree.subName": "Name of the sub-department",
+  "offices.tree.create": "Create sub-department",
+  "offices.tree.moveTo": "Move to…",
+  "offices.tree.topLevel": "Top level (under General)",
+  "offices.tree.move": "Move"
 }

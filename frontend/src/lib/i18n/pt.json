@@ -9707,5 +9707,10 @@
   "doa.selfOnly": "Ninguém mais pode aprovar: você pode aprovar deixando o motivo; ficará marcado para a direção.",
   "doa.selfReason": "Motivo (pelo menos 10 letras)",
   "doa.selfReasonHelp": "Escreva o motivo para poder aprovar.",
-  "doa.selfFlag": "Aprovada por quem a pediu porque ninguém mais podia. Motivo: {note}"
+  "doa.selfFlag": "Aprovada por quem a pediu porque ninguém mais podia. Motivo: {note}",
+  "offices.tree.subName": "Nome do subdepartamento",
+  "offices.tree.create": "Criar subdepartamento",
+  "offices.tree.moveTo": "Mover para…",
+  "offices.tree.topLevel": "Primeiro nível (sob General)",
+  "offices.tree.move": "Mover"
 }
