@@ -238,7 +238,11 @@ func (s *Service) seal(ctx context.Context, org, id, secret string) ([]byte, err
 	if s.c.Sealer == nil {
 		return nil, ErrUnavailable
 	}
-	return s.c.Sealer.Seal(ctx, org, "extagent:"+id, []byte(secret))
+	b, err := s.c.Sealer.Seal(ctx, org, "extagent:"+id, []byte(secret))
+	if err != nil {
+		return nil, ErrUnavailable // the vault cannot seal: the secret is never kept in the clear
+	}
+	return b, nil
 }
 
 // Register creates an external agent in a department. The ficha is evaluated at once: low risk is a registration (it works

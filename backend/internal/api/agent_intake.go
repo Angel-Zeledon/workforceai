@@ -480,6 +480,7 @@ func (s *server) exportIntake(w http.ResponseWriter, r *http.Request) {
 		_ = cw.Write([]string{csvCell(a.Name), csvCell(a.Title), csvCell(office), csvCell(resp), csvCell(view.Purpose), list(view.Data),
 			csvCell(strings.Join(systems, "; ")), list(view.Actions), level, why, words[view.Status], approver, csvCell(view.DecidedBy), decidedAt, work})
 	}
+	s.writeExtInventory(ctx, org, cw, words, m) // the external agents of other platforms are in the same inventory (external_agents.go)
 	cw.Flush()
 	if s.Rec != nil {
 		s.Rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: s.actor(r), Action: "agent.intake_exported", Entity: "organization", EntityID: org,

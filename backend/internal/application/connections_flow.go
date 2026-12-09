@@ -220,6 +220,7 @@ const maxReadsPerRound = 5
 // content; the task becomes tainted. Write requests are never run here.
 func (o *Orchestrator) connectionReads(ctx context.Context, rs *run, t *domain.Task, agent domain.Agent, in RunTaskRequest, resp RunTaskResponse) RunTaskResponse {
 	resp = o.webReads(ctx, rs, t, agent, in, resp) // web search/fetch: its own reads (web_flow.go)
+	resp = o.extReads(ctx, rs, t, agent, in, resp) // external agents of other platforms, governed (ext_flow.go)
 	gw := o.conn.gw
 	if gw == nil {
 		return resp

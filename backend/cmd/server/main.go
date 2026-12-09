@@ -343,6 +343,7 @@ func run(log *slog.Logger) error {
 	officesSvc := wireDepartments(departmentWiring{AuthOn: cfg.AuthEnabled, MultiOffice: cfg.MultiOfficeAgents, PG: pg, Store: store, AuthStore: authStore, Chart: orgChartSvc,
 		Absences: absencesSvc, Rec: rec, Memory: memorySvc, Orch: orch, Notify: notifySvc, Slack: slackSvc, Conns: cw.conns, Drive: ws.drive, Skills: skillsSvc, Log: log})
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
+	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch) // agents of other platforms, governed here
 	houseRulesSvc := wireHouseRules(pg, officesSvc, orch) // "Cómo trabajamos": before Recover, so resumed work already follows it
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
 	overridesStore := wireOverrides(pg) // own values of the agents: a position or a department that changes a value leaves them alone
@@ -430,6 +431,7 @@ func run(log *slog.Logger) error {
 	// E2 offices (offices.go): offices, agent owners and visibility; their notes reach the tasks. Sealed by D3 in
 	// wireDepartments, before orch.Recover above.
 	deps.Offices = officesSvc
+	deps.ExtAgents = extAgentsSvc
 	deps.Positions = positionsSvc
 	deps.Reorg = wireReorg(pg, officesSvc, orgChartSvc, positionsSvc, ws.drive, houseRulesSvc, orch, rec, cfg.App.OrgID) // P9: move an agent, merge departments
 	deps.DeptDefaults, deps.Overrides = deptDefaultsSvc, overridesStore
