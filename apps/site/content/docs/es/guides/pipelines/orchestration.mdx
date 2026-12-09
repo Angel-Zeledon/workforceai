@@ -1,0 +1,147 @@
+---
+sourceHash: "92850d5e378a"
+title: "Pipelines en DAG y orquestación"
+description: "Crea flujos de pasos que se ejecutan en orden o en paralelo: actualizar datos, validar, entrenar, comparar con el modelo en vivo, aprobar y desplegar. Lánzalos a mano, con una programación o por eventos, y expórtalos a Airflow, Prefect, Kubeflow o CI."
+status: complete
+updated: "2026-12-09"
+---
+
+Un **pipeline en DAG** es un flujo de pasos. Cada paso indica de qué pasos depende, así que los que no dependen entre sí se ejecutan en paralelo. Es distinto de [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/), que es una receta lineal de transformaciones de columnas más la elección de un modelo. Un pipeline en DAG puede **usar** una receta de Pipeline Studio como paso de entrenamiento y añadir todo lo que la rodea: actualización de datos, comprobaciones, una compuerta frente al modelo que está en vivo, aprobación y despliegue.
+
+Abre **Pipelines** y luego **Pipelines en DAG**.
+
+## Qué te da cada ejecución
+
+- Un estado, un registro, una salida y lo que produjo (ejecuciones, versiones de modelo guardadas, aprobaciones) en **cada paso**.
+- **Parámetros** por ejecución, de modo que un mismo pipeline sirve para muchos conjuntos de datos.
+- **Repetir desde el paso fallido**: los pasos que ya funcionaron se reutilizan, y solo se vuelve a ejecutar el que falló y lo que viene después.
+- **Caché**: un paso con las mismas entradas que en una ejecución anterior devuelve el resultado anterior en lugar de ejecutarse otra vez.
+- **Reintentos y límites de tiempo** por paso.
+- Un historial de ejecuciones y **versiones** de la definición. Una ejecución siempre usa la versión con la que empezó.
+- Enlaces en el grafo de linaje desde los datos hasta la ejecución, el modelo guardado y el despliegue.
+
+## Define un pipeline
+
+Puedes definir el mismo pipeline de tres maneras: el editor visual, texto YAML o el SDK de Python. Son intercambiables; cada guardado crea una versión nueva, y guardar una definición que no cambió no crea nada.
+
+### En el editor
+
+Crea un pipeline desde la plantilla de reentrenamiento y usa **Añadir paso** para poner pasos en el lienzo. Selecciona un paso para editar sus ajustes. Para que el paso B espere al paso A, pulsa el punto derecho de A y luego el punto izquierdo de B; pulsa un enlace para quitarlo. El editor marca los problemas mientras escribes (un círculo, un paso que falta, un id repetido) y el servidor comprueba los tipos y las expresiones.
+
+La pestaña **YAML** muestra la misma definición como texto. **Comprobar y aplicar** valida el texto en el servidor y lo carga en el editor.
+
+### Como YAML
+
+```yaml
+name: churn-weekly
+description: Actualizar cada semana, entrenar, comparar, aprobar y desplegar
+params:
+  data_source_id: {type: string, required: true}
+  min_auc: {type: number, default: 0.8}
+steps:
+  - id: load
+    type: data_load
+    params: {data_source_id: "{{ params.data_source_id }}"}
+  - id: validate
+    type: validate
+    needs: [load]
+    cache: {enabled: true}
+  - id: train
+    type: train
+    needs: [validate]
+    params: {mode: automl, pipeline_spec_id: "..."}
+    retry: {max_attempts: 2, backoff_seconds: 30}
+    timeout_seconds: 3600
+  - id: gate
+    type: evaluate
+    needs: [train]
+    params: {run_from: train, metric: AUC, min: "{{ params.min_auc }}", champion_deployment_id: "..."}
+  - id: register
+    type: register
+    needs: [gate]
+    when: "{{ steps.gate.output.passed }}"
+    params: {from: train, model_name: churn}
+```
+
+Cada paso tiene un `id` (minúsculas, dígitos y guiones bajos, hasta 40 caracteres), un `type` y, opcionalmente:
+
+| Campo | Significado |
+| --- | --- |
+| `needs` | Ids de los pasos a los que este espera. |
+| `params` | Ajustes del tipo de paso. Los valores pueden contener expresiones. |
+| `when` | Una expresión. Si es falsa, el paso se omite. |
+| `foreach` | Una expresión que da una lista. El paso se ejecuta una vez por elemento (`item`, `index`) y los resultados se reúnen en una lista para los pasos siguientes (abanico y reunión). `max_parallel` limita cuántos corren a la vez. |
+| `retry` | `max_attempts` (hasta 10), `backoff_seconds`, `backoff_factor`. |
+| `timeout_seconds` | Tiempo máximo que puede tardar un paso. |
+| `cache` | `enabled`, y opcionalmente `ttl_seconds`. Solo para pasos sin efectos externos. |
+| `on_failure` | `fail` (por defecto) detiene la ejecución, `continue` sigue adelante. |
+
+Las **expresiones** van entre `{{ }}` y pueden leer `params.*`, `steps.<id>.output.*`, `steps.<id>.status`, `item`, `index` y `run.id`. Admiten comparaciones, `and`, `or`, `not`, `in`, aritmética sencilla y unas pocas funciones (`len`, `abs`, `min`, `max`, `round`, `int`, `float`, `str`, `bool`). No se puede llamar a nada más. Un valor que es exactamente una expresión conserva su tipo, así que `"{{ params.min_auc }}"` sigue siendo un número.
+
+### Con el SDK de Python
+
+```python
+from pycaret_client.pipelines import Pipeline
+
+p = Pipeline("churn-weekly", params={"data_source_id": {"type": "string", "required": True}})
+load = p.step("load", "data_load", data_source_id="{{ params.data_source_id }}")
+train = p.step("train", "train", needs=[load], mode="automl")
+```
+
+Aplicar la definición crea una versión nueva solo si cambió, así que puedes hacerlo en cada despliegue de tu propio código.
+
+## Tipos de paso
+
+| Tipo | Qué hace |
+| --- | --- |
+| `data_load` | Actualiza una fuente de datos (o solo lee su versión activa). |
+| `validate` | Ejecuta una suite de validación de datos o comprobaciones en línea sobre columnas, filas, nulos y rangos. |
+| `prepare` | Prepara los datos antes de entrenar. |
+| `train` | Entrena con una receta de Pipeline Studio (`mode: automl`), o ejecuta código de entrenamiento propio en un agente de cómputo (`mode: custom`). |
+| `evaluate` | Una **compuerta**: compara una métrica con un umbral y con el modelo que está en vivo, sobre las mismas filas, con un margen opcional. La salida indica `passed`. |
+| `register` | Guarda el mejor modelo como una versión nueva del registro. |
+| `approval` | Pide la aprobación a los aprobadores del espacio de trabajo y espera su respuesta. No ocupa un proceso mientras espera. |
+| `deploy` | Pone el modelo en producción. En un espacio que exige aprobación necesita antes una solicitud aprobada. |
+| `python` | Ejecuta una función de un repositorio Git conectado en un agente de cómputo. |
+| `batch_predict` | Puntúa una fuente de datos con un despliegue. |
+| `notify` | Envía un evento a tus webhooks. |
+| `condition` | Calcula un valor verdadero o falso que los pasos posteriores pueden usar en `when`. |
+
+El código de un repositorio solo se ejecuta en uno de tus agentes de cómputo, nunca dentro del servidor.
+
+## Disparadores
+
+Un pipeline puede empezar de cinco maneras. Añádelos en la pestaña **Disparadores**.
+
+| Disparador | Inicia una ejecución cuando |
+| --- | --- |
+| Programación | Toca una expresión cron o un intervalo (UTC). |
+| Datos nuevos | Una fuente de datos recibe una versión nueva y aceptada. |
+| Alerta de deriva | Se abre una alerta de deriva de un despliegue (o de cualquiera del espacio de trabajo). |
+| Webhook | Otro sistema envía un POST a la URL del gancho con el secreto. |
+| Push de Git | Un push llega a una de las ramas indicadas de un repositorio conectado (GitHub, GitLab o Gitea). |
+
+Un disparador de webhook o de push de Git muestra su **secreto una sola vez**, al crearlo o al pedir uno nuevo. Guárdalo como secreto en el sistema que llama. Un disparador espera al menos un minuto entre ejecuciones, así que una tormenta de alertas inicia una ejecución, no cientos.
+
+## CI/CD para ML
+
+Conecta un repositorio y añade un disparador de **push de Git** con un pipeline que pruebe el código, entrene, compare el resultado con el modelo en vivo y termine en un paso de **aprobación**. Un push produce entonces un candidato y una solicitud de aprobación, y el modelo en vivo no cambia hasta que alguien aprueba.
+
+La pestaña **Exportar** genera un flujo listo para **GitHub Actions** y **GitLab CI** que inicia el pipeline en cada push, espera a que termine y marca error si la ejecución falla. Guarda la dirección y una clave de API de tu espacio de trabajo como secretos del sistema de CI.
+
+## Úsalo desde Airflow, Prefect o Kubeflow
+
+Si un equipo ya orquesta con otra herramienta, esa herramienta puede iniciar y vigilar el pipeline de aquí:
+
+- **Exportar > Airflow** es un archivo de DAG; **Exportar > Prefect** es un archivo de flujo. Ambos inician el pipeline y esperan el resultado. Los paquetes `airflow-provider-pycaret` y `prefect-pycaret` contienen el operador, el sensor y las tareas que usan. Son clientes HTTP pequeños.
+- **Exportar > Kubeflow** es un archivo de pipeline compatible con Kubeflow con una tarea por paso.
+
+La herramienta externa dispara y espera; los pasos se siguen ejecutando aquí, así que los estados, los registros y el linaje quedan en un solo lugar.
+
+## Varias copias del servidor
+
+Cuando el servidor corre como varias copias (por ejemplo, dos réplicas), las tareas programadas se protegen con un **bloqueo de líder**: solo una copia ejecuta cada disparo y, si se detiene, otra toma el relevo en cerca de un minuto. Nada se ejecuta dos veces. Los administradores del espacio de trabajo ven el líder actual en la pestaña **Planificador**. El bloqueo está activado por defecto y puede desactivarse en una instalación de un solo servidor.
+
+## Límites de la evaluación
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen: unos pocos pipelines, un máximo de pasos por pipeline, ejecuciones por día y disparadores. La página muestra cuántos has usado. Una instalación con licencia no tiene topes.

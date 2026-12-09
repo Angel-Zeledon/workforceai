@@ -1,0 +1,202 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { orchestrationApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/errors';
+import { TRIGGER_KINDS, type OrchTrigger, type TriggerKind } from '@/api/orchestrationTypes';
+import { formatDateTime } from '@/i18n/format';
+import { usePt } from './usePt';
+
+/** The `config` object a trigger kind needs, from the form's fields. */
+export function buildTriggerConfig(
+  kind: TriggerKind,
+  f: { cron: string; intervalMinutes: string; dataSourceId: string; deploymentId: string; repoId: string; branches: string },
+): Record<string, unknown> {
+  switch (kind) {
+    case 'schedule': {
+      if (f.cron.trim()) return { cron: f.cron.trim() };
+      const m = Number(f.intervalMinutes);
+      return { interval_seconds: Math.max(1, Math.round((Number.isFinite(m) ? m : 60) * 60)) };
+    }
+    case 'data_arrival':
+      return { data_source_id: f.dataSourceId.trim() };
+    case 'drift_alert':
+      return f.deploymentId.trim() ? { deployment_id: f.deploymentId.trim() } : {};
+    case 'git_push':
+      return {
+        repo_id: f.repoId.trim(),
+        branches: f.branches
+          .split(',')
+          .map((b) => b.trim())
+          .filter(Boolean),
+      };
+    default:
+      return {};
+  }
+}
+
+export function triggerFormValid(kind: TriggerKind, config: Record<string, unknown>): boolean {
+  if (kind === 'data_arrival') return !!config.data_source_id;
+  if (kind === 'git_push') return !!config.repo_id;
+  return true;
+}
+
+export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; canWrite: boolean }) {
+  const { t } = usePt();
+  const qc = useQueryClient();
+  const key = ['orch-triggers', pipelineId];
+  const list = useQuery({ queryKey: key, queryFn: () => orchestrationApi.triggers(pipelineId) });
+  const [kind, setKind] = useState<TriggerKind>('schedule');
+  const [form, setForm] = useState({ cron: '', intervalMinutes: '60', dataSourceId: '', deploymentId: '', repoId: '', branches: 'main' });
+  const [secret, setSecret] = useState<{ id: string; secret: string; hook_url: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reveal = (tr: OrchTrigger) => {
+    if (tr.secret) setSecret({ id: tr.id, secret: tr.secret, hook_url: tr.hook_url ?? null });
+  };
+  const create = useMutation({
+    mutationFn: () => orchestrationApi.createTrigger(pipelineId, { kind, config: buildTriggerConfig(kind, form) }),
+    onSuccess: (tr) => {
+      setError(null);
+      reveal(tr);
+      void qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
+  const toggle = useMutation({
+    mutationFn: (tr: OrchTrigger) => orchestrationApi.patchTrigger(tr.id, { enabled: !tr.enabled }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onError: (e) => setError(errorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => orchestrationApi.removeTrigger(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onError: (e) => setError(errorMessage(e)),
+  });
+  const rotate = useMutation({
+    mutationFn: (id: string) => orchestrationApi.rotateSecret(id),
+    onSuccess: (tr) => {
+      reveal(tr);
+      void qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
+
+  const config = buildTriggerConfig(kind, form);
+  const valid = triggerFormValid(kind, config);
+  const hasSecret = kind === 'webhook' || kind === 'git_push';
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+
+  return (
+    <div className="space-y-4">
+      {secret && (
+        <div role="status" className="card space-y-1 border-warn-500">
+          <p className="m-0 font-semibold">{t('pipelines.triggers.secretOnce')}</p>
+          <code className="block break-all" data-testid="trigger-secret">{secret.secret}</code>
+          {secret.hook_url && (
+            <p className="m-0 small">
+              {t('pipelines.triggers.hookUrl')}: <code className="break-all">{secret.hook_url}</code>
+            </p>
+          )}
+          <button type="button" className="btn-secondary" onClick={() => setSecret(null)}>
+            {t('pipelines.triggers.dismiss')}
+          </button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-danger-600">{error}</p>}
+      {list.isLoading && <p className="muted">{t('pipelines.loading')}</p>}
+      {list.error && <p role="alert" className="text-danger-600">{errorMessage(list.error)}</p>}
+      {(list.data?.items ?? []).length === 0 && !list.isLoading && <p className="muted">{t('pipelines.triggers.empty')}</p>}
+      <ul className="m-0 list-none space-y-2 p-0">
+        {(list.data?.items ?? []).map((tr) => (
+          <li key={tr.id} className="card flex flex-wrap items-center gap-3">
+            <strong>{t(`pipelines.triggerKinds.${tr.kind}`)}</strong>
+            <code className="small break-all">{JSON.stringify(tr.config)}</code>
+            <span className="muted small">
+              {tr.last_fired_at ? t('pipelines.triggers.lastFired', { when: formatDateTime(tr.last_fired_at) }) : t('pipelines.triggers.neverFired')}
+            </span>
+            <span className="flex-1" />
+            {canWrite && (
+              <>
+                <label className="flex items-center gap-1 small">
+                  <input type="checkbox" checked={tr.enabled} onChange={() => toggle.mutate(tr)} />
+                  {t('pipelines.triggers.enabled')}
+                </label>
+                {(tr.kind === 'webhook' || tr.kind === 'git_push') && (
+                  <button type="button" className="btn-secondary" onClick={() => rotate.mutate(tr.id)}>
+                    {t('pipelines.triggers.rotate')}
+                  </button>
+                )}
+                <button type="button" className="btn-secondary text-danger-600" onClick={() => remove.mutate(tr.id)}>
+                  {t('pipelines.triggers.remove')}
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canWrite && (
+        <form
+          className="card space-y-3"
+          aria-label={t('pipelines.triggers.new')}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) create.mutate();
+          }}
+        >
+          <h3 className="m-0 text-base font-semibold">{t('pipelines.triggers.new')}</h3>
+          <label className="field flex flex-col">
+            <span className="muted small">{t('pipelines.triggers.kind')}</span>
+            <select className="input" value={kind} onChange={(e) => setKind(e.target.value as TriggerKind)}>
+              {TRIGGER_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {t(`pipelines.triggerKinds.${k}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="muted small m-0">{t(`pipelines.triggerHelp.${kind}`)}</p>
+          {kind === 'schedule' && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="field flex flex-col">
+                <span className="muted small">{t('pipelines.triggers.cron')}</span>
+                <input className="input font-mono" placeholder="0 6 * * 1" value={form.cron} onChange={set('cron')} />
+              </label>
+              <label className="field flex flex-col">
+                <span className="muted small">{t('pipelines.triggers.everyMinutes')}</span>
+                <input className="input" type="number" min={1} value={form.intervalMinutes} disabled={!!form.cron.trim()} onChange={set('intervalMinutes')} />
+              </label>
+            </div>
+          )}
+          {kind === 'data_arrival' && (
+            <label className="field flex flex-col">
+              <span className="muted small">{t('pipelines.triggers.dataSourceId')}</span>
+              <input className="input" value={form.dataSourceId} onChange={set('dataSourceId')} />
+            </label>
+          )}
+          {kind === 'drift_alert' && (
+            <label className="field flex flex-col">
+              <span className="muted small">{t('pipelines.triggers.deploymentIdOptional')}</span>
+              <input className="input" value={form.deploymentId} onChange={set('deploymentId')} />
+            </label>
+          )}
+          {kind === 'git_push' && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="field flex flex-col">
+                <span className="muted small">{t('pipelines.triggers.repoId')}</span>
+                <input className="input" value={form.repoId} onChange={set('repoId')} />
+              </label>
+              <label className="field flex flex-col">
+                <span className="muted small">{t('pipelines.triggers.branches')}</span>
+                <input className="input" value={form.branches} onChange={set('branches')} />
+              </label>
+            </div>
+          )}
+          {hasSecret && <p className="muted small m-0">{t('pipelines.triggers.secretNote')}</p>}
+          <button type="submit" className="btn-primary" disabled={!valid || create.isPending}>
+            {t('pipelines.triggers.create')}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}

@@ -295,7 +295,9 @@
       "trackingCompare": "Comparar ejecuciones desde código",
       "prepareData": "Preparar datos",
       "status": "Estado del servicio",
-      "customers": "Mis clientes"
+      "customers": "Mis clientes",
+      "orchestration": "Pipelines en DAG",
+      "orchestrationDetail": "Pipeline en DAG"
     }
   },
   "access": {

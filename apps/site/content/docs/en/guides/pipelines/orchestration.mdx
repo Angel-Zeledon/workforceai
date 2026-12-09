@@ -1,0 +1,146 @@
+---
+title: "DAG pipelines and orchestration"
+description: "Build workflows of steps that run in order or in parallel: refresh data, validate, train, gate against the live model, approve and deploy. Trigger them by hand, on a schedule or from events, and export them to Airflow, Prefect, Kubeflow or CI."
+status: complete
+updated: "2026-12-09"
+---
+
+A **DAG pipeline** is a workflow of steps. Each step says which steps it waits for, so steps that do not depend on each other run in parallel. This is different from [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/), which is one straight recipe of column transforms plus a model choice. A DAG pipeline can **use** a Pipeline Studio recipe as its training step, and add everything around it: data refresh, checks, a gate against the model that is live, approval and deployment.
+
+Open **Pipelines**, then **DAG pipelines**.
+
+## What a run gives you
+
+- A status, a log, an output and the things it produced (runs, saved model versions, approvals) for **every step**.
+- **Parameters** per run, so one pipeline serves many datasets.
+- **Rerun from the failed step**: the steps that already worked are reused, only the failed one and what comes after it run again.
+- **Caching**: a step with the same inputs as an earlier run returns the earlier result instead of running again.
+- **Retries and time limits** per step.
+- A history of runs and **versions** of the definition. A run always uses the version it started from.
+- Links in the lineage graph from data to run to saved model to deployment.
+
+## Define a pipeline
+
+You can define the same pipeline in three ways: the visual editor, YAML text, or the Python SDK. They are interchangeable; every save creates a new version, and saving a definition that did not change creates nothing.
+
+### In the editor
+
+Create a pipeline from the retrain template, then use **Add step** to put steps on the canvas. Select a step to edit its settings. To make step B wait for step A, click the right dot of A and then the left dot of B; click a link to remove it. The editor marks problems as you type (a circle, a missing step, a repeated id) and the server checks types and expressions.
+
+The **YAML** tab shows the same definition as text. **Check and apply** validates the text on the server and loads it into the editor.
+
+### As YAML
+
+```yaml
+name: churn-weekly
+description: Weekly refresh, train, gate, approve, deploy
+params:
+  data_source_id: {type: string, required: true}
+  min_auc: {type: number, default: 0.8}
+steps:
+  - id: load
+    type: data_load
+    params: {data_source_id: "{{ params.data_source_id }}"}
+  - id: validate
+    type: validate
+    needs: [load]
+    cache: {enabled: true}
+  - id: train
+    type: train
+    needs: [validate]
+    params: {mode: automl, pipeline_spec_id: "..."}
+    retry: {max_attempts: 2, backoff_seconds: 30}
+    timeout_seconds: 3600
+  - id: gate
+    type: evaluate
+    needs: [train]
+    params: {run_from: train, metric: AUC, min: "{{ params.min_auc }}", champion_deployment_id: "..."}
+  - id: register
+    type: register
+    needs: [gate]
+    when: "{{ steps.gate.output.passed }}"
+    params: {from: train, model_name: churn}
+```
+
+Every step has an `id` (lowercase letters, digits and underscores, up to 40 characters), a `type`, and optionally:
+
+| Field | Meaning |
+| --- | --- |
+| `needs` | Ids of the steps this one waits for. |
+| `params` | Settings of the step type. Values can contain expressions. |
+| `when` | An expression. If it is false the step is skipped. |
+| `foreach` | An expression that gives a list. The step runs once per item (`item`, `index`) and the results are collected as a list for the steps after it (fan-out and fan-in). `max_parallel` limits how many run at once. |
+| `retry` | `max_attempts` (up to 10), `backoff_seconds`, `backoff_factor`. |
+| `timeout_seconds` | Longest time a step may take. |
+| `cache` | `enabled`, optional `ttl_seconds`. Only for steps without side effects. |
+| `on_failure` | `fail` (default) stops the run, `continue` carries on. |
+
+**Expressions** go between `{{ }}` and can read `params.*`, `steps.<id>.output.*`, `steps.<id>.status`, `item`, `index` and `run.id`. They support comparisons, `and`, `or`, `not`, `in`, simple arithmetic and a few functions (`len`, `abs`, `min`, `max`, `round`, `int`, `float`, `str`, `bool`). Nothing else can be called. A value that is exactly one expression keeps its type, so `"{{ params.min_auc }}"` stays a number.
+
+### With the Python SDK
+
+```python
+from pycaret_client.pipelines import Pipeline
+
+p = Pipeline("churn-weekly", params={"data_source_id": {"type": "string", "required": True}})
+load = p.step("load", "data_load", data_source_id="{{ params.data_source_id }}")
+train = p.step("train", "train", needs=[load], mode="automl")
+```
+
+Applying the definition creates a new version only if it changed, so you can run it on every deploy of your own code.
+
+## Step types
+
+| Type | What it does |
+| --- | --- |
+| `data_load` | Refreshes a data source (or just reads its active version). |
+| `validate` | Runs a data validation suite or inline checks on columns, rows, nulls and ranges. |
+| `prepare` | Prepares the data before training. |
+| `train` | Trains with a Pipeline Studio recipe (`mode: automl`), or runs custom training code on a compute agent (`mode: custom`). |
+| `evaluate` | A **gate**: compares a metric with a threshold and with the model that is live, on the same rows, with an optional margin. The output says `passed`. |
+| `register` | Saves the best model as a new version in the registry. |
+| `approval` | Asks the approvers of the workspace and waits for their answer. It does not hold a worker while it waits. |
+| `deploy` | Puts the model live. In a workspace that requires approval it needs an approved request first. |
+| `python` | Runs a function from a connected Git repository on a compute agent. |
+| `batch_predict` | Scores a data source with a deployment. |
+| `notify` | Sends an event to your webhooks. |
+| `condition` | Computes a true or false value that later steps can use in `when`. |
+
+Code from a repository only ever runs on one of your compute agents, never inside the server.
+
+## Triggers
+
+A pipeline can start in five ways. Add them in the **Triggers** tab.
+
+| Trigger | Starts a run when |
+| --- | --- |
+| Schedule | A cron expression or an interval (UTC) is due. |
+| New data | A data source gets a new, accepted version. |
+| Drift alert | A drift alert opens for a deployment (or any deployment of the workspace). |
+| Webhook | Another system sends a POST to the hook URL with the secret. |
+| Git push | A push reaches one of the listed branches of a connected repository (GitHub, GitLab or Gitea). |
+
+A webhook or Git push trigger shows its **secret once**, when you create it or ask for a new one. Store it as a secret in the calling system. A trigger waits at least a minute between runs, so an alert storm starts one run, not hundreds.
+
+## CI/CD for ML
+
+Connect a repository, add a **Git push** trigger and a pipeline that tests the code, trains, compares the result with the live model and ends in an **approval** step. A push then produces a candidate and an approval request, and the live model does not change until someone approves.
+
+The **Export** tab generates a ready workflow for **GitHub Actions** and **GitLab CI** that starts the pipeline on every push, waits for it and fails the check when the run fails. Store the address and an API key of your workspace as secrets of the CI system.
+
+## Use it from Airflow, Prefect or Kubeflow
+
+If a team already orchestrates with another tool, that tool can start and watch the pipeline here:
+
+- **Export > Airflow** is a DAG file; **Export > Prefect** is a flow file. Both start the pipeline and wait for the result. The packages `airflow-provider-pycaret` and `prefect-pycaret` contain the operator, sensor and tasks they use. They are small HTTP clients.
+- **Export > Kubeflow** is a Kubeflow-compatible pipeline file with one task per step.
+
+The foreign tool triggers and waits; the steps still run here, so statuses, logs and lineage stay in one place.
+
+## Several copies of the server
+
+When the server runs as several copies (for example two replicas), scheduled jobs are protected by a **leader lock**: only one copy runs a tick, and if it stops another takes over in about a minute. Nothing runs twice. Workspace admins can see the current leader in the **Scheduler** tab. The lock is on by default and can be switched off on a single-server install.
+
+## Limits of the evaluation
+
+Evaluation accounts have all the features with volume caps: a few pipelines, a maximum number of steps per pipeline, runs per day and triggers. The page shows how many you have used. A licensed install has no caps.

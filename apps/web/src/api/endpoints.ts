@@ -3280,3 +3280,87 @@ export const recommendersApi = {
   similar: (id: string, item: string, k: number) =>
     api.post<SimilarResult>(`/recommenders/${id}/similar`, { item, k }).then((r) => r.data),
 };
+
+// ───────────────────────────── orchestration (DAG pipelines)
+
+import type {
+  ExportFormat,
+  ExportResult,
+  OrchLimits,
+  OrchPipeline,
+  OrchRun,
+  OrchTrigger,
+  OrchVersion,
+  Paged,
+  PipelineDefinition,
+  SchedulerStatus,
+  StepTypeInfo,
+  TriggerKind,
+  ValidateResult,
+} from './orchestrationTypes';
+
+/** The definition goes either as an object (`spec`) or as YAML text (`yaml`). */
+export type SpecInput = { spec: PipelineDefinition; yaml?: undefined } | { yaml: string; spec?: undefined };
+
+export const orchestrationApi = {
+  stepTypes: (ws: string) =>
+    api.get<{ items: StepTypeInfo[] }>(`/workspaces/${ws}/orchestration/step-types`).then((r) => r.data),
+  validate: (body: SpecInput) =>
+    api.post<ValidateResult>('/orchestration/validate', body).then((r) => r.data),
+  list: (ws: string, params?: { q?: string; limit?: number; offset?: number }) =>
+    api.get<Paged<OrchPipeline>>(`/workspaces/${ws}/orchestration/pipelines`, { params }).then((r) => r.data),
+  create: (ws: string, body: SpecInput & { name: string; description?: string; note?: string; source?: string }) =>
+    api.post<OrchPipeline>(`/workspaces/${ws}/orchestration/pipelines`, body).then((r) => r.data),
+  get: (id: string) => api.get<OrchPipeline>(`/orchestration/pipelines/${id}`).then((r) => r.data),
+  patch: (id: string, body: { name?: string; description?: string; enabled?: boolean }) =>
+    api.patch<OrchPipeline>(`/orchestration/pipelines/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/orchestration/pipelines/${id}`).then((r) => r.data),
+  versions: (id: string) =>
+    api.get<Paged<OrchVersion>>(`/orchestration/pipelines/${id}/versions`).then((r) => r.data),
+  version: (id: string, n: number) =>
+    api.get<OrchVersion>(`/orchestration/pipelines/${id}/versions/${n}`).then((r) => r.data),
+  saveVersion: (id: string, body: SpecInput & { note?: string; source?: string }) =>
+    api.post<OrchVersion>(`/orchestration/pipelines/${id}/versions`, body).then((r) => r.data),
+  exportAs: (id: string, format: ExportFormat, version?: number) =>
+    api
+      .get<ExportResult>(`/orchestration/pipelines/${id}/export`, { params: { format, version } })
+      .then((r) => r.data),
+  run: (id: string, body: { params?: Record<string, unknown>; version?: number }) =>
+    api.post<OrchRun>(`/orchestration/pipelines/${id}/runs`, body).then((r) => r.data),
+  clearCache: (id: string) =>
+    api.post<{ cleared: number }>(`/orchestration/pipelines/${id}/cache/clear`).then((r) => r.data),
+  runs: (
+    ws: string,
+    params?: { pipeline_id?: string; status?: string; trigger_kind?: string; limit?: number; offset?: number },
+  ) => api.get<Paged<OrchRun>>(`/workspaces/${ws}/orchestration/runs`, { params }).then((r) => r.data),
+  getRun: (id: string) => api.get<OrchRun>(`/orchestration/runs/${id}`).then((r) => r.data),
+  stepLogs: (runId: string, key: string) =>
+    api
+      .get<{ logs: string }>(`/orchestration/runs/${runId}/steps/${encodeURIComponent(key)}/logs`)
+      .then((r) => r.data),
+  cancelRun: (id: string) => api.post<OrchRun>(`/orchestration/runs/${id}/cancel`).then((r) => r.data),
+  rerun: (id: string, body: { from_step?: string; params?: Record<string, unknown> }) =>
+    api.post<OrchRun>(`/orchestration/runs/${id}/rerun`, body).then((r) => r.data),
+  triggers: (id: string) =>
+    api.get<Paged<OrchTrigger>>(`/orchestration/pipelines/${id}/triggers`).then((r) => r.data),
+  createTrigger: (
+    id: string,
+    body: {
+      kind: TriggerKind;
+      config: Record<string, unknown>;
+      params?: Record<string, unknown>;
+      enabled?: boolean;
+      min_interval_seconds?: number;
+    },
+  ) => api.post<OrchTrigger>(`/orchestration/pipelines/${id}/triggers`, body).then((r) => r.data),
+  patchTrigger: (
+    id: string,
+    body: { config?: Record<string, unknown>; params?: Record<string, unknown>; enabled?: boolean; min_interval_seconds?: number },
+  ) => api.patch<OrchTrigger>(`/orchestration/triggers/${id}`, body).then((r) => r.data),
+  removeTrigger: (id: string) => api.delete<void>(`/orchestration/triggers/${id}`).then((r) => r.data),
+  rotateSecret: (id: string) =>
+    api.post<OrchTrigger>(`/orchestration/triggers/${id}/rotate-secret`).then((r) => r.data),
+  scheduler: (ws: string) =>
+    api.get<SchedulerStatus>(`/workspaces/${ws}/orchestration/scheduler`).then((r) => r.data),
+  limits: (ws: string) => api.get<OrchLimits>(`/workspaces/${ws}/orchestration/limits`).then((r) => r.data),
+};

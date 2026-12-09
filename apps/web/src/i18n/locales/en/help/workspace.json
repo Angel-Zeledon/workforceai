@@ -300,5 +300,10 @@
   "quotaClients": {
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
+  },
+  "pipelineDag": {
+    "title": "DAG pipeline",
+    "body": "A workflow of steps with dependencies. Steps that do not depend on each other run in parallel; each step has its own status, logs and results, and a failed run can restart from the failed step.",
+    "example": "Example: load data, validate, train, compare with the live model, ask for approval, deploy."
   }
 }
