@@ -53,7 +53,7 @@ func (s *server) mountExternalAgents(r chi.Router) {
 	r.With(read).Post("/external-agents/{id}/call", s.callExt)
 }
 
-func (s *server) extFail(w http.ResponseWriter, err error) {
+func (s *server) extAgentFail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, extagents.ErrUnavailable):
 		codeErr(w, http.StatusServiceUnavailable, "unavailable", "the secrets vault is not configured")
@@ -181,7 +181,7 @@ func (s *server) listExt(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.extVisible(r, m, v, office)
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	counts := map[string]int{}
@@ -212,7 +212,7 @@ func (s *server) extAgent(w http.ResponseWriter, r *http.Request) (*offices.Mode
 	}
 	a, err := s.ExtAgents.Get(r.Context(), s.org(r), chi.URLParam(r, "id"))
 	if err != nil || !extSee(m, v, a.OfficeID) {
-		s.extFail(w, extagents.ErrNotFound)
+		s.extAgentFail(w, extagents.ErrNotFound)
 		return nil, v, a, false
 	}
 	return m, v, a, true
@@ -232,7 +232,7 @@ func (s *server) getExt(w http.ResponseWriter, r *http.Request) {
 	}
 	calls, err := s.ExtAgents.Calls(r.Context(), s.org(r), a.ID, 50)
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	st, _ := s.ExtAgents.StatsOf(r.Context(), s.org(r), a.ID)
@@ -332,7 +332,7 @@ func (s *server) discoverExt(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := s.ExtAgents.Discover(r.Context(), in.URL)
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
@@ -377,7 +377,7 @@ func (s *server) registerExt(w http.ResponseWriter, r *http.Request) {
 	}
 	if m != nil {
 		if _, ok := m.Office(in.OfficeID); !ok || !extSee(m, v, in.OfficeID) {
-			s.extFail(w, extagents.ErrNotFound)
+			s.extAgentFail(w, extagents.ErrNotFound)
 			return
 		}
 	}
@@ -392,7 +392,7 @@ func (s *server) registerExt(w http.ResponseWriter, r *http.Request) {
 	owner := deref(in.OwnerID)
 	name, ok := extOwner(m, owner)
 	if !ok {
-		s.extFail(w, errors.Join(extagents.ErrInvalid, errors.New("the person who answers for it is not in the company")))
+		s.extAgentFail(w, errors.Join(extagents.ErrInvalid, errors.New("the person who answers for it is not in the company")))
 		return
 	}
 	ri := extagents.RegisterInput{OfficeID: in.OfficeID, Name: deref(in.Name), Platform: deref(in.Platform), OwnerID: owner, OwnerName: name,
@@ -404,7 +404,7 @@ func (s *server) registerExt(w http.ResponseWriter, r *http.Request) {
 	}
 	a, err := s.ExtAgents.Register(r.Context(), s.org(r), s.actor(r), ri)
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, s.extOutOf(r, m, v, a, 0))
@@ -439,7 +439,7 @@ func (s *server) updateExt(w http.ResponseWriter, r *http.Request) {
 	if in.OwnerID != nil {
 		name, okp := extOwner(m, *in.OwnerID)
 		if !okp {
-			s.extFail(w, errors.Join(extagents.ErrInvalid, errors.New("the person who answers for it is not in the company")))
+			s.extAgentFail(w, errors.Join(extagents.ErrInvalid, errors.New("the person who answers for it is not in the company")))
 			return
 		}
 		ui.OwnerID, ui.OwnerName = in.OwnerID, &name
@@ -450,7 +450,7 @@ func (s *server) updateExt(w http.ResponseWriter, r *http.Request) {
 	}
 	upd, err := s.ExtAgents.Update(r.Context(), s.org(r), a.ID, s.actor(r), ui)
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.extOutOf(r, m, v, upd, 0))
@@ -470,7 +470,7 @@ func (s *server) decideExt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !extagents.Open(a) {
-		s.extFail(w, errors.Join(extagents.ErrInvalid, errors.New("this ficha is not waiting for a decision")))
+		s.extAgentFail(w, errors.Join(extagents.ErrInvalid, errors.New("this ficha is not waiting for a decision")))
 		return
 	}
 	if !s.extMayDecide(r, m, v, a) {
@@ -479,7 +479,7 @@ func (s *server) decideExt(w http.ResponseWriter, r *http.Request) {
 	}
 	upd, err := s.ExtAgents.Decide(r.Context(), s.org(r), a.ID, s.actor(r), in.Approve, in.Note, s.intakeSole(r))
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.extOutOf(r, m, v, upd, 0))
@@ -503,7 +503,7 @@ func (s *server) pauseExt(w http.ResponseWriter, r *http.Request) {
 	}
 	upd, err := s.ExtAgents.SetPaused(r.Context(), s.org(r), a.ID, s.actor(r), in.Paused)
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.extOutOf(r, m, v, upd, 0))
@@ -520,7 +520,7 @@ func (s *server) killExt(w http.ResponseWriter, r *http.Request) {
 	}
 	upd, err := s.ExtAgents.Kill(r.Context(), s.org(r), a.ID, s.actor(r))
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.extOutOf(r, m, v, upd, 0))
@@ -537,7 +537,7 @@ func (s *server) reviveExt(w http.ResponseWriter, r *http.Request) {
 	}
 	upd, err := s.ExtAgents.Revive(r.Context(), s.org(r), a.ID, s.actor(r))
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.extOutOf(r, m, v, upd, 0))
@@ -559,7 +559,7 @@ func (s *server) callExt(w http.ResponseWriter, r *http.Request) {
 	res, err := s.ExtAgents.Call(r.Context(), s.org(r), extagents.Request{ExtID: a.ID, Skill: in.Skill, Input: in.Input, Caller: s.actor(r), CallerKind: "person",
 		CallerOffice: a.OfficeID})
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -582,7 +582,7 @@ func (s *server) pendingExtCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	pend, err := s.ExtAgents.Pending(r.Context(), s.org(r))
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	agents := map[string]extagents.Agent{}
@@ -621,12 +621,12 @@ func (s *server) decideExtCall(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c, err := s.ExtAgents.GetCall(ctx, s.org(r), chi.URLParam(r, "call"))
 	if err != nil || !extSee(m, v, c.OfficeID) {
-		s.extFail(w, extagents.ErrNotFound)
+		s.extAgentFail(w, extagents.ErrNotFound)
 		return
 	}
 	a, err := s.ExtAgents.Get(ctx, s.org(r), c.ExtID)
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	if !s.extMayDecideCall(r, m, v, c, a) {
@@ -635,7 +635,7 @@ func (s *server) decideExtCall(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.ExtAgents.DecideCall(ctx, s.org(r), c.ID, s.actor(r), in.Approve, in.Note, s.intakeSole(r))
 	if err != nil {
-		s.extFail(w, err)
+		s.extAgentFail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
