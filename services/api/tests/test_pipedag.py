@@ -276,7 +276,7 @@ def test_retry_succeeds_on_third_attempt(world):
     body = run(world, make(world, spec)).json()
     assert body["status"] == "succeeded"
     assert by_key(body)["f"]["attempt"] == 3
-    spec2 = definition("r2", step("f", "t_flaky", retry={"max_attempts": 2, "backoff_seconds": 0}))
+    spec2 = definition("r2", step("g", "t_flaky", retry={"max_attempts": 2, "backoff_seconds": 0}))
     assert run(world, make(world, spec2)).json()["status"] == "failed"
 
 
@@ -407,7 +407,7 @@ def test_yaml_create_validate_and_invalid_errors(world):
     bad = world.client.post(f"{API}/workspaces/{world.ws}/orchestration/pipelines", json={"yaml": "a: [1"}, headers=h)
     assert bad.status_code == 422 and bad.json()["code"] == "pipeline_yaml_invalid"
     inv = create(world, definition("bad", step("a", needs=["zz"])))
-    assert inv.status_code == 422 and inv.json()["code"] == "pipeline_invalid_spec" and inv.json()["errors"]
+    assert inv.status_code == 422 and inv.json()["code"] == "pipeline_invalid_spec" and inv.json()["params"]["errors"]
     v = world.client.post(f"{API}/orchestration/validate", json={"spec": definition("ok", step("a"))}, headers=h).json()
     assert v["valid"] and "steps:" in v["yaml"]
     v = world.client.post(f"{API}/orchestration/validate", json={"spec": definition("ok", step("a", needs=["q"]))}, headers=h).json()
@@ -627,13 +627,13 @@ def test_leader_lease_two_holders_expiry_release_and_tick_claim(client, monkeypa
 
     monkeypatch.setattr(sl, "enabled", lambda: True)
     t0 = datetime.now(UTC)
-    assert sl.acquire(holder="A", now=t0) is True
-    assert sl.acquire(holder="B", now=t0 + timedelta(seconds=1)) is False
-    assert sl.acquire(holder="A", now=t0 + timedelta(seconds=2)) is True  # renew
+    assert sl.acquire("t", "A", now=t0) is True
+    assert sl.acquire("t", "B", now=t0 + timedelta(seconds=1)) is False
+    assert sl.acquire("t", "A", now=t0 + timedelta(seconds=2)) is True  # renew
     later = t0 + timedelta(seconds=sl.lease_seconds() + 60)
-    assert sl.acquire(holder="B", now=later) is True  # expired lease is taken over
-    assert sl.release(holder="A") is False and sl.release(holder="B") is True
-    assert sl.acquire(holder="A", now=later) is True
+    assert sl.acquire("t", "B", now=later) is True  # expired lease is taken over
+    assert sl.release("t", "A") is False and sl.release("t", "B") is True
+    assert sl.acquire("t", "A", now=later) is True
     slot = sl.slot_for(later)
     assert sl.claim_tick("job1", slot, holder="A") is True
     assert sl.claim_tick("job1", slot, holder="B") is False
