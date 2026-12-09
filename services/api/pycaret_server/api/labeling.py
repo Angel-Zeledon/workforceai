@@ -251,7 +251,7 @@ def list_projects(
 ) -> list[dict[str, Any]]:
     """The projects you manage, review or annotate (annotators see only theirs)."""
     _workspace_or_404(db, workspace_id)
-    _require_access(user, db, workspace_id)
+    _require_access(user, db, workspace_id, allow_annotator=True)
     return [_serialise(db, p, role) for p, role in service.visible_projects(db, user, workspace_id)]
 
 

@@ -179,10 +179,15 @@ def _free_workspace_name(
     return name
 
 
-def _require_access(user, db: Session, workspace_id: str) -> WorkspaceMember | None:
+def _require_access(
+    user, db: Session, workspace_id: str, *, allow_annotator: bool = False
+) -> WorkspaceMember | None:
     """Raise 403 unless user is superuser or a member of the workspace.
 
-    Returns the membership row when present (handy for role checks).
+    Returns the membership row when present (handy for role checks). The
+    ``annotator`` role is a member of nothing but the labeling queue: it is
+    refused here, the check every per-resource route goes through, unless the
+    caller is the labeling code (``allow_annotator=True``).
     """
     if user.is_superuser:
         return None
@@ -197,6 +202,12 @@ def _require_access(user, db: Session, workspace_id: str) -> WorkspaceMember | N
             status.HTTP_403_FORBIDDEN,
             "not_a_member_of_this_workspace",
             "not a member of this workspace",
+        )
+    if m.role == "annotator" and not allow_annotator:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "annotator_access_only",
+            "Your role can only label the items assigned to you.",
         )
     return m
 

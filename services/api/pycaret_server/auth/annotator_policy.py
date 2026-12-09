@@ -14,9 +14,12 @@ Who is restricted:
   which they are an annotator.
 
 A person who is an annotator in one workspace and a regular member of another
-keeps the access of the other one on routes that do not name a workspace
-(``/data-sources/{id}`` and the like): those resolve the workspace from the
-resource, and the annotator role is read-only there anyway.
+is walled in the first one on routes that do not name a workspace
+(``/data-sources/{id}``, ``/runs/{id}``, ``/deployments/{id}``) too: those
+resolve the workspace from the resource and go through the shared
+per-resource checks (``workspaces._require_access`` and
+``project_access._check``), which answer 403 ``annotator_access_only`` for an
+annotator. This module is the cheap outer wall; those checks are the inner one.
 
 What stays reachable: the labeling endpoints (each one still checks that the
 project is assigned to the caller, see ``labeling.service.access``), the list

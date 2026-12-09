@@ -167,7 +167,10 @@ def _columns(
 
 
 def _member_workspaces(user: User) -> Any:
-    return select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id)
+    # An annotator reaches the labeling queue only, never a model.
+    return select(WorkspaceMember.workspace_id).where(
+        WorkspaceMember.user_id == user.id, WorkspaceMember.role != "annotator"
+    )
 
 
 @router.get("", response_model=list[AgentToolSummary], summary="List callable models")
