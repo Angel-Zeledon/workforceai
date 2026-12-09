@@ -41,11 +41,15 @@ from pycaret_server.db import (
 from pycaret_server.errors import ApiError
 
 SELF_HOSTED = "self_hosted"
+EVALUATION = "evaluation"
+#: Plans whose storage is pooled per owner (the entry-level hosted accounts).
+POOLED_PLANS: tuple[str, ...] = (EVALUATION, "free")
 PAID_PLANS: tuple[str, ...] = ("pro", "team")
 HOSTED_PLANS: tuple[str, ...] = ("free", *PAID_PLANS)
 
 PLAN_LABELS = {
     SELF_HOSTED: "Self-hosted",
+    EVALUATION: "Evaluation",
     "free": "Free",
     "pro": "Pro",
     "team": "Team",
@@ -110,9 +114,14 @@ def _fmt_bytes(n: int) -> str:
 
 def _message(limit: str, current: int | None, max_: int | None, plan: str) -> str:
     plan_label = PLAN_LABELS.get(plan, plan)
-    tail = "Upgrade on the Usage & plan page."
+    tail = (
+        "Evaluation limits are listed on the Usage page; a license for your own server "
+        "has none (sales@mlflow.es)."
+        if plan == EVALUATION
+        else "Upgrade on the Usage & plan page."
+    )
     if limit == "gpu":
-        return f"Limit reached — GPU training is not included in the {plan_label} plan. {tail}"
+        return f"Limit reached — GPU training is not available on the {plan_label} plan. {tail}"
     if limit in ("dataset_size", "storage"):
         cur = _fmt_bytes(current or 0)
         cap = _fmt_bytes(max_ or 0)
@@ -131,9 +140,14 @@ def _message(limit: str, current: int | None, max_: int | None, plan: str) -> st
 
 
 def effective_plan(ws: Workspace) -> str:
-    """The plan whose limits apply: ``self_hosted`` whenever billing is off."""
-    if not get_settings().billing_enabled:
+    """The plan whose limits apply: ``self_hosted`` when hosted limits are off,
+    ``evaluation`` for every workspace when they are on (stored plans only count
+    with ``legacy_plans``)."""
+    settings = get_settings()
+    if not settings.billing_enabled:
         return SELF_HOSTED
+    if not settings.legacy_plans:
+        return EVALUATION
     return ws.plan if ws.plan in HOSTED_PLANS else "free"
 
 
@@ -299,16 +313,18 @@ def _member_count(db: Session, workspace_id: str) -> int:
 def storage_pool(db: Session, workspace_id: str) -> list[str]:
     """Workspaces whose stored bytes count together against one storage cap.
 
-    The free storage is per owner, not per workspace: every free workspace
-    the same person created shares it. A paid workspace has its own.
+    The entry-level storage is per owner, not per workspace: every evaluation
+    workspace the same person created shares it. A legacy paid workspace has
+    its own.
     """
     ws = db.get(Workspace, workspace_id)
-    if ws is None or effective_plan(ws) != "free":
+    if ws is None or effective_plan(ws) not in POOLED_PLANS:
         return [workspace_id]
     rows = db.execute(
         select(Workspace.id, Workspace.plan).where(Workspace.created_by == ws.created_by)
     ).all()
-    pool = [wid for wid, plan in rows if plan not in PAID_PLANS]
+    legacy = get_settings().legacy_plans
+    pool = [wid for wid, plan in rows if not legacy or plan not in PAID_PLANS]
     return pool or [workspace_id]
 
 

@@ -80,12 +80,12 @@
     "body": "The web address the assistant talks to. Leave it empty to use the provider's own. Change it only if you use a proxy or your own server."
   },
   "plan": {
-    "title": "Plan",
-    "body": "Your subscription level. It sets limits such as runs, members and storage."
+    "title": "Evaluation account",
+    "body": "The free account on the hosted app. Every feature is on; volume limits keep the shared server fast. A license for your own server has no limits."
   },
   "usage": {
     "title": "Usage",
-    "body": "How much you have used compared with what your plan allows. At a limit, new work of that kind is blocked and you are told how to upgrade."
+    "body": "How much you have used compared with the evaluation limits. At a limit, new work of that kind is blocked and you are told what to do."
   },
   "paidThrough": {
     "title": "Paid through",
@@ -113,11 +113,11 @@
   },
   "quotaDatasets": {
     "title": "Datasets limit",
-    "body": "How many datasets this workspace can hold on your plan. At the limit you can't add another until you delete one or upgrade."
+    "body": "How many datasets this workspace can hold in the evaluation. At the limit you can't add another until you delete one."
   },
   "quotaStorage": {
     "title": "Storage limit",
-    "body": "Total space for your data files and saved models. At the limit, new uploads and training results are refused until you free space or upgrade."
+    "body": "Total space for your data files and saved models. At the limit, new uploads and training results are refused until you free space."
   },
   "quotaTrials": {
     "title": "Concurrent trials",
@@ -125,7 +125,7 @@
   },
   "quotaMembers": {
     "title": "Members limit",
-    "body": "How many people can belong to this workspace on your plan. At the limit you can't add another until someone leaves or you upgrade."
+    "body": "How many people can belong to this workspace in the evaluation. At the limit you can't add another until someone leaves."
   },
   "flowSteps": {
     "title": "Project steps",
@@ -280,5 +280,25 @@
   "llmRetention": {
     "title": "Retention",
     "body": "Days an example is kept before it is deleted automatically."
+  },
+  "quotaProjects": {
+    "title": "Projects limit",
+    "body": "How many projects this workspace can hold in the evaluation."
+  },
+  "quotaDeployments": {
+    "title": "Deployments limit",
+    "body": "How many live endpoints this workspace can keep in the evaluation. Archive or delete one to make room."
+  },
+  "quotaTrainingMinutes": {
+    "title": "Training minutes",
+    "body": "Time spent training models this month, added up over all your trainings. The hosted server is shared and has no GPU, so this is capped. It starts again on the 1st of each month (UTC)."
+  },
+  "quotaPredictions": {
+    "title": "Endpoint predictions",
+    "body": "Rows scored by your deployed endpoints this month. It starts again on the 1st of each month (UTC)."
+  },
+  "quotaClients": {
+    "title": "Agency clients",
+    "body": "How many clients an agency workspace can hold in the evaluation."
   }
 }

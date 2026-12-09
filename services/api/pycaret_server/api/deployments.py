@@ -51,7 +51,11 @@ from pycaret_server.api.project_access import (
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.deps import OptionalUser
-from pycaret_server.billing.account_limits import claim_log_bytes
+from pycaret_server.billing.account_limits import (
+    check_deployment_create,
+    check_endpoint_predictions,
+    claim_log_bytes,
+)
 from pycaret_server.compliance import records as record_keeping
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
@@ -623,6 +627,7 @@ def create_deployment(
             "endpoint_slug must match [a-z0-9][a-z0-9-]{1,62}[a-z0-9]",
         )
     auth_mode = _validated_auth_mode(db, user, p.workspace_id, payload)
+    check_deployment_create(db, p.workspace_id)
 
     if db.scalar(select(Deployment).where(Deployment.endpoint_slug == slug)):
         raise ApiError(
@@ -702,6 +707,7 @@ def create_deployment_from_version(
             "endpoint_slug must match [a-z0-9][a-z0-9-]{1,62}[a-z0-9]",
         )
     auth_mode = _validated_auth_mode(db, user, m.workspace_id, payload)
+    check_deployment_create(db, m.workspace_id)
     if db.scalar(select(Deployment).where(Deployment.endpoint_slug == slug)):
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -1445,6 +1451,9 @@ def _execute_prediction(
                     "ignored_columns": list(dropped),
                     "column_mapping": column_mapping,
                 }
+
+    # Only the rows actually scored count against the monthly prediction volume.
+    check_endpoint_predictions(db, d.workspace_id, len(rows))
 
     if authorised is None and image_features_of(db, d) is not None:
         raise ApiError(

@@ -1,8 +1,15 @@
-"""Usage & plan, Stripe and ONVO Pay checkout, and the provider webhooks.
+"""Usage and limits of the evaluation account; legacy plan checkout and webhooks.
+
+mymlflow is sold as a license. The hosted app gives every workspace one
+``evaluation`` account (all features, volume limits) and ``GET .../billing``
+reports those limits next to the real usage, with how to buy a license. The
+Stripe / ONVO routes below only answer while an operator keeps the retired
+Free / Pro / Team plans on (``PYCARET_LEGACY_PLANS``); they stay so existing
+subscriptions and their webhooks keep working.
 
 Routes:
 
-  GET  /workspaces/{id}/billing                plan, limits and real usage (members)
+  GET  /workspaces/{id}/billing                limits and real usage (members)
   GET  /workspaces/{id}/billing/payments       payments received (owners / admins)
   POST /workspaces/{id}/billing/checkout       Stripe Checkout (owners / admins)
   POST /workspaces/{id}/billing/portal         Stripe Customer Portal (owners / admins)
@@ -12,9 +19,11 @@ Routes:
   POST /billing/stripe/webhook                 signed Stripe events (no auth)
   POST /billing/onvo/webhook                   ONVO events, X-Webhook-Secret (no auth)
 
-With billing off (no Stripe secrets and no ONVO keys) the workspace reports
-the unlimited ``self_hosted`` plan, ``plans`` is empty and the write routes
-answer 404; each provider's routes answer 404 while that provider is off.
+With hosted limits off (``PYCARET_EVALUATION_MODE=false``, the licensed
+self-hosted default) the workspace reports the unlimited ``self_hosted`` plan
+and ``limits`` is null. ``plans`` is empty and the write routes answer 404
+unless legacy plans are on; each provider's routes answer 404 while that
+provider is off.
 Secret keys and webhook secrets are never returned or logged.
 """
 
@@ -34,6 +43,7 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing import onvo as onvo_mod
 from pycaret_server.billing import onvo_api, payment_mode
+from pycaret_server.billing import account_limits
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -53,11 +63,23 @@ Provider = Literal["stripe", "onvo"]
 
 
 class UsageItem(BaseModel):
-    key: Literal["datasets", "storage", "concurrent_trials", "members"]
+    key: Literal[
+        "datasets",
+        "storage",
+        "concurrent_trials",
+        "members",
+        "projects",
+        "deployments",
+        "training_minutes",
+        "endpoint_predictions",
+        "agency_clients",
+    ]
     label: str
     current: int
     max: int | None
-    unit: Literal["count", "bytes"]
+    unit: Literal["count", "bytes", "minutes"]
+    # How often the counter starts again: ``month`` (UTC), or ``None`` (a stock).
+    period: Literal["month"] | None = None
 
 
 class PlanLimitsRead(BaseModel):
@@ -77,6 +99,11 @@ class PlanLimitsRead(BaseModel):
     max_run_seconds: int | None = None
     # Series one forecasting run trains (one per SKU / store).
     max_forecast_series: int | None = None
+    max_deployments: int | None = None
+    max_endpoint_predictions_per_month: int | None = None
+    max_training_cpu_minutes_per_month: int | None = None
+    max_agency_clients: int | None = None
+    max_form_predictions_per_month: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -117,6 +144,10 @@ class BillingOverview(BaseModel):
     # (test-mode payments on a production server): "Payments open soon".
     payments_open: bool
     sales_email: str
+    # True while the hosted evaluation limits apply (false: licensed self-hosted).
+    evaluation: bool = False
+    # Where to read about and ask for a license.
+    license_url: str = ""
 
 
 class PaymentRead(BaseModel):
@@ -207,7 +238,7 @@ def _require_billing_manager(
     payments on a production server they are for superusers only.
     """
     ws = _workspace(db, user, workspace_id)
-    if not get_settings().billing_enabled:
+    if not get_settings().checkout_enabled:
         raise ApiError(
             status.HTTP_404_NOT_FOUND,
             "billing_is_not_enabled_on_this_server",
@@ -283,7 +314,7 @@ def get_billing(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> BillingOverview:
-    """Plan, limits and real usage counts. Any workspace member can read it."""
+    """Evaluation limits and real usage counts. Any workspace member can read it."""
     ws = _workspace(db, user, workspace_id)
     settings = get_settings()
     plan = plan_mod.effective_plan(ws)
@@ -323,10 +354,50 @@ def get_billing(
             unit="count",
         ),
     ]
+    if settings.billing_enabled:
+        items += [
+            UsageItem(
+                key="projects",
+                label="Projects",
+                current=account_limits.project_count(db, ws.id),
+                max=cap("max_projects"),
+                unit="count",
+            ),
+            UsageItem(
+                key="deployments",
+                label="Deployments",
+                current=account_limits.deployment_count(db, ws.id),
+                max=cap("max_deployments"),
+                unit="count",
+            ),
+            UsageItem(
+                key="training_minutes",
+                label="Training minutes",
+                current=round(account_limits.training_minutes_this_month(db, ws.id)),
+                max=cap("max_training_cpu_minutes_per_month"),
+                unit="minutes",
+                period="month",
+            ),
+            UsageItem(
+                key="endpoint_predictions",
+                label="Endpoint predictions",
+                current=account_limits.endpoint_predictions_this_month(db, ws.id),
+                max=cap("max_endpoint_predictions_per_month"),
+                unit="count",
+                period="month",
+            ),
+            UsageItem(
+                key="agency_clients",
+                label="Agency clients",
+                current=account_limits.client_count(db, ws.id),
+                max=cap("max_agency_clients"),
+                unit="count",
+            ),
+        ]
     options: list[PlanOption] = []
     enabled = _enabled_providers()
     usable = [p for p in enabled if payment_mode.may_purchase(user, p)]
-    if settings.billing_enabled:
+    if settings.checkout_enabled:
         for pid in plan_mod.HOSTED_PLANS:
             options.append(
                 PlanOption(
@@ -339,15 +410,15 @@ def get_billing(
                     providers=_plan_providers(pid, usable) if pid in plan_mod.PAID_PLANS else [],
                 )
             )
-    sub_provider = _subscription_provider(ws) if settings.billing_enabled else None
+    sub_provider = _subscription_provider(ws) if settings.checkout_enabled else None
     onvo_live = sub_provider == "onvo"
     return BillingOverview(
         workspace_id=ws.id,
         plan=plan,
         plan_label=plan_mod.PLAN_LABELS.get(plan, plan),
-        plan_status=ws.plan_status if settings.billing_enabled else None,
-        billing_enabled=settings.billing_enabled,
-        can_manage=settings.billing_enabled and _can_manage(user, db, ws.id),
+        plan_status=ws.plan_status if settings.checkout_enabled else None,
+        billing_enabled=settings.checkout_enabled,
+        can_manage=settings.checkout_enabled and _can_manage(user, db, ws.id),
         has_subscription=sub_provider is not None,
         limits=_limits_read(plan),
         usage=items,
@@ -362,6 +433,8 @@ def get_billing(
         onvo_mode=settings.onvo_mode if settings.onvo_enabled else None,
         payments_open=bool(usable) or not enabled,
         sales_email=settings.sales_email,
+        evaluation=settings.billing_enabled,
+        license_url=settings.license_url,
     )
 
 

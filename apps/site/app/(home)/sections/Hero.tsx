@@ -1,6 +1,6 @@
 import { ArrowRight, PlayCircle } from 'lucide-react';
 
-import { DEMO_URL, LOGIN_URL, SALES_URL } from '@/lib/app-url';
+import { EVAL_URL, LOGIN_URL, SALES_URL } from '@/lib/app-url';
 
 import { homeCopy } from '@/lib/home-copy';
 import type { Locale } from '@/lib/i18n';
@@ -36,7 +36,7 @@ export function Hero({ locale }: { locale: Locale }) {
               <ArrowRight className="h-4 w-4" aria-hidden />
             </a>
             <a
-              href={DEMO_URL}
+              href={EVAL_URL}
               className="inline-flex items-center gap-2 rounded-[9px] border border-accent-200 bg-surface px-5 py-3 text-sm font-medium text-accent-700 transition-colors hover:border-accent-300 hover:bg-accent-50"
             >
               <PlayCircle className="h-4 w-4" aria-hidden />
@@ -49,7 +49,8 @@ export function Hero({ locale }: { locale: Locale }) {
               {c.seePricing}
             </a>
           </div>
-          <p className="mt-4 text-xs text-ink-500">
+          <p className="mx-auto mt-4 max-w-xl text-xs text-ink-500">{c.evalNote}</p>
+          <p className="mt-2 text-xs text-ink-500">
             {c.customer}{' '}
             <a href={LOGIN_URL} className="font-medium text-accent-600 hover:text-accent-700">
               {c.signIn}

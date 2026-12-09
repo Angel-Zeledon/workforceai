@@ -18,8 +18,8 @@ Los espacios de trabajo son la unidad de:
 
 - **Membresía.** Las personas se invitan a un espacio de trabajo y reciben un rol. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
 - **Recursos compartidos.** Los conjuntos de datos, las conexiones y los secretos, los modelos registrados y los despliegues pertenecen al espacio de trabajo, así que cualquier proyecto de él puede usarlos.
-- **Ajustes.** El centro de **Ajustes** contiene **General**, **Miembros**, **Uso y plan**, **Conexiones y secretos**, **Integraciones**, **Automatización** y **Plantillas**.
-- **Límites.** En el servicio alojado, el plan de un espacio de trabajo define sus límites (ver más abajo).
+- **Ajustes.** El centro de **Ajustes** contiene **General**, **Miembros**, **Uso y límites**, **Conexiones y secretos**, **Integraciones**, **Automatización** y **Plantillas**.
+- **Límites.** En la evaluación alojada, los límites de volumen se muestran en esta sección (ver más abajo).
 
 La app no tiene un botón para eliminar un espacio de trabajo. Mediante la API, un administrador del espacio de trabajo puede eliminarlo, lo que borra todo lo que contiene, así que trata esa llamada con cuidado.
 
@@ -53,11 +53,11 @@ La app no tiene un botón para eliminar un proyecto. Mediante la API, un propiet
 
 Rara vez necesitas empezar desde un proyecto vacío. En la página **Proyectos**, **Empezar desde un caso de uso** abre una galería de plantillas listas. Cada tarjeta muestra la tarea, el conjunto de datos de ejemplo, la columna objetivo, el preprocesamiento y los algoritmos. **Usar esta plantilla** crea un proyecto, agrega al espacio de trabajo el conjunto de datos de ejemplo incluido y abre un pipeline listo. Usar la misma plantilla dos veces crea una segunda copia en lugar de sobrescribir la primera. El [Inicio rápido](/docs/getting-started/quickstart/) usa esta ruta.
 
-## Planes y límites
+## Límites de la evaluación
 
-En el servicio alojado, cada espacio de trabajo tiene un plan (Free, Pro o Team). Un plan limita cosas como el número de miembros, el número de conjuntos de datos, el tamaño de un conjunto de datos, el almacenamiento, el número de entrenamientos que pueden correr al mismo tiempo y el entrenamiento con GPU. **Ajustes** > **Uso y plan** muestra tu uso actual frente a los límites.
+mymlflow se vende con licencia, sin planes de suscripción. La app alojada es una evaluación gratuita: cada espacio de trabajo tiene todas las funciones, más límites de volumen que mantienen rápido el servidor compartido, como el número de conjuntos de datos, su tamaño, el almacenamiento, las ejecuciones al día, los minutos de entrenamiento al mes, los despliegues y las predicciones al mes. El servidor alojado no tiene GPU. **Ajustes** > **Uso y límites** muestra tu uso actual frente a cada límite. Consulta [Evaluación y licencia](/docs/resources/evaluation-and-license/).
 
-Cuando se alcanza un límite, mymlflow detiene la acción y muestra un mensaje como "Límite alcanzado" con la cifra que aplica. Mediante la API, el mismo caso es un error HTTP 402 con el código `plan_limit`. En un servidor que ejecutas tú mismo no hay límites de plan, a menos que tu administrador los configure.
+Cuando se alcanza un límite, mymlflow detiene la acción y muestra un mensaje como "Límite alcanzado" con la cifra que aplica, un enlace a tus límites y **Comprar una licencia**. Mediante la API, el mismo caso es un error HTTP 402 (o 429 en los contadores mensuales). Un servidor que ejecutas tú con licencia no tiene límites, a menos que tu administrador los configure.
 
 ## Próximos pasos
 

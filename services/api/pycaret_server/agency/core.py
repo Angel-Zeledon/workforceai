@@ -14,7 +14,6 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.billing import plans
 from pycaret_server.db import (
     AgencyProfile,
     Client,
@@ -32,20 +31,13 @@ DEFAULT_ACCENT = "#1d4ed8"
 
 
 def agency_allowed(db: Session, workspace_id: str) -> bool:
-    """Agency mode is on for self-hosted installs and for plans whose limits say so."""
-    _plan, limits = plans._workspace_limits(db, workspace_id)
-    return limits is None or bool(limits.agency)
+    """Agency mode is a feature of every account; only the client-count limit applies."""
+    return True
 
 
 def require_agency(db: Session, workspace_id: str) -> None:
-    """402 unless the workspace's plan includes agency mode (Team)."""
-    if not agency_allowed(db, workspace_id):
-        raise ApiError(
-            status.HTTP_402_PAYMENT_REQUIRED,
-            "agency_requires_team",
-            "Agency mode (clients, white-label reports and client links) is part of the "
-            "Team plan. Upgrade on the Usage & plan page.",
-        )
+    """No plan check: every account has agency mode. The cap is ``max_agency_clients``."""
+    return None
 
 
 def clean_color(value: str | None) -> str | None:
@@ -174,7 +166,7 @@ class Brand:
 
 
 def brand_for_client(db: Session, client: Client) -> Brand | None:
-    """The brand of ``client`` (``None`` when the plan does not include agency mode)."""
+    """The brand of ``client`` (always available; kept ``None``-able for callers)."""
     if not agency_allowed(db, client.workspace_id):
         return None
     prof = profile_of(db, client.workspace_id)

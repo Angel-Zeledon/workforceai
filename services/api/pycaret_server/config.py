@@ -118,7 +118,17 @@ class PlanLimits(BaseModel):
     max_challengers: int | None = Field(default=None, ge=0)
     max_split_percent: int | None = Field(default=None, ge=0, le=100)
     # Agency mode (clients, white-label reports, client view links, usage export).
+    # Every evaluation account has it; the flag stays for the legacy plans.
     agency: bool = True
+    # Evaluation volume limits (shared 4-CPU server, no GPU). ``None`` = unlimited.
+    # Deployments a workspace may hold (not counting archived ones).
+    max_deployments: int | None = Field(default=None, ge=0)
+    # Rows scored by served predictions (endpoints) per UTC calendar month.
+    max_endpoint_predictions_per_month: int | None = Field(default=None, ge=0)
+    # Minutes of model-training time (sum of trial durations) per UTC month.
+    max_training_cpu_minutes_per_month: int | None = Field(default=None, ge=0)
+    # Agency clients per workspace.
+    max_agency_clients: int | None = Field(default=None, ge=0)
     # Longest time (days) a deployment may keep its prediction records.
     max_record_retention_days: int | None = Field(default=None, ge=1)
     # Whether the workspace may require an approval before a model goes live.
@@ -132,6 +142,47 @@ class PlanLimits(BaseModel):
 # PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
 # for classification), so the free concurrency cap leaves room for one.
 DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
+    # The one hosted account type: every feature on, volume limits sized for a
+    # shared 4-CPU server without GPU. A licensed self-hosted install runs with
+    # evaluation mode off (no limits) or raises these through PYCARET_PLAN_LIMITS.
+    "evaluation": {
+        "max_dataset_bytes": 25 * _MB,
+        "max_datasets": 10,
+        "max_concurrent_trials": 25,
+        "max_storage_bytes": 1 * _GB,
+        "max_members": 5,
+        "gpu": False,
+        "max_projects": 10,
+        "max_dataset_rows": 500_000,
+        "max_dataset_columns": 2_000,
+        "max_owned_workspaces": 2,
+        "max_concurrent_runs_per_user": 2,
+        "max_runs_per_day": 50,
+        "max_trial_seconds": 15 * 60,
+        "max_run_seconds": 60 * 60,
+        "min_schedule_seconds": 60 * 60,
+        "max_log_bytes_per_day": 50 * _MB,
+        "max_compute_agents": 1,
+        "max_images": 5_000,
+        "max_image_zip_bytes": 200 * _MB,
+        "max_embed_seconds": 15 * 60,
+        "max_prediction_schedules": 3,
+        "max_prediction_rows": 10_000,
+        "max_prediction_runs_per_day": 10,
+        "max_challengers": 2,
+        "max_split_percent": 50,
+        "max_record_retention_days": 30,
+        "max_form_predictions_per_month": 1_000,
+        "max_action_rules": 5,
+        "max_action_destinations": 5,
+        "max_forecast_series": 20,
+        "model_approvals": True,
+        "agency": True,
+        "max_deployments": 5,
+        "max_endpoint_predictions_per_month": 20_000,
+        "max_training_cpu_minutes_per_month": 300,
+        "max_agency_clients": 5,
+    },
     "free": {
         "max_dataset_bytes": 25 * _MB,
         "max_datasets": 10,
@@ -172,7 +223,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_concurrent_trials": 100,
         "max_storage_bytes": 25 * _GB,
         "max_members": 10,
-        "gpu": True,
+        "gpu": False,
         "max_projects": 100,
         "max_owned_workspaces": 10,
         "max_concurrent_runs_per_user": 10,
@@ -203,7 +254,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_concurrent_trials": 400,
         "max_storage_bytes": 250 * _GB,
         "max_members": 100,
-        "gpu": True,
+        "gpu": False,
         "max_projects": 1_000,
         "max_owned_workspaces": 50,
         "max_concurrent_runs_per_user": 40,
@@ -1143,10 +1194,12 @@ class Settings(BaseSettings):
     # --- Temporary demo accounts (``POST /auth/demo``; pycaret_server/demo.py) ---
     # Off by default. A demo is a throwaway account in its own workspace,
     # signed in straight away, that stops working after ``demo_ttl_hours``
-    # and is deleted ``demo_purge_grace_days`` later. One demo per client
-    # network: an HMAC of the client IP (keyed with the JWT secret) is kept
-    # for ``demo_ip_window_days``. The IP is the one ``client_ip`` resolves,
-    # so behind a proxy set PYCARET_TRUST_FORWARDED_FOR / _HOPS.
+    # and is deleted ``demo_purge_grace_days`` later. The client IP only rate
+    # limits: at most ``demo_max_per_ip`` demos per ``demo_ip_window_days``
+    # (an HMAC of the IP, keyed with the JWT secret, per slot), so offices and
+    # carrier-grade NAT are not locked out. Whoever needs more or longer
+    # opens an evaluation account with a verified email. The IP is the one
+    # ``client_ip`` resolves, so behind a proxy set PYCARET_TRUST_FORWARDED_FOR / _HOPS.
     demo_enabled: bool = False
     # "Sign in with Google" (OAuth 2.0 / OIDC, see ``pycaret_server/google_auth.py``).
     # Off unless both are set (``MLFLOW_GOOGLE_CLIENT_ID`` /
@@ -1159,8 +1212,9 @@ class Settings(BaseSettings):
     sso_allowed_domains: str = ""
     google_client_id: str | None = None
     google_client_secret: str | None = None
-    demo_ttl_hours: int = Field(24, ge=1, le=168)
-    demo_ip_window_days: int = Field(365, ge=1)
+    demo_ttl_hours: int = Field(72, ge=1, le=168)
+    demo_ip_window_days: int = Field(1, ge=1)
+    demo_max_per_ip: int = Field(10, ge=1)
     # Demos created per rolling hour across all clients (counted in the DB).
     demo_max_per_hour: int = Field(20, ge=1)
     # Per-IP request limit on the demo route (on top of the one-per-IP rule).
@@ -1293,6 +1347,16 @@ class Settings(BaseSettings):
     # may name one plan and one key). JSON env, e.g.
     # PYCARET_PLAN_LIMITS='{"free": {"max_members": 5}}'. ``null`` = unlimited.
     plan_limits: dict[str, PlanLimits] = Field(default_factory=dict, validate_default=True)
+    # Evaluation mode: every workspace is one evaluation account with the
+    # ``evaluation`` volume limits (all features on). ``None`` follows the old
+    # rule (on when a payment provider is configured, which is how the hosted
+    # app runs); ``false`` = no limits, the licensed self-hosted default.
+    evaluation_mode: bool | None = None
+    # Keep the retired Free / Pro / Team plans (stored plan decides the limits,
+    # checkout and webhooks work). Off: stored plans are ignored, never deleted.
+    legacy_plans: bool = False
+    # Where evaluators read about buying a license (writing goes to ``sales_email``).
+    license_url: str = "https://mymlflow.com/#pricing"
     # A queued / running trial (or tune / ensemble action) holds a
     # concurrency slot only while its row was updated within this many
     # seconds, so work stranded by a crash or restart cannot lock a
@@ -1462,6 +1526,14 @@ class Settings(BaseSettings):
                 override = override.model_dump(exclude_unset=True)
             if not isinstance(override, dict):
                 raise ValueError(f"PYCARET_PLAN_LIMITS[{plan!r}] must be an object")
+            if plan == "evaluation":
+                # ``free`` was the hosted account before evaluation accounts: an
+                # operator override written for it keeps applying.
+                legacy = v.get("free") or {}
+                if isinstance(legacy, PlanLimits):
+                    legacy = legacy.model_dump(exclude_unset=True)
+                if isinstance(legacy, dict):
+                    override = {**legacy, **override}
             merged[plan] = {**defaults, **override}
         return merged
 
@@ -1513,10 +1585,21 @@ class Settings(BaseSettings):
 
     @property
     def billing_enabled(self) -> bool:
-        """True when a payment provider (Stripe or ONVO) is configured."""
+        """True when the hosted evaluation limits apply (see ``evaluation_mode``)."""
         if self.dataprep_child_billing is not None:
             return self.dataprep_child_billing
+        if self.evaluation_mode is not None:
+            return self.evaluation_mode
         return self.stripe_enabled or self.onvo_enabled
+
+    @property
+    def checkout_enabled(self) -> bool:
+        """True when a payment provider is configured AND legacy plans are on.
+
+        The product is sold as a license, so hosted accounts do not buy plans:
+        checkout stays off unless an operator turns ``legacy_plans`` on.
+        """
+        return self.legacy_plans and (self.stripe_enabled or self.onvo_enabled)
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:

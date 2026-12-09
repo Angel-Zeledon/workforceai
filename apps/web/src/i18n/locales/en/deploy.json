@@ -932,7 +932,7 @@
       "retention": "Delete records after",
       "retentionForever": "Keep until deleted",
       "retentionDays": "{{n}} days",
-      "retentionHint": "Your plan allows up to {{max}} days. Cleaning runs once a day.",
+      "retentionHint": "The evaluation allows up to {{max}} days. Cleaning runs once a day.",
       "masked": "Mask these columns",
       "maskedPlaceholder": "email, phone, name",
       "maskedHint": "Comma-separated column names. Their values are replaced by *** before anything is stored, and in exports.",

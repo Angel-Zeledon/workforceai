@@ -52,3 +52,6 @@ export const SALES_EMAIL = envString(import.meta.env.VITE_SALES_EMAIL, 'sales@ml
 
 /** `mailto:` link to {@link SALES_EMAIL}. */
 export const SALES_MAILTO = `mailto:${SALES_EMAIL}`;
+
+/** Where the license (self-hosted, no evaluation limits) is explained. */
+export const LICENSE_URL = `${SITE_URL}/#pricing`;

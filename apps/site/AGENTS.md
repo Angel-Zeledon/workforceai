@@ -26,10 +26,21 @@ scripts/i18n.mjs             translation status / stamp
 
 - Product name is **mymlflow** (lowercase wordmark). Commercial, private
   product: no open-source positioning, no repository links, never "PyCaret".
-- Pricing: platform license $20,000 USD. Primary CTA is "Contact sales"
-  (`SALES_URL`, mailto with subject "mymlflow license inquiry"). Existing
-  customers get a small "Sign in" link (`LOGIN_URL`). No self-serve sign-up.
-- Only list features the product really has. No invented SLAs or numbers.
+- Product model: mymlflow is **sold as a license** ($20,000 USD, installed
+  on the customer's own servers, no subscription plans, no Free/Pro/Team).
+  Primary CTA is "Contact sales" (`SALES_URL`, mailto with subject "mymlflow
+  license inquiry").
+- The hosted app is a **free evaluation**: every feature, with volume limits
+  and no GPU, open to anyone who signs up with a verified email (`EVAL_URL`)
+  or tries the demo (`DEMO_URL`). Say so wherever the app is mentioned; never
+  show a plan or price table other than the single license.
+- "Your data stays on your servers / nothing is sent to us" is true **only for
+  a licensed self-hosted install**. For the hosted evaluation say the data is
+  stored on our server and to use sample or test data.
+- Support: everyone (evaluators and license customers) writes to
+  `SALES_EMAIL`; license support terms are in the license agreement.
+- Only list features the product really has. No invented SLAs or numbers
+  (do not promise response times beyond "one business day" for first reply).
 - **Light mode only** (owner decision 2026-11-21): no `dark:` variants, no
   theme toggle. Tailwind tokens (`ink-*`, `accent-*`, `surface`, `canvas`,
   `line`), Geist, lucide icons, no emojis, usable at 375px.

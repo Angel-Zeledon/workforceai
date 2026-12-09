@@ -932,7 +932,7 @@
       "retention": "Borrar los registros tras",
       "retentionForever": "Conservar hasta que se borren",
       "retentionDays": "{{n}} días",
-      "retentionHint": "Tu plan permite hasta {{max}} días. La limpieza se hace una vez al día.",
+      "retentionHint": "La evaluación permite hasta {{max}} días. La limpieza se hace una vez al día.",
       "masked": "Enmascarar estas columnas",
       "maskedPlaceholder": "email, teléfono, nombre",
       "maskedHint": "Nombres de columna separados por comas. Sus valores se sustituyen por *** antes de guardar nada, y también en las exportaciones.",

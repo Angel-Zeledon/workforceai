@@ -52,7 +52,6 @@ import type {
   AuditLogRead,
   BatchJob,
   BillingOverview,
-  BillingPayment,
   ComputeAgent,
   ComputeAgentCreated,
   BootstrapRequest,
@@ -125,8 +124,6 @@ import type {
   PipelineStepPreviewRequest,
   PipelineStepPreviewResponse,
   PipelineTemplate,
-  OnvoCheckout,
-  OnvoSyncResult,
   PlotEnvelope,
   Project,
   ProjectAccess,
@@ -2669,39 +2666,11 @@ export const pipelineTemplatesApi = {
       .then((r) => r.data),
 };
 
-// ── Plans, usage & billing (Task 28) ──────────────────────────────────
+// ── Evaluation limits & usage ─────────────────────────────────────────
 
 export const billingApi = {
   get: (workspace_id: string) =>
     api.get<BillingOverview>(`/workspaces/${workspace_id}/billing`).then((r) => r.data),
-  checkout: (workspace_id: string, plan: 'pro' | 'team') =>
-    api
-      .post<{ url: string }>(`/workspaces/${workspace_id}/billing/checkout`, { plan })
-      .then((r) => r.data),
-  portal: (workspace_id: string) =>
-    api
-      .post<{ url: string }>(`/workspaces/${workspace_id}/billing/portal`)
-      .then((r) => r.data),
-  payments: (workspace_id: string) =>
-    api
-      .get<BillingPayment[]>(`/workspaces/${workspace_id}/billing/payments`)
-      .then((r) => r.data),
-  onvoCheckout: (workspace_id: string, plan: 'pro' | 'team') =>
-    api
-      .post<OnvoCheckout>(`/workspaces/${workspace_id}/billing/onvo/checkout`, { plan })
-      .then((r) => r.data),
-  onvoConfirm: (workspace_id: string, subscription_id: string) =>
-    api
-      .post<OnvoSyncResult>(`/workspaces/${workspace_id}/billing/onvo/confirm`, {
-        subscription_id,
-      })
-      .then((r) => r.data),
-  onvoCancel: (workspace_id: string, cancel_at_period_end: boolean) =>
-    api
-      .post<OnvoSyncResult>(`/workspaces/${workspace_id}/billing/onvo/cancel`, {
-        cancel_at_period_end,
-      })
-      .then((r) => r.data),
 };
 
 /** Public read-only links to a run's results (and the workspace switch). */
@@ -2882,7 +2851,7 @@ export const publicFormsApi = {
 };
 
 
-/** Agency mode (Team plan): clients, the agency's own profile, client view links, usage. */
+/** Agency mode (every account): clients, the agency's own profile, client view links, usage. */
 export const agencyApi = {
   overview: (ws: string) => api.get<AgencyOverview>(`/workspaces/${ws}/clients`).then((r) => r.data),
   create: (ws: string, body: ClientBody & { name: string }) =>

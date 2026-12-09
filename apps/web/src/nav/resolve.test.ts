@@ -186,7 +186,7 @@ describe('buildBreadcrumbs', () => {
     expect(crumbsFor('/workspaces/w1/settings/usage', { workspace: ws }).map((c) => c.label)).toEqual([
       'Studio demo',
       'Settings',
-      'Usage & plan',
+      'Usage & limits',
     ]);
   });
 

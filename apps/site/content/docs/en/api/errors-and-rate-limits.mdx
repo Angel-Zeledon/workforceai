@@ -26,7 +26,7 @@ Messages are written for people and can change. Do not match on message text. Wh
 |---|---|---|
 | `400` | The request is well formed but not acceptable. The message says why. | Fix the request. Do not retry unchanged. |
 | `401` | The credential is missing, invalid, expired or revoked. | Sign in again or create a new key. See [Authentication](/docs/api/authentication/). |
-| `402` | A plan limit was reached (see [Structured errors](#structured-errors)). | Free up space or upgrade the plan. |
+| `402` | A plan limit was reached (see [Structured errors](#structured-errors)). | Free up space, or ask sales@mlflow.es for a license (no limits). |
 | `403` | The credential is valid but not allowed: the key lacks a scope, your role is too low, the action needs a session, or the email is not verified. | Use a key with the right scope or a user with the right role. |
 | `404` | Not found, or not visible to you. mymlflow never confirms that another organisation's id exists. | Check the id and your access. |
 | `409` | The request conflicts with the current state. Examples: the deployment is not active, or an `Idempotency-Key` is still being processed. | Change the state, or wait and retry. |
@@ -44,7 +44,7 @@ Two errors carry an object in `detail` so that a client can react to them.
 
 **Email not verified.** Status `403`, `code: "email_unverified"`. The web app uses it to show its verification screen. See [Authentication](/docs/api/authentication/#email-verification).
 
-**Plan limit.** Status `402`, `code: "plan_limit"`. It appears on hosted plans when an action would exceed the limits of the workspace's plan:
+**Plan limit.** Status `402`, `code: "plan_limit"`. It appears on the hosted evaluation when an action would exceed a limit of the account:
 
 ```json
 {
@@ -53,13 +53,13 @@ Two errors carry an object in `detail` so that a client can react to them.
     "limit": "datasets",
     "current": 10,
     "max": 10,
-    "plan": "free",
-    "message": "Limit reached — Datasets: 10 of 10 on the Free plan. Upgrade on the Usage & plan page."
+    "plan": "evaluation",
+    "message": "Limit reached — Datasets: 10 of 10 on the Evaluation plan. Evaluation limits are listed on the Usage page; a license for your own server has none (sales@mlflow.es)."
   }
 }
 ```
 
-`limit` is one of `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members` and `gpu`. `current` and `max` are counts, or bytes for `dataset_size` and `storage`. The limits depend on the plan; see **Usage & plan** in the workspace settings. A self-hosted server has no plan limits. The numbers in the example are only an illustration.
+`limit` is one of `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members`, `agents` and `gpu` (the hosted server has no GPU). `current` and `max` are counts, or bytes for `dataset_size` and `storage`. Other limits have their own codes: `workspace_limit_reached`, `project_limit_reached`, `deployment_limit_reached`, `dataset_rows_limit` and `dataset_columns_limit` (402), and `monthly_prediction_limit_reached`, `training_minutes_limit_reached`, `daily_run_limit_reached` and `concurrent_run_limit_reached` (429, with a `Retry-After` header). The limits are listed under **Usage & limits** in the workspace settings. A licensed self-hosted server has no evaluation limits. The numbers in the example are only an illustration.
 
 ## Rate limits
 
@@ -110,5 +110,5 @@ Build these rules into your HTTP client. [Pagination and idempotency](/docs/api/
 <Card title="Pagination and idempotency" href="/docs/api/pagination-and-idempotency/">Retry writes without duplicates.</Card>
 <Card title="Authentication" href="/docs/api/authentication/">The 401 and 403 errors in detail.</Card>
 <Card title="API keys and scopes" href="/docs/api/api-keys/">Per-key limits and scopes.</Card>
-<Card title="Workspace settings" href="/docs/guides/settings/workspace-settings/">Where Usage and plan is shown.</Card>
+<Card title="Workspace settings" href="/docs/guides/settings/workspace-settings/">Where Usage & limits is shown.</Card>
 </CardGrid>

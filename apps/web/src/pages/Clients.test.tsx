@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { AxiosError } from 'axios';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -78,11 +79,19 @@ describe('Clients settings', () => {
     expect(screen.getByText(/2 projects/)).toBeInTheDocument();
   });
 
-  it('shows the Team upsell instead of the list when the plan lacks agency mode', async () => {
-    vi.mocked(agencyApi.overview).mockResolvedValue(overview({ enabled: false, clients: [] }));
+  it('offers Add client on an evaluation account and shows the limit notice at the cap', async () => {
+    vi.mocked(agencyApi.create).mockRejectedValue(
+      new AxiosError('conflict', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 409,
+        data: { detail: { code: 'client_limit_reached', message: 'cap', max: 1 } },
+      } as never),
+    );
     setup();
-    expect(await screen.findByText('Agency mode is part of the Team plan')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add client' })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add client' }));
+    await userEvent.type(screen.getByLabelText('Client name'), 'Bravo');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('link', { name: 'Buy a license' })).toBeInTheDocument();
+    expect(screen.queryByText(/Team plan/)).not.toBeInTheDocument();
   });
 
   it('adds a client with a colour', async () => {

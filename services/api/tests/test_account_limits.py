@@ -39,6 +39,7 @@ def hosted(world: World, monkeypatch) -> World:
     from pycaret_server.config import get_settings
     from pycaret_server.runs import dispatch
 
+    monkeypatch.setenv("PYCARET_LEGACY_PLANS", "true")  # Free / Pro / Team paths
     monkeypatch.setenv("PYCARET_ONVO_SECRET_KEY", "onvo_test_secret_key_x")
     monkeypatch.setenv("PYCARET_ONVO_PUBLISHABLE_KEY", "onvo_test_publishable_key_x")
     monkeypatch.setenv("PYCARET_ONVO_PRICE_ID_PRO", "cmpricepro0001")
@@ -360,10 +361,13 @@ def test_prediction_log_bytes_per_day(hosted: World, monkeypatch) -> None:
     from pycaret_server.api.deployments import _log_sample
     from pycaret_server.billing.account_limits import require_log_bytes
 
+    from types import SimpleNamespace
+
     _set_limits(monkeypatch, max_log_bytes_per_day=100)
+    dep = SimpleNamespace(id="no-such-deployment", workspace_id=hosted.ws)
     with _db() as db:
-        assert _log_sample(db, hosted.ws, [{"a": 1}]) == [{"a": 1}]
-        assert _log_sample(db, hosted.ws, [{"a": "x" * 200}]) is None  # served, not stored
+        assert _log_sample(db, dep, [{"a": 1}]) == [{"a": 1}]
+        assert _log_sample(db, dep, [{"a": "x" * 200}]) is None  # served, not stored
         require_log_bytes(db, hosted.ws, 50)
         with pytest.raises(Exception) as err:
             require_log_bytes(db, hosted.ws, 60)

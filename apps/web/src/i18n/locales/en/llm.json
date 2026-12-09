@@ -113,7 +113,7 @@
     "off": "Off",
     "spent": "{{spent}} of {{budget}} used",
     "spentNoBudget": "{{spent}} this month, no budget",
-    "capNote": "Your plan allows up to {{endpoints}} endpoints, {{budget}} USD per month, {{tokens}} output tokens and {{rate}} calls per minute.",
+    "capNote": "The evaluation allows up to {{endpoints}} endpoints, {{budget}} USD per month, {{tokens}} output tokens and {{rate}} calls per minute.",
     "priceNeeded": "Add a price for this model first (Prices, below).",
     "readOnly": "You can look but not change endpoints."
   },

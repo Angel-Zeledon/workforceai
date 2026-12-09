@@ -1,11 +1,13 @@
 /**
- * Error slot that turns a `plan_limit` refusal into "Limit reached — upgrade"
- * with a link to Usage & plan; any other error renders as plain text.
+ * Error slot that turns an evaluation `plan_limit` refusal into a limit notice:
+ * the server's sentence, a link to Usage & limits and "Buy a license"
+ * (mailto sales). Any other error renders as plain text.
  */
 
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Gauge } from 'lucide-react';
+import { SALES_MAILTO } from '@/config';
 import { errorMessage } from '@/api/client';
 import { planLimitFromError, usagePlanPath } from '@/api/planLimit';
 
@@ -36,15 +38,23 @@ export function PlanLimitNotice({ error, workspaceId, fallback, className = '' }
         <Gauge className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>{limit.message}</span>
       </div>
-      {workspaceId ? (
-        <Link
-          to={usagePlanPath(workspaceId)}
-          className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-700 hover:underline dark:text-accent-300"
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
+        {workspaceId ? (
+          <Link
+            to={usagePlanPath(workspaceId)}
+            className="inline-flex items-center gap-1 font-medium text-accent-700 hover:underline dark:text-accent-300"
+          >
+            {t('planLimitNotice.viewUsage')}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        ) : null}
+        <a
+          href={SALES_MAILTO}
+          className="inline-flex items-center gap-1 font-medium text-accent-700 hover:underline dark:text-accent-300"
         >
-          {t('planLimitNotice.viewUsage')}
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </Link>
-      ) : null}
+          {t('planLimitNotice.buyLicense')}
+        </a>
+      </div>
     </div>
   );
 }

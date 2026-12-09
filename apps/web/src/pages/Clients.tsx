@@ -1,16 +1,16 @@
 /**
- * Settings > Clients (agency mode, Team plan): the clients of the workspace,
+ * Settings > Clients (agency mode, on every account): the clients of the workspace,
  * their logo and colour, read-only view links, the "prepared by" profile and
  * the monthly usage table with its CSV export.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Building2, Copy, Download, ImageIcon, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { agencyApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { usagePlanPath } from '@/api/planLimit';
+import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import type { AgencyClient, ClientLink, ClientLinkCreated, ClientUsageTotals } from '@/api/types';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Dialog } from '@/components/Dialog';
@@ -230,11 +230,7 @@ function ClientDialog({
             </p>
           )}
         </div>
-        {save.error && (
-          <p role="alert" className="error">
-            {errorMessage(save.error)}
-          </p>
-        )}
+        {save.error && <PlanLimitNotice error={save.error} workspaceId={wsId} />}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" onClick={onClose}>
             {t('actions.cancel', { ns: 'common' })}
@@ -567,7 +563,7 @@ export function Clients() {
         description={t('agency.subtitle')}
         help={<HelpTip id="workspace.client" />}
         action={
-          admin && data?.enabled ? (
+          admin && data ? (
             <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
               {t('agency.add')}
             </Button>
@@ -579,16 +575,7 @@ export function Clients() {
           {errorMessage(q.error)}
         </p>
       )}
-      {data && !data.enabled && (
-        <Card>
-          <p className="text-[13.5px] font-medium text-ink-900 dark:text-ink-50">{t('agency.teamOnlyTitle')}</p>
-          <p className="mt-1 text-[12.5px] text-ink-500 dark:text-ink-400">{t('agency.teamOnlyBody')}</p>
-          <Link to={usagePlanPath(wsId)} className="mt-2 inline-block text-[13px] text-accent-600 hover:underline dark:text-accent-400">
-            {t('agency.upgrade')}
-          </Link>
-        </Card>
-      )}
-      {data?.enabled && (
+      {data && (
         <>
           {!admin && <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{t('agency.adminOnly')}</p>}
           {data.clients.length === 0 ? (

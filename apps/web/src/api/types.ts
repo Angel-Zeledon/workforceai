@@ -2117,9 +2117,10 @@ export interface ExternalDeploymentWithKey extends ExternalDeployment {
   key: string;
 }
 
-// ── Plans, usage & billing (Studio v2, Task 28) ────────────────────────
+// ── Evaluation limits & usage ──────────────────────────────────────────
 
-export type PlanId = 'self_hosted' | 'free' | 'pro' | 'team';
+/** `evaluation` is the one hosted account; the others are retired plans an old server may still report. */
+export type PlanId = 'self_hosted' | 'evaluation' | 'free' | 'pro' | 'team';
 
 export interface PlanLimits {
   max_dataset_bytes: number | null;
@@ -2127,97 +2128,55 @@ export interface PlanLimits {
   max_concurrent_trials: number | null;
   max_storage_bytes: number | null;
   max_members: number | null;
+  /** Always false on the hosted server (no GPU). */
   gpu: boolean;
   /** Abuse limits; absent from older servers. */
   max_runs_per_day?: number | null;
   max_trial_seconds?: number | null;
   /** Series one forecasting run trains (one per product or store). */
   max_forecast_series?: number | null;
+  max_deployments?: number | null;
+  max_endpoint_predictions_per_month?: number | null;
+  max_training_cpu_minutes_per_month?: number | null;
+  max_agency_clients?: number | null;
 }
 
 export interface UsageItem {
-  key: 'datasets' | 'storage' | 'concurrent_trials' | 'members';
+  key:
+    | 'datasets'
+    | 'storage'
+    | 'concurrent_trials'
+    | 'members'
+    | 'projects'
+    | 'deployments'
+    | 'training_minutes'
+    | 'endpoint_predictions'
+    | 'agency_clients';
   label: string;
   current: number;
   /** `null` means unlimited. */
   max: number | null;
-  unit: 'count' | 'bytes';
+  unit: 'count' | 'bytes' | 'minutes';
+  /** `month` when the counter starts again every UTC month. */
+  period?: 'month' | null;
 }
-
-export interface PlanOption {
-  id: Exclude<PlanId, 'self_hosted'>;
-  label: string;
-  price_label: string | null;
-  limits: PlanLimits;
-  is_current: boolean;
-  purchasable: boolean;
-  /** Providers that can sell this plan on this server. */
-  providers: PaymentProvider[];
-}
-
-/** Payment providers the server can be configured with. */
-export type PaymentProvider = 'stripe' | 'onvo';
 
 export interface BillingOverview {
   workspace_id: string;
   plan: PlanId;
   plan_label: string;
-  plan_status: string | null;
-  billing_enabled: boolean;
-  can_manage: boolean;
-  has_subscription: boolean;
   /** `null` on the unlimited self-hosted plan. */
   limits: PlanLimits | null;
   usage: UsageItem[];
   artifact_bytes: number;
   dataset_bytes: number;
-  plans: PlanOption[];
-  /** Payment providers configured on this server. */
-  providers: PaymentProvider[];
-  /** Provider of the workspace's live subscription, if any. */
-  subscription_provider: PaymentProvider | null;
-  /** End of the paid period (ONVO subscriptions). */
-  period_end: string | null;
-  cancel_at_period_end: boolean;
-  onvo_mode: 'test' | 'live' | null;
-  /** False while this viewer cannot buy yet: show "Payments open soon". */
-  payments_open?: boolean;
+  /** True while the hosted evaluation limits apply. */
+  evaluation?: boolean;
   sales_email?: string;
-  /** The owner's free workspaces share one storage cap. */
+  /** Where the license is explained. */
+  license_url?: string;
+  /** The owner's evaluation workspaces share one storage cap. */
   storage_shared?: boolean;
-}
-
-/** A payment a provider confirmed for the workspace. */
-export interface BillingPayment {
-  id: string;
-  provider: string;
-  plan: string;
-  plan_label: string;
-  status: string;
-  /** Minor units (cents) as the provider reported it; `null` if unknown. */
-  amount_minor: number | null;
-  currency: string | null;
-  paid_at: string;
-  period_end: string | null;
-}
-
-/** What ONVO's payment frame needs to pay the subscription the server opened. */
-export interface OnvoCheckout {
-  provider: 'onvo';
-  plan: 'pro' | 'team';
-  public_key: string;
-  subscription_id: string;
-  customer_id: string;
-  sdk_url: string;
-  mode: 'test' | 'live';
-}
-
-export interface OnvoSyncResult {
-  outcome: string;
-  plan: PlanId;
-  plan_status: string | null;
-  cancel_at_period_end: boolean;
-  period_end: string | null;
 }
 
 export type PlanLimitKey =
@@ -2226,6 +2185,7 @@ export type PlanLimitKey =
   | 'storage'
   | 'concurrent_trials'
   | 'members'
+  | 'agents'
   | 'gpu';
 
 /** Structured `detail` of an HTTP 402 quota refusal. */

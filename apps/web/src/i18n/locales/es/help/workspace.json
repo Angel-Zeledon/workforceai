@@ -80,12 +80,12 @@
     "body": "La dirección web con la que habla el asistente. Déjala vacía para usar la del proveedor. Cámbiala solo si usas un proxy o tu propio servidor."
   },
   "plan": {
-    "title": "Plan",
-    "body": "Tu nivel de suscripción. Define límites como ejecuciones, miembros y almacenamiento."
+    "title": "Cuenta de evaluación",
+    "body": "La cuenta gratuita de la app alojada. Todas las funciones están activas; los límites de volumen mantienen rápido el servidor compartido. Una licencia para tu propio servidor no tiene límites."
   },
   "usage": {
     "title": "Uso",
-    "body": "Cuánto has usado frente a lo que permite tu plan. Al llegar a un límite se bloquea el trabajo de ese tipo y te explicamos cómo ampliar el plan."
+    "body": "Cuánto has usado frente a los límites de la evaluación. Al llegar a un límite se bloquea el trabajo de ese tipo y te explicamos qué hacer."
   },
   "paidThrough": {
     "title": "Pagado hasta",
@@ -113,11 +113,11 @@
   },
   "quotaDatasets": {
     "title": "Límite de conjuntos de datos",
-    "body": "Cuántos conjuntos de datos puede guardar este espacio con tu plan. Al llegar al límite no puedes añadir otro hasta borrar uno o ampliar el plan."
+    "body": "Cuántos conjuntos de datos puede guardar este espacio en la evaluación. Al llegar al límite no puedes añadir otro hasta borrar uno."
   },
   "quotaStorage": {
     "title": "Límite de almacenamiento",
-    "body": "Espacio total para tus archivos de datos y modelos guardados. Al llegar al límite se rechazan subidas y resultados nuevos hasta que liberes espacio o amplíes el plan."
+    "body": "Espacio total para tus archivos de datos y modelos guardados. Al llegar al límite se rechazan subidas y resultados nuevos hasta que liberes espacio."
   },
   "quotaTrials": {
     "title": "Pruebas simultáneas",
@@ -125,7 +125,7 @@
   },
   "quotaMembers": {
     "title": "Límite de miembros",
-    "body": "Cuántas personas pueden pertenecer a este espacio con tu plan. Al llegar al límite no puedes añadir a otra hasta que alguien salga o amplíes el plan."
+    "body": "Cuántas personas pueden pertenecer a este espacio en la evaluación. Al llegar al límite no puedes añadir a otra hasta que alguien salga."
   },
   "flowSteps": {
     "title": "Pasos del proyecto",
@@ -280,5 +280,25 @@
   "llmRetention": {
     "title": "Retención",
     "body": "Días que se guarda un ejemplo antes de borrarse automáticamente."
+  },
+  "quotaProjects": {
+    "title": "Límite de proyectos",
+    "body": "Cuántos proyectos puede tener este espacio en la evaluación."
+  },
+  "quotaDeployments": {
+    "title": "Límite de despliegues",
+    "body": "Cuántos endpoints activos puede mantener este espacio en la evaluación. Archiva o borra uno para hacer sitio."
+  },
+  "quotaTrainingMinutes": {
+    "title": "Minutos de entrenamiento",
+    "body": "Tiempo dedicado a entrenar modelos este mes, sumando todos tus entrenamientos. El servidor alojado es compartido y no tiene GPU, por eso tiene tope. Vuelve a empezar el día 1 de cada mes (UTC)."
+  },
+  "quotaPredictions": {
+    "title": "Predicciones de endpoints",
+    "body": "Filas calculadas por tus endpoints desplegados este mes. Vuelve a empezar el día 1 de cada mes (UTC)."
+  },
+  "quotaClients": {
+    "title": "Clientes de agencia",
+    "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
   }
 }

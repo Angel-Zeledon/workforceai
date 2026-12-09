@@ -48,8 +48,11 @@ def _limits(monkeypatch, **free: int | bool | None) -> None:
 
 @pytest.fixture
 def billing(world: World, monkeypatch) -> World:
+    # The Free / Pro / Team plans are retired: these tests cover the legacy
+    # code path an operator can keep with PYCARET_LEGACY_PLANS.
     _set_env(
         monkeypatch,
+        PYCARET_LEGACY_PLANS="true",
         PYCARET_STRIPE_SECRET_KEY=SECRET_KEY,
         PYCARET_STRIPE_WEBHOOK_SECRET=WEBHOOK_SECRET,
         PYCARET_STRIPE_PRICE_ID_PRO=PRICE_PRO,
@@ -892,7 +895,10 @@ def test_plan_limits_merge_and_validation(monkeypatch) -> None:
     s = Settings(plan_limits={"free": {"max_members": 9}})
     assert s.plan_limits["free"].max_members == 9
     assert s.plan_limits["free"].max_datasets == 10  # default kept
-    assert s.plan_limits["team"].gpu is True
+    # No plan promises a GPU: the hosted server has none.
+    assert not any(s.plan_limits[p].gpu for p in ("evaluation", "free", "pro", "team"))
+    # An override written for the retired free plan still applies to evaluation accounts.
+    assert s.plan_limits["evaluation"].max_members == 9
     with pytest.raises(ValueError):
         Settings(plan_limits={"enterprise": {}})
     with pytest.raises(ValueError):

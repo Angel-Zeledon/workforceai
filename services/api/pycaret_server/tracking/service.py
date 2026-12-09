@@ -726,7 +726,7 @@ def plan_scale(db: Session, workspace_id: str) -> float:
     from pycaret_server.db import Workspace
 
     ws = db.get(Workspace, workspace_id)
-    if ws is not None and get_settings().billing_enabled and effective_plan(ws) == "free":
+    if ws is not None and get_settings().billing_enabled and effective_plan(ws) in ("evaluation", "free"):
         return 0.1
     return 1.0
 

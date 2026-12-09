@@ -566,7 +566,6 @@
     "field": "Cliente",
     "fieldNone": "Sin cliente",
     "fieldNote": "Opcional. Los informes y enlaces compartidos de este proyecto muestran el logo y el color del cliente.",
-    "teamOnly": "Los clientes forman parte del plan Team.",
     "manage": "Gestionar clientes"
   }
 }

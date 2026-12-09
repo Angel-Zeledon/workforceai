@@ -12,7 +12,7 @@ multiplies a free account:
 
 All of it comes from ``Settings.plan_limits`` and is off while billing is
 off (self-hosted). Superusers are never limited per user. Refusals are
-coded 402 (upgrade or delete something) or 429 (wait), see
+coded 402 (delete something or buy a license) or 429 (wait), see
 ``apps/web/src/i18n/locales/*/errors.json``.
 """
 
@@ -30,8 +30,11 @@ from sqlalchemy.orm import Session
 from pycaret_server.billing import plans
 from pycaret_server.config import PlanLimits, get_settings
 from pycaret_server.db import (
+    Client,
+    Deployment,
     Experiment,
     Job,
+    PredictionLog,
     Project,
     Run,
     Trial,
@@ -49,7 +52,9 @@ RUN_RETRY_AFTER = 60
 
 
 def user_plan(db: Session, user_id: str) -> str:
-    """The best plan among the workspaces ``user_id`` owns (``free`` at least)."""
+    """The best plan among the workspaces ``user_id`` owns (``evaluation`` unless legacy)."""
+    if not get_settings().legacy_plans:
+        return plans.EVALUATION
     owned = set(db.scalars(select(Workspace.plan).where(Workspace.created_by == user_id)).all())
     for plan in reversed(plans.PAID_PLANS):
         if plan in owned:
@@ -80,7 +85,7 @@ def check_workspace_create(db: Session, user: Any) -> None:
             status.HTTP_402_PAYMENT_REQUIRED,
             "workspace_limit_reached",
             f"You already own {owned} of the {cap} workspaces your plan allows. "
-            "Delete one you no longer use, or upgrade.",
+            "Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
             owned=owned,
             cap=cap,
         )
@@ -103,8 +108,136 @@ def check_project_create(db: Session, workspace_id: str) -> None:
             status.HTTP_402_PAYMENT_REQUIRED,
             "project_limit_reached",
             f"This workspace already has {used} of the {cap} projects its plan allows. "
-            "Delete one you no longer use, or upgrade.",
+            "Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
             used=used,
+            cap=cap,
+        )
+
+
+# ------------------------------------------------- evaluation volume limits
+
+
+def _month_start() -> datetime:
+    now = datetime.now(UTC)
+    return datetime(now.year, now.month, 1, tzinfo=UTC)
+
+
+def _until_next_month() -> dict[str, str]:
+    """``Retry-After`` until the monthly counters start again (day 1, 00:00 UTC)."""
+    now = datetime.now(UTC)
+    start = _month_start()
+    nxt = datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=UTC)
+    return {"Retry-After": str(max(1, int((nxt - now).total_seconds())))}
+
+
+def project_count(db: Session, workspace_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.count()).select_from(Project).where(Project.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def client_count(db: Session, workspace_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.count()).select_from(Client).where(Client.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def deployment_count(db: Session, workspace_id: str) -> int:
+    """Deployments of the workspace that still serve or can be resumed (not archived)."""
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Deployment)
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.status.notin_(("archived", "external")),
+            )
+        )
+        or 0
+    )
+
+
+def check_deployment_create(db: Session, workspace_id: str) -> None:
+    """402 when the workspace already holds as many deployments as its limits allow."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    if limits is None or limits.max_deployments is None:
+        return
+    used = deployment_count(db, workspace_id)
+    if used >= limits.max_deployments:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "deployment_limit_reached",
+            f"This workspace already has {used} of the {limits.max_deployments} deployments "
+            "the evaluation allows. Delete one you no longer use, or ask sales@mlflow.es "
+            "for a license (no limits).",
+            used=used,
+            cap=limits.max_deployments,
+        )
+
+
+def endpoint_predictions_this_month(db: Session, workspace_id: str) -> int:
+    """Rows scored by the workspace's served predictions since the start of the UTC month."""
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(PredictionLog.n_rows), 0)).where(
+                PredictionLog.workspace_id == workspace_id,
+                PredictionLog.created_at >= _month_start(),
+            )
+        )
+        or 0
+    )
+
+
+def check_endpoint_predictions(db: Session, workspace_id: str, adding: int) -> None:
+    """429 when scoring ``adding`` more rows would pass the month's prediction limit."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_endpoint_predictions_per_month
+    if cap is None:
+        return
+    used = endpoint_predictions_this_month(db, workspace_id)
+    if used + adding > cap:
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "monthly_prediction_limit_reached",
+            f"This workspace scored {used} of the {cap} rows the evaluation allows per month. "
+            "The counter starts again on the 1st (UTC), or ask sales@mlflow.es for a license.",
+            headers=_until_next_month(),
+            used=used,
+            cap=cap,
+        )
+
+
+def training_minutes_this_month(db: Session, workspace_id: str) -> float:
+    """Minutes of training time used by trials that started this UTC month."""
+    ms = db.scalar(
+        select(func.coalesce(func.sum(Trial.duration_ms), 0.0)).where(
+            Trial.workspace_id == workspace_id, Trial.started_at >= _month_start()
+        )
+    )
+    return float(ms or 0.0) / 60000.0
+
+
+def check_training_minutes(db: Session, workspace_id: str, limits: PlanLimits) -> None:
+    """429 when the month's training minutes (shared 4-CPU server) are used up."""
+    cap = limits.max_training_cpu_minutes_per_month
+    if cap is None:
+        return
+    used = training_minutes_this_month(db, workspace_id)
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "training_minutes_limit_reached",
+            f"This workspace used {round(used)} of the {cap} training minutes the evaluation "
+            "allows per month. The counter starts again on the 1st (UTC), or ask "
+            "sales@mlflow.es for a license.",
+            headers=_until_next_month(),
+            used=round(used),
             cap=cap,
         )
 
@@ -122,7 +255,7 @@ def check_dataset_shape(db: Session, workspace_id: str, *, rows: int, columns: i
             status.HTTP_402_PAYMENT_REQUIRED,
             "dataset_rows_limit",
             f"This dataset has {rows} rows; your plan allows {limits.max_dataset_rows}. "
-            "Upload a smaller sample, or upgrade.",
+            "Upload a smaller sample, or ask sales@mlflow.es for a license (no limits).",
             rows=rows,
             cap=limits.max_dataset_rows,
         )
@@ -131,7 +264,7 @@ def check_dataset_shape(db: Session, workspace_id: str, *, rows: int, columns: i
             status.HTTP_402_PAYMENT_REQUIRED,
             "dataset_columns_limit",
             f"This dataset has {columns} columns; your plan allows "
-            f"{limits.max_dataset_columns}. Remove columns, or upgrade.",
+            f"{limits.max_dataset_columns}. Remove columns, or ask sales@mlflow.es for a license (no limits).",
             columns=columns,
             cap=limits.max_dataset_columns,
         )
@@ -202,7 +335,7 @@ def check_schedule(db: Session, workspace_id: str, schedule: dict[str, Any]) -> 
             status.HTTP_402_PAYMENT_REQUIRED,
             "schedule_too_frequent",
             f"Your plan runs schedules at most every {minutes} min. "
-            "Choose a longer interval, or upgrade.",
+            "Choose a longer interval, or ask sales@mlflow.es for a license.",
             minutes=minutes,
         )
 
@@ -211,6 +344,8 @@ def check_schedule(db: Session, workspace_id: str, schedule: dict[str, Any]) -> 
 
 
 def _plan_filter(plan: str) -> Any:
+    if plan == plans.EVALUATION:
+        return Workspace.id.is_not(None)
     if plan == "free":
         return or_(Workspace.plan.is_(None), Workspace.plan.notin_(plans.PAID_PLANS))
     return Workspace.plan == plan
@@ -333,6 +468,7 @@ def admit_run(db: Session, workspace_id: str, user_id: str | None) -> None:
     if limits is None:
         return
     plans.check_storage_left(db, workspace_id)
+    check_training_minutes(db, workspace_id, limits)
     user = db.get(User, user_id) if user_id else None
     if user is None or user.is_superuser:
         return
@@ -378,12 +514,12 @@ class TrainingTimeExceeded(TimeoutError):
             text = (
                 f"stopped after {minutes} min, the time limit for one model on this plan. "
                 "Use fewer rows or columns, a faster algorithm or fewer tuning iterations, "
-                "or upgrade."
+                "or ask sales@mlflow.es for a license."
             )
         else:
             text = (
                 f"not trained: the run used its {minutes} min of training time on this plan. "
-                "Pick fewer algorithms, use fewer rows, or upgrade."
+                "Pick fewer algorithms, use fewer rows, or ask sales@mlflow.es for a license."
             )
         super().__init__(text)
 

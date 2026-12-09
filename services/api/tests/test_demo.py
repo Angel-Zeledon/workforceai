@@ -30,6 +30,7 @@ def _make_client(tmp_path, monkeypatch, **env: str) -> Generator[TestClient]:
         "PYCARET_ALLOW_PUBLIC_SIGNUP": "true",
         "PYCARET_DEMO_ENABLED": "true",
         "PYCARET_RATE_LIMIT_DEMO_IP": "0",
+        "PYCARET_DEMO_MAX_PER_IP": "1",  # the strict rule; shared networks have their own test
     }
     for k, v in {**base, **env}.items():
         monkeypatch.setenv(k, v)
@@ -122,7 +123,7 @@ def test_create_signs_in_with_seeded_project(client) -> None:
     info = body["demo"]
     expires = datetime.fromisoformat(info["expires_at"])
     expires = expires if expires.tzinfo else expires.replace(tzinfo=UTC)
-    assert timedelta(hours=23, minutes=59) < expires - before <= timedelta(hours=24, minutes=1)
+    assert timedelta(hours=71, minutes=59) < expires - before <= timedelta(hours=72, minutes=1)
 
     me = _me(client, body)
     assert me["is_demo"] is True
@@ -183,9 +184,29 @@ def test_same_ip_gets_409(client) -> None:
     assert r.status_code == 409
     assert r.json()["detail"] == {
         "code": "demo_already_used",
-        "message": "You already used your free demo from this network. "
-        "Create an account or contact sales to continue.",
+        "message": "This network already started many demos recently. "
+        "Create a free evaluation account with your email to keep going.",
     }
+
+
+def test_a_shared_network_gets_several_demos_then_a_wait(tmp_path, monkeypatch) -> None:
+    """Offices and carrier NAT share one IP: the limit is a count per window, not a ban."""
+    from pycaret_server.db import DemoGrant
+
+    for c in _make_client(tmp_path, monkeypatch, PYCARET_DEMO_MAX_PER_IP="3"):
+        for _ in range(3):
+            _start(c)
+        r = c.post(DEMO, json=BODY)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "demo_already_used"
+        assert "evaluation account" in r.json()["detail"]["message"]
+        with _db() as db:
+            rows = db.scalars(select(DemoGrant)).all()
+            assert len(rows) == 3 and len({g.ip_hash for g in rows}) == 3
+            # One slot leaves the window: the network can start one more demo.
+            rows[0].created_at = datetime.now(UTC) - timedelta(days=2)
+            db.commit()
+        _start(c)
+        assert c.post(DEMO, json=BODY).status_code == 409
 
 
 def test_only_an_hmac_of_the_ip_is_stored(client) -> None:

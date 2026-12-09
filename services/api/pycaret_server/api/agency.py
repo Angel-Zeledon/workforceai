@@ -2,7 +2,7 @@
 
 A client is a label on projects (``projects.client_id``), not a tenancy level:
 who can read or write a project does not change. Everything here is part of
-the Team plan (402 ``agency_requires_team`` on writes); managing clients,
+every account (the number of clients is capped by the evaluation limits); managing clients,
 logos, links and the usage export needs a workspace admin, reading the list of
 clients any workspace member.
 
@@ -27,6 +27,7 @@ from pycaret_server.api.project_access import effective_roles
 from pycaret_server.api.shares import _utc, hash_token, new_token, public_base_url, sharing_enabled
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing import plans as plan_mod
 from pycaret_server.config import get_settings
 from pycaret_server.db import AgencyProfile, Client, ClientLink, Project, Workspace, get_db
 from pycaret_server.errors import ApiError
@@ -236,6 +237,16 @@ def create_client(
             "client_limit_reached",
             f"this workspace has {cap} clients, the maximum",
             max=cap,
+        )
+    _plan, _limits = plan_mod._workspace_limits(db, workspace_id)
+    plan_cap = None if _limits is None else _limits.max_agency_clients
+    if plan_cap is not None and n >= plan_cap:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "client_limit_reached",
+            f"this workspace has {plan_cap} clients, the maximum of the evaluation; "
+            "ask sales@mlflow.es for a license",
+            max=plan_cap,
         )
     _name_free(db, workspace_id, body.name)
     c = Client(

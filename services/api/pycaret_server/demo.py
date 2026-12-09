@@ -5,12 +5,14 @@ signed-in session for a throwaway account (``demo-<id>@demo.invalid``, no
 password) in its own workspace, seeded from a use-case template. The rules:
 
 - **Off unless** ``PYCARET_DEMO_ENABLED=true``.
-- **One demo per network.** The client IP is resolved by
+- **A frequency limit per network, not a ban.** The client IP is resolved by
   :func:`pycaret_server.ratelimit.client_ip` (forwarded-for only when the
   operator trusts it, IPv6 grouped by /64) and stored only as an HMAC keyed
   with the JWT secret, in ``demo_grants``, with no link to the account. A
-  second request from the same hash within ``demo_ip_window_days`` gets
-  409 ``demo_already_used``. A global cap (``demo_max_per_hour``, counted
+  network holds ``demo_max_per_ip`` grant slots, each busy for
+  ``demo_ip_window_days``; once all are busy the request gets
+  409 ``demo_already_used`` (shared offices and carrier NAT keep working; the
+  message points to a free evaluation account). A global cap (``demo_max_per_hour``, counted
   in the database so every worker agrees) answers 429 ``demo_capacity``.
 - **Expiry.** After ``demo_expires_at`` every auth path (bearer, API key,
   login, refresh, the run WebSocket) refuses the account with 401
@@ -72,10 +74,13 @@ ALREADY_USED_CODE = "demo_already_used"
 CAPACITY_CODE = "demo_capacity"
 
 ALREADY_USED_MESSAGE = (
-    "You already used your free demo from this network. "
-    "Create an account or contact sales to continue."
+    "This network already started many demos recently. "
+    "Create a free evaluation account with your email to keep going."
 )
-EXPIRED_MESSAGE = "Your demo has ended. Create an account or contact sales to keep working."
+EXPIRED_MESSAGE = (
+    "Your demo has ended. Create a free evaluation account, or write to "
+    "sales@mlflow.es for a license."
+)
 CAPACITY_MESSAGE = "Too many demos are running right now. Please try again in a little while."
 
 _API = "/api/v1"
@@ -144,7 +149,7 @@ _KNOWLEDGE = "Adding documents to the knowledge base is not available in the dem
 _AGENCY = "Agency mode is not available in the demo."
 _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
-_BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
+_BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
@@ -413,10 +418,15 @@ def claim_training(db: Session, workspace_id: str) -> bool:
 # ------------------------------------------------------------------ creation
 
 
-def ip_hash(ip: str) -> str:
-    """HMAC-SHA256 of the normalised client IP, keyed with the server secret."""
+def ip_hash(ip: str, slot: int = 0) -> str:
+    """HMAC-SHA256 of the normalised client IP, keyed with the server secret.
+
+    ``slot`` 0 is the legacy one-grant-per-network hash, so grants made before
+    slots existed keep counting until they leave the window.
+    """
     key = get_settings().jwt_secret.encode("utf-8")
-    return hmac.new(key, f"demo-ip:{ip}".encode(), hashlib.sha256).hexdigest()
+    tag = f"demo-ip:{ip}" if slot == 0 else f"demo-ip:{ip}#{slot}"
+    return hmac.new(key, tag.encode(), hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -434,13 +444,23 @@ def _already_used() -> HTTPException:
     )
 
 
-def _claim_grant(db: Session, digest: str, now: datetime) -> None:
-    """Record the grant for ``digest`` or raise 409 / 429 (not committed)."""
+def _claim_grant(db: Session, ip: str, now: datetime) -> None:
+    """Take a free grant slot of network ``ip`` or raise 409 / 429 (not committed)."""
     settings = get_settings()
     window_start = now - timedelta(days=settings.demo_ip_window_days)
-    grant = db.scalar(select(DemoGrant).where(DemoGrant.ip_hash == digest))
-    if grant is not None and as_utc(grant.created_at) > window_start:
+    digests = [ip_hash(ip, slot) for slot in range(settings.demo_max_per_ip)]
+    grants = {
+        g.ip_hash: g for g in db.scalars(select(DemoGrant).where(DemoGrant.ip_hash.in_(digests)))
+    }
+    free = [
+        d
+        for d in digests
+        if d not in grants or as_utc(grants[d].created_at) <= window_start
+    ]
+    if not free:
         raise _already_used()
+    digest = free[0]
+    grant = grants.get(digest)
     recent = db.scalar(
         select(func.count())
         .select_from(DemoGrant)
@@ -507,7 +527,7 @@ def create_demo(db: Session, request: Request) -> DemoAccount:
     if not settings.demo_enabled:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "the demo is not available")
     now = datetime.now(UTC)
-    _claim_grant(db, ip_hash(client_ip(request, settings)), now)
+    _claim_grant(db, client_ip(request, settings), now)
 
     suffix = secrets.token_hex(6)
     user = User(
