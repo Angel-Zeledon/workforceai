@@ -90,6 +90,10 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/deployments/{deployment_id}/whatif/sensitivity"): frozenset({"read", "predict"}),
     ("POST", "/api/v1/deployments/{deployment_id}/whatif/changes"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/deployments/{deployment_id}/whatif"): frozenset({"read", "predict"}),
+    # Reason codes: a draft, a preview and a notice compute from the saved table and store nothing.
+    ("POST", "/api/v1/deployments/{deployment_id}/reason-codes/suggest"): frozenset({"read"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/reason-codes/preview"): frozenset({"read"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/reason-codes/notice"): frozenset({"read"}),
     # Recommender serving: a predict-only key may ask for suggestions.
     ("POST", "/api/v1/recommenders/{recommender_id}/recommend"): frozenset({"read", "predict"}),
     ("POST", "/api/v1/recommenders/{recommender_id}/similar"): frozenset({"read", "predict"}),

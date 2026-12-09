@@ -31,6 +31,7 @@ READ_ONLY = {
     "get_run_status",
     "get_leaderboard",
     "get_drift_report",
+    "get_reason_codes",
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
@@ -271,6 +272,27 @@ def test_predict_and_drift():
     assert out["predictions"] == [0, 1]
     drift = payload(call(server, "get_drift_report", {"deployment_id": "dep1"}))
     assert drift["latest"]["report_id"] == "dr2" and len(drift["history"]) == 2
+
+
+@respx.mock
+def test_get_reason_codes_is_a_read_only_lookup():
+    respx.get(f"{API}/deployments/dep1/reason-codes").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "saved": True,
+                "enabled": True,
+                "top_n": 4,
+                "entries": [{"code": "R01", "features": ["debt_ratio"], "allowed": True}],
+                "features": ["debt_ratio"],
+                "importance": {"debt_ratio": 0.4},
+            },
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "get_reason_codes", {"deployment_id": "dep1"}))
+    assert out["enabled"] is True and out["entries"][0]["code"] == "R01"
+    assert "importance" not in out
 
 
 @respx.mock

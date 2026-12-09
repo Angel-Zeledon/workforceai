@@ -141,6 +141,12 @@ class PredictResponse(BaseModel):
     Only for a deployment that opted in to decisions, each prediction row also has
     `decision` (`yes`/`no`) and the body has `decision_rule` (`positive_class`,
     `threshold`); otherwise neither key is present.
+
+    Only for a deployment with reason codes on, each prediction row whose `decision` is
+    the adverse one also has `reasons` (up to N objects: `rank`, `code`, `text`, `text_en`,
+    `text_es`, `impact`, `features`), and the body has `reason_codes` (the table version,
+    method and baseline used, or an `error` with a code when the reasons could not be
+    computed; the predictions are still returned). Anonymous callers never get reasons.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -1551,6 +1557,13 @@ def _execute_prediction(
         }
 
     rule_used = apply_decision_rule(d, preds)
+    reason_info = None
+    if rule_used:
+        from pycaret_server.reasoncodes import service as reason_service
+
+        reason_info = reason_service.annotate_online(
+            db, d, rows, preds, challenger_served=served is not None
+        )
     d.inference_count += len(rows)
     d.last_inference_at = datetime.now(UTC)
     p50, p95 = get_registry().latency_percentiles(d.endpoint_slug)
@@ -1604,6 +1617,7 @@ def _execute_prediction(
         "column_mapping": column_mapping,
         "model": _answering_model(db, d, served),
         **({"decision_rule": rule_used} if rule_used else {}),
+        **({"reason_codes": reason_info} if reason_info else {}),
         **({"text_truncated": text_truncated} if text_truncated is not None else {}),
     }
 

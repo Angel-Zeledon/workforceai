@@ -1307,7 +1307,22 @@
     "ts_step_uses_series_column": "Step {{step_id}} uses the series column \"{{column}}\", which only says which series a row belongs to. Remove it from that step.",
     "ts_series_needs_dates": "Several series need a date column to line them up. Choose it in the forecast settings.",
     "ts_series_date_duplicates": "The series \"{{series}}\" has {{n_duplicates}} rows that share a date (for example {{example}}). Choose how to merge them (sum for sales) in the forecast settings.",
-    "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds."
+    "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds.",
+    "reasoncodes_bad_table": "The reason code table is not valid: {{detail}}.",
+    "reasoncodes_challenger_answered": "A challenger model answered this request, so no reasons were computed.",
+    "reasoncodes_failed": "The reasons for the denied decisions could not be computed, so nothing was produced.",
+    "reasoncodes_feature_unknown": "'{{feature}}' is not an input of this model.",
+    "reasoncodes_needs_decision_rule": "Turn on the yes/no decision of this deployment first: reasons are given for its adverse answer.",
+    "reasoncodes_needs_probabilities": "Reason codes need a yes/no model that gives probabilities.",
+    "reasoncodes_no_reference": "The model's holdout data is not available, so there is no baseline to compare a person with.",
+    "reasoncodes_not_adverse": "This row is not an adverse decision, so there are no reasons to give.",
+    "reasoncodes_not_configured": "This deployment has no reason code table yet. Save one first.",
+    "reasoncodes_notice_bad_input": "The notice field '{{field}}' is not valid (check its length and format).",
+    "reasoncodes_scoring_failed": "The model could not score the rows: {{exc}}",
+    "reasoncodes_timeout": "Computing the reasons took longer than {{seconds}} seconds. Send fewer rows or use a faster method.",
+    "reasoncodes_too_costly": "This would need {{evals}} model evaluations, more than the {{max}} allowed. Send fewer rows or use a faster method.",
+    "reasoncodes_too_many_rows": "A preview takes at most {{max}} rows.",
+    "reasoncodes_unknown_code": "'{{code_}}' is not an allowed reason code of this deployment."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -1307,7 +1307,22 @@
     "ts_step_uses_series_column": "El paso {{step_id}} usa la columna de series \"{{column}}\", que solo indica a qué serie pertenece cada fila. Quítala de ese paso.",
     "ts_series_needs_dates": "Varias series necesitan una columna de fecha para alinearlas. Elígela en los ajustes del pronóstico.",
     "ts_series_date_duplicates": "La serie \"{{series}}\" tiene {{n_duplicates}} filas con la misma fecha (por ejemplo {{example}}). Elige cómo unirlas (suma para ventas) en los ajustes del pronóstico.",
-    "ts_series_all_too_short": "Ninguna de las {{series}} series tiene las {{needed}} fechas que piden estos ajustes. Reduce el horizonte o el número de pliegues."
+    "ts_series_all_too_short": "Ninguna de las {{series}} series tiene las {{needed}} fechas que piden estos ajustes. Reduce el horizonte o el número de pliegues.",
+    "reasoncodes_bad_table": "La tabla de códigos de motivo no es válida: {{detail}}.",
+    "reasoncodes_challenger_answered": "Respondió un modelo aspirante, así que no se calcularon motivos.",
+    "reasoncodes_failed": "No se pudieron calcular los motivos de las decisiones denegadas, así que no se generó nada.",
+    "reasoncodes_feature_unknown": "'{{feature}}' no es una entrada de este modelo.",
+    "reasoncodes_needs_decision_rule": "Activa antes la decisión sí/no de este despliegue: los motivos se dan para su respuesta adversa.",
+    "reasoncodes_needs_probabilities": "Los códigos de motivo necesitan un modelo de sí/no que dé probabilidades.",
+    "reasoncodes_no_reference": "No están disponibles los datos de validación del modelo, así que no hay una base con la que comparar a la persona.",
+    "reasoncodes_not_adverse": "Esta fila no es una decisión adversa, así que no hay motivos que dar.",
+    "reasoncodes_not_configured": "Este despliegue aún no tiene tabla de códigos de motivo. Guarda una primero.",
+    "reasoncodes_notice_bad_input": "El campo '{{field}}' del aviso no es válido (revisa su longitud y formato).",
+    "reasoncodes_scoring_failed": "El modelo no pudo puntuar las filas: {{exc}}",
+    "reasoncodes_timeout": "Calcular los motivos tardó más de {{seconds}} segundos. Envía menos filas o usa un método más rápido.",
+    "reasoncodes_too_costly": "Esto necesitaría {{evals}} evaluaciones del modelo, más de las {{max}} permitidas. Envía menos filas o usa un método más rápido.",
+    "reasoncodes_too_many_rows": "Una vista previa admite como máximo {{max}} filas.",
+    "reasoncodes_unknown_code": "'{{code_}}' no es un código de motivo permitido de este despliegue."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

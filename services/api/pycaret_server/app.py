@@ -67,6 +67,7 @@ from pycaret_server.api import (
     sso as sso_api,
     text_features,
     decision,
+    reason_codes,
     outcomes,
     impact,
     whatif,
@@ -519,6 +520,8 @@ def create_app() -> FastAPI:
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
         decision.router,
+        # Adverse-action reason codes: why each denial, in the customer's words.
+        reason_codes.router,
         # Real outcomes by business id: how each scored list did, control group.
         outcomes.router,
         # What-if explorer: move a row's values, find what would flip the outcome.

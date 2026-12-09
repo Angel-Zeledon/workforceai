@@ -3354,3 +3354,47 @@ class RecommenderCatalogItem(UUIDMixin, Base):
     )
     category: Mapped[str | None] = mapped_column(String(120))
     margin: Mapped[float | None] = mapped_column(Float)
+
+
+class DeploymentReasonCodes(UUIDMixin, TimestampMixin, Base):
+    """The adverse-action reason code table of one deployment (one row per deployment).
+
+    ``entries`` is the editable table (code, model inputs it covers, customer-facing
+    text in English and Spanish, whether it may be given as a reason). ``version``
+    goes up on every save so an outcome can be tied to the table that produced it.
+    ``last_check`` is the stability check of the model's holdout, ``reference`` how
+    the baseline was built when the table was last used.
+    """
+
+    __tablename__ = "deployment_reason_codes"
+
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # Which answer of the deployment's yes/no rule is the one that harms the person.
+    adverse_decision: Mapped[str] = mapped_column(
+        String(3), nullable=False, default="yes", server_default="yes"
+    )
+    top_n: Mapped[int] = mapped_column(Integer, nullable=False, default=4, server_default="4")
+    method: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="shapley", server_default="shapley"
+    )
+    baseline: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="approved", server_default="approved"
+    )
+    language: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="en", server_default="en"
+    )
+    settings: Mapped[dict | None] = mapped_column(JSON)
+    entries: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    reference: Mapped[dict | None] = mapped_column(JSON)
+    last_check: Mapped[dict | None] = mapped_column(JSON)
+    last_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
