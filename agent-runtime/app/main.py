@@ -19,6 +19,7 @@ from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from
 from .replan import ReplanRequest, ReplanResponse
 from .devils_advocate import CounterargumentRequest, CounterargumentResponse
 from .debate import DebateRequest, DebateResponse
+from .pii import PiiMasker
 from .redact import redact_any, redact_secrets
 from .security import build_trace
 from .cost_control import CallBudgetError
@@ -66,6 +67,25 @@ def scrub_run_task(resp: RunTaskResponse) -> RunTaskResponse:
         if data.get(key) is not None:
             data[key] = redact_any(data[key])
     return RunTaskResponse(**data)
+
+
+def pii_begin(req):
+    """Personal identifiers (RFC, CURP, IBAN, CLABE...) never reach the model: they become [CURP-1]-style markers for
+    THIS request only. The mode comes from the department's house rules (server decides); default: mask."""
+    m = PiiMasker(getattr(getattr(req, "house_rules", None), "pii_mode", ""))
+    if not m.active:
+        return req, m
+    data = m.mask_any(req.model_dump())
+    if m.stats() and "house_rules" in type(req).model_fields:  # tell the model what the markers are
+        data["house_rules"] = {**(data.get("house_rules") or {}), "pii_note": True}
+    return type(req).model_validate(data), m
+
+
+def pii_end(resp, m: PiiMasker):
+    """Give the person back their own values where the mode allows it (never another request's: m is per request)."""
+    if not m.restores or not m.stats():
+        return resp
+    return type(resp).model_validate(m.restore_any(resp.model_dump()))
 
 
 def _with_marker_lang(req, text: str):
@@ -171,51 +191,60 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
     @app.post("/v1/plan", response_model=PlanResponse, response_model_exclude_none=True)
     async def plan(req: PlanRequest):
         req = _with_marker_lang(req, req.request_text)
-        return await guarded(eng_for(req).plan(req))
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).plan(req)), pm)
 
     @app.post("/v1/plan-phases", response_model=PlanPhasesResponse, response_model_exclude_none=True)
     async def plan_phases(req: PlanPhasesRequest):
-        return await guarded(eng_for(req).plan_phases(req))
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).plan_phases(req)), pm)
 
     @app.post("/v1/plan-phase", response_model=PlanPhaseResponse, response_model_exclude_none=True)
     async def plan_phase(req: PlanPhaseRequest):
-        return await guarded(eng_for(req).plan_phase(req))
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).plan_phase(req)), pm)
 
     @app.post("/v1/split", response_model=SplitResponse, response_model_exclude_none=True)
     async def split_parts(req: SplitRequest):
         req = _with_marker_lang(req, req.text)
-        return finalize_split(await guarded(eng_for(req).split(req)), req)
+        req, pm = pii_begin(req)
+        return pii_end(finalize_split(await guarded(eng_for(req).split(req)), req), pm)
 
     @app.post("/v1/replan", response_model=ReplanResponse, response_model_exclude_none=True)
     async def replan(req: ReplanRequest):
-        return await guarded(eng_for(req).replan(req))
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).replan(req)), pm)
 
     @app.post("/v1/run-task", response_model=RunTaskResponse, response_model_exclude_none=True)
     async def run_task(req: RunTaskRequest):
         req = _with_marker_lang(req, req.context.request_text)
+        req, pm = pii_begin(req)
         resp = await guarded(eng_for(req).run_task(req))
-        out = scrub_run_task(resp)
-        if req.want_trace:  # V2 thought audit: the prompt exactly as built (same builders the engine uses), redacted
+        out = pii_end(scrub_run_task(resp), pm)
+        if req.want_trace:  # V2 thought audit: the prompt exactly as built (masked, as the model saw it), redacted
             out.trace = RunTrace(**build_trace(req))
         return out
 
     @app.post("/v1/review", response_model=ReviewResponse, response_model_exclude_none=True)
     async def review(req: ReviewRequest):
+        req, pm = pii_begin(req)
         resp = await guarded(eng_for(req).review(req))
         data = redact_any(resp.model_dump(exclude={"usage"}))  # nothing with the shape of a credential leaves the runtime
-        return ReviewResponse(**data, usage=resp.usage)
+        return pii_end(ReviewResponse(**data, usage=resp.usage), pm)
 
     @app.post("/v1/counterargument", response_model=CounterargumentResponse, response_model_exclude_none=True)
     async def counterargument(req: CounterargumentRequest):
+        req, pm = pii_begin(req)
         resp = await guarded(eng_for(req).counterargument(req))
         data = redact_any(resp.model_dump(exclude={"usage"}))  # nothing with the shape of a credential leaves the runtime
-        return CounterargumentResponse(**data, usage=resp.usage)
+        return pii_end(CounterargumentResponse(**data, usage=resp.usage), pm)
 
     @app.post("/v1/debate", response_model=DebateResponse, response_model_exclude_none=True)
     async def debate(req: DebateRequest):
+        req, pm = pii_begin(req)
         resp = await guarded(eng_for(req).debate(req))
         data = redact_any(resp.model_dump(exclude={"usage"}))  # nothing with the shape of a credential leaves the runtime
-        return DebateResponse(**data, usage=resp.usage)
+        return pii_end(DebateResponse(**data, usage=resp.usage), pm)
 
     @app.post("/v1/estimate", response_model=EstimateResponse)
     async def estimate(req: EstimateRequest):
@@ -223,17 +252,20 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
 
     @app.post("/v1/consult", response_model=ConsultResponse, response_model_exclude_none=True)
     async def consult(req: ConsultRequest):
-        return await guarded(eng_for(req).consult(req))
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).consult(req)), pm)
 
     @app.post("/v1/synthesize", response_model=SynthesizeResponse, response_model_exclude_none=True)
     async def synthesize(req: SynthesizeRequest):
         req = _with_marker_lang(req, req.request_text)
-        return await guarded(eng_for(req).synthesize(req))
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).synthesize(req)), pm)
 
     @app.post("/v1/summarize", response_model=SummarizeResponse, response_model_exclude_none=True)
     async def summarize(req: SummarizeRequest):
+        req, pm = pii_begin(req)
         resp = await guarded(eng_for(req).summarize(req))
-        return resp.model_copy(update={"text": redact_secrets(resp.text)})
+        return pii_end(resp.model_copy(update={"text": redact_secrets(resp.text)}), pm)
 
     @app.post("/v1/context-sizes", response_model=ContextSizesResponse)
     async def context_sizes_endpoint(req: RunTaskRequest):
@@ -241,12 +273,14 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
 
     @app.post("/v1/route", response_model=RouteResponse, response_model_exclude_none=True)
     async def route(req: RouteRequest):
-        return await guarded(eng_for(req).route(req))
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).route(req)), pm)
 
     @app.post("/v1/chat-reply", response_model=ChatReplyResponse, response_model_exclude_none=True)
     async def chat_reply(req: ChatReplyRequest):
+        req, pm = pii_begin(req)
         resp = await guarded(eng_for(req).chat_reply(req))
-        return resp.model_copy(update={"text": redact_secrets(resp.text)})
+        return pii_end(resp.model_copy(update={"text": redact_secrets(resp.text)}), pm)
 
     @app.post("/v1/provider-test", response_model=ProviderTestResponse)
     async def provider_test(req: ProviderTestRequest):

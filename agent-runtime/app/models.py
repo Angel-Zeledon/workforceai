@@ -19,6 +19,9 @@ class HouseRules(_Base):
     company: str = ""
     office: str = ""
     office_name: str = ""
+    # Personal data (app/pii.py): mask (default) | strict | allow. The server decides per department; "" = the default.
+    pii_mode: str = ""
+    pii_note: bool = False  # set by the runtime itself when this request had something masked (never by the backend)
 
 
 Locale = Literal["es", "en"]

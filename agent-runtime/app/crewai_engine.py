@@ -255,6 +255,11 @@ class _ConsultAnswer(BaseModel):
     answer: str
 
 
+def zero_retention_enabled() -> bool:
+    """LLM_ZERO_RETENTION (default on): ask the provider not to keep what we send. Set it to 0 only to debug."""
+    return os.getenv("LLM_ZERO_RETENTION", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
 class _RouteLLM(BaseModel):
     intent: str
     topic: str = "general"
@@ -376,6 +381,10 @@ class CrewAIEngine(AgentEngine):
                 kw["organization"] = cfg.org_id
             if cfg.project_id:
                 kw["project"] = cfg.project_id
+            if zero_retention_enabled() and not cfg.base_url:
+                # Zero data retention (docs/seguridad-datos-y-retencion.md): OpenAI is asked not to store the
+                # request/response. Only the official endpoint: OpenAI-compatible third parties may reject the field.
+                kw["store"] = False
             if fixed_temperature_model(cfg.model):
                 # Live finding (production, gpt-5-mini, 2026-11-03): OpenAI's reasoning models (gpt-5, o-series)
                 # reject max_tokens with a 400 and cap the answer with max_completion_tokens instead.

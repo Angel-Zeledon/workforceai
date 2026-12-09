@@ -13,6 +13,10 @@ type HouseRules struct {
 	Company    string `json:"company,omitempty"`     // the company's instructions
 	Office     string `json:"office,omitempty"`      // the instructions of the office the agent works for
 	OfficeName string `json:"office_name,omitempty"` // that office's name (data of the company)
+	// PIIMode is what the runtime does with national and bank identifiers (RFC, CURP, IBAN, CLABE...): "" or "mask" =
+	// they never reach the model (the default), "strict" = same and the answer keeps the markers, "allow" = the office
+	// declared its task needs them (payroll). The server decides; the runtime only obeys (agent-runtime/app/pii.py).
+	PIIMode string `json:"pii_mode,omitempty"`
 }
 
 // HouseRulesSource is implemented by cmd/server over internal/houserules.
@@ -37,7 +41,7 @@ func (o *Orchestrator) houseRulesFor(ctx context.Context, agentID string) *House
 		}
 	}
 	h := o.houseRules.ForOffice(ctx, o.org(ctx), office)
-	if h.Company == "" && h.Office == "" {
+	if h.Company == "" && h.Office == "" && h.PIIMode == "" {
 		return nil
 	}
 	return &h

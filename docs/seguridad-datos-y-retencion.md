@@ -1,0 +1,84 @@
+# Datos personales y retención de datos del proveedor del modelo
+
+Documento para la revisión de seguridad del comprador corporativo. Dice qué datos salen hacia el proveedor del modelo,
+cuáles no, qué se conserva y dónde, y qué controla cada quien.
+
+## 1. Identificadores personales: enmascarados por defecto
+
+Antes de que cualquier texto llegue al modelo (instrucciones, archivos, resultados de herramientas que el runtime
+devuelve al modelo, historial de chat), el runtime (`agent-runtime/app/pii.py`) cambia cada identificador por un
+marcador estable dentro de esa solicitud, por ejemplo `[CURP-1]`. El mismo valor recibe el mismo marcador, de modo que
+el modelo puede referirse a él sin conocerlo.
+
+| Identificador | Cómo se reconoce (validación estricta) |
+|---|---|
+| CURP | estructura completa, clave de estado y fecha real |
+| RFC (persona física y moral) | estructura y fecha real |
+| DNI y NIE (España) | letra de control |
+| IBAN | longitud por país y dígito de control (mod 97) |
+| CLABE (México) | dígito de control; no se parte un número más largo |
+| NSS / seguro social | dígito de control y una palabra de contexto delante («NSS», «seguro social»…) |
+| Pasaporte | solo con la palabra «pasaporte»/«passport» delante |
+| Código de diagnóstico (CIE-10/ICD-10) | solo tras «diagnóstico», «CIE-10», «ICD-10» |
+
+Se reconocen con espacios, guiones, en minúsculas, partidos en dos líneas, y dentro de JSON o CSV. Lo que se parece
+pero no valida (un número de 18 dígitos con dígito de control incorrecto, un código de producto, un folio) no se toca.
+Tarjetas y credenciales siguen el camino anterior (`redact.py`, `[REDACTED:tipo]`) y nunca se restauran.
+
+### Qué recupera la persona
+
+Cada solicitud tiene su propio mapa marcador-valor, que vive solo en memoria durante esa solicitud. Al volver la
+respuesta, los marcadores se reemplazan por los valores reales de **esa misma** solicitud (por eso el entregable es
+útil para quien escribió o subió los datos). Un marcador escrito por una persona o plantado en un archivo se neutraliza
+(`[CURP-1]` pasa a `(CURP-1)`) y nunca se restaura; un marcador de otra solicitud no existe aquí. La auditoría de
+pensamiento (traza) muestra el texto ya enmascarado, tal como lo vio el modelo.
+
+### Modos por departamento
+
+El servidor decide; la pantalla solo informa.
+
+- `mask` (por defecto): se enmascara y la respuesta recupera los valores.
+- `strict`: se enmascara y la respuesta conserva los marcadores.
+- `allow`: el departamento declaró que su tarea necesita los identificadores tal cual (p. ej. nómina); no se enmascara.
+
+La administración de la plataforma (TI) los declara con variables de entorno del backend, por identificador de oficina:
+`PII_ALLOW_OFFICES=nomina,...` y `PII_STRICT_OFFICES=legal,...` (si una oficina está en ambas, gana `strict`).
+`PII_DEFAULT_MODE` (runtime) cambia el modo de las solicitudes que no traen oficina; por defecto `mask`. Un valor
+desconocido siempre cae en `mask`. Ninguna pantalla ni agente puede bajar la protección por su cuenta.
+
+### Límites conocidos
+
+- No entiende texto libre de salud («tiene diabetes») ni nombres propios, domicilios o teléfonos: reconoce códigos,
+  no frases. Para datos de salud en texto libre, use un proveedor con contrato de no retención y acuerdo de
+  tratamiento de datos (sección 2) y limite qué departamentos los manejan.
+- Un identificador mal escrito (un dígito de más o de menos) no valida y por eso no se enmascara.
+- En `strict` y `mask`, los nombres de archivo que contienen un identificador se ven con marcador; el runtime devuelve
+  los valores reales en los argumentos de herramientas solo en `mask`.
+
+## 2. Retención de datos en el proveedor del modelo
+
+| Proveedor | Qué hace la plataforma | Qué debe contratar la empresa |
+|---|---|---|
+| OpenAI | Cada solicitud va con `store: false` (variable `LLM_ZERO_RETENTION`, activa por defecto) solo al endpoint oficial. No se usa la API de Responses con estado ni `previous_response_id`: el historial lo guarda la plataforma, no el proveedor. | Acuerdo de tratamiento de datos y, si su política lo exige, retención cero a nivel de organización/proyecto (la API retiene hasta 30 días para detectar abusos salvo que se apruebe ZDR). |
+| Anthropic | La API comercial no entrena con los datos enviados. No hay parámetro por solicitud: la retención depende del contrato. | Retención cero a nivel de cuenta si lo requiere. |
+| Gemini, DeepSeek, Kimi, endpoint propio | La plataforma no puede forzar la retención desde la solicitud. | Contrato del proveedor; o un endpoint propio (vLLM/Ollama) dentro de su red, que no sale a un tercero. |
+
+`LLM_ZERO_RETENTION=0` solo debe usarse para depurar. La plataforma usa la clave de la empresa si esta la configuró
+(trae su propio proveedor): en ese caso la retención la gobiernan los términos de su cuenta.
+
+## 3. Qué se conserva y dónde
+
+| Dato | Dónde | Cuánto |
+|---|---|---|
+| Texto enviado al modelo y respuesta | Solo en la solicitud en curso; el runtime no persiste el contenido (no tiene base de datos; sus registros apuntan a códigos de error y los mensajes de error se depuran de credenciales) | El tiempo de la llamada |
+| Mapa marcador-valor | Memoria del proceso del runtime, una instancia por solicitud | Se descarta al terminar la solicitud |
+| Resultados, conversaciones, memoria y archivos | Base de datos y almacenamiento de objetos de la plataforma (en el VPS de la empresa o del operador), separados por oficina | Según la política de conservación de la empresa (retención legal, exportación y auditoría las gobierna cumplimiento) |
+| Auditoría de pensamiento (traza) | Base de datos de la plataforma; ya enmascarada | Según la política de auditoría |
+| Proveedor del modelo | Ver sección 2 | Ver sección 2 |
+
+## 4. Cómo verificarlo
+
+- `agent-runtime/tests/test_pii.py`: valores partidos en líneas, en JSON/CSV, en minúsculas, con espacios y guiones;
+  cerca-de-valores que no deben enmascararse; la restauración nunca cruza solicitudes; un marcador escrito por la
+  persona no restaura nada; los tres modos; `store: false` solo en el endpoint oficial de OpenAI.
+- Con la traza activada, el campo `user`/`system` muestra exactamente lo que vio el modelo.

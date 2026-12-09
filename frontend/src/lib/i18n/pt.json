@@ -8392,6 +8392,7 @@
   "agentcfg.val.spend.dept": "o departamento tem um limite de {limit}",
   "agentcfg.val.rules.amount": "Pede aprovação a partir de {amount} e no que a empresa marcou como importante.",
   "agentcfg.val.rules.plain": "Segue as regras de aprovação da empresa.",
+  "agentcfg.val.rules.pii": "Dados pessoais protegidos: RFC, CURP, IBAN, CLABE e outros identificadores não são enviados ao modelo; o agente vê marcadores e você recebe os valores reais no resultado. Se o trabalho de um departamento precisa deles como são (por exemplo, folha de pagamento), a administração da plataforma declara isso para esse departamento.",
   "agentcfg.val.skills.none": "Sem habilidades",
   "agentcfg.val.folders.none": "Sem pastas",
   "agentcfg.val.connections.none": "Sem conexões",

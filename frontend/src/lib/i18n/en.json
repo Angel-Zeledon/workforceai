@@ -8391,6 +8391,7 @@
   "agentcfg.val.spend.dept": "the department has a limit of {limit}",
   "agentcfg.val.rules.amount": "Asks for approval from {amount} and for what the company marked as important.",
   "agentcfg.val.rules.plain": "Follows the company's approval rules.",
+  "agentcfg.val.rules.pii": "Protected personal data: tax IDs, national IDs, IBAN, CLABE and similar identifiers are not sent to the model; the agent sees placeholders and you get the real values back in the result. If a department's work needs them as they are (for example, payroll), platform administration declares it for that department.",
   "agentcfg.val.skills.none": "No skills",
   "agentcfg.val.folders.none": "No folders",
   "agentcfg.val.connections.none": "No connections",
