@@ -248,6 +248,8 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/schedules/{job_id}/run-now"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/retrain-settings"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/drift-settings"): _SCHEDULE,
+    ("PUT", "/deployments/{deployment_id}/validation-monitoring"): _SCHEDULE,
+    ("POST", "/deployments/{deployment_id}/validation-monitoring/run"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/record-keeping"): _RECORDS,
     ("GET", "/deployments/{deployment_id}/records/export"): _RECORDS,
     ("PUT", "/external-deployments/{external_id}/record-keeping"): _RECORDS,

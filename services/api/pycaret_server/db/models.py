@@ -3354,3 +3354,47 @@ class RecommenderCatalogItem(UUIDMixin, Base):
     )
     category: Mapped[str | None] = mapped_column(String(120))
     margin: Mapped[float | None] = mapped_column(Float)
+
+
+class ValidationReport(UUIDMixin, TimestampMixin, Base):
+    """A model validation report or an ongoing-monitoring report of one exact model version.
+
+    ``kind`` is ``validation`` (written by a validator for a trial, from its
+    holdout and an optional out-of-time sample) or ``monitoring`` (computed on
+    a deployment's recent scored data and outcomes, on a schedule). A
+    ``draft`` can be edited and re-run; ``final`` is frozen: ``content_sha256``
+    is the hash of everything the report says, and nothing changes it again.
+    ``artifact_sha256`` ties the report to the model file it measured.
+    """
+
+    __tablename__ = "validation_reports"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    title: Mapped[str | None] = mapped_column(String(200))
+    run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), index=True
+    )
+    trial_id: Mapped[str | None] = mapped_column(
+        ForeignKey("trials.id", ondelete="SET NULL"), index=True
+    )
+    deployment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("deployments.id", ondelete="SET NULL"), index=True
+    )
+    pipeline_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="SET NULL")
+    )
+    artifact_sha256: Mapped[str | None] = mapped_column(String(64))
+    texts: Mapped[dict | None] = mapped_column(JSON)
+    config: Mapped[dict | None] = mapped_column(JSON)
+    results: Mapped[dict | None] = mapped_column(JSON)
+    overall: Mapped[str | None] = mapped_column(String(8))
+    computed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finalized_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    content_sha256: Mapped[str | None] = mapped_column(String(64))

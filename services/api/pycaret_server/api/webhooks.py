@@ -57,6 +57,7 @@ VALID_EVENT_TYPES = {
     "prediction.failed",
     "data_source.changed",
     "data_source.refresh_failed",
+    "validation.monitoring",
 }
 
 

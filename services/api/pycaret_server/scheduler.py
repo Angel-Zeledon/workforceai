@@ -461,6 +461,14 @@ def run_deployment_retrain(job_id: str) -> None:
         s.commit()
 
 
+@_emits_schedule_failed
+def run_validation_monitor(job_id: str) -> None:
+    """Monthly / quarterly monitoring report of a deployment (``pycaret_server.valreport``)."""
+    from pycaret_server.valreport.service import run_scheduled
+
+    run_scheduled(job_id)
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -468,6 +476,7 @@ JOB_HANDLERS = {
     "batch_predict": run_batch_predict,
     "dataset_refresh": run_dataset_refresh,
     "deployment_retrain": run_deployment_retrain,
+    "validation_monitor": run_validation_monitor,
 }
 
 

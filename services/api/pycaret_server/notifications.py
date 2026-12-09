@@ -164,6 +164,14 @@ def notify_retrain_decision(db: Session, decision: RetrainDecision) -> dict[str,
     }
 
 
+def notify_validation_monitoring(db: Session, payload: dict[str, Any]) -> dict[str, str]:
+    """Announce an amber / red monitoring report (``validation.monitoring`` webhook + email)."""
+    return {
+        "webhook": _fire_webhook("validation.monitoring", payload),
+        "email": _send_email(db, "validation_monitoring", payload),
+    }
+
+
 # ------------------------------------------------------- per-user switches
 
 DEFAULT_PREFS: dict[str, bool] = {"run_finished": False, "run_failed": True, "drift_alert": False}
@@ -213,6 +221,8 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
         return "not_configured"
     if kind in ("data_source_changed", "data_source_refresh_failed"):
         return _email_data_source(db, kind, payload)
+    if kind == "validation_monitoring":
+        return _email_validation_monitoring(db, payload)
     if kind != "drift_alert":
         return "skipped"
     dep = db.get(Deployment, payload.get("deployment_id") or "")
@@ -235,6 +245,31 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
     link = f"{base}/deployments/{dep.id}" if base else None
     text, page = mailer.notification_message(
         heading=subject, lines=lines, link=link, link_label="View the deployment"
+    )
+    mailer.send_async(user.email, subject, text, page)
+    return "sent"
+
+
+def _email_validation_monitoring(db: Session, payload: dict[str, Any]) -> str:
+    """Mail the deployment's owner (drift-alert switch) when a monitoring report turns amber or red."""
+    dep = db.get(Deployment, payload.get("deployment_id") or "")
+    if dep is None:
+        return "skipped"
+    user = _recipient(db, dep.created_by, "drift_alert")
+    if user is None:
+        return "skipped"
+    overall = str(payload.get("overall") or "")
+    subject = f"Model monitoring report: {dep.endpoint_slug} is {overall}"
+    lines = [
+        f"Monitoring report v{payload.get('version')} of {dep.endpoint_slug} has an overall {overall} light.",
+    ]
+    for t in (payload.get("tests") or [])[:8]:
+        if isinstance(t, dict):
+            lines.append(f"{t.get('key')}: {t.get('light')} ({t.get('value')})")
+    base = mailer.web_base_url()
+    link = f"{base}/deployments/{dep.id}?tab=validation" if base else None
+    text, page = mailer.notification_message(
+        heading=subject, lines=lines, link=link, link_label="Open the validation tab"
     )
     mailer.send_async(user.email, subject, text, page)
     return "sent"
