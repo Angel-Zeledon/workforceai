@@ -3354,3 +3354,128 @@ class RecommenderCatalogItem(UUIDMixin, Base):
     )
     category: Mapped[str | None] = mapped_column(String(120))
     margin: Mapped[float | None] = mapped_column(Float)
+
+
+# -----------------------------------------------------------------------------
+# data labeling (package ``pycaret_server.labeling``)
+# -----------------------------------------------------------------------------
+
+
+class LabelingProject(UUIDMixin, TimestampMixin, Base):
+    """People label the rows / texts / images of one dataset version.
+
+    ``schema`` holds the label list and the instructions, ``settings`` the
+    pre-label, active-learning and export bookkeeping. The items are copies of
+    what the annotators see (text capped, a few columns), never the whole file.
+    """
+
+    __tablename__ = "labeling_projects"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_labeling_project_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    data_source_id: Mapped[str] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"))
+    source_hash: Mapped[str | None] = mapped_column(String(64))
+    modality: Mapped[str] = mapped_column(String(10), nullable=False)  # tabular | text | image
+    # classification | multilabel | spans | boxes
+    task: Mapped[str] = mapped_column(String(16), nullable=False)
+    schema: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    text_column: Mapped[str | None] = mapped_column(String(256))
+    display_columns: Mapped[list | None] = mapped_column(JSON)
+    annotators_per_item: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    consensus: Mapped[str] = mapped_column(String(10), nullable=False, default="unanimous")
+    show_suggestions: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="active")
+    item_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    settings: Mapped[dict | None] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
+class LabelingMember(UUIDMixin, TimestampMixin, Base):
+    """A workspace member who annotates or reviews one labeling project."""
+
+    __tablename__ = "labeling_members"
+    __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_labeling_member"),)
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("labeling_projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(10), nullable=False)  # annotator | reviewer
+
+
+class LabelingItem(UUIDMixin, TimestampMixin, Base):
+    """One thing to label. ``final_label`` is set once annotators agree or a reviewer decides."""
+
+    __tablename__ = "labeling_items"
+    __table_args__ = (
+        UniqueConstraint("project_id", "ordinal", name="uq_labeling_item_ordinal"),
+        Index("ix_labeling_items_project_status", "project_id", "status"),
+    )
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("labeling_projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="open")
+    n_annotations: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    priority: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    suggestion: Mapped[dict | None] = mapped_column(JSON)
+    final_label: Mapped[dict | None] = mapped_column(JSON)
+    final_source: Mapped[str | None] = mapped_column(String(16))
+    final_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    final_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    final_note: Mapped[str | None] = mapped_column(String(500))
+
+
+class LabelingAssignment(UUIDMixin, TimestampMixin, Base):
+    """An item handed to one annotator: the only way an annotator can see an item."""
+
+    __tablename__ = "labeling_assignments"
+    __table_args__ = (UniqueConstraint("item_id", "user_id", name="uq_labeling_assignment"),)
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("labeling_projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_id: Mapped[str] = mapped_column(
+        ForeignKey("labeling_items.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="assigned")
+
+
+class LabelingAnnotation(UUIDMixin, TimestampMixin, Base):
+    """One person's answer for one item."""
+
+    __tablename__ = "labeling_annotations"
+    __table_args__ = (UniqueConstraint("item_id", "user_id", name="uq_labeling_annotation"),)
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("labeling_projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_id: Mapped[str] = mapped_column(
+        ForeignKey("labeling_items.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[dict] = mapped_column(JSON, nullable=False)
+    used_suggestion: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    seconds: Mapped[float | None] = mapped_column(Float)

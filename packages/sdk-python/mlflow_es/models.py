@@ -278,3 +278,34 @@ class DriftReport(_Model):
     prediction_drift_json: dict[str, Any] | None = None
     sample_size: int | None = None
     created_at: str | None = None
+
+
+@dataclass(frozen=True)
+class LabelingProject(_Model):
+    """A data labeling project over one dataset version (rows, texts or images)."""
+
+    id: str = ""
+    workspace_id: str = ""
+    name: str = ""
+    modality: str = ""
+    task: str = ""
+    status: str = ""
+    item_count: int = 0
+    labeled: int | None = None
+    annotators_per_item: int = 1
+    my_role: str | None = None
+    schema: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class LabelingProgress(_Model):
+    """Progress, agreement (Cohen / Fleiss kappa, percent) and per-person numbers."""
+
+    total: int = 0
+    labeled: int = 0
+    percent_done: float = 0.0
+    counts: dict[str, int] = field(default_factory=dict)
+    agreement: dict[str, Any] = field(default_factory=dict)
+    annotators: list[dict[str, Any]] = field(default_factory=list)
+    label_distribution: dict[str, int] = field(default_factory=dict)
+    active_learning: dict[str, Any] = field(default_factory=dict)

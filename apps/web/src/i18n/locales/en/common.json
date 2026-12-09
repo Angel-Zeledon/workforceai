@@ -295,7 +295,9 @@
       "trackingCompare": "Compare runs from code",
       "prepareData": "Prepare data",
       "status": "Service status",
-      "customers": "My customers"
+      "customers": "My customers",
+      "labeling": "Data labeling",
+      "labelingProject": "Data labeling"
     }
   },
   "access": {

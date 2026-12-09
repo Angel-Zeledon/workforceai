@@ -103,6 +103,8 @@ TOOL_SCOPES = {
     "explain_run": "read",
     "check_fairness": "write",
     "get_uplift_options": "read",
+    "list_labeling_projects": "read",
+    "get_labeling_progress": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1429,6 +1431,61 @@ def build_server(
                 }
             )
         return out
+
+    @tool(title="List labeling projects", annotations=read_only)
+    def list_labeling_projects(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Read-only. Lists the data labeling projects of a workspace you can see: kind of data
+        (tabular, text, image), task (classification, multi-label, spans, boxes), status, how
+        many items exist and how many have a final label. Labeling itself is done in the web app."""
+        with sdk(ctx) as c:
+            projects = c.labeling.list_projects(workspace_id)
+        return {
+            "projects": [
+                {
+                    "project_id": p.id,
+                    "name": p.name,
+                    "modality": p.modality,
+                    "task": p.task,
+                    "status": p.status,
+                    "items": p.item_count,
+                    "labeled": p.labeled,
+                    "annotators_per_item": p.annotators_per_item,
+                    "my_role": p.my_role,
+                }
+                for p in projects[:100]
+            ]
+        }
+
+    @tool(title="Get labeling progress and agreement", annotations=read_only)
+    def get_labeling_progress(
+        ctx: Context,
+        project_id: Annotated[str, Field(description="Labeling project id, from list_labeling_projects.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Read-only. Progress of a labeling project: items by state (open, agreed, conflict,
+        adjudicated), percent done, how well the annotators agree (percent agreement, Cohen and
+        Fleiss kappa with a plain-word band), per-person counts and the active learning state."""
+        with sdk(ctx) as c:
+            p = c.labeling.progress(project_id)
+        a = p.agreement
+        return {
+            "project_id": project_id,
+            "total": p.total,
+            "labeled": p.labeled,
+            "percent_done": p.percent_done,
+            "counts": p.counts,
+            "agreement": {
+                k: a.get(k)
+                for k in ("items_compared", "percent_agreement", "cohen_kappa_mean", "fleiss_kappa", "band", "mean_overlap")
+            },
+            "annotators": [
+                {k: x.get(k) for k in ("name", "answered", "avg_seconds", "agreement_with_final")}
+                for x in p.annotators[:50]
+            ],
+            "label_distribution": p.label_distribution,
+            "active_learning": {
+                k: p.active_learning.get(k) for k in ("enabled", "retrain_due", "labeled", "last_run_at")
+            },
+        }
 
     @tool(title="Check if a run's data could measure who an action helps", annotations=read_only)
     def get_uplift_options(ctx: Context, run_id: RunId) -> dict[str, Any]:

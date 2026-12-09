@@ -56,7 +56,7 @@ _RANK = {"viewer": 1, "editor": 2, "owner": 3}
 # Workspace roles that never get more than ``viewer`` on any project, explicit
 # grant or not (same read-only set as ``connections.SQL_RUN_ROLES`` and
 # ``use_case_templates._WRITE_ROLES`` exclude).
-READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account"})
+READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account", "annotator"})
 
 
 def require_workspace_writer(user: Any, db: Session, workspace_id: str) -> WorkspaceMember | None:
@@ -126,6 +126,8 @@ def cap_for_workspace_role(role: str | None, workspace_role: str) -> str | None:
 
 
 def _default_role(workspace_role: str) -> str | None:
+    if workspace_role == "annotator":
+        return None  # labeling only: no project is visible without an explicit grant
     setting = get_settings().project_default_role
     default = None if setting == "none" else setting
     if default is not None and workspace_role in READ_ONLY_WORKSPACE_ROLES:

@@ -37,6 +37,7 @@ const WORKSPACE_ROLE_KEY = {
   data_scientist: 'members.workspaceRoles.data_scientist',
   viewer: 'members.workspaceRoles.viewer',
   service_account: 'members.workspaceRoles.service_account',
+  annotator: 'members.workspaceRoles.annotator',
   member: 'members.workspaceRoles.member',
 } as const;
 

@@ -33,6 +33,8 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `quick_train` | Entrena y compara modelos con un CSV, una URL o un conjunto de datos en una llamada y espera el resultado ([guía](/docs/mcp/quickstart/)) | `write` |
 | `deploy_best` | Despliega el mejor modelo de una ejecución y devuelve la URL del endpoint, una petición de ejemplo y fragmentos de código | `write` |
 | `explain_run` | Explica una ejecución en lenguaje sencillo con los resultados guardados | `read` |
+| `list_labeling_projects` | Lista los proyectos de etiquetado de datos de un espacio de trabajo: tipo, tarea, estado, elementos y cuántos están etiquetados | `read` |
+| `get_labeling_progress` | Muestra el progreso de un proyecto de etiquetado, el acuerdo entre anotadores (porcentaje, kappa) y los conteos por persona | `read` |
 | `get_drift_report` | Muestra el reporte de deriva más reciente y el historial de puntuaciones de un despliegue | `read` |
 | `list_prediction_schedules` | Lista las [predicciones programadas](/docs/guides/deployments/scheduled-predictions/) de un despliegue con su último resultado | `read` |
 | `create_prediction_schedule` | Programa las predicciones de un conjunto de datos según un calendario (la vista previa no necesita confirmación) | `write` |

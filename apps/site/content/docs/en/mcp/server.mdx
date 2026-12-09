@@ -32,6 +32,8 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `quick_train` | Trains and compares models on a CSV, URL or dataset in one call and waits for the result ([guide](/docs/mcp/quickstart/)) | `write` |
 | `deploy_best` | Deploys the best model of a run and returns the endpoint URL, an example request and snippets | `write` |
 | `explain_run` | Explains a run in plain language from stored results | `read` |
+| `list_labeling_projects` | Lists the data labeling projects of a workspace: kind, task, status, items and how many are labeled | `read` |
+| `get_labeling_progress` | Shows a labeling project's progress, how well annotators agree (percent, kappa) and per-person counts | `read` |
 | `get_drift_report` | Shows the latest drift report and the score history of a deployment | `read` |
 | `list_prediction_schedules` | Lists the [scheduled predictions](/docs/guides/deployments/scheduled-predictions/) of a deployment with their last result | `read` |
 | `create_prediction_schedule` | Schedules predictions of a dataset on a timetable (the preview needs no confirmation) | `write` |

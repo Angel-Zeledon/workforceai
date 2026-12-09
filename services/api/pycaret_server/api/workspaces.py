@@ -216,6 +216,7 @@ VALID_ROLES = frozenset(
         "data_scientist",
         "viewer",
         "service_account",
+        "annotator",
         "member",
     }
 )

@@ -136,6 +136,8 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # Items (rows, texts, images) one data-labeling project may hold.
+    max_labeling_items: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +184,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_labeling_items": 2_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -215,6 +218,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "model_approvals": False,
         "max_form_predictions_per_month": 300,
         "max_forecast_series": 20,
+        "max_labeling_items": 2_000,
         "agency": False,
     },
     "pro": {
@@ -363,6 +367,15 @@ class Settings(BaseSettings):
     rate_limit_whatif_window_seconds: int = Field(60, ge=1)
     whatif_search_seconds: float = Field(6.0, gt=0)
     whatif_search_max_evals: int = Field(20_000, ge=100)
+
+    # --- Data labeling (package ``labeling``) ---
+    # Items one labeling project may hold on this install (a plan's ``max_labeling_items`` can only lower it).
+    labeling_max_items: int = Field(20_000, ge=1)
+    labeling_max_projects_per_workspace: int = Field(30, ge=1)
+    labeling_max_members_per_project: int = Field(50, ge=1)
+    labeling_max_source_bytes: int = Field(50_000_000, ge=1_000)
+    labeling_rate_manage_per_minute: int = Field(20, ge=1)
+    labeling_rate_work_per_minute: int = Field(600, ge=1)
     # Automatic feature engineering (background job, one per workspace). The
     # request may ask for less than the defaults and never for more than the
     # caps; the plan's per-model training time further limits the time budget.

@@ -56,6 +56,10 @@ const Datasets = lazy(() => import('@/pages/Datasets').then((m) => ({ default: m
 const ImageSource = lazy(() => import('@/pages/ImageSource').then((m) => ({ default: m.ImageSource })));
 const PrepareData = lazy(() => import('@/pages/PrepareData').then((m) => ({ default: m.PrepareData })));
 const AllDatasets = lazy(() => import('@/pages/AllDatasets').then((m) => ({ default: m.AllDatasets })));
+const Labeling = lazy(() => import('@/pages/Labeling').then((m) => ({ default: m.Labeling })));
+const LabelingProject = lazy(() =>
+  import('@/pages/LabelingProject').then((m) => ({ default: m.LabelingProject })),
+);
 const Customers = lazy(() => import('@/pages/Customers').then((m) => ({ default: m.Customers })));
 const PipelineStudioList = lazy(() => import('@/pages/PipelineStudioList').then((m) => ({ default: m.PipelineStudioList })));
 const PipelineStudio = lazy(() => import('@/pages/PipelineStudio').then((m) => ({ default: m.PipelineStudio })));
@@ -242,6 +246,8 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/prepare" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/prepare/:dataSourceId" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/customers" element={<Customers />} />
+        <Route path="/workspaces/:wsId/labeling" element={<Labeling />} />
+        <Route path="/workspaces/:wsId/labeling/:projectId" element={<LabelingProject />} />
         <Route
           path="/workspaces/:wsId/datasets/:dataSourceId"
           element={<Datasets />}

@@ -123,6 +123,8 @@
     "prepareData": "Prepare data",
     "security": "Security",
     "knowledge": "Knowledge",
-    "customers": "My customers"
+    "customers": "My customers",
+    "labeling": "Data labeling",
+    "labelingProject": "Data labeling"
   }
 }

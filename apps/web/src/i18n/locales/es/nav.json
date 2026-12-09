@@ -123,6 +123,8 @@
     "prepareData": "Preparar datos",
     "security": "Seguridad",
     "knowledge": "Conocimiento",
-    "customers": "Mis clientes"
+    "customers": "Mis clientes",
+    "labeling": "Etiquetado de datos",
+    "labelingProject": "Etiquetado de datos"
   }
 }

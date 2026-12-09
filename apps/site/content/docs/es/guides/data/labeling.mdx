@@ -1,0 +1,60 @@
+---
+title: "Etiquetado de datos"
+description: "Etiqueta filas, textos e imágenes con un equipo, mide cuánto coinciden las personas, resuelve los desacuerdos y guarda el resultado como una nueva versión del dataset."
+status: complete
+updated: "2026-12-09"
+---
+
+**Etiquetado de datos** sirve cuando tienes datos pero aún no tienes las respuestas. Eliges un dataset, defines las etiquetas, invitas a personas a etiquetarlo y, al terminar, guardas las etiquetas como una nueva versión del dataset con la que puedes entrenar.
+
+## Qué puedes etiquetar
+
+| Tipo de datos | Tareas |
+|---|---|
+| Filas de tabla | Una etiqueta, varias etiquetas |
+| Texto | Una etiqueta, varias etiquetas, marcar partes del texto (nombres, lugares, productos...) |
+| Imágenes | Una etiqueta, varias etiquetas, dibujar cajas alrededor de objetos |
+
+## Crear un proyecto
+
+1. Abre **Datos** y elige **Etiquetado de datos**, luego **Nuevo proyecto de etiquetado**.
+2. Elige el dataset (o la fuente de imágenes), el tipo de datos y la tarea.
+3. Escribe las etiquetas, una por línea, y unas instrucciones breves para quien etiqueta. Las nueve primeras etiquetas reciben las teclas 1 a 9 como atajo.
+4. Elige cuántas personas etiquetan cada elemento. Con más de una, se comparan sus respuestas.
+
+En las cuentas de evaluación un proyecto admite hasta 2.000 elementos. Si tu dataset es más grande, indica un número menor de elementos al crear el proyecto.
+
+## Quién hace qué
+
+- **Responsable**: configura el proyecto, añade personas y exporta. Los administradores del espacio y quien lo crea.
+- **Anotador**: solo ve los elementos que le da la cola y nunca ve las respuestas de otros. Dale el rol **Anotador** del espacio si no debe hacer nada más.
+- **Revisor**: ve todas las respuestas, el progreso y el acuerdo, y decide los desacuerdos.
+
+## Etiquetar
+
+La pestaña **Etiquetar** muestra un elemento cada vez. Pulsa el número de una etiqueta para elegirla, **Enter** para guardar y pasar al siguiente, **s** para saltar. En texto, elige una etiqueta y selecciona las palabras; en imágenes, elige una etiqueta y arrastra una caja. Puedes cambiar tu respuesta hasta que el elemento se resuelva.
+
+## Acuerdo y revisión
+
+Cuando varias personas etiquetan un elemento:
+
+- Si dan la misma respuesta, el elemento queda **de acuerdo**.
+- Si no, hay un **desacuerdo** y un revisor elige la etiqueta final. Esa decisión queda registrada como tal.
+
+La pestaña **Progreso** muestra cuántos elementos están hechos, el porcentaje de elementos donde las personas dieron la misma respuesta y kappa (Cohen para pares, Fleiss para grupos). Kappa descuenta el acuerdo que se daría por azar: por encima de 0,6 suele ser bueno; por debajo de 0,4 las instrucciones necesitan mejora.
+
+## Sugerencias
+
+Puedes añadir etiquetas sugeridas desde un modelo desplegado, desde un trabajo de extracción con IA terminado o desde tu propio archivo. Los anotadores ven las sugerencias con su origen y confianza, pero nunca son una respuesta hasta que una persona las confirma. Un responsable puede aceptar en bloque las más seguras; la exportación registra que la etiqueta vino de una sugerencia.
+
+## Orden inteligente (aprendizaje activo)
+
+Actívalo en **Configuración**. Con suficientes etiquetas se entrena un modelo rápido y se muestran primero los elementos que menos tiene claros. Se reentrena cada pocas etiquetas, así que cada etiqueta nueva ayuda a elegir la siguiente. También puedes reordenar cuando quieras.
+
+## Guardar el resultado
+
+En **Configuración**, elige **Exportar etiquetas**. Se crea una **nueva versión** del dataset con la columna de etiqueta y, por cada fila, el origen (anotador, acuerdo o revisor), quién decidió, cuándo, la sugerencia mostrada y cuántas personas la etiquetaron. La versión anterior no se toca, así que un entrenamiento sigue usando lo de antes.
+
+## Desde código
+
+Los mismos pasos están en la API (`/api/v1/workspaces/{id}/labeling/projects` y `/api/v1/labeling/projects/{id}/...`), en el cliente de Python como `client.labeling`, y el [servidor MCP](/docs/mcp/server/) tiene las herramientas de solo lectura `list_labeling_projects` y `get_labeling_progress`.

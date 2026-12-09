@@ -29,6 +29,8 @@ from mlflow_es.models import (
     Deployment,
     DriftReport,
     Experiment,
+    LabelingProgress,
+    LabelingProject,
     Prediction,
     Project,
     RegisteredModel,
@@ -830,3 +832,103 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+# ----------------------------------------------------------- data labeling
+
+
+class Labeling(_Resource):
+    """Label rows, texts or images with a team: queue, agreement, review, export."""
+
+    def list_projects(self, workspace_id: str) -> list[LabelingProject]:
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/labeling/projects")
+        return [LabelingProject.from_dict(p) for p in body or []]
+
+    def get_project(self, project_id: str) -> LabelingProject:
+        return LabelingProject.from_dict(self._http.json("GET", f"/labeling/projects/{project_id}"))
+
+    def create_project(
+        self,
+        workspace_id: str,
+        *,
+        name: str,
+        dataset_id: str,
+        modality: str,
+        task: str,
+        labels: Sequence[str | Mapping[str, Any]],
+        instructions: str = "",
+        text_column: str | None = None,
+        display_columns: Sequence[str] | None = None,
+        annotators_per_item: int = 1,
+        consensus: str = "unanimous",
+        max_items: int | None = None,
+    ) -> LabelingProject:
+        """Start a labeling project over a dataset (``modality``: tabular, text or image)."""
+        body = {
+            "name": name,
+            "data_source_id": dataset_id,
+            "modality": modality,
+            "task": task,
+            "schema": {"labels": [dict(x) if isinstance(x, Mapping) else x for x in labels], "instructions": instructions},
+            "text_column": text_column,
+            "display_columns": list(display_columns) if display_columns else None,
+            "annotators_per_item": annotators_per_item,
+            "consensus": consensus,
+            "max_items": max_items,
+        }
+        body = {k: v for k, v in body.items() if v is not None}
+        path = f"/workspaces/{workspace_id}/labeling/projects"
+        return LabelingProject.from_dict(self._http.json("POST", path, json=body))
+
+    def add_member(self, project_id: str, user_id: str, role: str = "annotator") -> dict[str, Any]:
+        """Make a workspace member an ``annotator`` or ``reviewer`` of the project."""
+        return self._http.json("PUT", f"/labeling/projects/{project_id}/members/{user_id}", json={"role": role})
+
+    def next_item(self, project_id: str) -> dict[str, Any]:
+        """The next item for the caller; ``item`` is ``None`` when the queue is empty."""
+        return self._http.json("GET", f"/labeling/projects/{project_id}/next")
+
+    def answer(
+        self, project_id: str, item_id: str, label: Any = None, *, skip: bool = False, seconds: float | None = None
+    ) -> dict[str, Any]:
+        body = {"label": label, "skip": skip, "seconds": seconds}
+        path = f"/labeling/projects/{project_id}/items/{item_id}/answer"
+        return self._http.json("POST", path, json=body)
+
+    def review(self, project_id: str, *, status: str = "conflict", offset: int = 0, limit: int = 20) -> dict[str, Any]:
+        params = {"status": status, "offset": offset, "limit": limit}
+        return self._http.json("GET", f"/labeling/projects/{project_id}/review", params=params)
+
+    def adjudicate(self, project_id: str, item_id: str, label: Any, *, note: str | None = None) -> dict[str, Any]:
+        path = f"/labeling/projects/{project_id}/items/{item_id}/adjudicate"
+        return self._http.json("POST", path, json={"label": label, "note": note})
+
+    def prelabel(
+        self,
+        project_id: str,
+        *,
+        deployment_id: str | None = None,
+        extract_job_id: str | None = None,
+        rows: Sequence[Mapping[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Add suggestions from a deployed model, a finished AI labeling job, or your own rows."""
+        if deployment_id:
+            body: dict[str, Any] = {"kind": "model", "deployment_id": deployment_id}
+        elif extract_job_id:
+            body = {"kind": "llm", "extract_job_id": extract_job_id}
+        else:
+            body = {"kind": "import", "rows": [dict(r) for r in rows or []]}
+        return self._http.json("PUT", f"/labeling/projects/{project_id}/prelabels", json=body)
+
+    def progress(self, project_id: str) -> LabelingProgress:
+        return LabelingProgress.from_dict(self._http.json("GET", f"/labeling/projects/{project_id}/progress"))
+
+    def rank_queue(self, project_id: str, *, measure: str = "least_confidence") -> dict[str, Any]:
+        """Active learning: put the items the model is least sure about first."""
+        path = f"/labeling/projects/{project_id}/active-learning/run"
+        return self._http.json("POST", path, json={"measure": measure})
+
+    def export(self, project_id: str, *, column: str | None = None, only_labeled: bool = True) -> dict[str, Any]:
+        """Write the labels (with who, when and the pre-label shown) as a new dataset version."""
+        body = {"column": column, "only_labeled": only_labeled}
+        return self._http.json("POST", f"/labeling/projects/{project_id}/export", json=body)

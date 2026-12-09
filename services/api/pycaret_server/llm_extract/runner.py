@@ -625,7 +625,9 @@ def _finish(
     return "succeeded"
 
 
-def _write_version(session: Session, ds: DataSource, user_id: str, frame: Any) -> Dataset:
+def _write_version(
+    session: Session, ds: DataSource, user_id: str, frame: Any, trigger: str = "llm_extract"
+) -> Dataset:
     """Store ``frame`` as the next version of the data source (same steps as a refresh)."""
     from pycaret_server import data_refresh as dr
     from pycaret_server.api.data_sources import _store_upload, invalidate_profile_cache
@@ -662,7 +664,7 @@ def _write_version(session: Session, ds: DataSource, user_id: str, frame: Any) -
         snapshot_uri=uri,
         content_hash=h,
         schema_changes=changes or None,
-        trigger="llm_extract",
+        trigger=trigger,
         status="active",
         created_by=user_id,
     )

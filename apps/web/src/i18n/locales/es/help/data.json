@@ -417,5 +417,25 @@
   "customersPricesIncludeTax": {
     "title": "Precios con impuestos",
     "body": "Actívalo si los importes de tu archivo incluyen el IVA, como en la mayoría de tiendas europeas, para que los ingresos cuadren con tu contabilidad. Con una columna de impuestos, se resta; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
+  },
+  "labelingConsensus": {
+    "title": "Personas por elemento",
+    "body": "Cuántas personas etiquetan cada elemento. Con dos o más se comparan sus respuestas: si coinciden, el elemento queda resuelto; si no, lo decide un revisor."
+  },
+  "labelingKappa": {
+    "title": "Acuerdo (kappa)",
+    "body": "Kappa mide cuánto coinciden las personas más allá del azar. 0 es azar y 1 acuerdo perfecto. Por encima de 0,6 suele bastar para fiarse de las etiquetas; por debajo de 0,4 conviene mejorar las instrucciones."
+  },
+  "labelingPrelabel": {
+    "title": "Sugerencia",
+    "body": "Una etiqueta propuesta por un modelo o la IA. Solo es una pista: no cuenta como respuesta hasta que una persona la confirma, y la exportación registra que se mostró."
+  },
+  "labelingActive": {
+    "title": "Orden inteligente",
+    "body": "Entrena un modelo rápido con las etiquetas actuales y pone primero lo que menos tiene claro. Etiquetar eso enseña más al modelo, así que hacen falta menos etiquetas en total."
+  },
+  "labelingAnnotators": {
+    "title": "Anotadores y revisores",
+    "body": "Los anotadores solo ven los elementos que se les asignan y no ven otras respuestas. Los revisores ven todas las respuestas y deciden donde hay desacuerdo."
   }
 }

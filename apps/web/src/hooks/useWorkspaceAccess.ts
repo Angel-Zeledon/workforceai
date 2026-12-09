@@ -7,6 +7,7 @@ import { useAuthStore } from '@/state/auth';
 export const READ_ONLY_WORKSPACE_ROLES: ReadonlySet<WorkspaceRole> = new Set([
   'viewer',
   'service_account',
+  'annotator',
 ]);
 
 /**

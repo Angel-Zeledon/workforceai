@@ -369,3 +369,35 @@ def test_prediction_values_flatten_row_objects():
     )
     assert p.values == ["yes", "no"]
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
+
+
+@respx.mock
+def test_labeling_create_progress_and_export(client):
+    create = respx.post(f"{API}/workspaces/w1/labeling/projects").mock(
+        return_value=httpx.Response(201, json={"id": "p1", "name": "mood", "item_count": 5, "task": "classification"})
+    )
+    p = client.labeling.create_project(
+        "w1", name="mood", dataset_id="d1", modality="text", task="classification",
+        labels=["pos", {"name": "neg", "key": "n"}], text_column="text", annotators_per_item=2,
+    )
+    assert p.id == "p1" and p.item_count == 5
+    import json as _json
+
+    sent = _json.loads(create.calls.last.request.content)
+    assert sent["schema"]["labels"][1]["key"] == "n" and sent["data_source_id"] == "d1"
+    assert "max_items" not in sent and sent["annotators_per_item"] == 2
+    respx.get(f"{API}/labeling/projects/p1/progress").mock(
+        return_value=httpx.Response(200, json={"total": 5, "labeled": 2, "percent_done": 40.0, "agreement": {"band": "fair"}})
+    )
+    prog = client.labeling.progress("p1")
+    assert prog.labeled == 2 and prog.agreement["band"] == "fair"
+    ex = respx.post(f"{API}/labeling/projects/p1/export").mock(
+        return_value=httpx.Response(200, json={"version": 2, "rows": 2})
+    )
+    assert client.labeling.export("p1", column="mood")["version"] == 2
+    assert _json.loads(ex.calls.last.request.content) == {"column": "mood", "only_labeled": True}
+    pre = respx.put(f"{API}/labeling/projects/p1/prelabels").mock(return_value=httpx.Response(200, json={"applied": 1}))
+    client.labeling.prelabel("p1", rows=[{"ordinal": 0, "label": "pos", "confidence": 0.9}])
+    assert _json.loads(pre.calls.last.request.content)["kind"] == "import"
+    client.labeling.prelabel("p1", deployment_id="dep")
+    assert _json.loads(pre.calls.last.request.content) == {"kind": "model", "deployment_id": "dep"}

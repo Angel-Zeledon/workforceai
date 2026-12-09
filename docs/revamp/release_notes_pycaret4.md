@@ -3424,3 +3424,5 @@ Environment: <changes from previous session, if any>.
 
 - `TYPE[, BREAKING]` — **Short title.** Detail. Files. Rationale.
 -->
+
+- `ADDED` — **Data labeling (own implementation).** Projects over a dataset version for table rows, texts and images (single and multi-label, text spans, bounding boxes) with a label schema, instructions and keyboard shortcuts; annotators and reviewers per project plus a new workspace role `annotator` that only sees assigned items; several annotators per item with percent agreement, Cohen / Fleiss kappa and reviewer adjudication; suggestions from a deployed model, a finished AI extraction job or an import (always marked as suggestions); active learning (TF-IDF + logistic regression ranking, retrain hook every N labels); progress dashboard; export as a new immutable dataset version with who / when / source / pre-label columns. REST `/labeling/*` (tag `labeling`), SDK `client.labeling`, MCP `list_labeling_projects` and `get_labeling_progress`, UI en / es, docs. Evaluation cap `max_labeling_items` (2,000 by default on evaluation). Migration `a7d3e9c1b5f2`. No new dependency.
