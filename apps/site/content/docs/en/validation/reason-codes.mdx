@@ -1,0 +1,80 @@
+---
+title: "Adverse-action reason codes"
+description: "Tell each person why a decision went against them: a reason code table, the top reasons for every denial, a stability check and a printable notice."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+When a model decides against someone (a credit denial, a payment on hold), your reviewers, auditors and the person affected ask the same question: **why?** Reason codes answer it in plain words, for every adverse decision, in every output of a deployment. This page helps you produce the evidence your regulator or auditor asks for; it is not legal advice and does not certify compliance with any specific rule.
+
+## What you set up
+
+Open the deployment, **Overview** tab, **Reason codes** card. It needs the deployment's [action rule (yes/no)](/docs/monitoring/real-results/) to be on: reasons are given for one of its two answers.
+
+| Setting | Meaning |
+|---|---|
+| **The adverse answer is** | Which answer of the yes/no rule hurts the person. Usually `yes` when the model's positive class is something bad (default, fraud). |
+| **Reasons per decision** | How many reasons each adverse decision gets (1 to 6, default 4). |
+| **Method** | How the push toward the decision is shared between inputs (see below). |
+| **Compare with** | The baseline: approved cases (default) or all cases of the model's holdout. |
+| **Language of outputs** | The language of the `text` field in outputs (both languages are always included). |
+
+### The table
+
+One row per reason: a **code** (`R03`), the **model inputs** it covers, the **reason in English** and **in Spanish**, and whether it is **allowed**. For example `R03`, input `debt_ratio`, "Debt is high relative to income" / "La deuda es alta en relación con los ingresos".
+
+- An input belongs to at most one code. Several inputs can share a code (`income` and `monthly_income`).
+- **Not allowed** (age, sex, marital status, zip code or anything that stands in for them): the input is never returned as a reason and its push is not moved to another code. The card warns you when the model uses such an input at all, and when an allowed input looks like a protected one.
+- **Suggest a table** drafts one from the input names (a fixed keyword list in English and Spanish; no AI model is involved). Inputs that look protected come back as not allowed; names it does not know get a generic text marked as a suggestion. Read and rewrite them: nothing is saved until you press **Save**.
+- Every change that matters raises the **table version**, which is part of every output, so a result can always be tied to the table that produced it.
+
+## How the reasons are found
+
+For each adverse decision, the model is asked again with some of the person's inputs swapped for those of comparison cases. Everything is expressed as the probability of the adverse answer.
+
+- **Shapley values** (default): the push of the model toward the adverse answer, shared fairly between the inputs, compared with the baseline cases. The result is the same for the same person whatever else is in the batch.
+- **One input at a time**: swap a single input for baseline values and see how much the probability falls.
+- **Points below the best**: how much lower the probability would be if the input had its best value in the baseline. This is the scorecard reading ("points lost" per characteristic).
+
+The baseline is the model's **holdout** (never the training rows), up to 200 cases. With **approved cases** the question is "why this person and not someone who was approved?". If there are fewer than 30 approved cases, all cases are used and the output says so.
+
+Then, per row: the push of each input is added up per code; only codes that pushed **toward** the adverse answer by more than 0.1 percentage points count; they are ranked from the strongest (ties by code) and the top N are returned. Having fewer than N reasons is normal. A person with no allowed code pushing toward the decision gets none, and a preview and the stability check tell you how often that happens.
+
+## Where the reasons appear
+
+- **API predictions**: each prediction row whose `decision` is the adverse one has `reasons` (`rank`, `code`, `text`, `text_en`, `text_es`, `impact`, `features`) and the response has `reason_codes` (table version, method, baseline, number of adverse rows). If they cannot be computed, `reason_codes.error` has a `code` and the predictions are still returned. Anonymous callers of a public deployment never get reasons.
+- **Batch files and scheduled lists**: columns `reason_1_code`, `reason_1_text`, ... up to N, and `reason_codes` (codes joined with `|`). If a limit is reached, the run fails with a clear code instead of producing a denial list without reasons.
+- **CRM push**: mymlflow has no CRM connector yet. The columns above (also available as `reasoncodes.service.flatten`) are the fields such a connector sends.
+- **Printable notice**: see below.
+
+## Preview, check and the notice
+
+**Preview on sample rows** explains up to 25 rows (holdout rows, denials first, or rows you send) with the table on screen, saved or not. For each denial it shows the reasons and the inputs that pushed hardest but were left out (not allowed, or with no code).
+
+**Check stability** runs the saved table on the holdout and stores the result with it:
+
+- how often each code appears among denials, and a warning when one covers more than **70%** of them (a reason everybody gets tells nothing);
+- denials with no reason at all (warning above 5%);
+- near-identical people (numeric inputs moved by at most 1% of their spread) that stay denied: the share that get the same first reason (warning below 80%);
+- not-allowed inputs that are the main push in more than 20% of denials.
+
+**Notice**: from a preview row, **Notice** opens a form (language, denied or on hold, organisation, person, reference, contact and any text your regulator requires) and prints a one-page notice of the reasons in English or Spanish. What you type only fills the page: it is not stored and not written to the audit log. To save it as a PDF, choose "Save as PDF" in the print dialog.
+
+## Limits
+
+Computing reasons is capped: a request that would need more than 3,000,000 model evaluations or more than 45 seconds stops with `reasoncodes_too_costly` or `reasoncodes_timeout`. Send fewer rows or choose **One input at a time**. Previews take at most 25 rows. Reason codes are for yes/no models.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `GET /deployments/{id}/reason-codes` | The table and settings, or a suggested draft (`saved: false`), the model inputs, warnings and the last check. |
+| `PUT /deployments/{id}/reason-codes` | Save the table and settings (`enabled`, `adverse_decision`, `top_n`, `method`, `baseline`, `language`, `entries`). |
+| `DELETE /deployments/{id}/reason-codes` | Forget the table. |
+| `POST /deployments/{id}/reason-codes/suggest` | A draft table from the input names. |
+| `POST /deployments/{id}/reason-codes/preview` | Explain `rows` or a `sample`, optionally with unsaved `entries`. |
+| `POST /deployments/{id}/reason-codes/check` | Run and store the stability check. |
+| `POST /deployments/{id}/reason-codes/notice` | The notice as an HTML page, from `codes` or from a `row`. |
+
+The [MCP server](/docs/mcp/server/) has a read-only `get_reason_codes` tool for the same table.
