@@ -107,6 +107,9 @@ describe('Klaviyo and Holded', () => {
     expect(i18n.t(storeKeyHint('holded')!, { ns: 'settings' })).toMatch(/never writes/);
     expect(i18n.t(storeKeyHint('klaviyo')!, { ns: 'settings', lng: 'es' })).toMatch(/Claves de API/);
     expect(missingRequiredFields('klaviyo', {})).toEqual([]);
+    expect(buildConnectionConfig('klaviyo', { metric: 'Started Checkout' })).toEqual({ metric: 'Started Checkout' });
+    expect(buildConnectionConfig('holded', { cancelled_status: '5, 6' })).toEqual({ cancelled_status: '5, 6' });
+    expect(i18n.t(storeKeyHint('holded')!, { ns: 'settings' })).toMatch(/Beta: tested against Holded/);
     expect(buildConnectionConfig('holded', { since: '2026-01-01' })).toEqual({ since: '2026-01-01' });
   });
 });

@@ -31,9 +31,9 @@ Dos cosas hacen esto posible:
 | WooCommerce | Experimental |
 | HubSpot | Experimental |
 | Klaviyo | Experimental |
-| Holded | Experimental |
+| Holded | Beta |
 
-**Estable** significa que el conector se prueba contra una base de datos real. Los conectores **Experimental** están construidos según la interfaz documentada del proveedor, pero todavía no se verificaron contra el servicio real. La aplicación muestra una insignia **Experimental** junto a ellos. Pruébalos primero con datos no críticos.
+**Beta** (Holded) significa que sigue la API documentada del proveedor pero algunas respuestas aún se suponen: compara sus cifras con las tuyas. **Estable** significa que el conector se prueba contra una base de datos real. Los conectores **Experimental** están construidos según la interfaz documentada del proveedor, pero todavía no se verificaron contra el servicio real. La aplicación muestra una insignia **Experimental** junto a ellos. Pruébalos primero con datos no críticos.
 
 Una conexión a una API HTTP JSON lee registros de una URL (indicas la **URL** y la **Ruta de los registros**, por ejemplo `data.items`). Lee tablas, no consultas SQL.
 
@@ -60,7 +60,7 @@ Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin e
 
 - `profiles`: una fila por persona con `email`, `customer_key`, fechas, país, `email_consent` y `email_suppressed` (baja, rebote, spam), y `mymlflow_score` y `mymlflow_decision` si se escribieron antes.
 - `orders`: los eventos **Placed Order** con la misma forma que los pedidos de una tienda (`order_id`, `created_at`, `customer_key`, `net_sales`, `counts_as_sale`). Klaviyo solo guarda el valor que envió la tienda, así que `net_sales` es ese valor (puede incluir impuestos o envío); para ventas netas exactas lee la tienda.
-- `email_opens`, `email_clicks`, `unsubscribes`: los eventos **Opened Email**, **Clicked Email** y **Unsubscribed**, una fila cada uno. `events` lee cualquier otra métrica: indica su nombre en `metric` de la conexión.
+- `email_opens`, `email_clicks`, `unsubscribes`: los eventos **Opened Email**, **Clicked Email** y **Unsubscribed**, una fila cada uno. `events` lee cualquier otra métrica: indica su nombre en el campo **Métrica a leer como eventos** (`metric`) de la conexión.
 
 Si la cuenta no tiene esa métrica (por ejemplo, ninguna tienda envía pedidos a Klaviyo), recibes un mensaje claro en vez de una tabla vacía. Leer gasta la cuota de API de la cuenta y espera cuando Klaviyo responde "demasiadas peticiones".
 
@@ -71,11 +71,11 @@ Si la cuenta no tiene esa métrica (por ejemplo, ninguna tienda envía pedidos a
 **Holded** (facturación y ERP, España), solo lectura. Pega la **clave de API** de Holded (Configuración, Más, Desarrolladores). Tablas:
 
 - `contacts`: id, nombre, email, NIF, tipo.
-- `orders`: facturas y facturas simplificadas. `net_sales` es el importe **sin IVA**; los borradores y los documentos anulados tienen `counts_as_sale = false`; una factura rectificativa que apunta a una factura se descuenta de ella (`returns`). `customer_key` es el email del contacto o, si no tiene, su id. Si tus facturas anuladas no se reconocen, indica los números de estado de Holded en `cancelled_status` de la conexión.
+- `orders`: facturas y facturas simplificadas. `net_sales` es el importe **sin IVA**; los borradores y los documentos anulados tienen `counts_as_sale = false`; una factura rectificativa que apunta a una factura se descuenta de ella (`returns`). `customer_key` es el email del contacto o, si no tiene, su id. Si tus facturas anuladas no se reconocen, indica los números de estado de Holded en el campo **Valores de estado anulado** (`cancelled_status`, separados por comas) de la conexión.
 - `order_lines`: una fila por línea con unidades, precio unitario, descuento, IVA e importe neto.
 - `refunds`: facturas rectificativas (importe positivo, sin IVA).
 
-Ambos conectores son **Experimentales** y siguen la documentación pública de cada proveedor; no se han probado con una cuenta real.
+**Klaviyo** es **Experimental**. **Holded** es **Beta**: probado con la API documentada de Holded; avísanos si las cifras no coinciden con tus facturas. Ninguno se ha probado aún con una cuenta real.
 
 ### Pedidos como ventas
 

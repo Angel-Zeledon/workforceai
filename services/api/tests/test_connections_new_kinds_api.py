@@ -187,6 +187,7 @@ def test_datasource_kinds_exposes_honest_maturity_catalogue(client: TestClient) 
     assert {k for k, m in maturity.items() if m == "stable"} == stable
     for kind in ("sqlserver", "oracle", "bigquery", "snowflake", "http", "redshift"):
         assert maturity[kind] == "experimental"
+    assert maturity["holded"] == "beta" and maturity["klaviyo"] == "experimental"
 
 
 def test_register_data_source_accepts_every_driver_kind_and_rejects_the_rest(

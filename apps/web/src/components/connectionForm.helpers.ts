@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { connectionsApi } from '@/api/endpoints';
+import type { HelpId } from '@/components/ui/HelpTip';
 import type settingsEn from '@/i18n/locales/en/settings.json';
 
 /** Field-label key under `settings:connectionForm.fields`. */
@@ -12,6 +13,8 @@ export type ConfigField = {
   label: ConfigFieldLabel;
   placeholder?: string;
   type?: 'text' | 'number' | 'select';
+  /** HelpTip next to the label (optional advanced fields explain themselves). */
+  help?: HelpId;
 };
 
 /** Store and CRM connectors: read with the customer's own key, no data science needed. */
@@ -120,8 +123,14 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'since', label: 'since', placeholder: '2026-01-01' },
   ],
   hubspot: [],
-  klaviyo: [{ key: 'since', label: 'since', placeholder: '2026-01-01' }],
-  holded: [{ key: 'since', label: 'since', placeholder: '2026-01-01' }],
+  klaviyo: [
+    { key: 'since', label: 'since', placeholder: '2026-01-01' },
+    { key: 'metric', label: 'klaviyoMetric', placeholder: 'Started Checkout', help: 'data.klaviyoMetric' },
+  ],
+  holded: [
+    { key: 'since', label: 'since', placeholder: '2026-01-01' },
+    { key: 'cancelled_status', label: 'holdedCancelled', placeholder: '5', help: 'data.holdedCancelled' },
+  ],
   http: [
     { key: 'url', label: 'url', placeholder: 'https://api.example.com/items' },
     { key: 'records_path', label: 'recordsPath', placeholder: 'data.items' },

@@ -848,7 +848,7 @@ export const connectionsApi = {
         kinds: string[];
         catalogue: {
           kind: string;
-          maturity: 'stable' | 'experimental';
+          maturity: 'stable' | 'beta' | 'experimental';
           /** False when the driver library is not installed on this server. */
           available?: boolean;
           missing_package?: string | null;

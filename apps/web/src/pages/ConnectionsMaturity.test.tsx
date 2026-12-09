@@ -8,6 +8,11 @@ describe('MaturityBadge', () => {
     expect(screen.getByText('Experimental')).toBeTruthy();
   });
 
+  it('labels beta connectors', () => {
+    render(<MaturityBadge maturity="beta" />);
+    expect(screen.getByText('Beta')).toBeTruthy();
+  });
+
   it('renders nothing for stable or unknown connectors', () => {
     const { container, rerender } = render(<MaturityBadge maturity="stable" />);
     expect(container.textContent).toBe('');

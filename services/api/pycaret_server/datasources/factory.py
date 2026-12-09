@@ -43,8 +43,15 @@ _STABLE_KINDS = frozenset(
 )
 
 
+# Built against the vendor's documented API but with parts of the answer shape assumed (the
+# reference pages could not be read): shown as "Beta", asking users to compare the numbers.
+_BETA_KINDS = frozenset({"holded"})
+
+
 def maturity(kind: str) -> str:
-    """Return ``"stable"`` or ``"experimental"`` for a driver kind."""
+    """Return ``"stable"``, ``"beta"`` or ``"experimental"`` for a driver kind."""
+    if kind in _BETA_KINDS:
+        return "beta"
     return "stable" if kind in _STABLE_KINDS else "experimental"
 
 

@@ -30,9 +30,9 @@ Two things make this possible:
 | WooCommerce | Experimental |
 | HubSpot | Experimental |
 | Klaviyo | Experimental |
-| Holded | Experimental |
+| Holded | Beta |
 
-**Stable** means the connector is tested against a real database. **Experimental** connectors are built against the vendor's documented interface but are not yet verified against the real service. The app shows an **Experimental** badge next to them. Try them on non-critical data first.
+**Beta** (Holded) means it follows the vendor's documented API but some answers are still assumed: compare its numbers with your own. **Stable** means the connector is tested against a real database. **Experimental** connectors are built against the vendor's documented interface but are not yet verified against the real service. The app shows an **Experimental** badge next to them. Try them on non-critical data first.
 
 An HTTP JSON API connection reads records from a URL (you give the **URL** and a **Records path**, for example `data.items`). It reads tables, not SQL queries.
 
@@ -59,7 +59,7 @@ Read your orders, customers, products, contacts and deals as a table, without ex
 
 - `profiles`: one row per person with `email`, `customer_key`, dates, country, `email_consent` and `email_suppressed` (unsubscribed, bounced, spam), plus `mymlflow_score` and `mymlflow_decision` when they were written before.
 - `orders`: the **Placed Order** events in the same shape as store orders (`order_id`, `created_at`, `customer_key`, `net_sales`, `counts_as_sale`). Klaviyo only keeps the value the shop sent, so `net_sales` is that value (it may include tax or shipping); for exact net sales read the store itself.
-- `email_opens`, `email_clicks`, `unsubscribes`: the **Opened Email**, **Clicked Email** and **Unsubscribed** events, one row each. `events` reads any other metric: put its name in the connection's `metric`.
+- `email_opens`, `email_clicks`, `unsubscribes`: the **Opened Email**, **Clicked Email** and **Unsubscribed** events, one row each. `events` reads any other metric: put its name in the connection's **Metric to read as events** field (`metric`).
 
 If the account has no such metric (for example no store sends orders to Klaviyo), you get a clear message instead of an empty table. Reads use the account's API quota and wait when Klaviyo answers "too many requests".
 
@@ -70,11 +70,11 @@ If the account has no such metric (for example no store sends orders to Klaviyo)
 **Holded** (invoicing and ERP, Spain), read only. Paste the **API key** from Holded (Settings, More, Developers). Tables:
 
 - `contacts`: id, name, email, tax id, type.
-- `orders`: invoices and simplified invoices. `net_sales` is the amount **without VAT**; drafts and cancelled documents have `counts_as_sale = false`; a credit note that points at an invoice is taken off it (`returns`). `customer_key` is the contact's email, else the contact id. If your cancelled invoices are not recognised, list the Holded status numbers in the connection's `cancelled_status`.
+- `orders`: invoices and simplified invoices. `net_sales` is the amount **without VAT**; drafts and cancelled documents have `counts_as_sale = false`; a credit note that points at an invoice is taken off it (`returns`). `customer_key` is the contact's email, else the contact id. If your cancelled invoices are not recognised, list the Holded status numbers in the connection's **Cancelled status values** field (`cancelled_status`, comma separated).
 - `order_lines`: one row per product line with units, unit price, discount, VAT rate and net amount.
 - `refunds`: credit notes (positive amount, without VAT).
 
-Both connectors are **Experimental** and follow the vendors' public documentation; they have not been tried against a live account.
+**Klaviyo** is **Experimental**. **Holded** is **Beta**: tested against Holded's documented API; tell us if numbers don't match your invoices. Neither has been tried against a live account yet.
 
 ### Orders as sales
 

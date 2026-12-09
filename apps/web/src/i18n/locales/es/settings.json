@@ -79,6 +79,8 @@
     "advancedTitle": "Usar un secreto guardado",
     "advancedHint": "en lugar de escribir una contraseña",
     "experimental": "Experimental",
+    "beta": "Beta",
+    "betaHint": "Probado con la API documentada del proveedor; avísanos si las cifras no coinciden",
     "experimentalHint": "Implementado, pero aún no verificado con el servicio real",
     "credentialsLabel": "Credenciales",
     "secretNoneOrNewKey": "Ninguna / agregar una clave nueva",
@@ -115,7 +117,9 @@
       "shop": "Tienda (nombre o nombre.myshopify.com)",
       "siteUrl": "Dirección de la tienda (https)",
       "since": "Fecha de inicio (opcional)",
-      "shopifyAuth": "De quién es la tienda"
+      "shopifyAuth": "De quién es la tienda",
+      "klaviyoMetric": "Métrica a leer como eventos (opcional)",
+      "holdedCancelled": "Valores de estado anulado (opcional)"
     },
     "secretLabels": {
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
@@ -129,7 +133,7 @@
       "woocommerce": "En WooCommerce ve a Ajustes, Avanzado, API REST y crea una clave con permiso de lectura. Pégala como clave de cliente, dos puntos y secreto de cliente. La dirección debe empezar por https.",
       "hubspot": "En HubSpot crea una app privada con acceso de lectura a contactos, empresas y negocios, y pega su token. Para escribir puntuaciones de vuelta, dale también permiso de escritura en contactos.",
       "klaviyo": "En Klaviyo ve a Ajustes, Claves de API, y crea una clave privada con lectura de perfiles, eventos y métricas. Para escribir puntuaciones de vuelta, añade escritura en perfiles. Pega la clave (empieza por pk_). Leer gasta la cuota de API de la cuenta.",
-      "holded": "En Holded abre Configuración, Más, Desarrolladores, crea una clave de API y pégala. mymlflow solo lee contactos y documentos de venta; nunca escribe en Holded."
+      "holded": "En Holded abre Configuración, Más, Desarrolladores, crea una clave de API y pégala. mymlflow solo lee contactos y documentos de venta; nunca escribe en Holded. Beta: probado con la API documentada de Holded; avísanos si las cifras no coinciden con tus facturas."
     },
     "readOnlyHint": {
       "sqlserver": "Usa un inicio de sesión que solo pueda leer (por ejemplo, db_datareader). SQL Server no tiene una sesión de solo lectura que el servidor pueda imponer.",
