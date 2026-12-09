@@ -442,6 +442,7 @@ func run(log *slog.Logger) error {
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
 	wireXreq(ctx, log, pg, store, orch, &deps) // requests to another department (internal/xreq, migration 978)
+	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
 			log.Warn("JWT_SECRET is the local development default from docker-compose.yml: set your own secret before exposing this server")

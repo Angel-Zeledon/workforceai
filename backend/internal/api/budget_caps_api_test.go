@@ -86,3 +86,47 @@ func TestBudgetCapsFlow(t *testing.T) {
 	}
 	e.json("POST", api1+"/budget/overages/"+id+"/deny", owner, nil, 400)
 }
+
+// Finanzas answers the requests for an extra amount; an administrator who only runs the platform does not (the
+// request is not even visible to them: 404, like for any outsider).
+func TestBudgetOveragesDecidedByFinance(t *testing.T) {
+	var svc *budgetcaps.Service
+	p := newPrivateWork(t, func(o *opts) {
+		prev := o.deps
+		o.deps = func(d *api.Deps) {
+			prev(d)
+			svc = &budgetcaps.Service{Store: budgetcaps.NewMemStore()}
+			d.BudgetCaps = svc
+		}
+	})
+	e, owner := p.e, p.owner.AccessToken
+	admin := func(email string, fns ...string) string {
+		tok := e.member(p.owner, email, auth.RoleAdmin)
+		e.json("PUT", api1+"/members/"+e.userID(tok)+"/functions", owner, map[string]any{"functions": fns}, 200)
+		return tok
+	}
+	finance, platform := admin("fin-caps@example.com", "finance"), admin("ti-caps@example.com", "platform")
+
+	ctx := context.Background()
+	org := p.owner.OrgID
+	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	svc.AskOverage(ctx, org, application.OverageAsk{Scope: domain.ScopeDepartment, ScopeID: p.dep, PeriodStart: since, CapUSD: 100, SpentUSD: 100, NeededUSD: 101, SuggestedUSD: 10})
+
+	if got := e.json("GET", api1+"/budget/overages", platform, nil, 200)["requests"].([]any); len(got) != 0 {
+		t.Fatalf("platform-only sees the requests: %v", got)
+	}
+	list := e.json("GET", api1+"/budget/overages", finance, nil, 200)["requests"].([]any)
+	if len(list) != 1 {
+		t.Fatalf("finance sees %d requests, want 1", len(list))
+	}
+	id := list[0].(map[string]any)["id"].(string)
+	e.json("POST", api1+"/budget/overages/"+id+"/approve", platform, map[string]any{"extra_usd": 10}, 404)
+	e.json("POST", api1+"/budget/overages/"+id+"/deny", platform, nil, 404)
+	if x := svc.Extra(ctx, org, domain.ScopeDepartment, p.dep, since); x != 0 {
+		t.Fatalf("platform-only raised the cap: %v", x)
+	}
+	e.json("POST", api1+"/budget/overages/"+id+"/approve", finance, map[string]any{"extra_usd": 10}, 200)
+	if x := svc.Extra(ctx, org, domain.ScopeDepartment, p.dep, since); x != 10 {
+		t.Fatalf("finance approved but the extra is %v", x)
+	}
+}

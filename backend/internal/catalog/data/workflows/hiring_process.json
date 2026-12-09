@@ -1,58 +1,122 @@
 {
   "schema": "aiw.workflow_template/1",
   "key": "hiring_process",
-  "version": 1,
+  "version": 2,
   "category": "hr",
   "name_key": "tpl.name",
   "description_key": "tpl.description",
   "request_key": "tpl.request",
   "params": [
-    { "key": "position", "label_key": "param.position", "required": true }
+    {
+      "key": "position",
+      "label_key": "param.position",
+      "required": true
+    }
   ],
   "steps": [
-    { "key": "job_description", "title_key": "step.job_description.title", "description_key": "step.job_description.desc", "agent_role": "hr", "depends_on": [] },
-    { "key": "salary_budget", "title_key": "step.salary_budget.title", "description_key": "step.salary_budget.desc", "agent_role": "accounting", "depends_on": ["job_description"] },
-    { "key": "selection_criteria", "title_key": "step.selection_criteria.title", "description_key": "step.selection_criteria.desc", "agent_role": "hr", "depends_on": ["job_description"] },
-    { "key": "interview_guide", "title_key": "step.interview_guide.title", "description_key": "step.interview_guide.desc", "agent_role": "hr", "depends_on": ["selection_criteria"] },
-    { "key": "offer_legal_review", "title_key": "step.offer_legal_review.title", "description_key": "step.offer_legal_review.desc", "agent_role": "legal", "depends_on": ["salary_budget"] },
-    { "key": "publication_plan", "title_key": "step.publication_plan.title", "description_key": "step.publication_plan.desc", "agent_role": "assistant", "depends_on": ["job_description", "salary_budget"] }
+    {
+      "key": "job_description",
+      "title_key": "step.job_description.title",
+      "description_key": "step.job_description.desc",
+      "agent_role": "hr",
+      "depends_on": []
+    },
+    {
+      "key": "salary_budget",
+      "title_key": "step.salary_budget.title",
+      "description_key": "step.salary_budget.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "job_description"
+      ]
+    },
+    {
+      "key": "requisition",
+      "title_key": "step.requisition.title",
+      "description_key": "step.requisition.desc",
+      "agent_role": "hr",
+      "depends_on": [
+        "salary_budget"
+      ],
+      "signoff": true
+    },
+    {
+      "key": "selection_criteria",
+      "title_key": "step.selection_criteria.title",
+      "description_key": "step.selection_criteria.desc",
+      "agent_role": "hr",
+      "depends_on": [
+        "job_description"
+      ]
+    },
+    {
+      "key": "interview_guide",
+      "title_key": "step.interview_guide.title",
+      "description_key": "step.interview_guide.desc",
+      "agent_role": "hr",
+      "depends_on": [
+        "selection_criteria"
+      ]
+    },
+    {
+      "key": "offer_legal_review",
+      "title_key": "step.offer_legal_review.title",
+      "description_key": "step.offer_legal_review.desc",
+      "agent_role": "legal",
+      "depends_on": [
+        "requisition"
+      ]
+    },
+    {
+      "key": "publication_plan",
+      "title_key": "step.publication_plan.title",
+      "description_key": "step.publication_plan.desc",
+      "agent_role": "assistant",
+      "depends_on": [
+        "requisition"
+      ]
+    }
   ],
   "i18n": {
     "es": {
       "tpl.name": "Proceso de contratación",
-      "tpl.description": "Define el puesto, el salario, los criterios y la guía de entrevista, revisa la oferta y prepara el plan de publicación sin publicarlo.",
+      "tpl.description": "Define el puesto con lenguaje neutro, el rango salarial, criterios objetivos y la guía de entrevista; una persona aprueba la vacante y ninguna decisión sobre candidatos la toma un agente.",
       "tpl.request": "Preparar el proceso de contratación para {{position}}",
       "param.position": "Puesto",
       "step.job_description.title": "Descripción del puesto de {{position}}",
-      "step.job_description.desc": "Redactar la descripción de {{position}}: responsabilidades, requisitos y condiciones del puesto.",
+      "step.job_description.desc": "Redactar la descripción de {{position}}: responsabilidades, requisitos realmente necesarios y condiciones, con lenguaje neutro en cuanto al género y sin requisitos que discriminen (edad, estado civil, origen).",
       "step.salary_budget.title": "Rango salarial y presupuesto de {{position}}",
-      "step.salary_budget.desc": "Definir el rango salarial y el presupuesto disponible para {{position}} según el mercado y la estructura interna.",
+      "step.salary_budget.desc": "Definir el rango salarial de {{position}} con criterios objetivos y neutros (estructura interna, mercado) y el presupuesto. Donde rige la directiva europea de transparencia salarial, el rango se informa al candidato antes de la entrevista (en algunos países, en el anuncio).",
+      "step.requisition.title": "Aprobación de la vacante de {{position}}",
+      "step.requisition.desc": "Una persona de RR. HH. o finanzas, distinta de quien pidió el proceso, aprueba abrir la vacante de {{position}} con su rango salarial y presupuesto.",
       "step.selection_criteria.title": "Criterios de selección para {{position}}",
-      "step.selection_criteria.desc": "Definir criterios objetivos de evaluación y las competencias necesarias para {{position}}.",
+      "step.selection_criteria.desc": "Definir criterios objetivos de evaluación y las competencias necesarias para {{position}}. El agente puede ordenar la información de los candidatos, pero descartar, avanzar o rechazar a un candidato lo decide siempre una persona, que deja su motivo.",
       "step.interview_guide.title": "Guía de entrevista para {{position}}",
-      "step.interview_guide.desc": "Preparar preguntas y puntajes de entrevista para {{position}} alineados con los criterios de selección.",
+      "step.interview_guide.desc": "Preparar preguntas y puntajes de entrevista para {{position}} alineados con los criterios. No incluir preguntas sobre el salario actual o anterior, la edad, la familia, la salud, la religión ni otros datos personales que no midan el puesto.",
       "step.offer_legal_review.title": "Revisión legal de la oferta para {{position}}",
       "step.offer_legal_review.desc": "Revisar condiciones, cláusulas y obligaciones de la oferta para {{position}}. No se envía sin aprobación.",
       "step.publication_plan.title": "Plan de publicación para {{position}}",
-      "step.publication_plan.desc": "Preparar el plan de publicación de la vacante de {{position}} por canal y calendario. No se publica sin aprobación."
+      "step.publication_plan.desc": "Preparar el plan de publicación de la vacante de {{position}} por canal y calendario, con el rango salarial donde la ley lo exija. No se publica sin aprobación."
     },
     "en": {
       "tpl.name": "Hiring process",
-      "tpl.description": "Defines the role, salary, criteria and interview guide, reviews the offer, and prepares the publication plan without publishing it.",
+      "tpl.description": "Defines the role in neutral language, the salary range, objective criteria and the interview guide; a person approves the opening and no decision about candidates is taken by an agent.",
       "tpl.request": "Prepare the hiring process for {{position}}",
       "param.position": "Position",
       "step.job_description.title": "Job description for {{position}}",
-      "step.job_description.desc": "Write the description of {{position}}: responsibilities, requirements and conditions of the role.",
+      "step.job_description.desc": "Write the description of {{position}}: responsibilities, truly necessary requirements and conditions, in gender-neutral language and without discriminatory requirements (age, marital status, origin).",
       "step.salary_budget.title": "Salary range and budget for {{position}}",
-      "step.salary_budget.desc": "Define the salary range and the budget available for {{position}} based on the market and internal structure.",
+      "step.salary_budget.desc": "Define the salary range for {{position}} with objective, neutral criteria (internal structure, market) and the budget. Where the EU pay transparency directive applies, the range is given to candidates before the interview (in some countries, in the ad).",
+      "step.requisition.title": "Approval of the {{position}} opening",
+      "step.requisition.desc": "A person in HR or finance, other than whoever asked for the process, approves opening {{position}} with its salary range and budget.",
       "step.selection_criteria.title": "Selection criteria for {{position}}",
-      "step.selection_criteria.desc": "Define objective evaluation criteria and the skills required for {{position}}.",
+      "step.selection_criteria.desc": "Define objective evaluation criteria and the competencies needed for {{position}}. The agent may organize candidates' information, but a person always decides to discard, advance or reject a candidate, leaving the reason.",
       "step.interview_guide.title": "Interview guide for {{position}}",
-      "step.interview_guide.desc": "Prepare interview questions and scores for {{position}} aligned with the selection criteria.",
-      "step.offer_legal_review.title": "Legal review of the offer for {{position}}",
-      "step.offer_legal_review.desc": "Review the conditions, clauses and obligations of the offer for {{position}}. Not sent without approval.",
+      "step.interview_guide.desc": "Prepare interview questions and scores for {{position}} aligned with the criteria. Do not include questions about current or previous salary, age, family, health, religion or other personal data that do not measure the role.",
+      "step.offer_legal_review.title": "Legal review of the {{position}} offer",
+      "step.offer_legal_review.desc": "Review conditions, clauses and obligations of the offer for {{position}}. It is not sent without approval.",
       "step.publication_plan.title": "Publication plan for {{position}}",
-      "step.publication_plan.desc": "Prepare the publication plan for the {{position}} vacancy by channel and schedule. Not published without approval."
+      "step.publication_plan.desc": "Prepare the publication plan for {{position}} by channel and calendar, with the salary range where the law requires it. It is not published without approval."
     }
   }
 }

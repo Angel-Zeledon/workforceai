@@ -954,7 +954,7 @@ func (a *AgentFS) runSearch(ctx context.Context, agentID string, args map[string
 			cl = 8
 		}
 		if rr, ok := a.runChunkSearch(ctx, agentID, args, under, cl); ok {
-			return rr
+			return a.withExternal(ctx, args, sc, rr)
 		}
 	}
 	lim, _ := argInt(args, "limit")
@@ -983,7 +983,7 @@ func (a *AgentFS) runSearch(ctx context.Context, agentID string, args map[string
 	if len(hits) == 0 {
 		b.WriteString("(no matches)\n")
 	}
-	return RunResult{OK: true, Summary: fmt.Sprintf("%d match(es)", len(hits)), Text: b.String(), SourceNote: "fs.search", AuthoredByOthers: others}
+	return a.withExternal(ctx, args, sc, RunResult{OK: true, Summary: fmt.Sprintf("%d match(es)", len(hits)), Text: b.String(), SourceNote: "fs.search", AuthoredByOthers: others})
 }
 
 // ProjectFolder returns the folder path of a project, creating it (and the

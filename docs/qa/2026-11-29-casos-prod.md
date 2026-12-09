@@ -163,3 +163,11 @@ Empresa de prueba nueva (`/auth/trial`), dueño + líder + empleado.
 - Acceso excepcional: lista de departamentos privados para el dueño 200, empleado 403. OK.
 - Academia: el empleado ve el módulo corto (versión 1, 20 minutos) sin examen; el CSV de formación lo bajan dueño y líder, el empleado no (403). OK.
 - Confianza por evidencia: mínimos 20 casos y 10 tareas de sombra; bajar el mínimo a 3 se rechaza. OK.
+
+## 2026-12-09 — Ficha del agente y documentos de SharePoint/Google Drive (e80f8a23)
+Empresa de prueba nueva (`/auth/trial`).
+- Los 9 agentes iniciales nacen con su ficha registrada (riesgo bajo) y trabajan desde el primer minuto: ninguno queda en prueba. OK.
+- Contratar otro de RR. HH. lo deja con ficha rellenada desde la plantilla («Contratación, onboarding y clima laboral»), riesgo bajo, trabajando. OK.
+- Inventario de fichas (CSV): dueño 200, empleado 403. OK.
+- Documentos de la empresa (SharePoint/Google Drive): estado de conexiones dueño 200, empleado 403. Sin tenant real conectado: la conexión de verdad queda por probar con un cliente.
+- Nota: el despliegue anterior falló al compilar las pantallas por una regla de estilo (`prefer-const`); ahora se pasa `eslint` en local antes de desplegar.

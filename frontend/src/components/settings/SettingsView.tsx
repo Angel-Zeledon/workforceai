@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { tr, useT } from "@/lib/i18n";
 import { useOfficeLayout } from "@/lib/officeLayout";
 import { useConnections } from "@/lib/connections/store";
+import { showArea } from "@/lib/functionsLogic";
+import { useMyFunctions } from "@/lib/useMyFunctions";
 import { logout, useCan, useSession } from "@/lib/session";
 import { useViewer } from "../connections/shared";
 import { Icon, type IconName } from "../icons";
@@ -95,6 +97,7 @@ export function SettingsView() {
   const canMembers = useCan("members:read");
   const [hasXa, setHasXa] = useState(false); // Cumplimiento or Dirección de negocio: the exceptional access screen
   useEffect(() => { exceptionalApi.functions().then((f) => setHasXa(f.includes("compliance") || f.includes("business"))).catch(() => setHasXa(false)); }, []);
+  const held = useMyFunctions();
   const canPlan = useCan("metrics:read");
   // The Plan row only where the deployment has plans (every plan of the catalog has a hard AI cap).
   const [hasPlan, setHasPlan] = useState(false);
@@ -164,7 +167,7 @@ export function SettingsView() {
     { id: "members", group: "workspace", testid: "settings-members", icon: "users", title: t("members.title"), body: t("settings.page.members"), hidden: !signedIn || !canMembers, run: () => open("members") },
     { id: "delegation", group: "workspace", testid: "settings-delegation", icon: "users", title: t("deleg.title"), body: t("deleg.rowBody"), hidden: !isAdmin, run: () => open("delegation") },
     { id: "exceptional", group: "safety", testid: "settings-exceptional", icon: "shield", title: t("func.xa.title"), body: t("func.xa.rowBody"), hidden: !signedIn || !hasXa, run: () => open("exceptional") },
-    { id: "plan", group: "workspace", testid: "settings-plan", icon: "bag", title: t("planpage.title"), body: t("settings.page.plan"), hidden: !hasPlan, run: () => open("plan") },
+    { id: "plan", group: "workspace", testid: "settings-plan", icon: "bag", title: t("planpage.title"), body: t("settings.page.plan"), hidden: !hasPlan || !showArea(held, "billing"), run: () => open("plan") },
     { id: "rules", group: "workspace", testid: "settings-rules", icon: "edit", title: t("rules.title"), body: t("rules.settings.rowBody"), hidden: !isAdmin, run: () => open("rules") },
     { id: "officeTemplate", group: "workspace", testid: "settings-office-template", icon: "layers", title: t("otpl.save.titleCompany"), body: t("otpl.settings.rowBody"), hidden: !isAdmin, run: () => open("officeTemplate") },
     { id: "portal", group: "workspace", testid: "settings-portal", icon: "layout", title: t("portal.brand.title"), body: t("portal.brand.rowBody"), run: () => open("portal") },

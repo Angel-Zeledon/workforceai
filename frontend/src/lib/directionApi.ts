@@ -24,15 +24,15 @@ function mockPanel(): { departments: DirectionRow[] } {
   return {
     departments: [
       { ...base, id: "ventas", name: "Ventas", leads: [lead("u_marta", "Marta Soto")], people: 8, agents: 3, work_in_progress: 4, pending_approvals: 3,
-        oldest_pending_at: ago(52), needs_attention: true, spent_month_usd: 41.2, certified: 5, folder_path: "/Offices/Ventas" },
+        oldest_pending_at: ago(52), needs_attention: true, spent_month_usd: 41.2, certified: 1, trained: 5, folder_path: "/Offices/Ventas" },
       { ...base, id: "legal", name: "Legal", leads: [lead("u_legal", "Rodrigo Pineda")], people: 4, agents: 2, work_in_progress: 1, pending_approvals: 1,
-        oldest_pending_at: ago(5), needs_attention: true, spent_month_usd: 12.75, certified: 2, folder_path: "/Offices/Legal" },
+        oldest_pending_at: ago(5), needs_attention: true, spent_month_usd: 12.75, certified: 1, trained: 2, folder_path: "/Offices/Legal" },
       { ...base, id: "general", name: "General", general: true, leads: [lead("demo", "Demo")], people: 21, agents: 4, work_in_progress: 2, pending_approvals: 0,
-        spent_month_usd: 18.4, certified: 9, folder_path: "" },
+        spent_month_usd: 18.4, certified: 2, trained: 9, folder_path: "" },
       { ...base, id: "contabilidad", name: "Contabilidad", visibility: "private", leads: [lead("demo", "Demo"), lead("u_laura", "Laura Méndez")], people: 3, agents: 2,
-        work_in_progress: 0, pending_approvals: 0, spent_month_usd: 6.1, certified: 3, folder_path: "/Offices/Contabilidad" },
+        work_in_progress: 0, pending_approvals: 0, spent_month_usd: 6.1, certified: 1, trained: 3, folder_path: "/Offices/Contabilidad" },
       { ...base, id: "direccion", name: "Dirección", visibility: "private", leads: [lead("u_dir", "Carmen Ibarra")], people: 3, agents: 0,
-        work_in_progress: 0, pending_approvals: 0, spent_month_usd: 0, certified: 1, folder_path: "/Offices/Dirección" },
+        work_in_progress: 0, pending_approvals: 0, spent_month_usd: 0, certified: 1, trained: 1, folder_path: "/Offices/Dirección" },
     ],
   };
 }
@@ -53,7 +53,7 @@ function mockAdoption(weeks: number, office: string): AdoptionReport {
     const sum = (f: (w: AdoptionWeek) => number) => ws.reduce((a, w) => a + f(w), 0);
     const decided = sum((w) => w.approvals_decided);
     return { id, name, general: id === "general", visibility: "open", counts_only: false, people,
-      active_people_range: Math.min(people, Math.max(...ws.map((w) => w.active_people)) + 1), not_started_count: 0, not_started: [], certified: Math.round(people / 3),
+      active_people_range: Math.min(people, Math.max(...ws.map((w) => w.active_people)) + 1), not_started_count: 0, not_started: [], certified: Math.round(people / 6), trained: Math.round(people / 3),
       weeks: ws, totals: { conversations: sum((w) => w.conversations), requests_done: sum((w) => w.requests_done), approvals_decided: decided,
         avg_decision_hours: decided ? Math.round((ws.reduce((a, w) => a + (w.avg_decision_hours ?? 0) * w.approvals_decided, 0) / decided) * 10) / 10 : null },
       top_agents: [{ agent_id: `${id}-1`, name: "Asistente", uses: 40 + base }, { agent_id: `${id}-2`, name: "Redactor", uses: 22 + base }, { agent_id: `${id}-3`, name: "Analista", uses: 9 }],

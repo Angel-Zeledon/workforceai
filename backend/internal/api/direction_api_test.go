@@ -25,6 +25,7 @@ type dirRow struct {
 	OldestPendingAt *time.Time `json:"oldest_pending_at"`
 	SpentMonthUSD   float64    `json:"spent_month_usd"`
 	Certified       *int       `json:"certified"`
+	Trained         *int       `json:"trained"`
 	NeedsAttention  bool       `json:"needs_attention"`
 }
 
@@ -116,11 +117,15 @@ func TestDirectionPanel(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Ana (Legal) and Beto (admin, General only) are certified
-	for i, u := range []string{e.userID(p.ana), e.userID(p.beto)} {
-		if err := st.AddCertificate(ctx, p.org, academy.Certificate{Code: "C" + string(rune('A'+i)), UserID: u, Cert: "empleado", IssuedAt: now}); err != nil {
+	// Ana (Legal) and Beto (admin, General only) hold a leader/direction certificate; Ana also has the old employee
+	// certificate and a current training record, Beto only the training (the old certificate counts for nothing now)
+	for i, c := range []struct{ user, cert string }{{e.userID(p.ana), "lider"}, {e.userID(p.beto), "direccion"}, {e.userID(p.ana), "empleado"}} {
+		if err := st.AddCertificate(ctx, p.org, academy.Certificate{Code: "C" + string(rune('A'+i)), UserID: c.user, Cert: c.cert, IssuedAt: now}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := st.AddTrainingRecord(ctx, p.org, academy.TrainingRecord{UserID: e.userID(p.ana), Module: "empleado", Version: academy.EmbeddedTraining().Version, CompletedAt: now}); err != nil {
+		t.Fatal(err)
 	}
 
 	// the owner and any admin (even one outside every office) see every department; leads and members do not
@@ -150,6 +155,9 @@ func TestDirectionPanel(t *testing.T) {
 	if l.Certified == nil || *l.Certified != 1 || g.Certified == nil || *g.Certified != 2 || f.Certified == nil || *f.Certified != 0 {
 		t.Fatalf("certified: legal=%v general=%v finanzas=%v", l.Certified, g.Certified, f.Certified)
 	}
+	if l.Trained == nil || *l.Trained != 1 || g.Trained == nil || *g.Trained != 1 || f.Trained == nil || *f.Trained != 0 {
+		t.Fatalf("trained: legal=%v general=%v finanzas=%v", *l.Trained, *g.Trained, *f.Trained)
+	}
 	// the oldest approval waiting goes first, the quiet office last
 	if rows[0].Name != "General" || !rows[0].NeedsAttention || rows[3].Name != "Finanzas" {
 		t.Fatalf("order = %+v", rows)
@@ -176,7 +184,7 @@ func TestDirectionPanelWithoutTraining(t *testing.T) {
 	p := newOfficeApprovals(t)
 	rows, _ := p.panel(p.owner.AccessToken, 200)
 	for _, r := range rows {
-		if r.Certified != nil {
+		if r.Certified != nil || r.Trained != nil {
 			t.Fatalf("certified must be omitted without the training centre: %+v", r)
 		}
 	}

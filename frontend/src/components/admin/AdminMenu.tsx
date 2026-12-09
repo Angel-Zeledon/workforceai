@@ -13,6 +13,8 @@ import { useCurrentOfficeStore } from "@/lib/currentOffice";
 import { useOnboardingEntry } from "../onboarding/OnboardingEntry";
 import { useTeamSetupEntry } from "../onboarding/TeamSetupEntry";
 import { useBootConnections } from "../security/ControlsChrome";
+import { showArea } from "@/lib/functionsLogic";
+import { useMyFunctions } from "@/lib/useMyFunctions";
 import { logout, orgLabel, switchOrg, useSession } from "@/lib/session";
 
 function Item({ icon, label, onClick, testid, disabled, danger, trailing, active, level }: {
@@ -49,6 +51,7 @@ export function AccountMenu() {
   const menu = useRef<HTMLDivElement>(null);
   const controls = useConnections((s) => s.controls);
   const { isAdmin } = useViewer();
+  const held = useMyFunctions();
   const isLead = useHome((h) => h.home?.level === "department");
   const leadsDept = useCurrentOfficeStore((st) => !!st.offices?.some((o) => o.is_lead && o.id !== "general")); // a lead sees the adoption of their departments
   const onboarding = useOnboardingEntry();
@@ -125,8 +128,8 @@ export function AccountMenu() {
               {teamSetup.pending && (
                 <Item icon="users" testid="team-setup-open" label={t("e1.setup.menu")} trailing={badge(t("admin.pending"), "bg-accent-soft text-accent")} onClick={run(teamSetup.open)} />
               )}
-              {isAdmin && <Item icon="layers" testid="direction-open" label={t("dir.menu")} onClick={run(() => go("/direccion"))} />}
-              {!isAdmin && leadsDept && <Item icon="layers" testid="adoption-open" label={t("adop.menu")} onClick={run(() => go("/direccion?tab=adopcion"))} />}
+              {isAdmin && showArea(held, "direction") && <Item icon="layers" testid="direction-open" label={t("dir.menu")} onClick={run(() => go("/direccion"))} />}
+              {(!isAdmin || !showArea(held, "direction")) && leadsDept && <Item icon="layers" testid="adoption-open" label={t("adop.menu")} onClick={run(() => go("/direccion?tab=adopcion"))} />}
               {isAdmin && <Item icon="grid" testid="admin-console-open" label={t("adm.title")} onClick={run(() => go("/admin"))} />}
             </div>
           )}

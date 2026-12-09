@@ -31,6 +31,7 @@ import { Avatar } from "../chat/ChatThread";
 import { Author, FilePane } from "../drive/DriveView";
 import { FolderAgentsPanel } from "../drive/FolderAgentsPanel";
 import { IndexStatusChip, PassageResults } from "../drive/PassageSearch";
+import { ExternalDocsPanel } from "./ExternalDocsPanel";
 import { ApprovalPending } from "../approvals/PendingCard";
 import { DetailPanel, dropDetailUrl, useDetailUrl, useIsPhone } from "../ui/DetailPanel";
 import { DeptTree } from "../dept/DeptTree";
@@ -750,7 +751,7 @@ function Screen({ dept, offices, mine, others }: { dept?: OfficeView; offices: O
               ))}
             </div>
           ) : home ? (
-            <HomeSections mine={mine} others={others} desks={desks} onOpen={openFolder} />
+            <><HomeSections mine={mine} others={others} desks={desks} onOpen={openFolder} /><ExternalDocsPanel /></>
           ) : trash ? (
             <div data-testid="drive-trash-list" className="space-y-2">
               <div className="flex items-center justify-between gap-2">

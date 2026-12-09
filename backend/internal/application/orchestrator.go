@@ -551,7 +551,7 @@ func (o *Orchestrator) createTasks(ctx context.Context, rs *run, plan PlanRespon
 			reason = defaultAssignReason(rs.style.Locale, rs.agents[agent])
 		}
 		t := domain.Task{ID: ids[pt.Key], RequestID: rs.req.ID, Title: humanTaskTitle(pt.Title), Description: pt.Description, AgentID: agent,
-			Status: domain.TaskPending, DependsOn: deps, CreatedAt: now, Depth: depth[pt.Key], AssignedReason: reason, OfficeID: rs.req.OfficeID}
+			Status: domain.TaskPending, DependsOn: deps, CreatedAt: now, Depth: depth[pt.Key], AssignedReason: reason, OfficeID: rs.req.OfficeID, SignOff: pt.SignOff}
 		if err := o.store.CreateTask(ctx, o.org(ctx), t); err != nil {
 			return nil, err
 		}
@@ -639,6 +639,9 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 	}
 	if out, handled := o.delegationApproval(ctx, rs, t); handled {
 		return out, false // the rule of the delegation asks a named approver first (delegation_hook.go)
+	}
+	if t.SignOff {
+		return o.signOffTask(ctx, rs, t), false // a person signs this step; no agent runs it (signoff.go)
 	}
 	if out, handled := o.projectGate(ctx, rs, t); handled {
 		return out, false // project paused/cancelled, human gate or milestone (projects_hooks.go)

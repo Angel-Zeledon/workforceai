@@ -5,6 +5,8 @@ import { agentShare, barWidth, deptStatus, parseBudget } from "@/lib/departmentB
 import { Btn } from "../ui";
 import { gov, type AgentSpend, type DepartmentSpend } from "./governanceApi";
 import { PersonQuotaPanel } from "./AdminQuota";
+import { showArea } from "@/lib/functionsLogic";
+import { useMyFunctions } from "@/lib/useMyFunctions";
 import { CapModeSelect, PeriodNote, PeriodSettings, useCaps } from "./BudgetCapsParts";
 import type { CapsInfo } from "@/lib/budgetCapsLogic";
 import { inputCls, Notice, Panel, tdCls, thCls, useErrText, useLoad, usd } from "./AdminParts";
@@ -130,6 +132,7 @@ export function AdminSpend() {
   const fail = (e: unknown) => { setMsg(null); setBad(errText(e)); };
   const done = () => { setBad(null); setMsg(t("adm.saved")); reload(); };
   const { caps, reload: reloadCaps } = useCaps();
+  const held = useMyFunctions();
   const saveLimit = async (id: string, value: number) => { await gov.setDepartmentLimit(id, value); done(); };
   return (
     <div className="space-y-5" data-testid="adm-spend">
@@ -138,7 +141,7 @@ export function AdminSpend() {
       <Panel title={t("adm.spend.deptTitle")} body={t("adm.spend.body")}>
         <PeriodSettings caps={caps} onSaved={() => { reloadCaps(); reload(); }} />
         <p className="mb-2 text-[12px] text-ink2"><PeriodNote caps={caps} /></p>
-        <DepartmentBudgetTable departments={data?.departments ?? []} editable caps={caps} onModeChanged={() => { setBad(null); reloadCaps(); }} onSaveLimit={saveLimit} onChanged={done} onError={fail} />
+        <DepartmentBudgetTable departments={data?.departments ?? []} editable={showArea(held, "billing")} caps={caps} onModeChanged={() => { setBad(null); reloadCaps(); }} onSaveLimit={saveLimit} onChanged={done} onError={fail} />
         <p className="text-[11.5px] text-mute">{t("capmode.enforceNote")}</p>
       </Panel>
       <PersonQuotaPanel />
