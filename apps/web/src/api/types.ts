@@ -3390,6 +3390,8 @@ export type DriversCompare =
 
 export interface DriversConfig {
   metric: { column: string | null; agg: DriversAgg; label?: string | null; denominator?: string | null };
+  /** Slug of an approved metric definition; it replaces `metric` (the server derives the columns). */
+  metric_definition?: string;
   /** Price-volume-mix bridge of a sum of revenue: the quantity column and, optionally, the product column. */
   pvm?: { quantity: string; product?: string | null } | null;
   date_column: string | null;
@@ -3470,6 +3472,15 @@ export interface DriversWaterfallItem {
 export interface DriversAnalysis {
   version: number;
   metric: { label: string; agg: DriversAgg; column: string | null; denominator?: string | null };
+  /** Set when the number comes from an approved metric definition. */
+  metric_definition?: {
+    slug: string;
+    name: string;
+    version: number;
+    approved_by: string | null;
+    unit: string | null;
+    currency: string | null;
+  };
   /** What the "before" side is: the previous period or the same period a year earlier. */
   basis?: { kind: 'previous' | 'year_ago' | 'custom'; requested: DriversBasis | null };
   seasonality?: { previous_year_pct_change: number; repeats: boolean } | null;

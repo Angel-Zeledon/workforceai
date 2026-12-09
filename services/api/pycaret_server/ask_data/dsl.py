@@ -293,9 +293,37 @@ def group_label(g: dict) -> str:
     return g["column"]
 
 
-def _aggregation(raw: Any, path: str, cols: dict[str, Column]) -> dict:
-    a = _obj(raw, path, {"fn", "column", "as"}, {"fn"})
+def _metric_alias(name: str, slug: str, cols: dict[str, Column]) -> str:
+    alias = " ".join(re.sub(r"[^A-Za-z0-9_ ]", " ", name).split())[:MAX_ALIAS].strip() or slug
+    if alias[0].isdigit():
+        alias = f"m {alias}"[:MAX_ALIAS]
+    return f"{alias[: MAX_ALIAS - 7]} metric".strip() if alias in cols else alias
+
+
+def _aggregation(
+    raw: Any, path: str, cols: dict[str, Column], metrics: dict[str, str] | None = None
+) -> dict:
+    a = _obj(raw, path, {"fn", "column", "as", "metric"}, {"fn"})
     fn = a["fn"]
+    if fn == "metric":
+        slug = a.get("metric")
+        if not isinstance(slug, str) or slug not in (metrics or {}):
+            raise PlanError(
+                "unknown_metric",
+                f"{path}.metric: not an approved metric",
+                metric=str(slug)[:48],
+                path=f"{path}.metric",
+            )
+        if a.get("column") is not None:
+            raise _malformed(f"{path}.column", "a metric takes no column")
+        alias = a.get("as")
+        if alias is None:
+            alias = _metric_alias((metrics or {})[slug], slug, cols)
+        elif not isinstance(alias, str) or not _ALIAS.fullmatch(alias):
+            raise _malformed(f"{path}.as", f"a short name of letters, digits, spaces and _ (max {MAX_ALIAS})")
+        return {"fn": "metric", "metric": slug, "as": alias.strip()}
+    if "metric" in a:
+        raise _malformed(f"{path}.metric", "only for fn metric")
     if not isinstance(fn, str) or fn not in FUNCTIONS:
         raise _malformed(f"{path}.fn", f"unknown function {str(fn)[:30]!r}")
     out: dict[str, Any] = {"fn": fn}
@@ -332,7 +360,7 @@ def _aggregation(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     return out
 
 
-def validate_plan(raw: Any, columns: list[Column]) -> dict:
+def validate_plan(raw: Any, columns: list[Column], metrics: dict[str, str] | None = None) -> dict:
     """Return the normalised plan, or raise :class:`PlanError`."""
     cols = {c.name: c for c in columns}
     top = _obj(raw, "plan", _TOP_KEYS)
@@ -346,7 +374,7 @@ def validate_plan(raw: Any, columns: list[Column]) -> dict:
         for i, g in enumerate(_list(top.get("group_by") or [], "group_by", MAX_GROUP_BY))
     ]
     aggs = [
-        _aggregation(a, f"aggregations[{i}]", cols)
+        _aggregation(a, f"aggregations[{i}]", cols, metrics)
         for i, a in enumerate(_list(top.get("aggregations") or [], "aggregations", MAX_AGGREGATIONS))
     ]
     select_raw = _list(top.get("select") or [], "select", MAX_SELECT)
@@ -414,7 +442,7 @@ def output_kinds(plan: dict, cols: dict[str, Column]) -> dict[str, str]:
             else:
                 kinds[g["column"]] = cols[g["column"]].kind
         for a in plan["aggregations"]:
-            if a["fn"] in ("count", "nunique", "sum", "mean", "median"):
+            if a["fn"] in ("count", "nunique", "sum", "mean", "median", "metric"):
                 kinds[a["as"]] = "numeric"
             else:
                 kinds[a["as"]] = cols[a["column"]].kind
@@ -491,7 +519,10 @@ def describe_plan(plan: dict) -> list[str]:
         steps.append(f"keep rows where {target} {f['op']} {f.get('value', '')}".rstrip())
     if "aggregations" in plan:
         for a in plan["aggregations"]:
-            steps.append(f"{_FN_WORD[a['fn']]} {a.get('column') or 'rows'}")
+            if a["fn"] == "metric":
+                steps.append(f"approved metric {a['metric']}")
+            else:
+                steps.append(f"{_FN_WORD[a['fn']]} {a.get('column') or 'rows'}")
         if plan["group_by"]:
             steps.append("by " + ", ".join(group_label(g) for g in plan["group_by"]))
     else:

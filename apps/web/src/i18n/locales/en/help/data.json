@@ -417,5 +417,24 @@
   "customersPricesIncludeTax": {
     "title": "Prices include tax",
     "body": "Turn this on when the amounts in your file include VAT, as in most European shops, so revenue matches your accounts. With a tax column, it is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
+  },
+  "metricDefinition": {
+    "title": "Metric definition",
+    "body": "The agreed way to compute a number such as net sales: what to add up, which rows to leave out (cancelled orders) and which date to use. Once an admin approves it, answers and analyses use it, and say which version."
+  },
+  "metricFormula": {
+    "title": "Column or formula",
+    "body": "A column name, or a simple formula with + - * / and parentheses. Names with spaces go in double quotes. You can use abs, coalesce(x, 0), max and min. No SQL.",
+    "example": "Example: total_price - coalesce(total_tax, 0)"
+  },
+  "metricFilters": {
+    "title": "Default filters",
+    "body": "Rows that do not match are never counted by this metric, wherever it is used. This is how cancelled or test orders stay out of net sales.",
+    "example": "Example: status is none of cancelled, refunded"
+  },
+  "metricSynonyms": {
+    "title": "Other words",
+    "body": "Other ways people name this number. When a question uses one of them, the approved definition is used. A word can point to one definition only.",
+    "example": "Example: sales, revenue, turnover"
   }
 }

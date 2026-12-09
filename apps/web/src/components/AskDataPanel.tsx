@@ -9,10 +9,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Send, Sparkles, Trash2, Wrench } from 'lucide-react';
+import { BookOpen, ChevronRight, Send, Sparkles, Trash2, TriangleAlert, Wrench } from 'lucide-react';
 import { askDataApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import type { AskChartType, AskColumn, AskFn, AskSchema, AskTurn } from '@/api/askTypes';
+import type { AskChartType, AskColumn, AskFn, AskMetricInfo, AskSchema, AskTurn } from '@/api/askTypes';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Card } from '@/components/ui/Card';
@@ -528,6 +528,32 @@ function cell(v: string | number | boolean | null): string {
   return String(v);
 }
 
+/** Which agreed definition an answer used, or a plain warning that it was computed ad hoc. */
+function MetricNote({ info }: { info: AskMetricInfo }) {
+  const { t } = useTranslation('data');
+  return (
+    <div className="space-y-1" data-testid="metric-note">
+      {info.used.map((m) => (
+        <p key={m.slug} className="flex flex-wrap items-center gap-1 text-xs text-ink-700 dark:text-ink-200">
+          <BookOpen className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+          <span data-i18n-ignore>
+            {m.approved_by
+              ? t('ask.metric.using', { name: m.name, version: m.version, by: m.approved_by })
+              : t('ask.metric.usingNoApprover', { name: m.name, version: m.version })}
+          </span>
+          <HelpTip id="data.metricDefinition" />
+        </p>
+      ))}
+      {info.adhoc && (
+        <p className="flex items-start gap-1 text-xs text-amber-800 dark:text-amber-300" role="note">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>{info.reason === 'matched_not_used' ? t('ask.metric.adhocMissed') : t('ask.metric.adhoc')}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function TurnCard({
   turn,
   onRemove,
@@ -569,6 +595,8 @@ function TurnCard({
           {turn.summary}
         </p>
       )}
+
+      {turn.metric_info && <MetricNote info={turn.metric_info} />}
 
       {result && (
         <>

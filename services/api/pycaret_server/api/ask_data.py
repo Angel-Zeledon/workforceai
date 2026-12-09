@@ -42,6 +42,7 @@ from pycaret_server.db import DataChatTurn, DataSource, Dataset, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.llm.language import request_language
 from pycaret_server.llm.router import get_router, setting_usable
+from pycaret_server.metrics import service as metric_service
 from pycaret_server.ratelimit import enforce_limit
 
 router = APIRouter(tags=["ask-data"])
@@ -168,6 +169,14 @@ def _prepare(ds: DataSource, user: Any, db: Session) -> executor.Prepared:
 
 def _plan_api_error(exc: dsl.PlanError) -> ApiError:
     path = str(exc.params.get("path", ""))[:80]
+    if exc.kind == "unknown_metric":
+        metric = str(exc.params.get("metric", ""))[:48]
+        return ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "ask_plan_unknown_metric",
+            f"{metric!r} is not an approved metric of this data source",
+            metric=metric,
+        )
     if exc.kind == "unknown_column":
         column = str(exc.params.get("column", ""))[:60]
         return ApiError(
@@ -210,16 +219,46 @@ def _plan_api_error(exc: dsl.PlanError) -> ApiError:
     )
 
 
-def _run_plan(ds: DataSource, user: Any, db: Session, raw_plan: dict) -> tuple[dict, dict]:
+def _metric_info(
+    plan: dict, catalog: dict[str, Any], matched: list[Any], missed: list[str] | None
+) -> dict[str, Any] | None:
+    """Which approved definitions (and versions) an answer used, or that it was ad hoc."""
+    aggs = plan.get("aggregations")
+    if not aggs:
+        return None
+    used = [catalog[a["metric"]].info() for a in aggs if a["fn"] == "metric"]
+    adhoc = any(a["fn"] != "metric" for a in aggs)
+    reason = None
+    if adhoc:
+        reason = "matched_not_used" if missed else "no_definition"
+    return {
+        "used": used,
+        "adhoc": adhoc,
+        "reason": reason,
+        "matched": [m.slug for m in matched],
+        "defined": len(catalog),
+    }
+
+
+def _run_plan(
+    ds: DataSource,
+    user: Any,
+    db: Session,
+    raw_plan: dict,
+    catalog: dict[str, Any] | None = None,
+) -> tuple[dict, dict]:
     """Validate ``raw_plan`` on the real frame and run it; returns ``(plan, result)``."""
+    catalog = catalog if catalog is not None else metric_service.load_catalog(db, ds.workspace_id, ds.id)
     with _slot():
         prepared = _prepare(ds, user, db)
         try:
-            plan = dsl.validate_plan(raw_plan, prepared.columns)
+            plan = dsl.validate_plan(
+                raw_plan, prepared.columns, {k: v.name for k, v in catalog.items()}
+            )
         except dsl.PlanError as exc:
             raise _plan_api_error(exc) from exc
         try:
-            result = executor.execute(prepared, plan, _limits(user)).as_dict()
+            result = executor.execute(prepared, plan, _limits(user), catalog).as_dict()
         except executor.ExecutionError as exc:
             if exc.kind == "time":
                 seconds = exc.params.get("seconds", 0)
@@ -299,6 +338,7 @@ def _serialise(t: DataChatTurn) -> dict[str, Any]:
         "summary": t.summary,
         "model": t.model,
         "error_code": t.error_code,
+        "metric_info": t.metric_info,
         "figure": figure,
     }
 
@@ -378,6 +418,17 @@ def ask_schema(
             "max_rows_read": facts["max_rows_read"],
         },
         "llm_available": llm_available(db, ds.workspace_id) and not demo.is_demo(user),
+        "metrics": [
+            {
+                "slug": m.slug,
+                "name": m.name,
+                "version": m.version,
+                "unit": m.spec.get("unit"),
+                "currency": m.spec.get("currency"),
+                "approved_by": m.approved_by,
+            }
+            for m in metric_service.load_catalog(db, ds.workspace_id, ds.id).values()
+        ],
     }
 
 
@@ -392,8 +443,17 @@ def ask_run(
     """Validate and run a plan from the query builder. No model is called."""
     ds = _data_source(db, user, data_source_id)
     _rate_limit(request, user)
-    plan, result = _run_plan(ds, user, db, body.plan)
-    turn = _store(db, ds, user, source="builder", plan=plan, result=result)
+    catalog = metric_service.load_catalog(db, ds.workspace_id, ds.id)
+    plan, result = _run_plan(ds, user, db, body.plan, catalog)
+    turn = _store(
+        db,
+        ds,
+        user,
+        source="builder",
+        plan=plan,
+        result=result,
+        metric_info=_metric_info(plan, catalog, [], None),
+    )
     return _serialise(turn)
 
 
@@ -438,6 +498,8 @@ def ask_question(
     facts = _schema(ds, user, db)
     columns = [dsl.Column(f["name"], f["kind"]) for f in facts["columns"]]
     language = request_language(request)
+    catalog = metric_service.load_catalog(db, ds.workspace_id, ds.id)
+    matched = metric_service.match_words(question, catalog)
     try:
         answer = ask_llm.ask_for_plan(
             db,
@@ -449,6 +511,9 @@ def ask_question(
             rows=facts["rows"],
             language=language,
             charge=charge_call,
+            metric_names={k: v.name for k, v in catalog.items()},
+            metric_context=metric_service.prompt_context(catalog) if catalog else None,
+            required_metrics=[m.slug for m in matched],
         )
     except ask_llm.AskLLMError as exc:
         if exc.kind == "unanswerable":
@@ -477,7 +542,7 @@ def ask_question(
         raise ApiError(
             status.HTTP_502_BAD_GATEWAY, "ask_llm_failed", "the AI model call failed"
         ) from exc
-    plan, result = _run_plan(ds, user, db, answer.plan)
+    plan, result = _run_plan(ds, user, db, answer.plan, catalog)
     summary = ask_llm.ask_for_summary(
         db,
         workspace_id=ds.workspace_id,
@@ -498,6 +563,7 @@ def ask_question(
         result=result,
         summary=summary,
         model=answer.model,
+        metric_info=_metric_info(plan, catalog, matched, answer.missed),
     )
     return _serialise(turn)
 

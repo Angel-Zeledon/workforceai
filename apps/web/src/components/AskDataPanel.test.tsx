@@ -54,6 +54,7 @@ const SCHEMA: AskSchema = {
     max_rows_read: 500000,
   },
   llm_available: true,
+  metrics: [],
 };
 
 const PLAN = {
@@ -196,6 +197,41 @@ describe('<AskDataPanel> with a model', () => {
     expect(screen.getByLabelText('Of column')).toHaveValue('units');
     expect(screen.getByLabelText('Group by')).toHaveValue('region');
   });
+  it('says which approved definition the answer used, and who approved it', async () => {
+    const metricPlan = { ...PLAN, aggregations: [{ fn: 'metric', metric: 'net_sales', as: 'Net sales' }] };
+    turnsMock.mockResolvedValue([
+      turn({
+        plan: metricPlan as unknown as AskTurn['plan'],
+        metric_info: {
+          used: [
+            { id: 'm1', slug: 'net_sales', name: 'Net sales', version: 2, approved_by: 'Ana', approved_at: null, unit: 'money', currency: 'EUR' },
+          ],
+          adhoc: false,
+          reason: null,
+          matched: ['net_sales'],
+          defined: 4,
+        },
+      }),
+    ]);
+    renderPanel();
+    expect(await screen.findByText('Using definition: Net sales (v2, approved by Ana)')).toBeInTheDocument();
+    expect(screen.queryByText(/computed directly from the columns/)).not.toBeInTheDocument();
+    // The plan steps name the metric and the builder does not take it.
+    await userEvent.click(screen.getByText('How this was computed'));
+    expect(screen.getByText('the approved metric "net_sales"')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit in the builder' })).not.toBeInTheDocument();
+  });
+
+  it('warns when the answer was computed ad hoc', async () => {
+    turnsMock.mockResolvedValue([
+      turn({
+        metric_info: { used: [], adhoc: true, reason: 'matched_not_used', matched: ['net_sales'], defined: 4 },
+      }),
+    ]);
+    renderPanel();
+    expect(await screen.findByText(/did not use it, so this number was computed ad hoc/)).toBeInTheDocument();
+  });
+
 });
 
 describe('<AskDataPanel> without a model', () => {

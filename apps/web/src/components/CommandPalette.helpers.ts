@@ -37,6 +37,7 @@ const SETTINGS_KEYWORDS: Record<string, string> = {
   members: 'people invite roles miembros personas invitar roles equipo',
   templates: 'templates plantillas',
   knowledge: 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
+  metrics: 'metric definition net sales kpi governance approve definicion de metrica ventas netas indicador gobierno aprobar',
 };
 
 /** Pages that only redirect or are a parametrised duplicate: never listed. */

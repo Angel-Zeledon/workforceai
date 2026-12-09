@@ -125,7 +125,8 @@
     "security": "Security",
     "knowledge": "Knowledge",
     "customers": "My customers",
-    "start": "Start with a question"
+    "start": "Start with a question",
+    "metrics": "Metrics"
   },
   "serviceStatus": "Service status"
 }

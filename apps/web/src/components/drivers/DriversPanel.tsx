@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { BookmarkPlus, Loader2, Search, Sparkles } from 'lucide-react';
 import { driversApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { metricsApi } from '@/api/metrics';
 import type { DriversResult, DriversSchema } from '@/api/types';
 import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { Button } from '@/components/ui/Button';
@@ -25,6 +26,7 @@ import {
   buildConfig,
   defaultDraft,
   draftIssue,
+  driverMetrics,
   ratioColumns,
   type CompareMode,
   type DraftPreference,
@@ -96,6 +98,13 @@ function Loaded({
     onSuccess: (r) => setResult(r),
   });
 
+  const defined = useQuery({
+    queryKey: ['metrics', wsId, dataSourceId],
+    queryFn: () => metricsApi.list(wsId, dataSourceId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const definitions = driverMetrics(defined.data?.items ?? []);
   const ratioOptions = ratioColumns(schema, draft.metricColumn);
   const noMetric = schema.metrics.length === 0 && draft.metricColumn === '';
   const segValues = schema.columns.find((c) => c.name === draft.segmentColumn)?.values ?? [];
@@ -118,6 +127,7 @@ function Loaded({
             </label>
             <Select
               id="drv-metric"
+              disabled={!!draft.definition}
               value={draft.metricColumn}
               onChange={(v) =>
                 setDraft((d) => {
@@ -136,6 +146,23 @@ function Loaded({
               ]}
             />
           </div>
+          {definitions.length > 0 && (
+            <div>
+              <label htmlFor="drv-definition" className={LABEL}>
+                {t('drivers.definition')}
+                <HelpTip id="data.metricDefinition" />
+              </label>
+              <Select
+                id="drv-definition"
+                value={draft.definition ?? ''}
+                onChange={(v) => set('definition', v)}
+                options={[
+                  { value: '', label: t('drivers.noDefinition') },
+                  ...definitions.map((m) => ({ value: m.slug, label: m.name })),
+                ]}
+              />
+            </div>
+          )}
           {draft.mode !== 'segments' && (
             <div>
               <label htmlFor="drv-date" className={LABEL}>
@@ -275,7 +302,7 @@ function Loaded({
 
         <AdvancedSection formId="drivers" className="mt-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            {draft.metricColumn !== '' && (
+            {draft.metricColumn !== '' && !draft.definition && (
               <div>
                 <label htmlFor="drv-measure" className={LABEL}>
                   {t('drivers.measure.label')}
@@ -293,7 +320,7 @@ function Loaded({
                 />
               </div>
             )}
-            {draft.metricColumn !== '' && draft.measure === 'ratio' && (
+            {draft.metricColumn !== '' && !draft.definition && draft.measure === 'ratio' && (
               <div>
                 <label htmlFor="drv-denominator" className={LABEL}>
                   {t('drivers.measure.denominator')}
@@ -306,7 +333,7 @@ function Loaded({
                 />
               </div>
             )}
-            {draft.metricColumn !== '' && draft.measure === 'sum' && (schema.quantity_columns?.length ?? 0) > 0 && (
+            {draft.metricColumn !== '' && !draft.definition && draft.measure === 'sum' && (schema.quantity_columns?.length ?? 0) > 0 && (
               <div>
                 <label htmlFor="drv-pvm" className={LABEL}>
                   {t('drivers.pvm.label')}
@@ -325,7 +352,7 @@ function Loaded({
                 />
               </div>
             )}
-            {draft.metricColumn !== '' && draft.measure === 'sum' && draft.pvmQuantity !== '' && (schema.product_columns?.length ?? 0) > 0 && (
+            {draft.metricColumn !== '' && !draft.definition && draft.measure === 'sum' && draft.pvmQuantity !== '' && (schema.product_columns?.length ?? 0) > 0 && (
               <div>
                 <label htmlFor="drv-pvm-product" className={LABEL}>
                   {t('drivers.pvm.product')}

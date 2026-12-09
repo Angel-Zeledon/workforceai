@@ -3,6 +3,8 @@ import type { PlotlyFigure } from '@/api/types';
 export type AskKind = 'numeric' | 'categorical' | 'boolean' | 'datetime';
 export type AskChartType = 'bar' | 'line' | 'scatter' | 'histogram' | 'box';
 export type AskFn = 'count' | 'sum' | 'mean' | 'median' | 'min' | 'max' | 'nunique';
+/** An aggregation of a plan: a function, or an approved metric definition. */
+export type AskAggFn = AskFn | 'metric';
 export type AskPart = 'year' | 'quarter' | 'month' | 'day' | 'weekday' | 'hour';
 
 export interface AskColumn {
@@ -32,6 +34,36 @@ export interface AskSchema {
     max_rows_read: number;
   };
   llm_available: boolean;
+  /** Approved metric definitions of this data source (the plan may use them). */
+  metrics?: AskMetricRef[];
+}
+
+export interface AskMetricRef {
+  slug: string;
+  name: string;
+  version: number;
+  unit: string | null;
+  currency: string | null;
+  approved_by: string | null;
+}
+
+/** Which approved definitions an answer used, or that it was computed ad hoc. */
+export interface AskMetricInfo {
+  used: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    version: number;
+    approved_by: string | null;
+    approved_at: string | null;
+    unit: string | null;
+    currency: string | null;
+    components?: Array<{ slug: string; name: string; version: number }>;
+  }>;
+  adhoc: boolean;
+  reason: 'matched_not_used' | 'no_definition' | null;
+  matched: string[];
+  defined: number;
 }
 
 export interface AskFilter {
@@ -45,7 +77,7 @@ export interface AskPlan {
   select?: string[];
   filters: AskFilter[];
   group_by?: Array<{ column: string; part?: AskPart; bins?: number }>;
-  aggregations?: Array<{ fn: AskFn; column?: string; as: string }>;
+  aggregations?: Array<{ fn: AskAggFn; column?: string; metric?: string; as: string }>;
   sort: Array<{ by: string; direction: 'asc' | 'desc' }>;
   limit: number;
   chart?: { type: AskChartType; x?: string; y?: string };
@@ -71,5 +103,6 @@ export interface AskTurn {
   summary: string | null;
   model: string | null;
   error_code: string | null;
+  metric_info?: AskMetricInfo | null;
   figure: PlotlyFigure | null;
 }

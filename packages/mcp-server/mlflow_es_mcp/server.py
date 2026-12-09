@@ -1267,6 +1267,68 @@ def build_server(
             ]
             return {"rules": items}
 
+    def _metric_row(x: dict[str, Any], full: bool = False) -> dict[str, Any]:
+        spec = x.get("spec") or {}
+        row = {
+            "metric_id": x["id"],
+            "slug": x["slug"],
+            "name": x["name"],
+            "status": x["status"],
+            "approved_version": x.get("approved_version"),
+            "approved_by": x.get("approved_by"),
+            "data_source_id": x["data_source_id"],
+            "means": x.get("formula_text"),
+            "aggregation": spec.get("aggregation"),
+            "unit": spec.get("unit"),
+            "currency": spec.get("currency"),
+            "synonyms": spec.get("synonyms"),
+        }
+        if full:
+            row["spec"] = spec
+            row["pending_draft_version"] = x.get("draft_version")
+            row["versions"] = [
+                {k: v.get(k) for k in ("version", "status", "approved_by", "approved_at")}
+                for v in x.get("versions", [])
+            ]
+        return row
+
+    @tool(title="List metric definitions", annotations=read_only)
+    def list_metric_definitions(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        data_source_id: Annotated[
+            str | None, Field(description="Only this data source's metrics.", pattern=_ID)
+        ] = None,
+        approved_only: Annotated[
+            bool, Field(description="Only metrics an admin approved (the ones answers use).")
+        ] = True,
+    ) -> dict[str, Any]:
+        """The governed metric definitions of a workspace ("net sales", "orders", "average
+        order value"): name, synonyms, what is counted, unit and approval status. Use the
+        approved ones when you quote a number so it matches what people see in mymlflow.
+        Read only: definitions are created and approved by people in the web app."""
+        with sdk(ctx) as c:
+            params: dict[str, Any] = {}
+            if data_source_id:
+                params["data_source_id"] = data_source_id
+            if approved_only:
+                params["status"] = "approved"
+            body = c.request("GET", f"/workspaces/{workspace_id}/metric-definitions", params=params)
+            return {"metrics": [_metric_row(x) for x in (body or {}).get("items", [])]}
+
+    @tool(title="Get a metric definition", annotations=read_only)
+    def get_metric_definition(
+        ctx: Context,
+        metric_id: Annotated[
+            str, Field(description="Metric id, from list_metric_definitions.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """One metric definition in full: formula, default filters, time column, unit,
+        owner, and its version history (which version is approved, by whom, when)."""
+        with sdk(ctx) as c:
+            x = c.request("GET", f"/metric-definitions/{metric_id}")
+            return _metric_row(x, full=True)
+
     @tool(
         title="Send a test event through an action rule",
         annotations=ToolAnnotations(

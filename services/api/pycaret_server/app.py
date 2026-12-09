@@ -589,6 +589,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import ask_data as ask_data_api
 
     app.include_router(ask_data_api.router, prefix="/api/v1")
+    # Governed metric definitions used by Ask your data and the key drivers.
+    from pycaret_server.api import metrics as metrics_api
+
+    app.include_router(metrics_api.router, prefix="/api/v1")
     # Zero-shot labeling and field extraction on a text column.
     from pycaret_server.api import llm_extract as llm_extract_api
 

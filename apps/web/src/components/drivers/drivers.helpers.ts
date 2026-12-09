@@ -3,6 +3,7 @@
  * body it builds, and small formatters.
  */
 
+import type { MetricDefinition } from '@/api/metrics';
 import type {
   DriversAgg,
   DriversBasis,
@@ -19,6 +20,8 @@ export type MeasureKind = 'sum' | 'average' | 'ratio';
 export type CompareMode = 'last_period' | 'trailing' | 'dates' | 'segments';
 
 export interface DriversDraft {
+  /** Slug of an approved metric definition to analyse instead of a column (`''` or absent: none). */
+  definition?: string;
   /** A numeric column to add up, or `''` to count rows. */
   metricColumn: string;
   dateColumn: string;
@@ -115,8 +118,9 @@ export function buildConfig(d: DriversDraft): DriversConfig {
       ? { quantity: d.pvmQuantity, product: d.pvmProduct || null }
       : null;
   const base = {
-    metric,
-    ...(pvm ? { pvm } : {}),
+    metric: d.definition ? { column: null, agg: 'count' as DriversAgg } : metric,
+    ...(d.definition ? { metric_definition: d.definition } : {}),
+    ...(pvm && !d.definition ? { pvm } : {}),
     dimensions: d.dimensions.length ? d.dimensions : null,
     max_depth: d.depth,
     min_support: d.minSupportPct / 100,
@@ -178,4 +182,20 @@ export function signedPercent(p: number | null): string {
 export function refRow(ref: string): number | null {
   const m = /^segment:(\d+)$/.exec(ref);
   return m ? Number(m[1]) + 1 : null;
+}
+
+/** Approved metric definitions the key-driver engine can break down (sums, counts, averages and ratios of sums). */
+export function driverMetrics(items: MetricDefinition[]): MetricDefinition[] {
+  const bySlug = new Map(items.map((m) => [m.slug, m]));
+  const additive = (slug: string | null) => {
+    const a = slug ? bySlug.get(slug)?.spec?.aggregation : undefined;
+    return a === 'sum' || a === 'count';
+  };
+  return items.filter((m) => {
+    if (m.status !== 'approved' || !m.spec) return false;
+    const a = m.spec.aggregation;
+    if (a === 'count_distinct') return false;
+    if (a === 'ratio') return additive(m.spec.numerator) && additive(m.spec.denominator);
+    return true;
+  });
 }

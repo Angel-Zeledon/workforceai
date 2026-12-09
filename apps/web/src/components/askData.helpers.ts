@@ -139,6 +139,7 @@ export function planToBuilder(plan: AskPlan | null): BuilderState | null {
   const groups = plan.group_by ?? [];
   if (groups.length > 1 || plan.filters.length > MAX_BUILDER_FILTERS) return null;
   const agg = plan.aggregations[0];
+  if (agg.fn === 'metric') return null; // a defined metric is not a builder measure
   const g = groups[0];
   const filters: BuilderFilter[] = [];
   for (const f of plan.filters) {
@@ -181,7 +182,7 @@ export function planSteps(plan: AskPlan, t: Translate): string[] {
   }
   if (plan.aggregations) {
     for (const a of plan.aggregations) {
-      steps.push(t(`ask.step.fn.${a.fn}`, { column: a.column ?? t('ask.step.rows') }));
+      steps.push(t(`ask.step.fn.${a.fn}`, { column: a.column ?? t('ask.step.rows'), metric: a.metric ?? '' }));
     }
     const by = (plan.group_by ?? []).map((g) =>
       g.part

@@ -125,7 +125,8 @@
     "security": "Seguridad",
     "knowledge": "Conocimiento",
     "customers": "Mis clientes",
-    "start": "Empezar con una pregunta"
+    "start": "Empezar con una pregunta",
+    "metrics": "Métricas"
   },
   "serviceStatus": "Estado del servicio"
 }

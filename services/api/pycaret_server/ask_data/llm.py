@@ -58,6 +58,15 @@ PLAN_SYSTEM = (
     "return an empty suggested_config_json and explain why in reasoning_summary (one short sentence).\n"
 ) + UNTRUSTED_INPUT_RULE
 
+METRIC_RULES = (
+    "The user's workspace has APPROVED METRIC DEFINITIONS (key 'metrics' of the input). They are the "
+    "agreed way to compute those numbers. When the question asks for one of them (by its name or a "
+    "synonym), answer with the aggregation {\"fn\": \"metric\", \"metric\": \"<slug>\"} (optionally "
+    "with \"as\") instead of summing or averaging a column yourself; group_by, filters on dates or "
+    "other columns, sort and chart work as usual. You cannot create, change or approve a definition: "
+    "never invent a slug. If no definition fits, use the normal aggregations.\n"
+)
+
 SUMMARY_SYSTEM = (
     "You write ONE short plain sentence (at most 30 words) that answers the user's question using "
     "only the computed result given. Do not invent numbers or causes, do not give advice, no "
@@ -90,12 +99,19 @@ class AskLLMError(RuntimeError):
         self.kind = kind
 
 
-def plan_prompt(question: str, rows: int, facts: list[dict[str, Any]]) -> str:
-    payload = {
+def plan_prompt(
+    question: str, rows: int, facts: list[dict[str, Any]], metric_context: list[dict[str, Any]] | None = None
+) -> str:
+    payload: dict[str, Any] = {
         "question": clean_text(question, MAX_QUESTION_CHARS),
         "rows": rows,
         "columns": facts,
     }
+    if metric_context:
+        payload["metrics"] = [
+            {k: (clean_text(v, 300) if isinstance(v, str) else v) for k, v in m.items()}
+            for m in metric_context
+        ]
     return json.dumps(payload, ensure_ascii=False, default=str)
 
 
@@ -133,6 +149,8 @@ def clean_summary(text: str) -> str | None:
 class PlanAnswer:
     plan: dict
     model: str
+    #: Slugs of matched definitions the plan did not use after the retry (an ad-hoc fallback).
+    missed: list[str] | None = None
 
 
 def ask_for_plan(
@@ -146,10 +164,19 @@ def ask_for_plan(
     rows: int,
     language: str | None,
     charge: Callable[[], None] | None = None,
+    metric_names: dict[str, str] | None = None,
+    metric_context: list[dict[str, Any]] | None = None,
+    required_metrics: list[str] | None = None,
 ) -> PlanAnswer:
-    """The validated plan for ``question`` (one retry with the validator's message)."""
+    """The validated plan for ``question`` (one retry with the validator's message).
+
+    ``metric_context`` (approved definitions, read-only text) lets the model use
+    ``{"fn": "metric"}``; a definition the question named (``required_metrics``) that the plan
+    left out triggers the same single retry, then the plan is accepted as an ad-hoc fallback.
+    """
     router = get_router()
-    user_msg = plan_prompt(question, rows, facts)
+    user_msg = plan_prompt(question, rows, facts, metric_context)
+    system = PLAN_SYSTEM + (METRIC_RULES if metric_context else "")
     feedback = ""
     for attempt in range(2):
         if attempt and charge is not None:
@@ -158,7 +185,7 @@ def ask_for_plan(
             workspace_id=workspace_id,
             user_id=user_id,
             consultation_type="data_question",
-            system=PLAN_SYSTEM,
+            system=system,
             user=user_msg + feedback,
             output_schema=OUTPUT_SCHEMA,
             language=language,
@@ -174,7 +201,21 @@ def ask_for_plan(
         if not raw:
             raise AskLLMError("unanswerable", clean_text(advice.reasoning_summary, 300))
         try:
-            return PlanAnswer(dsl.validate_plan(raw, columns), row.model_name)
+            plan = dsl.validate_plan(raw, columns, metric_names)
+            used = {a["metric"] for a in plan.get("aggregations", []) if a["fn"] == "metric"}
+            missed = (
+                [m for m in (required_metrics or []) if m not in used]
+                if plan.get("aggregations")
+                else []
+            )
+            if missed and attempt == 0:
+                feedback = (
+                    "\n\nThe question names an approved metric definition ("
+                    + ", ".join(missed)
+                    + ") that your plan did not use. Use {\"fn\": \"metric\", \"metric\": \"<slug>\"}."
+                )
+                continue
+            return PlanAnswer(plan, row.model_name, missed or None)
         except dsl.PlanError as exc:
             feedback = (
                 "\n\nYour previous plan was rejected: "

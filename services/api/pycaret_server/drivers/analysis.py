@@ -20,6 +20,7 @@ The configuration (``compare`` etc.) is validated strictly; hostile input
 from __future__ import annotations
 
 import itertools
+import re
 import time
 from typing import Any
 
@@ -103,6 +104,8 @@ def describe_columns(df: pd.DataFrame) -> dict[str, Any]:
     dates: list[str] = []
     dims: list[str] = []
     for name in list(df.columns)[:MAX_COLUMNS_SCANNED]:
+        if str(name).startswith("__m_"):  # hidden columns of an approved metric definition
+            continue
         s = df[name]
         nun = int(s.nunique(dropna=True))
         if _is_numeric(s):
@@ -177,11 +180,22 @@ def normalise_config(cfg: Any) -> dict[str, Any]:
     """Validate a request / saved configuration and return it in canonical form."""
     if not isinstance(cfg, dict):
         raise _bad("drivers_config_invalid", "the configuration must be an object", field="config")
-    allowed = {"metric", "date_column", "compare", "dimensions", "max_depth", "min_support", "top", "pvm"}
+    allowed = {
+        "metric", "date_column", "compare", "dimensions", "max_depth", "min_support", "top", "pvm",
+        "metric_definition",
+    }
     extra = sorted(set(cfg) - allowed)
     if extra:
         raise _bad("drivers_config_invalid", "unknown setting", field=str(extra[0])[:60])
+    definition = cfg.get("metric_definition")
+    if definition is not None and (
+        not isinstance(definition, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_]{0,47}", definition)
+    ):
+        raise _bad("drivers_config_invalid", "metric_definition must be a metric slug", field="metric_definition")
     metric = cfg.get("metric")
+    if definition is not None and metric is None:
+        # The approved definition supplies the real metric when the analysis runs.
+        metric = {"column": "__m_value", "agg": "sum"}
     if not isinstance(metric, dict) or set(metric) - {"column", "agg", "label", "denominator"}:
         raise _bad("drivers_config_invalid", "metric must be {column, agg}", field="metric")
     agg = metric.get("agg", "sum")
@@ -207,6 +221,8 @@ def normalise_config(cfg: Any) -> dict[str, Any]:
             "label": clean_text(label, 80) if isinstance(label, str) and label.strip() else None,
         }
     }
+    if definition is not None:
+        out["metric_definition"] = definition
     out["pvm"] = _normalise_pvm(cfg.get("pvm"), agg)
     dc = cfg.get("date_column")
     if dc is not None and (not isinstance(dc, str) or not dc or len(dc) > 200):

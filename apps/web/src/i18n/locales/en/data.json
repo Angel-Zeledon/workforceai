@@ -988,10 +988,17 @@
         "median": "median of {{column}}",
         "min": "lowest {{column}}",
         "max": "highest {{column}}",
-        "nunique": "count the different values of {{column}}"
+        "nunique": "count the different values of {{column}}",
+        "metric": "the approved metric \"{{metric}}\""
       }
     },
-    "privacy": "To answer, a few example values of short text columns and the rows of the result are sent to this workspace's AI provider. Never the whole file."
+    "privacy": "To answer, a few example values of short text columns and the rows of the result are sent to this workspace's AI provider. Never the whole file.",
+    "metric": {
+      "using": "Using definition: {{name}} (v{{version}}, approved by {{by}})",
+      "usingNoApprover": "Using definition: {{name}} (v{{version}})",
+      "adhoc": "No approved definition was used: this number was computed directly from the columns. Check it before you share it.",
+      "adhocMissed": "A definition exists for this word but the answer did not use it, so this number was computed ad hoc. Ask again or check it before you share it."
+    }
   },
   "prepare": {
     "loading": "Loading…",
@@ -1633,6 +1640,8 @@
       "productMoved": "price {{price}}, quantity {{volume}}"
     },
     "fromValue": "From its own value",
-    "fromWeight": "From its weight"
+    "fromWeight": "From its weight",
+    "definition": "Defined metric",
+    "noDefinition": "A column or rows (no definition)"
   }
 }

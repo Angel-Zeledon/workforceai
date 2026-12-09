@@ -269,6 +269,10 @@ TAGS: list[dict[str, str]] = [
         "name": "drivers",
         "description": "Why did a number change between two periods or groups (key drivers), and saved summaries that refresh and are mailed on a timetable.",
     },
+    {
+        "name": "metrics",
+        "description": "Governed metric definitions (net sales, orders, average order value): one agreed formula that Ask your data and the key drivers use. Drafts are approved by a workspace owner or admin; editing an approved metric makes a new version.",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},
