@@ -24,6 +24,7 @@ import type {
   Interval,
   TestOnlySpec,
 } from './fairnessDecisionTypes';
+import { CustomGroupsEditor, fromCustomGroups, toCustomGroups, type DraftAttribute } from './CustomGroupsEditor';
 import { FairnessMonitorCard } from './FairnessMonitorCard';
 
 const PILL: Record<DecisionStatus, string> = {
@@ -99,6 +100,7 @@ export function FairnessDecisionPanel({
   const [idColumn, setIdColumn] = useState('');
   const [joinColumn, setJoinColumn] = useState('');
   const [testColumns, setTestColumns] = useState('');
+  const [customDrafts, setCustomDrafts] = useState<DraftAttribute[]>([]);
   const stored = state.data?.analysis ?? null;
 
   useEffect(() => {
@@ -106,6 +108,7 @@ export function FairnessDecisionPanel({
       setPicked(stored.attributes.filter((a) => a.kind === 'dataset').map((a) => a.column));
       setFavourable(stored.favourable);
       if (stored.positive_class) setPositive(stored.positive_class);
+      setCustomDrafts(fromCustomGroups(stored.request?.custom_groups));
     }
   }, [stored]);
 
@@ -124,6 +127,12 @@ export function FairnessDecisionPanel({
         }
       : undefined;
   const attributes = [...picked, ...(testOnly ? testOnly.columns : [])];
+  const customGroups = toCustomGroups(customDrafts);
+  const hasChoice = attributes.length > 0 || customGroups.length > 0;
+  // The monitor only sees the separate file's columns, so it keeps only groups built from those.
+  const monitorCustom = customGroups.filter((a) =>
+    a.groups.every((g) => g.all.every((r) => (testOnly?.columns ?? []).includes(r.column))),
+  );
 
   const thresholdValue = threshold.trim() === '' ? undefined : Number(threshold.replace(',', '.'));
   const thresholdBad = thresholdValue !== undefined && !(thresholdValue >= 0 && thresholdValue <= 1);
@@ -132,6 +141,7 @@ export function FairnessDecisionPanel({
     mutationFn: () => {
       const body: DecisionRequest = {
         columns: attributes.map((column) => ({ column })),
+        ...(customGroups.length > 0 ? { custom_groups: customGroups } : {}),
         favourable,
         positive_class: positive || state.data?.default_positive_class || undefined,
         ...(testOnly ? { test_only: testOnly } : {}),
@@ -238,6 +248,15 @@ export function FairnessDecisionPanel({
           ))}
         </div>
 
+        <CustomGroupsEditor
+          runId={runId}
+          trialId={trialId}
+          columns={[...data.candidates.map((c) => c.column), ...cols]}
+          testOnly={testOnly}
+          value={customDrafts}
+          onChange={setCustomDrafts}
+        />
+
         <fieldset className="mt-4 rounded-lg border border-ink-200 p-3 dark:border-ink-700">
           <legend className="px-1 text-sm font-medium">
             {t('fairnessDecision.testOnly')} <HelpTip id="runs.fairnessTestOnly" />
@@ -294,7 +313,7 @@ export function FairnessDecisionPanel({
         <div className="mt-3 flex items-center gap-3">
           <Button
             variant="primary"
-            disabled={attributes.length === 0 || run.isPending || thresholdBad}
+            disabled={!hasChoice || run.isPending || thresholdBad}
             onClick={() => run.mutate()}
           >
             {run.isPending ? t('fairnessDecision.running') : stored ? t('fairnessDecision.rerun') : t('fairnessDecision.run')}
@@ -388,7 +407,16 @@ export function FairnessDecisionPanel({
       <FairnessMonitorCard
         workspaceId={workspaceId}
         trialId={trialId}
-        draft={testOnly ? { columns: attributes.map((column) => ({ column })), test_only: testOnly, favourable } : null}
+        draft={
+          testOnly
+            ? {
+                columns: testOnly.columns.map((column) => ({ column })),
+                ...(monitorCustom.length > 0 ? { custom_groups: monitorCustom } : {}),
+                test_only: testOnly,
+                favourable,
+              }
+            : null
+        }
       />
     </div>
   );

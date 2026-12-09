@@ -12,11 +12,13 @@ const listDeployments = vi.fn();
 const getMonitor = vi.fn();
 const putMonitor = vi.fn();
 const checkNow = vi.fn();
+const previewGroups = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   runsApi: {
     trialFairnessDecision: (r: string, t: string) => getState(r, t),
     runFairnessDecision: (r: string, t: string, b: unknown) => runIt(r, t, b),
+    previewFairnessGroups: (r: string, t: string, b: unknown) => previewGroups(r, t, b),
   },
   dataSourcesApi: { list: (w: string) => listSources(w) },
   deploymentsApi: { list: (w: string) => listDeployments(w) },
@@ -211,5 +213,65 @@ describe('<FairnessMonitorCard> inside the panel', () => {
     await waitFor(() => expect(now).toBeEnabled());
     await userEvent.click(now);
     await waitFor(() => expect(checkNow).toHaveBeenCalledWith('dep1'));
+  });
+});
+
+describe('<CustomGroupsEditor> inside the panel', () => {
+  async function defineYoungNorth() {
+    await userEvent.click(await screen.findByRole('button', { name: /define your own groups/i }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name of this grouping' }), 'young north');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Group name' }), 'young north');
+    const cols = screen.getAllByRole('textbox', { name: 'Column' });
+    const vals = screen.getAllByRole('textbox', { name: 'Value' });
+    await userEvent.type(cols[0], 'age');
+    await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'Operator' })[0], 'lt');
+    await userEvent.type(vals[0], '26');
+    await userEvent.click(screen.getByRole('button', { name: 'Add a rule' }));
+    await userEvent.type(screen.getAllByRole('textbox', { name: 'Column' })[1], 'region');
+    await userEvent.type(screen.getAllByRole('textbox', { name: 'Value' })[1], 'North');
+  }
+
+  it('previews group sizes from the rules and flags small groups', async () => {
+    previewGroups.mockResolvedValue({
+      min_group_rows: 30,
+      attributes: [{ name: 'young north', rows: 300, groups: [{ label: 'young north', n: 12, small: true }, { label: '(other)', n: 288, small: false }] }],
+    });
+    mount();
+    await defineYoungNorth();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview group sizes' }));
+    await waitFor(() => expect(previewGroups).toHaveBeenCalled());
+    expect(previewGroups.mock.calls[0][2]).toEqual({
+      custom_groups: [{ name: 'young north', groups: [{ label: 'young north', all: [
+        { column: 'age', op: 'lt', value: 26 }, { column: 'region', op: 'eq', value: 'North' }] }] }],
+    });
+    expect(await screen.findByText('under 30 rows')).toBeInTheDocument();
+    expect(screen.getByText('(other)')).toBeInTheDocument();
+  });
+
+  it('sends the custom groups with the run, and the button needs no other column', async () => {
+    mount();
+    expect(await screen.findByRole('button', { name: /check fairness at the decision/i })).toBeDisabled();
+    await defineYoungNorth();
+    const run = screen.getByRole('button', { name: /check fairness at the decision/i });
+    await waitFor(() => expect(run).toBeEnabled());
+    await userEvent.click(run);
+    await waitFor(() => expect(runIt).toHaveBeenCalled());
+    const body = runIt.mock.calls[0][2];
+    expect(body.columns).toEqual([]);
+    expect(body.custom_groups[0].groups[0].all[1]).toEqual({ column: 'region', op: 'eq', value: 'North' });
+  });
+
+  it('parses a list for "is one of" and ignores incomplete rules', async () => {
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: /define your own groups/i }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name of this grouping' }), 'g');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Group name' }), 'core');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Column' }), 'region');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Operator' }), 'in');
+    expect(screen.getByRole('button', { name: 'Preview group sizes' })).toBeDisabled();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Value' }), 'N, S');
+    await userEvent.click(screen.getByRole('button', { name: 'Preview group sizes' }));
+    await waitFor(() => expect(previewGroups).toHaveBeenCalled());
+    expect(previewGroups.mock.calls[0][2].custom_groups[0].groups[0].all[0]).toEqual({ column: 'region', op: 'in', value: ['N', 'S'] });
   });
 });

@@ -306,3 +306,37 @@ def _yes_at(pipeline: Any, X: pd.DataFrame, positive_class: str, thr: float) -> 
     if proba.ndim != 2 or positive_class not in names or proba.shape[1] != len(names):
         return None
     return np.asarray(proba[:, names.index(positive_class)] >= thr, dtype=bool)
+
+
+def preview_custom_groups(
+    df: pd.DataFrame,
+    target: str,
+    snap: dict[str, Any],
+    custom: list[dict[str, Any]],
+    *,
+    ext: pd.DataFrame | None = None,
+    test_spec: dict[str, Any] | None = None,
+    min_rows: int = D.MIN_GROUP_ROWS,
+) -> list[dict[str, Any]]:
+    """How many test rows each user-defined group holds, so rules can be tuned before a run."""
+    from pycaret_server.model_report.facts import _split
+
+    frame, _y = _split(df, target, "classification", snap)
+    if ext is not None and test_spec is not None:
+        join_col = str(test_spec.get("join_column") or test_spec["id_column"])
+        if join_col not in frame.columns:
+            raise _bad(
+                "fairness_test_only_column_missing",
+                f"the dataset has no column {join_col!r} to join the test-only source",
+                columns=join_col,
+            )
+        frame, _info = join_test_only(frame, frame[join_col], ext, test_spec)
+    out: list[dict[str, Any]] = []
+    for attr in custom:
+        labels = D.custom_labels(frame, attr)
+        groups = [{"label": str(g["label"]), "n": int((labels == g["label"]).sum())} for g in attr["groups"]]
+        groups.append({"label": D.OTHER, "n": int((labels == D.OTHER).sum())})
+        for g in groups:
+            g["small"] = g["n"] < min_rows
+        out.append({"name": str(attr["name"]), "rows": len(frame), "groups": groups})
+    return out

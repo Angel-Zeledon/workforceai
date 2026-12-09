@@ -42,9 +42,9 @@ The file is joined to the scored rows by id after the model has answered. It is 
 
 Ages are grouped automatically in bands (under 18, 18-24, 25-34, 35-44, 45-54, 55-64, 65+) or in the cut points you give. Sex, nationality, region and any other category use their own values.
 
-### User-defined groups (API)
+### User-defined groups
 
-`custom_groups` builds groups from rules, for example young women:
+In the **Fairness** tab, **Define your own groups** builds groups from rules on columns, for example age under 26 and region North, with a **Preview group sizes** button that counts the test rows in each group before you run the check. The same definition goes in the API as `custom_groups`, for example young women:
 
 ```json
 {"name": "young women", "groups": [
@@ -76,6 +76,7 @@ When there is a flag, the result lists advice: review the cut-off with your risk
 |---|---|
 | `GET /runs/{run}/trials/{trial}/fairness/decision` | Stored result, cut-off in force, candidate columns |
 | `POST /runs/{run}/trials/{trial}/fairness/decision` | Compute on the labelled test rows and store (editor) |
+| `POST /runs/{run}/trials/{trial}/fairness/groups-preview` | Count test rows in each user-defined group (nothing is stored) |
 | `GET /runs/{run}/trials/{trial}/fairness/summary` | The stable summary below |
 | `GET` / `PUT /deployments/{id}/fairness-monitor` | Settings of the scheduled check (PUT: admin) |
 | `POST /deployments/{id}/fairness-check` | Check recent decisions now (admin) |

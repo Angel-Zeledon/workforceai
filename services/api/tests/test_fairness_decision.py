@@ -263,6 +263,22 @@ def test_api_custom_groups_and_summary(world: World, monkeypatch) -> None:
     assert s["model"]["trial_id"] == world.trial
 
 
+def test_api_groups_preview_counts_rows_and_validates(world: World, monkeypatch) -> None:
+    _setup(world, monkeypatch)
+    custom = [{"name": "young women", "groups": [{"label": "young women", "all": [
+        {"column": "sex", "op": "eq", "value": "F"}, {"column": "age", "op": "lt", "value": 35}]}]}]
+    url = _url(world, "groups-preview")
+    r = world.client.post(url, json={"custom_groups": custom, "test_only": TEST_ONLY}, headers=world.h("viewer"))
+    assert r.status_code == 200, r.text
+    attr = r.json()["attributes"][0]
+    assert attr["name"] == "young women" and [g["label"] for g in attr["groups"]] == ["young women", D.OTHER]
+    assert sum(g["n"] for g in attr["groups"]) == attr["rows"] > 0
+    bad = [{"name": "g", "groups": [{"label": "x", "all": [{"column": "ghost", "op": "eq", "value": 1}]}]}]
+    r = world.client.post(url, json={"custom_groups": bad, "test_only": TEST_ONLY}, headers=world.h("viewer"))
+    assert r.status_code == 400 and r.json()["code"] == "fairness_custom_group_invalid"
+    assert world.client.post(url, json={"custom_groups": custom}).status_code == 401
+
+
 def test_api_errors(world: World, monkeypatch) -> None:
     _setup(world, monkeypatch)
     ok = {"columns": [{"column": "sex"}], "test_only": TEST_ONLY, "positive_class": "yes"}

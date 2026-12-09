@@ -19,6 +19,8 @@ import type {
 import type {
   DecisionRequest,
   DecisionResult,
+  GroupsPreview,
+  CustomAttribute,
   DecisionState,
   FairnessCheckRow,
   FairnessMonitorRequest,
@@ -740,6 +742,14 @@ export const runsApi = {
   trialFairnessDecision: (run_id: string, trial_id: string) =>
     api
       .get<DecisionState>(`/runs/${run_id}/trials/${trial_id}/fairness/decision`)
+      .then((r) => r.data),
+  previewFairnessGroups: (
+    run_id: string,
+    trial_id: string,
+    body: { custom_groups: CustomAttribute[]; test_only?: DecisionRequest['test_only'] },
+  ) =>
+    api
+      .post<GroupsPreview>(`/runs/${run_id}/trials/${trial_id}/fairness/groups-preview`, body)
       .then((r) => r.data),
   runFairnessDecision: (run_id: string, trial_id: string, body: DecisionRequest) =>
     api
@@ -1647,7 +1657,8 @@ export type ScheduleKind =
   | 'drift_check'
   | 'batch_predict'
   | 'dataset_refresh'
-  | 'deployment_retrain';
+  | 'deployment_retrain'
+  | 'fairness_check';
 
 export interface Schedule {
   id: string;

@@ -1576,6 +1576,38 @@
       "human_review": "Keep a person reviewing the cases near the cut-off.",
       "collect_more_data": "Collect more rows for the small or uncertain groups before drawing a conclusion."
     },
+    "custom": {
+      "add": "Define your own groups",
+      "title": "Your own groups",
+      "hint": "Build a group from rules, for example age under 26 and region North. The first group whose rules all hold wins; everyone else is (other).",
+      "name": "Name of this grouping",
+      "groupLabel": "Group name",
+      "when": "When",
+      "and": "and",
+      "column": "Column",
+      "op": "Operator",
+      "value": "Value",
+      "ops": {
+        "eq": "is",
+        "ne": "is not",
+        "lt": "is below",
+        "le": "is at most",
+        "gt": "is above",
+        "ge": "is at least",
+        "in": "is one of"
+      },
+      "addRule": "Add a rule",
+      "addGroup": "Add a group",
+      "addSet": "Add another grouping",
+      "removeSet": "Remove grouping {{n}}",
+      "removeGroup": "Remove group {{label}}",
+      "removeRule": "Remove rule",
+      "preview": "Preview group sizes",
+      "previewing": "Counting...",
+      "previewOf": "Group sizes for {{name}}",
+      "ofRows": "{{rows}} test rows",
+      "small": "under {{rows}} rows"
+    },
     "monitor": {
       "title": "Fairness monitor",
       "lead": "Re-checks the recent decisions of the deployment that serves this model every day and raises the fairness.flag webhook when a new flag appears. Needs ids on the scored files and the separate file above.",

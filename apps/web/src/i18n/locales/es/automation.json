@@ -31,6 +31,8 @@
       "datasetRefresh": "Actualizar conjunto de datos",
       "datasetRefreshHint": "Vuelve a inspeccionar una fuente de datos y crea una nueva versión.",
       "deploymentRetrain": "Reentrenamiento con salvaguarda",
+      "fairnessCheck": "Revisión de equidad",
+      "fairnessCheckHint": "Revisa de nuevo las decisiones recientes de un despliegue por trato desigual. Se configura en la pestaña Equidad del modelo.",
       "unknown": "Otra tarea"
     },
     "targets": {

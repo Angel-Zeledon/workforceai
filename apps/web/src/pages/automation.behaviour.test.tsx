@@ -121,6 +121,25 @@ describe('Schedules', () => {
     expect(screen.getAllByText(/UTC/).length).toBeGreaterThan(1);
   });
 
+  it('lists a fairness check by name, lets it be paused and run, and does not offer it in the form', async () => {
+    const FAIR = { ...SCHEDULE, id: 'f1', kind: 'fairness_check', schedule: { interval_seconds: 21600 }, last_status: 'ok', last_error: null, last_error_code: null };
+    m.schedules.mockResolvedValue({ items: [FAIR] });
+    m.patchSchedule.mockResolvedValue({ ...FAIR, enabled: false });
+    m.runNow.mockResolvedValue(FAIR);
+    renderAt(<Schedules />, 'schedules');
+    await screen.findByText('churn-live');
+    expect(screen.getByText('Fairness check')).toBeInTheDocument();
+    expect(screen.queryByText(/fairness_check/)).not.toBeInTheDocument();
+    expect(screen.getByText('Every 6 hours')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Enabled: Fairness check/ }));
+    await waitFor(() => expect(m.patchSchedule).toHaveBeenCalled());
+    expect(m.patchSchedule.mock.calls[0][1]).toMatchObject({ enabled: false });
+    await userEvent.click(screen.getByRole('button', { name: /Run now: Fairness check/ }));
+    expect(await screen.findByText(/finished correctly/)).toBeInTheDocument();
+    const options = within(screen.getByLabelText('Kind')).getAllByRole('option').map((o) => o.textContent);
+    expect(options).not.toContain('Fairness check');
+  });
+
   it('does not offer the legacy drift snapshot kind in the form', async () => {
     m.schedules.mockResolvedValue({ items: [] });
     renderAt(<Schedules />, 'schedules');

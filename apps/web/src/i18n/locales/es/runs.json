@@ -1576,6 +1576,38 @@
       "human_review": "Mantén a una persona revisando los casos cercanos al corte.",
       "collect_more_data": "Reúne más filas de los grupos pequeños o inciertos antes de sacar una conclusión."
     },
+    "custom": {
+      "add": "Definir tus propios grupos",
+      "title": "Tus propios grupos",
+      "hint": "Crea un grupo con reglas, por ejemplo edad menor de 26 y región Norte. Gana el primer grupo cuyas reglas se cumplen todas; el resto es (other).",
+      "name": "Nombre de esta agrupación",
+      "groupLabel": "Nombre del grupo",
+      "when": "Cuando",
+      "and": "y",
+      "column": "Columna",
+      "op": "Operador",
+      "value": "Valor",
+      "ops": {
+        "eq": "es",
+        "ne": "no es",
+        "lt": "es menor que",
+        "le": "es como máximo",
+        "gt": "es mayor que",
+        "ge": "es al menos",
+        "in": "es uno de"
+      },
+      "addRule": "Añadir una regla",
+      "addGroup": "Añadir un grupo",
+      "addSet": "Añadir otra agrupación",
+      "removeSet": "Quitar la agrupación {{n}}",
+      "removeGroup": "Quitar el grupo {{label}}",
+      "removeRule": "Quitar la regla",
+      "preview": "Ver el tamaño de los grupos",
+      "previewing": "Contando...",
+      "previewOf": "Tamaño de los grupos de {{name}}",
+      "ofRows": "{{rows}} filas de prueba",
+      "small": "menos de {{rows}} filas"
+    },
     "monitor": {
       "title": "Monitor de equidad",
       "lead": "Revisa cada día las decisiones recientes del despliegue que sirve este modelo y envía el webhook fairness.flag cuando aparece una alerta nueva. Necesita ids en los archivos puntuados y el archivo aparte de arriba.",

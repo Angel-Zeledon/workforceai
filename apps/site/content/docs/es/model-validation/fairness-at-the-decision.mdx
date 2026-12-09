@@ -42,9 +42,9 @@ El archivo se une a las filas puntuadas por id después de que el modelo respond
 
 Las edades se agrupan automáticamente en tramos (menos de 18, 18-24, 25-34, 35-44, 45-54, 55-64, 65+) o en los puntos de corte que indiques. Sexo, nacionalidad, región y cualquier otra categoría usan sus propios valores.
 
-### Grupos definidos por ti (API)
+### Grupos definidos por ti
 
-`custom_groups` construye grupos con reglas, por ejemplo mujeres jóvenes:
+En la pestaña **Equidad**, **Definir tus propios grupos** crea grupos con reglas sobre columnas, por ejemplo edad menor de 26 y región Norte, con un botón **Ver el tamaño de los grupos** que cuenta las filas de prueba de cada grupo antes de ejecutar la revisión. La misma definición va en la API como `custom_groups`, por ejemplo mujeres jóvenes:
 
 ```json
 {"name": "mujeres jóvenes", "groups": [
@@ -76,6 +76,7 @@ Cuando hay una alerta, el resultado lista consejos: revisar el corte con tu equi
 |---|---|
 | `GET /runs/{run}/trials/{trial}/fairness/decision` | Resultado guardado, corte vigente, columnas candidatas |
 | `POST /runs/{run}/trials/{trial}/fairness/decision` | Calcula sobre las filas de prueba con resultado y guarda (editor) |
+| `POST /runs/{run}/trials/{trial}/fairness/groups-preview` | Cuenta las filas de prueba de cada grupo definido por ti (no se guarda nada) |
 | `GET /runs/{run}/trials/{trial}/fairness/summary` | El resumen estable de abajo |
 | `GET` / `PUT /deployments/{id}/fairness-monitor` | Ajustes de la revisión programada (PUT: admin) |
 | `POST /deployments/{id}/fairness-check` | Revisa las decisiones recientes ahora (admin) |

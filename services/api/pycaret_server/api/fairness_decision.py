@@ -278,6 +278,48 @@ def run_fairness_decision(
     return result
 
 
+class GroupsPreviewRequest(BaseModel):
+    custom_groups: list[CustomAttribute] = Field(min_length=1, max_length=A.MAX_ATTRIBUTES)
+    test_only: TestOnlySource | None = None
+    min_group_rows: int = Field(D.MIN_GROUP_ROWS, ge=10, le=1000)
+
+
+@router.post(
+    "/runs/{run_id}/trials/{trial_id}/fairness/groups-preview",
+    summary="Preview the size of user-defined fairness groups",
+)
+def preview_fairness_groups(
+    run_id: str,
+    trial_id: str,
+    payload: GroupsPreviewRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Counts the test rows that fall in each rule-defined group. Nothing is stored."""
+    from pycaret_server.api.runs import _trial_access
+
+    run, trial = _trial_access(run_id, trial_id, user, db, "viewer")
+    df, target, _task, snap, _inputs = _context(run, trial, db)
+    test_spec = _dump(payload.test_only) if payload.test_only is not None else None
+    ext = L.load_test_only(db, test_spec, trial.workspace_id) if test_spec else None
+    allowed = {str(c) for c in df.columns} | (set(test_spec["columns"]) if test_spec else set())
+    custom = [_dump(c) for c in payload.custom_groups]
+    bad = D.validate_custom_groups(custom, allowed)
+    if bad:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "fairness_custom_group_invalid",
+            f"custom group definition is not valid: {bad}",
+            reason=bad,
+        )
+    return {
+        "min_group_rows": payload.min_group_rows,
+        "attributes": L.preview_custom_groups(
+            df, target, snap, custom, ext=ext, test_spec=test_spec, min_rows=payload.min_group_rows
+        ),
+    }
+
+
 @router.get(
     "/runs/{run_id}/trials/{trial_id}/fairness/summary",
     summary="Stable fairness summary of a model version",

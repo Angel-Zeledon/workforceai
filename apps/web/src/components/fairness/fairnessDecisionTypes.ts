@@ -76,6 +76,7 @@ export interface DecisionResult {
   flags: DecisionFlag[];
   attributes: DecisionAttribute[];
   warnings: Array<{ kind: string; params: Record<string, unknown> }>;
+  request?: { custom_groups?: CustomAttribute[] };
   mitigations: Array<{ kind: string; params: Record<string, unknown> }>;
 }
 
@@ -97,8 +98,36 @@ export interface TestOnlySpec {
   columns: string[];
 }
 
+export type RuleOp = 'eq' | 'ne' | 'lt' | 'le' | 'gt' | 'ge' | 'in';
+
+export interface CustomRule {
+  column: string;
+  op: RuleOp;
+  value: string | number | string[];
+}
+
+export interface CustomGroup {
+  label: string;
+  all: CustomRule[];
+}
+
+export interface CustomAttribute {
+  name: string;
+  groups: CustomGroup[];
+}
+
+export interface GroupsPreview {
+  min_group_rows: number;
+  attributes: Array<{
+    name: string;
+    rows: number;
+    groups: Array<{ label: string; n: number; small: boolean }>;
+  }>;
+}
+
 export interface DecisionRequest {
   columns: Array<{ column: string }>;
+  custom_groups?: CustomAttribute[];
   test_only?: TestOnlySpec;
   favourable: 'yes' | 'no';
   threshold?: number;
@@ -130,6 +159,7 @@ export interface FairnessMonitorRequest {
   enabled: boolean;
   interval_seconds: number;
   columns: Array<{ column: string }>;
+  custom_groups?: CustomAttribute[];
   test_only: TestOnlySpec;
   favourable: 'yes' | 'no';
 }
