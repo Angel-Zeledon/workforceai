@@ -2940,6 +2940,69 @@ class LLMExtractJob(UUIDMixin, TimestampMixin, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class HpoStudy(UUIDMixin, TimestampMixin, Base):
+    """A hyperparameter optimization study (package ``hpo``).
+
+    ``kind`` is ``model`` (tunes the model of a trial of a run, the server evaluates
+    candidates) or ``external`` (a script, compute agent or custom training job asks for
+    candidates and reports values over REST). ``spec`` holds the validated objectives,
+    constraints, search space, sampler, pruner and budget; the trials live in
+    ``hpo_trials`` and are the only state a sampler or pruner needs, which is what makes
+    a study resumable and shareable between workers.
+    """
+
+    __tablename__ = "hpo_studies"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="model")
+    # created | queued | running | completed | failed | cancelled
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="created", index=True)
+    stop_reason: Mapped[str | None] = mapped_column(String(24))
+    source_run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"))
+    source_trial_id: Mapped[str | None] = mapped_column(ForeignKey("trials.id", ondelete="SET NULL"))
+    model_id: Mapped[str | None] = mapped_column(String(64))
+    task: Mapped[str | None] = mapped_column(String(24))
+    spec: Mapped[dict] = mapped_column(JSON, nullable=False)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_detail: Mapped[str | None] = mapped_column(String(300))
+    # Trial created by "train the best configuration" (a follow-on trial of the source run).
+    final_trial_id: Mapped[str | None] = mapped_column(String(36))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class HpoTrial(UUIDMixin, TimestampMixin, Base):
+    """One candidate of a study: its parameters, reported values and result."""
+
+    __tablename__ = "hpo_trials"
+    __table_args__ = (UniqueConstraint("study_id", "number", name="uq_hpo_trial_number"),)
+
+    study_id: Mapped[str] = mapped_column(
+        ForeignKey("hpo_studies.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    # running | complete | pruned | fail
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="running")
+    params: Mapped[dict] = mapped_column(JSON, nullable=False)
+    values: Mapped[list | None] = mapped_column(JSON)
+    metrics: Mapped[dict | None] = mapped_column(JSON)
+    intermediate: Mapped[dict | None] = mapped_column(JSON)
+    feasible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    worker: Mapped[str | None] = mapped_column(String(64))
+    error: Mapped[str | None] = mapped_column(String(300))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class RagDocument(UUIDMixin, TimestampMixin, Base):
     """One document of a workspace's knowledge base ("Ask your documents").
 

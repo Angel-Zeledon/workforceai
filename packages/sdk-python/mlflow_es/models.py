@@ -278,3 +278,41 @@ class DriftReport(_Model):
     prediction_drift_json: dict[str, Any] | None = None
     sample_size: int | None = None
     created_at: str | None = None
+
+
+@dataclass(frozen=True)
+class OptimizationTrial(_Model):
+    """One candidate of an optimization study."""
+
+    id: str = ""
+    study_id: str = ""
+    number: int = 0
+    state: str = ""
+    params: dict[str, Any] = field(default_factory=dict)
+    values: list[float] | None = None
+    metrics: dict[str, float] = field(default_factory=dict)
+    intermediate: dict[str, float] = field(default_factory=dict)
+    feasible: bool = True
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class OptimizationStudy(_Model):
+    """A hyperparameter optimization study: its budget, progress and best trial."""
+
+    id: str = ""
+    project_id: str = ""
+    name: str = ""
+    kind: str = ""
+    status: str = ""
+    stop_reason: str | None = None
+    error_code: str | None = None
+    objectives: list[dict[str, Any]] = field(default_factory=list)
+    counts: dict[str, int] = field(default_factory=dict)
+    best: dict[str, Any] | None = None
+    spec: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def finished(self) -> bool:
+        return self.status in ("completed", "failed", "cancelled")
+

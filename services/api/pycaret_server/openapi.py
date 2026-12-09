@@ -160,6 +160,11 @@ TAGS: list[dict[str, str]] = [
     {"name": "recommendations", "description": "Rule-based data and pipeline recommendations."},
     {"name": "ensembles", "description": "Blend and stack trained models."},
     {"name": "analyses", "description": "Statistical analyses."},
+    {
+        "name": "optimization",
+        "description": "Hyperparameter optimization studies: random, grid, Bayesian and CMA-ES search, "
+        "early stopping, constraints, parallel workers and the ask / report / tell protocol.",
+    },
     {"name": "plots", "description": "Model and dataset plots."},
     {"name": "describe", "description": "Available models, metrics and setup parameters."},
     {"name": "experiment-templates", "description": "Saved experiment configurations."},

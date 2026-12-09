@@ -103,6 +103,8 @@ TOOL_SCOPES = {
     "explain_run": "read",
     "check_fairness": "write",
     "get_uplift_options": "read",
+    "list_optimization_studies": "read",
+    "get_optimization_study": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -142,7 +144,8 @@ describe_dataset (check the target and suggested task) -> start_training_run
 -> get_run_status until it is 'succeeded' -> get_leaderboard ->
 register_model (best trial) -> deploy_model -> predict. list_pipelines,
 list_runs and list_models show what is already there; get_drift_report reads
-monitoring for a deployment.
+monitoring for a deployment. list_optimization_studies and get_optimization_study
+read hyperparameter searches: progress, best settings, importance of each setting.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -1314,6 +1317,65 @@ def build_server(
                 body["columns"] = columns[:MAX_COLUMNS]
                 body["columns_truncated"] = True
             return body
+
+    @tool(title="List optimization studies", annotations=read_only)
+    def list_optimization_studies(
+        ctx: Context,
+        project_id: ProjectId,
+        limit: Limit = 20,
+    ) -> dict[str, Any]:
+        """Hyperparameter optimization studies of a project: name, status, how many trials
+        finished, and the best value so far."""
+        with sdk(ctx) as c:
+            studies = c.optimization.list(project_id, limit=limit)
+            return {
+                "project_id": project_id,
+                "studies": [
+                    {
+                        "id": s.id,
+                        "name": s.name,
+                        "kind": s.kind,
+                        "status": s.status,
+                        "stop_reason": s.stop_reason,
+                        "trials": s.counts,
+                        "objectives": s.objectives,
+                        "best": s.best,
+                    }
+                    for s in studies
+                ],
+            }
+
+    @tool(title="Get an optimization study", annotations=read_only)
+    def get_optimization_study(
+        ctx: Context,
+        study_id: Annotated[
+            str, Field(description="Study id, from list_optimization_studies.", pattern=_ID)
+        ],
+        trials: Annotated[
+            int, Field(description="Best trials to list (finished ones, best first).", ge=0, le=50)
+        ] = 10,
+    ) -> dict[str, Any]:
+        """One study: status, budget, search space, best settings and the importance of
+        each setting. With several goals, the best trials are the Pareto front."""
+        with sdk(ctx) as c:
+            s = c.optimization.get(study_id)
+            an = c.optimization.analysis(study_id)
+            return {
+                "id": s.id,
+                "name": s.name,
+                "status": s.status,
+                "stop_reason": s.stop_reason,
+                "error_code": s.error_code,
+                "trials": s.counts,
+                "objectives": s.objectives,
+                "space": s.spec.get("space"),
+                "sampler": s.spec.get("sampler"),
+                "pruner": s.spec.get("pruner"),
+                "budget": s.spec.get("budget"),
+                "best": s.best,
+                "best_trials": (an.get("best") or [])[:trials],
+                "importance": an.get("importance"),
+            }
 
     @tool(title="Get drift report", annotations=read_only)
     def get_drift_report(

@@ -136,6 +136,12 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # Hyperparameter optimization studies (``hpo``): trials per study, trials that
+    # run at once in one study, studies running at once and studies kept per workspace.
+    max_hpo_trials_per_study: int | None = Field(default=None, ge=1)
+    max_hpo_parallelism: int | None = Field(default=None, ge=1)
+    max_hpo_active_studies: int | None = Field(default=None, ge=1)
+    max_hpo_studies: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +188,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_hpo_trials_per_study": 50,
+        "max_hpo_parallelism": 2,
+        "max_hpo_active_studies": 2,
+        "max_hpo_studies": 20,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,

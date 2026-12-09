@@ -418,6 +418,16 @@ def _handle_llm_extract(job: Job, session) -> None:
 register_handler("llm_extract", _handle_llm_extract)
 
 
+def _handle_hpo_study(job: Job, session) -> None:
+    """Hyperparameter optimization study (``pycaret_server.hpo.runner``)."""
+    from pycaret_server.hpo.runner import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("hpo_study", _handle_hpo_study)
+
+
 def _handle_share_render(job: Job, session) -> None:
     """Draw the charts of a public share link in a child process (killed at a deadline)."""
     from pycaret_server.sharing.jobs import handle_job

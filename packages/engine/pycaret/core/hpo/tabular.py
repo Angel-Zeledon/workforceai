@@ -42,6 +42,21 @@ REGRESSION_SCORERS = {
 }
 
 
+#: Metrics where a smaller number is better (the default direction offered in a UI).
+MINIMISE = frozenset({"MAE", "MSE", "RMSE", "MAPE", "LogLoss", *MEASURED})
+
+
+def default_direction(metric: str) -> str:
+    return "minimize" if metric in MINIMISE else "maximize"
+
+
+def metric_options(task: str) -> list[dict[str, str]]:
+    """Metrics a study of a ``classification`` / ``regression`` model may optimise or constrain."""
+    table = CLASSIFICATION_SCORERS if task == "classification" else REGRESSION_SCORERS
+    names = [*table, *MEASURED]
+    return [{"metric": n, "direction": default_direction(n)} for n in names]
+
+
 class TrialPruned(Exception):
     """Raised inside an objective when the pruner says stop."""
 
@@ -281,8 +296,11 @@ __all__ = [
     "REGRESSION_SCORERS",
     "Evaluation",
     "TabularObjective",
+    "MINIMISE",
     "TrialPruned",
     "checkpoints",
+    "default_direction",
     "default_resolver",
+    "metric_options",
     "measured_for",
 ]

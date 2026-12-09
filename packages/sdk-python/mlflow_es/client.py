@@ -17,6 +17,7 @@ from mlflow_es.resources import (
     Datasets,
     Deployments,
     Drift,
+    Optimization,
     Experiments,
     Models,
     Projects,
@@ -145,6 +146,7 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        self.optimization = Optimization(self._http)
 
     # ------------------------------------------------------------ construction
 

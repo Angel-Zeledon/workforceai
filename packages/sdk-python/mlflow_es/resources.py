@@ -29,6 +29,8 @@ from mlflow_es.models import (
     Deployment,
     DriftReport,
     Experiment,
+    OptimizationStudy,
+    OptimizationTrial,
     Prediction,
     Project,
     RegisteredModel,
@@ -830,3 +832,186 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+# ------------------------------------------------------------ optimization
+
+
+class Optimization(_Resource):
+    """Hyperparameter optimization studies: search, early stopping, ask / report / tell.
+
+    A study tunes one trained model (``source_trial_id``) on the server, or is *external*:
+    you ask for candidates, run them anywhere (a script, a training job, a compute agent) and
+    tell the result. :meth:`optimize` is that loop for a Python function.
+    """
+
+    def options(self, workspace_id: str, *, task: str = "classification") -> dict[str, Any]:
+        return self._http.json("GET", f"/workspaces/{workspace_id}/optimization/options", params={"task": task})
+
+    def defaults(self, run_id: str, trial_id: str) -> dict[str, Any]:
+        """The model's default, editable search space."""
+        return self._http.json("GET", f"/runs/{run_id}/trials/{trial_id}/optimization-defaults")
+
+    def create(
+        self,
+        project_id: str,
+        *,
+        name: str | None = None,
+        source_trial_id: str | None = None,
+        space: Sequence[Mapping[str, Any]] | None = None,
+        objectives: Sequence[Mapping[str, Any]] | None = None,
+        constraints: Sequence[Mapping[str, Any]] | None = None,
+        sampler: str | Mapping[str, Any] | None = None,
+        pruner: str | Mapping[str, Any] | None = None,
+        max_trials: int | None = None,
+        timeout_s: int | None = None,
+        parallelism: int | None = None,
+        folds: int | None = None,
+        resource: str | None = None,
+        launcher: Mapping[str, Any] | None = None,
+        start: bool = True,
+    ) -> OptimizationStudy:
+        spec: dict[str, Any] = {}
+        for key, value in (
+            ("space", space), ("objectives", objectives), ("constraints", constraints),
+            ("sampler", sampler), ("pruner", pruner), ("resource", resource),
+        ):
+            if value is not None:
+                spec[key] = value
+        budget = {
+            k: v for k, v in (("max_trials", max_trials), ("timeout_s", timeout_s), ("parallelism", parallelism))
+            if v is not None
+        }
+        if budget:
+            spec["budget"] = budget
+        if folds is not None:
+            spec["cv"] = {"folds": folds}
+        body: dict[str, Any] = {"spec": spec, "start": start}
+        if name:
+            body["name"] = name
+        if source_trial_id:
+            body["source_trial_id"] = source_trial_id
+        if launcher:
+            body["launcher"] = dict(launcher)
+        return OptimizationStudy.from_dict(
+            self._http.json("POST", f"/projects/{project_id}/optimization-studies", json=body)
+        )
+
+    def get(self, study_id: str) -> OptimizationStudy:
+        return OptimizationStudy.from_dict(self._http.json("GET", f"/optimization-studies/{study_id}"))
+
+    def list(self, project_id: str, *, status: str | None = None, limit: int = 50) -> list[OptimizationStudy]:
+        params: dict[str, Any] = {"limit": limit}
+        if status:
+            params["status"] = status
+        body = self._http.json("GET", f"/projects/{project_id}/optimization-studies", params=params)
+        return [OptimizationStudy.from_dict(x) for x in body["items"]]
+
+    def trials(self, study_id: str, *, state: str | None = None) -> list[OptimizationTrial]:
+        params = {"state": state} if state else None
+        body = self._http.json("GET", f"/optimization-studies/{study_id}/trials", params=params)
+        return [OptimizationTrial.from_dict(x) for x in body["items"]]
+
+    def analysis(self, study_id: str) -> dict[str, Any]:
+        """History, parameter importance, parallel coordinates, curves and the best / Pareto trials."""
+        return self._http.json("GET", f"/optimization-studies/{study_id}/analysis")
+
+    def best(self, study_id: str) -> list[OptimizationTrial]:
+        """The best trial, or the Pareto front when the study has several goals."""
+        return [OptimizationTrial.from_dict(x) for x in self.get(study_id).raw.get("best_trials") or []]
+
+    def importance(self, study_id: str) -> dict[str, float]:
+        return dict(self.analysis(study_id).get("importance") or {})
+
+    def cancel(self, study_id: str) -> OptimizationStudy:
+        return OptimizationStudy.from_dict(self._http.json("POST", f"/optimization-studies/{study_id}/cancel"))
+
+    def resume(
+        self, study_id: str, *, max_trials: int | None = None, timeout_s: int | None = None
+    ) -> OptimizationStudy:
+        body = {k: v for k, v in (("max_trials", max_trials), ("timeout_s", timeout_s)) if v is not None}
+        return OptimizationStudy.from_dict(
+            self._http.json("POST", f"/optimization-studies/{study_id}/resume", json=body)
+        )
+
+    def delete(self, study_id: str) -> None:
+        self._http.request("DELETE", f"/optimization-studies/{study_id}")
+
+    def train_best(self, study_id: str, *, trial_number: int | None = None) -> dict[str, Any]:
+        """Fit the best configuration as a new trial of the source run."""
+        body = {} if trial_number is None else {"trial_number": trial_number}
+        return self._http.json("POST", f"/optimization-studies/{study_id}/train-best", json=body)
+
+    # ask / report / tell
+
+    def ask(self, study_id: str, *, worker: str | None = None) -> OptimizationTrial | None:
+        """The next candidate, or ``None`` when the study has nothing left to run."""
+        body = self._http.json("POST", f"/optimization-studies/{study_id}/ask", json={"worker": worker})
+        return OptimizationTrial.from_dict(body["trial"]) if body.get("trial") else None
+
+    def report(self, trial_id: str, step: int, value: float) -> bool:
+        """Store an intermediate value; ``True`` means stop this trial and tell it ``pruned``."""
+        body = self._http.json("POST", f"/optimization-trials/{trial_id}/report", json={"step": step, "value": value})
+        return bool(body["should_prune"])
+
+    def tell(
+        self,
+        trial_id: str,
+        values: float | Sequence[float] | None = None,
+        *,
+        state: str = "complete",
+        metrics: Mapping[str, float] | None = None,
+        error: str | None = None,
+    ) -> OptimizationTrial:
+        body: dict[str, Any] = {"state": state}
+        if values is not None:
+            body["values"] = values if isinstance(values, (int, float)) else list(values)
+        if metrics:
+            body["metrics"] = dict(metrics)
+        if error:
+            body["error"] = error
+        return OptimizationTrial.from_dict(self._http.json("POST", f"/optimization-trials/{trial_id}/tell", json=body))
+
+    def optimize(
+        self,
+        study_id: str,
+        fn: Callable[[dict[str, Any], Callable[[int, float], bool]], Any],
+        *,
+        n_trials: int | None = None,
+        worker: str | None = None,
+    ) -> int:
+        """Run ``fn(params, report)`` for candidates of an external study until it stops.
+
+        ``fn`` returns the value (or a list of values for several goals), or
+        ``(values, metrics_dict)``. Call ``report(step, value)`` inside it to report progress;
+        when it returns ``True``, raise :class:`TrialPruned` (or just return). Run several copies
+        of this loop, on different machines, to evaluate in parallel. Returns the trials run.
+        """
+        done = 0
+        while n_trials is None or done < n_trials:
+            trial = self.ask(study_id, worker=worker)
+            if trial is None:
+                break
+            done += 1
+
+            def report(step: int, value: float, _id: str = trial.id) -> bool:
+                return self.report(_id, step, value)
+
+            try:
+                out = fn(dict(trial.params), report)
+            except TrialPruned:
+                self.tell(trial.id, state="pruned")
+                continue
+            except Exception as exc:  # noqa: BLE001 - one bad candidate does not end the study
+                self.tell(trial.id, state="fail", error=f"{type(exc).__name__}: {exc}"[:300])
+                continue
+            metrics = None
+            if isinstance(out, tuple) and len(out) == 2 and isinstance(out[1], Mapping):
+                out, metrics = out
+            self.tell(trial.id, out, metrics=metrics)
+        return done
+
+
+class TrialPruned(Exception):
+    """Raise inside an :meth:`Optimization.optimize` function to stop a trial as pruned."""
+

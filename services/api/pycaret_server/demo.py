@@ -151,11 +151,16 @@ _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
 _BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
+_HPO = "Optimization studies run many trainings and are not available in the demo."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
     ("POST", "/projects/{project_id}/autofe-jobs"): _AUTOFE,
+    ("POST", "/projects/{project_id}/optimization-studies"): _HPO,
+    ("POST", "/optimization-studies/{study_id}/start"): _HPO,
+    ("POST", "/optimization-studies/{study_id}/resume"): _HPO,
+    ("POST", "/optimization-studies/{study_id}/train-best"): _HPO,
     ("PUT", "/workspaces/{workspace_id}/sso"): _SSO,
     ("DELETE", "/workspaces/{workspace_id}/sso"): _SSO,
     ("POST", "/workspaces/{workspace_id}/sso/test"): _SSO,

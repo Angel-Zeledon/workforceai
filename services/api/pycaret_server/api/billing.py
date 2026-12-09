@@ -104,6 +104,10 @@ class PlanLimitsRead(BaseModel):
     max_training_cpu_minutes_per_month: int | None = None
     max_agency_clients: int | None = None
     max_form_predictions_per_month: int | None = None
+    max_hpo_trials_per_study: int | None = None
+    max_hpo_parallelism: int | None = None
+    max_hpo_active_studies: int | None = None
+    max_hpo_studies: int | None = None
 
 
 class PlanOption(BaseModel):

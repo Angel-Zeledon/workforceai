@@ -50,6 +50,11 @@ EXTRA = {
     "rag_pdf_encrypted": "The PDF is password protected.",
     "rag_unsafe_archive": "The document looks unsafe and was refused.",
     "rag_parse_unavailable": "Reading this kind of file is not available on this server.",
+    # Why a hyperparameter study stopped: stored on the study (``error_code``), never raised.
+    "hpo_no_launcher": "This study has no way to start jobs here.",
+    "hpo_data_unavailable": "The data of this model could not be loaded.",
+    "hpo_failed": "The study stopped because of an unexpected error.",
+    "hpo_no_trial_succeeded": "No trial finished successfully.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
 }

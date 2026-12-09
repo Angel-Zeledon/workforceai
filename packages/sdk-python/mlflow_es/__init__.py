@@ -43,6 +43,7 @@ from mlflow_es.errors import (
     ServerError,
     WaitTimeoutError,
 )
+from mlflow_es.resources import TrialPruned
 from mlflow_es.models import (
     ApiKey,
     BatchJob,
@@ -51,6 +52,8 @@ from mlflow_es.models import (
     DatasetProfile,
     Deployment,
     DriftReport,
+    OptimizationStudy,
+    OptimizationTrial,
     Experiment,
     Prediction,
     Project,
@@ -77,6 +80,9 @@ __all__ = [
     "DatasetProfile",
     "Deployment",
     "DriftReport",
+    "OptimizationStudy",
+    "OptimizationTrial",
+    "TrialPruned",
     "Experiment",
     "MlflowEsError",
     "NotFoundError",
