@@ -1221,6 +1221,7 @@
     "extract_sharing_disabled": "This workspace does not allow sending rows to the AI provider.",
     "extract_daily_cap": "This workspace reached its daily limit for labeling. Try again tomorrow.",
     "extract_job_busy": "Another labeling job of this workspace is running. Wait for it to finish.",
+    "annotator_access_only": "Your role can only label the items assigned to you.",
     "labeling_al_needs_prelabels": "Add pre-labels with a confidence first; they decide which items are uncertain.",
     "labeling_al_not_enough_labels": "Label at least {{need}} items first, with two or more answers of each kind.",
     "labeling_al_option_invalid": "That active learning option is not valid.",

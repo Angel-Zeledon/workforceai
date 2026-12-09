@@ -464,3 +464,114 @@ def test_delete_project_removes_everything(client):
     assert client.delete(f"{API}/labeling/projects/{pid}", headers=h).status_code == 204
     assert client.get(f"{API}/labeling/projects/{pid}", headers=h).status_code == 404
     assert client.get(f"{API}/workspaces/{ws}/labeling/projects", headers=h).json() == []
+
+
+# ------------------------------------------------- the annotator role is walled in
+
+
+def _authenticated_routes():
+    import re
+
+    from fastapi.routing import APIRoute
+
+    from pycaret_server.app import create_app
+    from pycaret_server.auth.deps import (
+        get_current_user,
+        get_current_user_allow_unverified,
+        get_current_user_bearer_key,
+        get_optional_user,
+    )
+
+    auth_deps = (
+        get_current_user,
+        get_current_user_allow_unverified,
+        get_current_user_bearer_key,
+        get_optional_user,
+    )
+
+    def uses_auth(dependant) -> bool:
+        return any(d.call in auth_deps or uses_auth(d) for d in dependant.dependencies)
+
+    out = []
+    for route in create_app().routes:
+        if isinstance(route, APIRoute) and route.path.startswith(API) and uses_auth(route.dependant):
+            url = re.sub(r"\{[^}]+\}", "00000000-0000-4000-8000-000000000000", route.path)
+            for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+                out.append((method, route.path, url))
+    return out
+
+
+def test_annotator_policy_allow_list_is_small():
+    from pycaret_server.auth import annotator_policy as ap
+
+    assert ap.ALLOWED_PREFIXES == ("/api/v1/labeling/", "/api/v1/auth/")
+    assert ap.is_allowed("GET", "/api/v1/workspaces")
+    assert not ap.is_allowed("POST", "/api/v1/workspaces")
+    assert ap.is_allowed("GET", "/api/v1/workspaces/{workspace_id}/labeling/projects")
+    assert not ap.is_allowed("POST", "/api/v1/workspaces/{workspace_id}/labeling/projects")
+    assert not ap.is_allowed("GET", "/api/v1/workspaces/{workspace_id}/members")
+    assert not ap.is_allowed("GET", "/api/v1/data-sources/{data_source_id}")
+
+
+def test_annotator_gets_403_on_every_route_outside_the_allow_list(client):
+    from pycaret_server.auth import annotator_policy as ap
+
+    h = _admin(client)
+    ws = _ws(client, h)
+    _uid, a = _user("walled@example.com", ws, "annotator")
+    routes = _authenticated_routes()
+    assert len(routes) > 100, "the route walk found almost nothing"
+    checked, leaked = 0, []
+    for method, template, url in routes:
+        if ap.is_allowed(method, template):
+            continue
+        r = client.request(method, url, headers=a)
+        checked += 1
+        if r.status_code != 403 or "annotator_access_only" not in r.text:
+            leaked.append((method, template, r.status_code))
+    assert checked > 100
+    assert not leaked, f"an annotator got past the wall on: {leaked[:15]}"
+    # Workspace routes by their own workspace id too (not only the dummy one).
+    for path in (f"/workspaces/{ws}/members", f"/workspaces/{ws}/data-sources", f"/workspaces/{ws}/projects"):
+        r = client.get(f"{API}{path}", headers=a)
+        assert r.status_code == 403 and r.json()["code"] == "annotator_access_only", path
+
+
+def test_annotator_still_reaches_labeling_and_own_account(client):
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = client.post(
+        f"{API}/workspaces/{ws}/data-sources/upload", headers=h, data={"name": "r"},
+        files={"file": ("r.csv", io.BytesIO(_csv(4)), "text/csv")},
+    ).json()["id"]
+    pid = _project(client, h, ws, ds, annotators_per_item=1)["id"]
+    uid, a = _user("ann@example.com", ws, "annotator")
+    client.put(f"{API}/labeling/projects/{pid}/members/{uid}", headers=h, json={"role": "annotator"})
+    assert client.get(f"{API}/auth/me", headers=a).status_code == 200
+    assert client.get(f"{API}/workspaces", headers=a).status_code == 200
+    assert len(client.get(f"{API}/workspaces/{ws}/labeling/projects", headers=a).json()) == 1
+    assert client.get(f"{API}/labeling/projects/{pid}/next", headers=a).json()["item"] is not None
+
+
+def test_annotator_in_one_workspace_keeps_access_to_another(client):
+    h = _admin(client)
+    ws = _ws(client, h)
+    uid, a = _user("mixed@example.com", ws, "annotator")
+    r = client.post(f"{API}/workspaces", headers=a, json={"name": "mine"})
+    # Creating a workspace is an account route the allow-list does not open for an
+    # annotator-only account...
+    assert r.status_code == 403
+    from pycaret_server.db import Workspace, WorkspaceMember
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        w = Workspace(name="elsewhere", created_by=uid)
+        db.add(w)
+        db.flush()
+        db.add(WorkspaceMember(workspace_id=w.id, user_id=uid, role="admin"))
+        db.commit()
+        other_ws = w.id
+    # ...but once they are an admin elsewhere, that workspace works and this one stays walled.
+    assert client.get(f"{API}/workspaces/{other_ws}/members", headers=a).status_code == 200
+    denied = client.get(f"{API}/workspaces/{ws}/members", headers=a)
+    assert denied.status_code == 403 and denied.json()["code"] == "annotator_access_only"

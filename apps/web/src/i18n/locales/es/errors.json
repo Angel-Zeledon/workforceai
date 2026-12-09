@@ -1221,6 +1221,7 @@
     "extract_sharing_disabled": "Este espacio de trabajo no permite enviar filas al proveedor de IA.",
     "extract_daily_cap": "Este espacio de trabajo alcanzó su límite diario de etiquetado. Inténtalo mañana.",
     "extract_job_busy": "Otro trabajo de etiquetado de este espacio está en marcha. Espera a que termine.",
+    "annotator_access_only": "Tu rol solo puede etiquetar los elementos que se te asignan.",
     "labeling_al_needs_prelabels": "Primero añade preetiquetas con una confianza; ellas deciden qué elementos son dudosos.",
     "labeling_al_not_enough_labels": "Primero etiqueta al menos {{need}} elementos, con dos o más respuestas de cada tipo.",
     "labeling_al_option_invalid": "Esa opción de aprendizaje activo no es válida.",
