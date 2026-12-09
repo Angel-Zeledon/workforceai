@@ -148,6 +148,15 @@ const enc = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 const arr = <T>(d: unknown, key: string): T[] =>
   Array.isArray(d) ? (d as T[]) : (((d as Record<string, unknown> | null)?.[key] as T[] | undefined) ?? []);
 
+type RawListing = { path?: string; items?: Omit<TrackingArtifactEntry, 'name'>[]; entries?: TrackingArtifactEntry[] };
+
+/** The server answers `{path, items: [{path, is_dir, size_bytes}]}`; the UI also wants each entry's base name. */
+export const toArtifactList = (d: RawListing | null | undefined): TrackingArtifactList => {
+  if (d?.entries) return { path: d.path ?? '', entries: d.entries };
+  const entries = (d?.items ?? []).map((e) => ({ ...e, name: e.path.split('/').filter(Boolean).pop() ?? e.path }));
+  return { path: d?.path ?? '', entries };
+};
+
 export const trackingV2Api = {
   // experiments
   experiments: (params: { project_id?: string; workspace_id?: string; view?: TrackingView } = {}) =>
@@ -183,8 +192,8 @@ export const trackingV2Api = {
   // artifacts
   artifacts: (id: string, path = '') =>
     api
-      .get<TrackingArtifactList>(`/tracking/runs/${id}/artifacts`, { params: path ? { path } : {} })
-      .then((r) => r.data),
+      .get<RawListing>(`/tracking/runs/${id}/artifacts`, { params: path ? { path } : {} })
+      .then((r) => toArtifactList(r.data)),
   deleteFile: (id: string, path: string) =>
     api.delete(`/tracking/runs/${id}/files/${enc(path)}`).then(() => undefined),
   filesUrl: (id: string, path: string) =>
@@ -205,8 +214,8 @@ export const trackingV2Api = {
   model: (id: string) => api.get<TrackingLoggedModel>(`/tracking/models/${id}`).then((r) => r.data),
   modelArtifacts: (id: string, path = '') =>
     api
-      .get<TrackingArtifactList>(`/tracking/models/${id}/artifacts`, { params: path ? { path } : {} })
-      .then((r) => r.data),
+      .get<RawListing>(`/tracking/models/${id}/artifacts`, { params: path ? { path } : {} })
+      .then((r) => toArtifactList(r.data)),
   modelFileBlob: (id: string, path: string) =>
     api.get<Blob>(`/tracking/models/${id}/files/${enc(path)}`, { responseType: 'blob' }).then((r) => r.data),
   registerModel: (id: string, body: { registered_model_name: string; description?: string; tags?: Record<string, string> }) =>

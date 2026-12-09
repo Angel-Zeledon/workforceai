@@ -275,7 +275,27 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
 _TRACKING = "Logging runs from your own code is not available in the demo."
 RESTRICTED_PREFIXES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/llm/", _LLM),
-    *((m, p, _TRACKING) for m in ("POST", "PUT", "PATCH", "DELETE") for p in ("/tracking/", "/api/2.0/mlflow/")),
+    *(
+        (m, p, _TRACKING)
+        for m in ("POST", "PUT", "PATCH", "DELETE")
+        for p in (
+            "/tracking/",
+            "/api/2.0/mlflow/",
+            "/api/2.0/mlflow-artifacts/",
+            # Reports and imports of runs logged from code.
+            "/workspaces/{workspace_id}/tracking/",
+        )
+    ),
+)
+
+#: Reads sent as POST (a filter does not fit a URL): allowed despite the prefixes above.
+RESTRICTION_EXEMPT: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("POST", "/tracking/runs/search"),
+        ("POST", "/api/2.0/mlflow/runs/search"),
+        ("POST", "/api/2.0/mlflow/experiments/search"),
+        ("POST", "/api/2.0/mlflow/logged-models/search"),
+    }
 )
 
 
@@ -286,6 +306,8 @@ def route_restriction(method: str, path: str) -> str | None:
     reason = RESTRICTED_ROUTES.get((method, rel))
     if reason is not None:
         return reason
+    if (method, rel) in RESTRICTION_EXEMPT:
+        return None
     for m, prefix, why in RESTRICTED_PREFIXES:
         if method == m and rel.startswith(prefix):
             return why

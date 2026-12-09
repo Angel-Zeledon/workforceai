@@ -856,7 +856,12 @@ def register_model(model_id: str, payload: RegisterIn, request: Request, user: C
     v = svc.register_logged_model(
         db, user, m, payload.registered_model_name, description=payload.description, tags=payload.tags
     )
-    return {**_serialise_version(v), "registered_model_name": payload.registered_model_name}
+    return {
+        **_serialise_version(v),
+        "registered_model_name": payload.registered_model_name,
+        "deployable": bool(v.deployable),
+        "logged_model_id": v.logged_model_id,
+    }
 
 
 __all__ = ["attachment", "file_url", "hydrate_runs", "preview_of", "router", "search_scope", "stream_upload"]
