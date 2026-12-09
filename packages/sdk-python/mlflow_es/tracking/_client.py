@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from mlflow_es._http import HTTPTransport
-from mlflow_es.errors import ConfigurationError, MlflowEsError
+from mlflow_es.errors import BadRequestError, ConfigurationError, MlflowEsError, NotFoundError
 from mlflow_es.tracking import _models
 
 #: Per-request caps the server enforces on one ``log-batch``.
@@ -442,9 +442,12 @@ class TrackingClient:
         """
         base = Path(dst) if dst is not None else Path(tempfile.mkdtemp(prefix="mlflow-es-"))
         path = path.strip("/")
-        entries = self.list_artifacts(run_id, path or None) if path else None
-        # A file path lists as itself (or fails); only a folder has children to walk.
-        children = entries if entries else None
+        children: list[dict[str, Any]] | None = None
+        if path:
+            try:
+                children = self.list_artifacts(run_id, path) or None
+            except (NotFoundError, BadRequestError):
+                children = None  # not a folder: treat it as a file
         if path and not children:
             return self._download_file(run_id, path, base / path.rsplit("/", 1)[-1])
         root = base / path.rsplit("/", 1)[-1] if path else base

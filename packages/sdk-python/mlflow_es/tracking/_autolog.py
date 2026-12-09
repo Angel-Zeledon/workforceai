@@ -187,10 +187,11 @@ def _run_scope(name: str | None = None) -> Iterator[Any]:
 def _patch(lib: str, owner: Any, name: str, factory: Callable[[Any], Callable[..., Any]]) -> None:
     original = getattr(owner, name)
     had_own = name in vars(owner)
+    raw = vars(owner)[name] if had_own else original  # put back exactly what was there
     wrapper = factory(original)
     wrapper.__mlflow_es_original__ = original  # type: ignore[attr-defined]
     setattr(owner, name, wrapper)
-    _patches.setdefault(lib, []).append((owner, name, original, had_own))
+    _patches.setdefault(lib, []).append((owner, name, raw, had_own))
 
 
 def _unpatch(lib: str) -> None:
@@ -210,7 +211,7 @@ def is_patched(lib: str) -> bool:
 
 def _available(name: str) -> bool:
     if name in sys.modules:
-        return True
+        return sys.modules[name] is not None  # ``None`` marks a blocked import
     try:
         return importlib.util.find_spec(name) is not None
     except (ImportError, ValueError, AttributeError):
@@ -754,7 +755,7 @@ _ENABLERS: dict[str, tuple[Callable[[], None], Callable[[], bool]]] = {
         _enable_lightning,
         lambda: _available("lightning") or _available("pytorch_lightning"),
     ),
-    "keras": (_enable_keras, lambda: _available("keras") or "tensorflow" in sys.modules),
+    "keras": (_enable_keras, lambda: _available("keras") or _available("tensorflow")),
     "transformers": (_enable_transformers, lambda: _available("transformers")),
 }
 

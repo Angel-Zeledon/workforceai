@@ -113,6 +113,84 @@ cursors once the server pages results; every list method already accepts paged
 responses. Every model keeps the
 full server payload in `.raw` (`.to_dict()`).
 
+## Tracking
+
+Log runs from your own training code. Experiments live in a project; the
+fluent API keeps the active run for you and sends metrics in the background
+(every 2 s or 500 points, and when the run ends).
+
+```python
+import mlflow_es.tracking as tracking
+
+tracking.set_experiment("churn", project_id="prj_...")   # or $MLFLOW_ES_PROJECT_ID
+
+with tracking.start_run("baseline", tags={"team": "growth"}) as run:
+    tracking.log_params({"depth": 6, "lr": 0.1})
+    for epoch in range(20):
+        tracking.log_metrics({"loss": 1 / (epoch + 1)}, step=epoch)
+    tracking.log_artifact("report.html", artifact_path="reports")
+    tracking.log_confusion_matrix(["no", "yes"], [[90, 10], [8, 92]], "validation")
+    tracking.log_model(model, "churn-model", sample_input=X_train)  # signature inferred
+```
+
+* The default client reads `MLFLOW_ES_URL` and `MLFLOW_ES_API_KEY`
+  (`tracking.set_client(client)` to use another).
+* Leaving the `with` block by an exception ends the run as `failed`;
+  `KeyboardInterrupt` ends it as `cancelled`. If metric uploads failed,
+  `end_run()` raises `TrackingFlushError` after finishing the run (the failures
+  are also logged through `logging`).
+* `start_run(nested=True)` makes a child of the active run. The active run
+  belongs to its thread.
+* `tracking.enable_system_metrics_logging(interval=10)` samples CPU, memory,
+  disk, network and per-GPU load as `system/...` metrics. `pip install
+  "mlflow-es[system]"` adds psutil; without it Linux `/proc` is used. GPUs come
+  from `nvidia-smi` when it is present.
+
+Search runs with a filter (a generator that follows pages):
+
+```python
+for r in tracking.search_runs(filter="metrics.auc > 0.9 AND params.depth = '6'",
+                              order_by=["metrics.auc DESC"], max_results=20):
+    print(r["name"], r["metrics"]["auc"])
+```
+
+Autologging patches the training libraries you already use; nothing is imported
+unless it is installed, and a logging failure never interrupts training:
+
+```python
+tracking.autolog()                      # scikit-learn, xgboost, lightgbm, catboost,
+                                        # lightning, keras, transformers
+tracking.autolog(["sklearn"], log_models=False, log_input_examples=True)
+tracking.autolog(disable=True)          # restore every original function
+```
+
+With no active run, autologging starts one for each `fit` and ends it after.
+Pipelines and searches create one run; `GridSearchCV` also logs up to 50
+candidate child runs.
+
+Everything is also on `client.tracking` with explicit ids:
+
+```python
+from mlflow_es import Client
+
+t = Client().tracking
+exp = t.get_or_create_experiment("prj_...", "churn")
+run = t.create_run(exp["id"], name="by hand")
+t.log_batch(run["id"], params={"a": 1}, metrics=[{"key": "m", "value": 1.0, "step": 0}])
+t.log_artifacts(run["id"], "outputs/")              # walks the folder
+t.download_artifacts(run["id"], "outputs", "./dl")  # presigned URL when the store signs
+m = t.log_model(model, "churn-model", run_id=run["id"])
+t.register_model(m["id"], "churn")
+t.finish_run(run["id"])
+```
+
+Large logs are split to the server limits (1000 metric points, 100 params and
+100 tags per request). Models are stored with their library's own format when
+it has one (xgboost JSON, lightgbm text, catboost `.cbm`, keras `.keras`, torch
+`state_dict`, transformers `save_pretrained`, ONNX); other models use joblib or
+pickle. The server stores those files and never loads them, so registry versions
+made from logged models are not deployable (ONNX excepted).
+
 ## Errors and retries
 
 All exceptions derive from `mlflow_es.MlflowEsError`:
