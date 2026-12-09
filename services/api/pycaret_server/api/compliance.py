@@ -569,7 +569,7 @@ def _apply_record_keeping(
         raise ApiError(
             status.HTTP_402_PAYMENT_REQUIRED,
             "record_retention_over_plan",
-            f"this plan keeps records up to {cap} days",
+            f"this account keeps records up to {cap} days",
             cap=cap,
         )
     columns = record_keeping.clean_columns(payload.masked_columns)

@@ -24,7 +24,7 @@ When the upload finishes, the image set opens with a grid of photos per class an
 
 ### Prepare the images
 
-Select **Prepare images**. mymlflow turns every photo into a list of numbers that describes what it shows, and a progress bar tells you how many are done. This step is needed once per image set. If it stops because it reached the time limit of your plan, run it again: it continues where it stopped.
+Select **Prepare images**. mymlflow turns every photo into a list of numbers that describes what it shows, and a progress bar tells you how many are done. This step is needed once per image set. If it stops because it reached its time limit, run it again: it continues where it stopped.
 
 ### Train the classifier
 
@@ -99,13 +99,13 @@ Rows that match no file, and photos that no row mentions, are reported as warnin
 
 ## Limits
 
-These depend on the plan:
+These depend on where mymlflow runs:
 
-| Limit | Free | Pro | Team | Self-hosted default |
-|---|---|---|---|---|
-| Photos per image set | 5,000 | 20,000 | 50,000 | 20,000 |
-| ZIP size | 200 MB | 400 MB | 500 MB | 200 MB |
-| Time to prepare the images | 15 min | 40 min | 2 h | 60 min |
+| Limit | Hosted evaluation account | Self-hosted default |
+|---|---|---|
+| Photos per image set | 5,000 | 20,000 |
+| ZIP size | 200 MB | 200 MB |
+| Time to prepare the images | 15 min | 60 min |
 
 On a self-hosted server the administrator can change all three. These are the same everywhere:
 
@@ -162,7 +162,7 @@ You do not need this to use the feature, but it helps to know what you are getti
 
 ## What it cannot do yet
 
-- **Processor only.** There is no graphics card, so a big set takes a while to prepare, and the time limit of your plan applies.
+- **Processor only.** There is no graphics card, so a big set takes a while to prepare, and the preparing time limit applies.
 - **No fine-tuning.** The pretrained model is not retrained on your photos, only the classifier on top of it. For many everyday photo tasks that is enough. For very specialised images, such as microscopy, satellite or X-ray, it may not be.
 - **Classification only.** One class per photo. It does not find objects, draw boxes or cut out regions.
 - **No ONNX download** for an image classifier yet. The API answers with the code `onnx_images_not_supported`. Use the endpoint, which takes photos.

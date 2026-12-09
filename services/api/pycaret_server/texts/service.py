@@ -339,7 +339,7 @@ def embed_all(
         if deadline is not None and time.monotonic() > deadline:
             raise TextError(
                 "text_embed_time_budget",
-                "preparing the texts used up the time of this plan; use fewer rows",
+                "preparing the texts used up the time allowed; use fewer rows",
                 status=408,
                 done=start,
                 total=len(texts),

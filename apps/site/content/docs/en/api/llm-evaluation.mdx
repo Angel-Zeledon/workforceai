@@ -20,7 +20,7 @@ input,expected
 "Capital of France?",Paris
 ```
 
-Limits: 200 rows per set (50 on the hosted free plan), 8,000 characters per input, 50 sets per workspace.
+Limits: 200 rows per set (50 on the hosted evaluation account), 8,000 characters per input, 50 sets per workspace.
 
 ## Run a test set
 
@@ -49,8 +49,8 @@ For each candidate: pass rate, judge average, latency (p50 and p95), tokens, cos
 
 ### Limits and cost control
 
-- Up to 4 candidates per run, 1 run at a time per workspace, 30 runs per day (5 on the free plan).
-- Every run has a spending limit in USD (default 2, at most 20; 2 on the free plan). It stops and keeps what it has when it gets there. The monthly budget of each endpoint also stops it.
+- Up to 4 candidates per run, 1 run at a time per workspace, 30 runs per day (5 on the evaluation account).
+- Every run has a spending limit in USD (default 2, at most 20; 2 on the evaluation account). It stops and keeps what it has when it gets there. The monthly budget of each endpoint also stops it.
 - Writers start and cancel runs. Viewers can read sets, results and monitoring. Demo accounts cannot run evaluations.
 
 ## Quality of live traffic

@@ -97,7 +97,7 @@ Use the raw bytes, not a re-serialised JSON. Answer with any 2xx code; 429 and 5
 
 - Each attempt times out after 5 seconds.
 - Per workspace: 120 messages per hour (more are logged as skipped), 100 email messages per day. Per rule: 20 per hour. A **minutes between messages** setting adds a pause on top.
-- The number of rules and destinations depends on your plan.
+- The number of rules and destinations is capped (5 of each on the hosted evaluation account).
 - Message fields are shortened (200 characters), stripped of control characters and escaped for the destination.
 - The delivery log keeps 30 days and never contains addresses, tokens or response bodies.
 

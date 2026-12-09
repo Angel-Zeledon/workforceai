@@ -123,7 +123,7 @@ def embed_source(
             _save_cache(base, emb.info.model_id, cache)
             raise ImageError(
                 "image_embed_time_budget",
-                "preparing the images used up the time of this plan; run it again to continue "
+                "preparing the images used up the time allowed; run it again to continue "
                 "where it stopped",
                 status=408,
                 done=cached + done,

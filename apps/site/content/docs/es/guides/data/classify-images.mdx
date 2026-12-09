@@ -25,7 +25,7 @@ Cuando termina la subida, el conjunto de imágenes se abre con una cuadrícula d
 
 ### Prepara las imágenes
 
-Selecciona **Preparar imágenes**. mymlflow convierte cada foto en una lista de números que describe lo que muestra, y una barra de progreso indica cuántas van. Este paso se hace una vez por conjunto de imágenes. Si se detiene porque llegó al límite de tiempo de tu plan, vuelve a lanzarlo: continúa donde se quedó.
+Selecciona **Preparar imágenes**. mymlflow convierte cada foto en una lista de números que describe lo que muestra, y una barra de progreso indica cuántas van. Este paso se hace una vez por conjunto de imágenes. Si se detiene porque llegó a su límite de tiempo, vuelve a lanzarlo: continúa donde se quedó.
 
 ### Entrena el clasificador
 
@@ -100,13 +100,13 @@ Las filas que no coinciden con ningún archivo, y las fotos que ninguna fila men
 
 ## Límites
 
-Dependen del plan:
+Dependen de dónde se ejecute mymlflow:
 
-| Límite | Free | Pro | Team | Valor predeterminado autoalojado |
-|---|---|---|---|---|
-| Fotos por conjunto de imágenes | 5,000 | 20,000 | 50,000 | 20,000 |
-| Tamaño del ZIP | 200 MB | 400 MB | 500 MB | 200 MB |
-| Tiempo para preparar las imágenes | 15 min | 40 min | 2 h | 60 min |
+| Límite | Cuenta de evaluación alojada | Valor predeterminado autoalojado |
+|---|---|---|
+| Fotos por conjunto de imágenes | 5,000 | 20,000 |
+| Tamaño del ZIP | 200 MB | 200 MB |
+| Tiempo para preparar las imágenes | 15 min | 60 min |
 
 En un servidor autoalojado, el administrador puede cambiar los tres. Estos son iguales en todas partes:
 
@@ -163,7 +163,7 @@ No necesitas esto para usar la función, pero ayuda saber qué obtienes.
 
 ## Lo que todavía no puede hacer
 
-- **Solo procesador.** No hay tarjeta gráfica, así que un conjunto grande tarda en prepararse, y se aplica el límite de tiempo de tu plan.
+- **Solo procesador.** No hay tarjeta gráfica, así que un conjunto grande tarda en prepararse, y se aplica el límite de tiempo de la preparación.
 - **Sin ajuste fino.** El modelo preentrenado no se reentrena con tus fotos, solo el clasificador que va encima. Para muchas tareas cotidianas con fotos basta. Para imágenes muy especializadas, como microscopía, satélite o rayos X, puede que no.
 - **Solo clasificación.** Una clase por foto. No encuentra objetos, no dibuja recuadros ni recorta regiones.
 - **Sin descarga ONNX** para un clasificador de imágenes por ahora. La API responde con el código `onnx_images_not_supported`. Usa el endpoint, que recibe fotos.

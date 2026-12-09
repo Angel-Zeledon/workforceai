@@ -1048,11 +1048,11 @@
       "hint": "Los detalles técnicos de abajo explican qué pasó."
     },
     "failure_trial_time_limit": {
-      "title": "Se detuvo a los {{minutes}} min, el tiempo máximo por modelo en este plan.",
+      "title": "Se detuvo a los {{minutes}} min, el tiempo máximo por modelo en esta cuenta.",
       "hint": "Usa menos filas o columnas, un algoritmo más rápido o menos iteraciones de ajuste, o pide una licencia a sales@mlflow.es."
     },
     "failure_run_time_limit": {
-      "title": "Sin entrenar: la ejecución usó sus {{minutes}} min de entrenamiento en este plan.",
+      "title": "Sin entrenar: la ejecución usó sus {{minutes}} min de entrenamiento en esta cuenta.",
       "hint": "Elige menos algoritmos, usa menos filas o pide una licencia a sales@mlflow.es."
     }
   },

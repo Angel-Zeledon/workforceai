@@ -156,7 +156,7 @@ def check_can_add(db: Session, d: Deployment) -> None:
         raise ApiError(
             status.HTTP_402_PAYMENT_REQUIRED,
             "challenger_limit_reached",
-            f"Your plan allows {max_ch} challenger(s) per deployment. "
+            f"This account allows {max_ch} challenger(s) per deployment. "
             "Remove one, or see the Usage page for your evaluation limits.",
             max=max_ch,
         )
@@ -170,7 +170,7 @@ def check_split(db: Session, d: Deployment, percent: int, *, excluding: str | No
         raise ApiError(
             status.HTTP_402_PAYMENT_REQUIRED,
             "challenger_split_limit",
-            f"Challengers may answer at most {max_split}% of the traffic on your plan "
+            f"Challengers may answer at most {max_split}% of the traffic on this account "
             f"(this would be {total}%). Lower the shares, or see the Usage page for "
             "your evaluation limits.",
             max=max_split,

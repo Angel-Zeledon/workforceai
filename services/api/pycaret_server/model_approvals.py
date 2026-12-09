@@ -77,7 +77,8 @@ def write_settings(
         raise ApiError(
             status.HTTP_402_PAYMENT_REQUIRED,
             "model_approvals_not_in_plan",
-            "Requiring approval before a model goes live is part of the Team plan.",
+            "Requiring approval before a model goes live is not included in this workspace's retired plan. "
+            "A license includes every feature (sales@mlflow.es).",
         )
     if len(new_ids) > MAX_APPROVERS:
         raise ApiError(

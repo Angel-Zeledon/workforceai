@@ -1,4 +1,4 @@
-"""Workspace single sign-on over OpenID Connect (Team plan).
+"""Workspace single sign-on over OpenID Connect.
 
 Generic OIDC (Microsoft Entra ID, Google Workspace, Okta, Keycloak): the
 workspace admin gives an issuer URL, client id and secret; endpoints and keys

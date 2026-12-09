@@ -133,7 +133,7 @@ Sin cuerpo. La llamada responde `202` con un `job_id` y el objeto `features` ini
 }
 ```
 
-`status` es `queued`, `running`, `ready` o `failed`. Cuando es `ready`, `features.data_source_id` es la tabla de fotos preparadas, que es una fuente de datos normal. Cuando es `failed`, `features.error` trae un `code` y un `message`. Si el código es `image_embed_time_budget`, se alcanzó el límite de tiempo de tu plan: vuelve a llamar a la ruta y continúa donde se quedó. Si la inicias mientras ya se está ejecutando, responde `409`.
+`status` es `queued`, `running`, `ready` o `failed`. Cuando es `ready`, `features.data_source_id` es la tabla de fotos preparadas, que es una fuente de datos normal. Cuando es `failed`, `features.error` trae un `code` y un `message`. Si el código es `image_embed_time_budget`, se alcanzó el límite de tiempo de la preparación: vuelve a llamar a la ruta y continúa donde se quedó. Si la inicias mientras ya se está ejecutando, responde `409`.
 
 ### Entrenar
 
@@ -335,7 +335,7 @@ El cuerpo de un error tiene `detail` con un `code` y un `message`, como se descr
 | `images_zip_empty` | 422 | El ZIP no contiene ninguna foto jpg, png o webp. |
 | `images_zip_too_many_entries` | 413 | El ZIP lista más archivos de los permitidos. |
 | `images_zip_too_large_uncompressed` | 413 | El ZIP es demasiado grande una vez descomprimido. |
-| `images_over_plan_limit` | 413 | Más fotos de las que permite el plan. |
+| `images_over_plan_limit` | 413 | Más fotos de las permitidas. |
 | `images_too_many_classes` | 422 | Más de 200 clases. |
 | `images_need_two_classes` | 422 | Se encontraron menos de dos clases. |
 | `images_csv_invalid` | 422 | El CSV no es UTF-8, no tiene un encabezado con columna de archivo y de etiqueta, o pesa más de 5 MB (en ese caso el estado es 413). |
@@ -344,7 +344,7 @@ El cuerpo de un error tiene `detail` con un `code` y un `message`, como se descr
 | `image_ingest_time_budget` | 408 | Revisar las fotos tardó más de lo permitido. Sube menos fotos o más pequeñas. |
 | `image_model_unavailable` | 503 | Las imágenes están desactivadas, o el modelo de imágenes no está instalado en este servidor. |
 | `image_features_not_ready` | 409 | Intentaste entrenar antes de preparar las fotos. |
-| `image_embed_time_budget` | 408 | La preparación agotó el tiempo que permite tu plan. Aparece en `features.error`. Vuelve a lanzarla para continuar. |
+| `image_embed_time_budget` | 408 | La preparación agotó el tiempo permitido. Aparece en `features.error`. Vuelve a lanzarla para continuar. |
 
 Predicción:
 

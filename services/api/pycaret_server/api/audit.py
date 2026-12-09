@@ -210,7 +210,7 @@ def export_audit_logs(
     until: datetime | None = None,
     limit: Annotated[int | None, Query(ge=1, description="Lower the row cap for this export.")] = None,
 ) -> StreamingResponse:
-    """Download the workspace audit log as CSV or JSON lines (Team plan, workspace admin).
+    """Download the workspace audit log as CSV or JSON lines (workspace admin).
 
     Same filters as the list endpoint. Streamed newest first and capped at
     `PYCARET_AUDIT_EXPORT_MAX_ROWS`; every export is itself recorded.
@@ -299,7 +299,7 @@ def put_audit_retention(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> AuditRetention:
-    """Set (or clear) the audit retention window, 30 to 3650 days (Team plan, workspace admin)."""
+    """Set (or clear) the audit retention window, 30 to 3650 days (workspace admin)."""
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")

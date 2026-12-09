@@ -120,7 +120,7 @@ All exceptions derive from `mlflow_es.MlflowEsError`:
 | Exception | When |
 |---|---|
 | `AuthenticationError` | 401: missing, invalid, expired or revoked credential |
-| `PermissionDeniedError` | 403: role, read-only key, or plan limit |
+| `PermissionDeniedError` | 403: role, read-only key, or usage limit |
 | `NotFoundError` / `ConflictError` / `BadRequestError` | 404 / 409 / 400 and 422 |
 | `RateLimitError` | 429 still failing after retries (`.retry_after`) |
 | `ServerError` | 5xx still failing after retries |

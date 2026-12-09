@@ -56,12 +56,13 @@ def block_demo(user: Any) -> None:
 
 
 def is_free(db: Session, workspace_id: str) -> bool:
+    """Whether the hosted evaluation caps apply (also a retired Free plan)."""
     ws = db.get(Workspace, workspace_id)
-    return ws is not None and effective_plan(ws) == "free"
+    return ws is not None and effective_plan(ws) in ("evaluation", "free")
 
 
 def limits(db: Session, workspace_id: str) -> dict[str, Any]:
-    """The caps that apply to this workspace (the hosted free plan has lower ones)."""
+    """The caps that apply to this workspace (the hosted evaluation account has lower ones)."""
     s = get_settings()
     free = is_free(db, workspace_id)
     return {

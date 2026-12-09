@@ -62,7 +62,7 @@ Request logs keep the numeric features, never the words. At most 32 rows are acc
 | `text_embed_busy` | 429 | Too many text or image jobs at once. Try again later. |
 | `text_features_already_running` | 409 | A job is already running for this file. |
 | `text_features_not_ready` | 409 | Prepare the text before training. |
-| `text_embed_time_budget`, `text_embed_timeout` | 408 | The time budget of the plan was reached. |
+| `text_embed_time_budget`, `text_embed_timeout` | 408 | The preparing time budget was reached. |
 | `text_embed_failed`, `text_embed_too_heavy` | 500 / 422 | The reader failed or the input was too heavy. |
 | `text_predict_busy` | 429 | The prediction queue is full. |
 | `text_predict_workspace_busy`, `text_predict_budget_exceeded` | 429 | Your workspace holds its share of the prediction slots, or too much text was sent for now. Wait for `Retry-After` seconds. |

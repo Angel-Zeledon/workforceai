@@ -67,7 +67,7 @@ Limits to keep in mind:
 - **File size.** The server accepts files up to 64 MB.
 - **Rows.** A CSV or Parquet file can hold up to 10 million data rows by default. The operator of a self-hosted server can change this.
 - **Expanded size.** Excel and Parquet files are compressed. By default, a file is refused when it would expand to more than 1 GB.
-- **Your plan.** A workspace plan can limit the number of data sources, the size of one dataset and the total storage. When you reach a limit, the dialog tells you which one.
+- **Usage limits.** The hosted evaluation account limits the number of data sources, the size of one dataset and the total storage. When you reach a limit, the dialog tells you which one.
 
 <Note title="Larger data">
 If your data is larger than 64 MB, keep it in a database and [connect it](/docs/guides/data/connections/) instead of uploading a file.
@@ -123,7 +123,7 @@ Put the date or the source in the name. Runs keep a link to the data source they
 | This workbook has no data | The chosen sheet has no header row or no data rows | Pick a sheet that has data |
 | We could not read this JSON file | The file is not a list of records or JSON Lines | Export the data as a list of objects |
 | `data source '...' already exists` | The name is already used in this workspace | Choose another name |
-| A plan limit notice | The workspace reached its plan limit for data sources, dataset size or storage | Delete data you no longer need, or ask a workspace owner about the plan |
+| A limit notice | The workspace reached its limit for data sources, dataset size or storage | Delete data you no longer need. A license for your own server has no limits (sales@mlflow.es) |
 | `your workspace role is read-only` | You are a Viewer | Ask a workspace admin for a role that can write |
 
 ## Next steps

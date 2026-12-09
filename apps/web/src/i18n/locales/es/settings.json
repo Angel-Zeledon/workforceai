@@ -332,7 +332,7 @@
   },
   "hub": {
     "title": "Ajustes",
-    "subtitle": "Miembros, plan, conexiones, integraciones y automatización de este espacio de trabajo.",
+    "subtitle": "Miembros, uso y límites, conexiones, integraciones y automatización de este espacio de trabajo.",
     "sectionsLabel": "Secciones de ajustes",
     "sectionPicker": "Sección"
   },
@@ -471,7 +471,7 @@
   },
   "security": {
     "title": "Seguridad",
-    "subtitle": "Inicio de sesión único, registro de actividad y claves de API de este espacio de trabajo. Forma parte del plan Team.",
+    "subtitle": "Inicio de sesión único, registro de actividad y claves de API de este espacio de trabajo.",
     "sso": {
       "title": "Inicio de sesión único",
       "intro": "Deja que tu equipo entre con la cuenta de la empresa (Microsoft Entra ID, Google Workspace, Okta o Keycloak). Las personas se añaden a este espacio de trabajo la primera vez que entran.",
@@ -551,7 +551,7 @@
     "subtitle": "Asegura que una segunda persona revise un modelo antes de que responda peticiones reales.",
     "switch": "Exigir aprobación antes de poner un modelo en marcha",
     "switchNote": "Los endpoints nuevos y los cambios de modelo esperan a un aprobador. Lo que ya está en marcha sigue funcionando.",
-    "planNote": "Exigir aprobación es parte del plan Team.",
+    "planNote": "Exigir aprobación no está incluido en el plan antiguo de este espacio de trabajo. Una licencia incluye todas las funciones.",
     "approversTitle": "Aprobadores",
     "approversNote": "Los administradores del espacio siempre pueden aprobar. Añade a otras personas que también puedan hacerlo.",
     "admin": "Admin",
@@ -562,7 +562,7 @@
     "adminOnly": "Solo los administradores del espacio cambian este ajuste.",
     "loadFailed": "No pudimos cargar los ajustes de aprobación.",
     "saved": "Guardado",
-    "upgrade": "Ver planes"
+    "upgrade": "Ver Uso y límites"
   },
   "knowledge": {
     "title": "Conocimiento",

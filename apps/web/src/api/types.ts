@@ -3082,7 +3082,7 @@ export interface ComplianceCard {
   missing: string[];
 }
 
-// -- Workspace SSO, audit export and workspace keys (Team plan) -----------------
+// -- Workspace SSO, audit export and workspace keys ----------------------------
 
 export type SsoRole = 'viewer' | 'member' | 'data_scientist' | 'ml_engineer';
 

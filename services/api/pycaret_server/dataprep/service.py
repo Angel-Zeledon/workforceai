@@ -405,7 +405,7 @@ def compute_derived(
         msg = (
             exc.detail
             if isinstance(exc.detail, str)
-            else "This dataset is over a limit of your plan."
+            else "This dataset is over a limit of this account."
         )
         _fail(session, ds, {"code": exc.code, "message": msg, "params": exc.params})
         return False

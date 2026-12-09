@@ -1,7 +1,7 @@
 {
   "workspace": {
     "title": "Espacio de trabajo",
-    "body": "Un espacio compartido para tu equipo. Reúne tus proyectos, miembros, conexiones, claves y plan, y solo sus miembros pueden ver lo que hay dentro.",
+    "body": "Un espacio compartido para tu equipo. Reúne tus proyectos, miembros, conexiones, claves y límites de uso, y solo sus miembros pueden ver lo que hay dentro.",
     "example": "Ejemplo: un espacio por empresa o por equipo."
   },
   "project": {
@@ -89,7 +89,7 @@
   },
   "paidThrough": {
     "title": "Pagado hasta",
-    "body": "La fecha hasta la que este pago cubre tu plan."
+    "body": "La fecha hasta la que este pago cubrió el espacio de trabajo. Los pagos de antes de que mymlflow pasara a una licencia única siguen en la lista como registro."
   },
   "backup": {
     "title": "Copia de seguridad y restauración",

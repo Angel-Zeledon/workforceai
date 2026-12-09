@@ -9,7 +9,7 @@
     "labelColumn": "Class to predict",
     "labelColumnHint": "The column with the group each text belongs to, such as \"billing\" or \"shipping\".",
     "noLabel": "No column here looks like a list of classes (a few repeated values).",
-    "limits": "Up to {{rows}} rows, about {{words}} words of each text are read, and preparing takes up to {{minutes}} min on your plan."
+    "limits": "Up to {{rows}} rows, about {{words}} words of each text are read, and preparing takes up to {{minutes}} min."
   },
   "prepare": {
     "action": "Prepare text",
@@ -36,7 +36,7 @@
     "chars_other": "{{n}} texts were longer than {{max}} characters and were cut.",
     "tokens_one": "{{n}} text was too long for the model to read in full; only its first part counted.",
     "tokens_other": "{{n}} texts were too long for the model to read in full; only their first part counted.",
-    "capped": "Only the first {{n}} rows were used (the limit of your plan).",
+    "capped": "Only the first {{n}} rows were used (the row limit).",
     "empty_one": "{{n}} row with no text was skipped.",
     "empty_other": "{{n}} rows with no text were skipped.",
     "label_one": "{{n}} row with an empty or too long class was skipped.",

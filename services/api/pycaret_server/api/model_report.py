@@ -57,7 +57,7 @@ def trial_report_pdf(
             "the model has not finished training, so there is no report yet",
         )
     facts = report_facts.gather(run, trial, db, timeout=settings.model_report_timeout_seconds)
-    # Agency mode: a client's project gets the client's colour and logo (Team plan).
+    # Agency mode: a client's project gets the client's colour and logo.
     white_label = white_label_for_project(db, project_of_run(db, run.id))
     db.close()
     pdf = build(facts, lang, settings.app_name, white_label).render()

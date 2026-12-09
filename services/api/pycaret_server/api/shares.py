@@ -599,7 +599,7 @@ def public_share_page(
 
 
 def _brand_of(db: Session, share: RunShare) -> Brand | None:
-    """The client's brand for the run's project (agency mode, Team plan), resolved at view time."""
+    """The client's brand for the run's project (agency mode), resolved at view time."""
     return core.brand_for_project(db, core.project_of_run(db, share.run_id))
 
 

@@ -28,7 +28,7 @@ Open the data profile of the file. The card **Classify text** appears when the f
 
 ### Check what was changed
 
-Before training, the card lists anything that was changed: texts longer than 2,000 characters are cut, the model reads about the first 100 words of each text, rows with an empty text or class are skipped, classes with fewer than 5 texts are left out, and the number of rows can be capped by your plan. Nothing is cut silently.
+Before training, the card lists anything that was changed: texts longer than 2,000 characters are cut, the model reads about the first 100 words of each text, rows with an empty text or class are skipped, classes with fewer than 5 texts are left out, and the number of rows can be capped by the usage limits. Nothing is cut silently.
 
 ### Train
 
@@ -48,11 +48,11 @@ Select **Deploy best model**. The **Test** tab has a text box, and a public form
 
 | What | Limit |
 |---|---|
-| Rows | The smaller of 20,000 and what your plan allows. Extra rows are ignored and the card says so. |
+| Rows | The smaller of 20,000 and the row limit of the account. Extra rows are ignored and the card says so. |
 | Characters per text | 2,000; the rest is cut. |
 | Words read by the model per text | About 100 (128 tokens). |
 | Classes | 2 to 50, each label up to 64 characters. |
-| Preparing time | The time budget of your plan. A job that goes over it stops with a clear message. |
+| Preparing time | The preparing time budget. A job that goes over it stops with a clear message. |
 | Texts per prediction request | 32. |
 
 Preparing texts shares the server's capacity with preparing images. If the server is busy you get a clear message and can try again in a minute.

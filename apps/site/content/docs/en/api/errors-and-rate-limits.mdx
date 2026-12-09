@@ -1,6 +1,6 @@
 ---
 title: "Errors and rate limits"
-description: "The error body, status codes you should handle, plan limits and the per-key rate limit headers."
+description: "The error body, status codes you should handle, usage limits and the per-key rate limit headers."
 status: complete
 updated: "2026-11-22"
 lessons: []
@@ -26,7 +26,7 @@ Messages are written for people and can change. Do not match on message text. Wh
 |---|---|---|
 | `400` | The request is well formed but not acceptable. The message says why. | Fix the request. Do not retry unchanged. |
 | `401` | The credential is missing, invalid, expired or revoked. | Sign in again or create a new key. See [Authentication](/docs/api/authentication/). |
-| `402` | A plan limit was reached (see [Structured errors](#structured-errors)). | Free up space, or ask sales@mlflow.es for a license (no limits). |
+| `402` | A usage limit was reached (see [Structured errors](#structured-errors)). | Free up space, or ask sales@mlflow.es for a license (no limits). |
 | `403` | The credential is valid but not allowed: the key lacks a scope, your role is too low, the action needs a session, or the email is not verified. | Use a key with the right scope or a user with the right role. |
 | `404` | Not found, or not visible to you. mymlflow never confirms that another organisation's id exists. | Check the id and your access. |
 | `409` | The request conflicts with the current state. Examples: the deployment is not active, or an `Idempotency-Key` is still being processed. | Change the state, or wait and retry. |

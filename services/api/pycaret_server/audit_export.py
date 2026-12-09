@@ -1,4 +1,4 @@
-"""Audit export (CSV / JSON lines) and per-workspace retention (Team plan).
+"""Audit export (CSV / JSON lines) and per-workspace retention.
 
 What a workspace admin sees is the rows of that workspace plus the sign-in
 events (``auth.*``) of its members; see :func:`workspace_scope`. Exports stream

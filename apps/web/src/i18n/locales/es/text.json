@@ -9,7 +9,7 @@
     "labelColumn": "Clase a predecir",
     "labelColumnHint": "La columna con el grupo al que pertenece cada texto, como \"facturación\" o \"envíos\".",
     "noLabel": "Ninguna columna parece una lista de clases (pocos valores que se repiten).",
-    "limits": "Hasta {{rows}} filas, se leen unas {{words}} palabras de cada texto y la preparación tarda hasta {{minutes}} min en tu plan."
+    "limits": "Hasta {{rows}} filas, se leen unas {{words}} palabras de cada texto y la preparación tarda hasta {{minutes}} min."
   },
   "prepare": {
     "action": "Preparar texto",
@@ -36,7 +36,7 @@
     "chars_other": "{{n}} textos superaban los {{max}} caracteres y se cortaron.",
     "tokens_one": "{{n}} texto era demasiado largo para que el modelo lo leyera entero; solo contó su primera parte.",
     "tokens_other": "{{n}} textos eran demasiado largos para que el modelo los leyera enteros; solo contó su primera parte.",
-    "capped": "Solo se usaron las primeras {{n}} filas (el límite de tu plan).",
+    "capped": "Solo se usaron las primeras {{n}} filas (el límite de filas).",
     "empty_one": "Se omitió {{n}} fila sin texto.",
     "empty_other": "Se omitieron {{n}} filas sin texto.",
     "label_one": "Se omitió {{n}} fila con la clase vacía o demasiado larga.",

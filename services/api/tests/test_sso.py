@@ -244,11 +244,22 @@ def test_enforce_needs_an_owner_and_enabled(world, idp):
     assert put(world, enforce_sso=True).json()["code"] == "sso_enforce_needs_owner"
 
 
-def test_team_plan_gate(world, idp, monkeypatch):
+def test_evaluation_account_has_sso(world, idp, monkeypatch):
+    from pycaret_server.billing import plans
+
+    monkeypatch.setattr(
+        plans, "get_settings", lambda: SimpleNamespace(billing_enabled=True, legacy_plans=False)
+    )
+    assert put(world).status_code == 200
+
+
+def test_retired_lower_plan_gate(world, idp, monkeypatch):
     from pycaret_server.billing import plans
     from pycaret_server.db import Workspace
 
-    monkeypatch.setattr(plans, "get_settings", lambda: SimpleNamespace(billing_enabled=True))
+    monkeypatch.setattr(
+        plans, "get_settings", lambda: SimpleNamespace(billing_enabled=True, legacy_plans=True)
+    )
     r = put(world)
     assert r.status_code == 402 and r.json()["code"] == "plan_feature_required"
     with _db() as db:

@@ -332,7 +332,7 @@
   },
   "hub": {
     "title": "Settings",
-    "subtitle": "Members, plan, connections, integrations and automation for this workspace.",
+    "subtitle": "Members, usage & limits, connections, integrations and automation for this workspace.",
     "sectionsLabel": "Settings sections",
     "sectionPicker": "Section"
   },
@@ -471,7 +471,7 @@
   },
   "security": {
     "title": "Security",
-    "subtitle": "Single sign-on, the activity record and the API keys of this workspace. Part of the Team plan.",
+    "subtitle": "Single sign-on, the activity record and the API keys of this workspace.",
     "sso": {
       "title": "Single sign-on",
       "intro": "Let your team sign in with your company account (Microsoft Entra ID, Google Workspace, Okta or Keycloak). People are added to this workspace the first time they sign in.",
@@ -551,7 +551,7 @@
     "subtitle": "Make sure a second person looks at a model before it answers real requests.",
     "switch": "Require approval before a model goes live",
     "switchNote": "New endpoints and model changes wait for an approver. Everything already live keeps running.",
-    "planNote": "Requiring approval is part of the Team plan.",
+    "planNote": "Requiring approval is not included in this workspace's retired plan. A license includes every feature.",
     "approversTitle": "Approvers",
     "approversNote": "Workspace admins can always approve. Add other people who may approve too.",
     "admin": "Admin",
@@ -562,7 +562,7 @@
     "adminOnly": "Only workspace admins change this setting.",
     "loadFailed": "We could not load the approval settings.",
     "saved": "Saved",
-    "upgrade": "See plans"
+    "upgrade": "See Usage & limits"
   },
   "knowledge": {
     "title": "Knowledge",

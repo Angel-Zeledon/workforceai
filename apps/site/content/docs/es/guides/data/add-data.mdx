@@ -62,7 +62,7 @@ Límites que conviene tener en cuenta:
 - **Tamaño del archivo.** El servidor acepta archivos de hasta 64 MB.
 - **Filas.** Un archivo CSV o Parquet puede tener hasta 10 millones de filas de datos por defecto. El operador de un servidor autoalojado puede cambiar este valor.
 - **Tamaño expandido.** Los archivos Excel y Parquet están comprimidos. Por defecto, se rechaza un archivo que al expandirse supere 1 GB.
-- **Tu plan.** El plan del espacio de trabajo puede limitar la cantidad de fuentes de datos, el tamaño de un conjunto de datos y el almacenamiento total. Cuando llegas a un límite, el diálogo te indica cuál.
+- **Límites de uso.** La cuenta de evaluación alojada limita la cantidad de fuentes de datos, el tamaño de un conjunto de datos y el almacenamiento total. Cuando llegas a un límite, el diálogo te indica cuál.
 
 <Note title="Datos más grandes">
 Si tus datos superan los 64 MB, guárdalos en una base de datos y [conéctala](/docs/guides/data/connections/) en lugar de subir un archivo.
@@ -119,7 +119,7 @@ Incluye la fecha o el origen en el nombre. Las ejecuciones guardan un vínculo a
 | `could not parse Excel file: it is not an .xlsx or .xls workbook` | El contenido no es un libro de Excel, aunque el nombre termine en `.xlsx` | Abre el libro y guárdalo de nuevo en Excel |
 | `data source '...' already exists` | El nombre ya está usado en este espacio de trabajo | Elige otro nombre |
 | Un mensaje de que el lector de Excel o Parquet no está instalado | El servidor se instaló sin ese lector | Pide a un administrador que lo instale. Consulta [Instalar mymlflow](/docs/self-hosting/install/) |
-| Un aviso de límite del plan | El espacio de trabajo alcanzó su límite del plan en fuentes de datos, tamaño de conjunto de datos o almacenamiento | Elimina datos que ya no necesites, o consulta a un propietario del espacio de trabajo sobre el plan |
+| Un aviso de límite | El espacio de trabajo alcanzó su límite de fuentes de datos, tamaño de conjunto de datos o almacenamiento | Elimina datos que ya no necesites. Una licencia para tu propio servidor no tiene límites (sales@mlflow.es) |
 | `your workspace role is read-only` | Eres lector | Pide a un administrador del espacio de trabajo un rol que pueda escribir |
 
 ## Próximos pasos

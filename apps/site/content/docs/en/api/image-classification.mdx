@@ -132,7 +132,7 @@ No body. The call answers `202` with a `job_id` and the initial `features` objec
 }
 ```
 
-`status` is `queued`, `running`, `ready` or `failed`. When it is `ready`, `features.data_source_id` is the table of prepared photos, which is a normal data source. When it is `failed`, `features.error` has a `code` and a `message`. If the code is `image_embed_time_budget`, your plan's time limit was reached: call the route again and it continues where it stopped. Starting it while it is already running answers `409`.
+`status` is `queued`, `running`, `ready` or `failed`. When it is `ready`, `features.data_source_id` is the table of prepared photos, which is a normal data source. When it is `failed`, `features.error` has a `code` and a `message`. If the code is `image_embed_time_budget`, the time limit for preparing was reached: call the route again and it continues where it stopped. Starting it while it is already running answers `409`.
 
 ### Train
 
@@ -343,7 +343,7 @@ An error body has `detail` with a `code` and a `message`, as described in [Error
 | `image_ingest_time_budget` | 408 | Checking the photos took longer than allowed. Upload fewer or smaller photos. |
 | `image_model_unavailable` | 503 | Images are off, or the image model is not installed on this server. |
 | `image_features_not_ready` | 409 | You tried to train before the photos were prepared. |
-| `image_embed_time_budget` | 408 | Preparing used up the time your plan allows. It appears in `features.error`. Run it again to continue. |
+| `image_embed_time_budget` | 408 | Preparing used up the time allowed. It appears in `features.error`. Run it again to continue. |
 
 Predicting:
 

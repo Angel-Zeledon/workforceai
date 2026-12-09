@@ -323,7 +323,7 @@ def ingest_zip(
             raise ImageError(
                 "images_over_plan_limit",
                 f"the ZIP has {len(candidates):,} images, more than the "
-                f"{limits.max_images:,} this plan allows",
+                f"{limits.max_images:,} this account allows",
                 status=413,
                 images=len(candidates),
                 cap=limits.max_images,

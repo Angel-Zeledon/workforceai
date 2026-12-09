@@ -7,7 +7,8 @@ signed Stripe webhook) selects its limits from ``Settings.plan_limits``.
 
 A refused action raises :class:`PlanLimitExceeded`: HTTP 402 with a
 structured detail ``{code: "plan_limit", limit, current, max, plan, message}``
-so the web app can say "Limit reached — upgrade" and link to Usage & plan.
+so the web app can say "Limit reached" with the license call to action and link
+to Usage & limits.
 
 Checks read counts and then act; they are not atomic, so two concurrent
 requests at ``max - 1`` can both pass. That overshoot by a request or two is
@@ -118,7 +119,7 @@ def _message(limit: str, current: int | None, max_: int | None, plan: str) -> st
         "Evaluation limits are listed on the Usage page; a license for your own server "
         "has none (sales@mlflow.es)."
         if plan == EVALUATION
-        else "Upgrade on the Usage & plan page."
+        else "A license includes every feature with no limits (sales@mlflow.es)."
     )
     if limit == "gpu":
         return f"Limit reached — GPU training is not available on the {plan_label} plan. {tail}"
@@ -379,7 +380,7 @@ def download_byte_cap(db: Session, workspace_id: str) -> int | None:
 
 
 def workspace_usage(db: Session, workspace_id: str) -> Usage:
-    """Real counts for the Usage & plan page (no estimates).
+    """Real counts for the Usage & limits page (no estimates).
 
     Bytes cover the workspace's whole storage pool (see :func:`storage_pool`).
     """
@@ -467,23 +468,26 @@ def check_trial_dispatch(
 
 
 def require_team_feature(db: Session, workspace_id: str, feature: str) -> None:
-    """Refuse a Team-plan feature (SSO, audit export) on a lower hosted plan.
+    """Refuse a feature (SSO, audit export) only on a retired lower plan.
 
-    Self-hosted installs (billing off) have every feature. 402
-    ``plan_feature_required`` so the web app can point at Usage & plan.
+    mymlflow has no plans: self-hosted installs and the hosted evaluation account
+    have every feature. Only with ``PYCARET_LEGACY_PLANS`` does a stored Free/Pro
+    plan still miss what the old Team plan had: 402 ``plan_feature_required``.
     """
     if not get_settings().billing_enabled:
         return
     ws = db.get(Workspace, workspace_id)
-    plan = effective_plan(ws) if ws is not None else "free"
-    if plan != "team":
-        raise ApiError(
-            status.HTTP_402_PAYMENT_REQUIRED,
-            "plan_feature_required",
-            f"{feature} is part of the Team plan. Upgrade on the Usage & plan page.",
-            feature=feature,
-            plan=plan,
-        )
+    plan = effective_plan(ws) if ws is not None else EVALUATION
+    if plan in (SELF_HOSTED, EVALUATION, "team"):
+        return
+    raise ApiError(
+        status.HTTP_402_PAYMENT_REQUIRED,
+        "plan_feature_required",
+        f"{feature} is not included in this workspace's retired plan. "
+        "A license includes every feature (sales@mlflow.es).",
+        feature=feature,
+        plan=plan,
+    )
 
 
 def check_member_invite(db: Session, workspace_id: str, *, adding: int = 1) -> None:

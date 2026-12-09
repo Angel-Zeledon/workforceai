@@ -1,7 +1,7 @@
 {
   "workspace": {
     "title": "Workspace",
-    "body": "A shared space for your team. It holds your projects, members, connections, keys and plan, and only its members can see inside.",
+    "body": "A shared space for your team. It holds your projects, members, connections, keys and usage limits, and only its members can see inside.",
     "example": "Example: one workspace per company or per team."
   },
   "project": {
@@ -89,7 +89,7 @@
   },
   "paidThrough": {
     "title": "Paid through",
-    "body": "The date until which this payment covers your plan."
+    "body": "The date until which this payment covered the workspace. Payments from before mymlflow moved to a single license stay listed for your records."
   },
   "backup": {
     "title": "Backup and restore",

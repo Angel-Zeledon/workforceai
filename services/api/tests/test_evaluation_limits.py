@@ -312,3 +312,29 @@ def test_agency_clients_are_capped_by_the_evaluation(evaluation: World, monkeypa
     r = evaluation.client.post(url, json={"name": "B"}, headers=evaluation.h("admin"))
     assert r.status_code == 409 and r.json()["code"] == "client_limit_reached"
     assert r.json()["params"]["max"] == 1
+
+
+# ------------------------------------------------- features of later branches
+
+
+def test_evaluation_has_every_feature_of_later_branches(evaluation: World) -> None:
+    """Approvals, SSO/audit export, actions and forecasting are features, not plan tiers:
+    the evaluation account has them, with volume caps only."""
+    from pycaret_server import model_approvals
+    from pycaret_server.billing import plans
+    from pycaret_server.config import get_settings
+    from pycaret_server.llm_eval import service as llm_eval
+
+    lim = get_settings().plan_limits["evaluation"]
+    assert lim.model_approvals is True and lim.agency is True
+    assert lim.max_action_rules and lim.max_action_destinations and lim.max_forecast_series
+    with _db() as db:
+        assert model_approvals.plan_allows(db, evaluation.ws) is True
+        plans.require_team_feature(db, evaluation.ws, "Single sign-on")  # no 402
+        assert llm_eval.is_free(db, evaluation.ws) is True  # evaluation volume caps apply
+    r = evaluation.client.put(
+        f"/api/v1/workspaces/{evaluation.ws}/approval-settings",
+        json={"required": True},
+        headers=evaluation.h("wsadmin"),
+    )
+    assert r.status_code == 200, r.text

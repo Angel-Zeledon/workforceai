@@ -174,10 +174,23 @@ def test_export_is_audited_and_rate_limited(world, monkeypatch):
     assert 429 in codes
 
 
-def test_team_plan_gate_on_export_and_retention(world, monkeypatch):
+def test_evaluation_account_has_export_and_retention(world, monkeypatch):
     from pycaret_server.billing import plans
 
-    monkeypatch.setattr(plans, "get_settings", lambda: SimpleNamespace(billing_enabled=True))
+    monkeypatch.setattr(
+        plans, "get_settings", lambda: SimpleNamespace(billing_enabled=True, legacy_plans=False)
+    )
+    assert export(world).status_code == 200
+    r = world.c.put(f"{API}/workspaces/{world.ws}/audit-retention", json={"days": 90}, headers=world.boss)
+    assert r.status_code == 200
+
+
+def test_retired_lower_plan_gate_on_export_and_retention(world, monkeypatch):
+    from pycaret_server.billing import plans
+
+    monkeypatch.setattr(
+        plans, "get_settings", lambda: SimpleNamespace(billing_enabled=True, legacy_plans=True)
+    )
     r = export(world)
     assert r.status_code == 402 and r.json()["code"] == "plan_feature_required"
     r = world.c.put(f"{API}/workspaces/{world.ws}/audit-retention", json={"days": 90}, headers=world.boss)

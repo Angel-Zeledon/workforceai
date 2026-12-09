@@ -1,5 +1,5 @@
 ---
-sourceHash: "cc449363a9ba"
+sourceHash: "3c8a03f9ec18"
 title: "Clasificar texto"
 description: "Convierte una columna de tickets de soporte, reseñas o correos en un clasificador, en español o inglés, y llámalo por HTTP."
 status: complete
@@ -29,7 +29,7 @@ Abre el perfil de datos del archivo. La tarjeta **Clasificar texto** aparece cua
 
 ### Revisa qué se cambió
 
-Antes de entrenar, la tarjeta enumera todo lo que se cambió: los textos de más de 2.000 caracteres se cortan, el modelo lee unas 100 palabras de cada texto, se omiten las filas con texto o clase vacíos, se dejan fuera las clases con menos de 5 textos y tu plan puede limitar el número de filas. Nada se corta en silencio.
+Antes de entrenar, la tarjeta enumera todo lo que se cambió: los textos de más de 2.000 caracteres se cortan, el modelo lee unas 100 palabras de cada texto, se omiten las filas con texto o clase vacíos, se dejan fuera las clases con menos de 5 textos y los límites de uso pueden limitar el número de filas. Nada se corta en silencio.
 
 ### Entrena
 
@@ -49,11 +49,11 @@ Selecciona **Desplegar mejor modelo**. La pestaña **Probar** tiene un cuadro de
 
 | Qué | Límite |
 |---|---|
-| Filas | El menor entre 20.000 y lo que permita tu plan. Las filas sobrantes se ignoran y la tarjeta lo indica. |
+| Filas | El menor entre 20.000 y el límite de filas de la cuenta. Las filas sobrantes se ignoran y la tarjeta lo indica. |
 | Caracteres por texto | 2.000; el resto se corta. |
 | Palabras que lee el modelo por texto | Unas 100 (128 tokens). |
 | Clases | De 2 a 50, cada etiqueta de hasta 64 caracteres. |
-| Tiempo de preparación | El presupuesto de tiempo de tu plan. Un trabajo que lo supera se detiene con un mensaje claro. |
+| Tiempo de preparación | El presupuesto de tiempo de la preparación. Un trabajo que lo supera se detiene con un mensaje claro. |
 | Textos por petición de predicción | 32. |
 
 Preparar textos comparte la capacidad del servidor con preparar imágenes. Si el servidor está ocupado recibes un mensaje claro y puedes intentarlo de nuevo en un minuto.

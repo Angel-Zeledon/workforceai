@@ -207,7 +207,7 @@ class UserIdentity(UUIDMixin, TimestampMixin, Base):
 
 
 class WorkspaceSsoConfig(UUIDMixin, TimestampMixin, Base):
-    """Per-workspace OpenID Connect sign-in (Team plan), one IdP per workspace.
+    """Per-workspace OpenID Connect sign-in, one IdP per workspace.
 
     ``client_secret_enc`` is ``crypto.encrypt`` output and is never returned by
     the API. ``allowed_domains`` are lower-case email domains; an enabled

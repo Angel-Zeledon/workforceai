@@ -737,7 +737,7 @@ def _lookup(request: Request, db: Session, token: str) -> PublicForm | None:
     form = find_live_form(db, token)
     if form is None:
         _miss(request, ip)
-    else:  # agency mode: the client's colour and logo, resolved now (Team plan)
+    else:  # agency mode: the client's colour and logo, resolved now
         form.agency_brand = _brand_of(db, form)  # type: ignore[attr-defined]
     return form
 

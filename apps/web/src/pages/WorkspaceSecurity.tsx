@@ -1,5 +1,5 @@
 /**
- * Settings > Security (Team plan): single sign-on (OIDC), audit export with
+ * Settings > Security: single sign-on (OIDC), audit export with
  * retention, and the API keys limited to this workspace. The API enforces the
  * roles and the plan; refusals come back as coded errors shown inline.
  */

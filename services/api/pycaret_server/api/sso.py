@@ -1,4 +1,4 @@
-"""Workspace SSO routes (OpenID Connect, Team plan).
+"""Workspace SSO routes (OpenID Connect).
 
 Admin side, under ``/workspaces/{workspace_id}/sso``: read, save, remove and
 test the workspace's identity provider. Public side, under ``/auth/sso``:
@@ -172,7 +172,7 @@ def put_sso(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> SsoConfigRead:
-    """Create or update the workspace's OpenID Connect provider (Team plan)."""
+    """Create or update the workspace's OpenID Connect provider."""
     _workspace(db, workspace_id)
     _require_admin(user, db, workspace_id)
     require_team_feature(db, workspace_id, "Single sign-on")
