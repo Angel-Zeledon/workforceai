@@ -123,6 +123,8 @@
     "prepareData": "Preparar datos",
     "security": "Seguridad",
     "knowledge": "Conocimiento",
-    "customers": "Mis clientes"
+    "customers": "Mis clientes",
+    "notebookServers": "Servidores de notebooks",
+    "deviceSignIn": "Inicio de sesión de la CLI"
   }
 }

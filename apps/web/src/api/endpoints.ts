@@ -3280,3 +3280,6 @@ export const recommendersApi = {
   similar: (id: string, item: string, k: number) =>
     api.post<SimilarResult>(`/recommenders/${id}/similar`, { item, k }).then((r) => r.data),
 };
+
+// ───────────────────────────── Wave 13: notebook servers, versions, jobs, device sign-in
+export { deviceAuthApi, notebookMgmtApi, notebookServersApi } from '@/api/notebookServers';

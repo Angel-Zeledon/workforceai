@@ -19,6 +19,8 @@ import { parseApiError } from '@/api/errors';
 import { dataSourcesApi, notebooksApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
+import { LiteLimitsBanner } from '@/components/notebooks/LiteLimitsBanner';
+import { NotebookActions } from '@/components/notebooks/NotebookActions';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
@@ -392,6 +394,8 @@ export function NotebookEditor() {
       <p className="text-xs text-ink-500 dark:text-ink-400">
         <WithHelp id="data.notebook">{t('notebooks.lite.privacyNote')}</WithHelp>
       </p>
+      {notebookId && <NotebookActions notebookId={notebookId} canEdit={canEdit} showRun={false} />}
+      {runtime.lite && <LiteLimitsBanner workspaceId={wsId} sampleMb={Math.round(runtime.sampleMaxBytes / (1024 * 1024))} />}
       {!canEdit && (
         <p role="note" className="text-sm text-ink-600 dark:text-ink-300">
           {t('notebooks.lite.viewOnly')}

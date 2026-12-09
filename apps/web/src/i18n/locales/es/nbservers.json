@@ -1,0 +1,158 @@
+{
+  "title": "Servidores de notebooks",
+  "subtitle": "Tu propio servidor Jupyter, ejecutado en un agente de cómputo de este espacio. Tus archivos quedan en tu volumen personal.",
+  "loading": "Cargando...",
+  "loadFailed": "No se pudieron cargar los servidores de notebooks.",
+  "isolationNote": "Cada persona tiene su servidor y su volumen. Los servidores nunca se ejecutan en el host de la API y se detienen solos cuando están inactivos.",
+  "sizeSpec": "{{cpu}} CPU, {{ram}} GB de RAM, {{gpu}} GPU",
+  "disabled": {
+    "title": "Los servidores de notebooks no están activados",
+    "body": "Pide a un administrador que los active en esta instalación. Los notebooks en el navegador de tus proyectos siguen funcionando."
+  },
+  "flavors": {
+    "jupyterlab": "JupyterLab",
+    "code-server": "code-server (VS Code)"
+  },
+  "access": {
+    "full": "Acceso completo",
+    "read_only": "Solo lectura"
+  },
+  "accessHelp": {
+    "full": "El servidor puede leer tus datos y escribir resultados.",
+    "read_only": "El servidor puede leer tus datos, pero no cambia nada en el espacio."
+  },
+  "agentStatus": {
+    "online": "en línea",
+    "offline": "sin conexión"
+  },
+  "status": {
+    "pending": "Pendiente",
+    "starting": "Iniciando",
+    "running": "En marcha",
+    "stopping": "Deteniéndose",
+    "stopped": "Detenido",
+    "failed": "Con error"
+  },
+  "unavailable": {
+    "plan_cpu": "Necesita más CPU de la que permite tu plan.",
+    "plan_memory": "Necesita más memoria de la que permite tu plan.",
+    "plan_gpu": "Las GPU no forman parte de tu plan.",
+    "agent_cpu": "El agente de cómputo tiene pocas CPU para este tamaño.",
+    "agent_memory": "El agente de cómputo tiene poca memoria para este tamaño.",
+    "agent_gpu": "El agente de cómputo no tiene GPU."
+  },
+  "start": {
+    "title": "Iniciar un servidor",
+    "size": "Tamaño",
+    "flavor": "Editor",
+    "agent": "Agente de cómputo",
+    "agentAuto": "Cualquier agente en línea",
+    "access": "Acceso",
+    "idle": "Detener por inactividad tras (minutos)",
+    "idleHelp": "Entre {{min}} y {{max}} minutos.",
+    "button": "Iniciar servidor",
+    "starting": "Iniciando...",
+    "addAgent": "Añadir un agente de cómputo"
+  },
+  "current": {
+    "title": "Tu servidor",
+    "size": "Tamaño",
+    "flavor": "Editor",
+    "agent": "Agente",
+    "access": "Acceso",
+    "started": "Iniciado",
+    "idle": "Apagado por inactividad",
+    "idleIn": "en unos {{minutes}} min si no se usa",
+    "notConnected": "El agente aún no ha informado de este servidor. Puede tardar un minuto.",
+    "open": "Abrir",
+    "stop": "Detener"
+  },
+  "usage": {
+    "title": "Uso y límites",
+    "servers": "Servidores en marcha",
+    "hours": "Horas de servidor este mes",
+    "runs": "Ejecuciones de notebooks este mes",
+    "ofCap": "{{used}} de {{cap}}",
+    "noLimit": "{{used}} (sin límite)",
+    "evaluationNote": "Las cuentas de evaluación tienen estos topes. Al alcanzar uno, se rechazan nuevos servidores o ejecuciones hasta que baje el uso o se amplíe el límite."
+  },
+  "device": {
+    "title": "Iniciar sesión en la línea de comandos",
+    "intro": "Escribe el código que muestra mymlflow login para que esa terminal use tu cuenta.",
+    "code": "Código",
+    "warning": "Aprueba solo un código que acabas de pedir tú.",
+    "approve": "Aprobar",
+    "deny": "Rechazar",
+    "approvedTitle": "Aprobado",
+    "approvedBody": "{{client}} ha iniciado sesión. Puedes cerrar esta página.",
+    "deniedTitle": "Rechazado",
+    "deniedBody": "Se rechazó la solicitud. No se inició ninguna sesión."
+  },
+  "versions": {
+    "button": "Versiones",
+    "title": "Historial de versiones",
+    "empty": "Aún no hay versiones guardadas.",
+    "version": "Versión {{n}}",
+    "compare": "Comparar con la última",
+    "restore": "Restaurar",
+    "restored": "Se restauró la versión {{from}} como versión {{to}}.",
+    "diffTitle": "Diferencias",
+    "diffHeading": "De la versión {{from}} a la versión {{to}}",
+    "noChanges": "Sin diferencias.",
+    "cell": "celda {{n}}",
+    "source": {
+      "save": "guardado",
+      "git": "git",
+      "restore": "restauración",
+      "upload": "subida"
+    },
+    "op": {
+      "added": "Añadida",
+      "removed": "Eliminada",
+      "changed": "Modificada"
+    }
+  },
+  "git": {
+    "push": "Git push",
+    "pull": "Git pull",
+    "pushed": "Enviado a {{path}}.",
+    "pulled": "Actualizado desde {{path}}.",
+    "upToDate": "Ya está al día."
+  },
+  "step": {
+    "copy": "Copiar paso de pipeline",
+    "copied": "Paso de pipeline copiado al portapapeles."
+  },
+  "runs": {
+    "button": "Ejecutar como trabajo",
+    "title": "Ejecutar como trabajo",
+    "intro": "Ejecuta el notebook guardado en un agente de cómputo con los parámetros de abajo. Los resultados se conservan con la ejecución.",
+    "noParameters": "Este notebook no tiene celda de parámetros.",
+    "badValue": "El valor de {{name}} no es válido.",
+    "yes": "Sí",
+    "no": "No",
+    "submit": "Ejecutar",
+    "submitting": "Enviando...",
+    "history": "Ejecuciones",
+    "empty": "Aún no hay ejecuciones.",
+    "status": "Estado",
+    "started": "Creada",
+    "download": "Descargar resultado",
+    "cancel": "Cancelar"
+  },
+  "lite": {
+    "title": "Notebooks en el navegador: límites",
+    "noEngine": "Sin motor pycaret: solo las librerías incluidas para el navegador.",
+    "noGpu": "Sin GPU.",
+    "noBackground": "Sin ejecuciones en segundo plano: el notebook solo corre mientras esta pestaña está abierta.",
+    "sample": "Las muestras de datos están limitadas a {{mb}} MB.",
+    "apiKey": "La API solo es accesible con una clave de lectura de corta duración.",
+    "createKey": "Crear clave de lectura",
+    "keyOnce": "Se muestra una sola vez. Caduca el {{when}}.",
+    "copy": "Copiar fragmento",
+    "copied": "Copiado"
+  },
+  "servers": {
+    "link": "Servidores de notebooks"
+  }
+}

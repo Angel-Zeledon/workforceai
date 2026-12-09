@@ -47,6 +47,8 @@ const AccountSettings = lazy(() => import('@/pages/AccountSettings').then((m) =>
 const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then((m) => ({ default: m.WorkspaceAuditLogs })));
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
+const NotebookServers = lazy(() => import('@/pages/NotebookServers').then((m) => ({ default: m.NotebookServers })));
+const DeviceApprove = lazy(() => import('@/pages/DeviceApprove').then((m) => ({ default: m.DeviceApprove })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
 const NotebookEditor = lazy(() => import('@/pages/NotebookEditor').then((m) => ({ default: m.NotebookEditor })));
 const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m.Analyses })));
@@ -208,6 +210,8 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/deployments" element={<Deployments />} />
         <Route path="/deployments/:deploymentId" element={<DeploymentDetail />} />
         <Route path="/account" element={<AccountSettings />} />
+        <Route path="/device" element={<DeviceApprove />} />
+        <Route path="/workspaces/:wsId/notebook-servers" element={<NotebookServers />} />
         <Route path="/account/api-keys" element={<Redirect to="/account" search={{ tab: 'api-keys' }} />} />
         <Route path="/admin/audit" element={<Redirect to="/admin/users" search={{ tab: 'audit' }} />} />
         <Route path="/admin/users" element={<AdminUsers />} />

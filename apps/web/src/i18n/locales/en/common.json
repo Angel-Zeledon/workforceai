@@ -295,7 +295,9 @@
       "trackingCompare": "Compare runs from code",
       "prepareData": "Prepare data",
       "status": "Service status",
-      "customers": "My customers"
+      "customers": "My customers",
+      "notebookServers": "Notebook servers",
+      "deviceSignIn": "CLI sign-in"
     }
   },
   "access": {

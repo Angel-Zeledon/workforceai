@@ -3534,3 +3534,178 @@ export interface DecisionRule {
   /** The model changed and the cut-off could not be recalculated: the rule is off until fixed. */
   needs_review?: string;
 }
+
+// ─────────────────────────────────────────── Wave 13: notebook servers, versions, jobs
+
+export type NotebookServerStatus =
+  | 'pending'
+  | 'starting'
+  | 'running'
+  | 'stopping'
+  | 'stopped'
+  | 'failed';
+export type NotebookServerFlavor = 'jupyterlab' | 'code-server';
+export type NotebookServerAccess = 'full' | 'read_only';
+
+export interface NotebookServer {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  name: string;
+  status: NotebookServerStatus;
+  runtime: string;
+  flavor: NotebookServerFlavor;
+  size: string;
+  cpu: number;
+  memory_mb: number;
+  gpu: number;
+  access: NotebookServerAccess;
+  agent_id: string | null;
+  agent_name: string | null;
+  home_volume: string;
+  idle_timeout_seconds: number;
+  idle_for_seconds: number | null;
+  idle_stop_in_seconds: number | null;
+  started_at: string | null;
+  stopped_at: string | null;
+  stop_reason: string | null;
+  connected: boolean;
+  error: string | null;
+  created_at: string | null;
+}
+
+export interface NotebookServerSize {
+  name: string;
+  cpu: number;
+  memory_mb: number;
+  gpu: number;
+  label: string;
+  available: boolean;
+  /** plan_cpu | plan_memory | plan_gpu | agent_cpu | agent_memory | agent_gpu */
+  reason: string | null;
+}
+
+export interface NotebookServerSizes {
+  sizes: NotebookServerSize[];
+  flavors: NotebookServerFlavor[];
+  idle: { default: number; min: number; max: number };
+}
+
+export interface NotebookServerUsage {
+  servers_active: number;
+  servers_cap: number | null;
+  hours_used: number;
+  hours_cap: number | null;
+  runs_used: number;
+  runs_cap: number | null;
+}
+
+export interface NotebookServerStart {
+  size: string;
+  flavor?: NotebookServerFlavor;
+  agent_id?: string | null;
+  idle_timeout_seconds?: number | null;
+  access?: NotebookServerAccess;
+  name?: string | null;
+}
+
+export interface NotebookServerOpen {
+  url: string;
+  expires_in: number;
+  origin: string | null;
+}
+
+export interface NotebookLiteKey {
+  key: string;
+  expires_at: string;
+  scopes: string[];
+}
+
+export interface NotebookVersion {
+  notebook_id: string;
+  version: number;
+  sha256: string;
+  size_bytes: number;
+  source: 'save' | 'git' | 'restore' | 'upload';
+  message: string | null;
+  created_by: string | null;
+  created_at: string | null;
+}
+
+export interface NotebookVersionContent extends NotebookVersion {
+  content: Record<string, unknown>;
+}
+
+export interface NotebookCellChange {
+  op: 'added' | 'removed' | 'changed';
+  index: number;
+  cell_type: string;
+  diff?: string;
+}
+
+export interface NotebookVersionDiff {
+  from: number;
+  to: number;
+  changes: NotebookCellChange[];
+}
+
+export interface NotebookParameter {
+  type: 'boolean' | 'integer' | 'number' | 'string' | 'array' | 'object' | 'null' | 'unknown';
+  default: unknown;
+}
+
+export interface NotebookParameters {
+  notebook_id: string;
+  parameters: Record<string, NotebookParameter>;
+}
+
+export type NotebookRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+export interface NotebookRun {
+  id: string;
+  workspace_id: string;
+  notebook_id: string;
+  version: number | null;
+  agent_id: string | null;
+  status: NotebookRunStatus;
+  trigger: string;
+  parameters: Record<string, unknown>;
+  schedule_id: string | null;
+  has_output: boolean;
+  output_sha256: string | null;
+  output_bytes: number | null;
+  error_cells: number;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  created_at: string | null;
+  created_by: string | null;
+}
+
+export interface NotebookGitResult {
+  path: string;
+  sha?: string | null;
+  outputs_stripped?: boolean;
+  changed?: boolean;
+  version?: number;
+}
+
+export interface NotebookPipelineStep {
+  kind: 'notebook';
+  name: string;
+  runner: string;
+  notebook_id: string;
+  version: number;
+  kernel: string;
+  parameters: Record<string, NotebookParameter>;
+  inputs: { parameters: Record<string, unknown> };
+  outputs: Record<string, string>;
+  resources: Record<string, string>;
+  code_cells: number;
+}
+
+export interface DeviceApproveResult {
+  status: 'approved' | 'denied';
+  client_name: string;
+}

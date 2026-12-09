@@ -213,6 +213,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'project.overview', path: P, level: 'project', section: 'overview', title: 'app.pageTitles.project', crumb: 'overview' },
   { id: 'project.notebooks', path: `${P}/notebooks`, level: 'project', section: 'overview', title: 'app.pageTitles.notebooks', crumb: 'notebooks' },
   { id: 'project.notebook', path: `${P}/notebooks/:notebookId`, level: 'project', section: 'overview', title: 'app.pageTitles.notebooks', crumb: 'notebook', parent: 'project.notebooks' },
+  { id: 'workspace.notebookServers', path: `${W}/notebook-servers`, level: 'workspace', section: 'projects', title: 'app.pageTitles.notebookServers', crumb: 'notebookServers' },
   { id: 'project.analyses', path: `${P}/analyses`, level: 'project', section: 'overview', title: 'app.pageTitles.analyses', crumb: 'analyses' },
   { id: 'project.pipelines', path: `${P}/pipeline-studio`, level: 'project', section: 'pipelines', title: 'app.pageTitles.pipelines', crumb: 'pipelines' },
   {
@@ -252,6 +253,8 @@ export const ROUTES: readonly RouteDef[] = [
 
   // â”€â”€ account (user menu)
   { id: 'account.profile', path: '/account', level: 'account', section: 'account', title: 'app.pageTitles.account', crumb: 'account' },
+
+  { id: 'account.device', path: '/device', level: 'account', section: 'account', title: 'app.pageTitles.deviceSignIn', crumb: 'deviceSignIn' },
 
   // â”€â”€ platform admin (superusers, user menu)
   { id: 'admin.hub', path: '/admin', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },
