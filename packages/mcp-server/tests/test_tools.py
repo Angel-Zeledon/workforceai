@@ -36,6 +36,7 @@ READ_ONLY = {
     "list_action_rules",
     "get_uplift_options",
     "analyze_customers",
+    "get_new_data_check",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -47,7 +48,7 @@ REQUIRES_CONFIRM = {
     "test_action_rule",
 }
 #: The one-call developer path (act directly; preview=true describes without changing).
-DEV_PATH = {"quick_train", "deploy_best", "check_fairness"}
+DEV_PATH = {"quick_train", "deploy_best", "check_fairness", "check_model_on_new_data"}
 
 
 def call(server, name: str, args: dict[str, Any] | None = None):
@@ -766,3 +767,66 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+_CHECK = {
+    "id": "b1",
+    "status": "succeeded",
+    "kind": "deployment",
+    "deployment_id": "d1",
+    "error": None,
+    "result": {
+        "verdict": {"status": "worse", "metric": "AUC", "original": 0.9, "new": 0.8, "threshold": 0.855, "margin_pct": 5.0, "rows": 300},
+        "metrics": [{"name": "AUC", "original": 0.9, "new": 0.8, "delta": -0.1, "primary": True}],
+        "data": {"rows_scored": 300, "small": False},
+        "business": {"available": True, "acted": 40, "right": 25},
+        "drift": {"status": "mild", "score": 0.12, "features": [{"name": "a", "score": 0.3}]},
+        "warnings": [{"code": "extra_columns_ignored", "params": {}}],
+    },
+}
+
+
+@respx.mock
+def test_check_model_on_new_data_starts_a_job_and_returns_the_verdict():
+    start = respx.post(f"{API}/deployments/churn-v1/backtests").mock(
+        return_value=httpx.Response(202, json={"id": "b1", "status": "queued"})
+    )
+    respx.get(f"{API}/backtests/b1").mock(return_value=httpx.Response(200, json=_CHECK))
+    out = payload(
+        call(
+            build_server(CFG),
+            "check_model_on_new_data",
+            {"dataset_id": "d9", "endpoint_slug": "churn-v1", "target": "churned", "wait_seconds": 5},
+        )
+    )
+    assert json.loads(start.calls.last.request.content) == {"data_source_id": "d9", "target": "churned"}
+    assert out["check_id"] == "b1" and out["verdict"]["status"] == "worse"
+    assert out["verdict"]["threshold"] == 0.855 and out["metrics"][0]["original"] == 0.9
+    assert out["input_drift"]["status"] == "mild" and out["warnings"] == ["extra_columns_ignored"]
+    assert "never retrains" in out["note"]
+
+
+@respx.mock
+def test_check_model_on_new_data_needs_a_model_and_validates_ids():
+    out = call(build_server(CFG), "check_model_on_new_data", {"dataset_id": "d9"})
+    assert out.is_error
+    bad = call(build_server(CFG), "check_model_on_new_data", {"dataset_id": "../x", "endpoint_slug": "churn-v1"})
+    assert bad.is_error and respx.calls.call_count == 0
+
+
+@respx.mock
+def test_check_by_trial_and_get_new_data_check_are_plain_calls():
+    start = respx.post(f"{API}/runs/r1/trials/t1/backtests").mock(
+        return_value=httpx.Response(202, json={"id": "b1", "status": "queued"})
+    )
+    respx.get(f"{API}/backtests/b1").mock(return_value=httpx.Response(200, json={"id": "b1", "status": "running"}))
+    out = payload(
+        call(
+            build_server(CFG),
+            "check_model_on_new_data",
+            {"dataset_id": "d9", "run_id": "r1", "trial_id": "t1", "wait_seconds": 0},
+        )
+    )
+    assert start.called and out["status"] == "queued"
+    again = payload(call(build_server(CFG), "get_new_data_check", {"check_id": "b1"}))
+    assert again["status"] == "running" and "verdict" not in again

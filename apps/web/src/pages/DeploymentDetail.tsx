@@ -22,6 +22,7 @@ import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } f
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
+import { BacktestPanel } from '@/components/backtest/BacktestPanel';
 import { HoldoutPanel } from '@/components/deploy/HoldoutPanel';
 import { SavedBatchCard } from '@/components/deploy/SavedBatchCard';
 import { ApprovalsPanel } from '@/components/deploy/ApprovalsPanel';
@@ -326,6 +327,12 @@ export function DeploymentDetail() {
               />
               <SavedBatchCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
               <HoldoutPanel deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
+              <BacktestPanel
+                target={{ kind: 'deployment', deploymentId: d.id }}
+                workspaceId={d.workspace_id}
+                canWrite={canWrite}
+                disabled={d.status !== 'active'}
+              />
             </div>
           )}
           {depTab === 'whatif' && d.status === 'active' && <WhatIfPanel target={{ kind: 'deployment', deploymentId: d.id }} />}

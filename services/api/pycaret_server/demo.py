@@ -150,12 +150,16 @@ _AGENCY = "Agency mode is not available in the demo."
 _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
 _BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
+_BACKTEST = "Checking a model on new data is not available in the demo."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
     ("POST", "/projects/{project_id}/autofe-jobs"): _AUTOFE,
+    ("POST", "/runs/{run_id}/trials/{trial_id}/backtests"): _BACKTEST,
+    ("POST", "/deployments/{deployment_ref}/backtests"): _BACKTEST,
+    ("POST", "/backtests/{backtest_id}/retrain"): _BACKTEST,
     ("PUT", "/workspaces/{workspace_id}/sso"): _SSO,
     ("DELETE", "/workspaces/{workspace_id}/sso"): _SSO,
     ("POST", "/workspaces/{workspace_id}/sso/test"): _SSO,

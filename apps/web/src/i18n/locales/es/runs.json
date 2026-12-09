@@ -810,7 +810,8 @@
       "impact": "Impacto",
       "fairness": "Equidad",
       "uplift": "A quién le sirve",
-      "whatif": "Y si"
+      "whatif": "Y si",
+      "backtest": "Datos nuevos"
     },
     "rankBest": "{{rank}} · Mejor",
     "builtFrom_one": "Creado a partir de {{count}} prueba de origen",

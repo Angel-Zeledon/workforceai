@@ -1,5 +1,5 @@
 ---
-sourceHash: "b3c30793fb71"
+sourceHash: "8e95ccb31f14"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -40,6 +40,8 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_action_rules` | Lista las acciones (reglas de mensajes) de un despliegue | `read` |
 | `test_action_rule` | Envía un evento de prueba por una regla de acción (pide confirmación) | `write` |
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
+| `check_model_on_new_data` | Puntúa con un modelo entrenado o un despliegue datos nuevos cuyo resultado real conoces y dice si sigue siendo tan bueno como cuando se entrenó (cifras originales y nuevas, veredicto, vista de negocio, deriva); nunca reentrena ([guía](/docs/monitoring/check-on-new-data/)) | `write` |
+| `get_new_data_check` | Estado y resultado de una comprobación con datos nuevos | `read` |
 
 No hay herramientas que eliminen nada.
 

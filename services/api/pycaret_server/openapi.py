@@ -155,6 +155,10 @@ TAGS: list[dict[str, str]] = [
         "name": "autofe",
         "description": "Automatic feature engineering: propose new columns and measure which ones help.",
     },
+    {
+        "name": "backtests",
+        "description": "Check a model on new labelled data: metrics next to the original ones, a verdict, the business view and drift.",
+    },
     {"name": "pipeline-steps", "description": "Catalog of pipeline steps."},
     {"name": "pipeline-templates", "description": "Reusable pipeline templates."},
     {"name": "recommendations", "description": "Rule-based data and pipeline recommendations."},

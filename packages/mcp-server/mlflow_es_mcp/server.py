@@ -103,6 +103,8 @@ TOOL_SCOPES = {
     "explain_run": "read",
     "check_fairness": "write",
     "get_uplift_options": "read",
+    "check_model_on_new_data": "write",
+    "get_new_data_check": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1459,6 +1461,129 @@ def build_server(
         if not out["candidates"]:
             out["note"] = "No two-valued column: this data cannot show who an action helps."
         return out
+
+    def _backtest_summary(job: dict[str, Any]) -> dict[str, Any]:
+        """The parts of a backtest an assistant needs, in plain keys."""
+        out: dict[str, Any] = {
+            "check_id": job.get("id"),
+            "status": job.get("status"),
+            "model": {
+                k: job.get(k) for k in ("kind", "run_id", "trial_id", "deployment_id") if job.get(k)
+            },
+        }
+        if job.get("error"):
+            out["error"] = {
+                "code": job["error"].get("code"),
+                "message": job["error"].get("message"),
+                "params": job["error"].get("params"),
+            }
+        if job.get("retrain"):
+            out["retrain_run_id"] = job["retrain"].get("run_id")
+        r = job.get("result")
+        if r:
+            v = r.get("verdict") or {}
+            out["verdict"] = {
+                k: v.get(k)
+                for k in (
+                    "status", "metric", "original", "new", "threshold", "margin_pct", "reason", "rows",
+                )
+            }
+            out["metrics"] = [
+                {k: m.get(k) for k in ("name", "original", "new", "delta")}
+                for m in (r.get("metrics") or [])
+            ]
+            out["data"] = r.get("data")
+            out["business"] = r.get("business")
+            drift = r.get("drift") or {}
+            out["input_drift"] = {
+                k: drift.get(k) for k in ("status", "score", "rows", "needed", "features")
+            }
+            out["warnings"] = [w.get("code") for w in r.get("warnings") or []]
+            out["note"] = (
+                "worse means consider retraining; this tool never retrains or replaces a model."
+            )
+        return out
+
+    @tool(
+        title="Check a model on new data",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+    )
+    def check_model_on_new_data(
+        ctx: Context,
+        dataset_id: Annotated[
+            str,
+            Field(
+                description="New data with the model's input columns and the real outcome "
+                "(a dataset from list_datasets or upload_dataset).",
+                pattern=_ID,
+            ),
+        ],
+        endpoint_slug: Annotated[
+            str | None,
+            Field(description="Check the model this deployment serves (from list_deployments).", pattern=_SLUG),
+        ] = None,
+        run_id: Annotated[
+            str | None, Field(description="With trial_id: check a trained model.", pattern=_ID)
+        ] = None,
+        trial_id: Annotated[
+            str | None, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ] = None,
+        target: Annotated[
+            str | None,
+            Field(description="Column with the real outcome (default: the model's own target).", max_length=255),
+        ] = None,
+        positive_class: Annotated[
+            str | None,
+            Field(description="Yes/no models: the class the model looks for.", max_length=200),
+        ] = None,
+        wait_seconds: Annotated[
+            int, Field(description="Seconds to wait for the result before returning its id.", ge=0, le=60)
+        ] = 20,
+    ) -> dict[str, Any]:
+        """Scores new, labelled data with a model that is already trained and says whether it
+        is still as good as when it was trained: the original numbers next to the new ones,
+        a verdict ('better', 'as_good', 'worse' with the threshold used), what the action rule
+        would have done and earned, and whether the inputs drifted. Forecasts are scored
+        against actuals that arrived after the training data. Give endpoint_slug, or run_id and
+        trial_id. Nothing is trained, replaced or stored but the result; use get_new_data_check
+        with check_id if it has not finished."""
+        import time
+
+        if endpoint_slug:
+            path = f"/deployments/{endpoint_slug}/backtests"
+        elif run_id and trial_id:
+            path = f"/runs/{run_id}/trials/{trial_id}/backtests"
+        else:
+            raise ToolError("Give endpoint_slug, or run_id and trial_id.")
+        body: dict[str, Any] = {"data_source_id": dataset_id}
+        if target:
+            body["target"] = target
+        if positive_class:
+            body["positive_class"] = positive_class
+        with sdk(ctx) as c:
+            job = c.request("POST", path, json=body)
+            deadline = time.monotonic() + wait_seconds
+            while job.get("status") in ("queued", "running") and time.monotonic() < deadline:
+                time.sleep(1.0)
+                job = c.request("GET", f"/backtests/{job['id']}")
+        return _backtest_summary(job)
+
+    @tool(title="Get a check on new data", annotations=read_only)
+    def get_new_data_check(
+        ctx: Context,
+        check_id: Annotated[
+            str, Field(description="Id from check_model_on_new_data.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Status and, when finished, the result of a check of a model on new data
+        (verdict, metrics, business view, input drift, warnings)."""
+        with sdk(ctx) as c:
+            return _backtest_summary(c.request("GET", f"/backtests/{check_id}"))
 
     devpath.register(
         devpath.Helpers(
