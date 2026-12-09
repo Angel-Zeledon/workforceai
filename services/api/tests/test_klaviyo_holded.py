@@ -35,7 +35,7 @@ N = 40
 
 
 @pytest.fixture(autouse=True)
-def _no_waiting(monkeypatch):
+def _no_waiting(env, monkeypatch):  # after ``env``, which also silences the waits
     waits: list[float] = []
     monkeypatch.setattr(store_common, "_sleep", waits.append)
     return waits

@@ -466,8 +466,9 @@ def run_job(run_id: str) -> tuple[str, str | None]:
             ds = db.get(DataSource, run.data_source_id) if run.data_source_id else None
             c = db.get(Connection, run.connection_id) if run.connection_id else None
             if d is None or ds is None or c is None or c.workspace_id != run.workspace_id:
-                _fail(db, run, "crm_push_source_gone", "the deployment, data source or connection is gone")
-                return "failed", "source gone"
+                raise RunError(
+                    "the deployment, data source or connection is gone", code="crm_push_source_gone"
+                )
             spec = spec_of(run)
             plan = build_plan(db, d, ds, run.created_by, spec, dry=False)
             if plan.to_write > int((run.fields or {}).get("confirmed") or 0):
@@ -495,7 +496,8 @@ def run_job(run_id: str) -> tuple[str, str | None]:
         except Exception as exc:  # noqa: BLE001 - the run row says what happened
             db.rollback()
             _log.exception("crm push %s crashed", run_id)
-            _fail(db, run, "crm_push_failed", f"{type(exc).__name__}: {exc}")
+            crash = RunError(f"{type(exc).__name__}: {exc}", code="crm_push_failed")
+            _fail(db, run, crash.code or "crm_push_failed", str(crash))
         return run.status, run.errors[-1]["error"] if run.status == "failed" and run.errors else None
     finally:
         db.close()
