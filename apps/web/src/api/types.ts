@@ -567,6 +567,10 @@ export interface RegisteredModelVersion {
   promoted_at: string | null;
   notes: string | null;
   created_at: string | null;
+  /** False for a version made from files logged from code: downloadable, never deployed here. */
+  deployable?: boolean;
+  logged_model_id?: string | null;
+  source?: string | null;
 }
 
 // ─────────────────────────────────────────── Phase 10 monitoring
