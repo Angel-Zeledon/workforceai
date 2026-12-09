@@ -1,0 +1,183 @@
+{
+  "chart": {
+    "noPositive": "No positive values to draw on a log scale.",
+    "smoothing": "Smoothing",
+    "logY": "Log scale (y)",
+    "xAxis": "X axis",
+    "x": {
+      "step": "Step",
+      "time": "Time",
+      "relative": "Elapsed time"
+    },
+    "system": "System metrics"
+  },
+  "confusion": {
+    "aria": "Confusion matrix",
+    "actual": "Rows: actual",
+    "predicted": "Columns: predicted",
+    "showPercent": "Show the share of each row"
+  },
+  "json": {
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "root": "root"
+  },
+  "artifacts": {
+    "breadcrumb": "Folder path",
+    "root": "Files",
+    "openFolder": "Open folder {{name}}",
+    "previewShort": "Preview",
+    "previewOf": "Preview of {{name}}",
+    "download": "Download",
+    "delete": "Delete",
+    "deleteFile": "Delete {{name}}",
+    "deleteTitle": "Delete this file?",
+    "deleteBody": "{{name}} is removed from the run for good. This cannot be undone.",
+    "loadingPreview": "Loading...",
+    "truncated": "Only the first part of the file is shown. Download it to see everything.",
+    "htmlFrame": "HTML file {{name}}",
+    "htmlNote": "Shown in a locked frame: scripts and links in the file do not run.",
+    "binary": "This file has no preview. Download it to open it."
+  },
+  "run": {
+    "parent": "Parent run {{id}}",
+    "children_one": "{{count}} nested run",
+    "children_other": "{{count}} nested runs",
+    "trackingLink": "Runs table"
+  },
+  "tabs": {
+    "inputs": "Inputs",
+    "models": "Models",
+    "notes": "Notes"
+  },
+  "notes": {
+    "title": "Notes",
+    "mode": "Notes mode",
+    "edit": "Edit",
+    "preview": "Preview",
+    "placeholder": "What did you try, what did you learn? Markdown works.",
+    "empty": "No notes yet.",
+    "save": "Save notes",
+    "saving": "Saving...",
+    "saved": "Saved."
+  },
+  "inputs": {
+    "emptyTitle": "No input datasets",
+    "emptyBody": "When your code logs the datasets it trained or tested on, they are listed here.",
+    "name": "Dataset",
+    "digest": "Digest",
+    "context": "Context",
+    "sourceType": "Source",
+    "unnamed": "Unnamed dataset"
+  },
+  "models": {
+    "emptyTitle": "No models logged",
+    "emptyBody": "Models your code logs with this run appear here, with their signature and files.",
+    "flavor": "Flavor: {{flavor}}",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "status": {
+      "pending": "Uploading",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "signature": "Signature",
+    "inputs": "Inputs",
+    "outputs": "Outputs",
+    "noFields": "None declared.",
+    "filesButton": "Files",
+    "noFiles": "No files.",
+    "downloadFile": "Download {{name}}",
+    "register": "Register",
+    "registerTitle": "Register this model",
+    "registerBody": "The model is added to your workspace registry as a new version.",
+    "registeredName": "Registered model name",
+    "description": "Description (optional)",
+    "registering": "Registering...",
+    "registered": "Registered {{name}} (version {{version}}).",
+    "openRegistry": "Open models",
+    "notDeployable": "Not deployable here: the server never runs code from uploaded files. Download the files to use the model elsewhere."
+  },
+  "runs": {
+    "title": "Runs from code",
+    "subtitle": "Search, sort and compare the runs your code logged.",
+    "allRuns": "All runs",
+    "openTracking": "Tracking",
+    "experiment": "Experiment",
+    "allExperiments": "All experiments",
+    "view": "Show",
+    "views": {
+      "active": "Active",
+      "deleted": "Deleted"
+    },
+    "filter": "Filter",
+    "filterPlaceholder": "metrics.loss < 0.3 AND params.optimizer = 'adam'",
+    "apply": "Apply",
+    "clear": "Clear",
+    "quickFilters": "Quick filters",
+    "quick": "Quick filters",
+    "status": {
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "onlyParents": "Only parent runs",
+    "childrenOf": "Nested runs of {{id}}",
+    "clearParent": "Show all runs again",
+    "columns": "Columns ({{count}})",
+    "columnChooser": "Choose columns",
+    "findColumn": "Find a column",
+    "groups": {
+      "attributes": "Attributes",
+      "params": "Params",
+      "metrics": "Metrics",
+      "tags": "Tags"
+    },
+    "attr": {
+      "status": "Status",
+      "start_time": "Started",
+      "duration": "Duration",
+      "user_id": "Created by",
+      "run_id": "Run id",
+      "run_name": "Run"
+    },
+    "groupBy": "Group by",
+    "noGrouping": "No grouping",
+    "groupParam": "Param: {{key}}",
+    "groupTag": "Tag: {{key}}",
+    "noValue": "(no value)",
+    "groupCount_one": "{{count}} run",
+    "groupCount_other": "{{count}} runs",
+    "groupMean": "mean {{metric}}: {{value}}",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "compare": "Compare ({{count}})",
+    "compareHint": "Pick 2 to {{max}} runs to compare",
+    "compareMax": "Compare takes at most {{max}} runs",
+    "delete": "Delete",
+    "restore": "Restore",
+    "deleteTitle_one": "Delete {{count}} run?",
+    "deleteTitle_other": "Delete {{count}} runs?",
+    "deleteBody": "The runs move to the Deleted view. You can restore them from there.",
+    "restoreTitle_one": "Restore {{count}} run?",
+    "restoreTitle_other": "Restore {{count}} runs?",
+    "restoreBody": "The runs come back to the Active view.",
+    "loading": "Loading...",
+    "emptyTitle": "No runs yet",
+    "emptyBody": "Runs your code logs to this project show up here.",
+    "noMatchTitle": "No run matches",
+    "noMatchBody": "Change the filter or clear the quick filters.",
+    "noDeletedTitle": "No deleted runs",
+    "noDeletedBody": "Deleted runs can be restored from here.",
+    "sortBy": "Sort by {{name}}",
+    "untitled": "Run {{id}}",
+    "select": "Select {{name}}",
+    "expandNested": "Show nested runs of {{name}}",
+    "collapseNested": "Hide nested runs of {{name}}",
+    "noNested": "No nested runs.",
+    "shownOf": "Showing {{shown}} of {{total}} runs",
+    "shown": "Showing {{shown}} runs",
+    "loadMore": "Load more"
+  }
+}

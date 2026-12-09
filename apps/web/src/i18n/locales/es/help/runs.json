@@ -330,5 +330,78 @@
   "whatIfProtected": {
     "title": "Atributo protegido",
     "body": "Un rasgo personal del que no deberían depender las decisiones, como la edad, el sexo, la raza o la religión. Puede ser una entrada del modelo, pero nunca se sugiere como cambio."
+  },
+  "trackingExperiment": {
+    "title": "Experimento",
+    "body": "Un grupo con nombre de ejecuciones, normalmente uno por cada pregunta que quieres responder. Elige uno para ver solo sus ejecuciones, o todos."
+  },
+  "trackingDeleted": {
+    "title": "Ejecuciones activas y eliminadas",
+    "body": "Eliminar una ejecución la oculta de la vista Activas pero la conserva. Cambia a Eliminadas para ver las ocultas y restaurar las que aún necesites."
+  },
+  "trackingFilter": {
+    "title": "Sintaxis del filtro",
+    "body": "Escribe condiciones unidas con AND. A la izquierda: metrics.nombre, params.nombre, tags.nombre o attributes.status. Operadores: = != < <= > >= LIKE, IN, IS NULL. El texto va entre comillas.",
+    "example": "metrics.loss < 0.3 AND params.optimizer = 'adam' AND attributes.status = 'succeeded'"
+  },
+  "trackingNested": {
+    "title": "Ejecuciones anidadas",
+    "body": "Una ejecución puede lanzar ejecuciones hijas, por ejemplo una por fold o por prueba. Usa la flecha de una ejecución para ver sus hijas, o Solo ejecuciones padre para ocultarlas de la lista."
+  },
+  "trackingGroupBy": {
+    "title": "Agrupar por",
+    "body": "Junta las ejecuciones que comparten el mismo valor de un parámetro o una etiqueta. Cada grupo muestra cuántas ejecuciones tiene y la media de la métrica por la que ordenas."
+  },
+  "trackingColumnChooser": {
+    "title": "Columnas",
+    "body": "Elige qué atributos, métricas, parámetros y etiquetas muestra la tabla. La elección se recuerda en este navegador para cada experimento."
+  },
+  "trackingParent": {
+    "title": "Ejecución padre",
+    "body": "La ejecución que lanzó a esta. Ábrela para ver el trabajo completo, como todos los folds de una validación cruzada."
+  },
+  "trackingSmoothing": {
+    "title": "Suavizado",
+    "body": "Promedia cada punto con los anteriores para ver mejor la tendencia en una curva con ruido. 0 muestra los valores sin tocar; la línea tenue de fondo siempre es la original."
+  },
+  "trackingLogScale": {
+    "title": "Escala logarítmica",
+    "body": "Espacia el eje y por potencias de diez, útil cuando los valores abarcan varios órdenes de magnitud, como una pérdida. El cero y los negativos no se pueden dibujar."
+  },
+  "trackingXAxis": {
+    "title": "Eje x",
+    "body": "Paso usa el paso que reportó tu código. Hora usa la hora de reloj en que se registró cada valor. Tiempo transcurrido cuenta desde el primer valor de la ejecución."
+  },
+  "trackingSystemMetrics": {
+    "title": "Métricas del sistema",
+    "body": "Mediciones de la máquina que ejecutó tu código, como CPU, memoria y disco. Sus nombres empiezan por system/ y se mantienen aparte de tus propias métricas."
+  },
+  "trackingInputs": {
+    "title": "Datasets de entrada",
+    "body": "Los datasets que leyó una ejecución, por ejemplo los de entrenamiento y prueba. Cada uno tiene un contexto para saber cómo se usó."
+  },
+  "trackingDigest": {
+    "title": "Huella (digest)",
+    "body": "Una huella corta del contenido del dataset. Dos ejecuciones con la misma huella usaron exactamente los mismos datos, aunque el nombre coincida."
+  },
+  "trackingSignature": {
+    "title": "Firma",
+    "body": "Qué columnas y tipos recibe un modelo y cuáles devuelve. Sirve para comprobar que le das los datos correctos."
+  },
+  "trackingNotDeployable": {
+    "title": "No desplegable aquí",
+    "body": "Los modelos hechos con archivos subidos se guardan y versionan en el registro, pero este servidor nunca ejecuta código de ellos. Solo los modelos ONNX se pueden desplegar. Descarga los archivos para usar el modelo en otro lugar."
+  },
+  "trackingNotes": {
+    "title": "Notas",
+    "body": "Texto libre de la ejecución, escrito en Markdown: qué probaste, por qué y qué concluiste. Cualquiera que pueda ver la ejecución puede leerlas."
+  },
+  "trackingArtifacts": {
+    "title": "Archivos",
+    "body": "Todo lo que tu código guardó con la ejecución: gráficos, tablas, informes y modelos. Abre una carpeta para ver dentro y elige un archivo para previsualizarlo."
+  },
+  "trackingPreview": {
+    "title": "Vista previa del archivo",
+    "body": "Aquí se muestran imágenes, tablas, JSON, texto y HTML. El HTML se ejecuta en un marco bloqueado y sin scripts. Los demás archivos solo se pueden descargar."
   }
 }

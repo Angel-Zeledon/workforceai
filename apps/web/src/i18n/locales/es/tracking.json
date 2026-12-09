@@ -1,0 +1,183 @@
+{
+  "chart": {
+    "noPositive": "No hay valores positivos para dibujar en escala logarítmica.",
+    "smoothing": "Suavizado",
+    "logY": "Escala logarítmica (y)",
+    "xAxis": "Eje x",
+    "x": {
+      "step": "Paso",
+      "time": "Hora",
+      "relative": "Tiempo transcurrido"
+    },
+    "system": "Métricas del sistema"
+  },
+  "confusion": {
+    "aria": "Matriz de confusión",
+    "actual": "Filas: real",
+    "predicted": "Columnas: predicho",
+    "showPercent": "Mostrar la proporción de cada fila"
+  },
+  "json": {
+    "collapse": "Contraer",
+    "expand": "Expandir",
+    "root": "raíz"
+  },
+  "artifacts": {
+    "breadcrumb": "Ruta de carpetas",
+    "root": "Archivos",
+    "openFolder": "Abrir la carpeta {{name}}",
+    "previewShort": "Vista previa",
+    "previewOf": "Vista previa de {{name}}",
+    "download": "Descargar",
+    "delete": "Eliminar",
+    "deleteFile": "Eliminar {{name}}",
+    "deleteTitle": "¿Eliminar este archivo?",
+    "deleteBody": "{{name}} se quita de la ejecución para siempre. No se puede deshacer.",
+    "loadingPreview": "Cargando...",
+    "truncated": "Solo se muestra el principio del archivo. Descárgalo para verlo completo.",
+    "htmlFrame": "Archivo HTML {{name}}",
+    "htmlNote": "Se muestra en un marco bloqueado: los scripts y enlaces del archivo no se ejecutan.",
+    "binary": "Este archivo no tiene vista previa. Descárgalo para abrirlo."
+  },
+  "run": {
+    "parent": "Ejecución padre {{id}}",
+    "children_one": "{{count}} ejecución anidada",
+    "children_other": "{{count}} ejecuciones anidadas",
+    "trackingLink": "Tabla de ejecuciones"
+  },
+  "tabs": {
+    "inputs": "Entradas",
+    "models": "Modelos",
+    "notes": "Notas"
+  },
+  "notes": {
+    "title": "Notas",
+    "mode": "Modo de las notas",
+    "edit": "Editar",
+    "preview": "Vista previa",
+    "placeholder": "¿Qué probaste y qué aprendiste? Puedes usar Markdown.",
+    "empty": "Todavía no hay notas.",
+    "save": "Guardar notas",
+    "saving": "Guardando...",
+    "saved": "Guardado."
+  },
+  "inputs": {
+    "emptyTitle": "Sin datasets de entrada",
+    "emptyBody": "Cuando tu código registra los datasets con los que entrenó o probó, aparecen aquí.",
+    "name": "Dataset",
+    "digest": "Huella",
+    "context": "Contexto",
+    "sourceType": "Origen",
+    "unnamed": "Dataset sin nombre"
+  },
+  "models": {
+    "emptyTitle": "Sin modelos registrados",
+    "emptyBody": "Los modelos que tu código guarda con esta ejecución aparecen aquí, con su firma y sus archivos.",
+    "flavor": "Formato: {{flavor}}",
+    "files_one": "{{count}} archivo",
+    "files_other": "{{count}} archivos",
+    "status": {
+      "pending": "Subiendo",
+      "ready": "Listo",
+      "failed": "Con error"
+    },
+    "signature": "Firma",
+    "inputs": "Entradas",
+    "outputs": "Salidas",
+    "noFields": "No se declaró ninguna.",
+    "filesButton": "Archivos",
+    "noFiles": "Sin archivos.",
+    "downloadFile": "Descargar {{name}}",
+    "register": "Registrar",
+    "registerTitle": "Registrar este modelo",
+    "registerBody": "El modelo se añade al registro de tu espacio de trabajo como una versión nueva.",
+    "registeredName": "Nombre del modelo registrado",
+    "description": "Descripción (opcional)",
+    "registering": "Registrando...",
+    "registered": "Se registró {{name}} (versión {{version}}).",
+    "openRegistry": "Abrir modelos",
+    "notDeployable": "No se puede desplegar aquí: el servidor nunca ejecuta código de archivos subidos. Descarga los archivos para usar el modelo en otro lugar."
+  },
+  "runs": {
+    "title": "Ejecuciones desde código",
+    "subtitle": "Busca, ordena y compara las ejecuciones que registró tu código.",
+    "allRuns": "Todas las ejecuciones",
+    "openTracking": "Seguimiento",
+    "experiment": "Experimento",
+    "allExperiments": "Todos los experimentos",
+    "view": "Mostrar",
+    "views": {
+      "active": "Activas",
+      "deleted": "Eliminadas"
+    },
+    "filter": "Filtro",
+    "filterPlaceholder": "metrics.loss < 0.3 AND params.optimizer = 'adam'",
+    "apply": "Aplicar",
+    "clear": "Borrar",
+    "quickFilters": "Filtros rápidos",
+    "quick": "Filtros rápidos",
+    "status": {
+      "running": "En curso",
+      "succeeded": "Correctas",
+      "failed": "Fallidas",
+      "cancelled": "Canceladas"
+    },
+    "onlyParents": "Solo ejecuciones padre",
+    "childrenOf": "Ejecuciones anidadas de {{id}}",
+    "clearParent": "Volver a mostrar todas las ejecuciones",
+    "columns": "Columnas ({{count}})",
+    "columnChooser": "Elegir columnas",
+    "findColumn": "Buscar una columna",
+    "groups": {
+      "attributes": "Atributos",
+      "params": "Parámetros",
+      "metrics": "Métricas",
+      "tags": "Etiquetas"
+    },
+    "attr": {
+      "status": "Estado",
+      "start_time": "Inicio",
+      "duration": "Duración",
+      "user_id": "Creada por",
+      "run_id": "Id de ejecución",
+      "run_name": "Ejecución"
+    },
+    "groupBy": "Agrupar por",
+    "noGrouping": "Sin agrupar",
+    "groupParam": "Parámetro: {{key}}",
+    "groupTag": "Etiqueta: {{key}}",
+    "noValue": "(sin valor)",
+    "groupCount_one": "{{count}} ejecución",
+    "groupCount_other": "{{count}} ejecuciones",
+    "groupMean": "{{metric}} medio: {{value}}",
+    "selected_one": "{{count}} seleccionada",
+    "selected_other": "{{count}} seleccionadas",
+    "compare": "Comparar ({{count}})",
+    "compareHint": "Elige de 2 a {{max}} ejecuciones para comparar",
+    "compareMax": "Comparar admite como máximo {{max}} ejecuciones",
+    "delete": "Eliminar",
+    "restore": "Restaurar",
+    "deleteTitle_one": "¿Eliminar {{count}} ejecución?",
+    "deleteTitle_other": "¿Eliminar {{count}} ejecuciones?",
+    "deleteBody": "Las ejecuciones pasan a la vista Eliminadas. Puedes restaurarlas desde ahí.",
+    "restoreTitle_one": "¿Restaurar {{count}} ejecución?",
+    "restoreTitle_other": "¿Restaurar {{count}} ejecuciones?",
+    "restoreBody": "Las ejecuciones vuelven a la vista Activas.",
+    "loading": "Cargando...",
+    "emptyTitle": "Todavía no hay ejecuciones",
+    "emptyBody": "Las ejecuciones que tu código registre en este proyecto aparecen aquí.",
+    "noMatchTitle": "Ninguna ejecución coincide",
+    "noMatchBody": "Cambia el filtro o quita los filtros rápidos.",
+    "noDeletedTitle": "No hay ejecuciones eliminadas",
+    "noDeletedBody": "Las ejecuciones eliminadas se pueden restaurar desde aquí.",
+    "sortBy": "Ordenar por {{name}}",
+    "untitled": "Ejecución {{id}}",
+    "select": "Seleccionar {{name}}",
+    "expandNested": "Mostrar las ejecuciones anidadas de {{name}}",
+    "collapseNested": "Ocultar las ejecuciones anidadas de {{name}}",
+    "noNested": "Sin ejecuciones anidadas.",
+    "shownOf": "Mostrando {{shown}} de {{total}} ejecuciones",
+    "shown": "Mostrando {{shown}} ejecuciones",
+    "loadMore": "Cargar más"
+  }
+}

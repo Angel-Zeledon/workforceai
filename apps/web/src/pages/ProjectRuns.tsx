@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { GitCompare, Play } from 'lucide-react';
+import { GitCompare, Play, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -31,6 +31,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export function ProjectRuns() {
   const { t } = useTranslation('runs');
+  const { t: tt } = useTranslation('tracking');
   const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
   // Filters and page live in the URL: leaving the list and coming back keeps them.
   const { params, patch, page, setPage } = useUrlState();
@@ -85,6 +86,7 @@ export function ProjectRuns() {
         secondary={
           hasCode
             ? [
+                { label: tt('runs.openTracking'), icon: Table2, to: `${base}/tracking` },
                 {
                   label: t('tracking.runsList.compare', { count: picked.length }),
                   icon: GitCompare,
