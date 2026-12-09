@@ -5,8 +5,8 @@ import { resolveNavTarget } from '@/nav/stableNav';
 const item = (s: string) => MAIN_NAV.find((i) => i.section === s)!;
 
 describe('stable nav', () => {
-  it('is the same 7 items in the same order at every level', () => {
-    const order = ['projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments'];
+  it('is the same 8 items in the same order at every level', () => {
+    const order = ['projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments', 'reports'];
     expect(MAIN_NAV.map((i) => i.section)).toEqual(order);
     expect(navItemsFor('project')).toBe(navItemsFor('workspace'));
     for (const i of MAIN_NAV) routeById(i.routeId);

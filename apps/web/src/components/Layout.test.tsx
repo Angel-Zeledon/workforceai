@@ -77,12 +77,12 @@ const sidebar = () => within(screen.getByRole('complementary', { name: 'Sidebar'
 const tabBar = () => within(screen.getByRole('navigation', { name: 'Main sections' }));
 // Every sidebar item (links, or buttons that open the project picker).
 const navLinkNames = () => sidebarNav().getAllByRole('listitem').map((li) => li.textContent);
-const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments'];
+const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments', 'Reports'];
 
 describe('<Layout> sidebar', () => {
   beforeEach(() => localStorage.clear());
 
-  it('project level: the stable seven items, active from the registry section', () => {
+  it('project level: the stable eight items, active from the registry section', () => {
     setup('/workspaces/w1/projects/p1/pipeline-studio');
     expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
@@ -98,7 +98,7 @@ describe('<Layout> sidebar', () => {
     );
   });
 
-  it('workspace level: the same seven items, Data active', () => {
+  it('workspace level: the same eight items, Data active', () => {
     setup('/workspaces/w1/datasets');
     expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page');
