@@ -131,6 +131,13 @@ class PlanLimits(BaseModel):
     max_agency_clients: int | None = Field(default=None, ge=0)
     # Longest time (days) a deployment may keep its prediction records.
     max_record_retention_days: int | None = Field(default=None, ge=1)
+    # DAG pipelines (orchestration): pipelines, steps per pipeline, runs per UTC day,
+    # triggers per workspace and parallel steps per run. ``None`` = unlimited.
+    max_pipelines: int | None = Field(default=None, ge=0)
+    max_pipeline_steps: int | None = Field(default=None, ge=1)
+    max_pipeline_runs_per_day: int | None = Field(default=None, ge=0)
+    max_pipeline_triggers: int | None = Field(default=None, ge=0)
+    max_pipeline_parallel: int | None = Field(default=None, ge=1)
     # Whether the workspace may require an approval before a model goes live.
     model_approvals: bool = True
     # Series (SKU, store...) one forecasting run trains when the data has a
@@ -182,6 +189,11 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_pipelines": 5,
+        "max_pipeline_steps": 20,
+        "max_pipeline_runs_per_day": 20,
+        "max_pipeline_triggers": 5,
+        "max_pipeline_parallel": 4,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1264,6 +1276,14 @@ class Settings(BaseSettings):
     # Browser-notebook "Add data" downloads, per signed-in user.
     rate_limit_notebook_sample: int = Field(20, ge=0)
     rate_limit_notebook_sample_window_seconds: int = Field(600, ge=1)
+    # Scheduler leader lock (several API replicas): one holds the lease and runs the
+    # scheduled jobs; ``PYCARET_SCHEDULER_LEADER_LOCK=false`` for a single replica.
+    scheduler_leader_lock: bool = True
+    scheduler_lease_seconds: int = Field(60, ge=5, le=3600)
+    # DAG pipelines: steps run in the API process; caps for one run and for the sweep.
+    pipedag_max_parallel: int = Field(16, ge=1, le=64)
+    pipedag_stale_run_seconds: int = Field(120, ge=10)
+    pipedag_log_bytes: int = Field(256 * 1024, ge=1024)
     demo_purge_grace_days: int = Field(3, ge=0)
     demo_purge_interval_minutes: int = Field(60, ge=1)
     # Quotas of a demo workspace.

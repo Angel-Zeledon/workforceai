@@ -814,11 +814,14 @@ def _promote(
     decision: RetrainDecision,
     *,
     gated: bool = False,
+    existing_rmv_id: str | None = None,
 ) -> Pipeline:
     """Write a new Pipeline version (+ registry version) and repoint the deployment.
 
     ``gated``: the workspace requires approval, so the deployment keeps serving
     the current model; the new one becomes a paused challenger with a request.
+    ``existing_rmv_id``: a registry version already written for this trial (a DAG
+    pipeline's ``register`` step); it is used instead of creating a second one.
     """
     prev = current_pipeline(db, dep)
     if prev is None:
@@ -853,8 +856,8 @@ def _promote(
     trial.fitted_pipeline_id = pipe.id
 
     decision.previous_pipeline_id = prev.id
-    rmv_id: str | None = None
-    if dep.registered_model_id:
+    rmv_id: str | None = existing_rmv_id
+    if dep.registered_model_id and existing_rmv_id is None:
         rm = db.get(RegisteredModel, dep.registered_model_id)
         if rm is not None:
             # Only move the registry's "current" pointer (used by the

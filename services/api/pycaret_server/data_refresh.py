@@ -927,6 +927,13 @@ def run_after_refresh(
     if result.held:
         return out
     out["recommenders"] = refresh_recommenders_after_change(db, ds)
+    try:
+        from pycaret_server.pipedag import triggers as pipedag_triggers
+
+        out["pipelines"] = pipedag_triggers.on_data_arrival(db, ds)
+    except Exception:  # noqa: BLE001 - a pipeline problem never blocks a refresh
+        db.rollback()
+        _log.warning("pipeline data trigger failed for %s", ds.id, exc_info=True)
     on = settings["on_change"]
     for dep_id in on["retrain_deployment_ids"]:
         out["retrain"].append(_start_guarded_retrain(db, ds, dep_id))

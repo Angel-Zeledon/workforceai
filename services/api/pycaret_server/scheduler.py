@@ -120,6 +120,10 @@ def _add_to_scheduler(sched: BackgroundScheduler, row: ScheduledJob) -> None:
     handler = JOB_HANDLERS.get(row.kind)
     if handler is None:
         raise ValueError(f"unknown scheduled-job kind: {row.kind!r}")
+    # With several API replicas only the lease holder runs a tick (scheduler_lock).
+    from pycaret_server.scheduler_lock import leader_gate
+
+    handler = leader_gate(handler)
 
     trigger: Any
     schedule = row.schedule or {}
@@ -461,7 +465,16 @@ def run_deployment_retrain(job_id: str) -> None:
         s.commit()
 
 
+@_emits_schedule_failed
+def run_pipedag(job_id: str) -> None:
+    """Schedule trigger of a DAG pipeline: target is the pipeline id (``pipedag.triggers``)."""
+    from pycaret_server.pipedag.triggers import run_schedule_tick
+
+    run_schedule_tick(job_id)
+
+
 JOB_HANDLERS = {
+    "pipedag_run": run_pipedag,
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
     "drift_check": run_drift_check,

@@ -216,6 +216,11 @@ TAGS: list[dict[str, str]] = [
         "description": "Test sets and evaluation runs for LLM endpoints, live quality monitoring, samples and alerts.",
     },
     {
+        "name": "orchestration",
+        "description": "DAG pipelines of steps (load, validate, train, evaluate, register, approve, deploy): "
+        "versioned definitions, runs with per-step status and logs, triggers (schedule, new data, drift, webhook, git push) and exports.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },
