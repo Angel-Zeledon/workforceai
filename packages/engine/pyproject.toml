@@ -161,6 +161,8 @@ text = [
 # so `uv sync --all-extras` resolves the same set everywhere.
 tuning = [
   "optuna>=4.0; python_version >= '3.11'",
+  # CMA-ES sampler of hyperparameter studies (MIT, pure numpy).
+  "cmaes>=0.11; python_version >= '3.11'",
 ]
 
 # Gradient-boosting estimators (XGBoost, LightGBM, CatBoost). The engine already
