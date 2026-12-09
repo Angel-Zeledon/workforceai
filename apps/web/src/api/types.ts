@@ -3557,3 +3557,54 @@ export interface DecisionRule {
   /** The model changed and the cut-off could not be recalculated: the rule is off until fixed. */
   needs_review?: string;
 }
+
+// ───────────────────────────── workspace ownership transfer
+
+export type OwnershipTransferStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
+
+export interface OwnershipTransfer {
+  id: string;
+  workspace_id: string;
+  workspace_name: string;
+  from_user_id: string;
+  from_name: string;
+  to_user_id: string | null;
+  to_email: string;
+  leave_workspace: boolean;
+  status: OwnershipTransferStatus;
+  expires_at: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface WorkspaceOwnership {
+  owner_user_id: string | null;
+  owner_name: string | null;
+  owner_email: string | null;
+  owner_active: boolean;
+  you_are_owner: boolean;
+  can_transfer: boolean;
+  can_recover: boolean;
+  pending: OwnershipTransfer | null;
+}
+
+export interface OwnershipImpactItem {
+  id: string;
+  name: string;
+  kind?: string | null;
+  prefix?: string | null;
+}
+
+export interface OwnershipImpact {
+  api_keys_to_revoke: OwnershipImpactItem[];
+  connections_to_reconnect: OwnershipImpactItem[];
+  secrets_to_replace: OwnershipImpactItem[];
+  expires_in_days: number;
+}
+
+export interface OwnershipProposeBody {
+  to_user_id?: string;
+  to_email?: string;
+  leave_workspace: boolean;
+  confirm_impact: boolean;
+}

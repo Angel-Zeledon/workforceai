@@ -25,6 +25,26 @@ La app no tiene un botón para eliminar un espacio de trabajo. Mediante la API, 
 
 Si todavía no tienes un espacio de trabajo, la página **Espacios de trabajo** ofrece **Crear tu primer espacio de trabajo**. Las cuentas creadas mediante registro público también reciben un espacio de trabajo personal con el nombre de la persona.
 
+## Traspasar la propiedad
+
+El **propietario** de un espacio de trabajo es la persona sobre la que se cuentan sus límites, y la única (además de un superusuario) que puede traspasarlo a otra. Úsalo cuando se va una persona de la empresa, cuando una agencia entrega un espacio de trabajo a su cliente o cuando una consultora termina de prepararlo.
+
+1. Abre **Ajustes > General > Propietario** y elige **Traspasar la propiedad**.
+2. Elige a un miembro o escribe un correo (la persona no necesita tener cuenta todavía). Decide si quieres **salir del espacio de trabajo** después; si no, sigues como administrador.
+3. Lee **Qué cambia** y confirma. La oferta se envía por correo al destinatario (en inglés y en español) y aparece como un aviso dentro de la aplicación.
+4. El destinatario tiene **7 días** para aceptar o rechazar. Mientras tanto no cambia nada y puedes **Cancelar la oferta** cuando quieras. Solo puede haber una oferta abierta por espacio de trabajo.
+
+Cuando acepta, pasa a ser el propietario y tú pasas a administrador (o sales, si lo elegiste). Los límites del espacio de trabajo y el conteo de espacios que posees pasan a esa persona, así que necesita margen en sus propios límites. Los correos de cobro llegan a los administradores, por lo que ahora llegan al nuevo propietario. El método de pago guardado en el proveedor de pagos no se traslada: el nuevo propietario pone el suyo en su próximo pago.
+
+Lo que **no** viaja con el espacio de trabajo:
+
+- Tus claves de API vinculadas a este espacio de trabajo se **revocan** al aceptar el traspaso. El diálogo te dice cuántas son antes de confirmar. Las claves personales no vinculadas siguen funcionando.
+- Las conexiones y los secretos que creaste se quedan en el espacio de trabajo, cifrados, y nunca se copian ni se muestran. El diálogo los lista por nombre para que el nuevo propietario vuelva a escribir o reemplace las credenciales.
+
+Agencias: traspasa el espacio de trabajo de un cliente al usuario del propio cliente. La agencia conserva acceso solo si el cliente la mantiene como miembro (o si eligió quedarse como administradora).
+
+No se puede quitar ni bajar de rol al propietario desde la página de miembros, y **no puedes eliminar tu cuenta mientras seas propietario de un espacio de trabajo con más miembros**: traspásalo o elimínalo antes. Si la cuenta del propietario ya no existe, un superusuario abre **Ajustes > General > Propietario**, elige a un miembro activo y escribe un motivo, que queda en el registro de auditoría.
+
 ## Proyectos
 
 Un proyecto agrupa el trabajo sobre un problema, por ejemplo "Predicción de abandono" o "Pronóstico de demanda". Créalo en la página **Proyectos** del espacio de trabajo con **Nuevo proyecto**: dale un **Nombre** (único dentro del espacio de trabajo), una descripción y etiquetas separadas por comas.

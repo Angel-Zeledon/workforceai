@@ -280,5 +280,9 @@
   "llmRetention": {
     "title": "Retention",
     "body": "Days an example is kept before it is deleted automatically."
+  },
+  "owner": {
+    "title": "Owner",
+    "body": "The person who holds the workspace: its limits are counted on them, and only they can hand it to someone else. Admins can do everything else. The owner can transfer the workspace when they leave or finish a client project."
   }
 }

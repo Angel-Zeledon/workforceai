@@ -100,6 +100,10 @@ import type {
   Experiment,
   ExperimentCreate,
   InviteRequest,
+  OwnershipImpact,
+  OwnershipProposeBody,
+  OwnershipTransfer,
+  WorkspaceOwnership,
   LLMConsultationRead,
   LLMProviderSettingRead,
   LLMProviderSettingWrite,
@@ -269,6 +273,29 @@ export const workspacesApi = {
   update: (id: string, body: { name?: string; description?: string | null }) =>
     api.patch<Workspace>(`/workspaces/${id}`, body).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/workspaces/${id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── workspace ownership transfer
+
+export const ownershipApi = {
+  get: (wsId: string) =>
+    api.get<WorkspaceOwnership>(`/workspaces/${wsId}/ownership`).then((r) => r.data),
+  impact: (wsId: string) =>
+    api.get<OwnershipImpact>(`/workspaces/${wsId}/ownership/impact`).then((r) => r.data),
+  propose: (wsId: string, body: OwnershipProposeBody) =>
+    api.post<OwnershipTransfer>(`/workspaces/${wsId}/ownership/transfers`, body).then((r) => r.data),
+  history: (wsId: string) =>
+    api.get<OwnershipTransfer[]>(`/workspaces/${wsId}/ownership/transfers`).then((r) => r.data),
+  cancel: (wsId: string, transferId: string) =>
+    api.delete<void>(`/workspaces/${wsId}/ownership/transfers/${transferId}`).then((r) => r.data),
+  recover: (wsId: string, body: { user_id: string; reason: string }) =>
+    api.post<WorkspaceOwnership>(`/workspaces/${wsId}/ownership/recover`, body).then((r) => r.data),
+  incoming: () => api.get<OwnershipTransfer[]>('/workspace-transfers').then((r) => r.data),
+  read: (id: string) => api.get<OwnershipTransfer>(`/workspace-transfers/${id}`).then((r) => r.data),
+  accept: (id: string) =>
+    api.post<OwnershipTransfer>(`/workspace-transfers/${id}/accept`).then((r) => r.data),
+  decline: (id: string) =>
+    api.post<OwnershipTransfer>(`/workspace-transfers/${id}/decline`).then((r) => r.data),
 };
 
 // ───────────────────────────── projects

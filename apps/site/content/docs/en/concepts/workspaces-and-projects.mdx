@@ -24,6 +24,26 @@ The app has no button to delete a workspace. Through the API, a workspace admini
 
 If you have no workspace yet, the **Workspaces** page offers **Create your first workspace**. Accounts that were created through public sign-up also get a personal workspace named after the person.
 
+## Transfer ownership
+
+The **owner** of a workspace is the person whose limits it counts against, and the only one (besides a superuser) who can hand it to someone else. Use it when an employee leaves, when an agency delivers a workspace to its client, or when a consultant finishes setting one up.
+
+1. Open **Settings > General > Owner** and choose **Transfer ownership**.
+2. Pick a member, or type an email address (the person does not need an account yet). Choose whether you want to **leave the workspace** afterwards; otherwise you stay as an admin.
+3. Read **What changes** and confirm. The offer is emailed to the recipient (in English and Spanish) and appears as a banner inside the app.
+4. The recipient has **7 days** to accept or decline. Until then nothing changes, and you can **Cancel the offer** at any time. Only one offer can be open per workspace.
+
+When they accept, they become the owner and you become an admin (or leave, if you chose to). The workspace limits and the count of workspaces you own move to them, so they need room under their own limits. Billing emails go to the workspace admins, so they now reach the new owner. A payment method kept with the payment provider is not moved: the new owner enters theirs when they next pay.
+
+What does **not** travel with the workspace:
+
+- Your API keys that are bound to this workspace are **revoked** when the transfer is accepted. The dialog tells you how many before you confirm. Personal keys that are not bound to it keep working.
+- Connections and secrets you created stay in the workspace, encrypted, and are never copied or shown. The dialog lists them by name so the new owner can re-enter or replace the credentials.
+
+Agencies: transfer a client's workspace to the client's own user. The agency keeps access only if the client keeps it as a member (or it chose to stay as admin).
+
+The owner cannot be removed or demoted from the Members page, and **you cannot delete your account while you own a workspace that has other members**: transfer it or delete it first. If an owner's account is gone, a superuser opens **Settings > General > Owner**, picks an active member and writes a reason, which is kept in the audit log.
+
 ## Projects
 
 A project groups the work on one problem, for example "Churn prediction" or "Demand forecast". Create one on the workspace's **Projects** page with **New project**: give it a **Name** (unique inside the workspace), a description and comma-separated tags.

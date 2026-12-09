@@ -11,6 +11,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { WorkspaceDangerZone } from '@/components/WorkspaceDangerZone';
+import { WorkspaceOwnership } from '@/components/WorkspaceOwnership';
 import {
   SETTINGS_SECTIONS,
   SETTINGS_SECTION_LABELS,
@@ -55,6 +56,7 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
           <Area id="approvals">
             <ApprovalSettingsCard />
           </Area>
+          <WorkspaceOwnership wsId={wsId} />
           <WorkspaceDangerZone wsId={wsId} />
         </div>
       );

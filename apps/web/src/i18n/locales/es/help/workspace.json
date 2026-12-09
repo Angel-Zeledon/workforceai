@@ -280,5 +280,9 @@
   "llmRetention": {
     "title": "Retención",
     "body": "Días que se guarda un ejemplo antes de borrarse automáticamente."
+  },
+  "owner": {
+    "title": "Propietario",
+    "body": "La persona que tiene el espacio de trabajo: sus límites se cuentan sobre ella y solo ella puede traspasarlo a otra persona. Los administradores pueden hacer todo lo demás. El propietario puede traspasarlo cuando se va o termina un proyecto de cliente."
   }
 }
