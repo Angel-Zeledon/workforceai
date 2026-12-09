@@ -1082,7 +1082,56 @@ class StatusSample(UUIDMixin, Base):
     component: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
     day: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     checks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Checks that answered "down" (the ones that count against uptime).
     failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Checks that answered but slowly / with a backlog ("degraded").
+    degraded: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    latency_ms_sum: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False, server_default="0"
+    )
+    latency_ms_max: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False, server_default="0"
+    )
+    # The newest check of the day: what the page shows as "now".
+    last_state: Mapped[str | None] = mapped_column(String(12))
+    last_latency_ms: Mapped[int | None] = mapped_column(Integer)
+    last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StatusIncident(UUIDMixin, TimestampMixin, Base):
+    """A public incident on the status page, written by a platform admin (en + es)."""
+
+    __tablename__ = "status_incidents"
+
+    title_en: Mapped[str] = mapped_column(String(160), nullable=False)
+    title_es: Mapped[str] = mapped_column(String(160), nullable=False)
+    impact: Mapped[str] = mapped_column(String(12), nullable=False, default="minor")
+    # investigating | identified | monitoring | resolved
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="investigating", index=True)
+    components: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by_id: Mapped[str | None] = mapped_column(String(36))
+
+    updates: Mapped[list[StatusIncidentUpdate]] = relationship(
+        back_populates="incident",
+        cascade="all, delete-orphan",
+        order_by="StatusIncidentUpdate.created_at",
+    )
+
+
+class StatusIncidentUpdate(UUIDMixin, TimestampMixin, Base):
+    """One timeline message of a status incident."""
+
+    __tablename__ = "status_incident_updates"
+
+    incident_id: Mapped[str] = mapped_column(
+        ForeignKey("status_incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    message_en: Mapped[str] = mapped_column(String(1000), nullable=False)
+    message_es: Mapped[str] = mapped_column(String(1000), nullable=False)
+
+    incident: Mapped[StatusIncident] = relationship(back_populates="updates")
 
 
 class ChallengerLog(UUIDMixin, Base):

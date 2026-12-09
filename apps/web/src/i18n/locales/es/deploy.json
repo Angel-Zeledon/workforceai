@@ -1281,26 +1281,43 @@
     "updated": "Actualizado {{date}}",
     "state": {
       "operational": "Todos los sistemas funcionan",
-      "degraded": "Algunos sistemas tienen problemas",
-      "unknown": "Estado todavía desconocido"
+      "degraded": "Algunos sistemas van más lentos",
+      "down": "Algunos sistemas están caídos",
+      "unknown": "Estado todavía no conocido"
     },
     "component": {
-      "api": "Web y API",
-      "database": "Base de datos",
+      "web": "Aplicación web",
+      "api": "API",
       "predictions": "Predicciones",
-      "training": "Cola de entrenamiento"
+      "training": "Entrenamiento y tareas en segundo plano",
+      "email": "Correo"
     },
     "componentState": {
-      "operational": "Funciona",
-      "degraded": "Con problemas",
+      "operational": "Operativo",
+      "degraded": "Degradado",
+      "down": "Caído",
       "unknown": "Desconocido"
     },
+    "latency": "{{ms}} ms",
     "uptime": "{{value}}% en 90 días",
-    "noData": "Todavía sin datos",
+    "noData": "Sin datos todavía",
     "dayTitle": "{{day}}: {{value}}",
-    "feed": "Avisos de incidentes (Atom)",
-    "policyTitle": "Cómo avisamos de los incidentes",
-    "policyBody": "Estas comprobaciones se hacen cada 5 minutos desde nuestros propios servidores. Un día con comprobaciones fallidas aparece por debajo de 100%. Tras cualquier interrupción de más de 15 minutos publicamos qué pasó y qué cambiamos.",
+    "feed": "Feed de incidentes (Atom)",
+    "json": "JSON",
+    "policyTitle": "Cómo informamos de los incidentes",
+    "policyBody": "Estas comprobaciones se hacen cada 5 minutos desde nuestros propios servidores y nunca tocan datos de clientes. Un día con comprobaciones fallidas queda por debajo del 100%; un día lento se ve en ámbar. Cuando algo falla publicamos qué pasa y qué hemos cambiado.",
+    "incidentsTitle": "Incidentes recientes",
+    "noIncidents": "Sin incidentes en los últimos 30 días.",
+    "impact": {
+      "minor": "Menor",
+      "major": "Mayor"
+    },
+    "incidentStatus": {
+      "investigating": "Investigando",
+      "identified": "Identificado",
+      "monitoring": "En seguimiento",
+      "resolved": "Resuelto"
+    },
     "loadError": "No pudimos cargar el estado. Inténtalo de nuevo en un minuto."
   },
   "recsys": {

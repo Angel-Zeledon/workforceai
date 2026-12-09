@@ -160,6 +160,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     items: [
       'security/overview',
       'security/trust',
+      'security/status',
     ],
   },
   {

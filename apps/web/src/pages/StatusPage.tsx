@@ -2,30 +2,66 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { CircleAlert, CircleCheck, CircleHelp } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleHelp, CircleX } from 'lucide-react';
 import { statusApi } from '@/api/endpoints';
+import type { StatusIncident, StatusState } from '@/api/types';
 import { APP_NAME } from '@/config';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
 
-type State = 'operational' | 'degraded' | 'unknown';
+type State = StatusState;
 
-const STATE_ICON = { operational: CircleCheck, degraded: CircleAlert, unknown: CircleHelp } as const;
+const STATE_ICON = {
+  operational: CircleCheck,
+  degraded: CircleAlert,
+  down: CircleX,
+  unknown: CircleHelp,
+} as const;
 const STATE_TEXT: Record<State, string> = {
   operational: 'text-success-700 dark:text-success-500',
   degraded: 'text-warn-700 dark:text-warn-500',
+  down: 'text-danger-700 dark:text-danger-400',
   unknown: 'text-ink-500',
 };
 
-function barClass(uptime: number | null): string {
-  if (uptime == null) return 'bg-ink-200 dark:bg-ink-700';
-  if (uptime >= 99.9) return 'bg-success-600';
-  if (uptime >= 95) return 'bg-warn-500';
-  return 'bg-danger-600';
+function barClass(day: { uptime: number | null; state: 'up' | 'degraded' | 'down' | null }): string {
+  if (day.uptime == null) return 'bg-ink-200 dark:bg-ink-700';
+  if (day.state === 'down') return day.uptime >= 95 ? 'bg-warn-500' : 'bg-danger-600';
+  if (day.state === 'degraded') return 'bg-warn-500';
+  return 'bg-success-600';
+}
+
+function Incident({ inc, lang }: { inc: StatusIncident; lang: 'en' | 'es' }) {
+  const { t } = useTranslation('deploy');
+  return (
+    <li className="rounded-xl border border-[#ececef] bg-white px-4 py-3 dark:border-ink-800 dark:bg-ink-900">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[14px] font-medium text-ink-900 dark:text-ink-50">{inc.title[lang]}</span>
+        <span className="text-[12px] text-ink-500">{t(`statusPage.impact.${inc.impact}`)}</span>
+        <span
+          className={`ml-auto text-[12.5px] ${inc.status === 'resolved' ? STATE_TEXT.operational : STATE_TEXT.degraded}`}
+        >
+          {t(`statusPage.incidentStatus.${inc.status}`)}
+        </span>
+      </div>
+      <ul className="mt-2 space-y-1.5">
+        {[...inc.updates].reverse().map((u) => (
+          <li key={u.at + u.status} className="text-[13px] text-ink-700 dark:text-ink-200">
+            <span className="text-[12px] text-ink-500">
+              {formatDateTime(u.at)} · {t(`statusPage.incidentStatus.${u.status}`)}
+            </span>
+            <br />
+            {u.message[lang]}
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
 }
 
 export function StatusPage() {
-  const { t } = useTranslation('deploy');
+  const { t, i18n } = useTranslation('deploy');
+  const lang = i18n.language?.startsWith('es') ? 'es' : 'en';
   const q = useQuery({
     queryKey: ['public-status'],
     queryFn: statusApi.get,
@@ -41,9 +77,17 @@ export function StatusPage() {
           <Link to="/" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
             {APP_NAME}
           </Link>
-          <a href="/api/v1/public/status/feed.xml" className="text-sm text-accent-600 hover:underline">
-            {t('statusPage.feed')}
-          </a>
+          <span className="flex items-center gap-4">
+            <a href="/api/v1/public/status" className="text-sm text-accent-600 hover:underline">
+              {t('statusPage.json')}
+            </a>
+            <a
+              href={`/api/v1/public/status/feed.xml?lang=${lang}`}
+              className="text-sm text-accent-600 hover:underline"
+            >
+              {t('statusPage.feed')}
+            </a>
+          </span>
         </div>
       </header>
       <main className="mx-auto max-w-[720px] space-y-5 px-4 py-8">
@@ -83,6 +127,11 @@ export function StatusPage() {
                         <CIcon className="h-3.5 w-3.5" aria-hidden />
                         {t(`statusPage.componentState.${c.state}`)}
                       </span>
+                      {c.latency_ms != null && (
+                        <span className="text-[12px] text-ink-500">
+                          {t('statusPage.latency', { ms: c.latency_ms })}
+                        </span>
+                      )}
                       <span className="ml-auto inline-flex items-center gap-1 text-[12.5px] text-ink-500">
                         {c.uptime_90d == null
                           ? t('statusPage.noData')
@@ -98,7 +147,7 @@ export function StatusPage() {
                             day: d.day,
                             value: d.uptime == null ? t('statusPage.noData') : `${d.uptime}%`,
                           })}
-                          className={`min-w-0 flex-1 rounded-[1px] ${barClass(d.uptime)}`}
+                          className={`min-w-0 flex-1 rounded-[1px] ${barClass(d)}`}
                         />
                       ))}
                     </div>
@@ -106,6 +155,20 @@ export function StatusPage() {
                 );
               })}
             </ul>
+            <section className="space-y-2">
+              <h2 className="text-[13.5px] font-semibold text-ink-900 dark:text-ink-50">
+                {t('statusPage.incidentsTitle')}
+              </h2>
+              {doc.incidents.length === 0 ? (
+                <p className="text-[13px] text-ink-600 dark:text-ink-300">{t('statusPage.noIncidents')}</p>
+              ) : (
+                <ul className="space-y-3">
+                  {doc.incidents.map((inc) => (
+                    <Incident key={inc.id} inc={inc} lang={lang} />
+                  ))}
+                </ul>
+              )}
+            </section>
             <section className="space-y-1">
               <h2 className="text-[13.5px] font-semibold text-ink-900 dark:text-ink-50">
                 {t('statusPage.policyTitle')}

@@ -1280,25 +1280,42 @@
     "state": {
       "operational": "All systems operational",
       "degraded": "Some systems are degraded",
+      "down": "Some systems are down",
       "unknown": "Status not known yet"
     },
     "component": {
-      "api": "Web and API",
-      "database": "Database",
+      "web": "Web app",
+      "api": "API",
       "predictions": "Predictions",
-      "training": "Training queue"
+      "training": "Training and background jobs",
+      "email": "Email"
     },
     "componentState": {
       "operational": "Operational",
       "degraded": "Degraded",
+      "down": "Down",
       "unknown": "Unknown"
     },
+    "latency": "{{ms}} ms",
     "uptime": "{{value}}% over 90 days",
     "noData": "No data yet",
     "dayTitle": "{{day}}: {{value}}",
     "feed": "Incident feed (Atom)",
+    "json": "JSON",
     "policyTitle": "How we report incidents",
-    "policyBody": "These checks run every 5 minutes from our own servers. A day with failed checks shows below 100%. We post what happened and what we changed after any disruption longer than 15 minutes.",
+    "policyBody": "These checks run every 5 minutes from our own servers and never touch customer data. A day with failed checks shows below 100%; a slow day shows in amber. When something is wrong we post what is happening and what we changed.",
+    "incidentsTitle": "Recent incidents",
+    "noIncidents": "No incidents in the last 30 days.",
+    "impact": {
+      "minor": "Minor",
+      "major": "Major"
+    },
+    "incidentStatus": {
+      "investigating": "Investigating",
+      "identified": "Identified",
+      "monitoring": "Monitoring",
+      "resolved": "Resolved"
+    },
     "loadError": "We could not load the status. Try again in a minute."
   },
   "recsys": {

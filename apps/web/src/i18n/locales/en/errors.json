@@ -410,6 +410,8 @@
     "this_api_key_lacks_the_required_scope": "This API key lacks the required scope ({{wanted}})",
     "this_endpoint_needs_an_interactive_session_api": "This endpoint needs an interactive session; API keys are not accepted.",
     "this_endpoint_requires_a_platform_superuser": "This endpoint requires a platform superuser.",
+    "status_incident_not_found": "Incident not found.",
+    "status_incident_already_resolved": "This incident is already resolved.",
     "this_pipeline_has_no_data_source_to": "This pipeline has no data source to profile.",
     "this_pipeline_has_no_dataset_so_it": "This pipeline has no dataset, so it has no recommendations to dismiss.",
     "this_promotion_needs_an_approval_from_a": "This promotion needs an approval from a workspace admin other than the requester.",

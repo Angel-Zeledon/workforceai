@@ -126,5 +126,6 @@
     "knowledge": "Knowledge",
     "customers": "My customers",
     "start": "Start with a question"
-  }
+  },
+  "serviceStatus": "Service status"
 }
