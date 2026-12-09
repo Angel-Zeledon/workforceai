@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ValidationReportPanel } from './ValidationReportPanel';
-import type { Report, ReportOptions, Results, TrialReports } from './valreportTypes';
+import type { Report, ReportJob, ReportOptions, Results, TrialReports } from './valreportTypes';
 
 const api = vi.hoisted(() => ({
   trialReports: vi.fn(),
@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   finalize: vi.fn(),
   remove: vi.fn(),
   exportFile: vi.fn(),
+  job: vi.fn(),
+  cancelJob: vi.fn(),
 }));
 
 vi.mock('./valreportApi', () => ({ valreportApi: api }));
@@ -88,6 +90,20 @@ const REPORT: Report = {
   results: RESULTS,
 };
 
+const JOB: ReportJob = {
+  id: 'j1',
+  mode: 'validation',
+  report_id: 'r1',
+  deployment_id: null,
+  status: 'queued',
+  progress: { phase: 'queued', done: 0, total: 4 },
+  error: null,
+  result: null,
+  created_at: '2026-12-09T10:00:00+00:00',
+  started_at: null,
+  finished_at: null,
+};
+
 function mount() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -102,7 +118,8 @@ beforeEach(() => {
   const list: TrialReports = { items: [{ ...SUMMARY, lights: { green: 1, amber: 0, red: 0, grey: 1 } }], options: OPTIONS, can_write: true };
   api.trialReports.mockResolvedValue(list);
   api.get.mockResolvedValue(REPORT);
-  api.run.mockResolvedValue(REPORT);
+  api.run.mockResolvedValue(JOB);
+  api.job.mockResolvedValue({ ...JOB, status: 'succeeded', result: { report_id: 'r1', overall: 'green' } });
   api.patch.mockImplementation((_id: string, body: { texts?: Record<string, string> }) =>
     Promise.resolve({ ...REPORT, texts: { ...REPORT.texts, ...body.texts } }),
   );
@@ -164,5 +181,36 @@ describe('ValidationReportPanel', () => {
     mount();
     expect(await screen.findByText(/two classes/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /new report/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('ValidationReportPanel background run', () => {
+  it('shows the phase of a running computation and cancels it', async () => {
+    const user = userEvent.setup();
+    const running: ReportJob = { ...JOB, status: 'running', progress: { phase: 'tests', done: 2, total: 4 } };
+    api.get.mockResolvedValue({ ...REPORT, job: running });
+    api.job.mockResolvedValue(running);
+    api.cancelJob.mockResolvedValue({ ...running, status: 'cancelled', progress: { ...running.progress, phase: 'cancelled' } });
+    mount();
+    expect(await screen.findByText('Computing the tests...')).toBeInTheDocument();
+    expect(screen.getByText('step 3 of 4')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Progress of the tests' })).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByRole('button', { name: /running tests/i })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(api.cancelJob).toHaveBeenCalledWith('j1'));
+    expect(await screen.findByText(/Nothing was saved/)).toBeInTheDocument();
+  });
+
+  it('explains a failed computation with its error code', async () => {
+    api.get.mockResolvedValue({
+      ...REPORT,
+      job: {
+        ...JOB,
+        status: 'failed',
+        error: { code: 'valreport_source_missing_columns', message: 'x', params: { columns: 'b' } },
+      },
+    });
+    mount();
+    expect(await screen.findByText(/The tests did not finish\..*lacks columns the model needs: b/)).toBeInTheDocument();
   });
 });

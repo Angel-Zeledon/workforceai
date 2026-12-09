@@ -181,5 +181,23 @@
     "adminOnly": "Only workspace admins can change the schedule or make a report now."
   },
   "deploymentModel": "Reports of the model this deployment serves ({{name}}) and its monitoring reports.",
-  "noModel": "This deployment's model has no stored run, so it cannot get a validation report."
+  "noModel": "This deployment's model has no stored run, so it cannot get a validation report.",
+  "job": {
+    "phase": {
+      "queued": "Waiting to start...",
+      "loading": "Loading the model and its data...",
+      "out_of_time": "Reading the out-of-time sample...",
+      "live": "Collecting recent scores and outcomes...",
+      "tests": "Computing the tests...",
+      "saving": "Saving the results...",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "step": "step {{done}} of {{total}}",
+    "progress": "Progress of the tests",
+    "cancel": "Cancel",
+    "cancelling": "Cancelling...",
+    "failed": "The tests did not finish.",
+    "cancelled": "Cancelled. Nothing was saved; the report keeps its previous results."
+  }
 }

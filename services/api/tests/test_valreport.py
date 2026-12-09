@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import time
 from datetime import UTC, datetime, timedelta
 
 import joblib
@@ -10,6 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from _project_world import World, client, make_world  # noqa: F401
+from _timeouts import scaled
 from test_model_report import _pdf_text
 from test_security_deploy_authz import _deployment
 
@@ -176,8 +178,46 @@ def _patch(w: World, rid: str, body: dict, who: str = "editor"):
     return w.client.patch(f"/api/v1/validation-reports/{rid}", json=body, headers=w.h(who))
 
 
+class _Outcome:
+    """A finished computation, read like a response: 200 + the report, or 422 + the coded error."""
+
+    def __init__(self, status_code: int, body: dict) -> None:
+        self.status_code, self._body = status_code, body
+        self.text = str(body)
+
+    def json(self) -> dict:
+        return self._body
+
+
+def _wait_job(w: World, job_id: str, who: str = "admin") -> dict:
+    deadline = time.time() + scaled(180)
+    while time.time() < deadline:
+        job = w.client.get(f"/api/v1/validation-report-jobs/{job_id}", headers=w.h(who)).json()
+        if job["status"] not in ("queued", "running"):
+            return job
+        time.sleep(0.2)
+    raise AssertionError("the computation did not finish")
+
+
+def _finish(w: World, queued, who: str):
+    """Wait for a 202 job; any other answer (403, 409, ...) is returned as it is."""
+    if queued.status_code != 202:
+        return queued
+    job = _wait_job(w, queued.json()["id"], who)
+    if job["status"] != "succeeded":
+        return _Outcome(422, {**(job["error"] or {}), "job": job})
+    rid = job["result"]["report_id"]
+    return w.client.get(f"/api/v1/validation-reports/{rid}", headers=w.h(who))
+
+
 def _run(w: World, rid: str, who: str = "editor", lang: str = "en"):
-    return w.client.post(f"/api/v1/validation-reports/{rid}/run", params={"lang": lang}, headers=w.h(who))
+    queued = w.client.post(f"/api/v1/validation-reports/{rid}/run", params={"lang": lang}, headers=w.h(who))
+    return _finish(w, queued, who)
+
+
+def _monitor(w: World, dep: str, who: str = "admin"):
+    queued = w.client.post(f"/api/v1/deployments/{dep}/validation-monitoring/run", headers=w.h(who))
+    return _finish(w, queued, who)
 
 
 def _tests(body: dict) -> dict[str, dict]:
@@ -543,7 +583,7 @@ def test_monitoring_on_outcomes_notifies_when_amber_or_red(world: World, monkeyp
         assert job.schedule == {"cron": "0 6 1 1,4,7,10 *"} and job.target_id == dep
 
     assert w.client.post(f"{url}/run", headers=w.h("editor")).status_code == 403
-    r = w.client.post(f"{url}/run", headers=w.h("wsadmin"))
+    r = _monitor(w, dep, "wsadmin")
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["kind"] == "monitoring" and body["status"] == "final" and body["integrity_ok"] is True
@@ -570,7 +610,7 @@ def test_monitoring_with_few_outcomes_stays_grey(world: World, monkeypatch) -> N
     monkeypatch.setattr(notifications, "notify_validation_monitoring", lambda db, payload: {})
     dep = _dep(w)
     _live(w, dep, _frame(n=60, seed=12).drop(columns=["yr"]))
-    r = w.client.post(f"/api/v1/deployments/{dep}/validation-monitoring/run", headers=w.h("admin"))
+    r = _monitor(w, dep)
     assert r.status_code == 200, r.text
     tests = _tests(r.json())
     assert tests["auc"]["light"] == T.GREY and tests["auc"]["reason"] == "not_enough_outcomes"
@@ -593,7 +633,7 @@ def test_monitoring_on_a_data_source_with_overrides(world: World, monkeypatch) -
         headers=w.h("admin"),
     )
     assert put.status_code == 200 and put.json()["enabled"] is False
-    r = w.client.post(f"{url}/run", headers=w.h("admin"))
+    r = _monitor(w, dep)
     assert r.status_code == 200, r.text
     body = r.json()
     override = body["results"]["override"]
@@ -643,3 +683,130 @@ def test_openapi_tag_and_demo_restrictions() -> None:
     assert "validation.monitoring" in VALID_EVENT_TYPES
     assert ("PUT", "/deployments/{deployment_id}/validation-monitoring") in RESTRICTED_ROUTES
     assert ("POST", "/deployments/{deployment_id}/validation-monitoring/run") in RESTRICTED_ROUTES
+
+
+# ─────────────────────────────────────────────────────────────── background jobs
+
+
+def test_run_is_a_background_job_with_progress_cancel_and_one_at_a_time(world: World, monkeypatch) -> None:
+    w = world
+    _setup(w)
+    from pycaret_server.valreport import jobs as J
+
+    monkeypatch.setattr(J, "submit", lambda job_id: None)  # keep the job queued
+    rid = _create(w)["id"]
+    _patch(w, rid, {"texts": {"conclusion": "ok"}})
+    queued = w.client.post(f"/api/v1/validation-reports/{rid}/run", headers=w.h("editor"))
+    assert queued.status_code == 202, queued.text
+    job = queued.json()
+    assert job["status"] == "queued" and job["mode"] == "validation" and job["report_id"] == rid
+    assert job["progress"] == {"phase": "queued", "done": 0, "total": 4}
+    assert w.client.get(f"/api/v1/validation-reports/{rid}", headers=w.h("viewer")).json()["job"]["id"] == job["id"]
+
+    again = w.client.post(f"/api/v1/validation-reports/{rid}/run", headers=w.h("editor"))
+    assert again.status_code == 409 and again.json()["code"] == "valreport_already_running"
+    for resp in (
+        w.client.post(f"/api/v1/validation-reports/{rid}/finalize", headers=w.h("editor")),
+        w.client.delete(f"/api/v1/validation-reports/{rid}", headers=w.h("editor")),
+    ):
+        assert resp.status_code == 409 and resp.json()["code"] == "valreport_already_running"
+
+    url = f"/api/v1/validation-report-jobs/{job['id']}"
+    assert w.client.get(url, headers=w.h("viewer")).status_code == 200
+    assert w.client.get(url, headers=w.h("outsider")).status_code in (403, 404)
+    assert w.client.post(f"{url}/cancel", headers=w.h("viewer")).status_code == 403
+    gone = w.client.get("/api/v1/validation-report-jobs/nope", headers=w.h("admin"))
+    assert gone.status_code == 404 and gone.json()["code"] == "valreport_job_not_found"
+    c = w.client.post(f"{url}/cancel", headers=w.h("editor"))
+    assert c.status_code == 200 and c.json()["status"] == "cancelled"
+    assert c.json()["progress"]["phase"] == "cancelled"
+
+    # A cancelled job never writes results, even if a worker picks it up afterwards.
+    from pycaret_server.db import Job, ValidationReport
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        J.handle_job(db.get(Job, job["id"]), db)
+        assert db.get(ValidationReport, rid).results is None
+    assert w.client.get(f"/api/v1/validation-reports/{rid}", headers=w.h("viewer")).json()["job"] is None
+
+    # Run for real: phases are reported and the report gets its results.
+    second = w.client.post(f"/api/v1/validation-reports/{rid}/run", headers=w.h("editor")).json()
+    phases: list[str] = []
+    with sess_mod.session_factory() as db:
+        row = db.get(Job, second["id"])
+        real_save = J._save
+
+        def spy(session, job, **changes):
+            if "progress" in changes:
+                phases.append(changes["progress"]["phase"])
+            real_save(session, job, **changes)
+
+        monkeypatch.setattr(J, "_save", spy)
+        J.handle_job(row, db)
+    assert phases == ["loading", "out_of_time", "tests", "saving", "done"]
+    with sess_mod.session_factory() as db:
+        assert db.get(Job, second["id"]).payload["result"]["report_id"] == rid
+        assert db.get(ValidationReport, rid).results is not None
+
+
+def test_a_failed_or_stale_job_is_shown_with_its_code(world: World, monkeypatch) -> None:
+    w = world
+    _setup(w, classes=3)
+    rid = _create(w)["id"]
+    failed = _run(w, rid)
+    assert failed.status_code == 422 and failed.json()["code"] == "valreport_needs_two_classes"
+    shown = w.client.get(f"/api/v1/validation-reports/{rid}", headers=w.h("viewer")).json()["job"]
+    assert shown["status"] == "failed" and shown["error"]["code"] == "valreport_needs_two_classes"
+
+    from pycaret_server.db import Job
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.valreport import jobs as J
+
+    monkeypatch.setattr(J, "submit", lambda job_id: None)
+    queued = w.client.post(f"/api/v1/validation-reports/{rid}/run", headers=w.h("editor")).json()
+    with sess_mod.session_factory() as db:
+        db.get(Job, queued["id"]).updated_at = datetime.now(UTC) - timedelta(days=3)
+        db.commit()
+    stale = w.client.get(f"/api/v1/validation-report-jobs/{queued['id']}", headers=w.h("viewer")).json()
+    assert stale["status"] == "failed" and stale["error"]["code"] == "valreport_job_stale"
+    # A stale job does not block a new run.
+    assert w.client.post(f"/api/v1/validation-reports/{rid}/run", headers=w.h("editor")).status_code == 202
+
+
+def test_an_unexpected_failure_gets_a_coded_error(world: World, monkeypatch) -> None:
+    w = world
+    _setup(w)
+    from pycaret_server.valreport import compute as C
+
+    def boom(*a, **k):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(C, "validation_results", boom)
+    rid = _create(w)["id"]
+    r = _run(w, rid)
+    assert r.status_code == 422 and r.json()["code"] == "valreport_job_failed"
+    assert "RuntimeError" in r.json()["params"]["reason"]
+
+
+def test_monitoring_now_is_a_job_one_per_deployment(world: World, monkeypatch) -> None:
+    w = world
+    _setup(w)
+    from pycaret_server import notifications
+    from pycaret_server.valreport import jobs as J
+
+    monkeypatch.setattr(notifications, "notify_validation_monitoring", lambda db, payload: {})
+    dep = _dep(w)
+    _live(w, dep, _frame(n=300, seed=15).drop(columns=["yr"]))
+    monkeypatch.setattr(J, "submit", lambda job_id: None)
+    url = f"/api/v1/deployments/{dep}/validation-monitoring/run"
+    first = w.client.post(url, headers=w.h("admin"))
+    assert first.status_code == 202 and first.json()["mode"] == "monitoring"
+    busy = w.client.post(url, headers=w.h("admin"))
+    assert busy.status_code == 409 and busy.json()["code"] == "valreport_already_running"
+    listed = w.client.get(f"/api/v1/deployments/{dep}/validation-reports", headers=w.h("viewer")).json()
+    assert listed["monitoring_job"]["id"] == first.json()["id"]
+    job_url = f"/api/v1/validation-report-jobs/{first.json()['id']}"
+    assert w.client.get(job_url, headers=w.h("viewer")).status_code == 200
+    assert w.client.post(f"{job_url}/cancel", headers=w.h("editor")).status_code == 403
+    assert w.client.post(f"{job_url}/cancel", headers=w.h("admin")).json()["status"] == "cancelled"

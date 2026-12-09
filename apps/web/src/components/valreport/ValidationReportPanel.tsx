@@ -16,14 +16,17 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { currentLanguage } from '@/i18n';
 import { formatDate } from '@/i18n/format';
+import { JobProgress } from './JobProgress';
 import { LightPill } from './LightPill';
 import { MonitoringCard } from './MonitoringCard';
 import { ResultsView } from './ResultsView';
+import { useReportJob } from './useReportJob';
 import { valreportApi, type ReportPatch } from './valreportApi';
 import {
   TEXT_KEYS,
   type Report,
   type ReportConfig,
+  type ReportJob,
   type ReportOptions,
   type ReportSummary,
   type TestKey,
@@ -43,12 +46,20 @@ interface ListData {
   canWrite: boolean;
   canAdmin: boolean;
   modelName: string | null;
+  monitoringJob: ReportJob | null;
 }
 
 async function loadList(scope: ReportScope): Promise<ListData> {
   if (scope.kind === 'trial') {
     const r = await valreportApi.trialReports(scope.runId, scope.trialId);
-    return { items: r.items, options: r.options, canWrite: r.can_write, canAdmin: false, modelName: null };
+    return {
+      items: r.items,
+      options: r.options,
+      canWrite: r.can_write,
+      canAdmin: false,
+      modelName: null,
+      monitoringJob: null,
+    };
   }
   const r = await valreportApi.deploymentReports(scope.deploymentId);
   return {
@@ -57,6 +68,7 @@ async function loadList(scope: ReportScope): Promise<ListData> {
     canWrite: r.can_write,
     canAdmin: r.can_admin,
     modelName: r.model?.name ?? null,
+    monitoringJob: r.monitoring_job ?? null,
   };
 }
 
@@ -181,7 +193,13 @@ export function ValidationReportPanel({ scope }: { scope: ReportScope }) {
       )}
 
       {scope.kind === 'deployment' && (
-        <MonitoringCard deploymentId={scope.deploymentId} canAdmin={data.canAdmin} options={options} listKey={key} />
+        <MonitoringCard
+          deploymentId={scope.deploymentId}
+          canAdmin={data.canAdmin}
+          options={options}
+          listKey={key}
+          job={data.monitoringJob}
+        />
       )}
 
       <div
@@ -253,15 +271,19 @@ function ReportEditor({
       setDirty(false);
     },
   });
+  const computing = useReportJob(r?.job, () => {
+    void qc.invalidateQueries({ queryKey: rkey });
+    void qc.invalidateQueries({ queryKey: listKey });
+  });
   const run = useMutation({
     mutationFn: async () => {
-      if (dirty) await valreportApi.patch(reportId, patchBody());
+      if (dirty) {
+        stored(await valreportApi.patch(reportId, patchBody()));
+        setDirty(false);
+      }
       return valreportApi.run(reportId, currentLanguage());
     },
-    onSuccess: (next) => {
-      stored(next);
-      setDirty(false);
-    },
+    onSuccess: (job) => computing.start(job),
   });
   const finalize = useMutation({
     mutationFn: async () => {
@@ -297,8 +319,8 @@ function ReportEditor({
     );
   }
   const editable = canWrite && r.status === 'draft' && r.kind === 'validation';
-  const busy = save.isPending || run.isPending || finalize.isPending || remove.isPending;
-  const err = save.error ?? run.error ?? finalize.error ?? remove.error ?? exportError;
+  const busy = save.isPending || run.isPending || finalize.isPending || remove.isPending || computing.active;
+  const err = save.error ?? run.error ?? finalize.error ?? remove.error ?? computing.cancel.error ?? exportError;
   const change = <K extends keyof ReportConfig>(k: K, v: ReportConfig[K]) => {
     setConfig((c) => ({ ...c, [k]: v }));
     setDirty(true);
@@ -331,7 +353,7 @@ function ReportEditor({
             <>
               <Button variant="primary" disabled={busy} onClick={() => run.mutate()}>
                 <Play className="h-3.5 w-3.5" aria-hidden />
-                {run.isPending ? t('running') : r.results ? t('rerun') : t('run')}
+                {run.isPending || computing.active ? t('running') : r.results ? t('rerun') : t('run')}
               </Button>
               <Button disabled={busy || !dirty} onClick={() => save.mutate()}>
                 {save.isPending ? t('saving') : t('save')}
@@ -380,6 +402,14 @@ function ReportEditor({
             </Button>
           )}
         </div>
+        {r.kind === 'validation' && (
+          <JobProgress
+            job={computing.job}
+            canCancel={editable}
+            cancelling={computing.cancel.isPending}
+            onCancel={() => computing.cancel.mutate()}
+          />
+        )}
         {err ? (
           <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
             {errorMessage(err)}

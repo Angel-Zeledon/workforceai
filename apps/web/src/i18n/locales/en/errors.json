@@ -19,11 +19,15 @@
     "503": "The service is temporarily unavailable. Try again in a moment."
   },
   "codes": {
+    "valreport_already_running": "The tests of this report are already running. Wait for them to finish or cancel them.",
     "valreport_bad_threshold": "The traffic-light limits of '{{test}}' are not valid: use numbers, with green at least as strict as amber.",
     "valreport_conclusion_required": "Write the validator's conclusion before finalizing the report.",
     "valreport_data_source_not_found": "That data source was not found in this workspace.",
     "valreport_data_unavailable": "The training data of this model can no longer be loaded, so the tests cannot run.",
     "valreport_final_immutable": "A final report cannot be changed. Start a new version from it instead.",
+    "valreport_job_failed": "The tests could not finish ({{reason}}). Try again; if it keeps failing, check the model and its data.",
+    "valreport_job_not_found": "This computation was not found.",
+    "valreport_job_stale": "The computation stopped without finishing. Run the tests again.",
     "valreport_model_gone": "The model this report belongs to no longer exists.",
     "valreport_model_unreadable": "The model file could not be read.",
     "valreport_needs_two_classes": "The credit-risk tests need a yes/no target (two classes); this model has {{classes}}.",
@@ -31,6 +35,7 @@
     "valreport_no_probabilities": "The model gives no probability for the class acted on, so the score tests cannot run.",
     "valreport_not_found": "This validation report was not found.",
     "valreport_not_run": "Run the tests before finalizing the report.",
+    "valreport_report_gone": "The report was deleted while its tests were running.",
     "valreport_scoring_failed": "The model could not score the rows ({{error_type}}). Check that the data has the model's columns and types.",
     "valreport_source_missing_columns": "The data source lacks columns the model needs: {{columns}}.",
     "valreport_source_missing_target": "The data source has no '{{column}}' column with the real outcome.",

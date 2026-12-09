@@ -5,6 +5,7 @@ import type {
   MonitoringSettings,
   Report,
   ReportConfig,
+  ReportJob,
   TextKey,
   TrialReports,
 } from './valreportTypes';
@@ -30,9 +31,12 @@ export const valreportApi = {
   get: (id: string) => api.get<Report>(one(id)).then((r) => r.data),
   patch: (id: string, body: ReportPatch) => api.patch<Report>(one(id), body).then((r) => r.data),
   remove: (id: string) => api.delete(one(id)).then(() => undefined),
+  /** Queues the tests; poll the returned job with `job()`. */
   run: (id: string, lang: string) =>
-    // Scoring several samples can take a while on a large model.
-    api.post<Report>(`${one(id)}/run`, undefined, { params: { lang }, timeout: 300_000 }).then((r) => r.data),
+    api.post<ReportJob>(`${one(id)}/run`, undefined, { params: { lang } }).then((r) => r.data),
+  job: (jobId: string) => api.get<ReportJob>(`/validation-report-jobs/${enc(jobId)}`).then((r) => r.data),
+  cancelJob: (jobId: string) =>
+    api.post<ReportJob>(`/validation-report-jobs/${enc(jobId)}/cancel`).then((r) => r.data),
   finalize: (id: string) => api.post<Report>(`${one(id)}/finalize`).then((r) => r.data),
   exportFile: async (id: string, format: 'pdf' | 'json', lang: string, filename: string) => {
     const { blob } = await fetchFile(`${one(id)}/report.${format}?lang=${enc(lang)}`);
@@ -42,11 +46,11 @@ export const valreportApi = {
     api.get<MonitoringSettings>(`/deployments/${enc(deploymentId)}/validation-monitoring`).then((r) => r.data),
   saveMonitoring: (deploymentId: string, body: Omit<MonitoringSettings, 'last_run_at' | 'last_status' | 'schedule_id'>) =>
     api.put<MonitoringSettings>(`/deployments/${enc(deploymentId)}/validation-monitoring`, body).then((r) => r.data),
+  /** Queues a monitoring report; poll the returned job with `job()`. */
   runMonitoring: (deploymentId: string, lang: string) =>
     api
-      .post<Report>(`/deployments/${enc(deploymentId)}/validation-monitoring/run`, undefined, {
+      .post<ReportJob>(`/deployments/${enc(deploymentId)}/validation-monitoring/run`, undefined, {
         params: { lang },
-        timeout: 300_000,
       })
       .then((r) => r.data),
 };

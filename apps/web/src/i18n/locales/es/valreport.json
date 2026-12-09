@@ -181,5 +181,23 @@
     "adminOnly": "Solo los administradores del espacio de trabajo pueden cambiar la programación o crear un informe ahora."
   },
   "deploymentModel": "Informes del modelo que sirve este despliegue ({{name}}) y sus informes de seguimiento.",
-  "noModel": "El modelo de este despliegue no tiene una ejecución guardada, así que no puede tener informe de validación."
+  "noModel": "El modelo de este despliegue no tiene una ejecución guardada, así que no puede tener informe de validación.",
+  "job": {
+    "phase": {
+      "queued": "Esperando para empezar...",
+      "loading": "Cargando el modelo y sus datos...",
+      "out_of_time": "Leyendo la muestra fuera de tiempo...",
+      "live": "Reuniendo puntuaciones y resultados recientes...",
+      "tests": "Calculando las pruebas...",
+      "saving": "Guardando los resultados...",
+      "done": "Terminado",
+      "cancelled": "Cancelado"
+    },
+    "step": "paso {{done}} de {{total}}",
+    "progress": "Progreso de las pruebas",
+    "cancel": "Cancelar",
+    "cancelling": "Cancelando...",
+    "failed": "Las pruebas no terminaron.",
+    "cancelled": "Cancelado. No se guardó nada; el informe conserva sus resultados anteriores."
+  }
 }

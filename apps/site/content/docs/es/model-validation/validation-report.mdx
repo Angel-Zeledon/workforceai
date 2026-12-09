@@ -1,5 +1,5 @@
 ---
-sourceHash: "ef430b271df2"
+sourceHash: "6a91eece730b"
 title: "Informe de validación de modelos"
 description: "Valida un modelo de riesgo de crédito o de fraude: discriminación, calibración por banda, ordenación, estabilidad PSI/CSI, segmentos y sensibilidad, con semáforos, una versión final congelada e informes de seguimiento programados."
 status: complete
@@ -28,7 +28,7 @@ Los informes cubren modelos de clasificación sí/no (el caso habitual en riesgo
 2. Rellena **Alcance**, **Propósito del modelo**, **Limitaciones**, **Supuestos** y, si quieres, **Notas de metodología**.
 3. En **Ajustes de las pruebas**, comprueba la **clase que predice la puntuación** (la clase de impago o de fraude). Por defecto es la clase de la regla de acción del despliegue, después la decisión guardada del modelo y después la clase más rara.
 4. Si quieres, elige una **muestra fuera de tiempo**: una fuente de datos etiquetada de un periodo posterior, con las mismas columnas que los datos de entrenamiento. Elige hasta cinco **columnas de segmento**, por ejemplo región o producto.
-5. Pulsa **Ejecutar pruebas**. Las pruebas usan hasta 20.000 filas de cada muestra.
+5. Pulsa **Ejecutar pruebas**. Las pruebas se ejecutan en segundo plano con hasta 20.000 filas de cada muestra. El informe muestra el paso actual y una barra de progreso, y puedes salir de la página y volver. **Cancelar** detiene la ejecución sin guardar nada; el informe conserva sus resultados anteriores. Si la ejecución falla, el informe dice por qué con un código de error.
 6. Lee los semáforos, escribe la **Conclusión del validador** y pulsa **Finalizar**.
 
 Un borrador se puede editar y volver a ejecutar cuantas veces haga falta. Un informe final no se puede cambiar. Para revisarlo, pulsa **Nueva versión a partir de esta**: el nuevo borrador copia los textos y ajustes, y la versión final se queda como estaba.
@@ -87,7 +87,7 @@ En la pestaña **Validación** de un despliegue, un administrador del espacio de
   - **Una fuente de datos etiquetada**, puntuada con el modelo desplegado en cada ejecución. Añade una **columna de decisión final** (sí/no) para obtener la tasa de anulaciones frente al punto de corte de la regla de acción.
 - **Avisar**: cuando un informe es ámbar o rojo se envía un webhook `validation.monitoring` y el responsable del despliegue recibe un correo (se aplica su ajuste de correos de alertas de deriva).
 
-Cada ejecución guarda una versión final del informe de seguimiento. **Crear un informe ahora** ejecuta uno al momento con los ajustes guardados.
+Cada ejecución guarda una versión final del informe de seguimiento. **Crear un informe ahora** crea uno en segundo plano con los ajustes guardados, con el mismo progreso y el mismo **Cancelar** que una ejecución de validación.
 
 ## Permisos y límites
 
@@ -101,7 +101,9 @@ Ejecutar pruebas está limitado a 10 por usuario cada 10 minutos, y las exportac
 
 ## API y MCP
 
-Todas las rutas están bajo la etiqueta `validation` de la [API REST](/docs/api/overview/): listar y crear informes de un modelo (`/runs/{run_id}/trials/{trial_id}/validation-reports`) o de un despliegue (`/deployments/{id}/validation-reports`), leer, editar, ejecutar y finalizar uno (`/validation-reports/{id}`), exportarlo (`report.pdf`, `report.json`) y gestionar el seguimiento (`/deployments/{id}/validation-monitoring`).
+Todas las rutas están bajo la etiqueta `validation` de la [API REST](/docs/api/overview/): listar y crear informes de un modelo (`/runs/{run_id}/trials/{trial_id}/validation-reports`) o de un despliegue (`/deployments/{id}/validation-reports`), leer, editar, ejecutar y finalizar uno (`/validation-reports/{id}`), seguir o cancelar una ejecución (`/validation-report-jobs/{job_id}`), exportarlo (`report.pdf`, `report.json`) y gestionar el seguimiento (`/deployments/{id}/validation-monitoring`).
+
+Ejecutar las pruebas (`POST /validation-reports/{id}/run`) y crear un informe de seguimiento ahora responden `202` con una tarea: consulta `GET /validation-report-jobs/{job_id}` hasta que `status` sea `succeeded` (entonces `result.report_id` tiene el informe), `failed` (con un `error` con código) o `cancelled`. Solo puede haber una ejecución en curso por informe, y un informe de seguimiento por despliegue (`409 valreport_already_running`); un informe no se puede finalizar ni borrar mientras se ejecutan sus pruebas.
 
 El [servidor MCP](/docs/mcp/server/) tiene dos herramientas de solo lectura: `list_validation_reports` y `get_validation_report`.
 
@@ -117,3 +119,5 @@ El [servidor MCP](/docs/mcp/server/) tiene dos herramientas de solo lectura: `li
 | `valreport_not_run` | Ejecuta las pruebas antes de finalizar. |
 | `valreport_final_immutable` | Un informe final no puede cambiar. Crea una nueva versión a partir de él. |
 | `valreport_bad_threshold` | Un límite no es un número, o el verde es menos exigente que el ámbar. |
+| `valreport_already_running` | Las pruebas ya se están ejecutando. Espera a que terminen o cancélalas. |
+| `valreport_job_failed` | La ejecución se detuvo por un error inesperado. Vuelve a ejecutar las pruebas; si se repite, revisa el modelo y sus datos. |

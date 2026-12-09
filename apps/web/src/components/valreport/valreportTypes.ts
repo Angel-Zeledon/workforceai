@@ -188,7 +188,31 @@ export interface Report extends ReportSummary {
   texts: Record<TextKey, string | null>;
   config: ReportConfig;
   results: Results | null;
+  /** The computation in flight, or a failure newer than the results (drafts only). */
+  job?: ReportJob | null;
 }
+
+export const JOB_PHASES = ['queued', 'loading', 'out_of_time', 'live', 'tests', 'saving', 'done', 'cancelled'] as const;
+export type JobPhase = (typeof JOB_PHASES)[number];
+export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+/** A background computation of a report (`POST .../run` answers 202 with one). */
+export interface ReportJob {
+  id: string;
+  mode: 'validation' | 'monitoring';
+  report_id: string | null;
+  deployment_id: string | null;
+  status: JobStatus;
+  progress: { phase: string; done: number; total: number };
+  error: { code: string | null; message: string; params: Record<string, unknown> } | null;
+  result: { report_id: string; overall: Light | null } | null;
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export const jobActive = (j: ReportJob | null | undefined): boolean =>
+  !!j && (j.status === 'queued' || j.status === 'running');
 
 export interface ReportOptions {
   supported: boolean;
@@ -235,6 +259,8 @@ export interface DeploymentReports {
   options: ReportOptions | null;
   model: { run_id: string; trial_id: string; name: string } | null;
   monitoring: MonitoringSettings;
+  /** The "make a report now" computation in flight, or a failure newer than the last report. */
+  monitoring_job?: ReportJob | null;
   can_write: boolean;
   can_admin: boolean;
 }

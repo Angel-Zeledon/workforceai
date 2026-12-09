@@ -27,7 +27,7 @@ Validation reports cover yes/no classification models (the usual case for credit
 2. Fill in **Scope**, **Model purpose**, **Limitations**, **Assumptions** and, if you want, **Methodology notes**.
 3. Under **Test settings**, check the **class the score predicts** (the default, fraud or bad-payer class). The default is the class of the deployment's action rule, then the saved decision of the model, then the rarer class.
 4. Optionally choose an **out-of-time sample**: a labelled data source from a later period, with the same columns as the training data. Choose up to five **segment columns**, for example region or product.
-5. Click **Run tests**. The tests use up to 20,000 rows for each sample.
+5. Click **Run tests**. The tests run in the background with up to 20,000 rows for each sample. The report shows the current step and a progress bar, and you can leave the page and come back. **Cancel** stops the run without saving anything; the report keeps its previous results. If the run fails, the report says why with an error code.
 6. Read the traffic lights, write the **Validator's conclusion** and click **Finalize**.
 
 A draft can be edited and run again as often as needed. A final report cannot be changed. To revise one, click **New version from this one**: the new draft copies the texts and settings, and the final version stays as it was.
@@ -86,7 +86,7 @@ On a deployment's **Validation** tab, a workspace admin can schedule a monitorin
   - **A labelled data source**, scored with the deployed model at each run. Add a **final decision column** (yes/no) to get the override rate against the action rule's cut-off.
 - **Notify**: when a report is amber or red, a `validation.monitoring` webhook is sent and the deployment owner gets an email (their drift-alert email setting applies).
 
-Each run stores a final monitoring report version. **Make a report now** runs one at once with the saved settings.
+Each run stores a final monitoring report version. **Make a report now** makes one in the background with the saved settings, with the same progress and **Cancel** as a validation run.
 
 ## Permissions and limits
 
@@ -100,7 +100,9 @@ Running tests is limited to 10 per user every 10 minutes and exports to 30. Text
 
 ## API and MCP
 
-All routes are under the `validation` tag of the [REST API](/docs/api/overview/): list and create reports for a trial (`/runs/{run_id}/trials/{trial_id}/validation-reports`) or a deployment (`/deployments/{id}/validation-reports`), read, edit, run and finalize one (`/validation-reports/{id}`), export it (`report.pdf`, `report.json`) and manage monitoring (`/deployments/{id}/validation-monitoring`).
+All routes are under the `validation` tag of the [REST API](/docs/api/overview/): list and create reports for a trial (`/runs/{run_id}/trials/{trial_id}/validation-reports`) or a deployment (`/deployments/{id}/validation-reports`), read, edit, run and finalize one (`/validation-reports/{id}`), follow or cancel a run (`/validation-report-jobs/{job_id}`), export it (`report.pdf`, `report.json`) and manage monitoring (`/deployments/{id}/validation-monitoring`).
+
+Running the tests (`POST /validation-reports/{id}/run`) and making a monitoring report now answer `202` with a job: poll `GET /validation-report-jobs/{job_id}` until `status` is `succeeded` (then `result.report_id` holds the report), `failed` (with a coded `error`) or `cancelled`. Only one run per report, and one monitoring report per deployment, can be in progress (`409 valreport_already_running`); a report cannot be finalized or deleted while its tests run.
 
 The [MCP server](/docs/mcp/server/) has two read-only tools: `list_validation_reports` and `get_validation_report`.
 
@@ -116,3 +118,5 @@ The [MCP server](/docs/mcp/server/) has two read-only tools: `list_validation_re
 | `valreport_not_run` | Run the tests before finalizing. |
 | `valreport_final_immutable` | A final report cannot change. Start a new version from it. |
 | `valreport_bad_threshold` | A limit is not a number, or green is less strict than amber. |
+| `valreport_already_running` | The tests are already running. Wait for them or cancel them. |
+| `valreport_job_failed` | The run stopped on an unexpected error. Run the tests again; if it repeats, check the model and its data. |

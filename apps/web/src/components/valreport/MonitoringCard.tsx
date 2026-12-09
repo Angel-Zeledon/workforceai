@@ -10,8 +10,10 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { currentLanguage } from '@/i18n';
 import { formatDate } from '@/i18n/format';
+import { JobProgress } from './JobProgress';
+import { useReportJob } from './useReportJob';
 import { valreportApi } from './valreportApi';
-import type { MonitoringSettings, ReportOptions } from './valreportTypes';
+import type { MonitoringSettings, ReportJob, ReportOptions } from './valreportTypes';
 
 type Form = Omit<MonitoringSettings, 'last_run_at' | 'last_status' | 'schedule_id'>;
 
@@ -20,11 +22,13 @@ export function MonitoringCard({
   canAdmin,
   options,
   listKey,
+  job,
 }: {
   deploymentId: string;
   canAdmin: boolean;
   options: ReportOptions | null;
   listKey: unknown[];
+  job: ReportJob | null;
 }) {
   const { t } = useTranslation('valreport');
   const qc = useQueryClient();
@@ -57,12 +61,13 @@ export function MonitoringCard({
       void qc.invalidateQueries({ queryKey: listKey });
     },
   });
+  const computing = useReportJob(job, () => {
+    void qc.invalidateQueries({ queryKey: listKey });
+    void qc.invalidateQueries({ queryKey: key });
+  });
   const runNow = useMutation({
     mutationFn: () => valreportApi.runMonitoring(deploymentId, currentLanguage()),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: listKey });
-      void qc.invalidateQueries({ queryKey: key });
-    },
+    onSuccess: (next) => computing.start(next),
   });
 
   if (settings.error) {
@@ -194,9 +199,12 @@ export function MonitoringCard({
             <Button variant="primary" disabled={disabled || needsSource} onClick={() => save.mutate(form)}>
               {save.isPending ? t('saving') : t('monitoring.save')}
             </Button>
-            <Button disabled={runNow.isPending || !options?.supported} onClick={() => runNow.mutate()}>
+            <Button
+              disabled={runNow.isPending || computing.active || !options?.supported}
+              onClick={() => runNow.mutate()}
+            >
               <Play className="h-3.5 w-3.5" aria-hidden />
-              {runNow.isPending ? t('running') : t('monitoring.runNow')}
+              {runNow.isPending || computing.active ? t('running') : t('monitoring.runNow')}
             </Button>
           </>
         ) : (
@@ -208,9 +216,15 @@ export function MonitoringCard({
             : t('monitoring.never')}
         </span>
       </div>
-      {(save.error ?? runNow.error) ? (
+      <JobProgress
+        job={computing.job}
+        canCancel={canAdmin}
+        cancelling={computing.cancel.isPending}
+        onCancel={() => computing.cancel.mutate()}
+      />
+      {(save.error ?? runNow.error ?? computing.cancel.error) ? (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
-          {errorMessage(save.error ?? runNow.error)}
+          {errorMessage(save.error ?? runNow.error ?? computing.cancel.error)}
         </p>
       ) : null}
     </Card>

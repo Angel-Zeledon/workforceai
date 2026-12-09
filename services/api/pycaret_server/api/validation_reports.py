@@ -7,13 +7,15 @@
   GET    /validation-reports/{report_id}                       one report
   PATCH  /validation-reports/{report_id}                       texts and settings of a draft (editor)
   DELETE /validation-reports/{report_id}                       delete a draft (editor)
-  POST   /validation-reports/{report_id}/run                   compute every test of a draft (editor)
+  POST   /validation-reports/{report_id}/run                   queue the tests of a draft (editor) -> job
+  GET    /validation-report-jobs/{job_id}                      status / progress / error of a computation
+  POST   /validation-report-jobs/{job_id}/cancel               stop a computation
   POST   /validation-reports/{report_id}/finalize              freeze a draft (editor)
   GET    /validation-reports/{report_id}/report.pdf            the report as a PDF
   GET    /validation-reports/{report_id}/report.json           the report as JSON (with its hash)
   GET    /deployments/{deployment_id}/validation-monitoring    monitoring schedule settings
   PUT    /deployments/{deployment_id}/validation-monitoring    set the schedule (workspace admin)
-  POST   /deployments/{deployment_id}/validation-monitoring/run  a monitoring report now (admin)
+  POST   /deployments/{deployment_id}/validation-monitoring/run  queue a monitoring report now (admin) -> job
 
 Every number is computed by the server from the exact model file; the texts
 are the validator's. Evidence for a model risk review, not a certification.
@@ -38,6 +40,7 @@ from pycaret_server.db import (
     AuditLog,
     DataSource,
     Deployment,
+    Job,
     Run,
     ScheduledJob,
     Trial,
@@ -47,6 +50,7 @@ from pycaret_server.db import (
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import enforce_limit
 from pycaret_server.valreport import compute as C
+from pycaret_server.valreport import jobs as J
 from pycaret_server.valreport import service as S
 from pycaret_server.valreport import thresholds as T
 
@@ -353,7 +357,28 @@ def list_deployment_reports(
         out["model"] = {"run_id": run.id, "trial_id": trial.id, "name": trial.name or trial.model_id}
         out["options"] = _options(db, run, trial, d)
     out["items"] = _list(db, *conds)
+    out["monitoring_job"] = _monitoring_job(db, d.id)
     return out
+
+
+def _monitoring_job(db: Session, deployment_id: str) -> dict[str, Any] | None:
+    """The "make a report now" job to show: in flight, or a failure newer than the last report."""
+    job = J.latest_job(db, deployment_id)
+    if job is None:
+        return None
+    out = J.serialise(job)
+    if out["status"] in J.ACTIVE:
+        return out
+    if out["status"] == "failed":
+        last = db.scalars(
+            select(ValidationReport.created_at)
+            .where(ValidationReport.deployment_id == deployment_id, ValidationReport.kind == "monitoring")
+            .order_by(ValidationReport.created_at.desc())
+            .limit(1)
+        ).first()
+        if last is None or (job.created_at is not None and J._aware(job.created_at) > J._aware(last)):  # noqa: SLF001
+            return out
+    return None
 
 
 @router.post(
@@ -446,12 +471,18 @@ def delete_report(
     r = _report(db, user, report_id, "editor")
     if r.status == "final":
         raise S.immutable()
+    if active := J.active_job(db, r.id):
+        raise J.already_running(active)
     db.delete(r)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/validation-reports/{report_id}/run", summary="Run the tests of a draft report")
+@router.post(
+    "/validation-reports/{report_id}/run",
+    summary="Run the tests of a draft report",
+    status_code=status.HTTP_202_ACCEPTED,
+)
 def run_report(
     report_id: str,
     request: Request,
@@ -459,10 +490,12 @@ def run_report(
     db: Annotated[Session, Depends(get_db)],
     lang: Lang = "en",
 ) -> dict[str, Any]:
-    """Score the development, holdout and (if chosen) out-of-time samples with the model and
-    compute every test: AUC / Gini, KS, PR-AUC, calibration by band, rank ordering, PSI / CSI,
-    segments and sensitivity, each with a green / amber / red / grey light. Up to 20 000 rows
-    per sample. Rate limited per user."""
+    """Queue the computation and return its job; poll `GET /validation-report-jobs/{job_id}`.
+    The job scores the development, holdout and (if chosen) out-of-time samples with the model
+    and computes every test: AUC / Gini, KS, PR-AUC, calibration by band, rank ordering,
+    PSI / CSI, segments and sensitivity, each with a green / amber / red / grey light. Up to
+    20 000 rows per sample. One computation per report at a time (409
+    `valreport_already_running`); rate limited per user."""
     r = _report(db, user, report_id, "editor")
     if r.status == "final":
         raise S.immutable()
@@ -472,8 +505,62 @@ def run_report(
         trial = db.get(Trial, r.trial_id)
         if trial is not None:
             require_server_loadable(trial)
+    if active := J.active_job(db, r.id):
+        raise J.already_running(active)
     _limit(request, user)
-    return S.serialise(db, S.run_validation(db, r, lang))
+    job = J.start(
+        db,
+        "validation",
+        r.id,
+        {"report_id": r.id, "workspace_id": r.workspace_id, "lang": lang, "created_by": str(user.id)},
+    )
+    return J.serialise(job)
+
+
+def _job(db: Session, user: Any, job_id: str, *, write: bool) -> Job:
+    """The job, if the caller may read (or, with ``write``, cancel) its report or deployment."""
+    job = db.get(Job, job_id)
+    if job is None or job.kind != J.JOB_KIND:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "valreport_job_not_found", "computation not found")
+    p = job.payload or {}
+    if p.get("mode") == "monitoring":
+        d = db.get(Deployment, p.get("deployment_id"))
+        if d is None:
+            raise ApiError(status.HTTP_404_NOT_FOUND, "valreport_job_not_found", "computation not found")
+        if write:
+            _require_admin(user, db, d.workspace_id)
+        else:
+            _require_access(user, db, d.workspace_id)
+        return job
+    try:
+        _report(db, user, str(p.get("report_id") or ""), "editor" if write else "viewer")
+    except ApiError as exc:
+        if exc.status_code == status.HTTP_404_NOT_FOUND:
+            raise ApiError(status.HTTP_404_NOT_FOUND, "valreport_job_not_found", "computation not found") from exc
+        raise
+    return job
+
+
+@router.get("/validation-report-jobs/{job_id}", summary="Status of a validation report computation")
+def get_job(
+    job_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """`status` (queued, running, succeeded, failed, cancelled), `progress` (`phase`, `done`,
+    `total`), the coded `error` of a failure and, when done, `result.report_id`."""
+    return J.serialise(_job(db, user, job_id, write=False))
+
+
+@router.post("/validation-report-jobs/{job_id}/cancel", summary="Cancel a validation report computation")
+def cancel_job(
+    job_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Stop a queued or running computation: nothing is written, the report keeps its previous
+    results. A finished computation is returned unchanged."""
+    return J.serialise(J.cancel(db, _job(db, user, job_id, write=True)))
 
 
 @router.post("/validation-reports/{report_id}/finalize", summary="Finalize a validation report")
@@ -486,6 +573,8 @@ def finalize_report(
     content. Needs results (`valreport_not_run`) and a conclusion
     (`valreport_conclusion_required`). Nothing changes a final report again."""
     r = _report(db, user, report_id, "editor")
+    if active := J.active_job(db, r.id):
+        raise J.already_running(active)
     return S.serialise(db, S.finalize(db, r, str(user.id)))
 
 
@@ -613,6 +702,7 @@ def put_monitoring(
 @router.post(
     "/deployments/{deployment_id}/validation-monitoring/run",
     summary="Make a monitoring report now",
+    status_code=status.HTTP_202_ACCEPTED,
 )
 def run_monitoring(
     deployment_id: str,
@@ -621,12 +711,29 @@ def run_monitoring(
     db: Annotated[Session, Depends(get_db)],
     lang: Lang = "en",
 ) -> dict[str, Any]:
-    """Compute a monitoring report with the saved settings (or the defaults: real outcomes by
-    id, monthly window) and store it as a final version. Workspace admin; rate limited."""
+    """Queue a monitoring report with the saved settings (or the defaults: real outcomes by
+    id, monthly window); it is stored as a final version. Returns the job; poll
+    `GET /validation-report-jobs/{job_id}`. Workspace admin; one at a time per deployment;
+    rate limited."""
     d = _deployment(db, deployment_id)
     _require_admin(user, db, d.workspace_id)
+    sched = S.monitor_job(db, d.id)
+    spec = dict((sched.spec if sched else None) or {})
+    S.check_monitor_spec(spec)
+    S.model_of(db, d)
+    if active := J.active_job(db, d.id):
+        raise J.already_running(active)
     _limit(request, user)
-    job = S.monitor_job(db, d.id)
-    spec = dict((job.spec if job else None) or {})
-    r = S.run_monitoring(db, d, str(user.id), spec, lang)
-    return S.serialise(db, r)
+    job = J.start(
+        db,
+        "monitoring",
+        d.id,
+        {
+            "deployment_id": d.id,
+            "workspace_id": d.workspace_id,
+            "spec": spec,
+            "lang": lang,
+            "created_by": str(user.id),
+        },
+    )
+    return J.serialise(job)

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -138,6 +139,10 @@ def serialise(db: Session, r: ValidationReport, *, full: bool = True) -> dict[st
         out["texts"] = {k: (r.texts or {}).get(k) for k in TEXT_KEYS}
         out["config"] = r.config or {}
         out["results"] = r.results
+        if r.status != "final":
+            from pycaret_server.valreport import jobs as J
+
+            out["job"] = J.for_report(db, r)
     else:
         tests = (r.results or {}).get("tests") or []
         out["lights"] = {
@@ -253,8 +258,22 @@ def finalize(db: Session, r: ValidationReport, user_id: str | None) -> Validatio
     return r
 
 
-def run_validation(db: Session, r: ValidationReport, lang: str = "en") -> ValidationReport:
-    """Compute every test of a draft from its trial (and out-of-time source) and store it."""
+Step = Callable[[str], None]
+
+
+def _no_step(_phase: str) -> None:
+    return None
+
+
+def run_validation(
+    db: Session, r: ValidationReport, lang: str = "en", step: Step | None = None
+) -> ValidationReport:
+    """Compute every test of a draft from its trial (and out-of-time source) and store it.
+
+    ``step(phase)`` is called before each phase (``loading``, ``out_of_time``, ``tests``,
+    ``saving``); the background job uses it for progress and raises there to cancel.
+    """
+    tick = step or _no_step
     if r.status == "final":
         raise immutable()
     run = db.get(Run, r.run_id) if r.run_id else None
@@ -263,6 +282,7 @@ def run_validation(db: Session, r: ValidationReport, lang: str = "en") -> Valida
         raise ApiError(status.HTTP_404_NOT_FOUND, "valreport_model_gone", "the model of this report no longer exists")
     cfg = dict(r.config or {})
     dep = db.get(Deployment, r.deployment_id) if r.deployment_id else None
+    tick("loading")
     ctx = C.load_context(
         db,
         run,
@@ -273,11 +293,17 @@ def run_validation(db: Session, r: ValidationReport, lang: str = "en") -> Valida
     )
     ctx.artifact_sha256 = r.artifact_sha256
     oot = info = None
+    tick("out_of_time")
     if cfg.get("oot_data_source_id"):
         oot, info = C.labelled_source(
             db, ctx, cfg["oot_data_source_id"], r.workspace_id, target=cfg.get("oot_target_column")
         )
+    tick("tests")
     results = _plain(C.validation_results(db, ctx, cfg, oot=oot, oot_info=info, lang=lang))
+    tick("saving")
+    db.refresh(r)
+    if r.status == "final":
+        raise immutable()
     r.results = results
     r.overall = results["overall"]
     r.computed_at = datetime.now(UTC)
@@ -338,18 +364,36 @@ def model_of(db: Session, d: Deployment) -> tuple[Run, Trial]:
     return run, trial
 
 
-def run_monitoring(db: Session, d: Deployment, user_id: str | None, spec: dict[str, Any], lang: str = "en") -> ValidationReport:
-    """Compute a monitoring report for the deployment now and store it as a final version."""
+def check_monitor_spec(spec: dict[str, Any]) -> None:
+    """422 ``valreport_source_required`` when a data-source monitor names no source."""
+    if (spec.get("source") or "outcomes") == "data_source" and not spec.get("data_source_id"):
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "valreport_source_required",
+            "choose the labelled data source to monitor with",
+        )
+
+
+def run_monitoring(
+    db: Session,
+    d: Deployment,
+    user_id: str | None,
+    spec: dict[str, Any],
+    lang: str = "en",
+    step: Step | None = None,
+) -> ValidationReport:
+    """Compute a monitoring report for the deployment now and store it as a final version.
+
+    ``step(phase)`` as in :func:`run_validation` (``loading``, ``live``, ``tests``, ``saving``).
+    """
+    tick = step or _no_step
+    check_monitor_spec(spec)
+    tick("loading")
     run, trial = model_of(db, d)
     ctx = C.load_context(db, run, trial, positive_class=spec.get("positive_class"), deployment=d)
     period = CADENCES.get(spec.get("cadence") or "monthly", CADENCES["monthly"])[1]
+    tick("live")
     if (spec.get("source") or "outcomes") == "data_source":
-        if not spec.get("data_source_id"):
-            raise ApiError(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "valreport_source_required",
-                "choose the labelled data source to monitor with",
-            )
         live = C.live_from_source(
             db,
             ctx,
@@ -377,7 +421,9 @@ def run_monitoring(db: Session, d: Deployment, user_id: str | None, spec: dict[s
         if spec.get(k) is not None
     }
     config["thresholds"] = spec.get("thresholds") or {}
+    tick("tests")
     results = _plain(C.monitoring_results(ctx, live, config, lang))
+    tick("saving")
     now = datetime.now(UTC)
     r = ValidationReport(
         workspace_id=d.workspace_id,
