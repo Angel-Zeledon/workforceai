@@ -123,6 +123,7 @@
     "prepareData": "Preparar datos",
     "security": "Seguridad",
     "knowledge": "Conocimiento",
-    "customers": "Mis clientes"
+    "customers": "Mis clientes",
+    "featureStore": "Almacén de variables"
   }
 }

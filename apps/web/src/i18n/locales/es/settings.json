@@ -304,7 +304,9 @@
       "deployments": "Despliegues",
       "trainingMinutes": "Minutos de entrenamiento este mes",
       "endpointPredictions": "Predicciones de endpoints este mes",
-      "agencyClients": "Clientes de agencia"
+      "agencyClients": "Clientes de agencia",
+      "featureViews": "Vistas de variables",
+      "onlineFeatureRows": "Filas de variables en línea"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

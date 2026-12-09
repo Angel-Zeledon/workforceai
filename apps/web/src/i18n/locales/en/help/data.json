@@ -417,5 +417,48 @@
   "customersPricesIncludeTax": {
     "title": "Prices include tax",
     "body": "Turn this on when the amounts in your file include VAT, as in most European shops, so revenue matches your accounts. With a tax column, it is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
+  },
+  "featureView": {
+    "title": "Feature view",
+    "body": "A named, versioned definition of features over a dataset: which columns identify the entity, when each value was true and which columns are features. Training sets and deployments read the same definition.",
+    "example": "Example: customer_stats with orders_90d and spend_90d per customer_id."
+  },
+  "entityKey": {
+    "title": "Entity key",
+    "body": "The column or columns that say who or what a row describes. Feature values are stored and looked up by this key.",
+    "example": "Example: customer_id, or store_id plus product_id."
+  },
+  "eventTime": {
+    "title": "Time column",
+    "body": "When each feature value was true. Training sets use it so a label only sees values from before its own time. Without it, the table holds one current row per entity."
+  },
+  "featureLookback": {
+    "title": "Lookback",
+    "body": "How old a value may be and still count. Older values are left empty in training sets and are not served online.",
+    "example": "Example: 30 days for a monthly snapshot."
+  },
+  "onlineStore": {
+    "title": "Online store",
+    "body": "The newest value of every entity, published by a refresh so deployments can read features by key in milliseconds."
+  },
+  "featureFreshness": {
+    "title": "Freshness",
+    "body": "Fresh: refreshed on time. Stale: more than twice the refresh interval has passed (or a day without a schedule). Not published yet: never refreshed."
+  },
+  "pointInTime": {
+    "title": "Point-in-time join",
+    "body": "Each label row gets the newest feature values from at or before its own time, never later ones, so the model trains on what was known then and no future information leaks in."
+  },
+  "featureLookup": {
+    "title": "Feature lookups",
+    "body": "Features a deployment reads from the online store by entity key, so callers send only the key. Values sent in the request are kept."
+  },
+  "featureDrift": {
+    "title": "Feature drift",
+    "body": "How much a feature's values moved since the first refresh, measured with PSI. At 0.2 or more the feature is marked as drifted."
+  },
+  "featureVersion": {
+    "title": "Versions",
+    "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
   }
 }

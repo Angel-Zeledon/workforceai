@@ -295,7 +295,8 @@
       "trackingCompare": "Compare runs from code",
       "prepareData": "Prepare data",
       "status": "Service status",
-      "customers": "My customers"
+      "customers": "My customers",
+      "featureStore": "Feature store"
     }
   },
   "access": {

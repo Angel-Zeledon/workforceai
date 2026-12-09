@@ -301,7 +301,8 @@
       "clustering": "Clustering",
       "anomaly": "Anomaly detection",
       "time_series": "Time series forecasting"
-    }
+    },
+    "fromFeatureStore": "Or build one from the feature store"
   },
   "editor": {
     "noDataSourceError": "Could not resolve the data source backing this pipeline’s dataset.",

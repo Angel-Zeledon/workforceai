@@ -300,5 +300,13 @@
   "quotaClients": {
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
+  },
+  "quotaFeatureViews": {
+    "title": "Vistas de variables",
+    "body": "Cuántas vistas de variables (últimas versiones, archivadas incluidas) puede tener el espacio de trabajo en la evaluación."
+  },
+  "quotaOnlineFeatureRows": {
+    "title": "Filas de variables en línea",
+    "body": "Cuántas filas de entidad pueden publicar entre todas las vistas de variables en el almacén en línea durante la evaluación."
   }
 }

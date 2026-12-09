@@ -79,6 +79,7 @@ const FAILED = job({
 });
 
 vi.mock('@/api/endpoints', () => ({
+  featureStoreApi: { lookups: () => Promise.resolve([]), list: () => Promise.resolve([]) },
   workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'Acme' }) },
   deploymentsApi: {
     list: () => m.deployments(),

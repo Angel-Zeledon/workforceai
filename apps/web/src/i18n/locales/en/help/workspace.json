@@ -300,5 +300,13 @@
   "quotaClients": {
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
+  },
+  "quotaFeatureViews": {
+    "title": "Feature views",
+    "body": "How many feature views (latest versions, archived ones included) the workspace can hold in the evaluation."
+  },
+  "quotaOnlineFeatureRows": {
+    "title": "Online feature rows",
+    "body": "How many entity rows all feature views together can publish to the online store in the evaluation."
   }
 }

@@ -1,0 +1,112 @@
+---
+title: "Feature store"
+description: "Define features once, build training sets without future leakage, and let deployments read the newest values by key."
+status: complete
+updated: "2026-12-09"
+---
+
+The **feature store** keeps reusable features in one place. You describe them once over a dataset, and then:
+
+- **training sets** get the values each row would have seen at its own date, never later ones;
+- **deployments** read the newest values by key, so callers send only `customer_id` instead of every feature;
+- you see how fresh the values are, how they are distributed, whether they drifted and what uses them.
+
+Open it from **Data → Feature store** (the button at the top of the datasets list).
+
+## Feature views
+
+A **feature view** is a named, versioned definition over one dataset:
+
+| Part | What it says | Example |
+|---|---|---|
+| Entity keys | The column or columns that say who or what a row describes | `customer_id`, or `store_id` + `product_id` |
+| Time column | When each value was true (optional) | `as_of` |
+| Features | The columns you want to reuse, with their type (`int`, `float`, `string`, `bool`, `timestamp`) | `orders_90d`, `spend_90d` |
+| Lookback | How old a value may be and still count (optional) | 30 days |
+| Description, owner, tags | Help others find and trust it | `sales`, `churn` |
+
+Without a time column the dataset is read as one current row per entity (a profile table). With one, it is a history: many rows per entity, each valid from its time on.
+
+Search the catalogue by name, description, feature name or tag. Viewers of the workspace can search and read every workspace-wide view; a view created inside a project is visible to that project's members only.
+
+### Versions
+
+Changing the dataset, the keys, the time column or the list of features creates a **new version**. The previous one stays readable, so training sets and models built from it keep pointing at what they used. Descriptions, tags, owner, lookback and the refresh schedule change in place. Only the newest version can be changed.
+
+## Training sets without leakage
+
+**Build training set** joins a **label table** (one row per example, with the target and usually a date) with one or more feature views:
+
+1. Pick the label table and the feature views.
+2. Map each entity key to a column of the label table (columns with the same name are picked for you).
+3. Pick the label's time column. Each row then gets, for every feature, the newest value at or before that time. Later values are never used, so nothing from the future leaks into training. Values older than the view's lookback are left empty.
+4. **Preview** shows the first rows and how many rows found values in each view. **Build** saves the result as a new dataset.
+
+Without a label time column the newest values are used, which is right only when the labels are about today.
+
+The new dataset works like any upload: start an experiment on it, or pick it in the pipeline builder. The pipeline builder also has **Or build one from the feature store**, which opens the same form and selects the result.
+
+When two views share a feature name, the second one is renamed to `<view>__<feature>` and the preview says so.
+
+## Online store and freshness
+
+With **Serve online** on, a **refresh** reads the dataset and publishes the newest value of every entity to the online store. Refresh by hand with **Refresh now**, or choose an **automatic refresh** (every 15 minutes up to once a week). A failed refresh keeps the previous values.
+
+Freshness says whether you can rely on them:
+
+| State | Meaning |
+|---|---|
+| Fresh | Refreshed on time |
+| Stale | More than twice the refresh interval has passed (a day when there is no schedule) |
+| Not published yet | Never refreshed |
+| Offline only | Online serving is off; the view is used for training sets only |
+
+**Try it** reads the values a deployment would get now for a key you type, including whether a value is missing or older than the lookback.
+
+## Statistics and drift
+
+Every refresh records, per feature, the share of missing values, the number of distinct values, the range, mean and quantiles of numbers, and the most common values of text. The first refresh becomes the baseline; later refreshes compare with it using the population stability index (PSI), the same measure deployment monitoring uses. A feature at 0.2 or more is marked as drifted in the catalogue and in the refresh history.
+
+## Deployments that read features by key
+
+On a deployment's **Overview**, the **Feature lookups** card lists the views the endpoint reads. For each one choose the request field that holds each key (by default the key's own name). Then:
+
+- a prediction request needs only the key, and the endpoint fills the features from the online store;
+- a value the caller sends is kept, so you can still override a feature;
+- batch files and scheduled predictions are filled the same way;
+- the response says how many rows found their features (`feature_lookup`).
+
+A feature view that a deployment reads cannot be deleted; remove the lookup first.
+
+```bash
+curl -s -X POST "$BASE/deployments/churn-prod/predict" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"rows": [{"customer_id": "C1042"}]}'
+```
+
+## What uses a feature
+
+**Used by** lists the training sets built from the view, the experiments and pipelines on those datasets, the models they produced, and the deployments that were trained on it or read it online. Work in projects you cannot see is left out.
+
+## From the API
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/v1/workspaces/{id}/feature-views?q=` | Search the catalogue |
+| `POST /api/v1/workspaces/{id}/feature-views` | Create a view (`materialize: true` publishes it right away) |
+| `GET`, `PATCH`, `DELETE /api/v1/feature-views/{id}` | Read, change (new version on a definition change), delete |
+| `POST /api/v1/feature-views/{id}/materialize` | Refresh the online values |
+| `GET /api/v1/feature-views/{id}/stats` | Statistics and drift |
+| `POST /api/v1/feature-views/{id}/online` | Newest values for up to 1000 entities |
+| `GET /api/v1/feature-views/{id}/lineage` | What uses the view |
+| `POST /api/v1/workspaces/{id}/training-sets` | Build a training set (`/preview` to try it first) |
+| `PUT /api/v1/deployments/{id}/feature-lookups` | Set the lookups of a deployment |
+
+Reading online values needs an API key with `read` or `predict`; creating and refreshing need `write`. The assistant tools `list_feature_views`, `get_feature_view` and `get_online_features` read the store (see [MCP server](/docs/mcp/server/)).
+
+## Limits
+
+Evaluation accounts have every feature, with these volumes: **10 feature views** and **100,000 online rows** in total. Your current use is on **Settings → Usage & limits**. With a license there are no limits.
+
+Per request: up to 200 features and 5 key columns per view, 20 views per training set and 1000 entities per online read. Building training sets and refreshing are rate limited per person. Demo accounts can browse the feature store but not change it.

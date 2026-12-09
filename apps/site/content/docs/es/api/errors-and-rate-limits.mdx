@@ -60,7 +60,7 @@ Dos errores incluyen un objeto en `detail` para que un cliente pueda reaccionar 
 }
 ```
 
-`limit` es uno de `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members`, `agents` y `gpu` (el servidor alojado no tiene GPU). `current` y `max` son conteos, o bytes para `dataset_size` y `storage`. Otros límites tienen su propio código: `workspace_limit_reached`, `project_limit_reached`, `deployment_limit_reached`, `dataset_rows_limit` y `dataset_columns_limit` (402), y `monthly_prediction_limit_reached`, `training_minutes_limit_reached`, `daily_run_limit_reached` y `concurrent_run_limit_reached` (429, con la cabecera `Retry-After`). Los límites se listan en **Uso y límites** de los ajustes del espacio de trabajo. Un servidor propio con licencia no tiene límites de evaluación. Los números del ejemplo son solo ilustrativos.
+`limit` es uno de `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members`, `agents` y `gpu` (el servidor alojado no tiene GPU). `current` y `max` son conteos, o bytes para `dataset_size` y `storage`. Otros límites tienen su propio código: `workspace_limit_reached`, `project_limit_reached`, `deployment_limit_reached`, `dataset_rows_limit`, `dataset_columns_limit`, `feature_view_limit_reached` y `online_feature_rows_limit_reached` (402), y `monthly_prediction_limit_reached`, `training_minutes_limit_reached`, `daily_run_limit_reached` y `concurrent_run_limit_reached` (429, con la cabecera `Retry-After`). Los límites se listan en **Uso y límites** de los ajustes del espacio de trabajo. Un servidor propio con licencia no tiene límites de evaluación. Los números del ejemplo son solo ilustrativos.
 
 ## Límites de tasa
 

@@ -417,5 +417,48 @@
   "customersPricesIncludeTax": {
     "title": "Precios con impuestos",
     "body": "Actívalo si los importes de tu archivo incluyen el IVA, como en la mayoría de tiendas europeas, para que los ingresos cuadren con tu contabilidad. Con una columna de impuestos, se resta; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
+  },
+  "featureView": {
+    "title": "Vista de variables",
+    "body": "Una definición con nombre y versión de variables sobre un conjunto de datos: qué columnas identifican la entidad, cuándo era cierto cada valor y qué columnas son variables. Los conjuntos de entrenamiento y los despliegues leen la misma definición.",
+    "example": "Ejemplo: estadisticas_cliente con pedidos_90d y gasto_90d por customer_id."
+  },
+  "entityKey": {
+    "title": "Clave de entidad",
+    "body": "La columna o columnas que dicen a quién o a qué describe una fila. Los valores se guardan y se buscan por esta clave.",
+    "example": "Ejemplo: customer_id, o store_id más product_id."
+  },
+  "eventTime": {
+    "title": "Columna de tiempo",
+    "body": "Cuándo era cierto cada valor. Los conjuntos de entrenamiento la usan para que una etiqueta solo vea valores anteriores a su propio momento. Sin ella, la tabla tiene una fila actual por entidad."
+  },
+  "featureLookback": {
+    "title": "Antigüedad máxima",
+    "body": "Cuánto puede tener un valor y seguir contando. Los valores más antiguos quedan vacíos en los conjuntos de entrenamiento y no se sirven en línea.",
+    "example": "Ejemplo: 30 días para una foto mensual."
+  },
+  "onlineStore": {
+    "title": "Almacén en línea",
+    "body": "El último valor de cada entidad, publicado en cada actualización para que los despliegues lean las variables por clave en milisegundos."
+  },
+  "featureFreshness": {
+    "title": "Frescura",
+    "body": "Al día: se actualizó a tiempo. Desactualizada: ha pasado más del doble del intervalo (o un día sin programación). Sin publicar: nunca se actualizó."
+  },
+  "pointInTime": {
+    "title": "Unión a fecha",
+    "body": "Cada fila de etiqueta recibe los valores más recientes de su propio momento o anteriores, nunca posteriores, así el modelo aprende con lo que se sabía entonces y no se cuela información del futuro."
+  },
+  "featureLookup": {
+    "title": "Búsquedas de variables",
+    "body": "Variables que un despliegue lee del almacén en línea por clave de entidad, así quien llama envía solo la clave. Los valores que vengan en la petición se respetan."
+  },
+  "featureDrift": {
+    "title": "Deriva de variables",
+    "body": "Cuánto se movieron los valores de una variable desde la primera actualización, medido con PSI. Desde 0,2 la variable se marca con deriva."
+  },
+  "featureVersion": {
+    "title": "Versiones",
+    "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
   }
 }

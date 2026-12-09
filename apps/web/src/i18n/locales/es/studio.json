@@ -301,7 +301,8 @@
       "clustering": "Clustering",
       "anomaly": "Detección de anomalías",
       "time_series": "Pronóstico de series temporales"
-    }
+    },
+    "fromFeatureStore": "O crea uno desde el almacén de variables"
   },
   "editor": {
     "noDataSourceError": "No se pudo resolver la fuente de datos detrás del conjunto de datos de este pipeline.",

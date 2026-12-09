@@ -34,6 +34,7 @@ import { Select } from '@/components/ui/Select';
 import { Copy, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
 import { Dialog } from '@/components/Dialog';
 import { AddDataDialog } from '@/components/AddDataDialog';
+import { TrainingSetDialog } from '@/components/featstore/TrainingSetDialog';
 import { CopilotBox } from '@/components/CopilotBox';
 import type { AppliedProposal } from '@/components/CopilotBox.helpers';
 import { copilotApi } from '@/api/copilot';
@@ -299,6 +300,7 @@ function CreatePipelineDialog({
   const [dataSourceId, setDataSourceId] = useState('');
   const [target, setTarget] = useState('');
   const [addDataOpen, setAddDataOpen] = useState(false);
+  const [featuresOpen, setFeaturesOpen] = useState(false);
   // Steps, models and audit id of an applied copilot proposal; cleared when the
   // task or the data change, since they were proposed for those.
   const [applied, setApplied] = useState<AppliedProposal | null>(null);
@@ -435,6 +437,13 @@ function CreatePipelineDialog({
               ]}
             />
           )}
+          <button
+            type="button"
+            className="mt-1.5 text-xs font-medium text-accent-600 hover:underline dark:text-accent-400"
+            onClick={() => setFeaturesOpen(true)}
+          >
+            {t('list.fromFeatureStore')}
+          </button>
         </div>
 
         <CopilotBox
@@ -525,6 +534,19 @@ function CreatePipelineDialog({
         if (suggestion.suggested_task) {
           setTask(suggestion.suggested_task);
           setTarget(suggestion.suggested_target ?? '');
+        }
+      }}
+    />
+    <TrainingSetDialog
+      open={featuresOpen}
+      onClose={() => setFeaturesOpen(false)}
+      wsId={wsId}
+      projectId={projectId}
+      onBuilt={(set) => {
+        setFeaturesOpen(false);
+        if (set.data_source_id) {
+          setDataSourceId(set.data_source_id);
+          setApplied(null);
         }
       }}
     />
