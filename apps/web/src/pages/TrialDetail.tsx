@@ -267,6 +267,8 @@ export function TrialRoute() {
 /** One trained model; also shown inside its pipeline (Results step). */
 export function TrialView({ runId, trialId }: { runId: string; trialId: string }) {
   const { t } = useTranslation('runs');
+  // "Who should get the discount?" opens Uplift with the offer column already named.
+  const [search] = useSearchParams();
   const metricName = useMetricName();
   const links = useRunLinks();
   const qc = useQueryClient();
@@ -727,7 +729,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         {tab.value === 'modelCard' && <ModelCardPanel runId={runId} />}
         {tab.value === 'impact' && <ImpactPanel runId={runId} trialId={trialId} />}
         {tab.value === 'fairness' && <FairnessPanel runId={runId} trialId={trialId} />}
-        {tab.value === 'uplift' && <UpliftPanel runId={runId} />}
+        {tab.value === 'uplift' && <UpliftPanel runId={runId} preferTreatment={search.get('treatment') ?? undefined} />}
         {tab.value === 'artifact' && <ArtifactTab trial={td} />}
         {tab.value === 'deploy' && (
           <DeployExportPanel

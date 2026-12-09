@@ -83,11 +83,11 @@ const RESULT: UpliftResult = {
   warnings: [{ kind: 'small_groups', params: { rows: 500 } }],
 };
 
-function mount() {
+function mount(preferTreatment?: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <UpliftPanel runId="r1" />
+      <UpliftPanel runId="r1" preferTreatment={preferTreatment} />
     </QueryClientProvider>,
   );
 }
@@ -128,6 +128,21 @@ describe('<UpliftPanel>', () => {
     expect(screen.getByText(/fewer than 500 rows/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /download the list/i })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /about/i }).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('starts on the offer column a link named', async () => {
+    getOptions.mockResolvedValue({
+      ...OPTIONS,
+      candidates: [
+        { column: 'discount', values: ['no', 'yes'], suggested_treated: 'yes' },
+        { column: 'got_offer', values: ['0', '1'], suggested_treated: '1' },
+      ],
+    });
+    mount('got_offer');
+    await userEvent.click(await screen.findByRole('button', { name: /find who it helps/i }));
+    await waitFor(() =>
+      expect(runIt).toHaveBeenCalledWith('r1', expect.objectContaining({ treatment: 'got_offer', treated_value: '1' })),
+    );
   });
 
   it('shows the friendly refusal returned by the server', async () => {

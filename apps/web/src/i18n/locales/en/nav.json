@@ -57,6 +57,7 @@
     "upTo": "Up to {{label}}"
   },
   "sections": {
+    "start": "Start with a question",
     "projects": "Projects",
     "overview": "Overview",
     "data": "Data",
@@ -123,6 +124,7 @@
     "prepareData": "Prepare data",
     "security": "Security",
     "knowledge": "Knowledge",
-    "customers": "My customers"
+    "customers": "My customers",
+    "start": "Start with a question"
   }
 }

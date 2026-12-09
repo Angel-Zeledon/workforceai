@@ -567,5 +567,187 @@
     "fieldNone": "Sin cliente",
     "fieldNote": "Opcional. Los informes y enlaces compartidos de este proyecto muestran el logo y el color del cliente.",
     "manage": "Gestionar clientes"
+  },
+  "start": {
+    "title": "Empezar con una pregunta",
+    "subtitle": "Elige qué quieres saber. Te decimos qué datos necesita, lo ejecutamos con ajustes sensatos y te mostramos la respuesta como una acción y su dinero.",
+    "stepsAria": "Pasos",
+    "steps": {
+      "question": "Tu pregunta",
+      "data": "Tus datos",
+      "answer": "Tu respuesta"
+    },
+    "questionsAria": "Preguntas de negocio",
+    "pickTitle": "¿Qué quieres saber?",
+    "expertHint": "¿Ya sabes qué quieres entrenar?",
+    "expertCases": "Ver todos los casos de uso",
+    "otherQuestion": "Otra pregunta",
+    "readOnly": "Puedes mirar, pero tu rol en este espacio no permite añadir datos ni entrenar. Pide acceso de edición a un administrador.",
+    "roles": {
+      "customer": "Cliente (id o e-mail)",
+      "date": "Fecha",
+      "amount": "Importe (dinero)",
+      "product": "Producto",
+      "quantity": "Cantidad",
+      "series": "Tienda o producto, si tienes varios",
+      "treatment": "¿Recibió la oferta? (sí o no)",
+      "id": "Id de fila (fuera del modelo)"
+    },
+    "outcome": {
+      "leave": "Qué pasó",
+      "sales": "Ventas (lo que se prevé)",
+      "discount": "¿Compró? (sí o no)",
+      "recommend": "Qué pasó",
+      "why": "Qué pasó",
+      "invoices": "¿Se pagó tarde? (sí o no)",
+      "leads": "¿Se hizo cliente? (sí o no)",
+      "restock": "Unidades necesarias"
+    },
+    "go": {
+      "customers": "Ver quién está por irse",
+      "template": "Obtener mi respuesta",
+      "uplift": "Obtener mi respuesta",
+      "recommender": "Crear las recomendaciones",
+      "drivers": "Ver por qué cambió"
+    },
+    "goHint": {
+      "customers": "Abre Mis clientes en la lista de atrasados.",
+      "template": "Prueba varios modelos con los ajustes del caso y se queda con el mejor; suele tardar unos minutos.",
+      "uplift": "Entrena el modelo de sí o no; luego A quién le sirve compara a quien recibió la oferta con quien no.",
+      "recommender": "Aprende de los pedidos; suele tardar menos de un minuto.",
+      "drivers": "Abre Por qué cambió con estas columnas elegidas."
+    },
+    "data": {
+      "needsTitle": "Qué necesitan tus datos",
+      "needsAria": "Columnas necesarias",
+      "required": "Necesaria",
+      "optional": "Ayuda",
+      "downloadExample": "Descargar un archivo de ejemplo",
+      "downloadFailed": "No se pudo descargar el ejemplo. Inténtalo de nuevo.",
+      "discountNoTest": "Con tus propios datos, esto necesita una campaña anterior en la que unos clientes recibieron la oferta y otros no (un grupo de control).",
+      "discountStartTest": "¿Aún no tienes campaña? Prepara una desde Mis clientes.",
+      "bringTitle": "Trae tus datos",
+      "useExample": "Probar con datos de ejemplo",
+      "upload": "Subir un archivo",
+      "connect": "Conectar tu tienda o base de datos",
+      "connectHint": "Shopify, WooCommerce, HubSpot y las bases de datos se conectan una vez y se mantienen al día.",
+      "connectSettings": "Gestionar conexiones",
+      "exampleIs": "El ejemplo es el caso «{{name}}» (unos {{minutes}} min).",
+      "sampleName": "Campaña de ejemplo (datos de ejemplo)",
+      "sampleIs": "El ejemplo es una campaña anterior inventada: 3.000 clientes, unos 7 de cada 10 recibieron un descuento y el resto fue el grupo de control.",
+      "pickExisting": "O usa una tabla que ya está en este espacio",
+      "pickPlaceholder": "Elige una tabla…",
+      "checkTitle": "Revisión: {{name}}",
+      "reading": "Leyendo la tabla…",
+      "noSnapshot": "Esta tabla aún no tiene datos. Actualízala desde Datos y vuelve a intentarlo.",
+      "pickColumn": "Elige la columna…",
+      "notInFile": "No está en mi archivo",
+      "missing": "Todavía falta: {{what}}. Elige la columna que lo contiene o añádela a tu archivo.",
+      "duplicate": "Has elegido la misma columna dos veces. Cada dato necesita su propia columna.",
+      "country": "País para los festivos",
+      "noCountry": "Sin festivos",
+      "applyFixes_one": "Aplicar el arreglo sugerido",
+      "applyFixes_other": "Aplicar los {{count}} arreglos sugeridos",
+      "going": "Empezando…"
+    },
+    "agency": {
+      "title": "¿Lo preparas para un cliente?",
+      "body": "Elige el cliente y el proyecto queda a su nombre: su logo en informes, enlaces compartidos y formularios.",
+      "pick": "Cliente",
+      "none": "Sin cliente (mi propio negocio)",
+      "noClients": "Aún no hay clientes.",
+      "add": "Añadir un cliente"
+    },
+    "run": {
+      "working": "Entrenando tu modelo…",
+      "workingHint": "Se prueban varios modelos con los ajustes del caso y se queda el mejor. Puedes salir de esta página; guardamos tu progreso.",
+      "watch": "Ver el entrenamiento",
+      "failed": "El entrenamiento no terminó",
+      "failedHint": "Abre los detalles para ver por qué. A menudo hay que arreglar una columna del archivo.",
+      "details": "Ver qué falló",
+      "again": "Empezar de nuevo",
+      "readyTitle": "Tu respuesta está lista",
+      "openImpact": "Ver qué hacer y cuánto vale",
+      "openUplift": "Ver a quién enviarlo",
+      "openForecast": "Ver la previsión",
+      "otherData": "Probar con otros datos"
+    },
+    "recommending": {
+      "title": "Preparando tus recomendaciones…",
+      "hint": "Tarda alrededor de un minuto. Quédate en esta página: cuando esté listo irás directamente a las recomendaciones."
+    },
+    "home": {
+      "title": "Empezar con una pregunta",
+      "body": "¿No sabes por dónde empezar? Elige qué quieres saber de tu negocio.",
+      "continueTitle": "Sigue donde lo dejaste",
+      "continue": "Continuar",
+      "all": "Todas las preguntas"
+    },
+    "questions": {
+      "leave": {
+        "title": "¿Qué clientes están por irse?",
+        "hint": "Con tus pedidos: quién dejó de comprar a su ritmo habitual y cuánto gastaba.",
+        "project": "Clientes por irse",
+        "answer": "Una lista de los clientes que dejaron de comprar a su ritmo habitual, con lo que gastaban, para saber a quién contactar primero.",
+        "rows": "Una fila por pedido: quién compró, cuándo y cuánto.",
+        "next": "La lista está en Mis clientes, en la pestaña de atrasados: a quién contactar primero y cuánto gastaba."
+      },
+      "sales": {
+        "title": "¿Cuánto voy a vender las próximas semanas?",
+        "hint": "Una previsión diaria que conoce los festivos de tu país.",
+        "project": "Previsión de ventas",
+        "answer": "Una previsión de tus ventas para las próximas semanas y cuánto suele desviarse, para preparar stock, personal y caja.",
+        "rows": "Una fila por día (o por día y tienda): la fecha y lo que vendiste.",
+        "next": "Tu previsión está lista. Mira los próximos días, el margen en que pueden moverse y lo que el error habitual supone en dinero."
+      },
+      "discount": {
+        "title": "¿A quién le doy el descuento?",
+        "hint": "Descubre quién compra gracias a la oferta, con una campaña anterior.",
+        "project": "A quién le sirve el descuento",
+        "answer": "Quién compra gracias a la oferta y quién habría comprado igual, para que el descuento vaya solo donde compensa.",
+        "rows": "Una fila por cliente de una campaña anterior: si recibió la oferta, si compró y lo que sabías de él antes.",
+        "next": "Tu modelo está listo. En A quién le sirve, indica cuánto vale una venta y cuánto cuesta el descuento: verás a quién enviarlo y el dinero que suma."
+      },
+      "recommend": {
+        "title": "¿Qué le recomiendo a cada cliente?",
+        "hint": "Los productos que cada cliente tiene más probabilidad de comprar.",
+        "project": "Recomendaciones de productos",
+        "answer": "Para cada cliente, los productos que tiene más probabilidad de comprar, listos para tus correos o tu tienda.",
+        "rows": "Una fila por línea de pedido: quién compró qué producto (la cantidad y la fecha ayudan).",
+        "next": "Tus recomendaciones están en Despliegues, Recomendador: prueba con un cliente y descarga las listas."
+      },
+      "why": {
+        "title": "¿Por qué cambiaron mis ventas?",
+        "hint": "Qué producto, tienda o canal explica la subida o la bajada.",
+        "project": "Por qué cambiaron las ventas",
+        "answer": "Qué grupos (producto, tienda, canal...) explican el cambio entre dos periodos, en dinero.",
+        "rows": "Una fila por venta: la fecha, el importe y columnas como producto, tienda o canal.",
+        "next": "Por qué cambió se abre con tus columnas elegidas: elige los dos periodos y mira quién explica el cambio."
+      },
+      "invoices": {
+        "title": "¿Qué facturas se van a pagar tarde?",
+        "hint": "Reclama las arriesgadas antes del vencimiento.",
+        "project": "Facturas con retraso",
+        "answer": "Un riesgo para cada factura abierta, para llamar a las arriesgadas antes del vencimiento.",
+        "rows": "Una fila por factura pasada: sus datos y si se pagó tarde (sí o no).",
+        "next": "Tu modelo está listo. Impacto muestra cuántos retrasos evitas llamando primero a las facturas más arriesgadas, en dinero."
+      },
+      "leads": {
+        "title": "¿Qué contactos van a comprar?",
+        "hint": "Llama primero a los que más probablemente compren.",
+        "project": "Puntuación de contactos",
+        "answer": "Una puntuación para cada contacto nuevo, para que tu equipo llame primero a los probables compradores.",
+        "rows": "Una fila por contacto pasado: lo que sabías de él y si se hizo cliente (sí o no).",
+        "next": "Tu modelo está listo. Impacto muestra cuántas ventas alcanzas llamando a los primeros de la lista y cuánto valen."
+      },
+      "restock": {
+        "title": "¿Cuántas unidades tengo que reponer?",
+        "hint": "Las unidades que va a necesitar cada producto.",
+        "project": "Reposición de unidades",
+        "answer": "Cuántas unidades va a necesitar cada producto, para pedir lo suficiente sin inmovilizar caja.",
+        "rows": "Una fila por producto y periodo: lo que sabías y las unidades que realmente necesitó.",
+        "next": "Tu modelo está listo. Impacto pone el error habitual en unidades y dinero, para saber cuánto stock de seguridad mantener."
+      }
+    }
   }
 }

@@ -47,19 +47,32 @@ export interface DriversDraft {
   minSupportPct: number;
 }
 
-export function defaultDraft(schema: DriversSchema): DriversDraft {
-  const date = schema.date_columns[0] ?? '';
+/** Columns a caller would rather start with; ignored when the table does not offer them. */
+export interface DraftPreference {
+  metric?: string;
+  date?: string;
+}
+
+export function defaultDraft(schema: DriversSchema, prefer?: DraftPreference): DriversDraft {
+  const date =
+    (prefer?.date && schema.date_columns.includes(prefer.date) ? prefer.date : undefined) ??
+    schema.date_columns[0] ??
+    '';
+  const metric =
+    (prefer?.metric && schema.metrics.includes(prefer.metric) ? prefer.metric : undefined) ??
+    schema.metrics[0] ??
+    '';
   const seg = schema.dimensions[0] ?? '';
   const values = schema.columns.find((c) => c.name === seg)?.values ?? [];
   return {
-    metricColumn: schema.metrics[0] ?? '',
+    metricColumn: metric,
     dateColumn: date,
     mode: date ? 'last_period' : 'segments',
     unit: 'month',
     basis: 'auto',
     measure: 'sum',
-    denominator: schema.metrics.find((m) => m !== schema.metrics[0]) ?? '',
-    pvmQuantity: schema.quantity_columns?.find((q) => q !== schema.metrics[0]) ?? '',
+    denominator: schema.metrics.find((m) => m !== metric) ?? '',
+    pvmQuantity: schema.quantity_columns?.find((q) => q !== metric) ?? '',
     pvmProduct: schema.product_columns?.[0] ?? '',
     days: 7,
     baselineFrom: '',

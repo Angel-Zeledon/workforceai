@@ -98,6 +98,9 @@ class UseCaseTemplateResponse(BaseModel):
     columns: list[UseCaseColumn]
     steps: list[UseCaseStep]
     forecast: dict[str, Any] | None
+    #: The case's default model selection (algorithms, folds, ranking metric, forecast
+    #: settings), so a client can build the same pipeline on its own data.
+    model_selection: dict[str, Any] = Field(default_factory=dict)
 
 
 _CREATED_FROM = {
@@ -143,6 +146,7 @@ def _serialize(t: UseCaseTemplate, lang: str = "en") -> UseCaseTemplateResponse:
             for s in t.steps
         ],
         forecast=dict(t.forecast) if t.forecast else None,
+        model_selection=t.model_selection(),
     )
 
 
@@ -278,6 +282,8 @@ class UseTemplateBody(BaseModel):
     project_name: str | None = Field(default=None, max_length=200)
     pipeline_name: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
+    #: Agency mode: the client the new project belongs to (same rules as creating a project).
+    client_id: str | None = Field(default=None, max_length=36)
 
 
 class UseTemplateResponse(QuickstartSampleResponse):
@@ -307,6 +313,10 @@ def use_use_case_template(
     project (a repeat gets a numbered name such as "Churn prediction (2)").
     Default names and description use ``lang`` (``en`` / ``es``), else the
     request's ``Accept-Language``, else English; names in the body win.
+    With ``client_id`` (agency mode) the project belongs to that client of the
+    workspace: 404 ``client_not_found`` for another workspace's client, and the
+    shared agency check (``agency.core.require_agency``) refuses it when agency
+    mode is off; both before anything is created.
     """
     template = get_template(template_id)
     if template is None:
@@ -331,6 +341,15 @@ def use_use_case_template(
             sample_dataset=template.sample_dataset,
         )
 
+    client_id = None
+    if body and body.client_id:
+        # The same checks as creating a project for a client: the shared agency
+        # gate (whatever decides agency mode) and "a client of this workspace".
+        from pycaret_server.agency import core as agency
+
+        agency.require_agency(db, workspace_id)
+        client_id = agency.get_client(db, workspace_id, body.client_id).id
+
     lang_code = _lang(lang) if lang else request_language(request)
     text = case_text(template.id, lang_code)
     created = _CREATED_FROM[lang_code].format(title=text["title"], description=text["description"])
@@ -351,6 +370,7 @@ def use_use_case_template(
                 pipeline_name=(body and body.pipeline_name and body.pipeline_name.strip())
                 or text["title"],
                 description=(body and body.description and body.description.strip()) or created,
+                client_id=client_id,
             )
             return UseTemplateResponse(
                 **res.model_dump(), template_id=template.id, template_version=template.version

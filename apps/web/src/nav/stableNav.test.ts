@@ -5,8 +5,9 @@ import { resolveNavTarget } from '@/nav/stableNav';
 const item = (s: string) => MAIN_NAV.find((i) => i.section === s)!;
 
 describe('stable nav', () => {
-  it('is the same 7 items in the same order at every level', () => {
-    const order = ['projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments'];
+  // 8 since WAVE8-ONBOARD (controller decision): "Start with a question" comes first.
+  it('is the same 8 items in the same order at every level', () => {
+    const order = ['start', 'projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments'];
     expect(MAIN_NAV.map((i) => i.section)).toEqual(order);
     expect(navItemsFor('project')).toBe(navItemsFor('workspace'));
     for (const i of MAIN_NAV) routeById(i.routeId);
@@ -19,6 +20,7 @@ describe('stable nav', () => {
     expect(resolveNavTarget(item('runs'), ctx).to).toBe('/workspaces/w1/projects/p1/runs');
     expect(resolveNavTarget(item('models'), ctx).to).toBe('/workspaces/w1/models?project=p1');
     expect(resolveNavTarget(item('projects'), ctx).to).toBe('/workspaces/w1');
+    expect(resolveNavTarget(item('start'), ctx).to).toBe('/workspaces/w1/start');
   });
 
   it('without a project uses the remembered one', () => {

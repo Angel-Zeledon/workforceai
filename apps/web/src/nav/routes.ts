@@ -19,6 +19,7 @@ import {
   Database,
   FolderKanban,
   LayoutDashboard,
+  Lightbulb,
   Package,
   Play,
   Rocket,
@@ -59,6 +60,7 @@ export type NavLevel = Exclude<RouteLevel, 'auto'>;
 
 /** Nav item a route highlights. Workspace level: projects, data, models, deployments, settings. */
 export type NavSection =
+  | 'start'
   | 'projects'
   | 'overview'
   | 'data'
@@ -150,6 +152,7 @@ export const ROUTES: readonly RouteDef[] = [
   // â”€â”€ workspace level
   { id: 'workspace.projects', path: W, level: 'workspace', section: 'projects', title: 'app.pageTitles.workspace', crumb: 'projects' },
   { id: 'workspace.useCases', path: `${W}/use-cases`, level: 'workspace', section: 'projects', title: 'app.pageTitles.useCases', crumb: 'useCases' },
+  { id: 'workspace.start', path: `${W}/start`, level: 'workspace', section: 'start', title: 'app.pageTitles.start', crumb: 'start' },
 
   // Workspace-wide lists across every project (the sidebar lands here when no project can be picked for the user).
   { id: 'workspace.pipelines', path: `${W}/pipelines`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.pipelines', crumb: 'pipelines' },
@@ -292,6 +295,8 @@ export interface NavItemDef {
  * items in the same order; only the target changes with the context.
  */
 export const MAIN_NAV: readonly NavItemDef[] = [
+  // First on purpose: most buyers start from a business question, not from a project (GTM-4).
+  { section: 'start', label: 'start', icon: Lightbulb, routeId: 'workspace.start', scope: 'workspace' },
   { section: 'projects', label: 'projects', icon: FolderKanban, routeId: 'workspace.projects', scope: 'workspace' },
   { section: 'overview', label: 'overview', icon: LayoutDashboard, routeId: 'project.overview', scope: 'project', workspaceRouteId: 'workspace.projects' },
   { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data', scope: 'either' },

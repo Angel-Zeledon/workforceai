@@ -300,5 +300,9 @@
   "quotaClients": {
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
+  },
+  "startHolidays": {
+    "title": "Festivos del país",
+    "body": "Añade como columnas los festivos de tu país, los puentes y los grandes días de venta (Black Friday, Hot Sale, Buen Fin), para que la previsión espere los picos y bajadas que provocan."
   }
 }

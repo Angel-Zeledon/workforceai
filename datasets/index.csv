@@ -68,3 +68,4 @@ caso_morosidad,Multivariate,Classification (Binary),retraso_mas_30d,None,2500,13
 caso_absentismo,Multivariate,Regression,dias_ausencia_proximo_mes,None,1800,12,Y
 caso_reposicion,Multivariate,Regression,unidades_a_reponer_proxima_semana,None,1648,11,Y
 caso_encuestas,Multivariate,Classification (Binary),recomendaria,None,1500,10,Y
+caso_campana,Multivariate,Classification (Binary),compro,None,3000,10,Y

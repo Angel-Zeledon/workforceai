@@ -47,6 +47,7 @@ const AccountSettings = lazy(() => import('@/pages/AccountSettings').then((m) =>
 const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then((m) => ({ default: m.WorkspaceAuditLogs })));
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
+const StartFlow = lazy(() => import('@/pages/StartFlow').then((m) => ({ default: m.StartFlow })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
 const NotebookEditor = lazy(() => import('@/pages/NotebookEditor').then((m) => ({ default: m.NotebookEditor })));
 const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m.Analyses })));
@@ -212,6 +213,7 @@ function AppRoutes() {
         <Route path="/admin/audit" element={<Redirect to="/admin/users" search={{ tab: 'audit' }} />} />
         <Route path="/admin/users" element={<AdminUsers />} />
         <Route path="/workspaces/:wsId/use-cases" element={<UseCaseTemplates />} />
+        <Route path="/workspaces/:wsId/start" element={<StartFlow />} />
         {/* Phase 7 — model registry. */}
         <Route
           path="/workspaces/:wsId/models"

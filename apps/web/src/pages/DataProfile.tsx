@@ -20,7 +20,7 @@
 import { Fragment, useMemo } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
@@ -114,6 +114,9 @@ export function DataProfile() {
   }>();
   const { t } = useTranslation('data');
   const access = useWorkspaceAccess(wsId);
+  // "Why it changed" opened from a link with the number and date already named.
+  const [search] = useSearchParams();
+  const prefer = { metric: search.get('metric') ?? undefined, date: search.get('date') ?? undefined };
 
   const ds = useQuery({
     queryKey: ['data-source', dataSourceId],
@@ -191,7 +194,7 @@ export function DataProfile() {
             {tab === 'sample' && <SampleTab profile={profile.data} />}
             {tab === 'ask' && <AskDataPanel dataSourceId={dataSourceId} />}
             {tab === 'extract' && <LabelExtractPanel dataSourceId={dataSourceId} />}
-            {tab === 'why' && <DriversPanel wsId={wsId} dataSourceId={dataSourceId} canWrite={access.canWrite} />}
+            {tab === 'why' && <DriversPanel wsId={wsId} dataSourceId={dataSourceId} canWrite={access.canWrite} prefer={prefer} />}
             </div>
           </section>
         </>

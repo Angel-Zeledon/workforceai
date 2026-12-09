@@ -20,7 +20,8 @@ import type { UpliftMethod, UpliftModel, UpliftResult } from './upliftTypes';
 
 const SHOWN_ROWS = 20;
 
-export function UpliftPanel({ runId }: { runId: string }) {
+/** `preferTreatment`: the column a link already named as "who got the offer". */
+export function UpliftPanel({ runId, preferTreatment }: { runId: string; preferTreatment?: string }) {
   const { t } = useTranslation('runs');
   const opts = useQuery({ queryKey: ['runs', runId, 'uplift'], queryFn: () => runsApi.upliftOptions(runId), retry: false });
   const [treatment, setTreatment] = useState('');
@@ -37,9 +38,10 @@ export function UpliftPanel({ runId }: { runId: string }) {
 
   useEffect(() => {
     if (loaded && !treatment && loaded.candidates[0]) {
-      setTreatment(loaded.candidates[0].column);
+      const preferred = loaded.candidates.find((c) => c.column === preferTreatment);
+      setTreatment((preferred ?? loaded.candidates[0]).column);
     }
-  }, [loaded, treatment]);
+  }, [loaded, treatment, preferTreatment]);
   useEffect(() => {
     if (cand) setTreated(cand.suggested_treated ?? cand.values[0] ?? '');
   }, [cand]);

@@ -27,6 +27,7 @@ import {
   draftIssue,
   ratioColumns,
   type CompareMode,
+  type DraftPreference,
   type DriversDraft,
   type MeasureKind,
 } from './drivers.helpers';
@@ -39,10 +40,13 @@ export function DriversPanel({
   wsId,
   dataSourceId,
   canWrite,
+  prefer,
 }: {
   wsId: string;
   dataSourceId: string;
   canWrite: boolean;
+  /** Number and date column to start with (a link that already named them). */
+  prefer?: DraftPreference;
 }) {
   const { t } = useTranslation('data');
   const schema = useQuery({
@@ -61,7 +65,7 @@ export function DriversPanel({
   if (schema.error) {
     return <RetryErrorCard error={schema.error} onRetry={() => void schema.refetch()} />;
   }
-  return <Loaded wsId={wsId} dataSourceId={dataSourceId} canWrite={canWrite} schema={schema.data} />;
+  return <Loaded wsId={wsId} dataSourceId={dataSourceId} canWrite={canWrite} schema={schema.data} prefer={prefer} />;
 }
 
 function Loaded({
@@ -69,14 +73,16 @@ function Loaded({
   dataSourceId,
   canWrite,
   schema,
+  prefer,
 }: {
   wsId: string;
   dataSourceId: string;
   canWrite: boolean;
   schema: DriversSchema;
+  prefer?: DraftPreference;
 }) {
   const { t } = useTranslation('data');
-  const [draft, setDraft] = useState<DriversDraft>(() => defaultDraft(schema));
+  const [draft, setDraft] = useState<DriversDraft>(() => defaultDraft(schema, prefer));
   const [result, setResult] = useState<DriversResult | null>(null);
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof DriversDraft>(key: K, value: DriversDraft[K]) =>
