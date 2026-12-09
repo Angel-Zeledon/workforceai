@@ -30,6 +30,8 @@ type Approvals struct {
 	Observer AnomalyObserver
 	// policy (optional, D3) narrows who decides and who sees an approval by the office of its agent.
 	policy atomic.Pointer[approverBox]
+	// duty (optional) knows the earlier work of people (incompatible functions across requests, sod.go).
+	duty atomic.Pointer[dutyBox]
 	// now is the clock of the escalation (tests inject one with SetClock); time.Now when nil.
 	now func() time.Time
 }
@@ -91,6 +93,23 @@ func (a *Approvals) EscalationLevelAt(ap domain.Approval, now time.Time) int {
 }
 
 type approverBox struct{ p ApproverPolicy }
+type dutyBox struct{ g DutyGuard }
+
+// SetDutyGuard installs the matrix of incompatible functions (nil removes it).
+func (a *Approvals) SetDutyGuard(g DutyGuard) {
+	if g == nil {
+		a.duty.Store(nil)
+		return
+	}
+	a.duty.Store(&dutyBox{g})
+}
+
+func (a *Approvals) dutyGuard() DutyGuard {
+	if b := a.duty.Load(); b != nil {
+		return b.g
+	}
+	return nil
+}
 
 // ApproverPolicy (D3, equipos-oficinas.md §4.2) says who decides an approval and who sees it, by the office of its
 // agent: the approvals of an office with a responsible are its responsibles' (the admins' when it has none); an
@@ -576,6 +595,25 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 		}
 		selfNoOther = true
 	}
+	// Incompatible functions across requests: whoever registered the supplier or prepared the entry does not approve
+	// its payment or its review, in whatever request, department or role they did it (and a substitute carries the
+	// earlier work of the person they decide for).
+	conflicted := false
+	if g := a.dutyGuard(); g != nil {
+		persons := []string{PersonID(actor)}
+		for _, o := range behalf.of {
+			persons = append(persons, o.ID)
+		}
+		if c, bad := g.Conflict(ctx, a.org(ctx), ap, persons); bad {
+			a.rec.Audit(ctx, domain.AuditLog{Actor: actor, Action: "approval.incompatible_duty", Entity: "approval", EntityID: id, RequestID: a.requestOf(ctx, ap),
+				Details: withChannel(ctx, map[string]any{"task_id": ap.TaskID, "action": ap.Action, "mode": c.Mode, "earlier_work": string(c.Prior), "approving": string(c.Now), "person": c.Person})})
+			if c.Mode != policy.SoDSecondApprover {
+				a.deny(ctx, ap, actor, "incompatible_duty")
+				return ap, fmt.Errorf("%w: %s", domain.ErrForbidden, c.Words())
+			}
+			conflicted = true
+		}
+	}
 	for _, d := range ap.Decisions {
 		if d.By == actor {
 			return ap, fmt.Errorf("%w: you already approved this request; a different person must give the next approval", domain.ErrConflict)
@@ -603,6 +641,7 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 	if substitute {
 		dec.ByName, dec.OnBehalfOf = behalf.by, behalf.of
 	}
+	dec.Conflicted = conflicted
 	if selfNoOther {
 		dec.SelfApprovedNoOther = true
 		a.rec.Audit(ctx, domain.AuditLog{Actor: actor, Action: "approval.self_approved_no_other", Entity: "approval", EntityID: id, RequestID: a.requestOf(ctx, ap),
@@ -610,6 +649,12 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 				"reason": "nadie más podía aprobarlo"})})
 	}
 	ap.Decisions = append(append([]domain.ApprovalDecision{}, ap.Decisions...), dec)
+	if conflicted && ap.RequiredApprovals < 2 {
+		ap.RequiredApprovals = 2 // a second approver is needed
+	}
+	if !slices.ContainsFunc(ap.Decisions, func(d domain.ApprovalDecision) bool { return !d.Conflicted }) && len(ap.Decisions) >= max(ap.RequiredApprovals, 1) {
+		ap.RequiredApprovals = len(ap.Decisions) + 1 // somebody without the incompatible work must still decide
+	}
 	if len(ap.Decisions) < max(ap.RequiredApprovals, 1) {
 		if err := a.store.UpdateApproval(ctx, a.org(ctx), ap); err != nil {
 			return ap, err

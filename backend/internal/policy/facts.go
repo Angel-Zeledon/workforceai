@@ -5,8 +5,8 @@ import (
 	"math"
 	"net/mail"
 	"regexp"
+	"slices"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -19,6 +19,12 @@ type facts struct {
 	recipients     []string
 	hasRecipientKy bool
 	categories     map[string]bool
+	// discounts (percent, 0-100) and margins (percent, may be negative) found in structured fields and in free text.
+	// Several readings of one value are all kept: the pricing rules take the worst (see pricing.go).
+	discounts       []float64
+	margins         []float64
+	discountInvalid bool // a discount-like field was present but unreadable
+	marginInvalid   bool
 }
 
 var amountKeys = map[string]bool{
@@ -72,6 +78,7 @@ func walk(v any, depth int, f *facts, key string) {
 		for kk, vv := range t {
 			walk(vv, depth+1, f, kk)
 		}
+		derivePricing(t, f)
 	case []any:
 		for _, vv := range t {
 			walk(vv, depth+1, f, key)
@@ -105,7 +112,14 @@ func walk(v any, depth int, f *facts, key string) {
 				f.recipients = append(f.recipients, parseAddresses(s)...)
 			}
 		}
+		pricingField(k, t, f)
 		if s, ok := t.(string); ok {
+			if !recipientKeys[k] && !amountKeys[k] {
+				scanPricingText(s, f)
+			}
+			if textKeys[k] || freeTextKeys[k] {
+				scanTextAmounts(s, f)
+			}
 			if currencyKeys[k] && validCurrency(s) && f.currency == "" {
 				f.currency = NormalizeCurrency(s)
 			}
@@ -133,11 +147,7 @@ func walk(v any, depth int, f *facts, key string) {
 	}
 }
 
-var (
-	plainAmountRe = regexp.MustCompile(`^\d+(\.\d+)?$`)
-	groupedRe     = regexp.MustCompile(`^\d{1,3}(,\d{3})+(\.\d+)?$`)
-	suffixRe      = regexp.MustCompile(`^(\d+(\.\d+)?)\s*([km])$`)
-)
+var suffixRe = regexp.MustCompile(`^(\d[\d.,]*)\s*([km])$`)
 
 // ParseAmount converts numbers and strings like "$12,000.50", "10k", "USD 5000"
 // into a float. Negative, NaN, Inf and ambiguous formats return ok=false.
@@ -170,34 +180,26 @@ func ParseAmount(v any) (float64, bool) {
 			s = strings.TrimSpace(strings.TrimPrefix(s, p))
 			s = strings.TrimSpace(strings.TrimSuffix(s, p))
 		}
-		switch {
-		case plainAmountRe.MatchString(s):
-			x, err := strconv.ParseFloat(s, 64)
-			if err != nil {
+		if m := suffixRe.FindStringSubmatch(s); m != nil {
+			c := numCandidates(m[1])
+			if len(c) == 0 {
 				return 0, false
 			}
-			f = x
-		case groupedRe.MatchString(s):
-			x, err := strconv.ParseFloat(strings.ReplaceAll(s, ",", ""), 64)
-			if err != nil {
-				return 0, false
-			}
-			f = x
-		case suffixRe.MatchString(s):
-			m := suffixRe.FindStringSubmatch(s)
-			x, err := strconv.ParseFloat(m[1], 64)
-			if err != nil {
-				return 0, false
-			}
-			if m[3] == "k" {
-				x *= 1e3
+			f = slices.Max(c)
+			if m[2] == "k" {
+				f *= 1e3
 			} else {
-				x *= 1e6
+				f *= 1e6
 			}
-			f = x
-		default:
+			break
+		}
+		// "10.000" is ten thousand in Spanish and ten in English; "10.000,50" and "10,000.50" are unambiguous. When a
+		// number can be read two ways the larger reading is taken: a reading can only add supervision.
+		c := numCandidates(s)
+		if len(c) == 0 {
 			return 0, false
 		}
+		f = slices.Max(c)
 	default:
 		return 0, false
 	}

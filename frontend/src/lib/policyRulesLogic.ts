@@ -15,7 +15,14 @@ export interface Approver { kind?: ApproverKind; ref?: string }
 export interface AmountTier {
   amount_above: number; role?: string; approver?: Approver; currency?: string; commitment?: string; action?: string; deadline_hours?: number;
 }
+/** Discount (% of the list price) above which a more senior approver is needed; margin under which it is too. */
+export interface DiscountTier { discount_above: number; approver?: Approver }
+export interface PricingRules { off?: boolean; discount_tiers?: DiscountTier[]; min_margin_pct?: number; margin_approver?: Approver }
+/** What happens when a person's earlier work is incompatible with the approval they are asked for. */
+export type SoDMode = "block" | "second_approver" | "off";
+export const SOD_MODES: SoDMode[] = ["block", "second_approver", "off"];
 export interface Governance {
+  pricing?: PricingRules; segregation?: { mode?: SoDMode };
   deny_actions?: string[]; new_recipient_requires_approval?: boolean; known_domains?: string[]; known_contacts?: string[];
   approval_categories?: string[]; amount_tiers?: AmountTier[]; action_roles?: { action: string; role?: string; approver?: Approver }[];
   dual_approval?: { actions?: string[]; amount_above?: number; high_risk?: boolean } | null;
@@ -41,7 +48,16 @@ export interface TierDraft {
   /** The platform role an old rule carried (admin or owner): kept as it was so the rule keeps its strictness. */
   role: string;
 }
+export interface DiscountDraft { pct: string; kind: ApproverKind | ""; ref: string }
+/** The tiers that apply when the company set none (the server uses the same ones). */
+export const DEFAULT_DISCOUNT_TIERS: DiscountDraft[] = [
+  { pct: "10", kind: "dept_lead", ref: "" }, { pct: "20", kind: "budget_owner", ref: "" }, { pct: "30", kind: "direction", ref: "" },
+];
+export const DEFAULT_MIN_MARGIN = 10;
 export interface RulesDraft {
+  /** Discount tiers (percent) and the minimum margin; "" margin = the default. */
+  discounts: DiscountDraft[]; minMargin: string; pricingOff: boolean;
+  sod: SoDMode;
   threshold: string;
   tiers: TierDraft[];
   dualOn: boolean; dualAmount: string; dualHighRisk: boolean;
@@ -57,7 +73,13 @@ const str = (n: number) => (n ? String(n) : "");
 export function toDraft(v: RulesView): RulesDraft {
   const g = v.governance ?? {};
   const d = g.dual_approval;
+  const pr = g.pricing;
   return {
+    discounts: pr?.discount_tiers?.length
+      ? pr.discount_tiers.map((x) => ({ pct: String(x.discount_above), kind: (x.approver?.kind ?? "") as ApproverKind | "", ref: x.approver?.ref ?? "" }))
+      : DEFAULT_DISCOUNT_TIERS.map((x) => ({ ...x })),
+    minMargin: pr?.min_margin_pct !== undefined ? String(pr.min_margin_pct) : "", pricingOff: !!pr?.off,
+    sod: g.segregation?.mode ?? "block",
     threshold: v.approval_amount_usd > 0 ? String(v.approval_amount_usd) : "",
     // only the tiers that apply to every action are edited here; tiers scoped to one action are kept as they are
     tiers: (g.amount_tiers ?? []).filter((t) => !t.action).map((t) => ({
@@ -88,6 +110,13 @@ export function parseHours(s: string): number {
   return n >= 1 && n <= MAX_DEADLINE_HOURS ? n : NaN;
 }
 
+/** A typed percentage: a number with at most one dot or comma. Empty gives NaN. */
+export function parsePct(s: string): number {
+  const x = s.trim().replace(",", ".");
+  if (!/^-?\d+(\.\d{1,2})?$/.test(x)) return NaN;
+  return Number(x);
+}
+
 export const validCurrency = (s: string) => s.trim() === "" || /^[A-Za-z]{3}$/.test(s.trim());
 
 export type RuleIssue = { key: string; vars?: Record<string, string | number>; field: string };
@@ -100,6 +129,19 @@ export function validate(d: RulesDraft, base?: RulesView): RuleIssue[] {
   if (d.threshold.trim() !== "" && !(parseAmount(d.threshold) >= 0)) out.push({ key: "adm.rules.err.threshold", field: "threshold" });
   if (!validCurrency(d.currency)) out.push({ key: "doa.err.currency", field: "currency" });
   if (Number.isNaN(parseHours(d.hours))) out.push({ key: "doa.err.hours", vars: { max: MAX_DEADLINE_HOURS }, field: "hours" });
+  let lastPct = 0; // discount tiers go up, each between 0 and 100 (exclusive)
+  d.discounts.forEach((t, i) => {
+    const n = parsePct(t.pct);
+    const f = `disc${i}`;
+    if (!(n > 0 && n < 100)) { out.push({ key: "pricing.err.pct", vars: { n: i + 1 }, field: f }); return; }
+    if (!t.kind || !APPROVER_KINDS.includes(t.kind) || ((t.kind === "person" || t.kind === "position") && !t.ref.trim())) { out.push({ key: "doa.err.approver", vars: { n: i + 1 }, field: f }); return; }
+    if (n <= lastPct) out.push({ key: "pricing.err.order", vars: { n: i + 1 }, field: f });
+    lastPct = Math.max(lastPct, n);
+  });
+  if (d.minMargin.trim() !== "") {
+    const m = parsePct(d.minMargin);
+    if (!(m >= -100 && m <= 100)) out.push({ key: "pricing.err.margin", field: "margin" });
+  }
   const prev = new Map<string, number>(); // the last amount of each currency: tiers of one currency go up
   d.tiers.forEach((t, i) => {
     const n = parseAmount(t.amount);
@@ -135,6 +177,16 @@ export function toBody(d: RulesDraft, base: RulesView): { approval_amount_usd: n
     if (h > 0) x.deadline_hours = h;
     return x;
   });
+  // discount and margin: only what differs from the defaults is stored (the margin approver is carried over untouched)
+  const defaults = JSON.stringify(DEFAULT_DISCOUNT_TIERS.map((x) => [x.pct, x.kind, x.ref]));
+  const custom = JSON.stringify(d.discounts.map((x) => [String(parsePct(x.pct)), x.kind, x.ref]));
+  const pr: PricingRules = { ...(base.governance?.pricing ?? {}) };
+  delete pr.off; delete pr.discount_tiers; delete pr.min_margin_pct;
+  if (d.pricingOff) pr.off = true;
+  if (custom !== defaults) pr.discount_tiers = d.discounts.map((x) => ({ discount_above: parsePct(x.pct), approver: x.kind === "person" || x.kind === "position" ? { kind: x.kind, ref: x.ref.trim() } : { kind: x.kind || undefined } }));
+  if (d.minMargin.trim() !== "") pr.min_margin_pct = parsePct(d.minMargin);
+  if (Object.keys(pr).length) g.pricing = pr; else delete g.pricing;
+  if (d.sod !== "block") g.segregation = { ...(base.governance?.segregation ?? {}), mode: d.sod }; else delete g.segregation;
   g.amount_tiers = [...edited, ...scoped];
   if (!g.amount_tiers.length) delete g.amount_tiers;
   if (d.dualOn) {
@@ -180,6 +232,15 @@ export function preview(d: RulesDraft, base?: RulesView, locale = "es", names: (
     if (d.dualHighRisk) out.push({ key: "adm.rules.pv.dualRisk" });
     if ((base?.governance?.dual_approval?.actions?.length ?? 0) > 0) out.push({ key: "adm.rules.pv.dualActions" });
   }
+  if (d.pricingOff) out.push({ key: "pricing.pv.off" });
+  else {
+    for (const t of [...d.discounts].map((x) => ({ ...x, n: parsePct(x.pct) })).filter((x) => x.n > 0 && x.n < 100 && x.kind).sort((a, b) => a.n - b.n)) {
+      out.push({ key: "pricing.pv.tier", vars: { pct: String(t.n), kind: t.kind, ref: t.ref ? names(t.kind as ApproverKind, t.ref) : "" } });
+    }
+    const mm = d.minMargin.trim() === "" ? DEFAULT_MIN_MARGIN : parsePct(d.minMargin);
+    if (!Number.isNaN(mm)) out.push({ key: "pricing.pv.margin", vars: { pct: String(mm) } });
+  }
+  out.push({ key: `pricing.pv.sod.${d.sod}` });
   if (d.newRecipient) out.push({ key: "adm.rules.pv.newRecipient" });
   out.push({ key: d.selfOk ? "doa.pv.selfOk" : "doa.pv.noSelf" });
   out.push({ key: "doa.pv.escalation", vars: { hours: parseHours(d.hours) || DEFAULT_DEADLINE_HOURS } });

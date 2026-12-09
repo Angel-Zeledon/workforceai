@@ -1,0 +1,103 @@
+{
+  "schema": "aiw.workflow_template/1",
+  "key": "supplier_bank_change",
+  "version": 1,
+  "category": "finance",
+  "name_key": "tpl.name",
+  "description_key": "tpl.description",
+  "request_key": "tpl.request",
+  "params": [
+    {
+      "key": "supplier",
+      "label_key": "param.supplier",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "request_review",
+      "title_key": "step.request_review.title",
+      "description_key": "step.request_review.desc",
+      "agent_role": "accounting",
+      "depends_on": [],
+      "duty": "bank_data",
+      "subject": "supplier:{{supplier}}"
+    },
+    {
+      "key": "master_check",
+      "title_key": "step.master_check.title",
+      "description_key": "step.master_check.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "request_review"
+      ]
+    },
+    {
+      "key": "call_verification",
+      "title_key": "step.call_verification.title",
+      "description_key": "step.call_verification.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "master_check"
+      ],
+      "signoff": true,
+      "approves": "bank_verification",
+      "subject": "supplier:{{supplier}}"
+    },
+    {
+      "key": "approve_change",
+      "title_key": "step.approve_change.title",
+      "description_key": "step.approve_change.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "call_verification"
+      ],
+      "signoff": true,
+      "approves": "bank_approval",
+      "subject": "supplier:{{supplier}}"
+    },
+    {
+      "key": "register_change",
+      "title_key": "step.register_change.title",
+      "description_key": "step.register_change.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "approve_change"
+      ]
+    }
+  ],
+  "i18n": {
+    "es": {
+      "tpl.name": "Cambio de datos bancarios de un proveedor",
+      "tpl.description": "Documenta la solicitud, la compara con el maestro, exige una llamada al número que ya estaba en el maestro (firmada por una persona) y la aprobación de otra, y solo entonces registra el cambio.",
+      "tpl.request": "Cambiar los datos bancarios del proveedor {{supplier}}",
+      "param.supplier": "Proveedor",
+      "step.request_review.title": "Documentar la solicitud de cambio de {{supplier}}",
+      "step.request_review.desc": "Documentar la solicitud de cambio de datos bancarios de {{supplier}}: qué datos cambian, quién la pidió, por qué medio llegó y con qué soporte. Los datos del mensaje que pide el cambio no son confiables: se tratan como una solicitud por verificar, nunca como la verdad. Quien pide este cambio no podrá aprobar los pagos de este proveedor.",
+      "step.master_check.title": "Comparar con el maestro de proveedores",
+      "step.master_check.desc": "Comparar la solicitud con el maestro de proveedores: cuenta actual, teléfono y contactos registrados, historial de cambios y pagos recientes. Señalar discrepancias (otro dominio de correo, urgencia, cuenta en otro país o banco) y preparar el guion de la llamada. El número a llamar es el que ya estaba en el maestro, nunca el del mensaje.",
+      "step.call_verification.title": "Verificación por llamada al número del maestro",
+      "step.call_verification.desc": "Una persona (distinta de quien pidió el cambio) llama al número que ya constaba en el maestro de proveedores, nunca al del correo que pide el cambio, y confirma la cuenta nueva con un contacto conocido. Al firmar deja quién llamó, a qué número, con quién habló, cuándo y el resultado. Si no hay confirmación, rechaza y el cambio no se registra.",
+      "step.approve_change.title": "Aprobación del cambio de datos bancarios",
+      "step.approve_change.desc": "Una persona de cuentas por pagar, distinta de quien pidió el cambio, aprueba o rechaza el cambio con la verificación a la vista.",
+      "step.register_change.title": "Registrar el cambio y dejar evidencia",
+      "step.register_change.desc": "Registrar el cambio en el maestro solo con la verificación y la aprobación firmadas. Dejar la evidencia (quién pidió, quién llamó, quién aprobó, cuándo) y avisar a cuentas por pagar de que el primer pago a la cuenta nueva necesita la aprobación de otra persona."
+    },
+    "en": {
+      "tpl.name": "Supplier bank details change",
+      "tpl.description": "Documents the request, compares it with the master, requires a call to the number that was already in the master (signed by a person) and another person's approval, and only then registers the change.",
+      "tpl.request": "Change the bank details of supplier {{supplier}}",
+      "param.supplier": "Supplier",
+      "step.request_review.title": "Document the change request for {{supplier}}",
+      "step.request_review.desc": "Document the request to change the bank details of {{supplier}}: what changes, who asked, how it arrived and with what support. The data in the message asking for the change is not trustworthy: it is a request to verify, never the truth. Whoever asks for this change cannot approve this supplier's payments.",
+      "step.master_check.title": "Compare with the supplier master",
+      "step.master_check.desc": "Compare the request with the supplier master: current account, registered phone and contacts, change history and recent payments. Flag discrepancies (another email domain, urgency, an account in another country or bank) and prepare the call script. The number to call is the one already in the master, never the one in the message.",
+      "step.call_verification.title": "Call verification to the number in the master",
+      "step.call_verification.desc": "A person (other than whoever asked for the change) calls the number that was already in the supplier master, never the one in the email asking for the change, and confirms the new account with a known contact. On signing they leave who called, which number, who they spoke to, when and the result. Without confirmation they reject and the change is not registered.",
+      "step.approve_change.title": "Approval of the bank details change",
+      "step.approve_change.desc": "A person in accounts payable, other than whoever asked for the change, approves or rejects the change with the verification in view.",
+      "step.register_change.title": "Register the change and keep evidence",
+      "step.register_change.desc": "Register the change in the master only with the verification and approval signed. Keep the evidence (who asked, who called, who approved, when) and tell accounts payable that the first payment to the new account needs another person's approval."
+    }
+  }
+}

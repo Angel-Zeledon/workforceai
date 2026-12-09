@@ -83,6 +83,7 @@ func TestWorkflowsKeepTheirSignOffs(t *testing.T) {
 		"proposal":            {"deal_approval"},
 		"new_client":          {"approve_onboarding"},
 		"supplier_selection":  {"bank_verification"},
+		"supplier_bank_change": {"call_verification", "approve_change"},
 		"hiring_process":      {"requisition"},
 		"employee_onboarding": {"approve_payroll"},
 		"expense_audit":       {"approve_findings"},
@@ -200,5 +201,51 @@ func TestLoadRejectsTooDeepTemplate(t *testing.T) {
 	}
 	if _, err := Load(wf(tmplHead + `"steps":[` + strings.Join(steps, ",") + `],` + tmplI18n)); err == nil {
 		t.Fatal("expected depth error")
+	}
+}
+
+// The matrix of incompatible functions reads the duty of each step from the template: preparing adjustments is the
+// preparer's duty, approving them the reviewer's, signing the close closes the period, and the call to the number of
+// the master verifies a bank change that somebody else asked for.
+func TestWorkflowsCarryTheirDuties(t *testing.T) {
+	c := Default()
+	plan, err := c.Instantiate("month_close", map[string]string{"month": "noviembre 2026"}, "es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, task := range plan.Tasks {
+		if task.Duty != "" || task.Approves != "" {
+			got[task.Key] = task.Duty + "/" + task.Approves + "/" + task.Subject
+		}
+	}
+	want := map[string]string{
+		"adjustments":       "journal_prepare//period:noviembre 2026",
+		"approve_entries":   "/journal_review/period:noviembre 2026",
+		"controller_signoff": "/period_close/period:noviembre 2026",
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: %q want %q", k, got[k], v)
+		}
+	}
+	bank, err := c.Instantiate("supplier_bank_change", map[string]string{"supplier": "Acme"}, "es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var verify, review *Task
+	for i := range bank.Tasks {
+		switch bank.Tasks[i].Key {
+		case "call_verification":
+			verify = &bank.Tasks[i]
+		case "request_review":
+			review = &bank.Tasks[i]
+		}
+	}
+	if verify == nil || !verify.SignOff || verify.Approves != "bank_verification" || !strings.Contains(verify.Title, "número del maestro") {
+		t.Fatalf("the call to the number of the master is a person's signature: %+v", verify)
+	}
+	if review == nil || review.Duty != "bank_data" || review.Subject != "supplier:Acme" {
+		t.Fatalf("whoever asks registers the change: %+v", review)
 	}
 }

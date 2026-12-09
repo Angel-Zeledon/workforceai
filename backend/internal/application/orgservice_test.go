@@ -127,10 +127,16 @@ func TestTemplateRunsInParallelWithoutPlanner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.waitFor("request done", func() bool { return h.request(id).Status == domain.RequestDone })
+	// the close has two signatures (the entries, the controller): a person signs each as it comes up
+	h.waitFor("request done", func() bool {
+		if ap, ok := h.pendingApproval(); ok && ap.Action == application.SignOffAction {
+			_, _ = h.appr.Decide(as("ana", "owner"), ap.ID, "approve", "revisado")
+		}
+		return h.request(id).Status == domain.RequestDone
+	})
 	tasks := h.tasks(id)
-	if len(tasks) != 5 {
-		t.Fatalf("expected 5 tasks, got %d", len(tasks))
+	if len(tasks) != 10 {
+		t.Fatalf("expected 10 tasks, got %d", len(tasks))
 	}
 	bs, is := tasks["Balance general de septiembre 2026"], tasks["Estado de resultados de septiembre 2026"]
 	if bs.ID == "" || is.ID == "" {

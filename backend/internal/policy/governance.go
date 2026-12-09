@@ -50,6 +50,10 @@ type Governance struct {
 	// DeadlineHours is the default time an approver has before the approval goes up one level, in business hours
 	// (Monday to Friday). 0 = DefaultDeadlineHours. A tier or an action rule may set its own.
 	DeadlineHours int `json:"deadline_hours,omitempty"`
+	// Pricing sets the approver by percentage of discount and the minimum margin (pricing.go); nil = the defaults.
+	Pricing *PricingRules `json:"pricing,omitempty"`
+	// Segregation sets what happens with incompatible functions (sod.go); nil = block.
+	Segregation *Segregation `json:"segregation,omitempty"`
 }
 
 // DefaultDeadlineHours is how long an approver has before the approval goes up one level, in business hours.
@@ -119,7 +123,7 @@ func (g Governance) IsZero() bool {
 	return len(g.DenyActions) == 0 && !g.NewRecipient && len(g.KnownDomains) == 0 && len(g.KnownContacts) == 0 &&
 		len(g.ApprovalCategories) == 0 && len(g.AmountTiers) == 0 && len(g.ActionRoles) == 0 &&
 		g.DualApproval == nil && len(g.Limits) == 0 && !g.ForbidSelfApproval && !g.AllowSelfApproval &&
-		strings.TrimSpace(g.Currency) == "" && g.DeadlineHours == 0
+		strings.TrimSpace(g.Currency) == "" && g.DeadlineHours == 0 && g.Pricing == nil && g.Segregation == nil
 }
 
 // Approver roles, lowest to highest. They mirror auth.Role (a test keeps both
@@ -166,6 +170,16 @@ func (g Governance) Validate() error {
 	}
 	if g.DeadlineHours < 0 || g.DeadlineHours > MaxDeadlineHours {
 		return fmt.Errorf("governance: deadline_hours must be between 0 and %d", MaxDeadlineHours)
+	}
+	if g.Pricing != nil {
+		if err := g.Pricing.validate(); err != nil {
+			return err
+		}
+	}
+	if g.Segregation != nil {
+		if err := g.Segregation.validate(); err != nil {
+			return err
+		}
 	}
 	for _, p := range g.DenyActions {
 		if err := validPattern(p); err != nil {

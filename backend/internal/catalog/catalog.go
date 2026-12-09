@@ -69,6 +69,12 @@ type rawStep struct {
 	DependsOn      []string `json:"depends_on"`
 	// SignOff: a person signs this step (what the steps it depends on produced); no agent does it.
 	SignOff bool `json:"signoff,omitempty"`
+	// Duty, Approves and Subject feed the matrix of incompatible functions (policy/sod.go): Duty is what the person who
+	// asked for the work does by asking for this step, Approves what the person who signs it does, and Subject (with
+	// {{params}}, «period:» or «supplier:» prefixed) what it is about.
+	Duty     string `json:"duty,omitempty"`
+	Approves string `json:"approves,omitempty"`
+	Subject  string `json:"subject,omitempty"`
 }
 
 type rawWorkflow struct {
@@ -255,6 +261,8 @@ type Task struct {
 	AgentID     string
 	DependsOn   []string
 	SignOff     bool
+	// Duty, Approves and Subject: see rawStep.
+	Duty, Approves, Subject string
 }
 
 // Plan is a template instantiated with parameters, ready to be executed.
@@ -465,6 +473,14 @@ func validateWorkflow(w rawWorkflow, roles map[string]bool) error {
 		}
 		if !roles[s.AgentRole] {
 			return fmt.Errorf("step %q: unknown agent_role %q", s.Key, s.AgentRole)
+		}
+		for _, d := range []string{s.Duty, s.Approves} {
+			if d != "" && !policy.ValidDuty(policy.Duty(d)) {
+				return fmt.Errorf("step %q: unknown duty %q", s.Key, d)
+			}
+		}
+		if (s.Duty != "" || s.Approves != "") && s.Subject == "" {
+			return fmt.Errorf("step %q: a duty needs a subject", s.Key)
 		}
 		if s.SignOff && len(s.DependsOn) == 0 {
 			return fmt.Errorf("step %q: a sign-off needs something to sign (depends_on)", s.Key)
@@ -735,7 +751,8 @@ func (c *Catalog) Instantiate(key string, params map[string]string, locale strin
 	for _, s := range w.Steps {
 		dep := append([]string(nil), s.DependsOn...)
 		plan.Tasks = append(plan.Tasks, Task{Key: s.Key, Title: subst(cat[s.TitleKey], vars),
-			Description: subst(cat[s.DescriptionKey], vars), AgentID: s.AgentRole, DependsOn: dep, SignOff: s.SignOff})
+			Description: subst(cat[s.DescriptionKey], vars), AgentID: s.AgentRole, DependsOn: dep, SignOff: s.SignOff,
+			Duty: s.Duty, Approves: s.Approves, Subject: subst(s.Subject, vars)})
 	}
 	return plan, nil
 }

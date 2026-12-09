@@ -539,6 +539,7 @@ func TestFingerprintStability(t *testing.T) {
 func TestParseAmount(t *testing.T) {
 	ok := map[any]float64{
 		10: 10, 10.5: 10.5, int64(7): 7, "100": 100, "$1,234.50": 1234.5, "USD 5000": 5000, "10k": 10000, "1.5M": 1500000, "$ 20": 20, "0": 0,
+		"10.000,50": 10000.5, "10,000.50": 10000.5, "1.234,50": 1234.5, "1,2": 1.2, "10.000": 10000, "1.234.567": 1234567,
 	}
 	for in, want := range ok {
 		got, valid := ParseAmount(in)
@@ -546,7 +547,7 @@ func TestParseAmount(t *testing.T) {
 			t.Errorf("%v: got %v,%v want %v", in, got, valid, want)
 		}
 	}
-	for _, in := range []any{"", "abc", "1,2", "1.234,50", "-5", -1, "NaN", "Inf", "1e309", true, nil, "10 mil"} {
+	for _, in := range []any{"", "abc", "1,2,3", "12,34.5,6", "-5", -1, "NaN", "Inf", "1e309", true, nil, "10 mil"} {
 		if _, valid := ParseAmount(in); valid {
 			t.Errorf("%v should be invalid", in)
 		}
