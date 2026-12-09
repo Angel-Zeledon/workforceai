@@ -69,7 +69,8 @@ type adoptionDept struct {
 	ActiveInRange   int             `json:"active_people_range"` // different people active at some point of the range
 	NotStartedCount int             `json:"not_started_count"`
 	NotStarted      []personRef     `json:"not_started"`
-	Certified       *int            `json:"certified"` // nil when the training centre is not there
+	Certified       *int            `json:"certified"` // leaders and direction with an exam certificate; nil when the training centre is not there
+	Trained         *int            `json:"trained"`   // people whose employee training is up to date; nil when the training centre is not there
 	Weeks           []adoptionWeek  `json:"weeks"`
 	Totals          adoptionTotals  `json:"totals"`
 	TopAgents       []adoptionAgent `json:"top_agents"`
@@ -295,7 +296,7 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	certified := map[string]int{}
+	certified, trained := map[string]int{}, map[string]int{}
 	hasAcademy := false
 	if s.Academy != nil {
 		team, err := s.Academy.Team(ctx, org, func(user string) ([]string, bool) { return m.OfficesOf(user), true })
@@ -304,12 +305,15 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		hasAcademy = true
+		tm := s.Academy.Training()
 		for _, p := range team {
-			if len(p.Certs) == 0 {
-				continue
-			}
 			for _, o := range p.Offices {
-				certified[o]++
+				if p.HasLeaderCert(tm) {
+					certified[o]++
+				}
+				if p.UpToDate() {
+					trained[o]++
+				}
 			}
 		}
 	}
@@ -329,8 +333,8 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 			Weeks: make([]adoptionWeek, weeks), NotStarted: []personRef{}, TopAgents: []adoptionAgent{}}
 		d.CountsOnly = o.Visibility == offices.Private && !m.IsMember(v.UserID, o.ID) && !m.IsDirectLead(v.UserID, o.ID)
 		if hasAcademy {
-			n := certified[o.ID]
-			d.Certified = &n
+			n, t := certified[o.ID], trained[o.ID]
+			d.Certified, d.Trained = &n, &t
 		}
 		inRange := map[string]bool{}
 		var sumH float64

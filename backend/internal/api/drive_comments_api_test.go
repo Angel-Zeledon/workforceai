@@ -110,22 +110,33 @@ func TestAnchoredCommentRoundTrip(t *testing.T) {
 		t.Fatalf("second request = %d", c)
 	}
 
-	// another agent saving does not resolve it; the asked agent delivering does, with the version
+	// another agent saving does not resolve it; the asked agent delivering does, with the version. The comment is
+	// looked up by id: «Nota general» can carry the same instant on a coarse clock, so the list order alone ties.
+	byID := func(list []map[string]any) map[string]any {
+		t.Helper()
+		for _, c := range list {
+			if c["id"] == cid {
+				return c
+			}
+		}
+		t.Fatalf("comment %s not listed: %v", cid, list)
+		return nil
+	}
 	r.agentEdit("sales", id, commentsDoc+"\nOtra cosa.\n")
-	if got := r.list(r.ana, id, ""); got[0]["resolved"] != false {
-		t.Fatalf("resolved by another agent: %v", got[0])
+	if got := byID(r.list(r.ana, id, "")); got["resolved"] != false {
+		t.Fatalf("resolved by another agent: %v", got)
 	}
 	r.agentEdit("legal", id, strings.Replace(commentsDoc, "a 60 días", "a 30 días", 1))
-	got := r.list(r.ana, id, "")
-	if got[0]["resolved"] != true || got[0]["resolved_by"] != "agent:legal" || got[0]["resolved_version"].(float64) != 3 {
-		t.Fatalf("after delivery = %v", got[0])
+	got := byID(r.list(r.ana, id, ""))
+	if got["resolved"] != true || got["resolved_by"] != "agent:legal" || got["resolved_version"].(float64) != 3 {
+		t.Fatalf("after delivery = %v", got)
 	}
 	// the passage was rewritten: the comment stays, now reading "the text changed"; against v1 it is intact
-	if got[0]["location"].(map[string]any)["status"] != "lost" {
-		t.Fatalf("location after the edit = %v", got[0]["location"])
+	if got["location"].(map[string]any)["status"] != "lost" {
+		t.Fatalf("location after the edit = %v", got["location"])
 	}
-	if old := r.list(r.ana, id, "?version=1"); old[0]["location"].(map[string]any)["status"] != "intact" {
-		t.Fatalf("v1 location = %v", old[0]["location"])
+	if old := byID(r.list(r.ana, id, "?version=1")); old["location"].(map[string]any)["status"] != "intact" {
+		t.Fatalf("v1 location = %v", old["location"])
 	}
 	// a person can reopen it
 	if re := r.e.json("PATCH", r.url(id, "/"+cid), r.ana, map[string]any{"resolved": false}, 200); re["resolved"] != false || re["resolved_version"] != nil {

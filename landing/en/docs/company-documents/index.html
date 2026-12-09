@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect Microsoft 365 and Google Drive to your agents</title>
+  <meta name="description" content="A guide for IT: connect SharePoint, OneDrive and Google Drive so agents read company documents with each person's permissions.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="any">
+  <link rel="icon" href="/favicon-32.png?v=3" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <link rel="manifest" href="/manifest.webmanifest?v=3">
+  <meta name="apple-mobile-web-app-title" content="Workforce">
+  <link rel="canonical" href="https://workforceai.es/en/docs/company-documents/">
+  <link rel="alternate" hreflang="es" href="https://workforceai.es/docs/documentos-de-la-empresa/">
+  <link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/company-documents/">
+  <link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/documentos-de-la-empresa/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="AI Workforce OS">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_ES">
+  <meta property="og:title" content="Connect Microsoft 365 and Google Drive to your agents">
+  <meta property="og:description" content="A guide for IT: connect SharePoint, OneDrive and Google Drive so agents read company documents with each person's permissions.">
+  <meta property="og:url" content="https://workforceai.es/en/docs/company-documents/">
+  <meta property="og:image" content="https://workforceai.es/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Connect Microsoft 365 and Google Drive to your agents">
+  <meta name="twitter:description" content="A guide for IT: connect SharePoint, OneDrive and Google Drive so agents read company documents with each person's permissions.">
+  <meta name="twitter:image" content="https://workforceai.es/img/og.png">
+  <link rel="preload" href="/fonts/plex-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/guide.css?v=36b099f680">
+  <script src="/docs.js?v=9ad8ec065d" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://workforceai.es/en/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://workforceai.es/en/docs/"},{"@type":"ListItem","position":3,"name":"Connect SharePoint, OneDrive and Google Drive: documents read where they live","item":"https://workforceai.es/en/docs/company-documents/"}]},{"@type":"TechArticle","headline":"Connect SharePoint, OneDrive and Google Drive: documents read where they live","description":"A guide for IT: connect SharePoint, OneDrive and Google Drive so agents read company documents with each person's permissions.","inLanguage":"en","mainEntityOfPage":"https://workforceai.es/en/docs/company-documents/","url":"https://workforceai.es/en/docs/company-documents/","dateModified":"2026-12-08","publisher":{"@type":"Organization","@id":"https://workforceai.es/#org","name":"AI Workforce OS","url":"https://workforceai.es/","logo":"https://workforceai.es/icon-512.png"}}]}</script>
+</head>
+<body class="dx dx-docs" id="top">
+  <a class="dx-skip" href="#main">Skip to content</a>
+  <header class="dx-top">
+    <div class="dx-top-in">
+      <a class="dx-menu" href="#docs-nav" aria-controls="docs-nav" aria-label="Menu"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a>
+      <a class="dx-brand" href="/en/" aria-label="AI Workforce OS">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0A66C2"/><line x1="16" y1="6.4" x2="16" y2="9.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="5.4" r="2" fill="#FFFFFF"/><rect x="4.6" y="14" width="2.6" height="5.6" rx="1.3" fill="#fff"/><rect x="24.8" y="14" width="2.6" height="5.6" rx="1.3" fill="#fff"/><rect x="7.5" y="9.5" width="17" height="15" rx="6" fill="#fff"/><rect x="10.2" y="13.2" width="11.6" height="6.4" rx="3.2" fill="#0A66C2"/><circle cx="13.6" cy="16.4" r="1.45" fill="#FFFFFF"/><circle cx="18.4" cy="16.4" r="1.45" fill="#FFFFFF"/><path d="M13.4 21.9q2.6 1.5 5.2 0" fill="none" stroke="#0A66C2" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>AI Workforce OS</span>
+      </a>
+      <nav class="dx-tabs" aria-label="Site sections"><a href="/en/docs/" aria-current="true"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Documentation</span></a><a href="/en/guide/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3 5.3-2.3Z"/></svg><span>User guide</span></a><a href="/en/trust/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Trust</span></a></nav>
+      <div class="dx-top-end">
+        <button class="dx-search-btn" type="button" data-search hidden aria-label="Search the docs…" aria-keyshortcuts="Control+K Meta+K /">
+          <svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span class="dx-search-ph">Search the docs…</span><kbd class="dx-kbd" data-kbd>Ctrl K</kbd>
+        </button>
+        <div class="dx-lang dx-lang-top" role="group" aria-label="Language">
+          <a href="/docs/documentos-de-la-empresa/" hreflang="es" lang="es">ES</a>
+          <a href="/en/docs/company-documents/" hreflang="en" lang="en" aria-current="true">EN</a>
+        </div>
+        <a class="dx-btn dx-btn-primary dx-top-cta" href="https://app.workforceai.es/register" rel="noopener">Create account</a>
+      </div>
+    </div>
+  </header>
+  <div class="dx-shell">
+    <aside class="dx-side" id="docs-nav" aria-label="Documentation">
+      <div class="dx-side-head">
+        <span>Menu</span>
+        <a class="dx-side-close" href="#top" aria-label="Close menu"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+      </div>
+      <nav class="dx-colls" aria-label="Site sections"><a href="/en/docs/" aria-current="true"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Documentation</span></a><a href="/en/guide/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3 5.3-2.3Z"/></svg><span>User guide</span></a><a href="/en/trust/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Trust</span></a></nav>
+      <nav class="dx-pages" aria-label="Documentation">
+        <ul class="dx-list">
+          <li><a href="/en/docs/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Overview</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-concepts">Concepts</p>
+        <ul class="dx-list" aria-labelledby="g-docs-concepts">
+          <li><a href="/en/docs/architecture/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg><span>Architecture</span></a></li>
+          <li><a href="/en/docs/agent-runtime/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg><span>Agent runtime</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-integrate">Integrate</p>
+        <ul class="dx-list" aria-labelledby="g-docs-integrate">
+          <li><a href="/en/docs/api-reference/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></svg><span>API Reference</span></a></li>
+          <li><a href="/en/docs/auth-and-tenancy/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15.5" r="4"/><path d="m10.9 12.6 8.6-8.6M16.5 7l2.5 2.5M14 9.5l2 2"/></svg><span>Auth and tenancy</span></a></li>
+          <li><a href="/en/docs/skills-format/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/></svg><span>Skills format</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-operate">Operate</p>
+        <ul class="dx-list" aria-labelledby="g-docs-operate">
+          <li><a href="/en/docs/deployment/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg><span>Deployment</span></a></li>
+          <li><a href="/en/docs/configuration/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Configuration</span></a></li>
+          <li><a href="/en/docs/security-model/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Security model</span></a></li>
+        </ul>
+      </nav>
+      <div class="dx-side-foot">
+        <div class="dx-lang" role="group" aria-label="Language">
+          <a href="/docs/documentos-de-la-empresa/" hreflang="es" lang="es">ES</a>
+          <a href="/en/docs/company-documents/" hreflang="en" lang="en" aria-current="true">EN</a>
+        </div>
+        <a class="dx-btn dx-btn-primary" href="https://app.workforceai.es/register" rel="noopener">Create account</a>
+      </div>
+    </aside>
+    <a class="dx-scrim" href="#top" tabindex="-1" aria-hidden="true"></a>
+    <main id="main" class="dx-main" tabindex="-1">
+    <article class="dx-article">
+      <header class="dx-head">
+        <nav class="dx-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">Documentation</span></li></ol></nav>
+        <h1>Connect SharePoint, OneDrive and Google Drive: documents read where they live</h1>
+        <p class="dx-lead">A large company's documents already live in Microsoft 365 or Google Drive, with their permissions. The platform does not ask you to copy them: it reads them where they are, and each agent only sees what the person it works for can already open there. This guide is for the IT team that connects the sources.</p>
+        <p class="dx-meta"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>5 min read</span></p>
+      </header>
+      <details class="dx-toc" open>
+        <summary id="toc-h">On this page</summary>
+        <ol><li><a href="#how-it-works">How it works</a></li><li><a href="#what-each-person-and-each-job-sees">What each person and each job sees</a></li><li><a href="#connect-microsoft-365-sharepoint-and-onedrive">Connect Microsoft 365 (SharePoint and OneDrive)</a></li><li><a href="#connect-google-drive">Connect Google Drive</a></li><li><a href="#sensitivity-labels">Sensitivity labels</a></li><li><a href="#groups-per-department-for-scheduled-work">Groups per department for scheduled work</a></li><li><a href="#how-often-it-reads-and-what-the-limits-are">How often it reads and what the limits are</a></li><li><a href="#what-is-recorded">What is recorded</a></li></ol>
+        <a class="dx-toc-top" href="#top">Back to top</a>
+      </details>
+      <div class="dx-body">
+        
+        <section class="dx-sec" aria-labelledby="how-it-works">
+        <h2 id="how-it-works">How it works<a class="dx-anchor" href="#how-it-works" aria-label="Link to the “How it works” section">#</a></h2>
+        <ul class="dx-ul"><li>Nothing is copied into the platform's file folder. The index keeps the document's name, the link to the original, its text cut into passages (to find it) and who can read it at the source.</li><li>When an agent searches with <code>fs.search</code>, besides the platform's files it receives passages from the connected documents, each with the link to the original.</li><li>The source's permissions rule. A document the person cannot open in SharePoint or Drive is not ranked, not counted and not returned.</li><li>The connection is read-only and is managed by the Platform administration function. Everybody else only sees the state and, in Files, what they themselves can open.</li></ul>
+      </section>
+        <section class="dx-sec" aria-labelledby="what-each-person-and-each-job-sees">
+        <h2 id="what-each-person-and-each-job-sees">What each person and each job sees<a class="dx-anchor" href="#what-each-person-and-each-job-sees" aria-label="Link to the “What each person and each job sees” section">#</a></h2>
+        <ul class="dx-ul"><li>When the agent works for a person, that person's groups are fetched live from the source (with a 60-second memory). If the source cannot say who they are, nothing is shown.</li><li>The best results are checked against the source again on every search. If the document stopped being shared a minute ago it is dropped, even though the index does not know yet. On Google Drive the check is made acting as the person: Drive itself answers whether they can open it.</li><li>A scheduled job, with nobody behind it, only sees what is shared with the whole organization or with the group you assign to the department.</li><li>A request that arrives through a token, a signed link or another agent does not read company documents: the platform cannot tell which person it stands for.</li></ul>
+      </section>
+        <section class="dx-sec" aria-labelledby="connect-microsoft-365-sharepoint-and-onedrive">
+        <h2 id="connect-microsoft-365-sharepoint-and-onedrive">Connect Microsoft 365 (SharePoint and OneDrive)<a class="dx-anchor" href="#connect-microsoft-365-sharepoint-and-onedrive" aria-label="Link to the “Connect Microsoft 365 (SharePoint and OneDrive)” section">#</a></h2>
+        <ol class="dx-steps" aria-label="Steps"><li>In Microsoft Entra, register an application and create a client secret.</li><li>Give it read-only application permissions: <code>Sites.Read.All</code>, <code>Files.Read.All</code>, <code>GroupMember.Read.All</code> and <code>User.Read.All</code>, and grant administrator consent.</li><li>In the platform open Connections, section «Documentos de la empresa» (Company documents), and press Connect on Microsoft 365.</li><li>Enter the directory identifier, the application identifier and the secret. Optionally list the SharePoint sites to read (empty: all) and the OneDrive drives of specific people.</li><li>Press «Probar y guardar» (Test and save). If the credentials do not work nothing is saved. If they work, the first read starts in the background.</li></ol>
+        <div class="dx-callout is-note" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></svg><div><p class="dx-callout-t">Note</p><p>The secret is encrypted with the platform's vault and never shown again. To change other settings you can leave it empty and the saved one is kept.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="connect-google-drive">
+        <h2 id="connect-google-drive">Connect Google Drive<a class="dx-anchor" href="#connect-google-drive" aria-label="Link to the “Connect Google Drive” section">#</a></h2>
+        <ol class="dx-steps" aria-label="Steps"><li>In Google Cloud create a service account and download its key as JSON.</li><li>In the Google Workspace admin console authorize domain-wide delegation for that account with the read-only scopes <code>https://www.googleapis.com/auth/drive.readonly</code> and <code>https://www.googleapis.com/auth/cloud-identity.groups.readonly</code> (and <code>https://www.googleapis.com/auth/drive.labels.readonly</code> if you use Drive labels).</li><li>In the platform open Connections, section «Documentos de la empresa» (Company documents), and press Connect on Google Drive.</li><li>Enter the address of an administrator who sees the shared drives and the groups, the company domain, and paste the content of the JSON file.</li><li>Press «Probar y guardar» (Test and save).</li></ol>
+        <div class="dx-callout is-note" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></svg><div><p class="dx-callout-t">Note</p><p>The key is encrypted with the vault and never shown again.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="sensitivity-labels">
+        <h2 id="sensitivity-labels">Sensitivity labels<a class="dx-anchor" href="#sensitivity-labels" aria-label="Link to the “Sensitivity labels” section">#</a></h2>
+        <p>A document with a sensitivity label (Microsoft Purview) or with a Drive label you listed stays out of the index: its content is not downloaded, no text is stored and it is shown to nobody.</p>
+        <p>On the source's card you see each label found and how many documents it holds back. When you allow a label those documents are read and indexed; when you take the permission away, their text is erased from the index at once.</p>
+      </section>
+        <section class="dx-sec" aria-labelledby="groups-per-department-for-scheduled-work">
+        <h2 id="groups-per-department-for-scheduled-work">Groups per department for scheduled work<a class="dx-anchor" href="#groups-per-department-for-scheduled-work" aria-label="Link to the “Groups per department for scheduled work” section">#</a></h2>
+        <p>On the source's card, choose a department and enter the groups at the source that stand for it (group identifier or address, one per line). That department's agents, when they work without a person behind them, read what is shared with those groups in addition to what is shared with the whole organization.</p>
+        <p>You can only configure departments your function lets you enter: a private department answers as if it did not exist.</p>
+      </section>
+        <section class="dx-sec" aria-labelledby="how-often-it-reads-and-what-the-limits-are">
+        <h2 id="how-often-it-reads-and-what-the-limits-are">How often it reads and what the limits are<a class="dx-anchor" href="#how-often-it-reads-and-what-the-limits-are" aria-label="Link to the “How often it reads and what the limits are” section">#</a></h2>
+        <div class="dx-table" role="region" tabindex="0" aria-label="Table: How often it reads and what the limits are"><table><thead><tr><th scope="col">What</th><th scope="col">Value</th></tr></thead><tbody><tr><th scope="row">Reading changes</th><td>Every 15 minutes, with Microsoft Graph delta queries and the Drive API changes. You can force it with «Leer ahora» (Read now).</td></tr><tr><th scope="row">Deletions and permission changes</th><td>They apply on the next read. In addition, every document is read again at the source when it has gone more than 6 hours without it.</td></tr><tr><th scope="row">Large files</th><td>A file over 20 MB is found by its name only.</td></tr><tr><th scope="row">SharePoint groups</th><td>Graph does not list the members of a site's own groups (Members, Owners, Visitors): a document shared only that way is shown to nobody. Share it with a Microsoft 365 or Entra group.</td></tr><tr><th scope="row">Google shared drives</th><td>It sees what the named administrator sees. If they cannot see a file's permissions, that file is not shown.</td></tr></tbody></table></div>
+        <div class="dx-callout is-warning" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.3 4.2 2.7 17.4a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.2M12 17h.01"/></svg><div><p class="dx-callout-t">Warning</p><p>«Anyone with the link» and «anyone in your domain with the link» sharing that Google does not let people discover does not count as access: only those with direct permission or permission through a group see the document.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="what-is-recorded">
+        <h2 id="what-is-recorded">What is recorded<a class="dx-anchor" href="#what-is-recorded" aria-label="Link to the “What is recorded” section">#</a></h2>
+        <ul class="dx-ul"><li>Connecting, changing the settings and disconnecting a source, who and when.</li><li>Changes to the allowed labels.</li><li>Changes to a department's groups.</li><li>Disconnecting erases everything read from that source. The original documents are not touched.</li></ul>
+      </section>
+        <section class="dx-related" aria-labelledby="rel-h"><h2 id="rel-h">Keep reading</h2><ul class="dx-cards dx-cards-sm"><li><a href="/en/docs/security-model/"><svg class="dx-i dx-card-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><b>Security model</b><span>How the damage an agent can do is bounded: credential vault, approvals, caps, kill switch, audit log, RLS and sandbox, with the current limits.</span></a></li><li><a href="/en/docs/internal-network-connector/"><svg class="dx-i dx-card-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><b>Install the connector for an MCP server on your internal network</b><span>Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port.</span></a></li><li><a href="/en/docs/api-reference/"><svg class="dx-i dx-card-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></svg><b>API Reference</b><span>Authentication, API tokens, errors and /api/v1 routes: requests, tasks, approvals, agents, projects, skills, shop, drive and the WebSocket.</span></a></li></ul></section>
+      </div>
+      <div class="dx-end">
+      <nav class="dx-pager" aria-label="Pagination">
+        <a class="dx-prev" href="/en/docs/security-model/" rel="prev"><span><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</span><b>Security model</b></a>
+        <a class="dx-next" href="/en/docs/internal-network-connector/" rel="next"><span>Next<svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><b>Install the connector for an MCP server on your internal network</b></a>
+      </nav>
+      
+      <footer class="dx-foot">
+        <p>AI Workforce OS is a project in development. This documentation describes its state to date; capabilities listed as simulation use scripted responses, with no real AI.</p>
+        <div class="dx-foot-links">
+          <a href="/en/">AI Workforce OS</a>
+          <a href="/en/docs/">Documentation</a>
+          <a href="/en/guide/">User guide</a>
+          <a href="/en/trust/">Trust</a>
+          <a href="#top">Back to top</a>
+        </div>
+      </footer>
+      </div>
+    </article>
+    </main>
+  </div>
+  <div class="dx-live" aria-live="polite" data-live></div>
+</body>
+</html>

@@ -250,3 +250,17 @@ func TrainingCSV(rows []TeamRow, m TrainingModule) []byte {
 	}
 	return writeCSV(out)
 }
+
+// UpToDate is true when the person completed (or reviewed) the current version of the employee training.
+func (r TeamRow) UpToDate() bool { return r.Training.Status == TrainingCompleted }
+
+// HasLeaderCert is true when the person holds a certificate of a route that still ends in an exam (leaders and
+// direction); the old employee certificate no longer counts, the employee route is now a training.
+func (r TeamRow) HasLeaderCert(m TrainingModule) bool {
+	for _, c := range r.Certs {
+		if c.Cert != m.Module {
+			return true
+		}
+	}
+	return false
+}

@@ -59,8 +59,48 @@ func TestInstantiateSubstitutesParamsPerLocale(t *testing.T) {
 			t.Fatalf("unresolved placeholder in %+v", task)
 		}
 	}
-	if len(en.Tasks) != 5 || en.Tasks[len(en.Tasks)-1].DependsOn[0] == "" {
+	if len(en.Tasks) != 9 || en.Tasks[len(en.Tasks)-1].DependsOn[0] == "" {
 		t.Fatalf("unexpected tasks: %+v", en.Tasks)
+	}
+	// The onboarding and credit limit are a person's signature, and the contract waits for it.
+	signed := map[string]bool{}
+	for _, task := range en.Tasks {
+		if task.SignOff {
+			signed[task.Key] = true
+		}
+	}
+	if !signed["approve_onboarding"] || len(signed) != 1 {
+		t.Fatalf("sign-offs = %v", signed)
+	}
+}
+
+// The professional controls of the audit 2026-12-09 stay in the templates: a person signs where a professional would.
+func TestWorkflowsKeepTheirSignOffs(t *testing.T) {
+	c := Default()
+	want := map[string][]string{
+		"month_close":         {"approve_entries", "controller_signoff"},
+		"collections":         {"approve_escalation"},
+		"proposal":            {"deal_approval"},
+		"new_client":          {"approve_onboarding"},
+		"supplier_selection":  {"bank_verification"},
+		"hiring_process":      {"requisition"},
+		"employee_onboarding": {"approve_payroll"},
+		"expense_audit":       {"approve_findings"},
+	}
+	for key, steps := range want {
+		v, ok := c.Workflow(key, "es")
+		if !ok {
+			t.Fatalf("%s: missing", key)
+		}
+		got := []string{}
+		for _, s := range v.Steps {
+			if s.SignOff {
+				got = append(got, s.Key)
+			}
+		}
+		if strings.Join(got, ",") != strings.Join(steps, ",") {
+			t.Fatalf("%s: sign-offs %v, want %v", key, got, steps)
+		}
 	}
 }
 

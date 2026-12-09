@@ -1,0 +1,182 @@
+{
+  "id": "external-documents",
+  "slug": {
+    "es": "documentos-de-la-empresa",
+    "en": "company-documents"
+  },
+  "related": [
+    "security-model",
+    "mcp-connector",
+    "api-reference"
+  ],
+  "es": {
+    "title": "Conectar SharePoint, OneDrive y Google Drive: documentos que se leen donde viven",
+    "metaTitle": "Conectar Microsoft 365 y Google Drive a los agentes",
+    "description": "Guía para TI: conecta SharePoint, OneDrive y Google Drive para que los agentes lean los documentos de la empresa con los permisos de cada persona.",
+    "intro": "Los documentos de una empresa grande ya viven en Microsoft 365 o en Google Drive, con sus permisos. La plataforma no te pide copiarlos: los lee donde están, y cada agente solo ve lo que la persona para la que trabaja ya puede abrir allí. Esta guía es para el equipo de TI que conecta las fuentes.",
+    "sections": [
+      {
+        "h": "Cómo funciona",
+        "list": [
+          "Nada se copia a la carpeta de archivos de la plataforma. El índice guarda el nombre del documento, el enlace al original, el texto troceado en pasajes (para encontrarlo) y quién puede leerlo en el origen.",
+          "Cuando un agente busca con `fs.search`, además de los archivos de la plataforma recibe pasajes de los documentos conectados, cada uno con el enlace al original.",
+          "Los permisos del origen mandan. Un documento que la persona no puede abrir en SharePoint o en Drive no se clasifica, no se cuenta y no se devuelve.",
+          "La conexión es de solo lectura y la gestiona la función de Administración de la plataforma. El resto de las personas solo ven el estado y, en Archivos, lo que ellas mismas pueden abrir."
+        ]
+      },
+      {
+        "h": "Qué ve cada persona y cada trabajo",
+        "list": [
+          "Cuando el agente trabaja para una persona, los grupos de esa persona se consultan en vivo en el origen (con una memoria de 60 segundos). Si el origen no puede decir quién es, no se muestra nada.",
+          "Los mejores resultados se vuelven a comprobar contra el origen en cada búsqueda. Si el documento se dejó de compartir hace un minuto, se descarta aunque el índice aún no lo sepa. En Google Drive la comprobación se hace actuando como la persona: Drive mismo contesta si puede abrirlo.",
+          "Un trabajo programado, sin una persona detrás, solo ve lo compartido con toda la organización o con el grupo que le asignes al departamento.",
+          "Una solicitud que llega por un token, un enlace firmado u otro agente no lee documentos de la empresa: la plataforma no sabe a qué persona corresponde."
+        ]
+      },
+      {
+        "h": "Conectar Microsoft 365 (SharePoint y OneDrive)",
+        "steps": [
+          "En Microsoft Entra registra una aplicación y crea un secreto de cliente.",
+          "Dale permisos de aplicación de solo lectura: `Sites.Read.All`, `Files.Read.All`, `GroupMember.Read.All` y `User.Read.All`, y concede el consentimiento de administrador.",
+          "En la plataforma abre Conexiones, sección «Documentos de la empresa», y pulsa Conectar en Microsoft 365.",
+          "Escribe el identificador del directorio, el de la aplicación y el secreto. Opcionalmente lista los sitios de SharePoint a leer (vacío: todos) y las unidades de OneDrive de personas concretas.",
+          "Pulsa «Probar y guardar». Si las credenciales no sirven no se guarda nada. Si sirven, empieza la primera lectura en segundo plano."
+        ],
+        "note": "El secreto se cifra con la bóveda de la plataforma y no se vuelve a mostrar. Para cambiar otros datos puedes dejarlo vacío y se conserva el guardado."
+      },
+      {
+        "h": "Conectar Google Drive",
+        "steps": [
+          "En Google Cloud crea una cuenta de servicio y descarga su clave en formato JSON.",
+          "En la consola de administración de Google Workspace autoriza la delegación en todo el dominio de esa cuenta con los ámbitos de solo lectura `https://www.googleapis.com/auth/drive.readonly` y `https://www.googleapis.com/auth/cloud-identity.groups.readonly` (y `https://www.googleapis.com/auth/drive.labels.readonly` si usas etiquetas de Drive).",
+          "En la plataforma abre Conexiones, sección «Documentos de la empresa», y pulsa Conectar en Google Drive.",
+          "Escribe el correo de un administrador que vea las unidades compartidas y los grupos, el dominio de la empresa y pega el contenido del archivo JSON.",
+          "Pulsa «Probar y guardar»."
+        ],
+        "note": "La clave se cifra con la bóveda y no se vuelve a mostrar."
+      },
+      {
+        "h": "Etiquetas de sensibilidad",
+        "paras": [
+          "Un documento con una etiqueta de sensibilidad (Microsoft Purview) o con una etiqueta de Drive que hayas listado queda fuera del índice: no se descarga su contenido ni se guarda ningún texto, y no se muestra a nadie.",
+          "En la tarjeta de la fuente verás cada etiqueta vista y cuántos documentos retiene. Al permitir una etiqueta, esos documentos se leen y se indexan; al quitar el permiso, su texto se borra del índice de inmediato."
+        ]
+      },
+      {
+        "h": "Grupos por departamento para el trabajo programado",
+        "paras": [
+          "En la tarjeta de la fuente, elige un departamento e indica los grupos del origen que lo representan (identificador o correo del grupo, uno por línea). Los agentes de ese departamento, cuando trabajan sin una persona detrás, leen lo compartido con esos grupos además de lo compartido con toda la organización.",
+          "Solo puedes configurar departamentos a los que tu función te permite entrar: un departamento privado responde como si no existiera."
+        ]
+      },
+      {
+        "h": "Cada cuánto se lee y qué límites tiene",
+        "table": {
+          "head": ["Qué", "Valor"],
+          "rows": [
+            ["Lectura de cambios", "Cada 15 minutos, con las consultas delta de Microsoft Graph y los cambios de la API de Drive. Se puede forzar con «Leer ahora»."],
+            ["Borrados y cambios de permisos", "Se aplican en la siguiente lectura. Además, cada documento vuelve a leerse en el origen si lleva más de 6 horas sin hacerlo."],
+            ["Archivos grandes", "Un archivo de más de 20 MB se encuentra solo por su nombre."],
+            ["Grupos de SharePoint", "Graph no lista los miembros de los grupos propios de un sitio (Miembros, Propietarios, Visitantes): un documento compartido solo así no se muestra a nadie. Compártelo con un grupo de Microsoft 365 o de Entra."],
+            ["Unidades compartidas de Google", "Se ve lo que ve el administrador indicado. Si no puede ver los permisos de un archivo, ese archivo no se muestra."]
+          ]
+        },
+        "warning": "Los enlaces de «cualquiera con el enlace» o «cualquiera de tu dominio con el enlace» que Google no deja descubrir no cuentan como acceso: el documento solo lo ven quienes tienen permiso directo o por un grupo."
+      },
+      {
+        "h": "Qué queda registrado",
+        "list": [
+          "Conectar, cambiar los datos y desconectar una fuente, quién y cuándo.",
+          "Cambios en las etiquetas permitidas.",
+          "Cambios en los grupos de un departamento.",
+          "Al desconectar se borra todo lo leído de esa fuente. Los documentos originales no se tocan."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Connect SharePoint, OneDrive and Google Drive: documents read where they live",
+    "metaTitle": "Connect Microsoft 365 and Google Drive to your agents",
+    "description": "A guide for IT: connect SharePoint, OneDrive and Google Drive so agents read company documents with each person's permissions.",
+    "intro": "A large company's documents already live in Microsoft 365 or Google Drive, with their permissions. The platform does not ask you to copy them: it reads them where they are, and each agent only sees what the person it works for can already open there. This guide is for the IT team that connects the sources.",
+    "sections": [
+      {
+        "h": "How it works",
+        "list": [
+          "Nothing is copied into the platform's file folder. The index keeps the document's name, the link to the original, its text cut into passages (to find it) and who can read it at the source.",
+          "When an agent searches with `fs.search`, besides the platform's files it receives passages from the connected documents, each with the link to the original.",
+          "The source's permissions rule. A document the person cannot open in SharePoint or Drive is not ranked, not counted and not returned.",
+          "The connection is read-only and is managed by the Platform administration function. Everybody else only sees the state and, in Files, what they themselves can open."
+        ]
+      },
+      {
+        "h": "What each person and each job sees",
+        "list": [
+          "When the agent works for a person, that person's groups are fetched live from the source (with a 60-second memory). If the source cannot say who they are, nothing is shown.",
+          "The best results are checked against the source again on every search. If the document stopped being shared a minute ago it is dropped, even though the index does not know yet. On Google Drive the check is made acting as the person: Drive itself answers whether they can open it.",
+          "A scheduled job, with nobody behind it, only sees what is shared with the whole organization or with the group you assign to the department.",
+          "A request that arrives through a token, a signed link or another agent does not read company documents: the platform cannot tell which person it stands for."
+        ]
+      },
+      {
+        "h": "Connect Microsoft 365 (SharePoint and OneDrive)",
+        "steps": [
+          "In Microsoft Entra, register an application and create a client secret.",
+          "Give it read-only application permissions: `Sites.Read.All`, `Files.Read.All`, `GroupMember.Read.All` and `User.Read.All`, and grant administrator consent.",
+          "In the platform open Connections, section «Documentos de la empresa» (Company documents), and press Connect on Microsoft 365.",
+          "Enter the directory identifier, the application identifier and the secret. Optionally list the SharePoint sites to read (empty: all) and the OneDrive drives of specific people.",
+          "Press «Probar y guardar» (Test and save). If the credentials do not work nothing is saved. If they work, the first read starts in the background."
+        ],
+        "note": "The secret is encrypted with the platform's vault and never shown again. To change other settings you can leave it empty and the saved one is kept."
+      },
+      {
+        "h": "Connect Google Drive",
+        "steps": [
+          "In Google Cloud create a service account and download its key as JSON.",
+          "In the Google Workspace admin console authorize domain-wide delegation for that account with the read-only scopes `https://www.googleapis.com/auth/drive.readonly` and `https://www.googleapis.com/auth/cloud-identity.groups.readonly` (and `https://www.googleapis.com/auth/drive.labels.readonly` if you use Drive labels).",
+          "In the platform open Connections, section «Documentos de la empresa» (Company documents), and press Connect on Google Drive.",
+          "Enter the address of an administrator who sees the shared drives and the groups, the company domain, and paste the content of the JSON file.",
+          "Press «Probar y guardar» (Test and save)."
+        ],
+        "note": "The key is encrypted with the vault and never shown again."
+      },
+      {
+        "h": "Sensitivity labels",
+        "paras": [
+          "A document with a sensitivity label (Microsoft Purview) or with a Drive label you listed stays out of the index: its content is not downloaded, no text is stored and it is shown to nobody.",
+          "On the source's card you see each label found and how many documents it holds back. When you allow a label those documents are read and indexed; when you take the permission away, their text is erased from the index at once."
+        ]
+      },
+      {
+        "h": "Groups per department for scheduled work",
+        "paras": [
+          "On the source's card, choose a department and enter the groups at the source that stand for it (group identifier or address, one per line). That department's agents, when they work without a person behind them, read what is shared with those groups in addition to what is shared with the whole organization.",
+          "You can only configure departments your function lets you enter: a private department answers as if it did not exist."
+        ]
+      },
+      {
+        "h": "How often it reads and what the limits are",
+        "table": {
+          "head": ["What", "Value"],
+          "rows": [
+            ["Reading changes", "Every 15 minutes, with Microsoft Graph delta queries and the Drive API changes. You can force it with «Leer ahora» (Read now)."],
+            ["Deletions and permission changes", "They apply on the next read. In addition, every document is read again at the source when it has gone more than 6 hours without it."],
+            ["Large files", "A file over 20 MB is found by its name only."],
+            ["SharePoint groups", "Graph does not list the members of a site's own groups (Members, Owners, Visitors): a document shared only that way is shown to nobody. Share it with a Microsoft 365 or Entra group."],
+            ["Google shared drives", "It sees what the named administrator sees. If they cannot see a file's permissions, that file is not shown."]
+          ]
+        },
+        "warning": "«Anyone with the link» and «anyone in your domain with the link» sharing that Google does not let people discover does not count as access: only those with direct permission or permission through a group see the document."
+      },
+      {
+        "h": "What is recorded",
+        "list": [
+          "Connecting, changing the settings and disconnecting a source, who and when.",
+          "Changes to the allowed labels.",
+          "Changes to a department's groups.",
+          "Disconnecting erases everything read from that source. The original documents are not touched."
+        ]
+      }
+    ]
+  }
+}

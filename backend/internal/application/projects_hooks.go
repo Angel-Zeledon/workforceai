@@ -186,7 +186,7 @@ const gateApprovalKey = "project_gate"
 
 func isGateApproval(a domain.Approval) bool {
 	v, _ := a.Context[gateApprovalKey].(bool)
-	return v
+	return v || isSignOffApproval(a) // a sign-off (signoff.go) also survives a restart
 }
 
 // pendingGateApproval finds the gate approval a task was already waiting on

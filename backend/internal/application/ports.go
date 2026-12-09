@@ -188,6 +188,8 @@ type PlannedTask struct {
 	// Decision (B5, additive) flags the task that takes a high-impact decision: before the plan runs, the team
 	// debates it (orchestrator_debate.go). Old runtimes omit it.
 	Decision bool `json:"decision,omitempty"`
+	// SignOff (catalog templates only, never read from the runtime) makes the step a person's signature (signoff.go).
+	SignOff bool `json:"-"`
 }
 
 type PlanResponse struct {

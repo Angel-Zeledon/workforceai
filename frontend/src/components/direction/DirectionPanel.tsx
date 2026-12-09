@@ -134,6 +134,7 @@ function Card({ r, now, onEnter, onApprovals }: { r: DirectionRow; now: number; 
         <Stat label={t("dir.stat.agents")} value={String(r.agents)} />
         <Stat label={t("dir.stat.work")} value={String(r.work_in_progress)} />
         <Stat label={t("dir.stat.spent")} value={fmtUsd(r.spent_month_usd)} />
+        {r.trained != null && <Stat label={t("fix8.stat.trained")} value={String(r.trained)} />}
         {r.certified != null && <Stat label={t("dir.stat.certified")} value={String(r.certified)} />}
         {r.utility && r.utility.useful_pct != null && <Stat label={t("dir.stat.useful")} value={`${r.utility.useful_pct} %`} />}
       </dl>

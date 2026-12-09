@@ -9,7 +9,7 @@ const demoFicha = (id: string): Intake => ({
   agent_id: id, agent_name: id, office_id: "general", office_name: "General", responsible: "", purpose: "", data: [], status: "pending", registered: false, legacy: true, exists: false,
   held: false, systems: [], actions: [], level: "low", reasons: ["low_only_public"], route: "leader", can_edit: true, can_decide: false, sole_approver: false, self_approved: false,
 });
-let demo: Record<string, Intake> = {};
+const demo: Record<string, Intake> = {};
 
 /** Descarga el inventario de agentes (CSV) con una petición autenticada. Solo la dirección. */
 export async function downloadInventory(): Promise<void> {

@@ -388,10 +388,36 @@ func truncateRunes(s string, n int) string {
 	return string([]rune(s)[:n])
 }
 
+// sortComments orders by creation. Two comments made in the same instant (a coarse clock) keep a reply after the
+// comment it answers, however their random ids compare: a thread never reads backwards.
 func sortComments(cs []Comment) {
-	sort.Slice(cs, func(i, j int) bool {
+	depth := make(map[string]int, len(cs))
+	parent := make(map[string]string, len(cs))
+	for _, c := range cs {
+		if c.ParentID != nil {
+			parent[c.ID] = *c.ParentID
+		}
+	}
+	var level func(id string, n int) int
+	level = func(id string, n int) int {
+		if d, ok := depth[id]; ok {
+			return d
+		}
+		p := parent[id]
+		if p == "" || n > len(cs) {
+			depth[id] = 0
+			return 0
+		}
+		d := level(p, n+1) + 1
+		depth[id] = d
+		return d
+	}
+	sort.SliceStable(cs, func(i, j int) bool {
 		if !cs[i].CreatedAt.Equal(cs[j].CreatedAt) {
 			return cs[i].CreatedAt.Before(cs[j].CreatedAt)
+		}
+		if a, b := level(cs[i].ID, 0), level(cs[j].ID, 0); a != b {
+			return a < b
 		}
 		return cs[i].ID < cs[j].ID
 	})

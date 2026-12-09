@@ -14,6 +14,8 @@ export interface DirectionRow {
   spent_month_usd: number;
   /** null when the organization has no training centre: the line is left out. */
   certified: number | null;
+  /** People whose employee training is up to date; certified now counts only leaders and direction (exam certificates). */
+  trained?: number | null;
   folder_path: string;
   needs_attention: boolean;
   /** Thumbs of the last 30 days; useful_pct is null while nobody has voted. */
