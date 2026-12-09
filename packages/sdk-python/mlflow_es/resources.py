@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 import httpx
 
 from mlflow_es._pagination import paginate
-from mlflow_es.errors import RunFailedError, WaitTimeoutError
+from mlflow_es.errors import PipelineRunFailedError, RunFailedError, WaitTimeoutError
 from mlflow_es.models import (
     ApiKey,
     BatchJob,
@@ -830,3 +830,264 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+# ---------------------------------------------------------------- orchestration
+
+#: Pipeline run states after which nothing more happens.
+TERMINAL_PIPELINE_RUN_STATUSES = frozenset({"succeeded", "failed", "cancelled"})
+
+
+def _items(body: Any) -> list[dict[str, Any]]:
+    if isinstance(body, dict):
+        body = body.get("items", [])
+    return list(body or [])
+
+
+class Pipelines(_Resource):
+    """DAG pipelines (``/orchestration``): definitions, runs and triggers.
+
+    Methods return the decoded JSON documents (plain dicts) of the REST API.
+    ``spec`` is a pipeline definition dict (see :mod:`mlflow_es.pipelines` to
+    build one in code); ``yaml`` is the same definition as YAML text.
+    """
+
+    @staticmethod
+    def _definition(spec: Mapping[str, Any] | None, yaml: str | None) -> dict[str, Any]:
+        if (spec is None) == (yaml is None):
+            raise ValueError("pass exactly one of spec= or yaml=")
+        return {"spec": dict(spec)} if spec is not None else {"yaml": yaml}
+
+    # -- definitions
+    def step_types(self, workspace_id: str) -> list[dict[str, Any]]:
+        return _items(self._http.json("GET", f"/workspaces/{workspace_id}/orchestration/step-types"))
+
+    def validate(
+        self, spec: Mapping[str, Any] | None = None, *, yaml: str | None = None
+    ) -> dict[str, Any]:
+        """Server-side validation; ``{"valid", "errors", "layers", ...}`` (never raises on invalid)."""
+        return self._http.json("POST", "/orchestration/validate", json=self._definition(spec, yaml))
+
+    def list(self, workspace_id: str, *, q: str | None = None) -> list[dict[str, Any]]:
+        params = {"q": q} if q else None
+        return _items(
+            self._http.json("GET", f"/workspaces/{workspace_id}/orchestration/pipelines", params=params)
+        )
+
+    def get(self, pipeline_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/orchestration/pipelines/{pipeline_id}")
+
+    def find(self, workspace_id: str, name: str) -> dict[str, Any] | None:
+        for p in self.list(workspace_id, q=name):
+            if p.get("name") == name:
+                return p
+        return None
+
+    def create(
+        self,
+        workspace_id: str,
+        name: str,
+        spec: Mapping[str, Any] | None = None,
+        *,
+        yaml: str | None = None,
+        description: str | None = None,
+        note: str | None = None,
+        source: str = "sdk",
+    ) -> dict[str, Any]:
+        body = {"name": name, "source": source, **self._definition(spec, yaml)}
+        if description is not None:
+            body["description"] = description
+        if note is not None:
+            body["note"] = note
+        return self._http.json("POST", f"/workspaces/{workspace_id}/orchestration/pipelines", json=body)
+
+    def update(self, pipeline_id: str, **fields: Any) -> dict[str, Any]:
+        """PATCH ``name`` / ``description`` / ``enabled``."""
+        return self._http.json("PATCH", f"/orchestration/pipelines/{pipeline_id}", json=fields)
+
+    def delete(self, pipeline_id: str) -> None:
+        self._http.json("DELETE", f"/orchestration/pipelines/{pipeline_id}")
+
+    def versions(self, pipeline_id: str) -> list[dict[str, Any]]:
+        return _items(self._http.json("GET", f"/orchestration/pipelines/{pipeline_id}/versions"))
+
+    def add_version(
+        self,
+        pipeline_id: str,
+        spec: Mapping[str, Any] | None = None,
+        *,
+        yaml: str | None = None,
+        note: str | None = None,
+    ) -> dict[str, Any]:
+        """New version; the server answers 200 with the current one when nothing changed."""
+        body = self._definition(spec, yaml)
+        if note is not None:
+            body["note"] = note
+        return self._http.json("POST", f"/orchestration/pipelines/{pipeline_id}/versions", json=body)
+
+    def apply(
+        self,
+        workspace_id: str,
+        spec: Mapping[str, Any] | None = None,
+        *,
+        yaml: str | None = None,
+        name: str | None = None,
+        note: str | None = None,
+    ) -> dict[str, Any]:
+        """Create the pipeline named ``spec["name"]`` or add a version (idempotent: an
+        unchanged definition does not make a version). Returns the pipeline document."""
+        if name is None:
+            name = (spec or {}).get("name") if spec is not None else None
+        if not name:
+            raise ValueError("the pipeline needs a name (spec['name'] or name=)")
+        existing = self.find(workspace_id, name)
+        if existing is None:
+            return self.create(workspace_id, name, spec, yaml=yaml, note=note)
+        self.add_version(existing["id"], spec, yaml=yaml, note=note)
+        return self.get(existing["id"])
+
+    def export(
+        self,
+        pipeline_id: str,
+        format: str = "yaml",  # noqa: A002 - the API's parameter name
+        *,
+        version: int | None = None,
+    ) -> dict[str, Any]:
+        """``{"format", "filename", "content"}`` for yaml, airflow, prefect, kubeflow, github-actions, gitlab-ci."""
+        params: dict[str, Any] = {"format": format}
+        if version is not None:
+            params["version"] = version
+        return self._http.json("GET", f"/orchestration/pipelines/{pipeline_id}/export", params=params)
+
+    def clear_cache(self, pipeline_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/orchestration/pipelines/{pipeline_id}/cache/clear")
+
+    # -- runs
+    def run(
+        self,
+        pipeline_id: str,
+        params: Mapping[str, Any] | None = None,
+        *,
+        version: int | None = None,
+        wait: bool = False,
+        timeout: float = 3600.0,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"params": dict(params or {})}
+        if version is not None:
+            body["version"] = version
+        run = self._http.json("POST", f"/orchestration/pipelines/{pipeline_id}/runs", json=body)
+        return self.wait(run["id"], timeout=timeout) if wait else run
+
+    def runs(
+        self,
+        workspace_id: str,
+        *,
+        pipeline_id: str | None = None,
+        status: str | None = None,
+        trigger_kind: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        params = {
+            k: v
+            for k, v in {
+                "pipeline_id": pipeline_id,
+                "status": status,
+                "trigger_kind": trigger_kind,
+                "limit": limit,
+                "offset": offset,
+            }.items()
+            if v is not None
+        }
+        return _items(
+            self._http.json("GET", f"/workspaces/{workspace_id}/orchestration/runs", params=params)
+        )
+
+    def get_run(self, run_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/orchestration/runs/{run_id}")
+
+    def step_logs(self, run_id: str, step_key: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/orchestration/runs/{run_id}/steps/{step_key}/logs")
+
+    def cancel(self, run_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/orchestration/runs/{run_id}/cancel")
+
+    def rerun(
+        self,
+        run_id: str,
+        *,
+        from_step: str | None = None,
+        params: Mapping[str, Any] | None = None,
+        wait: bool = False,
+        timeout: float = 3600.0,
+    ) -> dict[str, Any]:
+        """Rerun from a failed (or the given) step; finished upstream steps are reused."""
+        body: dict[str, Any] = {}
+        if from_step is not None:
+            body["from_step"] = from_step
+        if params is not None:
+            body["params"] = dict(params)
+        run = self._http.json("POST", f"/orchestration/runs/{run_id}/rerun", json=body)
+        return self.wait(run["id"], timeout=timeout) if wait else run
+
+    def wait(
+        self,
+        run_id: str,
+        *,
+        timeout: float = 3600.0,
+        poll_interval: float = 2.0,
+        max_poll_interval: float = 30.0,
+        backoff: float = 1.5,
+        raise_on_failure: bool = True,
+        on_poll: Callable[[dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        """Poll until succeeded / failed / cancelled. A ``waiting`` run (for example for an
+        approval) keeps being polled. Raises :class:`PipelineRunFailedError` unless
+        ``raise_on_failure=False``."""
+        run = _poll(
+            lambda: self.get_run(run_id),
+            lambda r: r.get("status") in TERMINAL_PIPELINE_RUN_STATUSES,
+            timeout=timeout,
+            poll_interval=poll_interval,
+            max_poll_interval=max_poll_interval,
+            backoff=backoff,
+            sleep=self._http.sleep,
+            what=f"pipeline run {run_id}",
+            on_poll=on_poll,
+        )
+        if raise_on_failure and run.get("status") != "succeeded":
+            raise PipelineRunFailedError(run)
+        return run
+
+    # -- triggers
+    def triggers(self, pipeline_id: str) -> list[dict[str, Any]]:
+        return _items(self._http.json("GET", f"/orchestration/pipelines/{pipeline_id}/triggers"))
+
+    def create_trigger(
+        self,
+        pipeline_id: str,
+        kind: str,
+        config: Mapping[str, Any] | None = None,
+        *,
+        params: Mapping[str, Any] | None = None,
+        enabled: bool = True,
+        min_interval_seconds: int | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "kind": kind,
+            "config": dict(config or {}),
+            "params": dict(params or {}),
+            "enabled": enabled,
+        }
+        if min_interval_seconds is not None:
+            body["min_interval_seconds"] = min_interval_seconds
+        return self._http.json("POST", f"/orchestration/pipelines/{pipeline_id}/triggers", json=body)
+
+    def update_trigger(self, trigger_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/orchestration/triggers/{trigger_id}", json=fields)
+
+    def delete_trigger(self, trigger_id: str) -> None:
+        self._http.json("DELETE", f"/orchestration/triggers/{trigger_id}")
+
+    def rotate_trigger_secret(self, trigger_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/orchestration/triggers/{trigger_id}/rotate-secret")

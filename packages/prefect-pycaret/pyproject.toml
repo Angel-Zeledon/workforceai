@@ -1,0 +1,24 @@
+[project]
+name = "prefect-pycaret"
+version = "0.1.0a0"
+description = "Prefect tasks and flow that trigger and monitor pipeline runs of a PyCaret / mymlflow.com control plane."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [{ name = "PyCaret developers" }]
+classifiers = ["Programming Language :: Python :: 3", "Private :: Do Not Upload"]
+dependencies = ["httpx>=0.27"]
+
+[project.optional-dependencies]
+prefect = ["prefect>=2.14"]
+test = ["pytest>=8.3"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["prefect_pycaret"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

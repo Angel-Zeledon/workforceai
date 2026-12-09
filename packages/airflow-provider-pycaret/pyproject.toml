@@ -1,0 +1,32 @@
+[project]
+name = "airflow-provider-pycaret"
+version = "0.1.0a0"
+description = "Apache Airflow provider that triggers and monitors pipeline runs of a PyCaret / mymlflow.com control plane."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [{ name = "PyCaret developers" }]
+classifiers = [
+  "Framework :: Apache Airflow :: Provider",
+  "Programming Language :: Python :: 3",
+  "Private :: Do Not Upload",
+]
+# One runtime dependency; Airflow itself is provided by the environment.
+dependencies = ["httpx>=0.27"]
+
+[project.optional-dependencies]
+airflow = ["apache-airflow>=2.7"]
+test = ["pytest>=8.3"]
+
+[project.entry-points."apache_airflow_provider"]
+provider_info = "airflow_provider_pycaret:get_provider_info"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["airflow_provider_pycaret"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

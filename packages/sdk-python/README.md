@@ -163,3 +163,21 @@ uv run --no-sync pytest packages/sdk-python/tests -q
 
 `tests/test_integration_inprocess.py` runs the whole flow against the real
 FastAPI app (skipped without `pycaret-server`).
+
+## Pipelines (DAG workflows)
+
+```python
+from mlflow_es import Client
+from mlflow_es.pipelines import Pipeline
+
+p = Pipeline("churn-weekly", params={"min_auc": 0.8})
+load = p.step("load", "data_load", data_source_id="DS")
+p.step("train", "train", needs=[load], mode="automl", pipeline_spec_id="SPEC")
+
+c = Client.from_env()
+pipe = c.pipelines.apply("WORKSPACE_ID", p.to_dict())   # idempotent: a version only when the definition changed
+run = c.pipelines.run(pipe["id"], {"min_auc": 0.85}, wait=True)   # raises PipelineRunFailedError with the failing step
+```
+
+Shell: `python -m mlflow_es.pipelines validate|apply|run --wait|export` with `PYCARET_URL` and `PYCARET_TOKEN`
+(`run --wait` exits 1 on a failed run, 2 on timeout). Use it from CI (GitHub Actions / GitLab CI).

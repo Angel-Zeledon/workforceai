@@ -36,6 +36,10 @@ READ_ONLY = {
     "list_action_rules",
     "get_uplift_options",
     "analyze_customers",
+    "list_dag_pipelines",
+    "get_dag_pipeline",
+    "list_dag_pipeline_runs",
+    "get_dag_pipeline_run",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -45,6 +49,7 @@ REQUIRES_CONFIRM = {
     "create_prediction_schedule",
     "run_prediction_schedule",
     "test_action_rule",
+    "run_dag_pipeline",
 }
 #: The one-call developer path (act directly; preview=true describes without changing).
 DEV_PATH = {"quick_train", "deploy_best", "check_fairness"}
@@ -766,3 +771,81 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+# ---------------------------------------------------------------- DAG pipelines
+
+
+@respx.mock
+def test_dag_pipeline_read_tools():
+    respx.get(f"{API}/workspaces/w1/orchestration/pipelines").mock(
+        return_value=httpx.Response(
+            200,
+            json={"items": [{"id": "p1", "name": "churn", "current_version": 3, "step_count": 4,
+                              "last_run_status": "failed"}]},
+        )
+    )
+    out = payload(call(build_server(CFG), "list_dag_pipelines", {"workspace_id": "w1"}))
+    assert out["pipelines"][0]["pipeline_id"] == "p1" and out["pipelines"][0]["version"] == 3
+    assert out["truncated"] is False
+
+    respx.get(f"{API}/orchestration/pipelines/p1").mock(
+        return_value=httpx.Response(
+            200,
+            json={"id": "p1", "name": "churn", "current_version": 3,
+                  "spec": {"params": {"x": {"type": "number"}},
+                           "steps": [{"id": "a", "type": "train", "needs": [], "secret": "no"},
+                                     {"id": "b", "type": "evaluate", "needs": ["a"]}]}},
+        )
+    )
+    respx.get(f"{API}/orchestration/pipelines/p1/triggers").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": "t1", "kind": "webhook", "enabled": True,
+                                                          "secret": "hunter2"}]})
+    )
+    desc = payload(call(build_server(CFG), "get_dag_pipeline", {"pipeline_id": "p1"}))
+    assert [s["id"] for s in desc["steps"]] == ["a", "b"] and desc["steps"][1]["needs"] == ["a"]
+    assert desc["triggers"] == [{"trigger_id": "t1", "kind": "webhook", "enabled": True}]
+    assert "hunter2" not in json.dumps(desc)
+
+
+@respx.mock
+def test_dag_pipeline_runs_and_run_detail():
+    route = respx.get(f"{API}/workspaces/w1/orchestration/runs").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": "r1", "pipeline_id": "p1", "status": "waiting"}]})
+    )
+    out = payload(
+        call(build_server(CFG), "list_dag_pipeline_runs", {"workspace_id": "w1", "status": "waiting"})
+    )
+    assert out["runs"][0]["status"] == "waiting"
+    assert route.calls.last.request.url.params["status"] == "waiting"
+
+    respx.get(f"{API}/orchestration/runs/r1").mock(
+        return_value=httpx.Response(
+            200,
+            json={"id": "r1", "status": "failed", "steps": [
+                {"key": "load", "status": "succeeded"},
+                {"key": "train", "status": "failed", "error": "boom", "attempt": 2},
+            ]},
+        )
+    )
+    run = payload(call(build_server(CFG), "get_dag_pipeline_run", {"run_id": "r1"}))
+    assert run["failed_steps"] == ["train"] and run["steps"][1]["attempt"] == 2
+
+
+@respx.mock
+def test_run_dag_pipeline_preview_then_confirm():
+    server = build_server(CFG)
+    prev = payload(call(server, "run_dag_pipeline", {"pipeline_id": "p1", "params": {"a": 1}}))
+    assert prev["status"] == "preview" and prev["would_run"]["params"] == {"a": 1}
+    assert respx.calls.call_count == 0
+    route = respx.post(f"{API}/orchestration/pipelines/p1/runs").mock(
+        return_value=httpx.Response(202, json={"id": "r1", "status": "queued"})
+    )
+    out = payload(call(server, "run_dag_pipeline", {"pipeline_id": "p1", "params": {"a": 1}, "confirm": True}))
+    assert out["run_id"] == "r1" and out["status"] == "queued"
+    assert json.loads(route.calls.last.request.content)["params"] == {"a": 1}
+
+
+def test_dag_tool_ids_cannot_escape_the_path():
+    res = call(build_server(CFG), "get_dag_pipeline_run", {"run_id": "../x"})
+    assert res.is_error

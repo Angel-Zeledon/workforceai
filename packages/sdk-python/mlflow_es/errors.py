@@ -110,6 +110,25 @@ class RunFailedError(MlflowEsError):
         super().__init__(f"run {run.id} finished with status {run.status!r}: {run.error or ''}")
 
 
+class PipelineRunFailedError(MlflowEsError):
+    """A pipeline run finished as ``failed`` or ``cancelled``.
+
+    ``run`` is the final run document (a dict with ``steps``); ``failed_steps``
+    lists the keys of the steps that failed.
+    """
+
+    def __init__(self, run: dict[str, Any]) -> None:
+        self.run = run
+        self.failed_steps = [
+            s.get("key") for s in (run.get("steps") or []) if s.get("status") == "failed"
+        ]
+        where = f" (failed step: {', '.join(map(str, self.failed_steps))})" if self.failed_steps else ""
+        super().__init__(
+            f"pipeline run {run.get('id')} finished with status {run.get('status')!r}"
+            f"{where}: {run.get('error') or ''}"
+        )
+
+
 class WaitTimeoutError(MlflowEsError):
     """A ``wait`` helper gave up before the resource reached a terminal state."""
 
