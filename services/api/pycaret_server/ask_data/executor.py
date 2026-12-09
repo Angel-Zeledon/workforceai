@@ -262,7 +262,15 @@ def _group_key(df: pd.DataFrame, g: dict) -> pd.Series:
     return s.rename(group_label(g))
 
 
-def _aggregate(df: pd.DataFrame, plan: dict, deadline: Any) -> pd.DataFrame:
+def _aggregate(
+    df: pd.DataFrame,
+    plan: dict,
+    deadline: Any,
+    metrics: dict[str, Any] | None = None,
+    kinds: dict[str, str] | None = None,
+) -> pd.DataFrame:
+    from pycaret_server.metrics import compute
+
     aggs = plan["aggregations"]
     keys = [_group_key(df, g) for g in plan["group_by"]]
     deadline()
@@ -273,7 +281,9 @@ def _aggregate(df: pd.DataFrame, plan: dict, deadline: Any) -> pd.DataFrame:
         parts = {}
         for a in aggs:
             col = a.get("column")
-            if a["fn"] == "count" and col is None:
+            if a["fn"] == "metric":
+                parts[a["as"]] = compute.evaluate(df, (metrics or {})[a["metric"]], kinds or {}, keys)
+            elif a["fn"] == "count" and col is None:
                 parts[a["as"]] = grouped.size()
             else:
                 parts[a["as"]] = grouped[col].agg(a["fn"])
@@ -283,6 +293,10 @@ def _aggregate(df: pd.DataFrame, plan: dict, deadline: Any) -> pd.DataFrame:
         row = {}
         for a in aggs:
             col = a.get("column")
+            if a["fn"] == "metric":
+                row[a["as"]] = compute.evaluate(df, (metrics or {})[a["metric"]], kinds or {})
+                deadline()
+                continue
             row[a["as"]] = len(df) if a["fn"] == "count" and col is None else df[col].agg(a["fn"])
             deadline()
         out = pd.DataFrame([row])
@@ -311,7 +325,7 @@ class Result:
         }
 
 
-def execute(p: Prepared, plan: dict, limits: Limits) -> Result:
+def execute(p: Prepared, plan: dict, limits: Limits, metrics: dict[str, Any] | None = None) -> Result:
     """Run a validated ``plan`` on ``p``. Raises :class:`ExecutionError` past a cap."""
     started = time.monotonic()
 
@@ -320,16 +334,20 @@ def execute(p: Prepared, plan: dict, limits: Limits) -> Result:
             raise ExecutionError("time", "the question took too long", seconds=limits.time_limit_s)
 
     try:
-        return _execute(p, plan, limits, deadline)
+        return _execute(p, plan, limits, deadline, metrics)
     except ExecutionError:
         raise
     except Exception as exc:  # noqa: BLE001 - a plan that passed validation but pandas refuses
         raise ExecutionError("failed", f"the query could not run ({type(exc).__name__})") from exc
 
 
-def _execute(p: Prepared, plan: dict, limits: Limits, deadline: Any) -> Result:
+def _execute(
+    p: Prepared, plan: dict, limits: Limits, deadline: Any, metrics: dict[str, Any] | None = None
+) -> Result:
     cols = {c.name: c for c in p.columns}
     kinds = {n: c.kind for n, c in cols.items()}
+    from pycaret_server.metrics import compute
+
     # One combined row mask over the full frame (views, no copies), then a single copy of
     # only the columns the query reads.
     mask = None
@@ -344,6 +362,12 @@ def _execute(p: Prepared, plan: dict, limits: Limits, deadline: Any) -> Result:
             dict.fromkeys(
                 [g["column"] for g in plan["group_by"]]
                 + [a["column"] for a in plan["aggregations"] if a.get("column")]
+                + [
+                    c
+                    for a in plan["aggregations"]
+                    if a["fn"] == "metric"
+                    for c in compute.columns_used(metrics[a["metric"]])
+                ]
             )
         )
     else:
@@ -352,7 +376,7 @@ def _execute(p: Prepared, plan: dict, limits: Limits, deadline: Any) -> Result:
     deadline()
 
     if "aggregations" in plan:
-        out = _aggregate(df, plan, deadline)
+        out = _aggregate(df, plan, deadline, metrics, kinds)
     else:
         out = df
     names = list(out.columns)

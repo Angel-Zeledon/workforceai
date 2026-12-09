@@ -140,9 +140,23 @@ def compute(db: Session, d: DriverDigest) -> dict[str, Any]:
             code="drivers_too_many_rows",
             max=settings.drivers_max_rows,
         )
-    result = analysis.analyze(
-        df, d.config, deadline_seconds=settings.drivers_time_limit_seconds
-    )
+    from pycaret_server.metrics import drivers_bridge
+    from pycaret_server.metrics.spec import MetricError
+
+    try:
+        df, run_cfg, info = drivers_bridge.apply(db, d.workspace_id, d.data_source_id, df, d.config)
+    except MetricError as exc:
+        slug = str(exc.params.get("slug", ""))[:48]
+        if exc.kind == "unsupported":
+            raise RunError(
+                "the metric of this summary cannot be broken down", code="drivers_metric_unsupported", slug=slug
+            ) from exc
+        raise RunError(
+            "the metric of this summary is not available", code="drivers_metric_unavailable", slug=slug
+        ) from exc
+    result = analysis.analyze(df, run_cfg, deadline_seconds=settings.drivers_time_limit_seconds)
+    if info is not None:
+        result["metric_definition"] = info
     fallback = None
     if d.use_llm:
         text, fallback = narrative.llm_narrative(

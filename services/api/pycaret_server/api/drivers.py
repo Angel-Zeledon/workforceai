@@ -225,9 +225,32 @@ def _llm_available(db: Session, workspace_id: str) -> bool:
 
 
 def _run_analysis(db: Session, ds: DataSource, config: dict[str, Any]) -> tuple[dict, dict]:
+    from pycaret_server.metrics import drivers_bridge
+    from pycaret_server.metrics.spec import MetricError
+
     cfg = analysis.normalise_config(config)
     df = _read(db, ds)
-    return cfg, analysis.analyze(df, cfg, deadline_seconds=get_settings().drivers_time_limit_seconds)
+    try:
+        df, run_cfg, info = drivers_bridge.apply(db, ds.workspace_id, ds.id, df, cfg)
+    except MetricError as exc:
+        slug = str(exc.params.get("slug", ""))[:48]
+        if exc.kind == "unsupported":
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "drivers_metric_unsupported",
+                f"{slug!r} cannot be broken down by segment (use a sum, count, average or ratio of sums)",
+                slug=slug,
+            ) from exc
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "drivers_metric_unavailable",
+            f"{slug!r} is not an approved metric of this data source",
+            slug=slug,
+        ) from exc
+    result = analysis.analyze(df, run_cfg, deadline_seconds=get_settings().drivers_time_limit_seconds)
+    if info is not None:
+        result["metric_definition"] = info
+    return cfg, result
 
 
 @router.post(

@@ -36,6 +36,8 @@ READ_ONLY = {
     "list_action_rules",
     "get_uplift_options",
     "analyze_customers",
+    "list_metric_definitions",
+    "get_metric_definition",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -641,6 +643,38 @@ def test_action_rules_list_and_confirmed_test():
     assert asked["status"] == "preview" and not sent.called
     done = payload(call(build_server(CFG), "test_action_rule", {"rule_id": "r1", "confirm": True}))
     assert done["status"] == "sent" and sent.called
+
+
+@respx.mock
+def test_metric_definition_tools_are_read_only_and_trimmed():
+    row = {
+        "id": "m1",
+        "slug": "net_sales",
+        "name": "Net sales",
+        "status": "approved",
+        "approved_version": 2,
+        "approved_by": "Ana",
+        "data_source_id": "d1",
+        "formula_text": "sum of total - tax",
+        "spec": {
+            "aggregation": "sum",
+            "unit": "money",
+            "currency": "EUR",
+            "synonyms": {"en": ["sales"], "es": ["ventas"]},
+            "filters": [{"column": "counts_as_sale", "op": "eq", "value": True}],
+        },
+        "versions": [{"version": 1, "status": "superseded"}, {"version": 2, "status": "approved"}],
+    }
+    listing = respx.get(f"{API}/workspaces/w1/metric-definitions").mock(
+        return_value=httpx.Response(200, json={"items": [row]})
+    )
+    out = payload(call(build_server(CFG), "list_metric_definitions", {"workspace_id": "w1"}))
+    assert listing.calls.last.request.url.params["status"] == "approved"
+    assert out["metrics"][0]["slug"] == "net_sales" and out["metrics"][0]["approved_by"] == "Ana"
+    assert "spec" not in out["metrics"][0]
+    respx.get(f"{API}/metric-definitions/m1").mock(return_value=httpx.Response(200, json=row))
+    one = payload(call(build_server(CFG), "get_metric_definition", {"metric_id": "m1"}))
+    assert one["spec"]["filters"][0]["column"] == "counts_as_sale" and len(one["versions"]) == 2
 
 
 @respx.mock

@@ -2893,6 +2893,52 @@ class DataChatTurn(UUIDMixin, TimestampMixin, Base):
     summary: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(String(128))
     error_code: Mapped[str | None] = mapped_column(String(64))
+    # Which approved metric definitions (and versions) the answer used, or that it was ad hoc.
+    metric_info: Mapped[dict | None] = mapped_column(JSON)
+
+
+class MetricDefinition(UUIDMixin, TimestampMixin, Base):
+    """A governed business metric ("Net sales") on one data source (package ``metrics``).
+
+    The content lives in :class:`MetricVersion` rows: a draft is edited in place,
+    an approved version is never changed (an edit makes a new draft version).
+    """
+
+    __tablename__ = "metric_definitions"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "data_source_id", "slug", name="uq_metric_slug"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    slug: Mapped[str] = mapped_column(String(48), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    seeded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MetricVersion(UUIDMixin, TimestampMixin, Base):
+    """One version of a metric definition: ``status`` draft | approved | superseded."""
+
+    __tablename__ = "metric_versions"
+    __table_args__ = (UniqueConstraint("metric_id", "version", name="uq_metric_version"),)
+
+    metric_id: Mapped[str] = mapped_column(
+        ForeignKey("metric_definitions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="draft")
+    spec: Mapped[dict] = mapped_column(JSON, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LLMExtractJob(UUIDMixin, TimestampMixin, Base):
