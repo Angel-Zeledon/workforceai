@@ -23,6 +23,7 @@ from mlflow_es.resources import (
     Runs,
     Workspaces,
 )
+from mlflow_es.tracking._client import TrackingClient
 
 DEFAULT_BASE_URL = "https://app.mymlflow.com"
 DEFAULT_API_PREFIX = "/api/v1"
@@ -145,6 +146,8 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        #: Experiment tracking (runs, metrics, artifacts, logged models, search).
+        self.tracking = TrackingClient(self._http)
 
     # ------------------------------------------------------------ construction
 
