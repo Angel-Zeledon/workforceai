@@ -30,12 +30,29 @@ export function DriversResultView({
     <div className="space-y-4">
       <Kpis a={a} />
       <BasisLine a={a} />
+      {a.metric_definition ? <DefinitionLine a={a} /> : null}
       <NarrativeCard narrative={narrative} fallback={llm_fallback} idPrefix={idPrefix} />
       {a.pvm ? <PvmBridge a={a} pvm={a.pvm} /> : null}
       <Cascade a={a} />
       <SegmentTable a={a} idPrefix={idPrefix} />
       <Warnings a={a} />
     </div>
+  );
+}
+
+function DefinitionLine({ a }: { a: DriversAnalysis }) {
+  const { t } = useTranslation('data');
+  const d = a.metric_definition;
+  if (!d) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-1 text-xs text-ink-700 dark:text-ink-200" data-testid="drivers-definition">
+      <span data-i18n-ignore>
+        {d.approved_by
+          ? t('ask.metric.using', { name: d.name, version: d.version, by: d.approved_by })
+          : t('ask.metric.usingNoApprover', { name: d.name, version: d.version })}
+      </span>
+      <HelpTip id="data.metricDefinition" />
+    </p>
   );
 }
 

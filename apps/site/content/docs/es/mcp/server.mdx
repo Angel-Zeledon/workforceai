@@ -39,6 +39,8 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `run_prediction_schedule` | Ejecuta ahora una predicción programada | `write` |
 | `list_action_rules` | Lista las acciones (reglas de mensajes) de un despliegue | `read` |
 | `test_action_rule` | Envía un evento de prueba por una regla de acción (pide confirmación) | `write` |
+| `list_metric_definitions` | Lista las [definiciones de métricas](/docs/guides/data/metric-definitions/) de un espacio (las aprobadas por defecto) | `read` |
+| `get_metric_definition` | Muestra una definición de métrica con su fórmula, filtros, estado e historial de versiones | `read` |
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
 
 No hay herramientas que eliminen nada.

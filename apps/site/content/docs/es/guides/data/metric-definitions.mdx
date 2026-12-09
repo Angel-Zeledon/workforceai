@@ -1,0 +1,40 @@
+---
+title: "Definiciones de métricas"
+description: "Acuerda una vez cómo se calculan las ventas netas, los pedidos y el ticket medio, para que toda respuesta use la misma cifra."
+status: complete
+updated: "2026-12-09"
+---
+
+Una **definición de métrica** es la forma acordada de calcular una cifra como las ventas netas: qué sumar, qué filas dejar fuera (pedidos cancelados) y qué fecha usar. Cuando un administrador la aprueba, **Pregunta a tus datos** y **Por qué cambió** la usan e indican la versión. Dos personas que preguntan "ventas del mes pasado" obtienen la misma respuesta.
+
+Abre **Ajustes** y elige **Métricas**.
+
+## Qué contiene una definición
+
+- **Nombre** y **otras palabras** en inglés y español ("sales", "ventas"). Una palabra solo puede apuntar a una definición aprobada.
+- **Cómo se calcula**: sumar, contar filas, contar valores distintos, media o cociente de otras dos métricas.
+- **Columna o fórmula**: un nombre de columna o una fórmula sencilla como `total_price - coalesce(total_tax, 0)`. Admite `+ - * /`, paréntesis, `abs`, `coalesce`, `max` y `min`. No hay SQL.
+- **Filtros por defecto**: filas que nunca se cuentan, por ejemplo estado no es ninguno de cancelled, refunded.
+- **Columna de fecha**, **unidad** (dinero, recuento, porcentaje) y **moneda**, una descripción y un responsable.
+
+## Borrador y aprobada
+
+Quien puede editar el espacio crea borradores. Solo un propietario o administrador aprueba. Un borrador nunca se usa en las respuestas.
+
+Editar una métrica aprobada crea una versión nueva. La versión aprobada sigue vigente hasta que se apruebe la nueva. **Historial** muestra cada versión, quién la aprobó y cuándo.
+
+## Borradores sugeridos
+
+En una fuente que parece una tabla de pedidos, **Sugerir desde mis columnas** prepara ventas netas, pedidos, clientes y ticket medio a partir de las columnas detectadas. Revísalos y apruébalos.
+
+## En Pregunta a tus datos
+
+Cuando tu pregunta usa una palabra de una definición aprobada, la respuesta se calcula con ella y muestra **Usando la definición: Ventas netas (v2, aprobada por Ana)**. Si no se aplica ninguna definición, la respuesta indica que se calculó ad hoc con las columnas. El modelo de IA solo lee las definiciones como contexto. Nunca puede crear ni aprobar una.
+
+## En Por qué cambió
+
+Elige una métrica aprobada en **Métrica definida**. Se pueden desglosar sumas, recuentos, medias y cocientes de sumas; un recuento de valores distintos no.
+
+## Auditoría y API
+
+Crear, aprobar y editar una definición queda registrado en el registro de auditoría. Las rutas REST están bajo `/api/v1/metrics` y el servidor MCP tiene las herramientas de lectura `list_metric_definitions` y `get_metric_definition`.

@@ -12,6 +12,11 @@ const analyzeMock = vi.fn();
 const narrateMock = vi.fn();
 const listMock = vi.fn();
 const runMock = vi.fn();
+const metricsListMock = vi.fn();
+
+vi.mock('@/api/metrics', () => ({
+  metricsApi: { list: (ws: string, ds: string) => metricsListMock(ws, ds) },
+}));
 
 vi.mock('@/api/endpoints', () => ({
   driversApi: {
@@ -128,9 +133,41 @@ beforeEach(() => {
   analyzeMock.mockResolvedValue(result());
   narrateMock.mockResolvedValue(result({ llm_fallback: 'no_llm' }));
   listMock.mockResolvedValue({ items: [], max: 10 });
+  metricsListMock.mockResolvedValue({ items: [], can_write: true, can_approve: true });
 });
 
 describe('DriversPanel', () => {
+  it('lists approved metric definitions and analyses the chosen one instead of a column', async () => {
+    const spec = (aggregation: string, extra: object = {}) => ({
+      name: 'x', synonyms: { en: [], es: [] }, description: null, aggregation, expression: null, column: null,
+      numerator: null, denominator: null, filters: [], time_column: null, unit: 'money', currency: null, ...extra,
+    });
+    const def = (slug: string, name: string, status: string, s: object) => ({ id: slug, slug, name, status, spec: s });
+    metricsListMock.mockResolvedValue({
+      items: [
+        def('net_sales', 'Net sales', 'approved', spec('sum', { expression: 'amount' })),
+        def('orders', 'Orders', 'approved', spec('count')),
+        def('customers', 'Customers', 'approved', spec('count_distinct', { column: 'c' })),
+        def('draft_one', 'Draft metric', 'draft', spec('sum', { expression: 'amount' })),
+      ],
+      can_write: true,
+      can_approve: false,
+    });
+    renderPanel();
+    const picker = await screen.findByLabelText(pseudo('Defined metric'), { exact: false });
+    const options = Array.from(picker.querySelectorAll('option')).map((o) => o.textContent);
+    expect(options).toContain('Net sales');
+    expect(options).toContain('Orders');
+    expect(options).not.toContain('Customers'); // a count of different values cannot be broken down
+    expect(options).not.toContain('Draft metric'); // only approved definitions
+    await userEvent.selectOptions(picker, 'net_sales');
+    await userEvent.click(screen.getByRole('button', { name: pseudo('Explain the change') }));
+    expect(analyzeMock).toHaveBeenCalledWith(
+      'ds-1',
+      expect.objectContaining({ metric_definition: 'net_sales' }),
+    );
+  });
+
   it('explains the change with the sentences pointing at their table rows', async () => {
     renderPanel();
     await userEvent.click(await screen.findByRole('button', { name: pseudo('Explain the change') }));
