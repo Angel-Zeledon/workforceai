@@ -54,6 +54,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/runs/read-a-run',
       'guides/runs/improve-a-model',
       'guides/runs/uplift',
+      'guides/runs/import-runs',
+      'guides/runs/reports',
       'guides/models/registry',
       'guides/deployments/deploy-and-test',
       'guides/deployments/batch-predictions',
@@ -130,6 +132,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/text-classification',
       'api/llm-endpoints',
       'api/llm-evaluation',
+      'api/track-experiments',
+      'api/mlflow-protocol',
     ],
   },
   {
