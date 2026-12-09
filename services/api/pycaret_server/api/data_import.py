@@ -120,7 +120,7 @@ async def import_from_url(
     "publish to web" links are turned into their file links. Errors are coded
     (``url_*``). Editor role or above, verified email; demo accounts cannot use
     it. Rate limited per IP, per person and per workspace; one download per person at a
-    time. The size cap is the smaller of the server's and the plan's.
+    time. The size cap is the smaller of the server's and the account's.
     """
     s = get_settings()
     _writable_workspace(user, db, workspace_id)

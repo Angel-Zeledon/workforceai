@@ -121,7 +121,7 @@ def text_capabilities(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
-    """The model, the caps of this workspace's plan and the algorithms that will be ranked."""
+    """The model, the caps of this workspace and the algorithms that will be ranked."""
     from pycaret_server.images.limits import workspace_caps
 
     _require_access(user, db, workspace_id)

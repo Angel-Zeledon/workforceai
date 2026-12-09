@@ -573,6 +573,11 @@ def test_hung_download_raises_classified_timeout(fake_st, monkeypatch):
         se.load_sentence_model("sentence-transformers/all-MiniLM-L6-v2")
     assert isinstance(ei.value, TimeoutError)
     release.set()
+    # The abandoned load thread now builds its model; wait for it so it cannot
+    # add a late instance to the next test's count.
+    for t in threading.enumerate():
+        if t.name == "pycaret-text-model-load":
+            t.join(5)
 
 
 def test_load_errors_propagate_unchanged(fake_st, monkeypatch):
@@ -588,4 +593,7 @@ def test_load_errors_propagate_unchanged(fake_st, monkeypatch):
 def test_fast_load_is_cached_within_timeout(fake_st):
     a = se.load_sentence_model("sentence-transformers/all-MiniLM-L6-v2")
     b = se.load_sentence_model("sentence-transformers/all-MiniLM-L6-v2")
-    assert a is b and len(_FakeModel.instances) == 1
+    # Count only plain fakes: a model abandoned by the hung-download test above
+    # (a ``_Hang``) may still finish building on its own thread.
+    built = [m for m in _FakeModel.instances if type(m) is _FakeModel]
+    assert a is b and len(built) == 1

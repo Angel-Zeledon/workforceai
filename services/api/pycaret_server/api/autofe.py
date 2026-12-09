@@ -106,7 +106,7 @@ def start_search(
 
     One search runs at a time per workspace (409 ``autofe_already_running``);
     the rows, number of features and time are capped (see ``GET /autofe/limits``)
-    and the time is also limited by the plan's per-model training time.
+    and the time is also limited by the per-model training time limit.
     """
     from pycaret.core.errors import ConfigurationError
 

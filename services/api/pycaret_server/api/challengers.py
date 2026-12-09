@@ -99,7 +99,7 @@ def _limits_block(db: Session, d: Deployment) -> dict[str, Any]:
 def list_challengers(
     deployment_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> dict:
-    """Challengers of a deployment, the champion's model block and the plan limits."""
+    """Challengers of a deployment, the champion's model block and the usage limits."""
     d = _get_internal_deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
     rows = db.scalars(

@@ -203,6 +203,11 @@ TAGS: list[dict[str, str]] = [
         "imbalance, duplicates and type problems, each with plain-language fixes.",
     },
     {
+        "name": "text",
+        "description": "Text classification on CPU: what the server can do with text columns, "
+        "prepare a text column into numbers a model can learn from, and its progress.",
+    },
+    {
         "name": "data-prep",
         "description": "Combine and reshape datasets with a recipe (join, stack, filter, group, pivot, formulas) into a new derived dataset.",
     },
