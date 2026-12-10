@@ -20,9 +20,13 @@ MODULES = [
     TF / "modules" / "aws-eks",
     TF / "modules" / "single-vm",
     TF / "modules" / "single-vm" / "aws",
+    TF / "modules" / "gcp-gke",
+    TF / "modules" / "azure-aks",
 ]
 EXAMPLES = [
     TF / "examples" / "aws-eks-production",
+    TF / "examples" / "gcp-gke-production",
+    TF / "examples" / "azure-aks-production",
     TF / "examples" / "single-vm-aws",
 ]
 SITE_DOCS = REPO / "apps" / "site" / "content" / "docs"
