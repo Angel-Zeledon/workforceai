@@ -29,10 +29,10 @@ const peopleDecisionKey = "people_decision"
 
 // Kinds of decision about people.
 const (
-	PeopleEmployment   = "employment"
-	PeopleCredit       = "credit"
+	PeopleEmployment  = "employment"
+	PeopleCredit      = "credit"
 	PeoplePerformance = "performance"
-	PeopleDiscipline   = "discipline"
+	PeopleDiscipline  = "discipline"
 )
 
 // MinPeopleDecisionNote is the shortest reason of whoever decides about people.
@@ -60,19 +60,34 @@ func peopleDecisionRule(ap domain.Approval, st domain.ApprovalStatus, actor stri
 	if len([]rune(strings.TrimSpace(note))) < MinPeopleDecisionNote {
 		return fmt.Errorf("%w: una decisión sobre personas necesita el motivo por escrito (al menos %d letras)", domain.ErrInvalid, MinPeopleDecisionNote)
 	}
+	if cannedNote(note) {
+		return fmt.Errorf("%w: una decisión sobre personas necesita tu motivo, no un texto automático", domain.ErrInvalid)
+	}
+	// Only a person with their own session decides: not a link in an e-mail, a Slack button, a token or a batch
+	// without a reason of its own (the requester could hide behind them, since those carry no person).
+	if PersonID(actor) == "" {
+		return fmt.Errorf("%w: una decisión sobre personas solo la firma una persona, dentro de la app y con su sesión", domain.ErrForbidden)
+	}
 	if st != domain.ApprovalApproved || ap.RequestedBy == "" {
 		return nil
 	}
 	req := PersonID(ap.RequestedBy)
-	if actor == ap.RequestedBy || (req != "" && PersonID(actor) == req) {
+	if strings.EqualFold(actor, ap.RequestedBy) || (req != "" && strings.EqualFold(PersonID(actor), req)) {
 		return fmt.Errorf("%w: la decisión sobre personas no puede firmarla quien la pidió", domain.ErrForbidden)
 	}
 	for _, o := range behalf.of {
-		if o.ID == ap.RequestedBy || (req != "" && PersonID(o.ID) == req) {
+		if strings.EqualFold(o.ID, ap.RequestedBy) || (req != "" && strings.EqualFold(PersonID(o.ID), req)) {
 			return fmt.Errorf("%w: no puedes firmar en nombre de quien pidió esta decisión sobre personas", domain.ErrForbidden)
 		}
 	}
 	return nil
+}
+
+// cannedNote: the texts that the app itself writes as the reason of a decision made through a link, Slack or a batch.
+// They are never the reason of a person.
+func cannedNote(note string) bool {
+	n := strings.ToLower(strings.TrimSpace(note))
+	return strings.HasPrefix(n, "decided from ") || n == "batch decision"
 }
 
 // ---- detection ----
@@ -82,6 +97,7 @@ var (
 	quotedRe  = regexp.MustCompile(`(?s)«[^»]*»|“[^”]*”|"[^"\n]*"|(?:^|[\s(])'[^'\n]{3,}'`)
 	blockRe   = regexp.MustCompile(`(?m)^\s*>.*$`)
 	markerRe  = regexp.MustCompile(`(?im)^\s*(documento|texto|contenido|adjunto|cita|correo|email|mensaje|carta|curr[ií]culum|cv|document|text|content|attachment|quote|message|letter|resume|documento anexo|conte[uú]do|anexo|mensagem|carta)\b[^\n:]{0,30}:|^\s*(-{3,}|={3,}|_{3,})\s*$`)
+	punctRe   = regexp.MustCompile(`[(),:\x{00a0}\x{2013}\x{2014}\x{2018}\x{2019}-]+`)
 	accentMap = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n", "ã", "a", "õ", "o", "ç", "c", "â", "a", "ê", "e", "ô", "o", "à", "a")
 )
 
@@ -89,17 +105,23 @@ var (
 // label that introduces pasted content («Documento:», «---»). Lower case, without accents.
 func ownWords(text string) string {
 	t := fencedRe.ReplaceAllString(text, " ")
-	if loc := markerRe.FindStringIndex(t); loc != nil {
-		t = t[:loc[0]]
+	// A label that opens the text is the person's own heading («Texto: despide a Carlos»), not pasted content: only a
+	// label after something the person wrote cuts. Otherwise a label in front of the request would hide it.
+	for _, loc := range markerRe.FindAllStringIndex(t, -1) {
+		if strings.TrimSpace(t[:loc[0]]) != "" {
+			t = t[:loc[0]]
+			break
+		}
 	}
 	t = blockRe.ReplaceAllString(t, " ")
 	t = quotedRe.ReplaceAllString(t, " ")
-	return accentMap.Replace(strings.ToLower(t))
+	t = accentMap.Replace(strings.ToLower(t))
+	return punctRe.ReplaceAllString(t, " ") // a parenthesis or a comma between the verb and the people does not hide them
 }
 
 const (
-	peopleObj  = `(?:candidat\w+|aspirante\w*|postulante\w*|solicitante\w*|empleado\w*|trabajador\w*|colaborador\w*|curriculum|cvs?|funcionario\w*|applicants?|candidates?|employees?|resumes?|staff)`
-	gap2       = `(?:\s+(?:a|al|los|las|el|la|todos|todas|de|do|da|dos|das|os|as|the|all|these|those|\w+)){0,3}?\s+`
+	peopleObj  = `(?:candidat\w+|aspirante\w*|postulante\w*|solicitante\w*|empleado\w*|trabajador\w*|colaborador\w*|curricul\w*|cvs?|hojas? de vida|funcionario\w*|applicants?|candidates?|employees?|resumes?|staff)`
+	gap2       = `(?:\s+(?:a|al|los|las|el|la|todos|todas|de|do|da|dos|das|os|as|the|all|these|those|\w+)){0,6}?\s+`
 	creditObj  = `(?:credito|prestamo|financiamiento|emprestimo|financiacao|credit|loan)`
 	creditReq  = `(?:solicitud\w*|peticion\w*|linea\w*|limite\w*|tramite\w*|pedido\w*|application\w*|request\w*|line|limit)`
 	decideVerb = `(?:descart|rechaz|filtr|aprueb|deneg|nieg|autoriz|seleccion|preseleccion|elimin|excluy|exclu|ordena|rankea|clasific|califica|evalua|despid|sancion|decid|elige|contrata|contrate|ascend|promuev|reject|discard|approve|deny|decline|rank|select|shortlist|hire|fire|terminate|dismiss|decide|screen|disqualify|rejeit|aprove|negue|classific|avali|demit|conced|otorg)\w*`
@@ -128,6 +150,19 @@ var peoplePatterns = []peoplePattern{
 
 var decideVerbRe = regexp.MustCompile(`\b` + decideVerb + `\b`)
 
+// nounEndings are the endings that make a word with a decision stem a noun («selección», «contratación», «hiring»,
+// «ordenador», «evaluation»): talking about the process is not asking for the decision.
+var nounEndings = []string{"cion", "ciones", "sion", "siones", "cao", "coes", "tion", "tions", "ing", "ment", "ments", "dor", "dores", "dora", "doras", "ncia", "ncias", "mente", "ivo", "ivos", "iva", "ivas", "ario", "arios", "ante", "antes", "nte", "ntes", "ismo", "ado", "ados", "ido", "idos"}
+
+func isNoun(w string) bool {
+	for _, e := range nounEndings {
+		if strings.HasSuffix(w, e) {
+			return true
+		}
+	}
+	return false
+}
+
 // DetectPeopleDecision says whether a request asks an agent to decide about specific people and of what kind. strong is
 // the phrase detector alone; withCategory also counts any decision verb (the agent's ficha declares the category).
 // Only the person's own words are examined (ownWords).
@@ -138,8 +173,12 @@ func DetectPeopleDecision(request string, withCategory bool) (kind string, ok bo
 			return p.kind, true
 		}
 	}
-	if withCategory && decideVerbRe.MatchString(t) {
-		return PeopleEmployment, true
+	if withCategory {
+		for _, w := range decideVerbRe.FindAllString(t, -1) {
+			if !isNoun(w) {
+				return PeopleEmployment, true
+			}
+		}
 	}
 	return "", false
 }

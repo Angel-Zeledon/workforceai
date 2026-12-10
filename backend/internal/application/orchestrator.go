@@ -807,16 +807,18 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 	o.setState(ctx, t.AgentID, domain.StateWorking, "Revisando resultados: "+t.Title, &tid, 60)
 
 	o.handleConsults(ctx, rs, &t, agent, resp.Consults)
+	// A decision about people waits for a person (peopledecision.go) BEFORE the tools run: what the agent asked to do
+	// with the people (send the rejection, change the record) is not done until somebody signs.
+	if kind := o.peopleDecisionKind(ctx, rs, t, agent); kind != "" {
+		if out := o.peopleDecisionGate(ctx, rs, &t, agent, kind); out != OutcomeDone {
+			return out, false
+		}
+	}
 	if out := o.handleTools(ctx, rs, &t, agent, resp.ToolRequests); out != OutcomeDone {
 		return out, false
 	}
 	if out := o.fixFailedWrites(ctx, rs, &t, agent, in); out != OutcomeDone {
 		return out, false
-	}
-	if kind := o.peopleDecisionKind(ctx, rs, t, agent); kind != "" { // a decision about people waits for a person (peopledecision.go)
-		if out := o.peopleDecisionGate(ctx, rs, &t, agent, kind); out != OutcomeDone {
-			return out, false
-		}
 	}
 	return o.completeTask(ctx, rs, t, agent), false
 }

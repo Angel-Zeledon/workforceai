@@ -649,6 +649,23 @@ func (s *Service) Held(ctx context.Context, org, agentID string) (bool, error) {
 	return held(c), nil
 }
 
+// DecidesAboutPeople says whether the ficha of the agent declares the category «decisiones sobre personas». It reads the
+// stored card (no re-evaluation, no derivation: it runs on every task). An agent without ficha does not declare it; an
+// unreadable store answers true (fails closed: the signature of a person costs little, a missed one costs a lot).
+func (s *Service) DecidesAboutPeople(ctx context.Context, org, agentID string) bool {
+	if s == nil || s.c.Store == nil || agentID == "" {
+		return false
+	}
+	c, err := s.c.Store.Get(ctx, s.org(org), agentID)
+	if errors.Is(err, ErrNotFound) {
+		return false
+	}
+	if err != nil {
+		return true
+	}
+	return slices.Contains(c.Data, DataPeopleDecisions)
+}
+
 // List returns the fichas of an organization with what is derived.
 func (s *Service) List(ctx context.Context, org string) ([]View, error) {
 	org = s.org(org)
