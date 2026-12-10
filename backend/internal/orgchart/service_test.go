@@ -84,8 +84,8 @@ func TestDepartmentsCycleRenameAndDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.CreateDepartment(ctx, DepartmentInput{Name: "finance"}); !errors.Is(err, domain.ErrInvalid) {
-		t.Fatalf("duplicate name must be rejected: %v", err)
+	if _, err := svc.CreateDepartment(ctx, DepartmentInput{Name: "finance", ParentID: hq.ID}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("a sibling with the same name must be rejected: %v", err)
 	}
 	if _, err := svc.CreateDepartment(ctx, DepartmentInput{Name: "X", Head: Ref{Kind: KindAgent, ID: "ghost"}}); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatalf("unknown head must be rejected: %v", err)

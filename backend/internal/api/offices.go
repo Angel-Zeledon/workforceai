@@ -33,6 +33,7 @@ func (s *server) mountOffices(r chi.Router) {
 	// owner or administrator changes it and the change is audited.
 	r.With(read).Get("/org/delegation", s.getDelegation)
 	r.With(s.can(auth.PermOrgManage)).Put("/org/delegation", s.putDelegation)
+	s.mountOfficeTree(r)
 	s.mountAgentAccess(r)
 	s.mountAgentLifecycle(r) // P8: retire and rehire an agent (agent_lifecycle.go)
 	s.mountAgentOffices(r)
@@ -71,7 +72,14 @@ type officeView struct {
 	CanEnter    bool        `json:"can_enter"`
 	CanManage   bool        `json:"can_manage"`
 	IsMember    bool        `json:"is_member"`
-	IsLead      bool        `json:"is_lead"`
+	IsLead      bool        `json:"is_lead"` // leads it or an office above it
+	// The tree: the office above ("" = top level), the level (1 = top level), the path «Finanzas › Cuentas por pagar»,
+	// how many offices hang from it and whether the viewer may create a sub-department or move it.
+	ParentID       string `json:"parent_id"`
+	Depth          int    `json:"depth"`
+	Path           string `json:"path"`
+	ChildCount     int    `json:"child_count"`
+	CanCreateChild bool   `json:"can_create_child"`
 }
 
 func (s *server) people(m *offices.Model, ids []string) []personRef {
@@ -98,7 +106,9 @@ func (s *server) officeFolderPath(ctx context.Context, officeID string) string {
 func (s *server) officeView(ctx context.Context, m *offices.Model, v offices.Viewer, o offices.Office) officeView {
 	ov := officeView{ID: o.ID, FolderPath: s.officeFolderPath(ctx, o.ID), Name: o.Name, Visibility: o.Visibility, General: o.General, Leads: s.people(m, o.Leads),
 		Members: []personRef{}, MemberCount: len(o.Members), Agents: []string{}, CanEnter: m.CanEnter(v, o.ID),
-		CanManage: m.CanManage(v, o.ID), IsMember: m.IsMember(v.UserID, o.ID), IsLead: m.IsLead(v.UserID, o.ID)}
+		CanManage: m.CanManage(v, o.ID), IsMember: m.IsMember(v.UserID, o.ID), IsLead: m.IsLead(v.UserID, o.ID),
+		ParentID: o.ParentID, Depth: o.Depth, Path: o.Path, ChildCount: len(m.Children(o.ID)),
+		CanCreateChild: m.CanManage(v, o.ID) && (o.General || m.Depth(o.ID) < offices.MaxTreeDepth)}
 	if ov.CanEnter {
 		ov.Members = s.people(m, o.Members)
 		for _, a := range m.Agents() {
@@ -124,13 +134,14 @@ func (s *server) listOffices(w http.ResponseWriter, r *http.Request) {
 		out = append(out, s.officeView(r.Context(), m, v, o))
 	}
 	type dept struct {
-		ID     string `json:"id"`
-		Name   string `json:"name"`
-		Office bool   `json:"office"`
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Office   bool   `json:"office"`
+		ParentID string `json:"parent_id"`
 	}
 	depts := []dept{}
 	for _, d := range m.Departments() {
-		depts = append(depts, dept{ID: d.ID, Name: d.Name, Office: isOffice[d.ID]})
+		depts = append(depts, dept{ID: d.ID, Name: d.Name, Office: isOffice[d.ID], ParentID: d.ParentID})
 	}
 	deleg, _ := s.Offices.Delegation(r.Context(), s.org(r)) // unreadable = nothing delegated (the buttons stay hidden)
 	writeJSON(w, 200, map[string]any{"offices": out, "departments": depts, "restricted": m.Restricted(), "delegation": deleg,

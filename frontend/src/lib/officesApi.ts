@@ -49,6 +49,10 @@ export const officesApi = {
   list: (): Promise<OfficesResponse> => (MOCK ? mockList().then((r) => ({ ...r, delegation: { ...mockDelegation } })) : call<OfficesResponse>("GET", "/offices")),
   enable: (department_id: string, visibility: OfficeVisibility) => call<OfficeView>("POST", "/offices", { department_id, visibility }),
   setVisibility: (id: string, visibility: OfficeVisibility) => call<OfficeView>("PUT", `/offices/${encodeURIComponent(id)}`, { visibility }),
+  /** A sub-department under an office (General = a department of the first level). The server decides who may. */
+  createChild: (parent: string, name: string, visibility: OfficeVisibility) => call<OfficeView>("POST", `/offices/${encodeURIComponent(parent)}/children`, { name, visibility }),
+  /** Moves an office, with everything under it, under another one ("" = the first level). */
+  move: (id: string, parent_id: string) => call<OfficeView | void>("POST", `/offices/${encodeURIComponent(id)}/move`, { parent_id }),
   disable: (id: string) => call<void>("DELETE", `/offices/${encodeURIComponent(id)}`),
   setMember: (id: string, user: string, role: "lead" | "member") => call<OfficeView>("PUT", `/offices/${encodeURIComponent(id)}/members/${encodeURIComponent(user)}`, { role }),
   removeMember: (id: string, user: string) => call<OfficeView>("DELETE", `/offices/${encodeURIComponent(id)}/members/${encodeURIComponent(user)}`),

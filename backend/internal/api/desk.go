@@ -465,7 +465,7 @@ func (s *server) nyDesk(r *http.Request, v nyViewer) needsyou.Source {
 		var out []needsyou.Item
 		for _, q := range waiting {
 			o, ok := m.Office(q.OfficeID)
-			if !ok || !(m.IsLead(v.uid, o.ID) || len(o.Leads) == 0 && deskStaff(m, viewer, o)) {
+			if !ok || !(m.IsWorkLead(v.uid, o.ID) || len(o.Leads) == 0 && deskStaff(m, viewer, o)) {
 				continue
 			}
 			it := needsyou.Item{ID: q.ID, Title: clipRunes(q.Text, 140), Detail: "De " + cmp.Or(q.AskerName, "—"), CreatedAt: q.CreatedAt,

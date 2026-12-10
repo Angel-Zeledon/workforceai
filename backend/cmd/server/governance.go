@@ -105,7 +105,7 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 			out := map[string]float64{}
 			for _, d := range ds {
 				if v := m[d.ID]; v > 0 {
-					out[d.Name] = v
+					out[d.Key()] = v
 				}
 			}
 			return out
@@ -117,7 +117,7 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 					tag = *a.Department
 				}
 				if d, ok := dir.DepartmentOf(c, org, a.ID, tag); ok {
-					return d.Name
+					return d.Key()
 				}
 				return ""
 			}
@@ -127,7 +127,7 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 					return nil
 				}
 				for _, d := range ds {
-					if d.Name == name {
+					if d.Key() == name {
 						return dir.Notified(c, org, d.ID)
 					}
 				}
@@ -157,7 +157,7 @@ func wireBudgetCaps(deps *api.Deps, orch *application.Orchestrator, rec *applica
 				return ""
 			}
 			for _, d := range ds {
-				if d.Name == name || d.ID == name {
+				if d.Key() == name || d.Name == name || d.ID == name {
 					return d.ID
 				}
 			}

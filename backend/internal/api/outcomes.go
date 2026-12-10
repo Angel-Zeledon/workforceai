@@ -116,7 +116,7 @@ func (s *server) getOutcomes(w http.ResponseWriter, r *http.Request) {
 		}
 		name := o.Name
 		refs = append(refs, outcomes.OfficeRef{ID: o.ID, Name: name,
-			CountsOnly: o.Visibility == offices.Private && !m.IsMember(v.UserID, o.ID) && !m.IsLead(v.UserID, o.ID)})
+			CountsOnly: o.Visibility == offices.Private && !m.IsMember(v.UserID, o.ID) && !m.IsDirectLead(v.UserID, o.ID)})
 	}
 	locale := "es"
 	if s.OrgConfig != nil {

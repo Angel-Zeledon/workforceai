@@ -22,6 +22,14 @@ type Model struct {
 	multi      bool                     // MULTI_OFFICE_AGENTS (agent_offices.go)
 	extras     map[string][]AgentOffice // agent -> the other offices it works for
 	resp       map[string]Responsible   // agent -> who answers for it (responsible.go)
+
+	// the department tree (tree.go)
+	dparent map[string]string   // department -> its parent department ("" = top level)
+	ddepth  map[string]int      // department -> level under General (1 = top level)
+	ownVis  map[string]string   // office -> the visibility it was given itself
+	// leadsFromAbove: office -> its Leads are the ones of an office above (it has none of its own)
+	leadsFromAbove map[string]bool
+	kids    map[string][]string // office ("" = General) -> the offices directly under it
 }
 
 func buildModel(depts []Dept, agentDept map[string]string, people []Person, agents []AgentRef,
@@ -74,6 +82,7 @@ func buildModel(depts []Dept, agentDept map[string]string, people []Person, agen
 		}
 		m.byID[o.ID] = o
 	}
+	m.buildTree(depts)
 	m.restricted = len(m.offices) > 1 || len(access) > 0
 
 	for _, a := range access {
@@ -165,10 +174,11 @@ func (m *Model) IsMember(user, office string) bool {
 	return m.member[office][user]
 }
 
-// IsLead reports whether user is a responsible of the office (the admins when it has none, and of General).
+// IsLead reports whether user is a responsible of the office (the admins when it has none, and of General) or of an
+// office above it: the leader of a department leads its whole branch. It is a power over the STRUCTURE; what happens
+// inside a private office stays with its members (CanSeeWork, IsWorkLead).
 func (m *Model) IsLead(user, office string) bool {
-	o, ok := m.byID[office]
-	return ok && slices.Contains(o.Leads, user)
+	return m.IsDirectLead(user, office) || office != GeneralID && m.leadsAbove(user, office)
 }
 
 // OfficesOf returns the offices of a person: General first, then the others in order.
@@ -233,7 +243,13 @@ func (m *Model) Agents() []AgentRef { return m.agents }
 func (m *Model) Rights(v Viewer, agentID string) Rights {
 	ea := m.Agent(agentID)
 	personal := ea.OwnerKind == OwnerPerson
-	owner := personal && ea.OwnerID == v.UserID || !personal && m.IsLead(v.UserID, ea.OfficeID) && ea.OfficeID != GeneralID
+	owner := personal && ea.OwnerID == v.UserID || !personal && m.IsDirectLead(v.UserID, ea.OfficeID) && ea.OfficeID != GeneralID
+	// the leader of an office above manages the agent (its configuration is structure) and uses it when the office is
+	// not sealed: the work of a private office is only its members' (CanSeeWork)
+	above := !personal && ea.OfficeID != GeneralID && !owner && m.leadsAbove(v.UserID, ea.OfficeID)
+	if above && m.CanSeeWork(v, agentID) {
+		owner = true
+	}
 	shared, shareEdit := false, false
 	for _, s := range ea.Shares {
 		if s.UserID == v.UserID {
@@ -251,8 +267,8 @@ func (m *Model) Rights(v Viewer, agentID string) Rights {
 		use = true
 	}
 	open := m.byID[ea.OfficeID] != nil && m.byID[ea.OfficeID].Visibility == Open
-	see := use || v.Admin || officeWide && open
-	edit := owner || shareEdit || v.Admin
+	see := use || v.Admin || officeWide && open || above
+	edit := owner || shareEdit || v.Admin || above
 	return Rights{See: see, Use: use, Edit: edit}
 }
 

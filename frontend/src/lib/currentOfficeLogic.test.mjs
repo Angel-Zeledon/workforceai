@@ -1,7 +1,7 @@
 // Run: node --test src/lib/currentOfficeLogic.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALL_OFFICES, agentInOffice, busyElsewhere, filterAgentIds, filterByOffice, inOffice, officeChoices, officeOfApproval, resolveCurrent, sceneAgentList, sendOfficeId, visitSpots, visitorIds } from "./currentOfficeLogic.ts";
+import { ALL_OFFICES, agentInOffice, busyElsewhere, filterAgentIds, filterByOffice, inOffice, officeChoices, officeOfApproval, treeOrder, resolveCurrent, sceneAgentList, sendOfficeId, visitSpots, visitorIds } from "./currentOfficeLogic.ts";
 
 const off = (id, o = {}) => ({ id, name: id[0].toUpperCase() + id.slice(1), can_enter: true, ...o });
 const offices = [off("direccion", { can_enter: false, visibility: "private" }), off("legal"), off("general", { general: true }), off("ventas")];
@@ -80,4 +80,16 @@ test("scene agents: all offices and single-office companies keep everyone; an em
   assert.deepEqual(sceneAgentList(order, ALL_OFFICES, true, baseOf), order);
   assert.deepEqual(sceneAgentList(order, "ventas", false, baseOf), order);
   assert.deepEqual(sceneAgentList(order, "legal", true, baseOf), []);
+});
+
+test("the department tree: each office right under its department, a cycle or a hidden parent loses nothing", () => {
+  const list = [off("fin"), off("cxp", { parent_id: "fin", depth: 2 }), off("general", { general: true }), off("prov", { parent_id: "cxp", depth: 3 }), off("tes", { parent_id: "fin", depth: 2 }), off("ventas"), off("huerfano", { parent_id: "oculto", depth: 2 })];
+  assert.deepEqual(treeOrder(list.filter((o) => !o.general)).map((o) => o.id), ["fin", "cxp", "prov", "tes", "huerfano", "ventas"]);
+  const ch = officeChoices(list);
+  assert.deepEqual(ch.map((c) => c.id), ["general", "fin", "cxp", "prov", "tes", "huerfano", "ventas"]);
+  assert.equal(ch.find((c) => c.id === "prov").depth, 2);
+  assert.equal(ch.find((c) => c.id === "fin").depth, 0);
+  const cyc = [off("a", { parent_id: "b" }), off("b", { parent_id: "a" }), off("c")];
+  assert.equal(treeOrder(cyc).length, 3);
+  assert.equal(treeOrder([off("x", { parent_id: "x" })]).length, 1);
 });

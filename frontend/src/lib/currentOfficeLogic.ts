@@ -6,8 +6,30 @@ const isGeneral = (id?: string | null): boolean => !id || id === GENERAL_ID;
 
 export const ALL_OFFICES = "all";
 
-export interface OfficeLite { id: string; name: string; general?: boolean; visibility?: "open" | "private"; can_enter: boolean; is_member?: boolean }
-export interface OfficeChoice { id: string; name: string; locked: boolean; general: boolean }
+export interface OfficeLite { id: string; name: string; general?: boolean; visibility?: "open" | "private"; can_enter: boolean; is_member?: boolean; parent_id?: string; depth?: number; path?: string }
+export interface OfficeChoice { id: string; name: string; locked: boolean; general: boolean; depth: number; path: string }
+
+/** The offices in tree order: each one right after the office above it, siblings by name. An office whose parent is not
+ *  in the list (the person cannot see it) counts as top level, so nothing is lost. A cycle in bad data ends the walk. */
+export function treeOrder<T extends { id: string; name: string; parent_id?: string }>(list: T[]): T[] {
+  const ids = new Set(list.map((o) => o.id));
+  const kids = new Map<string, T[]>();
+  for (const o of list) {
+    const p = o.parent_id && o.parent_id !== o.id && ids.has(o.parent_id) ? o.parent_id : "";
+    kids.set(p, [...(kids.get(p) ?? []), o]);
+  }
+  const out: T[] = [];
+  const seen = new Set<string>();
+  const walk = (parent: string) => {
+    for (const o of [...(kids.get(parent) ?? [])].sort((a, b) => a.name.localeCompare(b.name))) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id); out.push(o); walk(o.id);
+    }
+  };
+  walk("");
+  for (const o of list) if (!seen.has(o.id)) out.push(o); // unreachable (a cycle): still listed
+  return out;
+}
 
 /** Storage key: per person and device. */
 export const currentOfficeKey = (userId?: string | null) => `wf.office.current.${userId || "anon"}`;
@@ -18,8 +40,10 @@ export function officeChoices(offices: OfficeLite[] | null | undefined): OfficeC
   const list = offices ?? [];
   if (list.length <= 1) return null;
   const rank = (o: OfficeLite) => (!o.can_enter ? 2 : o.general || isGeneral(o.id) ? 0 : 1);
-  return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
-    .map((o) => ({ id: o.id, name: o.name, locked: !o.can_enter, general: !!o.general || isGeneral(o.id) }));
+  // the tree order inside each group: a sub-department comes right under its department
+  const pos = new Map(treeOrder(list).map((o, i) => [o.id, i]));
+  return [...list].sort((a, b) => rank(a) - rank(b) || (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0))
+    .map((o) => ({ id: o.id, name: o.name, locked: !o.can_enter, general: !!o.general || isGeneral(o.id), depth: o.general || isGeneral(o.id) ? 0 : Math.max((o.depth ?? 1) - 1, 0), path: o.path ?? o.name }));
 }
 
 /** The office to use given what was stored: it must still exist and be enterable, otherwise "all". With no selector, "all". */

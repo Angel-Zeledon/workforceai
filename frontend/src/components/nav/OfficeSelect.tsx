@@ -5,7 +5,7 @@ import { useCurrentOffice } from "@/lib/currentOffice";
 import { ALL_OFFICES } from "@/lib/currentOfficeLogic";
 import { Icon } from "../icons";
 
-interface Row { id: string; label: string; locked: boolean }
+interface Row { id: string; label: string; locked: boolean; depth: number; title?: string }
 
 /** The office the screens show: "Todas mis oficinas" or one office. Closed (private, not a member) ones are listed with a
  *  padlock and cannot be entered. Absent with a single office. Button + listbox, keyboard and screen reader friendly. */
@@ -17,7 +17,7 @@ export function OfficeSelect({ className = "", block = false }: { className?: st
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const uid = useId();
-  const rows: Row[] = choices ? [{ id: ALL_OFFICES, label: t("office.select.all"), locked: false }, ...choices.map((c) => ({ id: c.id, label: c.general ? t("offices.general") : c.name, locked: c.locked }))] : [];
+  const rows: Row[] = choices ? [{ id: ALL_OFFICES, label: t("office.select.all"), locked: false, depth: 0 }, ...choices.map((c) => ({ id: c.id, label: c.general ? t("offices.general") : c.name, locked: c.locked, depth: c.depth, title: c.depth > 0 ? c.path : undefined }))] : [];
   const selected = Math.max(0, rows.findIndex((r) => r.id === current));
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export function OfficeSelect({ className = "", block = false }: { className?: st
           {rows.map((r, i) => {
             const on = r.id === current;
             return (
-              <li key={r.id} id={`${uid}-o${i}`} role="option" aria-selected={on} aria-disabled={r.locked || undefined} data-testid={`office-option-${r.id}`}
+              <li key={r.id} id={`${uid}-o${i}`} role="option" title={r.title} style={r.depth > 0 ? { paddingLeft: 10 + r.depth * 14 } : undefined} aria-selected={on} aria-disabled={r.locked || undefined} data-testid={`office-option-${r.id}`}
                 onPointerEnter={() => !r.locked && setActive(i)} onClick={() => pick(i)}
                 className={`flex min-h-10 items-center gap-2 rounded-md px-2.5 text-[13px] sm:min-h-9 ${r.locked ? "cursor-not-allowed text-mute" : "cursor-pointer text-ink"} ${i === active && !r.locked ? "bg-panel2" : ""} ${on ? "font-semibold text-accent" : ""} ${i === 1 ? "mt-1 border-t border-line pt-1" : ""}`}>
                 <span className="min-w-0 flex-1 truncate">{r.label}</span>

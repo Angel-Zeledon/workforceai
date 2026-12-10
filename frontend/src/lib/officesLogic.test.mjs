@@ -1,7 +1,7 @@
 // Unit tests of the E2 offices logic (run: node --test src/lib/officesLogic.test.mjs).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { leadAction, accessIssue, addableMembers, visibilityKey, convertibleDepartments, directoryGroups, layoutChoices, noteIssue, officeBadge, sortOffices, upsertShare } from "./officesLogic.ts";
+import { leadAction, accessIssue, addableMembers, visibilityKey, convertibleDepartments, directoryGroups, layoutChoices, moveTargets, noteIssue, officeBadge, sortOffices, upsertShare } from "./officesLogic.ts";
 
 const office = (o) => ({ visibility: "open", general: false, leads: [], members: [], member_count: 0, agents: [], can_enter: true, can_manage: false, is_member: false, is_lead: false, ...o });
 const entry = (e) => ({ role: "", title: "", owner_kind: "office", owner_id: "general", owner_name: "General", office_id: "general", office_name: "General",
@@ -89,4 +89,12 @@ test("leadAction: the lead's button appears only when the direction delegated it
   assert.equal(leadAction({ ...mine, can_manage: false }, false, true), "none"); // not theirs to manage
   assert.equal(leadAction({ ...mine, general: true }, false, true), "none"); // General is the direction's
   assert.equal(leadAction({ ...mine, can_enter: false }, true, true), "none");
+});
+
+test("moveTargets never offers the office itself, its own descendants (a cycle), General or where it already is", () => {
+  const list = [office({ id: "general", general: true, can_manage: true }), office({ id: "fin", can_manage: true }), office({ id: "cxp", parent_id: "fin", can_manage: true }),
+    office({ id: "prov", parent_id: "cxp", can_manage: true }), office({ id: "tes", parent_id: "fin", can_manage: true }), office({ id: "ventas", can_manage: true }), office({ id: "legal", can_manage: false })];
+  assert.deepEqual(moveTargets(list, "fin").map((o) => o.id), ["ventas"]);
+  assert.deepEqual(moveTargets(list, "cxp").map((o) => o.id).sort(), ["tes", "ventas"]);
+  assert.deepEqual(moveTargets(list, "prov").map((o) => o.id).sort(), ["fin", "tes", "ventas"]);
 });

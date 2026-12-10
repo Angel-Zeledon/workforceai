@@ -9826,5 +9826,10 @@
   "ext.pause": "Pausar",
   "ext.resume": "Reanudar",
   "ext.kill": "Detener",
-  "ext.revive": "Reactivar"
+  "ext.revive": "Reactivar",
+  "offices.tree.subName": "Nombre del subdepartamento",
+  "offices.tree.create": "Crear subdepartamento",
+  "offices.tree.moveTo": "Mover a…",
+  "offices.tree.topLevel": "Primer nivel (bajo General)",
+  "offices.tree.move": "Mover"
 }

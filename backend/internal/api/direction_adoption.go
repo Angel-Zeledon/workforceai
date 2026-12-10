@@ -331,7 +331,7 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 		a := acc[o.ID]
 		d := adoptionDept{ID: o.ID, Name: o.Name, General: o.General, Visibility: o.Visibility, People: len(o.Members),
 			Weeks: make([]adoptionWeek, weeks), NotStarted: []personRef{}, TopAgents: []adoptionAgent{}}
-		d.CountsOnly = o.Visibility == offices.Private && !m.IsMember(v.UserID, o.ID) && !m.IsLead(v.UserID, o.ID)
+		d.CountsOnly = o.Visibility == offices.Private && !m.IsMember(v.UserID, o.ID) && !m.IsDirectLead(v.UserID, o.ID)
 		if hasAcademy {
 			n, t := certified[o.ID], trained[o.ID]
 			d.Certified, d.Trained = &n, &t

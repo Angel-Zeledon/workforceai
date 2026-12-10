@@ -217,6 +217,35 @@ func (s *Service) UpdateDepartment(ctx context.Context, id string, in Department
 }
 
 func (s *Service) putDepartment(ctx context.Context, id string, in DepartmentInput, create bool) (Department, error) {
+	return s.putDepartmentAs(ctx, id, in, create, "")
+}
+
+// MoveDepartment is the reorganization that changes the department above (newParent "" = top level): the whole
+// branch under it moves with it, because every child keeps pointing at it. The id stays, so everything that hangs from
+// it (budgets, rules, files, audit) follows. It is refused when it would close a loop or go deeper than MaxDepth, or
+// when a department of the new level already has the name. The audit keeps where it was and where it went.
+func (s *Service) MoveDepartment(ctx context.Context, id, newParent string) (Department, error) {
+	all, err := s.Store.ListDepartments(ctx, s.org(ctx))
+	if err != nil {
+		return Department{}, err
+	}
+	newParent = strings.TrimSpace(newParent)
+	for _, d := range all {
+		if d.ID != id {
+			continue
+		}
+		if d.ParentID == newParent {
+			return d, nil
+		}
+		if WouldCycle(all, id, newParent) {
+			return Department{}, invalid("a department cannot move under itself or under one of its own")
+		}
+		return s.putDepartmentAs(ctx, id, DepartmentInput{Name: d.Name, ParentID: newParent, Head: d.Head, CostCenter: d.CostCenter}, false, "department.moved")
+	}
+	return Department{}, fmt.Errorf("%w: office %s", domain.ErrNotFound, id)
+}
+
+func (s *Service) putDepartmentAs(ctx context.Context, id string, in DepartmentInput, create bool, action string) (Department, error) {
 	org := s.org(ctx)
 	all, err := s.Store.ListDepartments(ctx, org)
 	if err != nil {
@@ -261,11 +290,21 @@ func (s *Service) putDepartment(ctx context.Context, id string, in DepartmentInp
 			return Department{}, err
 		}
 	}
-	action := "department.created"
-	if !create {
+	details := map[string]any{"name": d.Name, "parent_id": d.ParentID, "cost_center": d.CostCenter}
+	switch {
+	case action != "":
+	case create:
+		action = "department.created"
+	default:
 		action = "department.updated"
 	}
-	s.audit(ctx, action, "department", id, map[string]any{"name": d.Name, "parent_id": d.ParentID, "cost_center": d.CostCenter})
+	if cur != nil && cur.ParentID != d.ParentID {
+		details["from_parent_id"] = cur.ParentID
+		if action == "department.updated" {
+			action = "department.moved" // changing the parent is a reorganization whichever way it was asked
+		}
+	}
+	s.audit(ctx, action, "department", id, details)
 	return d, nil
 }
 
