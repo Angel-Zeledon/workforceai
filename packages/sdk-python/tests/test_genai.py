@@ -180,3 +180,22 @@ def test_traces_resource(client):
         return_value=httpx.Response(200, text='{"a": 1}\n')
     )
     assert client.traces.export("w1") == '{"a": 1}\n'
+
+
+@respx.mock
+def test_online_evaluation_reads(client):
+    rules = respx.get(f"{API}/workspaces/w1/genai/online-rules").mock(
+        return_value=httpx.Response(200, json=[{"id": "r1", "name": "quality"}])
+    )
+    assert client.traces.online_rules("w1")[0]["name"] == "quality" and rules.called
+    series = respx.get(f"{API}/genai/online-rules/r1/series").mock(
+        return_value=httpx.Response(200, json={"bucket": "hour", "points": []})
+    )
+    client.traces.online_series("r1", bucket="hour", days=2)
+    assert series.calls[0].request.url.params["bucket"] == "hour"
+    assert series.calls[0].request.url.params["days"] == "2"
+    alerts = respx.get(f"{API}/workspaces/w1/genai/online-alerts").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    assert client.traces.online_alerts("w1", status="all") == []
+    assert alerts.calls[0].request.url.params["status"] == "all"

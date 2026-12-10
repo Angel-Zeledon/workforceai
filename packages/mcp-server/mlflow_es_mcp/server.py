@@ -107,6 +107,7 @@ TOOL_SCOPES = {
     "get_prompt": "read",
     "list_traces": "read",
     "get_trace": "read",
+    "get_online_evaluation": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1580,6 +1581,53 @@ def build_server(
                     "output_preview": t.get("output_preview"),
                 }
                 for t in (page or {}).get("items", [])
+            ],
+        }
+
+    @tool(title="Get online evaluation of LLM traces", annotations=read_only)
+    def get_online_evaluation(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Quality of live LLM traffic: each online evaluation rule (judge kind, share of
+        traces scored, last-24-hour mean score and pass rate, spend, last error) and the open
+        alerts. Verdicts are advisory; nothing is changed or blocked."""
+        with sdk(ctx) as c:
+            rules = c.request("GET", f"/workspaces/{workspace_id}/genai/online-rules") or []
+            alerts = (
+                c.request(
+                    "GET",
+                    f"/workspaces/{workspace_id}/genai/online-alerts",
+                    params={"status": "open"},
+                )
+                or []
+            )
+        return {
+            "rules": [
+                {
+                    "rule_id": r.get("id"),
+                    "name": r.get("name"),
+                    "enabled": r.get("enabled"),
+                    "kind": r.get("kind"),
+                    "check": r.get("heuristic") or r.get("endpoint"),
+                    "service": r.get("service"),
+                    "sample_rate": r.get("sample_rate"),
+                    "scored_24h": (r.get("stats_24h") or {}).get("samples"),
+                    "mean_score_24h": (r.get("stats_24h") or {}).get("mean_score"),
+                    "pass_rate_24h": (r.get("stats_24h") or {}).get("pass_rate"),
+                    "spent_today_usd": r.get("spent_today_usd"),
+                    "daily_budget_usd": r.get("daily_budget_usd"),
+                    "last_error": r.get("last_error"),
+                }
+                for r in rules
+            ],
+            "open_alerts": [
+                {
+                    "alert_id": a.get("id"),
+                    "rule": a.get("rule_name"),
+                    "mean_score": a.get("mean_score"),
+                    "threshold": a.get("threshold"),
+                    "samples": a.get("samples"),
+                    "opened_at": a.get("opened_at"),
+                }
+                for a in alerts
             ],
         }
 

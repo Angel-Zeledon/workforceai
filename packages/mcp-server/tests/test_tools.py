@@ -40,6 +40,7 @@ READ_ONLY = {
     "get_prompt",
     "list_traces",
     "get_trace",
+    "get_online_evaluation",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -836,3 +837,36 @@ def test_prompt_and_trace_tools_are_read_only_gets():
     t = payload(call(build_server(CFG), "get_trace", {"trace_id": "t1"}))
     assert t["spans"][0]["input"].endswith("[truncated]") and len(t["spans"][0]["input"]) < 2100
     assert t["feedback"][0]["score"] == 0.9
+
+
+@respx.mock
+def test_get_online_evaluation_summarises_rules_and_open_alerts():
+    respx.get(f"{API}/workspaces/w1/genai/online-rules").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "r1",
+                    "name": "quality",
+                    "enabled": True,
+                    "kind": "llm",
+                    "endpoint": "judge",
+                    "sample_rate": 0.1,
+                    "stats_24h": {"samples": 12, "mean_score": 0.55, "pass_rate": 0.5},
+                    "spent_today_usd": 0.25,
+                    "daily_budget_usd": 1,
+                    "last_error": None,
+                }
+            ],
+        )
+    )
+    alerts = respx.get(f"{API}/workspaces/w1/genai/online-alerts").mock(
+        return_value=httpx.Response(
+            200,
+            json=[{"id": "a1", "rule_name": "quality", "mean_score": 0.55, "threshold": 0.6, "samples": 10}],
+        )
+    )
+    out = payload(call(build_server(CFG), "get_online_evaluation", {"workspace_id": "w1"}))
+    assert out["rules"][0]["check"] == "judge" and out["rules"][0]["mean_score_24h"] == 0.55
+    assert out["open_alerts"][0]["rule"] == "quality"
+    assert alerts.calls.last.request.url.params["status"] == "open"
