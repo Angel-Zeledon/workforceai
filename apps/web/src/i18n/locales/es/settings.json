@@ -376,7 +376,8 @@
       "trackingStorage": "Archivos desde código",
       "trackingImports": "Importaciones iniciadas hoy",
       "servingRuntimes": "Runtimes de servicio",
-      "streamConsumers": "Consumidores de streams"
+      "streamConsumers": "Consumidores de streams",
+      "integrationConnections": "Conexiones a la nube"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

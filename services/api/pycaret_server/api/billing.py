@@ -78,6 +78,7 @@ class UsageItem(BaseModel):
         "automl_runs_today",
         "automl_minutes_today",
         "agency_clients",
+        "finetune_jobs",
         "feature_views",
         "online_feature_rows",
         "traces",
@@ -91,6 +92,7 @@ class UsageItem(BaseModel):
         "online_evals",
         "reproductions",
         "cost_budgets",
+        "integration_connections",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -188,6 +190,11 @@ class PlanLimitsRead(BaseModel):
     max_validation_runs_per_day: int | None = None
     max_tracking_imports_per_day: int | None = None
     max_explained_rows_per_day: int | None = None
+    # INT21c: scale and cloud integrations.
+    max_scale_rows: int | None = None
+    max_scale_batch_rows: int | None = None
+    max_integration_connections: int | None = None
+    max_integration_import_bytes: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -363,6 +370,23 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
+
+
+def _integration_connections(db: Session, workspace_id: str) -> int:
+    """Connections of the kinds counted against ``max_integration_connections`` (usage page)."""
+    from sqlalchemy import func
+
+    from pycaret_server.api.connections import INTEGRATION_KINDS
+    from pycaret_server.db import Connection
+
+    return int(
+        db.scalar(
+            select(func.count(Connection.id)).where(
+                Connection.workspace_id == workspace_id, Connection.kind.in_(INTEGRATION_KINDS)
+            )
+        )
+        or 0
+    )
 
 
 def _serving_count(db: Session, workspace_id: str, what: str) -> int:
@@ -626,6 +650,13 @@ def get_billing(
                 label="Cost budgets",
                 current=cost_limits.budget_count(db, ws.id),
                 max=cap("max_cost_budgets"),
+                unit="count",
+            ),
+            UsageItem(
+                key="integration_connections",
+                label="Cloud connections",
+                current=_integration_connections(db, ws.id),
+                max=cap("max_integration_connections"),
                 unit="count",
             ),
         ]

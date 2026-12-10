@@ -609,3 +609,27 @@ def test_boot_starts_only_runtimes_of_active_dedicated_deployments(monkeypatch) 
     monkeypatch.setattr(launcher, "get_launcher", lambda: _L())
     assert launcher.start_active_runtimes(_Db()) == ["rt1"]  # one failure never blocks the others
     assert started == ["rt1"]
+
+
+# ---------------------------------------------------------------- evaluation caps: API <-> web type
+
+
+def test_every_readable_cap_is_in_the_web_type() -> None:
+    """INT21c: every PlanLimitsRead field is declared on the web ``PlanLimits`` type too."""
+    import re
+    from pathlib import Path
+
+    from pycaret_server.api.billing import PlanLimitsRead, UsageItem
+    from pycaret_server.config import PlanLimits
+
+    types_ts = Path(__file__).resolve().parents[3] / "apps" / "web" / "src" / "api" / "types.ts"
+    src = types_ts.read_text(encoding="utf8")
+    block = re.search(r"export interface PlanLimits \{(.*?)\n\}", src, re.S).group(1)
+    declared = set(re.findall(r"^\s+(\w+)\??:", block, re.M))
+    assert not set(PlanLimits.model_fields) - set(PlanLimitsRead.model_fields)
+    missing = sorted(set(PlanLimitsRead.model_fields) - declared)
+    assert not missing, missing
+    usage = re.search(r"export interface UsageItem \{\s*key:(.*?);", src, re.S).group(1)
+    ts_keys = set(re.findall(r"'(\w+)'", usage))
+    api_keys = set(UsageItem.model_fields["key"].annotation.__args__)
+    assert api_keys == ts_keys, sorted(api_keys ^ ts_keys)

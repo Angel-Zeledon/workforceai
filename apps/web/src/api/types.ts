@@ -2248,6 +2248,25 @@ export interface PlanLimits {
   model_approvals?: boolean | null;
   max_reproductions_per_day?: number | null;
   max_cost_budgets?: number | null;
+  /** Account and run caps listed since INT21c (the sync test keeps them in step with the API). */
+  max_projects?: number | null;
+  max_dataset_rows?: number | null;
+  max_dataset_columns?: number | null;
+  max_owned_workspaces?: number | null;
+  max_concurrent_runs_per_user?: number | null;
+  max_run_seconds?: number | null;
+  max_form_predictions_per_month?: number | null;
+  /** AutoML: per run, and per workspace per UTC day. */
+  max_automl_models?: number | null;
+  max_automl_minutes?: number | null;
+  max_automl_runs_per_day?: number | null;
+  max_automl_minutes_per_day?: number | null;
+  /** Rows one scale job reads, and rows one batch scoring at scale reads. */
+  max_scale_rows?: number | null;
+  max_scale_batch_rows?: number | null;
+  /** Cloud connections (buckets, hubs, Databricks) and bytes one import may bring in. */
+  max_integration_connections?: number | null;
+  max_integration_import_bytes?: number | null;
 }
 
 export interface UsageItem {
@@ -2276,7 +2295,8 @@ export interface UsageItem {
     | 'automl_runs_today'
     | 'automl_minutes_today'
     | 'reproductions'
-    | 'cost_budgets';
+    | 'cost_budgets'
+    | 'integration_connections';
   label: string;
   current: number;
   /** `null` means unlimited. */

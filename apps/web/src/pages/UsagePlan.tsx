@@ -81,6 +81,7 @@ const USAGE_LABEL_KEYS = {
   online_evals: 'usagePlan.usageLabels.onlineEvals',
   reproductions: 'usagePlan.usageLabels.reproductions',
   cost_budgets: 'usagePlan.usageLabels.costBudgets',
+  integration_connections: 'usagePlan.usageLabels.integrationConnections',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -109,6 +110,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   online_evals: Activity,
   reproductions: RotateCcw,
   cost_budgets: Wallet,
+  integration_connections: KeyRound,
 };
 
 const QUOTA_HELP = {
@@ -135,6 +137,9 @@ const QUOTA_HELP = {
   online_evals: 'workspace.quotaOnlineEvals',
   reproductions: 'workspace.quotaReproductions',
   cost_budgets: 'workspace.quotaBudgets',
+  automl_runs_today: 'workspace.quotaAutomlRuns',
+  automl_minutes_today: 'workspace.quotaAutomlMinutes',
+  integration_connections: 'workspace.quotaIntegrations',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

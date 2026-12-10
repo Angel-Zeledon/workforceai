@@ -520,5 +520,17 @@
     "title": "DAG pipeline",
     "body": "A workflow of steps with dependencies. Steps that do not depend on each other run in parallel; each step has its own status, logs and results, and a failed run can restart from the failed step.",
     "example": "Example: load data, validate, train, compare with the live model, ask for approval, deploy."
+  },
+  "quotaAutomlRuns": {
+    "title": "AutoML runs per day",
+    "body": "How many AutoML runs this workspace can start per day, shared by all its members. It starts again at 00:00 UTC."
+  },
+  "quotaAutomlMinutes": {
+    "title": "AutoML minutes per day",
+    "body": "Minutes of AutoML search this workspace can use per day, shared by all its members. It starts again at 00:00 UTC."
+  },
+  "quotaIntegrations": {
+    "title": "Cloud connections",
+    "body": "How many connections to buckets (S3, GCS, Azure), model hubs and Databricks this workspace can keep in the evaluation. Delete one you no longer use to add another."
   }
 }
