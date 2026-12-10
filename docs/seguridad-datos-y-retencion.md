@@ -93,3 +93,35 @@ desconocido siempre cae en `mask`. Ninguna pantalla ni agente puede bajar la pro
 - `agent-runtime/tests/test_store_false_on_the_wire.py`: un servidor falso captura el cuerpo JSON real de la solicitud a
   OpenAI y comprueba que lleva `"store": false` (y que no lo lleva con `LLM_ZERO_RETENTION=0`).
 - Con la traza activada, el campo `user`/`system` muestra exactamente lo que vio el modelo.
+
+## 5. Retención cero obligatoria, región y llave propia (Ola C/D)
+
+Pantalla: Ajustes › Protección de datos (TI o cumplimiento). Backend: `internal/dataguard`, `internal/byok`,
+`agent-runtime/app/providers.py` (único punto por donde pasa cualquier proveedor, también los de respaldo).
+
+**Retención cero por proveedor.** Con la regla activa solo responde un proveedor que la garantice:
+
+| Proveedor | Modo | Cómo se cumple |
+|---|---|---|
+| OpenAI (endpoint oficial) | `request` | `store: false` en cada solicitud |
+| Azure OpenAI | `contract` | `store: false` y además la empresa confirma su contrato |
+| Anthropic, Gemini, DeepSeek, Kimi, endpoint propio, OpenAI con proxy | `contract` | la empresa confirma (atestación, queda en auditoría) que su contrato incluye retención cero |
+
+Sin atestación el proveedor se bloquea con un motivo claro; nunca se envía "por otra vía". La exigencia de un
+departamento baja por el árbol: gana la más estricta y un subdepartamento no puede relajarla.
+
+**Región de los datos.** Por empresa: región base, regiones permitidas y región de cada proveedor. Un proveedor sin región
+conocida o fuera de las permitidas se descarta, incluido como respaldo (`candidates()` aplica el filtro una sola vez).
+
+**Llave propia (BYOK).** Cifrado de sobre: una llave de datos por empresa, envuelta por el servicio de llaves de la
+empresa (interfaz KMS; el adaptador local es solo para pruebas y exige `BYOK_LOCAL_KMS=on`). Revocarla hace ilegibles
+los archivos de Drive y las claves del almacén y la plataforma falla cerrada (código `data_key_revoked`). Una revocación
+del lado del KMS se respeta al vencer la caché de 30 s. No cubre aún los blobs de artefactos ni las tablas de Postgres.
+
+**Grupo de empresas (holding).** Aplica un mínimo (retención cero, regiones) a todas las empresas del grupo: la empresa
+puede ser más estricta, nunca más laxa; regiones disjuntas dejan "ninguna". La dirección del grupo solo ve contadores
+consolidados; no hay ninguna ruta que lea archivos, memoria o conversaciones de una empresa.
+
+**Entradas** (API, correo por departamento, widget): ver `backend/internal/channels`. Cada una actúa con los permisos de su
+patrocinador, limitada al subárbol de su departamento, con límite diario y auditoría `channel:<id>`. El correo exige
+dirección secreta + token y SPF/DKIM en pase; el widget exige origen exacto y un token ligado a empresa, canal y visitante.
