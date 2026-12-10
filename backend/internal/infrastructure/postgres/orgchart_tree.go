@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -44,7 +45,7 @@ func liveDepartments(ctx context.Context, tx pgx.Tx, org string) ([]orgchart.Dep
 func closedDepartments(ctx context.Context, tx pgx.Tx, org string) ([]orgchart.ArchivedDepartment, error) {
 	rows, err := tx.Query(ctx, `SELECT id, name, parent_id, head_kind, head_id, cost_center, created_at, updated_at,
 		deleted_at, deleted_by, delete_batch, delete_reason, merged_into, COALESCE(recover_until, deleted_at)
-		FROM departments WHERE org_id=$1 AND deleted_at IS NOT NULL ORDER BY deleted_at, id`, org)
+		FROM departments WHERE org_id=$1 AND deleted_at IS NOT NULL AND purged_at IS NULL ORDER BY deleted_at, id`, org)
 	if err != nil {
 		return nil, err
 	}
@@ -154,4 +155,30 @@ func (o *OrgChartStore) ListArchived(ctx context.Context, org string) ([]orgchar
 		return err
 	})
 	return out, err
+}
+
+// PurgeBatch permanently closes the closed departments of a batch whose recovery period has ended.
+func (o *OrgChartStore) PurgeBatch(ctx context.Context, org, batch string, now time.Time) ([]string, error) {
+	var ids []string
+	err := o.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		if err := lockTree(ctx, tx, org); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `UPDATE departments SET purged_at=$3 WHERE org_id=$1 AND delete_batch=$2 AND deleted_at IS NOT NULL
+			AND purged_at IS NULL AND COALESCE(recover_until, deleted_at) < $3 RETURNING id`, org, batch, now)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		return rows.Err()
+	})
+	sort.Strings(ids)
+	return ids, err
 }

@@ -61,3 +61,21 @@ func (s *Service) Archived(ctx context.Context) ([]ArchivedDepartment, error) {
 	}
 	return out, err
 }
+
+// PurgeBatch permanently closes a closed branch whose recovery period has ended (the caller has checked it is not under a
+// legal hold). Nothing is physically deleted.
+func (s *Service) PurgeBatch(ctx context.Context, batch string) ([]string, error) {
+	ts, ok := s.Store.(TreeStore)
+	if !ok {
+		return nil, nil
+	}
+	org := s.org(ctx)
+	ids, err := ts.PurgeBatch(ctx, org, batch, s.now())
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) > 0 {
+		s.audit(ctx, "department.purged", "department", ids[0], map[string]any{"batch": batch, "departments": ids})
+	}
+	return ids, nil
+}

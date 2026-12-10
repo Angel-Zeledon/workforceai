@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTree, visibleNodes, branchIds, hasTree, nodeTotals } from "./directionLogic.ts";
-import { previewLines, canConfirmMove, destinations, branchErrorKey, isTreeChanged, previewFromError, blockerLine, BRANCH_CODES } from "./branchLogic.ts";
+import { archiveLines, daysLeft, recoveryLine, ceilingChoices, loweredLine, sharesToSend, sharesTotal, splitProblem, shareAmount, unassignedUsd, previewLines, canConfirmMove, destinations, branchErrorKey, isTreeChanged, previewFromError, blockerLine, BRANCH_CODES } from "./branchLogic.ts";
 
 const row = (id, name, parent_id = "", o = {}) => ({ id, name, general: false, visibility: "open", leads: [], people: 1, agents: 1, work_in_progress: 0,
   pending_approvals: 0, oldest_pending_at: null, spent_month_usd: 0, certified: null, folder_path: "", needs_attention: false, parent_id, ...o });
@@ -91,4 +91,46 @@ test("refusals have a sentence and tree_changed carries the new preview", () => 
   assert.equal(previewFromError({ code: "tree_changed" }), null);
   assert.equal(blockerLine({ code: "legal_hold", department: { id: "x", name: "Legal" } }).key, "branch.block.legal_hold");
   assert.ok(BRANCH_CODES.every((c) => /^[a-z_0-9]+$/.test(c)));
+});
+
+const DAY = 86400_000;
+const NOW = Date.parse("2026-12-09T12:00:00Z");
+
+test("closing: what it says, and the days left to restore", () => {
+  const p = { token: "t", office: { id: "c", name: "Cuentas" }, departments: [{ id: "c", name: "Cuentas" }, { id: "p", name: "Prov" }], members: 3, blockers: [] };
+  assert.deepEqual(archiveLines(p).map((l) => l.key), ["branch.ar.what", "branch.ar.kept", "branch.ar.members"]);
+  assert.deepEqual(archiveLines({ ...p, members: 0 }).map((l) => l.key), ["branch.ar.what", "branch.ar.kept"]);
+  assert.equal(daysLeft(new Date(NOW + 29.2 * DAY).toISOString(), NOW), 30);
+  assert.equal(daysLeft(new Date(NOW - DAY).toISOString(), NOW), 0);
+  assert.equal(daysLeft("nonsense", NOW), 0);
+  assert.equal(recoveryLine({ can_restore: true, recover_until: new Date(NOW + 12 * DAY).toISOString() }, NOW).key, "branch.cl.days");
+  assert.equal(recoveryLine({ can_restore: true, recover_until: new Date(NOW + 0.5 * DAY).toISOString() }, NOW).key, "branch.cl.lastDay");
+  assert.equal(recoveryLine({ can_restore: false, recover_until: "" }, NOW).key, "branch.cl.over");
+});
+
+test("a leader can only lower the ceiling; the direction can raise or remove it; nobody passes what is inherited", () => {
+  assert.deepEqual(ceilingChoices({ own: "rules", inherited: "", can_loosen: false }), ["suggest", "approve_each", "rules"]);
+  assert.deepEqual(ceilingChoices({ own: "", inherited: "", can_loosen: false }), ["suggest", "approve_each", "rules", "autonomous"]);
+  assert.deepEqual(ceilingChoices({ own: "rules", inherited: "", can_loosen: true }), ["", "suggest", "approve_each", "rules", "autonomous"]);
+  assert.deepEqual(ceilingChoices({ own: "", inherited: "approve_each", can_loosen: true }), ["", "suggest", "approve_each"]);
+  assert.deepEqual(ceilingChoices({ own: "suggest", inherited: "rules", can_loosen: false }), ["suggest"]);
+  assert.equal(loweredLine(0).key, "branch.ce.none");
+  assert.equal(loweredLine(1).key, "branch.ce.one");
+  assert.equal(loweredLine(4).key, "branch.ce.other");
+});
+
+test("the budget split: percentages up to 100, what each child gets, what is left", () => {
+  const pcts = { a: "60", b: "40,5", c: "", d: "0" };
+  assert.deepEqual(sharesToSend(pcts), [{ child_id: "a", pct: 60 }, { child_id: "b", pct: 40.5 }]);
+  assert.equal(sharesTotal(sharesToSend(pcts)), 100.5);
+  assert.equal(splitProblem(pcts), "branch.err.over_100");
+  assert.equal(splitProblem({ a: "60", b: "40" }), null);
+  assert.equal(splitProblem({ a: "abc" }), "branch.err.share_invalid");
+  assert.equal(splitProblem({ a: "-5" }), "branch.err.share_invalid");
+  assert.equal(splitProblem({ a: "101" }), "branch.err.share_invalid");
+  assert.equal(splitProblem({}), null);
+  assert.equal(shareAmount(1000, 33.33), 333.3);
+  assert.equal(shareAmount(100, 33.33), 33.33);
+  assert.equal(unassignedUsd(1000, [{ child_id: "a", pct: 60 }]), 400);
+  assert.equal(unassignedUsd(1000, [{ child_id: "a", pct: 100 }]), 0);
 });

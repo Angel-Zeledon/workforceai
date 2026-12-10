@@ -56,6 +56,7 @@ type Chart interface {
 	ArchiveBranch(ctx context.Context, id, reason, mergedInto string) ([]string, error)
 	RestoreBranch(ctx context.Context, id string, setParent bool, newParent string) ([]string, error)
 	Archived(ctx context.Context) ([]orgchart.ArchivedDepartment, error)
+	PurgeBatch(ctx context.Context, batch string) ([]string, error)
 }
 
 // Limits reads and writes the monthly limit of each department (governance).

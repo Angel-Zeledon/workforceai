@@ -370,3 +370,74 @@ func TestPGBranchCeilingsAndShares(t *testing.T) {
 		t.Fatalf("after down and up: %v", c)
 	}
 }
+
+// Migration 1223: a closed branch past its period is closed for good: not listed, not restorable, rows kept.
+func TestPGPurgeBatch(t *testing.T) {
+	env := testStore(t)
+	st := env.Store
+	ctx := context.Background()
+	seedOrg(t, st, "org-a")
+	seedOrg(t, st, "org-b")
+	oc := &OrgChartStore{S: st}
+	now := time.Now().UTC().Truncate(time.Second)
+	put := func(org, id, name, parent string) {
+		if err := oc.PutDepartment(ctx, org, orgchart.Department{ID: id, Name: name, ParentID: parent, CreatedAt: now, UpdatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("org-a", "fin", "Finanzas", "")
+	put("org-a", "cxp", "Cuentas", "fin")
+	put("org-b", "fin", "Finanzas", "")
+	for _, org := range []string{"org-a", "org-b"} {
+		if _, err := oc.ArchiveBranch(ctx, org, "fin", orgchart.ArchiveInput{Batch: "b1", At: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// still recoverable: nothing happens
+	if ids, err := oc.PurgeBatch(ctx, "org-a", "b1", now.Add(24*time.Hour)); err != nil || len(ids) != 0 {
+		t.Fatalf("early purge = %v %v", ids, err)
+	}
+	late := now.Add(orgchart.RecoveryPeriod + time.Hour)
+	if ids, err := oc.PurgeBatch(ctx, "org-a", "nope", late); err != nil || len(ids) != 0 {
+		t.Fatalf("unknown batch = %v %v", ids, err)
+	}
+	ids, err := oc.PurgeBatch(ctx, "org-a", "b1", late)
+	if err != nil || len(ids) != 2 {
+		t.Fatalf("purge = %v %v", ids, err)
+	}
+	if ids, _ = oc.PurgeBatch(ctx, "org-a", "b1", late); len(ids) != 0 {
+		t.Fatalf("second purge = %v", ids)
+	}
+	if l, _ := oc.ListArchived(ctx, "org-a"); len(l) != 0 {
+		t.Fatalf("purged branches are not listed: %v", l)
+	}
+	if l, _ := oc.ListArchived(ctx, "org-b"); len(l) != 1 {
+		t.Fatalf("another organization is untouched: %v", l)
+	}
+	if _, err := oc.RestoreBranch(ctx, "org-a", "fin", false, "", now); err == nil {
+		t.Fatal("a purged branch was restored")
+	}
+	var rows int
+	_ = env.owner(t).QueryRow(ctx, `SELECT count(*) FROM departments WHERE org_id='org-a'`).Scan(&rows)
+	if rows != 2 {
+		t.Fatalf("nothing is physically deleted: %d rows", rows)
+	}
+	// down and up
+	owner := env.owner(t)
+	down, err := os.ReadFile("../../../migrations/down/1223_department_purged_down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := migrationsFS.ReadFile("migrations/1223_department_purged.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, string(down)); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := owner.Exec(ctx, string(up)); err != nil {
+			t.Fatalf("up #%d: %v", i+1, err)
+		}
+	}
+}

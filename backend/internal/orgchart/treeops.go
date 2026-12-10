@@ -59,6 +59,9 @@ type TreeStore interface {
 	// newParent when setParent is true ("" = top level). It returns the ids restored.
 	RestoreBranch(ctx context.Context, org, root string, setParent bool, newParent string, now time.Time) ([]string, error)
 	ListArchived(ctx context.Context, org string) ([]ArchivedDepartment, error)
+	// PurgeBatch permanently closes a closed batch whose recovery period has ended: it is no longer listed nor restorable.
+	// Nothing is physically deleted. It returns the ids (none when the batch is unknown, already purged or still recoverable).
+	PurgeBatch(ctx context.Context, org, batch string, now time.Time) ([]string, error)
 }
 
 func conflictf(f string, a ...any) error {
@@ -198,6 +201,7 @@ type archivedRow struct {
 	reason, into string
 	until        time.Time
 	root         bool
+	purged       bool
 }
 
 func (s *MemoryStore) MoveChecked(_ context.Context, org, id, newParent string, now time.Time) (Department, Department, error) {
@@ -239,6 +243,9 @@ func (s *MemoryStore) archived(org string) []ArchivedDepartment {
 	rows := sorted(sub(s.closed, org))
 	out := make([]ArchivedDepartment, 0, len(rows))
 	for _, r := range rows {
+		if r.purged {
+			continue
+		}
 		out = append(out, ArchivedDepartment{Department: r.Department, ArchivedAt: r.at, ArchivedBy: r.by, Batch: r.batch, Reason: r.reason,
 			MergedInto: r.into, RecoverUntil: r.until, Root: r.root})
 	}
@@ -266,6 +273,24 @@ func (s *MemoryStore) ListArchived(_ context.Context, org string) ([]ArchivedDep
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.archived(org), nil
+}
+
+func (s *MemoryStore) PurgeBatch(_ context.Context, org, batch string, now time.Time) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for id, r := range sub(s.closed, org) {
+		if r.batch == batch && !r.purged && now.After(r.until) {
+			ids = append(ids, id)
+		}
+	}
+	for _, id := range ids {
+		r := sub(s.closed, org)[id]
+		r.purged = true
+		sub(s.closed, org)[id] = r
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 var _ TreeStore = (*MemoryStore)(nil)

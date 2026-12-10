@@ -481,6 +481,7 @@ func run(log *slog.Logger) error {
 		}
 		idw.startJanitor(ctx, log)
 		onFederated := wireDirectory(ctx, log, &deps, pg, store, rec, officesSvc, authStore, cw.conns, idw) // directory from the IdP + access reviews (migrations 1230, 1231)
+		startBranchJanitor(ctx, log, deps.Branch, cfg.App.OrgID)
 		svc, err := auth.NewService(auth.Config{
 			OnFederated:         onFederated, // the department and manager an OIDC sign-in carries
 			Policy:              idw.sso, // per-organization sign-in policy (require MFA, enforce SSO)
