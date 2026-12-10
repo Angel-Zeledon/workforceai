@@ -30,6 +30,17 @@ const (
 	DutyJournalPrepare  Duty = "journal_prepare" // prepared or posted an entry
 	DutyJournalReview   Duty = "journal_review"
 	DutyPeriodClose     Duty = "period_close" // signed the close of a period
+
+	// Client onboarding (audit 2026-12-09, «Alta de cliente»): whoever registers or changes a customer (sales, the
+	// profile of the client) does not approve its credit.
+	DutyCustomerMaster Duty = "customer_master" // registered or changed a customer, or set its credit limit
+	DutyCreditApprove  Duty = "credit_approval" // approved the credit limit of a customer
+
+	// Expense audit (audit 2026-12-09, «Auditoría de gastos»): whoever recorded the expenses is not the one who
+	// audits them, nor who approves the findings.
+	DutyExpenseRecord      Duty = "expense_record"       // recorded or changed expenses
+	DutyExpenseAudit       Duty = "expense_audit"        // does a step of the audit of expenses
+	DutyExpenseAuditReview Duty = "expense_audit_review" // approves the findings of the audit
 )
 
 // incompatible[x] are the earlier duties that make a person unfit for the duty x on the same subject.
@@ -39,13 +50,17 @@ var incompatible = map[Duty][]Duty{
 	DutyBankVerify:     {DutyBankData},
 	DutyJournalReview:  {DutyJournalPrepare},
 	DutyPeriodClose:    {DutyJournalPrepare},
+
+	DutyCreditApprove:      {DutyCustomerMaster},
+	DutyExpenseAuditReview: {DutyExpenseRecord, DutyExpenseAudit},
 }
 
 // ValidDuty reports whether d is a duty of the matrix.
 func ValidDuty(d Duty) bool {
 	switch d {
 	case DutySupplierMaster, DutySupplierApprove, DutyBankData, DutyBankVerify, DutyPayment, DutyPaymentApprove, DutyBankApprove,
-		DutyJournalPrepare, DutyJournalReview, DutyPeriodClose:
+		DutyJournalPrepare, DutyJournalReview, DutyPeriodClose,
+		DutyCustomerMaster, DutyCreditApprove, DutyExpenseRecord, DutyExpenseAudit, DutyExpenseAuditReview:
 		return true
 	}
 	return false
@@ -90,6 +105,8 @@ var (
 	supplierToks = []string{"supplier", "vendor", "proveedor", "provider", "beneficiary", "beneficiario", "payee"}
 	bankToks     = []string{"bank", "banco", "bancario", "bancaria", "iban", "clabe", "swift", "account", "cuenta"}
 	payToks      = []string{"payment", "pay", "pago", "pagar", "transfer", "transferencia", "wire", "disburse", "remit", "make_payment", "payout"}
+	customerToks = []string{"customer", "customers", "client", "clients", "cliente", "clientes", "receptor"}
+	expenseToks  = []string{"expense", "expenses", "gasto", "gastos", "viatico", "viaticos", "reimbursement", "reembolso", "reembolsos", "despesa", "despesas", "per_diem"}
 	journalToks  = []string{"journal", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro"}
 	journalVerbs = []string{"create", "post", "prepare", "draft", "add", "record", "registrar", "crear", "preparar", "contabilizar", "modify", "adjust", "ajustar", "financials"}
 )
@@ -103,6 +120,12 @@ var bankFieldKeys = map[string]bool{
 var supplierNameKeys = map[string]bool{
 	"supplier": true, "supplier_name": true, "vendor": true, "vendor_name": true, "proveedor": true, "nombre_proveedor": true,
 	"payee": true, "beneficiary": true, "beneficiario": true, "supplier_id": true, "vendor_id": true, "proveedor_id": true, "payee_id": true,
+}
+
+var customerNameKeys = map[string]bool{
+	"customer": true, "customer_name": true, "client": true, "client_name": true, "cliente": true, "nombre_cliente": true, "razon_social": true,
+	"receptor": true, "receptor_nombre": true, "nombre_receptor": true, "customer_id": true, "client_id": true, "cliente_id": true, "bill_to": true,
+	"nome_cliente": true, "cliente_nome": true,
 }
 
 var taxIDKeys = map[string]bool{
@@ -153,6 +176,12 @@ func Classify(tool, action string, args map[string]any) Classification {
 		c.Duty, c.Approves = DutyPayment, DutyPaymentApprove
 	case hasTok(name, bankToks) && hasTok(act, writeVerbs) && !hasTok(act, journalToks):
 		c.Duty, c.Approves = DutyBankData, DutyBankApprove
+	case hasTok(name, []string{"credit", "credito"}) && hasTok(name, []string{"limit", "limite", "line", "linea", "cap"}) && hasTok(act, writeVerbs):
+		c.Duty, c.Approves = DutyCustomerMaster, DutyCreditApprove // setting a credit limit is approving credit
+	case hasTok(name, customerToks) && hasTok(act, writeVerbs) && !hasTok(act, journalToks):
+		c.Duty = DutyCustomerMaster
+	case hasTok(name, expenseToks) && hasTok(act, writeVerbs):
+		c.Duty = DutyExpenseRecord
 	case hasTok(name, supplierToks) && hasTok(act, writeVerbs):
 		c.Duty, c.Approves = DutySupplierMaster, DutySupplierApprove
 		if f.hasBank {
@@ -173,6 +202,10 @@ func Classify(tool, action string, args map[string]any) Classification {
 		} else {
 			c.Subjects = f.periods
 		}
+	} else if c.Duty == DutyCustomerMaster {
+		c.Subjects = f.customers
+	} else if c.Duty == DutyExpenseRecord {
+		c.Subjects = f.periods
 	} else {
 		c.Subjects = f.suppliers
 	}
@@ -181,6 +214,7 @@ func Classify(tool, action string, args map[string]any) Classification {
 
 type subjects struct {
 	suppliers []string
+	customers []string
 	entries   []string
 	periods   []string
 	hasBank   bool
@@ -219,8 +253,11 @@ func scanSubjects(args map[string]any) subjects {
 				}
 			case supplierNameKeys[k]:
 				add(&s.suppliers, "supplier:"+supplierKey(t))
+			case customerNameKeys[k]:
+				add(&s.customers, "customer:"+supplierKey(t))
 			case taxIDKeys[k]:
 				add(&s.suppliers, "tax:"+strings.ToLower(digitsLetters(t)))
+				add(&s.customers, "tax:"+strings.ToLower(digitsLetters(t)))
 			case entryKeys[k]:
 				add(&s.entries, "entry:"+NormalizeKey(t))
 			case periodKeys[k]:
@@ -238,6 +275,7 @@ func scanSubjects(args map[string]any) subjects {
 	}
 	walkS(args, "", 0)
 	sort.Strings(s.suppliers)
+	sort.Strings(s.customers)
 	return s
 }
 

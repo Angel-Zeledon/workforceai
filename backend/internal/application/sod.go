@@ -12,6 +12,7 @@ import (
 
 	"aiworkforce/backend/internal/counters"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/finrules"
 	"aiworkforce/backend/internal/policy"
 )
 
@@ -80,10 +81,21 @@ type SoD struct {
 	Counters counters.Store // persistence; nil keeps everything in memory
 	Rec      *Recorder
 
+	// Screener answers the sanctions and PEP screening of a new client; nil serves the lists the company loaded
+	// (fin_onboarding.go). A connector of the company implements finrules.Screener.
+	Screener finrules.Screener
+
 	mu      sync.Mutex
 	mem     map[string][]byte
 	OrgID   string
 	nowFunc func() time.Time
+}
+
+// SetNow replaces the clock (tests of the periodic reviews and of promises to pay).
+func (s *SoD) SetNow(f func() time.Time) {
+	s.mu.Lock()
+	s.nowFunc = f
+	s.mu.Unlock()
 }
 
 func (s *SoD) now() time.Time {
@@ -257,6 +269,12 @@ var dutyWords = map[policy.Duty]string{
 	policy.DutyBankVerify:      "verificar el cambio de datos bancarios",
 	policy.DutyJournalReview:   "revisar el asiento",
 	policy.DutyPeriodClose:     "firmar el cierre del periodo",
+
+	policy.DutyCustomerMaster:     "dar de alta o cambiar a este cliente",
+	policy.DutyCreditApprove:      "aprobar su límite de crédito",
+	policy.DutyExpenseRecord:      "registrar estos gastos",
+	policy.DutyExpenseAudit:       "hacer la auditoría de estos gastos",
+	policy.DutyExpenseAuditReview: "aprobar los hallazgos de su auditoría",
 }
 
 // Words is the sentence of a conflict, for the person (no codes).
@@ -299,6 +317,7 @@ func (s *SoD) NotePlanned(ctx context.Context, requestedBy string, t domain.Task
 	if s == nil || (pt.Duty == "" && pt.Approves == "") {
 		return
 	}
+	s.noteAuditStep(ctx, t.ID, pt) // the audit of expenses is independent of whoever asked for it (fin_independence.go)
 	c := policy.Classification{Duty: policy.Duty(pt.Duty), Approves: policy.Duty(pt.Approves), Subjects: plannedSubjects(pt.Subject)}
 	if !policy.ValidDuty(c.Duty) && c.Duty != "" || !policy.ValidDuty(c.Approves) && c.Approves != "" {
 		return
@@ -324,6 +343,8 @@ func plannedSubjects(subject string) []string {
 		return []string{"period:" + policy.NormalizePeriod(v)}
 	case "supplier":
 		return []string{"supplier:" + policy.SupplierKey(v)}
+	case "customer":
+		return []string{"customer:" + policy.SupplierKey(v)} // the same key as the customer named in a tool call
 	}
 	return []string{kind + ":" + policy.NormalizeKey(v)}
 }

@@ -1,7 +1,7 @@
 {
   "schema": "aiw.workflow_template/1",
   "key": "hiring_process",
-  "version": 2,
+  "version": 3,
   "category": "hr",
   "name_key": "tpl.name",
   "description_key": "tpl.description",
@@ -86,17 +86,17 @@
       "step.job_description.title": "Descripción del puesto de {{position}}",
       "step.job_description.desc": "Redactar la descripción de {{position}}: responsabilidades, requisitos realmente necesarios y condiciones, con lenguaje neutro en cuanto al género y sin requisitos que discriminen (edad, estado civil, origen).",
       "step.salary_budget.title": "Rango salarial y presupuesto de {{position}}",
-      "step.salary_budget.desc": "Definir el rango salarial de {{position}} con criterios objetivos y neutros (estructura interna, mercado) y el presupuesto. Donde rige la directiva europea de transparencia salarial, el rango se informa al candidato antes de la entrevista (en algunos países, en el anuncio).",
+      "step.salary_budget.desc": "Definir el rango salarial de {{position}} con criterios objetivos y neutros (estructura interna, mercado) y el presupuesto. Donde rige la directiva europea de transparencia salarial, el rango se informa al candidato antes de la entrevista (en algunos países, en el anuncio). El sistema no deja invitar a un candidato a la entrevista sin decirle el rango, y en los países donde la empresa lo configuró el anuncio también debe llevarlo.",
       "step.requisition.title": "Aprobación de la vacante de {{position}}",
       "step.requisition.desc": "Una persona de RR. HH. o finanzas, distinta de quien pidió el proceso, aprueba abrir la vacante de {{position}} con su rango salarial y presupuesto.",
       "step.selection_criteria.title": "Criterios de selección para {{position}}",
       "step.selection_criteria.desc": "Definir criterios objetivos de evaluación y las competencias necesarias para {{position}}. El agente puede ordenar la información de los candidatos, pero descartar, avanzar o rechazar a un candidato lo decide siempre una persona, que deja su motivo.",
       "step.interview_guide.title": "Guía de entrevista para {{position}}",
-      "step.interview_guide.desc": "Preparar preguntas y puntajes de entrevista para {{position}} alineados con los criterios. No incluir preguntas sobre el salario actual o anterior, la edad, la familia, la salud, la religión ni otros datos personales que no midan el puesto.",
+      "step.interview_guide.desc": "Preparar preguntas y puntajes de entrevista para {{position}} alineados con los criterios. No incluir preguntas sobre el salario actual o anterior, la edad, la familia, la salud, la religión ni otros datos personales que no midan el puesto. El sistema detiene el resultado si pregunta, de la forma que sea, por lo que el candidato gana o ganaba.",
       "step.offer_legal_review.title": "Revisión legal de la oferta para {{position}}",
       "step.offer_legal_review.desc": "Revisar condiciones, cláusulas y obligaciones de la oferta para {{position}}. No se envía sin aprobación.",
       "step.publication_plan.title": "Plan de publicación para {{position}}",
-      "step.publication_plan.desc": "Preparar el plan de publicación de la vacante de {{position}} por canal y calendario, con el rango salarial donde la ley lo exija. No se publica sin aprobación."
+      "step.publication_plan.desc": "Preparar el plan de publicación de la vacante de {{position}} por canal y calendario, con el rango salarial donde la ley lo exija. No se publica sin aprobación. El anuncio usa lenguaje neutro: el sistema no deja publicar uno que pida edad, género, apariencia, estado civil u origen."
     },
     "en": {
       "tpl.name": "Hiring process",
@@ -106,17 +106,17 @@
       "step.job_description.title": "Job description for {{position}}",
       "step.job_description.desc": "Write the description of {{position}}: responsibilities, truly necessary requirements and conditions, in gender-neutral language and without discriminatory requirements (age, marital status, origin).",
       "step.salary_budget.title": "Salary range and budget for {{position}}",
-      "step.salary_budget.desc": "Define the salary range for {{position}} with objective, neutral criteria (internal structure, market) and the budget. Where the EU pay transparency directive applies, the range is given to candidates before the interview (in some countries, in the ad).",
+      "step.salary_budget.desc": "Define the salary range for {{position}} with objective, neutral criteria (internal structure, market) and the budget. Where the EU pay transparency directive applies, the range is given to candidates before the interview (in some countries, in the ad). The system does not let a candidate be invited to an interview without the range, and in the countries where the company configured it the posting must carry it too.",
       "step.requisition.title": "Approval of the {{position}} opening",
       "step.requisition.desc": "A person in HR or finance, other than whoever asked for the process, approves opening {{position}} with its salary range and budget.",
       "step.selection_criteria.title": "Selection criteria for {{position}}",
       "step.selection_criteria.desc": "Define objective evaluation criteria and the competencies needed for {{position}}. The agent may organize candidates' information, but a person always decides to discard, advance or reject a candidate, leaving the reason.",
       "step.interview_guide.title": "Interview guide for {{position}}",
-      "step.interview_guide.desc": "Prepare interview questions and scores for {{position}} aligned with the criteria. Do not include questions about current or previous salary, age, family, health, religion or other personal data that do not measure the role.",
+      "step.interview_guide.desc": "Prepare interview questions and scores for {{position}} aligned with the criteria. Do not include questions about current or previous salary, age, family, health, religion or other personal data that do not measure the role. The system stops the result if it asks, in any form, what the candidate earns or earned.",
       "step.offer_legal_review.title": "Legal review of the {{position}} offer",
       "step.offer_legal_review.desc": "Review conditions, clauses and obligations of the offer for {{position}}. It is not sent without approval.",
       "step.publication_plan.title": "Publication plan for {{position}}",
-      "step.publication_plan.desc": "Prepare the publication plan for {{position}} by channel and calendar, with the salary range where the law requires it. It is not published without approval."
+      "step.publication_plan.desc": "Prepare the publication plan for {{position}} by channel and calendar, with the salary range where the law requires it. It is not published without approval. The posting uses neutral language: the system does not let one that asks for age, gender, appearance, marital status or origin be published."
     }
   }
 }

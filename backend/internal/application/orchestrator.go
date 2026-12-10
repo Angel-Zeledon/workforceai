@@ -663,6 +663,23 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 	if !known {
 		agent, _ = o.store.GetAgent(ctx, o.org(ctx), t.AgentID)
 	}
+	if o.sod.IsExpenseAuditStep(ctx, t.ID) { // the audit of expenses is not done by whoever recorded them (fin_independence.go)
+		if ok, why := o.sod.Independent(ctx, t.ID, agent); !ok {
+			alt := o.sod.PickIndependent(ctx, t.ID, rs.agents)
+			o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "audit.independence_refused", Entity: "task", EntityID: t.ID,
+				Details: map[string]any{"agent": agent.ID, "reassigned_to": alt, "on_behalf_of": rs.requestedBy}})
+			if alt == "" {
+				o.blockTask(ctx, rs, t, why+" Asigna la revisión a auditoría interna o a un agente de otro departamento.")
+				return OutcomeBlocked, false
+			}
+			agent = rs.agents[alt]
+			t.AgentID = alt
+			t.AssignedReason = "Auditoría independiente: no la hace quien registró los gastos."
+			if err := o.store.UpdateTask(ctx, o.org(ctx), t); err != nil {
+				o.log.Warn("update task", "err", err)
+			}
+		}
+	}
 	// Hold budget for the call first; a request/agent cap pauses here (visibly) until raised.
 	res, err := o.reserveOrPause(ctx, rs, t.AgentID, t.ID, domain.UsageRunTask)
 	if err != nil {
@@ -801,6 +818,16 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 		var stop bool
 		if resp, out, stop = o.qualityReview(ctx, rs, &t, agent, in, resp, spec); stop {
 			return out, false
+		}
+	}
+	if stop, notes := hiringOutputIssues(t.Title, t.Description, &resp.Output); stop != "" || len(notes) > 0 {
+		resp.Output.Evidence = append(resp.Output.Evidence, notes...)
+		if stop != "" { // never ask a candidate for their previous pay (fin_hiring.go)
+			o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "hiring.previous_salary_blocked", Entity: "task", EntityID: t.ID,
+				Details: map[string]any{"on_behalf_of": rs.requestedBy, "where": "output"}})
+			t.Output = &resp.Output
+			o.blockTask(ctx, rs, t, stop)
+			return OutcomeBlocked, false
 		}
 	}
 	t.Output = &resp.Output
@@ -1035,9 +1062,21 @@ func (o *Orchestrator) decideTool(ctx context.Context, rs *run, t *domain.Task, 
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "period": period, "on_behalf_of": rs.requestedBy}})
 		return v
 	}
-	v := o.decideToolRules(ctx, rs, t, agent, tr)
+	// Controls of collections, onboarding, hiring (fin_guard.go): they judge what the request does, not the tool.
+	fd := o.sod.FinGuard(ctx, agent, tr)
+	if fd.denied() {
+		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "controls.denied", Entity: "task", EntityID: t.ID,
+			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "rule_id": fd.RuleID, "on_behalf_of": rs.requestedBy}})
+		return fd.apply(PolicyVerdict{})
+	}
+	v := fd.apply(o.decideToolRules(ctx, rs, t, agent, tr))
+	if fd.needsApproval() {
+		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "controls.approval_required", Entity: "task", EntityID: t.ID,
+			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "rule_id": fd.RuleID, "on_behalf_of": rs.requestedBy}})
+	}
 	if !v.Denied() {
 		o.sod.NoteTool(ctx, rs.requestedBy, tr, t.ID) // what this person does, for the approvals of other requests
+		o.sod.NoteExpenseTool(ctx, agent, tr)         // which agent and department recorded expenses (independence of the audit)
 	}
 	return v
 }
@@ -1068,7 +1107,11 @@ func (o *Orchestrator) policyDenied(ctx context.Context, t *domain.Task, agent d
 	}
 	o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.denied", Entity: "task", EntityID: t.ID, Details: d})
 	if t.Output != nil {
-		t.Output.Evidence = append(t.Output.Evidence, fmt.Sprintf("Acción %s.%s denegada por política (%s)", tr.Tool, tr.Action, v.RuleID))
+		if v.Source == finSource && v.Reason != "" { // a control of collections, onboarding or hiring: its reason is already plain words
+			t.Output.Evidence = append(t.Output.Evidence, fmt.Sprintf("Acción %s.%s no realizada: %s", tr.Tool, tr.Action, v.Reason))
+		} else {
+			t.Output.Evidence = append(t.Output.Evidence, fmt.Sprintf("Acción %s.%s denegada por política (%s)", tr.Tool, tr.Action, v.RuleID))
+		}
 	}
 }
 
