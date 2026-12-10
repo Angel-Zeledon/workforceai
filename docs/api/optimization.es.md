@@ -21,7 +21,7 @@ Sin `space` parte de los rangos por defecto del modelo (`c.optimization.defaults
 ## Dónde iniciar una búsqueda en la aplicación
 
 - **Ajustar** (página del modelo, menú Mejorar): objetivo, número de ensayos, método de búsqueda y parada temprana, con los rangos por defecto del modelo. Crea un estudio y abre su página. Los modelos que el motor no cubre (otros tipos de tarea) conservan una búsqueda aleatoria simple.
-- **Optimizar parámetros** (mismo menú): el formulario completo, con rangos editables, parámetros condicionales, límites y varios objetivos.
+- **Optimizar ajustes** (mismo menú): el formulario completo, con rangos editables, parámetros condicionales, límites y varios objetivos.
 - **Paso Algoritmos** de un pipeline: elige **Búsqueda inteligente** en un algoritmo; guarda `tuning: {"method": "hpo", "sampler": "tpe", "pruner": "asha", "n_trials": 20, "timeout": 600, "folds": 5}` y se ejecuta en el mismo motor. Los pipelines guardados con `method: "optuna"` siguen funcionando y se muestran como bayesianos.
 
 ## Gráficos de la página de un estudio
