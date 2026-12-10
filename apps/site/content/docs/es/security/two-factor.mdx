@@ -1,7 +1,7 @@
 ---
-sourceHash: "e93fa7ecbea1"
+sourceHash: "17e9815c7d4d"
 title: "Autenticación en dos pasos"
-description: "Protege tu cuenta con una app de autenticación o una llave de seguridad, guarda tus códigos de recuperación y exige un segundo factor en un espacio de trabajo o en toda la instalación."
+description: "Protege tu cuenta con una app de autenticación, una llave de seguridad o una llave de acceso, entra sin contraseña con una llave de acceso, guarda tus códigos de recuperación y exige un segundo factor en un espacio de trabajo o en toda la instalación."
 status: complete
 updated: "2026-12-09"
 lessons: []
@@ -10,13 +10,11 @@ lessons: []
 Con la autenticación en dos pasos (2FA), iniciar sesión requiere dos cosas: tu contraseña y la prueba de que tienes un dispositivo. Quien conozca tu contraseña sigue sin poder entrar sin el dispositivo. mymlflow admite dos tipos de segundo factor:
 
 - **App de autenticación.** Una app en tu teléfono o tu ordenador muestra un código de seis dígitos que cambia cada 30 segundos. Sirve cualquier app que siga el estándar TOTP.
-- **Llave de seguridad.** Una llave física o una passkey guardada en tu dispositivo. Tocas la llave o confirmas con tu huella o el bloqueo de pantalla.
+- **Llave de seguridad.** Una llave física o una llave guardada en tu dispositivo. Tocas la llave o confirmas con tu huella o el bloqueo de pantalla. Una llave de seguridad es siempre solo un segundo factor: primero sigues escribiendo tu contraseña.
 
-Puedes registrar una app de autenticación y hasta 10 llaves de seguridad. Cada una funciona por sí sola; para iniciar sesión basta con una.
+Una **llave de acceso** (passkey) va un paso más allá y sustituye a la contraseña. Vive en tu dispositivo o en tu gestor de contraseñas, y cada vez que la usas el dispositivo comprueba que eres tú con un PIN, tu huella o tu cara. Por eso una llave de acceso cuenta por sí sola como dos pasos: tienes el dispositivo y sabes desbloquearlo. Consulta [Entrar con una llave de acceso](#entrar-con-una-llave-de-acceso).
 
-<Note>
-En mymlflow una llave de seguridad o passkey es un **segundo factor**. No sustituye a tu contraseña: primero sigues escribiendo la contraseña.
-</Note>
+Puedes registrar una app de autenticación y hasta 10 llaves de seguridad y de acceso. Cada una funciona por sí sola; para iniciar sesión basta con una.
 
 ## Activar los dos pasos con una app de autenticación
 
@@ -60,6 +58,35 @@ Tu navegador te pide que toques la llave o que confirmes con tu huella, tu cara 
 
 Registra una segunda llave y guárdala en un lugar seguro. Si pierdes una, la otra sigue funcionando.
 
+## Añadir una llave de acceso
+
+Una llave de acceso necesita el mismo ajuste del servidor que una llave de seguridad; consulta [Para administradores](#para-administradores).
+
+<Steps>
+
+### Inicia el registro
+
+En **Cuenta**, en la sección **Autenticación en dos pasos**, selecciona **Añadir llave de acceso** y ponle un nombre, como "Teléfono personal" o "Gestor de contraseñas". Antes, mymlflow te pide tu contraseña actual.
+
+### Confirma en el dispositivo
+
+Sigue las indicaciones del navegador. La llave de acceso se guarda en este dispositivo o en tu gestor de contraseñas, y el dispositivo te pide el PIN, la huella o la cara. El dispositivo tiene que poder comprobar que eres tú: una llave física sin PIN ni biometría no puede convertirse en llave de acceso. Añade esa llave como llave de seguridad.
+
+</Steps>
+
+En la lista de factores, las llaves de acceso llevan la etiqueta **Llave de acceso**. Si es tu primer factor, mymlflow te muestra ahora tus códigos de recuperación, como con cualquier otro factor.
+
+## Entrar con una llave de acceso
+
+En la página de inicio de sesión, selecciona **Entrar con una llave de acceso**. Tu navegador te ofrece las llaves de acceso que conoce para este servidor; elige la tuya y desbloquéala con tu PIN, tu huella o tu cara. Entras sin escribir correo ni contraseña.
+
+- **Cuenta como dos pasos.** Entrar con una llave de acceso demuestra que tienes el dispositivo y que pudiste desbloquearlo. Un espacio de trabajo o una instalación que exija los dos pasos lo acepta, y mymlflow no te pide un segundo paso.
+- **También sirve como segundo paso.** Si inicias sesión con tu contraseña, puedes usar la llave de acceso en el segundo paso, igual que una llave de seguridad.
+- **El inicio de sesión único sigue mandando.** Cuando uno de tus espacios de trabajo exige entrar por su proveedor de identidad, se rechaza la entrada con llave de acceso, igual que con contraseña, con `403` y el código `sso_required`. Usa el inicio de sesión de tu organización.
+- **Cada respuesta vale una vez.** mymlflow rechaza una respuesta de la llave de acceso que ya ha visto, así que una respuesta grabada no se puede reutilizar.
+
+Si la llave de acceso no se puede verificar, la página de inicio de sesión muestra el código `passkey_invalid`. Vuelve a intentarlo o entra con tu contraseña.
+
 ## Códigos de recuperación
 
 Los códigos de recuperación son tu forma de volver a entrar cuando no tienes tu dispositivo.
@@ -81,7 +108,7 @@ Inicia sesión como siempre. Si la contraseña es correcta y tu cuenta tiene un 
 
 ### Demuestra que tienes el dispositivo
 
-Escribe el código de tu app de autenticación, usa tu llave de seguridad o escribe uno de tus códigos de recuperación. Tienes cinco minutos y unos pocos intentos para completar este paso. Si se acaba el tiempo, vuelve a iniciar sesión.
+Escribe el código de tu app de autenticación, usa tu llave de seguridad o de acceso, o escribe uno de tus códigos de recuperación. Tienes cinco minutos y unos pocos intentos para completar este paso. Si se acaba el tiempo, vuelve a iniciar sesión.
 
 </Steps>
 
@@ -91,7 +118,7 @@ Escribe el código de tu app de autenticación, usa tu llave de seguridad o escr
 
 ## Desactivar los dos pasos
 
-Para quitar una app de autenticación o una llave de seguridad, selecciona **Quitar** a su lado y confirma con tu contraseña. Cuando quitas tu último factor, los dos pasos quedan desactivados y tus códigos de recuperación también se eliminan. Un espacio de trabajo o una instalación que exija los dos pasos rechazará entonces tu próximo inicio de sesión hasta que los configures de nuevo.
+Para quitar una app de autenticación, una llave de seguridad o una llave de acceso, selecciona **Quitar** a su lado y confirma con tu contraseña. Cuando quitas tu último factor, los dos pasos quedan desactivados y tus códigos de recuperación también se eliminan. Un espacio de trabajo o una instalación que exija los dos pasos rechazará entonces tu próximo inicio de sesión hasta que los configures de nuevo.
 
 ## Claves de API y dos pasos
 
@@ -124,16 +151,38 @@ Los demás espacios de trabajo de la misma persona no se ven afectados. En **Cue
 
 En un servidor propio, define `PYCARET_MFA_REQUIRED=true` para exigir un segundo factor a todos los usuarios en todos los espacios de trabajo. Un usuario sin él puede iniciar sesión y abrir **Cuenta** para configurarlo, pero las páginas de los espacios de trabajo y las llamadas a la API responden `403` con el código `installation_requires_mfa`. Los inicios de sesión único se aceptan, porque el proveedor de identidad se encarga de la comprobación adicional.
 
-### Habilitar las llaves de seguridad
+### Habilitar las llaves de seguridad y de acceso
 
-Las llaves de seguridad quedan ligadas a la dirección de tu servidor. Funcionan cuando está configurada la dirección pública de la instalación (`PYCARET_PUBLIC_BASE_URL`). Dos ajustes opcionales cubren configuraciones especiales:
+Las llaves de seguridad y de acceso quedan ligadas a la dirección de tu servidor. Funcionan cuando está configurada la dirección pública de la instalación (`PYCARET_PUBLIC_BASE_URL`). Dos ajustes opcionales cubren configuraciones especiales:
 
 | Ajuste | Qué hace |
 |---|---|
-| `PYCARET_WEBAUTHN_RP_ID` | El dominio al que quedan ligadas las llaves. Por defecto: el nombre de host de la dirección pública. |
+| `PYCARET_WEBAUTHN_RP_ID` | El dominio al que quedan ligadas las llaves de seguridad y de acceso. Por defecto: el nombre de host de la dirección pública. |
 | `PYCARET_WEBAUTHN_ORIGINS` | Direcciones web adicionales, separadas por comas, desde las que se pueden usar las llaves. |
 
-Si cambias el dominio más tarde, las llaves registradas para el dominio anterior dejan de funcionar. Elígelo una sola vez.
+Si cambias el dominio más tarde, las llaves de seguridad y de acceso registradas para el dominio anterior dejan de funcionar. Elígelo una sola vez.
+
+### Llaves de acceso en la API
+
+Entrar con una llave de acceso lleva dos llamadas. La primera devuelve las opciones para el navegador y un `state` firmado:
+
+<Endpoint method="POST" path="/api/v1/auth/passkey/options" />
+
+La respuesta es `{options, state}`. Pasa `options` a la API WebAuthn del navegador y envía su respuesta junto con `state`:
+
+<Endpoint method="POST" path="/api/v1/auth/passkey/login" />
+
+El cuerpo es `{state, credential}`. Si todo va bien, la respuesta trae un token de acceso y un token de renovación, como un inicio de sesión con contraseña que superó su segundo factor. Sin dirección pública, la primera llamada responde `409` con `webauthn_not_available`.
+
+Para registrar una llave de acceso, usa la misma llamada que para una llave de seguridad y añade `"passkey": true`:
+
+<Endpoint method="POST" path="/api/v1/auth/mfa/webauthn/register/options" />
+
+```json
+{"password": "tu contraseña actual", "passkey": true}
+```
+
+En la lista de factores, cada llave lleva un campo `passkey` que distingue las llaves de acceso de las llaves de seguridad normales.
 
 ### Cuando alguien pierde su dispositivo
 
@@ -151,6 +200,9 @@ Antes de restablecer, confirma la identidad de la persona por un canal distinto 
 |---|---|---|
 | `mfa_required` | 401 | La contraseña era correcta. Completa el inicio de sesión con un segundo factor. |
 | `mfa_code_invalid` | 400 | El código o el código de recuperación era incorrecto o ya se usó. |
+| `passkey_invalid` | 400 | No se pudo verificar esta llave de acceso. Vuelve a intentarlo o entra con tu contraseña. |
+| `sso_required` | 403 | Uno de tus espacios de trabajo exige entrar por su proveedor de identidad. Se rechazan las entradas con llave de acceso y con contraseña. |
+| `webauthn_not_available` | 409 | La dirección pública del servidor no está configurada, así que no se pueden usar llaves de seguridad ni de acceso. |
 | `mfa_token_invalid`, `mfa_token_expired` | 401 | El segundo paso tardó demasiado o ya no es válido. Vuelve a iniciar sesión. |
 | `password_confirmation_required` | 403 | Escribe tu contraseña actual para cambiar los ajustes de dos pasos. |
 | `workspace_requires_mfa` | 403 | Este espacio de trabajo exige los dos pasos. Configúralos y vuelve a iniciar sesión. |

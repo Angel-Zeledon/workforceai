@@ -1,5 +1,5 @@
 ---
-sourceHash: "60f28965bf41"
+sourceHash: "89bfd395a373"
 title: "Permisos, roles personalizados y asignación de grupos"
 description: "El catálogo de permisos, lo que incluye cada rol predefinido, cómo restringir un rol con un rol personalizado y cómo los grupos del proveedor de identidad fijan los roles."
 status: complete
@@ -35,7 +35,7 @@ Los permisos se agrupan en cinco niveles, del menos al más potente.
 
 | Permiso | Permite |
 |---|---|
-| `data.write` | Añadir, actualizar y preparar datasets; consultar conexiones. |
+| `data.write` | Añadir, actualizar y preparar datasets; crear una copia sintética de un dataset; volver a mostrar un hallazgo del doctor de datos que se ignoró; consultar conexiones. |
 | `experiment.write` | Crear proyectos, pipelines y entrenamientos; entrenar modelos. |
 | `analysis.write` | Crear y guardar análisis, como análisis de clientes y exportaciones. |
 | `model.register` | Registrar modelos y versiones, pasarlos a staging y pedir su promoción. |
@@ -87,7 +87,9 @@ Los permisos se agrupan en cinco niveles, del menos al más potente.
 | **Lector** | Nivel de lectura. |
 | **Cuenta de servicio** | `workspace.read` y `model.predict`. Pensada para código que llama a modelos. |
 
-Ingeniero de ML, Miembro y Científico de datos son editores completos, así que los miembros existentes conservan lo que podían hacer antes. Para dar a alguien un perfil más restringido, por ejemplo un científico de datos que no debe desplegar, usa un [rol personalizado](#roles-personalizados).
+Ingeniero de ML, Miembro y Científico de datos son editores completos, así que los miembros existentes conservan lo que podían hacer antes.
+
+Cambiar datos requiere `data.write`, así que solo los roles de edición (Miembro, Científico de datos, Ingeniero de ML) y los administradores pueden hacerlo. Esto incluye crear una copia sintética de un dataset y recuperar un hallazgo del doctor de datos que se ignoró (**Volver a mostrar**). Los lectores, analistas y anotadores no pueden. Para dar a alguien un perfil más restringido, por ejemplo un científico de datos que no debe desplegar, usa un [rol personalizado](#roles-personalizados).
 
 Algunas acciones mantienen además su propia regla encima del permiso. Por ejemplo, solo un propietario o administrador puede cambiar la política de inicio de sesión del espacio de trabajo, y el último administrador de un espacio de trabajo no puede ser eliminado ni degradado.
 

@@ -34,7 +34,7 @@ Permissions are grouped in five tiers, from the least to the most powerful.
 
 | Permission | Allows |
 |---|---|
-| `data.write` | Add, refresh and prepare datasets; query connections. |
+| `data.write` | Add, refresh and prepare datasets; make a synthetic copy of a dataset; show again a data-doctor finding that was ignored; query connections. |
 | `experiment.write` | Create projects, pipelines and runs; train models. |
 | `analysis.write` | Create and save analyses, such as customer analyses and exports. |
 | `model.register` | Register models and versions, move them to staging and request promotion. |
@@ -86,7 +86,9 @@ Permissions are grouped in five tiers, from the least to the most powerful.
 | **Viewer** | Read tier. |
 | **Service account** | `workspace.read` and `model.predict`. Meant for code that calls models. |
 
-ML engineer, Member and Data scientist are all full editors, so existing members keep what they could do before. To give someone a narrower job profile, for example a data scientist who must not deploy, use a [custom role](#custom-roles).
+ML engineer, Member and Data scientist are all full editors, so existing members keep what they could do before.
+
+Changing data needs `data.write`, so only the editor roles (Member, Data scientist, ML engineer) and administrators can do it. This includes making a synthetic copy of a dataset and bringing back a data-doctor finding that was ignored (**Show again**). Viewers, Analysts and Annotators cannot. To give someone a narrower job profile, for example a data scientist who must not deploy, use a [custom role](#custom-roles).
 
 Some actions also keep their own rule on top of the permission. For example, only an owner or admin can change the workspace's sign-in policy, and the last administrator of a workspace cannot be removed or demoted.
 

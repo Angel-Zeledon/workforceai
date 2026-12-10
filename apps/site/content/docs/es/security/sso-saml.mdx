@@ -1,7 +1,7 @@
 ---
-sourceHash: "b24dba176e32"
+sourceHash: "82480c84938c"
 title: "Inicio de sesión único con SAML"
-description: "Conecta un espacio de trabajo a un proveedor de identidad SAML 2.0: metadatos, certificados, asignación de atributos, dominios, inicio de sesión obligatorio y resolución de problemas."
+description: "Conecta un espacio de trabajo a un proveedor de identidad SAML 2.0: metadatos, certificados, asignación de atributos, solicitudes firmadas, cierre de sesión único, dominios, inicio de sesión obligatorio y resolución de problemas."
 status: complete
 updated: "2026-12-09"
 lessons: []
@@ -30,8 +30,13 @@ Cada dirección empieza por la dirección pública de tu instalación, por ejemp
 | **Entity ID del SP** | La misma dirección que la URL de metadatos del SP | El nombre que identifica a mymlflow ante el IdP. El IdP lo pone en la audiencia de cada aserción. |
 | **URL de ACS** | `/api/v1/auth/saml/{workspace_id}/acs` | El Assertion Consumer Service: donde el IdP envía la respuesta firmada. |
 | **URL de inicio de sesión** | `/api/v1/auth/saml/{workspace_id}/login` | Inicia una sesión desde mymlflow. Útil para un marcador o un icono en el portal de tu IdP. |
+| **URL de cierre de sesión único** | `/api/v1/auth/saml/{workspace_id}/slo` | Donde el IdP envía las solicitudes y respuestas de cierre de sesión, con el enlace HTTP-Redirect. Consulta [Cierre de sesión único](#cierre-de-sesión-único). |
 
-mymlflow no firma sus solicitudes de inicio de sesión, y los metadatos lo indican. Los IdP citados más abajo no necesitan solicitudes firmadas.
+### Solicitudes firmadas
+
+El ajuste **Firmar las solicitudes** está activado por defecto. Con él, mymlflow firma cada solicitud de inicio de sesión (AuthnRequest) y cada mensaje de cierre de sesión que envía al IdP. La firma viaja en la cadena de consulta del enlace HTTP-Redirect (RSA-SHA256) y se hace con el certificado SP propio del espacio de trabajo, el mismo que publican los metadatos del SP. Los metadatos presentan ese certificado como clave de firma e indican `AuthnRequestsSigned="true"`, así que un IdP que los importe sabe qué esperar.
+
+Si tu IdP no acepta solicitudes firmadas, desactiva **Firmar las solicitudes**. Los metadatos indican entonces que las solicitudes no van firmadas.
 
 ## Configurar el espacio de trabajo
 
@@ -39,7 +44,7 @@ mymlflow no firma sus solicitudes de inicio de sesión, y los metadatos lo indic
 
 ### Importa los metadatos del IdP
 
-En los ajustes SAML, pega el XML de metadatos de tu IdP o indica su URL de metadatos. mymlflow lee el entity ID del IdP, la URL de inicio de sesión único y los certificados de firma, y rellena el formulario. Todavía no se guarda nada. También puedes escribir los tres valores a mano. La URL de inicio de sesión del IdP y una URL de metadatos deben usar HTTPS y un host público.
+En los ajustes SAML, pega el XML de metadatos de tu IdP o indica su URL de metadatos. mymlflow lee el entity ID del IdP, la URL de inicio de sesión único y los certificados de firma, y rellena el formulario. Todavía no se guarda nada. Si el IdP ofrece un servicio de cierre de sesión único con el enlace HTTP-Redirect, también se rellena su URL de cierre de sesión. También puedes escribir los valores a mano. La URL de inicio de sesión del IdP y una URL de metadatos deben usar HTTPS y un host público.
 
 ### Revisa los certificados
 
@@ -92,6 +97,33 @@ Con **SSO obligatorio** activado, los miembros del espacio de trabajo ya no pued
 
 Protege las cuentas de propietario con la [autenticación en dos pasos](/docs/security/two-factor/) y mantén su número bajo.
 
+## Cierre de sesión único
+
+Con el cierre de sesión único (SLO), cerrar sesión en un lado también termina la sesión en el otro. Es opcional: en los ajustes SAML, escribe la **URL de cierre de sesión del proveedor de identidad**. Debe usar HTTPS (si no, el guardado falla con `422 saml_slo_url_invalid`), y se rellena a partir de los metadatos importados cuando el IdP ofrece un servicio de cierre de sesión único con HTTP-Redirect. Da al IdP la **URL de cierre de sesión único** de la tabla de arriba. Deja el campo vacío para cerrar sesión solo en mymlflow.
+
+### Cuando alguien cierra sesión en mymlflow
+
+Cuando una persona que entró por SAML cierra sesión, mymlflow termina primero su propia sesión. Después envía el navegador al IdP con una LogoutRequest firmada que identifica a la persona (NameID) y la sesión del IdP (SessionIndex) del inicio de sesión. El IdP termina su sesión y devuelve el navegador a mymlflow, y la persona llega a la página de inicio de sesión con un mensaje que confirma que cerró sesión en los dos lados.
+
+### Cuando el IdP inicia el cierre
+
+Cuando la persona cierra sesión en el IdP, por ejemplo desde otra aplicación, el IdP envía una LogoutRequest firmada a la URL de cierre de sesión único de mymlflow. mymlflow termina las sesiones que nombra la solicitud: las que tienen ese SessionIndex, o todas las sesiones SAML de esa persona cuando la solicitud no trae índice. Después contesta al IdP con una LogoutResponse.
+
+### Límites
+
+- Solo se admite el enlace **HTTP-Redirect**, en los dos sentidos.
+- No se admiten **NameID cifrados** en las solicitudes de cierre de sesión.
+- Al terminar una sesión, su renovación se corta al instante. Un token de acceso ya emitido sigue siendo válido hasta que caduca, lo que tarda unos minutos.
+
+### Qué verifica mymlflow en los mensajes de cierre de sesión
+
+- **Firma.** La firma de la consulta debe venir de uno de los certificados configurados del IdP. Un mensaje de cierre de sesión sin firmar se rechaza.
+- **Emisor.** Debe ser el entity ID configurado del IdP.
+- **Destino.** Si aparece, debe ser la URL de cierre de sesión único de este espacio de trabajo.
+- **Tiempo.** IssueInstant debe estar a menos de 10 minutos de ahora, más la diferencia de reloj permitida (`PYCARET_SAML_CLOCK_SKEW_SECONDS`).
+- **Repetición.** Cada id de LogoutRequest se acepta una sola vez.
+- **Respuestas.** Una LogoutResponse debe contestar a una solicitud de cierre que envió el propio mymlflow; lo demuestra el RelayState que firmó mymlflow.
+
 ## Inicio de sesión iniciado por el IdP
 
 Algunos portales permiten empezar desde un icono en el IdP, sin pasar antes por mymlflow. Esta opción está **desactivada por defecto**.
@@ -122,9 +154,10 @@ Los nombres de los menús cambian de un producto a otro, pero el trabajo es el m
 2. Importa la **URL de metadatos del SP** de mymlflow, o copia la **URL de ACS** y el **entity ID del SP** en los campos correspondientes (a menudo "URL de inicio de sesión único" o "URL de respuesta", y "Audiencia" o "Identificador").
 3. Elige la dirección de correo como **NameID** y envía los atributos de correo, nombre visible y, si quieres asignación de grupos, grupos. Anota los nombres exactos de los atributos y escríbelos en mymlflow.
 4. Asegúrate de que el IdP firma la aserción o la respuesta con SHA-256 o algo más fuerte.
-5. Asigna las personas o los grupos que pueden usar la aplicación.
-6. Descarga el XML de **metadatos del IdP**, o copia su URL de metadatos, e impórtalo en mymlflow.
-7. Si quieres, crea un icono en el portal que abra la **URL de inicio de sesión** de mymlflow.
+5. Si quieres, escribe la **URL de cierre de sesión único** de mymlflow como dirección de cierre de sesión o SLO del IdP, con el enlace HTTP-Redirect.
+6. Asigna las personas o los grupos que pueden usar la aplicación.
+7. Descarga el XML de **metadatos del IdP**, o copia su URL de metadatos, e impórtalo en mymlflow.
+8. Si quieres, crea un icono en el portal que abra la **URL de inicio de sesión** de mymlflow.
 
 ## Resolución de problemas
 
@@ -156,20 +189,25 @@ Cuando un inicio de sesión falla, mymlflow devuelve a la persona a la página d
 | `sso_account_exists` | Ya existe una cuenta con este correo que usa contraseña o Google. | Pide a la persona que siga entrando como antes, o a un administrador que resuelva la cuenta duplicada. |
 | `sso_member_removed` | Un administrador quitó a esta persona del espacio de trabajo. | Invítala de nuevo si no era lo que se pretendía. |
 | `sso_account_inactive` | La cuenta de mymlflow está desactivada. | Un administrador de la plataforma puede reactivarla. |
+| `saml_logout_invalid` | Un mensaje de cierre de sesión del IdP no pasó alguna comprobación. Si el cierre empezó en mymlflow, la sesión de mymlflow se termina de todos modos. | Vuelve a importar los metadatos del IdP y revisa la URL de cierre de sesión único y los relojes. Cierra el navegador para terminar la sesión del IdP. |
+| `saml_logout_failed` | El IdP indicó que no pudo terminar su propia sesión. | La sesión de mymlflow está terminada. Cierra el navegador y revisa los ajustes de cierre de sesión en el IdP. |
 
 ## Referencia de la API
 
 | Método y ruta | Qué hace |
 |---|---|
-| `GET /api/v1/workspaces/{workspace_id}/saml` | Lee la configuración, con los valores del SP y los datos de los certificados. |
-| `PUT /api/v1/workspaces/{workspace_id}/saml` | La guarda. Omite `idp_certs` para conservar los certificados actuales. |
+| `GET /api/v1/workspaces/{workspace_id}/saml/service-provider` | Los valores del SP antes de guardar nada: `sp_entity_id`, `acs_url`, `metadata_url`, `login_url` y `slo_url`. Responde `409 sso_not_available` sin dirección pública. |
+| `GET /api/v1/workspaces/{workspace_id}/saml` | Lee la configuración, con los valores del SP, el campo de solo lectura `slo_url` y los datos de los certificados. |
+| `PUT /api/v1/workspaces/{workspace_id}/saml` | La guarda. Omite `idp_certs` para conservar los certificados actuales. `idp_slo_url` es la URL de cierre de sesión del IdP (https, opcional) y `sign_requests` activa o desactiva la firma de solicitudes (por defecto `true`). |
 | `DELETE /api/v1/workspaces/{workspace_id}/saml` | La elimina. |
 | `POST /api/v1/workspaces/{workspace_id}/saml/metadata` | Lee metadatos del IdP desde `xml` o `url` sin guardarlos. |
 | `GET /api/v1/auth/saml/{workspace_id}/metadata` | XML de metadatos del SP (público). |
 | `GET /api/v1/auth/saml/{workspace_id}/login` | Inicia una sesión (público). |
 | `POST /api/v1/auth/saml/{workspace_id}/acs` | Recibe la respuesta del IdP (público). |
+| `GET /api/v1/auth/saml/{workspace_id}/slo` | Recibe las solicitudes y respuestas de cierre de sesión del IdP (público, HTTP-Redirect). |
+| `POST /api/v1/auth/logout/sso` | Cierra sesión con `{refresh_token}`. Termina la sesión y devuelve `{redirect_url}`, la dirección firmada del IdP a la que enviar el navegador, o `null` cuando no hay nada que hacer en el IdP. |
 
-Las rutas de configuración requieren un propietario o administrador del espacio de trabajo.
+Las rutas de configuración, incluida `service-provider`, requieren un propietario o administrador del espacio de trabajo.
 
 ## Siguientes pasos
 

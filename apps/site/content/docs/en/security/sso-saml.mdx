@@ -1,6 +1,6 @@
 ---
 title: "Single sign-on with SAML"
-description: "Connect a workspace to a SAML 2.0 identity provider: metadata, certificates, attribute mapping, domains, enforced sign-in and troubleshooting."
+description: "Connect a workspace to a SAML 2.0 identity provider: metadata, certificates, attribute mapping, signed requests, single logout, domains, enforced sign-in and troubleshooting."
 status: complete
 updated: "2026-12-09"
 lessons: []
@@ -29,8 +29,13 @@ Each address starts with the public address of your installation, for example `h
 | **SP entity ID** | The same address as the SP metadata URL | The name that identifies mymlflow to the IdP. The IdP puts it in the audience of every assertion. |
 | **ACS URL** | `/api/v1/auth/saml/{workspace_id}/acs` | The Assertion Consumer Service: where the IdP posts the signed response. |
 | **Sign-in URL** | `/api/v1/auth/saml/{workspace_id}/login` | Starts a sign-in from mymlflow. Useful for a bookmark or a tile in your IdP portal. |
+| **Single logout URL** | `/api/v1/auth/saml/{workspace_id}/slo` | Where the IdP sends logout requests and answers, with the HTTP-Redirect binding. See [Single logout](#single-logout). |
 
-mymlflow does not sign its sign-in requests, and the metadata says so. The IdPs listed below do not need signed requests.
+### Signed requests
+
+The setting **Sign requests** is on by default. mymlflow then signs every sign-in request (AuthnRequest) and every logout message it sends to the IdP. The signature travels in the query string of the HTTP-Redirect binding (RSA-SHA256) and is made with the workspace's own SP certificate, the same one that the SP metadata publishes. The metadata lists that certificate as a signing key and states `AuthnRequestsSigned="true"`, so an IdP that imports it knows what to expect.
+
+If your IdP does not accept signed requests, turn **Sign requests** off. The metadata then says that requests are not signed.
 
 ## Configure the workspace
 
@@ -38,7 +43,7 @@ mymlflow does not sign its sign-in requests, and the metadata says so. The IdPs 
 
 ### Import the IdP metadata
 
-In the SAML settings, paste the metadata XML of your IdP or give its metadata URL. mymlflow reads the IdP entity ID, the single sign-on URL and the signing certificates, and fills in the form. Nothing is saved yet. You can also type the three values by hand. The IdP's sign-in URL and a metadata URL must use HTTPS and a public host.
+In the SAML settings, paste the metadata XML of your IdP or give its metadata URL. mymlflow reads the IdP entity ID, the single sign-on URL and the signing certificates, and fills in the form. Nothing is saved yet. If the IdP offers a single logout service with the HTTP-Redirect binding, its logout URL is filled in too. You can also type the values by hand. The IdP's sign-in URL and a metadata URL must use HTTPS and a public host.
 
 ### Check the certificates
 
@@ -91,6 +96,33 @@ With **Enforce SSO** on, the members of the workspace can no longer sign in with
 
 Protect the owner accounts with [two-factor authentication](/docs/security/two-factor/) and keep their number small.
 
+## Single logout
+
+With single logout (SLO), signing out on one side also ends the session on the other. It is optional: in the SAML settings, enter the **Identity provider logout URL**. It must use HTTPS (otherwise saving fails with `422 saml_slo_url_invalid`), and it is filled in from the imported metadata when the IdP offers an HTTP-Redirect single logout service. Give the IdP the **Single logout URL** from the table above. Leave the field empty to sign people out of mymlflow only.
+
+### When someone signs out of mymlflow
+
+When a person who signed in through SAML signs out, mymlflow ends its own session first. It then sends the browser to the IdP with a signed LogoutRequest that names the person (NameID) and the IdP session (SessionIndex) from the sign-in. The IdP ends its session and sends the browser back to mymlflow, and the person lands on the sign-in page with a message that they are signed out on both sides.
+
+### When the IdP starts the logout
+
+When the person signs out at the IdP, for example in another application, the IdP sends a signed LogoutRequest to the mymlflow single logout URL. mymlflow ends the sessions that the request names: those with the given SessionIndex, or every SAML session of that person when the request has no index. It then answers the IdP with a LogoutResponse.
+
+### Limits
+
+- Only the **HTTP-Redirect** binding is supported, in both directions.
+- **Encrypted NameIDs** in logout requests are not supported.
+- Ending a session cuts its refresh at once. An access token already issued stays valid until it expires, which takes a few minutes.
+
+### What mymlflow verifies on logout messages
+
+- **Signature.** The query signature must come from one of the configured IdP certificates. An unsigned logout message is refused.
+- **Issuer.** It must be the configured IdP entity ID.
+- **Destination.** When present, it must be this workspace's single logout URL.
+- **Time.** IssueInstant must be within 10 minutes of now, plus the allowed clock difference (`PYCARET_SAML_CLOCK_SKEW_SECONDS`).
+- **Replay.** Each LogoutRequest id is accepted once.
+- **Answers.** A LogoutResponse must answer a logout request that mymlflow itself sent; the RelayState that mymlflow signed proves it.
+
 ## IdP-initiated sign-in
 
 Some portals let people start from a tile in the IdP, without visiting mymlflow first. This is **off by default**.
@@ -121,9 +153,10 @@ The names of the menus differ between products, but the work is the same for an 
 2. Import the **SP metadata URL** of mymlflow, or copy the **ACS URL** and the **SP entity ID** into the matching fields (often "Single sign-on URL" or "Reply URL", and "Audience" or "Identifier").
 3. Choose the email address as the **NameID** and send the attributes for email, display name and, if you want group mappings, groups. Note the exact attribute names and enter them in mymlflow.
 4. Make sure the IdP signs the assertion or the response with SHA-256 or stronger.
-5. Assign the people or groups that may use the application.
-6. Download the **IdP metadata** XML, or copy its metadata URL, and import it into mymlflow.
-7. Optionally, create a portal tile that opens the mymlflow **Sign-in URL**.
+5. Optionally, enter the mymlflow **Single logout URL** as the IdP's logout or SLO address, with the HTTP-Redirect binding.
+6. Assign the people or groups that may use the application.
+7. Download the **IdP metadata** XML, or copy its metadata URL, and import it into mymlflow.
+8. Optionally, create a portal tile that opens the mymlflow **Sign-in URL**.
 
 ## Troubleshooting
 
@@ -155,20 +188,25 @@ When a sign-in fails, mymlflow sends the person back to the sign-in page with a 
 | `sso_account_exists` | An account with this email already exists with a password or Google sign-in. | Ask the person to keep signing in the old way, or an admin to resolve the duplicate account. |
 | `sso_member_removed` | An admin removed this person from the workspace. | Invite them again if this was not intended. |
 | `sso_account_inactive` | The mymlflow account is deactivated. | A platform administrator can reactivate it. |
+| `saml_logout_invalid` | A logout message from the IdP failed one of the checks. When the logout started in mymlflow, the mymlflow session is ended anyway. | Re-import the IdP metadata, and check the single logout URL and the clocks. Close the browser to end the IdP session. |
+| `saml_logout_failed` | The IdP reported that it could not end its own session. | The mymlflow session is ended. Close the browser, and check the logout settings at the IdP. |
 
 ## API reference
 
 | Method and path | What it does |
 |---|---|
-| `GET /api/v1/workspaces/{workspace_id}/saml` | Read the configuration, including the SP values and certificate details. |
-| `PUT /api/v1/workspaces/{workspace_id}/saml` | Save it. Leave out `idp_certs` to keep the current certificates. |
+| `GET /api/v1/workspaces/{workspace_id}/saml/service-provider` | The SP values before anything is saved: `sp_entity_id`, `acs_url`, `metadata_url`, `login_url` and `slo_url`. Answers `409 sso_not_available` without a public address. |
+| `GET /api/v1/workspaces/{workspace_id}/saml` | Read the configuration, including the SP values, the read-only `slo_url` and certificate details. |
+| `PUT /api/v1/workspaces/{workspace_id}/saml` | Save it. Leave out `idp_certs` to keep the current certificates. `idp_slo_url` is the IdP logout URL (https, optional) and `sign_requests` turns request signing on or off (default `true`). |
 | `DELETE /api/v1/workspaces/{workspace_id}/saml` | Remove it. |
 | `POST /api/v1/workspaces/{workspace_id}/saml/metadata` | Read IdP metadata from `xml` or `url` without saving. |
 | `GET /api/v1/auth/saml/{workspace_id}/metadata` | SP metadata XML (public). |
 | `GET /api/v1/auth/saml/{workspace_id}/login` | Start a sign-in (public). |
 | `POST /api/v1/auth/saml/{workspace_id}/acs` | Receives the IdP response (public). |
+| `GET /api/v1/auth/saml/{workspace_id}/slo` | Receives logout requests and answers from the IdP (public, HTTP-Redirect). |
+| `POST /api/v1/auth/logout/sso` | Sign out with `{refresh_token}`. Ends the session and returns `{redirect_url}`, the signed address at the IdP to send the browser to, or `null` when there is nothing to do at the IdP. |
 
-The configuration routes need a workspace owner or admin.
+The configuration routes, including `service-provider`, need a workspace owner or admin.
 
 ## Next steps
 
