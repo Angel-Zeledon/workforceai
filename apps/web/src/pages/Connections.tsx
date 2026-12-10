@@ -528,6 +528,8 @@ const NEW_CONNECTION_KINDS = [
   'shopify',
   'woocommerce',
   'hubspot',
+  'klaviyo',
+  'holded',
   'http',
   'csv_upload',
 ];

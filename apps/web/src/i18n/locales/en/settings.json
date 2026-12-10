@@ -79,6 +79,8 @@
     "advancedTitle": "Use a saved secret",
     "advancedHint": "instead of typing a password",
     "experimental": "Experimental",
+    "beta": "Beta",
+    "betaHint": "Tested against the vendor's documented API; tell us if numbers don't match",
     "experimentalHint": "Implemented but not yet verified against the real service",
     "credentialsLabel": "Credentials",
     "secretNoneOrNewKey": "None / add a new key",
@@ -115,17 +117,23 @@
       "shop": "Shop (name or name.myshopify.com)",
       "siteUrl": "Shop address (https)",
       "since": "Start date (optional)",
-      "shopifyAuth": "Whose store"
+      "shopifyAuth": "Whose store",
+      "klaviyoMetric": "Metric to read as events (optional)",
+      "holdedCancelled": "Cancelled status values (optional)"
     },
     "secretLabels": {
       "shopify": "App client ID:client secret (or an existing Admin API token)",
       "woocommerce": "REST API keys (consumer key:consumer secret)",
-      "hubspot": "Private app token"
+      "hubspot": "Private app token",
+      "klaviyo": "Private API key (pk_...)",
+      "holded": "Holded API key"
     },
     "storeHints": {
       "shopify": "In the Shopify Dev Dashboard create an app with read access to orders (and all orders), customers and products, install it on the store, and paste its client ID, a colon, then its client secret. A token from an app created in the admin before 2026 also works. For a client's store, choose 'A client's store' and then press Authorize in Shopify.",
       "woocommerce": "In WooCommerce go to Settings, Advanced, REST API and create a key with Read access. Paste it as consumer key, a colon, then consumer secret. The address must start with https.",
-      "hubspot": "In HubSpot create a private app with read access to contacts, companies and deals, and paste its token. To write scores back, also give it write access to contacts."
+      "hubspot": "In HubSpot create a private app with read access to contacts, companies and deals, and paste its token. To write scores back, also give it write access to contacts.",
+      "klaviyo": "In Klaviyo go to Settings, API keys, and create a private key with read access to profiles, events and metrics. To write scores back, add write access to profiles. Paste the key (it starts with pk_). Reading uses the account's API quota.",
+      "holded": "In Holded open Settings, More, Developers, create an API key and paste it. mymlflow only reads contacts and sales documents; it never writes to Holded. Beta: tested against Holded's documented API; tell us if numbers don't match your invoices."
     },
     "readOnlyHint": {
       "sqlserver": "Use a login that can only read (for example db_datareader). SQL Server has no read-only session the server can enforce.",

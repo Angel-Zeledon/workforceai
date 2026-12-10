@@ -418,7 +418,7 @@ class TestFailed extends Error {
 }
 const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 's3']);
 /** Kinds whose driver accepts a free-form SQL query. */
-const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot']);
+const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded']);
 
 function DatabasePanel({
   workspaceId,

@@ -350,6 +350,14 @@
     "title": "Clave de la tienda o del CRM",
     "body": "La clave que permite a mlflow leer tus pedidos, clientes o contactos. Sale de tu propia tienda o cuenta de HubSpot, se guarda cifrada y no se vuelve a mostrar. Dale solo permiso de lectura salvo que quieras escribir resultados de vuelta."
   },
+  "klaviyoMetric": {
+    "title": "Métrica",
+    "body": "Solo para la tabla de eventos: el nombre exacto de la métrica de Klaviyo que se lee, por ejemplo Started Checkout. Déjalo vacío para perfiles, pedidos, aperturas, clics y bajas, que ya saben su métrica."
+  },
+  "holdedCancelled": {
+    "title": "Valores de estado anulado",
+    "body": "Números o palabras de estado de Holded (separados por comas, por ejemplo 5) que indican una factura anulada. Textos como cancelled o anulada siempre se reconocen. Si las facturas anuladas aún cuentan como ventas, añade el número que veas en la columna de estado."
+  },
   "shopifyAuth": {
     "title": "De quién es la tienda",
     "body": "Desde 2026 las apps de Shopify se crean en el Dev Dashboard. Tu tienda: pega el ID y el secreto de cliente; la clave se renueva sola. Tienda de un cliente (agencias): tu app de distribución personalizada, aprobada una vez con Autorizar en Shopify. Sin Read all orders, solo se ven 60 días de pedidos."

@@ -55,6 +55,9 @@ class PushResult:
     errors: list[dict[str, str]] = field(default_factory=list)
     #: Every record id that was not written (``errors`` keeps only the first few messages).
     failed_ids: list[str] = field(default_factory=list)
+    #: Ids the destination itself says must not be written (for example a profile unsubscribed in
+    #: the email tool). Not failures: counted apart.
+    skipped_ids: list[str] = field(default_factory=list)
 
     def fail(self, record_id: str, message: str) -> None:
         self.failed += 1
@@ -240,6 +243,12 @@ class StoreDriver(ProbedConnection):
     def _probe_request(self, config: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
         raise NotImplementedError
 
+    def _start(
+        self, client: StoreClient, config: dict[str, Any], table: str, page_size: int | None
+    ) -> tuple[str, dict[str, Any] | None]:
+        """First page of a read; drivers that need a lookup first (an id by name) override it."""
+        return self._first_request(config, table, page_size)
+
     def _extract(self, table: str, body: Any) -> list[dict[str, Any]]:
         raise NotImplementedError
 
@@ -293,11 +302,11 @@ class StoreDriver(ProbedConnection):
         s = get_settings()
         table = self._table(config)
         max_pages = s.store_connector_max_pages
-        url, params = self._first_request(config, table, PREVIEW_ROWS if preview else None)
         rows: list[dict[str, Any]] = []
         seen: set[str] = set()
         pages = 0
         with self._client(config, secret_value) as client:
+            url, params = self._start(client, config, table, PREVIEW_ROWS if preview else None)
             while True:
                 resp = client.request("GET", url, params)
                 body = json_body(resp)

@@ -1,4 +1,4 @@
-/** Send a deployment's scored list to HubSpot, Shopify or WooCommerce, and follow each push. */
+/** Send a deployment's scored list to HubSpot, Klaviyo, Shopify or WooCommerce, and follow each push. */
 import { api } from '@/api/client';
 
 export interface CrmPushCounts {
@@ -12,6 +12,8 @@ export interface CrmPushCounts {
   failed?: number | null;
   /** People who opted out after being written: both fields emptied at the destination. */
   cleared?: number;
+  /** People the destination itself refused on purpose (unsubscribed in Klaviyo). */
+  suppressed_at_destination?: number;
   clear_failed?: number;
   unsure?: number;
   progress?: { done: number; total: number };
@@ -74,10 +76,10 @@ export interface CrmPushBody {
   confirm_write?: number;
 }
 
-export const CRM_KINDS = ['hubspot', 'shopify', 'woocommerce'] as const;
+export const CRM_KINDS = ['hubspot', 'klaviyo', 'shopify', 'woocommerce'] as const;
 
 /** What the destination calls the people: HubSpot contacts, store customers. */
-export const crmTarget = (kind: string): string => (kind === 'hubspot' ? 'contacts' : 'customers');
+export const crmTarget = (kind: string): string => (kind === 'hubspot' ? 'contacts' : kind === 'klaviyo' ? 'profiles' : 'customers');
 
 export const isLive = (s: CrmPushStatus): boolean =>
   s === 'queued' || s === 'running' || s === 'cancelling';

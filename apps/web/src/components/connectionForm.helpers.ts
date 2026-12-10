@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { connectionsApi } from '@/api/endpoints';
+import type { HelpId } from '@/components/ui/HelpTip';
 import type settingsEn from '@/i18n/locales/en/settings.json';
 
 /** Field-label key under `settings:connectionForm.fields`. */
@@ -12,10 +13,12 @@ export type ConfigField = {
   label: ConfigFieldLabel;
   placeholder?: string;
   type?: 'text' | 'number' | 'select';
+  /** HelpTip next to the label (optional advanced fields explain themselves). */
+  help?: HelpId;
 };
 
 /** Store and CRM connectors: read with the customer's own key, no data science needed. */
-export const STORE_KINDS = ['shopify', 'woocommerce', 'hubspot'] as const;
+export const STORE_KINDS = ['shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded'] as const;
 export type StoreKind = (typeof STORE_KINDS)[number];
 
 export function isStoreKind(kind: string): kind is StoreKind {
@@ -120,6 +123,14 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'since', label: 'since', placeholder: '2026-01-01' },
   ],
   hubspot: [],
+  klaviyo: [
+    { key: 'since', label: 'since', placeholder: '2026-01-01' },
+    { key: 'metric', label: 'klaviyoMetric', placeholder: 'Started Checkout', help: 'data.klaviyoMetric' },
+  ],
+  holded: [
+    { key: 'since', label: 'since', placeholder: '2026-01-01' },
+    { key: 'cancelled_status', label: 'holdedCancelled', placeholder: '5', help: 'data.holdedCancelled' },
+  ],
   http: [
     { key: 'url', label: 'url', placeholder: 'https://api.example.com/items' },
     { key: 'records_path', label: 'recordsPath', placeholder: 'data.items' },
@@ -139,6 +150,8 @@ const KIND_LABELS: Record<string, string> = {
   shopify: 'Shopify',
   woocommerce: 'WooCommerce',
   hubspot: 'HubSpot',
+  klaviyo: 'Klaviyo',
+  holded: 'Holded',
   http: 'HTTP JSON API',
   csv_upload: 'CSV file (URI)',
 };
@@ -182,6 +195,8 @@ export function secretLabel(kind: string) {
   if (kind === 'shopify') return 'connectionForm.secretLabels.shopify' as const;
   if (kind === 'woocommerce') return 'connectionForm.secretLabels.woocommerce' as const;
   if (kind === 'hubspot') return 'connectionForm.secretLabels.hubspot' as const;
+  if (kind === 'klaviyo') return 'connectionForm.secretLabels.klaviyo' as const;
+  if (kind === 'holded') return 'connectionForm.secretLabels.holded' as const;
   return kind === 'bigquery' ? ('connectionForm.serviceAccountKey' as const) : ('connectionForm.password' as const);
 }
 

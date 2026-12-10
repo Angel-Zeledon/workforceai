@@ -91,7 +91,7 @@ export function CrmPushTab({
 
   const destinations = (connections.data ?? []).filter((c) => (CRM_KINDS as readonly string[]).includes(c.kind));
   const connection = destinations.find((c) => c.id === connectionId);
-  const hubspot = connection?.kind === 'hubspot';
+  const hubspot = connection?.kind === 'hubspot' || connection?.kind === 'klaviyo'; // ids may be e-mails
   const controlPct = Math.min(50, Math.max(0, Math.trunc(Number(pct) || 0)));
   const ready = !!connection && !!sourceId && idColumn.trim() !== '';
 
@@ -405,6 +405,7 @@ function RunRow({ run, deploymentId, canWrite }: { run: CrmPushRun; deploymentId
         [t('crm.result.skipped'), c.skipped],
         [t('crm.result.optedOut'), c.opted_out],
         [t('crm.result.control'), c.control],
+        [t('crm.history.suppressedAtDestination'), c.suppressed_at_destination ?? 0],
         [t('crm.history.cleared'), c.cleared ?? 0],
         [t('crm.history.failed'), c.failed],
       ]

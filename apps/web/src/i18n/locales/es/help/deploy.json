@@ -363,7 +363,7 @@
   },
   "crmIdColumn": {
     "title": "Columna de id",
-    "body": "La columna que dice quién es cada fila en el destino: el id o el email del contacto en HubSpot, el número de cliente en Shopify o WooCommerce. Debe estar en la fuente de datos que puntúas."
+    "body": "La columna que dice quién es cada fila en el destino: el id o el email del contacto en HubSpot, el id o el email del perfil en Klaviyo, el número de cliente en Shopify o WooCommerce. Debe estar en la fuente de datos que puntúas."
   },
   "crmCleared": {
     "title": "Vaciadas",

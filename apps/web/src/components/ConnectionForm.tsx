@@ -29,6 +29,13 @@ import {
  *  real service. Renders nothing for stable kinds. */
 export function MaturityBadge({ maturity }: { maturity?: string }) {
   const { t } = useTranslation('settings');
+  if (maturity === 'beta') {
+    return (
+      <span className="pill-warn" title={t('connectionForm.betaHint')}>
+        {t('connectionForm.beta')}
+      </span>
+    );
+  }
   if (maturity !== 'experimental') return null;
   return (
     <span
@@ -106,7 +113,13 @@ export function ConnectionFields({
           </div>
         ) : (
           <label key={f.key} className="block">
-            <span className="field">{t(`connectionForm.fields.${f.label}`)}</span>
+            <span className="field">
+              {f.help ? (
+                <WithHelp id={f.help}>{t(`connectionForm.fields.${f.label}`)}</WithHelp>
+              ) : (
+                t(`connectionForm.fields.${f.label}`)
+              )}
+            </span>
             <input
               className="input w-full"
               type={f.type ?? 'text'}

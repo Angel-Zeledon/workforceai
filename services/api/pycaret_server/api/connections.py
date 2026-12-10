@@ -282,6 +282,8 @@ SQL_SOURCE_KINDS = frozenset(
         "shopify",
         "woocommerce",
         "hubspot",
+        "klaviyo",
+        "holded",
     }
 )
 
@@ -1175,7 +1177,7 @@ def delete_connection(
 @router.get("/datasource-kinds")
 def datasource_kinds() -> dict:
     """Return the registered driver kinds plus a per-kind maturity label
-    (``stable`` | ``experimental``); the UI's New-Connection wizard
+    (``stable`` | ``beta`` | ``experimental``); the UI's New-Connection wizard
     populates its kind picker from this."""
     return {"kinds": list_kinds(), "catalogue": catalogue()}
 

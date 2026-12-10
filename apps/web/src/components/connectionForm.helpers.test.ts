@@ -96,3 +96,20 @@ describe('Shopify sign-in modes', () => {
     expect(isTestWarning(null)).toBe(false);
   });
 });
+
+
+describe('Klaviyo and Holded', () => {
+  it('are store connectors with their own key and hint', () => {
+    expect(kindLabel('klaviyo')).toBe('Klaviyo');
+    expect(kindLabel('holded')).toBe('Holded');
+    expect(secretKindFor('klaviyo')).toBe('api_key');
+    expect(i18n.t(secretLabel('klaviyo'), { ns: 'settings' })).toMatch(/pk_/);
+    expect(i18n.t(storeKeyHint('holded')!, { ns: 'settings' })).toMatch(/never writes/);
+    expect(i18n.t(storeKeyHint('klaviyo')!, { ns: 'settings', lng: 'es' })).toMatch(/Claves de API/);
+    expect(missingRequiredFields('klaviyo', {})).toEqual([]);
+    expect(buildConnectionConfig('klaviyo', { metric: 'Started Checkout' })).toEqual({ metric: 'Started Checkout' });
+    expect(buildConnectionConfig('holded', { cancelled_status: '5, 6' })).toEqual({ cancelled_status: '5, 6' });
+    expect(i18n.t(storeKeyHint('holded')!, { ns: 'settings' })).toMatch(/Beta: tested against Holded/);
+    expect(buildConnectionConfig('holded', { since: '2026-01-01' })).toEqual({ since: '2026-01-01' });
+  });
+});

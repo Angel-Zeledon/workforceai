@@ -43,8 +43,15 @@ _STABLE_KINDS = frozenset(
 )
 
 
+# Built against the vendor's documented API but with parts of the answer shape assumed (the
+# reference pages could not be read): shown as "Beta", asking users to compare the numbers.
+_BETA_KINDS = frozenset({"holded"})
+
+
 def maturity(kind: str) -> str:
-    """Return ``"stable"`` or ``"experimental"`` for a driver kind."""
+    """Return ``"stable"``, ``"beta"`` or ``"experimental"`` for a driver kind."""
+    if kind in _BETA_KINDS:
+        return "beta"
     return "stable" if kind in _STABLE_KINDS else "experimental"
 
 
@@ -100,7 +107,9 @@ def _bootstrap() -> None:
     from pycaret_server.datasources.parquet_driver import ParquetUploadDriver
     from pycaret_server.datasources.postgres_driver import PostgresDriver
     from pycaret_server.datasources.redshift_driver import RedshiftDriver
+    from pycaret_server.datasources.holded_driver import HoldedDriver
     from pycaret_server.datasources.hubspot_driver import HubSpotDriver
+    from pycaret_server.datasources.klaviyo_driver import KlaviyoDriver
     from pycaret_server.datasources.shopify_driver import ShopifyDriver
     from pycaret_server.datasources.snowflake_driver import SnowflakeDriver
     from pycaret_server.datasources.woocommerce_driver import WooCommerceDriver
@@ -121,6 +130,8 @@ def _bootstrap() -> None:
     register("shopify", ShopifyDriver())
     register("woocommerce", WooCommerceDriver())
     register("hubspot", HubSpotDriver())
+    register("klaviyo", KlaviyoDriver())
+    register("holded", HoldedDriver())
 
 
 _bootstrap()
