@@ -17,3 +17,8 @@ Alerts reuse monitoring delivery; model packages reuse dltrain import/serve; das
 
 ## Owner questions
 Should NaN metrics be accepted? Should dashboards/alerts get MCP write tools (currently read-only)?
+
+## Update (follow-up round, 2026-12-09)
+Done: NaN/Infinity metrics accepted (NULL = NaN, text in the API, left out of charts with a note; migration `5dded72bcf6d` makes metric values nullable); the runs importer packages MLflow-format models whose files came along (best effort, `servable` count); vitest tests for the table viewer, alerts panel, dashboards page and serve box. MCP stays read-only.
+
+NOT run: all Docker runs stayed queued for over an hour because every shared test slot was held by other agents. Queued and still pending (they take the committed HEAD when a slot frees; logs land in `handoff/testrig/logs/`): `trackcompat-py1` (new pytest files, error codes, SDK, MCP), `trackcompat-ci1` (tsc + vitest), `conf-c3a` (3.x client conformance, log in the worktree's `handoff/testrig/logs/`). Consequently NOT done: the 2.x conformance run, fixes for conformance deviations, and the traces and prompts compat routes (their wire shapes must come from the real 3.x run). Nothing in this branch has been executed beyond static checks; expect fixes after the first test run.
