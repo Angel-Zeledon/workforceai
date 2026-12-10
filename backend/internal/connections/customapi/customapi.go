@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"aiworkforce/backend/internal/agentid"
 	"aiworkforce/backend/internal/connections"
 )
 
@@ -252,6 +253,7 @@ func live(ctx context.Context, h connections.Handle, rawURL string, q url.Values
 		return 0, nil, "", connections.InvalidArgs()
 	}
 	req.Header.Set("Accept", "application/json, text/plain;q=0.8, */*;q=0.5")
+	agentid.Attach(ctx, req) // the company's own API learns which agent calls, for whom
 	resp, err := h.HTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {

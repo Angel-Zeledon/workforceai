@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"aiworkforce/backend/internal/agentid"
 	"aiworkforce/backend/internal/webtool"
 )
 
@@ -24,6 +25,9 @@ type Invocation struct {
 	Type, URL, Tool, Skill, Input string
 	AuthKind, AuthHeader, Secret  string
 	Caller                        string
+	// Identity is the short-lived credential of the agent that calls (internal/agentid): the external platform can
+	// verify which of our agents calls and for which person. "" when a person called directly.
+	Identity string
 }
 
 // Transport reaches an external agent and returns its answer as text.
@@ -177,6 +181,9 @@ func (t *HTTPTransport) Get(ctx context.Context, rawURL string) ([]byte, error) 
 
 func authHeaders(in Invocation) map[string]string {
 	h := map[string]string{"Content-Type": "application/json"}
+	if in.Identity != "" {
+		h[agentid.HeaderName] = in.Identity
+	}
 	switch in.AuthKind {
 	case AuthBearer:
 		h["Authorization"] = "Bearer " + in.Secret

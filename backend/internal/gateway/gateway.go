@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"aiworkforce/backend/internal/agentid"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/controls"
@@ -45,6 +46,9 @@ const (
 	// CodeSourceAliasRequired: the agent holds several generic sources and did
 	// not say which one (connection_alias) to query.
 	CodeSourceAliasRequired = "source_alias_required"
+	// CodeAgentIdentity: the agent has no valid identity right now (paused, retired, revoked), so its call to the
+	// company's own system is not made.
+	CodeAgentIdentity = "agent_identity_unavailable"
 )
 
 // Gateway wires connections, controls and the sanitizer.
@@ -73,6 +77,10 @@ type Gateway struct {
 	// office in its context (an approved action run later, a retry) gets it from its request, so the files, memory and
 	// skills of the tools never come from another office (application/office_scope.go). An error refuses the call.
 	RequestOffice func(ctx context.Context, org, requestID string) (string, error)
+	// Identity (optional) signs the short-lived credential of the agent that calls (internal/agentid) for the connections
+	// that reach the company's OWN systems (its MCP, its API): they can verify which agent calls and for which person.
+	// An error (the agent is paused, retired or revoked) denies the call with CodeAgentIdentity.
+	Identity func(ctx context.Context, org, agentID, onBehalfOf, audience string) (string, error)
 
 	mu        sync.Mutex
 	seen      map[string]map[string]bool // org/task -> addresses seen in external content
@@ -711,6 +719,13 @@ func (g *Gateway) run(ctx context.Context, c application.GatewayCall, t target, 
 	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	if g.Identity != nil && c.AgentID != "" && (cd.conn.Provider == connections.MCPProvider || cd.conn.Provider == connections.SourceProvider) {
+		tok, err := g.Identity(ctx, c.Org, c.AgentID, c.OnBehalfOf, cd.conn.ID)
+		if err != nil {
+			return g.deny(ctx, c, t, cd, CodeAgentIdentity)
+		}
+		cctx = agentid.WithCredential(cctx, tok)
+	}
 	start := time.Now()
 	res, err := ex.Execute(cctx, connections.ExecCall{Tool: c.Tool, Action: c.Action, Args: args, MaxItems: maxItems})
 	lat := int(time.Since(start).Milliseconds())

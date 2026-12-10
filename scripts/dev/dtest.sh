@@ -27,8 +27,8 @@ pg_up() {
   for _ in $(seq 1 30); do docker exec wfai-pg pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
   # A role with a realistic password: secrets under 8 characters are not redacted (sanitize/redact.go), so a
   # password like "pw" would make the leak tests fail for the wrong reason.
-  docker exec wfai-pg psql -U postgres -qtc "SELECT 1 FROM pg_roles WHERE rolname='wfai_test'" | grep -q 1 ||
-    docker exec wfai-pg psql -U postgres -qc "CREATE ROLE wfai_test LOGIN SUPERUSER PASSWORD 'wfai-test-Secret-4821'" >/dev/null
+  # Idempotent and safe when several worktrees start at once (a duplicate CREATE ROLE is swallowed).
+  docker exec wfai-pg psql -U postgres -qc "DO \$\$BEGIN CREATE ROLE wfai_test LOGIN SUPERUSER PASSWORD 'wfai-test-Secret-4821'; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END\$\$" >/dev/null
 }
 
 gorun() {

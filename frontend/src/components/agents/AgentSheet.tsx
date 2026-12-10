@@ -27,6 +27,7 @@ import { IntakeSection } from "./IntakeBits";
 import { AgentAccessDialog } from "../org/AgentAccessDialog";
 import { HistorySection } from "../agent/HistorySection";
 import { AlmSection } from "../agent/AlmSection";
+import { IdentitySection } from "../agent/IdentitySection";
 import { AgentPauseToggle } from "../agent/AgentPauseToggle";
 import { ConfigRows, SpendCapEditor } from "./AgentConfigRows";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
@@ -123,6 +124,7 @@ function Sheet({ id }: { id: string }) {
             {config && <p className="text-[12.5px] text-mute" data-testid="cfg-specialty">{t("agentcfg.specialty", { name: config.specialty })}</p>}
             {rows("identity")}
             <div id="agentcfg-edit" tabIndex={-1} className="grid gap-4 outline-none"><ProfileSheet id={id} part="who" /></div>
+            <IdentitySection id={id} />
           </div>
         )}
         {tab === "where" && <div className="grid gap-4">{rows("where")}<div id="agentcfg-edit" tabIndex={-1} className="outline-none"><WhereTab id={id} /></div></div>}
