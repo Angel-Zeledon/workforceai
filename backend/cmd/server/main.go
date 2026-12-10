@@ -437,9 +437,10 @@ func run(log *slog.Logger) error {
 	deps.ExtAgents = extAgentsSvc
 	deps.Positions = positionsSvc
 	deps.Reorg = wireReorg(pg, officesSvc, orgChartSvc, positionsSvc, ws.drive, houseRulesSvc, orch, rec, cfg.App.OrgID) // P9: move an agent, merge departments
+	deps.Branch = wireBranch(pg, officesSvc, orgChartSvc, store, trustSvc, orgCfg, houseRulesSvc, rec, cfg.App.OrgID) // tree: preview of a move, close/restore, ceilings, budget split
 	deps.DeptDefaults, deps.Overrides = deptDefaultsSvc, overridesStore
 	bindResponsible(officesSvc, trustSvc, deps.Permissions) // a promotion or an exception that raises autonomy is never accepted by the agent's responsible
-	bindPositionLimits(positionsSvc, deptDefaultsSvc, overridesStore, policySvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
+	bindPositionLimits(positionsSvc, deptDefaultsSvc, overridesStore, policySvc, orch, trustSvc, deps.Permissions, store, orgCfg, deps.Branch) // the limits of positions reach the budget, the ladder and the permissions
 	startMemoryBackfill(ctx, log, memorySvc, store, orgIDs, cfg.App.OrgID) // after the office scope: see startMemoryBackfill
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).

@@ -76,6 +76,12 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 	if officesSvc != nil {
 		officesSvc.SetLegalHolds(holds)
 	}
+	if deps.Reorg != nil {
+		deps.Reorg.SetLegalHolds(holds) // a department under a hold is not merged away
+	}
+	if deps.Branch != nil {
+		deps.Branch.SetLegalHolds(holds) // nor closed
+	}
 
 	deps.Exceptional = &exceptional.Service{Store: &exceptional.PgStore{DB: pg}}
 	g := &api.GovernanceDeps{Tokens: &governance.TokenService{Store: gs}, Admin: gs, Reports: gs, Retention: gs, Purger: purger, Webhooks: wh,
@@ -135,6 +141,11 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 			}
 		}
 		g.OnLimitChange = b.Wake
+	}
+	if deps.Branch != nil { // a limit keeps the allocation of the tree: a department never gets more than the one above it allows
+		g.LimitGuard = deps.Branch.CheckLimit
+		g.AfterLimit = deps.Branch.Rebalance
+		deps.Branch.SetOnLimitChange(g.OnLimitChange)
 	}
 	wireBudgetCaps(deps, orch, rec, &budgetcaps.PgStore{DB: pg}, dir, g) // mode and period of the caps (migrations 1060, 1061)
 	deps.Governance = g

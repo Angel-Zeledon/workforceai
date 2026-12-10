@@ -20,7 +20,7 @@ func (o *OrgChartStore) ListDepartments(ctx context.Context, org string) ([]orgc
 	var out []orgchart.Department
 	err := o.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id, name, parent_id, head_kind, head_id, cost_center, created_at, updated_at
-			FROM departments WHERE org_id=$1 ORDER BY created_at, id`, org)
+			FROM departments WHERE org_id=$1 AND deleted_at IS NULL ORDER BY created_at, id`, org)
 		if err != nil {
 			return err
 		}
@@ -41,6 +41,27 @@ func (o *OrgChartStore) ListDepartments(ctx context.Context, org string) ([]orgc
 
 func (o *OrgChartStore) PutDepartment(ctx context.Context, org string, d orgchart.Department) error {
 	return o.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		// under the tree lock of the organization: a department never hangs from a closed one, and it cannot be
+		// written over a closed row of the same id
+		if err := lockTree(ctx, tx, org); err != nil {
+			return err
+		}
+		if d.ParentID != "" {
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM departments WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL`, org, d.ParentID).Scan(&n); err != nil {
+				return err
+			}
+			if n == 0 {
+				return fmt.Errorf("%w: the department above it does not exist or was closed", domain.ErrConflict)
+			}
+		}
+		var closed int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM departments WHERE org_id=$1 AND id=$2 AND deleted_at IS NOT NULL`, org, d.ID).Scan(&closed); err != nil {
+			return err
+		}
+		if closed > 0 {
+			return fmt.Errorf("%w: office %s is closed", domain.ErrConflict, d.ID)
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO departments (org_id, id, name, parent_id, head_kind, head_id, cost_center, created_at, updated_at)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 			ON CONFLICT (org_id, id) DO UPDATE SET name=EXCLUDED.name, parent_id=EXCLUDED.parent_id, head_kind=EXCLUDED.head_kind,
@@ -51,7 +72,7 @@ func (o *OrgChartStore) PutDepartment(ctx context.Context, org string, d orgchar
 }
 
 func (o *OrgChartStore) DeleteDepartment(ctx context.Context, org, id string) error {
-	tag, err := o.S.execTag(ctx, org, `DELETE FROM departments WHERE org_id=$1 AND id=$2`, org, id)
+	tag, err := o.S.execTag(ctx, org, `DELETE FROM departments WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL`, org, id)
 	if err == nil && tag.RowsAffected() == 0 {
 		return fmt.Errorf("%w: office %s", domain.ErrNotFound, id)
 	}
