@@ -144,13 +144,6 @@ type RegisterInput struct {
 	CapMode        string
 }
 
-func (s *Service) urlCheck(raw string) error {
-	if s.c.URLCheck != nil {
-		return s.c.URLCheck(raw)
-	}
-	return DefaultURLCheck(raw)
-}
-
 // secretNeedsTLS: a secret is never sent over plain http (with the default address policy; tests replace it).
 func (s *Service) secretNeedsTLS(kind, endpoint string) error {
 	if s.c.URLCheck == nil && kind != AuthNone && !strings.HasPrefix(strings.ToLower(endpoint), "https://") {
@@ -280,7 +273,7 @@ func (s *Service) Register(ctx context.Context, org, actor string, in RegisterIn
 	endpoint := strings.TrimSpace(in.EndpointURL)
 	cardURL := strings.TrimSpace(in.CardURL)
 	if endpoint == "" && cardURL != "" && in.EndpointType == EndpointA2A { // the card says where the agent answers
-		d, err := s.Discover(ctx, cardURL)
+		d, err := s.DiscoverFor(ctx, org, cardURL)
 		if err != nil {
 			return Agent{}, err
 		}
@@ -289,11 +282,11 @@ func (s *Service) Register(ctx context.Context, org, actor string, in RegisterIn
 			skills = d.Skills
 		}
 	}
-	if err := s.urlCheck(endpoint); err != nil {
+	if err := s.checkURL(ctx, org, endpoint); err != nil {
 		return Agent{}, invalid("the address of the agent is not valid or is not public")
 	}
 	if cardURL != "" {
-		if err := s.urlCheck(cardURL); err != nil {
+		if err := s.checkURL(ctx, org, cardURL); err != nil {
 			return Agent{}, invalid("the address of the agent card is not valid or is not public")
 		}
 	}
@@ -417,7 +410,7 @@ func (s *Service) Update(ctx context.Context, org, id, actor string, in UpdateIn
 	}
 	if in.EndpointURL != nil {
 		u := strings.TrimSpace(*in.EndpointURL)
-		if err := s.urlCheck(u); err != nil {
+		if err := s.checkURL(ctx, org, u); err != nil {
 			return Agent{}, invalid("the address of the agent is not valid or is not public")
 		}
 		a.EndpointURL = u
@@ -766,7 +759,7 @@ func (s *Service) execute(ctx context.Context, org string, a Agent, call *Call, 
 		inv.Secret = string(plain)
 	}
 	start := time.Now()
-	out, err := s.c.Transport.Invoke(ctx, inv)
+	out, err := s.c.Transport.Invoke(OrgContext(ctx, org), inv)
 	call.LatencyMS = time.Since(start).Milliseconds()
 	if err != nil {
 		reason := ReasonUnreachable

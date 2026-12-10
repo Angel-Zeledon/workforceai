@@ -48,6 +48,9 @@ type HTTPTransport struct {
 	Guard webtool.NetGuard
 	// URLCheck replaces the guard of the address (tests only).
 	URLCheck func(raw string) error
+	// Internal gives the private network the organization of the call allowed (nil, or a nil answer: public addresses only).
+	// The organization travels in the context (OrgContext).
+	Internal func(ctx context.Context, org string) *webtool.Internal
 	// Client replaces the network (tests only).
 	Client   *http.Client
 	Timeout  time.Duration
@@ -57,19 +60,31 @@ type HTTPTransport struct {
 var _ Transport = (*HTTPTransport)(nil)
 var _ Fetcher = (*HTTPTransport)(nil)
 
-func (t *HTTPTransport) check(raw string) error {
+// guard is the guard of this call: the default one, plus what the organization of the call allowed.
+func (t *HTTPTransport) guard(ctx context.Context) webtool.NetGuard {
+	g := t.Guard
+	g.Internal = nil
+	if t.Internal != nil {
+		if org := orgOf(ctx); org != "" {
+			g.Internal = t.Internal(ctx, org)
+		}
+	}
+	return g
+}
+
+func (t *HTTPTransport) check(ctx context.Context, raw string) error {
 	if t.URLCheck != nil {
 		return t.URLCheck(raw)
 	}
-	_, _, err := t.Guard.CheckURL(raw)
+	_, _, err := t.guard(ctx).CheckURL(raw)
 	return err
 }
 
-func (t *HTTPTransport) client() *http.Client {
+func (t *HTTPTransport) client(ctx context.Context) *http.Client {
 	if t.Client != nil {
 		return t.Client
 	}
-	d := &net.Dialer{Timeout: 5 * time.Second, Control: t.Guard.ControlFunc()}
+	guard := t.guard(ctx)
 	return &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{
@@ -84,10 +99,12 @@ func (t *HTTPTransport) client() *http.Client {
 				if err != nil {
 					return nil, webtool.ErrBadURL
 				}
-				addrs, err := t.Guard.Resolve(ctx, host)
+				// Resolved once, every answer judged, and the socket is judged again by the kernel call (no second lookup to rebind).
+				addrs, err := guard.Resolve(ctx, host)
 				if err != nil {
 					return nil, err
 				}
+				d := &net.Dialer{Timeout: 5 * time.Second, Control: guard.ControlFuncFor(host)}
 				var last error = webtool.ErrResolve
 				for _, a := range addrs {
 					c, err := d.DialContext(ctx, network, net.JoinHostPort(a.String(), port))
@@ -118,7 +135,7 @@ func (t *HTTPTransport) maxBytes() int64 {
 
 // do sends one request and returns the (bounded) body, the content type and the headers.
 func (t *HTTPTransport) do(ctx context.Context, method, rawURL string, body []byte, headers map[string]string) ([]byte, http.Header, int, error) {
-	if err := t.check(rawURL); err != nil {
+	if err := t.check(ctx, rawURL); err != nil {
 		return nil, nil, 0, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, t.timeout())
@@ -131,7 +148,7 @@ func (t *HTTPTransport) do(ctx context.Context, method, rawURL string, body []by
 		req.Header.Set(k, v)
 	}
 	req.Header.Set("User-Agent", "workforce-external-agents/1")
-	resp, err := t.client().Do(req)
+	resp, err := t.client(ctx).Do(req)
 	if err != nil {
 		return nil, nil, 0, err
 	}

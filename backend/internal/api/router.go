@@ -43,6 +43,7 @@ import (
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/docindex"
+	"aiworkforce/backend/internal/docretention"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
@@ -214,6 +215,8 @@ type Deps struct {
 	Intake *intake.Service
 	// ExtAgents is the registry of external agents (agents built on other platforms) with governed calls (external_agents.go). Optional.
 	ExtAgents *extagents.Service
+	// DocRetention is the retention of documents by type with a janitor and a preview (document_retention.go). Optional.
+	DocRetention *docretention.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
@@ -465,6 +468,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountFeedback(r)       // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
+			s.mountDocRetention(r)   // retention of documents by type: policies down the tree, janitor, preview (document_retention.go)
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
 			s.mountAgentTenure(r)    // temporary helpers: end date, extend, let it end (agent_tenure.go)
 			s.mountAcademy(r)        // training centre: progress, exams and Mi equipo (academy.go)

@@ -116,15 +116,20 @@ func ParseCard(b []byte) (Draft, error) {
 
 // Discover fetches an agent card and returns the draft of the registration.
 func (s *Service) Discover(ctx context.Context, rawURL string) (Draft, error) {
+	return s.DiscoverFor(ctx, "", rawURL)
+}
+
+// DiscoverFor is Discover for an organization (it may have allowed part of its internal network).
+func (s *Service) DiscoverFor(ctx context.Context, org, rawURL string) (Draft, error) {
 	addr := CardAddress(rawURL)
-	if err := s.urlCheck(addr); err != nil {
+	if err := s.checkURL(ctx, org, addr); err != nil {
 		return Draft{}, invalid("the address of the agent card is not valid or is not public")
 	}
 	f, ok := s.c.Transport.(Fetcher)
 	if !ok {
 		return Draft{}, ErrUnavailable
 	}
-	b, err := f.Get(ctx, addr)
+	b, err := f.Get(OrgContext(ctx, org), addr)
 	if err != nil {
 		return Draft{}, invalid("the agent card could not be read; check the address")
 	}

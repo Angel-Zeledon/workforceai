@@ -85,6 +85,40 @@ func (d *ExtAgentStore) PutAgent(ctx context.Context, org string, a extagents.Ag
 		nilTime(a.SubmittedAt), a.DecidedBy, nilTime(a.DecidedAt), a.DecisionNote, a.CreatedAt, a.UpdatedAt)
 }
 
+var _ extagents.NetPolicyStore = (*ExtAgentStore)(nil)
+
+// GetNetPolicy reads the permission to reach the private network (migration 1240); an organization that never set it is off.
+func (d *ExtAgentStore) GetNetPolicy(ctx context.Context, org string) (extagents.NetPolicy, error) {
+	var p extagents.NetPolicy
+	err := d.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		var allow, ports []byte
+		err := tx.QueryRow(ctx, `SELECT enabled, allow, ports, updated_by, updated_at FROM external_net_policy WHERE org_id=$1`, org).
+			Scan(&p.Enabled, &allow, &ports, &p.UpdatedBy, &p.UpdatedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		unmarshal(allow, &p.Allow)
+		unmarshal(ports, &p.Ports)
+		return nil
+	})
+	return p, err
+}
+
+func (d *ExtAgentStore) PutNetPolicy(ctx context.Context, org string, p extagents.NetPolicy) error {
+	if p.Allow == nil {
+		p.Allow = []string{}
+	}
+	if p.Ports == nil {
+		p.Ports = []int{}
+	}
+	return d.S.exec(ctx, org, `INSERT INTO external_net_policy (org_id, enabled, allow, ports, updated_by, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+		ON CONFLICT (org_id) DO UPDATE SET enabled=EXCLUDED.enabled, allow=EXCLUDED.allow, ports=EXCLUDED.ports, updated_by=EXCLUDED.updated_by,
+			updated_at=EXCLUDED.updated_at`, org, p.Enabled, jb(p.Allow), jb(p.Ports), p.UpdatedBy, p.UpdatedAt)
+}
+
 func skillsOrEmpty(s []extagents.Skill) []extagents.Skill {
 	if s == nil {
 		return []extagents.Skill{}
