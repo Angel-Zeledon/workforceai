@@ -3770,6 +3770,77 @@ class TrackingReportVersion(UUIDMixin, Base):
     )
 
 
+class TrackingAlertRule(UUIDMixin, TimestampMixin, Base):
+    """A threshold on a metric of live runs: opens an event (and notifies) when it is crossed."""
+
+    __tablename__ = "tracking_alert_rules"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    experiment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("experiments.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    metric_key: Mapped[str] = mapped_column(String(250), nullable=False)
+    op: Mapped[str] = mapped_column(String(4), nullable=False)  # gt | gte | lt | lte
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    consecutive: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    channels: Mapped[list | None] = mapped_column(JSON)  # [{"kind": email|slack|webhook, "config": {...}}]
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class TrackingAlertEvent(UUIDMixin, Base):
+    """One breach of a rule by one run; resolved when a later point is back inside the threshold."""
+
+    __tablename__ = "tracking_alert_events"
+    __table_args__ = (Index("ix_tracking_alert_events_rule_run", "rule_id", "run_id"),)
+
+    rule_id: Mapped[str] = mapped_column(
+        ForeignKey("tracking_alert_rules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    metric_key: Mapped[str] = mapped_column(String(250), nullable=False)
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    step: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="open")  # open | resolved
+    opened_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivery: Mapped[dict | None] = mapped_column(JSON)
+    breach_streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class TrackingDashboard(UUIDMixin, TimestampMixin, Base):
+    """A saved board of panels (charts over the runs and metrics of one project)."""
+
+    __tablename__ = "tracking_dashboards"
+    __table_args__ = (UniqueConstraint("project_id", "name", name="uq_tracking_dashboard_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500))
+    panels: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class TrackingImport(UUIDMixin, TimestampMixin, Base):
     """A job bringing runs in from another tracking server or from export files."""
 

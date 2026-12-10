@@ -455,5 +455,17 @@
     "title": "DAG pipeline",
     "body": "A workflow of steps with dependencies. Steps that do not depend on each other run in parallel; each step has its own status, logs and results, and a failed run can restart from the failed step.",
     "example": "Example: load data, validate, train, compare with the live model, ask for approval, deploy."
+  },
+  "trkDashboard": {
+    "title": "Dashboard",
+    "body": "A saved board of charts over one project's runs: metric lines, scatter, bars, tables, parallel coordinates and files. Panels pick runs by experiment and filter, so new runs appear on their own."
+  },
+  "trkAlerts": {
+    "title": "Metric alert",
+    "body": "Watches one metric of your runs while they log. When several points in a row cross the threshold it opens an event and notifies email, Slack or a webhook once; it closes when the metric comes back."
+  },
+  "trkServeMlmodel": {
+    "title": "Model in MLflow format",
+    "body": "A folder with an MLmodel file. We read that file ourselves and serve scikit-learn, XGBoost, LightGBM, CatBoost and ONNX models on your compute agent. Custom Python models need their own code and are refused."
   }
 }

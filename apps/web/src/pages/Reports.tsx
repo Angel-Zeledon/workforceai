@@ -65,6 +65,9 @@ export function Reports() {
         actions={
           canWrite ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Link to={`/workspaces/${wsId}/dashboards`} className="btn-secondary">
+                {t('list.dashboards')}
+              </Link>
               <button type="button" className="btn-secondary inline-flex items-center gap-1.5" onClick={() => setImporting(true)}>
                 <Upload className="h-4 w-4" aria-hidden />
                 {t('import.open')}

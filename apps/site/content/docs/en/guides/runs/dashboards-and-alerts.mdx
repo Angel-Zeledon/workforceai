@@ -1,0 +1,66 @@
+---
+title: "Dashboards, alerts, tables and media"
+description: "Save boards of charts over a project's runs, get an alert when a metric crosses a threshold, and open logged tables, images and audio in a run."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+This page covers four things you use while runs are logging or after they finish: dashboards of charts, metric alerts, logged tables and media, and serving a model saved in the open MLflow format.
+
+## Dashboards
+
+A dashboard is a saved board of panels over the runs of one project. Unlike a [report](/docs/guides/runs/reports/), it is live: every panel reads the current data each time you open it, so new runs show up on their own.
+
+<Steps>
+
+### Open Dashboards
+
+In **Reports**, select **Dashboards and alerts**, then **New dashboard**. Type a **Name**, pick the **Project** and select **Create**.
+
+### Add panels
+
+Select a **Panel type** and **Add panel**. The types are metric lines, scatter, bars of a metric, runs table, parallel coordinates, run files and text. A panel picks its runs either from a list of run ids or by experiment, filter and order (up to 20 runs).
+
+### Save
+
+Select **Save layout**. Editors can change a dashboard; viewers can open it. A panel only shows runs the reader may see.
+
+</Steps>
+
+The filter uses the same language as run search, for example `metrics.auc > 0.8 and params.model = "xgb"`.
+
+## Metric alerts
+
+An alert watches one metric of your runs while they log. Choose the metric key, a comparison (greater than, at least, less than, at most), a threshold and how many points in a row must cross it. When they do, an event opens and the channels you chose (email, Slack or webhook) are notified once. When a later point is back inside the limit the event resolves. Alerts can be scoped to a project or an experiment, and paused.
+
+Logging never fails because of an alert. Recent breaches are listed under **Alerts** and in the run's workspace.
+
+## Tables and media
+
+Files a run logs are previewed in its artifacts:
+
+- Tables (CSV, TSV, JSON lines and `{columns, data}` JSON) open in a table you can search, filter, sort and page on the server, so large files stay fast. A cell that points to an image shows a thumbnail.
+- Images, audio (WAV, MP3, OGG, FLAC, M4A) and HTML pages open inline. HTML is shown in a sandbox that cannot run scripts against the app.
+
+A table larger than the preview limit is not opened; download it instead.
+
+## Serve a model saved in the MLflow format
+
+If a run folder holds a model in the open MLflow model format (a folder with an `MLmodel` file), select **Package for serving** in the artifacts view. We read the `MLmodel` file ourselves and make a model package you can register and serve on a compute agent. Supported flavors are scikit-learn, XGBoost, LightGBM, CatBoost and ONNX, including a `python_function` entry that points to one of them. A model that needs its own Python code is refused. The same works when you import a zip or tar of such a folder as a [model package](/docs/guides/models/registry/).
+
+## From code
+
+```python
+from mlflow_es import Client
+
+c = Client("https://app.mymlflow.com", api_key="pck_...")
+c.tracking.create_alert_rule("WS", "loss up", "val_loss", "gt", 2.0, consecutive=3)
+c.tracking.create_dashboard("WS", "PROJECT", "main", [{"type": "markdown", "text": "notes"}])
+page = c.tracking.query_table("RUN", "tables/preds.json", where=["score:gt:0.5"], sort="score", desc=True)
+```
+
+## Related
+
+- [Reports](/docs/guides/runs/reports/)
+- [Use clients that speak the MLflow REST protocol](/docs/api/mlflow-protocol/)

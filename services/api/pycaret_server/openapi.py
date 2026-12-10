@@ -281,6 +281,11 @@ TAGS: list[dict[str, str]] = [
         "saved as versions and exported as a self-contained HTML or PDF file.",
     },
     {
+        "name": "tracking-boards",
+        "description": "Saved dashboards of panels (charts over the runs and metrics of a project) and "
+        "threshold alerts on run metrics with email, Slack and webhook delivery.",
+    },
+    {
         "name": "tracking-compat",
         "description": "Compatible with clients that speak the MLflow REST protocol. Covers "
         "experiments (create, search, rename, delete, restore, tags), runs (log, search, nested, "

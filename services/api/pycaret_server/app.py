@@ -725,6 +725,13 @@ def create_app() -> FastAPI:
 
     app.include_router(tracking_compat_models.router)
     app.include_router(tracking_compat_artifacts.router)
+    from pycaret_server.api import tracking_compat_mpu
+
+    app.include_router(tracking_compat_mpu.router)
+    # Dashboards of panels and metric alerts of tracked runs.
+    from pycaret_server.api import tracking_boards
+
+    app.include_router(tracking_boards.router, prefix="/api/v1")
     from pycaret_server.api import tracking_compat_registry
 
     app.include_router(tracking_compat_registry.router)

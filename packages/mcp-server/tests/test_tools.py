@@ -70,6 +70,8 @@ READ_ONLY = {
     "tracking_compare_runs",
     "tracking_list_experiments",
     "tracking_list_reports",
+    "tracking_list_dashboards",
+    "tracking_list_alert_events",
     "list_optimization_studies",
     "get_optimization_study",
     "get_serving_status",
@@ -2025,3 +2027,22 @@ def test_validation_report_tools_are_read_only_gets():
     assert out["tests"][0]["key"] == "auc" and out["tests"][0]["light"] == "green"
     assert out["conclusion"] == "Fit for use." and out["integrity_ok"] is True
     assert out["positive_class"] == "bad"
+
+
+@respx.mock
+def test_tracking_dashboard_and_alert_tools():
+    respx.get(f"{API}/workspaces/w1/tracking/dashboards").mock(
+        return_value=httpx.Response(200, json=[{"id": "d1", "name": "main", "project_id": "p1", "panel_count": 3, "updated_at": "t"}])
+    )
+    respx.get(f"{API}/workspaces/w1/tracking/alert-events").mock(
+        return_value=httpx.Response(
+            200,
+            json=[{"rule_name": "loss", "run_id": "r1", "metric_key": "val_loss", "value": 3.5, "step": 2, "status": "open", "opened_at": "t"}],
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "tracking_list_dashboards", {"workspace_id": "w1", "project_id": "p1"}))
+    assert out["dashboards"][0] == {"dashboard_id": "d1", "name": "main", "project_id": "p1", "panels": 3, "updated_at": "t"}
+    ev = payload(call(server, "tracking_list_alert_events", {"workspace_id": "w1", "status": "open"}))
+    assert ev["events"][0]["metric"] == "val_loss" and ev["total"] == 1
+    assert {c.request.method for c in respx.calls} == {"GET"}

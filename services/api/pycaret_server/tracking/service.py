@@ -530,6 +530,10 @@ def log_batch(
         tr.last_metric_key, tr.last_metric_value = latest[0], latest[1]
         _update_latest(db, run_id, rows)
     db.commit()
+    if metrics:
+        from pycaret_server.tracking import alerts
+
+        alerts.evaluate(run_id, {str(m.get("key")) for m in metrics})
     return {"params": len(params), "tags": len(tags), "metrics": len(metrics)}
 
 

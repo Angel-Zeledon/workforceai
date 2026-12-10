@@ -1,0 +1,66 @@
+---
+title: "Paneles, alertas, tablas y medios"
+description: "Guarda tableros de gráficos sobre las ejecuciones de un proyecto, recibe una alerta cuando una métrica cruza un umbral y abre tablas, imágenes y audio registrados en una ejecución."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Esta página cubre cuatro cosas que usas mientras las ejecuciones registran o después de que terminan: paneles de gráficos, alertas de métricas, tablas y medios registrados, y servir un modelo guardado en el formato abierto de MLflow.
+
+## Paneles
+
+Un panel es un tablero guardado de gráficos sobre las ejecuciones de un proyecto. A diferencia de un [informe](/docs/guides/runs/reports/), es en vivo: cada gráfico lee los datos actuales cada vez que lo abres, así que las ejecuciones nuevas aparecen solas.
+
+<Steps>
+
+### Abre Paneles
+
+En **Informes**, selecciona **Paneles y alertas** y luego **Nuevo panel**. Escribe un **Nombre**, elige el **Proyecto** y selecciona **Crear**.
+
+### Añade gráficos
+
+Elige un **Tipo de panel** y selecciona **Añadir panel**. Los tipos son líneas de métricas, dispersión, barras de una métrica, tabla de ejecuciones, coordenadas paralelas, archivos de ejecuciones y texto. Cada gráfico elige sus ejecuciones por una lista de ids o por experimento, filtro y orden (hasta 20 ejecuciones).
+
+### Guarda
+
+Selecciona **Guardar diseño**. Los editores pueden cambiar un panel; los lectores pueden abrirlo. Un gráfico solo muestra ejecuciones que quien lo mira puede ver.
+
+</Steps>
+
+El filtro usa el mismo lenguaje que la búsqueda de ejecuciones, por ejemplo `metrics.auc > 0.8 and params.model = "xgb"`.
+
+## Alertas de métricas
+
+Una alerta vigila una métrica de tus ejecuciones mientras registran. Elige la clave de la métrica, una comparación (mayor que, al menos, menor que, como máximo), un umbral y cuántos puntos seguidos deben cruzarlo. Cuando lo hacen se abre un evento y se avisa una vez a los canales que elegiste (correo, Slack o webhook). Cuando un punto posterior vuelve dentro del límite, el evento se resuelve. Las alertas pueden limitarse a un proyecto o a un experimento, y pausarse.
+
+Registrar nunca falla por una alerta. Los incumplimientos recientes aparecen en **Alertas**.
+
+## Tablas y medios
+
+Los archivos que registra una ejecución se previsualizan en sus artefactos:
+
+- Las tablas (CSV, TSV, JSON por líneas y JSON `{columns, data}`) se abren en una tabla que puedes buscar, filtrar, ordenar y paginar en el servidor, así los archivos grandes siguen rápidos. Una celda que apunta a una imagen muestra una miniatura.
+- Las imágenes, el audio (WAV, MP3, OGG, FLAC, M4A) y las páginas HTML se abren en línea. El HTML se muestra en un entorno aislado que no puede ejecutar scripts contra la aplicación.
+
+Una tabla mayor que el límite de vista previa no se abre; descárgala.
+
+## Servir un modelo guardado en formato MLflow
+
+Si una carpeta de una ejecución contiene un modelo en el formato abierto de modelos de MLflow (una carpeta con un archivo `MLmodel`), selecciona **Empaquetar para servir** en la vista de artefactos. Leemos el archivo `MLmodel` nosotros mismos y creamos un paquete de modelo que puedes registrar y servir en un agente de cómputo. Se admiten scikit-learn, XGBoost, LightGBM, CatBoost y ONNX, incluida una entrada `python_function` que apunte a uno de ellos. Un modelo que necesita su propio código Python se rechaza. Lo mismo funciona al importar un zip o tar de esa carpeta como [paquete de modelo](/docs/guides/models/registry/).
+
+## Desde código
+
+```python
+from mlflow_es import Client
+
+c = Client("https://app.mymlflow.com", api_key="pck_...")
+c.tracking.create_alert_rule("WS", "pérdida sube", "val_loss", "gt", 2.0, consecutive=3)
+c.tracking.create_dashboard("WS", "PROYECTO", "main", [{"type": "markdown", "text": "notas"}])
+page = c.tracking.query_table("RUN", "tables/preds.json", where=["score:gt:0.5"], sort="score", desc=True)
+```
+
+## Relacionado
+
+- [Informes](/docs/guides/runs/reports/)
+- [Usa clientes que hablan el protocolo REST de MLflow](/docs/api/mlflow-protocol/)

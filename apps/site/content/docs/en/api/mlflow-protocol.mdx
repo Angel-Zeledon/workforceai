@@ -62,7 +62,7 @@ The search filter and `order_by` use the language described in [Track experiment
 ## Not supported
 
 - Basic authentication: use the bearer token.
-- Large multipart artifact uploads: send each file in one upload; the size limit of one file is 50 MB on a default server.
+- Very large files: multipart uploads are supported, but the total size of one file is still capped (50 MB on a default server).
 - Features outside tracking and the registry, for example the protocol's model serving or prompt management.
 - Anything the server would have to run from your files: it never loads uploaded model files.
 - A model's `log-model` call is kept as a tag on the run (a description of the model), not as a stored file.

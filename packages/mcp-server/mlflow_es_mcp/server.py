@@ -90,6 +90,8 @@ TOOL_SCOPES = {
     "tracking_compare_runs": "read",
     "tracking_list_experiments": "read",
     "tracking_list_reports": "read",
+    "tracking_list_dashboards": "read",
+    "tracking_list_alert_events": "read",
     "list_models": "read",
     "list_deployments": "predict",
     "describe_deployment": "predict",
@@ -229,7 +231,8 @@ These are read-only: jobs are started from the web app or the REST API.
 Runs logged from code (experiment tracking) are read with tracking_list_experiments
 -> tracking_search_runs (filter and order_by; see its description for the filter
 language) -> tracking_get_run, tracking_metric_history and tracking_compare_runs.
-tracking_list_reports lists the saved reports. These tools only read.
+tracking_list_reports lists the saved reports, tracking_list_dashboards the saved
+dashboards and tracking_list_alert_events the recent metric-alert breaches. These tools only read.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -950,6 +953,54 @@ def build_server(
                     }
                     for r in items[:limit]
                     if isinstance(r, dict)
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="List tracking dashboards", annotations=read_only)
+    def tracking_list_dashboards(
+        ctx: Context, workspace_id: WorkspaceId, project_id: str | None = None, limit: Limit = 50
+    ) -> dict[str, Any]:
+        """List the saved dashboards of a workspace or project (name, project, number of panels, last change)."""
+        with sdk(ctx) as c:
+            q = f"?project_id={project_id}" if project_id else ""
+            items = _items(c.request("GET", f"/workspaces/{workspace_id}/tracking/dashboards{q}"), "dashboards", "items")
+            return {
+                "dashboards": [
+                    {
+                        "dashboard_id": d.get("id"),
+                        "name": d.get("name"),
+                        "project_id": d.get("project_id"),
+                        "panels": d.get("panel_count"),
+                        "updated_at": d.get("updated_at"),
+                    }
+                    for d in items[:limit]
+                    if isinstance(d, dict)
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="List metric alert events", annotations=read_only)
+    def tracking_list_alert_events(
+        ctx: Context, workspace_id: WorkspaceId, status: str | None = None, limit: Limit = 50
+    ) -> dict[str, Any]:
+        """List recent run-metric alert breaches of a workspace; status is open or resolved."""
+        with sdk(ctx) as c:
+            q = f"?status={status}" if status in ("open", "resolved") else ""
+            items = _items(c.request("GET", f"/workspaces/{workspace_id}/tracking/alert-events{q}"), "events", "items")
+            return {
+                "events": [
+                    {
+                        "rule": e.get("rule_name"),
+                        "run_id": e.get("run_id"),
+                        "metric": e.get("metric_key"),
+                        "value": e.get("value"),
+                        "step": e.get("step"),
+                        "status": e.get("status"),
+                        "opened_at": e.get("opened_at"),
+                    }
+                    for e in items[:limit]
+                    if isinstance(e, dict)
                 ],
                 **page(items, limit),
             }
