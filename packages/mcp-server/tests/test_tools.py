@@ -21,6 +21,7 @@ CFG = ServerConfig(base_url=BASE, api_key="pck_stdio", extra_client_kwargs={"max
 
 READ_ONLY = {
     "list_workspaces",
+    "my_permissions",
     "list_pipelines",
     "list_runs",
     "list_models",
@@ -766,3 +767,14 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_my_permissions_tool():
+    respx.get(f"{API}/workspaces/w1/my-permissions").mock(
+        return_value=httpx.Response(
+            200, json={"role": "analyst", "custom_role_id": None, "permissions": ["workspace.read", "analysis.write"]}
+        )
+    )
+    out = payload(call(build_server(CFG), "my_permissions", {"workspace_id": "w1"}))
+    assert out["role"] == "analyst" and "analysis.write" in out["permissions"]

@@ -369,3 +369,19 @@ def test_prediction_values_flatten_row_objects():
     )
     assert p.values == ["yes", "no"]
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
+
+
+@respx.mock
+def test_permission_reads(client):
+    respx.get(f"{API}/workspaces/w1/my-permissions").mock(
+        return_value=httpx.Response(200, json={"role": "viewer", "custom_role_id": None, "permissions": ["workspace.read"]})
+    )
+    respx.get(f"{API}/workspaces/w1/roles").mock(return_value=httpx.Response(200, json=[{"id": "r1", "name": "Builder"}]))
+    respx.get(f"{API}/workspaces/w1/security-policy").mock(
+        return_value=httpx.Response(200, json={"require_mfa": True, "sso_satisfies_mfa": True, "group_role_sync": False})
+    )
+    respx.get(f"{API}/auth/mfa").mock(return_value=httpx.Response(200, json={"enabled": False, "factors": []}))
+    assert client.workspaces.my_permissions("w1")["permissions"] == ["workspace.read"]
+    assert client.workspaces.roles("w1")[0]["name"] == "Builder"
+    assert client.workspaces.security_policy("w1")["require_mfa"] is True
+    assert client.auth.mfa_status()["enabled"] is False
