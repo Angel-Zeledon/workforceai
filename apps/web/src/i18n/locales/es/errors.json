@@ -2072,7 +2072,8 @@
     "notebook_target_id_not_in_workspace": "El cuaderno '{{target_id}}' no está en el espacio de trabajo '{{workspace_id}}'.",
     "notebook_version_not_found": "No se encontró la versión del cuaderno.",
     "hpo_scale_function_not_allowed": "La función de prueba {{function}} no está permitida en este servidor. Un administrador indica las funciones permitidas en PYCARET_HPO_SCALE_FUNCTIONS.",
-    "hpo_scale_backend_unknown": "No hay ningún motor de ejecución llamado {{backend}} en este servidor."
+    "hpo_scale_backend_unknown": "No hay ningún motor de ejecución llamado {{backend}} en este servidor.",
+    "pipeline_notebooks_unavailable": "El paso '{{step_id}}' ejecuta un notebook, y los servidores de notebooks no están activados en este servidor."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

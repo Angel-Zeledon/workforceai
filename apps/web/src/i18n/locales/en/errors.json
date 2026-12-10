@@ -2072,7 +2072,8 @@
     "notebook_target_id_not_in_workspace": "Notebook '{{target_id}}' is not in workspace '{{workspace_id}}'.",
     "notebook_version_not_found": "Notebook version not found.",
     "hpo_scale_function_not_allowed": "The trial function {{function}} is not allowed on this server. An administrator lists allowed functions in PYCARET_HPO_SCALE_FUNCTIONS.",
-    "hpo_scale_backend_unknown": "There is no execution backend called {{backend}} on this server."
+    "hpo_scale_backend_unknown": "There is no execution backend called {{backend}} on this server.",
+    "pipeline_notebooks_unavailable": "Step '{{step_id}}' runs a notebook, and notebook servers are not enabled on this server."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

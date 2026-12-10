@@ -383,3 +383,151 @@ def test_study_creation_checks_the_scale_launcher_config(settings_env) -> None:
     with pytest.raises(ApiError) as exc:
         check_scale_launcher_config({"backend": "nope", "function": "test_int21c_seams:square"})
     assert exc.value.code == "hpo_scale_backend_unknown"
+
+
+# ---------------------------------------------------------------- pipedag notebook step -> notebooks
+
+
+class _StepDb:
+    def __init__(self, objects):
+        self.objects = objects  # {(ModelName, id): obj}
+        self.rolled_back = False
+
+    def get(self, model, id_):
+        return self.objects.get((model.__name__, id_))
+
+    def refresh(self, obj):
+        return None
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def commit(self):
+        return None
+
+
+def _ctx(db, **params):
+    import threading
+
+    from pycaret_server.pipedag.steps import StepContext
+
+    return StepContext(
+        db=db, run_id="pr1", workspace_id="w1", pipeline_id="pp1", user_id=params.pop("user_id", "u1"),
+        step_id="nb", key="nb", type="notebook", attempt=1, params=params, run_params={}, upstream={},
+        cancel_event=threading.Event(),
+    )
+
+
+def test_notebook_step_type_is_in_the_catalog() -> None:
+    from pycaret_server.pipedag.catalog import STEP_TYPES
+    from pycaret_server.pipedag.steps import HANDLERS
+
+    info = STEP_TYPES["notebook"]
+    assert info["waits"] is True and info["cacheable"] is True
+    names = {p["name"]: p for p in info["params"]}
+    assert names["notebook_id"]["required"] is True and names["parameters"]["type"] == "object"
+    assert "notebook" in HANDLERS and HANDLERS["notebook"].cancel is not None
+
+
+def test_notebook_step_submits_follows_and_returns_the_run(monkeypatch) -> None:
+    from pycaret_server.notebooks import jobs as nb_jobs
+    from pycaret_server.pipedag.steps import Waiting, notebook_step
+
+    nb = SimpleNamespace(id="n1", workspace_id="w1", name="report")
+    run = SimpleNamespace(
+        id="nr1", notebook_id="n1", version=2, status="queued", error=None, error_cells=0,
+        parameters={"alpha": 0.5}, duration_ms=None, output_uri=None,
+    )
+    db = _StepDb({("Notebook", "n1"): nb, ("NotebookRun", "nr1"): run})
+    calls = []
+
+    def submit(db_, **kw):
+        calls.append(kw)
+        return run
+
+    monkeypatch.setattr(nb_jobs, "submit_run", submit)
+    ctx = _ctx(db, notebook_id="n1", parameters={"alpha": 0.5}, version=2)
+    assert isinstance(notebook_step(ctx), Waiting)
+    assert ctx.state["notebook_run_id"] == "nr1"
+    (kw,) = calls
+    assert kw["nb"] is nb and kw["user_id"] == "u1" and kw["parameters"] == {"alpha": 0.5}
+    assert kw["version"] == 2 and kw["trigger"] == "pipeline" and kw["agent_id"] is None
+    assert ctx.artifacts == [{"kind": "notebook_run", "id": "nr1", "label": "report"}]
+
+    run.status = "running"
+    assert isinstance(notebook_step(ctx), Waiting)
+    run.status, run.duration_ms, run.output_uri = "succeeded", 1200.0, "s3://x/out.ipynb"
+    out = notebook_step(ctx)
+    assert out == {
+        "notebook_run_id": "nr1", "notebook_id": "n1", "version": 2, "status": "succeeded",
+        "parameters": {"alpha": 0.5}, "duration_ms": 1200.0, "has_output": True,
+    }
+    assert len(calls) == 1  # never submitted twice
+
+
+def test_notebook_step_failure_and_wrong_workspace(monkeypatch) -> None:
+    from pycaret_server.notebooks import jobs as nb_jobs
+    from pycaret_server.pipedag.steps import StepError, notebook_step
+
+    other = SimpleNamespace(id="n2", workspace_id="w2", name="x")
+    run = SimpleNamespace(id="nr1", notebook_id="n1", version=1, status="failed", error="boom", error_cells=2,
+                          parameters=None, duration_ms=None, output_uri=None)
+    db = _StepDb({("Notebook", "n2"): other, ("NotebookRun", "nr1"): run})
+    with pytest.raises(StepError) as exc:
+        notebook_step(_ctx(db, notebook_id="n2"))
+    assert exc.value.code == "pipeline_resource_not_found"
+
+    ctx = _ctx(db, notebook_id="n1")
+    ctx.state["notebook_run_id"] = "nr1"
+    with pytest.raises(StepError) as exc:
+        notebook_step(ctx)
+    assert exc.value.code == "pipeline_step_failed" and "2 cell(s) failed" in exc.value.params["detail"]
+    assert exc.value.retryable is True
+    monkeypatch.setattr(nb_jobs, "submit_run", lambda *a, **k: pytest.fail("must not submit"))
+
+
+def test_notebook_step_maps_api_errors(monkeypatch) -> None:
+    from fastapi import status
+
+    from pycaret_server.errors import ApiError
+    from pycaret_server.notebooks import jobs as nb_jobs
+    from pycaret_server.pipedag.steps import StepError, notebook_step
+
+    nb = SimpleNamespace(id="n1", workspace_id="w1", name="report")
+    db = _StepDb({("Notebook", "n1"): nb})
+
+    def disabled(*a, **k):
+        raise ApiError(status.HTTP_404_NOT_FOUND, "notebook_servers_disabled", "notebook servers are not enabled")
+
+    monkeypatch.setattr(nb_jobs, "submit_run", disabled)
+    with pytest.raises(StepError) as exc:
+        notebook_step(_ctx(db, notebook_id="n1"))
+    assert exc.value.code == "pipeline_notebooks_unavailable" and exc.value.retryable is False
+    assert db.rolled_back
+
+    def unsaved(*a, **k):
+        raise ApiError(status.HTTP_409_CONFLICT, "notebook_not_saved", "save the notebook once")
+
+    monkeypatch.setattr(nb_jobs, "submit_run", unsaved)
+    with pytest.raises(StepError) as exc:
+        notebook_step(_ctx(db, notebook_id="n1"))
+    assert exc.value.code == "pipeline_step_failed" and "notebook_not_saved" in exc.value.params["detail"]
+
+    with pytest.raises(StepError) as exc:
+        notebook_step(_ctx(db, notebook_id="n1", parameters=["not", "an", "object"]))
+    assert exc.value.retryable is False
+
+
+def test_notebook_step_files_scheduled_runs_under_the_pipeline_owner(monkeypatch) -> None:
+    from pycaret_server.notebooks import jobs as nb_jobs
+    from pycaret_server.pipedag.steps import notebook_step
+
+    nb = SimpleNamespace(id="n1", workspace_id="w1", name="report")
+    pipe = SimpleNamespace(id="pp1", created_by="owner1")
+    db = _StepDb({("Notebook", "n1"): nb, ("PipedagPipeline", "pp1"): pipe})
+    seen = []
+    monkeypatch.setattr(
+        nb_jobs, "submit_run", lambda db_, **kw: seen.append(kw["user_id"]) or SimpleNamespace(id="r", version=1)
+    )
+    notebook_step(_ctx(db, notebook_id="n1", user_id=None))
+    assert seen == ["owner1"]

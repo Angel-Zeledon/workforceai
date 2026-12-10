@@ -653,6 +653,102 @@ def python_step(ctx: StepContext) -> Any:
     return _custom_job(ctx, "function")
 
 
+# ----------------------------------------------------------------- notebooks
+
+
+def _notebook_fingerprint(ctx: StepContext) -> Any:
+    return [ctx.params.get("notebook_id"), ctx.params.get("version"), ctx.params.get("parameters")]
+
+
+def _cancel_notebook(ctx: StepContext) -> None:
+    run_id = ctx.state.get("notebook_run_id")
+    if not run_id:
+        return
+    from pycaret_server.db import NotebookRun
+    from pycaret_server.notebooks import jobs as nb_jobs
+
+    run = ctx.db.get(NotebookRun, run_id)
+    if run is not None:
+        nb_jobs.cancel_run(ctx.db, run)
+
+
+def _notebook_user(ctx: StepContext) -> str:
+    """Who the notebook run is filed under: the person who started the pipeline run, else its owner."""
+    if ctx.user_id:
+        return ctx.user_id
+    from pycaret_server.pipedag.models import PipedagPipeline
+
+    pipe = ctx.db.get(PipedagPipeline, ctx.pipeline_id)
+    if pipe is not None and pipe.created_by:
+        return pipe.created_by
+    raise StepError(
+        "pipeline_param_missing", "a notebook step needs a person to run it", retryable=False, param="user"
+    )
+
+
+@handler("notebook", fingerprint=_notebook_fingerprint, cancel=_cancel_notebook)
+def notebook_step(ctx: StepContext) -> Any:
+    """Run a saved notebook through the notebooks job API (``notebooks.jobs.submit_run``) and follow it."""
+    from pycaret_server.db import Notebook, NotebookRun
+    from pycaret_server.errors import ApiError
+    from pycaret_server.notebooks import jobs as nb_jobs
+
+    db = ctx.db
+    run_id = ctx.state.get("notebook_run_id")
+    if not run_id:
+        nb_id = _need(ctx, "notebook_id")
+        nb = db.get(Notebook, str(nb_id))
+        if nb is None or nb.workspace_id != ctx.workspace_id:
+            raise _not_found("notebook", nb_id)
+        version = ctx.params.get("version")
+        parameters = ctx.params.get("parameters")
+        if parameters is not None and not isinstance(parameters, dict):
+            raise _failed("parameters must be an object", "parameters must be an object", retryable=False)
+        try:
+            run = nb_jobs.submit_run(
+                db,
+                nb=nb,
+                user_id=_notebook_user(ctx),
+                parameters=parameters or None,
+                version=int(version) if version not in (None, "") else None,
+                agent_id=ctx.params.get("agent_id") or None,
+                trigger="pipeline",
+            )
+        except ApiError as exc:
+            db.rollback()
+            if exc.code == "notebook_servers_disabled":
+                raise StepError(
+                    "pipeline_notebooks_unavailable", str(exc.detail), retryable=False
+                ) from exc
+            # Caps and "no agent" can clear on their own; bad input cannot.
+            retry = exc.status_code in (409, 429) or exc.status_code >= 500
+            raise _failed(str(exc.detail), f"{exc.code}: {exc.detail}", retryable=retry) from exc
+        ctx.state["notebook_run_id"] = run.id
+        ctx.artifact("notebook_run", run.id, nb.name)
+        ctx.log(f"notebook run {run.id} queued (version {run.version})")
+        return Waiting(poll_seconds=5.0)
+    run = db.get(NotebookRun, run_id)
+    if run is None:
+        raise _not_found("notebook run", run_id)
+    db.refresh(run)
+    if run.status in ("queued", "running"):
+        return Waiting(poll_seconds=5.0)
+    if run.status != "succeeded":
+        err = run.error or f"the notebook run {run.status}"
+        if run.error_cells:
+            err = f"{err} ({run.error_cells} cell(s) failed)"
+        raise _failed(err, err)
+    return {
+        "notebook_run_id": run.id,
+        "notebook_id": run.notebook_id,
+        "version": run.version,
+        "status": run.status,
+        "parameters": run.parameters or {},
+        "duration_ms": run.duration_ms,
+        "has_output": bool(run.output_uri),
+    }
+
+
 # ----------------------------------------------------------------- evaluation
 
 

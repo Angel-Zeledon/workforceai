@@ -24,6 +24,7 @@ export const FALLBACK_STEP_TYPES = [
   'approval',
   'deploy',
   'python',
+  'notebook',
   'batch_predict',
   'notify',
   'condition',

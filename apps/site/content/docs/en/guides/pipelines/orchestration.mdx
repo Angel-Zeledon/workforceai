@@ -102,6 +102,7 @@ Applying the definition creates a new version only if it changed, so you can run
 | `approval` | Asks the approvers of the workspace and waits for their answer. It does not hold a worker while it waits. |
 | `deploy` | Puts the model live. In a workspace that requires approval it needs an approved request first. |
 | `python` | Runs a function from a connected Git repository on a compute agent. |
+| `notebook` | Runs a saved notebook of the workspace on a compute agent, with values for its parameters cell (`notebook_id`, optional `version`, `parameters`, `agent_id`). The executed notebook is kept with the notebook run. Needs notebook servers enabled. |
 | `batch_predict` | Scores a data source with a deployment. |
 | `notify` | Sends an event to your webhooks. |
 | `condition` | Computes a true or false value that later steps can use in `when`. |
