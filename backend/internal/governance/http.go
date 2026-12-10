@@ -34,7 +34,7 @@ type Env struct {
 	// of the functions of direction; nil falls back to Admin.
 	Platform, Finance, Legal func(http.Handler) http.Handler
 	// GuardQuery (optional) may refuse a compliance search or export (a private department needs an exceptional access).
-	GuardQuery func(r *http.Request, q compliance.Query) error
+	GuardQuery func(r *http.Request, q compliance.Query) (compliance.Query, error)
 	// AfterDelegates (optional) runs after the compliance delegates changed: the old delegation is now the function
 	// Cumplimiento, so the host mirrors it there.
 	AfterDelegates func(r *http.Request, userIDs []string)
@@ -47,6 +47,9 @@ type Env struct {
 	// SeesAllPeople (E0, optional) reports whether the caller may see the costs of every person
 	// (by=person); otherwise the report keeps the caller's own row only. nil = everybody may.
 	SeesAllPeople func(r *http.Request) bool
+	// PersonDetail (optional) reports whether the company recorded the legal basis for usage by name: without it the
+	// by=person report keeps each person's own row only, whoever asks. nil = allowed.
+	PersonDetail func(r *http.Request) bool
 	// Person (E0, optional) is the caller's person id (the key of their own by=person row).
 	Person func(r *http.Request) string
 }
@@ -406,7 +409,7 @@ func (h *Handler) usageReport(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if rep.By == ByPerson && h.Env.SeesAllPeople != nil && !h.Env.SeesAllPeople(r) {
+	if rep.By == ByPerson && (h.Env.SeesAllPeople != nil && !h.Env.SeesAllPeople(r) || h.Env.PersonDetail != nil && !h.Env.PersonDetail(r)) {
 		me := ""
 		if h.Env.Person != nil {
 			me = h.Env.Person(r)

@@ -2,6 +2,7 @@ package exceptional
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -20,18 +21,25 @@ type PgStore struct{ DB OrgTx }
 
 var _ Store = (*PgStore)(nil)
 
-const cols = `id, office_id, office_name, requested_by, reason, hours, status, requested_at, decided_by, decided_at, decision_note, expires_at`
+const cols = `id, office_id, office_name, requested_by, reason, hours, status, requested_at, decided_by, decided_at, decision_note, expires_at, kind, mode, confidential, legal_basis, approvals`
 
 func scan(row pgx.Row) (Case, error) {
 	var c Case
-	err := row.Scan(&c.ID, &c.OfficeID, &c.OfficeName, &c.RequestedBy, &c.Reason, &c.Hours, &c.Status, &c.RequestedAt, &c.DecidedBy, &c.DecidedAt, &c.Note, &c.ExpiresAt)
+	var ap []byte
+	err := row.Scan(&c.ID, &c.OfficeID, &c.OfficeName, &c.RequestedBy, &c.Reason, &c.Hours, &c.Status, &c.RequestedAt, &c.DecidedBy, &c.DecidedAt, &c.Note, &c.ExpiresAt,
+		&c.Kind, &c.Mode, &c.Confidential, &c.LegalBasis, &ap)
+	c.Approvals = []Approval{}
+	if len(ap) > 0 {
+		_ = json.Unmarshal(ap, &c.Approvals)
+	}
 	return c, err
 }
 
 func (p *PgStore) Insert(ctx context.Context, org string, c Case) error {
 	return p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO exceptional_access (org_id, id, office_id, office_name, requested_by, reason, hours, status, requested_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, org, c.ID, c.OfficeID, c.OfficeName, c.RequestedBy, c.Reason, c.Hours, c.Status, c.RequestedAt)
+		_, err := tx.Exec(ctx, `INSERT INTO exceptional_access (org_id, id, office_id, office_name, requested_by, reason, hours, status, requested_at, kind, mode, confidential, legal_basis, approvals)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, org, c.ID, c.OfficeID, c.OfficeName, c.RequestedBy, c.Reason, c.Hours, c.Status, c.RequestedAt,
+			c.Kind, c.Mode, c.Confidential, c.LegalBasis, approvalsJSON(c.Approvals))
 		return err
 	})
 }
@@ -49,10 +57,20 @@ func (p *PgStore) Get(ctx context.Context, org, id string) (Case, error) {
 	return c, err
 }
 
-func (p *PgStore) update(ctx context.Context, org string, c Case, from string) error {
+func approvalsJSON(a []Approval) []byte {
+	if a == nil {
+		a = []Approval{}
+	}
+	b, _ := json.Marshal(a)
+	return b
+}
+
+// update changes a case that is still in status from; prev >= 0 also demands that it still holds prev approvals (two
+// people approving at the same time cannot overwrite each other).
+func (p *PgStore) update(ctx context.Context, org string, c Case, from string, prev int) error {
 	return p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE exceptional_access SET status=$3, decided_by=$4, decided_at=$5, decision_note=$6, expires_at=$7
-			WHERE org_id=$1 AND id=$2 AND status=$8`, org, c.ID, c.Status, c.DecidedBy, c.DecidedAt, c.Note, c.ExpiresAt, from)
+		tag, err := tx.Exec(ctx, `UPDATE exceptional_access SET status=$3, decided_by=$4, decided_at=$5, decision_note=$6, expires_at=$7, approvals=$9
+			WHERE org_id=$1 AND id=$2 AND status=$8 AND ($10 < 0 OR jsonb_array_length(approvals) = $10)`, org, c.ID, c.Status, c.DecidedBy, c.DecidedAt, c.Note, c.ExpiresAt, from, approvalsJSON(c.Approvals), prev)
 		if err == nil && tag.RowsAffected() == 0 {
 			return ErrDecided
 		}
@@ -60,11 +78,11 @@ func (p *PgStore) update(ctx context.Context, org string, c Case, from string) e
 	})
 }
 
-func (p *PgStore) Decide(ctx context.Context, org string, c Case) error {
-	return p.update(ctx, org, c, StatusPending)
+func (p *PgStore) Decide(ctx context.Context, org string, c Case, prev int) error {
+	return p.update(ctx, org, c, StatusPending, prev)
 }
 func (p *PgStore) Revoke(ctx context.Context, org string, c Case) error {
-	return p.update(ctx, org, c, StatusApproved)
+	return p.update(ctx, org, c, StatusApproved, -1)
 }
 
 func (p *PgStore) List(ctx context.Context, org, office string) ([]Case, error) {

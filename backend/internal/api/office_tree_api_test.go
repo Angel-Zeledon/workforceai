@@ -1,12 +1,14 @@
 package api_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/budgetcaps"
+	"aiworkforce/backend/internal/outcomes"
 )
 
 // The department tree through the API: the leader of a department creates the sub-departments under it (never
@@ -24,6 +26,9 @@ func TestDepartmentTreeThroughTheAPI(t *testing.T) {
 		}
 	})
 	e, owner := p.e, p.owner.AccessToken
+	if err := e.store.PutUsageDetail(context.Background(), p.org, outcomes.UsageDetail{Enabled: true, LegalBasis: "Acuerdo con la representación de los trabajadores"}); err != nil { // small groups only show figures with the named detail on
+		t.Fatal(err)
+	}
 	const cxpPath, provPath = "Finanzas › Cuentas por pagar", "Finanzas › Cuentas por pagar › Proveedores nacionales"
 	officeID := map[string]string{}
 	byID := func(rows []outGroup, id string) outGroup {

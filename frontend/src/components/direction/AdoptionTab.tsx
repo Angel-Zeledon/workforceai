@@ -90,6 +90,17 @@ function DeptCard({ d, locale, title }: { d: AdoptionDept; locale: string; title
   const dec = decisionTimeParts(d.totals.avg_decision_hours);
   const decText = dec.unit === "none" ? t("adop.none") : dec.unit === "min" ? t("adop.time.min", { n: dec.n }) : t("adop.time.hours", { n: dec.n });
   const chartLabel = t("adop.chart.label", { name: title, n: d.weeks.length });
+  if (d.suppressed) {
+    return (
+      <li data-testid={`adoption-card-${d.id}`} data-suppressed="true" className="rounded-[10px] border border-line bg-panel p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="min-w-0 truncate text-[15px] font-semibold text-ink">{title}</h2>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-panel2 px-2 py-0.5 text-[11px] font-semibold text-ink2"><Icon name="lock" size={11} />{t("adop.small.badge")}</span>
+        </div>
+        <p data-testid={`adoption-small-${d.id}`} className="mt-1 text-[13px] leading-relaxed text-ink2">{t("adop.small.body", { n: d.min_group ?? 5, people: d.people })}</p>
+      </li>
+    );
+  }
   return (
     <li data-testid={`adoption-card-${d.id}`} className="rounded-[10px] border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center gap-2">

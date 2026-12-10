@@ -11,6 +11,7 @@ import { AdminLegal } from "./AdminLegal";
 import { AdminDocRetention } from "./AdminDocRetention";
 import { AdminPilots } from "./AdminPilots";
 import { AdminUsageDetail } from "./AdminUsageDetail";
+import { AdminChatRead } from "./AdminChatRead";
 
 /** Data retention policy (owner), preview and manual run, plus the full organization export. */
 export function AdminRetention() {
@@ -82,6 +83,7 @@ export function AdminRetention() {
       </Panel>
       <AdminUsageDetail />
       {showArea(held, "legal") && <AdminDocRetention />}
+      <AdminChatRead />
       {showArea(held, "legal") && <AdminLegal />}
       {showArea(held, "direction") && <AdminPilots />}
     </div>

@@ -100,7 +100,7 @@ export function SettingsView() {
   const noSession = session.status === "disabled"; // the open demo: no accounts, so no members nor sign-in rules
   const canMembers = useCan("members:read");
   const [hasXa, setHasXa] = useState(false); // Cumplimiento or Dirección de negocio: the exceptional access screen
-  useEffect(() => { exceptionalApi.functions().then((f) => setHasXa(f.includes("compliance") || f.includes("business"))).catch(() => setHasXa(false)); }, []);
+  useEffect(() => { exceptionalApi.functions().then((f) => setHasXa(f.includes("compliance") || f.includes("business") || f.includes("platform"))).catch(() => setHasXa(false)); }, []);
   const held = useMyFunctions();
   const canPlan = useCan("metrics:read");
   // The Plan row only where the deployment has plans (every plan of the catalog has a hard AI cap).

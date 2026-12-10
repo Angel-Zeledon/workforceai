@@ -30,13 +30,13 @@ func TestExceptionalAccessPostgres(t *testing.T) {
 	if _, err := svc.Get(ctx, "org-b", c.ID); err == nil {
 		t.Fatal("org-b reads a case of org-a")
 	}
-	if _, err := svc.Decide(ctx, "org-a", c.ID, "ana", true, ""); !errors.Is(err, exceptional.ErrSamePerson) {
+	if _, err := svc.Decide(ctx, "org-a", c.ID, "ana", exceptional.RoleLeader, true, ""); !errors.Is(err, exceptional.ErrSamePerson) {
 		t.Fatalf("self approval: %v", err)
 	}
-	if c, err = svc.Decide(ctx, "org-a", c.ID, "beto", true, "ok"); err != nil || c.State(time.Now()) != "active" {
+	if c, err = svc.Decide(ctx, "org-a", c.ID, "beto", exceptional.RoleLeader, true, "ok"); err != nil || c.State(time.Now()) != "active" {
 		t.Fatalf("approve: %+v %v", c, err)
 	}
-	if _, err := svc.Decide(ctx, "org-a", c.ID, "carla", false, ""); !errors.Is(err, exceptional.ErrDecided) {
+	if _, err := svc.Decide(ctx, "org-a", c.ID, "carla", exceptional.RoleLeader, false, ""); !errors.Is(err, exceptional.ErrDecided) {
 		t.Fatalf("decided twice: %v", err)
 	}
 	if _, ok := svc.Active(ctx, "org-a", "ana", "legal"); !ok {
@@ -70,14 +70,78 @@ func TestExceptionalAccessPostgres(t *testing.T) {
 	if _, err := owner.Exec(ctx, string(down)); err != nil {
 		t.Fatal(err)
 	}
-	up, err := migrationsFS.ReadFile("migrations/1051_exceptional_access.sql")
+	for _, f := range []string{"migrations/1051_exceptional_access.sql", "migrations/1300_exceptional_kinds.sql"} {
+		up, err := migrationsFS.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 2; i++ { // idempotent
+			if _, err := owner.Exec(ctx, string(up)); err != nil {
+				t.Fatalf("%s: %v", f, err)
+			}
+		}
+	}
+	down2, err := os.ReadFile("../../../migrations/down/1300_exceptional_kinds_down.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 2; i++ {
-		if _, err := owner.Exec(ctx, string(up)); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := owner.Exec(ctx, string(down2)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Migration 1300 (TEST_DATABASE_URL): an investigation needs two different people, the second approval starts the clock,
+// two people approving at the same moment cannot overwrite each other, a confidential case needs its legal basis (the
+// database refuses it otherwise) and the approvals round trip.
+func TestExceptionalInvestigationPostgres(t *testing.T) {
+	env := testStore(t)
+	st := env.Store
+	ctx := context.Background()
+	seedOrg(t, st, "org-a")
+	seedOrg(t, st, "org-b")
+	svc := &exceptional.Service{Store: &exceptional.PgStore{DB: st}}
+	in := exceptional.Input{By: "ana", OfficeID: "rrhh", OfficeName: "RR. HH.", Reason: "denuncia interna número 7", Kind: exceptional.KindInvestigation,
+		Confidential: true, LegalBasis: "requerimiento judicial 55/2026", Hours: 24}
+	c, err := svc.Open(ctx, "org-a", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Get(ctx, "org-a", c.ID)
+	if err != nil || got.Kind != exceptional.KindInvestigation || !got.Confidential || got.LegalBasis == "" || got.Mode != "read" || len(got.Approvals) != 0 {
+		t.Fatalf("round trip: %+v %v", got, err)
+	}
+	if _, err := svc.Get(ctx, "org-b", c.ID); err == nil {
+		t.Fatal("org-b reads an investigation of org-a")
+	}
+	if c, err = svc.Decide(ctx, "org-a", c.ID, "beto", exceptional.RoleCompliance, true, "uno"); err != nil || c.State(time.Now()) != "pending" || len(c.Approvals) != 1 {
+		t.Fatalf("first approval: %+v %v", c, err)
+	}
+	if _, err := svc.Decide(ctx, "org-a", c.ID, "beto", exceptional.RoleCompliance, true, "otra vez"); !errors.Is(err, exceptional.ErrSamePerson) {
+		t.Fatalf("the same person approved twice: %v", err)
+	}
+	// a stale copy (read before beto approved) cannot overwrite his approval: the store refuses it
+	stale := c
+	stale.Approvals = nil
+	stale.Status = exceptional.StatusApproved
+	if err := (&exceptional.PgStore{DB: st}).Decide(ctx, "org-a", stale, 0); !errors.Is(err, exceptional.ErrDecided) {
+		t.Fatalf("a stale decision overwrote an approval: %v", err)
+	}
+	if c, err = svc.Decide(ctx, "org-a", c.ID, "carla", exceptional.RoleCompliance, true, "dos"); err != nil || c.State(time.Now()) != "active" || len(c.Approvals) != 2 {
+		t.Fatalf("second approval: %+v %v", c, err)
+	}
+	if got, _ = svc.Get(ctx, "org-a", c.ID); len(got.Approvals) != 2 || got.Approvals[0].By != "beto" || got.Approvals[1].By != "carla" || got.ExpiresAt == nil {
+		t.Fatalf("approvals not stored: %+v", got)
+	}
+	// the database itself refuses a confidential case without a legal basis, and a mode that is not read
+	owner := env.owner(t)
+	if _, err := owner.Exec(ctx, `UPDATE exceptional_access SET legal_basis='' WHERE org_id='org-a' AND id=$1`, c.ID); err == nil {
+		t.Fatal("a confidential case lost its legal basis")
+	}
+	if _, err := owner.Exec(ctx, `UPDATE exceptional_access SET mode='write' WHERE org_id='org-a' AND id=$1`, c.ID); err == nil {
+		t.Fatal("an access that is not read-only was stored")
+	}
+	if _, err := owner.Exec(ctx, `UPDATE exceptional_access SET kind='standard' WHERE org_id='org-a' AND id=$1`, c.ID); err == nil {
+		t.Fatal("a standard case was stored as confidential")
 	}
 }
 
