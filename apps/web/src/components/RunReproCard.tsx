@@ -46,7 +46,7 @@ export function isReproPending(r: Reproduction): boolean {
   return r.status === 'running';
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-3 gap-4 px-4 py-2 text-sm">
       <dt className="col-span-1 text-ink-500 dark:text-ink-400">{label}</dt>
