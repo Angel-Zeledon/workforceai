@@ -1,0 +1,47 @@
+---
+title: "Costs and budgets"
+description: "Put your own prices on compute, see what training, notebooks and deployments cost, and set monthly budgets that warn you and can pause new runs."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+mymlflow is licensed, not metered: it never bills you for usage. **Costs** shows what the compute you run costs **you**. Usage is measured by the platform. The prices are yours, and they start at zero.
+
+Open **Settings**, then **Costs**. Everyone in the workspace can see their own usage. Admins see everyone's and can change prices and budgets.
+
+## Unit prices
+
+In **Unit prices**, set the cost per CPU-hour, per GPU-hour and per GB-hour of memory for each target:
+
+| Target | Used for |
+|---|---|
+| **Default** | Anything without a more specific price |
+| **This server** | Training on the mymlflow server |
+| **Any compute agent** | Training on your own machines. You can also price one agent by its id through the API |
+| **Notebook sessions** | Running notebooks |
+| **Deployments** | Serving models around the clock |
+
+For notebooks and deployments you also set the size of the resource (cores and GB), because they run all day. Choose a currency; prices are in the workspace currency.
+
+## See what it cost
+
+The top of the page shows totals for **This month**, **Last 30 days** or **Last 90 days**, grouped by type, project, experiment, user, compute target, day or month. **AI tokens** from the AI gateway are shown next to compute, in USD. **Export CSV** downloads one row per usage slice.
+
+A run shows its own cost on its **Reproducibility** card, and a deployment shows what it costs to serve in its **Versions** tab.
+
+## Budgets
+
+A budget is a monthly limit for the whole workspace, one project, one experiment or one person. You get an alert at the warning percentage (80% by default) and another when the budget is used up. Each level alerts once per month, and the month starts on the 1st (UTC). Alerts are also sent as the webhook events `cost.budget.warn` and `cost.budget.exceeded`.
+
+Tick **Pause new runs when used up** to make the budget a hard cap: new training runs, including reproductions, are refused until next month or until you raise the budget. Runs already in progress are not stopped.
+
+Evaluation accounts can keep 5 budgets per workspace.
+
+## Idle resources
+
+**Idle resources** lists deployments that received no predictions for 7 days and notebooks nobody used for 2 hours, with what leaving them on costs per month. Stop or archive them to save compute. A server can also stop idle notebook sessions on its own: set `PYCARET_COST_NOTEBOOK_IDLE_STOP_HOURS`.
+
+## From code and agents
+
+`client.costs.summary(workspace_id, group_by="project")`, `client.costs.run(run_id)`, `client.costs.deployment(deployment_id)` and `client.costs.create_budget(...)` use the same endpoints. The MCP tools `get_cost_summary`, `get_run_cost` and `get_deployment_cost` are read-only.

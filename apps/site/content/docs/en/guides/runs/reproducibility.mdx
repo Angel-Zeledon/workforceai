@@ -1,0 +1,63 @@
+---
+title: "Reproduce a run"
+description: "See what a run trained on, with and where, download its environment, and run it again to check that you get the same result."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+When a result matters, you should be able to say exactly how you got it, and get it again. mymlflow writes a **reproducibility record** for every run when it starts. The record is never edited afterwards.
+
+## What is recorded
+
+Open a run and look at the **Reproducibility** card on the **Training** tab.
+
+| Row | What it tells you |
+|---|---|
+| **Data hash (sha256)** | A fingerprint of the exact rows the run trained on. One changed value gives a different hash. When the data comes from a stored dataset version, its number is shown too |
+| **Source** | Where the data came from (an upload, a table, a query, a URL). Passwords are never stored |
+| **Pipeline spec** | The saved pipeline and its version |
+| **Code commit** | The git commit of the code that started the run, with a note if there were uncommitted changes |
+| **Environment** | The Python version, the number of installed packages and the versions of the main libraries |
+| **Container image** | The image digest when the run trained in a container |
+| **Random seeds** | The seeds that were set |
+| **Hardware** | CPUs, memory and GPUs of the machine that trained |
+
+Each trial also records the environment of the worker that actually trained it. On a [compute agent](/docs/guides/settings/workspace-settings/) that is the agent's own Python and packages, so a run split across machines shows how many different environments were used.
+
+Under the record you may see **warnings**: reasons a repeat could differ, such as no random seed, GPU training, or a time budget that stops training early.
+
+## Download the environment
+
+Select **requirements.txt**, **conda environment.yml** or **JSON** to download the packages the run trained with. Install from the file to rebuild the same environment somewhere else.
+
+## Reproduce a run
+
+Select **Reproduce run** once the run has finished. mymlflow trains again with the same data, settings and seeds and queues a new run. When it ends, the comparison appears under **Reproductions**:
+
+- **Reproduced**: every metric agrees within the tolerance (default relative tolerance 1e-6).
+- **Diverged**: at least one metric moved. The report lists the likely causes: a changed environment, changed data, no seed, GPU or parallel training.
+- **Failed**: the repeated run failed.
+
+If the data no longer matches the hash the run trained on, the repeat is refused, because the results cannot match. Tick **Run even if the data changed** to see how far they move.
+
+A run logged from your own code cannot be run again by the platform. Use its recorded commit and environment to run it yourself.
+
+Evaluation accounts can start 10 reproductions per day per workspace. A licensed install has no limit.
+
+## Runs from your own code
+
+Report the same details from your training script. One call captures the git commit, the installed packages and the data hash:
+
+```python
+from mlflow_es import Client
+
+client = Client.from_env()
+client.repro.log_current(run_id, data_path="train.csv")
+```
+
+The record is written once. An API key with the `track` scope is enough.
+
+## From code and agents
+
+`client.repro.get(run_id)`, `client.repro.environment(run_id, format="conda")`, `client.repro.reproduce(run_id)` and `client.repro.wait(reproduction_id)` cover the same actions. The MCP tool `get_run_reproducibility` reads the record and the earlier reproductions.
