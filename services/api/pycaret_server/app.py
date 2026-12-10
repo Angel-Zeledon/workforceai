@@ -45,6 +45,7 @@ from pycaret_server.api import (
     data_import,
     data_prep,
     scale as scale_api,
+    scale_agent as scale_agent_api,
     data_refresh,
     data_doctor,
     data_sources,
@@ -136,6 +137,7 @@ from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_agent_sweep,
+    schedule_scale_sweep,
     schedule_demo_purge,
     schedule_llm_maintenance,
     schedule_onvo_sync,
@@ -237,6 +239,7 @@ async def _lifespan(app: FastAPI):
         logging.getLogger(__name__).exception("onvo sync scheduling failed")
     try:
         schedule_agent_sweep()
+        schedule_scale_sweep()
     except Exception:  # noqa: BLE001
         import logging
 
@@ -464,6 +467,7 @@ def create_app() -> FastAPI:
         data_prep.router,
         # Data at scale: partitioned Parquet, out-of-core stats, partitioned batch.
         scale_api.router,
+        scale_agent_api.router,
         data_refresh.router,
         deployments.router,
         challengers_api.router,

@@ -815,6 +815,10 @@ class Settings(BaseSettings):
     scale_task_max_attempts: int = Field(default=3, ge=1, le=20)
     # Rows of a partitioned batch kept for monitoring (drift, scored ids).
     scale_monitor_sample_rows: int = Field(default=50_000, ge=100)
+    # Larger datasets (rows) draw their training sample in a job, never inside the run request.
+    scale_sync_sample_max_rows: int = Field(default=5_000_000, ge=1_000)
+    # Seconds between sweeps that queue partitions of silent workers again.
+    scale_sweep_interval_seconds: int = Field(default=60, ge=5)
     # Concurrent materializations / out-of-core preparations per workspace.
     scale_max_active_jobs_per_workspace: int = Field(default=2, ge=1)
     # Rate limit of the expensive scale routes (per user per window).
