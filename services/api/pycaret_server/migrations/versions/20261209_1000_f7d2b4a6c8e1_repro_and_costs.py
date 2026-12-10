@@ -174,7 +174,16 @@ def upgrade() -> None:
     )
 
 
+    # Budget alert emails: a per-user switch, on by default.
+    with op.batch_alter_table("notification_preferences") as batch:
+        batch.add_column(
+            sa.Column("cost_alert", sa.Boolean(), nullable=False, server_default=sa.true())
+        )
+
+
 def downgrade() -> None:
+    with op.batch_alter_table("notification_preferences") as batch:
+        batch.drop_column("cost_alert")
     for table in (
         "cost_budget_alerts",
         "cost_budgets",

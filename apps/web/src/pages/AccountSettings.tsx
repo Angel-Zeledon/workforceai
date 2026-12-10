@@ -164,6 +164,7 @@ const NOTIFICATION_ROWS = [
   { key: 'run_failed', label: 'notifications.runFailed', hint: 'notifications.runFailedHint' },
   { key: 'run_finished', label: 'notifications.runFinished', hint: 'notifications.runFinishedHint' },
   { key: 'drift_alert', label: 'notifications.driftAlert', hint: 'notifications.driftAlertHint' },
+  { key: 'cost_alert', label: 'notifications.costAlert', hint: 'notifications.costAlertHint' },
 ] as const satisfies readonly { key: keyof NotificationPrefs; label: string; hint: string }[];
 
 function NotificationsCard() {
@@ -181,6 +182,7 @@ function NotificationsCard() {
       run_finished: current.run_finished,
       run_failed: current.run_failed,
       drift_alert: current.drift_alert,
+      cost_alert: current.cost_alert,
       [key]: value,
     });
   };
@@ -204,7 +206,7 @@ function NotificationsCard() {
                 </div>
                 <Switch
                   aria-label={t(row.label)}
-                  checked={current[row.key]}
+                  checked={current[row.key] ?? true}
                   disabled={save.isPending || !current.email_enabled}
                   onChange={(v) => toggle(row.key, v)}
                 />

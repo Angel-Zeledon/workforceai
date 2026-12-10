@@ -22,14 +22,11 @@ def _cap(db: Session, workspace_id: str, attr: str) -> int | None:
     return getattr(limits, attr, None) if limits is not None else None
 
 
-def check_reproduction_quota(db: Session, workspace_id: str, *, now: datetime | None = None) -> None:
-    """402 once the workspace started its daily quota of reproductions (UTC day)."""
-    cap = _cap(db, workspace_id, "max_reproductions_per_day")
-    if cap is None:
-        return
+def reproductions_today(db: Session, workspace_id: str, *, now: datetime | None = None) -> int:
+    """Reproductions the workspace started since 00:00 UTC (shown on the Usage page)."""
     now = now or datetime.now(UTC)
     day = datetime(now.year, now.month, now.day, tzinfo=UTC)
-    used = int(
+    return int(
         db.scalar(
             select(func.count())
             .select_from(RunReproduction)
@@ -37,6 +34,23 @@ def check_reproduction_quota(db: Session, workspace_id: str, *, now: datetime | 
         )
         or 0
     )
+
+
+def budget_count(db: Session, workspace_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.count()).select_from(CostBudget).where(CostBudget.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def check_reproduction_quota(db: Session, workspace_id: str, *, now: datetime | None = None) -> None:
+    """402 once the workspace started its daily quota of reproductions (UTC day)."""
+    cap = _cap(db, workspace_id, "max_reproductions_per_day")
+    if cap is None:
+        return
+    used = reproductions_today(db, workspace_id, now=now)
     if used >= cap:
         raise ApiError(
             status.HTTP_402_PAYMENT_REQUIRED,
@@ -52,13 +66,7 @@ def check_budget_quota(db: Session, workspace_id: str) -> None:
     cap = _cap(db, workspace_id, "max_cost_budgets")
     if cap is None:
         return
-    n = int(
-        db.scalar(
-            select(func.count()).select_from(CostBudget).where(CostBudget.workspace_id == workspace_id)
-        )
-        or 0
-    )
-    if n >= cap:
+    if budget_count(db, workspace_id) >= cap:
         raise ApiError(
             status.HTTP_402_PAYMENT_REQUIRED,
             "cost_budget_limit",

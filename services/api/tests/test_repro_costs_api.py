@@ -669,3 +669,23 @@ def test_new_routes_are_documented_with_registered_tags(client) -> None:  # noqa
         "/api/v1/runs/{run_id}/cost",
     ):
         assert path in spec["paths"], path
+
+
+def test_usage_counters_behind_the_usage_page(stage) -> None:
+    from pycaret_server.costs import limits
+
+    w, _a, _ds, run_id = stage
+    with _sess() as db:
+        assert limits.reproductions_today(db, w.ws) == 0 and limits.budget_count(db, w.ws) == 0
+    _finish(run_id)
+    w.client.post(f"{API}/runs/{run_id}/reproduce", json={}, headers=w.h("admin"))
+    w.client.post(f"{API}/workspaces/{w.ws}/costs/budgets", json={"name": "B", "amount": 5}, headers=w.h("admin"))
+    with _sess() as db:
+        assert limits.reproductions_today(db, w.ws) == 1 and limits.budget_count(db, w.ws) == 1
+
+
+def test_usage_item_keys_include_the_new_caps() -> None:
+    from pycaret_server.api.billing import UsageItem
+
+    UsageItem(key="reproductions", label="x", current=1, max=10, unit="count", period="day")
+    UsageItem(key="cost_budgets", label="x", current=1, max=5, unit="count")

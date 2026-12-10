@@ -266,6 +266,8 @@ class NotificationPreference(UUIDMixin, TimestampMixin, Base):
     run_finished: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     run_failed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     drift_alert: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Budget alerts (costs): on by default, sent to workspace admins.
+    cost_alert: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
 
 
 class ApiKey(UUIDMixin, TimestampMixin, Base):

@@ -85,6 +85,8 @@ export interface NotificationPrefs {
   run_finished: boolean;
   run_failed: boolean;
   drift_alert: boolean;
+  /** Budget alert emails; absent from older servers (treated as on). */
+  cost_alert?: boolean;
 }
 
 export interface NotificationPrefsResponse extends NotificationPrefs {
@@ -2148,6 +2150,8 @@ export interface PlanLimits {
   max_endpoint_predictions_per_month?: number | null;
   max_training_cpu_minutes_per_month?: number | null;
   max_agency_clients?: number | null;
+  max_reproductions_per_day?: number | null;
+  max_cost_budgets?: number | null;
 }
 
 export interface UsageItem {
@@ -2160,14 +2164,16 @@ export interface UsageItem {
     | 'deployments'
     | 'training_minutes'
     | 'endpoint_predictions'
-    | 'agency_clients';
+    | 'agency_clients'
+    | 'reproductions'
+    | 'cost_budgets';
   label: string;
   current: number;
   /** `null` means unlimited. */
   max: number | null;
   unit: 'count' | 'bytes' | 'minutes';
   /** `month` when the counter starts again every UTC month. */
-  period?: 'month' | null;
+  period?: 'day' | 'month' | null;
 }
 
 export interface BillingOverview {

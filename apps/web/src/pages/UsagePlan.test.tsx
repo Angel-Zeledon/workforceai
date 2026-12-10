@@ -109,6 +109,24 @@ describe('<UsagePlan>', () => {
     expect(screen.queryByText(/GPU training/i)).not.toBeInTheDocument();
   });
 
+  it('evaluation: shows the reproductions-per-day and cost-budget caps like the other caps', async () => {
+    const base = evaluation();
+    getMock.mockResolvedValue({
+      ...base,
+      usage: [
+        ...base.usage,
+        { key: 'reproductions', label: 'Reproductions today', current: 10, max: 10, unit: 'count', period: 'day' },
+        { key: 'cost_budgets', label: 'Cost budgets', current: 2, max: 5, unit: 'count' },
+      ],
+    });
+    render(wrap());
+    const repro = await screen.findByRole('meter', { name: 'Reproductions today usage' });
+    expect(repro).toHaveAttribute('aria-valuetext', '10 of 10, at limit');
+    expect(screen.getByRole('meter', { name: 'Cost budgets usage' })).toHaveAttribute('aria-valuenow', '2');
+    expect(screen.getByText('Counts again every day at 00:00 UTC.')).toBeInTheDocument();
+    expect(screen.getAllByRole('meter')).toHaveLength(9);
+  });
+
   it('evaluation: no plan picker, checkout or upgrade; a license call to action instead', async () => {
     getMock.mockResolvedValue(evaluation());
     render(wrap());

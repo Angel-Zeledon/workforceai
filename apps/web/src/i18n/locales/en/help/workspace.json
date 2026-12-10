@@ -301,6 +301,14 @@
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
   },
+  "quotaReproductions": {
+    "title": "Reproductions per day",
+    "body": "How many times a day this workspace can re-run a run to check it reproduces. It starts again at 00:00 UTC."
+  },
+  "quotaBudgets": {
+    "title": "Cost budgets",
+    "body": "How many monthly cost budgets this workspace can keep in the evaluation. Remove one to add another."
+  },
   "costPrices": {
     "title": "Unit prices",
     "body": "What your own compute costs per CPU hour, GPU hour and GB of memory hour. mymlflow multiplies them by measured usage. They start at zero and are your estimate, not a bill.",

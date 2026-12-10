@@ -24,10 +24,12 @@ import {
   Infinity as InfinityIcon,
   KeyRound,
   Mail,
+  RotateCcw,
   Rocket,
   Server,
   Timer,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -56,6 +58,8 @@ const USAGE_LABEL_KEYS = {
   training_minutes: 'usagePlan.usageLabels.trainingMinutes',
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
+  reproductions: 'usagePlan.usageLabels.reproductions',
+  cost_budgets: 'usagePlan.usageLabels.costBudgets',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -68,6 +72,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   training_minutes: Timer,
   endpoint_predictions: Activity,
   agency_clients: Building2,
+  reproductions: RotateCcw,
+  cost_budgets: Wallet,
 };
 
 const QUOTA_HELP = {
@@ -80,6 +86,8 @@ const QUOTA_HELP = {
   training_minutes: 'workspace.quotaTrainingMinutes',
   endpoint_predictions: 'workspace.quotaPredictions',
   agency_clients: 'workspace.quotaClients',
+  reproductions: 'workspace.quotaReproductions',
+  cost_budgets: 'workspace.quotaBudgets',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {
@@ -152,6 +160,9 @@ function UsageMeter({ item }: { item: UsageItem }) {
       ) : (
         <p className="mt-2 text-xs text-ink-500">{t('usagePlan.noLimit')}</p>
       )}
+      {item.period === 'day' ? (
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perDay')}</p>
+      ) : null}
       {item.period === 'month' ? (
         <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perMonth')}</p>
       ) : null}

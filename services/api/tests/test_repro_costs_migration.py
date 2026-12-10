@@ -45,6 +45,9 @@ def migrated():
     engine = sa.create_engine("sqlite://", future=True)
     others = [t for name, t in Base.metadata.tables.items() if name not in TABLES]
     Base.metadata.create_all(engine, tables=others)
+    # The model already has the column this revision adds to notification_preferences.
+    with engine.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE notification_preferences DROP COLUMN cost_alert")
     mod = _module()
     with engine.begin() as conn:
         ctx = MigrationContext.configure(conn)
@@ -94,6 +97,12 @@ def test_unique_constraints_and_indexes_match_the_models(migrated):
         want_idx = {tuple(c.name for c in ix.columns) for ix in model.indexes}
         got_idx = {tuple(i["column_names"]) for i in insp.get_indexes(name)} | got_unique
         assert want_idx <= got_idx, (name, want_idx - got_idx)
+
+
+def test_cost_alert_preference_column_is_added_on(migrated):
+    engine, _mod, _Base = migrated
+    cols = {c["name"]: c for c in sa.inspect(engine).get_columns("notification_preferences")}
+    assert "cost_alert" in cols and cols["cost_alert"]["nullable"] is False
 
 
 def test_downgrade_removes_every_table(migrated):

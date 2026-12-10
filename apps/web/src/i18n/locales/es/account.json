@@ -29,7 +29,9 @@
     "runFinished": "Ejecución terminada",
     "runFinishedHint": "Avísame por correo cuando una de mis ejecuciones termine correctamente.",
     "driftAlert": "Alerta de deriva",
-    "driftAlertHint": "Avísame por correo cuando un despliegue que creé presente deriva."
+    "driftAlertHint": "Avísame por correo cuando un despliegue que creé presente deriva.",
+    "costAlert": "Alerta de presupuesto",
+    "costAlertHint": "Avísame por correo cuando un presupuesto de costes de un espacio que administro llegue al aviso o se agote."
   },
   "apiKeys": {
     "header": "Claves de API",

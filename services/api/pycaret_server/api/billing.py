@@ -44,6 +44,7 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.billing import onvo as onvo_mod
 from pycaret_server.billing import onvo_api, payment_mode
 from pycaret_server.billing import account_limits
+from pycaret_server.costs import limits as cost_limits
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -73,13 +74,15 @@ class UsageItem(BaseModel):
         "training_minutes",
         "endpoint_predictions",
         "agency_clients",
+        "reproductions",
+        "cost_budgets",
     ]
     label: str
     current: int
     max: int | None
     unit: Literal["count", "bytes", "minutes"]
-    # How often the counter starts again: ``month`` (UTC), or ``None`` (a stock).
-    period: Literal["month"] | None = None
+    # How often the counter starts again: ``day`` / ``month`` (UTC), or ``None`` (a stock).
+    period: Literal["day", "month"] | None = None
 
 
 class PlanLimitsRead(BaseModel):
@@ -393,6 +396,21 @@ def get_billing(
                 label="Agency clients",
                 current=account_limits.client_count(db, ws.id),
                 max=cap("max_agency_clients"),
+                unit="count",
+            ),
+            UsageItem(
+                key="reproductions",
+                label="Reproductions today",
+                current=cost_limits.reproductions_today(db, ws.id),
+                max=cap("max_reproductions_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
+                key="cost_budgets",
+                label="Cost budgets",
+                current=cost_limits.budget_count(db, ws.id),
+                max=cap("max_cost_budgets"),
                 unit="count",
             ),
         ]

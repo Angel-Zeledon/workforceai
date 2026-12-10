@@ -29,7 +29,9 @@
     "runFinished": "Run finished",
     "runFinishedHint": "Email me when one of my runs completes successfully.",
     "driftAlert": "Drift alert",
-    "driftAlertHint": "Email me when a deployment I created drifts."
+    "driftAlertHint": "Email me when a deployment I created drifts.",
+    "costAlert": "Budget alert",
+    "costAlertHint": "Email me when a cost budget of a workspace I administer reaches its warning level or is used up."
   },
   "apiKeys": {
     "header": "API keys",

@@ -156,6 +156,10 @@ def evaluate_budgets(db: Session, workspace_id: str, now: datetime | None = None
                 fire_event_async(f"cost.budget.{level}", payload)
             except Exception:  # noqa: BLE001 - an alert target outage must not break training
                 _log.warning("budget webhook failed", exc_info=True)
+            # One email per recipient, level and month: the alert row above is the de-dup.
+            from pycaret_server.costs.notify import notify_budget_alert
+
+            notify_budget_alert(db, b, payload)
     return fired
 
 
