@@ -125,5 +125,8 @@
     "knowledge": "Conocimiento",
     "customers": "Mis clientes",
     "featureStore": "Almacén de variables"
+  },
+  "subItems": {
+    "featureStore": "Almacén de variables"
   }
 }

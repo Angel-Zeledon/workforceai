@@ -176,6 +176,7 @@ def materialize(
         view.last_materialized_at = run.finished_at
         view.last_materialization_status = "ok"
         view.last_error_code = None
+        view.last_error_params = None
         db.commit()
         return MaterializeOutcome(run=run)
     except ApiError as exc:
@@ -199,10 +200,12 @@ def _failed(db: Session, view_id: str, run_id: str, code: str, err: ApiError) ->
     if run is not None:
         run.status = "error"
         run.error_code = code
+        run.error_params = dict(err.params) or None
         run.finished_at = now
     if view is not None:
         view.last_materialization_status = "error"
         view.last_error_code = code
+        view.last_error_params = dict(err.params) or None
     db.commit()
     return MaterializeOutcome(run=run, error=err)  # type: ignore[arg-type]
 

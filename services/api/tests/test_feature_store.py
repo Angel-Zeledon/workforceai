@@ -443,3 +443,8 @@ def test_evaluation_caps(w, monkeypatch):
     runs = w.client.get(f"{API}/feature-views/{fv['id']}/materializations", headers=w.h("admin")).json()
     assert runs["items"][0]["status"] == "error"
     assert runs["items"][0]["error_code"] == "online_feature_rows_limit_reached"
+    # The values of the sentence are kept, so the UI never shows bare placeholders.
+    assert runs["items"][0]["error_params"] == {"rows": 40, "used": 0, "cap": 30}
+    got = w.client.get(f"{API}/feature-views/{fv['id']}", headers=w.h("admin")).json()
+    assert got["freshness"]["last_error_code"] == "online_feature_rows_limit_reached"
+    assert got["freshness"]["last_error_params"] == {"rows": 40, "used": 0, "cap": 30}

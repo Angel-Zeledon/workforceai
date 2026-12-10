@@ -19,6 +19,7 @@ import {
   Database,
   FolderKanban,
   LayoutDashboard,
+  Layers,
   Package,
   Play,
   Rocket,
@@ -285,6 +286,17 @@ export interface NavItemDef {
   scope: 'workspace' | 'project' | 'either';
   /** `project` scope: workspace-wide page used when no project can be resolved. */
   workspaceRouteId?: string;
+  /** Workspace pages listed under the item (indented in the sidebar, in "More" on mobile). */
+  children?: readonly NavSubItemDef[];
+}
+
+/** A workspace page listed under a sidebar item. */
+export interface NavSubItemDef {
+  key: string;
+  /** `nav:subItems.*` label key. */
+  label: keyof typeof en.nav.subItems & string;
+  icon: LucideIcon;
+  routeId: string;
 }
 
 /**
@@ -295,7 +307,14 @@ export interface NavItemDef {
 export const MAIN_NAV: readonly NavItemDef[] = [
   { section: 'projects', label: 'projects', icon: FolderKanban, routeId: 'workspace.projects', scope: 'workspace' },
   { section: 'overview', label: 'overview', icon: LayoutDashboard, routeId: 'project.overview', scope: 'project', workspaceRouteId: 'workspace.projects' },
-  { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data', scope: 'either' },
+  {
+    section: 'data',
+    label: 'data',
+    icon: Database,
+    routeId: 'workspace.data',
+    scope: 'either',
+    children: [{ key: 'featureStore', label: 'featureStore', icon: Layers, routeId: 'workspace.featureStore' }],
+  },
   { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines', scope: 'project', workspaceRouteId: 'workspace.pipelines' },
   { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project', workspaceRouteId: 'workspace.runs' },
   { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models', scope: 'either' },

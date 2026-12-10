@@ -3410,6 +3410,8 @@ class FeatureView(UUIDMixin, TimestampMixin, Base):
     last_materialized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_materialization_status: Mapped[str | None] = mapped_column(String(16))
     last_error_code: Mapped[str | None] = mapped_column(String(64))
+    # Values of the error sentence (``ApiError.params``), so the UI can fill it in.
+    last_error_params: Mapped[dict | None] = mapped_column(JSON)
     online_row_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
@@ -3460,6 +3462,7 @@ class FeatureMaterialization(UUIDMixin, TimestampMixin, Base):
     rows_written: Mapped[int | None] = mapped_column(Integer)
     rows_deleted: Mapped[int | None] = mapped_column(Integer)
     error_code: Mapped[str | None] = mapped_column(String(64))
+    error_params: Mapped[dict | None] = mapped_column(JSON)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stats: Mapped[dict | None] = mapped_column(JSON)

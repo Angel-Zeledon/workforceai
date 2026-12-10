@@ -125,5 +125,8 @@
     "knowledge": "Knowledge",
     "customers": "My customers",
     "featureStore": "Feature store"
+  },
+  "subItems": {
+    "featureStore": "Feature store"
   }
 }

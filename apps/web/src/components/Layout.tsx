@@ -63,6 +63,8 @@ interface ShellItem {
   icon: LucideIcon;
   to: string;
   active: boolean;
+  /** Pages listed under the item (workspace context only). */
+  children?: ShellItem[];
 }
 
 /**
@@ -144,6 +146,16 @@ export function Layout() {
       icon: d.icon,
       to: target.to,
       active: nav.section === d.section,
+      children: ctxWsId
+        ? (d.children ?? []).map((c) => ({
+            key: c.key,
+            section: d.section,
+            label: t(`subItems.${c.label}`),
+            icon: c.icon,
+            to: sectionHref(c.routeId, { wsId: ctxWsId }, 'workspace') ?? '/',
+            active: nav.route?.id === c.routeId,
+          }))
+        : [],
     };
   });
   const settings: ShellItem | null = ctxWsId
@@ -181,6 +193,7 @@ export function Layout() {
   const mobileTabs: TabItem[] = MOBILE_TAB_SECTIONS.map((sec) => items.find((i) => i.section === sec)!);
   const mobileMore: TabItem[] = [
     ...items.filter((i) => !MOBILE_TAB_SECTIONS.includes(i.section)),
+    ...items.flatMap((i) => i.children ?? []),
     ...(settings ? [settings] : []),
   ];
 
@@ -246,7 +259,20 @@ export function Layout() {
             <ul className={collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-0.5'}>
               {items.map((d) => (
                 <li key={d.key}>
-                  <SidebarLink item={d} collapsed={collapsed} />
+                  <SidebarLink
+                    item={d}
+                    collapsed={collapsed}
+                    current={d.active && !(d.children ?? []).some((c) => c.active)}
+                  />
+                  {d.children?.length ? (
+                    <ul className={collapsed ? 'mt-1.5 flex flex-col items-center gap-1.5' : 'mt-0.5 space-y-0.5 pl-5'}>
+                      {d.children.map((c) => (
+                        <li key={c.key}>
+                          <SidebarLink item={c} collapsed={collapsed} sub />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -488,20 +514,33 @@ function navItemClass(active: boolean, collapsed: boolean): string {
     : `w-full flex items-center gap-2.5 rounded-[9px] px-2.5 py-[7px] text-[13.5px] font-medium transition-colors ${FOCUS_RING} ${tone}`;
 }
 
-function SidebarLink({ item, collapsed }: { item: ShellItem; collapsed: boolean }) {
+function SidebarLink({
+  item,
+  collapsed,
+  current = item.active,
+  sub = false,
+}: {
+  item: ShellItem;
+  collapsed: boolean;
+  /** Marked as the current page (a parent whose sub-page is open is highlighted but not current). */
+  current?: boolean;
+  /** A page listed under a section item: smaller, indented. */
+  sub?: boolean;
+}) {
   const inner = (
     <>
-      <item.icon size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
+      <item.icon size={collapsed ? 18 : sub ? 15 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
       {!collapsed && <span className="truncate">{item.label}</span>}
     </>
   );
+  const cls = navItemClass(item.active, collapsed);
   return (
     <Link
       to={item.to}
-      aria-current={item.active ? 'page' : undefined}
+      aria-current={current ? 'page' : undefined}
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
-      className={navItemClass(item.active, collapsed)}
+      className={sub && !collapsed ? cls.replace('py-[7px] text-[13.5px]', 'py-[5px] text-[13px]') : cls}
     >
       {inner}
     </Link>

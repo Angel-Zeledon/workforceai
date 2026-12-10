@@ -120,4 +120,13 @@ describe('<Layout> accessibility', () => {
     const current = nav.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
     expect(current.map((a) => a.textContent)).toEqual(['Data']);
   });
+
+  it('lists the feature store under Data; on its page only that entry is current', () => {
+    setup('/workspaces/w1/feature-store');
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    const entry = nav.getByRole('link', { name: 'Feature store' });
+    expect(entry).toHaveAttribute('href', '/workspaces/w1/feature-store');
+    const current = nav.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
+    expect(current.map((a) => a.textContent)).toEqual(['Feature store']);
+  });
 });

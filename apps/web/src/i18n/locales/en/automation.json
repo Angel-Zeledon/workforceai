@@ -31,13 +31,15 @@
       "datasetRefresh": "Refresh dataset",
       "datasetRefreshHint": "Re-introspect a DataSource; bump its version row.",
       "deploymentRetrain": "Guarded retrain",
-      "unknown": "Other task"
+      "unknown": "Other task",
+      "featureMaterialize": "Refresh feature values"
     },
     "targets": {
       "deployment": "Deployment",
       "experiment": "Experiment",
       "workspace": "Workspace",
-      "dataSource": "Data source"
+      "dataSource": "Data source",
+      "featureView": "Feature view"
     },
     "thisWorkspace": "this workspace",
     "newTitle": "New schedule",

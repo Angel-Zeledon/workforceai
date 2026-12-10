@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Archive, ArchiveRestore, RefreshCw, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
-import { localizeCode } from '@/api/errors';
 import { featureStoreApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -19,7 +18,13 @@ import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent } from '@/i18n/format';
 import type { FeatureView, FeatureViewStats, OnlineResponse } from './featstoreTypes';
 import { FreshnessPill } from './FreshnessPill';
-import { ONLINE_STATUS_LABEL, SCHEDULE_OPTIONS, useLookbackLabel, useScheduleLabel } from './featstoreUi';
+import {
+  ONLINE_STATUS_LABEL,
+  SCHEDULE_OPTIONS,
+  refreshErrorSentence,
+  useLookbackLabel,
+  useScheduleLabel,
+} from './featstoreUi';
 
 type DetailTab = 'features' | 'freshness' | 'versions' | 'lineage' | 'try';
 
@@ -287,8 +292,8 @@ function FreshnessPanel({
         <Fact label={t('featureStore.detail.onlineRows')}>{formatInteger(view.online_row_count)}</Fact>
       </dl>
       {f.last_error_code ? (
-        <p className="error">
-          {t('featureStore.detail.lastError')} {localizeCode(f.last_error_code, null, null) ?? ''}
+        <p className="error" data-testid="refresh-error">
+          {t('featureStore.detail.lastError')} {refreshErrorSentence(f.last_error_code, f.last_error_params) ?? ''}
         </p>
       ) : null}
       <div className="max-w-xs">
@@ -334,6 +339,11 @@ function FreshnessPanel({
                     read: formatInteger(r.rows_read),
                     written: formatInteger(r.rows_written),
                   })}
+                </span>
+              ) : null}
+              {r.status === 'error' && refreshErrorSentence(r.error_code, r.error_params) ? (
+                <span className="basis-full text-xs text-danger-700 dark:text-danger-400">
+                  {refreshErrorSentence(r.error_code, r.error_params)}
                 </span>
               ) : null}
               {r.drift?.drifted.length ? (

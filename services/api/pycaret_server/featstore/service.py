@@ -259,6 +259,7 @@ def freshness(db: Session, view: FeatureView, now: datetime | None = None) -> di
         "expected_every_seconds": int(every) if every else None,
         "last_status": view.last_materialization_status,
         "last_error_code": view.last_error_code,
+        "last_error_params": view.last_error_params,
     }
 
 
@@ -327,6 +328,7 @@ def serialise_run(r: FeatureMaterialization) -> dict[str, Any]:
         "rows_written": r.rows_written,
         "rows_deleted": r.rows_deleted,
         "error_code": r.error_code,
+        "error_params": r.error_params,
         "started_at": _iso(r.started_at),
         "finished_at": _iso(r.finished_at),
         "drift": r.drift,

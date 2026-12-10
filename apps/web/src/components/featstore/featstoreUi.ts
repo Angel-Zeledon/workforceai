@@ -1,5 +1,7 @@
 /** Shared labels and helpers of the feature store screens (no components: see FreshnessPill). */
 import { useTranslation } from 'react-i18next';
+import { localizeCode } from '@/api/errors';
+import { i18n } from '@/i18n';
 import type { OnlineStatus } from './featstoreTypes';
 
 export const ONLINE_STATUS_LABEL = {
@@ -61,4 +63,28 @@ export function parseTags(text: string): string[] {
     if (tag) seen.add(tag.slice(0, 40));
   }
   return [...seen].slice(0, 20);
+}
+
+/**
+ * The sentence of a stored refresh error with its values filled in, or null when
+ * there is no sentence for the code or one of its values was not stored: a bare
+ * `{{name}}` placeholder must never reach the screen (the caller then shows only
+ * its generic line).
+ */
+export function refreshErrorSentence(
+  code: string | null | undefined,
+  params: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!code) return null;
+  const key = `errors:codes.${code}`;
+  if (!i18n.exists(key)) return null;
+  const template = i18n.t(key as 'errors:status.default', { skipInterpolation: true });
+  const values = params ?? {};
+  for (const m of template.matchAll(/\{\{\s*([^},\s]+)[^}]*\}\}/g)) {
+    const v = values[m[1] ?? ''];
+    if (v === undefined || v === null || v === '') return null;
+  }
+  const text = localizeCode(code, values, null);
+  if (!text || /\{\{[^}]*\}\}/.test(text)) return null;
+  return text;
 }

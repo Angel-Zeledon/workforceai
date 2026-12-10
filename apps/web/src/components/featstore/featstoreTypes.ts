@@ -18,6 +18,8 @@ export interface FeatureFreshness {
   expected_every_seconds: number | null;
   last_status: string | null;
   last_error_code: string | null;
+  /** Values of the error sentence (e.g. `rows`, `used`, `cap` of a limit). */
+  last_error_params?: Record<string, unknown> | null;
 }
 
 export interface FeatureSchedule {
@@ -149,6 +151,7 @@ export interface FeatureMaterialization {
   rows_written: number | null;
   rows_deleted: number | null;
   error_code: string | null;
+  error_params?: Record<string, unknown> | null;
   started_at: string | null;
   finished_at: string | null;
   drift: FeatureDrift | null;

@@ -1662,7 +1662,9 @@ export type ScheduleKind =
   | 'drift_check'
   | 'batch_predict'
   | 'dataset_refresh'
-  | 'deployment_retrain';
+  | 'deployment_retrain'
+  /** Refresh of a feature view's online values; created and changed in the feature store. */
+  | 'feature_materialize';
 
 export interface Schedule {
   id: string;

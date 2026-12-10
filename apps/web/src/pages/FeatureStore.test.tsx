@@ -150,6 +150,40 @@ describe('FeatureStore', () => {
     expect(screen.queryByRole('button', { name: 'New feature view' })).not.toBeInTheDocument();
   });
 
+  it('fills a failed refresh's values into its sentence and never shows placeholders', async () => {
+    const user = userEvent.setup();
+    const failed = {
+      ...view.freshness,
+      state: 'stale',
+      last_status: 'error',
+      last_error_code: 'online_feature_rows_limit_reached',
+      last_error_params: { rows: 40, used: 0, cap: 30 },
+    };
+    m.get.mockResolvedValue({ ...detail, freshness: failed });
+    m.materializations.mockResolvedValue([
+      {
+        id: 'r1',
+        feature_view_id: 'fv-1',
+        trigger: 'manual',
+        status: 'error',
+        rows_read: null,
+        rows_written: null,
+        rows_deleted: null,
+        error_code: 'online_feature_rows_limit_reached',
+        error_params: null,
+        started_at: '2026-12-01T10:00:00Z',
+        finished_at: '2026-12-01T10:00:01Z',
+        drift: null,
+      },
+    ]);
+    renderPage();
+    await user.click(await screen.findByRole('tab', { name: 'Freshness' }));
+    expect(await screen.findByTestId('refresh-error')).toHaveTextContent('Publishing 40 rows');
+    await screen.findByText('Failed');
+    // The older run kept no values: only the generic line, no "{{rows}}".
+    expect(document.body.textContent).not.toMatch(/\{\{/);
+  });
+
   it('refreshes the online values on request', async () => {
     const user = userEvent.setup();
     m.materialize.mockResolvedValue({ materialization: { status: 'ok' }, feature_view: view });
