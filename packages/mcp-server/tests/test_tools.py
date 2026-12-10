@@ -32,6 +32,7 @@ READ_ONLY = {
     "get_leaderboard",
     "get_drift_report",
     "get_model_validation",
+    "get_reason_codes",
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
@@ -307,6 +308,26 @@ def test_get_model_validation_summarises_status_findings_and_override():
     assert out["status"] == "approved_conditions" and out["validated_by"] == "Val"
     assert [f["seq"] for f in out["open_findings"]] == [1]
     assert out["emergency_override"]["reason"] == "fraud spike" and out["evidence_chain_ok"] is True
+
+
+def test_get_reason_codes_is_a_read_only_lookup():
+    respx.get(f"{API}/deployments/dep1/reason-codes").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "saved": True,
+                "enabled": True,
+                "top_n": 4,
+                "entries": [{"code": "R01", "features": ["debt_ratio"], "allowed": True}],
+                "features": ["debt_ratio"],
+                "importance": {"debt_ratio": 0.4},
+            },
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "get_reason_codes", {"deployment_id": "dep1"}))
+    assert out["enabled"] is True and out["entries"][0]["code"] == "R01"
+    assert "importance" not in out
 
 
 @respx.mock

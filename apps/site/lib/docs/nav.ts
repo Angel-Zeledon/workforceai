@@ -122,7 +122,11 @@ export const DOCS_NAV: DocsNavSection[] = [
   {
     id: 'model-validation',
     title: { en: 'Model validation', es: 'Validación de modelos' },
-    items: ['model-validation/validation-report', 'model-validation/independent-validation'],
+    items: [
+      'model-validation/validation-report',
+      'model-validation/independent-validation',
+      'model-validation/reason-codes',
+    ],
   },
   {
     id: 'api',

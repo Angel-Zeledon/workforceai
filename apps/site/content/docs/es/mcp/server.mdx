@@ -1,5 +1,6 @@
 ---
-sourceHash: "112d974e080e"
+sourceHash: "f6b354c3427e"
+sourceHash: "592d333e9f3c"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -35,6 +36,7 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `explain_run` | Explica una ejecución en lenguaje sencillo con los resultados guardados | `read` |
 | `get_drift_report` | Muestra el reporte de deriva más reciente y el historial de puntuaciones de un despliegue | `read` |
 | `get_model_validation` | Muestra si el modelo de un despliegue fue validado de forma independiente: quién, el resultado, los hallazgos abiertos y cualquier anulación de emergencia | `read` |
+| `get_reason_codes` | Lee la [tabla de códigos de motivo](/docs/model-validation/reason-codes/) de un despliegue: códigos, textos, método, avisos y la última comprobación | `read` |
 | `list_prediction_schedules` | Lista las [predicciones programadas](/docs/guides/deployments/scheduled-predictions/) de un despliegue con su último resultado | `read` |
 | `create_prediction_schedule` | Programa las predicciones de un conjunto de datos según un calendario (la vista previa no necesita confirmación) | `write` |
 | `run_prediction_schedule` | Ejecuta ahora una predicción programada | `write` |

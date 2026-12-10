@@ -384,5 +384,33 @@
   "crmCleared": {
     "title": "Emptied",
     "body": "A person who opts out after you wrote them has their score and decision emptied at the destination on the next push, so nobody keeps working them. It repeats on every push, so it is safe to run again."
+  },
+  "reasonCode": {
+    "title": "Reason code",
+    "body": "A short code and a plain sentence that tell a person why a decision went against them, such as R03 \"Debt is high relative to income\". You map model inputs to codes once; every adverse decision then gets its top reasons."
+  },
+  "reasonAdverse": {
+    "title": "Adverse answer",
+    "body": "Which answer of the yes/no rule hurts the person: usually \"yes\" when the model predicts something bad (default, fraud). Reasons are only given for that answer."
+  },
+  "reasonMethod": {
+    "title": "How reasons are found",
+    "body": "Shapley values share the model's push between inputs, compared with the reference cases. One input at a time swaps a single input. Points below the best measures how far each input is from its best value, like a scorecard."
+  },
+  "reasonBaseline": {
+    "title": "Comparison cases",
+    "body": "Reasons answer \"why this person and not a typical one?\". Approved cases (from the model's holdout) are the usual comparison for denials; all cases is the alternative. Never training rows."
+  },
+  "reasonNotAllowed": {
+    "title": "Not allowed as a reason",
+    "body": "Untick for inputs that must never be quoted: age, sex, marital status, zip code or anything standing in for them. They are skipped, never replaced by another code, and flagged if the model uses them."
+  },
+  "reasonTable": {
+    "title": "Reason code table",
+    "body": "One row per reason. Each model input belongs to at most one code; several inputs can share a code (income and monthly income). Saving a change raises the table version, so every result can be tied to it."
+  },
+  "reasonStability": {
+    "title": "Stability check",
+    "body": "Runs the table on the holdout: how often each reason appears, whether one reason covers most denials (it tells nothing), and whether near-identical people get the same reasons."
   }
 }

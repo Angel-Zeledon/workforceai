@@ -384,5 +384,33 @@
   "crmCleared": {
     "title": "Vaciadas",
     "body": "A quien se oponga después de haberlo escrito se le vacían la puntuación y la decisión en el destino en el siguiente envío, para que nadie siga trabajándolo. Se repite en cada envío, así que es seguro volver a ejecutarlo."
+  },
+  "reasonCode": {
+    "title": "Código de motivo",
+    "body": "Un código corto y una frase clara que dicen a una persona por qué una decisión fue en su contra, como R03 \"La deuda es alta en relación con los ingresos\". Asocias entradas del modelo a códigos una vez; cada decisión adversa recibe sus motivos principales."
+  },
+  "reasonAdverse": {
+    "title": "Respuesta adversa",
+    "body": "Qué respuesta de la regla sí/no perjudica a la persona: normalmente \"sí\" cuando el modelo predice algo malo (impago, fraude). Solo se dan motivos para esa respuesta."
+  },
+  "reasonMethod": {
+    "title": "Cómo se hallan los motivos",
+    "body": "Los valores de Shapley reparten el empujón del modelo entre las entradas, frente a los casos de referencia. Una entrada cada vez cambia una sola entrada. Puntos por debajo del mejor mide cuánto se aleja cada entrada de su mejor valor, como una tarjeta de puntuación."
+  },
+  "reasonBaseline": {
+    "title": "Casos de comparación",
+    "body": "Los motivos responden a \"¿por qué esta persona y no una típica?\". Los casos aprobados (de la validación del modelo) son la comparación habitual para rechazos; todos los casos es la alternativa. Nunca filas de entrenamiento."
+  },
+  "reasonNotAllowed": {
+    "title": "No permitido como motivo",
+    "body": "Desmárcalo en entradas que nunca deben citarse: edad, sexo, estado civil, código postal o lo que las sustituya. Se omiten, nunca se cambian por otro código, y se avisa si el modelo las usa."
+  },
+  "reasonTable": {
+    "title": "Tabla de códigos de motivo",
+    "body": "Una fila por motivo. Cada entrada del modelo pertenece como mucho a un código; varias pueden compartir uno (ingresos e ingresos mensuales). Guardar un cambio sube la versión de la tabla, así cada resultado se puede ligar a ella."
+  },
+  "reasonStability": {
+    "title": "Comprobación de estabilidad",
+    "body": "Ejecuta la tabla sobre la validación: cuántas veces aparece cada motivo, si uno cubre casi todos los rechazos (no dice nada) y si personas casi idénticas reciben los mismos motivos."
   }
 }

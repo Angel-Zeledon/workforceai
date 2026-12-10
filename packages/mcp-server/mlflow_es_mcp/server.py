@@ -98,6 +98,7 @@ TOOL_SCOPES = {
     "deploy_model": "write",
     "predict": "predict",
     "get_drift_report": "read",
+    "get_reason_codes": "read",
     "quick_train": "write",
     "deploy_best": "write",
     "explain_run": "read",
@@ -1379,6 +1380,31 @@ def build_server(
                 columns = sorted(columns, key=lambda col: not col.get("required"))
                 body["columns"] = columns[:MAX_COLUMNS]
                 body["columns_truncated"] = True
+            return body
+
+    @tool(title="Get reason codes", annotations=read_only)
+    def get_reason_codes(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """The adverse-action reason code table of a deployment: whether reasons are on, which answer
+        is adverse, how many reasons (top N), the method and baseline, the codes with their English and
+        Spanish texts and the model inputs each covers (and which are not allowed as a reason), the
+        warnings to review and the last stability check. Read-only; `saved: false` means a suggested draft."""
+        with sdk(ctx) as c:
+            body = dict(c.request("GET", f"/deployments/{deployment_id}/reason-codes"))
+            entries = body.get("entries") or []
+            if len(entries) > MAX_COLUMNS:
+                body["entries"] = entries[:MAX_COLUMNS]
+                body["entries_truncated"] = True
+            features = body.get("features") or []
+            if len(features) > MAX_COLUMNS:
+                body["features"] = features[:MAX_COLUMNS]
+                body["features_truncated"] = True
+            body.pop("importance", None)
             return body
 
     @tool(title="Get drift report", annotations=read_only)

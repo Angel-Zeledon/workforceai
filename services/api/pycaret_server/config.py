@@ -363,6 +363,16 @@ class Settings(BaseSettings):
     rate_limit_whatif_window_seconds: int = Field(60, ge=1)
     whatif_search_seconds: float = Field(6.0, gt=0)
     whatif_search_max_evals: int = Field(20_000, ge=100)
+    # Adverse-action reason codes: per-row contributions are scored in batches. A request
+    # (preview, check, a batch file) that would score more than ``reasoncodes_max_evals``
+    # model evaluations, or runs longer than ``reasoncodes_max_seconds``, stops with a coded error.
+    rate_limit_reasoncodes: int = Field(60, ge=0)
+    rate_limit_reasoncodes_check: int = Field(6, ge=0)
+    rate_limit_reasoncodes_window_seconds: int = Field(60, ge=1)
+    reasoncodes_max_evals: int = Field(3_000_000, ge=1000)
+    reasoncodes_max_seconds: float = Field(45.0, gt=0)
+    reasoncodes_reference_rows: int = Field(200, ge=20, le=2000)
+    reasoncodes_preview_rows: int = Field(25, ge=1, le=200)
     # Automatic feature engineering (background job, one per workspace). The
     # request may ask for less than the defaults and never for more than the
     # caps; the plan's per-model training time further limits the time budget.

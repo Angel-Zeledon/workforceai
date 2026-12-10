@@ -389,6 +389,22 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                 while name in out.columns:
                     name = f"{name}_predicted"
                 out[name] = preds[col].to_numpy()
+            if rule_cols:
+                # Adverse-action reasons (when on): reason_1_code, reason_1_text, ..., reason_codes.
+                from pycaret_server.errors import ApiError
+                from pycaret_server.reasoncodes import service as reason_service
+
+                try:
+                    made = reason_service.frame_columns(
+                        session, d, model_input, preds, rule_cols["decision"]
+                    )
+                except ApiError as exc:
+                    raise BatchError(
+                        f"reason codes failed: {exc.detail}",
+                        {"code": exc.code, "params": exc.params},
+                    ) from exc
+                if made is not None:
+                    reason_service.add_columns(out, made[0])
             # People who objected to marketing profiling leave the output file and the
             # run's monitoring (log, scored ids, drift); a marker column says which rows stayed.
             pos = "__mymlflow_row__"

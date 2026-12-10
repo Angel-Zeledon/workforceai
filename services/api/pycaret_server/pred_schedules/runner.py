@@ -191,6 +191,18 @@ def _predict(
         renamed[str(col)] = str(name)
     if rule_cols:
         rule_cols = {k: renamed.get(v, v) for k, v in rule_cols.items()}
+        # Adverse-action reasons (when on): reason_1_code, reason_1_text, ..., reason_codes.
+        from pycaret_server.errors import ApiError
+        from pycaret_server.reasoncodes import service as reason_service
+
+        try:
+            made = reason_service.frame_columns(db, d, model_input, out, rule_cols["decision"])
+        except ApiError as exc:
+            err = RunError(f"reason codes failed: {exc.detail}", code="reasoncodes_failed")
+            err.code, err.params = exc.code, dict(exc.params)
+            raise err from exc
+        if made is not None:
+            reason_service.add_columns(out, made[0])
     return out, warnings, {"model_input": model_input, "rule_cols": rule_cols}
 
 

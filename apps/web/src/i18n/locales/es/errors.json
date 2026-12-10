@@ -1433,7 +1433,22 @@
     "extract_review_row_invalid": "Esa fila no está en la cola de revisión.",
     "extract_review_not_ready": "Todavía no hay filas terminadas para revisar.",
     "extract_review_read_only": "Tu rol en el espacio no permite revisar resultados.",
-    "extract_export_unavailable": "Los datos cambiaron o el trabajo no ha terminado, así que no se puede exportar."
+    "extract_export_unavailable": "Los datos cambiaron o el trabajo no ha terminado, así que no se puede exportar.",
+    "reasoncodes_bad_table": "La tabla de códigos de motivo no es válida: {{detail}}.",
+    "reasoncodes_challenger_answered": "Respondió un modelo aspirante, así que no se calcularon motivos.",
+    "reasoncodes_failed": "No se pudieron calcular los motivos de las decisiones denegadas, así que no se generó nada.",
+    "reasoncodes_feature_unknown": "'{{feature}}' no es una entrada de este modelo.",
+    "reasoncodes_needs_decision_rule": "Activa antes la decisión sí/no de este despliegue: los motivos se dan para su respuesta adversa.",
+    "reasoncodes_needs_probabilities": "Los códigos de motivo necesitan un modelo de sí/no que dé probabilidades.",
+    "reasoncodes_no_reference": "No están disponibles los datos de validación del modelo, así que no hay una base con la que comparar a la persona.",
+    "reasoncodes_not_adverse": "Esta fila no es una decisión adversa, así que no hay motivos que dar.",
+    "reasoncodes_not_configured": "Este despliegue aún no tiene tabla de códigos de motivo. Guarda una primero.",
+    "reasoncodes_notice_bad_input": "El campo '{{field}}' del aviso no es válido (revisa su longitud y formato).",
+    "reasoncodes_scoring_failed": "El modelo no pudo puntuar las filas: {{exc}}",
+    "reasoncodes_timeout": "Calcular los motivos tardó más de {{seconds}} segundos. Envía menos filas o usa un método más rápido.",
+    "reasoncodes_too_costly": "Esto necesitaría {{evals}} evaluaciones del modelo, más de las {{max}} permitidas. Envía menos filas o usa un método más rápido.",
+    "reasoncodes_too_many_rows": "Una vista previa admite como máximo {{max}} filas.",
+    "reasoncodes_unknown_code": "'{{code_}}' no es un código de motivo permitido de este despliegue."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

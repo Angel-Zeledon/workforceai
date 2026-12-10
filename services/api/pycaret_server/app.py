@@ -69,6 +69,7 @@ from pycaret_server.api import (
     sso as sso_api,
     text_features,
     decision,
+    reason_codes,
     outcomes,
     gains,
     crm_push,
@@ -532,6 +533,8 @@ def create_app() -> FastAPI:
         # Gains / lift / calibration of a classifier, in plain words.
         gains.router,
         decision.router,
+        # Adverse-action reason codes: why each denial, in the customer's words.
+        reason_codes.router,
         # Real outcomes by business id: how each scored list did, control group.
         outcomes.router,
         # Write a scored list to HubSpot / Shopify / WooCommerce under the same rules as batch lists.
