@@ -21,6 +21,7 @@ from mlflow_es.resources import (
     Models,
     Projects,
     Runs,
+    Scale,
     Workspaces,
 )
 
@@ -145,6 +146,7 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        self.scale = Scale(self._http)
 
     # ------------------------------------------------------------ construction
 

@@ -830,3 +830,98 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+class Scale(_Resource):
+    """Data that does not fit in memory: partitioned copies, samples and partitioned batch scoring.
+
+    Large datasets are plain dicts as the API returns them (``id``, ``status``,
+    ``rows``, ``partitions``, ``memory`` ...). Long jobs answer 202; poll
+    :meth:`dataset` until ``status`` is ``ready`` or ``failed``.
+    """
+
+    def limits(self, workspace_id: str) -> dict[str, Any]:
+        """Row caps, memory budget, installed engines and execution backends."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/scale/limits")
+
+    def source(self, data_source_id: str) -> dict[str, Any]:
+        """Large-data facts of a data source: its active copy and memory estimate."""
+        return self._http.json("GET", f"/data-sources/{data_source_id}/scale")
+
+    def materialize(
+        self,
+        data_source_id: str,
+        *,
+        columns: Sequence[str] | None = None,
+        filters: Sequence[Mapping[str, Any]] | None = None,
+        on_cap: str = "fail",
+    ) -> dict[str, Any]:
+        """Stream a source into partitioned Parquet (filters run in the database)."""
+        body = {"columns": list(columns or []), "filters": [dict(f) for f in filters or []], "on_cap": on_cap}
+        return self._http.json("POST", f"/data-sources/{data_source_id}/scale/materialize", json=body)
+
+    def dataset(self, dataset_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/scale-datasets/{dataset_id}")
+
+    def delete(self, dataset_id: str) -> None:
+        self._http.json("DELETE", f"/scale-datasets/{dataset_id}")
+
+    def profile(self, dataset_id: str, *, refresh: bool = False) -> dict[str, Any]:
+        """Column statistics computed partition by partition."""
+        return self._http.json(
+            "GET", f"/scale-datasets/{dataset_id}/profile", params={"refresh": refresh}, timeout=600.0
+        )
+
+    def sample_preview(
+        self,
+        dataset_id: str,
+        *,
+        strategy: str = "auto",
+        rows: int | None = None,
+        task: str | None = None,
+        target: str | None = None,
+        time_column: str | None = None,
+    ) -> dict[str, Any]:
+        """How a training sample would be drawn (strategy, size, class mix)."""
+        body = {
+            "strategy": strategy,
+            "rows": rows,
+            "task": task,
+            "target": target,
+            "time_column": time_column,
+        }
+        return self._http.json("POST", f"/scale-datasets/{dataset_id}/sample-preview", json=body)
+
+    def run(self, run_id: str) -> dict[str, Any]:
+        """What a run trained on: sample vs all rows, algorithms that can refit on all rows."""
+        return self._http.json("GET", f"/runs/{run_id}/scale")
+
+    def full_fit(self, run_id: str, trial_id: str, *, epochs: int | None = None) -> dict[str, Any]:
+        """Refit a trial's algorithm on every row (a new ``full_data`` trial)."""
+        body = {"epochs": epochs} if epochs else {}
+        return self._http.json("POST", f"/runs/{run_id}/trials/{trial_id}/full-fit", json=body)
+
+    def batch(
+        self,
+        deployment_id: str,
+        *,
+        scale_dataset_id: str | None = None,
+        data_source_id: str | None = None,
+        backend: str = "auto",
+        partition_rows: int | None = None,
+    ) -> dict[str, Any]:
+        """Score a large dataset in partitions (202); follow it with :meth:`partitions`."""
+        body = {
+            "scale_dataset_id": scale_dataset_id,
+            "data_source_id": data_source_id,
+            "backend": backend,
+            "partition_rows": partition_rows,
+        }
+        return self._http.json("POST", f"/deployments/{deployment_id}/batch/partitioned", json=body)
+
+    def partitions(self, batch_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/batch-jobs/{batch_id}/partitions")
+
+    def resume(self, batch_id: str) -> dict[str, Any]:
+        """Re-queue failed and stalled partitions; finished ones are kept."""
+        return self._http.json("POST", f"/batch-jobs/{batch_id}/resume")

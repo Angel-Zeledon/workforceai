@@ -90,6 +90,7 @@ TOOL_SCOPES = {
     "list_action_rules": "read",
     "test_action_rule": "write",
     "describe_dataset": "read",
+    "describe_large_data": "read",
     "upload_dataset": "write",
     "start_training_run": "write",
     "get_run_status": "read",
@@ -603,6 +604,31 @@ def build_server(
         with sdk(ctx) as c:
             prof = c.datasets.profile(dataset_id, target_column=target_column)
             return _profile_summary(prof.raw)
+
+    @tool(title="Describe large data", annotations=read_only)
+    def describe_large_data(ctx: Context, dataset_id: DatasetId) -> dict[str, Any]:
+        """Say how a dataset is handled when it does not fit in memory.
+
+        Returns whether it has a partitioned (out-of-core) copy and, if so, its
+        rows, partitions, size on disk, the memory it would need against the
+        server's budget, and the row cap. Nothing is changed.
+        """
+        with sdk(ctx) as c:
+            info = c.scale.source(dataset_id)
+            active = info.get("active") or {}
+            return {
+                "kind": info.get("kind"),
+                "can_prepare": info.get("can_prepare"),
+                "supports_pushdown": info.get("supports_pushdown"),
+                "max_rows": info.get("max_rows"),
+                "memory_budget_bytes": info.get("memory_budget_bytes"),
+                "large_copy": {
+                    k: active.get(k)
+                    for k in ("id", "status", "rows", "columns", "partitions", "size_bytes", "memory", "truncated")
+                }
+                if active
+                else None,
+            }
 
     @tool(title="Check dataset (data doctor)", annotations=read_only)
     def check_dataset(

@@ -369,3 +369,29 @@ def test_prediction_values_flatten_row_objects():
     )
     assert p.values == ["yes", "no"]
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
+
+
+@respx.mock
+def test_scale_resource_maps_routes_and_bodies(client):
+    src = respx.get(f"{API}/data-sources/d1/scale").mock(
+        return_value=httpx.Response(200, json={"kind": "postgres", "active": None})
+    )
+    mat = respx.post(f"{API}/data-sources/d1/scale/materialize").mock(
+        return_value=httpx.Response(202, json={"id": "s1", "status": "queued"})
+    )
+    batch = respx.post(f"{API}/deployments/dep1/batch/partitioned").mock(
+        return_value=httpx.Response(202, json={"id": "b1"})
+    )
+    resume = respx.post(f"{API}/batch-jobs/b1/resume").mock(
+        return_value=httpx.Response(202, json={"requeued": 2})
+    )
+    assert client.scale.source("d1")["kind"] == "postgres" and src.called
+    out = client.scale.materialize(
+        "d1", columns=["a"], filters=[{"column": "a", "op": "gt", "value": 1}], on_cap="truncate"
+    )
+    assert out["status"] == "queued"
+    body = json.loads(mat.calls.last.request.content)
+    assert body["on_cap"] == "truncate" and body["columns"] == ["a"]
+    client.scale.batch("dep1", scale_dataset_id="s1", partition_rows=5000)
+    assert json.loads(batch.calls.last.request.content)["scale_dataset_id"] == "s1"
+    assert client.scale.resume("b1")["requeued"] == 2 and resume.called

@@ -36,6 +36,7 @@ READ_ONLY = {
     "list_action_rules",
     "get_uplift_options",
     "analyze_customers",
+    "describe_large_data",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -766,3 +767,24 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_describe_large_data_summarises_the_copy_and_is_read_only():
+    respx.get(f"{API}/data-sources/d1/scale").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "kind": "postgres",
+                "can_prepare": True,
+                "supports_pushdown": True,
+                "max_rows": 2_000_000,
+                "memory_budget_bytes": 1 << 30,
+                "active": {"id": "s1", "status": "ready", "rows": 1_500_000, "partitions": 3, "secret": "x"},
+                "copies": [],
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "describe_large_data", {"dataset_id": "d1"}))
+    assert out["large_copy"]["rows"] == 1_500_000 and "secret" not in out["large_copy"]
+    assert out["max_rows"] == 2_000_000
