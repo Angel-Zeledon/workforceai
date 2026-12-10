@@ -59,6 +59,8 @@ var RedactedColumns = map[string]string{
 	"credentials.ciphertext":              "vault ciphertext of a connection credential",
 	"credentials.nonce":                   "vault nonce",
 	"org_data_keys.wrapped_dek":           "wrapped data-encryption key of the vault",
+	"org_byok_keys.wrapped_dek":           "data-encryption key wrapped by the company's own key (BYOK)",
+	"entry_channels.address_hash":         "hash of a department inbound e-mail address",
 	"connections.oauth_client_secret_enc": "sealed OAuth client secret",
 	"org_llm_credentials.sealed_key":      "sealed bring-your-own-model API key",
 	"push_subscriptions.endpoint":         "Web Push capability URL",

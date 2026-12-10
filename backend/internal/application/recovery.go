@@ -71,7 +71,7 @@ func (e *RuntimeError) Unwrap() []error {
 		out = append(out, ErrNonRetryable) // retrying the same request cannot help
 	}
 	switch e.Code {
-	case FailAuth, FailModelNotFound, FailNoAllowed, FailContentBlocked:
+	case FailAuth, FailModelNotFound, FailNoAllowed, FailContentBlocked, FailZeroRetention, FailRegionBlocked:
 		// permanent whatever the HTTP status says: the same request cannot succeed
 		if !slices.Contains(out, ErrNonRetryable) {
 			out = append(out, ErrNonRetryable)
