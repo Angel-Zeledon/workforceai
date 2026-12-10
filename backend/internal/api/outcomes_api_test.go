@@ -12,6 +12,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/events"
+	"aiworkforce/backend/internal/outcomes"
 )
 
 type outGroup struct {
@@ -63,6 +64,9 @@ func TestDirectionOutcomes(t *testing.T) {
 	defer api.SetAdoptionClock(func() time.Time { return time.Date(2030, 3, 13, 10, 0, 0, 0, time.UTC) })()
 	p := newOfficeApprovals(t)
 	e, ctx := p.e, context.Background()
+	if err := e.store.PutUsageDetail(ctx, p.org, outcomes.UsageDetail{Enabled: true, LegalBasis: "Acuerdo con la representación de los trabajadores"}); err != nil { // small groups only show figures with the named detail on
+		t.Fatal(err)
+	}
 	plain := e.member(p.owner, "plain-out@example.com", auth.RoleMember)
 	var legalID, privID, finID string
 	for _, x := range e.json("GET", api1+"/offices", p.owner.AccessToken, nil, 200)["offices"].([]any) {
@@ -136,9 +140,9 @@ func TestDirectionOutcomes(t *testing.T) {
 		}
 	}
 	put(p.ana, map[string]any{"office": legalID, "kind": "all", "baseline_hours": 72, "note": "antes tardábamos 3 días"}, 200)
-	put(p.ana, map[string]any{"office": finID, "kind": "all", "baseline_hours": 72}, 403)    // not hers
-	put(plain, map[string]any{"office": legalID, "kind": "all", "baseline_hours": 72}, 403)  // not a lead
-	put(p.ana, map[string]any{"office": privID, "kind": "all", "baseline_hours": 72}, 404)   // private: outsiders get 404
+	put(p.ana, map[string]any{"office": finID, "kind": "all", "baseline_hours": 72}, 403)   // not hers
+	put(plain, map[string]any{"office": legalID, "kind": "all", "baseline_hours": 72}, 403) // not a lead
+	put(p.ana, map[string]any{"office": privID, "kind": "all", "baseline_hours": 72}, 404)  // private: outsiders get 404
 	put(p.ana, map[string]any{"office": "nope", "kind": "all", "baseline_hours": 72}, 404)
 	put(p.ana, map[string]any{"office": legalID, "kind": "all", "baseline_hours": 0}, 400)
 	put(p.ana, map[string]any{"office": legalID, "kind": "no-existe", "baseline_hours": 5}, 400)

@@ -10,6 +10,7 @@ import (
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/budgetcaps"
+	"aiworkforce/backend/internal/chatread"
 	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/desk"
@@ -78,8 +79,18 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 	}
 
 	deps.Exceptional = &exceptional.Service{Store: &exceptional.PgStore{DB: pg}}
+	// Reading the personal chats of the people: nobody but the owner unless the company recorded a legal basis for the
+	// country of that person (migration 1301); every read is logged and audited.
+	cr := &chatread.Service{Store: &chatread.PgStore{DB: pg}}
+	cr.OnRead = func(c context.Context, org string, rs []chatread.Read) {
+		for _, r := range rs {
+			rec.Audit(application.WithOrg(c, org), domain.AuditLog{Actor: r.ReaderID, Action: "chat_read.read", Entity: "person", EntityID: r.OwnerID,
+				Details: map[string]any{"via": r.Via, "legal_basis": r.Basis, "shown_to_employee": r.Notify}})
+		}
+	}
+	deps.ChatRead = cr
 	g := &api.GovernanceDeps{Tokens: &governance.TokenService{Store: gs}, Admin: gs, Reports: gs, Retention: gs, Purger: purger, Webhooks: wh,
-		Holds: holds, Delegates: lh, Compliance: &compliance.Service{Source: &compliance.PgSource{DB: pg}, Expand: lh}}
+		Holds: holds, Delegates: lh, Compliance: &compliance.Service{Source: &compliance.PgSource{DB: pg}, Expand: lh, ChatPolicy: cr}}
 	if auditSvc != nil { // avoid a non-nil interface holding a nil pointer
 		g.Audit = auditSvc
 	}

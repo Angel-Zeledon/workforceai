@@ -61,15 +61,15 @@ func (s *server) governanceHandler() *governance.Handler {
 					s.Rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: entity, EntityID: id, Details: details})
 				}
 			},
-			Admin:      s.requireRole(auth.RoleAdmin),
-			Owner:      s.requireRole(auth.RoleOwner),
-			Platform:   s.requireFunction(auth.FuncPlatform),
-			Finance:    s.requireFunction(auth.FuncFinance),
-			Legal:      s.requireFunction(auth.FuncCompliance, auth.FuncBusiness), // what an administrator could do before
+			Admin:          s.requireRole(auth.RoleAdmin),
+			Owner:          s.requireRole(auth.RoleOwner),
+			Platform:       s.requireFunction(auth.FuncPlatform),
+			Finance:        s.requireFunction(auth.FuncFinance),
+			Legal:          s.requireFunction(auth.FuncCompliance, auth.FuncBusiness), // what an administrator could do before
 			AfterDelegates: s.mirrorDelegates,
-			GuardQuery: s.guardPrivateSearch,
-			Metrics:    s.can(auth.PermMetricsRead),
-			AuditRead:  s.can(auth.PermAuditRead),
+			GuardQuery:     s.guardPrivateSearch,
+			Metrics:        s.can(auth.PermMetricsRead),
+			AuditRead:      s.can(auth.PermAuditRead),
 			// The compliance search and export: the owner (compliance:export) and the administrators the owner allowed.
 			Compliance:    s.complianceGuard(),
 			CanCompliance: s.canCompliance,
@@ -83,7 +83,9 @@ func (s *server) governanceHandler() *governance.Handler {
 				p, ok := auth.PrincipalFrom(r.Context())
 				return ok && p.Role.Rank() >= auth.RoleAdmin.Rank() && p.HasAnyFunction(auth.FuncBusiness, auth.FuncFinance)
 			},
-			Person: func(r *http.Request) string { return application.PersonFrom(r.Context()) },
+			// usage by name only when the company recorded its legal basis (compliance function; usage-detail)
+			PersonDetail: func(r *http.Request) bool { return s.Outcomes == nil || s.usageDetail(r).Enabled },
+			Person:       func(r *http.Request) string { return application.PersonFrom(r.Context()) },
 		},
 		Leads: func(r *http.Request) []string {
 			if g.Directory == nil {

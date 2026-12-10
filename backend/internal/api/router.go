@@ -29,6 +29,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/chatread"
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/piimode"
@@ -285,6 +286,9 @@ type Deps struct {
 	Contracts contract.Store
 	// Exceptional (optional) is the exceptional access to a private department (functions.go); nil leaves the routes off.
 	Exceptional *exceptional.Service
+	// ChatRead (optional) is the company's rule on reading the personal chats of the people (chat_read.go); nil: the
+	// settings and the employee's notice are off, and nobody's personal chat is readable by compliance.
+	ChatRead *chatread.Service
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
 	// BudgetCaps (optional) is the mode and period of the spending caps and the requests for an extra amount

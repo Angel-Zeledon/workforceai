@@ -21,7 +21,8 @@ import (
 //	PUT    /direction/outcomes/baselines             the lead of that department (or an admin): the time before the agents
 //	DELETE /direction/outcomes/baselines?office=&kind=
 //	GET    /settings/usage-detail                    any member (employees see whether their use is seen by name)
-//	PUT    /settings/usage-detail                    org:manage: turn the per-person detail on/off (legal basis, audited)
+//	PUT    /settings/usage-detail                    Cumplimiento: turn the per-person detail on/off and set the smallest group
+//	                                                 shown (the legal basis is recorded and the change audited)
 //
 // The figures are per department, per agent and per kind of work; never per person. A private department the viewer is
 // not part of shows its own figures only. Nothing here is a saving: without a baseline there is only the trend.
@@ -33,7 +34,7 @@ func (s *server) mountOutcomes(r chi.Router) {
 	r.Put("/direction/outcomes/baselines", s.putBaseline)
 	r.Delete("/direction/outcomes/baselines", s.deleteBaseline)
 	r.Get("/settings/usage-detail", s.getUsageDetail)
-	r.With(s.can(auth.PermOrgManage)).Put("/settings/usage-detail", s.putUsageDetail)
+	r.With(s.requireFunction(auth.FuncCompliance)).Put("/settings/usage-detail", s.putUsageDetail)
 }
 
 // ledOffices is the set of departments (General excluded) the viewer leads.
@@ -110,13 +111,15 @@ func (s *server) getOutcomes(w http.ResponseWriter, r *http.Request) {
 		agentName[a.ID] = a.Name
 	}
 	var refs []outcomes.OfficeRef
+	ud := s.usageDetail(r)
 	for _, o := range m.Offices() {
 		if (only != "" && o.ID != only) || (!v.Admin && !led[o.ID]) {
 			continue
 		}
 		name := o.Name
+		// a department too small to hide the person behind a figure shows its totals only: no agent, no kind of work
 		refs = append(refs, outcomes.OfficeRef{ID: o.ID, Name: name,
-			CountsOnly: o.Visibility == offices.Private && !m.IsMember(v.UserID, o.ID) && !m.IsDirectLead(v.UserID, o.ID)})
+			CountsOnly: o.Visibility == offices.Private && !m.IsMember(v.UserID, o.ID) && !m.IsDirectLead(v.UserID, o.ID) || ud.SmallGroup(len(o.Members))})
 	}
 	locale := "es"
 	if s.OrgConfig != nil {
@@ -252,7 +255,7 @@ func (s *server) usageDetail(r *http.Request) outcomes.UsageDetail {
 // getUsageDetail: everybody learns whether their use is seen by name; only an admin reads the declared legal basis.
 func (s *server) getUsageDetail(w http.ResponseWriter, r *http.Request) {
 	d := s.usageDetail(r)
-	out := map[string]any{"enabled": d.Enabled}
+	out := map[string]any{"enabled": d.Enabled, "min_group": d.EffectiveMinGroup()}
 	if s.viewer(r).Admin {
 		out["legal_basis"], out["updated_by"], out["updated_at"] = d.LegalBasis, d.UpdatedBy, d.UpdatedAt
 	}
@@ -262,6 +265,7 @@ func (s *server) getUsageDetail(w http.ResponseWriter, r *http.Request) {
 type usageDetailIn struct {
 	Enabled    bool   `json:"enabled"`
 	LegalBasis string `json:"legal_basis"`
+	MinGroup   int    `json:"min_group"` // 0: the default (5)
 }
 
 func (s *server) putUsageDetail(w http.ResponseWriter, r *http.Request) {
@@ -270,21 +274,21 @@ func (s *server) putUsageDetail(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	d := outcomes.UsageDetail{Enabled: in.Enabled, LegalBasis: in.LegalBasis, UpdatedBy: s.actor(r), UpdatedAt: time.Now().UTC()}
+	d := outcomes.UsageDetail{Enabled: in.Enabled, LegalBasis: in.LegalBasis, MinGroup: in.MinGroup, UpdatedBy: s.actor(r), UpdatedAt: time.Now().UTC()}
 	if err := d.Validate(); err != nil {
 		s.fail(w, err)
 		return
 	}
 	ctx := r.Context()
+	was := s.usageDetail(r).Enabled
 	if err := s.Outcomes.PutUsageDetail(ctx, s.org(r), d); err != nil {
 		s.fail(w, err)
 		return
 	}
 	s.auditOutcome(ctx, domain.AuditLog{Actor: d.UpdatedBy, Action: "usage_detail.changed", Entity: "settings", EntityID: "usage_detail",
-		Details: map[string]any{"enabled": d.Enabled, "legal_basis": d.LegalBasis}})
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": d.Enabled, "legal_basis": d.LegalBasis, "updated_by": d.UpdatedBy, "updated_at": d.UpdatedAt})
+		Details: map[string]any{"was_enabled": was, "enabled": d.Enabled, "legal_basis": d.LegalBasis, "min_group": d.EffectiveMinGroup()}})
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": d.Enabled, "legal_basis": d.LegalBasis, "min_group": d.EffectiveMinGroup(), "updated_by": d.UpdatedBy, "updated_at": d.UpdatedAt})
 }
-
 
 // auditOutcome writes to the audit trail when there is one (the report works without it).
 func (s *server) auditOutcome(ctx context.Context, e domain.AuditLog) {
