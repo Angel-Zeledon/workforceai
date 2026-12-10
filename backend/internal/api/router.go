@@ -21,39 +21,41 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/gorilla/websocket"
 
+	"aiworkforce/backend/internal/absences"
+	"aiworkforce/backend/internal/academy"
+	"aiworkforce/backend/internal/agentcatalog"
+	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/agenthistory"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
-	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/auth"
-	"aiworkforce/backend/internal/exceptional"
-	"aiworkforce/backend/internal/absences"
-	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
-	"aiworkforce/backend/internal/contract"
+	"aiworkforce/backend/internal/budgetcaps"
 	"aiworkforce/backend/internal/connections"
+	"aiworkforce/backend/internal/connectors"
+	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
-	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/deptdefaults"
+	"aiworkforce/backend/internal/desk"
+	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/domain"
-	"aiworkforce/backend/internal/academy"
-	"aiworkforce/backend/internal/requestlib"
-	"aiworkforce/backend/internal/agentcatalog"
-	"aiworkforce/backend/internal/intake"
-	"aiworkforce/backend/internal/tenure"
+	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
+	"aiworkforce/backend/internal/events"
+	"aiworkforce/backend/internal/exceptional"
+	"aiworkforce/backend/internal/extagents"
+	"aiworkforce/backend/internal/extdocs"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
-	"aiworkforce/backend/internal/goals"
-	"aiworkforce/backend/internal/drive"
-	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/gateway"
-	"aiworkforce/backend/internal/connectors"
+	"aiworkforce/backend/internal/goals"
+	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
-	"aiworkforce/backend/internal/legalhold"
+	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/integrations"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/linkimports"
 	"aiworkforce/backend/internal/meetings" // meetings-block
 	"aiworkforce/backend/internal/memory"
@@ -71,20 +73,28 @@ import (
 	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
+	"aiworkforce/backend/internal/outcomes"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/peoplechat"
+	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/portal"
+	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/presence"
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
+	"aiworkforce/backend/internal/reorg"
+	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
 	"aiworkforce/backend/internal/rituals"
 	"aiworkforce/backend/internal/sandbox"
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
 	"aiworkforce/backend/internal/tenantdata"
+	"aiworkforce/backend/internal/tenure"
 	"aiworkforce/backend/internal/trust"
 	"aiworkforce/backend/internal/webtool"
+	"aiworkforce/backend/internal/xreq"
 )
 
 // Deps are the collaborators of the HTTP layer.
@@ -210,6 +220,8 @@ type Deps struct {
 	Tenure *tenure.Service
 	// Intake keeps the ficha of each agent (purpose, data, risk, approval) that lets a new agent work for real (agent_intake.go). Optional.
 	Intake *intake.Service
+	// ExtAgents is the registry of external agents (agents built on other platforms) with governed calls (external_agents.go). Optional.
+	ExtAgents *extagents.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
@@ -381,14 +393,14 @@ func NewRouter(d Deps) http.Handler {
 		// The OAuth callback is public (the browser comes back from the provider
 		// without a bearer token); it is verified by its single-use state.
 		s.mountOAuthCallback(r)
-		s.mountNotifyPublic(r)   // approvals-notify: the public landing page of the signed links
-		s.mountBillingPublic(r)  // ONVO webhook, authenticated by the X-Webhook-Secret header
-		s.mountSlackPublic(r)    // Slack channel: request URLs authenticated by the Slack signature
-		s.mountMeetingsPublic(r) // meetings: public ICS feed (secret token in the URL)
-		s.mountPortalPublic(r)   // client portal: the read-only page of a share link (token in the body)
-		s.mountInboxesPublic(r)  // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
+		s.mountNotifyPublic(r)    // approvals-notify: the public landing page of the signed links
+		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
+		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
+		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
+		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
+		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
-		s.mountAcademyPublic(r)  // training centre: the catalogue and the public verification of a certificate
+		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.tenant, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents", s.listAgents)
@@ -440,15 +452,15 @@ func NewRouter(d Deps) http.Handler {
 			s.mountMeetings(r) // meetings
 			s.mountCode(r)
 			s.mountWeb(r)
-			s.mountOrgChart(r) // corporate organization model
-			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
+			s.mountOrgChart(r)  // corporate organization model
+			s.mountOffices(r)   // E2 offices, agent owners and visibility, team memory
 			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)
-			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
+			s.mountPositions(r)    // positions inside a department: skills and library per position (positions.go)
 			s.mountDeptDefaults(r) // rules of a department: what its positions and agents inherit (dept_defaults.go)
 			s.mountOverrides(r)    // go back to the inherited value of a setting (overrides.go)
-			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)
+			s.mountAgentConfig(r)  // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
 			s.mountMemory(r)
 			s.mountRewards(r)
@@ -456,15 +468,16 @@ func NewRouter(d Deps) http.Handler {
 			s.mountTrust(r)
 			s.mountTrustEvidence(r)
 			s.mountEmployeeTests(r)
-			s.mountFeedback(r) // thumb of usefulness per answer, utility per agent and department (feedback.go)
-			s.mountAgentCatalog(r) // company catalog of agents with a quality gate (agent_catalog.go)
-			s.mountAgentIntake(r) // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
-			s.mountAgentTenure(r) // temporary helpers: end date, extend, let it end (agent_tenure.go)
-			s.mountAcademy(r) // training centre: progress, exams and Mi equipo (academy.go)
+			s.mountFeedback(r)       // thumb of usefulness per answer, utility per agent and department (feedback.go)
+			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
+			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
+			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
+			s.mountAgentTenure(r)    // temporary helpers: end date, extend, let it end (agent_tenure.go)
+			s.mountAcademy(r)        // training centre: progress, exams and Mi equipo (academy.go)
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
-			s.mountPermissions(r) // approval permissions per agent (permissions.go)
-			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
-			s.mountAgentBulk(r)    // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
+			s.mountPermissions(r)    // approval permissions per agent (permissions.go)
+			s.mountAgentHistory(r)   // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
+			s.mountAgentBulk(r)      // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
@@ -472,13 +485,13 @@ func NewRouter(d Deps) http.Handler {
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
-			s.mountInboxes(r) // data inboxes: admin routes
+			s.mountInboxes(r)    // data inboxes: admin routes
 			s.mountConnectors(r) // network connectors: create, list, rotate, revoke
 			s.mountPush(r)
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
 			s.mountSlack(r)  // Slack channel: settings card and account link
 			s.mountV2(r)
-			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
+			s.mountQuestions(r)   // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
 			s.mountExtDocs(r)     // Microsoft 365 and Google Drive read where they live (extdocs.go)
 			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
@@ -486,15 +499,15 @@ func NewRouter(d Deps) http.Handler {
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)        // requests to another department (xreq.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
-			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)
+			s.mountNeedsYou(r)    // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)
-			s.mountGovernance(r)  // governance (single line)
-			s.mountPresence(r)    // human presence + people chat (presence_people.go)
-			s.mountEntry(r)       // the employee's single entry: who answers a message (entry_route.go)
-			s.mountHome(r)        // the simple (one agent) or full home per person (home.go)
-			s.mountTeams(r)       // E1: welcome per person and team set-up (teams.go)
-			s.mountTeamCatalog(r) // F2: ready-to-hire teams with a preview (teams_catalog.go)
+			s.mountGovernance(r)      // governance (single line)
+			s.mountPresence(r)        // human presence + people chat (presence_people.go)
+			s.mountEntry(r)           // the employee's single entry: who answers a message (entry_route.go)
+			s.mountHome(r)            // the simple (one agent) or full home per person (home.go)
+			s.mountTeams(r)           // E1: welcome per person and team set-up (teams.go)
+			s.mountTeamCatalog(r)     // F2: ready-to-hire teams with a preview (teams_catalog.go)
 			s.mountOfficeTemplates(r) // F3: a department saved as a template and installed elsewhere (office_templates.go)
 			if d.EnableDemoReset {
 				r.With(s.requireRole(auth.RoleAdmin)).Post("/demo/reset", s.reset)
@@ -571,7 +584,7 @@ func newErrorRef() string {
 // badRequestError is a body that is not valid JSON: it reads as a generic sentence, never the decoder's text.
 type badRequestError struct{ cause error }
 
-func (e *badRequestError) Error() string { return "La solicitud no tiene un formato válido" }
+func (e *badRequestError) Error() string   { return "La solicitud no tiene un formato válido" }
 func (e *badRequestError) Unwrap() []error { return []error{domain.ErrInvalid, e.cause} } // callers still test errors.Is(err, io.EOF)
 
 // errTooLarge marks a body that exceeded MaxBodyBytes (HTTP 413).
@@ -772,7 +785,7 @@ func (s *server) listRequests(w http.ResponseWriter, r *http.Request) {
 	v = slices.DeleteFunc(v, func(x domain.Request) bool { // D3
 		return !ws.request(x.ID) || officeAsked != "" && !sameOffice(x.OfficeID, officeAsked)
 	})
-	s.hideGoals(r, v)                                                                  // F1: a hidden goal reads as none
+	s.hideGoals(r, v) // F1: a hidden goal reads as none
 	writeJSON(w, 200, list(v))
 }
 
@@ -789,7 +802,7 @@ func (s *server) getRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Tasks = list(d.Tasks)
 	out := s.withCost(r, d)
-	out.HelperGroup = s.helperGroupView(r, d.ID) // nil without helpers (flag off, no group)
+	out.HelperGroup = s.helperGroupView(r, d.ID)           // nil without helpers (flag off, no group)
 	if out.Goal = s.goalOf(r, d.GoalID); out.Goal == nil { // F1: what it contributes to (a hidden goal reads as none)
 		out.GoalID = ""
 	}

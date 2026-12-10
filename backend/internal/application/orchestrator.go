@@ -51,6 +51,7 @@ type Orchestrator struct {
 	standing *StandingService
 	code     CodeRunner // optional: approval-gated code sandbox (code_flow.go)
 	web      WebRunner  // optional: web search and fetch, served as reads between turns (web_flow.go)
+	ext      ExtAgentRunner // optional: calls to external agents registered here, served between turns (ext_flow.go)
 
 	chatIdem idemCache        // Idempotency-Key of POST /messages (chat.go)
 	chatQ    chatQueue        // per-conversation FIFO of chat turns (chat.go)
@@ -1090,6 +1091,9 @@ func (o *Orchestrator) handleToolsFrom(ctx context.Context, rs *run, t *domain.T
 		tr := reqs[i]
 		if isWebTool(tr) { // a read served between turns by webReads; it is never an action
 			o.webSkipped(ctx, t, agent, tr)
+			continue
+		}
+		if isExtTool(tr) { // served between turns by extReads, with its own approvals
 			continue
 		}
 		// B9 rehearsal: every side-effect request is recorded as "would have done"
