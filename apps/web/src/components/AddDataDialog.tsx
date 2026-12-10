@@ -31,6 +31,9 @@ import {
   uploadErrorMessage,
 } from './addData.helpers';
 import { SamplesPanel, SyntheticPanel, UrlPanel } from './AddDataImport';
+import { ObjectBrowserDialog } from './integrations/ObjectBrowserDialog';
+import { HuggingFaceImportDialog } from './integrations/HuggingFaceImportDialog';
+import { isBrowsableKind } from './integrations/integrations.helpers';
 import type { DataSource } from '@/api/types';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
@@ -49,7 +52,7 @@ const ROUTES = {
 
 // -------------------------------------------------------------------- dialog
 
-export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database' | 'images';
+export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database' | 'hub' | 'images';
 type Tab = AddDataTab;
 
 export interface AddDataDialogProps {
@@ -109,6 +112,7 @@ export function AddDataDialog({
             { value: 'samples', label: t('addData.tabSamples') },
             { value: 'synthetic', label: t('addData.tabSynthetic') },
             { value: 'database', label: t('addData.tabDatabase') },
+            { value: 'hub', label: t('addData.tabHub') },
             ...(imageCaps ? [{ value: 'images' as const, label: t('addData.tabImages') }] : []),
           ]}
         />
@@ -142,8 +146,47 @@ export function AddDataDialog({
         {tab === 'database' && (
           <DatabasePanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
         )}
+        {tab === 'hub' && (
+          <HubPanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
+        )}
       </div>
     </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- hub panel
+
+function HubPanel({
+  workspaceId,
+  onDone,
+  onCancel,
+}: {
+  workspaceId: string;
+  onDone: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation('data');
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-600 dark:text-ink-300">{t('addData.hubIntro')}</p>
+      <Button variant="primary" onClick={() => setOpen(true)}>
+        {t('addData.openHub')}
+      </Button>
+      <HuggingFaceImportDialog
+        workspaceId={workspaceId}
+        open={open}
+        onClose={() => setOpen(false)}
+        onImported={(name, kind) => {
+          if (kind === 'dataset') onDone(name);
+        }}
+      />
+      <div className="flex items-center justify-end pt-2">
+        <Button variant="ghost" onClick={onCancel}>
+          {t('actions.cancel', { ns: 'common' })}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -453,6 +496,7 @@ function DatabasePanel({
   const [query, setQuery] = useState('');
   const [dsName, setDsName] = useState('');
   const [preview, setPreview] = useState<ConnectionPreview | null>(null);
+  const [browsing, setBrowsing] = useState(false);
 
   const kinds = useQuery({
     queryKey: ['datasource-kinds'],
@@ -698,6 +742,20 @@ function DatabasePanel({
             )}
           </div>
         </section>
+      )}
+
+      {tested && activeId && isBrowsableKind(kind) && (
+        <div>
+          <Button onClick={() => setBrowsing(true)}>{t('addData.browse')}</Button>
+          <ObjectBrowserDialog
+            workspaceId={workspaceId}
+            connectionId={activeId}
+            kind={kind}
+            open={browsing}
+            onClose={() => setBrowsing(false)}
+            onCreated={(n) => onDone(n)}
+          />
+        </div>
       )}
 
       {tested && activeId && (

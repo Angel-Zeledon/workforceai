@@ -417,5 +417,29 @@
   "customersPricesIncludeTax": {
     "title": "Precios con impuestos",
     "body": "Actívalo si los importes de tu archivo incluyen el IVA, como en la mayoría de tiendas europeas, para que los ingresos cuadren con tu contabilidad. Con una columna de impuestos, se resta; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
+  },
+  "bucketPath": {
+    "title": "Archivo o carpeta",
+    "body": "Elige un archivo o una carpeta entera: todos los archivos de dentro se leen como un solo conjunto. Las carpetas con nombre como year=2026 se vuelven columnas. Una carpeta con _delta_log dentro es una tabla Delta."
+  },
+  "hfToken": {
+    "title": "Token de acceso",
+    "body": "Opcional para repositorios públicos. Hace falta para los privados y para los restringidos cuyos términos aceptó tu cuenta. Crea una conexión de Hugging Face con un token de lectura en Ajustes > Conexiones."
+  },
+  "hfLicense": {
+    "title": "Clase de licencia",
+    "body": "Las licencias permisivas (como MIT o Apache 2.0) se importan directo. Las demás, incluidas las no comerciales, de compartir igual o sin declarar, piden tu confirmación. La licencia se guarda con la importación y los modelos con ellas no se pueden subir de vuelta."
+  },
+  "hfGated": {
+    "title": "Repositorio restringido",
+    "body": "El autor pide a cada usuario aceptar un acuerdo en el Hub antes de descargar. Acéptalo allí con tu cuenta y luego usa aquí un token de esa cuenta."
+  },
+  "wandbKey": {
+    "title": "Conexión de Weights & Biases",
+    "body": "Una conexión que guarda tu clave de API de W&B (y la dirección del servidor si es W&B propio). Solo sirve para leer proyectos y ejecuciones; no se cambia nada en W&B."
+  },
+  "wandbCaps": {
+    "title": "Límites de importación",
+    "body": "Cada importación trae hasta un número fijo de ejecuciones, y los historiales largos de métricas se reducen de forma pareja a un tope de puntos. Las ejecuciones ya importadas se omiten, así que puedes repetirlo para traer el resto."
   }
 }

@@ -1031,7 +1031,8 @@
     "allProjects": "Todos los proyectos",
     "emptyTitle": "Aún no hay ejecuciones",
     "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline en alguno de tus proyectos.",
-    "emptyCta": "Ir a Proyectos"
+    "emptyCta": "Ir a Proyectos",
+    "importWandb": "Importar desde Weights & Biases"
   },
   "failure": {
     "failure_cancelled": {
