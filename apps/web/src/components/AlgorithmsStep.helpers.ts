@@ -9,6 +9,7 @@ import type {
   ValidationSettings,
 } from '@/api/types';
 import { minRowsForForecast, resolveForecast } from './ForecastSettings.helpers';
+import { validateSpace } from './hpoSpace';
 import {
   hasValidationSettings,
   resolveValidation,
@@ -206,6 +207,7 @@ export function trainBlocker(
   | 'algorithms.step.reasonNone'
   | 'algorithms.step.reasonSeries'
   | 'algorithms.step.reasonValidation'
+  | 'algorithms.step.reasonSpace'
   | null {
   if (entriesFromSelection(selection).length === 0) return 'algorithms.step.reasonNone';
   if (
@@ -220,6 +222,9 @@ export function trainBlocker(
     validationProblem(resolveValidation(selection.validation, task)) !== null
   ) {
     return 'algorithms.step.reasonValidation';
+  }
+  if (entriesFromSelection(selection).some((e) => e.tuning?.space && validateSpace(e.tuning.space).length > 0)) {
+    return 'algorithms.step.reasonSpace';
   }
   return null;
 }

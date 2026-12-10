@@ -30,6 +30,9 @@ import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText'
 import { MAX_ESTIMATORS, MIN_ESTIMATORS, clampEstimators } from './trialActionLimits';
 import { formatFixed } from '@/i18n/format';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { HpoRunOptions } from '@/components/HpoRunOptions';
+import { HpoSpaceEditor } from '@/components/HpoSpaceEditor';
+import { cleanSpace, validateSpace } from '@/components/hpoSpace';
 
 // ─── Tune ────────────────────────────────────────────────────────
 
@@ -129,6 +132,10 @@ function HpoTuneDialog({
   const [trials, setTrials] = useState(defaults.max_trials);
   const [sampler, setSampler] = useState(defaults.sampler || 'tpe');
   const [pruner, setPruner] = useState('none');
+  const [space, setSpace] = useState(defaults.space);
+  const [agentId, setAgentId] = useState('');
+  const [trainBest, setTrainBest] = useState(false);
+  const spaceErrors = validateSpace(space);
   const maxTrials = options.data?.limits.max_trials;
   const direction =
     options.data?.metrics.find((m) => m.metric === metric)?.direction ??
@@ -137,9 +144,11 @@ function HpoTuneDialog({
   const mut = useMutation({
     mutationFn: () =>
       hpoApi.create(projectId, {
+        ...(agentId ? { agent_id: agentId } : {}),
+        ...(trainBest ? { train_best: true } : {}),
         source_trial_id: trialId,
         spec: {
-          space: defaults.space,
+          space: cleanSpace(space),
           objectives: [{ metric, direction }],
           sampler: { name: sampler },
           pruner: pruner === 'none' ? null : { name: pruner },
@@ -222,6 +231,15 @@ function HpoTuneDialog({
             </select>
           </div>
         </div>
+        <HpoSpaceEditor space={space} onChange={setSpace} rangesOnly />
+        <HpoRunOptions
+          wsId={workspaceId}
+          agentId={agentId}
+          onAgent={setAgentId}
+          trainBest={trainBest}
+          onTrainBest={setTrainBest}
+          canTrainBest={defaults.objectives.length === 1}
+        />
         {mut.error && (
           <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
         )}
@@ -229,7 +247,7 @@ function HpoTuneDialog({
           onClose={onClose}
           submitting={mut.isPending}
           submitLabel={t('tune.start')}
-          disabled={!options.data || !metric}
+          disabled={!options.data || !metric || space.length === 0 || spaceErrors.length > 0}
         />
       </form>
     </Dialog>

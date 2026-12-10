@@ -109,14 +109,20 @@
         "percentile": "Percentil",
         "asha": "ASHA",
         "hyperband": "Hyperband"
-      }
+      },
+      "ranges": "Rangos de búsqueda ({{count}})",
+      "rangesEdited": "editados",
+      "rangesHint": "Estrecha o amplía el rango de cada parámetro, o deja alguno fuera. Sin cambios se usan los rangos propios del modelo.",
+      "rangesLegend": "Rangos de búsqueda de {{name}}",
+      "rangesReset": "Usar los rangos propios del modelo"
     },
     "step": {
       "selected_one": "{{count}} algoritmo seleccionado",
       "selected_other": "{{count}} algoritmos seleccionados",
       "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
       "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
-      "reasonValidation": "Corrige los ajustes de validación en Modelos para continuar."
+      "reasonValidation": "Corrige los ajustes de validación en Modelos para continuar.",
+      "reasonSpace": "Corrige los rangos de búsqueda en Modelos para continuar."
     },
     "recipe": {
       "title": "Transformaciones",

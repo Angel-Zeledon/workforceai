@@ -196,6 +196,7 @@ export function AlgorithmCard({
           smartAvailable={card.data?.tuning_methods?.includes('hpo') ?? false}
           limits={card.data?.tuning_limits}
           gridSizes={card.data?.tuning_grid?.sizes}
+          hpoSpace={card.data?.hpo_space}
         />
         </>
       )}

@@ -762,3 +762,42 @@ def test_openapi_documents_the_routes(client) -> None:  # noqa: F811
         for op in paths[p].values():
             assert op["tags"] == ["optimization"] and op.get("summary")
     assert "optimization" in {t["name"] for t in spec["tags"]}
+
+
+def test_train_best_when_finished_queues_the_fit_once_the_study_completes(world: World, monkeypatch) -> None:
+    from pycaret_server.api import runs as runs_api
+
+    _run_task(world)
+    _patch_objective(monkeypatch, lambda p, r: _FakeEval([float(p.get("C", 1.0))]))
+    seen: dict = {}
+
+    class Spec:
+        slot_job_id = None
+
+    def fake_build(run, trial, *, action, action_params, db):
+        seen.update(action=action, params=action_params)
+        return Spec()
+
+    monkeypatch.setattr(runs_api, "_build_action_spec_from_trial", fake_build)
+    monkeypatch.setattr(runs_api, "_check_action_quota", lambda db, spec, uid: None)
+    monkeypatch.setattr(runs_api, "_submit_action", lambda spec: seen.update(submitted=True))
+    body = {
+        "name": "m",
+        "source_trial_id": world.trial,
+        "train_best": True,
+        "spec": {"sampler": {"name": "random", "seed": 4}, "budget": {"max_trials": 3, "parallelism": 1}},
+    }
+    r = world.client.post(_studies(world), json=body, headers=world.h("admin"))
+    assert r.status_code == 201, r.text
+    assert r.json()["spec"]["train_best"] is True
+    done = _wait(world, r.json()["id"])
+    assert done["status"] == "completed"
+    deadline = time.time() + scaled(10)
+    while "submitted" not in seen and time.time() < deadline:
+        time.sleep(0.05)
+    assert seen["action"] == "hpo_fit" and seen["params"]["study_id"] == done["id"]
+
+
+def test_train_best_flag_is_ignored_without_one_goal_or_a_model(world: World) -> None:
+    ext = _create(world, train_best=True, spec=_spec()).json()
+    assert "train_best" not in ext["spec"]

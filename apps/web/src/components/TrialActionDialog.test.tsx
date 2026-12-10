@@ -7,9 +7,10 @@ import type { ReactNode } from 'react';
 vi.mock('@/api/endpoints', () => ({
   runsApi: { createEnsemble: vi.fn(), ensembleOptions: vi.fn() },
   hpoApi: { defaults: vi.fn(), options: vi.fn(), create: vi.fn() },
+  computeAgentsApi: { list: vi.fn() },
 }));
 
-import { hpoApi, runsApi } from '@/api/endpoints';
+import { computeAgentsApi, hpoApi, runsApi } from '@/api/endpoints';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BlendDialog, StackDialog } from './TrialActionDialog';
 
@@ -177,6 +178,7 @@ const OPTIONS = {
 describe('TuneDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(computeAgentsApi.list).mockResolvedValue([]);
   });
 
   it('runs tuning as an optimization study with the model search space', async () => {
@@ -245,5 +247,53 @@ describe('TuneDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start tuning' }));
     expect(tune).toHaveBeenCalledWith('r1', 't1', { n_iter: 10 });
     expect(hpoApi.defaults).not.toHaveBeenCalled();
+  });
+});
+
+  it('edits the search ranges, picks a compute agent and trains the best settings when finished', async () => {
+    vi.mocked(hpoApi.defaults).mockResolvedValue(DEFAULTS as never);
+    vi.mocked(hpoApi.options).mockResolvedValue(OPTIONS as never);
+    vi.mocked(hpoApi.create).mockResolvedValue({ id: 's1' } as never);
+    vi.mocked(computeAgentsApi.list).mockResolvedValue([
+      { id: 'ag1', name: 'gpu-box', status: 'online', has_gpu: false, revoked: false } as never,
+    ]);
+    const { TuneDialog } = await import('./TrialActionDialog');
+    wrap(<TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="rf" task="classification" workspaceId="w1" projectId="p1" />);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start search' })).toBeEnabled());
+    const high = screen.getByRole('spinbutton', { name: 'To' });
+    await userEvent.clear(high);
+    await userEvent.type(high, '120');
+    await userEvent.click(await screen.findByRole('radio', { name: /gpu-box/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Train the best settings when the study finishes/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start search' }));
+    const body = vi.mocked(hpoApi.create).mock.calls[0]?.[1] as Record<string, unknown> & { spec: { space: unknown[] } };
+    expect(body.agent_id).toBe('ag1');
+    expect(body.train_best).toBe(true);
+    expect(body.spec.space).toEqual([{ name: 'n_estimators', type: 'int', low: 10, high: 120 }]);
+  });
+
+  it('will not start while a range is invalid', async () => {
+    vi.mocked(hpoApi.defaults).mockResolvedValue(DEFAULTS as never);
+    vi.mocked(hpoApi.options).mockResolvedValue(OPTIONS as never);
+    const { TuneDialog } = await import('./TrialActionDialog');
+    wrap(<TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="rf" task="classification" workspaceId="w1" projectId="p1" />);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start search' })).toBeEnabled());
+    const low = screen.getByRole('spinbutton', { name: 'From' });
+    await userEvent.clear(low);
+    await userEvent.type(low, '500');
+    expect(screen.getByRole('button', { name: 'Start search' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('From must be lower than To');
+  });
+
+  it('offers no train-when-finished option for several goals', async () => {
+    vi.mocked(hpoApi.defaults).mockResolvedValue({
+      ...DEFAULTS,
+      objectives: [DEFAULTS.objectives[0], { metric: 'latency_ms', direction: 'minimize' }],
+    } as never);
+    vi.mocked(hpoApi.options).mockResolvedValue(OPTIONS as never);
+    const { TuneDialog } = await import('./TrialActionDialog');
+    wrap(<TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="rf" task="classification" workspaceId="w1" projectId="p1" />);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start search' })).toBeEnabled());
+    expect(screen.queryByRole('checkbox', { name: /Train the best settings/ })).not.toBeInTheDocument();
   });
 });

@@ -50,6 +50,10 @@ def describe_model_route(task: str, model_id: str) -> dict:
     # (minus manual parameters) to preview the grid size the server will check.
     space = tuning_space(TaskType(task), model_id)
     card["tuning_grid"] = {"sizes": space["grid_sizes"] if space else {}}
+    # The optimization engine's editable search space (ranges, log scale, choices) for this model.
+    from pycaret_server.api.hpo import _default_space_for
+
+    card["hpo_space"] = _default_space_for(task, model_id)
     return card
 
 
