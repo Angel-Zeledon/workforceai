@@ -8,22 +8,25 @@ lessons: []
 
 With SAML 2.0 single sign-on (SSO), people sign in to mymlflow through your organization's identity provider (IdP) instead of with a mymlflow password. The IdP checks who they are, applies your own sign-in rules such as multi-factor authentication, and sends mymlflow a signed statement about the person.
 
-Each workspace has its own SAML configuration. A workspace owner or admin sets it up under **Settings** for the workspace.
+Each workspace has its own SAML configuration. A workspace owner or admin sets it up under **Settings** for the workspace. Project admins cannot change it.
 
 ## Before you start
 
 - **Verified domains.** On a self-hosted server, the operator lists the email domains that single sign-on may use in `PYCARET_SSO_ALLOWED_DOMAINS` (comma-separated). A domain that is not on that list cannot be claimed by any workspace. This stops a workspace admin from claiming a domain they do not own and signing in as people at it.
 - **One owner keeps a password.** If you intend to enforce SSO, make sure the workspace has an owner who can still sign in with a password. See [Enforce SSO](#enforce-sso).
-- **Public address.** The addresses that you give to the IdP are built from the public address of the installation, so set it before you start.
+- **Public address.** The addresses that you give to the IdP are built from the public address of the installation (`PYCARET_PUBLIC_BASE_URL`). Without it, SAML cannot be configured (`sso_not_available`).
+- **HTTPS.** While a sign-in is in progress, mymlflow keeps the request in a browser cookie that must travel back with the IdP's response from another site. Browsers only allow that over HTTPS. On an installation served over plain HTTP, sign-ins started from mymlflow fail with `saml_flow_invalid`.
 
 ## Values to give your identity provider
 
 mymlflow shows these values in the SAML settings of the workspace. Your IdP needs them to trust mymlflow as a service provider (SP).
 
+Each address starts with the public address of your installation, for example `https://ml.example.com/api/v1/auth/saml/{workspace_id}/metadata`.
+
 | Value | Where it points | What it is for |
 |---|---|---|
 | **SP metadata URL** | `/api/v1/auth/saml/{workspace_id}/metadata` | An XML file with all the values below. Most IdPs can import it. |
-| **SP entity ID** | Shown in the settings | The name that identifies mymlflow to the IdP. The IdP puts it in the audience of every assertion. |
+| **SP entity ID** | The same address as the SP metadata URL | The name that identifies mymlflow to the IdP. The IdP puts it in the audience of every assertion. |
 | **ACS URL** | `/api/v1/auth/saml/{workspace_id}/acs` | The Assertion Consumer Service: where the IdP posts the signed response. |
 | **Sign-in URL** | `/api/v1/auth/saml/{workspace_id}/login` | Starts a sign-in from mymlflow. Useful for a bookmark or a tile in your IdP portal. |
 
@@ -35,19 +38,21 @@ mymlflow does not sign its sign-in requests, and the metadata says so. The IdPs 
 
 ### Import the IdP metadata
 
-In the SAML settings, paste the metadata XML of your IdP or give its metadata URL. mymlflow reads the IdP entity ID, the single sign-on URL and the signing certificates, and fills in the form. Nothing is saved yet. You can also type the three values by hand.
+In the SAML settings, paste the metadata XML of your IdP or give its metadata URL. mymlflow reads the IdP entity ID, the single sign-on URL and the signing certificates, and fills in the form. Nothing is saved yet. You can also type the three values by hand. The IdP's sign-in URL and a metadata URL must use HTTPS and a public host.
 
 ### Check the certificates
 
-The form lists each IdP certificate with its SHA-256 fingerprint, subject and expiry date. Compare the fingerprint with the one your IdP shows.
+The form lists each IdP certificate with its SHA-256 fingerprint, subject and expiry date. Compare the fingerprint with the one your IdP shows. A configuration holds at most 4 certificates.
 
 ### Map the attributes
 
-Enter the names of the attributes your IdP sends for the **email**, the **display name** and the **groups** of the person. Use the exact names that your IdP uses. The email is required; groups are optional and feed [group mappings](/docs/security/roles-and-permissions/#group-mappings).
+Enter the names of the attributes your IdP sends for the **email**, the **display name** and the **groups** of the person, exactly as your IdP spells them. Groups are optional and feed [group mappings](/docs/security/roles-and-permissions/#group-mappings).
+
+If you leave a name empty, mymlflow tries the names that common IdPs use, such as `email`, `mail` or the email-address claim URI for the email, `displayName` or `name` for the name, and `groups` or `memberOf` for the groups. If no email attribute is found and the NameID is an email address, the NameID is used.
 
 ### Choose the domains and the default role
 
-List the email domains this configuration serves. Each must be a verified domain of the installation. Choose the **default role** for people whose groups match no mapping.
+List the email domains this configuration serves, up to 20. Each must be a verified domain of the installation; otherwise saving fails with `sso_domain_unverified`. Choose the **default role** for people whose groups match no mapping.
 
 ### Turn it on and test
 
@@ -68,7 +73,7 @@ People type their work email on the normal sign-in page. When the domain belongs
 
 A configuration can hold several IdP certificates at the same time. A response signed with any of them is accepted. To rotate without downtime:
 
-1. Add the new certificate next to the old one and save. When you import metadata that lists both, both are kept.
+1. Add the new certificate next to the old one and save (up to 4 at a time). When you import metadata that lists both, both are kept.
 2. Switch the IdP to the new certificate.
 3. When sign-ins work with it, remove the old certificate and save.
 
@@ -76,7 +81,7 @@ Watch the expiry dates in the list. After a certificate expires at the IdP, sign
 
 ## Domains
 
-One email domain can belong to only **one** single sign-on configuration on the whole installation, SAML or OIDC. Claiming a domain that another workspace already uses is refused with `409 sso_domain_claimed`. This keeps the sign-in page unambiguous: an email address always leads to one IdP.
+One email domain can belong to only **one** single sign-on configuration on the whole installation, SAML or OIDC. Claiming a domain that another configuration already uses is refused with `409 sso_domain_taken`. This keeps the sign-in page unambiguous: an email address always leads to one IdP.
 
 A person whose email domain is not in the configuration's list is refused with `sso_domain_not_allowed`, even if the IdP accepted them.
 
@@ -90,15 +95,15 @@ Protect the owner accounts with [two-factor authentication](/docs/security/two-f
 
 Some portals let people start from a tile in the IdP, without visiting mymlflow first. This is **off by default**.
 
-When mymlflow starts the sign-in, it remembers the request and only accepts a response that answers that request in the same browser. A response that arrives without a request has no such link, so a stolen or injected response is harder to detect. Turn **Allow IdP-initiated sign-in** on only if your users need portal tiles. A safer alternative: point the tile at the **Sign-in URL** above, which starts an ordinary request from mymlflow.
+When mymlflow starts the sign-in, it remembers the request and only accepts a response that answers that request in the same browser. A response that arrives without a request has no such link, so a stolen or injected response is harder to detect. While it is off, such a response is refused with `saml_idp_initiated_not_allowed`. Turn **Allow IdP-initiated sign-in** on only if your users need portal tiles. A safer alternative: point the tile at the **Sign-in URL** above, which starts an ordinary request from mymlflow.
 
 ## What mymlflow verifies
 
 Every SAML response passes these checks before anyone is signed in:
 
-- **Signature.** The assertion, or the whole response, must carry a valid XML signature from one of the configured IdP certificates. The key inside the document is ignored; only your configured certificates count. Accepted algorithms: RSA with SHA-256, SHA-384 or SHA-512, and ECDSA with the same hashes. SHA-1 is refused.
+- **Signature.** Either the whole response or the assertion must carry a valid XML signature from one of the configured IdP certificates. An unsigned response is refused. The key inside the document is ignored; only your configured certificates count. Accepted algorithms: RSA with SHA-256, SHA-384 or SHA-512, and ECDSA with the same hashes. SHA-1 is refused.
 - **Canonicalization.** Only Exclusive XML Canonicalization is accepted, the method that mainstream IdPs use.
-- **Structure.** mymlflow reads exactly the assertion that the signature covers, and refuses documents with duplicate IDs, DTDs or entity declarations. This blocks signature-wrapping and XML entity attacks.
+- **Structure.** mymlflow reads exactly the assertion that the signature covers, and refuses documents with duplicate IDs, DTDs or entity declarations. This blocks signature-wrapping and XML entity attacks. A response larger than 256 KB is refused.
 - **Issuer and status.** The issuer must be the configured IdP entity ID, and the status must be success.
 - **Audience.** The assertion must be meant for this workspace's SP entity ID.
 - **Recipient and destination.** The response must be addressed to this workspace's ACS URL.
@@ -127,17 +132,29 @@ When a sign-in fails, mymlflow sends the person back to the sign-in page with a 
 | Code | Usual reason | What to do |
 |---|---|---|
 | `saml_not_configured` | The workspace has no SAML configuration, or it is turned off. | Enable the configuration. |
-| `saml_response_invalid` | The response is malformed, the issuer or destination is wrong, a required element is missing, or IdP-initiated sign-in arrived while it is off. | Check the IdP entity ID and the ACS URL on both sides. |
-| `saml_signature_invalid` | The signature does not match a configured certificate, uses SHA-1, or covers another part of the document. | Re-import the IdP metadata; switch the IdP to SHA-256. |
-| `saml_assertion_expired` | The assertion is outside its time window. | Check the clocks of the IdP and of the mymlflow server (use NTP). |
+| `saml_flow_invalid` | The sign-in cookie was missing or expired: the installation uses plain HTTP, cookies are blocked, or the sign-in took too long. | Serve mymlflow over HTTPS and start again from mymlflow. |
+| `saml_idp_initiated_not_allowed` | The sign-in started from an IdP tile while IdP-initiated sign-in is off. | Point the tile at the mymlflow sign-in URL, or allow IdP-initiated sign-in. |
+| `saml_response_invalid` | The response is malformed or a required element, such as the NameID, is missing. | Check the application settings at the IdP. |
+| `saml_xml_invalid` | The response is not well-formed XML. | Check the IdP; contact its support if it persists. |
+| `saml_xml_forbidden` | The response contains a DTD, entity declarations or processing instructions. | These are never accepted. Check that the response really comes from your IdP. |
+| `saml_too_large` | The response is larger than 256 KB, often because of very many groups. | Send fewer groups, for example only the groups that are mapped. |
+| `saml_signature_missing` | Neither the response nor the assertion is signed. | Make the IdP sign the response or the assertion. |
+| `saml_signature_invalid` | The signature does not match a configured certificate, or covers another part of the document. | Re-import the IdP metadata, or add the IdP's current certificate. |
+| `saml_signature_unsupported` | The signature uses SHA-1 or a canonicalization other than Exclusive XML Canonicalization. | Switch the IdP to RSA or ECDSA with SHA-256 or stronger. |
+| `saml_decrypt_failed` | An encrypted assertion could not be decrypted. | Give the IdP the current SP certificate from the metadata, and use RSA-OAEP with AES. |
+| `saml_issuer_mismatch` | The issuer is not the configured IdP entity ID. | Copy the IdP entity ID again, or re-import the metadata. |
 | `saml_audience_mismatch` | The audience is not this workspace's SP entity ID. | Copy the SP entity ID into the IdP again. |
+| `saml_recipient_mismatch` | The recipient in the assertion is not this workspace's ACS URL. | Copy the ACS URL into the IdP again. |
+| `saml_destination_mismatch` | The response is addressed to another ACS URL. | Copy the ACS URL into the IdP again. |
+| `saml_assertion_expired` | The assertion is outside its time window. | Check the clocks of the IdP and of the mymlflow server (use NTP). |
 | `saml_replay` | The same assertion was sent twice, often from the back button. | Start the sign-in again. |
-| `saml_in_response_to_mismatch` | The response does not answer the request of this browser, for example because the sign-in was started in another tab or took too long. | Start the sign-in again from mymlflow. |
+| `saml_in_response_to_mismatch` | The response does not answer the request of this browser, for example because the sign-in was started in another tab. | Start the sign-in again from mymlflow. |
 | `saml_status_not_success` | The IdP refused the sign-in, for example because the person is not assigned to the app. | Assign the person in the IdP. |
-| `sso_email_missing` | No email was found in the configured attribute. | Check the email attribute name. |
+| `sso_email_missing` | No email was found in the attributes or the NameID. | Check the email attribute name. |
 | `sso_domain_not_allowed` | The email domain is not in the configuration's domain list. | Add the domain, or use the right workspace. |
 | `sso_account_exists` | An account with this email already exists with a password or Google sign-in. | Ask the person to keep signing in the old way, or an admin to resolve the duplicate account. |
 | `sso_member_removed` | An admin removed this person from the workspace. | Invite them again if this was not intended. |
+| `sso_account_inactive` | The mymlflow account is deactivated. | A platform administrator can reactivate it. |
 
 ## API reference
 

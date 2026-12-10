@@ -1,5 +1,5 @@
 ---
-sourceHash: "077851296e37"
+sourceHash: "d5e8874d2ea7"
 title: "Aprovisionamiento con SCIM"
 description: "Deja que tu proveedor de identidad cree, actualice y quite miembros y grupos del espacio de trabajo mediante SCIM 2.0."
 status: complete
@@ -19,11 +19,11 @@ El IdP se autentica ante mymlflow con un token bearer que pertenece a un espacio
 
 ### Abre los ajustes de SCIM
 
-Un administrador del espacio de trabajo abre **Ajustes** del espacio de trabajo y busca la sección de SCIM. Debes tener la sesión iniciada; una clave de API no puede crear tokens de SCIM.
+Un propietario o administrador del espacio de trabajo abre **Ajustes** del espacio de trabajo y busca la sección de SCIM. Debes tener la sesión iniciada: una solicitud hecha con una clave de API se rechaza con `403 scim_token_needs_session`.
 
 ### Crea el token
 
-Ponle al token un nombre que diga dónde se usa, como "Okta producción", y créalo. mymlflow muestra el token **una sola vez**. Cópialo directamente en tu IdP. mymlflow guarda solo una huella digital y los primeros caracteres (el prefijo), así que el token no se puede volver a mostrar.
+Ponle al token un nombre que diga dónde se usa, como "Okta producción", y créalo. mymlflow muestra el token **una sola vez**; empieza por `scim_`. Cópialo directamente en tu IdP. mymlflow guarda solo una huella digital y los primeros caracteres (el prefijo), así que el token no se puede volver a mostrar.
 
 ### Copia la URL base
 
@@ -31,13 +31,13 @@ La sección de SCIM muestra también la **URL base**: la dirección pública de 
 
 </Steps>
 
-La lista de tokens muestra el nombre, el prefijo, la fecha de creación y el último uso de cada token, para que sepas qué conexión está activa.
+La lista de tokens muestra el nombre, el prefijo, la fecha de creación y el último uso de cada token, para que sepas qué conexión está activa. Un espacio de trabajo puede tener hasta **20** tokens activos.
 
 ## Recursos soportados
 
 | Endpoint | Qué ofrece |
 |---|---|
-| `/ServiceProviderConfig` | Lo que admite este servidor: PATCH sí, operaciones en bloque y ordenación no, autenticación con token bearer. |
+| `/ServiceProviderConfig` | Lo que admite este servidor: PATCH y filtros sí; operaciones en bloque, ordenación, ETags y cambios de contraseña no; autenticación con token bearer. |
 | `/ResourceTypes`, `/Schemas` | Las descripciones de los recursos User y Group. |
 | `/Users` | Listar, crear, leer, sustituir (`PUT`), cambiar (`PATCH`) y eliminar miembros. |
 | `/Groups` | Listar, crear, leer, sustituir, cambiar y eliminar grupos y sus miembros. |
@@ -46,8 +46,10 @@ La lista de tokens muestra el nombre, el prefijo, la fecha de creación y el úl
 
 Las listas aceptan los filtros que usan los IdP para buscar un registro antes de crearlo:
 
-- Usuarios: `userName eq "..."`, `externalId eq "..."`, `emails.value eq "..."` y `active eq true` o `false`.
-- Grupos: `displayName eq "..."`. Añade `excludedAttributes=members` para listar los grupos sin sus listas de miembros.
+- Usuarios: `userName`, `externalId`, `emails.value`, `emails[type eq "work"].value`, `id` y `active`, cada uno con `eq`. Por ejemplo `userName eq "ana@example.com"` o `active eq false`.
+- Grupos: `displayName`, `externalId` e `id`, cada uno con `eq`. Añade `excludedAttributes=members` para listar los grupos sin sus listas de miembros.
+
+Otros operadores, como `co` o `and`, se rechazan con `invalidFilter`.
 
 La paginación usa `startIndex` (empieza en 1) y `count`. Una página tiene como máximo **200** registros.
 
@@ -60,12 +62,18 @@ Las solicitudes PATCH pueden añadir, sustituir y quitar valores. mymlflow acept
 - Un `replace` sin ruta, con los atributos cambiados en el valor.
 - Quitar miembros de un grupo con un filtro, como `members[value eq "<id>"]`.
 
+Una solicitud PATCH puede llevar hasta 100 operaciones.
+
 ## Qué hace SCIM con los miembros
 
-- **Crear.** Un usuario nuevo pasa a ser miembro del espacio de trabajo con el rol por defecto, o con el rol que le dan sus grupos. Una cuenta existente con el mismo correo no se toma; pide a esa persona que se una mediante una invitación.
-- **Actualizar.** Los cambios de nombre y de correo se aplican a la cuenta que gestiona SCIM.
-- **Desactivar.** Poner `active` en `false` quita a la persona del espacio de trabajo y cierra sus sesiones al instante. Si SCIM creó la cuenta y la persona no pertenece a ningún otro espacio de trabajo, la cuenta también se desactiva. Eliminar el usuario mediante SCIM tiene el mismo efecto.
-- **Alcance.** Un token solo ve y cambia los usuarios que aprovisionó y los miembros de su propio espacio de trabajo. No puede afectar a otros espacios de trabajo.
+- **Crear.** La dirección de correo debe pertenecer a un dominio por el que el espacio de trabajo inicia sesión: un dominio de su configuración SAML u OIDC activada, verificado por el operador de la instalación. Si no, la solicitud se rechaza con `400 invalidValue`. La cuenta nueva no tiene contraseña: la persona inicia sesión con el inicio de sesión único, y su primer inicio de sesión enlaza la identidad con la cuenta. Se une al espacio de trabajo con el rol que le dan sus grupos, o con el rol por defecto de la configuración de inicio de sesión.
+- **Cuentas existentes.** Si ya existe una cuenta con ese correo, SCIM la hace miembro del espacio de trabajo, pero no cambia su nombre, su correo ni su contraseña. Las cuentas de administrador de la plataforma no se pueden aprovisionar.
+- **Actualizar.** Los cambios de nombre y de correo solo se aplican a las cuentas que creó SCIM. Cambiar el correo de cualquier otra cuenta se rechaza con `400 mutability`.
+- **Desactivar.** Poner `active` en `false` quita a la persona del espacio de trabajo y cierra sus sesiones al instante. La cuenta en sí solo se desactiva si la creó SCIM y no pertenece a ningún otro espacio de trabajo. Volver a poner `active` en `true` la hace miembro de nuevo.
+- **Eliminar.** Eliminar el usuario hace lo mismo que desactivarlo y, además, quita a la persona de los grupos SCIM del espacio de trabajo. Para una cuenta que no creó SCIM, también se elimina el vínculo entre la cuenta y SCIM.
+- **El propietario está protegido.** El propietario del espacio de trabajo no se puede desactivar ni quitar mediante SCIM.
+- **Plazas.** Añadir o reactivar un miembro cuenta para el límite de miembros del espacio de trabajo. Si no queda ninguna plaza libre, la solicitud se rechaza con `403`.
+- **Alcance.** Un token solo ve y cambia los miembros de su propio espacio de trabajo y las cuentas que aprovisionó. No puede afectar a otros espacios de trabajo.
 
 ## Grupos y roles
 
@@ -79,7 +87,10 @@ Sin sincronización de roles por grupo, los grupos solo eligen el rol de los mie
 |---|---|
 | Solicitudes por token | 600 por minuto (`PYCARET_RATE_LIMIT_SCIM_PER_MINUTE` en un servidor propio) |
 | Registros por página | 200 |
-| Miembros aprovisionados por SCIM por espacio de trabajo | 10 000 |
+| Cuentas aprovisionadas por SCIM por espacio de trabajo | 10 000 |
+| Operaciones por solicitud PATCH | 100 |
+| Tamaño del cuerpo de una solicitud | 1 MiB |
+| Tokens de SCIM activos por espacio de trabajo | 20 |
 
 Una solicitud que supera el límite se responde con `429` y una cabecera `Retry-After`; los IdP reintentan por su cuenta. Los errores siguen el formato de error de SCIM (`schemas`, `status`, `detail`), no el cuerpo de error habitual de mymlflow.
 
@@ -90,7 +101,7 @@ Para un proveedor de identidad como Okta o Microsoft Entra ID:
 1. Abre la aplicación que creaste para el inicio de sesión único, o crea una, y activa el **aprovisionamiento**.
 2. Escribe la **URL base** de mymlflow y el **token de SCIM** como token bearer. Usa el botón de prueba del IdP para comprobar la conexión.
 3. Activa la creación de usuarios, la actualización de atributos y la desactivación de usuarios.
-4. Asigna los atributos de usuario: `userName` a la dirección de correo, más el nombre y el correo.
+4. Asigna los atributos de usuario: `userName` a la dirección de correo del trabajo, más el nombre y el correo. El dominio del correo debe ser uno por el que el espacio de trabajo inicia sesión.
 5. Si usas grupos, elige qué grupos enviar.
 6. Asigna personas y grupos a la aplicación e inicia el aprovisionamiento.
 
@@ -100,12 +111,12 @@ Elimina el token en la sección de SCIM. Deja de funcionar al instante; la sigui
 
 ## Referencia de la API
 
-Gestión de tokens (administradores del espacio de trabajo, con sesión iniciada):
+Gestión de tokens (propietarios y administradores del espacio de trabajo, con sesión iniciada):
 
 | Método y ruta | Qué hace |
 |---|---|
 | `GET /api/v1/workspaces/{workspace_id}/scim-tokens` | La URL base y los tokens, sin sus valores secretos. |
-| `POST /api/v1/workspaces/{workspace_id}/scim-tokens` | Crea un token: `{"name": "..."}`. La respuesta incluye el token una sola vez. |
+| `POST /api/v1/workspaces/{workspace_id}/scim-tokens` | Crea un token: `{"name": "..."}`. La respuesta incluye el token una sola vez. Se rechaza con `409 scim_token_limit` si hay 20 tokens activos. |
 | `DELETE /api/v1/workspaces/{workspace_id}/scim-tokens/{token_id}` | Revoca un token. |
 
 Los endpoints de SCIM están bajo `/api/v1/scim/v2` y usan `Authorization: Bearer <token de SCIM>`.

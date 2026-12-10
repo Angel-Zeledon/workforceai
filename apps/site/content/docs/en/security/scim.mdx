@@ -18,11 +18,11 @@ The IdP authenticates to mymlflow with a bearer token that belongs to one worksp
 
 ### Open the SCIM settings
 
-A workspace admin opens **Settings** for the workspace and finds the SCIM section. You must be signed in; an API key cannot create SCIM tokens.
+A workspace owner or admin opens **Settings** for the workspace and finds the SCIM section. You must be signed in: a request made with an API key is refused with `403 scim_token_needs_session`.
 
 ### Create the token
 
-Give the token a name that says where it is used, such as "Okta production", and create it. mymlflow shows the token **once**. Copy it straight into your IdP. mymlflow keeps only a fingerprint and the first characters (the prefix), so the token cannot be shown again.
+Give the token a name that says where it is used, such as "Okta production", and create it. mymlflow shows the token **once**; it starts with `scim_`. Copy it straight into your IdP. mymlflow keeps only a fingerprint and the first characters (the prefix), so the token cannot be shown again.
 
 ### Copy the base URL
 
@@ -30,13 +30,13 @@ The SCIM section also shows the **base URL**: the public address of your install
 
 </Steps>
 
-The token list shows each token's name, prefix, creation date and last use, so you can tell which connection is active.
+The token list shows each token's name, prefix, creation date and last use, so you can tell which connection is active. A workspace can have up to **20** active tokens.
 
 ## Supported resources
 
 | Endpoint | What it offers |
 |---|---|
-| `/ServiceProviderConfig` | What this server supports: PATCH yes, bulk and sorting no, bearer token authentication. |
+| `/ServiceProviderConfig` | What this server supports: PATCH and filters yes; bulk operations, sorting, ETags and password changes no; bearer token authentication. |
 | `/ResourceTypes`, `/Schemas` | The descriptions of the User and Group resources. |
 | `/Users` | List, create, read, replace (`PUT`), change (`PATCH`) and delete members. |
 | `/Groups` | List, create, read, replace, change and delete groups and their members. |
@@ -45,8 +45,10 @@ The token list shows each token's name, prefix, creation date and last use, so y
 
 Lists accept the filters that IdPs use to find a record before they create it:
 
-- Users: `userName eq "..."`, `externalId eq "..."`, `emails.value eq "..."` and `active eq true` or `false`.
-- Groups: `displayName eq "..."`. Add `excludedAttributes=members` to list groups without their member lists.
+- Users: `userName`, `externalId`, `emails.value`, `emails[type eq "work"].value`, `id` and `active`, each with `eq`. For example `userName eq "ana@example.com"` or `active eq false`.
+- Groups: `displayName`, `externalId` and `id`, each with `eq`. Add `excludedAttributes=members` to list groups without their member lists.
+
+Other operators, such as `co` or `and`, are refused with `invalidFilter`.
 
 Paging uses `startIndex` (starting at 1) and `count`. A page holds at most **200** records.
 
@@ -59,12 +61,18 @@ PATCH requests can add, replace and remove values. mymlflow accepts the forms th
 - A `replace` without a path, with the changed attributes in the value.
 - Group member removal by filter, such as `members[value eq "<id>"]`.
 
+One PATCH request can carry up to 100 operations.
+
 ## What SCIM does to members
 
-- **Create.** A new user becomes a member of the workspace with the default role, or the role their groups map to. An existing account with the same email is not taken over; ask the person to join through an invitation instead.
-- **Update.** Name and email changes are applied to the account that SCIM manages.
-- **Deactivate.** Setting `active` to `false` removes the person from the workspace and ends their sessions at once. If SCIM created the account and the person belongs to no other workspace, the account is also deactivated. Deleting the user through SCIM has the same effect.
-- **Scope.** A token only sees and changes the users it provisioned and the members of its own workspace. It cannot affect other workspaces.
+- **Create.** The email address must belong to a domain the workspace signs in through: a domain of its enabled SAML or OIDC configuration, verified by the operator of the installation. Otherwise the request is refused with `400 invalidValue`. The new account has no password: the person signs in through single sign-on, and their first sign-in links the identity to the account. They join the workspace with the role their groups map to, or the default role of the sign-in configuration.
+- **Existing accounts.** If an account with that email already exists, SCIM makes it a member of the workspace but does not change its name, email or password. Platform administrator accounts cannot be provisioned.
+- **Update.** Name and email changes apply only to accounts that SCIM created. Changing the email of any other account is refused with `400 mutability`.
+- **Deactivate.** Setting `active` to `false` removes the person from the workspace and ends their sessions at once. The account itself is deactivated only if SCIM created it and it belongs to no other workspace. Setting `active` back to `true` makes the person a member again.
+- **Delete.** Deleting the user does the same as deactivating, and also removes the person from the workspace's SCIM groups. For an account that SCIM did not create, the link between the account and SCIM is removed too.
+- **The owner is protected.** The workspace owner cannot be deactivated or removed through SCIM.
+- **Seats.** Adding or reactivating a member counts against the workspace's member limit. When no seat is free, the request is refused with `403`.
+- **Scope.** A token only sees and changes the members of its own workspace and the accounts it provisioned. It cannot affect other workspaces.
 
 ## Groups and roles
 
@@ -78,7 +86,10 @@ Without group role sync, groups only choose the role of new members.
 |---|---|
 | Requests per token | 600 per minute (`PYCARET_RATE_LIMIT_SCIM_PER_MINUTE` on a self-hosted server) |
 | Records per page | 200 |
-| Members provisioned by SCIM per workspace | 10 000 |
+| Accounts provisioned by SCIM per workspace | 10 000 |
+| Operations per PATCH request | 100 |
+| Size of a request body | 1 MiB |
+| Active SCIM tokens per workspace | 20 |
 
 A request over the rate limit is answered with `429` and a `Retry-After` header; IdPs retry on their own. Errors follow the SCIM error format (`schemas`, `status`, `detail`), not the usual mymlflow error body.
 
@@ -89,7 +100,7 @@ For an identity provider such as Okta or Microsoft Entra ID:
 1. Open the application you created for single sign-on, or create one, and turn on **provisioning** for it.
 2. Enter the mymlflow **base URL** and the **SCIM token** as the bearer token. Use the IdP's test button to check the connection.
 3. Turn on creating users, updating user attributes and deactivating users.
-4. Map the user attributes: `userName` to the email address, plus name and email.
+4. Map the user attributes: `userName` to the work email address, plus name and email. The email domain must be one the workspace signs in through.
 5. If you use groups, choose which groups to push.
 6. Assign people and groups to the application and start provisioning.
 
@@ -99,12 +110,12 @@ Delete the token in the SCIM section. It stops working at once; the IdP's next r
 
 ## API reference
 
-Managing tokens (workspace admins, signed-in session):
+Managing tokens (workspace owners and admins, signed-in session):
 
 | Method and path | What it does |
 |---|---|
 | `GET /api/v1/workspaces/{workspace_id}/scim-tokens` | The base URL and the tokens, without their secret values. |
-| `POST /api/v1/workspaces/{workspace_id}/scim-tokens` | Create a token: `{"name": "..."}`. The answer includes the token once. |
+| `POST /api/v1/workspaces/{workspace_id}/scim-tokens` | Create a token: `{"name": "..."}`. The answer includes the token once. Refused with `409 scim_token_limit` when 20 tokens are active. |
 | `DELETE /api/v1/workspaces/{workspace_id}/scim-tokens/{token_id}` | Revoke a token. |
 
 The SCIM endpoints themselves are under `/api/v1/scim/v2` and take `Authorization: Bearer <SCIM token>`.

@@ -3,7 +3,7 @@ sourceHash: "d133f71b22c1"
 title: "Roles y permisos"
 description: "Roles de espacio de trabajo, roles de proyecto, proyectos privados y lo que puede hacer cada rol."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-09"
 lessons:
   - "responsible-ml/privacy"
 ---
@@ -16,20 +16,20 @@ Un administrador del espacio de trabajo asigna a cada miembro un rol en **Ajuste
 
 | Rol | Qué significa |
 |---|---|
-| **Propietario** | Administrador. Puede gestionar miembros y es dueño de cada proyecto. |
-| **Administrador** | Lo mismo que Propietario. |
-| **Administrador de proyecto** | Lo mismo que Propietario. |
-| **Ingeniero de ML** | Construye y publica modelos: puede crear proyectos, conjuntos de datos, pipelines, ejecuciones, despliegues y entradas del registro, y puede ejecutar consultas sobre conexiones. |
-| **Científico de datos** | Los mismos permisos que Ingeniero de ML. |
+| **Propietario** | Administrador con todos los permisos, incluidas la licencia y la facturación. Es dueño de cada proyecto. |
+| **Administrador** | Administrador con todos los permisos. |
+| **Administrador de proyecto** | Administrador con todos los permisos salvo la licencia y la facturación. |
+| **Ingeniero de ML** | Editor completo: construye y publica modelos. Puede crear proyectos, conjuntos de datos, pipelines, ejecuciones, despliegues y entradas del registro, gestionar conexiones, programaciones y monitoreo, y ejecutar consultas sobre conexiones. |
 | **Miembro** | Los mismos permisos que Ingeniero de ML. |
+| **Científico de datos** | Los mismos permisos que Ingeniero de ML. |
+| **Analista** | Lee todo y puede crear análisis, usar el asistente de IA y compartir informes. No puede entrenar, desplegar ni cambiar datos. |
+| **Anotador** | Lee todo, escribe comentarios y etiqueta datos. Nada más. |
 | **Lector** | Solo lectura. |
-| **Cuenta de servicio** | Solo lectura. Pensado para automatizaciones que solo leen. |
+| **Cuenta de servicio** | Lee y llama a modelos desplegados. Pensada para automatizaciones. |
 
-Propietario, Administrador y Administrador de proyecto son los roles de administración: pueden invitar a personas, cambiar roles y cambiar cualquier cosa en todos los proyectos. Ingeniero de ML, Científico de datos y Miembro tienen actualmente los mismos permisos; los nombres sirven para describir el trabajo de cada persona.
+Propietario, Administrador y Administrador de proyecto son los roles de administración: pueden invitar a personas, cambiar roles y cambiar cualquier cosa en todos los proyectos. Ingeniero de ML, Miembro y Científico de datos tienen los mismos permisos; los nombres sirven para describir el trabajo de cada persona. Para un perfil más restringido, como un científico de datos que no debe desplegar, un administrador del espacio de trabajo crea un rol personalizado.
 
-<Note>
-En esta versión, las llamadas de invitación y cambio de rol de la API de miembros solo aceptan `admin` y `member`, así que los demás roles de la lista pueden ser rechazados al intentar asignarlos. Las reglas de permisos de abajo ya se aplican a los ocho roles.
-</Note>
+Cada rol es un conjunto de permisos. La lista completa de permisos, el conjunto exacto de cada rol, los roles personalizados y los roles que siguen a los grupos de tu proveedor de identidad se describen en [Permisos, roles personalizados y asignación de grupos](/docs/security/roles-and-permissions/).
 
 Cada espacio de trabajo mantiene al menos un administrador: el último no puede eliminarse ni degradarse. Un administrador de la plataforma (ver la página **Administración de la plataforma**) puede abrir cualquier espacio de trabajo.
 
@@ -56,7 +56,7 @@ mymlflow mira la primera regla que aplica:
 3. Se usa el **rol de proyecto explícito** que se te haya dado.
 4. Si no, obtienes el **rol predeterminado** del proyecto: **Editor**, a menos que el servidor esté configurado de otra manera.
 
-Los miembros **Lector** y **Cuenta de servicio** del espacio de trabajo quedan limitados a **Lector** en cada proyecto, sea cual sea el rol que les dé un propietario del proyecto. Un administrador del espacio de trabajo hace que alguien sea de solo lectura; un propietario del proyecto no puede deshacerlo, y intentar otorgar más se rechaza.
+Los miembros **Lector**, **Anotador** y **Cuenta de servicio** del espacio de trabajo quedan limitados a **Lector** en cada proyecto, sea cual sea el rol que les dé un propietario del proyecto. Un administrador del espacio de trabajo hace que alguien sea de solo lectura; un propietario del proyecto no puede deshacerlo, y intentar otorgar más se rechaza.
 
 Leer requiere Lector, cambiar requiere Editor y gestionar roles requiere Propietario. Algunas cosas están en el nivel del espacio de trabajo y no en un proyecto, como los conjuntos de datos, los secretos, los despliegues y el registro. Para ellos, mymlflow solo verifica tu rol en el espacio de trabajo: cualquiera que no sea de solo lectura puede crearlos.
 
@@ -82,4 +82,5 @@ Algunas acciones nunca aceptan una clave de API, como crear claves, cambiar tu c
 <Card title="Espacios de trabajo y proyectos" href="/docs/concepts/workspaces-and-projects/">Cómo se organizan los dos niveles.</Card>
 <Card title="Ajustes del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Invita a personas y gestiona un espacio de trabajo.</Card>
 <Card title="Claves de API y alcances" href="/docs/api/api-keys/">Credenciales y lo que permiten.</Card>
+<Card title="Permisos, roles personalizados y asignación de grupos" href="/docs/security/roles-and-permissions/">Cada permiso, roles personalizados y asignación de grupos.</Card>
 </CardGrid>
