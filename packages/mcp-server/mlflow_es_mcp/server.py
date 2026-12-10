@@ -190,10 +190,10 @@ DagRunId = Annotated[
     Field(description="DAG pipeline run id, from list_dag_pipeline_runs or run_dag_pipeline.", pattern=_ID),
 ]
 NotebookId = Annotated[str, Field(description="Notebook id (from the Notebooks page).", pattern=_ID)]
-NotebookRunId = Annotated[
 NotebookServerId = Annotated[
     str, Field(description="Notebook server id, from list_notebook_servers.", pattern=_ID)
 ]
+NotebookRunId = Annotated[
     str, Field(description="Notebook run id, from list_notebook_runs.", pattern=_ID)
 ]
 Confirm = Annotated[
@@ -984,8 +984,6 @@ def build_server(
                 "total": len(servers),
             }
 
-    @tool(title="List notebook runs", annotations=read_only)
-    def list_notebook_runs(
     @tool(title="Get how to connect an editor to a notebook server", annotations=read_only)
     def get_notebook_server_connect(ctx: Context, server_id: NotebookServerId) -> dict[str, Any]:
         """VS Code in the browser and SSH details of your notebook server (alias, ssh config, why not available).
@@ -1010,6 +1008,8 @@ def build_server(
                 },
             }
 
+    @tool(title="List notebook runs", annotations=read_only)
+    def list_notebook_runs(
         ctx: Context, notebook_id: NotebookId, limit: Limit = 20
     ) -> dict[str, Any]:
         """List a notebook's job runs, newest first (status, parameters, duration, failed cells)."""
