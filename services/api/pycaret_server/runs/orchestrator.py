@@ -43,6 +43,7 @@ from pycaret_server.billing.account_limits import (
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
 from pycaret_server.errors import coded_params
+from pycaret_server.automl import search as automl_search
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
@@ -1424,6 +1425,19 @@ def _fit_experiment_from_payload(
     )
     df, spec.setup_params = pre.df, pre.setup_params
     spec.preflight_notes = [*pre.notes, *(df.attrs.get("notes") or [])]
+    share = automl_search.sample_share(payload)
+    if share is not None:
+        # AutoML screening stage: a reproducible sample of the rows (see automl.search).
+        total = len(df)
+        df = automl_search.sample_rows(
+            df,
+            target or spec.target,
+            spec.task.value,
+            share,
+            min_rows=int((payload.get("automl") or {}).get("min_sample_rows") or 0),
+            seed=int(spec.setup_params.get("session_id") or 0),
+        )
+        payload["_automl_rows"] = [len(df), total]
     setup_params = dict(spec.setup_params)
     if spec.pipeline_spec_steps is not None:
         setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
@@ -1488,6 +1502,8 @@ def _execute_trial_job(job_id: str) -> None:
         if trial.status in ("cancelled", "failed", "succeeded"):
             # Cancelled (or reaped) before a worker got to it.
             return
+        if _automl_skip(session, run, trial, payload):
+            return
 
         # Mark Trial running + bump Run to running on first Trial.
         now = datetime.now(UTC)
@@ -1526,11 +1542,20 @@ def _execute_trial_job(job_id: str) -> None:
             else:
                 exp, spec = _fit_experiment_from_payload(payload, run)
                 fitted_data = True
+                from pycaret_server.automl import imbalance as imbalance_mod
+
+                imbalance_block = None if payload.get("is_baseline") else payload.get("imbalance")
+                to_train, create_params, imbalance_record = imbalance_mod.prepare(
+                    exp,
+                    str(spec.model_id or trial.model_id),
+                    dict(spec.plan_params or {}),
+                    imbalance_block if isinstance(imbalance_block, dict) else None,
+                )
                 outcome = execute_plan(
                     exp,
                     "create",
-                    model_id=str(spec.model_id or trial.model_id),
-                    plan_params=spec.plan_params,
+                    model_id=to_train,
+                    plan_params=create_params,
                 )
                 # ``create`` always returns one model in outcome.models[0].
                 model = (outcome.models or [None])[0]
@@ -1546,7 +1571,14 @@ def _execute_trial_job(job_id: str) -> None:
                 tuning_skipped: str | None = None
                 cv_history: dict[str, list] | None = None
                 tuned_metrics: dict[str, Any] | None = None
-                if tuning.get("method") in ("random", "grid", "optuna") and not payload.get(
+                if (
+                    tuning.get("method") in ("random", "grid", "optuna")
+                    and imbalance_mod.is_resampling(imbalance_block)
+                    and not payload.get("is_baseline")
+                ):
+                    # The search space belongs to the wrapped algorithm (see automl.imbalance).
+                    tuning_skipped = "resampling"
+                elif tuning.get("method") in ("random", "grid", "optuna") and not payload.get(
                     "is_baseline"
                 ):
                     tune_kwargs: dict[str, Any] = {
@@ -1639,6 +1671,12 @@ def _execute_trial_job(job_id: str) -> None:
                     trial_params["_notes"] = [*spec.preflight_notes, *metric_notes]
                 if tuning_skipped is not None:
                     trial_params["_tuning_skipped"] = tuning_skipped
+                if imbalance_record is not None:
+                    trial_params["_imbalance"] = imbalance_record
+                if isinstance(payload.get("automl"), dict):
+                    from pycaret_server.automl.search import record as automl_record
+
+                    trial_params["_automl"] = automl_record(payload)
                 if isinstance(payload.get("recipe"), dict):
                     # What this model's data went through (its own recipe).
                     trial_params["_recipe"] = _recipe_record(payload["recipe"], model)
@@ -1720,7 +1758,13 @@ def _execute_trial_job(job_id: str) -> None:
         # endanger either. Stored with its own commit.
         if explain_args is not None:
             try:
-                trial.explain = _safe_explain(*explain_args)
+                explained = dict(_safe_explain(*explain_args) or {})
+                from pycaret_server.automl.latency import from_experiment as _latency
+
+                speed = _latency(explain_args[0], explain_args[1])
+                if speed is not None:
+                    explained["latency"] = speed
+                trial.explain = explained
                 session.commit()
             except Exception:  # noqa: BLE001
                 session.rollback()
@@ -1730,6 +1774,35 @@ def _execute_trial_job(job_id: str) -> None:
 
 
 TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _automl_skip(session, run: Run, trial: Trial, payload: dict[str, Any]) -> bool:
+    """End a queued trial the AutoML budget or early stopping rules out.
+
+    The trial is ``cancelled`` with ``params["_automl"]["decision"]`` saying why;
+    the run is then reconciled like after any other trial. True when skipped.
+    """
+    try:
+        reason = automl_search.skip_reason(session, run, trial, payload)
+    except Exception:  # noqa: BLE001 - when in doubt, train
+        _log.exception("AutoML skip check failed for trial %s", trial.id)
+        session.rollback()
+        return False
+    if reason is None:
+        return False
+    now = datetime.now(UTC)
+    values = {
+        "status": "cancelled",
+        "finished_at": now,
+        "params": {
+            **(trial.params or {}),
+            "_automl": automl_search.record(payload, decision=reason),
+        },
+    }
+    if _finish_trial_if_active(session, trial.id, values):
+        _fire_run_event(run.id, "trial.cancelled")
+    reconcile_run_status(session, run.id)
+    return True
 
 
 def _source_recipe(trial_ids: list[str]) -> dict[str, Any] | None:
@@ -1844,7 +1917,8 @@ def _ranked_leaderboard(
         list(leaderboard),
         ((run.snapshot or {}).get("plan_params"),),
     )
-    return [leaderboard[i] for i in order], row_trials, ranked_by
+    ranked = automl_search.screening_last([leaderboard[i] for i in order], row_trials, run)
+    return ranked, row_trials, ranked_by
 
 
 def _stamp_ranks(leaderboard: list[dict[str, Any]], row_trials: dict[int, Trial]) -> None:
@@ -1954,6 +2028,16 @@ def reconcile_run_status(session, run_id: str) -> None:
             _claim_run_status(session, run_id, "running")
             session.commit()
         return
+    # AutoML: when the screening stage is over, the retrain stage starts and
+    # the run keeps running (``automl.search.advance`` spawns it once).
+    try:
+        if automl_search.advance(session, run, list(trials)):
+            return
+    except Exception:  # noqa: BLE001 - a failed stage 2 must not leave the run hanging
+        session.rollback()
+        _log.exception("AutoML stage 2 could not start for run %s", run_id)
+        session.expire_all()
+        trials = session.scalars(select(Trial).where(Trial.run_id == run_id)).all()
     # All terminal. Work out the outcome without touching the ORM row: the
     # conditional UPDATE below decides whether this caller finalises at all.
     error: str | None = None
