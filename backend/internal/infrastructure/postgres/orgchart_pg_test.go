@@ -24,7 +24,7 @@ func TestOrgChartStorePostgres(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 
-	// departments: round trip, upsert, unique name per organization (case-insensitive), delete
+	// departments: round trip, upsert, unique name among siblings (case-insensitive), delete
 	d := orgchart.Department{ID: "hq", Name: "HQ", CostCenter: "CC-000", Head: orgchart.Ref{Kind: orgchart.KindAgent, ID: "sales"}, CreatedAt: now, UpdatedAt: now}
 	if err := oc.PutDepartment(ctx, "org-oc1", d); err != nil {
 		t.Fatal(err)
@@ -32,8 +32,12 @@ func TestOrgChartStorePostgres(t *testing.T) {
 	if err := oc.PutDepartment(ctx, "org-oc1", orgchart.Department{ID: "fin", Name: "Finance", ParentID: "hq", CreatedAt: now.Add(time.Millisecond), UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := oc.PutDepartment(ctx, "org-oc1", orgchart.Department{ID: "dup", Name: "finance", CreatedAt: now, UpdatedAt: now}); err == nil {
-		t.Fatal("a second department with the same name must violate the unique index")
+	// The name is unique among siblings (1100_department_tree.sql), case-insensitive.
+	if err := oc.PutDepartment(ctx, "org-oc1", orgchart.Department{ID: "dup", Name: "finance", ParentID: "hq", CreatedAt: now, UpdatedAt: now}); err == nil {
+		t.Fatal("a second sibling with the same name must violate the unique index")
+	}
+	if err := oc.PutDepartment(ctx, "org-oc1", orgchart.Department{ID: "dup2", Name: "hq", CreatedAt: now, UpdatedAt: now}); err == nil {
+		t.Fatal("two first-level departments with the same name must violate the unique index")
 	}
 	d.Name = "Headquarters"
 	if err := oc.PutDepartment(ctx, "org-oc1", d); err != nil {

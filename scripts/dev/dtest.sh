@@ -24,8 +24,11 @@ pg_up() {
     docker run -d --name wfai-pg --network "$NET" -e POSTGRES_PASSWORD=pw -p 55433:5432 \
       postgres:16.6-alpine -c max_connections=400 >/dev/null
   fi
-  for _ in $(seq 1 30); do docker exec wfai-pg pg_isready -U postgres >/dev/null 2>&1 && return 0; sleep 1; done
-  echo "Postgres no arrancó" >&2; return 1
+  for _ in $(seq 1 30); do docker exec wfai-pg pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
+  # A role with a realistic password: secrets under 8 characters are not redacted (sanitize/redact.go), so a
+  # password like "pw" would make the leak tests fail for the wrong reason.
+  docker exec wfai-pg psql -U postgres -qtc "SELECT 1 FROM pg_roles WHERE rolname='wfai_test'" | grep -q 1 ||
+    docker exec wfai-pg psql -U postgres -qc "CREATE ROLE wfai_test LOGIN SUPERUSER PASSWORD 'wfai-test-Secret-4821'" >/dev/null
 }
 
 gorun() {
@@ -43,7 +46,7 @@ case "$cmd" in
     pg_up
     db="t_${KEY}_$(date +%s)_$$"
     docker exec wfai-pg psql -U postgres -qc "CREATE DATABASE $db" >/dev/null
-    TEST_DATABASE_URL="postgres://postgres:pw@wfai-pg:5432/$db?sslmode=disable" \
+    TEST_DATABASE_URL="postgres://wfai_test:wfai-test-Secret-4821@wfai-pg:5432/$db?sslmode=disable" \
       gorun go test -p 1 -timeout 90m "${@:-./...}"
     rc=$?
     docker exec wfai-pg psql -U postgres -qc "DROP DATABASE IF EXISTS $db WITH (FORCE)" >/dev/null || true
