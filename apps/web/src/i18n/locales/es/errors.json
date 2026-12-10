@@ -1369,7 +1369,12 @@
     "crm_push_source_gone": "El despliegue, la fuente de datos o la conexión de este envío ya no existe.",
     "crm_push_stuck": "El envío dejó de avanzar durante 30 minutos y se marcó como fallido. Es posible que ya se haya escrito a algunas personas.",
     "crm_push_not_cancellable": "Este envío ya terminó, así que no hay nada que cancelar.",
-    "crm_push_not_found": "Envío no encontrado."
+    "crm_push_not_found": "Envío no encontrado.",
+    "extract_review_invalid": "La revisión no es válida. Elige una de tus categorías o rellena cada campo con un valor de su tipo.",
+    "extract_review_row_invalid": "Esa fila no está en la cola de revisión.",
+    "extract_review_not_ready": "Todavía no hay filas terminadas para revisar.",
+    "extract_review_read_only": "Tu rol en el espacio no permite revisar resultados.",
+    "extract_export_unavailable": "Los datos cambiaron o el trabajo no ha terminado, así que no se puede exportar."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

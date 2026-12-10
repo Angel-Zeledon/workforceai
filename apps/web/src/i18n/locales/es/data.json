@@ -1464,9 +1464,12 @@
       "invalid_label": "Respuesta fuera de tus categorías",
       "no_label": "Ninguna categoría encaja",
       "nothing_found": "No se encontró nada",
-      "low_confidence": "Confianza baja",
       "model_unsure": "El modelo no está seguro",
-      "empty_text": "Sin texto"
+      "empty_text": "Sin texto",
+      "model_hesitant": "La propia IA dudó",
+      "second_pass_disagrees": "Una segunda lectura no coincidió",
+      "not_in_text": "No aparece en el texto ({{field}})",
+      "invalid_value": "El valor no encaja con su tipo ({{field}})"
     },
     "budget": "Presupuesto (tokens)",
     "budgetHint": "La ejecución se detiene si fuera a superarlo.",
@@ -1495,7 +1498,48 @@
       "provider_error": "En pausa: falló el proveedor de IA. Puedes continuar."
     },
     "jobs": "Trabajos anteriores",
-    "noJobs": "Aún no hay trabajos."
+    "noJobs": "Aún no hay trabajos.",
+    "band": {
+      "high": "Alta",
+      "medium": "Media",
+      "low": "Baja",
+      "none": "Sin texto"
+    },
+    "bandNote": {
+      "high": "Pasó las comprobaciones y una segunda lectura coincidió",
+      "medium": "Pasó las comprobaciones, sin contraste",
+      "low": "Falló una comprobación o las lecturas difieren"
+    },
+    "agreementTitle": "Segunda lectura",
+    "agreementLabel": "Contrastar con una segunda lectura independiente",
+    "agreementNone": "Sin contraste",
+    "agreementShare": "{{pct}} de las filas",
+    "agreementAll": "Todas las filas",
+    "agreementCost": "La segunda lectura añade unos {{extra}} tokens (unos {{total}} en total con la primera pasada).",
+    "agreementNoneNote": "Sin segunda lectura ninguna fila puede quedar en Alta; las respuestas solo se comprueban con reglas.",
+    "reviewTitle": "Revisa las respuestas",
+    "reviewIntro": "Confirma o corrige las filas de abajo: todas las de confianza Baja y una muestra al azar del resto. Con tus revisiones mostramos cuántas veces acertó cada nivel.",
+    "reviewEmpty": "No queda nada por revisar en la cola.",
+    "reviewCorrect": "Correcta",
+    "reviewWrong": "Incorrecta",
+    "reviewPick": "La respuesta correcta",
+    "reviewNone": "Ninguna",
+    "reviewSave": "Guardar",
+    "reviewUndo": "Deshacer",
+    "reviewProgress": "{{done}} de {{total}} filas de la cola revisadas ({{low}} de confianza Baja).",
+    "kind": {
+      "low": "Confianza baja",
+      "sample": "Revisión al azar"
+    },
+    "reviewNoText": "El texto ya no está disponible porque los datos cambiaron.",
+    "reviewOpen": "Revisar las respuestas",
+    "reviewClose": "Ocultar",
+    "calTitle": "Cuántas veces acertó cada nivel",
+    "calSentence": "Las filas con confianza {{band}} acertaron el {{pct}} de las veces en {{n}} revisadas (entre {{low}} y {{high}}).",
+    "calNone": "Aún no hay filas revisadas con confianza {{band}}.",
+    "export": "Descargar con la confianza",
+    "exportDone": "El archivo trae el nivel de confianza, los motivos y si una persona revisó cada fila.",
+    "newColumnsNote": "Columnas añadidas: respuesta, nivel de confianza, motivos, revisada por una persona, no se pudo determinar."
   },
   "drivers": {
     "loading": "Cargando las columnas...",

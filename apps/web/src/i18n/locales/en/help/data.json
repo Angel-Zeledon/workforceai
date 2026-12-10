@@ -288,8 +288,8 @@
     "body": "A cap on the tokens the run may use. Tokens are the pieces of text the AI model reads and writes, and what your provider bills for. The run pauses if it would go over, and you can continue with a higher budget."
   },
   "extractConfidence": {
-    "title": "Confidence",
-    "body": "How sure the AI says it is, from 0 to 1. Rows below 0.5 are marked as not determined so you can review them."
+    "title": "Confidence level",
+    "body": "Not the number the AI reports about itself, which is unreliable. High: the checks passed and a second reading agreed. Medium: checks passed, not cross-checked. Low: a check failed or the readings differ."
   },
   "extractPrivacy": {
     "title": "Data sent to the AI provider",
@@ -436,5 +436,13 @@
     "title": "Other words",
     "body": "Other ways people name this number. When a question uses one of them, the approved definition is used. A word can point to one definition only.",
     "example": "Example: sales, revenue, turnover"
+  },
+  "extractAgreement": {
+    "title": "Second reading",
+    "body": "The same rows are read again with different wording and order. If both readings give the same answer it is more trustworthy; if not, the row is marked Low. It costs about the same per row as the first pass, so you choose how many rows get it."
+  },
+  "extractReview": {
+    "title": "Checking the answers",
+    "body": "You confirm or correct all Low rows and a random sample of the others. From the rows you checked we show how often each level was right. The sample is random on purpose, so the figure holds for all rows of that level."
   }
 }

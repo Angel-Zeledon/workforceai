@@ -1038,6 +1038,12 @@ class Settings(BaseSettings):
     rate_limit_extract_preview: int = Field(10, ge=0)
     rate_limit_extract_window_seconds: int = Field(300, ge=1)
     extract_preview_daily_workspace: int = Field(100, ge=0)
+    # Evidence-based confidence: the second pass runs on every row up to this many rows with text,
+    # on a share of them above it; reviewers get a random sample of this size per band.
+    extract_agreement_auto_rows: int = Field(500, ge=0)
+    extract_agreement_sample: float = Field(0.2, gt=0, le=1)
+    extract_review_sample: int = Field(50, ge=1, le=1000)
+    extract_review_page: int = Field(10, ge=1, le=50)
     # --- Ask your documents (package ``rag``) ---
     # Caps of one upload, of one workspace's knowledge base, of the passages sent to the model.
     rag_max_file_bytes: int = Field(10 * 1024 * 1024, ge=1024)

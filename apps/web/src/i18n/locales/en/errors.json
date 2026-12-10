@@ -1369,7 +1369,12 @@
     "crm_push_source_gone": "The deployment, data source or connection of this push no longer exists.",
     "crm_push_stuck": "The push stopped making progress for 30 minutes and was marked as failed. Some people may already have been written.",
     "crm_push_not_cancellable": "This push is already over, so there is nothing to cancel.",
-    "crm_push_not_found": "Push not found."
+    "crm_push_not_found": "Push not found.",
+    "extract_review_invalid": "The review is not valid. Pick one of your categories or fill each field with a value of its type.",
+    "extract_review_row_invalid": "That row is not in the review queue.",
+    "extract_review_not_ready": "There are no finished rows to review yet.",
+    "extract_review_read_only": "Your workspace role cannot review results.",
+    "extract_export_unavailable": "The data changed or the job is not finished, so it cannot be exported."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

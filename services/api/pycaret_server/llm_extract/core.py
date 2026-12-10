@@ -14,10 +14,11 @@ Nothing here touches the database or the network, so every rule is unit-testable
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
@@ -259,7 +260,7 @@ def output_columns(spec: dict[str, Any], existing: list[str]) -> list[str]:
     """Names of the added columns, made unique against ``existing`` columns."""
     p = spec["output_prefix"]
     names = [f"{p}label"] if spec["mode"] == "classify" else [f"{p}{f['name']}" for f in spec["fields"]]
-    names += [f"{p}confidence", f"{p}undetermined"]
+    names += [f"{p}confidence_band", f"{p}reasons", f"{p}reviewed", f"{p}undetermined"]
     taken = set(existing)
     out: list[str] = []
     for name in names:
@@ -320,14 +321,20 @@ def prepare_cell(value: Any, spec: dict[str, Any], cap: int) -> tuple[str, bool]
     return cleaned, cut
 
 
-def _task(spec: dict[str, Any]) -> dict[str, Any]:
+def _task(spec: dict[str, Any], variant: str = "a") -> dict[str, Any]:
+    """The task block; variant "b" lists labels / fields / examples in the opposite order."""
+    flip = variant == "b"
     task: dict[str, Any] = {"mode": spec["mode"]}
     if spec["instruction"]:
         task["context"] = spec["instruction"]
     if spec["mode"] == "classify":
-        task["labels"] = spec["labels"]
-        task["examples"] = [{"text": e["text"], "label": e["label"]} for e in spec["examples"]]
+        labels = list(reversed(spec["labels"])) if flip else spec["labels"]
+        examples = list(reversed(spec["examples"])) if flip else spec["examples"]
+        task["labels"] = labels
+        task["examples"] = [{"text": e["text"], "label": e["label"]} for e in examples]
     else:
+        fields = list(reversed(spec["fields"])) if flip else spec["fields"]
+        examples = list(reversed(spec["examples"])) if flip else spec["examples"]
         task["fields"] = [
             {
                 "name": f["name"],
@@ -335,21 +342,36 @@ def _task(spec: dict[str, Any]) -> dict[str, Any]:
                 **({"description": f["description"]} if f["description"] else {}),
                 **({"options": f["options"]} if f["options"] else {}),
             }
-            for f in spec["fields"]
+            for f in fields
         ]
-        task["examples"] = [{"text": e["text"], "fields": e["fields"]} for e in spec["examples"]]
+        task["examples"] = [{"text": e["text"], "fields": e["fields"]} for e in examples]
     return task
 
 
-def build_prompts(spec: dict[str, Any], items: list[tuple[int, str]]) -> tuple[str, str]:
-    """``(system, user)`` for one model call over ``items`` = ``[(id, text), ...]``."""
+#: The second, independent reading: other wording, other order, one item at a time in mind.
+SECOND_PASS_RULE = (
+    "Read every item again from scratch, on its own, as a careful reviewer would. Base the answer "
+    "only on what the text says. If the text does not clearly support an answer, say undetermined.\n"
+)
+
+
+def build_prompts(
+    spec: dict[str, Any], items: list[tuple[int, str]], variant: str = "a"
+) -> tuple[str, str]:
+    """``(system, user)`` for one model call over ``items`` = ``[(id, text), ...]``.
+
+    ``variant="b"`` is the agreement pass: different wording and the labels, fields and items in
+    the reverse order, so a second answer is a second opinion and not a copy of the first.
+    """
     system = (
         (SYSTEM_CLASSIFY if spec["mode"] == "classify" else SYSTEM_EXTRACT)
+        + (SECOND_PASS_RULE if variant == "b" else "")
         + TASK_RULE
         + UNTRUSTED_INPUT_RULE
     )
+    ordered = list(reversed(items)) if variant == "b" else items
     user = json.dumps(
-        {"task": _task(spec), "items": [{"id": i, "text": t} for i, t in items]},
+        {"task": _task(spec, variant), "items": [{"id": i, "text": t} for i, t in ordered]},
         ensure_ascii=False,
     )
     return system, user
@@ -370,14 +392,47 @@ def answer_tokens_per_item(spec: dict[str, Any]) -> int:
 # -------------------------------------------------------------- validation
 
 
+DISAGREE = "second_pass_disagrees"
+BANDS = ("high", "medium", "low")
+
+
 @dataclass
 class RowResult:
-    """One validated row: ``values`` (label or field values), confidence, flag, reason."""
+    """One validated row.
+
+    ``confidence`` is what the model said about itself: kept as one internal signal and never
+    shown as a confidence. What users see is ``band``, built from evidence: ``reasons`` (failed
+    deterministic checks, model hesitation, disagreement of the second pass) and ``agree``
+    (``None`` = the second pass was not run on this row).
+    """
 
     values: dict[str, Any]
     confidence: float
     undetermined: bool
     reason: str | None = None
+    reasons: list[str] = field(default_factory=list)
+    agree: bool | None = None
+
+    def __post_init__(self) -> None:
+        if self.reason and self.reason not in self.reasons:
+            self.reasons = [self.reason, *self.reasons]
+        if self.reasons and not self.reason:
+            self.reason = self.reasons[0]
+
+    @property
+    def band(self) -> str:
+        """``none`` (no text), ``low``, ``medium`` (checks passed, not cross-checked) or ``high``."""
+        if self.reasons == ["empty_text"]:
+            return "none"
+        if self.undetermined or self.reasons:
+            return "low"
+        return "high" if self.agree is True else "medium"
+
+    def add_reason(self, reason: str) -> None:
+        if reason not in self.reasons:
+            self.reasons.append(reason)
+        if not self.reason:
+            self.reason = reason
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -385,7 +440,16 @@ class RowResult:
             "c": round(self.confidence, 3),
             "u": self.undetermined,
             "r": self.reason,
+            "rs": self.reasons,
+            "a": self.agree,
         }
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any]) -> RowResult:
+        reasons = list(data.get("rs") or ([data["r"]] if data.get("r") else []))
+        return cls(
+            data["v"], float(data.get("c", 0.0)), bool(data["u"]), data.get("r"), reasons, data.get("a")
+        )
 
 
 def undetermined(spec: dict[str, Any], reason: str) -> RowResult:
@@ -476,7 +540,10 @@ def _confidence(value: Any) -> float:
 
 
 def validate_batch(
-    spec: dict[str, Any], expected_ids: list[int], config: Any
+    spec: dict[str, Any],
+    expected_ids: list[int],
+    config: Any,
+    texts: dict[int, str] | None = None,
 ) -> dict[int, RowResult]:
     """Validate the model's ``suggested_config_json`` for the ids sent in one call.
 
@@ -495,15 +562,17 @@ def validate_batch(
                 continue
             if rid in results:
                 continue  # the first answer for an id stands
-            results[rid] = _row(spec, entry)
+            results[rid] = _row(spec, entry, (texts or {}).get(rid))
     for rid in expected_ids:
         results.setdefault(rid, undetermined(spec, "no_answer"))
     return results
 
 
-def _row(spec: dict[str, Any], entry: dict[str, Any]) -> RowResult:
+def _row(spec: dict[str, Any], entry: dict[str, Any], text: str | None = None) -> RowResult:
+    """One validated row. ``text`` (what the model read) enables the "is it in the text" checks."""
     confidence = _confidence(entry.get("confidence"))
     flagged = entry.get("undetermined") is True
+    reasons: list[str] = []
     if spec["mode"] == "classify":
         by_fold = {label.casefold(): label for label in spec["labels"]}
         raw = entry.get("label")
@@ -519,14 +588,223 @@ def _row(spec: dict[str, Any], entry: dict[str, Any]) -> RowResult:
         for f in spec["fields"]:
             value, ok = coerce_value(given.get(f["name"]), f)
             values[f["name"]] = value if ok else None
+            if not ok:
+                reasons.append(f"invalid_value:{f['name']}")
             found = found or values[f["name"]] is not None
         if not found:
             return undetermined(spec, "nothing_found")
+        if text is not None:
+            reasons += source_text_reasons(spec, values, text)
     if flagged:
-        return RowResult(values, confidence, True, "model_unsure")
+        reasons.insert(0, "model_unsure")
+        return RowResult(values, confidence, True, None, reasons)
     if confidence < spec["min_confidence"]:
-        return RowResult(values, confidence, True, "low_confidence")
-    return RowResult(values, confidence, False, None)
+        # The model's own number is one weak signal: it lowers the band, it never raises it.
+        reasons.append("model_hesitant")
+    return RowResult(values, confidence, False, None, reasons)
+
+
+# ---------------------------------------------------- deterministic checks
+
+_NUM_TOKEN = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _fold(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def _numbers_in(text: str) -> set[float]:
+    out: set[float] = set()
+    for tok in _NUM_TOKEN.findall(text):
+        for cand in (tok.replace(",", ""), tok.replace(".", "").replace(",", "."), tok.replace(",", ".")):
+            try:
+                out.add(float(cand))
+            except ValueError:
+                continue
+    return out
+
+
+def _ints_in(text: str) -> set[int]:
+    return {int(t) for t in re.findall(r"\d+", text)}
+
+
+def source_text_reasons(spec: dict[str, Any], values: dict[str, Any], text: str) -> list[str]:
+    """Reasons for fields whose value cannot be found in the text the model read.
+
+    Text fields must appear in the text (ignoring case and spacing), numbers must be among the
+    numbers written there, dates must have their year and day written there. Enum fields are
+    inferred by nature, so they are only checked against the allowed options (done earlier).
+    """
+    folded = _fold(text)
+    numbers = _numbers_in(text)
+    ints = _ints_in(text)
+    out: list[str] = []
+    for f in spec["fields"]:
+        value = values.get(f["name"])
+        if value is None:
+            continue
+        kind = f["type"]
+        if kind == "text" and _fold(str(value).lstrip("'")) not in folded:
+            out.append(f"not_in_text:{f['name']}")
+        elif kind == "number" and float(value) not in numbers:
+            out.append(f"not_in_text:{f['name']}")
+        elif kind == "date":
+            try:
+                d = date.fromisoformat(str(value))
+            except ValueError:
+                out.append(f"invalid_value:{f['name']}")
+                continue
+            two_digit_year = d.year % 100
+            if d.day not in ints or (d.year not in ints and two_digit_year not in ints):
+                out.append(f"not_in_text:{f['name']}")
+    return out
+
+
+# --------------------------------------------------------------- agreement
+
+
+def _same(a: Any, b: Any) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    if isinstance(a, int | float) and isinstance(b, int | float):
+        return math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-9)
+    return _fold(str(a)) == _fold(str(b))
+
+
+def agrees(spec: dict[str, Any], first: RowResult, second: RowResult) -> bool:
+    """Whether two independent readings of the same row gave the same answer."""
+    if first.undetermined or second.undetermined:
+        return first.undetermined and second.undetermined
+    keys = ["label"] if spec["mode"] == "classify" else [f["name"] for f in spec["fields"]]
+    return all(_same(first.values.get(k), second.values.get(k)) for k in keys)
+
+
+def apply_agreement(spec: dict[str, Any], first: RowResult, second: RowResult) -> None:
+    """Record the second reading on ``first``; a second pass that gave no answer is "not checked"."""
+    if second.reasons == ["no_answer"]:
+        return
+    first.agree = agrees(spec, first, second)
+    if not first.agree:
+        first.add_reason(DISAGREE)
+
+
+def _rank(job_id: str, row: int, salt: str = "") -> str:
+    return hashlib.sha256(f"{job_id}:{salt}:{row}".encode()).hexdigest()
+
+
+def agreement_candidates(results: dict[int, RowResult]) -> list[int]:
+    """Rows worth a second reading: determined, no failed check (a disagreement does not count)."""
+    return sorted(
+        i
+        for i, r in results.items()
+        if not r.undetermined and [x for x in r.reasons if x != DISAGREE] == []
+    )
+
+
+def pick_for_agreement(job_id: str, candidates: list[int], fraction: float) -> list[int]:
+    """A stable random subset: the same rows on every resume of the same job."""
+    if fraction <= 0 or not candidates:
+        return []
+    count = len(candidates) if fraction >= 1 else max(1, math.ceil(len(candidates) * fraction))
+    return sorted(sorted(candidates, key=lambda i: _rank(job_id, i, "agree"))[:count])
+
+
+# ------------------------------------------------------- human review
+
+
+def review_pool(
+    job_id: str, results: dict[int, RowResult], sample_per_band: int
+) -> dict[int, str]:
+    """Rows a person is asked to check: every low row plus a random sample of the others.
+
+    ``{row: "low" | "sample"}`` in the order they should be asked (a stable shuffle). Samples of
+    ``high`` and ``medium`` rows are random so the observed accuracy of those bands is an honest
+    estimate for all their rows.
+    """
+    pool: dict[int, str] = {}
+    by_band: dict[str, list[int]] = {"high": [], "medium": []}
+    for i, r in results.items():
+        band = r.band
+        if band == "low":
+            pool[i] = "low"
+        elif band in by_band:
+            by_band[band].append(i)
+    for rows in by_band.values():
+        for i in sorted(rows, key=lambda x: _rank(job_id, x, "review"))[: max(0, sample_per_band)]:
+            pool[i] = "sample"
+    return dict(sorted(pool.items(), key=lambda kv: _rank(job_id, kv[0], "order")))
+
+
+def check_review(
+    spec: dict[str, Any], verdict: Any, values: Any
+) -> tuple[str, dict[str, Any] | None]:
+    """``(verdict, corrected_values or None)`` for a review; raises ``SpecError`` when unusable."""
+    if verdict not in ("correct", "incorrect"):
+        raise SpecError("extract_review_invalid", "verdict must be correct or incorrect")
+    if verdict == "correct":
+        return "correct", None
+    if not isinstance(values, dict):
+        raise SpecError("extract_review_invalid", "give the right answer")
+    if spec["mode"] == "classify":
+        by_fold = {label.casefold(): label for label in spec["labels"]}
+        raw = values.get("label")
+        if raw in (None, ""):
+            return "incorrect", {"label": None}
+        label = by_fold.get(str(raw).strip().casefold())
+        if label is None:
+            raise SpecError("extract_review_invalid", "the label is not one of yours")
+        return "incorrect", {"label": label}
+    fixed: dict[str, Any] = {}
+    for f in spec["fields"]:
+        value, ok = coerce_value(values.get(f["name"]), f)
+        if not ok:
+            raise SpecError("extract_review_invalid", f"the value of {f['name']} does not fit its type")
+        fixed[f["name"]] = value
+    return "incorrect", fixed
+
+
+def wilson(correct: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson interval of a proportion."""
+    if n <= 0:
+        return 0.0, 1.0
+    p = correct / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)
+
+
+def calibration(
+    results: dict[int, RowResult], reviews: dict[int, dict[str, Any]]
+) -> dict[str, Any]:
+    """Observed accuracy per band from the rows people reviewed.
+
+    "Right" = the reviewer confirmed the AI's answer. Reviewed rows of the random samples give an
+    honest estimate; low rows are all reviewed on request, so their number is about those rows.
+    """
+    bands: dict[str, dict[str, Any]] = {}
+    for band in BANDS:
+        rows = [i for i, r in results.items() if r.band == band]
+        done = [i for i in rows if i in reviews]
+        right = sum(1 for i in done if reviews[i].get("verdict") == "correct")
+        lo, hi = wilson(right, len(done))
+        bands[band] = {
+            "rows": len(rows),
+            "reviewed": len(done),
+            "correct": right,
+            "accuracy": round(right / len(done), 4) if done else None,
+            "low": lo if done else None,
+            "high": hi if done else None,
+        }
+    reviewed = sum(b["reviewed"] for b in bands.values())
+    return {"bands": bands, "reviewed": reviewed}
+
+
+def final_values(spec: dict[str, Any], res: RowResult, review: dict[str, Any] | None) -> dict[str, Any]:
+    """The values of a row after human review: the person's correction wins."""
+    if review and review.get("verdict") == "incorrect" and isinstance(review.get("values"), dict):
+        return review["values"]
+    return res.values
 
 
 def empty_row(spec: dict[str, Any]) -> RowResult:

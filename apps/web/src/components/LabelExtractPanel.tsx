@@ -23,10 +23,17 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { formatInteger } from '@/i18n/format';
-import { buildSpec, type FieldRow } from './labelExtract.helpers';
+import {
+  agreementChoices,
+  buildSpec,
+  extraTokens,
+  suggestedBudget,
+  type FieldRow,
+} from './labelExtract.helpers';
+import { BandBadge, Reasons, useReasonText } from './ExtractBand';
+import { CalibrationSummary, ExtractReviewPanel } from './ExtractReviewPanel';
 
 const FIELD_TYPES: ExtractFieldType[] = ['text', 'number', 'date', 'enum'];
-const DEFAULT_BUDGET_FLOOR = 5000;
 
 export interface LabelExtractPanelProps {
   dataSourceId: string;
@@ -34,6 +41,7 @@ export interface LabelExtractPanelProps {
 
 export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
   const { t } = useTranslation('data');
+  const reasonText = useReasonText();
   const qc = useQueryClient();
   const [mode, setMode] = useState<ExtractMode>('classify');
   const [column, setColumn] = useState('');
@@ -49,6 +57,7 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
   const [budget, setBudget] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [newBudget, setNewBudget] = useState('');
+  const [fraction, setFraction] = useState(0);
 
   const options = useQuery({
     queryKey: ['extract-options', dataSourceId],
@@ -83,12 +92,15 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
     onSuccess: (j) => {
       setJob(j);
       setConfirmed(false);
-      setBudget(String(Math.max(DEFAULT_BUDGET_FLOOR, Math.ceil((j.preview?.estimate.tokens_total ?? 0) * 1.2))));
+      const e = j.preview?.estimate;
+      const f = e?.agreement_default_fraction ?? 0;
+      setFraction(f);
+      setBudget(String(suggestedBudget(e?.tokens_total ?? 0, e?.agreement_tokens_full ?? 0, f)));
       void refreshList();
     },
   });
   const start = useMutation({
-    mutationFn: () => extractApi.start(job!.id, Number(budget)),
+    mutationFn: () => extractApi.start(job!.id, Number(budget), fraction),
     onSuccess: (j) => setJob(j),
   });
   const resume = useMutation({
@@ -400,7 +412,7 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
                       {r.undetermined && Object.values(r.values).every((v) => v === null) ? (
                         <span className="text-amber-700 dark:text-amber-400">
                           {t('extract.undetermined')}
-                          {r.reason ? ` (${t(`extract.reason.${r.reason}`, { defaultValue: r.reason })})` : ''}
+                          {r.reason ? ` (${reasonText(r.reason)})` : ''}
                         </span>
                       ) : (
                         Object.entries(r.values)
@@ -408,7 +420,12 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
                           .join(', ')
                       )}
                     </td>
-                    <td className="py-1 pr-2 tabular-nums">{r.confidence.toFixed(2)}</td>
+                    <td className="py-1 pr-2">
+                      <div className="flex flex-col gap-0.5">
+                        <BandBadge band={r.band} />
+                        <Reasons reasons={r.reasons} />
+                      </div>
+                    </td>
                     {acc && <td className="py-1">{r.true ?? ''}</td>}
                   </tr>
                 ))}
@@ -418,6 +435,43 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
 
           {job.status === 'previewed' && (
             <div className="mt-4 space-y-2 border-t border-ink-100 pt-3 dark:border-ink-800">
+              <div>
+                <label htmlFor="lx-agreement" className="label inline-flex items-center gap-1">
+                  {t('extract.agreementLabel')}
+                  <HelpTip id="data.extractAgreement" />
+                </label>
+                <Select
+                  id="lx-agreement"
+                  className="w-64"
+                  value={String(fraction)}
+                  onChange={(v) => {
+                    const f = Number(v);
+                    setFraction(f);
+                    setBudget(
+                      String(suggestedBudget(est?.tokens_total ?? 0, est?.agreement_tokens_full ?? 0, f)),
+                    );
+                  }}
+                  options={agreementChoices(est?.agreement_default_fraction ?? 0).map((f) => ({
+                    value: String(f),
+                    label:
+                      f === 0
+                        ? t('extract.agreementNone')
+                        : f === 1
+                          ? t('extract.agreementAll')
+                          : t('extract.agreementShare', { pct: `${Math.round(f * 100)}%` }),
+                  }))}
+                />
+                <p className="mt-1 text-xs text-ink-500">
+                  {fraction === 0
+                    ? t('extract.agreementNoneNote')
+                    : t('extract.agreementCost', {
+                        extra: formatInteger(extraTokens(est?.agreement_tokens_full ?? 0, fraction)),
+                        total: formatInteger(
+                          (est?.tokens_total ?? 0) + extraTokens(est?.agreement_tokens_full ?? 0, fraction),
+                        ),
+                      })}
+                </p>
+              </div>
               <div className="flex flex-wrap items-end gap-3">
                 <div>
                   <label htmlFor="lx-budget" className="label inline-flex items-center gap-1">
@@ -482,6 +536,11 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
           {job.status === 'succeeded' && job.output_columns && (
             <p className="mt-2 text-sm">{t('extract.done', { columns: job.output_columns.join(', ') })}</p>
           )}
+          {job.calibration && job.calibration.reviewed > 0 && (
+            <div className="mt-2">
+              <CalibrationSummary calibration={job.calibration} />
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-end gap-2">
             {['queued', 'running', 'paused'].includes(job.status) && (
               <button type="button" className="btn-secondary" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
@@ -511,6 +570,8 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
           </div>
         </Card>
       )}
+
+      {job?.status === 'succeeded' && <ExtractReviewPanel key={job.id} job={job} />}
 
       <Card header={<span>{t('extract.jobs')}</span>}>
         {(jobs.data ?? []).length === 0 ? (

@@ -1464,9 +1464,12 @@
       "invalid_label": "Answer outside your categories",
       "no_label": "No category fits",
       "nothing_found": "Nothing found",
-      "low_confidence": "Low confidence",
       "model_unsure": "The model is unsure",
-      "empty_text": "No text"
+      "empty_text": "No text",
+      "model_hesitant": "The AI itself hesitated",
+      "second_pass_disagrees": "A second reading disagreed",
+      "not_in_text": "Not found in the text ({{field}})",
+      "invalid_value": "Value does not fit its type ({{field}})"
     },
     "budget": "Budget (tokens)",
     "budgetHint": "The run stops when it would go over this.",
@@ -1495,7 +1498,48 @@
       "provider_error": "Paused: the AI provider failed. You can continue."
     },
     "jobs": "Earlier jobs",
-    "noJobs": "No jobs yet."
+    "noJobs": "No jobs yet.",
+    "band": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "No text"
+    },
+    "bandNote": {
+      "high": "Checks passed and a second reading agreed",
+      "medium": "Checks passed, not cross-checked",
+      "low": "A check failed or the readings differ"
+    },
+    "agreementTitle": "Second reading",
+    "agreementLabel": "Cross-check with a second, independent reading",
+    "agreementNone": "No cross-check",
+    "agreementShare": "{{pct}} of the rows",
+    "agreementAll": "All rows",
+    "agreementCost": "The second reading adds about {{extra}} tokens (about {{total}} in total with the first pass).",
+    "agreementNoneNote": "Without a second reading no row can be marked High; the answers are checked only by rules.",
+    "reviewTitle": "Check the answers",
+    "reviewIntro": "Confirm or correct the rows below: all the Low ones and a random sample of the rest. From your checks we show how often each confidence level was right.",
+    "reviewEmpty": "Nothing left to check in the queue.",
+    "reviewCorrect": "Right",
+    "reviewWrong": "Wrong",
+    "reviewPick": "The right answer",
+    "reviewNone": "None of them",
+    "reviewSave": "Save",
+    "reviewUndo": "Undo",
+    "reviewProgress": "{{done}} of {{total}} rows of the queue checked ({{low}} of them Low).",
+    "kind": {
+      "low": "Low confidence",
+      "sample": "Random check"
+    },
+    "reviewNoText": "The text is not available any more because the data changed.",
+    "reviewOpen": "Check the answers",
+    "reviewClose": "Hide",
+    "calTitle": "How often each level was right",
+    "calSentence": "Rows marked {{band}} were right {{pct}} of the time in {{n}} reviewed (between {{low}} and {{high}}).",
+    "calNone": "No reviewed rows yet for {{band}}.",
+    "export": "Download with confidence",
+    "exportDone": "The file has the confidence level, the reasons and whether a person checked each row.",
+    "newColumnsNote": "Columns added: answer, confidence level, reasons, checked by a person, could not determine."
   },
   "drivers": {
     "loading": "Loading the columns...",
