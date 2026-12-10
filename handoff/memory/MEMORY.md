@@ -1,0 +1,8 @@
+- [Studio v2 effort](studio-v2-effort.md) — branches, plan, ledger, dev stack for the PyCaret Studio build
+- [Owner preferences](owner-preferences.md) — Spanish replies, parallel agents, visual taste, product calls
+- [Prod mlflow.es](prod-mlflow-es.md) — VPS layout, access, ingress, deploy steps, gotchas
+- [License FSL risk](license-fsl-risk.md) — FSL upstream; owner GO on clean-room rewrite into mlflow-es (2026-11-22)
+- [WorkforceAI hands off](workforceai-hands-off.md) — not this session's business at all: no review, code or research; redirect
+- [VPS nightly image prune](vps-nightly-image-prune.md) — cron deletes unused images >24h; pin test/rollback images with stopped keep- containers
+- [Business model: license](business-model-license.md) — no plans; license sale; evaluation accounts with all features + clear limits; no invoicing for now
+- [Positioning: DS/MLE platform](product-positioning-ds-mle.md) — stay a platform for data scientists/ML engineers; no BI/store dashboards (storeboard dropped)

@@ -1,0 +1,10 @@
+You are AGENCY, building a feature for the mlflow product (being renamed "mymlflow"; in NEW copy write "mymlflow" or avoid the product name). First read LEDGER\brief-common.md (LEDGER = C:\Users\Jahir\Documents\mymlflow\pycaret\.worktrees\studio-v2\.superpowers\sdd\2026-11-11-studio-v2) and follow ALL its rules. Read LEDGER\market-research-2026-11-30.md row 11.
+
+Worktree C:/Users/Jahir/Documents/mymlflow/pycaret/.worktrees/sv2-agency, branch feat/studio-v2-agency.
+
+"Agency / consultant mode" for freelancers and consultancies serving several clients:
+1. Clients: within a workspace, group projects by client (client name, logo, brand colour, contact). Study the existing workspace/project model first; prefer a light "client" entity on projects over a new tenancy level. Switcher/filter by client in the project list.
+2. White-label reports: model reports / PDFs / share links / public forms of a client's projects show the client's logo and colour (and optionally the agency's logo "prepared by"), reusing the existing report and share machinery. Logo upload with the same safety as existing logo uploads (format sniffing, size caps, Pillow re-encode).
+3. Client view link: a read-only, revocable, expiring link (or invited guest with a "client viewer" role limited to that client's projects) to see results, reports and predictions of their projects only. Pick the option that best reuses existing roles/share links; strict authorization tests that a client viewer cannot see other clients' projects.
+4. Per-client usage summary (runs, predictions, compute time, storage) exportable CSV so the agency can bill per project. No payment processing.
+Plan gating (Team), roles, demo read-only, en+es, HelpTips, compact UI, OpenAPI docs, error codes. Write LEDGER\design-agency.md first, then small commits with pytest + vitest tests. Final verification per brief-common (VPS is busy: few large batches). Write LEDGER\task-agency-report.md.

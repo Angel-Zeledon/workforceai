@@ -1,0 +1,13 @@
+# task-fixbase report (branch feat/studio-v2-int20, worktree sv2-int20)
+
+Submitted fixbase-py1 (5 test files), awaiting controller. Nothing verified on the VPS yet. Every item turned out to be a stale test, not a code regression; no production code was changed.
+
+1. test_baseline_trial (commit 86bcdace): TEST STALE. Commit 126967bc "every trial artifact gets its own file" deliberately names artifacts `runs/<run>/trials/<id>-<uuid12>.pkl` (orchestrator.py ~line 919). Test now asserts regex `/baseline-<hex>.pkl` and `/dummy-<hex>.pkl`. Download filename stays `baseline.pkl` (api/runs.py), unchanged.
+2. test_endpoint_names (4728bd57): TEST STALE. `ModelBlock` (api/deployments.py ~125-135) gained `role` and `challenger_id` with the challengers feature (832eb75c). A champion answer yields role="champion", challenger_id=None. Test expects both extra keys and values.
+3. text_statistics (0793fee9): TEST STALE, step is correct. The step's `get_feature_names_out` lists inputs + `_chars` + `_words`, which match its own output. The failure came from the final AutoFeaturePrep stage, which drops free-text columns on purpose (`text_dropped`, autoprep.py), so the kept raw `text_a` is not in the final pipeline output. Test now compares the names with the output at the step's own stage (`pipeline[:idx+1].transform`), which is a stricter check of the contract.
+4. sentence_embeddings (267f0f67), two causes, both test-side:
+   - replaces_text_column: fake model, no download needed. The 4 short strings were inferred as `categorical` (dtypes.infer_kind: text needs mean >= 50 chars or >= 4 words), so KindFilter skipped the step and the output was (4,2). Test now uses longer reviews that read as text.
+   - rejects_model_outside_allowlist: model_name is an ENUM card, so the generic validator (validation.py, 873785dd, code `step_param_choice`) answers first with "parameter 'model_name' must be one of [...]". The step's own "not in the allowed text models" message is only a second line of defence (build, string-mode). The generic message is the catalogued one; test asserts code `step_param_choice` and that the message names model_name and the bad value. I did not alter the code message.
+5. test_phase9_finish (626366f2): `test_alembic_baseline_creates_schema` calls `uv run alembic`; it now does `pytest.skip` when `shutil.which("uv")` is None. Image unchanged.
+
+Notes: py files ast-parsed OK. In test_endpoint_names the new set literal line is longer than the ruff line limit; run ruff format if lint matters. Unrelated failures in the log (test_task17_tune_search needs network for juice.csv) were out of scope.

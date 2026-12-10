@@ -1,0 +1,50 @@
+# Security review: ONNX sandbox (feat/studio-v2-onnxsandbox)
+
+Reviewer: independent, read-only (no runs, no SSH). Scope: `git diff main...HEAD`.
+Paths below are relative to `services/api/pycaret_server/onnx_sandbox/` unless stated.
+Threat model: attacker controls ONNX bytes and prediction rows; reaches the sandbox only through the API (which holds the token).
+
+## Verdict: CHANGES
+
+The design is sound (own container, scrubbed env, child process per request, rlimits, process-group kill, internal network, reject-by-allowlist, iterative proto walk that visits every message). The effective control against value-driven allocation is RLIMIT_AS alone, and there are three real gaps around it.
+
+## MUST-FIX
+
+### M1. ORT-format polyglot can skip every static check (child.py:192-203, 150-158)
+`static_check` parses the bytes as a protobuf `ModelProto`, but `_session` hands the same raw bytes to `InferenceSession` with `session.load_model_format` left at AUTO. In AUTO, ORT sniffs the flatbuffer identifier `ORTM` at bytes 4..8 and loads the bytes as an ORT-format model: a different parser and graph, with no op allowlist, no size checks and no subgraph ban (Loop, ConstantOfShape, Expand, Tile and so on are loadable).
+Exploit: build a file that is both a protobuf-valid ModelProto (unknown length-delimited field swallowing the first bytes and `ORTM`, then a real one-node allowed graph so `nodes>0`) and a flatbuffer whose root table sits after the header. `static_check` passes; ORT runs the flatbuffer graph. I could not run it, so the exact polyglot is unproven, but nothing in the code prevents it, and it removes the parser-differential guarantee the whole design rests on.
+Fix (both): `so.add_session_config_entry("session.load_model_format", "ONNX")`, and pass ORT the canonical `model.SerializeToString()` of the parsed message (store those bytes and hash). Add a test with an ORT-format file.
+
+### M2. Rlimits fail open (child.py:339-342)
+`except (ValueError, OSError): pass` around every `setrlimit`. If `RLIMIT_AS` cannot be set (for example `memory_mb` above the container's hard limit), the child runs unbounded and nothing reports it. All allocation defence (Pad/Reshape/Add-broadcast/MatMul with attacker values, tree `n_targets`, constant folding during `InferenceSession` load) rests on it.
+Exploit: with a limit that fails to apply, `Pad` with pads from a Cast of the input rows allocates until the cgroup OOM kills the container.
+Fix: on posix, treat failure of AS, CPU, FSIZE, NOFILE as fatal (emit `{"ok":false,"code":"sandbox_misconfigured"}` and exit before parsing anything); re-read with `getrlimit` to confirm. Also set `RLIMIT_NPROC` small (the cgroup `pids_limit: 128` exists, but the child needs no processes).
+
+### M3. Attacker-sized signature: unaccounted on disk and relayed unbounded (child.py:210-230; service.py:194-208, 117-168; client.py:216-238)
+Nothing bounds the number of inputs/outputs or the name length. `signature()` copies `name` verbatim, so a ~15 MB graph-input name (the model only needs an `Identity`) gives a ~30 MB signature, still under the parent's 40 MB cap (service.py:157). `Store.put` writes it to `{hash}.json` (service.py:206), but the quota counts only `*.onnx` (service.py:199-203): 200 models x 30 MB = 6 GB of host disk outside `max_store_bytes`. `/models/{hash}` and `/load` relay it; `client._json` does `resp.json()` with no size cap, so the API loads 30 MB per call (memory, DB bloat if persisted, XSS carrier if a name is rendered unescaped).
+Exploit: upload 200 distinct models each with a 15 MB input name; the sandbox volume grows by 6 GB beyond the "2 GB cap".
+Fix: in `_check_io` reject names over 256 chars or non-printable, more than e.g. 256 inputs/outputs; cap `producer`; count `.json` and `.tmp` bytes in the quota; cap signature size before storing.
+
+## SHOULD-FIX
+
+S1. Child compromise blast radius (service.py:125-148). If a native ORT/protobuf bug gives code execution, the child has the same uid, filesystem and network namespace: it can read `/proc/<ppid>/environ` (the token), read every stored model in `/models` (other users' models; the path is passed straight in, service.py:362), unlink them (RLIMIT_FSIZE=0 stops writes, not unlink/rename), and reach `api:8020` (S2). Cheap mitigations: `prctl(PR_SET_DUMPABLE, 0)` in the service and pop the token from `os.environ` after reading; give the child the model on an inherited fd or copy it into the per-request workdir instead of a path into the shared volume.
+S2. The `internal: true` network is shared with `api` (docker-compose.prod.yml:181-183, 440-445), which is also on `default`. A compromised sandbox can call any unauthenticated API route (signup, login, any URL-fetching connector reachable pre-auth) as an egress proxy. Block sandbox -> api:8020, or relay, or at least document it.
+S3. Parent reads child stdout unbounded (service.py:150, 157): `communicate()` buffers everything; a hostile child can stream GBs for 20-30 s into the parent (no rlimit on the service) and the 40 MB check runs only afterwards. Read with a cap and kill on excess.
+S4. Memory arithmetic: compose `mem_limit` 4g vs `RLIMIT_AS` 2 GB x `CONCURRENCY` 2, plus the service, plus the 512m tmpfs (counts against the cgroup), plus default swap of 2x when only `mem_limit` is set. Two legitimate max children can OOM-kill the container. Raise to 6g or lower `MEMORY_MB` to 1536, and set `memswap_limit` equal to `mem_limit`.
+S5. Request body is read before the concurrency gate (service.py:309, 316, 345 vs 269-276): any number of concurrent API requests each buffer up to 50 MB before the 5 s queue wait, and up to 40 threadpool threads block in `slots.acquire`; the sync routes (`/healthz`, `/models`) share that pool and starve. Add a byte-budget gate before `body_of`.
+S6. Availability, not a bypass: two slots of 20-30 s. One user can hold both indefinitely with a MatMul [10000 x K] x [K x M] (50M-element initializer, about 5e11 FLOPs) and 503 everyone; one user can also fill the global 200-model store (service.py:200). Needs per-user rate and quota limits in the API.
+S7. Hash regex uses `$` (service.py:40): `^[0-9a-f]{64}$` also matches a trailing newline. Not traversal (the file just does not exist), but use `fullmatch`. The client interpolates `model_hash` unvalidated into the URL (client.py:273, 280): validate it there (`../healthz` reroutes an authenticated call).
+S8. `/healthz` is unauthenticated, returns the global model count and does a directory glob per hit (service.py:303-305). Return `{"ok": true}` only.
+S9. Predict skips static checks and never re-checks the file against its digest (child.py:305-322, service.py:353-363). Models stored before an allowlist tightening, or a tampered volume file, run as-is. Re-run `static_check` and compare `sha256(file)` in predict.
+S10. Client trusts the sandbox (client.py:216-238, 261-270): it does not check `body["hash"] == sha256(data)` for what it sent, does not cap the response size (stream with a limit), `int(body.get("size"))` raises on junk (uncaught 500), and `PredictOutput.outputs` is passed on without checking it is a list of dicts with bounded `name`, `dtype`, `kind` and data size. The model owner controls those values (and a compromised child controls everything). Validate row count, dtype and size in the client, and treat names as untrusted text in the UI.
+S11. Static-check hygiene: `ALLOWED_OPS` is matched by op name only, not (domain, op) (child.py:171-174); use pairs. `Pad`, `Reshape`, broadcasting `Add/Mul/Where`, `Concat` chains, `MatMul`, `TopK`, tree `n_targets` and `OneHotEncoder` allocate or compute from attribute or input values; they are acceptable only because of RLIMIT_AS (M2). Consider dropping `Pad` unless needed.
+S12. Minor: a `RecursionError` from deeply nested JSON in `/predict` is not caught (service.py:351 catches ValueError/KeyError/TypeError) and gives a 500; on timeout the child's pipes are not drained or closed (service.py:151-153); no log line is written for killed or rejected models (stderr is DEVNULL), so abuse leaves no trail.
+
+## Checked and found OK
+
+- Op allowlist excludes Loop/If/Scan, ConstantOfShape, Expand, Tile, Range, NonZero, Unique, Einsum, Resize, Random*, and all non-standard and training domains (child.py:25-37, 163-166). Sequence/map/optional graph inputs are refused (`input_type`, child.py:126-127). Attribute tensors, sparse tensors, constants, training_info graphs and function bodies are all reached by the generic message walk (child.py:91-116), including ones hidden under a mismatching `AttributeProto.type`.
+- External data, functions, custom domains, nested graphs, negative dims refused; per-tensor and total element caps.
+- Declared shapes are used only to validate input rows (child.py:290-295) and are bounded; nothing allocates from declared dims. Dim caps are enforced on inputs and outputs.
+- Child: `python -I`, scrubbed env, cwd a 0700 temp dir, `start_new_session` + `killpg(SIGKILL)` on timeout + `wait`, `close_fds`, rlimits set before `import onnx`/`onnxruntime`, FSIZE hard 0, CORE 0, one thread, no arena. The parent parses one line of JSON from the child (no pickle, no eval, no IPC objects); non-dict or garbage becomes `ChildCrashed`. Text passed on to users is sanitised or truncated (`detail[:200]`, filtered op name).
+- HTTP: `hmac.compare_digest` on bytes, auth dependency runs before the body is read, `Content-Length` pre-check plus streamed cap, docs/openapi off, token length >= 16 enforced, compose requires the token (`:?`). Store paths come only from a validated hex digest; atomic `os.replace`; lock around put/delete.
+- Compose: non-root 10001, `read_only`, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp` noexec/nosuid/nodev, `pids_limit`, mem and cpu caps, sandbox alone on an `internal: true` network (no egress route to the internet), env is only the token plus two settings, entrypoint bypasses the secret-writing `docker-entrypoint.sh`. The reused image bakes no secrets (only DB URL and artifact dir defaults, datasets, source); `onnx` and `onnxruntime` come from the `export` extra (Dockerfile.api:69).

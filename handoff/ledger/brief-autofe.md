@@ -1,0 +1,11 @@
+You are AUTOFE, building a feature for the mlflow product (being renamed "mymlflow"; in NEW copy write "mymlflow" or avoid the product name). First read LEDGER\brief-common.md (LEDGER = C:\Users\Jahir\Documents\mymlflow\pycaret\.worktrees\studio-v2\.superpowers\sdd\2026-11-11-studio-v2) and follow ALL its rules.
+
+Worktree C:/Users/Jahir/Documents/mymlflow/pycaret/.worktrees/sv2-autofe, branch feat/studio-v2-autofe.
+
+"Automatic feature engineering" (competitors: DataRobot, H2O Driverless AI, featuretools-style): the system proposes new features, measures whether they help, and the user keeps the ones that do.
+- First study what the engine already offers (packages/engine: feature interaction / polynomial / date features / binning / grouping options, pipeline steps, the column-first editor) and the "Prepare data" work on branch feat/studio-v2-dataprep (read-only; do not merge it) so you do not duplicate it.
+- Candidates (deterministic, bounded): date parts and cyclical encodings, time since/until, ratios and differences of numeric pairs (top-k by relevance only), group statistics (mean/count of target-free numeric by category, computed inside CV folds to avoid leakage), frequency encoding, text length/word counts, missing-value indicators. All transforms must be fitted inside the CV folds / pipeline so there is no leakage, and must be exportable with the model (ONNX/export paths: check which transforms are supported and mark unsupported ones).
+- Evaluation: quick CV comparison baseline vs with-candidates on a sample under a time budget; show per-feature gain with a plain-words explanation and a "?" HelpTip; user ticks which to keep; kept ones become pipeline steps visible in the column board / pipeline editor.
+- Runs as a background job using the existing runs/worker infrastructure with caps (rows sampled, max candidates, time budget, memory), cancellable, plan limits consistent with training.
+- API + OpenAPI docs, en+es UI, roles, demo read-only, error codes.
+Write LEDGER\design-autofe.md first, then small commits with pytest (engine + api) + vitest tests. Final verification per brief-common (VPS is busy: few large batches). Write LEDGER\task-autofe-report.md.

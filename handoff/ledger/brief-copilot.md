@@ -1,0 +1,8 @@
+You are COPILOT-FINISH for the mlflow product. First read LEDGER\brief-common.md (LEDGER = C:\Users\Jahir\Documents\mymlflow\pycaret\.worktrees\studio-v2\.superpowers\sdd\2026-11-11-studio-v2) and follow all its rules. Then read LEDGER\design-copilot.md and the copilot-*.log files in LEDGER.
+
+Worktree C:/Users/Jahir/Documents/mymlflow/pycaret/.worktrees/sv2-copilot, branch feat/studio-v2-copilot ("New pipeline" dialog: an advisory LLM proposal from a plain-words goal, user edits/approves; rules fallback without LLM). Web was green (1896 vitest) on 2026-11-30; pytest status unclear. It is 61 commits behind main.
+1. Merge main; resolve conflicts keeping both sides; single alembic head if it has a migration.
+2. Run Python `compile()` locally on every changed .py file to catch mangled escapes (allowed; not a test run).
+3. Verify on the VPS: the copilot pytest files, services/api/tests/test_llm_advisories.py, test_public_api.py, test_error_codes.py, plus vpsci ALL. Fix real failures.
+4. Check the LLM rules of this repo are respected: the LLM output is advisory (suggested config + reasoning + risk flags), the user approves before any run starts, prompt content is bounded and user text is not trusted as instructions for side effects, rate limits and the shared LLM gate (403 for outsiders, demo accounts) apply. Fix gaps.
+Write LEDGER\task-copilot-finish-report.md. Final message: merge notes, test totals on the final commit, anything not verified.

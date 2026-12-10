@@ -1,0 +1,8 @@
+You are DATAPREP-FINISH for the mlflow product. First read LEDGER\brief-common.md (LEDGER = C:\Users\Jahir\Documents\mymlflow\pycaret\.worktrees\studio-v2\.superpowers\sdd\2026-11-11-studio-v2) and follow all its rules. Then read LEDGER\design-dataprep.md and LEDGER\task-dataprep-report.md.
+
+Worktree C:/Users/Jahir/Documents/mymlflow/pycaret/.worktrees/sv2-dataprep, branch feat/studio-v2-dataprep ("Prepare data" recipes that build derived datasets with formulas, run in a child process killed at a deadline). It is 79 commits behind main.
+1. Merge main into the branch; resolve conflicts keeping both sides (types.ts, i18n en/es, app routers, openapi tags, error-code catalogue are typical spots). Single alembic head: chain the dataprep migration after main's current head; fix any test asserting the head id.
+2. Before testing, scan the branch's diff for string literals broken by mangled escapes (a real newline or tab inside a quoted literal where `\n`/`\t` was meant) — run Python `compile()` on every changed .py file locally (allowed; not a test run).
+3. Verify on the VPS: every dataprep pytest file (from the report), test_public_api.py, test_error_codes.py, test_upload_gate.py, plus vpsci ALL. Fix real failures.
+4. Self-check the security-sensitive parts and list them in the report for the upcoming independent security review: how formulas are parsed/evaluated (no eval/exec of user text?), child-process limits (memory, CPU time, output size), row/column caps, who can read source datasets (workspace authorization on every source referenced by a recipe), lineage leaks.
+Write LEDGER\task-dataprep-finish-report.md. Final message: merge notes, test totals on the final commit, the security-relevant surfaces with file paths.

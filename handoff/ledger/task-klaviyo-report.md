@@ -1,0 +1,32 @@
+# task-klaviyo report (WAVE9-KLAVIYO)
+
+Branch feat/studio-v2-klaviyo (worktree sv2-klaviyo) from crmsync aa832fbc; commit 7cc8c984. Not pushed.
+STATUS: submitted **klaviyo-py1** (test_klaviyo_holded.py, test_crm_push.py, test_store_connectors.py, test_error_codes.py, test_public_api.py) and **klaviyo-ci1** (ALL), awaiting controller. Nothing was run locally (ast.parse, JSON parse, control-char check done). All tests are first runs.
+Design note: design-klaviyo.md (written after the first driver code was started, before tests/UI/docs).
+
+## Built
+- `datasources/klaviyo_driver.py`: private key (`Klaviyo-API-Key`), `revision: 2026-10-15` (override `config.revision`), cursor via `links.next`, 429 via the shared client (Retry-After). Tables profiles (consent + suppression), orders (Placed Order events in the orders shape; `net_sales` = event value, flagged `net_sales_basis`), email_opens, email_clicks, unsubscribes, events (`config.metric`). Metric name -> id lookup; clear error when the account lacks it.
+- Klaviyo destination plugs into the existing governed crm-push unchanged (target `profiles`, id = profile id or email): opt-out first, rule, stable control marker, preview+confirm, background job, run log, clearing. Writes `PATCH /api/profiles/{id}` properties; clearing uses `meta.patch_properties.unset`.
+- DECISION suppressions: respected at push time, NOT copied into the workspace opt-out list (an email unsubscribe is not a request not to be scored). Suppressed profiles are skipped (`PushResult.skipped_ids`, run count `suppressed_at_destination`, shown in UI), not failed, not recorded as acted on; clearing still reaches them. Owner may prefer a one-click "import Klaviyo unsubscribes into the opt-out list": not built.
+- `datasources/holded_driver.py` (source only, header `key`): contacts, orders (invoice + salesreceipt; net_sales = subtotal without VAT; draft/cancelled `counts_as_sale=false`; credit notes with `from.id` subtracted as `returns`), order_lines, refunds (credit notes). customer_key = lower-case contact email, else contact id.
+- Shared: `StoreDriver._start` hook, `PushResult.skipped_ids`, `crm_push.execute` counts them; both kinds in `SQL_SOURCE_KINDS` (editor role).
+- UI: connection form (Klaviyo/Holded, secret labels + key hints en+es), Send to CRM tab accepts Klaviyo (email ids), history shows "Unsubscribed in the destination". HelpTip texts only edited (<= 320, 216/228 chars). Docs en+es in connections.mdx (new "Klaviyo and Holded" section + tables). Vitest case added in connectionForm.helpers.test.ts.
+- Tests (respx): auth+revision headers, cursor pagination, since filter, suppression mapping, 429 Retry-After, 401, orders mapping, missing metric, push by email (skip unsubscribed, unset on clear, rejected key), full governed push through the API (opt-out, unsubscribed skip, control marker without score, clearing after later opt-out), Holded net-of-VAT/draft/cancelled/credit-note netting, lines, refunds, contacts, page-ignored loop guard, 429/401.
+
+## UNVERIFIED assumptions
+Klaviyo docs (fetched) confirmed: key header, revision header 2026-10-15, page[cursor]/links.next, events filters + include=profile, profiles `updated` filter, additional-fields subscriptions, PATCH body + unset, 429 Retry-After, rate tiers. NOT verified: filter datetime literal and double quotes, comma-joined filters, `any(email,[...])` with 100 items, metric names (Placed Order / Opened Email / Clicked Email / Unsubscribed), event property names ($value, OrderId, Items, $currency_code), vnd.api+json Content-Type on GET, stricter limits with include=profile.
+Holded: official reference pages unreachable (redirect). Confirmed (unofficial OpenAPI mirror): base `https://api.holded.com/api/invoicing/v1`, `key` header, doc types invoice/salesreceipt/creditnote, `starttmp`. ASSUMED: `page` pagination, response fields (subtotal, total, draft, status, from, contact, products units/price/discount/tax/sku, unix-second `date`), contact fields, cancelled status values (only text like "cancelled/anulada" auto-detected; numeric codes via `cancelled_status`), rate limits.
+
+## Limits / not done
+Klaviyo orders are event values (may include tax/shipping; prefer the store connector); no order lines/refunds from Klaviyo; `metric` and `cancelled_status` are API config, not form fields; Holded credit notes without `from` are not matched to invoices (still in refunds); Holded orders walk fetches all contacts and credit notes each time; no release-notes edit (docs/revamp off limits); both kinds Experimental.
+
+## Controller follow-up (committed, NOT yet submitted; to be folded into the fix round after py1/ci1)
+- Holded is "Beta" (new maturity value in `/datasource-kinds`; badge + tooltip; line "Beta: tested against Holded's documented API; tell us if numbers don't match your invoices" in its key hint; docs en+es). Klaviyo stays Experimental.
+- New optional form fields with HelpTips (<= 320): Klaviyo `metric` ("Metric to read as events") and Holded `cancelled_status` ("Cancelled status values"). Tests: backend maturity assertion, vitest for the Beta badge and the new fields.
+- Pending runs to submit after the controller's results: klaviyo-py (add test_connections_new_kinds_api.py) and klaviyo-ci.
+
+## Round 2 (py1 results)
+py1 failures fixed: the two 429-wait tests (the imported `env` fixture also patched `_sleep` and ran after mine; `_no_waiting` now depends on `env`); test_no_orphan_strings (`crm_push_source_gone` / `crm_push_failed` were passed as variables to `_fail`; they are now `RunError(..., code="...")` raise sites in `crm_push.run_job`). test_public_api failures were base issues (data-doctor tag, fake_queue). No new router tag added. Submitted **klaviyo-py2** (test_klaviyo_holded, test_crm_push, test_store_connectors, test_connections_new_kinds_api, test_error_codes) on the commit after b48bc1db; klaviyo-ci1 still pending (ci resubmission only after the controller sends its result).
+
+## Round 3 (ci1 results)
+ci1: tsc 0, eslint 0, 4 failures. CrmPushTab.test.tsx x2: fixed by merging feat/studio-v2-crmsync (9ea624da) into the branch (merge da7c56e6, no conflicts; my Klaviyo edits in crmPush.ts, CrmPushTab.tsx, crm_push.py survived). settings.i18n.test.tsx x2: the kind picker now lists Klaviyo and Holded, which are product names; added to the PRODUCTS allow-list of the test (423ba628). Submitted **klaviyo-ci2** (ALL) and **klaviyo-py3** (same 5 files as py2, on the merged HEAD da7c56e6; py2 ran on the pre-merge commit, cancel it if still queued).
