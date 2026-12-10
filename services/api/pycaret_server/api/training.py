@@ -2,6 +2,7 @@
 
   GET/POST   /workspaces/{ws}/training-environments    list every version / new version
   GET/DELETE /training-environments/{id}               detail / archive
+  GET/PUT/DELETE /workspaces/{ws}/training-registry   the optional image registry (admin writes; the password is never returned)
   GET        /training-environments/{id}/builds        container images agents built or pulled for it (newest first, max 50)
   PUT        /workspaces/{ws}/training-code            upload a folder (zip or tar.gz body)
   GET/POST   /workspaces/{ws}/training-jobs            list / submit
@@ -26,13 +27,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import require_project_role, require_workspace_writer
-from pycaret_server.api.workspaces import _require_access
+from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import TrainingEnvironment, TrainingJob, get_db
 from pycaret_server.dltrain import builds
 from pycaret_server.dltrain import environments as envsvc
 from pycaret_server.dltrain import jobs as jobsvc
+from pycaret_server.dltrain import registry as regsvc
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import enforce_limit
 
@@ -51,6 +53,12 @@ class EnvironmentIn(BaseModel):
     python_version: str | None = Field(default=None, max_length=16, description="For pip / conda, e.g. 3.12.")
     gpu: bool = Field(default=False, description="Jobs using it need a GPU (at least one per node).")
     description: str | None = Field(default=None, max_length=2000)
+
+
+class RegistryIn(BaseModel):
+    url: str = Field(max_length=255, description="host[:port][/path] without a scheme, e.g. registry.example.com/team.")
+    username: str = Field(min_length=1, max_length=128)
+    password: str | None = Field(default=None, max_length=4096, description="Token or password; omit to keep the stored one.")
 
 
 class SourceIn(BaseModel):
@@ -145,6 +153,32 @@ def environment_builds(environment_id: str, user: CurrentUser, db: DbDep) -> lis
     env = envsvc.get_env(db, environment_id)
     _require_access(user, db, env.workspace_id)
     return [builds.serialise_build(b) for b in builds.list_builds(db, env.id)]
+
+
+@router.get("/workspaces/{workspace_id}/training-registry")
+def get_registry(workspace_id: str, user: CurrentUser, db: DbDep) -> dict[str, Any]:
+    """The workspace's image registry (``configured: false`` when there is none). Never the password."""
+    _require_access(user, db, workspace_id)
+    reg = regsvc.serialise(regsvc.get(db, workspace_id), db)
+    return {"configured": reg is not None, **(reg or {})}
+
+
+@router.put("/workspaces/{workspace_id}/training-registry")
+def put_registry(
+    workspace_id: str, payload: RegistryIn, request: Request, user: CurrentUser, db: DbDep
+) -> dict[str, Any]:
+    """Set the registry agents push built environment images to (workspace admins)."""
+    _require_admin(user, db, workspace_id)
+    enforce_limit(request, "training-registry", workspace_id, 30, 3600)
+    reg = regsvc.put(db, workspace_id, user.id, payload.model_dump())
+    return {"configured": True, **(regsvc.serialise(reg, db) or {})}
+
+
+@router.delete("/workspaces/{workspace_id}/training-registry", status_code=status.HTTP_204_NO_CONTENT)
+def delete_registry(workspace_id: str, user: CurrentUser, db: DbDep) -> None:
+    """Stop using a registry. Images already pushed stay where they are."""
+    _require_admin(user, db, workspace_id)
+    regsvc.delete(db, workspace_id, user.id)
 
 
 @router.delete("/training-environments/{environment_id}", status_code=status.HTTP_204_NO_CONTENT)

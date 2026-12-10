@@ -25,6 +25,7 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDate } from '@/i18n/format';
 import { groupEnvironments } from '@/components/training/training.helpers';
 import { EnvironmentBuilds } from '@/components/training/EnvironmentBuilds';
+import { RegistryPanel } from '@/components/training/RegistryPanel';
 
 interface Draft {
   name: string;
@@ -259,7 +260,7 @@ export function TrainingEnvironments() {
   const { t } = useTranslation('training');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
-  const { canWrite } = useWorkspaceAccess(wsId);
+  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
   const [showArchived, setShowArchived] = useState(false);
   const [formFor, setFormFor] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -373,6 +374,8 @@ export function TrainingEnvironments() {
           </article>
         ))}
       </section>
+
+      <RegistryPanel wsId={wsId} canAdmin={isAdmin} />
 
       <ConfirmDialog
         open={!!archiveTarget}

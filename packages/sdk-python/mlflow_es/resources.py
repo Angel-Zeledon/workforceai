@@ -2138,6 +2138,32 @@ def _items(body: Any) -> list[dict[str, Any]]:
     return []
 
 
+class TrainingRegistry(_Resource):
+    """The optional container registry of a workspace, where agents push the environment images they build.
+
+    Agents that build images (``MLFLOW_AGENT_BUILD_IMAGES=1``) then push each new image and other
+    agents pull it by digest instead of building it again. Only workspace admins can change it;
+    the password is never returned.
+    """
+
+    def get(self, workspace_id: str) -> dict[str, Any]:
+        """``{configured, url, username, has_password, password_hint, updated_at}`` (``configured`` False when none)."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/training-registry") or {})
+
+    def set(
+        self, workspace_id: str, *, url: str, username: str, password: str | None = None
+    ) -> dict[str, Any]:
+        """Set the registry (``host[:port][/path]``, no scheme). Omit ``password`` to keep the stored one."""
+        body: dict[str, Any] = {"url": url, "username": username}
+        if password is not None:
+            body["password"] = password
+        return dict(self._http.json("PUT", f"/workspaces/{workspace_id}/training-registry", json=body) or {})
+
+    def delete(self, workspace_id: str) -> None:
+        """Stop pushing images (what was pushed stays in the registry)."""
+        self._http.json("DELETE", f"/workspaces/{workspace_id}/training-registry")
+
+
 class TrainingJobs(_Resource):
     """Your own training code, run on the workspace's compute agents."""
 

@@ -51,6 +51,9 @@ export interface EnvironmentBuild {
   base_image: string | null;
   build_seconds: number | null;
   size_bytes: number | null;
+  /** Where the agent pushed it (workspace registry) and the digest the registry reported. */
+  registry_ref?: string | null;
+  registry_digest?: string | null;
   use_count: number;
   created_at: string | null;
   last_used_at: string | null;
@@ -352,6 +355,31 @@ export const trainingEnvironmentsApi = {
   archive: (id: string) => api.delete<void>(`/training-environments/${enc(id)}`).then(() => undefined),
   builds: (id: string) =>
     api.get<EnvironmentBuild[]>(`/training-environments/${enc(id)}/builds`).then((r) => r.data),
+};
+
+/** The workspace's optional image registry; the password is write-only. */
+export interface TrainingRegistry {
+  configured: boolean;
+  url?: string;
+  username?: string;
+  has_password?: boolean;
+  /** Last characters of the stored password, enough to recognise it. */
+  password_hint?: string | null;
+  updated_at?: string | null;
+}
+
+export interface TrainingRegistryInput {
+  url: string;
+  username: string;
+  /** Leave out to keep the stored password. */
+  password?: string;
+}
+
+export const trainingRegistryApi = {
+  get: (ws: string) => api.get<TrainingRegistry>(`/workspaces/${enc(ws)}/training-registry`).then((r) => r.data),
+  set: (ws: string, body: TrainingRegistryInput) =>
+    api.put<TrainingRegistry>(`/workspaces/${enc(ws)}/training-registry`, body).then((r) => r.data),
+  remove: (ws: string) => api.delete<void>(`/workspaces/${enc(ws)}/training-registry`).then(() => undefined),
 };
 
 export const trainingCodeApi = {

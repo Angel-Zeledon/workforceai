@@ -181,3 +181,129 @@ def test_heartbeat_body_carries_the_image_once_known() -> None:
     beat.image = {"ref": "a:b", "digest": f"sha256:{H1}"}
     beat.beat()
     assert "image" not in sent[0] and sent[1]["image"]["digest"] == f"sha256:{H1}"
+
+
+# ----------------------------------------------------------------------------- registry push / pull
+
+REG = {"url": "registry.example.com/team", "username": "bot", "password": "s3cret-pass"}
+RDIG = "c" * 64
+
+
+class RegDocker(FakeDocker):
+    """FakeDocker that also understands ``--config <dir>`` verbs, tag, push and pull-by-digest."""
+
+    def __init__(self, *a, push_fail: bool = False, pulled_digest: str = RDIG, **k):
+        super().__init__(*a, **k)
+        self.logins: list[tuple[list[str], str]] = []
+        self.config_dirs: list[str] = []
+        self.push_fail, self.pulled_digest = push_fail, pulled_digest
+
+    def __call__(self, argv, log=None, timeout=None):
+        argv = list(argv)
+        if argv[1] == "--config":
+            self.calls.append(argv)
+            import os
+
+            assert os.path.isdir(argv[2]), "private DOCKER_CONFIG folder exists during the call"
+            self.config_dirs.append(argv[2])
+            verb = argv[3]
+            if verb == "logout":
+                return 0, ""
+            if verb == "push":
+                if self.push_fail:
+                    return 1, "denied"
+                if log:
+                    log(f"digest: sha256:{RDIG} size: 1234")
+                return 0, f"latest: digest: sha256:{RDIG} size: 1234"
+            if verb == "pull":
+                self.images[argv[4]] = json.dumps([{"Id": "sha256:" + H1, "Size": 5,
+                                                    "RepoDigests": [f"x/y@sha256:{self.pulled_digest}"]}])
+                return 0, ""
+            raise AssertionError(argv)
+        if argv[1] == "tag":
+            self.calls.append(argv)
+            self.images[argv[3]] = self.images.get(argv[2], _inspect(None, H1))
+            return 0, ""
+        return super().__call__(argv, log, timeout)
+
+    def login(self, argv, text, timeout=None):
+        self.logins.append((list(argv), text))
+        return 0, ""
+
+
+def _reg_env(monkeypatch):
+    monkeypatch.setenv("MLFLOW_AGENT_DOCKER", "1")
+
+
+def test_registry_login_never_puts_the_password_in_argv(monkeypatch) -> None:
+    _reg_env(monkeypatch)
+    fake = RegDocker()
+    info = env_image.build_environment_image(ENV, lambda s: None, fake, registry=dict(REG), login_runner=fake.login)
+    assert info["source"] == "built"
+    assert info["registry_ref"] == "registry.example.com/team/mymlflow-env:0123456789abcdef0123"
+    assert info["registry_digest"] == f"sha256:{RDIG}"
+    (argv, text), = fake.logins
+    assert text == REG["password"] and "--password-stdin" in argv and REG["password"] not in " ".join(argv)
+    assert all(REG["password"] not in " ".join(c) for c in fake.calls)
+    import os
+
+    assert fake.config_dirs and not any(os.path.exists(d) for d in fake.config_dirs), "temp DOCKER_CONFIG removed"
+    assert any(c[1:4] == ["--config", fake.config_dirs[0], "logout"] for c in fake.calls)
+
+
+def test_push_failure_is_a_warning_and_the_job_still_runs(monkeypatch) -> None:
+    _reg_env(monkeypatch)
+    fake, lines = RegDocker(push_fail=True), []
+    info = env_image.build_environment_image(ENV, lines.append, fake, registry=dict(REG), login_runner=fake.login)
+    assert info["source"] == "built" and "registry_digest" not in info
+    assert any("could not push" in ln for ln in lines)
+
+
+def test_push_can_be_turned_off(monkeypatch) -> None:
+    _reg_env(monkeypatch)
+    monkeypatch.setenv("MLFLOW_AGENT_PUSH_IMAGES", "0")
+    fake = RegDocker()
+    info = env_image.build_environment_image(ENV, lambda s: None, fake, registry=dict(REG), login_runner=fake.login)
+    assert "registry_digest" not in info and not fake.logins
+
+
+def test_another_agent_pulls_the_known_image_by_digest(monkeypatch) -> None:
+    _reg_env(monkeypatch)
+    fake = RegDocker()
+    reg = {**REG, "known": {"ref": "registry.example.com/team/mymlflow-env:0123456789abcdef0123", "digest": f"sha256:{RDIG}"}}
+    info = env_image.build_environment_image(ENV, lambda s: None, fake, registry=reg, login_runner=fake.login)
+    assert info["source"] == "pulled" and info["digest"] == f"sha256:{RDIG}"
+    assert not [c for c in fake.calls if len(c) > 1 and c[1] == "build"], "nothing was built"
+    pull = [c for c in fake.calls if len(c) > 3 and c[3] == "pull"][0]
+    assert pull[-1] == f"registry.example.com/team/mymlflow-env@sha256:{RDIG}"
+
+
+def test_a_pulled_image_with_the_wrong_digest_falls_back_to_a_build(monkeypatch) -> None:
+    _reg_env(monkeypatch)
+    fake, lines = RegDocker(pulled_digest="d" * 64), []
+    reg = {**REG, "known": {"ref": "registry.example.com/team/mymlflow-env:0123456789abcdef0123", "digest": f"sha256:{RDIG}"}}
+    info = env_image.build_environment_image(ENV, lines.append, fake, registry=reg, login_runner=fake.login)
+    assert info["source"] == "built"
+    assert any("does not match" in ln for ln in lines)
+
+
+def test_known_image_outside_the_configured_registry_is_ignored(monkeypatch) -> None:
+    _reg_env(monkeypatch)
+    fake = RegDocker()
+    reg = {**REG, "known": {"ref": "evil.example.com/x/mymlflow-env:abc", "digest": f"sha256:{RDIG}"}}
+    assert env_image.pull_known("mymlflow-env:abc", reg, lambda s: None, fake, fake.login) is None
+
+
+def test_login_rejects_odd_user_and_host() -> None:
+    for bad in ({"url": "r.example.com", "username": "-x", "password": "p"},
+                {"url": "r.example.com bad", "username": "u", "password": "p"}):
+        with pytest.raises(RuntimeError):
+            with env_image.registry_login(bad, lambda *a, **k: (0, "")):
+                pass
+
+
+def test_scrubbing_masks_the_password_in_log_lines() -> None:
+    out: list[str] = []
+    log = env_image.scrubbing(out.append, ["s3cret-pass"])
+    log("login with s3cret-pass ok")
+    assert out == ["login with *** ok"]

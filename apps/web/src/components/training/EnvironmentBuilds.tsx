@@ -40,6 +40,14 @@ export function EnvironmentBuilds({ environmentId }: { environmentId: string }) 
                 <dt className="inline text-ink-500">{t('env.builds.source')}: </dt>
                 <dd className="inline">{t(`env.builds.sources.${b.source}`)}</dd>
               </div>
+              {b.registry_ref ? (
+                <div>
+                  <dt className="inline text-ink-500">{t('env.builds.registry')}: </dt>
+                  <dd className="inline font-mono" data-i18n-ignore>
+                    {b.registry_ref}
+                  </dd>
+                </div>
+              ) : null}
               {b.base_image ? (
                 <div>
                   <dt className="inline text-ink-500">{t('env.builds.base')}: </dt>

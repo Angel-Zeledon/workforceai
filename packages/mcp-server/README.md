@@ -77,6 +77,7 @@ client that can, or the `mcp-remote` bridge.
 | `list_model_packages` | Model packages (trained by a job or imported): flavor, origin, serving status, registry version | read-only | `read` |
 | `list_training_environments` | Environment versions for training jobs: kind, Python, GPU, spec, archived | read-only | `read` |
 | `list_environment_builds` | Container images agents built or pulled for an environment version: digest, source, base image, size, uses | read-only | `read` |
+| `get_training_registry` | The container registry agents push built environment images to: address and user name (never the password) | read-only | `read` |
 | `get_model_monitor` | Model-monitoring settings, baseline, rules and last run of a deployment | read-only | `read` |
 | `list_monitor_windows` | Monitoring windows with their metrics (drift, quality, accuracy) | read-only | `read` |
 | `list_monitor_alerts` | Alerts opened by the monitoring rules | read-only | `read` |

@@ -28,6 +28,7 @@ DIGEST_RE = re.compile(r"^(?:sha256:)?([0-9a-f]{64})$")
 TAG_PREFIX = "mymlflow-env"
 DEFAULT_PYTHON = "3.12"
 DEFAULT_CONDA_BASE = "condaforge/miniforge3:24.9.2-0"
+PUSH_DIGEST_RE = re.compile(r"digest:\s*(sha256:[0-9a-f]{64})")
 
 #: ``runner(argv, log, timeout) -> (returncode, output)``; stderr is merged, each line goes to ``log``.
 Runner = Callable[[Sequence[str], "Callable[[str], None] | None", "float | None"], "tuple[int, str]"]
@@ -119,6 +120,146 @@ def run_docker(
     return p.wait(), "\n".join(lines)
 
 
+def run_docker_stdin(argv: Sequence[str], text: str, timeout: float | None = 120.0) -> tuple[int, str]:
+    """Run ``argv`` feeding ``text`` on stdin (``docker login --password-stdin``); output is returned, never logged."""
+    p = subprocess.run(  # noqa: S603 - argv list, no shell
+        list(argv), input=text, capture_output=True, text=True, errors="replace", timeout=timeout, check=False
+    )
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def push_enabled(registry: dict[str, Any] | None) -> bool:
+    """Push and pull-by-digest are on whenever the claim carries a registry, unless the operator turns them off."""
+    return bool(registry) and os.environ.get("MLFLOW_AGENT_PUSH_IMAGES", "").strip() != "0"
+
+
+def scrubbing(log: Callable[[str], None], secrets: Sequence[str]) -> Callable[[str], None]:
+    """``log`` with every secret replaced by ``***`` (registry passwords never reach a log line)."""
+    words = [s for s in secrets if s and len(s) >= 3]
+    if not words:
+        return log
+
+    def out(line: str) -> None:
+        for w in words:
+            line = line.replace(w, "***")
+        log(line)
+
+    return out
+
+
+class registry_login:  # noqa: N801 - used as a context manager
+    """``docker login`` into a private DOCKER_CONFIG folder (password on stdin), removed on exit."""
+
+    def __init__(self, registry: dict[str, Any], login_runner: Callable[..., tuple[int, str]] = run_docker_stdin,
+                 runner: Runner = run_docker) -> None:
+        self.registry, self.login_runner, self.runner = registry, login_runner, runner
+        self.dir = ""
+
+    @property
+    def host(self) -> str:
+        return str(self.registry["url"]).split("/", 1)[0]
+
+    def __enter__(self) -> registry_login:
+        user = str(self.registry.get("username") or "")
+        if not user or user.startswith("-") or not re.fullmatch(r"[A-Za-z0-9._@+\-]{1,128}", user):
+            raise RuntimeError("the registry user name is not valid")
+        if not re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{2,5})?", self.host):
+            raise RuntimeError("the registry address is not valid")
+        self.dir = tempfile.mkdtemp(prefix="mlflow-docker-")
+        os.chmod(self.dir, 0o700)
+        code, _ = self.login_runner(
+            ["docker", "--config", self.dir, "login", "--username", user, "--password-stdin", self.host],
+            str(self.registry.get("password") or ""), 120.0,
+        )
+        if code != 0:
+            self.__exit__(None, None, None)
+            raise RuntimeError(f"docker login to {self.host} failed")
+        return self
+
+    def docker(self, *args: str) -> list[str]:
+        return ["docker", "--config", self.dir, *args]
+
+    def __exit__(self, *exc: object) -> None:
+        if self.dir:
+            try:
+                self.runner(["docker", "--config", self.dir, "logout", self.host], None, 30.0)
+            except Exception:  # noqa: BLE001
+                pass
+            shutil.rmtree(self.dir, ignore_errors=True)
+            self.dir = ""
+
+
+def registry_ref_for(registry: dict[str, Any], tag: str) -> str:
+    return f"{str(registry['url']).rstrip('/')}/{tag}"
+
+
+def push_image(
+    tag: str, registry: dict[str, Any], log: Callable[[str], None], runner: Runner = run_docker,
+    login_runner: Callable[..., tuple[int, str]] = run_docker_stdin,
+) -> dict[str, str]:
+    """Push local ``tag`` to the workspace registry; returns ``{registry_ref, registry_digest}``."""
+    remote = registry_ref_for(registry, tag)
+    if not IMAGE_RE.fullmatch(remote) or remote.startswith("-"):
+        raise RuntimeError("the registry image name is not valid")
+    with registry_login(registry, login_runner, runner) as lg:
+        code, _ = runner(["docker", "tag", tag, remote], None, 60.0)
+        if code != 0:
+            raise RuntimeError("docker tag failed")
+        log(f"[agent] pushing {remote}")
+        code, out = runner(lg.docker("push", remote), log, build_timeout())
+        if code != 0:
+            raise RuntimeError(f"docker push {remote} failed")
+    m = PUSH_DIGEST_RE.search(out)
+    digest = m.group(1) if m else None
+    if digest is None:
+        found = inspect_image(remote, runner)
+        digest = found["digest"] if found else None
+    if digest is None:
+        raise RuntimeError("the registry did not report a digest")
+    return {"registry_ref": remote, "registry_digest": digest}
+
+
+def pull_known(
+    tag: str, registry: dict[str, Any], log: Callable[[str], None], runner: Runner = run_docker,
+    login_runner: Callable[..., tuple[int, str]] = run_docker_stdin,
+) -> dict[str, Any] | None:
+    """Fetch the registry copy another agent pushed (by digest) and tag it locally; ``None`` falls back to a build."""
+    known = registry.get("known") or {}
+    ref, digest = str(known.get("ref") or ""), str(known.get("digest") or "")
+    m = DIGEST_RE.match(digest)
+    prefix = str(registry["url"]).rstrip("/") + "/"
+    if not m or ":" not in ref or not ref.startswith(prefix) or not IMAGE_RE.fullmatch(ref) or ref.startswith("-"):
+        return None
+    want = f"sha256:{m.group(1)}"
+    by_digest = f"{ref.rsplit(':', 1)[0]}@{want}"
+    try:
+        with registry_login(registry, login_runner, runner) as lg:
+            log(f"[agent] pulling {by_digest}")
+            code, _ = runner(lg.docker("pull", by_digest), log, build_timeout())
+            if code != 0:
+                return None
+    except RuntimeError as exc:
+        log(f"[agent] registry pull skipped: {exc}")
+        return None
+    code, out = runner(["docker", "image", "inspect", by_digest], None, 60.0)
+    try:
+        data = json.loads(out) if code == 0 else None
+    except ValueError:
+        data = None
+    digests = [str(d).rsplit("@", 1)[-1] for d in ((data or [{}])[0].get("RepoDigests") or [])] if data else []
+    if want not in digests:
+        log("[agent] the pulled image does not match the expected digest; building it instead")
+        return None
+    code, _ = runner(["docker", "tag", by_digest, tag], None, 60.0)
+    if code != 0:
+        return None
+    found = inspect_image(tag, runner)
+    return {
+        "ref": tag, "digest": want, "source": "pulled", "base_image": None, "build_seconds": None,
+        "size_bytes": found["size_bytes"] if found else None, "registry_ref": ref, "registry_digest": want,
+    }
+
+
 def parse_inspect(text: str) -> dict[str, Any] | None:
     """Digest of ``docker image inspect`` JSON: first ``RepoDigests`` sha256 entry, else the image id."""
     try:
@@ -179,10 +320,35 @@ def resolve_image(ref: str, log: Callable[[str], None], runner: Runner = run_doc
     }
 
 
-def build_environment_image(
-    env: dict[str, Any], log: Callable[[str], None], runner: Runner = run_docker
+def _publish(
+    info: dict[str, Any], tag: str, registry: dict[str, Any] | None, log: Callable[[str], None],
+    runner: Runner, login_runner: Callable[..., tuple[int, str]],
 ) -> dict[str, Any]:
-    """Build (or find in the local cache) the image of a pip / conda environment."""
+    """Push ``tag`` when a registry is set. A failed push is a warning: the job still runs."""
+    if not push_enabled(registry):
+        return info
+    assert registry is not None
+    try:
+        pushed = push_image(tag, registry, log, runner, login_runner)
+    except Exception as exc:  # noqa: BLE001
+        log(f"[agent] could not push the image to the registry: {exc}")
+        return info
+    after = inspect_image(tag, runner)
+    out = {**info, **pushed}
+    if after is not None:
+        out["digest"] = after["digest"]
+    return out
+
+
+def build_environment_image(
+    env: dict[str, Any], log: Callable[[str], None], runner: Runner = run_docker,
+    registry: dict[str, Any] | None = None, login_runner: Callable[..., tuple[int, str]] = run_docker_stdin,
+) -> dict[str, Any]:
+    """Build (or find in the local cache) the image of a pip / conda environment.
+
+    With a ``registry`` (from the job claim): a fresh image is pushed, and an image another agent
+    already pushed is pulled by digest instead of being built again.
+    """
     if not docker_allowed():
         raise RuntimeError(
             "building environment images needs MLFLOW_AGENT_DOCKER=1 and access to a Docker daemon"
@@ -192,7 +358,7 @@ def build_environment_image(
     cached = inspect_image(tag, runner)
     if cached is not None:
         log(f"[agent] environment image {tag} from cache")
-        return {
+        info = {
             "ref": tag,
             "digest": cached["digest"],
             "source": "local",
@@ -200,6 +366,15 @@ def build_environment_image(
             "build_seconds": None,
             "size_bytes": cached["size_bytes"],
         }
+        known = (registry or {}).get("known") or {}
+        if push_enabled(registry) and known.get("digest") == cached["digest"]:
+            return {**info, "registry_ref": known.get("ref"), "registry_digest": known.get("digest")}
+        return _publish(info, tag, registry, log, runner, login_runner)
+    if push_enabled(registry) and registry is not None and registry.get("known"):
+        pulled = pull_known(tag, registry, log, runner, login_runner)
+        if pulled is not None:
+            pulled["base_image"] = base
+            return pulled
     text, spec_name = dockerfile_for(env, base)
     ctx = Path(tempfile.mkdtemp(prefix="mlflow-envimg-"))
     try:
@@ -216,7 +391,7 @@ def build_environment_image(
     built = inspect_image(tag, runner)
     if built is None:
         raise RuntimeError("the built environment image could not be inspected")
-    return {
+    info = {
         "ref": tag,
         "digest": built["digest"],
         "source": "built",
@@ -224,3 +399,4 @@ def build_environment_image(
         "build_seconds": secs,
         "size_bytes": built["size_bytes"],
     }
+    return _publish(info, tag, registry, log, runner, login_runner)

@@ -136,3 +136,75 @@ def test_clean_image_unit() -> None:
     assert clean_image(None) is None and clean_image("x") is None
     ok = clean_image({"ref": "python:3.12-slim", "digest": "ab" * 32})
     assert ok and ok["digest"] == DIGEST and ok["source"] == "local"
+
+
+# ----------------------------------------------------------------------------- workspace registry
+
+REG_BODY = {"url": "registry.example.com/team", "username": "bot", "password": "s3cret-token-wxyz"}
+
+
+def _reg_url(w: World) -> str:
+    return f"{API}/workspaces/{w.ws}/training-registry"
+
+
+def test_registry_crud_never_returns_the_password(world: World) -> None:
+    w = world
+    assert w.client.get(_reg_url(w), headers=w.h("admin")).json() == {"configured": False}
+    r = w.client.put(_reg_url(w), json=REG_BODY, headers=w.h("admin"))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["configured"] is True and body["url"] == "registry.example.com/team" and body["has_password"] is True
+    assert body["password_hint"] == "wxyz"
+    assert "s3cret" not in r.text and "password" not in {k for k in body if k == "password"}
+    got = w.client.get(_reg_url(w), headers=w.h("admin"))
+    assert "s3cret" not in got.text
+    # Without a password the stored one stays.
+    r2 = w.client.put(_reg_url(w), json={"url": "registry.example.com/other", "username": "bot2"}, headers=w.h("admin"))
+    assert r2.status_code == 200 and r2.json()["password_hint"] == "wxyz" and r2.json()["username"] == "bot2"
+    assert w.client.delete(_reg_url(w), headers=w.h("admin")).status_code == 204
+    assert w.client.get(_reg_url(w), headers=w.h("admin")).json() == {"configured": False}
+
+
+def test_registry_validation_and_roles(world: World) -> None:
+    w = world
+    for url in ("https://registry.example.com", "bad host", "reg.example.com/UP", ""):
+        r = w.client.put(_reg_url(w), json={**REG_BODY, "url": url}, headers=w.h("admin"))
+        assert r.status_code in (422, 400), (url, r.text)
+    r = w.client.put(_reg_url(w), json={"url": "r.example.com", "username": "bot"}, headers=w.h("admin"))
+    assert r.status_code == 422 and r.json()["code"] == "training_registry_invalid"
+    viewer = w.client.put(_reg_url(w), json=REG_BODY, headers=w.h("viewer"))
+    assert viewer.status_code in (403, 404)
+
+
+def test_claim_carries_registry_and_known_image(world: World) -> None:
+    w = world
+    w.client.put(_reg_url(w), json=REG_BODY, headers=w.h("admin"))
+    env = _env(w)
+    a, j, d = _running(w, env["id"])
+    reg = d["environment"]["registry"]
+    assert reg["url"] == "registry.example.com/team" and reg["password"] == REG_BODY["password"] and reg["known"] is None
+    ref = "registry.example.com/team/mymlflow-env:0123456789abcdef0123"
+    _beat(w, a, d, _image(registry_ref=ref, registry_digest=DIGEST2))
+    job = _job(w, j)
+    assert job["image"]["registry_digest"] == DIGEST2 and job["image"]["registry_ref"] == ref
+    builds = w.client.get(f"{API}/training-environments/{env['id']}/builds", headers=w.h("admin")).json()
+    assert builds[0]["registry_digest"] == DIGEST2 and builds[0]["registry_ref"] == ref
+    # A second job on the same spec is told where the image already lives.
+    a2 = _agent(w, name="agent-2")
+    j2 = _submit(w, _bundle(w), environment_id=env["id"])
+    d2 = _claim(w, a2["token"])
+    assert d2 is not None and d2["environment"]["registry"]["known"] == {"ref": ref, "digest": DIGEST2}
+    assert w.client.delete(_reg_url(w), headers=w.h("admin")).status_code == 204
+    # Without a registry nothing is sent.
+    j3 = _submit(w, _bundle(w), environment_id=env["id"])
+    d3 = _claim(w, a2["token"])
+    assert d3 is None or "registry" not in (d3["environment"] or {})
+    assert j2 and j3
+
+
+def test_garbage_registry_digest_is_dropped(world: World) -> None:
+    w = world
+    env = _env(w)
+    a, j, d = _running(w, env["id"])
+    _beat(w, a, d, _image(registry_ref="x/y:1", registry_digest="not-a-digest"))
+    assert _job(w, j)["image"]["registry_digest"] is None

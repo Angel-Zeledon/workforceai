@@ -114,6 +114,19 @@ def _env_payload(env: TrainingEnvironment | None) -> dict[str, Any] | None:
             "gpu": bool(env.gpu)}
 
 
+def _train_env(db: Session, tj: TrainingJob) -> dict[str, Any] | None:
+    """The job's environment, plus the workspace registry (credentials, known image) when one is set."""
+    from pycaret_server.dltrain import registry as regsvc
+
+    env = db.get(TrainingEnvironment, tj.environment_id) if tj.environment_id else None
+    out = _env_payload(env)
+    if out is not None:
+        reg = regsvc.claim_payload(db, env)
+        if reg is not None:
+            out["registry"] = reg
+    return out
+
+
 def _env_name(text: str) -> str:
     return re.sub(r"[^A-Z0-9]+", "_", text.upper()).strip("_")[:40] or "CONN"
 
@@ -212,7 +225,7 @@ def _describe_train(db: Session, agent: AgentPrincipal, job: Job) -> dict[str, A
         "nodes": int(tj.nodes),
         "command": spec.get("command"),
         "source": source,
-        "environment": _env_payload(db.get(TrainingEnvironment, tj.environment_id) if tj.environment_id else None),
+        "environment": _train_env(db, tj),
         "inputs": [
             {"name": i["name"], "url": _signed(agent, job, f"input:{i['name']}"), "format": _input_format(db, i)}
             for i in spec.get("inputs") or []

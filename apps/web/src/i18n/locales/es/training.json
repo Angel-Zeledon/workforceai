@@ -239,7 +239,27 @@
       "seconds": "{{count}} s de construcción",
       "copy": "Copiar huella",
       "loading": "Cargando imágenes...",
-      "latest": "Última imagen"
+      "latest": "Última imagen",
+      "registry": "Registro"
+    },
+    "registry": {
+      "title": "Registro de imágenes",
+      "subtitle": "Opcional. Los agentes que construyen imágenes de entorno las suben aquí, y los demás agentes las descargan por huella en lugar de construirlas otra vez.",
+      "url": "Dirección del registro",
+      "urlHint": "Sin https://, por ejemplo registry.example.com/equipo",
+      "username": "Usuario",
+      "password": "Contraseña o token",
+      "passwordKeep": "Déjalo vacío para conservar la guardada (termina en {{hint}})",
+      "save": "Guardar registro",
+      "saving": "Guardando...",
+      "saved": "Registro guardado.",
+      "remove": "Dejar de usar el registro",
+      "removeTitle": "¿Dejar de usar este registro?",
+      "removeBody": "Los agentes conservarán sus imágenes en sus propias máquinas. Las imágenes ya subidas siguen en el registro.",
+      "removed": "Registro eliminado.",
+      "none": "No hay registro: las imágenes se quedan en la máquina que las construyó.",
+      "active": "Los agentes suben las imágenes nuevas a {{url}}.",
+      "required": "La primera vez hacen falta dirección, usuario y contraseña."
     }
   },
   "pkg": {

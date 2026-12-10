@@ -1703,6 +1703,7 @@
     "training_archive_too_many_files": "The archive holds more than {{max}} files.",
     "training_code_not_found": "The uploaded code was not found.",
     "training_environment_in_use": "This environment is used by a running training job.",
+    "training_registry_invalid": "The registry is not valid ({{field}}): {{reason}}.",
     "training_environment_invalid": "The environment is not valid ({{field}}): {{reason}}.",
     "training_environment_limit": "This workspace already has {{max}} environment versions.",
     "training_environment_not_found": "Environment not found.",

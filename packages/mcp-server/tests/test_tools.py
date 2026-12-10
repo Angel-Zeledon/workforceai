@@ -65,6 +65,7 @@ READ_ONLY = {
     "list_model_packages",
     "list_training_environments",
     "list_environment_builds",
+    "get_training_registry",
     "tracking_search_runs",
     "tracking_get_run",
     "tracking_metric_history",
@@ -1695,6 +1696,21 @@ def test_list_environment_builds_is_a_read_only_get():
     (b,) = out["builds"]
     assert b["digest"].startswith("sha256:") and b["jobs_used"] == 3 and b["source"] == "built"
     assert out["truncated"] is False
+
+
+@respx.mock
+def test_get_training_registry_never_returns_a_password():
+    route = respx.get(f"{API}/workspaces/w1/training-registry").mock(
+        return_value=httpx.Response(
+            200,
+            json={"configured": True, "url": "registry.example.com/team", "username": "bot", "has_password": True,
+                  "password_hint": "wxyz", "password": "must-not-pass", "updated_at": "2026-12-09T10:00:00+00:00"},
+        )
+    )
+    out = payload(call(build_server(CFG), "get_training_registry", {"workspace_id": "w1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    assert out["configured"] is True and out["url"] == "registry.example.com/team" and out["has_password"] is True
+    assert "password" not in out and "must-not-pass" not in str(out)
 
 
 @respx.mock

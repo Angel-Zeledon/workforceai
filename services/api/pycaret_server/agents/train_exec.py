@@ -191,7 +191,10 @@ def prepare_environment(env: dict[str, Any] | None, log: Any, runner: Any = None
         info = env_image.resolve_image(ref, log, run)
         return {"python": None, "image": ref, "path_prefix": None, "image_info": info}
     if kind in ("pip", "conda") and env_image.enabled():
-        info = env_image.build_environment_image(env, log, run)
+        registry = env.get("registry") if isinstance(env.get("registry"), dict) else None
+        if registry:
+            log = env_image.scrubbing(log, [str(registry.get("password") or "")])
+        info = env_image.build_environment_image(env, log, run, registry=registry)
         return {"python": None, "image": info["ref"], "path_prefix": None, "image_info": info}
     prefix = env_cache_dir() / f"{kind}-{env.get('spec_hash') or 'x'}"
     ready = prefix / ".mymlflow-ready"

@@ -4313,8 +4313,32 @@ class TrainingEnvironmentBuild(UUIDMixin, TimestampMixin, Base):
     base_image: Mapped[str | None] = mapped_column(String(255))
     build_seconds: Mapped[float | None] = mapped_column(Float)
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    # Where the agent pushed the image (workspace registry) and the digest the registry reported.
+    registry_ref: Mapped[str | None] = mapped_column(String(255))
+    registry_digest: Mapped[str | None] = mapped_column(String(160), index=True)
     use_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TrainingRegistry(UUIDMixin, TimestampMixin, Base):
+    """The one optional container registry of a workspace, where agents push built environment images.
+
+    The password lives in ``secrets`` (encrypted); it is decrypted only when a compute agent claims
+    a job and is never returned by the API.
+    """
+
+    __tablename__ = "training_registries"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    # ``host[:port][/path]``, no scheme.
+    url: Mapped[str] = mapped_column(String(255), nullable=False)
+    username: Mapped[str] = mapped_column(String(128), nullable=False)
+    secret_id: Mapped[str | None] = mapped_column(String(36))
+    updated_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
 
 
 class TrainingJob(UUIDMixin, TimestampMixin, Base):
@@ -4359,6 +4383,9 @@ class TrainingJob(UUIDMixin, TimestampMixin, Base):
     image_digest: Mapped[str | None] = mapped_column(String(160), index=True)
     image_ref: Mapped[str | None] = mapped_column(String(255))
     image_source: Mapped[str | None] = mapped_column(String(16))
+    # The same image in the workspace registry, when the agent pushed it (``repo:tag`` / ``sha256:...``).
+    image_registry_ref: Mapped[str | None] = mapped_column(String(255))
+    image_registry_digest: Mapped[str | None] = mapped_column(String(160))
     gpu_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
     error_code: Mapped[str | None] = mapped_column(String(64))
     error: Mapped[str | None] = mapped_column(Text)

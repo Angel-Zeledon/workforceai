@@ -2,7 +2,7 @@
 
 An agent that runs a job in a container image (an ``image`` environment, or a pip / conda one
 built with ``MLFLOW_AGENT_BUILD_IMAGES=1``) sends ``image = {ref, digest, source, base_image,
-build_seconds, size_bytes}`` on a heartbeat and again when it finishes. This module checks it,
+build_seconds, size_bytes, registry_ref, registry_digest}`` on a heartbeat and again when it finishes. This module checks it,
 records one :class:`TrainingEnvironmentBuild` row per ``(environment, agent, digest)``, copies
 the digest onto the job and tags the job's tracking run. The same report seen twice changes
 nothing. A bad report is dropped: it never fails a heartbeat. The images stay on the agent's
@@ -30,6 +30,7 @@ SOURCES = ("built", "pulled", "local")
 KEEP_BUILDS = 50
 TAG_DIGEST = "mymlflow.image_digest"
 TAG_REF = "mymlflow.image_ref"
+TAG_REGISTRY = "mymlflow.image_registry"
 
 
 def _now() -> datetime:
@@ -54,7 +55,13 @@ def clean_image(raw: Any) -> dict[str, Any] | None:
         base = None
     secs = raw.get("build_seconds")
     size = raw.get("size_bytes")
+    rdig = DIGEST_RE.match(str(raw.get("registry_digest") or "").strip().lower())
+    rref = str(raw.get("registry_ref") or "").strip()
+    if rdig is None or not rref or len(rref) > 255 or not _IMAGE_RE.fullmatch(rref) or rref.startswith("-"):
+        rdig, rref = None, ""
     return {
+        "registry_ref": rref or None,
+        "registry_digest": f"sha256:{rdig.group(1)}" if rdig else None,
         "digest": f"sha256:{m.group(1)}",
         "ref": ref,
         "source": source if source in SOURCES else "local",
@@ -78,7 +85,11 @@ def _record(db: Session, tj: TrainingJob, agent_id: str | None, raw: Any) -> boo
     info = clean_image(raw)
     if info is None:
         return False
-    if tj.image_digest == info["digest"] and tj.image_ref == info["ref"]:
+    if (
+        tj.image_digest == info["digest"]
+        and tj.image_ref == info["ref"]
+        and tj.image_registry_digest == info["registry_digest"]
+    ):
         return False  # the same report again (every heartbeat repeats it)
     now = _now()
     env = db.get(TrainingEnvironment, tj.environment_id) if tj.environment_id else None
@@ -103,6 +114,8 @@ def _record(db: Session, tj: TrainingJob, agent_id: str | None, raw: Any) -> boo
                     base_image=info["base_image"],
                     build_seconds=info["build_seconds"],
                     size_bytes=info["size_bytes"],
+                    registry_ref=info["registry_ref"],
+                    registry_digest=info["registry_digest"],
                     use_count=1,
                     last_used_at=now,
                 )
@@ -111,9 +124,13 @@ def _record(db: Session, tj: TrainingJob, agent_id: str | None, raw: Any) -> boo
             row.use_count = int(row.use_count or 0) + 1
             row.last_used_at = now
             row.image_ref = info["ref"]
+            if info["registry_digest"]:
+                row.registry_ref, row.registry_digest = info["registry_ref"], info["registry_digest"]
     tj.image_digest = info["digest"]
     tj.image_ref = info["ref"]
     tj.image_source = info["source"]
+    tj.image_registry_ref = info["registry_ref"]
+    tj.image_registry_digest = info["registry_digest"]
     db.flush()
     if env is not None:
         _prune(db, env.id)
@@ -141,7 +158,9 @@ def _tag_run(db: Session, tj: TrainingJob, info: dict[str, Any]) -> None:
     try:
         tsvc.log_batch(
             db, tj.tracking_run_id, params=[],
-            tags=[(TAG_DIGEST, info["digest"]), (TAG_REF, info["ref"])], metrics=[],
+            tags=[(TAG_DIGEST, info["digest"]), (TAG_REF, info["ref"])]
+            + ([(TAG_REGISTRY, f"{info['registry_ref']}@{info['registry_digest']}")] if info["registry_digest"] else []),
+            metrics=[],
         )
     except ApiError:
         _log.info("image tags not written to the tracking run", exc_info=True)
@@ -166,6 +185,8 @@ def serialise_build(b: TrainingEnvironmentBuild) -> dict[str, Any]:
         "image_ref": b.image_ref,
         "image_digest": b.image_digest,
         "source": b.source,
+        "registry_ref": b.registry_ref,
+        "registry_digest": b.registry_digest,
         "base_image": b.base_image,
         "build_seconds": b.build_seconds,
         "size_bytes": int(b.size_bytes) if b.size_bytes is not None else None,
@@ -189,4 +210,10 @@ def list_builds(db: Session, environment_id: str, limit: int = KEEP_BUILDS) -> l
 def job_image(job: TrainingJob) -> dict[str, Any] | None:
     if not job.image_digest:
         return None
-    return {"digest": job.image_digest, "ref": job.image_ref, "source": job.image_source}
+    return {
+        "digest": job.image_digest,
+        "ref": job.image_ref,
+        "source": job.image_source,
+        "registry_ref": job.image_registry_ref,
+        "registry_digest": job.image_registry_digest,
+    }

@@ -144,6 +144,7 @@ TOOL_SCOPES = {
     "list_model_packages": "read",
     "list_training_environments": "read",
     "list_environment_builds": "read",
+    "get_training_registry": "read",
     "list_optimization_studies": "read",
     "get_optimization_study": "read",
     "get_serving_status": "read",
@@ -228,7 +229,7 @@ progress, best settings, importance of each setting.
 Training from code (jobs your own code runs on the workspace's compute agents):
 list_training_jobs -> get_training_job (status, nodes, error, last log lines,
 package, image digest); list_model_packages and list_training_environments show what
-exists; list_environment_builds shows the images built for an environment version.
+exists; list_environment_builds shows the images built for an environment version and get_training_registry the registry they are pushed to.
 These are read-only: jobs are started from the web app or the REST API.
 
 Runs logged from code (experiment tracking) are read with tracking_list_experiments
@@ -3391,12 +3392,28 @@ def build_server(
                         "build_seconds": b.get("build_seconds"),
                         "size_bytes": b.get("size_bytes"),
                         "jobs_used": b.get("use_count"),
+                        "registry_image": b.get("registry_ref"),
+                        "registry_digest": b.get("registry_digest"),
                         "agent_id": b.get("agent_id"),
                         "last_used_at": b.get("last_used_at"),
                     }
                     for b in rows[:MAX_ENVIRONMENTS]
                 ],
                 **page(rows, MAX_ENVIRONMENTS),
+            }
+
+    @tool(title="Get the workspace image registry", annotations=read_only)
+    def get_training_registry(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Show the container registry agents push built environment images to (address and user
+        name only; the password is never returned). `configured` is false when there is none."""
+        with sdk(ctx) as c:
+            r = c.training_registry.get(workspace_id)
+            return {
+                "configured": bool(r.get("configured")),
+                "url": r.get("url"),
+                "username": r.get("username"),
+                "has_password": bool(r.get("has_password")),
+                "updated_at": r.get("updated_at"),
             }
 
     @tool(title="List training environments", annotations=read_only)

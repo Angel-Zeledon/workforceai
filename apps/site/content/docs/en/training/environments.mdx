@@ -77,14 +77,23 @@ Two runs with the same digest ran on the same software. If the image is gone fro
 | `MLFLOW_AGENT_DOCKER` | Allow jobs that run in a container. Required. | off |
 | `MLFLOW_AGENT_BUILD_IMAGES` | Build `pip` and `conda` environments as images and record digests. | off |
 | `MLFLOW_AGENT_BASE_IMAGE` | Base image for `pip` builds. | `python:<version>-slim` |
-| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Base image for `conda` builds. | `condaforge/miniforge3:24.9.2-0` |
+| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Base image for `conda` builds. Pinned to a version tag; change it to move to another version. | `condaforge/miniforge3:24.9.2-0` |
+| `MLFLOW_AGENT_PUSH_IMAGES` | Push built images to the workspace registry and pull known ones by digest. Set `0` to turn it off. | on when the workspace has a registry |
 | `MLFLOW_AGENT_GPU_BASE_IMAGE` | Base image for environments marked GPU. | the two above |
 | `MLFLOW_AGENT_BUILD_TIMEOUT` | Seconds a build may take. | `1800` |
+
+### Image registry
+
+A workspace can have one optional container registry. When it is set, an agent that builds an image pushes it as `<registry>/mymlflow-env:<hash>` and reports the digest the registry gave back. The next agent that needs the same spec pulls the image by that digest, checks it, and skips the build. If the pull fails or the digest does not match, it builds the image itself.
+
+Set it in **Settings > Environments > Image registry** (workspace admins), with the SDK (`client.training_registry.set(ws, url=..., username=..., password=...)`) or with `PUT /api/v1/workspaces/{workspace_id}/training-registry`. The address has no `https://`, for example `registry.example.com/team`. The password is stored encrypted as a workspace secret, is never returned by the API (only its last four characters) and is sent only to the agents that run your jobs. The agent logs in with `--password-stdin` into a temporary Docker config folder that it deletes afterwards, so the password is never in a command line or in a log.
+
+A failed push is a warning in the job log; the job still runs. To stop an agent from pushing or pulling, set `MLFLOW_AGENT_PUSH_IMAGES=0` on it.
 
 ### Security
 
 - The build context holds only the generated Dockerfile and your spec file. Your code, your data and your secrets never enter it, and no build arguments are passed.
-- Images stay on the machine that built them. This version does not push images to a registry; the platform stores only the reference and the digest.
+- Without a registry, images stay on the machine that built them and the platform stores only the reference and the digest. With a [registry](#image-registry), agents push the images they build there.
 - Everything else about a job (code, data, connections, tracking key) reaches the container at run time, as for any other job.
 
 ## Archive

@@ -292,6 +292,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/compute-agents/{agent_id}/rotate-token"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/training-environments"): _AGENT,
     ("PUT", "/workspaces/{workspace_id}/training-code"): _AGENT,
+    ("PUT", "/workspaces/{workspace_id}/training-registry"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/training-jobs"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/model-packages/import"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,

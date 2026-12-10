@@ -19,6 +19,7 @@ vi.mock('@/api/training', async (importOriginal) => ({
     create: (ws: string, body: unknown) => createMock(ws, body),
     archive: (id: string) => archiveMock(id),
   },
+  trainingRegistryApi: { get: async () => ({ configured: false }), set: vi.fn(), remove: vi.fn() },
 }));
 vi.mock('@/hooks/useWorkspaceAccess', () => ({
   useWorkspaceAccess: () => ({ role: 'admin', isLoading: false, isAdmin: true, canWrite: true }),

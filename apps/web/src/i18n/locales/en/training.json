@@ -239,7 +239,27 @@
       "seconds": "{{count}} s to build",
       "copy": "Copy digest",
       "loading": "Loading images...",
-      "latest": "Latest image"
+      "latest": "Latest image",
+      "registry": "Registry"
+    },
+    "registry": {
+      "title": "Image registry",
+      "subtitle": "Optional. Agents that build environment images push them here, and other agents pull them by digest instead of building them again.",
+      "url": "Registry address",
+      "urlHint": "Without https://, for example registry.example.com/team",
+      "username": "User name",
+      "password": "Password or token",
+      "passwordKeep": "Leave empty to keep the saved one (ends in {{hint}})",
+      "save": "Save registry",
+      "saving": "Saving...",
+      "saved": "Registry saved.",
+      "remove": "Stop using the registry",
+      "removeTitle": "Stop using this registry?",
+      "removeBody": "Agents will keep their images on their own machines. Images already pushed stay in the registry.",
+      "removed": "Registry removed.",
+      "none": "No registry is set: images stay on the machine that built them.",
+      "active": "Agents push new images to {{url}}.",
+      "required": "Address, user name and password are needed the first time."
     }
   },
   "pkg": {

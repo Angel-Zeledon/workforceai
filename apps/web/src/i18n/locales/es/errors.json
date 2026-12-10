@@ -1703,6 +1703,7 @@
     "training_archive_too_many_files": "El archivo comprimido contiene más de {{max}} archivos.",
     "training_code_not_found": "No se encontró el código subido.",
     "training_environment_in_use": "Un trabajo de entrenamiento en curso usa este entorno.",
+    "training_registry_invalid": "El registro no es válido ({{field}}): {{reason}}.",
     "training_environment_invalid": "El entorno no es válido ({{field}}): {{reason}}.",
     "training_environment_limit": "Este espacio de trabajo ya tiene {{max}} versiones de entornos.",
     "training_environment_not_found": "No se encontró el entorno.",
