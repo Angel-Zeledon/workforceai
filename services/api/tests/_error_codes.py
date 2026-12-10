@@ -56,6 +56,7 @@ EXTRA = {
     "rag_pdf_encrypted": "The PDF is password protected.",
     "rag_unsafe_archive": "The document looks unsafe and was refused.",
     "rag_parse_unavailable": "Reading this kind of file is not available on this server.",
+<<<<<<< HEAD
     # Why a training job failed: stored on the job (``TrainingJob.error_code``) by
     # ``dltrain.jobs``, never raised as an ApiError.
     "training_command_failed": "The training command exited with an error.",
@@ -66,6 +67,11 @@ EXTRA = {
     "training_job_timeout": "The training job ran longer than its time limit.",
     "training_package_invalid": "The training job finished, but its model package is not valid.",
     "training_job_unusable": "The training job could not start on the compute agent.",
+=======
+    # Scale: stored in a partition task / batch row's ``error`` dict, never raised.
+    "scale_task_lease_expired": "A partition stopped reporting progress too many times.",
+    "scale_batch_partitions_failed": "Some partitions failed. Resume the batch to retry them.",
+>>>>>>> 4197b8c4b (scale: error-code scan fixes, drop orphan string, stale test fixes)
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     "hpo_no_launcher": "This study has no way to start jobs here.",
