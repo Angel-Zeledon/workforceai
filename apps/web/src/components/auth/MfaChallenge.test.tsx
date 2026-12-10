@@ -114,7 +114,7 @@ describe('sign-in with two-factor authentication', () => {
     await waitFor(() =>
       expect(m.loginMfa).toHaveBeenCalledWith({ mfa_token: 'MFA1', recovery_code: 'abcd-efgh-ijkl' }),
     );
-    expect(screen.getByRole('button', { name: 'Use your authenticator app' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/'));
   });
 
   it('stays on the step with an error when the code is wrong', async () => {

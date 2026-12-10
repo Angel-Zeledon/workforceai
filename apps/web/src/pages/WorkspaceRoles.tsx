@@ -192,12 +192,12 @@ function RoleEditor({ wsId, catalogue, role, onClose }: EditorProps) {
             />
           </div>
           <div>
-            <label className="field" htmlFor={`${id}-base`}>
-              <span className="inline-flex items-center gap-1">
+            <div className="mb-1 flex items-center gap-1">
+              <label className="field" htmlFor={`${id}-base`}>
                 {t('roles.custom.base')}
-                <HelpTip id="workspace.customRoleBase" />
-              </span>
-            </label>
+              </label>
+              <HelpTip id="workspace.customRoleBase" />
+            </div>
             <select id={`${id}-base`} className="input" value={base} onChange={(e) => setBase(e.target.value)}>
               {bases.map((r) => (
                 <option key={r.role} value={r.role}>

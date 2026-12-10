@@ -66,12 +66,12 @@ export function ScimCard({ wsId }: { wsId: string }) {
             }}
           >
             <div className="min-w-56 flex-1">
-              <label className="field" htmlFor={`${id}-name`}>
-                <span className="inline-flex items-center gap-1">
+              <div className="mb-1 flex items-center gap-1">
+                <label className="field" htmlFor={`${id}-name`}>
                   {t('identity.scim.tokenName')}
-                  <HelpTip id="workspace.scimToken" />
-                </span>
-              </label>
+                </label>
+                <HelpTip id="workspace.scimToken" />
+              </div>
               <input
                 id={`${id}-name`}
                 className="input"
