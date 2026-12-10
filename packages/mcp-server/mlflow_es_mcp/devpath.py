@@ -2,7 +2,7 @@
 ``getting-started`` prompt.
 
 Each tool is a few ordinary REST calls made with the caller's credential (so the
-API's authorization, key scopes, plan quotas, demo restrictions and rate limits
+API's authorization, key scopes, evaluation caps, demo restrictions and rate limits
 apply unchanged); nothing here trains or stores anything itself. Registered by
 :func:`register` from :func:`mlflow_es_mcp.server.build_server`, which hands over
 its own credential, tool and download helpers.
@@ -294,7 +294,7 @@ def register(h: Helpers) -> None:
         returned. A small, fast set of algorithms sized to the data is trained with
         automatic preparation and cross-validation. Returns the top 5 models with the
         main metric in plain words, or a run_id to follow with get_run_status.
-        Next: deploy_best(run_id). Consumes plan quota.
+        Next: deploy_best(run_id). Counts toward the evaluation caps.
         Example: quick_train(csv_text="a,b,y\\n1,2,0\\n...", target="y").
         """
         sources = [x for x in (csv_text, url, dataset_id, image_source_id) if x]

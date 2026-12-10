@@ -487,7 +487,7 @@ class Settings(BaseSettings):
     reasoncodes_preview_rows: int = Field(25, ge=1, le=200)
 
     # --- Data labeling (package ``labeling``) ---
-    # Items one labeling project may hold on this install (a plan's ``max_labeling_items`` can only lower it).
+    # Items one labeling project may hold on this install (the evaluation caps' ``max_labeling_items`` can only lower it).
     labeling_max_items: int = Field(20_000, ge=1)
     labeling_max_projects_per_workspace: int = Field(30, ge=1)
     labeling_max_members_per_project: int = Field(50, ge=1)

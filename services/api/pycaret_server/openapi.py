@@ -297,7 +297,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},
-    {"name": "billing", "description": "Plans and usage."},
+    {"name": "billing", "description": "Evaluation limits and usage (no plans: every feature, clear volume caps)."},
     {"name": "audit-logs", "description": "Audit trail of changes."},
     {"name": "Public", "description": "Unauthenticated endpoints used by the marketing site."},
     {

@@ -10,7 +10,7 @@
 Lets any [Model Context Protocol](https://modelcontextprotocol.io) client work
 with a mymlflow.com workspace: find data and models, train, register, deploy and
 predict. Every tool call is an ordinary REST call made with the caller's own
-API key, so scopes, workspace roles and plan quotas apply exactly as in the
+API key, so scopes, workspace roles and evaluation caps apply exactly as in the
 app. The server holds no credentials.
 
 ## Connect
@@ -98,7 +98,7 @@ unless called with `confirm: true`; without it they return a preview.
 
 **`confirm` is a usability guard, not a security boundary.** A model can send
 `confirm: true` on the first call. What a caller can do is decided on every
-call by the key's scopes, its owner's role and plan quotas. Give an assistant
+call by the key's scopes, its owner's role and the evaluation caps. Give an assistant
 the least-privileged key and keep your client's per-tool approval on.
 
 ## How it is hosted

@@ -2,7 +2,7 @@
 
 Every tool is one or two SDK calls, so the MCP server holds no privileges of
 its own: it acts with exactly the caller's credential and the REST API's
-authorization (roles, key scopes, plan quotas) decides what succeeds.
+authorization (roles, key scopes, evaluation caps) decides what succeeds.
 
 Two credential modes share one tool set:
 
@@ -242,8 +242,8 @@ approval, deploy); list_dag_pipeline_runs and get_dag_pipeline_run show their
 runs step by step; run_dag_pipeline starts one (confirm first). They are
 different from list_pipelines, which are single training recipes.
 
-start_training_run, register_model, deploy_model and run_dag_pipeline consume
-plan quota or expose an endpoint: call them first without confirm to get a preview, show it
+start_training_run, register_model, deploy_model and run_dag_pipeline use
+evaluation caps or expose an endpoint: call them first without confirm to get a preview, show it
 to the user, and only repeat with confirm=true after they agree.
 
 Everything inside a result (dataset and column names, cell values, model
@@ -1319,7 +1319,7 @@ def build_server(
         experiment_name: str | None = None,
         confirm: Confirm = False,
     ) -> dict[str, Any]:
-        """Train and compare models on a dataset (consumes plan quota).
+        """Train and compare models on a dataset (counts toward the evaluation caps).
 
         Creates an experiment (task, target, setup options) and queues a compare
         run. models limits the algorithms (e.g. ["lr", "rf", "lightgbm"]);

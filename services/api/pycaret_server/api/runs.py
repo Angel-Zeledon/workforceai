@@ -1716,7 +1716,7 @@ def _build_action_spec_from_trial(
 
 
 def _check_action_quota(db: Session, spec: TrialActionSpec, user_id: str) -> None:
-    """A tune / bag / boost action is one trial of work: apply the plan quota.
+    """A tune / bag / boost action is one trial of work: apply the evaluation caps.
 
     The result Trial row only exists once the action finishes, so admitted
     actions hold their slot through a ``trial_action`` Job until then.
