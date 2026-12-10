@@ -314,6 +314,10 @@ def dispatch_run(
         )
         check_inline_data(db, project.workspace_id, payload.data_inline)
         admit_run(db, project.workspace_id, user_id)
+        if automl_block and automl_block.get("mode") not in (None, "manual"):
+            from pycaret_server.billing.account_limits import claim_automl_day
+
+            claim_automl_day(db, project.workspace_id, user_id, automl_block.get("max_minutes"))
         # Demo workspaces: one training at a time, a fixed budget (demo.py).
         # The claim is committed together with the Run row below.
         from pycaret_server import demo

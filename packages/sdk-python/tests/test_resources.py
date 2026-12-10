@@ -394,3 +394,24 @@ def test_automl_reads_and_challenger(client):
     assert client.automl.challenger("r1", "t1", "d1", mode="split", split_percent=10)["promoted"]
     body = json.loads(ch.calls[0].request.content)
     assert body == {"deployment_id": "d1", "mode": "split", "split_percent": 10}
+
+
+@respx.mock
+def test_automl_autodoc_and_notebook(client):
+    doc = respx.get(f"{API}/runs/r1/trials/t1/autodoc").mock(
+        return_value=httpx.Response(200, content=b"<html></html>")
+    )
+    nb = respx.get(f"{API}/runs/r1/trials/t1/export/training_notebook").mock(
+        return_value=httpx.Response(200, content=b"{}")
+    )
+    tpl = respx.put(f"{API}/workspaces/w1/autodoc-template").mock(
+        return_value=httpx.Response(200, json={"sections": ["overview"]})
+    )
+    assert client.automl.autodoc("r1", "t1", format="pdf", lang="es") == b"<html></html>"
+    assert doc.calls[0].request.url.params["format"] == "pdf"
+    assert doc.calls[0].request.url.params["lang"] == "es"
+    assert client.automl.training_notebook("r1", "t1") == b"{}"
+    assert nb.called
+    client.automl.set_autodoc_template("w1", sections=["overview"], title="T")
+    sent = json.loads(tpl.calls[0].request.content)
+    assert sent["sections"] == ["overview"] and "logo_png_b64" not in sent

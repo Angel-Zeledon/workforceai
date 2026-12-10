@@ -106,6 +106,7 @@ TOOL_SCOPES = {
     "get_automl_insights": "read",
     "get_model_blueprint": "read",
     "get_automl_search_log": "read",
+    "get_model_documentation": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1506,6 +1507,29 @@ def build_server(
         with sdk(ctx) as c:
             res = c.automl.log(run_id)
         return {"run_id": run_id, **res}
+
+    @tool(title="Get a model's documentation", annotations=read_only)
+    def get_model_documentation(
+        ctx: Context,
+        run_id: RunId,
+        trial_id: Annotated[
+            str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ],
+        lang: Annotated[str, Field(description="Language: en or es.", pattern="^(en|es)$")] = "en",
+    ) -> dict[str, Any]:
+        """Read-only. The technical documentation of a trained model as an HTML page built from
+        stored data (overview, data, features and importance, blueprint, validation, limitations),
+        using the workspace's documentation template. Download PDF or Word in the app."""
+        with sdk(ctx) as c:
+            raw = c.automl.autodoc(run_id, trial_id, format="html", lang=lang)
+        html = raw.decode("utf-8", errors="replace")
+        return {
+            "run_id": run_id,
+            "trial_id": trial_id,
+            "lang": lang,
+            "truncated": len(html) > 200_000,
+            "html": html[:200_000],
+        }
 
     devpath.register(
         devpath.Helpers(

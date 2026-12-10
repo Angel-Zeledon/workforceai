@@ -885,3 +885,41 @@ class Automl(_Resource):
         if label:
             body["label"] = label
         return self._http.json("POST", f"/runs/{run_id}/trials/{trial_id}/challenger", json=body)
+
+    def autodoc(
+        self, run_id: str, trial_id: str, *, format: str = "html", lang: str = "en"
+    ) -> bytes:
+        """Technical documentation of a model as ``html``, ``pdf`` or ``docx`` (file bytes)."""
+        params = {"format": format, "lang": lang}
+        return self._http.download(
+            f"/runs/{run_id}/trials/{trial_id}/autodoc", params=params
+        ).content
+
+    def training_notebook(self, run_id: str, trial_id: str) -> bytes:
+        """A ``.ipynb`` that retrains the chosen model with the engine API (file bytes)."""
+        return self._http.download(f"/runs/{run_id}/trials/{trial_id}/export/training_notebook").content
+
+    def autodoc_template(self, workspace_id: str) -> dict[str, Any]:
+        """The workspace's documentation template (sections, texts, whether it has a logo)."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/autodoc-template")
+
+    def set_autodoc_template(
+        self,
+        workspace_id: str,
+        *,
+        sections: Sequence[str],
+        title: str = "",
+        header_text: str = "",
+        footer_text: str = "",
+        logo_png_b64: str | None = None,
+    ) -> dict[str, Any]:
+        """Save the template (workspace admins). ``logo_png_b64``: None keeps it, ``""`` removes it."""
+        body: dict[str, Any] = {
+            "sections": list(sections),
+            "title": title,
+            "header_text": header_text,
+            "footer_text": footer_text,
+        }
+        if logo_png_b64 is not None:
+            body["logo_png_b64"] = logo_png_b64
+        return self._http.json("PUT", f"/workspaces/{workspace_id}/autodoc-template", json=body)

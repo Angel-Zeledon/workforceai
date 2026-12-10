@@ -75,26 +75,41 @@ def sample_rows(
     *,
     min_rows: int,
     seed: int = 0,
+    full_below: int = 0,
+    min_per_class: int = 0,
 ) -> pd.DataFrame:
     """A reproducible sample of ``df`` (stratified by the target for classification).
 
-    Never fewer than ``min_rows`` rows; small data is returned whole.
+    All rows come back when the data has fewer than ``full_below`` rows or the
+    sample would not be smaller. Never fewer than ``min_rows`` rows. For
+    classification every class keeps its share of the rows, but never fewer than
+    ``min_per_class`` of them: a class with that many rows or fewer is kept whole.
     """
     n = len(df)
+    if n < int(full_below):
+        return df
     want = max(int(min_rows), int(math.ceil(n * share)))
     if want >= n:
         return df
     if task == "classification" and target and target in df.columns:
-        try:
-            from sklearn.model_selection import train_test_split
-
-            part, _ = train_test_split(
-                df, train_size=want, stratify=df[target], random_state=seed
-            )
-            return part.sort_index()
-        except ValueError:
-            pass  # a class too small to stratify: plain sample below
+        sampled = _stratified(df, target, want / n, min_per_class, seed)
+        if sampled is not None:
+            return sampled
     return df.sample(n=want, random_state=seed).sort_index()
+
+
+def _stratified(
+    df: pd.DataFrame, target: str, frac: float, min_per_class: int, seed: int
+) -> pd.DataFrame | None:
+    """Per-class sample keeping at least ``min_per_class`` rows of each class."""
+    labels = df[target]
+    if labels.isna().all():
+        return None
+    parts = []
+    for _, group in df.groupby(labels, sort=False, dropna=False):
+        take = min(len(group), max(int(min_per_class), int(math.ceil(len(group) * frac))))
+        parts.append(group if take >= len(group) else group.sample(n=take, random_state=seed))
+    return pd.concat(parts).sort_index()
 
 
 # ---------------------------------------------------------- skip decisions
@@ -203,10 +218,14 @@ def record(payload: dict[str, Any], *, decision: str | None = None) -> dict[str,
     """The ``_automl`` record of a trial run from ``payload``."""
     block = payload.get("automl") if isinstance(payload.get("automl"), dict) else {}
     stage = int(payload.get("automl_stage") or 1)
+    rows = payload.get("_automl_rows")
+    share = sample_share(payload)
+    if isinstance(rows, (list, tuple)) and len(rows) == 2 and rows[0] == rows[1]:
+        share = None  # small data: every row was used, nothing was sampled
     out: dict[str, Any] = {
         "stage": stage,
-        "sample": sample_share(payload),
-        "rows": payload.get("_automl_rows"),
+        "sample": share,
+        "rows": rows,
         "decision": decision,
     }
     if stage == 2 and payload.get("automl_parent"):

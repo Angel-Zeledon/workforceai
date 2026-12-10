@@ -1435,6 +1435,8 @@ def _fit_experiment_from_payload(
             spec.task.value,
             share,
             min_rows=int((payload.get("automl") or {}).get("min_sample_rows") or 0),
+            full_below=int((payload.get("automl") or {}).get("full_data_below_rows") or 0),
+            min_per_class=int((payload.get("automl") or {}).get("min_rows_per_class") or 0),
             seed=int(spec.setup_params.get("session_id") or 0),
         )
         payload["_automl_rows"] = [len(df), total]

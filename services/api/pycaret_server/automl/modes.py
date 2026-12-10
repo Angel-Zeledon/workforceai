@@ -213,6 +213,8 @@ def server_defaults() -> dict[str, Any]:
         "autopilot_top": int(st.automl_autopilot_top),
         "comprehensive_top": int(st.automl_comprehensive_top),
         "min_sample_rows": int(st.automl_min_sample_rows),
+        "full_data_below_rows": int(st.automl_full_data_below_rows),
+        "min_rows_per_class": int(st.automl_min_rows_per_class),
     }
 
 
@@ -286,6 +288,8 @@ def plan_block(
         "stages": 2 if staged(task, settings) else 1,
         "sample": stage_one_sample(task, settings),
         "min_sample_rows": int(_server().automl_min_sample_rows),
+        "full_data_below_rows": int(_server().automl_full_data_below_rows),
+        "min_rows_per_class": int(_server().automl_min_rows_per_class),
         "stage_two_size": stage_two_size(settings) if staged(task, settings) else 0,
         "stage_two_tuning": stage_two_tuning(settings) if staged(task, settings) else None,
         "candidates": list(kept),

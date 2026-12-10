@@ -160,5 +160,38 @@
     "done": "El modelo ya se ejecuta como retador.",
     "donePromoted": "El modelo se guardó en el registro y ya se ejecuta como retador.",
     "openDeployment": "Abrir el despliegue"
+  },
+  "autodoc": {
+    "title": "Documentación del modelo",
+    "description": "Un documento técnico de este modelo hecho con datos guardados: resumen, datos, variables, plano, validación y limitaciones. También un notebook que lo reentrena.",
+    "preparing": "Preparando...",
+    "format": {
+      "html": "Documentación (HTML)",
+      "pdf": "Documentación (PDF)",
+      "docx": "Documentación (Word)"
+    },
+    "notebook": "Notebook de entrenamiento (.ipynb)",
+    "section": {
+      "overview": "Resumen",
+      "data": "Datos",
+      "features": "Variables",
+      "blueprint": "Plano del modelo",
+      "validation": "Validación",
+      "limitations": "Limitaciones y riesgos"
+    },
+    "template": {
+      "title": "Plantilla de documentación del modelo",
+      "description": "Vale para todos los documentos de este espacio de trabajo. Elige las secciones, los textos y el logotipo.",
+      "sections": "Secciones",
+      "docTitle": "Título (vacío: el nombre del modelo)",
+      "header": "Texto de cabecera",
+      "footer": "Texto de pie",
+      "logo": "Logotipo (PNG, hasta 150 KB)",
+      "removeLogo": "Quitar logotipo",
+      "logoError": "El logotipo debe ser un PNG de hasta 150 KB.",
+      "save": "Guardar plantilla",
+      "saving": "Guardando...",
+      "saved": "Plantilla guardada."
+    }
   }
 }

@@ -105,7 +105,9 @@ class Document:
         accent: str | None = None,
         logo: _Logo | None = None,
         white_label: bool = False,
+        max_pages: int = MAX_PAGES,
     ) -> None:
+        self.max_pages = max_pages
         self.k = 0.93 if compact else 1.0
         # White label (agency mode): the client's colour and logo replace the product's.
         self.accent = accent or ACCENT
@@ -122,7 +124,7 @@ class Document:
 
     # ---------------------------------------------------------------- paging
     def _new_page(self) -> bool:
-        if len(self.pages) >= MAX_PAGES:
+        if len(self.pages) >= self.max_pages:
             self.truncated = True
             return False
         self.pages.append(_Page())

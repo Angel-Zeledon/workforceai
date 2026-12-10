@@ -185,3 +185,36 @@ export const automlApi = {
       )
       .then((r) => r.data),
 };
+
+/** AutoDoc: technical documentation of a model, and the workspace's template for it. */
+export type AutodocFormat = 'html' | 'pdf' | 'docx';
+export type AutodocSection = 'overview' | 'data' | 'features' | 'blueprint' | 'validation' | 'limitations';
+
+export interface AutodocTemplate {
+  title: string;
+  header_text: string;
+  footer_text: string;
+  sections: AutodocSection[];
+  has_logo: boolean;
+  available_sections: AutodocSection[];
+}
+
+export interface AutodocTemplateInput {
+  title: string;
+  header_text: string;
+  footer_text: string;
+  sections: AutodocSection[];
+  /** Omit to keep the logo; `''` removes it. */
+  logo_png_b64?: string;
+}
+
+export const autodocApi = {
+  template: (workspaceId: string) =>
+    api.get<AutodocTemplate>(`/workspaces/${encodeURIComponent(workspaceId)}/autodoc-template`).then((r) => r.data),
+  saveTemplate: (workspaceId: string, body: AutodocTemplateInput) =>
+    api
+      .put<AutodocTemplate>(`/workspaces/${encodeURIComponent(workspaceId)}/autodoc-template`, body)
+      .then((r) => r.data),
+  path: (runId: string, trialId: string, format: AutodocFormat, lang: 'en' | 'es') =>
+    `/runs/${encodeURIComponent(runId)}/trials/${encodeURIComponent(trialId)}/autodoc?format=${format}&lang=${lang}&download=true`,
+};

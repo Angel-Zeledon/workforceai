@@ -160,5 +160,38 @@
     "done": "The model now runs as a challenger.",
     "donePromoted": "The model was saved to the registry and now runs as a challenger.",
     "openDeployment": "Open the deployment"
+  },
+  "autodoc": {
+    "title": "Model documentation",
+    "description": "A technical document of this model built from stored data: overview, data, features, blueprint, validation and limitations. Also a notebook that retrains it.",
+    "preparing": "Preparing...",
+    "format": {
+      "html": "Documentation (HTML)",
+      "pdf": "Documentation (PDF)",
+      "docx": "Documentation (Word)"
+    },
+    "notebook": "Training notebook (.ipynb)",
+    "section": {
+      "overview": "Overview",
+      "data": "Data",
+      "features": "Features",
+      "blueprint": "Blueprint",
+      "validation": "Validation",
+      "limitations": "Limitations and risks"
+    },
+    "template": {
+      "title": "Model documentation template",
+      "description": "Applies to every document made from this workspace. Choose the sections, the texts and the logo.",
+      "sections": "Sections",
+      "docTitle": "Title (empty: the model name)",
+      "header": "Header text",
+      "footer": "Footer text",
+      "logo": "Logo (PNG, up to 150 KB)",
+      "removeLogo": "Remove logo",
+      "logoError": "The logo must be a PNG of up to 150 KB.",
+      "save": "Save template",
+      "saving": "Saving...",
+      "saved": "Template saved."
+    }
   }
 }

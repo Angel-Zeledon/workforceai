@@ -38,6 +38,7 @@ READ_ONLY = {
     "get_automl_insights",
     "get_model_blueprint",
     "get_automl_search_log",
+    "get_model_documentation",
     "analyze_customers",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}

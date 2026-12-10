@@ -141,6 +141,10 @@ class PlanLimits(BaseModel):
     # is cut to these and the run says so. ``None`` = no plan cap.
     max_automl_models: int | None = Field(default=None, ge=1)
     max_automl_minutes: int | None = Field(default=None, ge=1)
+    # Evaluation accounts also get a daily budget of AutoML runs and of the minutes
+    # those runs may be allowed (counted per user, UTC day). ``None`` = no daily cap.
+    max_automl_runs_per_day: int | None = Field(default=None, ge=1)
+    max_automl_minutes_per_day: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,7 +186,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_action_destinations": 5,
         "max_forecast_series": 20,
         "max_automl_models": 30,
-        "max_automl_minutes": 30,
+        "max_automl_minutes": 60,
+        "max_automl_runs_per_day": 5,
+        "max_automl_minutes_per_day": 120,
         "model_approvals": True,
         "agency": True,
         "max_deployments": 5,
@@ -223,7 +229,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_form_predictions_per_month": 300,
         "max_forecast_series": 20,
         "max_automl_models": 30,
-        "max_automl_minutes": 30,
+        "max_automl_minutes": 60,
+        "max_automl_runs_per_day": 5,
+        "max_automl_minutes_per_day": 120,
         "agency": False,
     },
     "pro": {
@@ -1387,6 +1395,11 @@ class Settings(BaseSettings):
     automl_autopilot_top: int = Field(4, ge=1, le=20)
     automl_comprehensive_top: int = Field(5, ge=1, le=20)
     automl_min_sample_rows: int = Field(1000, ge=50, le=1_000_000)
+    # Below this many rows Autopilot skips its sampled first stage and trains every
+    # candidate on all rows. PYCARET_AUTOML_FULL_DATA_BELOW_ROWS (MLFLOW_ alias too).
+    automl_full_data_below_rows: int = Field(10_000, ge=0, le=100_000_000)
+    # A sampled class keeps at least this many rows (a class with fewer is kept whole).
+    automl_min_rows_per_class: int = Field(50, ge=1, le=100_000)
     # Upper bound on a Stripe webhook body, refused with 413 before parsing.
     billing_webhook_max_body_bytes: int = Field(1024 * 1024, ge=1024)
 

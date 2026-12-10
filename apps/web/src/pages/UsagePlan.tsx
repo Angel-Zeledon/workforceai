@@ -55,6 +55,8 @@ const USAGE_LABEL_KEYS = {
   deployments: 'usagePlan.usageLabels.deployments',
   training_minutes: 'usagePlan.usageLabels.trainingMinutes',
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
+  automl_runs_today: 'usagePlan.usageLabels.automlRunsToday',
+  automl_minutes_today: 'usagePlan.usageLabels.automlMinutesToday',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
 } as const satisfies Record<UsageItem['key'], string>;
 
@@ -67,6 +69,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   deployments: Rocket,
   training_minutes: Timer,
   endpoint_predictions: Activity,
+  automl_runs_today: Timer,
+  automl_minutes_today: Timer,
   agency_clients: Building2,
 };
 
@@ -152,8 +156,10 @@ function UsageMeter({ item }: { item: UsageItem }) {
       ) : (
         <p className="mt-2 text-xs text-ink-500">{t('usagePlan.noLimit')}</p>
       )}
-      {item.period === 'month' ? (
-        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perMonth')}</p>
+      {item.period === 'month' || item.period === 'day' ? (
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">
+          {t(item.period === 'day' ? 'usagePlan.perDay' : 'usagePlan.perMonth')}
+        </p>
       ) : null}
     </div>
   );

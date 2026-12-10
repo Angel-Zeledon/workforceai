@@ -388,6 +388,7 @@ export const describeApi = {
 export type TrialExportFormat =
   | 'python_script'
   | 'notebook'
+  | 'training_notebook'
   | 'joblib'
   | 'pickle'
   | 'onnx'

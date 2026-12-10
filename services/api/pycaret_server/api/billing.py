@@ -72,6 +72,8 @@ class UsageItem(BaseModel):
         "deployments",
         "training_minutes",
         "endpoint_predictions",
+        "automl_runs_today",
+        "automl_minutes_today",
         "agency_clients",
     ]
     label: str
@@ -79,7 +81,7 @@ class UsageItem(BaseModel):
     max: int | None
     unit: Literal["count", "bytes", "minutes"]
     # How often the counter starts again: ``month`` (UTC), or ``None`` (a stock).
-    period: Literal["month"] | None = None
+    period: Literal["month", "day"] | None = None
 
 
 class PlanLimitsRead(BaseModel):
@@ -102,6 +104,8 @@ class PlanLimitsRead(BaseModel):
     # AutoML: most algorithms and minutes of one run.
     max_automl_models: int | None = None
     max_automl_minutes: int | None = None
+    max_automl_runs_per_day: int | None = None
+    max_automl_minutes_per_day: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -388,6 +392,22 @@ def get_billing(
                 max=cap("max_endpoint_predictions_per_month"),
                 unit="count",
                 period="month",
+            ),
+            UsageItem(
+                key="automl_runs_today",
+                label="AutoML runs today",
+                current=account_limits.automl_used_today(db, user.id, plan)[0],
+                max=cap("max_automl_runs_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
+                key="automl_minutes_today",
+                label="AutoML minutes today",
+                current=account_limits.automl_used_today(db, user.id, plan)[1],
+                max=cap("max_automl_minutes_per_day"),
+                unit="minutes",
+                period="day",
             ),
             UsageItem(
                 key="agency_clients",

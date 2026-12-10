@@ -78,5 +78,13 @@
   "challenger": {
     "title": "Retador",
     "body": "Un segundo modelo que se ejecuta junto al de producción. Una copia silenciosa puntúa cada petición sin responder. Una parte de las peticiones le deja responder de verdad. Compáralos antes de sustituir al actual."
+  },
+  "autodoc": {
+    "title": "Documentación del modelo",
+    "body": "Un documento de un modelo entrenado escrito con datos guardados, con frases fijas y sin texto de IA: resumen, datos, variables, plano, validación y límites. Descárgalo como página web, PDF o archivo Word."
+  },
+  "autodocTemplate": {
+    "title": "Plantilla de documentación",
+    "body": "Elige qué secciones incluyen los documentos del modelo y en qué orden, añade título, texto de cabecera y de pie, y un logotipo PNG. Vale para todos los documentos de este espacio de trabajo. Solo los administradores pueden cambiarla."
   }
 }

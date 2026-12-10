@@ -78,5 +78,13 @@
   "challenger": {
     "title": "Challenger",
     "body": "A second model that runs next to the one in production. A silent copy scores every request without answering. A share of requests lets it answer for real. Compare them before replacing the live one."
+  },
+  "autodoc": {
+    "title": "Model documentation",
+    "body": "A document about one trained model written from stored data, with fixed sentences and no AI text: overview, data, features, blueprint, validation and limits. Download it as a web page, PDF or Word file."
+  },
+  "autodocTemplate": {
+    "title": "Documentation template",
+    "body": "Choose which sections the model documents include and in what order, add a title, header and footer text, and a PNG logo. It applies to every document made in this workspace. Only workspace admins can change it."
   }
 }

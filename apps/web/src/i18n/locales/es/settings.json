@@ -304,6 +304,8 @@
       "deployments": "Despliegues",
       "trainingMinutes": "Minutos de entrenamiento este mes",
       "endpointPredictions": "Predicciones de endpoints este mes",
+      "automlRunsToday": "Ejecuciones AutoML hoy",
+      "automlMinutesToday": "Minutos de AutoML hoy",
       "agencyClients": "Clientes de agencia"
     },
     "nearLimit": "Cerca del límite",
@@ -317,6 +319,7 @@
     "cpuOnly": "Solo CPU (sin GPU)",
     "forecastSeries": "Series por ejecución de pronóstico",
     "perMonth": "Vuelve a contar desde el día 1 de cada mes (UTC).",
+    "perDay": "Vuelve a contar cada día a las 00:00 UTC.",
     "minutes": "{{value}} min",
     "license": {
       "title": "¿Necesitas más, o tu propio servidor?",

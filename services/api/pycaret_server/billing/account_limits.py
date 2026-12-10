@@ -574,3 +574,67 @@ def training_budget(db: Session, run_id: str | None, *, whole_run: bool = True) 
     if per_trial is not None and per_trial <= left:
         return TrainingBudget(per_trial, "trial", per_trial)
     return TrainingBudget(left, "run", per_run)
+
+
+# ------------------------------------------------------------ AutoML daily
+
+AUTOML_RUNS_BUCKET = "automl_runs"
+AUTOML_MINUTES_BUCKET = "automl_min"
+
+
+def claim_automl_day(
+    db: Session, workspace_id: str, user_id: str | None, minutes: int | None
+) -> None:
+    """Spend one AutoML run and its ``minutes`` of today's budget, or answer 429.
+
+    ``minutes`` is the run's wall-clock budget (already cut to the per-run cap).
+    The counters are per user and UTC day; superusers and uncapped accounts pass.
+    The caller commits the claim together with the run row.
+    """
+    plan, limits = plans._workspace_limits(db, workspace_id)
+    user = db.get(User, user_id) if user_id else None
+    if limits is None or user is None or user.is_superuser:
+        return
+    runs_cap, minutes_cap = limits.max_automl_runs_per_day, limits.max_automl_minutes_per_day
+    if minutes_cap is not None and minutes:
+        if not _claim_daily(db, user.id, f"{AUTOML_MINUTES_BUCKET}:{plan}", minutes, minutes_cap):
+            used = automl_used_today(db, user.id, plan)[1]
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "automl_daily_minutes_reached",
+                f"This run needs {minutes} AutoML minutes and only {max(0, minutes_cap - used)} "
+                f"of today's {minutes_cap} are left. The counter starts again at 00:00 UTC.",
+                headers=_until_midnight(),
+                needed=minutes,
+                cap=minutes_cap,
+            )
+    if runs_cap is not None and not _claim_daily(
+        db, user.id, f"{AUTOML_RUNS_BUCKET}:{plan}", 1, runs_cap
+    ):
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "automl_daily_runs_reached",
+            f"You have started the {runs_cap} AutoML runs allowed per day. "
+            "The counter starts again at 00:00 UTC.",
+            headers=_until_midnight(),
+            cap=runs_cap,
+        )
+
+
+def automl_used_today(db: Session, user_id: str, plan: str) -> tuple[int, int]:
+    """``(runs, minutes)`` of AutoML this user has claimed today (UTC)."""
+    day = datetime.now(UTC).date().isoformat()
+
+    def used(bucket: str) -> int:
+        return int(
+            db.scalar(
+                select(UserDailyUsage.used).where(
+                    UserDailyUsage.user_id == user_id,
+                    UserDailyUsage.day == day,
+                    UserDailyUsage.bucket == f"{bucket}:{plan}",
+                )
+            )
+            or 0
+        )
+
+    return used(AUTOML_RUNS_BUCKET), used(AUTOML_MINUTES_BUCKET)

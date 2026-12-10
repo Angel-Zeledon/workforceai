@@ -966,6 +966,7 @@ function OverviewTab({
           workspaceId={_run?.workspace_id ?? null}
           canEdit={canEdit}
           canChallenge={['classification', 'regression'].includes(String(snapshot.task))}
+          modelId={_modelName}
         />
       )}
       {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}

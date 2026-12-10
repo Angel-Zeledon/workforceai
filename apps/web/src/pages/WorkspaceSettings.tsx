@@ -30,6 +30,7 @@ const LLMSettings = lazy(() => import('@/pages/LLMSettings').then((m) => ({ defa
 const Webhooks = lazy(() => import('@/pages/Webhooks').then((m) => ({ default: m.Webhooks })));
 const GitRepositories = lazy(() => import('@/pages/GitRepositories').then((m) => ({ default: m.GitRepositories })));
 const ApprovalSettingsCard = lazy(() => import('@/components/ApprovalSettingsCard').then((m) => ({ default: m.ApprovalSettingsCard })));
+const AutodocTemplateCard = lazy(() => import('@/components/automl/AutodocTemplateCard').then((m) => ({ default: m.AutodocTemplateCard })));
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
@@ -54,6 +55,9 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
           <AdminWorkspace />
           <Area id="approvals">
             <ApprovalSettingsCard />
+          </Area>
+          <Area id="autodoc">
+            <AutodocTemplateCard wsId={wsId} />
           </Area>
           <WorkspaceDangerZone wsId={wsId} />
         </div>

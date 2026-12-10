@@ -2184,14 +2184,16 @@ export interface UsageItem {
     | 'deployments'
     | 'training_minutes'
     | 'endpoint_predictions'
+    | 'automl_runs_today'
+    | 'automl_minutes_today'
     | 'agency_clients';
   label: string;
   current: number;
   /** `null` means unlimited. */
   max: number | null;
   unit: 'count' | 'bytes' | 'minutes';
-  /** `month` when the counter starts again every UTC month. */
-  period?: 'month' | null;
+  /** `month` or `day` when the counter starts again every UTC month or day. */
+  period?: 'month' | 'day' | null;
 }
 
 export interface BillingOverview {
