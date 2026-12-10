@@ -21,6 +21,6 @@ In **Add data > Connect a database**, test the connection and press **Browse fil
 
 ## Writing back
 
-A bucket connection is read-only until you turn on **allow_write**, and you can limit it to a `write_prefix`. Then a batch-prediction output or a model export (ONNX, joblib or bundle) can be written to the bucket from the API (`POST /workspaces/{id}/connections/{id}/export`).
+A bucket connection is read-only until you set **Writing** to allow it (`allow_write`) in the connection form, and you can limit it to one folder with **Allowed folder for writing** (`write_prefix`). The same form has **Storage provider** (Amazon S3, MinIO, Cloudflare R2, Wasabi or other) and **File format** (detect, CSV, Parquet, JSON, JSON lines, Excel or Delta). Then a batch-prediction output or a model export (ONNX, joblib or bundle) can be written to the bucket from the API (`POST /workspaces/{id}/connections/{id}/export`).
 
 Back to [Cloud storage, Databricks, Hugging Face and trackers](/docs/guides/data/cloud-integrations/).

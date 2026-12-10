@@ -21,6 +21,6 @@ En **Agregar datos > Conectar una base de datos**, prueba la conexión y pulsa *
 
 ## Escribir de vuelta
 
-Una conexión a bucket es de solo lectura hasta que activas **allow_write**, y puedes limitarla a un `write_prefix`. Entonces la salida de una predicción por lotes o la exportación de un modelo (ONNX, joblib o bundle) se puede escribir en el bucket desde la API (`POST /workspaces/{id}/connections/{id}/export`).
+Una conexión a bucket es de solo lectura hasta que activas **Escritura** (`allow_write`) en el formulario de la conexión, y puedes limitarla a una carpeta con **Carpeta permitida para escribir** (`write_prefix`). El mismo formulario tiene **Proveedor de almacenamiento** (Amazon S3, MinIO, Cloudflare R2, Wasabi u otro) y **Formato de archivo** (detectar, CSV, Parquet, JSON, JSON por líneas, Excel o Delta). Entonces la salida de una predicción por lotes o la exportación de un modelo (ONNX, joblib o bundle) se puede escribir en el bucket desde la API (`POST /workspaces/{id}/connections/{id}/export`).
 
 Vuelve a [Almacenamiento cloud, Databricks, Hugging Face y trackers](/docs/guides/data/cloud-integrations/).
