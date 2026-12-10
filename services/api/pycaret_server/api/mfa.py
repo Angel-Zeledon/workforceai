@@ -469,3 +469,49 @@ def login_mfa(payload: LoginMfaRequest, request: Request, db: DbDep) -> TokenPai
     )  # fmt: skip
     db.commit()
     return pair
+
+
+# ------------------------------------------------------------------ admin
+
+admin_router = APIRouter(tags=["mfa"])
+
+
+class MfaResetResult(BaseModel):
+    removed_factors: int = Field(description="Second factors removed (recovery codes go with them).")
+
+
+@admin_router.post("/admin/users/{user_id}/mfa/reset", response_model=MfaResetResult)
+def admin_reset_mfa(user_id: str, request: Request, user: CurrentUser, db: DbDep) -> MfaResetResult:
+    """Installation admins: remove every second factor of an account that lost its device.
+
+    The account's recovery codes are deleted and every session and access
+    token is revoked, so the person signs in again with the password and can
+    enrol a new factor (a workspace that requires two-factor asks them to).
+    """
+    if not user.is_superuser:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "this_endpoint_requires_a_platform_superuser",
+            "this endpoint requires a platform superuser",
+        )
+    target = db.get(User, user_id)
+    if target is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "user_not_found", "user not found")
+    removed = 0
+    for f in db.scalars(select(UserMfaFactor).where(UserMfaFactor.user_id == target.id)):
+        db.delete(f)
+        removed += 1
+    for rc in db.scalars(select(UserRecoveryCode).where(UserRecoveryCode.user_id == target.id)):
+        db.delete(rc)
+    now = datetime.now(UTC)
+    for s in db.scalars(
+        select(UserSession).where(UserSession.user_id == target.id, UserSession.revoked_at.is_(None))
+    ):
+        s.revoked_at = now
+    target.token_version = (target.token_version or 0) + 1
+    audit.record_event(
+        db, "auth.mfa.admin_reset", request=request, user_id=user.id, target_type="user",
+        target_id=target.id, payload={"removed_factors": removed},
+    )  # fmt: skip
+    db.commit()
+    return MfaResetResult(removed_factors=removed)

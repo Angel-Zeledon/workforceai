@@ -50,6 +50,12 @@ EXTRA = {
     "rag_pdf_encrypted": "The PDF is password protected.",
     "rag_unsafe_archive": "The document looks unsafe and was refused.",
     "rag_parse_unavailable": "Reading this kind of file is not available on this server.",
+    # Second sign-in step refusals: ``mfa.MfaError`` codes forwarded by ``api/mfa._refused``.
+    "mfa_code_invalid": "That code is not valid. Check the time on your phone and try again.",
+    "mfa_token_invalid": "The sign-in step expired or is not valid. Sign in again.",
+    "mfa_token_expired": "The sign-in step expired. Sign in again.",
+    "webauthn_invalid": "The security key answer could not be verified.",
+    "webauthn_unsupported_key": "This security key uses a type of key we do not support.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
 }
