@@ -3,7 +3,9 @@ package application
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"aiworkforce/backend/internal/domain"
 )
@@ -40,7 +42,7 @@ func (o *Orchestrator) signOffTask(ctx context.Context, rs *run, t domain.Task) 
 	switch {
 	case found && prev.Status == domain.ApprovalApproved:
 		o.sod.SignedOff(ctx, t.ID, approverIDs(prev))
-		return o.completeGateTask(ctx, rs, t, signOffSummary(prev))
+		return o.completeSignedOff(ctx, rs, t, prev)
 	case found && prev.Status == domain.ApprovalRejected:
 		o.blockTask(ctx, rs, t, signOffRejected(prev))
 		return OutcomeBlocked
@@ -83,7 +85,71 @@ func (o *Orchestrator) signOffTask(ctx context.Context, rs *run, t domain.Task) 
 	o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "task.signed_off", Entity: "task", EntityID: t.ID,
 		Details: map[string]any{"approval_id": res.ID, "by": approverIDs(res)}})
 	o.sod.SignedOff(ctx, t.ID, approverIDs(res)) // a signature that closes a period locks it (sod.go)
-	return o.completeGateTask(ctx, rs, t, signOffSummary(res))
+	return o.completeSignedOff(ctx, rs, t, res)
+}
+
+// signers are the people (never an agent, a link or the system) who signed an approval.
+func signers(a domain.Approval) []string {
+	var out []string
+	for _, d := range a.Decisions {
+		if p := PersonID(d.By); p != "" && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// completeSignedOff completes a sign-off step and leaves the signature (who, when, with which note) on the step and
+// on the deliverables it presented for signing («revisado por»). Only people sign: an approval without a person's
+// decision leaves no reviewer.
+func (o *Orchestrator) completeSignedOff(ctx context.Context, rs *run, t domain.Task, ap domain.Approval) Outcome {
+	by := signers(ap)
+	at := time.Now().UTC()
+	if ap.ResolvedAt != nil {
+		at = ap.ResolvedAt.UTC()
+	} else if n := len(ap.Decisions); n > 0 {
+		at = ap.Decisions[n-1].TS.UTC()
+	}
+	if len(by) == 0 {
+		return o.completeGateTask(ctx, rs, t, signOffSummary(ap))
+	}
+	rv := domain.OutputReviewer{Kind: "signoff", By: by, Note: strings.TrimSpace(ap.Note), At: at}
+	for _, id := range t.DependsOn {
+		o.stampReviewer(ctx, rs, id, rv)
+	}
+	return o.completeGateTaskReviewed(ctx, rs, t, signOffSummary(ap), &rv)
+}
+
+// stampReviewer adds the reviewer to the output of a deliverable (once per signature).
+func (o *Orchestrator) stampReviewer(ctx context.Context, rs *run, taskID string, rv domain.OutputReviewer) {
+	rs.mu.Lock()
+	dep, ok := rs.done[taskID]
+	rs.mu.Unlock()
+	if !ok {
+		d, err := o.store.GetTask(ctx, o.org(ctx), taskID)
+		if err != nil {
+			return
+		}
+		dep = d
+	}
+	if dep.Output == nil || dep.RequestID != rs.req.ID {
+		return // only the deliverables of this very request
+	}
+	if slices.ContainsFunc(dep.Output.ReviewedBy, func(r domain.OutputReviewer) bool { return r.Kind == rv.Kind && r.At.Equal(rv.At) }) {
+		return
+	}
+	out := *dep.Output
+	out.ReviewedBy = append(slices.Clone(out.ReviewedBy), rv)
+	dep.Output = &out
+	if err := o.store.UpdateTask(ctx, o.org(ctx), dep); err != nil {
+		o.log.Warn("stamp reviewer", "err", err)
+		return
+	}
+	rs.mu.Lock()
+	if _, ok := rs.done[taskID]; ok {
+		rs.done[taskID] = dep
+	}
+	rs.mu.Unlock()
 }
 
 // lastSignOff is the most recent sign-off approval of the task.

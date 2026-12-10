@@ -222,9 +222,17 @@ func (o *Orchestrator) blockTask(ctx context.Context, rs *run, t domain.Task, wh
 
 // completeGateTask finishes a gate/milestone task without a runtime call.
 func (o *Orchestrator) completeGateTask(ctx context.Context, rs *run, t domain.Task, summary string) Outcome {
+	return o.completeGateTaskReviewed(ctx, rs, t, summary, nil)
+}
+
+// completeGateTaskReviewed is completeGateTask whose output also says who signed it.
+func (o *Orchestrator) completeGateTaskReviewed(ctx context.Context, rs *run, t domain.Task, summary string, rv *domain.OutputReviewer) Outcome {
 	fin := time.Now().UTC()
 	t.Status, t.StartedAt, t.FinishedAt = domain.TaskDone, &fin, &fin
 	t.Output = &domain.StructuredOutput{Summary: summary, Confidence: 1}
+	if rv != nil {
+		t.Output.AddReviewer(*rv)
+	}
 	t.Output.Normalize()
 	if err := o.store.UpdateTask(ctx, o.org(ctx), t); err != nil {
 		o.failTask(ctx, rs, t, err)

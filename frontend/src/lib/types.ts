@@ -16,6 +16,10 @@ export interface StructuredOutput {
   confidence: number; suggested_tasks: string[];
   /** B6 evidence chain: figures and their sources, checked by the backend (optional, additive) */
   citations?: import("./evidenceLogic").Citation[];
+  /** What the task really read, recorded by the backend; `no_sources` flags a financial deliverable that read nothing */
+  sources?: import("./sourcesLogic").OutputSource[] | null;
+  no_sources?: boolean;
+  reviewed_by?: import("./sourcesLogic").OutputReviewer[] | null;
 }
 export type TaskStatus = "pending" | "running" | "blocked" | "awaiting_approval" | "needs_input" | "done" | "failed";
 export interface Task {

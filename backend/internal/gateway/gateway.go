@@ -843,14 +843,31 @@ func (g *Gateway) sanitizeItems(c application.GatewayCall, t target, cd candidat
 // what the runtime saw ("conn:<tool>:<id>") matches. Ids only, never content.
 func (g *Gateway) itemSources(c application.GatewayCall, t target, items []connections.Item) []application.ReadSource {
 	out := make([]application.ReadSource, 0, len(items))
+	query := readQuery(c.Args)
 	for _, it := range items {
 		id := sanitize.SanitizeInline(it.ID, 60, sanitize.Options{Suspects: g.Suspects})
 		if strings.TrimSpace(id) == "" {
 			continue
 		}
-		out = append(out, application.ReadSource{Kind: application.SourceConn, Tool: strings.ToLower(c.Tool), Provider: t.provider.ID, ItemID: id})
+		out = append(out, application.ReadSource{Kind: application.SourceConn, Tool: strings.ToLower(c.Tool), Provider: t.provider.ID, ItemID: id, Query: query})
 	}
 	return out
+}
+
+// readQuery is what the agent asked a connector for, in one short line: only the plain search-like arguments
+// (never ids of credentials or free payloads), bounded.
+func readQuery(args map[string]any) string {
+	var parts []string
+	for _, k := range []string{"query", "q", "search", "text", "from", "to", "subject", "label", "folder", "filter", "since", "until", "after", "before", "calendar", "project", "status"} {
+		if v, ok := args[k].(string); ok && strings.TrimSpace(v) != "" {
+			parts = append(parts, k+"="+strings.TrimSpace(v))
+		}
+	}
+	q := strings.Join(parts, "; ")
+	if r := []rune(q); len(r) > 200 {
+		q = string(r[:200])
+	}
+	return strings.Join(strings.FieldsFunc(q, func(r rune) bool { return r == '\n' || r == '\r' || r == '\t' }), " ")
 }
 
 func sortedKeys(m map[string]any) []string {

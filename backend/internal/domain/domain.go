@@ -113,6 +113,40 @@ type StructuredOutput struct {
 	PeopleDecision *PeopleDecision `json:"people_decision,omitempty"`
 	// ReviewedBy lists the people who reviewed or signed the deliverable.
 	ReviewedBy []OutputReviewer `json:"reviewed_by,omitempty"`
+	// Sources are what the task really read to produce the deliverable (files with version and hash, connector
+	// queries, memories, previous tasks). Set by the backend from what the run saw, never taken from the runtime.
+	Sources []OutputSource `json:"sources,omitempty"`
+	// NoSources marks a deliverable of a financial nature that read nothing: it travels with a visible warning
+	// («sin fuentes»). Set by the backend.
+	NoSources bool `json:"no_sources,omitempty"`
+}
+
+// Kinds of OutputSource.
+const (
+	SourceKindFile    = "file"
+	SourceKindConn    = "conn"
+	SourceKindMemory  = "memory"
+	SourceKindReport  = "report"
+	SourceKindTask    = "task"
+	SourceKindRequest = "request"
+)
+
+// OutputSource is one thing a deliverable was built from.
+type OutputSource struct {
+	Kind  string `json:"kind"`
+	Title string `json:"title,omitempty"`
+	Ref   string `json:"ref,omitempty"`
+	// file: the exact version read and the hash of its content at that moment.
+	FileID  string `json:"file_id,omitempty"`
+	Path    string `json:"path,omitempty"`
+	Version int    `json:"version,omitempty"`
+	SHA256  string `json:"sha256,omitempty"`
+	// conn: the platform, the tool, the query the agent made and how many items came back.
+	Provider string     `json:"provider,omitempty"`
+	Tool     string     `json:"tool,omitempty"`
+	Query    string     `json:"query,omitempty"`
+	Items    int        `json:"items,omitempty"`
+	ReadAt   *time.Time `json:"read_at,omitempty"`
 }
 
 // PeopleDecision is who decided about people, with what reason and when.
@@ -256,7 +290,7 @@ type Task struct {
 	// SignOff marks a step of a workflow that a person signs instead of an agent doing it (application/signoff.go).
 	SignOff bool `json:"signoff,omitempty"`
 
-	Depth   int    `json:"-"` // delegation depth, 1-based
+	Depth   int     `json:"-"` // delegation depth, 1-based
 	CostUSD float64 `json:"-"`
 }
 
