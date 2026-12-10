@@ -704,6 +704,55 @@ def touch(db: Session, srv: NotebookServer, *, when: datetime | None = None, for
     return False
 
 
+# ------------------------------------------------------------------ SSH keep-alive
+
+#: server id -> when SSH sessions became continuously open (this API process; with several
+#: replicas each one tracks the streams it relays, and the cap is applied per replica).
+_ssh_since: dict[str, datetime] = {}
+
+
+def ssh_opened(server_id: str, now: datetime | None = None) -> None:
+    """An SSH relay opened; remember when the first of a continuous run of sessions started."""
+    _ssh_since.setdefault(server_id, now or _now())
+
+
+def ssh_closed(server_id: str, still_open: int) -> None:
+    """An SSH relay closed; once none is left the next session starts a new run."""
+    if still_open <= 0:
+        _ssh_since.pop(server_id, None)
+
+
+def ssh_open_since(server_id: str) -> datetime | None:
+    return _ssh_since.get(server_id)
+
+
+def ssh_keeps_alive(srv: NotebookServer, now: datetime | None = None, since: datetime | None = None) -> bool:
+    """True while an open SSH session may still count as activity for ``srv``.
+
+    The rule: sessions keep a server alive for at most ``idle_timeout_seconds`` plus
+    ``notebook_ssh_keepalive_max_hours`` after they first opened without a break (0 hours = never).
+    Every idle stop (the reaper, ``stop_idle_notebooks`` and the cost controls that call it) works
+    from ``last_activity_at``, so they all respect it as long as SSH activity goes through
+    :func:`touch_ssh` instead of :func:`touch`.
+    """
+    cap = get_settings().notebook_ssh_keepalive_max_hours
+    if cap <= 0:
+        return False
+    start = since or _ssh_since.get(srv.id)
+    if start is None:
+        return True  # the first moment of a session: nothing to measure yet
+    now = now or _now()
+    return (now - _aware(start)).total_seconds() < srv.idle_timeout_seconds + cap * 3600
+
+
+def touch_ssh(db: Session, srv: NotebookServer, *, when: datetime | None = None) -> bool:
+    """Record SSH activity, but only while :func:`ssh_keeps_alive` allows it."""
+    now = when or _now()
+    if not ssh_keeps_alive(srv, now):
+        return False
+    return touch(db, srv, when=now)
+
+
 # ------------------------------------------------------------------ metering and reaping
 
 

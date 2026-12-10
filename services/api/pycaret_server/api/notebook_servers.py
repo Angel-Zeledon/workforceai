@@ -452,7 +452,7 @@ async def ssh_relay(websocket: WebSocket, server_id: str, ticket: str = "") -> N
                 or not srv.ssh_enabled or srv.runtime != "agent"
             ):
                 raise ApiError(status.HTTP_403_FORBIDDEN, "notebook_proxy_forbidden", "this ticket is not valid")
-            servers.touch(db, srv)
+            servers.touch_ssh(db, srv)
             audit.record_event(
                 db, "notebook.server.ssh", user_id=uid, workspace_id=srv.workspace_id,
                 target_type="notebook_server", target_id=srv.id,
@@ -471,6 +471,7 @@ async def ssh_relay(websocket: WebSocket, server_id: str, ticket: str = "") -> N
         await websocket.close(code=1013)
         return
     _ssh_open[server_id] = _ssh_open.get(server_id, 0) + 1
+    servers.ssh_opened(server_id)
     await websocket.accept()
     last_touch = [0.0]
 
@@ -496,12 +497,12 @@ async def ssh_relay(websocket: WebSocket, server_id: str, ticket: str = "") -> N
             if kind == "ws_msg" and frame.get("data") is not None:
                 await websocket.send_bytes(base64.b64decode(frame["data"]))
                 now = asyncio.get_running_loop().time()
-                if now - last_touch[0] > 60:  # an open SSH session counts as activity
+                if now - last_touch[0] > 60:  # an open SSH session counts as activity, up to the cap
                     last_touch[0] = now
                     with factory() as db2:
                         s2 = db2.get(NotebookServer, server_id)
                         if s2 is not None:
-                            await asyncio.to_thread(servers.touch, db2, s2)
+                            await asyncio.to_thread(servers.touch_ssh, db2, s2)
 
     tasks = [asyncio.create_task(client_to_sshd()), asyncio.create_task(sshd_to_client())]
     try:
@@ -510,6 +511,7 @@ async def ssh_relay(websocket: WebSocket, server_id: str, ticket: str = "") -> N
         for t in tasks:
             t.cancel()
         _ssh_open[server_id] = max(0, _ssh_open.get(server_id, 1) - 1)
+        servers.ssh_closed(server_id, _ssh_open[server_id])
         await up.close()
         try:
             await websocket.close()

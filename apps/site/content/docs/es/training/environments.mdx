@@ -1,5 +1,5 @@
 ---
-sourceHash: "305b1badb18b"
+sourceHash: "c57017cd3178"
 title: "Entornos de entrenamiento"
 description: "Describe los paquetes de Python, el entorno conda o la imagen de contenedor que necesita tu código de entrenamiento, guarda versiones y deja que los agentes reutilicen lo que ya construyeron."
 status: complete
@@ -78,7 +78,7 @@ Dos ejecuciones con la misma huella corrieron con el mismo software. Si la image
 | `MLFLOW_AGENT_DOCKER` | Permite trabajos que corren en un contenedor. Obligatoria. | desactivada |
 | `MLFLOW_AGENT_BUILD_IMAGES` | Construye los entornos `pip` y `conda` como imágenes y registra las huellas. | desactivada |
 | `MLFLOW_AGENT_BASE_IMAGE` | Imagen base de las construcciones `pip`. | `python:<versión>-slim` |
-| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Imagen base de las construcciones `conda`. | `condaforge/miniforge3:latest` |
+| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Imagen base de las construcciones `conda`. | `condaforge/miniforge3:24.9.2-0` |
 | `MLFLOW_AGENT_GPU_BASE_IMAGE` | Imagen base de los entornos marcados con GPU. | las dos anteriores |
 | `MLFLOW_AGENT_BUILD_TIMEOUT` | Segundos que puede tardar una construcción. | `1800` |
 

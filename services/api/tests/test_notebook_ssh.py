@@ -429,3 +429,100 @@ def test_the_host_starts_the_container_with_ssh_and_passes_the_upstream_to_the_t
     host.start_server({}, {"server_id": "s1", "image": "img", "cpu": 1, "memory_mb": 1024, "home_volume": "v",
                            "env": {"JUPYTER_TOKEN": "t"}, "ssh": True})
     assert started["spec"].ssh is True and started["tunnel"]["ssh_upstream"] == "127.0.0.1:2222"
+
+
+# ------------------------------------------------------------ keep-alive cap
+
+
+def _srv_row(sid: str):
+    from pycaret_server.db import NotebookServer
+    from test_notebook_servers_api import _db
+
+    with _db() as db:
+        row = db.get(NotebookServer, sid)
+        db.expunge(row)
+        return row
+
+
+def test_ssh_keeps_a_server_alive_only_up_to_the_cap(world: World, monkeypatch) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from pycaret_server.notebooks import servers
+
+    _settings(monkeypatch, PYCARET_NOTEBOOK_SSH_KEEPALIVE_MAX_HOURS="12")
+    srv, _ = _running(world, _agent(world), ssh_public_keys=[KEY], idle_timeout_seconds=3600)
+    row = _srv_row(srv["id"])
+    t0 = datetime.now(UTC)
+    servers.ssh_opened(row.id, t0)
+    try:
+        assert servers.ssh_keeps_alive(row, t0 + timedelta(hours=12, minutes=59))
+        assert not servers.ssh_keeps_alive(row, t0 + timedelta(hours=13, seconds=1))  # 1 h idle + 12 h cap
+        assert servers.ssh_open_since(row.id) == t0
+        servers.ssh_closed(row.id, 1)  # another session is still open: the run continues
+        assert servers.ssh_open_since(row.id) == t0
+        servers.ssh_closed(row.id, 0)
+        assert servers.ssh_open_since(row.id) is None
+        assert servers.ssh_keeps_alive(row, t0 + timedelta(hours=40))  # a new run starts fresh
+    finally:
+        servers.ssh_closed(row.id, 0)
+
+
+def test_cap_zero_means_ssh_never_keeps_a_server_alive(world: World, monkeypatch) -> None:
+    from pycaret_server.notebooks import servers
+
+    _settings(monkeypatch, PYCARET_NOTEBOOK_SSH_KEEPALIVE_MAX_HOURS="0")
+    srv, _ = _running(world, _agent(world), ssh_public_keys=[KEY])
+    row = _srv_row(srv["id"])
+    assert not servers.ssh_keeps_alive(row)
+    from test_notebook_servers_api import _db
+
+    with _db() as db:
+        before = db.get(type(row), row.id).last_activity_at
+        assert servers.touch_ssh(db, db.get(type(row), row.id)) is False
+        assert db.get(type(row), row.id).last_activity_at == before
+
+
+def test_touch_ssh_stops_counting_after_the_cap_so_the_idle_stop_fires(world: World, monkeypatch) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from pycaret_server.db import NotebookServer
+    from pycaret_server.notebooks import servers
+    from test_notebook_servers_api import _age, _db
+
+    _settings(monkeypatch, PYCARET_NOTEBOOK_SSH_KEEPALIVE_MAX_HOURS="2")
+    a = _agent(world)
+    srv, _ = _running(world, a, ssh_public_keys=[KEY], idle_timeout_seconds=600)
+    now = datetime.now(UTC)
+    servers.ssh_opened(srv["id"], now - timedelta(hours=1))
+    try:
+        _age(srv["id"], last_activity_at=now - timedelta(seconds=500))
+        with _db() as db:
+            assert servers.touch_ssh(db, db.get(NotebookServer, srv["id"]), when=now)  # inside the cap
+            assert servers.reap(db)["idle_stopped"] == 0
+        servers.ssh_closed(srv["id"], 0)
+        servers.ssh_opened(srv["id"], now - timedelta(hours=3))  # past 10 min + 2 h
+        _age(srv["id"], last_activity_at=now - timedelta(seconds=700))
+        with _db() as db:
+            assert servers.touch_ssh(db, db.get(NotebookServer, srv["id"]), when=now) is False
+            assert servers.reap(db)["idle_stopped"] == 1  # the same rule the cost controls rely on
+    finally:
+        servers.ssh_closed(srv["id"], 0)
+
+
+def test_the_relay_registers_open_sessions(world: World, monkeypatch) -> None:
+    from pycaret_server.notebooks import proxy, servers
+
+    srv, _ = _running(world, _agent(world), ssh_public_keys=[KEY])
+    fake = FakeSsh()
+    seen: list = []
+
+    async def fake_open(*a, **k):
+        return fake
+
+    monkeypatch.setattr(proxy, "open_ws", fake_open)
+    url = f"{API}/notebook-servers/{srv['id']}/ssh?ticket={_ticket(srv)}"
+    with world.client.websocket_connect(url) as ws:
+        seen.append(servers.ssh_open_since(srv["id"]))
+        ws.send_bytes(b"x")
+        ws.receive_bytes()
+    assert seen[0] is not None

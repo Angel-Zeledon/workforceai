@@ -72,7 +72,7 @@ def test_dockerfile_for_pip_and_conda() -> None:
     text, name = env_image.dockerfile_for(ENV, "python:3.11-slim")
     assert name == "requirements.txt" and text.startswith("FROM python:3.11-slim\n")
     assert "ARG" not in text and "pip install -r /tmp/requirements.txt" in text
-    text, name = env_image.dockerfile_for({"kind": "conda"}, "condaforge/miniforge3:latest")
+    text, name = env_image.dockerfile_for({"kind": "conda"}, "condaforge/miniforge3:24.9.2-0")
     assert name == "environment.yml" and "conda env update" in text
     with pytest.raises(RuntimeError):
         env_image.dockerfile_for({"kind": "image"}, "x")
@@ -82,7 +82,11 @@ def test_base_image_defaults_and_overrides(monkeypatch) -> None:
     assert env_image.base_image(ENV) == "python:3.11-slim"
     assert env_image.base_image({"kind": "pip"}) == "python:3.12-slim"
     assert env_image.base_image({"kind": "pip", "python_version": "x; rm"}) == "python:3.12-slim"
-    assert env_image.base_image({"kind": "conda"}) == "condaforge/miniforge3:latest"
+    assert env_image.base_image({"kind": "conda"}) == "condaforge/miniforge3:24.9.2-0"
+    assert not env_image.DEFAULT_CONDA_BASE.endswith(":latest")  # pinned to a version tag
+    monkeypatch.setenv("MLFLOW_AGENT_CONDA_BASE_IMAGE", "my.reg/forge:1.2")
+    assert env_image.base_image({"kind": "conda"}) == "my.reg/forge:1.2"
+    monkeypatch.delenv("MLFLOW_AGENT_CONDA_BASE_IMAGE")
     monkeypatch.setenv("MLFLOW_AGENT_BASE_IMAGE", "my.reg/py:3.13")
     assert env_image.base_image(ENV) == "my.reg/py:3.13"
     monkeypatch.setenv("MLFLOW_AGENT_GPU_BASE_IMAGE", "nvidia/cuda:12.4.1-runtime")

@@ -202,8 +202,12 @@ Por qué es seguro:
   uso** (`POST /notebook-servers/{id}/ssh-ticket`); solo lo obtiene el dueño del servidor. Los
   tickets de otros usos (la cookie del navegador) no valen aquí ni al revés. `mymlflow ssh-proxy`
   es el `ProxyCommand` que lo hace por ti.
-- Una sesión abierta cuenta como actividad (el apagado por inactividad no la corta), con un máximo
-  de 4 sesiones por servidor; cada conexión queda en el registro de auditoría
+- Una sesión abierta cuenta como actividad (el apagado por inactividad no la corta), pero solo hasta
+  un límite: nunca más de `PYCARET_NOTEBOOK_SSH_KEEPALIVE_MAX_HOURS` (12 por defecto; `0` = SSH nunca
+  mantiene vivo un servidor) después del tiempo de inactividad del servidor, contado desde que las
+  sesiones se abrieron sin interrupción. Pasado ese límite el servidor se detiene por inactividad
+  como cualquier otro, y los controles de costes que detienen servidores inactivos siguen la misma
+  regla. Máximo de 4 sesiones por servidor; cada conexión queda en el registro de auditoría
   (`notebook.server.ssh`).
 - Los servidores que se ejecutan directamente en el equipo de la API en desarrollo no ofrecen SSH
   (`notebook_ssh_unavailable`); un servidor iniciado sin claves hay que iniciarlo de nuevo con una

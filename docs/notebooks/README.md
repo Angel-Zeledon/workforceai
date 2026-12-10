@@ -201,8 +201,12 @@ How it stays safe:
   ticket** (`POST /notebook-servers/{id}/ssh-ticket`); only the server's owner gets one. Tickets
   of other purposes (the browser cookie) do not work and vice versa. `mymlflow ssh-proxy` is the
   `ProxyCommand` that does this for you.
-- An open session counts as activity (the idle shutdown does not stop it), at most 4 sessions per
-  server; every connection is written to the audit log (`notebook.server.ssh`).
+- An open session counts as activity (the idle shutdown does not stop it), but only up to a cap:
+  never longer than `PYCARET_NOTEBOOK_SSH_KEEPALIVE_MAX_HOURS` (default 12; `0` = SSH never keeps a
+  server alive) past the server's idle timeout, counted from when sessions first opened without a
+  break. After that the server is stopped as idle like any other, and cost controls that stop idle
+  servers follow the same rule. At most 4 sessions per server; every connection is written to the
+  audit log (`notebook.server.ssh`).
 - Servers that run directly on the API host in development cannot offer SSH
   (`notebook_ssh_unavailable`); a server started without keys must be started again with one
   (`notebook_ssh_not_enabled`).

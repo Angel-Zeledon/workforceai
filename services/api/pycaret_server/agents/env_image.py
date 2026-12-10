@@ -27,7 +27,7 @@ IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-/:@+]{0,254}$")
 DIGEST_RE = re.compile(r"^(?:sha256:)?([0-9a-f]{64})$")
 TAG_PREFIX = "mymlflow-env"
 DEFAULT_PYTHON = "3.12"
-DEFAULT_CONDA_BASE = "condaforge/miniforge3:latest"
+DEFAULT_CONDA_BASE = "condaforge/miniforge3:24.9.2-0"
 
 #: ``runner(argv, log, timeout) -> (returncode, output)``; stderr is merged, each line goes to ``log``.
 Runner = Callable[[Sequence[str], "Callable[[str], None] | None", "float | None"], "tuple[int, str]"]

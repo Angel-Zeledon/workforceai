@@ -1152,6 +1152,9 @@ class Settings(BaseSettings):
     notebook_server_idle_min_seconds: int = Field(300, ge=60)
     notebook_server_idle_max_seconds: int = Field(86_400, ge=300)
     notebook_server_max_hours: int = Field(12, ge=1, le=168)
+    # An open SSH session counts as activity for at most this long past the idle timeout
+    # (PYCARET_NOTEBOOK_SSH_KEEPALIVE_MAX_HOURS); 0 = SSH never keeps a server alive.
+    notebook_ssh_keepalive_max_hours: int = Field(12, ge=0, le=168)
     notebook_server_key_ttl_seconds: int = Field(8 * 3600, ge=300, le=7 * 86_400)
     notebook_server_start_timeout_seconds: int = Field(600, ge=30)
     notebook_server_max_per_workspace: int = Field(25, ge=1)
