@@ -30,6 +30,8 @@ Select **Save layout**. Editors can change a dashboard; viewers can open it. A p
 
 The filter uses the same language as run search, for example `metrics.auc > 0.8 and params.model = "xgb"`.
 
+NaN and infinite metric values (a diverged loss) are accepted and kept. They show as `NaN`, `Infinity` or `-Infinity` and are left out of charts and averages; a line panel says how many points it did not draw.
+
 ## Metric alerts
 
 An alert watches one metric of your runs while they log. Choose the metric key, a comparison (greater than, at least, less than, at most), a threshold and how many points in a row must cross it. When they do, an event opens and the channels you chose (email, Slack or webhook) are notified once. When a later point is back inside the limit the event resolves. Alerts can be scoped to a project or an experiment, and paused.

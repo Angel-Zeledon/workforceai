@@ -258,3 +258,5 @@ _Drafted at INT21b from the branch report._
 - New guide "Dashboards, alerts, tables and media" (en+es); protocol page updated for multipart uploads.
 ### INTERNAL
 - Settings: `tracking_max_dashboards_per_project`, `tracking_max_dashboard_panels`, `tracking_max_alert_rules_per_workspace`, `tracking_max_table_preview_rows`, `tracking_max_table_preview_bytes`. No new dependencies.
+- **NaN and infinite metric values are accepted** (stored; NaN as NULL, shown as `NaN` / `Infinity` / `-Infinity` text in the API; left out of charts and aggregates, with a note on line panels). The same migration `5dded72bcf6d` makes the metric value columns nullable.
+- The runs importer now packages MLflow-format models whose files came along, so imported registry versions are servable (best effort; `servable` count in the job).

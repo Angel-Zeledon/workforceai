@@ -30,6 +30,8 @@ Selecciona **Guardar diseño**. Los editores pueden cambiar un panel; los lector
 
 El filtro usa el mismo lenguaje que la búsqueda de ejecuciones, por ejemplo `metrics.auc > 0.8 and params.model = "xgb"`.
 
+Los valores NaN e infinitos de una métrica (una pérdida que divergió) se aceptan y se guardan. Se muestran como `NaN`, `Infinity` o `-Infinity` y quedan fuera de los gráficos y de los promedios; un panel de líneas indica cuántos puntos no dibujó.
+
 ## Alertas de métricas
 
 Una alerta vigila una métrica de tus ejecuciones mientras registran. Elige la clave de la métrica, una comparación (mayor que, al menos, menor que, como máximo), un umbral y cuántos puntos seguidos deben cruzarlo. Cuando lo hacen se abre un evento y se avisa una vez a los canales que elegiste (correo, Slack o webhook). Cuando un punto posterior vuelve dentro del límite, el evento se resuelve. Las alertas pueden limitarse a un proyecto o a un experimento, y pausarse.
