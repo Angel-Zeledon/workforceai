@@ -1,5 +1,5 @@
 ---
-sourceHash: "8715ca140cb5"
+sourceHash: "5318e2715663"
 title: "Autologging"
 description: "Registra parámetros, métricas y modelos de scikit-learn, XGBoost, LightGBM, CatBoost, Lightning, Keras, Transformers, statsmodels, bucles de PyTorch puro y Spark ML con una línea."
 status: complete
@@ -49,7 +49,7 @@ with tracking.start_run("mi-bucle"):
         opt.step()
 ```
 
-Si no hay una ejecución activa, se abre una ejecución llamada `torch-training` en el primer paso del optimizador y se cierra al terminar el programa. Dentro del entrenamiento de Lightning, Keras o Transformers el gancho se mantiene en silencio para no registrar dos veces. Un segundo optimizador se registra como `optimizer_1`. El modelo no se guarda desde un bucle puro; regístralo tú con `tracking.log_model(...)` al terminar.
+Si no hay una ejecución activa, se abre una ejecución llamada `torch-training` en el primer paso del optimizador y se cierra al terminar el programa. Dentro del entrenamiento de Lightning, Keras o Transformers el gancho se mantiene en silencio para no registrar dos veces. Un segundo optimizador se registra como `optimizer_1`. El modelo no se guarda desde un bucle puro; regístralo tú con `tracking.log_model(model, "net", package={"module": "mipaquete.modelo:Net", "init_kwargs": {...}})` al terminar. Eso guarda el `state_dict` y además escribe el modelo en el formato de paquete de modelo, de modo que se puede importar, servir en un agente y registrar; con `package={"torchscript": True}` se guarda un modelo TorchScript.
 
 ## Spark ML
 

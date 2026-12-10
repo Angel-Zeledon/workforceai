@@ -1,5 +1,5 @@
 ---
-sourceHash: "e5feb6a4df37"
+sourceHash: "458dc0456a22"
 title: "Ejecuta código desde tu terminal"
 description: "Empaqueta una carpeta o una referencia de git, elige entorno y cómputo, sigue los logs y descarga los resultados con el comando mymlflow."
 status: complete
@@ -45,7 +45,7 @@ Opciones útiles (también valen con `submit`):
 
 ## Qué se sube
 
-- **Una carpeta** se comprime sin enlaces simbólicos. Los mismos archivos dan siempre el mismo paquete. Se dejan fuera: carpetas de control de versiones, entornos virtuales, cachés, `node_modules`, archivos `.env`, claves privadas, todo lo de `.mymlflowignore` (o `.gitignore` si no existe) y la lista `exclude` del archivo de proyecto. Máximo 5000 archivos y 200 MB.
+- **Una carpeta** se comprime sin enlaces simbólicos. Los mismos archivos dan siempre el mismo paquete. Se dejan fuera: carpetas de control de versiones, entornos virtuales, cachés, `node_modules`, archivos `.env` y claves privadas (se avisa de ellos; `--include-secrets-files` los sube igualmente y advierte), todo lo de `.mymlflowignore` (o `.gitignore` si no existe) y la lista `exclude` del archivo de proyecto. Máximo 5000 archivos y 200 MB.
 - **Una referencia de git** sube como `git archive` de ese commit.
 - El trabajo recibe `GIT_COMMIT`, `GIT_DIRTY` y `GIT_BRANCH` como variables de entorno, para vincular la ejecución de seguimiento con el código.
 

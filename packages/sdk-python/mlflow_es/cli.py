@@ -276,6 +276,8 @@ def _add_devx_parsers(sub: Any) -> None:
         sp.add_argument("--retries", type=int)
         sp.add_argument("--register", metavar="MODEL", help="register the output package under this model name")
         sp.add_argument("--exclude", action="append", metavar="PATTERN", help="more files to leave out of the upload")
+        sp.add_argument("--include-secrets-files", action="store_true",
+                        help="also upload .env files and private keys (warns; they are left out by default)")
         sp.add_argument("--dry-run", action="store_true", help="show what would run; upload nothing")
         sp.add_argument("--cancel-on-interrupt", action="store_true", help="Ctrl-C cancels the job (default: detach)")
         sp.add_argument("--wait-timeout", type=float, default=24 * 3600.0)

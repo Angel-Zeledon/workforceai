@@ -41,7 +41,7 @@ def _opts(args: argparse.Namespace) -> devx.RunOptions:
         git_ref=args.git_ref, repository_id=args.repository, ref=args.ref, subdir=args.subdir, gpus=args.gpus,
         cpus=args.cpus, memory_gb=args.memory, agents=list(args.agent or []), nodes=args.nodes, name=args.name,
         timeout_minutes=args.timeout, register=args.register, exclude=list(args.exclude or []),
-        extra_env=extra, retries=args.retries,
+        extra_env=extra, retries=args.retries, include_secrets_files=args.include_secrets_files,
     )
 
 

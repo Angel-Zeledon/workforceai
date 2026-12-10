@@ -54,6 +54,7 @@ class RunOptions:
     exclude: list[str] = field(default_factory=list)
     extra_env: dict[str, str] = field(default_factory=dict)
     retries: int | None = None
+    include_secrets_files: bool = False  # upload .env files and private keys too (warned about)
 
 
 @dataclass
@@ -205,9 +206,18 @@ def upload(client: Any, ws: str, pl: Plan, say: Callable[[str], None]) -> dict[s
             pl.env["GIT_DIRTY"] = "false"
         else:
             packed = _pack.pack_folder(
-                root, exclude=[*pl.project.exclude, *opts.exclude], max_files=MAX_CODE_FILES, max_bytes=MAX_CODE_BYTES
+                root, exclude=[*pl.project.exclude, *opts.exclude], max_files=MAX_CODE_FILES,
+                max_bytes=MAX_CODE_BYTES, include_secrets=opts.include_secrets_files,
             )
             say(f"packaged {packed.files} files, {packed.size_bytes // 1024} KB")
+            if opts.include_secrets_files:
+                found = _pack.secret_files(root)
+                if found:
+                    say("WARNING: uploading files that may hold credentials: " + ", ".join(found[:10])
+                        + ". Anyone who can read this job's code can read them.")
+            elif packed.secrets_skipped:
+                say(f"left out {len(packed.secrets_skipped)} file(s) that may hold credentials "
+                    f"({', '.join(packed.secrets_skipped[:5])}); use connections or --include-secrets-files")
         try:
             bundle = client.training_jobs.upload_code(ws, packed.path)
         finally:

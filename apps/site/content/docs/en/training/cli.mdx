@@ -44,7 +44,7 @@ Useful options (all of them also work with `submit`):
 
 ## What is uploaded
 
-- **A folder** is zipped without links. The same files always give the same archive. Left out: version-control folders, virtualenvs, caches, `node_modules`, `.env` files, private keys, everything in `.mymlflowignore` (or `.gitignore` when there is no such file) and the `exclude` list of the project file. At most 5000 files and 200 MB.
+- **A folder** is zipped without links. The same files always give the same archive. Left out: version-control folders, virtualenvs, caches, `node_modules`, `.env` files and private keys (listed in a warning; `--include-secrets-files` uploads them anyway and warns), everything in `.mymlflowignore` (or `.gitignore` when there is no such file) and the `exclude` list of the project file. At most 5000 files and 200 MB.
 - **A git ref** goes up as `git archive` of that commit.
 - The job gets `GIT_COMMIT`, `GIT_DIRTY` and `GIT_BRANCH` as environment variables, so the tracking run can be tied to the code.
 

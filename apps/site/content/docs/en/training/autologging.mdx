@@ -48,7 +48,7 @@ with tracking.start_run("my-loop"):
         opt.step()
 ```
 
-If no run is active, a run named `torch-training` is opened at the first optimizer step and closed when the program ends. Inside Lightning, Keras or Transformers training the hook stays quiet so nothing is logged twice. A second optimizer is logged as `optimizer_1`. The model itself is not saved from a raw loop; log it yourself with `tracking.log_model(...)` when training ends.
+If no run is active, a run named `torch-training` is opened at the first optimizer step and closed when the program ends. Inside Lightning, Keras or Transformers training the hook stays quiet so nothing is logged twice. A second optimizer is logged as `optimizer_1`. The model itself is not saved from a raw loop; log it yourself with `tracking.log_model(model, "net", package={"module": "mypkg.model:Net", "init_kwargs": {...}})` when training ends. That stores the `state_dict` and also writes the model in the model package format, so it can be imported, served on an agent and registered; `package={"torchscript": True}` stores a TorchScript model instead.
 
 ## Spark ML
 

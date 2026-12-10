@@ -20,9 +20,10 @@ from pathlib import Path
 
 DEFAULT_EXCLUDE = (
     ".git/", ".hg/", ".svn/", "__pycache__/", "*.pyc", ".venv/", "venv/", "node_modules/", ".mypy_cache/",
-    ".pytest_cache/", ".ruff_cache/", ".ipynb_checkpoints/", ".DS_Store", ".env", ".env.*", "*.pem", "id_rsa",
-    "id_ed25519",
+    ".pytest_cache/", ".ruff_cache/", ".ipynb_checkpoints/", ".DS_Store",
 )
+#: Files that usually hold credentials: left out unless the caller opts in (``--include-secrets-files``).
+SECRET_EXCLUDE = (".env", ".env.*", "*.pem", "*.key", "id_rsa", "id_ed25519", "id_ecdsa", ".netrc", ".pypirc")
 _REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@^~\-]{0,200}$")
 
 
@@ -108,8 +109,8 @@ class IgnoreRules:
         return verdict
 
 
-def load_rules(root: Path, extra: Sequence[str] = ()) -> IgnoreRules:
-    lines: list[str] = list(DEFAULT_EXCLUDE)
+def load_rules(root: Path, extra: Sequence[str] = (), *, include_secrets: bool = False) -> IgnoreRules:
+    lines: list[str] = list(DEFAULT_EXCLUDE) + ([] if include_secrets else list(SECRET_EXCLUDE))
     for name in (".mymlflowignore", ".gitignore"):
         f = root / name
         if f.is_file():
@@ -128,6 +129,8 @@ class Packed:
     files: int
     size_bytes: int
     skipped: int
+    #: Paths of secret-looking files that were left out (empty with ``include_secrets``).
+    secrets_skipped: tuple[str, ...] = ()
 
     def cleanup(self) -> None:
         try:
@@ -158,10 +161,24 @@ def iter_files(root: Path, rules: IgnoreRules) -> Iterable[tuple[str, Path]]:
             yield rel, p
 
 
-def pack_folder(root: Path, *, exclude: Sequence[str] = (), max_files: int, max_bytes: int) -> Packed:
+def secret_files(root: Path) -> list[str]:
+    """Secret-looking files the default rules would leave out (so the CLI can say so)."""
+    base = load_rules(root, include_secrets=True)
+    strict = IgnoreRules(SECRET_EXCLUDE)
+    found: list[str] = []
+    for rel, _p in iter_files(root, base):
+        if strict.ignored(rel, False):
+            found.append(rel)
+    return found[:50]
+
+
+def pack_folder(
+    root: Path, *, exclude: Sequence[str] = (), max_files: int, max_bytes: int, include_secrets: bool = False
+) -> Packed:
     """A deterministic zip of the folder's files (same content, same bytes)."""
     root = root.resolve()
-    rules = load_rules(root, exclude)
+    rules = load_rules(root, exclude, include_secrets=include_secrets)
+    left_out = [] if include_secrets else secret_files(root)
     fd, name = tempfile.mkstemp(prefix="mymlflow-code-", suffix=".zip")
     os.close(fd)
     count = total = 0
@@ -191,7 +208,7 @@ def pack_folder(root: Path, *, exclude: Sequence[str] = (), max_files: int, max_
         except OSError:
             pass
         raise
-    return Packed(Path(name), count, total, 0)
+    return Packed(Path(name), count, total, 0, tuple(left_out))
 
 
 # ---------------------------------------------------------------------- git

@@ -665,3 +665,35 @@ def test_ssh_proxy_relays_both_ways():
     )
     th.join(3)
     assert rc == 0 and out.getvalue() == b"SSH-2.0-OpenSSH\r\n" and got == [b"client-bytes"]
+
+
+def test_secret_files_left_out_unless_included(tmp_path):
+    _write(tmp_path, "train.py", "1\n")
+    _write(tmp_path, ".env", "K=1\n")
+    _write(tmp_path, "keys/server.pem", "pem\n")
+    a = _pack.pack_folder(tmp_path, max_files=100, max_bytes=10**6)
+    b = _pack.pack_folder(tmp_path, max_files=100, max_bytes=10**6, include_secrets=True)
+    try:
+        assert zipfile.ZipFile(a.path).namelist() == ["train.py"]
+        assert sorted(a.secrets_skipped) == [".env", "keys/server.pem"]
+        assert sorted(zipfile.ZipFile(b.path).namelist()) == [".env", "keys/server.pem", "train.py"]
+        assert b.secrets_skipped == ()
+    finally:
+        a.cleanup()
+        b.cleanup()
+
+
+@respx.mock
+def test_run_says_what_it_left_out_and_warns_with_flag(tmp_path):
+    _write(tmp_path, "mymlflow.yaml", "command: python a.py\n")
+    _write(tmp_path, "a.py", "1\n")
+    _write(tmp_path, ".env", "K=1\n")
+    up, _, _ = _mock_platform()
+    err = io.StringIO()
+    assert cli.main(["submit", str(tmp_path), "--project", "p1"], out=io.StringIO(), err=err) == 0
+    assert "left out 1 file" in err.getvalue() and ".env" in err.getvalue()
+    assert ".env" not in zipfile.ZipFile(io.BytesIO(up.calls.last.request.content)).namelist()
+    err = io.StringIO()
+    assert cli.main(["submit", str(tmp_path), "--project", "p1", "--include-secrets-files"], out=io.StringIO(), err=err) == 0
+    assert "WARNING" in err.getvalue()
+    assert ".env" in zipfile.ZipFile(io.BytesIO(up.calls.last.request.content)).namelist()
