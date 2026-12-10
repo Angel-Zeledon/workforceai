@@ -140,6 +140,10 @@ class PlanLimits(BaseModel):
     # longest time (days) one is kept. ``None`` = the install's settings.
     max_traces_per_day: int | None = Field(default=None, ge=0)
     max_trace_retention_days: int | None = Field(default=None, ge=1)
+    # Online evaluation (judges on live traces): model-judged verdicts per workspace per UTC
+    # day, and rules per workspace. ``None`` = the install's settings.
+    max_online_evals_per_day: int | None = Field(default=None, ge=0)
+    max_online_rules: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +186,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_forecast_series": 20,
         "max_traces_per_day": 1_000,
         "max_trace_retention_days": 14,
+        "max_online_evals_per_day": 200,
+        "max_online_rules": 3,
         "model_approvals": True,
         "agency": True,
         "max_deployments": 5,

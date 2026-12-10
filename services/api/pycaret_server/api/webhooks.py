@@ -51,6 +51,7 @@ VALID_EVENT_TYPES = {
     "deployment.decision_rule_recalibrated",
     "drift.alert",
     "llm.alert",
+    "genai.alert",
     "retrain.decision",
     "schedule.failed",
     "prediction.completed",

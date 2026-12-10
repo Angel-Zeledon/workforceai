@@ -108,6 +108,9 @@ class PlanLimitsRead(BaseModel):
     # LLM traces accepted per UTC day, and the days one is kept.
     max_traces_per_day: int | None = None
     max_trace_retention_days: int | None = None
+    # Online evaluation: model-judged verdicts per UTC day and rules per workspace.
+    max_online_evals_per_day: int | None = None
+    max_online_rules: int | None = None
 
 
 class PlanOption(BaseModel):

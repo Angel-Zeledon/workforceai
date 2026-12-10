@@ -311,6 +311,12 @@ class GenaiOnlineRule(UUIDMixin, TimestampMixin, Base):
     service: Mapped[str | None] = mapped_column(String(120))
     source: Mapped[str | None] = mapped_column(String(12))
     sample_rate: Mapped[float] = mapped_column(Float, nullable=False)
+    #: ``llm`` (an LLM endpoint grades the answer) | ``heuristic`` (a rule-based check, no model call).
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="llm", server_default="llm")
+    #: Which check, for ``kind="heuristic"`` (see ``genai.online.HEURISTICS``).
+    heuristic: Mapped[str | None] = mapped_column(String(24))
+    heuristic_param: Mapped[str | None] = mapped_column(String(300))
+    #: Empty for heuristic rules.
     endpoint: Mapped[str] = mapped_column(String(64), nullable=False)
     rubric: Mapped[str] = mapped_column(Text, nullable=False)
     pass_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.7)

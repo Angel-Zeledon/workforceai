@@ -2152,6 +2152,10 @@ export interface PlanLimits {
   max_traces_per_day?: number | null;
   /** Days a trace is kept before it is deleted. */
   max_trace_retention_days?: number | null;
+  /** Model-judged online evaluations per workspace per UTC day. */
+  max_online_evals_per_day?: number | null;
+  /** Online evaluation rules per workspace. */
+  max_online_rules?: number | null;
 }
 
 export interface UsageItem {
