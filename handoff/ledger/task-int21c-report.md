@@ -17,7 +17,7 @@ At the end I ran ruff with the F rules on the 151 changed .py files. It found no
   - `types.ts`: a stray `}` after `HpoDefaults`.
 
   They are fixed in `d049b7c28`. tsc stops at syntax errors, so **type errors behind them have not been seen yet**. A re-run (`logs/int21c-tsc2.txt`) is queued with `nohup`, on the reserved slot (`MAXSLOTS=4`); it starts when the import smoke releases the slot.
-- **Import smoke** (`run-py.sh int21c-import`): **still pending.** Its `docker build` of `mymlflow-pytest:fe2857a267ea` (the new lock) finished `uv sync` in 6 minutes. It has then been stuck at "exporting layers" for about 3 hours. Two other builds are exporting at the same time, one of them camp1's build of the same tag, and the Docker daemon is barely responsive (`docker run alpine df` did not answer in 2 minutes). The result will land in `logs/int21c-import.txt`.
+- **Import smoke** (`run-py.sh int21c-import`): **NOT RUN.** The image build failed with RC 9 (`failed to solve: Canceled: context canceled`). Its `docker build` of `mymlflow-pytest:fe2857a267ea` (the new lock) finished `uv sync` in 6 minutes. It has then been stuck at "exporting layers" for about 3 hours. Two other builds are exporting at the same time, one of them camp1's build of the same tag, and the Docker daemon is barely responsive (`docker run alpine df` did not answer in 2 minutes). Re-run `run-py.sh <wt> int21c-import ...` once the daemon is free; `logs/int21c-import.txt` was never written.
 
 ## Merge table
 
