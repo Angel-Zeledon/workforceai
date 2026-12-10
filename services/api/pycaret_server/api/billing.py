@@ -143,6 +143,41 @@ class PlanLimitsRead(BaseModel):
     max_async_pending: int | None = None
     max_load_test_requests: int | None = None
 
+    # INT21b: every evaluation cap is readable (labeling, data validation, pipelines, notebooks,
+    # tracking imports, explanations, and the older ones the page did not list yet).
+    max_log_bytes_per_day: int | None = None
+    min_schedule_seconds: int | None = None
+    max_compute_agents: int | None = None
+    max_images: int | None = None
+    max_image_zip_bytes: int | None = None
+    max_embed_seconds: int | None = None
+    max_prediction_schedules: int | None = None
+    max_prediction_rows: int | None = None
+    max_prediction_runs_per_day: int | None = None
+    max_action_rules: int | None = None
+    max_action_destinations: int | None = None
+    max_challengers: int | None = None
+    max_split_percent: int | None = None
+    max_record_retention_days: int | None = None
+    max_pipelines: int | None = None
+    max_pipeline_steps: int | None = None
+    max_pipeline_runs_per_day: int | None = None
+    max_pipeline_triggers: int | None = None
+    max_pipeline_parallel: int | None = None
+    max_notebook_servers: int | None = None
+    max_notebook_hours_per_month: int | None = None
+    max_notebook_runs_per_month: int | None = None
+    max_notebook_cpu: int | None = None
+    max_notebook_memory_mb: int | None = None
+    max_notebook_versions: int | None = None
+    max_labeling_items: int | None = None
+    max_validation_suites: int | None = None
+    max_validation_runs_per_day: int | None = None
+    max_tracking_imports_per_day: int | None = None
+    max_explained_rows_per_day: int | None = None
+    agency: bool | None = None
+    model_approvals: bool | None = None
+
 
 class PlanOption(BaseModel):
     id: Literal["free", "pro", "team"]

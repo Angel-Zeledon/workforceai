@@ -2175,6 +2175,47 @@ export interface PlanLimits {
   max_tracking_runs?: number | null;
   max_tracking_bytes?: number | null;
   max_tracking_imports_per_day?: number | null;
+  max_hpo_trials_per_study?: number | null;
+  max_hpo_parallelism?: number | null;
+  max_hpo_active_studies?: number | null;
+  max_hpo_studies?: number | null;
+  max_serving_runtimes?: number | null;
+  max_runtime_replicas?: number | null;
+  max_stream_consumers?: number | null;
+  max_async_pending?: number | null;
+  max_load_test_requests?: number | null;
+  /** Caps listed since INT21b (pipelines, notebooks, labeling, data validation, explanations, ...). */
+  max_log_bytes_per_day?: number | null;
+  min_schedule_seconds?: number | null;
+  max_compute_agents?: number | null;
+  max_images?: number | null;
+  max_image_zip_bytes?: number | null;
+  max_embed_seconds?: number | null;
+  max_prediction_schedules?: number | null;
+  max_prediction_rows?: number | null;
+  max_prediction_runs_per_day?: number | null;
+  max_action_rules?: number | null;
+  max_action_destinations?: number | null;
+  max_challengers?: number | null;
+  max_split_percent?: number | null;
+  max_record_retention_days?: number | null;
+  max_pipelines?: number | null;
+  max_pipeline_steps?: number | null;
+  max_pipeline_runs_per_day?: number | null;
+  max_pipeline_triggers?: number | null;
+  max_pipeline_parallel?: number | null;
+  max_notebook_servers?: number | null;
+  max_notebook_hours_per_month?: number | null;
+  max_notebook_runs_per_month?: number | null;
+  max_notebook_cpu?: number | null;
+  max_notebook_memory_mb?: number | null;
+  max_notebook_versions?: number | null;
+  max_labeling_items?: number | null;
+  max_validation_suites?: number | null;
+  max_validation_runs_per_day?: number | null;
+  max_explained_rows_per_day?: number | null;
+  agency?: boolean | null;
+  model_approvals?: boolean | null;
 }
 
 export interface UsageItem {

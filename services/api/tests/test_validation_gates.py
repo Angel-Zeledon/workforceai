@@ -76,3 +76,12 @@ def test_every_promotion_path_calls_the_gate(module, func, needle):
     fn = getattr(importlib.import_module(module), func)
     src = inspect.getsource(inspect.unwrap(fn))
     assert needle in src, f"{module}.{func} lost its validation gate"
+
+
+def test_every_evaluation_cap_is_readable():
+    """INT21b: the limits page/API shows every cap of PlanLimits (no silent gaps)."""
+    from pycaret_server.api.billing import PlanLimitsRead
+    from pycaret_server.config import PlanLimits
+
+    missing = set(PlanLimits.model_fields) - set(PlanLimitsRead.model_fields)
+    assert not missing, sorted(missing)
