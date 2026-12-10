@@ -97,6 +97,7 @@ SERVER_ONLY_CONFIG_KEYS = frozenset(
         "text_features",
         "_image_source_id",
         "refresh_url_secret",
+        "_byte_cap",
         UPLOAD_WORKSPACE_KEY,
     }
 )

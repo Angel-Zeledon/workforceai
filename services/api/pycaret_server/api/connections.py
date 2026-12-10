@@ -34,6 +34,7 @@ from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
 from pycaret_server.datasources import catalogue, get_driver, list_kinds
+from pycaret_server.datasources.factory import NON_TABLE_KINDS, OBJECT_KINDS
 from pycaret_server.datasources.connect_errors import (
     UNKNOWN,
     ConnectFailure,
@@ -43,6 +44,7 @@ from pycaret_server.datasources.connect_errors import (
     scrubbed_detail,
 )
 from pycaret_server.datasources.connect_errors import failure as connect_failure
+from pycaret_server.datasources.object_errors import IntegrationError
 from pycaret_server.datasources.redaction import redact_config, redact_urls_in_text
 from pycaret_server.datasources.sql_guard import (
     MAX_QUERY_CHARS,
@@ -249,7 +251,7 @@ def safe_driver_error(exc: BaseException | str, action: str) -> str:
     to the client verbatim. Messages written by this server
     (:class:`QueryRejectedError`, :class:`RowCapExceededError`) are safe.
     """
-    if isinstance(exc, (QueryRejectedError, RowCapExceededError)):
+    if isinstance(exc, (QueryRejectedError, RowCapExceededError, IntegrationError)):
         return str(exc)
     raw = exc if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
     # Driver errors quote the URL they hit, query token included.
@@ -277,6 +279,11 @@ SQL_SOURCE_KINDS = frozenset(
         "oracle",
         "snowflake",
         "bigquery",
+        "databricks",
+        # Buckets are read with the workspace's own cloud credentials.
+        "s3",
+        "gcs",
+        "azure_blob",
         # Store / CRM connectors read customer data with the workspace's own API keys and
         # spend its API quota, so they need the same role as running SQL.
         "shopify",
@@ -338,6 +345,22 @@ def _target_config(c: Connection, table: str | None, query: str | None) -> dict[
     config = strip_server_only_keys(c.config)
     config.pop("query", None)
     config.pop("table", None)
+    if c.kind in NON_TABLE_KINDS:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "connection_holds_a_token_only",
+            "this connection holds an access token; it has no data to read",
+        )
+    if c.kind in OBJECT_KINDS:
+        if query:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "query_not_supported_for_this_kind",
+                "this kind of connection reads files, not SQL queries; pick a file or a folder",
+            )
+        # The table of a bucket is the file or folder path (it may hold dots).
+        config["target_path"] = str(table)
+        return config
     if query:
         config["query"] = _check_query(query, c.kind)
     else:
@@ -350,6 +373,54 @@ def _target_config(c: Connection, table: str | None, query: str | None) -> dict[
         else:
             config["table"] = tbl
     return config
+
+
+def import_byte_cap(db: Session, workspace_id: str) -> int | None:
+    """The account's cap on bytes one bucket read / hub import may bring in (``None``: none)."""
+    from pycaret_server.billing import plans
+
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    return None if limits is None else limits.max_integration_import_bytes
+
+
+def stamp_caps(db: Session, workspace_id: str, kind: str, config: dict[str, Any]) -> dict[str, Any]:
+    """``config`` with the server-only ``_byte_cap`` set for kinds that read bucket files."""
+    if kind in OBJECT_KINDS:
+        cap = import_byte_cap(db, workspace_id)
+        if cap:
+            config["_byte_cap"] = int(cap)
+    return config
+
+
+#: Kinds counted against the account's ``max_integration_connections``.
+INTEGRATION_KINDS = OBJECT_KINDS | NON_TABLE_KINDS | {"databricks"}
+
+
+def _check_integration_limit(db: Session, workspace_id: str, kind: str) -> None:
+    if kind not in INTEGRATION_KINDS:
+        return
+    from pycaret_server.billing import plans
+
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_integration_connections
+    if cap is None:
+        return
+    used = len(
+        db.scalars(
+            select(Connection.id).where(
+                Connection.workspace_id == workspace_id, Connection.kind.in_(INTEGRATION_KINDS)
+            )
+        ).all()
+    )
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "integration_connection_limit",
+            f"This workspace already has {used} of the {cap} cloud connections the evaluation "
+            "allows. Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
+            used=used,
+            cap=cap,
+        )
 
 
 def _serialise_secret(s: Secret) -> dict:
@@ -504,6 +575,7 @@ def create_connection(
         )
     raw_config = payload.get("config")
     secret_id = check_secret_binding(db, user, workspace_id, payload.get("secret_id"), membership)
+    _check_integration_limit(db, workspace_id, str(kind))
     c = Connection(
         workspace_id=workspace_id,
         name=str(name),
@@ -645,7 +717,7 @@ def preview_connection(
     _require_sql_role(user, db, workspace_id)
     payload.check_exclusive()
     c = _get_connection(db, workspace_id, connection_id)
-    config = _target_config(c, payload.table, payload.query)
+    config = stamp_caps(db, workspace_id, c.kind, _target_config(c, payload.table, payload.query))
     driver = get_driver(c.kind)
     try:
         desc = driver.introspect(
@@ -682,7 +754,7 @@ def test_connection(
     _require_sql_role(user, db, workspace_id)
     c = _get_connection(db, workspace_id, connection_id)
     driver = get_driver(c.kind)
-    config = strip_server_only_keys(c.config) or {}
+    config = stamp_caps(db, workspace_id, c.kind, strip_server_only_keys(c.config) or {})
     secret = _resolve_secret(db, c)
     failure = _run_connection_test(driver, config, secret)
     ok = failure is None
@@ -1332,6 +1404,8 @@ def _serialise_edge(e: Lineage) -> dict:
 # else (host, port, url, headers, account, project, ...) says *where*, and is
 # taken from the Connection at read time.
 _TARGET_KEYS = ("table", "query", "schema", "dataset")
+#: What a bucket source may choose for itself on top of its connection.
+_OBJECT_TARGET_KEYS = ("target_path", "format", "sheet_name", "version", "delimiter", "hive_partitioning")
 
 
 def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any], str | None]:
@@ -1380,6 +1454,11 @@ def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any]
     for key in _TARGET_KEYS:
         if key in config:
             merged[key] = config[key]
+    if ds.kind in OBJECT_KINDS:
+        for key in _OBJECT_TARGET_KEYS:
+            if key in config:
+                merged[key] = config[key]
+        stamp_caps(db, ds.workspace_id, ds.kind, merged)
     merged["connection_id"] = c.id
     return merged, _resolve_secret(db, c)
 

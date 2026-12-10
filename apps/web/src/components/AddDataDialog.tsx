@@ -416,9 +416,13 @@ class TestFailed extends Error {
     this.code = code;
   }
 }
-const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 's3']);
+const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload',
+  'huggingface',
+  'wandb',
+  'comet',
+]);
 /** Kinds whose driver accepts a free-form SQL query. */
-const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot']);
+const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 's3', 'gcs', 'azure_blob']);
 
 function DatabasePanel({
   workspaceId,

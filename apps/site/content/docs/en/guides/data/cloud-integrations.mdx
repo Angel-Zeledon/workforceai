@@ -1,0 +1,64 @@
+---
+title: "Cloud storage, Databricks, Hugging Face and trackers"
+description: "Read files from S3, GCS and Azure, query Databricks, import Hugging Face datasets and models, and move runs to and from Weights & Biases and Comet."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+All of these start as a **connection** in Settings, with the key kept in a **secret**. Every connection has a **Test** button; a failure shows a coded message in your language (for example "The bucket was not found" or "The SQL warehouse is stopped").
+
+An evaluation account has every feature, with limits: up to 10 cloud connections and 200 MB per import. A license removes the limits.
+
+## Buckets: S3, GCS and Azure
+
+Pick **Amazon S3 / S3-compatible**, **Google Cloud Storage** or **Azure Blob / ADLS Gen2**.
+
+| Provider | Credentials in the secret |
+|---|---|
+| S3, MinIO, R2, Wasabi | Secret access key (the access key id goes in the connection), or an IAM role |
+| GCS | Service-account JSON |
+| Azure | Account key, SAS token or managed identity |
+
+Leaving the secret empty uses the server's own cloud identity, but only when the operator turned that on.
+
+Use **Browse** to walk through folders and pick a file. A file can be CSV, Parquet, JSON, JSON lines or Excel; a folder is read as one table, including Hive-style partitions (`year=2026/`) and Delta tables. Reads respect your server's outbound allow-list.
+
+### Writing back
+
+A bucket connection is read-only until you turn on **allow_write**, and you can limit it to a `write_prefix`. Then a batch-prediction output or a model export (ONNX, joblib or bundle) can be written to the bucket from the API (`POST /workspaces/{id}/connections/{id}/export`).
+
+## Databricks
+
+Give the server hostname and the HTTP path of a SQL warehouse, and a personal access token. Browse the Unity Catalog (catalog, schema, table) and read tables or run a read-only `SELECT`. Delta tables in buckets are read with the Delta reader.
+
+## Hugging Face
+
+Create a Hugging Face connection with an access token.
+
+- **Datasets**: preview the repository first (license, gating), then import a split as a data source (at most 200,000 rows; image and audio columns are dropped).
+- **Models**: only safe files are imported (safetensors, ONNX, JSON, text, GGUF). Pickle-based weights (`.bin`, `.pt`) are never downloaded.
+- **Push**: a registered model is exported and uploaded with a generated model card to a repository under your account. It is private unless you say otherwise.
+
+Licenses are kept and respected. A plainly permissive license (Apache-2.0, MIT, CC-BY ...) imports directly. Anything else (non-commercial, share-alike, unknown) asks you to confirm first. A gated repository needs a token that already has access; mymlflow never accepts terms for you. A model imported under a non-permissive license cannot be pushed back.
+
+## Weights & Biases and Comet
+
+- **Import**: choose a W&B project and bring its runs in as tracked runs (config as params, metric history, final values, tags). Runs imported earlier are skipped, so you can repeat the import. Files and artifacts are not downloaded; their names are kept in a tag.
+- **Export**: send one of your runs to W&B or Comet.
+
+## Snowflake and BigQuery
+
+Snowflake accepts a key pair (PKCS#8 PEM, or JSON with a passphrase) as well as a password. Large results are read in batches and stop at your row limit. Both stay marked experimental until they are verified against live accounts.
+
+## Common errors
+
+| Message | What to check |
+|---|---|
+| The bucket or container was not found | The name, and that the credentials can see it |
+| No credentials were given | Link a secret to the connection |
+| This server does not allow using its own cloud credentials | Add a secret, or ask the operator |
+| The SQL warehouse is stopped or unavailable | Start it in Databricks |
+| This repository's license needs your confirmation | Read the license, then confirm |
+| This repository is gated | Accept its terms on huggingface.co with your token's account |

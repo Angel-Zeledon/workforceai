@@ -81,6 +81,8 @@ TOOL_SCOPES = {
     "list_pipelines": "read",
     "list_runs": "read",
     "list_models": "read",
+    "list_connections": "read",
+    "browse_connection": "read",
     "list_deployments": "predict",
     "describe_deployment": "predict",
     "list_prediction_schedules": "read",
@@ -560,6 +562,42 @@ def build_server(
                 "total": total,
                 "truncated": total > len(items),
             }
+
+    @tool(title="List connections", annotations=read_only)
+    def list_connections(ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50) -> dict[str, Any]:
+        """List the data connections of a workspace (databases, cloud buckets, hubs).
+
+        Secrets are never returned. Use browse_connection to look inside a bucket
+        or a Databricks catalog.
+        """
+        with sdk(ctx) as c:
+            items = c.integrations.connections(workspace_id)
+            return {
+                "connections": [
+                    {
+                        "connection_id": x.get("id"),
+                        "name": x.get("name"),
+                        "kind": x.get("kind"),
+                        "last_test_status": x.get("last_test_status"),
+                    }
+                    for x in items[:limit]
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="Browse a connection", annotations=read_only)
+    def browse_connection(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        connection_id: Annotated[str, Field(description="Connection id, from list_connections.", pattern=_ID)],
+        path: Annotated[
+            str, Field(description="Folder inside a bucket, or catalog / catalog.schema; empty for the top.", max_length=1024)
+        ] = "",
+        limit: Limit = 50,
+    ) -> dict[str, Any]:
+        """Show one level of a bucket (folders and files) or of a Databricks catalog."""
+        with sdk(ctx) as c:
+            return c.integrations.browse(workspace_id, connection_id, path, limit=limit)
 
     @tool(title="List models", annotations=read_only)
     def list_models(ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50) -> dict[str, Any]:

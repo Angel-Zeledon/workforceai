@@ -428,6 +428,139 @@ def snowflake_host(account: Any, policy: EgressPolicy | None = None) -> str:
     return host
 
 
+# ------------------------------------------------- object storage & SaaS hubs
+
+_BUCKET = re.compile(r"[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]")
+_REGION = re.compile(r"[a-z0-9-]{2,30}")
+_AZURE_ACCOUNT = re.compile(r"[a-z0-9]{3,24}")
+_ACCOUNT_ID = re.compile(r"[A-Za-z0-9]{8,64}")
+# Sovereign-cloud suffixes Azure Storage lives under.
+AZURE_SUFFIXES = frozenset({"core.windows.net", "core.chinacloudapi.cn", "core.usgovcloudapi.net"})
+# Databricks workspace domains (AWS, Azure, GCP, Azure China / US Gov).
+DATABRICKS_SUFFIXES = (
+    ".cloud.databricks.com",
+    ".azuredatabricks.net",
+    ".gcp.databricks.com",
+    ".databricks.azure.cn",
+    ".databricks.azure.us",
+)
+_DATABRICKS_HOST = re.compile(r"[a-z0-9][a-z0-9.-]{0,200}")
+
+
+def checked_bucket(value: Any) -> str:
+    """A bucket / container name made only of the characters every cloud allows."""
+    name = str(value or "").strip()
+    if not _BUCKET.fullmatch(name) or ".." in name:
+        raise EgressBlockedError(
+            "The bucket name may only contain lowercase letters, digits, '.', '-' and '_' "
+            "(3 to 222 characters)."
+        )
+    return name
+
+
+def _checked_endpoint(url: str, policy: EgressPolicy) -> tuple[str, int | None]:
+    """``(host, port)`` of a custom endpoint URL; http only for hosts the operator opened."""
+    check_llm_base_url(url, policy)
+    parts = urlsplit(url.strip())
+    host = _normalise_host(parts.hostname or "")
+    if not host:
+        raise EgressBlockedError("The endpoint URL has no host.")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise EgressBlockedError("The endpoint URL has an invalid port.") from exc
+    return host, port
+
+
+def object_store_host(kind: str, config: dict[str, Any], policy: EgressPolicy | None = None) -> str:
+    """Check where an object-storage connection will dial and return the host.
+
+    ``s3``: ``s3.<region>.amazonaws.com`` for AWS, ``<account_id>.r2.cloudflarestorage.com`` for
+    R2, ``s3.<region>.wasabisys.com`` for Wasabi, or the custom ``endpoint_url`` (MinIO and
+    other S3-compatible stores). ``gcs``: ``storage.googleapis.com``. ``azure_blob``:
+    ``<account>.blob.<suffix>`` for an allow-listed suffix, or a custom ``endpoint_url``.
+    Every host is then resolved and judged like any other destination (private addresses need
+    the operator switch). The cloud client libraries resolve it again (not pinned).
+    """
+    policy = policy or current_policy()
+    endpoint = str(config.get("endpoint_url") or "").strip()
+    if kind == "s3":
+        provider = str(config.get("provider") or "aws").lower()
+        region = str(config.get("region") or "us-east-1").strip().lower()
+        if not _REGION.fullmatch(region):
+            raise EgressBlockedError("The region may only contain lowercase letters, digits and '-'.")
+        if provider == "aws" and not endpoint:
+            host, port = f"s3.{region}.amazonaws.com", 443
+        elif provider == "r2" and not endpoint:
+            acct = str(config.get("account_id") or "").strip()
+            if not _ACCOUNT_ID.fullmatch(acct):
+                raise EgressBlockedError("The Cloudflare R2 account id is missing or not valid.")
+            host, port = f"{acct.lower()}.r2.cloudflarestorage.com", 443
+        elif provider == "wasabi" and not endpoint:
+            host, port = f"s3.{region}.wasabisys.com", 443
+        else:
+            if not endpoint:
+                raise EgressBlockedError("This S3-compatible store needs an endpoint URL.")
+            host, port = _checked_endpoint(endpoint, policy)
+    elif kind == "gcs":
+        host, port = "storage.googleapis.com", 443
+    elif kind == "azure_blob":
+        if endpoint:
+            host, port = _checked_endpoint(endpoint, policy)
+        else:
+            account = str(config.get("account") or "").strip()
+            suffix = str(config.get("endpoint_suffix") or "core.windows.net").strip().lower()
+            if not _AZURE_ACCOUNT.fullmatch(account):
+                raise EgressBlockedError(
+                    "The storage account name must be 3 to 24 lowercase letters and digits."
+                )
+            if suffix not in AZURE_SUFFIXES:
+                raise EgressBlockedError("This Azure endpoint suffix is not supported.")
+            host, port = f"{account}.blob.{suffix}", 443
+    else:  # pragma: no cover - callers pass a registered kind
+        raise EgressBlockedError("Unknown object storage kind.")
+    check_host(host, port or 443, policy)
+    return host
+
+
+def databricks_host(server_hostname: Any, policy: EgressPolicy | None = None) -> str:
+    """The checked workspace host of a Databricks connection.
+
+    Must be a Databricks cloud domain (or something the operator allow-listed, for a private-link
+    or vanity domain), with no scheme, path or port.
+    """
+    policy = policy or current_policy()
+    host = _normalise_host(str(server_hostname or ""))
+    if host.startswith("https://"):
+        host = host[len("https://") :].strip("/")
+    if not _DATABRICKS_HOST.fullmatch(host) or ".." in host:
+        raise EgressBlockedError(
+            "The server host must be the workspace host name only (for example "
+            "adb-123.4.azuredatabricks.net), without https:// or a path."
+        )
+    if not host.endswith(DATABRICKS_SUFFIXES) and not policy.host_allowlisted(host):
+        raise EgressBlockedError(
+            "The server host must be a Databricks workspace domain. The operator can allow "
+            "another with PYCARET_EGRESS_ALLOWED_HOSTS."
+        )
+    check_host(host, 443, policy)
+    return host
+
+
+def hub_url(url: Any, *, default: str, policy: EgressPolicy | None = None) -> str:
+    """The checked base URL of a SaaS hub (Hugging Face, W&B, Comet).
+
+    Empty means ``default`` (the vendor's cloud, still checked). A custom URL (self-managed server)
+    needs https unless the operator opened the host, and goes through the same host check.
+    """
+    policy = policy or current_policy()
+    value = str(url or "").strip() or default
+    check_llm_base_url(value, policy)
+    parts = urlsplit(value)
+    check_host(_normalise_host(parts.hostname or ""), parts.port or (80 if parts.scheme == "http" else 443), policy)
+    return value.rstrip("/")
+
+
 # --------------------------------------------------------------- SQL
 
 

@@ -58,7 +58,51 @@ _REQUIRES: dict[str, tuple[str, str] | None] = {
     "oracle": ("oracledb", "oracledb"),
     "bigquery": ("google.cloud.bigquery", "google-cloud-bigquery"),
     "snowflake": ("snowflake.connector", "snowflake-connector-python"),
+    "s3": ("boto3", "boto3"),
+    "gcs": ("google.cloud.storage", "google-cloud-storage"),
+    "azure_blob": ("azure.storage.blob", "azure-storage-blob"),
+    "databricks": ("databricks.sql", "databricks-sql-connector"),
+    "huggingface": ("huggingface_hub", "huggingface_hub"),
+    "wandb": ("wandb", "wandb"),
+    "comet": ("comet_ml", "comet-ml"),
 }
+
+# What a kind is for. ``sql`` / ``object_store`` / ``file`` / ``store`` / ``http`` kinds are
+# data sources; ``hub`` (Hugging Face) and ``tracker`` (W&B, Comet) are connections that
+# hold a token and are used by the import / export tools, never by "Add data".
+_CATEGORIES: dict[str, str] = {
+    "postgres": "sql",
+    "mysql": "sql",
+    "sqlserver": "sql",
+    "oracle": "sql",
+    "redshift": "sql",
+    "snowflake": "sql",
+    "bigquery": "sql",
+    "databricks": "sql",
+    "s3": "object_store",
+    "gcs": "object_store",
+    "azure_blob": "object_store",
+    "csv_upload": "file",
+    "excel_upload": "file",
+    "parquet_upload": "file",
+    "derived": "file",
+    "images": "file",
+    "shopify": "store",
+    "woocommerce": "store",
+    "hubspot": "store",
+    "http": "http",
+    "huggingface": "hub",
+    "wandb": "tracker",
+    "comet": "tracker",
+}
+#: Kinds that hold a token only: they have no table to read.
+NON_TABLE_KINDS = frozenset({"huggingface", "wandb", "comet"})
+#: Kinds that read files from a bucket (path / format config, browse, export).
+OBJECT_KINDS = frozenset({"s3", "gcs", "azure_blob"})
+
+
+def category(kind: str) -> str:
+    return _CATEGORIES.get(kind, "other")
 
 
 def availability(kind: str) -> tuple[bool, str | None]:
@@ -83,7 +127,15 @@ def catalogue() -> list[dict[str, object]]:
     out: list[dict[str, object]] = []
     for k in list_kinds():
         ok, package = availability(k)
-        out.append({"kind": k, "maturity": maturity(k), "available": ok, "missing_package": package})
+        out.append(
+            {
+                "kind": k,
+                "maturity": maturity(k),
+                "available": ok,
+                "missing_package": package,
+                "category": category(k),
+            }
+        )
     return out
 
 
@@ -121,6 +173,18 @@ def _bootstrap() -> None:
     register("shopify", ShopifyDriver())
     register("woocommerce", WooCommerceDriver())
     register("hubspot", HubSpotDriver())
+
+    from pycaret_server.datasources.databricks_driver import DatabricksDriver
+    from pycaret_server.datasources.hub_drivers import CometDriver, HuggingFaceDriver, WandbDriver
+    from pycaret_server.datasources.object_driver import AzureBlobDriver, GcsDriver, S3Driver
+
+    register("s3", S3Driver())
+    register("gcs", GcsDriver())
+    register("azure_blob", AzureBlobDriver())
+    register("databricks", DatabricksDriver())
+    register("huggingface", HuggingFaceDriver())
+    register("wandb", WandbDriver())
+    register("comet", CometDriver())
 
 
 _bootstrap()

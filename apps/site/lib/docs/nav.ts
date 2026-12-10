@@ -42,6 +42,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     items: [
       'guides/data/add-data',
       'guides/data/connections',
+      'guides/data/cloud-integrations',
       'guides/data/explore',
       'guides/data/classify-images',
       'guides/data/data-doctor',

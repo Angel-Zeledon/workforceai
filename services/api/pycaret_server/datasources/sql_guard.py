@@ -45,7 +45,7 @@ from pycaret_server.datasources.base import DatasourceDriverError
 MAX_QUERY_CHARS = 20_000
 
 SQL_DIALECTS = frozenset(
-    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery"}
+    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery", "databricks"}
 )
 
 
@@ -211,6 +211,24 @@ _FORBIDDEN_PREFIXES = (
     "SYSTEM$",
 )
 
+# Databricks SQL functions that call out, spend money or run JVM code from a query.
+_DATABRICKS_FORBIDDEN = frozenset(
+    {
+        "HTTP_REQUEST",
+        "AI_QUERY",
+        "AI_GENERATE_TEXT",
+        "REFLECT",
+        "TRY_REFLECT",
+        "JAVA_METHOD",
+        "READ_FILES",
+        "READ_KAFKA",
+        "READ_KINESIS",
+        "READ_PUBSUB",
+        "STREAM",
+        "REMOTE_QUERY",
+    }
+)
+
 # T-SQL table / locking hints (``WITH (...)`` is rejected separately).
 _SQLSERVER_HINTS = frozenset(
     {
@@ -246,7 +264,7 @@ _SQLSERVER_FORBIDDEN = frozenset(
 )
 
 _DOLLAR_DIALECTS = frozenset({"postgres", "redshift", "snowflake"})
-_BACKTICK_DIALECTS = frozenset({"mysql", "bigquery"})
+_BACKTICK_DIALECTS = frozenset({"mysql", "bigquery", "databricks"})
 _BLANKS = " \t\r\n"
 _WS = frozenset(_BLANKS)
 
@@ -490,7 +508,13 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
             code="sql_only_select",
         )
 
-    extra = _SQLSERVER_FORBIDDEN if dialect == "sqlserver" else frozenset()
+    extra = (
+        _SQLSERVER_FORBIDDEN
+        if dialect == "sqlserver"
+        else _DATABRICKS_FORBIDDEN
+        if dialect == "databricks"
+        else frozenset()
+    )
     # On Postgres / Redshift / MySQL a word glued to a period that is glued to a
     # name (``alias.load``, ``"t".load``) is always an identifier, never a statement
     # keyword; a qualified name that is *called* (``pg_catalog.set_config(``) is
@@ -615,7 +639,7 @@ def resolve_user_query(config: dict[str, Any], dialect: str) -> str | None:
 
 # ---------------------------------------------------------------- limits
 
-_LIMIT_KINDS = frozenset({"postgres", "redshift", "mysql", "snowflake", "bigquery"})
+_LIMIT_KINDS = frozenset({"postgres", "redshift", "mysql", "snowflake", "bigquery", "databricks"})
 
 
 def limited_select(dialect: str, query: str, n: int) -> str:

@@ -35,7 +35,12 @@
       "shopify_not_authorized": "This connection is not authorized in Shopify yet, or the authorization expired. Press Authorize in Shopify.",
       "shopify_shop_not_permitted": "Shopify only gives this app a token for stores of its own organisation. For a client's store, set the connection to 'A client's store' and authorize in Shopify.",
       "shopify_orders_limited_60d": "Connected, but you will only see orders from the last 60 days: the app lacks the Read all orders permission (read_all_orders). Add it to the app and test again.",
-      "shopify_missing_scopes": "Connected, but the app cannot read orders, customers or products. Give it read access to orders (with all orders), customers and products, and test again."
+      "shopify_missing_scopes": "Connected, but the app cannot read orders, customers or products. Give it read access to orders (with all orders), customers and products, and test again.",
+      "bucket_not_found": "The bucket or container was not found, or these credentials cannot see it.",
+      "object_not_found": "The file or folder was not found.",
+      "credentials_missing": "No credentials were given. Add a secret to this connection.",
+      "ambient_credentials_disabled": "This server does not allow using its own cloud credentials. Add a secret to the connection.",
+      "warehouse_unavailable": "The SQL warehouse is stopped or unavailable. Start it in Databricks and try again."
     },
     "browse": {
       "title": "Browse tables · {{name}}",
@@ -93,8 +98,10 @@
       "csvUpload": "CSV file (URI)",
       "excelUpload": "Excel file",
       "parquetUpload": "Parquet file",
-      "s3": "Amazon S3",
-      "derived": "Prepared dataset"
+      "s3": "Amazon S3 / S3-compatible",
+      "derived": "Prepared dataset",
+      "gcs": "Google Cloud Storage",
+      "azureBlob": "Azure Blob / Data Lake"
     },
     "fields": {
       "host": "Host",
@@ -115,12 +122,24 @@
       "shop": "Shop (name or name.myshopify.com)",
       "siteUrl": "Shop address (https)",
       "since": "Start date (optional)",
-      "shopifyAuth": "Whose store"
+      "shopifyAuth": "Whose store",
+      "bucket": "Bucket or container",
+      "region": "Region",
+      "endpointUrl": "Endpoint URL (S3-compatible)",
+      "prefix": "Folder prefix (optional)",
+      "serverHostname": "Server hostname",
+      "httpPath": "HTTP path of the SQL warehouse",
+      "catalog": "Catalog",
+      "baseUrl": "Server URL (optional)",
+      "entity": "Entity / workspace (optional)"
     },
     "secretLabels": {
       "shopify": "App client ID:client secret (or an existing Admin API token)",
       "woocommerce": "REST API keys (consumer key:consumer secret)",
-      "hubspot": "Private app token"
+      "hubspot": "Private app token",
+      "tokenGeneric": "Access token",
+      "objectStore": "Secret key, service-account JSON or SAS token (empty = server credentials, if the operator allows it)",
+      "databricks": "Personal access token"
     },
     "storeHints": {
       "shopify": "In the Shopify Dev Dashboard create an app with read access to orders (and all orders), customers and products, install it on the store, and paste its client ID, a colon, then its client secret. A token from an app created in the admin before 2026 also works. For a client's store, choose 'A client's store' and then press Authorize in Shopify.",

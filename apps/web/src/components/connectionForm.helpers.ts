@@ -110,6 +110,31 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'project_id', label: 'projectId', placeholder: 'my-project' },
     { key: 'dataset', label: 'dataset' },
   ],
+  databricks: [
+    { key: 'server_hostname', label: 'serverHostname', placeholder: 'adb-123.4.azuredatabricks.net' },
+    { key: 'http_path', label: 'httpPath', placeholder: '/sql/1.0/warehouses/abc123' },
+    { key: 'catalog', label: 'catalog' },
+    { key: 'schema', label: 'schemaOptional' },
+  ],
+  s3: [
+    { key: 'bucket', label: 'bucket' },
+    { key: 'region', label: 'region', placeholder: 'us-east-1' },
+    { key: 'endpoint_url', label: 'endpointUrl', placeholder: 'https://minio.example.com' },
+    { key: 'prefix', label: 'prefix' },
+  ],
+  gcs: [
+    { key: 'bucket', label: 'bucket' },
+    { key: 'project_id', label: 'projectId' },
+    { key: 'prefix', label: 'prefix' },
+  ],
+  azure_blob: [
+    { key: 'account', label: 'account', placeholder: 'mystorageaccount' },
+    { key: 'bucket', label: 'bucket' },
+    { key: 'prefix', label: 'prefix' },
+  ],
+  huggingface: [],
+  wandb: [{ key: 'base_url', label: 'baseUrl', placeholder: 'https://api.wandb.ai' }],
+  comet: [{ key: 'workspace', label: 'entity' }],
   shopify: [
     { key: 'shop', label: 'shop', placeholder: 'my-store.myshopify.com' },
     { key: 'auth', label: 'shopifyAuth', type: 'select' },
@@ -136,6 +161,12 @@ const KIND_LABELS: Record<string, string> = {
   redshift: 'Amazon Redshift',
   snowflake: 'Snowflake',
   bigquery: 'BigQuery',
+  databricks: 'Databricks SQL',
+  gcs: 'Google Cloud Storage',
+  azure_blob: 'Azure Blob / ADLS Gen2',
+  huggingface: 'Hugging Face',
+  wandb: 'Weights & Biases',
+  comet: 'Comet',
   shopify: 'Shopify',
   woocommerce: 'WooCommerce',
   hubspot: 'HubSpot',
@@ -157,6 +188,8 @@ const KIND_LABEL_KEYS = {
   parquet_upload: 'connectionForm.kinds.parquetUpload',
   derived: 'connectionForm.kinds.derived',
   s3: 'connectionForm.kinds.s3',
+  gcs: 'connectionForm.kinds.gcs',
+  azure_blob: 'connectionForm.kinds.azureBlob',
 } as const;
 
 /** Translated kind label: product names stay as they are. */
@@ -174,7 +207,7 @@ export function kindUsesSecret(kind: string): boolean {
 /** BigQuery's secret is a service-account JSON key and is optional: without
  *  one the server falls back to its own Google credentials. */
 export function secretIsOptional(kind: string): boolean {
-  return kind === 'bigquery';
+  return kind === 'bigquery' || kind === 's3' || kind === 'gcs' || kind === 'azure_blob';
 }
 
 /** Catalogue key (ns `settings`) of the credential field label. */
@@ -182,6 +215,11 @@ export function secretLabel(kind: string) {
   if (kind === 'shopify') return 'connectionForm.secretLabels.shopify' as const;
   if (kind === 'woocommerce') return 'connectionForm.secretLabels.woocommerce' as const;
   if (kind === 'hubspot') return 'connectionForm.secretLabels.hubspot' as const;
+  if (kind === 'huggingface' || kind === 'wandb' || kind === 'comet')
+    return 'connectionForm.secretLabels.tokenGeneric' as const;
+  if (kind === 'databricks') return 'connectionForm.secretLabels.databricks' as const;
+  if (kind === 's3' || kind === 'gcs' || kind === 'azure_blob')
+    return 'connectionForm.secretLabels.objectStore' as const;
   return kind === 'bigquery' ? ('connectionForm.serviceAccountKey' as const) : ('connectionForm.password' as const);
 }
 
@@ -210,7 +248,10 @@ export function readOnlyLoginHint(kind: string) {
 /** Secret `kind` stored for a new credential of this connector. */
 export function secretKindFor(kind: string): string {
   if (isStoreKind(kind)) return 'api_key';
-  return kind === 'bigquery' ? 'opaque' : 'db_password';
+  if (['huggingface', 'wandb', 'comet', 'databricks'].includes(kind)) return 'api_key';
+  return kind === 'bigquery' || kind === 's3' || kind === 'gcs' || kind === 'azure_blob'
+    ? 'opaque'
+    : 'db_password';
 }
 
 export function useMaturity(): (kind: string) => string | undefined {
@@ -232,6 +273,10 @@ const REQUIRED_KEYS: Record<string, string[]> = {
   oracle: ['host', 'service_name'],
   snowflake: ['account', 'database'],
   bigquery: ['project_id'],
+  databricks: ['server_hostname', 'http_path'],
+  s3: ['bucket'],
+  gcs: ['bucket'],
+  azure_blob: ['account', 'bucket'],
   shopify: ['shop'],
   woocommerce: ['site_url'],
   http: ['url'],

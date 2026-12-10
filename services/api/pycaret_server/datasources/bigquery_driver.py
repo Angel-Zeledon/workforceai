@@ -39,6 +39,7 @@ from pycaret_server.datasources.base import (
     SchemaDescription,
 )
 from pycaret_server.datasources.sql_guard import resolve_user_query
+from pycaret_server.datasources.type_mapping import normalise_frame
 
 
 class BigQueryCredentialError(DatasourceDriverError):
@@ -147,7 +148,30 @@ def _table_reference(project: str, dataset: str, table: str) -> Any:
     return bigquery.TableReference(bigquery.DatasetReference(project, dataset), table)
 
 
-def _run_user_select(client: Any, sql: str) -> Any:
+def _frame_from_result(result: Any, cap: int | None) -> Any:
+    """The finished job's rows as a normalised DataFrame.
+
+    With a ``cap`` the rows are read page by page and reading stops one row past it, so a
+    result far over the row cap is never fully downloaded.
+    """
+    import pandas as pd
+
+    pages = getattr(result, "to_dataframe_iterable", None)
+    if cap is None or pages is None:
+        return normalise_frame(result.to_dataframe())
+    frames: list[Any] = []
+    total = 0
+    for part in pages():
+        frames.append(part)
+        total += len(part)
+        if total > cap:
+            break
+    if not frames:
+        return normalise_frame(result.to_dataframe())
+    return normalise_frame(frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True))
+
+
+def _run_user_select(client: Any, sql: str, cap: int | None = None) -> Any:
     """Run one user-derived SELECT on BigQuery and return its DataFrame.
 
     ``client.query`` happily runs multi-statement *scripts* and DML/DDL, so
@@ -175,7 +199,7 @@ def _run_user_select(client: Any, sql: str) -> Any:
         sql,
         job_config=_job_config(maximum_bytes_billed=max_bytes, job_timeout_ms=timeout * 1000),
     )
-    return job.result(timeout=timeout).to_dataframe()
+    return _frame_from_result(job.result(timeout=timeout), cap)
 
 
 # BigQuery naming rules. Project ids: lowercase letters, digits and hyphens,
@@ -312,7 +336,7 @@ class BigQueryDriver(ProbedConnection, DatasourceDriver):
                 rows = client.list_rows(
                     table, max_results=int(sample_rows), timeout=sql_guard.query_timeout_s()
                 )
-                qdf = rows.to_dataframe(create_bqstorage_client=False)
+                qdf = normalise_frame(rows.to_dataframe(create_bqstorage_client=False))
                 num_rows = getattr(table, "num_rows", None)
                 num_bytes = getattr(table, "num_bytes", None)
                 return SchemaDescription(
@@ -347,6 +371,6 @@ class BigQueryDriver(ProbedConnection, DatasourceDriver):
         # and the ``sql_query_max_rows`` row cap (DC-8).
         cap = sql_guard.max_rows()
         wrapped = sql_guard.limited_select("bigquery", _resolve_query(config), cap + 1)
-        df = _run_user_select(client, wrapped)
+        df = _run_user_select(client, wrapped, cap)
         sql_guard.check_row_cap(len(df), cap)
         return df

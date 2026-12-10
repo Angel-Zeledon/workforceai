@@ -136,6 +136,10 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # Connections to object storage, Databricks, Hugging Face and experiment trackers a
+    # workspace may keep, and the most bytes one read / import from them may bring in.
+    max_integration_connections: int | None = Field(default=None, ge=0)
+    max_integration_import_bytes: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +186,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_integration_connections": 10,
+        "max_integration_import_bytes": 200 * _MB,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -789,6 +795,30 @@ class Settings(BaseSettings):
     # empty = any) limits the projects such connections may name.
     bigquery_allow_adc: bool = False
     bigquery_adc_projects: str = ""
+
+    # --- Integrations (object storage, Databricks, Hugging Face, trackers) ---
+    # S3 / GCS / Azure connections that name no key would run as this server's own
+    # cloud identity (IAM role, instance profile, managed identity). Off by default;
+    # when on, ``object_ambient_scopes`` (comma-separated bucket / storage account
+    # names, empty = any) limits what such connections may reach.
+    object_allow_ambient_credentials: bool = False
+    object_ambient_scopes: str = ""
+    # Largest total size read from a bucket path into one table, bytes.
+    object_max_bytes: int = Field(default=512 * 1024**2, ge=1)
+    # Most files read from one folder.
+    object_max_files: int = Field(default=500, ge=1)
+    # Bytes read from a single file to build a preview (the rest is not downloaded
+    # for formats that can be read in ranges).
+    object_max_preview_bytes: int = Field(default=32 * 1024**2, ge=1024)
+    # Objects returned by one browse page.
+    object_browse_page_size: int = Field(default=200, ge=1, le=1000)
+    # Rows pulled from one Hugging Face dataset import (the rest is dropped, flagged).
+    hf_import_max_rows: int = Field(default=200_000, ge=1)
+    # Total bytes downloaded when importing one Hugging Face model.
+    hf_model_max_bytes: int = Field(default=1024**3, ge=1)
+    # Runs one W&B import call brings in, and metric points kept per run.
+    wandb_import_max_runs: int = Field(default=100, ge=1)
+    wandb_import_max_points: int = Field(default=10_000, ge=1)
 
     # --- Batch predictions ---
     # Upper bound on an uploaded CSV / Excel / Parquet file for
