@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from test_tracking import API, T, World, _make_client  # noqa: F401 - shared fixtures
@@ -531,3 +532,80 @@ def test_notebook_step_files_scheduled_runs_under_the_pipeline_owner(monkeypatch
     )
     notebook_step(_ctx(db, notebook_id="n1", user_id=None))
     assert seen == ["owner1"]
+
+
+# ---------------------------------------------------------------- automlplus challenger -> validator gate
+
+
+def test_automl_challenger_goes_through_the_gated_paths(monkeypatch) -> None:
+    """The AutoML 'add as challenger' path registers via promote_trial and adds via add_challenger,
+    the two functions that hold the independent-validation gate; an owner override reaches it."""
+    from pycaret_server.api import automl as automl_api
+    from pycaret_server.api import challengers as ch_api
+    from pycaret_server.api import runs as runs_api
+
+    trial = SimpleNamespace(fitted_pipeline_id=None)
+    run = SimpleNamespace(id="r1")
+    calls: list[tuple[str, Any]] = []
+
+    class _Db:
+        def refresh(self, obj):
+            obj.fitted_pipeline_id = "p1"
+
+    monkeypatch.setattr(automl_api, "_trial_access", lambda *a, **k: (run, trial))
+    monkeypatch.setattr(runs_api, "promote_trial", lambda rid, tid, body, user, db: calls.append(("promote", body)))
+    monkeypatch.setattr(ch_api, "add_challenger", lambda dep, body, user, db: calls.append(("add", body)) or {"id": "c1"})
+    out = automl_api.trial_challenger(
+        "r1", "t1",
+        {"deployment_id": "d1", "mode": "split", "split_percent": 10, "name": "m",
+         "emergency_override": {"reason": "incident 42"}},
+        SimpleNamespace(id="u1"), _Db(),
+    )
+    assert out == {"challenger": {"id": "c1"}, "pipeline_id": "p1", "promoted": True}
+    assert calls[0] == ("promote", {"name": "m"})
+    kind, body = calls[1]
+    assert kind == "add" and body["mode"] == "split" and body["pipeline_id"] == "p1"
+    assert body["emergency_override"] == {"reason": "incident 42"}
+
+
+def test_promote_trial_and_add_challenger_hold_the_gate() -> None:
+    import inspect
+
+    from pycaret_server.api import challengers as ch_api
+    from pycaret_server.api import runs as runs_api
+
+    assert "validation.may_become_current(" in inspect.getsource(runs_api.promote_trial)
+    assert "validation.require_validated(" in inspect.getsource(ch_api.add_challenger)
+
+
+# ---------------------------------------------------------------- serving decisions 2026-12-09
+
+
+def test_boot_starts_only_runtimes_of_active_dedicated_deployments(monkeypatch) -> None:
+    from pycaret_server.serving_ops import launcher
+
+    monkeypatch.setattr(launcher, "launcher_kind", lambda: "external")
+    assert launcher.start_active_runtimes(object()) == []
+
+    started: list[str] = []
+
+    class _L:
+        def ensure(self, rid, *, name, max_models):
+            if rid == "bad":
+                raise RuntimeError("no port")
+            started.append(rid)
+            return "http://127.0.0.1:1"
+
+    class _Db:
+        def scalars(self, stmt):
+            sql = str(stmt)
+            assert "deployment_serving" in sql and "deployments" in sql
+            return SimpleNamespace(all=lambda: [
+                SimpleNamespace(id="bad", name="b", max_models=1),
+                SimpleNamespace(id="rt1", name="a", max_models=5),
+            ])
+
+    monkeypatch.setattr(launcher, "launcher_kind", lambda: "process")
+    monkeypatch.setattr(launcher, "get_launcher", lambda: _L())
+    assert launcher.start_active_runtimes(_Db()) == ["rt1"]  # one failure never blocks the others
+    assert started == ["rt1"]

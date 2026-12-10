@@ -230,6 +230,19 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).warning("plot cache sweep failed", exc_info=True)
 
+    # Serving runtimes of active deployments start now (decisions 2026-12-09: no cold first
+    # request after a restart); the others keep starting on demand. ``process`` launcher only.
+    try:
+        from pycaret_server.db import session as _rt_sess
+        from pycaret_server.serving_ops.launcher import start_active_runtimes
+
+        with _rt_sess.session_factory() as _db:
+            start_active_runtimes(_db)
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).warning("serving runtime boot start failed", exc_info=True)
+
     # Hydrate scheduled jobs from the DB. Best-effort: the scheduler is a
     # convenience layer, never the critical path — log + carry on if any
     # individual job fails to register.

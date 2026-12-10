@@ -1919,7 +1919,6 @@
     "rollout_already_running": "Este endpoint ya tiene un despliegue gradual en curso. Termínalo o reviértelo primero.",
     "rollout_deployment_not_active": "El endpoint debe estar activo para desplegar un modelo.",
     "rollout_guard_invalid": "Revisa la protección: tasa de errores de 0 a 1, latencia p95 de 1 a 600000 ms, mínimo de peticiones de 1 a 100000.",
-    "rollout_needs_approval_off": "Este espacio de trabajo exige aprobación para cada cambio de modelo. Promueve el modelo mediante una solicitud de aprobación.",
     "rollout_not_active": "Este despliegue gradual ya ha terminado.",
     "rollout_not_found": "Despliegue gradual no encontrado.",
     "rollout_not_paused": "Este despliegue gradual no está en pausa.",

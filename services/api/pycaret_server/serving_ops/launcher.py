@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 from dataclasses import dataclass
+from typing import Any
 
 from pycaret_server.config import get_settings
 
@@ -183,3 +184,34 @@ def runtime_url(runtime_id: str, name: str, *, start: bool = False, max_models: 
     except (KeyError, IndexError, ValueError):
         _log.warning("PYCARET_SERVING_RUNTIME_URL_TEMPLATE is not a valid template")
         return None
+
+
+def start_active_runtimes(db: Any) -> list[str]:
+    """Start, at server start, the runtimes that serve an ``active`` deployment (``process`` only).
+
+    Runtimes otherwise start on demand (first request, ``gateway.resolve``); starting the ones
+    in use now avoids a cold first request after a restart. Never raises: one runtime that
+    fails to start is logged and the others still start.
+    """
+    if launcher_kind() != "process":
+        return []
+    from sqlalchemy import select
+
+    from pycaret_server.db import Deployment
+    from pycaret_server.serving_ops.models import DeploymentServing, ServingRuntime
+
+    rows = db.scalars(
+        select(ServingRuntime)
+        .join(DeploymentServing, DeploymentServing.runtime_id == ServingRuntime.id)
+        .join(Deployment, Deployment.id == DeploymentServing.deployment_id)
+        .where(DeploymentServing.mode == "dedicated", Deployment.status == "active")
+        .distinct()
+    ).all()
+    started: list[str] = []
+    for rt in rows:
+        try:
+            get_launcher().ensure(rt.id, name=rt.name, max_models=rt.max_models)
+            started.append(rt.id)
+        except Exception:  # noqa: BLE001 - one runtime never blocks the others or the boot
+            _log.warning("serving runtime %s did not start at boot", rt.name, exc_info=True)
+    return started

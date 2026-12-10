@@ -180,8 +180,13 @@ def trial_challenger(
 ) -> dict[str, Any]:
     """Promote the trial when it is not promoted yet, then add it to a deployment as a challenger.
 
-    Body: ``{deployment_id, mode?: shadow|split, split_percent?, name?, label?}``. The
-    challenger rules are the usual ones (same input columns, plan limits, approvals).
+    Body: ``{deployment_id, mode?: shadow|split, split_percent?, name?, label?,
+    emergency_override?}``. The challenger rules are the usual ones (same input columns,
+    evaluation caps, approvals) and so is the independent-validation gate: the promotion
+    registers a version through ``promote_trial`` (``validation.may_become_current``: staged,
+    not current, while validation is required) and a ``split`` challenger passes
+    ``validation.require_validated`` in ``add_challenger`` (an owner's ``emergency_override``
+    is passed through). Promoting the challenger later is gated again.
     """
     from pycaret_server.api.challengers import add_challenger
     from pycaret_server.api.runs import promote_trial
@@ -207,5 +212,7 @@ def trial_challenger(
         "split_percent": payload.get("split_percent"),
         "label": payload.get("label"),
     }
+    if payload.get("emergency_override") not in (None, False):
+        body["emergency_override"] = payload["emergency_override"]
     created = add_challenger(deployment_id, body, user, db)
     return {"challenger": created, "pipeline_id": trial.fitted_pipeline_id, "promoted": promoted}
