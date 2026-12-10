@@ -26,6 +26,7 @@ import { TenureSection } from "./TenureBits";
 import { IntakeSection } from "./IntakeBits";
 import { AgentAccessDialog } from "../org/AgentAccessDialog";
 import { HistorySection } from "../agent/HistorySection";
+import { AlmSection } from "../agent/AlmSection";
 import { AgentPauseToggle } from "../agent/AgentPauseToggle";
 import { ConfigRows, SpendCapEditor } from "./AgentConfigRows";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
@@ -151,7 +152,7 @@ function Sheet({ id }: { id: string }) {
             <div><button type="button" data-testid="sheet-responsible-go" onClick={() => pick("where")} className={btnGhost}>{t("agentcfg.responsible.go")}</button></div>
           </div>
         )}
-        {tab === "history" && <div className="grid gap-4" data-testid="sheet-history"><HistorySection id={id} /></div>}
+        {tab === "history" && <div className="grid gap-4" data-testid="sheet-history"><HistorySection id={id} /><AlmSection id={id} /></div>}
         {tab === "lifecycle" && (
           <div className="grid gap-3" data-testid="sheet-lifecycle">
             <p className="text-[13px] text-ink2">{t("agentcfg.lifecycle.help")}</p>
