@@ -96,8 +96,8 @@ func (w branchWork) PendingApprovals(ctx context.Context, org string) (map[strin
 }
 
 // startBranchJanitor closes for good, once an hour, the closed branches past their recovery period (never one under a legal
-// hold; nothing is physically deleted). It runs until ctx ends.
-func startBranchJanitor(ctx context.Context, log *slog.Logger, br *branch.Service, org string) {
+// hold; nothing is physically deleted) in EVERY organization. It runs until ctx ends.
+func startBranchJanitor(ctx context.Context, log *slog.Logger, br *branch.Service, orgs application.OrgLister) {
 	if br == nil {
 		return
 	}
@@ -105,7 +105,14 @@ func startBranchJanitor(ctx context.Context, log *slog.Logger, br *branch.Servic
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
 		for {
-			if rep := br.Sweep(application.WithOrg(ctx, org)); rep.Purged+rep.Held+rep.Errors > 0 {
+			var ids []string // the default organization is always swept (it has no memberships, so it is never listed)
+			if orgs != nil {
+				var err error
+				if ids, err = orgs.ListOrgIDs(ctx); err != nil {
+					log.Warn("branch janitor: list organizations", "err", err)
+				}
+			}
+			if rep := br.SweepAll(ctx, ids); rep.Purged+rep.Held+rep.Errors > 0 {
 				log.Info("branch janitor", "closed_for_good", rep.Purged, "held", rep.Held, "errors", rep.Errors)
 			}
 			select {
