@@ -384,7 +384,9 @@ class CrewAIEngine(AgentEngine):
             if zero_retention_enabled() and not cfg.base_url:
                 # Zero data retention (docs/seguridad-datos-y-retencion.md): OpenAI is asked not to store the
                 # request/response. Only the official endpoint: OpenAI-compatible third parties may reject the field.
-                kw["store"] = False
+                # (CrewAI's own `store` option only reaches the Responses API; Chat Completions gets it as an extra
+                # request parameter. tests/test_store_false_on_the_wire.py captures the real request body.)
+                kw["additional_params"] = {"store": False}
             if fixed_temperature_model(cfg.model):
                 # Live finding (production, gpt-5-mini, 2026-11-03): OpenAI's reasoning models (gpt-5, o-series)
                 # reject max_tokens with a 400 and cap the answer with max_completion_tokens instead.

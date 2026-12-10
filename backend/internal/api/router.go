@@ -29,6 +29,7 @@ import (
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/houserules"
+	"aiworkforce/backend/internal/piimode"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/contract"
@@ -221,6 +222,8 @@ type Deps struct {
 	Absences *absences.Service
 	// HouseRules serves /rules (house_rules.go): "Cómo trabajamos", the instructions every agent follows. Optional.
 	HouseRules *houserules.Service
+	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
+	PIIMode *piimode.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
@@ -463,6 +466,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAway(r)
 			s.mountAbsences(r)
 			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
+			s.mountPIIMode(r)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)

@@ -41,6 +41,42 @@ func TestClientSendsTokenAndMergesPolicy(t *testing.T) {
 	}
 }
 
+// Every runtime call (plan, review, split...) carries the personal-data mode of the request's office, alone or next to
+// the model policy; the default (empty) adds nothing.
+func TestClientSendsPIIMode(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"objectives":[],"tasks":[]}`))
+	}))
+	defer srv.Close()
+	mode := "allow"
+	c := New(srv.URL).WithPIIMode(func(context.Context) string { return mode })
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	if body["pii_mode"] != "allow" || body["request_text"] != "hola" {
+		t.Fatalf("pii_mode alone: %v", body)
+	}
+	c.WithPolicy(func(context.Context) application.RuntimePolicy {
+		return application.RuntimePolicy{AllowedProviders: []string{"anthropic"}}
+	})
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	if body["pii_mode"] != "allow" || body["allowed_providers"] == nil {
+		t.Fatalf("pii_mode with policy: %v", body)
+	}
+	mode = ""
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, has := body["pii_mode"]; has {
+		t.Fatalf("the default must not be sent: %v", body)
+	}
+}
+
 // K1: the slash commands' two runtime calls speak the Python contract (paths and field names).
 func TestClientSummarizeAndContextSizes(t *testing.T) {
 	var paths []string

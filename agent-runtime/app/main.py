@@ -72,7 +72,8 @@ def scrub_run_task(resp: RunTaskResponse) -> RunTaskResponse:
 def pii_begin(req):
     """Personal identifiers (RFC, CURP, IBAN, CLABE...) never reach the model: they become [CURP-1]-style markers for
     THIS request only. The mode comes from the department's house rules (server decides); default: mask."""
-    m = PiiMasker(getattr(getattr(req, "house_rules", None), "pii_mode", ""))
+    mode = getattr(getattr(req, "house_rules", None), "pii_mode", "") or getattr(req, "pii_mode", "")
+    m = PiiMasker(mode)
     if not m.active:
         return req, m
     data = m.mask_any(req.model_dump())

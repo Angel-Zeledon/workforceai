@@ -41,9 +41,18 @@ El servidor decide; la pantalla solo informa.
 - `strict`: se enmascara y la respuesta conserva los marcadores.
 - `allow`: el departamento declaró que su tarea necesita los identificadores tal cual (p. ej. nómina); no se enmascara.
 
-La administración de la plataforma (TI) los declara con variables de entorno del backend, por identificador de oficina:
-`PII_ALLOW_OFFICES=nomina,...` y `PII_STRICT_OFFICES=legal,...` (si una oficina está en ambas, gana `strict`).
-`PII_DEFAULT_MODE` (runtime) cambia el modo de las solicitudes que no traen oficina; por defecto `mask`. Un valor
+El modo se guarda por departamento en la base de datos (tabla `office_pii_modes`, migración 1180; un departamento sin
+fila está en `mask`) y se cambia en las instrucciones del departamento («Datos personales del departamento»):
+
+- **Cambiar**: solo la función de administración de la plataforma (TI) o la de cumplimiento (`PUT /offices/{id}/pii-mode`).
+- **Ver**: quien puede entrar al departamento. **Pedir un cambio**: el líder del departamento
+  (`POST /offices/{id}/pii-mode/request`); la solicitud queda en la auditoría y no cambia nada por sí sola.
+- **Auditoría**: cada cambio (`pii_mode.changed`: quién, cuándo, modo anterior y nuevo) y cada solicitud
+  (`pii_mode.requested`) quedan en el registro de auditoría.
+- **Alcance**: el modo viaja con cada llamada al runtime del departamento desde el que se pide el trabajo (tareas,
+  chat, planes, revisiones, divisiones...), no solo con las tareas.
+
+`PII_DEFAULT_MODE` (runtime) cambia el modo de las solicitudes que llegan sin modo; por defecto `mask`. Un valor
 desconocido siempre cae en `mask`. Ninguna pantalla ni agente puede bajar la protección por su cuenta.
 
 ### Límites conocidos
@@ -81,4 +90,6 @@ desconocido siempre cae en `mask`. Ninguna pantalla ni agente puede bajar la pro
 - `agent-runtime/tests/test_pii.py`: valores partidos en líneas, en JSON/CSV, en minúsculas, con espacios y guiones;
   cerca-de-valores que no deben enmascararse; la restauración nunca cruza solicitudes; un marcador escrito por la
   persona no restaura nada; los tres modos; `store: false` solo en el endpoint oficial de OpenAI.
+- `agent-runtime/tests/test_store_false_on_the_wire.py`: un servidor falso captura el cuerpo JSON real de la solicitud a
+  OpenAI y comprueba que lleva `"store": false` (y que no lo lleva con `LLM_ZERO_RETENTION=0`).
 - Con la traza activada, el campo `user`/`system` muestra exactamente lo que vio el modelo.

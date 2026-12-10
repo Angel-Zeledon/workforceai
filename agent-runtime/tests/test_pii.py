@@ -187,11 +187,11 @@ def test_openai_requests_carry_store_false_only_on_the_official_endpoint():
     from app.providers import ProviderConfig
 
     official = ProviderConfig(id="openai", model="openai/gpt-4.1", api_key="k")
-    assert CrewAIEngine._llm_kwargs(official, 100, 0.2)["store"] is False
+    assert CrewAIEngine._llm_kwargs(official, 100, 0.2)["additional_params"] == {"store": False}
     compat = ProviderConfig(id="openai", model="openai/gpt-4.1", api_key="k", base_url="https://x.example/v1")
-    assert "store" not in CrewAIEngine._llm_kwargs(compat, 100, 0.2)
+    assert "additional_params" not in CrewAIEngine._llm_kwargs(compat, 100, 0.2)
     other = ProviderConfig(id="deepseek", model="deepseek/deepseek-chat", api_key="k")
-    assert "store" not in CrewAIEngine._llm_kwargs(other, 100, 0.2)
+    assert "additional_params" not in CrewAIEngine._llm_kwargs(other, 100, 0.2)
 
 
 def test_openai_store_false_can_be_switched_off(monkeypatch):
@@ -200,7 +200,7 @@ def test_openai_store_false_can_be_switched_off(monkeypatch):
 
     monkeypatch.setenv("LLM_ZERO_RETENTION", "0")
     cfg = ProviderConfig(id="openai", model="openai/gpt-4.1", api_key="k")
-    assert "store" not in CrewAIEngine._llm_kwargs(cfg, 100, 0.2)
+    assert "additional_params" not in CrewAIEngine._llm_kwargs(cfg, 100, 0.2)
 
 
 # ---- end to end through the API (simulation engine): the model never sees the value
@@ -236,6 +236,25 @@ def test_api_masks_before_engine_and_restores_after(client, monkeypatch):
     # the next request is its own world: its [CURP-1] is NOT the previous one's value
     r2 = client.post("/v1/run-task", json=_body("sin datos personales aqui"))
     assert CURP not in r2.text
+
+
+def test_plan_requests_follow_the_offices_mode_too(client, monkeypatch):
+    from app import simulation
+    from conftest import AGENTS
+
+    seen = []
+    orig = simulation.SimulationEngine.plan
+
+    async def spy(self, req):
+        seen.append(req.request_text)
+        return await orig(self, req)
+
+    monkeypatch.setattr(simulation.SimulationEngine, "plan", spy)
+    text = f"pagar nómina a la cuenta {IBAN} de {CURP}"
+    for mode, expect_raw in (("", False), ("mask", False), ("allow", True), ("strict", False)):
+        r = client.post("/v1/plan", json={"request_text": text, "agents": AGENTS, "budget_usd": 5, "pii_mode": mode})
+        assert r.status_code == 200, r.text
+        assert (CURP in seen[-1]) is expect_raw, mode
 
 
 def test_trace_shows_masked_prompt_and_the_marker_note(client):
