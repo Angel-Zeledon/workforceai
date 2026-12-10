@@ -15,7 +15,8 @@ import { LegalFooter } from '@/legal/LegalFooter';
 import { BrandMark } from '@/components/BrandMark';
 import { PasswordInput } from '@/components/PasswordInput';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
-import { MfaChallenge, mfaChallengeFrom, type MfaChallengeData, type MfaRestartCode } from '@/components/auth/MfaChallenge';
+import { MfaChallenge } from '@/components/auth/MfaChallenge';
+import { mfaChallengeFrom, type MfaChallengeData, type MfaRestartCode } from '@/components/auth/mfaChallenge.helpers';
 
 /** Split-layout shell shared by Login and Signup. */
 export function AuthShell({ children }: { children: React.ReactNode }) {

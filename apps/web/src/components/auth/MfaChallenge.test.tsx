@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Login } from '@/pages/Login';
 import { GoogleCallback } from '@/pages/GoogleCallback';
 import { useAuthStore } from '@/state/auth';
-import { mfaChallengeFrom, mfaChallengeFromHash } from './MfaChallenge';
+import { mfaChallengeFrom, mfaChallengeFromHash } from './mfaChallenge.helpers';
 
 const m = vi.hoisted(() => ({
   config: vi.fn(),

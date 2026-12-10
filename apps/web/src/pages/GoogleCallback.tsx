@@ -6,12 +6,12 @@ import { authApi } from '@/api/endpoints';
 import type { TokenPair } from '@/api/types';
 import { useAuthStore } from '@/state/auth';
 import { FullPageLoader, FullPageMessage } from '@/components/FullPageState';
+import { MfaChallenge } from '@/components/auth/MfaChallenge';
 import {
-  MfaChallenge,
   mfaChallengeFromHash,
   type MfaChallengeData,
   type MfaRestartCode,
-} from '@/components/auth/MfaChallenge';
+} from '@/components/auth/mfaChallenge.helpers';
 import { AuthShell } from '@/pages/Login';
 
 /**

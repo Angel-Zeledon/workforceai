@@ -25,13 +25,10 @@ import { QrCode } from '@/components/QrCode';
 import { formatDate } from '@/i18n/format';
 import { APP_NAME } from '@/config';
 import { WebauthnCancelled, createCredential, webauthnSupported } from '@/lib/webauthn';
+import { groupSecret } from './twoFactor.helpers';
 
 const STATUS_KEY = ['auth', 'mfa'] as const;
 
-/** `JBSW Y3DP EHPK 3PXP`: easier to type by hand. */
-export function groupSecret(secret: string): string {
-  return secret.replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ');
-}
 
 /** The API wants the account password re-entered before this change. */
 function isPasswordRequired(err: unknown): boolean {

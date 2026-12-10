@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MfaStatus } from '@/api/types';
 import { i18n } from '@/i18n';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
-import { TwoFactorPanel, groupSecret } from './TwoFactorPanel';
+import { TwoFactorPanel } from './TwoFactorPanel';
+import { groupSecret } from './twoFactor.helpers';
 
 const m = vi.hoisted(() => ({
   status: vi.fn(),
