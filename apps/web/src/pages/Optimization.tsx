@@ -302,8 +302,6 @@ function StudyForm({
       {defaults ? (
         <HpoRunOptions wsId={wsId} agentId={agentId} onAgent={setAgentId} trainBest={trainBest} onTrainBest={setTrainBest} />
       ) : null}
-        </Button>
-      </fieldset>
       {save.isError ? (
         <p role="alert" className="text-sm text-red-600">
           {errorMessage(save.error)}

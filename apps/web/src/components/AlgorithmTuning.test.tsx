@@ -183,7 +183,6 @@ describe('AlgorithmTuning: smart search (optimization engine)', () => {
       'true',
     );
   });
-});
 
   describe('search ranges', () => {
     const SPACE: HpoParam[] = [

@@ -248,7 +248,6 @@ describe('TuneDialog', () => {
     expect(tune).toHaveBeenCalledWith('r1', 't1', { n_iter: 10 });
     expect(hpoApi.defaults).not.toHaveBeenCalled();
   });
-});
 
   it('edits the search ranges, picks a compute agent and trains the best settings when finished', async () => {
     vi.mocked(hpoApi.defaults).mockResolvedValue(DEFAULTS as never);
