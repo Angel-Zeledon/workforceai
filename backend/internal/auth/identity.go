@@ -162,6 +162,9 @@ type FederatedIdentity struct {
 	Role Role `json:"role"`
 	// JIT lets the sign-in create the account and the membership when missing. When false the person must already belong.
 	JIT bool `json:"jit"`
+	// Department and Manager are what the IdP's token said when the organization maps those claims (nil = not sent).
+	Department *string `json:"department,omitempty"`
+	Manager    *string `json:"manager,omitempty"`
 }
 
 // SSOExchanger redeems the single-use code the SSO callback hands the browser (internal/sso implements it).
@@ -218,6 +221,9 @@ func (s *Service) SignInFederated(ctx context.Context, id FederatedIdentity, met
 	}
 	if err != nil {
 		return nil, err
+	}
+	if s.cfg.OnFederated != nil {
+		s.cfg.OnFederated(ctx, id, u.ID) // department and manager from the token; it never blocks the sign-in
 	}
 	if s.cfg.Audit != nil {
 		s.cfg.Audit(ctx, AuditEvent{OrgID: id.OrgID, Actor: u.ID, Action: "user.sso_login", Entity: "user", EntityID: u.ID,

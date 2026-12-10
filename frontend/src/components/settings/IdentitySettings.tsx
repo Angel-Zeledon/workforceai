@@ -7,6 +7,7 @@ import { IdCard, IdCheck, idErrorKey } from "./identityShared";
 import { IdentitySso } from "./IdentitySso";
 import { IdentityDomains } from "./IdentityDomains";
 import { IdentityScim } from "./IdentityScim";
+import { IdentityDirectory } from "./IdentityDirectory";
 
 /** What the organization demands at sign-in. Turning on SSO enforcement is refused by the server until SSO works. */
 function PolicyCard({ version }: { version: number }) {
@@ -45,6 +46,7 @@ export function IdentitySettings() {
       <IdentityDomains onChanged={bump} />
       <IdentitySso onChanged={bump} />
       <IdentityScim />
+      <IdentityDirectory />
     </div>
   );
 }

@@ -43,7 +43,9 @@ type Options struct {
 	// AllowHTTPIssuer permits http:// issuers (tests and local IdPs only).
 	AllowHTTPIssuer bool
 	// Gate (optional) can veto a sign-in after the identity is proven, e.g. an account that SCIM deprovisioned.
-	Gate  func(ctx context.Context, orgID, email string) error
+	Gate func(ctx context.Context, orgID, email string) error
+	// ClaimNames (optional) returns the names of the claims that carry the department and the manager ("" = unused).
+	ClaimNames func(ctx context.Context, orgID string) (department, manager string)
 	Audit func(ctx context.Context, orgID, actor, action string, details map[string]any)
 	Now   func() time.Time
 }
@@ -89,6 +91,11 @@ func randToken(n int) string {
 		panic("sso: crypto/rand unavailable")
 	}
 	return b64.EncodeToString(b)
+}
+
+// SetClaimNames installs the lookup of the claims an organization maps (call it before serving).
+func (s *Service) SetClaimNames(fn func(ctx context.Context, orgID string) (department, manager string)) {
+	s.o.ClaimNames = fn
 }
 
 // ---- configuration (admin) ----
@@ -448,7 +455,21 @@ func (s *Service) identityOf(ctx context.Context, c Config, cl Claims) (auth.Fed
 		}
 	}
 	jit, role := s.joinRules(ctx, c)
-	return auth.FederatedIdentity{OrgID: c.OrgID, Email: email, Name: cl.Name, Provider: "oidc", Role: role, JIT: jit}, nil
+	id := auth.FederatedIdentity{OrgID: c.OrgID, Email: email, Name: cl.Name, Provider: "oidc", Role: role, JIT: jit}
+	if s.o.ClaimNames != nil {
+		// The organization maps claims of the token to the department and the manager (directory.Settings). They are
+		// signed by the IdP like the rest of the token; only a claim that is present is passed on.
+		dc, mc := s.o.ClaimNames(ctx, c.OrgID)
+		if cl.HasClaim(dc) {
+			d := cl.StringClaim(dc)
+			id.Department = &d
+		}
+		if cl.HasClaim(mc) {
+			m := cl.StringClaim(mc)
+			id.Manager = &m
+		}
+	}
+	return id, nil
 }
 
 func (s *Service) redeemCode(ctx context.Context, c Config, d Discovery, code, verifier string) (string, error) {

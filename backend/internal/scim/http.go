@@ -21,6 +21,8 @@ const (
 	schemaList  = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
 	schemaError = "urn:ietf:params:scim:api:messages:2.0:Error"
 	schemaPatch = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
+	// schemaEnterprise is the enterprise extension of the User: department and manager come from here.
+	schemaEnterprise = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
 	schemaSPC   = "urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"
 	contentType = "application/scim+json"
 	maxBody     = 1 << 20
@@ -164,6 +166,22 @@ func listResponse(res []any, start int) map[string]any {
 // ---- users ----
 
 func (h *Handler) userJSON(v View) map[string]any {
+	out := h.userCore(v)
+	if v.Department != "" || v.ManagerID != "" {
+		ext := map[string]any{}
+		if v.Department != "" {
+			ext["department"] = v.Department
+		}
+		if v.ManagerID != "" {
+			ext["manager"] = map[string]string{"value": v.ManagerID, "$ref": strings.TrimRight(h.cfg.BaseURL, "/") + "/Users/" + v.ManagerID}
+		}
+		out["schemas"] = []string{schemaUser, schemaEnterprise}
+		out[schemaEnterprise] = ext
+	}
+	return out
+}
+
+func (h *Handler) userCore(v View) map[string]any {
 	return map[string]any{
 		"schemas": []string{schemaUser}, "id": v.UserID, "externalId": v.ExternalID, "userName": v.UserName, "displayName": v.Name,
 		"name":   map[string]string{"formatted": v.Name},
@@ -192,6 +210,32 @@ type userBody struct {
 	Roles []struct {
 		Value string `json:"value"`
 	} `json:"roles"`
+	// Enterprise is the enterprise extension (nil when the IdP did not send it).
+	Enterprise *struct {
+		Department *string         `json:"department"`
+		Manager    json.RawMessage `json:"manager"`
+	} `json:"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"`
+}
+
+// managerRef reads the manager of the extension: an object {"value": "..."} (Okta, Entra) or a bare string. set is false
+// when the field was not sent; an empty reference clears the manager.
+func managerRef(raw json.RawMessage) (ref *string, set bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, false
+	}
+	var obj struct {
+		Value string `json:"value"`
+	}
+	if json.Unmarshal(raw, &obj) == nil {
+		v := strings.TrimSpace(obj.Value)
+		return &v, true
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		s = strings.TrimSpace(s)
+		return &s, true
+	}
+	return nil, false
 }
 
 // parseBool reads a SCIM boolean, tolerating the strings "True"/"False" that Microsoft Entra ID sends.
@@ -231,6 +275,10 @@ func (b userBody) input() UserInput {
 			in.Role = v
 			break
 		}
+	}
+	if b.Enterprise != nil {
+		in.Department = b.Enterprise.Department
+		in.Manager, _ = managerRef(b.Enterprise.Manager)
 	}
 	return in
 }
@@ -328,6 +376,16 @@ func (h *Handler) patchUser(w http.ResponseWriter, r *http.Request) {
 	}
 	var active *bool
 	var role auth.Role
+	var dept, mgr *string
+	deptOf := func(raw json.RawMessage) *string {
+		var s string
+		if json.Unmarshal(raw, &s) != nil {
+			return nil
+		}
+		s = strings.TrimSpace(s)
+		return &s
+	}
+	empty := ""
 	for _, op := range b.Operations {
 		verb := strings.ToLower(op.Op)
 		if verb != "add" && verb != "replace" && verb != "remove" {
@@ -335,6 +393,7 @@ func (h *Handler) patchUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		path := strings.ToLower(strings.TrimSpace(op.Path))
+		ext := strings.ToLower(schemaEnterprise) + ":"
 		switch {
 		case path == "active":
 			active = parseBool(op.Value)
@@ -342,10 +401,43 @@ func (h *Handler) patchUser(w http.ResponseWriter, r *http.Request) {
 			var obj map[string]json.RawMessage // {"active": false, ...} (Okta)
 			if json.Unmarshal(op.Value, &obj) == nil {
 				for k, v := range obj {
-					if strings.EqualFold(k, "active") {
+					switch lk := strings.ToLower(k); {
+					case lk == "active":
 						active = parseBool(v)
+					case lk == strings.ToLower(schemaEnterprise): // {"urn:...:User": {"department": "...", "manager": {...}}}
+						var e struct {
+							Department *string         `json:"department"`
+							Manager    json.RawMessage `json:"manager"`
+						}
+						if json.Unmarshal(v, &e) == nil {
+							if e.Department != nil {
+								d := strings.TrimSpace(*e.Department)
+								dept = &d
+							}
+							if ref, ok := managerRef(e.Manager); ok {
+								mgr = ref
+							}
+						}
+					case lk == ext+"department" || lk == "department":
+						dept = deptOf(v)
+					case lk == ext+"manager":
+						if ref, ok := managerRef(v); ok {
+							mgr = ref
+						}
 					}
 				}
+			}
+		case path == ext+"department" || path == "department":
+			if verb == "remove" {
+				dept = &empty
+			} else {
+				dept = deptOf(op.Value)
+			}
+		case strings.HasPrefix(path, ext+"manager") || path == "manager":
+			if verb == "remove" {
+				mgr = &empty
+			} else if ref, ok := managerRef(op.Value); ok {
+				mgr = ref
 			}
 		case strings.HasPrefix(path, "roles"):
 			if verb != "remove" {
@@ -354,19 +446,7 @@ func (h *Handler) patchUser(w http.ResponseWriter, r *http.Request) {
 		}
 		// Every other attribute (names, phone numbers, ...) is accepted and ignored: the account's profile belongs to the person.
 	}
-	if role != "" {
-		if _, err := h.svc.SetRole(r.Context(), org, actor, id, role); err != nil {
-			writeErr(w, err)
-			return
-		}
-	}
-	if active != nil {
-		if _, err := h.svc.SetActive(r.Context(), org, actor, id, *active); err != nil {
-			writeErr(w, err)
-			return
-		}
-	}
-	v, err := h.svc.Get(r.Context(), org, id)
+	v, err := h.svc.Apply(r.Context(), org, actor, id, role, active, dept, mgr)
 	if err != nil {
 		writeErr(w, err)
 		return

@@ -65,7 +65,9 @@ import (
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/accessreview"
 	"aiworkforce/backend/internal/chargeback"
+	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/xreq"
@@ -309,6 +311,11 @@ type Deps struct {
 	// Chargeback (optional) is «Imputación»: the monthly allocation to cost centres, its close and export (chargeback.go); nil
 	// leaves the routes off.
 	Chargeback *chargeback.Service
+	// Directory (optional) is the company's directory from its identity provider: department and manager, the mapping to
+	// offices and its review queue (directory.go); nil leaves the routes off. AccessReviews (optional) is the periodic
+	// certification of access (access_reviews.go); nil leaves the routes off.
+	Directory     *directory.Service
+	AccessReviews *accessreview.Service
 	// ExtDocs (optional) reads the company's Microsoft 365 and Google Drive where they live, with each person's permissions
 	// (extdocs.go); nil leaves the routes off.
 	ExtDocs *extdocs.Service
@@ -510,6 +517,8 @@ func NewRouter(d Deps) http.Handler {
 			s.mountExtDocs(r)     // Microsoft 365 and Google Drive read where they live (extdocs.go)
 			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
 			s.mountChargeback(r)  // «Imputación»: allocation by cost centre, close, export (chargeback.go)
+			s.mountDirectory(r)     // directory from the IdP: claims, department mapping, review queue (directory.go)
+			s.mountAccessReviews(r) // periodic certification of access (access_reviews.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)        // requests to another department (xreq.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)

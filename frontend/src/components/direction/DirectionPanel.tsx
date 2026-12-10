@@ -16,6 +16,7 @@ import { AdoptionTab } from "./AdoptionTab";
 import { DirectionTree } from "./DirectionTree";
 import { OutcomesPanel } from "./OutcomesPanel";
 import { ChargebackPanel } from "./ChargebackPanel";
+import { AccessReviewPanel } from "./AccessReviewPanel";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { showArea } from "@/lib/functionsLogic";
 
@@ -34,9 +35,9 @@ export function DirectionPanel() {
   const { isAdmin } = useViewer();
   const held = useMyFunctions();
   // «Imputación» is for Finanzas and the business direction (the server decides; null while loading shows it)
-  const adminTabs: DirTab[] = showArea(held, "billing") ? ["today", "outcomes", "adoption", "chargeback"] : ["today", "outcomes", "adoption"];
+  const adminTabs: DirTab[] = [...((showArea(held, "billing") ? ["today", "outcomes", "adoption", "chargeback"] : ["today", "outcomes", "adoption"]) as DirTab[]), ...(showArea(held, "audit") ? (["reviews"] as DirTab[]) : [])]; // «Revisiones de acceso»: compliance and the business direction
   const [tab, setTab] = useState<DirTab>("today");
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); if (q === "revisiones") setTab("reviews"); }, []);
 
   const load = useCallback(async () => {
     if (!isAdmin) return; // a department lead only has the adoption of their departments (the server decides what is theirs)
@@ -56,8 +57,8 @@ export function DirectionPanel() {
     return (
       <div data-testid="direction-panel" className="h-full overflow-y-auto bg-bg">
         <PageHeader testid="direction-header" title={t("adop.title.lead")} description={t("adop.description.lead")} />
-        <Tabs tab={tab === "outcomes" || tab === "chargeback" ? tab : "adoption"} setTab={setTab} kinds={["outcomes", "adoption", "chargeback"]} />
-        {tab === "outcomes" ? <OutcomesPanel /> : tab === "chargeback" ? <ChargebackPanel /> : <AdoptionTab />}
+        <Tabs tab={tab === "outcomes" || tab === "chargeback" || tab === "reviews" ? tab : "adoption"} setTab={setTab} kinds={["outcomes", "adoption", "chargeback", "reviews"]} />
+        {tab === "outcomes" ? <OutcomesPanel /> : tab === "chargeback" ? <ChargebackPanel /> : tab === "reviews" ? <AccessReviewPanel /> : <AdoptionTab />}
       </div>
     );
   }
@@ -77,6 +78,7 @@ export function DirectionPanel() {
       {tab === "adoption" && <AdoptionTab />}
       {tab === "outcomes" && <OutcomesPanel />}
       {tab === "chargeback" && <ChargebackPanel />}
+      {tab === "reviews" && <AccessReviewPanel />}
       {tab === "today" && <div className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
         {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "dir.err.load" }} />}
         {!rows && err == null && <Loading rows={4} />}
@@ -103,7 +105,7 @@ export function DirectionPanel() {
   );
 }
 
-type DirTab = "today" | "adoption" | "outcomes" | "chargeback";
+type DirTab = "today" | "adoption" | "outcomes" | "chargeback" | "reviews";
 
 function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void; kinds: DirTab[] }) {
   const { t } = useT();

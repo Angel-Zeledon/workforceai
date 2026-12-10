@@ -68,6 +68,9 @@ type Config struct {
 	TrialEmailDomain  string        // domain of the generated addresses (default "prueba.invalid")
 	// MFAKey (optional, >= 32 bytes) encrypts TOTP secrets at rest; by default a key derived from Secret is used.
 	MFAKey []byte
+	// OnFederated (optional) runs after a federated sign-in found or created the membership, with what the IdP's token
+	// said about the person (department, manager). It must not fail the sign-in.
+	OnFederated func(ctx context.Context, id FederatedIdentity, userID string)
 	// Policy (optional) supplies the per-organization sign-in policy (require MFA, enforce SSO), see identity.go.
 	Policy PolicyProvider
 	// AutoJoin (optional) lets a person whose address was just proven (verification link) join the organization that
