@@ -1,6 +1,6 @@
 """Enterprise platform: custom roles, group mappings, security policy, SAML, SCIM, 2FA.
 
-Revision ID: a7c3e9b1d5f2
+Revision ID: 3ee22fe321d9
 Revises: f1a3c5e7b9d2
 Create Date: 2026-12-09 10:00:00.000000+00:00
 
@@ -15,7 +15,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "a7c3e9b1d5f2"
+revision = "3ee22fe321d9"
 down_revision = "f1a3c5e7b9d2"
 branch_labels = None
 depends_on = None

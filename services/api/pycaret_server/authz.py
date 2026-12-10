@@ -87,16 +87,22 @@ READ = _tier("read")
 BUILD = _tier("write")
 OPERATE = _tier("operate")
 
-#: Built-in roles. ``member`` / ``project_admin`` keep exactly what they could
-#: do before roles became real; ``data_scientist``, ``ml_engineer``,
-#: ``analyst`` and ``annotator`` are the job roles.
+#: Built-in roles. The roles that existed before the matrix (``owner``,
+#: ``admin``, ``project_admin``, ``member``, ``ml_engineer``,
+#: ``data_scientist``, ``viewer``, ``service_account``) keep exactly what the
+#: handlers let them do before: ``member``, ``ml_engineer`` and
+#: ``data_scientist`` were the same full editor and still are (the handlers'
+#: own admin / approver checks stay the ceiling). Narrower job profiles are
+#: made with custom roles, or with the new ``analyst`` / ``annotator`` roles.
+#: ``tests/test_authz_routes.py`` pins this.
+EDITOR = READ | BUILD | OPERATE
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "owner": ALL,
     "admin": ALL,
     "project_admin": ALL - {"billing.manage"},
-    "ml_engineer": READ | BUILD | OPERATE,
-    "member": READ | BUILD | (OPERATE - {"approval.decide"}),
-    "data_scientist": READ | BUILD,
+    "ml_engineer": EDITOR,
+    "member": EDITOR,
+    "data_scientist": EDITOR,
     "analyst": READ | {"analysis.write", "llm.use", "report.share"},
     "annotator": frozenset({"workspace.read", "comment.write", "label.write"}),
     "viewer": READ,
