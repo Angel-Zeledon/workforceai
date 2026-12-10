@@ -469,6 +469,18 @@
       "name": "Resultado medio por categoría",
       "what": "Cambia cada categoría por la media del objetivo."
     },
+    "target_encoding_plus": {
+      "name": "Resultado medio seguro por categoría",
+      "what": "Cambia cada categoría por lo que hizo el objetivo en ella (promedio, peso de evidencia o una proporción por clase), usando solo otras filas."
+    },
+    "lag_features": {
+      "name": "Valores pasados",
+      "what": "Agrega el valor de algunas filas atrás y el promedio de las anteriores, en orden de fecha. Una fila nunca ve su propio valor."
+    },
+    "stability_selection": {
+      "name": "Selección estable de columnas",
+      "what": "Conserva las columnas numéricas que un modelo simple elige una y otra vez en mitades al azar de los datos."
+    },
     "binary_encoding": {
       "name": "Código binario",
       "what": "Menos columnas nuevas que one-hot cuando hay muchas categorías."

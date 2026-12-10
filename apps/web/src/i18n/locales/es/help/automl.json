@@ -1,0 +1,30 @@
+{
+  "forecastLab": {
+    "title": "Prueba histórica",
+    "body": "Una prueba sobre el pasado. El modelo se reentrena como si estuviéramos en una fecha anterior, pronostica lo que venía y se compara con lo que pasó de verdad. Repetirla en varias fechas muestra qué tan estable es."
+  },
+  "forecastLabWindows": {
+    "title": "Ventanas pasadas",
+    "body": "En cuántos momentos anteriores se prueba el modelo. Cada ventana es un pronóstico del mismo largo que tu horizonte. Más ventanas dan un veredicto más estable, pero tardan más y piden más historia."
+  },
+  "forecastLabLevel": {
+    "title": "Nivel de la banda",
+    "body": "Qué tan segura debe ser la banda sombreada. Con 90 %, unos 9 de cada 10 valores reales deberían caer dentro. Un nivel más alto da una banda más ancha: más segura para planear inventario, menos precisa."
+  },
+  "forecastLabCoverage": {
+    "title": "Banda acertó",
+    "body": "La parte de los valores reales que cayó dentro de la banda durante la prueba. Cerca del nivel elegido es lo bueno. Mucho menos indica una banda demasiado optimista; mucho más, una banda más ancha de lo necesario."
+  },
+  "forecastLabMape": {
+    "title": "Error %",
+    "body": "El error típico como parte del valor real. Se omiten los periodos en que el valor real fue cero, porque un porcentaje de cero no significa nada."
+  },
+  "forecastLabBias": {
+    "title": "Sesgo",
+    "body": "Si el modelo tiende a pronosticar de más o de menos. Positivo significa que suele pronosticar por encima de lo que ocurre; negativo, por debajo. Cerca de cero, los errores se compensan."
+  },
+  "forecastLabBottomUp": {
+    "title": "Total de abajo hacia arriba",
+    "body": "Un total que se arma sumando los pronósticos de cada producto o tienda. Es simple y mantiene las partes coherentes, pero los errores pequeños de cada parte pueden sumarse o compensarse en el total."
+  }
+}

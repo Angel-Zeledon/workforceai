@@ -1,0 +1,30 @@
+{
+  "forecastLab": {
+    "title": "Backtest",
+    "body": "A test on the past. The model is retrained as if it were an earlier date, asked to forecast what came next, and judged against what really happened. Repeating it over several dates shows how steady it is."
+  },
+  "forecastLabWindows": {
+    "title": "Past windows",
+    "body": "How many earlier moments the model is tested at. Each window is one forecast of the same length as your horizon. More windows give a steadier verdict but take longer and need a longer history."
+  },
+  "forecastLabLevel": {
+    "title": "Band level",
+    "body": "How sure the shaded band should be. At 90 %, about 9 of 10 real values should land inside it. A higher level gives a wider band: safer for planning stock, less precise."
+  },
+  "forecastLabCoverage": {
+    "title": "Band held",
+    "body": "The share of real values that fell inside the band during the test. Close to the level you chose is good. Much lower means the band is too optimistic; much higher means it is wider than needed."
+  },
+  "forecastLabMape": {
+    "title": "Error %",
+    "body": "The typical error as a share of the real value. Periods where the real value was zero are left out, because a percentage of zero means nothing."
+  },
+  "forecastLabBias": {
+    "title": "Bias",
+    "body": "Whether the model tends to forecast too high or too low. Positive means it usually forecasts above what happens, negative below. Near zero means the errors cancel out."
+  },
+  "forecastLabBottomUp": {
+    "title": "Bottom-up total",
+    "body": "A total built by adding the forecasts of each product or store. It is simple and keeps the parts consistent, but small errors in each part can add up or cancel out in the total."
+  }
+}

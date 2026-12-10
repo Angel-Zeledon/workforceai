@@ -68,6 +68,7 @@ import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import { plainStepName } from '@/components/pipelineNames';
 import type { PipelineNode, PlotEnvelope, SeriesResults, TaskType } from '@/api/types';
+import { ForecastBacktestPanel } from '@/components/automl/ForecastBacktestPanel';
 import { SeriesResultsSection } from '@/components/SeriesResultsSection';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -955,6 +956,8 @@ function OverviewTab({
       {params._series != null && typeof params._series === 'object' && (
         <SeriesResultsSection results={params._series as SeriesResults} />
       )}
+      {/* automl: forecast backtest (time-series trials only) */}
+      {String(snapshot.task) === 'time_series' && (<ForecastBacktestPanel runId={runId} trialId={trialId} />)}
       {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}
       {(kind === 'blended' || kind === 'stacked') && (
         <EnsembleContributionSection

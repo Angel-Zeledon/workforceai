@@ -469,6 +469,18 @@
       "name": "Average result per category",
       "what": "Replaces each category with the average of the target."
     },
+    "target_encoding_plus": {
+      "name": "Safe average result per category",
+      "what": "Replaces each category with what the target did for it (average, weight of evidence or one share per class), using other rows only."
+    },
+    "lag_features": {
+      "name": "Past values",
+      "what": "Adds the value a few rows back and the average of the previous rows, in date order. A row never sees its own value."
+    },
+    "stability_selection": {
+      "name": "Stable column selection",
+      "what": "Keeps the number columns a simple model picks again and again on random halves of the data."
+    },
     "binary_encoding": {
       "name": "Binary code",
       "what": "Fewer new columns than one-hot when there are many categories."

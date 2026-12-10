@@ -4245,6 +4245,18 @@
       "description": "Dense text features from TF-IDF compressed with TruncatedSVD (latent semantic analysis). Fast and dependency-free; captures word co-occurrence, not meaning. For semantic vectors use Sentence embeddings.",
       "name": "SVD text features (LSA)"
     },
+    "target_encoding_plus": {
+      "description": "Replaces a category with what the target did for it: a smoothed average, a weight of evidence or one share per class. Training rows use other rows only.",
+      "name": "Target Encoding (safe)"
+    },
+    "lag_features": {
+      "description": "Adds the value a few rows back and the average or spread of the previous rows, in date order within each series. A row never sees its own value.",
+      "name": "Past values"
+    },
+    "stability_selection": {
+      "description": "Keeps the number columns that a simple model picks again and again on random halves of the training rows.",
+      "name": "Stable column selection"
+    },
     "target_encoding": {
       "description": "Replaces each category with a smoothed mean of the target.",
       "name": "Target Encoding"
@@ -4319,6 +4331,48 @@
     "svd_text_features": {
       "n_components": {
         "description": "Number of SVD components (output columns) to keep."
+      }
+    },
+    "target_encoding_plus": {
+      "variant": {
+        "description": "Smoothed average, weight of evidence (two-class targets only) or one column per class."
+      },
+      "smoothing": {
+        "description": "Higher values pull rare categories toward the overall average."
+      }
+    },
+    "lag_features": {
+      "date_column": {
+        "description": "Column that sets the order of the rows. Select it among the step's columns."
+      },
+      "group_column": {
+        "description": "Optional series identifier, such as customer or store. Each series is handled apart."
+      },
+      "lags": {
+        "description": "How many rows back to look. 1 is the previous row."
+      },
+      "windows": {
+        "description": "Sizes of the rolling windows over the previous rows."
+      },
+      "stats": {
+        "description": "Rolling average and/or spread (standard deviation)."
+      }
+    },
+    "stability_selection": {
+      "n_rounds": {
+        "description": "How many random halves of the training rows to try (5 to 200)."
+      },
+      "sample_fraction": {
+        "description": "Share of the training rows used in each try."
+      },
+      "threshold": {
+        "description": "A column is kept if it was picked in at least this share of the tries."
+      },
+      "selector": {
+        "description": "A simple linear model (l1) or a small forest of trees (tree) picks the columns."
+      },
+      "max_features": {
+        "description": "Optional cap on how many columns to keep, the most often picked first."
       }
     },
     "target_encoding": {

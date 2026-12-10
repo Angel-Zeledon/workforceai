@@ -4245,6 +4245,18 @@
       "description": "Características de texto densas a partir de TF-IDF comprimido con TruncatedSVD (análisis semántico latente). Rápido y sin dependencias; captura la co-ocurrencia de palabras, no el significado. Para vectores semánticos usa Embeddings de oraciones.",
       "name": "Características de texto SVD (LSA)"
     },
+    "target_encoding_plus": {
+      "description": "Cambia cada categoría por lo que hizo el objetivo en ella: un promedio suavizado, un peso de evidencia o una proporción por clase. Las filas de entrenamiento usan solo otras filas.",
+      "name": "Codificación por objetivo (segura)"
+    },
+    "lag_features": {
+      "description": "Agrega el valor de algunas filas atrás y el promedio o la dispersión de las filas anteriores, en orden de fecha dentro de cada serie. Una fila nunca ve su propio valor.",
+      "name": "Valores pasados"
+    },
+    "stability_selection": {
+      "description": "Conserva las columnas numéricas que un modelo simple elige una y otra vez en mitades al azar de las filas de entrenamiento.",
+      "name": "Selección estable de columnas"
+    },
     "target_encoding": {
       "description": "Sustituye cada categoría por una media suavizada del objetivo.",
       "name": "Codificación por objetivo"
@@ -4319,6 +4331,48 @@
     "svd_text_features": {
       "n_components": {
         "description": "Número de componentes SVD (columnas de salida) a conservar."
+      }
+    },
+    "target_encoding_plus": {
+      "variant": {
+        "description": "Promedio suavizado, peso de evidencia (solo objetivos de dos clases) o una columna por clase."
+      },
+      "smoothing": {
+        "description": "Los valores más altos acercan las categorías poco frecuentes al promedio general."
+      }
+    },
+    "lag_features": {
+      "date_column": {
+        "description": "Columna que fija el orden de las filas. Selecciónala entre las columnas del paso."
+      },
+      "group_column": {
+        "description": "Identificador opcional de la serie, como cliente o tienda. Cada serie se trata aparte."
+      },
+      "lags": {
+        "description": "Cuántas filas atrás mirar. 1 es la fila anterior."
+      },
+      "windows": {
+        "description": "Tamaños de las ventanas móviles sobre las filas anteriores."
+      },
+      "stats": {
+        "description": "Promedio móvil y/o dispersión (desviación estándar)."
+      }
+    },
+    "stability_selection": {
+      "n_rounds": {
+        "description": "Cuántas mitades al azar de las filas de entrenamiento probar (de 5 a 200)."
+      },
+      "sample_fraction": {
+        "description": "Proporción de las filas de entrenamiento que se usa en cada prueba."
+      },
+      "threshold": {
+        "description": "Se conserva la columna si se eligió en al menos esta proporción de las pruebas."
+      },
+      "selector": {
+        "description": "Un modelo lineal simple (l1) o un pequeño bosque de árboles (tree) elige las columnas."
+      },
+      "max_features": {
+        "description": "Tope opcional de columnas a conservar, primero las elegidas más veces."
       }
     },
     "target_encoding": {
