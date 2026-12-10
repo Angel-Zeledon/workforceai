@@ -31,6 +31,10 @@ READ_ONLY = {
     "get_run_status",
     "get_leaderboard",
     "get_drift_report",
+    "get_run_reproducibility",
+    "get_cost_summary",
+    "get_run_cost",
+    "get_deployment_cost",
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
@@ -766,3 +770,40 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_reproducibility_and_cost_tools():
+    respx.get(f"{API}/runs/r1/repro").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "run_id": "r1",
+                "recorded": True,
+                "run": {"data_hash": "a" * 64, "git_commit": None},
+                "environments_used": 1,
+                "warnings": [{"code": "no_seed"}],
+            },
+        )
+    )
+    respx.get(f"{API}/runs/r1/reproductions").mock(
+        return_value=httpx.Response(
+            200,
+            json=[{"id": "rep1", "status": "diverged", "new_run_id": "r2", "report": {"explanations": ["no_seed"]}}],
+        )
+    )
+    respx.get(f"{API}/runs/r1/cost").mock(return_value=httpx.Response(200, json={"run_id": "r1", "cost": 1.25}))
+    respx.get(f"{API}/deployments/d1/cost").mock(return_value=httpx.Response(200, json={"total": 4.0}))
+    summary = respx.get(f"{API}/workspaces/w1/costs/summary").mock(
+        return_value=httpx.Response(200, json={"total": 5.0, "items": [{"key": "p1"}]})
+    )
+    server = build_server(CFG)
+    repro = payload(call(server, "get_run_reproducibility", {"run_id": "r1"}))
+    assert repro["run"]["data_hash"] == "a" * 64 and repro["warnings"][0]["code"] == "no_seed"
+    assert repro["reproductions"][0]["explanations"] == ["no_seed"]
+    assert payload(call(server, "get_run_cost", {"run_id": "r1"}))["cost"] == 1.25
+    assert payload(call(server, "get_deployment_cost", {"deployment_id": "d1"}))["total"] == 4.0
+    out = payload(call(server, "get_cost_summary", {"workspace_id": "w1", "group_by": "project"}))
+    assert out["total"] == 5.0 and summary.calls.last.request.url.params["group_by"] == "project"
+    bad = call(server, "get_cost_summary", {"workspace_id": "w1", "group_by": "everything"})
+    assert bad.is_error

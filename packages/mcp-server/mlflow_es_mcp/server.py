@@ -98,6 +98,10 @@ TOOL_SCOPES = {
     "deploy_model": "write",
     "predict": "predict",
     "get_drift_report": "read",
+    "get_run_reproducibility": "read",
+    "get_cost_summary": "read",
+    "get_run_cost": "read",
+    "get_deployment_cost": "read",
     "quick_train": "write",
     "deploy_best": "write",
     "explain_run": "read",
@@ -142,7 +146,9 @@ describe_dataset (check the target and suggested task) -> start_training_run
 -> get_run_status until it is 'succeeded' -> get_leaderboard ->
 register_model (best trial) -> deploy_model -> predict. list_pipelines,
 list_runs and list_models show what is already there; get_drift_report reads
-monitoring for a deployment.
+monitoring for a deployment. get_run_reproducibility says what a run trained on
+(data hash, code commit, environment, seeds) and why it may not reproduce;
+get_run_cost, get_deployment_cost and get_cost_summary read what compute cost.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -1314,6 +1320,74 @@ def build_server(
                 body["columns"] = columns[:MAX_COLUMNS]
                 body["columns_truncated"] = True
             return body
+
+    @tool(title="Get run reproducibility", annotations=read_only)
+    def get_run_reproducibility(ctx: Context, run_id: RunId) -> dict[str, Any]:
+        """What a run was trained on, with and where: data hash and version, pipeline spec,
+        code commit, environment (Python, key package versions), seeds, hardware, and the
+        determinism warnings that explain why a re-run could differ. Also lists earlier
+        reproductions with their verdict (reproduced / diverged). Read-only."""
+        with sdk(ctx) as c:
+            prov = c.repro.get(run_id)
+            reps = c.repro.reproductions(run_id)
+            return {
+                "run_id": run_id,
+                "recorded": prov.get("recorded"),
+                "run": prov.get("run"),
+                "trial_environments": prov.get("environments_used"),
+                "warnings": prov.get("warnings", []),
+                "reproductions": [
+                    {
+                        "reproduction_id": r.get("id"),
+                        "status": r.get("status"),
+                        "new_run_id": r.get("new_run_id"),
+                        "explanations": (r.get("report") or {}).get("explanations"),
+                    }
+                    for r in reps[:10]
+                ],
+            }
+
+    @tool(title="Get run cost", annotations=read_only)
+    def get_run_cost(ctx: Context, run_id: RunId) -> dict[str, Any]:
+        """What a training run cost: compute time of its trials priced with the workspace's
+        own unit prices (zero until prices are set), one line per trial."""
+        with sdk(ctx) as c:
+            return c.costs.run(run_id)
+
+    @tool(title="Get deployment cost", annotations=read_only)
+    def get_deployment_cost(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """What serving a deployment costs: total, this month, last 30 days and per day."""
+        with sdk(ctx) as c:
+            return c.costs.deployment(deployment_id)
+
+    @tool(title="Get cost summary", annotations=read_only)
+    def get_cost_summary(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        group_by: Annotated[
+            str,
+            Field(
+                description="kind, project, experiment, user, target, day or month.",
+                pattern=r"^(kind|project|experiment|user|target|day|month)$",
+            ),
+        ] = "kind",
+        start: Annotated[
+            str | None, Field(description="ISO date or time; default: start of this month.", max_length=40)
+        ] = None,
+        end: Annotated[str | None, Field(description="ISO date or time.", max_length=40)] = None,
+    ) -> dict[str, Any]:
+        """Compute and LLM cost of a workspace over a period, grouped. Members see their own
+        usage; workspace admins see everyone's."""
+        with sdk(ctx) as c:
+            out = c.costs.summary(workspace_id, group_by=group_by, start=start, end=end)
+            out["items"] = list(out.get("items", []))[:100]
+            return out
 
     @tool(title="Get drift report", annotations=read_only)
     def get_drift_report(
