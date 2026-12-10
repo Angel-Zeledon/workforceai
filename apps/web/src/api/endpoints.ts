@@ -129,7 +129,7 @@ import type {
   ModelValidation,
   ValidationDecision,
   ValidationFinding,
-  ValidationSettings,
+  ModelValidationSettings,
   ValidationState,
   BatchDefinition,
   HoldoutEvaluation,
@@ -3163,13 +3163,13 @@ export const approvalsApi = {
 /** Independent model validation: settings, requests, findings and decisions. */
 export const validationApi = {
   settings: (workspace_id: string) =>
-    api.get<ValidationSettings>(`/workspaces/${workspace_id}/validation-settings`).then((r) => r.data),
+    api.get<ModelValidationSettings>(`/workspaces/${workspace_id}/validation-settings`).then((r) => r.data),
   saveSettings: (
     workspace_id: string,
     body: { required?: boolean; project_ids?: string[]; validator_ids?: string[] },
   ) =>
     api
-      .put<ValidationSettings>(`/workspaces/${workspace_id}/validation-settings`, body)
+      .put<ModelValidationSettings>(`/workspaces/${workspace_id}/validation-settings`, body)
       .then((r) => r.data),
   list: (workspace_id: string, state?: ValidationState) =>
     api

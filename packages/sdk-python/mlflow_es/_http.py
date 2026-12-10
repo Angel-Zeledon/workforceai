@@ -217,7 +217,6 @@ class HTTPTransport:
         content: bytes | Callable[[], Any] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float | httpx.Timeout | None = None,
-        content: bytes | None = None,
     ) -> httpx.Response:
         """Send a request with retries and return the successful response.
 
@@ -244,7 +243,6 @@ class HTTPTransport:
                     params=clean_params or None,
                     json=json,
                     data=data,
-                    content=content,
                     files=built,
                     content=body,
                     headers=merged_headers,

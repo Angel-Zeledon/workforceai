@@ -198,7 +198,6 @@
     "progress": "{{done}} de {{total}} respuestas listas",
     "spent": "Gastado {{spent}} del límite de {{cap}}",
     "errorsCount_one": "{{count}} llamada falló",
-    "errorsCount_many": "{{count}} llamadas fallaron",
     "errorsCount_other": "{{count}} llamadas fallaron",
     "judgeAdvisory": "El juez de IA es una opinión para ayudarte a leer las respuestas. Las comprobaciones deciden si pasa o falla; el juez nunca las cambia.",
     "status": {
@@ -259,7 +258,6 @@
       "emptyTitle": "Aún no hay conjuntos de prueba",
       "emptyBody": "Un conjunto de prueba es una tabla de entradas, cada una con una respuesta esperada opcional. Crea uno y pega tus filas.",
       "rows_one": "{{count}} fila",
-      "rows_many": "{{count}} filas",
       "rows_other": "{{count}} filas",
       "run": "Ejecutar contra endpoints",
       "delete": "Borrar",
@@ -319,7 +317,6 @@
     "title": "Calidad del tráfico real",
     "intro": "Lo que de verdad reciben quienes llaman a este endpoint: errores, velocidad y calidad de las respuestas por día. Las ejecuciones de prueba no cuentan aquí.",
     "rateNote_one": "Las tasas de vacías, rechazos y esquema cubren la {{count}} llamada sin streaming revisada.",
-    "rateNote_many": "Las tasas de vacías, rechazos y esquema cubren las {{count}} llamadas sin streaming revisadas.",
     "rateNote_other": "Las tasas de vacías, rechazos y esquema cubren las {{count}} llamadas sin streaming revisadas.",
     "stat": {
       "calls": "Llamadas (14 días)",

@@ -3417,7 +3417,8 @@ export interface DeploymentValidation {
   validators: ApprovalPerson[];
   project_scoped: boolean;
 }
-export interface ValidationSettings {
+/** Workspace settings of independent model validation (who validates, which projects). */
+export interface ModelValidationSettings {
   required: boolean;
   project_ids: string[];
   validator_ids: string[];

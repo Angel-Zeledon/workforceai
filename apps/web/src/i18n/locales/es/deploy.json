@@ -1301,7 +1301,6 @@
     "resubmitted": "Enviado. Un aprobador lo revisará.",
     "inboxTitle": "Esperan tu aprobación",
     "inboxCount_one": "{{count}} solicitud en espera",
-    "inboxCount_many": "{{count}} solicitudes en espera",
     "inboxCount_other": "{{count}} solicitudes en espera",
     "open": "Abrir endpoint",
     "decided": "Listo."
@@ -1352,7 +1351,6 @@
     "lastRun": "Última ejecución {{date}}",
     "neverRun": "Nunca ejecutado",
     "runs_one": "{{count}} ejecución",
-    "runs_many": "{{count}} ejecuciones",
     "runs_other": "{{count}} ejecuciones",
     "delete": "Eliminar",
     "started": "Iniciado: aparece en el historial de lotes de abajo.",
