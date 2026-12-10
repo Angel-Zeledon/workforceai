@@ -107,7 +107,17 @@
       "wholeNumber": "Use a whole number from {{min}} to {{max}}.",
       "positive": "Use a number above 0.",
       "fix": "Check the fields marked in red."
-    }
+    },
+    "computePool": "Compute pool",
+    "computePoolNone": "No pool: my compute agents",
+    "spot": "Spot nodes",
+    "spotMode": {
+      "never": "Never",
+      "prefer": "When available",
+      "require": "Only spot"
+    },
+    "checkpoint": "Save checkpoints and resume after a preemption",
+    "checkpointHint": "Your code writes checkpoints to MLFLOW_CHECKPOINT_DIR; after a preemption the next attempt gets them back and MLFLOW_RESUME=1."
   },
   "detail": {
     "cancel": "Cancel job",

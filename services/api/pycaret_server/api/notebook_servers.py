@@ -48,6 +48,10 @@ class ServerStart(BaseModel):
     size: str = Field(default="small", max_length=24)
     flavor: str = Field(default="jupyterlab", max_length=16, description="jupyterlab | code-server")
     agent_id: str | None = Field(default=None, max_length=36, description="Compute agent; default: least loaded")
+    pool_id: str | None = Field(
+        default=None, max_length=36,
+        description="Compute pool (runtime ``kubernetes``); default: the cheapest fitting notebooks pool",
+    )
     idle_timeout_seconds: int | None = Field(default=None, ge=60, le=7 * 86_400)
     access: str = Field(default="full", max_length=12, description="full | read_only (the kernel's API key)")
     name: str | None = Field(default=None, max_length=128)
@@ -162,6 +166,7 @@ def start(workspace_id: str, payload: ServerStart, request: Request, user: Curre
         size=payload.size,
         flavor=payload.flavor,
         agent_id=payload.agent_id,
+        pool_id=payload.pool_id,
         idle_timeout_seconds=payload.idle_timeout_seconds,
         access=payload.access,
         name=payload.name,

@@ -62,6 +62,8 @@ READ_ONLY = {
     "get_trace",
     "list_training_jobs",
     "get_training_job",
+    "list_compute_pools",
+    "get_compute_usage",
     "list_model_packages",
     "list_training_environments",
     "tracking_search_runs",
@@ -1553,6 +1555,35 @@ def test_tracking_tools_are_read_only_calls():
     # the only POST is the search, which reads
     assert {c.request.method for c in respx.calls} == {"GET", "POST"}
     assert [c.request.url.path for c in respx.calls if c.request.method == "POST"] == ["/api/v1/tracking/runs/search"]
+
+
+@respx.mock
+def test_compute_tools_read_pools_and_usage():
+    respx.get(f"{API}/workspaces/w1/compute").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "clusters": [{"id": "c1", "name": "gke", "status": "ok", "namespace": "mymlflow-compute"}],
+                "pools": [{"id": "p1", "name": "gpu-spot", "cluster_id": "c1", "spot": True, "gpu_count": 1,
+                           "min_nodes": 0, "max_nodes": 4, "nodes_active": 1, "queued": 2}],
+                "limits": {"max_pool_nodes": 2},
+                "server": {},
+            },
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/compute/usage").mock(
+        return_value=httpx.Response(
+            200,
+            json={"projects": [{"project_id": "pr1", "project_name": "Churn", "quota": {"priority": "high"},
+                                "usage": {"cpu": 8}, "queued": 1}],
+                  "nodes_active": 1, "max_pool_nodes": 2},
+        )
+    )
+    pools = payload(call(build_server(CFG), "list_compute_pools", {"workspace_id": "w1"}))
+    assert pools["pools"][0]["cluster"] == "gke" and pools["pools"][0]["queued"] == 2
+    assert pools["clusters"] == [{"cluster_id": "c1", "name": "gke", "status": "ok", "namespace": "mymlflow-compute"}]
+    usage = payload(call(build_server(CFG), "get_compute_usage", {"workspace_id": "w1"}))
+    assert usage["projects"][0]["quota"] == {"priority": "high"} and usage["nodes_active"] == 1
 
 
 @respx.mock

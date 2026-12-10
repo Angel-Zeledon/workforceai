@@ -230,6 +230,11 @@ def _describe_train(db: Session, agent: AgentPrincipal, job: Job) -> dict[str, A
             if rank == 0 else {}
         ),
     }
+    from pycaret_server.compute import checkpoints
+
+    ck = checkpoints.claim_info(tj, rank)
+    if ck is not None:
+        out["checkpoint"] = ck
     return out
 
 
@@ -510,6 +515,10 @@ def finish(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, Any]
                 db.refresh(tj)
             if ok:
                 jobsvc.reconcile(db, tj)
+            elif body.get("reason") == "preempted" and job.queue == "pool":
+                # A pool node told us its pod is being taken away (spot reclaim / eviction):
+                # resumable, it does not use one of the job's retries.
+                jobsvc.node_failed(db, tj, job, "training_node_preempted", "the node was preempted")
             else:
                 code = "training_command_failed" if "exit_code" in p else "training_node_failed"
                 jobsvc.node_failed(db, tj, job, code,

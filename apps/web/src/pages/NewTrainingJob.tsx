@@ -10,7 +10,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
-import { computeAgentsApi, connectionsApi, dataSourcesApi, datasetsApi, gitApi } from '@/api/endpoints';
+import { computeAgentsApi, computePoolsApi, connectionsApi, dataSourcesApi, datasetsApi, gitApi } from '@/api/endpoints';
 import { trainingCodeApi, trainingJobsApi } from '@/api/training';
 import { EnvironmentPicker } from '@/components/training/EnvironmentPicker';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -156,6 +156,13 @@ export function NewTrainingJob() {
     queryFn: () => computeAgentsApi.list(wsId),
     enabled: !!wsId,
   });
+
+  const pools = useQuery({
+    queryKey: ['compute-overview', wsId],
+    queryFn: () => computePoolsApi.overview(wsId),
+    enabled: !!wsId,
+  });
+  const trainingPools = (pools.data?.pools ?? []).filter((p) => p.enabled && p.purposes.includes('training'));
 
   const errors = validateTrainingForm(form);
   const shown = (id: string): string | null => {
@@ -526,6 +533,55 @@ export function NewTrainingJob() {
             )}
           </fieldset>
 
+          {trainingPools.length > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="field">
+                <WithHelp id="workspace.computePools">{t('form.computePool')}</WithHelp>
+              </legend>
+              <select
+                id="poolId"
+                aria-label={t('form.computePool')}
+                className="input"
+                value={form.poolId}
+                onChange={(e) => set({ poolId: e.target.value, checkpoint: !!trainingPools.find((p) => p.id === e.target.value)?.spot })}
+              >
+                <option value="">{t('form.computePoolNone')}</option>
+                {trainingPools.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {form.poolId && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="field" htmlFor="spot">
+                      <WithHelp id="workspace.poolSpot">{t('form.spot')}</WithHelp>
+                    </label>
+                    <select
+                      id="spot"
+                      className="input"
+                      value={form.spot}
+                      onChange={(e) => set({ spot: e.target.value as TrainingFormState['spot'] })}
+                    >
+                      {(['never', 'prefer', 'require'] as const).map((k) => (
+                        <option key={k} value={k}>
+                          {t(`form.spotMode.${k}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="mt-6 inline-flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={form.checkpoint} onChange={(e) => set({ checkpoint: e.target.checked })} />
+                    {t('form.checkpoint')}
+                  </label>
+                </div>
+              )}
+              {form.poolId && <p className="hint">{t('form.checkpointHint')}</p>}
+            </fieldset>
+          )}
+
+          {!form.poolId && (
           <fieldset>
             <legend className="field">
               <WithHelp id="training.agentPins">{t('form.agents')}</WithHelp>
@@ -559,6 +615,7 @@ export function NewTrainingJob() {
               </>
             )}
           </fieldset>
+          )}
         </section>
 
         <section className={SECTION} aria-labelledby="tj-limits">

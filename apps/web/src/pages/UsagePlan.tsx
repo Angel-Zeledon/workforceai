@@ -73,6 +73,8 @@ const USAGE_LABEL_KEYS = {
   tracking_imports: 'usagePlan.usageLabels.trackingImports',
   serving_runtimes: 'usagePlan.usageLabels.servingRuntimes',
   stream_consumers: 'usagePlan.usageLabels.streamConsumers',
+  compute_pools: 'usagePlan.usageLabels.computePools',
+  pool_nodes: 'usagePlan.usageLabels.poolNodes',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -96,6 +98,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   tracking_imports: Activity,
   serving_runtimes: Server,
   stream_consumers: Radio,
+  compute_pools: Server,
+  pool_nodes: Cpu,
 };
 
 const QUOTA_HELP = {
@@ -119,6 +123,8 @@ const QUOTA_HELP = {
   tracking_imports: 'workspace.quotaTrackingImports',
   serving_runtimes: 'workspace.quotaServingRuntimes',
   stream_consumers: 'workspace.quotaStreamConsumers',
+  compute_pools: 'workspace.quotaComputePools',
+  pool_nodes: 'workspace.quotaPoolNodes',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

@@ -2188,6 +2188,10 @@ export interface PlanLimits {
   max_log_bytes_per_day?: number | null;
   min_schedule_seconds?: number | null;
   max_compute_agents?: number | null;
+  max_compute_clusters?: number | null;
+  max_compute_pools?: number | null;
+  max_pool_nodes?: number | null;
+  max_pool_gpus?: number | null;
   max_images?: number | null;
   max_image_zip_bytes?: number | null;
   max_embed_seconds?: number | null;
@@ -2239,7 +2243,9 @@ export interface UsageItem {
     | 'tracking_storage'
     | 'tracking_imports'
     | 'serving_runtimes'
-    | 'stream_consumers';
+    | 'stream_consumers'
+    | 'compute_pools'
+    | 'pool_nodes';
   label: string;
   current: number;
   /** `null` means unlimited. */
@@ -4422,4 +4428,170 @@ export interface NotebookPipelineStep {
 export interface DeviceApproveResult {
   status: 'approved' | 'denied';
   client_name: string;
+}
+
+// ───────────────────────────── managed compute (Kubernetes pools, quotas)
+
+export type ComputePurpose = 'training' | 'automl' | 'notebooks' | 'serving';
+export type ComputePriority = 'low' | 'normal' | 'high';
+
+export interface ComputeCluster {
+  id: string;
+  workspace_id: string;
+  name: string;
+  kind: 'in_cluster' | 'kubeconfig';
+  namespace: string;
+  context: string | null;
+  /** `unknown` until checked, then `ok` or `error`. */
+  status: 'unknown' | 'ok' | 'error';
+  status_detail: string | null;
+  server_version: string | null;
+  checked_at: string | null;
+  created_at: string;
+  pools: number;
+}
+
+export interface ComputeClusterCreate {
+  name: string;
+  kind: 'in_cluster' | 'kubeconfig';
+  kubeconfig?: string;
+  context?: string;
+  namespace?: string;
+}
+
+export interface ComputeClusterCheck {
+  status: ComputeCluster['status'];
+  detail: string | null;
+  server_version: string | null;
+  missing_permissions: string[];
+}
+
+export interface ComputeToleration {
+  key?: string;
+  operator?: 'Exists' | 'Equal';
+  value?: string;
+  effect?: 'NoSchedule' | 'PreferNoSchedule' | 'NoExecute';
+}
+
+export interface ComputePool {
+  id: string;
+  workspace_id: string;
+  cluster_id: string;
+  name: string;
+  purposes: ComputePurpose[];
+  image: string | null;
+  cpu: number;
+  memory_gb: number;
+  gpu_count: number;
+  gpu_type: string | null;
+  gpu_resource: string;
+  node_selector: Record<string, string>;
+  tolerations: ComputeToleration[];
+  spot: boolean;
+  spot_provider: 'gke' | 'eks' | 'aks' | 'generic' | null;
+  priority_class: string | null;
+  min_nodes: number;
+  max_nodes: number;
+  idle_seconds: number;
+  grace_seconds: number;
+  max_queue_seconds: number;
+  price_per_hour: number | null;
+  enabled: boolean;
+  created_at: string;
+  /** Active nodes by status (`launching`, `running`, `idle`, `draining`). */
+  nodes: Record<string, number>;
+  nodes_active: number;
+  queued: number;
+}
+
+export type ComputePoolWrite = Partial<
+  Omit<ComputePool, 'id' | 'workspace_id' | 'created_at' | 'nodes' | 'nodes_active' | 'queued'>
+>;
+
+export interface ComputePoolNode {
+  id: string;
+  pool_id: string;
+  agent_id: string | null;
+  k8s_name: string;
+  status: 'launching' | 'running' | 'idle' | 'draining' | 'stopped' | 'preempted' | 'failed';
+  job_id: string | null;
+  project_id: string | null;
+  reason: string | null;
+  spot: boolean;
+  cpu: number;
+  memory_gb: number;
+  gpu_count: number;
+  launched_at: string | null;
+  ready_at: string | null;
+  last_busy_at: string | null;
+  stopped_at: string | null;
+}
+
+export interface ComputeQueueItem {
+  job_id: string;
+  kind: string;
+  created_at: string;
+  project_id: string | null;
+  project_name: string | null;
+  priority: ComputePriority;
+  /** Why it waits: `quota_cpu`, `quota_memory`, `quota_gpus`, `quota_jobs`, `pool_full`, `no_api_url`, `cluster_error`. */
+  wait: string | null;
+  gang_size: number;
+  training_job_id: string | null;
+  run_id: string | null;
+}
+
+export interface ComputeOverview {
+  clusters: ComputeCluster[];
+  pools: ComputePool[];
+  limits: {
+    max_compute_clusters: number | null;
+    max_compute_pools: number | null;
+    max_pool_nodes: number | null;
+    max_pool_gpus: number | null;
+  };
+  server: {
+    in_cluster_allowed: boolean;
+    api_url_configured: boolean;
+    notebook_runtime: string;
+    spot_providers: string[];
+  };
+}
+
+export interface ProjectComputeQuota {
+  project_id: string;
+  priority: ComputePriority;
+  max_cpu: number | null;
+  max_memory_gb: number | null;
+  max_gpus: number | null;
+  max_concurrent_jobs: number | null;
+  trial_cpu: number | null;
+  trial_memory_gb: number | null;
+  max_concurrent_trials: number | null;
+  is_default: boolean;
+}
+
+export type ProjectComputeQuotaWrite = Omit<ProjectComputeQuota, 'project_id' | 'is_default'>;
+
+export interface ComputeProjectUsage {
+  project_id: string;
+  project_name: string;
+  quota: ProjectComputeQuota;
+  usage: {
+    cpu: number;
+    memory_gb: number;
+    gpus: number;
+    jobs: number;
+    nodes: number;
+    local_trials: number;
+    gpu_hours_month: number;
+  };
+  queued: number;
+}
+
+export interface ComputeUsage {
+  workspace_id: string;
+  projects: ComputeProjectUsage[];
+  nodes_active: number;
+  max_pool_nodes: number | null;
 }

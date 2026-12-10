@@ -514,6 +514,8 @@ class PipelineSpecExecuteRequest(BaseModel):
     llm_confirm_usd: float | None = Field(default=None, ge=0, le=1_000_000)
     #: Train on this compute agent of the workspace instead of the mymlflow server.
     compute_agent_id: str | None = Field(default=None, max_length=36)
+    #: Train the trials on this compute pool (managed Kubernetes nodes) of the workspace.
+    compute_pool_id: str | None = Field(default=None, max_length=36)
 
 
 class PipelinePreflightRequest(PipelineSpecExecuteRequest):
@@ -744,6 +746,14 @@ class RunCreate(BaseModel):
         description=(
             "Train on this compute agent of the workspace instead of the mymlflow server "
             "(see GET /workspaces/{id}/compute-agents). 409 compute_agent_offline when it is not online."
+        ),
+    )
+    compute_pool_id: str | None = Field(
+        default=None,
+        max_length=36,
+        description=(
+            "Train the trials on this compute pool (nodes the platform launches on Kubernetes, see "
+            "GET /workspaces/{id}/compute/pools). The pool must take automl work."
         ),
     )
 

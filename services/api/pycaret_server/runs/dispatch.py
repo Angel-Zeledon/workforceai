@@ -299,6 +299,17 @@ def dispatch_run(
             db, project.workspace_id if project else "", payload.compute_agent_id
         )
         snapshot["compute"] = {"type": "agent", "agent_id": agent.id, "agent_name": agent.name}
+    elif getattr(payload, "compute_pool_id", None):
+        from pycaret_server.compute.service import usable_pool
+
+        if payload.plan == "setup":
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "agent_plan_not_supported",
+                "a setup check runs on the mymlflow server, not on a compute agent",
+            )
+        pool = usable_pool(db, project.workspace_id if project else "", payload.compute_pool_id, "automl")
+        snapshot["compute"] = {"type": "pool", "pool_id": pool.id, "pool_name": pool.name}
 
     # Plan quota (Task 28): refuse before any Run / Trial row exists.
     if project is not None:
@@ -309,7 +320,8 @@ def dispatch_run(
         )
         # A compute agent trains on the user's own hardware: the plan's GPU switch is for ours.
         check_trial_dispatch(
-            db, project.workspace_id, requested=requested, use_gpu=use_gpu and agent is None
+            db, project.workspace_id, requested=requested,
+            use_gpu=use_gpu and agent is None and not getattr(payload, "compute_pool_id", None),
         )
         check_inline_data(db, project.workspace_id, payload.data_inline)
         admit_run(db, project.workspace_id, user_id)
@@ -619,6 +631,9 @@ def _spawn_trials(
 
         ensure_agent_usable(db, workspace_id, agent_id)
         queue_name, requested_resources = "agent", None
+    pool_id = (snapshot.get("compute") or {}).get("pool_id")
+    if pool_id and not agent_id:
+        queue_name, requested_resources = _pool_queue(workspace_id, experiment.project_id, pool_id)
 
     if entries is None:
         entries = [{"key": m, "id": m, "recipe": None} for m in model_ids]
@@ -636,7 +651,7 @@ def _spawn_trials(
             status="queued",
             is_best=False,
             created_by_action_id=action_id,
-            origin="agent" if agent_id else "server",
+            origin="agent" if (agent_id or pool_id) else "server",
             agent_id=agent_id,
         )
         db.add(t)
@@ -654,7 +669,7 @@ def _spawn_trials(
             is_best=False,
             is_baseline=True,
             created_by_action_id=action_id,
-            origin="agent" if agent_id else "server",
+            origin="agent" if (agent_id or pool_id) else "server",
             agent_id=agent_id,
         )
         db.add(bt)
@@ -739,7 +754,7 @@ def _spawn_trials(
             payload=job_payload,
             queue=queue_name,
             correlation_id=t.id,
-            requested_resources=requested_resources,
+            requested_resources=dict(requested_resources) if requested_resources else None,
             agent_id=agent_id,
         )
         db.add(job)
@@ -752,14 +767,20 @@ def _spawn_trials(
     _enqueue_or_submit(jobs, settings)
 
 
+def _pool_queue(workspace_id: str, project_id: str, pool_id: str) -> tuple[str, dict[str, Any]]:
+    """Queue name and resources of trial jobs that wait for a compute pool node."""
+    return "pool", {"pool_id": pool_id, "workspace_id": workspace_id, "project_id": project_id}
+
+
 def _enqueue_or_submit(jobs: list[Job], settings: Any) -> None:
     """Enqueue on redis when configured; run in-process otherwise.
 
     If redis fails part-way, only the jobs not yet enqueued fall back to the
     in-process executor, so an already-enqueued job never runs twice.
     """
-    # Jobs assigned to a compute agent wait for that agent to claim them.
-    pending = [j for j in jobs if not getattr(j, "agent_id", None)]
+    # Jobs assigned to a compute agent wait for that agent to claim them; jobs for a
+    # compute pool wait for the pool scaler to place them on a node.
+    pending = [j for j in jobs if not getattr(j, "agent_id", None) and getattr(j, "queue", None) != "pool"]
     if settings.runs_backend == "redis":
         try:
             from pycaret_server.runs.queue_redis import enqueue_job
@@ -847,6 +868,9 @@ def _spawn_search_trials(
 
         ensure_agent_usable(db, workspace_id, agent_id)
         search_queue, search_requested_resources = "agent", None
+    pool_id = (snapshot.get("compute") or {}).get("pool_id")
+    if pool_id and not agent_id:
+        search_queue, search_requested_resources = _pool_queue(workspace_id, experiment.project_id, pool_id)
 
     trials: list[Trial] = []
     job_payloads: list[dict[str, Any]] = []
@@ -863,7 +887,7 @@ def _spawn_search_trials(
                 status="queued",
                 is_best=False,
                 created_by_action_id=action_id,
-                origin="agent" if agent_id else "server",
+                origin="agent" if (agent_id or pool_id) else "server",
                 agent_id=agent_id,
             )
             db.add(t)
@@ -916,7 +940,7 @@ def _spawn_search_trials(
             payload=p_stamped,
             queue=search_queue,
             correlation_id=t.id,
-            requested_resources=search_requested_resources,
+            requested_resources=dict(search_requested_resources) if search_requested_resources else None,
             agent_id=agent_id,
         )
         db.add(job)

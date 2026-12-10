@@ -68,6 +68,8 @@ MAX_INLINE_CSV_CHARS = 2_000_000
 MAX_CONCURRENT_DOWNLOADS = 2
 #: Columns listed per dataset / model before the list is cut.
 MAX_COLUMNS = 200
+#: Projects get_compute_usage returns (the rest are left out).
+MAX_ROWS_COMPUTE = 100
 #: Log pages (500 lines each) get_training_job reads to find the last lines.
 MAX_LOG_PAGES = 20
 #: Environment versions listed at most.
@@ -141,6 +143,8 @@ TOOL_SCOPES = {
     "get_trace": "read",
     "list_training_jobs": "read",
     "get_training_job": "read",
+    "list_compute_pools": "read",
+    "get_compute_usage": "read",
     "list_model_packages": "read",
     "list_training_environments": "read",
     "list_optimization_studies": "read",
@@ -224,6 +228,9 @@ progress, best settings, importance of each setting.
 Training from code (jobs your own code runs on the workspace's compute agents):
 list_training_jobs -> get_training_job (status, nodes, error, last log lines,
 package); list_model_packages and list_training_environments show what exists.
+list_compute_pools shows the managed compute pools (Kubernetes nodes that scale to
+zero, spot, GPUs) with their nodes and queue; get_compute_usage shows each project's
+quota, priority and what it uses now.
 These are read-only: jobs are started from the web app or the REST API.
 
 Runs logged from code (experiment tracking) are read with tracking_list_experiments
@@ -3302,6 +3309,66 @@ def build_server(
             "last_log_lines": tail,
             "log_scan_stopped_early": more,
         }
+
+    # ------------------------------------------------------------ managed compute
+
+    @tool(title="List compute pools", annotations=read_only)
+    def list_compute_pools(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """List the workspace's managed compute pools (nodes started on a Kubernetes cluster
+        when work waits, stopped when idle): size of a node, GPUs, spot, min / max nodes,
+        nodes up and work waiting, plus the cluster connections (never their credentials)."""
+        with sdk(ctx) as c:
+            ov = c.compute.overview(workspace_id)
+            clusters = {cl["id"]: cl for cl in _items(ov.get("clusters"))}
+            return {
+                "pools": [
+                    {
+                        "pool_id": p.get("id"),
+                        "name": p.get("name"),
+                        "cluster": (clusters.get(p.get("cluster_id")) or {}).get("name"),
+                        "purposes": p.get("purposes"),
+                        "enabled": p.get("enabled"),
+                        "cpu": p.get("cpu"),
+                        "memory_gb": p.get("memory_gb"),
+                        "gpu_count": p.get("gpu_count"),
+                        "gpu_type": p.get("gpu_type"),
+                        "spot": p.get("spot"),
+                        "min_nodes": p.get("min_nodes"),
+                        "max_nodes": p.get("max_nodes"),
+                        "nodes_active": p.get("nodes_active"),
+                        "queued": p.get("queued"),
+                    }
+                    for p in _items(ov.get("pools"))
+                ],
+                "clusters": [
+                    {"cluster_id": cl.get("id"), "name": cl.get("name"), "status": cl.get("status"),
+                     "namespace": cl.get("namespace")}
+                    for cl in clusters.values()
+                ],
+                "limits": _cap(ov.get("limits") or {}),
+            }
+
+    @tool(title="Get compute usage", annotations=read_only)
+    def get_compute_usage(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Per project of the workspace: its compute quota (priority, CPU / memory / GPU /
+        job limits on pools, per-trial limits), what its pool nodes hold now, trials
+        training on the server, GPU hours this month and work waiting for a node."""
+        with sdk(ctx) as c:
+            u = c.compute.usage(workspace_id)
+            return {
+                "projects": [
+                    {
+                        "project_id": r.get("project_id"),
+                        "project_name": r.get("project_name"),
+                        "quota": _cap(r.get("quota") or {}),
+                        "usage": _cap(r.get("usage") or {}),
+                        "queued": r.get("queued"),
+                    }
+                    for r in _items(u.get("projects"))[:MAX_ROWS_COMPUTE]
+                ],
+                "nodes_active": u.get("nodes_active"),
+                "max_pool_nodes": u.get("max_pool_nodes"),
+            }
 
     @tool(title="List model packages", annotations=read_only)
     def list_model_packages(

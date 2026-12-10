@@ -56,6 +56,10 @@ class ServingRuntime(UUIDMixin, TimestampMixin, Base):
     status_detail: Mapped[str | None] = mapped_column(String(300))
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # Managed compute: the pool the ``kubernetes`` launcher runs this runtime on.
+    compute_pool_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_pools.id", ondelete="SET NULL"), index=True
+    )
 
 
 class DeploymentServing(UUIDMixin, TimestampMixin, Base):

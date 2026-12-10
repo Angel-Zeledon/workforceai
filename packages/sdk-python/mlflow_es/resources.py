@@ -2130,6 +2130,89 @@ def _items(body: Any) -> list[dict[str, Any]]:
     return []
 
 
+class Compute(_Resource):
+    """Managed compute: Kubernetes clusters, pools that scale to zero, project quotas.
+
+    Reading needs workspace membership; changing clusters, pools and quotas needs a
+    workspace admin. Kubeconfigs are write-only (never returned).
+    """
+
+    def overview(self, workspace_id: str) -> dict[str, Any]:
+        """``{clusters, pools, limits, server}`` of the workspace."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/compute")
+
+    def pools(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/compute/pools"))
+
+    def create_cluster(
+        self,
+        workspace_id: str,
+        name: str,
+        *,
+        kubeconfig: str | None = None,
+        namespace: str = "mymlflow-compute",
+        context: str | None = None,
+        in_cluster: bool = False,
+    ) -> dict[str, Any]:
+        """Connect a cluster with a kubeconfig (token / client certificate) or in-cluster access."""
+        if in_cluster == bool(kubeconfig):
+            raise ValueError("give kubeconfig= or in_cluster=True")
+        body: dict[str, Any] = {"name": name, "kind": "in_cluster" if in_cluster else "kubeconfig",
+                                "namespace": namespace}
+        if kubeconfig:
+            body["kubeconfig"] = kubeconfig
+        if context:
+            body["context"] = context
+        return self._http.json("POST", f"/workspaces/{workspace_id}/compute/clusters", json=body)
+
+    def check_cluster(self, workspace_id: str, cluster_id: str) -> dict[str, Any]:
+        """Reach the cluster and check the executor's permissions."""
+        return self._http.json("POST", f"/workspaces/{workspace_id}/compute/clusters/{cluster_id}/check")
+
+    def create_pool(self, workspace_id: str, cluster_id: str, name: str, **fields: Any) -> dict[str, Any]:
+        """Add a pool; ``fields``: ``purposes``, ``cpu``, ``memory_gb``, ``gpu_count``, ``gpu_type``,
+        ``spot``, ``spot_provider``, ``min_nodes``, ``max_nodes``, ``idle_seconds``, ... ."""
+        body = {"cluster_id": cluster_id, "name": name, **fields}
+        return self._http.json("POST", f"/workspaces/{workspace_id}/compute/pools", json=body)
+
+    def update_pool(self, workspace_id: str, pool_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/workspaces/{workspace_id}/compute/pools/{pool_id}", json=fields)
+
+    def delete_pool(self, workspace_id: str, pool_id: str) -> None:
+        self._http.json("DELETE", f"/workspaces/{workspace_id}/compute/pools/{pool_id}")
+
+    def nodes(self, workspace_id: str, pool_id: str, *, include_stopped: bool = False) -> list[dict[str, Any]]:
+        return list(self._http.json(
+            "GET", f"/workspaces/{workspace_id}/compute/pools/{pool_id}/nodes",
+            params={"include_stopped": "true" if include_stopped else None},
+        ))
+
+    def queue(self, workspace_id: str, pool_id: str) -> list[dict[str, Any]]:
+        """Work waiting for the pool and why (``wait``: ``quota_cpu``, ``pool_full``, ...)."""
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/compute/pools/{pool_id}/queue"))
+
+    def scale_down(self, workspace_id: str, pool_id: str) -> int:
+        """Stop the pool's idle nodes now; returns how many stopped."""
+        body = self._http.json("POST", f"/workspaces/{workspace_id}/compute/pools/{pool_id}/scale-down")
+        return int(body.get("stopped", 0))
+
+    def usage(self, workspace_id: str) -> dict[str, Any]:
+        """Per project: quota, what its pool nodes hold now, local trials and queued work."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/compute/usage")
+
+    def get_quota(self, project_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/projects/{project_id}/compute-quota")
+
+    def set_quota(self, project_id: str, *, priority: str = "normal", **limits: Any) -> dict[str, Any]:
+        """``limits``: ``max_cpu``, ``max_memory_gb``, ``max_gpus``, ``max_concurrent_jobs``,
+        ``trial_cpu``, ``trial_memory_gb``, ``max_concurrent_trials`` (``None`` = no limit)."""
+        return self._http.json("PUT", f"/projects/{project_id}/compute-quota",
+                               json={"priority": priority, **limits})
+
+    def reset_quota(self, project_id: str) -> None:
+        self._http.json("DELETE", f"/projects/{project_id}/compute-quota")
+
+
 class TrainingJobs(_Resource):
     """Your own training code, run on the workspace's compute agents."""
 
@@ -2193,6 +2276,7 @@ class TrainingJobs(_Resource):
         max_retries: int | None = None,
         timeout_minutes: int | None = None,
         register: str | Mapping[str, Any] | None = None,
+        compute: Mapping[str, Any] | None = None,
     ) -> TrainingJob:
         """Submit a training job (returns at once with ``status='queued'``).
 
@@ -2215,6 +2299,12 @@ class TrainingJobs(_Resource):
             "master_port": 29500}``; omitted = one process on one node.
         agent_ids
             Pin the agents (one per node); omitted = the scheduler picks.
+        compute
+            Run on a managed compute pool instead:
+            ``{"pool_id": "...", "spot": "never|prefer|require",
+            "checkpoint": {"enabled": True, "interval_seconds": 300}}``. The job's
+            code gets ``MLFLOW_CHECKPOINT_DIR`` and, after a preemption,
+            ``MLFLOW_RESUME=1``.
         register
             A model name (or ``{"name", "description"}``): a package written to
             ``$MLFLOW_OUTPUT_DIR`` becomes a new version of that model.
@@ -2245,6 +2335,7 @@ class TrainingJobs(_Resource):
             "resources": dict(resources) if resources is not None else None,
             "distribution": dict(distribution) if distribution is not None else None,
             "agent_ids": list(agent_ids) if agent_ids is not None else None,
+            "compute": dict(compute) if compute is not None else None,
             "max_retries": max_retries,
             "timeout_minutes": timeout_minutes,
             "register": {"name": register} if isinstance(register, str) else (

@@ -353,5 +353,8 @@ __all__ = [
 from pycaret_server.dataval import models as _dataval_models  # noqa: E402,F401
 from pycaret_server.dataval import versions as _dataval_versions  # noqa: E402,F401
 
+# Managed compute (clusters, pools, nodes, project quotas): ``compute_agents.pool_id`` points here.
+from pycaret_server.compute import models as _compute_models  # noqa: E402,F401
+
 # Registers the audit-log hash-chain hook on every Session.
 from pycaret_server.db import audit_chain as _audit_chain  # noqa: E402,F401

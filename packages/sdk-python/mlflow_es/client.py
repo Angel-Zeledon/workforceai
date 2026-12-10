@@ -16,6 +16,7 @@ from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
 from mlflow_es.resources import (
     Auth,
+    Compute,
     DataQuality,
     Datasets,
     Deployments,
@@ -175,6 +176,8 @@ class Client:
         self.traces = Traces(self._http)
         self.training_environments = TrainingEnvironments(self._http)
         self.training_jobs = TrainingJobs(self._http)
+        #: Managed compute: Kubernetes clusters, pools, project quotas.
+        self.compute = Compute(self._http)
         self.model_packages = ModelPackages(self._http)
 
         #: Experiment tracking (runs, metrics, artifacts, logged models, search).

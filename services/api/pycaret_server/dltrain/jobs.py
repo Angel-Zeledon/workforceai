@@ -476,7 +476,8 @@ def submit(db: Session, user: Any, ws_id: str, body: dict[str, Any], *, retry_of
         }
     else:
         register = None
-    agents = place(db, ws_id, body.get("agent_ids"), res, dist["nodes"])
+    compute = _compute(db, ws_id, body.get("compute"), res, bool(body.get("agent_ids")))
+    agents = [] if compute else place(db, ws_id, body.get("agent_ids"), res, dist["nodes"])
     timeout = check_limits(db, ws_id, res["gpu_count"] * dist["nodes"], timeout)
 
     run_id = _open_run(db, user, project, name, hp)
@@ -497,6 +498,7 @@ def submit(db: Session, user: Any, ws_id: str, body: dict[str, Any], *, retry_of
             "agent_ids": [a.id for a in agents],
             "register": register,
             "pinned": bool(body.get("agent_ids")),
+            "compute": compute,
         },
         environment_id=env_row.id if env_row else None,
         nodes=dist["nodes"],
@@ -511,7 +513,13 @@ def submit(db: Session, user: Any, ws_id: str, body: dict[str, Any], *, retry_of
     db.add(job)
     db.flush()
     _queue_nodes(db, job, agents)
-    system_log(db, job, f"queued on {', '.join(a.name for a in agents)}")
+    if compute:
+        from pycaret_server.compute.models import ComputePool
+
+        pool = db.get(ComputePool, compute["pool_id"])
+        system_log(db, job, f"queued on the compute pool {pool.name if pool else compute['pool_id']}")
+    else:
+        system_log(db, job, f"queued on {', '.join(a.name for a in agents)}")
     _audit(db, ws_id, user.id, "training_job.submitted", job.id, {"nodes": job.nodes, "gpus": job.gpu_count})
     db.commit()
     db.refresh(job)
@@ -536,8 +544,80 @@ def _open_run(db: Session, user: Any, project: Project, name: str, hp: dict[str,
     return run.id
 
 
+def _compute(db: Session, ws_id: str, raw: Any, res: dict[str, Any], pinned: bool) -> dict[str, Any] | None:
+    """Managed compute for the job: a pool (asked, or picked for ``spot``), spot and checkpoints.
+
+    ``None`` keeps the bring-your-own placement on the workspace's agents.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise _invalid("compute", "compute must be an object")
+    spot = raw.get("spot") or "never"
+    if spot not in ("never", "prefer", "require"):
+        raise _invalid("compute.spot", "spot must be never, prefer or require")
+    ck = raw.get("checkpoint") or {}
+    if not isinstance(ck, dict):
+        raise _invalid("compute.checkpoint", "checkpoint must be an object")
+    s = get_settings()
+    interval = _int(ck, "interval_seconds", s.k8s_checkpoint_interval_seconds, 30, 86400,
+                    "compute.checkpoint.interval_seconds")
+    pool_id = raw.get("pool_id")
+    if not pool_id and spot == "never":
+        if ck.get("enabled"):
+            raise _invalid("compute.checkpoint", "checkpoints need a compute pool")
+        return None
+    if pinned:
+        raise _invalid("compute", "pick machines (agent_ids) or a compute pool, not both")
+    from pycaret_server.compute import service as csvc
+
+    if pool_id:
+        pool = csvc.usable_pool(db, ws_id, str(pool_id), "training")
+        if spot == "require" and not pool.spot:
+            raise _invalid("compute.spot", "this pool does not use spot nodes")
+    else:
+        pool = csvc.pick_pool(db, ws_id, "training", res, spot=spot)
+    if not csvc.pool_fits(pool, res):
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "compute_pool_too_small",
+            f"a node of the pool {pool.name!r} has fewer CPUs, less memory or fewer GPUs than the job asks for",
+            pool=pool.name,
+        )
+    return {
+        "pool_id": pool.id,
+        "spot": spot,
+        "checkpoint": {"enabled": bool(ck.get("enabled", pool.spot)), "interval_seconds": interval},
+    }
+
+
 def _queue_nodes(db: Session, job: TrainingJob, agents: list[ComputeAgent]) -> None:
     res = (job.spec or {}).get("resources") or {}
+    compute = (job.spec or {}).get("compute")
+    if compute:
+        # Managed compute: unbound node jobs; the pool scaler places the whole gang at once.
+        for rank in range(int(job.nodes or 1)):
+            db.add(
+                Job(
+                    kind=KIND,
+                    status="queued",
+                    run_id=job.tracking_run_id,
+                    payload={"training_job_id": job.id, "node_rank": rank, "attempt": job.attempt},
+                    attempts=0,
+                    max_attempts=1,
+                    queue="pool",
+                    correlation_id=job.id,
+                    requested_resources={
+                        "gpu": int(res.get("gpu_count") or 0),
+                        "pool_id": compute["pool_id"],
+                        "workspace_id": job.workspace_id,
+                        "project_id": job.project_id,
+                        "gang": f"{job.id}:{job.attempt}",
+                        "gang_size": int(job.nodes or 1),
+                    },
+                    agent_id=None,
+                )
+            )
+        return
     for rank, agent in enumerate(agents):
         db.add(
             Job(
@@ -689,6 +769,10 @@ def finish_job(db: Session, job: TrainingJob, status_name: str, code: str | None
             j.locked_by = None
     job.status = status_name
     job.finished_at = now
+    if status_name == "succeeded" and (job.spec or {}).get("_checkpoint"):
+        from pycaret_server.compute import checkpoints
+
+        checkpoints.purge(db, job)
     if code:
         job.error_code = code
         job.error = _text(error or "", 2000) or None
@@ -714,13 +798,25 @@ def node_failed(db: Session, job: TrainingJob, node: Job, code: str, message: st
             j.finished_at = now
             j.locked_by = None
     rank = int((node.payload or {}).get("node_rank") or 0)
-    if job.attempt <= job.max_retries:
-        system_log(db, job, f"node {rank} failed ({message}); retrying, attempt {job.attempt + 1}", rank)
+    spec0 = job.spec or {}
+    preemptions = int(spec0.get("_preemptions") or 0)
+    resumable = (
+        code == "training_node_preempted"
+        and bool(spec0.get("compute"))
+        and preemptions < get_settings().k8s_max_preemptions
+    )
+    if resumable or job.attempt - preemptions <= job.max_retries:
+        what = "was preempted; resuming" if resumable else f"failed ({message}); retrying"
+        system_log(db, job, f"node {rank} {what}, attempt {job.attempt + 1}", rank)
         revoke_keys(db, job)
         job.attempt += 1
         job.status = "queued"
         spec = dict(job.spec or {})
         spec["_key_ids"] = []
+        if resumable:
+            spec["_preemptions"] = preemptions + 1
+        if spec.get("compute"):
+            spec["agent_ids"] = []
         job.spec = spec
         job.api_key_id = None
         agents = [db.get(ComputeAgent, aid) for aid in (job.spec or {}).get("agent_ids") or []]
@@ -776,6 +872,8 @@ def sweep(db: Session) -> dict[str, int]:
                     node_failed(db, job, node, "training_node_lost", "the compute agent stopped responding")
                     out["lost"] += 1
             elif node.status == "queued":
+                if node.queue == "pool":
+                    continue  # managed compute: the pool scaler binds, expires or re-queues it
                 agent = db.get(ComputeAgent, node.agent_id) if node.agent_id else None
                 if agent is None or agent.revoked_at is not None:
                     finish_job(db, job, "failed", "training_agent_revoked", "a compute agent of this job was removed")
@@ -857,6 +955,9 @@ def serialise(db: Session, job: TrainingJob) -> dict[str, Any]:
         "timeout_seconds": int(job.timeout_seconds),
         "tracking_run_id": job.tracking_run_id,
         "register": spec.get("register"),
+        "compute": spec.get("compute"),
+        "preemptions": int(spec.get("_preemptions") or 0),
+        "checkpoint": _checkpoint_view(spec),
         "package_id": job.package_id,
         "registered_model_id": rmv.registered_model_id if rmv else None,
         "registered_model_version": int(rmv.version) if rmv else None,
@@ -870,6 +971,13 @@ def serialise(db: Session, job: TrainingJob) -> dict[str, Any]:
         "created_by": job.created_by,
         "nodes": nodes,
     }
+
+
+def _checkpoint_view(spec: dict[str, Any]) -> dict[str, Any] | None:
+    ck = spec.get("_checkpoint")
+    if not isinstance(ck, dict):
+        return None
+    return {"size_bytes": ck.get("size_bytes"), "at": ck.get("at"), "attempt": ck.get("attempt")}
 
 
 def retry_body(job: TrainingJob) -> dict[str, Any]:
@@ -891,6 +999,7 @@ def retry_body(job: TrainingJob) -> dict[str, Any]:
         "max_retries": job.max_retries,
         "timeout_minutes": max(1, int(job.timeout_seconds) // 60),
         "register": spec.get("register"),
+        "compute": spec.get("compute"),
     }
 
 

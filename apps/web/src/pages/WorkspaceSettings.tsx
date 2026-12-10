@@ -35,6 +35,7 @@ const ApprovalSettingsCard = lazy(() => import('@/components/ApprovalSettingsCar
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
+const ComputePools = lazy(() => import('@/pages/ComputePools').then((m) => ({ default: m.ComputePools })));
 const TrainingEnvironments = lazy(() =>
   import('@/pages/TrainingEnvironments').then((m) => ({ default: m.TrainingEnvironments })),
 );
@@ -113,6 +114,9 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
         <div className="space-y-10">
           <Area id="agents">
             <ComputeAgents />
+          </Area>
+          <Area id="pools">
+            <ComputePools />
           </Area>
           <Area id="serving">
             <ServingRuntimes />

@@ -376,6 +376,85 @@ class WorkBeat(threading.Thread):
         self._halt.set()
 
 
+class CheckpointSync(threading.Thread):
+    """Uploads ``MLFLOW_CHECKPOINT_DIR`` as one tar.gz when it changed (every ``interval`` s).
+
+    Never blocks or fails the job: a failed upload is logged and retried at the next tick.
+    """
+
+    def __init__(self, client: Any, job_id: str, folder: Path, scratch: Path, interval: float,
+                 max_bytes: int, log: Any) -> None:
+        super().__init__(daemon=True, name="agent-checkpoint")
+        self.client, self.job_id, self.folder, self.scratch = client, job_id, folder, scratch
+        self.interval, self.max_bytes, self.log = max(5.0, float(interval)), int(max_bytes), log
+        self._halt = threading.Event()
+        self._last: tuple | None = self.signature()
+        self._lock = threading.Lock()
+        self.uploads = 0
+
+    def signature(self) -> tuple:
+        out = []
+        for p in sorted(self.folder.rglob("*")):
+            if p.is_file() and not p.is_symlink():
+                st = p.stat()
+                out.append((p.relative_to(self.folder).as_posix(), st.st_size, int(st.st_mtime_ns)))
+        return tuple(out)
+
+    def sync(self, *, force: bool = False) -> bool:
+        with self._lock:
+            sig = self.signature()
+            if not sig or (sig == self._last and not force):
+                return False
+            tar_path = self.scratch / "checkpoint.tar.gz"
+            try:
+                size = tar_folder(self.folder, tar_path)
+                if size > self.max_bytes:
+                    self.log(f"[agent] checkpoint of {size} bytes is over the {self.max_bytes} limit: not saved",
+                             "stderr")
+                    return False
+                upload_file(self.client, f"{WORK}/{self.job_id}/checkpoint", tar_path)
+                self._last = sig
+                self.uploads += 1
+                self.log(f"[agent] checkpoint saved ({size} bytes)")
+                return True
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"[agent] checkpoint upload failed: {exc}", "stderr")
+                return False
+            finally:
+                tar_path.unlink(missing_ok=True)
+
+    def run(self) -> None:
+        while not self._halt.wait(self.interval):
+            self.sync()
+
+    def stop(self) -> None:
+        self._halt.set()
+
+
+def prepare_checkpoint(client: Any, job: dict[str, Any], workdir: Path, env: dict[str, str], log: Any) -> Path | None:
+    """The checkpoint folder and the ``MLFLOW_CHECKPOINT_*`` / ``MLFLOW_RESUME*`` variables."""
+    ck = job.get("checkpoint")
+    if not isinstance(ck, dict):
+        return None
+    folder = workdir / "checkpoint"
+    folder.mkdir(parents=True, exist_ok=True)
+    env["MLFLOW_CHECKPOINT_DIR"] = str(folder)
+    env["MLFLOW_ATTEMPT"] = str(int(ck.get("attempt") or job.get("attempt") or 1))
+    if ck.get("preempted"):
+        env["MLFLOW_PREEMPTED"] = "1"
+    if ck.get("resume"):
+        try:
+            arch = download(client, f"{WORK}/{job['job_id']}/checkpoint", workdir / "checkpoint.download")
+            extract_archive(arch, folder, max_bytes=max(int(ck.get("max_bytes") or 0) * 4, 1 << 20))
+            arch.unlink(missing_ok=True)
+            env["MLFLOW_RESUME"] = "1"
+            env["MLFLOW_RESUME_FROM"] = str(folder)
+            log("[agent] resuming from the last checkpoint")
+        except Exception as exc:  # noqa: BLE001 - start from scratch rather than not at all
+            log(f"[agent] no checkpoint to resume from ({exc}); starting from scratch", "stderr")
+    return folder
+
+
 def _terminate(p: subprocess.Popen) -> None:
     try:
         if os.name == "nt":
@@ -454,6 +533,8 @@ def run_training(client: Any, job: dict[str, Any], base_url: str, *, stop: threa
     for d in dirs.values():
         d.mkdir(parents=True, exist_ok=True)
     body: dict[str, Any] = {"status": "failed"}
+    ck_sync: CheckpointSync | None = None
+    ck_folder: Path | None = None
     try:
         try:
             cwd = _fetch_code(client, job, workdir, shipper.put)
@@ -465,6 +546,7 @@ def run_training(client: Any, job: dict[str, Any], base_url: str, *, stop: threa
             env = job_environment(job, base_url, dirs)
             if prepared.get("path_prefix"):
                 env["PATH"] = prepared["path_prefix"] + os.pathsep + env.get("PATH", "")
+            ck_folder = prepare_checkpoint(client, job, workdir, env, shipper.put)
             argv = build_command(job, prepared, workdir, env)
         except TokenRejected:
             raise
@@ -489,6 +571,11 @@ def run_training(client: Any, job: dict[str, Any], base_url: str, *, stop: threa
                    threading.Thread(target=pump, args=(p.stderr, "stderr"), daemon=True)]
         for t in readers:
             t.start()
+        ck = job.get("checkpoint") or {}
+        if ck_folder is not None and ck.get("upload"):
+            ck_sync = CheckpointSync(client, job_id, ck_folder, workdir, float(ck.get("interval_seconds") or 300),
+                                     int(ck.get("max_bytes") or 0), shipper.put)
+            ck_sync.start()
         deadline = time.monotonic() + int(job.get("timeout_seconds") or 86400)
         while p.poll() is None:
             if beat.cancelled.is_set() or (stop is not None and stop.is_set()):
@@ -502,8 +589,16 @@ def run_training(client: Any, job: dict[str, Any], base_url: str, *, stop: threa
             time.sleep(0.5)
         for t in readers:
             t.join(timeout=10)
+        if ck_sync is not None:
+            ck_sync.stop()
+            ck_sync.sync()  # what the code saved last (on SIGTERM too)
         if beat.cancelled.is_set():
             return _stopped(beat)
+        if stop is not None and stop.is_set() and pool_node():
+            # The pod is being taken away (spot reclaim, eviction): resumable on another node.
+            shipper.put("[agent] this node is being preempted; the job resumes elsewhere", "stderr")
+            return _finish(client, job_id, {"status": "failed", "reason": "preempted",
+                                            "exit_code": int(p.returncode or 0)}, beat, shipper)
         code = p.returncode
         if code != 0:
             shipper.put(f"[agent] the command exited with code {code}", "stderr")
@@ -529,6 +624,11 @@ def run_training(client: Any, job: dict[str, Any], base_url: str, *, stop: threa
         beat.stop()
         shipper.stop()
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+def pool_node() -> bool:
+    """This agent is a node the platform launched on a compute pool (Kubernetes)."""
+    return os.environ.get("MLFLOW_AGENT_POOL_NODE", "").strip() == "1"
 
 
 def _stopped(beat: WorkBeat) -> str:

@@ -74,6 +74,8 @@ client that can, or the `mcp-remote` bridge.
 | `get_online_features` | Newest published feature values for up to 100 entities | read-only | `read` |
 | `list_training_jobs` | Training jobs of a workspace (your own code on your compute agents): status, nodes, GPU hours, package | read-only | `read` |
 | `get_training_job` | One training job: nodes, error, last log lines, tracking run, package and registry version | read-only | `read` |
+| `list_compute_pools` | Managed compute pools of a workspace: node size, GPUs, spot, nodes up, work waiting, clusters (no credentials) | read-only | `read` |
+| `get_compute_usage` | Per project: compute quota and priority, what it uses now, GPU hours this month, work waiting | read-only | `read` |
 | `list_model_packages` | Model packages (trained by a job or imported): flavor, origin, serving status, registry version | read-only | `read` |
 | `list_training_environments` | Environment versions for training jobs: kind, Python, GPU, spec, archived | read-only | `read` |
 | `get_model_monitor` | Model-monitoring settings, baseline, rules and last run of a deployment | read-only | `read` |
