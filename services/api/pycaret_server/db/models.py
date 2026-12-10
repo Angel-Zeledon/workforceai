@@ -1870,6 +1870,8 @@ class NotebookServer(UUIDMixin, TimestampMixin, Base):
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stop_reason: Mapped[str | None] = mapped_column(String(24))
     tunnel_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # SSH was asked for at start: the agent publishes sshd and relays it through the tunnel.
+    ssh_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     error: Mapped[str | None] = mapped_column(Text)
 
 
@@ -4282,6 +4284,39 @@ class TrainingCodeBundle(UUIDMixin, TimestampMixin, Base):
     )
 
 
+class TrainingEnvironmentBuild(UUIDMixin, TimestampMixin, Base):
+    """One container image a compute agent built (or resolved) for a training environment version.
+
+    Unique per ``(environment_id, agent_id, image_digest)``: the same build seen again only
+    bumps ``last_used_at`` and ``use_count``. The image itself stays on the agent's Docker host.
+    """
+
+    __tablename__ = "training_environment_builds"
+    __table_args__ = (
+        UniqueConstraint("environment_id", "agent_id", "image_digest", name="uq_training_env_build"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    environment_id: Mapped[str] = mapped_column(
+        ForeignKey("training_environments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
+    spec_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    image_ref: Mapped[str] = mapped_column(String(255), nullable=False)
+    image_digest: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    # ``built`` (Dockerfile built from the spec) | ``pulled`` | ``local``.
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="built")
+    base_image: Mapped[str | None] = mapped_column(String(255))
+    build_seconds: Mapped[float | None] = mapped_column(Float)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    use_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class TrainingJob(UUIDMixin, TimestampMixin, Base):
     """User code run on the workspace's own compute agents (one ``jobs`` row per node).
 
@@ -4319,6 +4354,11 @@ class TrainingJob(UUIDMixin, TimestampMixin, Base):
         ForeignKey("api_keys.id", ondelete="SET NULL"), index=True
     )
     package_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    # The container image the job's code ran in (reported by the agent): ``sha256:<hex>`` digest,
+    # the reference it was started from, and how the agent got it (``built`` | ``pulled`` | ``local``).
+    image_digest: Mapped[str | None] = mapped_column(String(160), index=True)
+    image_ref: Mapped[str | None] = mapped_column(String(255))
+    image_source: Mapped[str | None] = mapped_column(String(16))
     gpu_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
     error_code: Mapped[str | None] = mapped_column(String(64))
     error: Mapped[str | None] = mapped_column(Text)
