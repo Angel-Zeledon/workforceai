@@ -64,6 +64,7 @@ client that can, or the `mcp-remote` bridge.
 | `get_model_validation` | Independent validation status of a deployment: validator, findings, emergency override | read-only | `read` |
 | `get_reason_codes` | Adverse-action reason code table of a deployment (codes, texts, method, last check) | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
+| `get_fairness_summary` | Stored fairness evidence of a model version (stable JSON: decision-level rates, four-fifths flags, monitoring history) | read-only | `read` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |
 | `start_training_run` | Experiment + compare run | costly, `confirm` | `write` |
 | `register_model` | Register a trial (best by default) as a model version | `confirm` | `write` (preview: `read`) |

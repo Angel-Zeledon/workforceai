@@ -267,6 +267,26 @@
     "title": "Persuadibles y mejor no molestar",
     "body": "Los persuadibles solo actúan si reciben la acción. Los de mejor no molestar reaccionan peor con la acción que sin ella. El resto se comportaría igual en ambos casos, así que actuar sobre ellos solo cuesta dinero."
   },
+  "fairnessAir": {
+    "title": "Razón de impacto adverso",
+    "body": "La tasa de aprobación de un grupo dividida por la del grupo mejor tratado. Por debajo de 0,80 no se cumple la regla de los cuatro quintos, un filtro habitual. Es una señal para revisar, no un veredicto legal."
+  },
+  "fairnessFavourable": {
+    "title": "Respuesta favorable",
+    "body": "Qué respuesta es buena para la persona. En un modelo de aprobación es sí. En un modelo que predice impago, aprobar significa que el modelo dijo no. Todas las tasas cuentan esta respuesta."
+  },
+  "fairnessTestOnly": {
+    "title": "Columnas solo para pruebas",
+    "body": "Columnas protegidas guardadas en un archivo aparte. Se unen a las filas puntuadas por id solo para medir la equidad, después de que el modelo respondió. Nunca se usan para entrenar ni para predecir."
+  },
+  "fairnessInconclusive": {
+    "title": "Sin conclusión",
+    "body": "La diferencia parece pasar el límite, pero con tan pocas personas podría ser azar. Solo hay alerta cuando el intervalo de confianza también excluye el trato igual. Reúne más filas para decidirlo."
+  },
+  "fairnessMonitor": {
+    "title": "Monitor de equidad",
+    "body": "Repite esta revisión cada día sobre las decisiones recientes del modelo desplegado y envía el webhook fairness.flag cuando aparece una alerta nueva. Necesita ids en los archivos puntuados y el archivo de columnas protegidas."
+  },
   "fairnessProtected": {
     "title": "Atributo protegido",
     "body": "Una característica que no debería decidir cómo se trata a una persona, como sexo, edad, origen o religión. La columna no tiene que ser algo que use el modelo: puede no usarse y aun así ser copiada por otras columnas."

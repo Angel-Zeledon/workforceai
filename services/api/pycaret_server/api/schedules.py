@@ -59,6 +59,8 @@ _VALID_KINDS = {
     "dataset_refresh",
     # Task 24 — guarded retrain + promotion of a deployment.
     "deployment_retrain",
+    # Fairness of recent decisions (pycaret_server.fairness.monitor).
+    "fairness_check",
 }
 
 
@@ -116,7 +118,7 @@ def _serialise(row: ScheduledJob) -> ScheduleRead:
 
 
 def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) -> None:
-    if kind == "drift_monitor":
+    if kind in ("drift_monitor", "fairness_check"):
         d = db.get(Deployment, target_id)
         if d is None or d.workspace_id != workspace_id:
             raise ApiError(
@@ -458,7 +460,7 @@ def create_schedule(
     _validate_schedule(payload.schedule)
     check_schedule(db, workspace_id, payload.schedule)
     validate_spec(payload.kind, payload.spec)
-    if payload.kind in ("drift_monitor", "deployment_retrain"):
+    if payload.kind in ("drift_monitor", "deployment_retrain", "fairness_check"):
         # One per deployment: its spec carries the deployment's thresholds /
         # retrain policy, so a second row would silently be ignored.
         dup = db.scalar(

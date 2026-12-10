@@ -53,6 +53,7 @@ VALID_EVENT_TYPES = {
     "validation.override",
     "deployment.decision_rule_recalibrated",
     "drift.alert",
+    "fairness.flag",
     "llm.alert",
     "retrain.decision",
     "schedule.failed",

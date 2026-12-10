@@ -82,6 +82,7 @@ import { BacktestPanel } from '@/components/backtest/BacktestPanel';
 import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { FairnessDecisionPanel } from '@/components/fairness/FairnessDecisionPanel';
 import { FairnessPanel } from '@/components/fairness/FairnessPanel';
 import { UpliftPanel } from '@/components/uplift/UpliftPanel';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
@@ -732,7 +733,18 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         )}
         {tab.value === 'modelCard' && <ModelCardPanel runId={runId} />}
         {tab.value === 'impact' && <ImpactPanel runId={runId} trialId={trialId} />}
-        {tab.value === 'fairness' && <FairnessPanel runId={runId} trialId={trialId} />}
+        {tab.value === 'fairness' && (
+          <>
+            <FairnessPanel runId={runId} trialId={trialId} />
+            {task === 'classification' && (
+              <FairnessDecisionPanel
+                runId={runId}
+                trialId={trialId}
+                workspaceId={run.data?.workspace_id ?? td.workspace_id ?? null}
+              />
+            )}
+          </>
+        )}
         {tab.value === 'uplift' && <UpliftPanel runId={runId} preferTreatment={search.get('treatment') ?? undefined} />}
         {tab.value === 'backtest' && (
           <BacktestPanel

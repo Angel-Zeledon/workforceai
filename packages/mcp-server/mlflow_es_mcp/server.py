@@ -103,6 +103,7 @@ TOOL_SCOPES = {
     "deploy_best": "write",
     "explain_run": "read",
     "check_fairness": "write",
+    "get_fairness_summary": "read",
     "get_uplift_options": "read",
     "check_model_on_new_data": "write",
     "get_new_data_check": "read",
@@ -1556,6 +1557,23 @@ def build_server(
                 }
             )
         return out
+
+    @tool(title="Fairness summary of a model version", annotations=read_only)
+    def get_fairness_summary(
+        ctx: Context,
+        run_id: RunId,
+        trial_id: Annotated[
+            str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Read-only. The stored fairness evidence of one model version in a stable
+        JSON shape (schema mymlflow.fairness.summary): group-parity result, the
+        decision-level result at the deployment cut-off (approval rate, adverse impact
+        ratio against the four-fifths rule, error-rate parity, with confidence
+        intervals), the scheduled monitoring history and every flag. Nothing is
+        computed. Screening evidence, not a legal determination."""
+        with sdk(ctx) as c:
+            return c.request("GET", f"/runs/{run_id}/trials/{trial_id}/fairness/summary")
 
     @tool(title="Check if a run's data could measure who an action helps", annotations=read_only)
     def get_uplift_options(ctx: Context, run_id: RunId) -> dict[str, Any]:

@@ -31,6 +31,8 @@
       "datasetRefresh": "Refresh dataset",
       "datasetRefreshHint": "Re-introspect a DataSource; bump its version row.",
       "deploymentRetrain": "Guarded retrain",
+      "fairnessCheck": "Fairness check",
+      "fairnessCheckHint": "Re-check recent decisions of a deployment for unequal treatment. Set up in the model's Fairness tab.",
       "unknown": "Other task"
     },
     "targets": {

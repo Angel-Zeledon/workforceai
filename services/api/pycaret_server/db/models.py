@@ -2452,6 +2452,8 @@ class Trial(UUIDMixin, TimestampMixin, Base):
     # Last bias / fairness analysis of the holdout (``fairness/analysis.py``);
     # None until a person runs it. Read by the PDF report.
     fairness: Mapped[dict | None] = mapped_column(JSON)
+    # Fairness at the decision (cut-off, approval and error rates per group; `fairness/lending.py`).
+    fairness_decision: Mapped[dict | None] = mapped_column(JSON)
     # Lineage — non-empty for tune/ensemble (1 source) and blend/stack (N).
     parent_trial_ids: Mapped[list[str] | None] = mapped_column(JSON)
     # Groups Trials spawned by one user action (e.g. a compare_models
@@ -3598,6 +3600,32 @@ class RecommenderCatalogItem(UUIDMixin, Base):
     )
     category: Mapped[str | None] = mapped_column(String(120))
     margin: Mapped[float | None] = mapped_column(Float)
+
+class FairnessCheck(UUIDMixin, TimestampMixin, Base):
+    """One scheduled or manual fairness check of a deployment's recent decisions.
+
+    `summary` is the whole result (`fairness/lending.py` shape); `flags` are
+    the flag keys of this check and `new_flags` those the previous check did not
+    have (what the alert announced).
+    """
+
+    __tablename__ = "fairness_checks"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    trial_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="scheduled")
+    # ok | inconclusive | flag | insufficient
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    rows_scored: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    flags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    new_flags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    summary: Mapped[dict] = mapped_column(JSON, nullable=False)
+    notifications: Mapped[dict | None] = mapped_column(JSON)
 
 
 class ValidationReport(UUIDMixin, TimestampMixin, Base):

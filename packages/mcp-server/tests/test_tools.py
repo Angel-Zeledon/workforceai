@@ -37,6 +37,7 @@ READ_ONLY = {
     "list_prediction_schedules",
     "list_action_rules",
     "get_uplift_options",
+    "get_fairness_summary",
     "analyze_customers",
     "get_new_data_check",
     "list_metric_definitions",
@@ -806,6 +807,19 @@ def test_check_dataset_returns_findings_with_fixes_and_passes_the_target():
     assert finding["severity"] == "blocker" and finding["fixes"][0]["action"] == "drop_columns"
     assert "secret-cell-value" not in json.dumps(out)
 
+
+@respx.mock
+def test_get_fairness_summary_is_a_read_only_get():
+    route = respx.get(f"{API}/runs/r1/trials/t1/fairness/summary").mock(
+        return_value=httpx.Response(
+            200, json={"schema": "mymlflow.fairness.summary", "schema_version": 1, "status": "flag", "flags": []}
+        )
+    )
+    out = payload(call(build_server(CFG), "get_fairness_summary", {"run_id": "r1", "trial_id": "t1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    assert out["schema"] == "mymlflow.fairness.summary" and out["status"] == "flag"
+    bad = call(build_server(CFG), "get_fairness_summary", {"run_id": "../x", "trial_id": "t1"})
+    assert bad.is_error
 
 @respx.mock
 def test_get_uplift_options_is_a_read_only_get():

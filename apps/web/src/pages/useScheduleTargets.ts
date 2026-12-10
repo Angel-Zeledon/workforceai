@@ -59,7 +59,7 @@ export function useDataSourceOptions(workspaceId: string, enabled: boolean) {
   });
 }
 
-const DEPLOYMENT_KINDS: ScheduleKind[] = ['drift_monitor', 'batch_predict', 'deployment_retrain'];
+const DEPLOYMENT_KINDS: ScheduleKind[] = ['drift_monitor', 'batch_predict', 'deployment_retrain', 'fairness_check'];
 
 /** Resolves `(kind, target_id)` to a display name; `undefined` while loading, `null` when gone. */
 export function useTargetNames(workspaceId: string, kinds: Set<ScheduleKind>) {

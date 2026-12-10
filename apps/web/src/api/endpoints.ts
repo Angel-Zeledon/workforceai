@@ -24,6 +24,16 @@ import type {
   SimilarResult,
 } from '@/components/recsys/recsysTypes';
 import type {
+  DecisionRequest,
+  DecisionResult,
+  GroupsPreview,
+  CustomAttribute,
+  DecisionState,
+  FairnessCheckRow,
+  FairnessMonitorRequest,
+  FairnessMonitorState,
+} from '@/components/fairness/fairnessDecisionTypes';
+import type {
   FairnessAnalysis,
   FairnessRequest,
   FairnessState,
@@ -781,6 +791,22 @@ export const runsApi = {
     api.get<FairnessState>(`/runs/${run_id}/trials/${trial_id}/fairness`).then((r) => r.data),
   runFairness: (run_id: string, trial_id: string, body: FairnessRequest) =>
     api.post<FairnessAnalysis>(`/runs/${run_id}/trials/${trial_id}/fairness`, body).then((r) => r.data),
+  trialFairnessDecision: (run_id: string, trial_id: string) =>
+    api
+      .get<DecisionState>(`/runs/${run_id}/trials/${trial_id}/fairness/decision`)
+      .then((r) => r.data),
+  previewFairnessGroups: (
+    run_id: string,
+    trial_id: string,
+    body: { custom_groups: CustomAttribute[]; test_only?: DecisionRequest['test_only'] },
+  ) =>
+    api
+      .post<GroupsPreview>(`/runs/${run_id}/trials/${trial_id}/fairness/groups-preview`, body)
+      .then((r) => r.data),
+  runFairnessDecision: (run_id: string, trial_id: string, body: DecisionRequest) =>
+    api
+      .post<DecisionResult>(`/runs/${run_id}/trials/${trial_id}/fairness/decision`, body)
+      .then((r) => r.data),
   trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
     api
       .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {
@@ -1690,7 +1716,8 @@ export type ScheduleKind =
   | 'drift_check'
   | 'batch_predict'
   | 'dataset_refresh'
-  | 'deployment_retrain';
+  | 'deployment_retrain'
+  | 'fairness_check';
 
 export interface Schedule {
   id: string;
@@ -3393,4 +3420,17 @@ export const recommendersApi = {
     api.post<RecommendResult>(`/recommenders/${id}/recommend`, { user, k }).then((r) => r.data),
   similar: (id: string, item: string, k: number) =>
     api.post<SimilarResult>(`/recommenders/${id}/similar`, { item, k }).then((r) => r.data),
+};
+
+export const fairnessMonitorApi = {
+  get: (deployment_id: string) =>
+    api
+      .get<FairnessMonitorState>(`/deployments/${deployment_id}/fairness-monitor`)
+      .then((r) => r.data),
+  put: (deployment_id: string, body: FairnessMonitorRequest) =>
+    api
+      .put<FairnessMonitorState>(`/deployments/${deployment_id}/fairness-monitor`, body)
+      .then((r) => r.data),
+  check: (deployment_id: string) =>
+    api.post<FairnessCheckRow>(`/deployments/${deployment_id}/fairness-check`).then((r) => r.data),
 };

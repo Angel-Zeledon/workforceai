@@ -267,6 +267,26 @@
     "title": "Persuadables and do-not-disturb",
     "body": "Persuadables only act if they get the action. Do-not-disturb people react worse with the action than without it. The rest would behave the same either way, so acting on them only costs money."
   },
+  "fairnessAir": {
+    "title": "Adverse impact ratio",
+    "body": "A group's approval rate divided by the rate of the best-treated group. Below 0.80 breaks the common four-fifths screening rule. It is evidence to review, not a legal verdict."
+  },
+  "fairnessFavourable": {
+    "title": "Favourable answer",
+    "body": "Which answer is good for the person. For an approval model it is yes. For a model that predicts default, approving means the model said no. Every rate here counts this answer."
+  },
+  "fairnessTestOnly": {
+    "title": "Test-only columns",
+    "body": "Protected columns kept in a separate file. They are joined to the scored rows by id only to measure fairness, after the model has answered. They are never used to train or to predict."
+  },
+  "fairnessInconclusive": {
+    "title": "Not conclusive",
+    "body": "The gap looks past the limit, but with so few people it could be chance. A flag appears only when the confidence interval also excludes equal treatment. Collect more rows to settle it."
+  },
+  "fairnessMonitor": {
+    "title": "Fairness monitor",
+    "body": "Repeats this check on the recent decisions of the deployed model every day and sends the fairness.flag webhook when a new flag appears. It needs ids on the scored files and the separate protected-columns file."
+  },
   "fairnessProtected": {
     "title": "Protected attribute",
     "body": "A characteristic that should not decide how a person is treated, such as sex, age, origin or religion. The column does not have to be something the model uses: it can be unused and still be copied by other columns."

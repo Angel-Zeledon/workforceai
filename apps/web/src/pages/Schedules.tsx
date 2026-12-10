@@ -52,6 +52,7 @@ const KIND_LABEL = {
   batch_predict: 'schedules.kinds.batchPredict',
   dataset_refresh: 'schedules.kinds.datasetRefresh',
   deployment_retrain: 'schedules.kinds.deploymentRetrain',
+  fairness_check: 'schedules.kinds.fairnessCheck',
 } as const satisfies Record<ScheduleKind, string>;
 
 /** The browser's time zone name ("Europe/Madrid"), for the UTC hint. */
@@ -417,7 +418,7 @@ export function Schedules() {
   );
 }
 
-/** Kinds the form offers; `drift_monitor` is legacy (the Monitoring tab owns it) and only shows on old rows. */
+/** Kinds the form offers; `drift_monitor` is legacy (the Monitoring tab owns it) and `fairness_check` is set up in the model's Fairness tab (it needs the protected columns); both are listed, paused and run from here. */
 const KIND_OPTIONS = [
   { value: 'retrain', hint: 'schedules.kinds.retrainHint' },
   { value: 'drift_check', hint: 'schedules.kinds.driftCheckHint' },
@@ -439,6 +440,7 @@ const TARGET_LABEL = {
   batch_predict: 'schedules.targets.deployment',
   dataset_refresh: 'schedules.targets.dataSource',
   deployment_retrain: 'schedules.targets.deployment',
+  fairness_check: 'schedules.targets.deployment',
 } as const satisfies Record<ScheduleKind, string>;
 
 function NewScheduleForm({
