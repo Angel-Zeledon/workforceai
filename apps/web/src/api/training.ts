@@ -35,6 +35,32 @@ export interface TrainingEnvironment {
   created_by: string | null;
   /** Jobs that use this version. */
   jobs_using: number;
+  /** The newest image an agent built or pulled for this version. */
+  latest_build?: EnvironmentBuild | null;
+}
+
+/** A container image a compute agent built, pulled or found locally for an environment version. */
+export interface EnvironmentBuild {
+  id: string;
+  environment_id: string;
+  agent_id: string | null;
+  image_ref: string;
+  /** sha256:<64 hex>. */
+  image_digest: string;
+  source: 'built' | 'pulled' | 'local';
+  base_image: string | null;
+  build_seconds: number | null;
+  size_bytes: number | null;
+  use_count: number;
+  created_at: string | null;
+  last_used_at: string | null;
+}
+
+/** The image a training job's code ran in; null when it ran in a virtualenv. */
+export interface TrainingJobImage {
+  digest: string;
+  ref: string | null;
+  source: 'built' | 'pulled' | 'local' | null;
 }
 
 export interface TrainingEnvironmentCreate {
@@ -143,6 +169,7 @@ export interface TrainingJob {
   attempt: number;
   timeout_seconds: number;
   tracking_run_id: string | null;
+  image?: TrainingJobImage | null;
   register: { name: string; description?: string | null } | null;
   package_id: string | null;
   registered_model_id: string | null;
@@ -323,6 +350,8 @@ export const trainingEnvironmentsApi = {
     api.post<TrainingEnvironment>(`/workspaces/${enc(ws)}/training-environments`, body).then((r) => r.data),
   get: (id: string) => api.get<TrainingEnvironment>(`/training-environments/${enc(id)}`).then((r) => r.data),
   archive: (id: string) => api.delete<void>(`/training-environments/${enc(id)}`).then(() => undefined),
+  builds: (id: string) =>
+    api.get<EnvironmentBuild[]>(`/training-environments/${enc(id)}/builds`).then((r) => r.data),
 };
 
 export const trainingCodeApi = {

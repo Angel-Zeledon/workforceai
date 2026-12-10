@@ -143,6 +143,7 @@ TOOL_SCOPES = {
     "get_training_job": "read",
     "list_model_packages": "read",
     "list_training_environments": "read",
+    "list_environment_builds": "read",
     "list_optimization_studies": "read",
     "get_optimization_study": "read",
     "get_serving_status": "read",
@@ -226,7 +227,8 @@ progress, best settings, importance of each setting.
 
 Training from code (jobs your own code runs on the workspace's compute agents):
 list_training_jobs -> get_training_job (status, nodes, error, last log lines,
-package); list_model_packages and list_training_environments show what exists.
+package, image digest); list_model_packages and list_training_environments show what
+exists; list_environment_builds shows the images built for an environment version.
 These are read-only: jobs are started from the web app or the REST API.
 
 Runs logged from code (experiment tracking) are read with tracking_list_experiments
@@ -3364,6 +3366,37 @@ def build_server(
                     for p in pkgs[:limit]
                 ],
                 **page(pkgs, limit),
+            }
+
+    @tool(title="List environment builds", annotations=read_only)
+    def list_environment_builds(
+        ctx: Context,
+        environment_id: Annotated[
+            str, Field(description="Environment version id, from list_training_environments.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """List the container images compute agents built or pulled for one environment
+        version, newest first: image digest (sha256), reference, source (built, pulled,
+        local), base image, build seconds, size and how many jobs used it. A job's
+        digest says exactly which image its code ran in."""
+        with sdk(ctx) as c:
+            rows = c.training_environments.builds(environment_id)
+            return {
+                "builds": [
+                    {
+                        "digest": b.get("image_digest"),
+                        "image": b.get("image_ref"),
+                        "source": b.get("source"),
+                        "base_image": b.get("base_image"),
+                        "build_seconds": b.get("build_seconds"),
+                        "size_bytes": b.get("size_bytes"),
+                        "jobs_used": b.get("use_count"),
+                        "agent_id": b.get("agent_id"),
+                        "last_used_at": b.get("last_used_at"),
+                    }
+                    for b in rows[:MAX_ENVIRONMENTS]
+                ],
+                **page(rows, MAX_ENVIRONMENTS),
             }
 
     @tool(title="List training environments", annotations=read_only)

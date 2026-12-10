@@ -32,6 +32,7 @@ from pycaret_server.db import (
     TrainingJob,
     TrainingJobLog,
 )
+from pycaret_server.dltrain import builds
 from pycaret_server.dltrain.package import safe_relpath
 from pycaret_server.errors import ApiError
 
@@ -856,6 +857,7 @@ def serialise(db: Session, job: TrainingJob) -> dict[str, Any]:
         "attempt": int(job.attempt),
         "timeout_seconds": int(job.timeout_seconds),
         "tracking_run_id": job.tracking_run_id,
+        "image": builds.job_image(job),
         "register": spec.get("register"),
         "package_id": job.package_id,
         "registered_model_id": rmv.registered_model_id if rmv else None,

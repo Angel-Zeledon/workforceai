@@ -47,6 +47,47 @@ Fija las versiones en tus requisitos (`torch==2.5.1`, no `torch`). Una especific
 
 </Tip>
 
+## Imágenes y huellas
+
+Por defecto un entorno `pip` o `conda` es un entorno virtual en la máquina. Una máquina que ejecuta sus trabajos en contenedores puede construir el entorno como **imagen de contenedor**, y así cada ejecución registra la imagen que usó.
+
+1. Inicia el agente con `MLFLOW_AGENT_DOCKER=1` y `MLFLOW_AGENT_BUILD_IMAGES=1` (necesita acceso a un servicio Docker).
+2. El primer trabajo que usa una versión `pip` o `conda` construye una imagen con la etiqueta `mymlflow-env:<primeros 20 caracteres del spec_hash>` y ejecuta tu comando dentro. La salida de la construcción aparece en el registro del trabajo. Los trabajos siguientes en esa máquina reutilizan la imagen.
+3. Con un entorno `image`, el agente descarga la imagen si todavía no está en la máquina.
+
+Cada vez que un trabajo corre en una imagen, el agente informa su **huella** (`sha256:...`, la huella del contenido de la imagen: la del registro cuando existe y el identificador de la imagen en caso contrario). La plataforma la guarda:
+
+- en el trabajo (`image` en el detalle del trabajo y `job.image` en el SDK);
+- como las etiquetas `mymlflow.image_digest` y `mymlflow.image_ref` de la ejecución de seguimiento del trabajo;
+- en la lista de imágenes de la versión del entorno (**Ajustes > Entornos**, abre una versión, **Imágenes**; o `GET /api/v1/training-environments/{id}/builds`). Se conservan las 50 más recientes por versión.
+
+### Reproducir una ejecución a partir de su huella
+
+Abre el trabajo, copia la huella de la imagen y ejecuta tu código otra vez en esa misma imagen, en una máquina que la tenga:
+
+```bash
+docker run --rm -it mymlflow-env:0123456789abcdef0123 python train.py
+```
+
+Dos ejecuciones con la misma huella corrieron con el mismo software. Si la imagen ya no está en la máquina, vuelve a crear la versión del entorno: la misma especificación da la misma versión, y una construcción nueva da una huella nueva que puedes comparar. Fija las versiones en la especificación para que la construcción sea repetible.
+
+### Ajustes del agente
+
+| Variable | Significado | Por defecto |
+|---|---|---|
+| `MLFLOW_AGENT_DOCKER` | Permite trabajos que corren en un contenedor. Obligatoria. | desactivada |
+| `MLFLOW_AGENT_BUILD_IMAGES` | Construye los entornos `pip` y `conda` como imágenes y registra las huellas. | desactivada |
+| `MLFLOW_AGENT_BASE_IMAGE` | Imagen base de las construcciones `pip`. | `python:<versión>-slim` |
+| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Imagen base de las construcciones `conda`. | `condaforge/miniforge3:latest` |
+| `MLFLOW_AGENT_GPU_BASE_IMAGE` | Imagen base de los entornos marcados con GPU. | las dos anteriores |
+| `MLFLOW_AGENT_BUILD_TIMEOUT` | Segundos que puede tardar una construcción. | `1800` |
+
+### Seguridad
+
+- El contexto de construcción solo contiene el Dockerfile generado y tu archivo de especificación. Tu código, tus datos y tus secretos nunca entran, y no se pasan argumentos de construcción.
+- Las imágenes se quedan en la máquina que las construyó. Esta versión no sube imágenes a un registro; la plataforma guarda solo la referencia y la huella.
+- Todo lo demás del trabajo (código, datos, conexiones, clave de seguimiento) llega al contenedor al ejecutarse, igual que en cualquier otro trabajo.
+
 ## Archivar
 
 Archiva una versión que ya no quieras ofrecer. Las versiones archivadas siguen unidas a los trabajos que las usaron y puedes seguir listándolas. No se puede archivar una versión que usa un trabajo activo (error `training_environment_in_use`); espera a que el trabajo termine o cancélalo.
@@ -77,6 +118,7 @@ La respuesta es `201` con la nueva versión, o `200` con la última versión si 
 |---|---|
 | `GET /api/v1/workspaces/{workspace_id}/training-environments` | Todas las versiones, de la más reciente a la más antigua. Añade `include_archived=true` para ver las archivadas. |
 | `GET /api/v1/training-environments/{id}` | Una versión. |
+| `GET /api/v1/training-environments/{id}/builds` | Imágenes de contenedor construidas o descargadas para la versión, la más reciente primero (50 como máximo). |
 | `DELETE /api/v1/training-environments/{id}` | Archiva la versión (`204`), o `409` mientras la usa un trabajo activo. |
 
 ## Relacionado

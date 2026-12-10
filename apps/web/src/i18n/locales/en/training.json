@@ -158,7 +158,9 @@
     "distributionValue": "{{nodes}} machines × {{processes}} processes",
     "timeout": "Time limit",
     "timeoutValue": "{{minutes}} min",
-    "none": "None"
+    "none": "None",
+    "image": "Image",
+    "imageNone": "No container image (ran in the machine's own Python)"
   },
   "env": {
     "title": "Environments",
@@ -219,6 +221,25 @@
       "failed": "The environment could not be saved. Check the spec and try again.",
       "servePick": "Environment",
       "serveNone": "The package's own or the agent's"
+    },
+    "builds": {
+      "title": "Images",
+      "empty": "No image has been built or pulled for this version yet. Agents started with MLFLOW_AGENT_BUILD_IMAGES=1 build one on first use.",
+      "digest": "Digest",
+      "ref": "Image",
+      "source": "Source",
+      "sources": {
+        "built": "Built",
+        "pulled": "Pulled",
+        "local": "Already on the machine"
+      },
+      "base": "Base image",
+      "size": "Size",
+      "uses": "Jobs: {{count}}",
+      "seconds": "{{count}} s to build",
+      "copy": "Copy digest",
+      "loading": "Loading images...",
+      "latest": "Latest image"
     }
   },
   "pkg": {

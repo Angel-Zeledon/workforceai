@@ -24,6 +24,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDate } from '@/i18n/format';
 import { groupEnvironments } from '@/components/training/training.helpers';
+import { EnvironmentBuilds } from '@/components/training/EnvironmentBuilds';
 
 interface Draft {
   name: string;
@@ -243,9 +244,12 @@ function VersionRow({
       </div>
       {env.description ? <p className="hint mt-1 pl-5">{env.description}</p> : null}
       {open && (
-        <CodeBox raw className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">
-          {env.spec}
-        </CodeBox>
+        <>
+          <CodeBox raw className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">
+            {env.spec}
+          </CodeBox>
+          <EnvironmentBuilds environmentId={env.id} />
+        </>
       )}
     </li>
   );

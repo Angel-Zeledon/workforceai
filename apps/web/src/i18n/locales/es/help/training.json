@@ -136,5 +136,9 @@
   "advertiseAddr": {
     "title": "Dirección para otras máquinas",
     "body": "La dirección que usan las demás máquinas para llegar a esta en un trabajo de entrenamiento distribuido. Se define con MLFLOW_AGENT_ADVERTISE_ADDR en la máquina."
+  },
+  "imageDigest": {
+    "title": "Huella de la imagen",
+    "body": "La huella (sha256) de la imagen de contenedor en la que corrió el código. Dos ejecuciones con la misma huella usaron exactamente el mismo software, así que puedes arrancar esa imagen otra vez para reproducir un resultado. Las imágenes se quedan en la máquina que las construyó."
   }
 }

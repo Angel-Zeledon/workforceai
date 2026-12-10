@@ -64,6 +64,7 @@ READ_ONLY = {
     "get_training_job",
     "list_model_packages",
     "list_training_environments",
+    "list_environment_builds",
     "tracking_search_runs",
     "tracking_get_run",
     "tracking_metric_history",
@@ -86,8 +87,8 @@ READ_ONLY = {
     "list_dag_pipeline_runs",
     "get_dag_pipeline_run",
     "list_notebook_servers",
-    "list_notebook_runs",
     "get_notebook_server_connect",
+    "list_notebook_runs",
     "get_notebook_run",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
@@ -1675,6 +1676,25 @@ def test_model_package_and_environment_listings():
     )
     assert envs.calls.last.request.url.params["include_archived"] == "true"
     assert [(e["environment_id"], e["archived"]) for e in out["environments"]] == [("e2", False), ("e1", True)]
+
+
+@respx.mock
+def test_list_environment_builds_is_a_read_only_get():
+    route = respx.get(f"{API}/training-environments/e1/builds").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "b1", "image_digest": "sha256:" + "ab" * 32, "image_ref": "mymlflow-env:0123", "source": "built",
+                 "base_image": "python:3.12-slim", "build_seconds": 12.5, "size_bytes": 99, "use_count": 3,
+                 "agent_id": "a1", "last_used_at": "2026-12-09T10:00:00+00:00"}
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_environment_builds", {"environment_id": "e1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    (b,) = out["builds"]
+    assert b["digest"].startswith("sha256:") and b["jobs_used"] == 3 and b["source"] == "built"
+    assert out["truncated"] is False
 
 
 @respx.mock

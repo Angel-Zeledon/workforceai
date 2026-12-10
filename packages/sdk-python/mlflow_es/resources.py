@@ -2115,6 +2115,14 @@ class TrainingEnvironments(_Resource):
         path = f"/training-environments/{environment_id}"
         return TrainingEnvironment.from_dict(self._http.json("GET", path))
 
+    def builds(self, environment_id: str) -> list[dict[str, Any]]:
+        """Container images agents built or pulled for this version, newest first (at most 50).
+
+        Each item has ``image_digest``, ``image_ref``, ``source`` (``built`` | ``pulled`` | ``local``),
+        ``base_image``, ``build_seconds``, ``size_bytes`` and ``use_count``.
+        """
+        return _items(self._http.json("GET", f"/training-environments/{environment_id}/builds"))
+
     def archive(self, environment_id: str) -> None:
         """Hide a version from new jobs (409 while an active job still uses it)."""
         self._http.json("DELETE", f"/training-environments/{environment_id}")

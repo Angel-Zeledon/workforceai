@@ -158,7 +158,9 @@
     "distributionValue": "{{nodes}} máquinas × {{processes}} procesos",
     "timeout": "Límite de tiempo",
     "timeoutValue": "{{minutes}} min",
-    "none": "Ninguno"
+    "none": "Ninguno",
+    "image": "Imagen",
+    "imageNone": "Sin imagen de contenedor (corrió con el Python de la máquina)"
   },
   "env": {
     "title": "Entornos",
@@ -219,6 +221,25 @@
       "failed": "No se pudo guardar el entorno. Revisa la especificación e inténtalo de nuevo.",
       "servePick": "Entorno",
       "serveNone": "El propio del paquete o el del agente"
+    },
+    "builds": {
+      "title": "Imágenes",
+      "empty": "Todavía no se ha construido ni descargado ninguna imagen para esta versión. Los agentes iniciados con MLFLOW_AGENT_BUILD_IMAGES=1 construyen una la primera vez que se usa.",
+      "digest": "Huella",
+      "ref": "Imagen",
+      "source": "Origen",
+      "sources": {
+        "built": "Construida",
+        "pulled": "Descargada",
+        "local": "Ya estaba en la máquina"
+      },
+      "base": "Imagen base",
+      "size": "Tamaño",
+      "uses": "Trabajos: {{count}}",
+      "seconds": "{{count}} s de construcción",
+      "copy": "Copiar huella",
+      "loading": "Cargando imágenes...",
+      "latest": "Última imagen"
     }
   },
   "pkg": {

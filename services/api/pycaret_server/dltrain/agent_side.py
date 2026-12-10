@@ -34,6 +34,7 @@ from pycaret_server.db import (
     TrainingEnvironment,
     TrainingJob,
 )
+from pycaret_server.dltrain import builds as buildsvc
 from pycaret_server.dltrain import jobs as jobsvc
 from pycaret_server.dltrain import packages as pkgsvc
 from pycaret_server.errors import ApiError
@@ -366,6 +367,8 @@ def heartbeat(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, A
         tj = db.get(TrainingJob, str(p.get("training_job_id") or ""))
         if tj is None or tj.status in jobsvc.TERMINAL or int(p.get("attempt") or 0) != tj.attempt:
             return {"cancel": True, "status": "cancelled"}
+        if body.get("image"):
+            buildsvc.record(db, tj, agent.id, body["image"])
         last = job.heartbeat_at
         if last is not None and last.tzinfo is None:
             last = last.replace(tzinfo=UTC)
@@ -504,6 +507,9 @@ def finish(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, Any]
     if job.kind == jobsvc.KIND:
         tj = db.get(TrainingJob, str(p.get("training_job_id") or ""))
         if tj is not None:
+            if body.get("image"):
+                buildsvc.record(db, tj, agent.id, body["image"])
+                db.refresh(tj)
             if tj.gpu_count and job.heartbeat_at is not None:
                 jobsvc.bump_gpu_seconds(db, tj, job, now)
                 db.commit()

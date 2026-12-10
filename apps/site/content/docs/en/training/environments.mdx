@@ -46,6 +46,47 @@ Pin the versions in your requirements (`torch==2.5.1`, not `torch`). An unpinned
 
 </Tip>
 
+## Images and digests
+
+By default a `pip` or `conda` environment is a virtual environment on the machine. A machine that runs its jobs in containers can build the environment into a **container image** instead, and then every run records the image it used.
+
+1. Start the agent with `MLFLOW_AGENT_DOCKER=1` and `MLFLOW_AGENT_BUILD_IMAGES=1` (it needs access to a Docker daemon).
+2. The first job that uses a `pip` or `conda` version builds an image tagged `mymlflow-env:<first 20 characters of the spec_hash>` and runs your command inside it. The build output appears in the job log. Later jobs on that machine reuse the image.
+3. For an `image` environment the agent pulls the image when it is not on the machine yet.
+
+Whenever a job runs in an image, the agent reports its **digest** (`sha256:...`, the image's content fingerprint, taken from the registry digest when there is one and from the image id otherwise). The platform keeps it:
+
+- on the job (`image` in the job detail and in the SDK's `job.image`);
+- as the tags `mymlflow.image_digest` and `mymlflow.image_ref` on the job's tracking run;
+- in the environment version's list of images (**Settings > Environments**, open a version, **Images**; or `GET /api/v1/training-environments/{id}/builds`). The newest 50 per version are kept.
+
+### Reproduce a run from its digest
+
+Open the job, copy the image digest, and run your code again in that exact image on a machine that has it:
+
+```bash
+docker run --rm -it mymlflow-env:0123456789abcdef0123 python train.py
+```
+
+Two runs with the same digest ran on the same software. If the image is gone from the machine, create the environment version again: the same spec gives the same version, and a new build gives a new digest you can compare. Pin the versions in the spec for the build to be repeatable.
+
+### Settings on the agent
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `MLFLOW_AGENT_DOCKER` | Allow jobs that run in a container. Required. | off |
+| `MLFLOW_AGENT_BUILD_IMAGES` | Build `pip` and `conda` environments as images and record digests. | off |
+| `MLFLOW_AGENT_BASE_IMAGE` | Base image for `pip` builds. | `python:<version>-slim` |
+| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Base image for `conda` builds. | `condaforge/miniforge3:latest` |
+| `MLFLOW_AGENT_GPU_BASE_IMAGE` | Base image for environments marked GPU. | the two above |
+| `MLFLOW_AGENT_BUILD_TIMEOUT` | Seconds a build may take. | `1800` |
+
+### Security
+
+- The build context holds only the generated Dockerfile and your spec file. Your code, your data and your secrets never enter it, and no build arguments are passed.
+- Images stay on the machine that built them. This version does not push images to a registry; the platform stores only the reference and the digest.
+- Everything else about a job (code, data, connections, tracking key) reaches the container at run time, as for any other job.
+
 ## Archive
 
 Archive a version you no longer want offered. Archived versions stay attached to the jobs that used them, and you can still list them. A version that an active job is using cannot be archived (error `training_environment_in_use`); wait for the job to finish or cancel it.
@@ -76,6 +117,7 @@ The answer is `201` with the new version, or `200` with the latest version when 
 |---|---|
 | `GET /api/v1/workspaces/{workspace_id}/training-environments` | Every version, newest first. Add `include_archived=true` to see archived ones. |
 | `GET /api/v1/training-environments/{id}` | One version. |
+| `GET /api/v1/training-environments/{id}/builds` | Container images built or pulled for the version, newest first (50 at most). |
 | `DELETE /api/v1/training-environments/{id}` | Archives the version (`204`), or `409` while an active job uses it. |
 
 ## Related

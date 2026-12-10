@@ -50,6 +50,8 @@ class WorkHeartbeat(BaseModel):
     progress: str | None = Field(default=None, max_length=300)
     #: Serving: the model is loaded and answers requests.
     ready: bool | None = None
+    #: Training: the container image the job runs in (ref, digest, source, ...); checked by dltrain.builds.
+    image: dict[str, Any] | None = None
 
 
 class LogLine(BaseModel):
@@ -67,6 +69,7 @@ class WorkFinish(BaseModel):
     exit_code: int | None = Field(default=None, ge=-1023, le=1023)
     error: str | None = Field(default=None, max_length=4000)
     rows: int | None = Field(default=None, ge=0)
+    image: dict[str, Any] | None = None
 
 
 class Answer(BaseModel):

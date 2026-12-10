@@ -204,6 +204,10 @@ Cuando tu comando termina con código 0, el agente revisa `MLFLOW_OUTPUT_DIR`. S
 
 Un trabajo que termina bien sin paquete simplemente no tiene modelo: sus métricas y archivos quedan en la ejecución de seguimiento.
 
+## La imagen en la que corrió un trabajo
+
+Cuando el trabajo corrió en una imagen de contenedor (un entorno `image`, o uno `pip` / `conda` en un agente iniciado con `MLFLOW_AGENT_BUILD_IMAGES=1`), su página de detalle muestra la referencia de la imagen y su **huella**, con un botón para copiarla, y el SDK la devuelve como `job.image` (`digest`, `ref`, `source`). La misma huella se escribe como la etiqueta `mymlflow.image_digest` en la ejecución de seguimiento. Los trabajos que corrieron con el Python de la máquina no tienen imagen. Consulta [Imágenes y huellas](/docs/training/environments/#imagenes-y-huellas).
+
 ## Reintentos, cancelación y fallos
 
 - Un intento fallido (código de salida distinto de 0, o un agente que deja de responder) vuelve a empezar mientras el número de intento no supere `max_retries`. El campo `attempt` del trabajo te dice cuál se está ejecutando.

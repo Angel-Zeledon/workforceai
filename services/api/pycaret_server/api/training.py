@@ -2,6 +2,7 @@
 
   GET/POST   /workspaces/{ws}/training-environments    list every version / new version
   GET/DELETE /training-environments/{id}               detail / archive
+  GET        /training-environments/{id}/builds        container images agents built or pulled for it (newest first, max 50)
   PUT        /workspaces/{ws}/training-code            upload a folder (zip or tar.gz body)
   GET/POST   /workspaces/{ws}/training-jobs            list / submit
   GET        /training-jobs/{id}                       detail (nodes, attempt, package)
@@ -29,6 +30,7 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import TrainingEnvironment, TrainingJob, get_db
+from pycaret_server.dltrain import builds
 from pycaret_server.dltrain import environments as envsvc
 from pycaret_server.dltrain import jobs as jobsvc
 from pycaret_server.errors import ApiError
@@ -135,6 +137,14 @@ def get_environment(environment_id: str, user: CurrentUser, db: DbDep) -> dict[s
     env = envsvc.get_env(db, environment_id)
     _require_access(user, db, env.workspace_id)
     return envsvc.serialise(db, env)
+
+
+@router.get("/training-environments/{environment_id}/builds")
+def environment_builds(environment_id: str, user: CurrentUser, db: DbDep) -> list[dict[str, Any]]:
+    """Images agents built (or pulled) for this version, with digest, source and use count. At most 50."""
+    env = envsvc.get_env(db, environment_id)
+    _require_access(user, db, env.workspace_id)
+    return [builds.serialise_build(b) for b in builds.list_builds(db, env.id)]
 
 
 @router.delete("/training-environments/{environment_id}", status_code=status.HTTP_204_NO_CONTENT)

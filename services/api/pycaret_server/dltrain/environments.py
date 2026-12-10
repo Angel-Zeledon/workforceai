@@ -167,7 +167,15 @@ def serialise(db: Session, env: TrainingEnvironment) -> dict[str, Any]:
         "created_at": env.created_at.isoformat() if env.created_at else None,
         "created_by": env.created_by,
         "jobs_using": jobs_using(db, env.id),
+        "latest_build": _latest_build(db, env.id),
     }
+
+
+def _latest_build(db: Session, env_id: str) -> dict[str, Any] | None:
+    from pycaret_server.dltrain import builds
+
+    rows = builds.list_builds(db, env_id, 1)
+    return builds.serialise_build(rows[0]) if rows else None
 
 
 def get_env(db: Session, env_id: str, ws_id: str | None = None) -> TrainingEnvironment:

@@ -136,5 +136,9 @@
   "advertiseAddr": {
     "title": "Address for other machines",
     "body": "The address other machines use to reach this one in a distributed training job. Set it with MLFLOW_AGENT_ADVERTISE_ADDR on the machine."
+  },
+  "imageDigest": {
+    "title": "Image digest",
+    "body": "The fingerprint (sha256) of the container image the code ran in. Two runs with the same digest ran on exactly the same software, so you can start that image again to reproduce a result. Images stay on the machine that built them."
   }
 }
