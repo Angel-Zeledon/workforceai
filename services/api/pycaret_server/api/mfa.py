@@ -49,6 +49,9 @@ class FactorRead(BaseModel):
     id: str
     kind: str = Field(description="`totp` (authenticator app) or `webauthn` (security key / passkey).")
     name: str
+    passkey: bool = Field(
+        default=False, description="A passkey: signs in on its own, without the password."
+    )
     created_at: datetime
     last_used_at: datetime | None = None
 
@@ -92,6 +95,19 @@ class ConfirmResult(BaseModel):
     )
 
 
+class WebauthnRegisterOptions(Reauth):
+    passkey: bool = Field(
+        default=False,
+        description="Register a passkey (discoverable, verifies you with PIN or biometrics) "
+        "that can sign in without the password.",
+    )
+
+
+class PasskeyLogin(BaseModel):
+    state: str = Field(max_length=4096)
+    credential: dict[str, Any]
+
+
 class WebauthnOptions(BaseModel):
     options: dict[str, Any] = Field(description="`publicKey` options for the browser.")
     state: str = Field(description="Send back unchanged with the browser's answer.")
@@ -124,7 +140,12 @@ class LoginMfaOptionsRequest(BaseModel):
 
 def _read(f: UserMfaFactor) -> FactorRead:
     return FactorRead(
-        id=f.id, kind=f.kind, name=f.name, created_at=f.created_at, last_used_at=f.last_used_at
+        id=f.id,
+        kind=f.kind,
+        name=f.name,
+        passkey=bool(getattr(f, "passkey", False)),
+        created_at=f.created_at,
+        last_used_at=f.last_used_at,
     )
 
 
@@ -285,8 +306,10 @@ def totp_confirm(
 
 
 @router.post("/mfa/webauthn/register/options", response_model=WebauthnOptions)
-def webauthn_register_options(payload: Reauth, user: CurrentUser, db: DbDep) -> WebauthnOptions:
-    """Options for the browser to create a security key / passkey credential."""
+def webauthn_register_options(
+    payload: WebauthnRegisterOptions, user: CurrentUser, db: DbDep
+) -> WebauthnOptions:
+    """Options for the browser to create a security key or (``passkey: true``) a passkey."""
     _reauth(user, payload)
     if not mfa.webauthn_available():
         raise ApiError(
@@ -302,7 +325,7 @@ def webauthn_register_options(payload: Reauth, user: CurrentUser, db: DbDep) -> 
             f"You can register at most {mfa.MAX_WEBAUTHN_FACTORS} security keys.",
             limit=mfa.MAX_WEBAUTHN_FACTORS,
         )
-    options, state = mfa.registration_options(user, existing)
+    options, state = mfa.registration_options(user, existing, passkey=payload.passkey)
     return WebauthnOptions(options=options, state=state)
 
 
@@ -315,6 +338,7 @@ def webauthn_register_verify(
         cred_id, public_key, count = mfa.verify_registration(
             payload.state, user.id, payload.credential
         )
+        passkey = mfa.state_is_passkey(payload.state)
     except mfa.MfaError as e:
         raise _refused(e.code) from e
     if db.scalar(select(UserMfaFactor.id).where(UserMfaFactor.credential_id == cred_id)):
@@ -329,13 +353,14 @@ def webauthn_register_verify(
         credential_id=cred_id,
         public_key=public_key,
         sign_count=count,
+        passkey=passkey,
         confirmed_at=datetime.now(UTC),
     )
     db.add(f)
     codes = mfa.new_recovery_codes(db, user.id) if first else []
     audit.record_event(
         db, "auth.mfa.enable", request=request, user_id=user.id, target_type="user",
-        target_id=user.id, payload={"kind": "webauthn"},
+        target_id=user.id, payload={"kind": "webauthn", "passkey": passkey},
     )  # fmt: skip
     db.commit()
     db.refresh(f)
@@ -466,6 +491,87 @@ def login_mfa(payload: LoginMfaRequest, request: Request, db: DbDep) -> TokenPai
     audit.record_event(
         db, "auth.login.success", request=request, user_id=user.id, target_type="user",
         target_id=user.id, payload={"mfa": method},
+    )  # fmt: skip
+    db.commit()
+    return pair
+
+
+# ----------------------------------------------------- password-less (passkey)
+
+
+@router.post("/passkey/options", response_model=WebauthnOptions, dependencies=[_LOGIN_LIMIT])
+def passkey_options() -> WebauthnOptions:
+    """Challenge for signing in with a passkey instead of email and password."""
+    if not mfa.webauthn_available():
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "webauthn_not_available",
+            "Security keys need the server's public address to be set.",
+        )
+    options, state = mfa.passkey_options()
+    return WebauthnOptions(options=options, state=state)
+
+
+def _passkey_refused() -> ApiError:
+    return ApiError(
+        status.HTTP_400_BAD_REQUEST,
+        "passkey_invalid",
+        "This passkey could not be verified. Try again or sign in with your password.",
+    )
+
+
+@router.post("/passkey/login", response_model=TokenPairResponse, dependencies=[_LOGIN_LIMIT])
+def passkey_login(payload: PasskeyLogin, request: Request, db: DbDep) -> TokenPairResponse:
+    """Sign in with a passkey: no password, and it counts as two-factor (possession + PIN/biometrics)."""
+    try:
+        claims = mfa.read_passkey_state(payload.state)
+    except mfa.MfaError as e:
+        raise _refused(e.code) from e
+    from pycaret_server import saml as saml_core
+
+    try:
+        # One successful answer per challenge, on any replica: a captured
+        # assertion cannot be replayed (many passkeys keep their counter at 0).
+        now = datetime.now(UTC)
+        saml_core.record_assertion(
+            db, "passkey-challenge", str(claims.get("jti")),
+            datetime.fromtimestamp(int(claims.get("exp", 0)), UTC), now=now,
+        )  # fmt: skip
+        factor = mfa.verify_passkey(db, payload.state, payload.credential)
+    except (mfa.MfaError, saml_core.SamlError) as e:
+        db.rollback()
+        audit.record_event_detached(
+            "auth.login.failure", request=request, status_code=400,
+            payload={"reason": "passkey_invalid", "detail": getattr(e, "code", "")},
+        )  # fmt: skip
+        raise _passkey_refused() from e
+    user = db.get(User, factor.user_id)
+    if user is None:
+        db.rollback()
+        raise _passkey_refused()
+    if not user.is_active:
+        db.rollback()
+        raise ApiError(status.HTTP_403_FORBIDDEN, "user_inactive", "user inactive")
+    from pycaret_server import demo, sso
+
+    if demo.is_expired(user):
+        db.rollback()
+        raise demo.expired_error()
+    if sso.password_login_blocked(db, user):
+        db.rollback()
+        audit.record_event_detached(
+            "auth.login.failure", request=request, user_id=user.id, status_code=403,
+            payload={"reason": "sso_required", "method": "passkey"},
+        )  # fmt: skip
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "sso_required",
+            "Your workspace requires single sign-on. Sign in with your organization account.",
+        )
+    pair = issue_session(db, user, mfa_passed=True, auth_method="passkey", request=request)
+    audit.record_event(
+        db, "auth.login.success", request=request, user_id=user.id, target_type="user",
+        target_id=user.id, payload={"method": "passkey"},
     )  # fmt: skip
     db.commit()
     return pair

@@ -202,6 +202,9 @@ class UserMfaFactor(UUIDMixin, TimestampMixin, Base):
     credential_id: Mapped[str | None] = mapped_column(String(512), unique=True)
     public_key: Mapped[str | None] = mapped_column(Text)
     sign_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    #: WebAuthn registered as a passkey (discoverable + user verification): it
+    #: may sign in without the password.
+    passkey: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

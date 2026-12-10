@@ -282,8 +282,14 @@ def webauthn_available() -> bool:
     return bool(rp_id()) and bool(expected_origins())
 
 
-def registration_options(user: Any, existing: list[UserMfaFactor]) -> tuple[dict, str]:
-    """``(publicKey options for navigator.credentials.create, signed state)``."""
+def registration_options(
+    user: Any, existing: list[UserMfaFactor], *, passkey: bool = False
+) -> tuple[dict, str]:
+    """``(publicKey options for navigator.credentials.create, signed state)``.
+
+    ``passkey``: a discoverable credential with user verification, which may
+    later sign in on its own (no password, see :func:`verify_passkey`).
+    """
     challenge = secrets.token_bytes(32)
     options = {
         "challenge": b64url(challenge),
@@ -300,15 +306,46 @@ def registration_options(user: Any, existing: list[UserMfaFactor]) -> tuple[dict
         ],
         "timeout": CEREMONY_TTL_S * 1000,
         "attestation": "none",
-        "authenticatorSelection": {"userVerification": "preferred", "residentKey": "preferred"},
+        "authenticatorSelection": (
+            {"userVerification": "required", "residentKey": "required", "requireResidentKey": True}
+            if passkey
+            else {"userVerification": "preferred", "residentKey": "preferred"}
+        ),
         "excludeCredentials": [
             {"type": "public-key", "id": f.credential_id} for f in existing if f.credential_id
         ],
     }
     state = _encode(
-        {"typ": "webauthn_reg", "sub": user.id, "ch": b64url(challenge)}, CEREMONY_TTL_S
+        {"typ": "webauthn_reg", "sub": user.id, "ch": b64url(challenge), "pk": bool(passkey)},
+        CEREMONY_TTL_S,
     )
     return options, state
+
+
+def state_is_passkey(state: str) -> bool:
+    """Whether a registration state was issued for a passkey (signed, so trusted)."""
+    return bool(_decode(state, "webauthn_reg").get("pk"))
+
+
+def passkey_options() -> tuple[dict, str]:
+    """Challenge for a password-less sign-in: the browser offers any passkey for this site."""
+    challenge = secrets.token_bytes(32)
+    options = {
+        "challenge": b64url(challenge),
+        "rpId": rp_id(),
+        "timeout": CEREMONY_TTL_S * 1000,
+        "userVerification": "required",
+        "allowCredentials": [],
+    }
+    state = _encode(
+        {"typ": "passkey_auth", "ch": b64url(challenge), "jti": secrets.token_urlsafe(16)},
+        CEREMONY_TTL_S,
+    )
+    return options, state
+
+
+def read_passkey_state(state: str) -> dict[str, Any]:
+    return _decode(state, "passkey_auth")
 
 
 def authentication_options(user_id: str, creds: list[UserMfaFactor], mfa_jti: str) -> tuple[dict, str]:
@@ -411,6 +448,10 @@ class AuthData:
     def user_present(self) -> bool:
         return bool(self.flags & 0x01)
 
+    @property
+    def user_verified(self) -> bool:
+        return bool(self.flags & 0x04)
+
 
 def parse_auth_data(raw: bytes) -> AuthData:
     if len(raw) < 37:
@@ -491,6 +532,8 @@ def verify_registration(state: str, user_id: str, credential: dict) -> tuple[str
         raise MfaError("webauthn_invalid", "rp id mismatch")
     if not auth.user_present or auth.credential_id is None or auth.public_key_cbor is None:
         raise MfaError("webauthn_invalid", "no user presence or no credential")
+    if claims.get("pk") and not auth.user_verified:
+        raise MfaError("webauthn_invalid", "a passkey must verify the user (PIN or biometrics)")
     # The key must be one we can verify with later.
     _check_cose_supported(auth.public_key_cbor)
     return b64url(auth.credential_id), b64url(auth.public_key_cbor), auth.sign_count
@@ -520,14 +563,48 @@ def verify_assertion(
     )
     if factor is None or not factor.public_key:
         raise MfaError("webauthn_invalid", "unknown credential")
+    _check_assertion(db, factor, credential, claims["ch"], require_uv=False)
+    return factor
+
+
+def verify_passkey(db: Session, state: str, credential: dict) -> UserMfaFactor:
+    """A password-less sign-in: find the passkey by its credential id and check it.
+
+    The passkey must have been registered as one (discoverable, user
+    verification) and must verify the user again now. Caller commits.
+    """
+    claims = read_passkey_state(state)
+    cred_id = str(credential.get("id") or credential.get("rawId") or "")
+    factor = db.scalar(
+        select(UserMfaFactor).where(
+            UserMfaFactor.kind == "webauthn",
+            UserMfaFactor.passkey.is_(True),
+            UserMfaFactor.credential_id == cred_id,
+            UserMfaFactor.confirmed_at.is_not(None),
+        )
+    ) if cred_id else None
+    if factor is None or not factor.public_key:
+        raise MfaError("passkey_invalid", "unknown passkey")
+    handle = (credential.get("response") or {}).get("userHandle")
+    if handle and not hmac.compare_digest(str(handle), b64url(str(factor.user_id).encode("utf-8"))):
+        raise MfaError("passkey_invalid", "user handle mismatch")
+    _check_assertion(db, factor, credential, claims["ch"], require_uv=True)
+    return factor
+
+
+def _check_assertion(
+    db: Session, factor: UserMfaFactor, credential: dict, challenge: str, *, require_uv: bool
+) -> None:
     response = credential.get("response") or {}
-    client_raw = _client_data(str(response.get("clientDataJSON", "")), "webauthn.get", claims["ch"])
+    client_raw = _client_data(str(response.get("clientDataJSON", "")), "webauthn.get", challenge)
     auth_raw = b64url_decode(str(response.get("authenticatorData", "")))
     auth = parse_auth_data(auth_raw)
     if not hmac.compare_digest(auth.rp_id_hash, hashlib.sha256((rp_id() or "").encode()).digest()):
         raise MfaError("webauthn_invalid", "rp id mismatch")
     if not auth.user_present:
         raise MfaError("webauthn_invalid", "no user presence")
+    if require_uv and not auth.user_verified:
+        raise MfaError("webauthn_invalid", "the user was not verified")
     signed = auth_raw + hashlib.sha256(client_raw).digest()
     _verify_cose(b64url_decode(factor.public_key), b64url_decode(str(response.get("signature", ""))), signed)
     # Counter: authenticators that count must move forward (a clone would not).
@@ -540,4 +617,3 @@ def verify_assertion(
     )
     if not result.rowcount:
         raise MfaError("webauthn_invalid", "concurrent use")
-    return factor

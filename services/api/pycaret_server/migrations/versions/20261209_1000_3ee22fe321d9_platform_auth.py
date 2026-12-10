@@ -178,6 +178,7 @@ def upgrade() -> None:
         sa.Column("credential_id", sa.String(length=512), nullable=True, unique=True),
         sa.Column("public_key", sa.Text(), nullable=True),
         sa.Column("sign_count", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("passkey", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("confirmed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_used_at", sa.DateTime(timezone=True), nullable=True),
     )
