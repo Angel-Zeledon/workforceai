@@ -1,0 +1,72 @@
+---
+title: "AutoML modes and the model leaderboard"
+description: "Choose how deep the algorithm search goes, set model and time budgets, then compare, inspect and challenge the models it produces."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "tuning/search-strategies"
+---
+
+Instead of picking algorithms one by one, you can let mymlflow search for you. On the **Models** step of Pipeline Studio, the **Algorithm search** card sets how deep the search goes. When the run finishes, the leaderboard explains which model to use and why.
+
+## Choose a mode
+
+| Mode | What it does | Good for |
+|---|---|---|
+| **Quick** | Trains a short list of fast, usually strong algorithms with 3 folds. | A first look in minutes. |
+| **Autopilot** | Tries the usual algorithms on part of the rows (32% by default, never fewer than 1,000 rows), then retrains the best 4 on all rows with a small search. | The default for most projects. |
+| **Comprehensive** | Tries every algorithm the server has, on all rows, then tunes the best 5 with a larger search. | When accuracy matters more than time. |
+| **Manual** | Trains exactly the algorithms you pick, as before. | Full control. |
+
+With a mode other than Manual, the algorithm list below the card is not used: the mode chooses. Forecasting, clustering and anomaly detection have a single stage, because sampling the rows of a series would break it. Class balancing is offered for yes/no and multi-class models only.
+
+The share of rows (32%) and the number of models retrained (4 for Autopilot, 5 for Comprehensive) are settings of the server. A licensed installation can change them; see [Configuration reference](/docs/self-hosting/configuration/#limits-and-rate-limits).
+
+## Budgets and early stopping
+
+- **Most models** keeps only that many algorithms, most reliable first (1 to 100).
+- **Most minutes** is a time budget counted from the start of the run (1 to 1,440). A model that has not started when it runs out is skipped. Models already training finish.
+- **Stop early** stops starting new models after a number of them in a row (2 to 20) did not beat the best score so far.
+
+The hosted evaluation limits a run to 30 models and 30 minutes. If you ask for more, or for no limit, the card says that the run will use the limit, and the search log records it. A licensed installation has no such cap unless the administrator sets one.
+
+## Read the leaderboard
+
+Below the table of models, **Which model to use** gives three suggestions with the reason for each:
+
+- **Most accurate**: the highest score on the chosen metric.
+- **Fast and accurate**: on the accuracy-against-speed frontier, within 1% of the best score, and the quickest to predict.
+- **Best to deploy**: trained on all rows, with no overfitting warning, within 2% of the best score, preferring quick and small.
+
+The table shows, for every model, the cross-validation score, the holdout score, training time, prediction time per 1,000 rows, size and notes. The chart plots score against prediction time and joins the models that nothing else beats on both. Prediction time is measured once after training, so use it to compare models on this server.
+
+Open **Search log** to see what was tried, stage by stage, and why a model stopped: moved on to stage 2, dropped after stage 1, or skipped because of the time budget, the model limit or early stopping.
+
+## Compare models
+
+Tick two to six models and select **Compare**. The table puts their metrics side by side with the difference to the first model, plus time, speed, size and the overfitting warning.
+
+## Blueprint
+
+On a model's page, **Blueprint** draws the saved model as a chain of steps: filling gaps, turning text into numbers, scaling, features, and the algorithm. Steps that treat different columns differently sit side by side. Click a step to see its settings and columns. A model trained by an earlier version of mymlflow shows the steps it really has.
+
+## Add a challenger in one step
+
+On a classification or regression model, **Add as challenger** saves the model to the registry if it is not saved yet, then runs it next to the live model of a deployment you choose: either as a silent copy that scores every request without answering, or answering a share of the requests. The usual rules apply: the model must take the same input columns, you need write access, and your account's challenger limits count. See [Retraining](/docs/monitoring/retraining/) and [Real results](/docs/monitoring/real-results/) for comparing them afterwards.
+
+## Rare classes
+
+For a yes/no model where one outcome is rare, **Rare class** offers: weight the rare class, oversample it, SMOTE (synthetic examples) or undersample the common class. Resampling is applied only to the rows a model is trained on inside each cross-validation fold, never to the rows it is scored on. A tuned model is not tuned again when it is resampled. Choose the decision threshold in the cost panel of the model.
+
+## From code and from an assistant
+
+The same information is available from the API (tag `automl`), the Python client (`client.automl`) and the MCP tools `get_automl_insights`, `get_model_blueprint` and `get_automl_search_log`.
+
+| Request | Returns |
+|---|---|
+| `GET /runs/{id}/automl/insights?metric=` | Scores, times, frontier flags and recommendations. |
+| `GET /runs/{id}/automl/log` | The search log. |
+| `GET /runs/{id}/automl/compare?trial_ids=a,b` | Two to six models side by side. |
+| `GET /runs/{id}/trials/{trial}/blueprint` | The step graph. |
+| `POST /runs/{id}/trials/{trial}/challenger` | Promote if needed and add as a challenger. |
+| `GET /automl/limits` | Modes, account caps and the search shape. |

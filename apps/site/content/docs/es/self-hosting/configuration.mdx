@@ -1,5 +1,5 @@
 ---
-sourceHash: "f7137a6d7073"
+sourceHash: "d7d8fa6c11ba"
 title: "Referencia de configuración"
 description: "Las variables de entorno que importan: secretos, base de datos, almacenamiento, correo, registro público y límites."
 status: complete
@@ -140,6 +140,7 @@ Los límites de la evaluación no se aplican a un servidor autoalojado con licen
 | `MLFLOW_BATCH_MAX_ROWS`, `MLFLOW_BATCH_MAX_COLUMNS` | 1,000,000 y 5,000 | Filas y columnas de un archivo por lotes. |
 | `MLFLOW_UPLOAD_MAX_ROWS` | 10,000,000 | Filas de una subida de conjunto de datos. |
 | `MLFLOW_UPLOAD_MAX_DECOMPRESSED_BYTES` | 1 GiB | Tamaño de una subida comprimida (Excel, Parquet) después de descomprimirla. |
+| `MLFLOW_AUTOML_AUTOPILOT_SAMPLE`, `..._AUTOPILOT_TOP`, `..._COMPREHENSIVE_TOP`, `..._MIN_SAMPLE_ROWS` | 0,32, 4, 5 y 1000 | Forma de la búsqueda de AutoML: parte de las filas con que criba Piloto automático, modelos que reentrena con todas las filas, modelos que ajusta Exhaustivo y el mínimo de filas de una muestra. Consulta [Modos de AutoML](/docs/guides/runs/automl-modes/). |
 | `MLFLOW_SQL_QUERY_MAX_ROWS` | 1,000,000 | Filas que puede devolver una consulta a la base de datos. |
 | `MLFLOW_SQL_QUERY_TIMEOUT_SECONDS` | 120 | Tiempo permitido para una consulta. |
 | `MLFLOW_SQL_CONNECT_TIMEOUT_SECONDS` | 10 | Tiempo permitido para conectar. |

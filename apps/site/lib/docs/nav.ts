@@ -53,6 +53,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/pipelines/templates-and-wizard',
       'guides/runs/read-a-run',
       'guides/runs/improve-a-model',
+      'guides/runs/automl-modes',
       'guides/runs/uplift',
       'guides/models/registry',
       'guides/deployments/deploy-and-test',

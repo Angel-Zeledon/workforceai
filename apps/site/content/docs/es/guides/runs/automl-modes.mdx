@@ -1,0 +1,73 @@
+---
+sourceHash: "9f357d6efefb"
+title: "Modos de AutoML y clasificación de modelos"
+description: "Elige hasta dónde llega la búsqueda de algoritmos, fija presupuestos de modelos y tiempo, y luego compara, inspecciona y reta a los modelos que produce."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "tuning/search-strategies"
+---
+
+En lugar de elegir algoritmos uno por uno, puedes dejar que mymlflow busque por ti. En el paso **Modelos** de Pipeline Studio, la tarjeta **Búsqueda de algoritmos** fija hasta dónde llega la búsqueda. Cuando la ejecución termina, la clasificación te explica qué modelo usar y por qué.
+
+## Elige un modo
+
+| Modo | Qué hace | Útil para |
+|---|---|---|
+| **Rápido** | Entrena una lista corta de algoritmos veloces y normalmente buenos con 3 particiones. | Un primer vistazo en minutos. |
+| **Piloto automático** | Prueba los algoritmos habituales con parte de las filas (32 % por defecto, nunca menos de 1000 filas) y luego reentrena los 4 mejores con todas las filas y una búsqueda corta. | La opción por defecto para la mayoría de proyectos. |
+| **Exhaustivo** | Prueba todos los algoritmos del servidor con todas las filas y luego ajusta los 5 mejores con una búsqueda más amplia. | Cuando importa más la precisión que el tiempo. |
+| **Manual** | Entrena exactamente los algoritmos que elijas, como antes. | Control total. |
+
+Con un modo distinto de Manual, la lista de algoritmos que hay bajo la tarjeta no se usa: elige el modo. La previsión, la agrupación y la detección de anomalías tienen una sola etapa, porque muestrear las filas de una serie la rompería. El equilibrado de clases se ofrece solo para modelos de clasificación.
+
+La parte de filas (32 %) y el número de modelos que se reentrenan (4 en Piloto automático, 5 en Exhaustivo) son ajustes del servidor. Una instalación con licencia puede cambiarlos; consulta la [Referencia de configuración](/docs/self-hosting/configuration/#limites-y-limitacion-de-peticiones).
+
+## Presupuestos y parada anticipada
+
+- **Máximo de modelos** conserva solo esa cantidad de algoritmos, los más fiables primero (de 1 a 100).
+- **Máximo de minutos** es un presupuesto de tiempo contado desde el inicio de la ejecución (de 1 a 1440). Un modelo que no haya empezado cuando se agote se omite. Los que ya entrenan terminan.
+- **Parar antes** deja de empezar modelos nuevos cuando varios seguidos (de 2 a 20) no superaron la mejor puntuación hasta el momento.
+
+La evaluación alojada limita cada ejecución a 30 modelos y 30 minutos. Si pides más, o no pones límite, la tarjeta avisa de que la ejecución usará ese límite y el registro de la búsqueda lo anota. Una instalación con licencia no tiene ese tope salvo que el administrador lo fije.
+
+## Lee la clasificación
+
+Bajo la tabla de modelos, **Qué modelo usar** da tres sugerencias con el motivo de cada una:
+
+- **El más preciso**: la puntuación más alta en la métrica elegida.
+- **Rápido y preciso**: en la frontera de precisión frente a velocidad, a menos de un 1 % de la mejor puntuación y el más rápido al predecir.
+- **El mejor para desplegar**: entrenado con todas las filas, sin aviso de sobreajuste, a menos de un 2 % de la mejor puntuación, con preferencia por los rápidos y pequeños.
+
+La tabla muestra, de cada modelo, la puntuación de validación cruzada, la de reserva, el tiempo de entrenamiento, el tiempo de predicción por 1000 filas, el tamaño y notas. El gráfico traza la puntuación frente al tiempo de predicción y une los modelos que ningún otro supera en ambas cosas. El tiempo de predicción se mide una vez tras entrenar, así que sirve para comparar modelos en este servidor.
+
+Abre el **Registro de la búsqueda** para ver qué se probó, etapa por etapa, y por qué se detuvo un modelo: pasó a la etapa 2, se descartó tras la etapa 1 o se omitió por el presupuesto de tiempo, el límite de modelos o la parada anticipada.
+
+## Compara modelos
+
+Marca de dos a seis modelos y selecciona **Comparar**. La tabla pone sus métricas lado a lado con la diferencia respecto al primero, además del tiempo, la velocidad, el tamaño y el aviso de sobreajuste.
+
+## Plano del modelo
+
+En la página de un modelo, **Plano del modelo** dibuja el modelo guardado como una cadena de pasos: rellenar huecos, convertir texto en números, escalar, variables y el algoritmo. Los pasos que tratan columnas distintas de forma distinta se colocan uno junto a otro. Haz clic en un paso para ver sus ajustes y columnas. Un modelo entrenado con una versión anterior de mymlflow muestra los pasos que de verdad tiene.
+
+## Añade un retador en un paso
+
+En un modelo de clasificación o regresión, **Añadir como retador** guarda el modelo en el registro si aún no lo está y luego lo ejecuta junto al modelo en producción de un despliegue que elijas: como copia silenciosa que puntúa cada petición sin responder, o respondiendo a una parte de las peticiones. Valen las reglas de siempre: el modelo debe usar las mismas columnas de entrada, necesitas permiso de escritura y cuentan los límites de retadores de tu cuenta. Consulta [Reentrenamiento](/docs/monitoring/retraining/) y [Resultados reales](/docs/monitoring/real-results/) para compararlos después.
+
+## Clases poco frecuentes
+
+En un modelo de sí o no donde un resultado es raro, **Clase poco frecuente** ofrece: dar más peso a la clase rara, duplicar sus ejemplos, SMOTE (ejemplos sintéticos) o reducir la clase común. El remuestreo se aplica solo a las filas con que se entrena el modelo dentro de cada partición de la validación cruzada, nunca a las filas con que se puntúa. Un modelo ajustado no se vuelve a ajustar cuando se remuestrea. El umbral de decisión se elige en el panel de costes del modelo.
+
+## Desde código y desde un asistente
+
+La misma información está en la API (etiqueta `automl`), en el cliente de Python (`client.automl`) y en las herramientas MCP `get_automl_insights`, `get_model_blueprint` y `get_automl_search_log`.
+
+| Petición | Devuelve |
+|---|---|
+| `GET /runs/{id}/automl/insights?metric=` | Puntuaciones, tiempos, marcas de frontera y recomendaciones. |
+| `GET /runs/{id}/automl/log` | El registro de la búsqueda. |
+| `GET /runs/{id}/automl/compare?trial_ids=a,b` | De dos a seis modelos lado a lado. |
+| `GET /runs/{id}/trials/{trial}/blueprint` | El grafo de pasos. |
+| `POST /runs/{id}/trials/{trial}/challenger` | Guarda si hace falta y añade como retador. |
+| `GET /automl/limits` | Modos, topes de la cuenta y la forma de la búsqueda. |

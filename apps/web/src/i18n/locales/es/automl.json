@@ -143,8 +143,8 @@
     }
   },
   "challenger": {
-    "open": "Añadir como aspirante",
-    "title": "Añadir como aspirante",
+    "open": "Añadir como retador",
+    "title": "Añadir como retador",
     "description": "Ejecuta este modelo junto al que está en producción en un despliegue y compáralos con peticiones reales.",
     "deployment": "Despliegue",
     "pick": "Elige un despliegue",
@@ -154,11 +154,11 @@
     "split": "Responde a una parte de las peticiones",
     "percent": "Parte de las peticiones (%)",
     "cancel": "Cancelar",
-    "add": "Añadir aspirante",
+    "add": "Añadir retador",
     "adding": "Añadiendo...",
     "close": "Cerrar",
-    "done": "El modelo ya se ejecuta como aspirante.",
-    "donePromoted": "El modelo se guardó en el registro y ya se ejecuta como aspirante.",
+    "done": "El modelo ya se ejecuta como retador.",
+    "donePromoted": "El modelo se guardó en el registro y ya se ejecuta como retador.",
     "openDeployment": "Abrir el despliegue"
   }
 }

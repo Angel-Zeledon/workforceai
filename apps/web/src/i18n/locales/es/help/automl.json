@@ -76,7 +76,7 @@
     "body": "Muestra de dos a seis modelos lado a lado. Los números verdes y rojos son la diferencia con el primer modelo; verde significa mejor para esa métrica. También se ven tiempo, velocidad de predicción y tamaño."
   },
   "challenger": {
-    "title": "Aspirante",
+    "title": "Retador",
     "body": "Un segundo modelo que se ejecuta junto al de producción. Una copia silenciosa puntúa cada petición sin responder. Una parte de las peticiones le deja responder de verdad. Compáralos antes de sustituir al actual."
   }
 }
