@@ -659,7 +659,14 @@ def _register_version(
     )
     db.add(v)
     db.flush()
-    rm.current_version_id = v.id
+    from pycaret_server import validation
+
+    # Independent validation (when the workspace requires it) decides whether it becomes current.
+    if validation.may_become_current(
+        db, workspace_id=workspace_id, version=v, actor_id=user_id, action="finetune_register", label=name,
+        open_request_note="Registered from a fine-tuning job.",
+    ):
+        rm.current_version_id = v.id
     return v
 
 

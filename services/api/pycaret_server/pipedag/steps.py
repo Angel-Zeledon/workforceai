@@ -992,16 +992,23 @@ def deploy(ctx: StepContext) -> Any:
             retryable=False,
             detail="approval step missing",
         )
-    pipe, _trial = _promote_candidate(ctx, dep, gated=False)
+    from pycaret_server import validation
+
+    # Independent validation required: the model is parked as a challenger with a validation
+    # request (same path as a scheduled retrain), never put live by the pipeline.
+    needs_validation = validation.is_active(db, dep.workspace_id, dep.pipeline_id)
+    pipe, _trial = _promote_candidate(ctx, dep, gated=needs_validation)
     dep = db.get(Deployment, dep.id)
     db.refresh(dep)
     ctx.artifact("deployment", dep.id, dep.endpoint_slug)
     ctx.artifact("pipeline", pipe.id, f"{pipe.name} v{pipe.version}")
+    if needs_validation:
+        ctx.log("independent validation is required: the model waits as a challenger")
     return {
         "deployment_id": dep.id,
         "pipeline_id": pipe.id,
         "live": dep.pipeline_id == pipe.id,
-        "via": "direct",
+        "via": "validation" if needs_validation else "direct",
     }
 
 

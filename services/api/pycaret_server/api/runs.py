@@ -1443,7 +1443,14 @@ def promote_trial(
     )
     db.add(rmv)
     db.flush()
-    rm.current_version_id = rmv.id
+    from pycaret_server import validation
+
+    # Same gate as every promotion: while independent validation is required a new
+    # version (a promoted trial, an hpo best-params fit) is staged, not made current.
+    if validation.may_become_current(
+        db, workspace_id=t.workspace_id, version=rmv, actor_id=user.id, action="register", label=str(name),
+    ):
+        rm.current_version_id = rmv.id
 
     db.commit()
     db.refresh(pipe)

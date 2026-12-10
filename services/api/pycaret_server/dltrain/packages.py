@@ -144,7 +144,12 @@ def _registry_version(
     )
     db.add(v)
     db.flush()
-    if model.current_version_id is None:
+    from pycaret_server import validation
+
+    if model.current_version_id is None and validation.may_become_current(
+        db, workspace_id=ws_id, version=v, actor_id=user_id, action="package_register", label=name,
+        open_request_note="Registered from a training job or an imported model.",
+    ):
         model.current_version_id = v.id
     return v
 

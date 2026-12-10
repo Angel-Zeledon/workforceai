@@ -986,6 +986,40 @@ def require_validated_for_version(
     return require_validated(db, workspace_id=workspace_id, pipeline_id=pid, version_id=vid, **kw)
 
 
+def may_become_current(
+    db: Session,
+    *,
+    workspace_id: str,
+    version: RegisteredModelVersion,
+    actor_id: str | None,
+    action: str,
+    label: str | None = None,
+    open_request_note: str | None = None,
+) -> bool:
+    """Registration paths (hpo fit, fine-tune, training jobs, imports): may this new version
+    become the model's current one?
+
+    Runs :func:`require_validated` (the same gate as every other promotion). A new version was
+    never validated, so while validation is required it stays ``staging`` and not current; with
+    ``open_request_note`` a validation request is opened for it (like a scheduled retrain).
+    """
+    try:
+        require_validated(
+            db, workspace_id=workspace_id, pipeline_id=None, version_id=version.id,
+            actor_id=actor_id, action=action, label=label,
+        )
+        return True
+    except ApiError as exc:
+        if getattr(exc, "code", None) != "validation_required":
+            raise
+    if open_request_note:
+        try:
+            open_request(db, workspace_id, None, version.id, None, note=open_request_note, label=label, commit=False)
+        except ApiError:
+            _log.info("could not open a validation request for version %s", version.id, exc_info=True)
+    return False
+
+
 # ---------------------------------------------------------------- read models
 
 

@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from pycaret_server import challengers, model_approvals
+from pycaret_server import challengers, model_approvals, validation
 from pycaret_server.api.deployments import (
     _authorise_prediction,
     _anonymous_denied,
@@ -647,6 +647,19 @@ def start_rollout(
             "the deployment must be active to roll out a model",
         )
     model_approvals.require_approved_for_traffic(db, d, c.pipeline_id)
+    # Same independent-validation gate as a direct challenger promotion (the rollout ends in one).
+    validation.require_validated(
+        db,
+        workspace_id=d.workspace_id,
+        pipeline_id=c.pipeline_id,
+        version_id=c.registered_model_version_id,
+        actor=user,
+        deployment=d,
+        action="rollout",
+        rollback=bool(c.former_champion),
+        override=validation.override_from(payload),
+        label=c.label,
+    )
     _max_ch, max_split = challengers.plan_caps(db, d.workspace_id)
     steps = rollouts.clean_steps(payload.get("steps"), max_split) if strategy == "canary" else []
     step_seconds = rollouts.clean_step_seconds(payload.get("step_seconds"))
@@ -678,6 +691,17 @@ def rollout_action(
         require_workspace_writer(user, db, d.workspace_id)
     else:
         _require_rollout_admin(user, db, d)
+    if action in ("resume", "advance"):
+        # More traffic to the new model: still validated (an override given at start counts).
+        validation.require_validated(
+            db,
+            workspace_id=d.workspace_id,
+            pipeline_id=r.challenger_pipeline_id,
+            actor=user,
+            deployment=d,
+            action=f"rollout_{action}",
+            override_since=r.created_at,
+        )
     if action == "pause":
         r = rollouts.pause(db, r)
     elif action == "resume":
