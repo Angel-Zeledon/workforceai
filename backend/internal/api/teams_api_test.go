@@ -331,13 +331,13 @@ func TestWorkflowTemplatesTellWhichRolesTheOfficeLacksAndStillRun(t *testing.T) 
 		}
 	}
 	// new_client has sales, legal, accounting, operations and assistant steps; a lawyer's office has legal + assistant.
-	if !slices.Equal(nc, []string{"sales", "accounting", "operations"}) {
+	if !slices.Equal(nc, []string{"sales", "accounting", "analyst", "operations"}) {
 		t.Fatalf("missing roles of new_client = %v", nc)
 	}
 	var one struct {
 		MissingRoles []string `json:"missing_roles"`
 	}
-	if c := e.call("GET", "/api/v1/workflow-templates/new_client", s.AccessToken, nil, &one); c != 200 || len(one.MissingRoles) != 3 {
+	if c := e.call("GET", "/api/v1/workflow-templates/new_client", s.AccessToken, nil, &one); c != 200 || len(one.MissingRoles) != 4 {
 		t.Fatalf("one template = %d %+v", c, one)
 	}
 	var req struct {
@@ -352,7 +352,7 @@ func TestWorkflowTemplatesTellWhichRolesTheOfficeLacksAndStillRun(t *testing.T) 
 		t.Fatalf("instantiate = %d", c)
 	}
 	// nothing is reassigned in silence: the answer says which roles the assistant takes and who it is
-	if len(req.Reassigned) != 3 || req.Reassigned[0].Role != "sales" || req.Reassigned[0].AgentID != "assistant" {
+	if len(req.Reassigned) != 4 || req.Reassigned[0].Role != "sales" || req.Reassigned[0].AgentID != "assistant" {
 		t.Fatalf("reassigned = %+v", req.Reassigned)
 	}
 	var tasks []struct {
@@ -361,12 +361,12 @@ func TestWorkflowTemplatesTellWhichRolesTheOfficeLacksAndStillRun(t *testing.T) 
 	}
 	for i := 0; i < 200; i++ {
 		e.call("GET", "/api/v1/tasks", s.AccessToken, nil, &tasks)
-		if len(tasks) >= 5 {
+		if len(tasks) >= 9 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if len(tasks) < 5 {
+	if len(tasks) < 9 {
 		t.Fatalf("tasks = %+v", tasks)
 	}
 	for _, tk := range tasks {
