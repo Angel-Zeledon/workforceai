@@ -27,7 +27,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import event, inspect, select
+from sqlalchemy import event, func, inspect, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import mailer
@@ -386,14 +386,51 @@ def append_event(
     return ev
 
 
+def _anchors(db: Session, workspace_id: str) -> dict[str, AuditLog]:
+    """The audit-log row of each validation event (``payload.event_id`` -> row)."""
+    out: dict[str, AuditLog] = {}
+    for row in db.scalars(
+        select(AuditLog).where(AuditLog.workspace_id == workspace_id, AuditLog.action.like("validation.%"))
+    ):
+        eid = (row.payload or {}).get("event_id") if isinstance(row.payload, dict) else None
+        if isinstance(eid, str):
+            out[eid] = row
+    return out
+
+
+def _anchor_ok(row: AuditLog | None, e: ValidationEvent) -> bool:
+    """The event's audit row exists, carries the event hash and (when chained) is intact in the
+    workspace's audit-log hash chain (``db.audit_chain``, the chain evidence packs verify)."""
+    if row is None or (row.payload or {}).get("hash") != e.hash:
+        return False
+    if row.chain_seq is None:  # written before the audit chain existed
+        return True
+    from pycaret_server.db import audit_chain
+
+    return row.entry_hash == audit_chain.entry_hash(row, row.chain_scope, int(row.chain_seq), row.prev_hash, row.chain_actor)
+
+
 def chain_ok(db: Session, workspace_id: str) -> bool:
-    """True when every event of the workspace is linked and its hash matches its content."""
+    """True when every event of the workspace is linked, its hash matches its content, and it is
+    anchored in the workspace's audit-log hash chain (one chain for audit, evidence and validation)."""
     rows = list(
         db.scalars(select(ValidationEvent).where(ValidationEvent.workspace_id == workspace_id))
+    )
+    anchors = _anchors(db, workspace_id) if rows else {}
+    # The audit retention window deletes the oldest audit rows: an event older than every
+    # audit row left has lost its anchor legitimately (its own chain still covers it).
+    oldest = (
+        db.scalar(select(func.min(AuditLog.created_at)).where(AuditLog.workspace_id == workspace_id))
+        if rows
+        else None
     )
     by_prev: dict[str | None, list[ValidationEvent]] = {}
     for e in rows:
         if e.hash != _event_digest(e):
+            return False
+        anchor = anchors.get(e.id)
+        purged = anchor is None and oldest is not None and e.created_at is not None and _aware(e.created_at) < _aware(oldest)
+        if not purged and not _anchor_ok(anchor, e):
             return False
         by_prev.setdefault(e.prev_hash, []).append(e)
     seen = 0

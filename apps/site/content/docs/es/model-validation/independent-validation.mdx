@@ -1,5 +1,5 @@
 ---
-sourceHash: "54081aa54404"
+sourceHash: "a21d0191364f"
 title: "Validación independiente"
 description: "Haz que alguien que no construyó un modelo lo cuestione, registre hallazgos y deje evidencia antes de ponerlo en marcha."
 status: complete
@@ -53,7 +53,7 @@ Una persona **propietaria** del espacio puede poner un modelo en marcha sin vali
 
 ## Evidencia
 
-Cada petición, hallazgo, respuesta, revisión, decisión y anulación es una entrada de solo añadir con quién, cuándo y qué. Las entradas se encadenan con un hash SHA-256, así que una entrada cambiada o eliminada se detecta (`chain_ok` en la validación). Los mismos datos aparecen en el registro de auditoría, en la ficha del modelo y con la herramienta MCP `get_model_validation`.
+Cada petición, hallazgo, respuesta, revisión, decisión y anulación es una entrada de solo añadir con quién, cuándo y qué. Las entradas se encadenan con un hash SHA-256 y cada una queda anclada además en la cadena de hash del registro de auditoría del espacio de trabajo (ver [Integridad del registro de auditoría](/docs/model-validation/audit-log-integrity/)), así que una entrada cambiada o eliminada se detecta (`chain_ok` en la validación). Los mismos datos aparecen en el registro de auditoría, en la ficha del modelo y con la herramienta MCP `get_model_validation`.
 
 ## Desde la API
 

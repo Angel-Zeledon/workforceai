@@ -52,7 +52,7 @@ A workspace **owner** can put a model live without validation by adding a writte
 
 ## Evidence
 
-Every request, finding, response, re-check, decision and override is an append-only entry with who, when and what. Entries are chained with a SHA-256 hash, so a changed or removed entry is detected (`chain_ok` in the validation). The same facts appear in the audit log, in the model card and through the MCP tool `get_model_validation`.
+Every request, finding, response, re-check, decision and override is an append-only entry with who, when and what. Entries are chained with a SHA-256 hash, and each one is also anchored in the workspace audit-log hash chain (see [Audit log integrity](/docs/model-validation/audit-log-integrity/)), so a changed or removed entry is detected (`chain_ok` in the validation). The same facts appear in the audit log, in the model card and through the MCP tool `get_model_validation`.
 
 ## From the API
 

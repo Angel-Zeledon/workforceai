@@ -213,6 +213,33 @@ def test_records_are_immutable_and_chained(world: World, fake: FakeModels) -> No
     assert kinds == ["requested", "finding_added", "decided"]
 
 
+def test_validation_events_are_anchored_in_the_audit_chain(world: World, fake: FakeModels) -> None:
+    """INT21b: one chain. Each event's audit row carries its hash and sits in the
+    workspace's audit-log hash chain (the one evidence packs verify)."""
+    from sqlalchemy import select, update
+
+    from pycaret_server import validation
+    from pycaret_server.db import AuditLog, ValidationEvent, audit_chain
+
+    _setup(world)
+    pid = _pipeline(world, "m-anchor", CHAMP)
+    vid = _request(world, pid).json()["id"]
+    _decide(world, vid, "reject", why="not good enough")
+    with _session() as db:
+        assert validation.chain_ok(db, world.ws)
+        assert audit_chain.verify_scope(db, world.ws)["status"] == "ok"
+        ev = db.scalars(select(ValidationEvent).where(ValidationEvent.validation_id == vid)).first()
+        row = db.scalars(select(AuditLog).where(AuditLog.action == f"validation.{ev.kind}")).first()
+        assert row.payload["hash"] == ev.hash and row.chain_seq is not None
+        # Editing the anchor breaks both the audit chain and the validation chain.
+        db.execute(update(AuditLog).where(AuditLog.id == row.id).values(target_id="edited"))
+        db.commit()
+        assert audit_chain.verify_scope(db, world.ws)["status"] == "broken"
+        assert not validation.chain_ok(db, world.ws)
+    r = world.client.get(f"/api/v1/validations/{vid}", headers=world.h("viewer"))
+    assert r.json()["chain_ok"] is False
+
+
 def test_emergency_override(world: World, fake: FakeModels) -> None:
     from pycaret_server.db import AuditLog
 
