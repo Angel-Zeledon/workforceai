@@ -56,6 +56,8 @@ type Orchestrator struct {
 
 	ctxSrc   ContextSource    // optional: artifact text for project tasks (context_flow.go)
 	citeRes  CitationResolver // optional: artifact cells for the evidence chain (evidence.go)
+	// peopleScope (optional) reads the ficha category «decisiones sobre personas» (peopledecision.go).
+	peopleScope PeopleDecisionScope
 	wsSrc    WorkspaceSource  // optional: the agent's drive folders (workspace_flow.go)
 	files    chatFiles        // files agents wrote per task and the resolver of paths (chat_files.go)
 	skillSrc SkillSource      // optional: the agent's active skills (skills_flow.go)
@@ -676,6 +678,9 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 
 	in := o.buildRunRequest(ctx, rs, t, agent)
 	o.decorateRun(ctx, &in)
+	if o.peopleDecisionKind(ctx, rs, t, agent) != "" {
+		peopleDecisionNote(&in) // the agent only recommends
+	}
 	helperPart := isHelperPart(t)
 	if helperPart { // the whole request of a part is rebuilt; no help flow, no vision of the request's attachments, no review
 		in = o.sanitizeHelperRun(rs, agent, in)
@@ -798,6 +803,11 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 	}
 	if out := o.fixFailedWrites(ctx, rs, &t, agent, in); out != OutcomeDone {
 		return out, false
+	}
+	if kind := o.peopleDecisionKind(ctx, rs, t, agent); kind != "" { // a decision about people waits for a person (peopledecision.go)
+		if out := o.peopleDecisionGate(ctx, rs, &t, agent, kind); out != OutcomeDone {
+			return out, false
+		}
 	}
 	return o.completeTask(ctx, rs, t, agent), false
 }

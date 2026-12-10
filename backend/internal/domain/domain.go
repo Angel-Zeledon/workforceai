@@ -109,7 +109,30 @@ type StructuredOutput struct {
 	// Files are the drive paths the task wrote or moved (set by the backend when the task ends, never by the
 	// runtime), so its project node can show what it produced. Omitted when it wrote nothing.
 	Files []string `json:"files,omitempty"`
+	// PeopleDecision is the human decision recorded on a recommendation about people (application/peopledecision.go).
+	PeopleDecision *PeopleDecision `json:"people_decision,omitempty"`
+	// ReviewedBy lists the people who reviewed or signed the deliverable.
+	ReviewedBy []OutputReviewer `json:"reviewed_by,omitempty"`
 }
+
+// PeopleDecision is who decided about people, with what reason and when.
+type PeopleDecision struct {
+	Approved bool      `json:"approved"`
+	By       []string  `json:"by,omitempty"`
+	Note     string    `json:"note"`
+	At       time.Time `json:"at"`
+}
+
+// OutputReviewer is one person who reviewed or signed a deliverable.
+type OutputReviewer struct {
+	Kind string    `json:"kind"`
+	By   []string  `json:"by,omitempty"`
+	Note string    `json:"note,omitempty"`
+	At   time.Time `json:"at"`
+}
+
+// AddReviewer records a reviewer on the output.
+func (o *StructuredOutput) AddReviewer(r OutputReviewer) { o.ReviewedBy = append(o.ReviewedBy, r) }
 
 // Citation statuses (B6). Only the backend sets them: whatever the runtime
 // sends in status/source is discarded and recomputed.

@@ -147,7 +147,7 @@ const MinSelfApprovalNote = 10
 // then they may approve it themselves with a written justification (maker-checker exception). Dual approval is
 // never affected: two different people are still needed.
 func SoleApprover(ctx context.Context, p ApproverPolicy, org string, ap domain.Approval, userID string) bool {
-	if p == nil || ap.Status != domain.ApprovalPending || !ap.NoSelfApproval || ap.RequestedBy == "" || ap.RequestedBy != userID ||
+	if p == nil || isPeopleDecision(ap) || ap.Status != domain.ApprovalPending || !ap.NoSelfApproval || ap.RequestedBy == "" || ap.RequestedBy != userID ||
 		max(ap.RequiredApprovals, 1) > 1 || len(ap.Decisions) > 0 {
 		return false
 	}
@@ -556,6 +556,10 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 		if err := check(ap); err != nil {
 			return ap, err
 		}
+	}
+	if err := peopleDecisionRule(ap, st, actor, behalf, note); err != nil { // a decision about people: never the requester, always with a reason
+		a.deny(ctx, ap, actor, "people_decision_rule")
+		return ap, err
 	}
 	if st == domain.ApprovalRejected {
 		return a.resolveLocked(ctx, ap, st, note, actor)
