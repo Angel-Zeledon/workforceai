@@ -125,6 +125,31 @@ class WorkspaceSamlConfig(UUIDMixin, TimestampMixin, Base):
     email_attribute: Mapped[str | None] = mapped_column(String(256))
     name_attribute: Mapped[str | None] = mapped_column(String(256))
     groups_attribute: Mapped[str | None] = mapped_column(String(256))
+    #: IdP SingleLogoutService (HTTP-Redirect); no single logout without it.
+    idp_slo_url: Mapped[str | None] = mapped_column(String(1024))
+    #: Sign AuthnRequests and logout messages with the SP key (RSA-SHA256).
+    sign_requests: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+
+
+class SamlLoginSession(UUIDMixin, TimestampMixin, Base):
+    """The IdP's NameID + SessionIndex of a SAML sign-in, for single logout.
+
+    One row per refresh-token session started through SAML. An IdP
+    LogoutRequest revokes the sessions it names; our own logout sends the
+    IdP a LogoutRequest built from this row.
+    """
+
+    __tablename__ = "saml_login_sessions"
+
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    name_id_format: Mapped[str | None] = mapped_column(String(256))
+    session_index: Mapped[str | None] = mapped_column(String(256))
 
 
 class SamlReplay(UUIDMixin, TimestampMixin, Base):

@@ -108,6 +108,8 @@ def upgrade() -> None:
         sa.Column("email_attribute", sa.String(length=256), nullable=True),
         sa.Column("name_attribute", sa.String(length=256), nullable=True),
         sa.Column("groups_attribute", sa.String(length=256), nullable=True),
+        sa.Column("idp_slo_url", sa.String(length=1024), nullable=True),
+        sa.Column("sign_requests", sa.Boolean(), nullable=False, server_default=sa.true()),
     )
     op.create_index(
         "ix_workspace_saml_configs_workspace_id",
@@ -115,6 +117,23 @@ def upgrade() -> None:
         ["workspace_id"],
         unique=True,
     )
+
+    op.create_table(
+        "saml_login_sessions",
+        *_base(),
+        sa.Column(
+            "session_id",
+            sa.String(length=36),
+            sa.ForeignKey("sessions.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        _ws(),
+        sa.Column("name_id", sa.String(length=512), nullable=False),
+        sa.Column("name_id_format", sa.String(length=256), nullable=True),
+        sa.Column("session_index", sa.String(length=256), nullable=True),
+    )
+    op.create_index("ix_saml_login_sessions_session_id", "saml_login_sessions", ["session_id"])
+    op.create_index("ix_saml_login_sessions_workspace_id", "saml_login_sessions", ["workspace_id"])
 
     op.create_table(
         "saml_replay_cache",
@@ -225,6 +244,7 @@ def downgrade() -> None:
     op.drop_table("scim_groups")
     op.drop_table("workspace_scim_tokens")
     op.drop_table("saml_replay_cache")
+    op.drop_table("saml_login_sessions")
     op.drop_table("workspace_saml_configs")
     op.drop_table("workspace_security_policies")
     op.drop_table("workspace_group_mappings")

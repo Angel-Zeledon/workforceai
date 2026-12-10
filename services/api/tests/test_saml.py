@@ -106,11 +106,13 @@ def response_xml(
     sign_assertion: bool = True,
     sign_response: bool = False,
     key=IDP_KEY,
+    session_index: str | None = None,
 ) -> str:
     now = now or datetime.now(UTC)
     acs = f"{BASE}/api/v1/auth/saml/{ws}/acs"
     sp = f"{BASE}/api/v1/auth/saml/{ws}/metadata"
     irt = f' InResponseTo="{in_response_to}"' if in_response_to else ""
+    sidx = f' SessionIndex="{session_index}"' if session_index else ""
     group_attr = (
         '<saml:Attribute Name="groups">'
         + "".join(f"<saml:AttributeValue>{g}</saml:AttributeValue>" for g in groups)
@@ -130,7 +132,7 @@ def response_xml(
         f'<saml:Conditions NotBefore="{_t(now - timedelta(minutes=1))}" NotOnOrAfter="{_t(now + not_after)}">'
         f"<saml:AudienceRestriction><saml:Audience>{audience or sp}</saml:Audience></saml:AudienceRestriction>"
         "</saml:Conditions>"
-        f'<saml:AuthnStatement AuthnInstant="{_t(now)}"><saml:AuthnContext>'
+        f'<saml:AuthnStatement AuthnInstant="{_t(now)}"{sidx}><saml:AuthnContext>'
         "<saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:Password</saml:AuthnContextClassRef>"
         "</saml:AuthnContext></saml:AuthnStatement>"
         "<saml:AttributeStatement>"
@@ -285,6 +287,12 @@ def test_sp_metadata(world):
     assert r.status_code == 200 and "EntityDescriptor" in r.text
     assert f'entityID="{BASE}/api/v1/auth/saml/{world.ws}/metadata"' in r.text
     assert "AssertionConsumerService" in r.text and "X509Certificate" in r.text
+    # Signed requests (default) and single logout are announced.
+    assert 'AuthnRequestsSigned="true"' in r.text and 'use="signing"' in r.text
+    assert f'Location="{BASE}/api/v1/auth/saml/{world.ws}/slo"' in r.text
+    put(world, sign_requests=False)
+    r = world.c.get(f"{API}/auth/saml/{world.ws}/metadata")
+    assert 'AuthnRequestsSigned="false"' in r.text
 
 
 def test_idp_metadata_import(world):
@@ -297,6 +305,7 @@ def test_idp_metadata_import(world):
         f'<md:KeyDescriptor use="signing"><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{cert_b64}'
         "</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor>"
         '<md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://idp.test/post"/>'
+        '<md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://idp.test/slo"/>'
         f'<md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="{SSO_URL}"/>'
         "</md:IDPSSODescriptor></md:EntityDescriptor>"
     )
@@ -304,6 +313,7 @@ def test_idp_metadata_import(world):
     assert r.status_code == 200, r.text
     assert r.json()["idp_entity_id"] == IDP and r.json()["idp_sso_url"] == SSO_URL
     assert len(r.json()["idp_certs"]) == 1
+    assert r.json()["idp_slo_url"] == "https://idp.test/slo"
     r = world.c.post(f"{API}/workspaces/{world.ws}/saml/metadata", headers=world.wsadmin, json={})
     assert r.json()["code"] == "saml_metadata_source_required"
     r = world.c.post(
@@ -446,7 +456,7 @@ def test_groups_choose_the_role(world):
     r = world.c.put(
         f"{API}/workspaces/{world.ws}/group-mappings",
         headers=world.wsadmin,
-        json={"mappings": [{"group_name": "ml-team", "role": "ml_engineer"}]},
+        json={"mappings": [{"group": "ml-team", "role": "ml_engineer"}]},
     )
     assert r.status_code == 200, r.text
     rid, relay, cookie = start(world)

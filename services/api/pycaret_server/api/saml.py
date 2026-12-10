@@ -5,7 +5,10 @@ the workspace's SAML identity provider, and parse IdP metadata (pasted XML or
 a URL fetched through the egress guard) to fill the form. Public side, under
 ``/auth/saml/{workspace_id}``: SP ``metadata`` (XML for the IdP), ``login``
 (HTTP-Redirect AuthnRequest, the request id bound to this browser in a signed
-cookie) and ``acs`` (the IdP posts the Response here). Protocol checks live in
+cookie), ``acs`` (the IdP posts the Response here) and ``slo`` (single logout,
+HTTP-Redirect: the IdP's LogoutRequest or its answer to ours). ``POST
+/auth/logout/sso`` ends the session and, for a SAML sign-in, returns the IdP
+logout URL. Protocol checks live in
 :mod:`pycaret_server.saml`; accounts are provisioned exactly like OIDC SSO
 (:func:`pycaret_server.sso.resolve_federated_user`). Browser-flow errors go
 back to ``/login?sso_error=<code>``; success lands on
@@ -29,12 +32,20 @@ from pycaret_server.api.sso import SsoRole
 from pycaret_server.api.workspaces import _require_owner_or_admin as _require_admin
 from pycaret_server.auth import CurrentUser, create_refresh_token
 from pycaret_server.db import Session as UserSession
-from pycaret_server.db import UserIdentity, Workspace, WorkspaceMember, WorkspaceSamlConfig, get_db
+from pycaret_server.db import (
+    SamlLoginSession,
+    UserIdentity,
+    Workspace,
+    WorkspaceMember,
+    WorkspaceSamlConfig,
+    get_db,
+)
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import limit_by_ip
 
 admin_router = APIRouter(prefix="/workspaces/{workspace_id}/saml", tags=["saml"])
 public_router = APIRouter(prefix="/auth/saml/{workspace_id}", tags=["saml"])
+logout_router = APIRouter(prefix="/auth", tags=["saml"])
 DbDep = Annotated[Session, Depends(get_db)]
 _LIMIT = Depends(limit_by_ip("login", "rate_limit_login_ip", "rate_limit_login_window_seconds"))
 _log = logging.getLogger(__name__)
@@ -65,7 +76,14 @@ class SamlConfigRead(BaseModel):
     acs_url: str = Field(description="Assertion Consumer Service URL to register at the identity provider.")
     metadata_url: str = Field(description="SP metadata the identity provider can import.")
     login_url: str
-    sp_cert_pem: str = Field(description="Certificate the identity provider may encrypt assertions to.")
+    slo_url: str = Field(description="Our single logout URL (HTTP-Redirect) to register at the identity provider.")
+    idp_slo_url: str | None = Field(default=None, description="The identity provider's single logout URL.")
+    sign_requests: bool = Field(
+        default=True, description="Sign sign-in and logout requests with the certificate below."
+    )
+    sp_cert_pem: str = Field(
+        description="Our certificate: verifies our signed requests; the identity provider may encrypt to it."
+    )
 
 
 class SamlServiceProvider(BaseModel):
@@ -75,6 +93,7 @@ class SamlServiceProvider(BaseModel):
     acs_url: str = Field(description="Assertion Consumer Service URL to register at the identity provider.")
     metadata_url: str = Field(description="SP metadata the identity provider can import.")
     login_url: str = Field(description="Starts a sign-in through this workspace's identity provider.")
+    slo_url: str = Field(description="Our single logout URL (HTTP-Redirect).")
 
 
 class SamlConfigWrite(BaseModel):
@@ -93,6 +112,10 @@ class SamlConfigWrite(BaseModel):
     email_attribute: str | None = Field(default=None, max_length=256)
     name_attribute: str | None = Field(default=None, max_length=256)
     groups_attribute: str | None = Field(default=None, max_length=256)
+    idp_slo_url: str | None = Field(
+        default=None, max_length=1024, description="HTTP-Redirect single logout URL (https); empty: none."
+    )
+    sign_requests: bool = True
 
 
 class MetadataImport(BaseModel):
@@ -104,6 +127,17 @@ class MetadataParsed(BaseModel):
     idp_entity_id: str
     idp_sso_url: str
     idp_certs: list[str]
+    idp_slo_url: str | None = None
+
+
+class SsoLogout(BaseModel):
+    refresh_token: str = Field(max_length=4096)
+
+
+class SsoLogoutResult(BaseModel):
+    redirect_url: str | None = Field(
+        default=None, description="Send the browser here so the identity provider ends its session too."
+    )
 
 
 # ----------------------------------------------------------------- helpers
@@ -175,6 +209,9 @@ def _read(cfg: WorkspaceSamlConfig) -> SamlConfigRead:
         acs_url=saml.acs_url(ws),
         metadata_url=saml.sp_entity_id(ws),
         login_url=saml.login_url(ws),
+        slo_url=saml.slo_url(ws),
+        idp_slo_url=cfg.idp_slo_url,
+        sign_requests=bool(cfg.sign_requests),
         sp_cert_pem=cfg.sp_cert_pem,
     )
 
@@ -216,6 +253,7 @@ def get_service_provider(workspace_id: str, user: CurrentUser, db: DbDep) -> Sam
         acs_url=saml.acs_url(workspace_id),
         metadata_url=saml.sp_entity_id(workspace_id),
         login_url=saml.login_url(workspace_id),
+        slo_url=saml.slo_url(workspace_id),
     )
 
 
@@ -233,6 +271,16 @@ def put_saml(
         domains = sso.normalise_domains(payload.allowed_domains)
         sso_url = payload.idp_sso_url.strip()
         sso.check_idp_url(sso_url)
+        slo = _clean(payload.idp_slo_url)
+        if slo is not None:
+            try:
+                sso.check_idp_url(slo)
+            except sso.SsoError as e:
+                raise ApiError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "saml_slo_url_invalid",
+                    "The identity provider's logout URL must be an https address.",
+                ) from e
         certs = (
             saml.normalise_certs(payload.idp_certs)
             if payload.idp_certs is not None or cfg is None
@@ -294,6 +342,8 @@ def put_saml(
     cfg.email_attribute = _clean(payload.email_attribute)
     cfg.name_attribute = _clean(payload.name_attribute)
     cfg.groups_attribute = _clean(payload.groups_attribute)
+    cfg.idp_slo_url = slo
+    cfg.sign_requests = payload.sign_requests
     audit.record_event(
         db,
         "saml.config.update",
@@ -311,6 +361,8 @@ def put_saml(
             "enabled": payload.enabled,
             "enforce_sso": payload.enforce_sso,
             "allow_idp_initiated": payload.allow_idp_initiated,
+            "single_logout": slo is not None,
+            "sign_requests": payload.sign_requests,
         },
     )
     db.commit()
@@ -353,7 +405,9 @@ def import_metadata(
         )
     except sso.SsoError as e:
         raise _saml_api_error(e) from e
-    return MetadataParsed(idp_entity_id=meta.entity_id, idp_sso_url=meta.sso_url, idp_certs=meta.certs)
+    return MetadataParsed(
+        idp_entity_id=meta.entity_id, idp_sso_url=meta.sso_url, idp_certs=meta.certs, idp_slo_url=meta.slo_url
+    )
 
 
 # ------------------------------------------------------------------ public
@@ -471,13 +525,23 @@ def _finish(
         )
         user.last_login_at = datetime.now(UTC)
         plain, token_hash, expires_at = create_refresh_token()
+        session = UserSession(
+            user_id=user.id,
+            refresh_token_hash=token_hash,
+            expires_at=expires_at,
+            mfa=False,
+            auth_method="sso",
+        )
+        db.add(session)
+        db.flush()
+        # For single logout: the IdP names its session by NameID + SessionIndex.
         db.add(
-            UserSession(
-                user_id=user.id,
-                refresh_token_hash=token_hash,
-                expires_at=expires_at,
-                mfa=False,
-                auth_method="sso",
+            SamlLoginSession(
+                session_id=session.id,
+                workspace_id=cfg.workspace_id,
+                name_id=assertion.name_id[:512],
+                name_id_format=(assertion.name_id_format or None) and assertion.name_id_format[:256],
+                session_index=assertion.session_index,
             )
         )
         audit.record_event(
@@ -511,4 +575,94 @@ def _finish(
 
     r = _redirect(f"/auth/google/callback#{urlencode({'rt': plain})}")
     r.delete_cookie(saml.COOKIE_NAME, path=saml.COOKIE_PATH)
+    return r
+
+
+# ------------------------------------------------------------ single logout
+
+
+def _signed_out(code: str | None = None) -> RedirectResponse:
+    from urllib.parse import urlencode
+
+    return _redirect("/login?" + urlencode({"sso_error": code} if code else {"signed_out": "1"}))
+
+
+@logout_router.post("/logout/sso", response_model=SsoLogoutResult)
+def sso_logout(payload: SsoLogout, request: Request, db: DbDep) -> SsoLogoutResult:
+    """Sign out like ``POST /auth/logout``; after a SAML sign-in, also where to end the IdP session."""
+    from pycaret_server.auth import hash_refresh_token
+
+    session = db.scalar(
+        select(UserSession).where(UserSession.refresh_token_hash == hash_refresh_token(payload.refresh_token))
+    )
+    if session is None:
+        return SsoLogoutResult()
+    url: str | None = None
+    link = db.scalar(select(SamlLoginSession).where(SamlLoginSession.session_id == session.id))
+    if link is not None and sso.available():
+        cfg = _enabled_config(db, link.workspace_id)
+        if cfg is not None and cfg.idp_slo_url:
+            url = saml.logout_redirect_url(cfg, link.name_id, link.name_id_format, link.session_index)
+    if session.revoked_at is None:
+        session.revoked_at = datetime.now(UTC)
+        audit.record_event(
+            db, "auth.logout", request=request, user_id=session.user_id, target_type="user",
+            target_id=session.user_id, payload={"single_logout": url is not None},
+        )  # fmt: skip
+    db.commit()
+    return SsoLogoutResult(redirect_url=url)
+
+
+@public_router.get("/slo", dependencies=[_LIMIT])
+def single_logout(workspace_id: str, request: Request, db: DbDep) -> RedirectResponse:
+    """The IdP's LogoutRequest (end our sessions, answer it) or its LogoutResponse to ours."""
+    now = datetime.now(UTC)
+    cfg = _enabled_config(db, workspace_id) if sso.available() else None
+    if cfg is None:
+        return _signed_out("saml_not_configured")
+    try:
+        msg = saml.read_redirect_message(cfg, request.url.query, now=now)
+        if msg.kind == "LogoutResponse":
+            saml.check_logout_response(cfg, msg)
+            return _signed_out()
+        req = saml.logout_request_from(db, cfg, msg, now=now)
+        links = list(
+            db.scalars(
+                select(SamlLoginSession).where(
+                    SamlLoginSession.workspace_id == workspace_id, SamlLoginSession.name_id == req.name_id
+                )
+            )
+        )
+        if req.session_indexes:
+            links = [x for x in links if x.session_index in req.session_indexes]
+        revoked = 0
+        users: set[str] = set()
+        for link in links:
+            s = db.get(UserSession, link.session_id)
+            if s is not None and s.revoked_at is None:
+                s.revoked_at = now
+                revoked += 1
+                users.add(s.user_id)
+        audit.record_event(
+            db, "auth.saml.logout", request=request, workspace_id=workspace_id,
+            target_type="workspace", target_id=workspace_id,
+            payload={"idp_initiated": True, "sessions": revoked, "users": len(users)},
+        )  # fmt: skip
+        db.commit()
+    except sso.SsoError as e:
+        db.rollback()
+        _log.info("saml logout refused: %s (%s)", e.code, e.detail)
+        audit.record_event_detached(
+            "auth.saml.logout.failure", request=request, workspace_id=workspace_id,
+            status_code=400, payload={"code": e.code},
+        )  # fmt: skip
+        code = "saml_logout_failed" if e.code == "saml_logout_failed" else "saml_logout_invalid"
+        return _signed_out(code)
+    if not cfg.idp_slo_url:
+        return _signed_out()
+    url = saml.redirect_binding_url(
+        cfg, cfg.idp_slo_url, "SAMLResponse", saml.logout_response_xml(cfg, req.request_id), msg.relay_state
+    )
+    r = RedirectResponse(url, status_code=status.HTTP_302_FOUND)
+    r.headers["Cache-Control"] = "no-store"
     return r

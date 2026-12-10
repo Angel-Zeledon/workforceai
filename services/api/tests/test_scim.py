@@ -215,7 +215,7 @@ def test_groups_and_role_sync(world):
     world.c.put(
         f"{API}/workspaces/{world.ws}/group-mappings",
         headers=world.wsadmin,
-        json={"mappings": [{"group_name": "ML Engineers", "role": "ml_engineer"}]},
+        json={"mappings": [{"group": "ML Engineers", "role": "ml_engineer"}]},
     )
     from pycaret_server.db import WorkspaceSecurityPolicy
     from pycaret_server.db import session as sess_mod

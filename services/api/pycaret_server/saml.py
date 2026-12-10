@@ -27,6 +27,20 @@ What a Response must pass (:func:`consume_response`), in order:
    shared by every API replica) until it expires.
 
 The data read afterwards (NameID, attributes) comes from the verified node.
+
+Signed requests: with ``sign_requests`` the AuthnRequest and our logout
+messages carry the HTTP-Redirect query signature (``SigAlg`` + ``Signature``,
+RSA-SHA256 with the workspace SP key, published as a ``signing`` key in the
+SP metadata).
+
+Single logout (HTTP-Redirect, :func:`read_redirect_message`): our logout
+sends a signed ``LogoutRequest`` for the NameID + SessionIndex recorded at
+sign-in; the IdP's ``LogoutRequest`` revokes the sessions it names and gets a
+``LogoutResponse``. Incoming logout messages must carry a valid query
+signature from a configured IdP certificate, the IdP ``Issuer``, our SLO URL
+as ``Destination`` (when present), a fresh ``IssueInstant`` and an id not
+seen before; a ``LogoutResponse`` must answer the request id carried in our
+signed ``RelayState``.
 """
 
 from __future__ import annotations
@@ -123,6 +137,11 @@ def login_url(workspace_id: str) -> str:
     return f"{_base()}{workspace_id}/login"
 
 
+def slo_url(workspace_id: str) -> str:
+    """Our SingleLogoutService (HTTP-Redirect): IdP logout requests and responses land here."""
+    return f"{_base()}{workspace_id}/slo"
+
+
 def skew() -> timedelta:
     return timedelta(seconds=get_settings().saml_clock_skew_seconds)
 
@@ -178,17 +197,26 @@ def _x(text: str) -> str:
 
 
 def sp_metadata_xml(cfg: WorkspaceSamlConfig) -> str:
-    """SP metadata the admin hands to the IdP (entity id, ACS, encryption certificate)."""
+    """SP metadata the admin hands to the IdP (entity id, ACS, SLO, signing + encryption key)."""
     ws = cfg.workspace_id
     cert_b64 = saml_xml.certificate_b64(saml_xml.load_certificate(cfg.sp_cert_pem))
+    signed = "true" if cfg.sign_requests else "false"
+
+    def key(use: str) -> str:
+        return (
+            f'<md:KeyDescriptor use="{use}"><ds:KeyInfo><ds:X509Data>'
+            f"<ds:X509Certificate>{cert_b64}</ds:X509Certificate>"
+            "</ds:X509Data></ds:KeyInfo></md:KeyDescriptor>"
+        )
+
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         f'<md:EntityDescriptor xmlns:md="{NS_MD}" xmlns:ds="{NS_DS}" entityID="{_x(sp_entity_id(ws))}">'
-        f'<md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" '
+        f'<md:SPSSODescriptor AuthnRequestsSigned="{signed}" WantAssertionsSigned="true" '
         f'protocolSupportEnumeration="{NS_SAMLP}">'
-        '<md:KeyDescriptor use="encryption"><ds:KeyInfo><ds:X509Data>'
-        f"<ds:X509Certificate>{cert_b64}</ds:X509Certificate>"
-        "</ds:X509Data></ds:KeyInfo></md:KeyDescriptor>"
+        + key("signing")
+        + key("encryption")
+        + f'<md:SingleLogoutService Binding="{BINDING_REDIRECT}" Location="{_x(slo_url(ws))}"/>'
         f"<md:NameIDFormat>{NAMEID_EMAIL}</md:NameIDFormat>"
         f'<md:AssertionConsumerService Binding="{BINDING_POST}" Location="{_x(acs_url(ws))}" index="0" isDefault="true"/>'
         "</md:SPSSODescriptor></md:EntityDescriptor>"
@@ -203,6 +231,7 @@ class IdpMetadata:
     entity_id: str
     sso_url: str
     certs: list[str]  # PEM
+    slo_url: str | None = None  # HTTP-Redirect SingleLogoutService, when offered
 
 
 def cert_pem(cert: Any) -> str:
@@ -250,7 +279,20 @@ def parse_idp_metadata(xml: bytes | str) -> IdpMetadata:
                         certs.append(pem)
     if not certs:
         raise SamlError("saml_metadata_invalid", "no signing certificate")
-    return IdpMetadata(entity_id=entity_id, sso_url=sso_url, certs=certs[:MAX_IDP_CERTS])
+    slo = next(
+        (
+            s
+            for s in idp.find_all(NS_MD, "SingleLogoutService")
+            if s.get("Binding") == BINDING_REDIRECT and s.get("Location")
+        ),
+        None,
+    )
+    return IdpMetadata(
+        entity_id=entity_id,
+        sso_url=sso_url,
+        certs=certs[:MAX_IDP_CERTS],
+        slo_url=(slo.get("Location") or "").strip() or None if slo is not None else None,
+    )
 
 
 def fetch_idp_metadata(url: str) -> IdpMetadata:
@@ -401,13 +443,40 @@ def authn_request_xml(cfg: WorkspaceSamlConfig, flow: Flow, *, now: datetime | N
 
 
 def redirect_url(cfg: WorkspaceSamlConfig, flow: Flow, *, now: datetime | None = None) -> str:
-    """The IdP URL with the deflated, base64 AuthnRequest (HTTP-Redirect binding)."""
-    xml = authn_request_xml(cfg, flow, now=now).encode("utf-8")
+    """The IdP URL with the deflated, base64 AuthnRequest (HTTP-Redirect binding), signed when configured."""
+    xml = authn_request_xml(cfg, flow, now=now)
+    return redirect_binding_url(cfg, cfg.idp_sso_url, "SAMLRequest", xml, flow.relay_state)
+
+
+SIG_RSA_SHA256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
+
+
+def _deflate_b64(xml: str) -> str:
     comp = zlib.compressobj(9, zlib.DEFLATED, -15)  # raw DEFLATE, as the binding requires
-    deflated = comp.compress(xml) + comp.flush()
-    query = urlencode({"SAMLRequest": base64.b64encode(deflated).decode("ascii"), "RelayState": flow.relay_state})
-    sep = "&" if "?" in cfg.idp_sso_url else "?"
-    return f"{cfg.idp_sso_url}{sep}{query}"
+    return base64.b64encode(comp.compress(xml.encode("utf-8")) + comp.flush()).decode("ascii")
+
+
+def redirect_binding_url(
+    cfg: WorkspaceSamlConfig, endpoint: str, param: str, xml: str, relay_state: str | None
+) -> str:
+    """``endpoint`` + the HTTP-Redirect query, with ``SigAlg``/``Signature`` when ``sign_requests``.
+
+    The signature covers ``SAMLRequest|SAMLResponse=..&RelayState=..&SigAlg=..``
+    exactly as URL-encoded in the query (SAML bindings 3.4.4.1).
+    """
+    pairs = [(param, _deflate_b64(xml))]
+    if relay_state:
+        pairs.append(("RelayState", relay_state))
+    query = urlencode(pairs)
+    if cfg.sign_requests:
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        query = f"{query}&{urlencode({'SigAlg': SIG_RSA_SHA256})}"
+        sig = sp_private_key(cfg).sign(query.encode("ascii"), padding.PKCS1v15(), hashes.SHA256())
+        query = f"{query}&{urlencode({'Signature': base64.b64encode(sig).decode('ascii')})}"
+    sep = "&" if "?" in endpoint else "?"
+    return f"{endpoint}{sep}{query}"
 
 
 # --------------------------------------------------------------- Response
@@ -440,6 +509,7 @@ class Assertion:
     name_id_format: str | None
     attributes: dict[str, list[str]]
     not_on_or_after: datetime | None
+    session_index: str | None = None
 
 
 def _attributes(assertion: Element) -> dict[str, list[str]]:
@@ -606,10 +676,12 @@ def consume_response(
     if confirmed_until is None:
         raise SamlError(reason, "no valid bearer SubjectConfirmation")
 
+    session_index: str | None = None
     for stmt in assertion.find_all(NS_SAML, "AuthnStatement"):
         session_end = _time(stmt.get("SessionNotOnOrAfter"))
         if session_end is not None and now - tolerance >= session_end:
             raise SamlError("saml_assertion_expired", "IdP session over")
+        session_index = session_index or (stmt.get("SessionIndex") or "").strip()[:256] or None
 
     record_assertion(db, cfg.idp_entity_id, assertion_id, confirmed_until, now=now)
     return Assertion(
@@ -618,6 +690,7 @@ def consume_response(
         name_id_format=name_id_el.get("Format"),
         attributes=_attributes(assertion),
         not_on_or_after=not_after,
+        session_index=session_index,
     )
 
 
@@ -653,3 +726,248 @@ def identity_from(cfg: WorkspaceSamlConfig, a: Assertion) -> sso.Identity:
         name=(names[0][:128] if names else None),
         groups=tuple(g[:256] for g in groups[:200]),
     )
+
+
+# ------------------------------------------------------------ single logout
+
+STATUS_PARTIAL_LOGOUT = "urn:oasis:names:tc:SAML:2.0:status:PartialLogout"
+SLO_STATE_TTL_SECONDS = 600
+MAX_REDIRECT_MESSAGE_BYTES = 64 * 1024
+#: An IdP logout message older than this (plus clock skew) is refused.
+SLO_MAX_AGE = timedelta(minutes=10)
+
+
+def new_message_id() -> str:
+    return "_" + secrets.token_hex(20)
+
+
+def logout_request_xml(
+    cfg: WorkspaceSamlConfig,
+    request_id: str,
+    name_id: str,
+    name_id_format: str | None,
+    session_index: str | None,
+    *,
+    now: datetime | None = None,
+) -> str:
+    ws = cfg.workspace_id
+    fmt = f' Format="{_x(name_id_format)}"' if name_id_format else ""
+    index = f"<samlp:SessionIndex>{_x(session_index)}</samlp:SessionIndex>" if session_index else ""
+    return (
+        f'<samlp:LogoutRequest xmlns:samlp="{NS_SAMLP}" xmlns:saml="{NS_SAML}" '
+        f'ID="{request_id}" Version="2.0" IssueInstant="{_instant(now or datetime.now(UTC))}" '
+        f'Destination="{_x(cfg.idp_slo_url or "")}">'
+        f"<saml:Issuer>{_x(sp_entity_id(ws))}</saml:Issuer>"
+        f"<saml:NameID{fmt}>{_x(name_id)}</saml:NameID>"
+        f"{index}</samlp:LogoutRequest>"
+    )
+
+
+def logout_response_xml(
+    cfg: WorkspaceSamlConfig, in_response_to: str, status: str = STATUS_SUCCESS, *, now: datetime | None = None
+) -> str:
+    ws = cfg.workspace_id
+    return (
+        f'<samlp:LogoutResponse xmlns:samlp="{NS_SAMLP}" xmlns:saml="{NS_SAML}" '
+        f'ID="{new_message_id()}" Version="2.0" IssueInstant="{_instant(now or datetime.now(UTC))}" '
+        f'Destination="{_x(cfg.idp_slo_url or "")}" InResponseTo="{_x(in_response_to)}">'
+        f"<saml:Issuer>{_x(sp_entity_id(ws))}</saml:Issuer>"
+        f'<samlp:Status><samlp:StatusCode Value="{status}"/></samlp:Status>'
+        "</samlp:LogoutResponse>"
+    )
+
+
+def encode_slo_state(workspace_id: str, request_id: str) -> str:
+    """Signed ``RelayState`` of our LogoutRequest: the IdP echoes it with its answer."""
+    s = get_settings()
+    return jwt.encode(
+        {"typ": "saml_slo", "ws": workspace_id, "rid": request_id, "exp": int(time.time()) + SLO_STATE_TTL_SECONDS},
+        s.jwt_secret,
+        algorithm=s.jwt_algorithm,
+    )
+
+
+def decode_slo_state(relay_state: str | None, workspace_id: str) -> str | None:
+    """The request id our signed RelayState carries, or ``None``."""
+    if not relay_state:
+        return None
+    s = get_settings()
+    try:
+        c = jwt.decode(relay_state, s.jwt_secret, algorithms=[s.jwt_algorithm])
+    except jwt.InvalidTokenError:
+        return None
+    if c.get("typ") != "saml_slo" or c.get("ws") != workspace_id:
+        return None
+    return str(c.get("rid") or "") or None
+
+
+def logout_redirect_url(
+    cfg: WorkspaceSamlConfig, name_id: str, name_id_format: str | None, session_index: str | None
+) -> str | None:
+    """Where to send the browser so the IdP ends its session too (``None``: no IdP SLO URL)."""
+    if not cfg.idp_slo_url:
+        return None
+    rid = new_message_id()
+    xml = logout_request_xml(cfg, rid, name_id, name_id_format, session_index)
+    return redirect_binding_url(cfg, cfg.idp_slo_url, "SAMLRequest", xml, encode_slo_state(cfg.workspace_id, rid))
+
+
+@dataclass(frozen=True)
+class RedirectMessage:
+    """A verified HTTP-Redirect message from the IdP."""
+
+    kind: str  # "LogoutRequest" | "LogoutResponse"
+    root: Element
+    relay_state: str | None
+
+
+def _raw_query_pairs(raw_query: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for part in raw_query.split("&"):
+        if not part:
+            continue
+        name, _, value = part.partition("=")
+        out.append((name, value))
+    return out
+
+
+def _verify_query_signature(pairs: list[tuple[str, str]], param: str, certs: list[Any]) -> None:
+    """Check ``Signature`` over the raw (still URL-encoded) query values, in the binding's order."""
+    from urllib.parse import unquote_plus
+
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+    from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+
+    values: dict[str, str] = {}
+    for name, value in pairs:
+        if name in values:
+            raise SamlError("saml_logout_invalid", f"repeated {name}")
+        values[name] = value
+    if "Signature" not in values or "SigAlg" not in values:
+        raise SamlError("saml_signature_missing", "logout messages must be signed")
+    sig_alg = unquote_plus(values["SigAlg"])
+    method = saml_xml.SIGNATURE_METHODS.get(sig_alg)
+    if method is None:
+        raise SamlError("saml_signature_unsupported", sig_alg[:120])
+    key_type, hash_name = method
+    signed = "&".join(
+        f"{n}={values[n]}" for n in (param, "RelayState", "SigAlg") if n in values
+    ).encode("ascii", "replace")
+    try:
+        signature = base64.b64decode(unquote_plus(values["Signature"]), validate=True)
+    except (ValueError, TypeError) as e:
+        raise SamlError("saml_signature_invalid", "signature is not base64") from e
+    h = {"sha256": "SHA256", "sha384": "SHA384", "sha512": "SHA512"}[hash_name]
+    from cryptography.hazmat.primitives import hashes
+
+    algo = getattr(hashes, h)()
+    for cert in certs:
+        pub = cert.public_key()
+        try:
+            if key_type == "rsa" and isinstance(pub, rsa.RSAPublicKey):
+                pub.verify(signature, signed, padding.PKCS1v15(), algo)
+                return
+            if key_type == "ec" and isinstance(pub, ec.EllipticCurvePublicKey):
+                candidates = [signature]
+                half = len(signature) // 2
+                if half and not len(signature) % 2:  # raw r||s, as in XML-DSig
+                    candidates.append(
+                        encode_dss_signature(
+                            int.from_bytes(signature[:half], "big"), int.from_bytes(signature[half:], "big")
+                        )
+                    )
+                for der in candidates:
+                    try:
+                        pub.verify(der, signed, ec.ECDSA(algo))
+                        return
+                    except InvalidSignature:
+                        continue
+        except InvalidSignature:
+            continue
+    raise SamlError("saml_signature_invalid", "no configured certificate verifies the query signature")
+
+
+def read_redirect_message(cfg: WorkspaceSamlConfig, raw_query: str, *, now: datetime | None = None) -> RedirectMessage:
+    """Verify an IdP logout message sent with the HTTP-Redirect binding (query string as received)."""
+    from urllib.parse import unquote_plus
+
+    now = now or datetime.now(UTC)
+    if len(raw_query) > MAX_REDIRECT_MESSAGE_BYTES * 2:
+        raise SamlError("saml_too_large", "query")
+    pairs = _raw_query_pairs(raw_query)
+    names = [n for n, _ in pairs]
+    if ("SAMLRequest" in names) == ("SAMLResponse" in names):
+        raise SamlError("saml_logout_invalid", "expected SAMLRequest or SAMLResponse")
+    param = "SAMLRequest" if "SAMLRequest" in names else "SAMLResponse"
+    try:
+        certs = [saml_xml.load_certificate(c) for c in (cfg.idp_certs or [])]
+    except XmlError as e:
+        raise SamlError("saml_cert_invalid", e.detail) from e
+    if not certs:
+        raise SamlError("saml_not_configured", "no IdP certificate")
+    _verify_query_signature(pairs, param, certs)
+
+    encoded = unquote_plus(dict(pairs)[param])
+    try:
+        deflated = base64.b64decode("".join(encoded.split()), validate=True)
+        inflater = zlib.decompressobj(-15)
+        xml = inflater.decompress(deflated, MAX_REDIRECT_MESSAGE_BYTES)
+        if inflater.unconsumed_tail:
+            raise SamlError("saml_too_large", "inflated message")
+    except (ValueError, TypeError, zlib.error) as e:
+        raise SamlError("saml_logout_invalid", "not deflated base64") from e
+    try:
+        root = saml_xml.parse(xml, max_bytes=MAX_REDIRECT_MESSAGE_BYTES)
+        saml_xml.assert_unique_ids(root)
+    except XmlError as e:
+        raise SamlError(e.code, e.detail) from e
+    kind = "LogoutRequest" if param == "SAMLRequest" else "LogoutResponse"
+    if not root.is_(NS_SAMLP, kind):
+        raise SamlError("saml_logout_invalid", f"not a {kind}")
+    if root.get("Version") != "2.0" or not root.get("ID"):
+        raise SamlError("saml_logout_invalid", "version / ID")
+    if _issuer(root) != cfg.idp_entity_id:
+        raise SamlError("saml_issuer_mismatch", "logout issuer")
+    destination = root.get("Destination")
+    if destination is not None and destination != slo_url(cfg.workspace_id):
+        raise SamlError("saml_destination_mismatch", destination[:200])
+    issued = _time(root.get("IssueInstant"), "saml_logout_invalid")
+    if issued is None or issued > now + skew() or issued < now - SLO_MAX_AGE - skew():
+        raise SamlError("saml_logout_invalid", "IssueInstant outside the accepted window")
+    not_after = _time(root.get("NotOnOrAfter"), "saml_logout_invalid")
+    if not_after is not None and now - skew() >= not_after:
+        raise SamlError("saml_logout_invalid", "expired")
+    relay = dict(pairs).get("RelayState")
+    return RedirectMessage(kind, root, unquote_plus(relay) if relay is not None else None)
+
+
+@dataclass(frozen=True)
+class LogoutRequest:
+    request_id: str
+    name_id: str
+    session_indexes: list[str]
+
+
+def logout_request_from(db: Session, cfg: WorkspaceSamlConfig, msg: RedirectMessage, *, now: datetime) -> LogoutRequest:
+    """The verified IdP LogoutRequest's subject; its id is recorded (a replay is refused). Caller commits."""
+    root = msg.root
+    name_id_el = root.find(NS_SAML, "NameID")
+    if name_id_el is None or not name_id_el.text().strip():
+        if root.find(NS_SAML, "EncryptedID") is not None:
+            raise SamlError("saml_logout_invalid", "encrypted NameID is not supported")
+        raise SamlError("saml_logout_invalid", "no NameID")
+    indexes = [s.text().strip() for s in root.find_all(NS_SAMLP, "SessionIndex") if s.text().strip()]
+    record_assertion(db, cfg.idp_entity_id, "slo:" + (root.get("ID") or ""), now + SLO_MAX_AGE, now=now)
+    return LogoutRequest(root.get("ID") or "", name_id_el.text().strip(), indexes)
+
+
+def check_logout_response(cfg: WorkspaceSamlConfig, msg: RedirectMessage) -> None:
+    """The IdP's answer to our LogoutRequest: ours (signed RelayState) and successful."""
+    expected = decode_slo_state(msg.relay_state, cfg.workspace_id)
+    if expected is None or msg.root.get("InResponseTo") != expected:
+        raise SamlError("saml_in_response_to_mismatch", "not an answer to our logout request")
+    status_el = msg.root.find(NS_SAMLP, "Status")
+    code_el = status_el.find(NS_SAMLP, "StatusCode") if status_el is not None else None
+    if code_el is None or code_el.get("Value") != STATUS_SUCCESS:
+        raise SamlError("saml_logout_failed", (code_el.get("Value") if code_el else "") or "")

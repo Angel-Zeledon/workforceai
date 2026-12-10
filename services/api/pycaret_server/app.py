@@ -611,6 +611,7 @@ def create_app() -> FastAPI:
         workspace_roles_api.policy_router,
         saml_api.admin_router,
         saml_api.public_router,
+        saml_api.logout_router,
         scim_api.admin_router,
         scim_api.router,
     ):

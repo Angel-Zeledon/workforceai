@@ -1358,7 +1358,9 @@
     "webauthn_limit": "You can register at most {{limit}} security keys.",
     "webauthn_not_available": "Security keys need the server's public address to be set.",
     "webauthn_unsupported_key": "This security key uses a type of key we do not support.",
-    "workspace_requires_mfa": "This workspace requires two-factor authentication. Set it up in your account and sign in again."
+    "workspace_requires_mfa": "This workspace requires two-factor authentication. Set it up in your account and sign in again.",
+    "passkey_invalid": "This passkey could not be verified. Try again or sign in with your password.",
+    "saml_slo_url_invalid": "The identity provider's logout URL must be an https address."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

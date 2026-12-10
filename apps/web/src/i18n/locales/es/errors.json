@@ -1358,7 +1358,9 @@
     "webauthn_limit": "Puedes registrar como máximo {{limit}} llaves de seguridad.",
     "webauthn_not_available": "Las llaves de seguridad necesitan que esté configurada la dirección pública del servidor.",
     "webauthn_unsupported_key": "Esta llave de seguridad usa un tipo de clave que no admitimos.",
-    "workspace_requires_mfa": "Este espacio de trabajo exige la verificación en dos pasos. Configúrala en tu cuenta y vuelve a iniciar sesión."
+    "workspace_requires_mfa": "Este espacio de trabajo exige la verificación en dos pasos. Configúrala en tu cuenta y vuelve a iniciar sesión.",
+    "passkey_invalid": "No se pudo verificar esta llave de acceso. Inténtalo de nuevo o inicia sesión con tu contraseña.",
+    "saml_slo_url_invalid": "La URL de cierre de sesión del proveedor de identidad debe ser una dirección https."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
