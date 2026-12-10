@@ -1,0 +1,88 @@
+---
+title: "Linaje de columnas, OpenLineage y catálogos de datos"
+description: "Mira qué columnas de origen llegan a un modelo, exporta el linaje como JSON de OpenLineage y publica modelos en Unity Catalog o Microsoft Purview."
+status: complete
+updated: "2026-12-09"
+---
+
+El grafo de linaje ya une una fuente de datos con sus versiones, ejecuciones, modelos y despliegues. Esta página añade tres cosas: linaje **a nivel de columna**, linaje **entre espacios de trabajo** y **exportación** a otras herramientas.
+
+## Linaje de columnas
+
+Abre una versión de modelo y elige **Linaje de columnas**. mymlflow lee la versión del conjunto de datos sobre la que se construyó la receta, aplica sus pasos en orden y muestra lo que queda:
+
+- **Entradas**: las columnas que lee el modelo, tras la receta.
+- **Pasos**: el camino de cada columna desde el origen (escalado, codificación, imputación...). Los pasos que combinan columnas (PCA, interacciones) producen una columna nueva alimentada por todas las que leen.
+- **Descartadas**: columnas eliminadas por un paso `drop`, y el objetivo.
+- **Notas**: lo que no se pudo rastrear. Un paso que crea columnas por sí solo (un codificador one-hot genera nombres que la receta no lista) se informa, no se adivina.
+
+Una versión creada sin receta muestra todas las columnas del conjunto de datos como entradas y la nota `no_recipe`.
+
+### Qué se rompe si cambia una columna
+
+En la página de linaje de la fuente de datos elige **Impacto de columna**, selecciona una columna y mira las recetas, versiones de modelo y despliegues que la leen. Úsalo antes de renombrar o eliminar una columna en el origen.
+
+```bash
+curl -H "Authorization: Bearer $KEY" \
+  "$MYMLFLOW/api/v1/workspaces/$WS/lineage/column-impact?data_source_id=$DS&column=age"
+```
+
+```python
+print(c.governance.version_column_lineage(model_id, version_id)["inputs"])
+print(c.governance.column_impact(ws, data_source_id, "age")["models"])
+```
+
+## Entre espacios de trabajo
+
+Las copias, exportaciones e importaciones (consulta [Alias y promoción de modelos](/docs/guides/models/aliases-and-transfers/)) aparecen en el grafo de linaje del espacio como un nodo de **versión de modelo externa** enlazado con la versión local. `GET /workspaces/{id}/lineage/cross-workspace` las lista como aristas. El espacio del otro lado se nombra solo a quienes son miembros de él; los demás ven la arista sin nombre.
+
+## Exportación OpenLineage
+
+mymlflow tiene su propio emisor de eventos de ejecución OpenLineage (JSON). Cada entrenamiento que produjo una versión de modelo se convierte en un evento `COMPLETE`: el trabajo es el entrenamiento, la entrada es la versión del conjunto de datos con su esquema, y la salida es la versión del modelo con una faceta `columnLineage` que nombra las columnas de origen que llegan a la predicción y las transformaciones por el camino.
+
+```bash
+curl -H "Authorization: Bearer $KEY" \
+  "$MYMLFLOW/api/v1/workspaces/$WS/lineage/openlineage?limit=50" > lineage.json
+```
+
+Para enviarlos a un colector (cualquier servicio que acepte OpenLineage en `/api/v1/lineage`), un administrador del espacio usa **Enviar al colector** o:
+
+```python
+c.governance.emit_openlineage(ws, "https://lineage.example.com", api_key="...")
+```
+
+La dirección debe ser pública. No se siguen redirecciones.
+
+## Catálogos: Unity Catalog y Microsoft Purview
+
+Una **conexión de catálogo** publica tu registro en un catálogo externo. La sincronización es en un solo sentido (mymlflow escribe, nunca lee de vuelta) y se ejecuta cuando seleccionas **Sincronizar ahora**. Las credenciales se guardan cifradas y la API nunca las devuelve.
+
+### Unity Catalog (Databricks)
+
+Ajustes: `host` (URL https del espacio de trabajo), `catalog`, `schema`. La credencial es un token de acceso personal.
+
+Para cada modelo registrado mymlflow crea o actualiza `catalog.schema.model` con una descripción (qué es, dónde vive, versiones y su estado, alias) y apunta los alias a los mismos números de versión **cuando el catálogo ya tiene esas versiones**.
+
+> **Límites.** Unity Catalog recibe la entrada del modelo, su descripción y los alias. No se suben los bytes del modelo, no se crean versiones en el catálogo y no se escribe linaje de columnas allí, porque Unity Catalog no tiene una API pública para escribir linaje. Usa la exportación OpenLineage para el linaje.
+
+### Microsoft Purview
+
+Ajustes: `endpoint` (la dirección https de tu cuenta), `tenant_id`, `client_id`, y el secreto del cliente como credencial (inicio de sesión de credenciales de cliente con Microsoft Entra). La aplicación necesita permiso de escritura en la colección.
+
+mymlflow actualiza o crea, por nombre calificado, un conjunto de datos por fuente de datos y por modelo, y un **proceso** por entrenamiento con entradas, salidas y un **mapeo de columnas** desde las columnas de origen hasta la predicción del modelo.
+
+```python
+conn = c.governance.create_catalog(
+    ws, "unity_catalog", "databricks-prod",
+    {"host": "https://adb-123.azuredatabricks.net", "catalog": "ml", "schema": "models"},
+    secret="dapi...",
+)
+print(c.governance.test_catalog(conn["id"]))
+print(c.governance.sync_catalog(conn["id"]))
+```
+
+Tras una sincronización, la conexión muestra su estado y un resumen (modelos creados, actualizados, alias fijados, o entidades y procesos enviados). Un fallo del catálogo se registra en la conexión y nunca afecta al registro.
+
+### Límites
+
+Las cuentas de evaluación pueden tener **2 conexiones de catálogo** por espacio (`max_catalog_connections`). Se publican hasta 200 modelos por sincronización.

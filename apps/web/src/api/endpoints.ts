@@ -407,6 +407,8 @@ const COMMENT_BASE: Record<CommentTargetType, string> = {
   experiment: 'experiments',
   pipeline_spec: 'pipeline-specs',
   run: 'runs',
+  registered_model: 'registered-models',
+  deployment: 'deployments',
 };
 
 export const commentsApi = {

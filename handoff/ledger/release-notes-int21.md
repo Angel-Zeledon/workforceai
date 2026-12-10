@@ -243,3 +243,18 @@ _Drafted at INT21b from the branch report._
 - Wording: "evaluation caps" replaces "plan quota" in the MCP server instructions and docs strings.
 ### INTERNAL
 - `pycaret_server/seams.py` installs the integration defaults once (never over an explicit `set_*`); dltrain exposes log/finish listener hooks.
+
+## govern2 (WAVE14)
+
+- ADDED: aliases (`@champion`) in the web app, REST and SDK (`client.governance.aliases/set_alias/delete_alias`); every move is a registry event.
+- ADDED: registry events as webhooks (`registry.version_created`, `version_imported`, `stage_changed`, `alias_moved`, `alias_removed`, `approval_requested`, `approval_decided`) from every route that writes the registry.
+- ADDED: GitHub commit status for registry events through the Git integration (`registry-ci-links`; `PYCARET_GITHUB_API_URL`).
+- ADDED: copy a model version between workspaces, and signed Ed25519 bundles between installations (export, inspect, import, trusted keys, "only validated at the source"); imports land in staging and open a validation request (`PYCARET_TRANSFER_MAX_BYTES`).
+- ADDED: column-level lineage of model versions and recipes, column impact, cross-workspace lineage edges, OpenLineage JSON export and emit (own emitter).
+- ADDED: catalog sync connectors for Unity Catalog and Microsoft Purview (REST, optional, one-way).
+- ADDED: audit streams to syslog (RFC 5424), HTTP JSON / Splunk HEC and S3 Object Lock (`PYCARET_AUDIT_SINK_INTERVAL_SECONDS`, `_BATCH`, `_LAG_SECONDS`).
+- ADDED: comments on registered models and deployments (`comments.project_id` is now nullable, `workspace_id` added).
+- ADDED: SDK `client.governance`; MCP read tools `list_model_aliases`, `list_model_transfers`, `get_column_lineage`, `get_column_impact`, `get_cross_workspace_lineage`, `get_openlineage_events`, `list_registry_ci_links`, `list_catalog_connections`, `list_audit_sinks`, `list_model_comments`, `list_deployment_comments`.
+- ADDED: evaluation caps `max_audit_sinks` 2, `max_catalog_connections` 2, `max_model_transfers_per_day` 10.
+- DOCS: four guides en+es under guides/models (aliases-and-transfers, registry-events-and-ci, lineage-and-catalogs, audit-streams) and the MCP tool table.
+- INTERNAL: migration `e7a1c3b5d9f4` (down `n1b3d5f7a9c2`).

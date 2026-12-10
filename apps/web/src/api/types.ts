@@ -164,11 +164,18 @@ export interface ProjectMembers {
   items: ProjectMember[];
 }
 
-export type CommentTargetType = 'experiment' | 'pipeline_spec' | 'run';
+export type CommentTargetType =
+  | 'experiment'
+  | 'pipeline_spec'
+  | 'run'
+  | 'registered_model'
+  | 'deployment';
 
 export interface CommentRead {
   id: string;
-  project_id: string;
+  /** Null on workspace-level targets (registered models, deployments). */
+  project_id: string | null;
+  workspace_id?: string;
   target_type: CommentTargetType;
   target_id: string;
   author: { id: string; display_name: string | null; email: string } | null;

@@ -700,3 +700,92 @@ def test_finetune_wait_polls_until_done_or_times_out(client, monkeypatch):
     )
     with pytest.raises(WaitTimeoutError):
         client.finetuning.wait("j2", timeout=0, poll=0)
+
+
+@respx.mock
+def test_governance_aliases_and_comments(client):
+    respx.get(f"{API}/registered-models/m1/aliases").mock(
+        return_value=httpx.Response(200, json=[{"alias": "champion", "version_id": "v1", "version": 1}])
+    )
+    put = respx.put(f"{API}/registered-models/m1/aliases/champion").mock(
+        return_value=httpx.Response(200, json=[{"alias": "champion", "version_id": "v2", "version": 2}])
+    )
+    respx.delete(f"{API}/registered-models/m1/aliases/champion").mock(return_value=httpx.Response(200, json=[]))
+    post = respx.post(f"{API}/registered-models/m1/comments").mock(
+        return_value=httpx.Response(201, json={"id": "c1", "body": "ok"})
+    )
+    gov = client.governance
+    assert gov.aliases("m1")[0]["alias"] == "champion"
+    assert gov.set_alias("m1", "champion", version=2)[0]["version"] == 2
+    assert json.loads(put.calls.last.request.content)["version"] == 2
+    assert gov.delete_alias("m1", "champion") == []
+    assert gov.comment_model("m1", "ok")["id"] == "c1"
+    assert json.loads(post.calls.last.request.content) == {"body": "ok"}
+
+
+@respx.mock
+def test_governance_transfers_and_bundles(client, tmp_path):
+    respx.post(f"{API}/registered-models/m1/versions/v1/copy").mock(
+        return_value=httpx.Response(201, json={"version_id": "v9", "validation": "requested"})
+    )
+    respx.get(f"{API}/registered-models/m1/versions/v1/bundle").mock(
+        return_value=httpx.Response(200, content=b"PK-bundle")
+    )
+    imp = respx.post(f"{API}/workspaces/w2/model-bundles").mock(
+        return_value=httpx.Response(201, json={"version_id": "v3", "status": "staging"})
+    )
+    respx.post(f"{API}/workspaces/w2/model-bundles/inspect").mock(
+        return_value=httpx.Response(200, json={"signature_valid": True, "would_import": True})
+    )
+    keys = respx.post(f"{API}/workspaces/w2/transfer-keys").mock(
+        return_value=httpx.Response(201, json={"id": "k1", "key_id": "abc"})
+    )
+    gov = client.governance
+    assert gov.copy_version("m1", "v1", "w2")["validation"] == "requested"
+    assert gov.export_bundle("m1", "v1") == b"PK-bundle"
+    saved = gov.export_bundle("m1", "v1", tmp_path / "out" / "m.zip")
+    assert saved.read_bytes() == b"PK-bundle"
+    assert gov.inspect_bundle("w2", saved)["would_import"] is True
+    assert gov.import_bundle("w2", saved, name="renamed")["status"] == "staging"
+    assert imp.calls.last.request.url.params["name"] == "renamed"
+    assert b"PK-bundle" in imp.calls.last.request.content
+    assert gov.trust_key("w2", "A" * 44, "partner")["key_id"] == "abc"
+    assert json.loads(keys.calls.last.request.content)["label"] == "partner"
+
+
+@respx.mock
+def test_governance_ci_lineage_catalogs_and_sinks(client):
+    respx.post(f"{API}/registry-ci-links/l1/test").mock(return_value=httpx.Response(200, json={"ok": True}))
+    link = respx.post(f"{API}/workspaces/w1/registry-ci-links").mock(
+        return_value=httpx.Response(201, json={"id": "l1"})
+    )
+    impact = respx.get(f"{API}/workspaces/w1/lineage/column-impact").mock(
+        return_value=httpx.Response(200, json={"column": "age", "models": []})
+    )
+    ol = respx.get(f"{API}/workspaces/w1/lineage/openlineage").mock(
+        return_value=httpx.Response(200, json=[{"eventType": "COMPLETE"}])
+    )
+    cat = respx.post(f"{API}/workspaces/w1/catalog-connections").mock(
+        return_value=httpx.Response(201, json={"id": "cc1", "has_secret": True})
+    )
+    respx.post(f"{API}/catalog-connections/cc1/sync").mock(
+        return_value=httpx.Response(200, json={"status": "ok"})
+    )
+    sink = respx.post(f"{API}/workspaces/w1/audit-sinks").mock(
+        return_value=httpx.Response(201, json={"id": "s1"})
+    )
+    respx.post(f"{API}/audit-sinks/s1/ship").mock(return_value=httpx.Response(200, json={"shipped": 3}))
+    gov = client.governance
+    assert gov.create_ci_link("w1", "g1", events=["registry.stage_changed"])["id"] == "l1"
+    assert json.loads(link.calls.last.request.content)["events"] == ["registry.stage_changed"]
+    assert gov.test_ci_link("l1", "abc1234")["ok"] is True
+    assert gov.column_impact("w1", "d1", "age")["column"] == "age"
+    assert impact.calls.last.request.url.params["data_source_id"] == "d1"
+    assert gov.openlineage("w1", limit=5)[0]["eventType"] == "COMPLETE"
+    assert ol.calls.last.request.url.params["limit"] == "5"
+    gov.create_catalog("w1", "purview", "pv", {"endpoint": "https://x"}, "s3cret")
+    assert json.loads(cat.calls.last.request.content)["kind"] == "purview"
+    assert gov.sync_catalog("cc1")["status"] == "ok"
+    gov.create_audit_sink("w1", "s3", "lock", {"bucket": "b"}, secret={"access_key_id": "a", "secret_access_key": "b"})
+    assert json.loads(sink.calls.last.request.content)["secret"]["access_key_id"] == "a"
+    assert gov.ship_audit_sink("s1")["shipped"] == 3

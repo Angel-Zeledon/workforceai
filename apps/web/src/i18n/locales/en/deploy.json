@@ -109,7 +109,8 @@
     "unavailableTitle": "Deployment unavailable",
     "backToWorkspaces": "Back to workspaces",
     "deleteSchedules_one": "{{count}} schedule targets this deployment. It will fail until you delete or change it.",
-    "deleteSchedules_other": "{{count}} schedules target this deployment. They will fail until you delete or change them."
+    "deleteSchedules_other": "{{count}} schedules target this deployment. They will fail until you delete or change them.",
+    "discussion": "Discussion"
   },
   "fromPipeline": {
     "advancedHint": "Access control",

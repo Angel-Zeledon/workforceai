@@ -22,12 +22,15 @@ import { Markdown } from '@/components/Markdown';
 import { commentsKey, mentionQuery } from '@/components/comments.helpers';
 import { formatDate, formatDateTime } from '@/i18n/format';
 import { projectAccessQuery } from '@/hooks/useProjectAccess';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 export interface CommentsPanelProps {
   target: CommentTargetType;
   targetId: string;
   /** Owning project; drives the composer permission and @mention suggestions. */
   projectId: string | null | undefined;
+  /** Workspace of a registered model or deployment (those have no project): its writers may comment. */
+  workspaceId?: string | null;
   className?: string;
 }
 
@@ -47,7 +50,7 @@ function when(t: TFunction<'models'>, iso: string): string {
   return formatDate(d, 'date');
 }
 
-export function CommentsPanel({ target, targetId, projectId, className = '' }: CommentsPanelProps) {
+export function CommentsPanel({ target, targetId, projectId, workspaceId, className = '' }: CommentsPanelProps) {
   const { t } = useTranslation('models');
   const qc = useQueryClient();
   const key = commentsKey(target, targetId);
@@ -69,7 +72,9 @@ export function CommentsPanel({ target, targetId, projectId, className = '' }: C
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
 
-  const canComment = access.data?.can_edit === true;
+  const workspaceLevel = target === 'registered_model' || target === 'deployment';
+  const wsAccess = useWorkspaceAccess(workspaceLevel ? workspaceId : null);
+  const canComment = workspaceLevel ? wsAccess.canWrite : access.data?.can_edit === true;
   const items = comments.data?.items ?? [];
 
   return (
@@ -93,10 +98,10 @@ export function CommentsPanel({ target, targetId, projectId, className = '' }: C
         </ol>
       )}
 
-      {access.data && !canComment && (
+      {(workspaceLevel ? !wsAccess.isLoading : !!access.data) && !canComment && (
         <p className="flex items-center gap-1.5 text-xs text-ink-500">
           <Lock className="h-3.5 w-3.5" aria-hidden />
-          {t('comments.readOnly')}
+          {workspaceLevel ? t('govern2.comments.workspaceReadOnly') : t('comments.readOnly')}
         </p>
       )}
 

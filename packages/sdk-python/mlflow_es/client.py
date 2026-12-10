@@ -17,6 +17,7 @@ from mlflow_es.models import Run
 from mlflow_es.resources import (
     Auth,
     DataQuality,
+    Governance,
     Datasets,
     Deployments,
     Drift,
@@ -170,6 +171,7 @@ class Client:
         self.finetuning = FineTuning(self._http)
         self.labeling = Labeling(self._http)
         self.data_quality = DataQuality(self._http)
+        self.governance = Governance(self._http)
         self.feature_store = FeatureStore(self._http)
         self.prompts = Prompts(self._http)
         self.traces = Traces(self._http)

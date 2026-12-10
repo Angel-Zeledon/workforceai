@@ -1,0 +1,114 @@
+---
+title: "Aliases and promoting models between workspaces and installations"
+description: "Point @champion at a version, copy a version to another workspace, and move signed bundles between installations with a validation gate on import."
+status: complete
+updated: "2026-12-09"
+---
+
+This page covers three registry tools: **aliases**, **copying a version to another workspace** and **signed bundles** for moving a version to another mymlflow installation. It also covers comments on models and deployments.
+
+## Aliases
+
+An alias is a name such as `champion` or `challenger` that points at one version of a registered model. Moving the alias moves what your code loads (`models:/churn@champion`) without changing the version itself.
+
+1. Open the model in the registry and choose the **Aliases** panel.
+2. Choose a version next to an alias name and select **Point alias here**. Select **Remove** to delete it.
+
+An alias must have 1 to 100 characters. `latest` and names like `v3` are reserved. A model may have 100 aliases. Every move is a registry event, so webhooks and GitHub statuses see it (see [Registry events](/docs/guides/models/registry-events-and-ci/)).
+
+```bash
+curl -X PUT "$MYMLFLOW/api/v1/registered-models/$MODEL/aliases/champion" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"version": 3}'
+```
+
+```python
+from mlflow_es import Client
+
+c = Client("https://mymlflow.example.com", api_key="pck_...")
+c.governance.set_alias(model_id, "champion", version=3)
+print(c.governance.aliases(model_id))
+```
+
+## Copy a version to another workspace
+
+Use **Copy to workspace** on a version when the same installation hosts a development and a production workspace. You need write access in both.
+
+What the target workspace receives:
+
+- A new version in **staging**. It never becomes the current version and never goes to production by itself.
+- The model bytes, metrics, parameters, notes and the commit it was built from.
+- A row in the transfer history of both workspaces, so the lineage page shows where it came from.
+- When the target workspace requires independent validation, a **validation request** for the new version. Nobody can put it live until a validator approves it (the same gate as every other way of registering a model).
+
+```python
+result = c.governance.copy_version(model_id, version_id, target_workspace_id, name="churn")
+print(result["version_id"], result["validation"])  # none | requested | approved
+```
+
+## Signed bundles between installations
+
+A bundle is a ZIP with the model, a manifest and a signature. The manifest holds the model hash and the **evidence** that travels with the version: metrics, validation decisions, approvals and the commit. The installation signs the manifest with its own Ed25519 key, so nothing can be changed in transit.
+
+**Export** (in the source installation)
+
+1. Open the version and choose **Export bundle**. You need write access.
+2. Keep the file. The installation's public key is on the **Transfers** panel (**Copy key**).
+
+**Trust** (in the target installation, a workspace admin)
+
+1. Open the target workspace, **Transfers**, **Trusted installations**.
+2. Paste the public key of the source installation and give it a label. Bundles signed by any other key are refused.
+
+**Import** (in the target workspace)
+
+1. Choose **Import bundle** and pick the file. mymlflow first shows what it holds: model, version, metrics, who signed it, whether the signature is valid and whether the source validated the version.
+2. Confirm. The version is created in **staging** with the validator gate described above.
+
+An installation always trusts its own key, so a bundle exported and imported on the same installation needs no setup.
+
+A workspace admin can also turn on **Only accept versions validated at the source**. With it, a bundle whose evidence has no approved validation is refused.
+
+```bash
+# export, inspect and import
+curl -H "Authorization: Bearer $KEY" -o churn-v3.mlbundle.zip \
+  "$SRC/api/v1/registered-models/$MODEL/versions/$VERSION/bundle"
+curl -H "Authorization: Bearer $KEY2" -F file=@churn-v3.mlbundle.zip \
+  "$DST/api/v1/workspaces/$WS/model-bundles/inspect"
+curl -H "Authorization: Bearer $KEY2" -F file=@churn-v3.mlbundle.zip \
+  "$DST/api/v1/workspaces/$WS/model-bundles?name=churn"
+```
+
+```python
+src.governance.export_bundle(model_id, version_id, "churn-v3.mlbundle.zip")
+dst.governance.trust_key(ws, src_public_key, "production installation")
+print(dst.governance.inspect_bundle(ws, "churn-v3.mlbundle.zip")["would_import"])
+dst.governance.import_bundle(ws, "churn-v3.mlbundle.zip")
+```
+
+### Refusals
+
+| Reason | What it means |
+|---|---|
+| `bundle_signature_invalid` | The signature or the model hash does not check out. Nothing is imported. |
+| `bundle_key_untrusted` | The signing installation is not in this workspace's trusted list. |
+| `bundle_not_validated` | The workspace only accepts versions validated at the source. |
+| `bundle_too_large` | The bundle is larger than `PYCARET_TRANSFER_MAX_BYTES` (default 512 MiB). |
+| `model_transfers_limit_reached` | The daily cap of the evaluation was reached. |
+
+### Limits and settings
+
+- `PYCARET_TRANSFER_MAX_BYTES`: largest model a bundle may hold (default 536870912).
+- Evaluation accounts accept up to **10 imports or copies per workspace per day** (`max_model_transfers_per_day`).
+- Versions made from files logged from code keep their `deployable` flag: a bundle never makes a version servable that was not.
+
+## Comments on models and deployments
+
+Models and deployments now have a discussion thread like experiments and runs. Any workspace member can read it; members who can write can post. `@handle` mentions resolve to workspace members. Deleting a model or a deployment removes its thread.
+
+```python
+c.governance.comment_model(model_id, "Retrained on March data, ready for review @maria")
+print(c.governance.model_comments(model_id)["total"])
+```
+
+The routes are `GET` and `POST` `/registered-models/{id}/comments` and `/deployments/{id}/comments`. Editing and deleting use `PATCH` and `DELETE` `/comments/{id}` as before.

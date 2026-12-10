@@ -41,6 +41,13 @@ const EVENT_TYPES = [
   'deployment.rollout_completed',
   'deployment.rollout_rolled_back',
   'async_prediction.finished',
+  'registry.version_created',
+  'registry.version_imported',
+  'registry.stage_changed',
+  'registry.alias_moved',
+  'registry.alias_removed',
+  'registry.approval_requested',
+  'registry.approval_decided',
 ];
 
 /** True for an absolute http(s) URL with a host: what the API accepts. */
