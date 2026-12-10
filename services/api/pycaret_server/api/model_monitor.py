@@ -540,7 +540,10 @@ def post_ground_truth(
             except ValueError:
                 rejected.append(i)
                 continue
-        clean[str(pid)] = (value, observed)
+        # The column is required: an answer without a time was observed now.
+        if observed is not None and observed.tzinfo is None:
+            observed = observed.replace(tzinfo=UTC)
+        clean[str(pid)] = (value, observed or datetime.now(UTC))
     existing = {}
     keys = list(clean)
     for start in range(0, len(keys), 500):
