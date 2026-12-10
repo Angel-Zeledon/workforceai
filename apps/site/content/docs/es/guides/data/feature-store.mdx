@@ -85,6 +85,70 @@ curl -s -X POST "$BASE/deployments/churn-prod/predict" \
   -d '{"rows": [{"customer_id": "C1042"}]}'
 ```
 
+## Almacenes en línea
+
+Cada vista de variables guarda sus valores en línea en uno de dos almacenes, que eliges con **Almacén en línea** en la vista:
+
+| Almacén | Útil para |
+|---|---|
+| Base de datos | El predeterminado. No necesita nada más; las lecturas tardan unos milisegundos. |
+| Redis | Menor latencia de lectura con mucho tráfico de predicciones. |
+
+Redis se ofrece cuando el servidor tiene una dirección de Redis. Define `PYCARET_FEATURE_REDIS_URL`; si está vacía se usa el Redis de la plataforma cuando el servidor ya funciona con Redis para su cola de trabajos. Cambiar de almacén vacía el anterior y deja la vista como no publicada, así que actualízala después. Una actualización escribe una copia nueva y cambia a ella al final, de modo que nadie lee una actualización a medias.
+
+Las lecturas pasan por una pequeña caché en memoria. `PYCARET_FEATURE_CACHE_SECONDS` (5 por defecto, `0` la desactiva) y `PYCARET_FEATURE_CACHE_MAX_ENTRIES` (50.000 por defecto) fijan su tamaño; una actualización o una fila recibida por flujo borra la entrada en caché. **Almacenes** muestra lo que ofrece el servidor y **Medir latencia** en una vista lee entidades guardadas una a una y da p50, p95 y p99 en milisegundos.
+
+## Ingesta en flujo
+
+Un **flujo** empuja filas de variables al almacén en línea de la vista según ocurren, sin esperar a la siguiente actualización. Abre la vista, elige **Flujos** y añade uno:
+
+- **Origen**: el Redis de la plataforma, un broker externo de Redis Streams o un tema de Kafka (mismos orígenes y reglas de dirección que los consumidores de flujo de un despliegue).
+- **Entrada**, un **grupo** opcional, desde dónde **empezar** (último o primero) y el tamaño de lote y el límite de ritmo.
+- Una **suite de validación** opcional: sus reglas de fila juzgan cada fila y las que fallan se apartan en cuarentena en lugar de publicarse.
+
+Cada mensaje trae una fila, o `{"rows": [...]}`. Una fila necesita las columnas de la clave de entidad, la hora del evento cuando la vista tiene columna de tiempo y cualquiera de las variables de la vista. Las filas parciales solo actualizan las variables que traen. Una fila más antigua que la guardada se omite. Las filas sin clave, sin variables o con una hora ilegible se rechazan; el flujo muestra los recuentos y los últimos rechazos.
+
+Un flujo nuevo empieza detenido; se inicia y se detiene con su interruptor. Los flujos cuentan para el volumen de **flujos de variables** de la evaluación y las filas que escriben cuentan para las filas en línea.
+
+## Transformaciones al vuelo
+
+Un **conjunto de transformaciones** reúne fórmulas que se calculan al recibir la petición a partir de los campos de la petición, las variables consultadas y las salidas anteriores. Un despliegue aplica sus conjuntos después de consultar las variables, en predicciones sueltas, archivos por lotes y predicciones programadas. Un valor que envía quien llama para el nombre de una salida se respeta.
+
+En **Almacén de variables → Transformaciones** declara los campos de entrada y escribe una fórmula por salida, por ejemplo:
+
+```text
+if(items > 0, amount / items, null)
+```
+
+Las fórmulas usan el mismo lenguaje de expresiones seguro de la preparación de datos. Lo analiza la propia plataforma y nada se ejecuta como código:
+
+| Tipo | Disponible |
+|---|---|
+| Valores y columnas | números, `'texto'` o `"texto"`, `true`, `false`, `null`, nombres de columna (usa `[nombre raro]` para nombres con espacios) |
+| Operadores | `+ - * / %`, comparaciones, `and`, `or`, `not` |
+| Lógica | `if`, `coalesce`, `isnull`, `notnull`, `isin(x, a, b, ...)` |
+| Números | `abs`, `round`, `floor`, `ceil`, `sqrt`, `log`, `least`, `greatest` |
+| Fechas | `year`, `month`, `day`, `dayofweek`, `dayofyear`, `quarter`, `hour`, `days_between`, `to_date` |
+| Texto | `lower`, `upper`, `trim`, `len`, `contains`, `startswith`, `endswith`, `concat`, `replace`, `to_text`, `to_number` |
+
+Las fórmulas se comprueban al guardar: límite de longitud y de tamaño, ninguna función desconocida, y cada fórmula solo puede leer entradas declaradas y salidas anteriores. **Vista previa** ejecuta las fórmulas sobre filas de ejemplo sin guardar. Si una fórmula falla en una fila, esa fila queda con valor vacío y se informa en `feature_lookup.transforms`; la predicción continúa. Las peticiones con más de `PYCARET_FEATURE_TRANSFORM_MAX_ROWS` filas (1000 por defecto) omiten las transformaciones y lo indican. No se puede eliminar un conjunto que aplica un despliegue.
+
+## Cruces en el almacén de datos
+
+Cuando la tabla de etiquetas y los conjuntos de datos de las vistas son tablas o consultas de la **misma conexión de almacén** (PostgreSQL, Redshift, MySQL, SQL Server, Oracle, Snowflake o BigQuery), el cruce temporal se ejecuta allí como una sola sentencia SQL, en lugar de leer cada tabla en el servidor. El resultado es el mismo conjunto de datos.
+
+Elige el **Motor del cruce** al construir un conjunto de entrenamiento:
+
+| Motor | Comportamiento |
+|---|---|
+| Automático | Usa el almacén cuando puede; si no, cruza en el servidor |
+| Servidor | Siempre lee las tablas y cruza aquí |
+| Almacén | Exige el almacén; se detiene indicando el motivo si no puede |
+
+**Ver SQL** devuelve la sentencia sin ejecutarla, o explica por qué el cruce no puede ejecutarse allí (conexiones distintas, un origen que no es una tabla SQL, demasiadas vistas, una consulta demasiado larga). La sentencia usa solo tablas derivadas, así que SQL Server la acepta, con las comillas, la función de hora actual y la sintaxis de intervalos de cada dialecto. Pasa por la misma protección de solo lectura que cualquier consulta de un origen de datos: un único `SELECT`, límite de tiempo y tope de filas.
+
+Ten en cuenta: las claves las compara la base de datos, así que una clave de texto nunca coincide con una numérica (el cruce en el servidor trata `7`, `7.0` y `"7"` como iguales). En el almacén se cruzan como máximo 8 vistas. La vista previa y el conjunto guardado indican qué motor se usó.
+
 ## Qué usa una variable
 
 **Usada por** lista los conjuntos de entrenamiento creados con la vista, los experimentos y pipelines sobre esos conjuntos de datos, los modelos que produjeron y los despliegues que se entrenaron con ella o la leen en línea. El trabajo de proyectos que no puedes ver no aparece.
@@ -102,11 +166,19 @@ curl -s -X POST "$BASE/deployments/churn-prod/predict" \
 | `GET /api/v1/feature-views/{id}/lineage` | Qué usa la vista |
 | `POST /api/v1/workspaces/{id}/training-sets` | Crea un conjunto de entrenamiento (`/preview` para probarlo antes) |
 | `PUT /api/v1/deployments/{id}/feature-lookups` | Define las búsquedas de un despliegue |
+| `GET /api/v1/feature-store/backends` | Almacenes en línea que ofrece el servidor (base de datos, Redis) y ajustes de caché |
+| `GET /api/v1/feature-views/{id}/online-benchmark` | Latencia de lectura del almacén de la vista (p50, p95, p99) |
+| `GET`, `POST /api/v1/feature-views/{id}/streams` | Listar y añadir flujos de variables |
+| `GET`, `PATCH`, `DELETE /api/v1/feature-streams/{id}` | Leer, iniciar o detener, cambiar y eliminar un flujo |
+| `GET`, `POST /api/v1/workspaces/{id}/feature-transforms` | Listar y crear conjuntos de transformaciones (`/preview` ejecuta fórmulas sobre filas de ejemplo) |
+| `GET`, `PATCH`, `DELETE /api/v1/feature-transforms/{id}` | Leer, cambiar y eliminar un conjunto |
+| `GET`, `PUT /api/v1/deployments/{id}/feature-transforms` | Los conjuntos que aplica un despliegue |
+| `POST /api/v1/workspaces/{id}/training-sets/sql` | El SQL de almacén de un conjunto de entrenamiento, o por qué no puede ejecutarse allí |
 
 Leer valores en línea necesita una clave de API con `read` o `predict`; crear y actualizar necesitan `write`. Las herramientas del asistente `list_feature_views`, `get_feature_view` y `get_online_features` leen el almacén (consulta [Servidor MCP](/docs/mcp/server/)).
 
 ## Límites
 
-Las cuentas de evaluación tienen todas las funciones, con estos volúmenes: **10 vistas de variables** y **100.000 filas en línea** en total. Tu uso actual está en **Ajustes → Uso y límites**. Con licencia no hay límites.
+Las cuentas de evaluación tienen todas las funciones, con estos volúmenes: **10 vistas de variables**, **100.000 filas en línea**, **2 flujos de variables** y **20 conjuntos de transformaciones** en total. Tu uso actual está en **Ajustes → Uso y límites**. Con licencia no hay límites.
 
 Por petición: hasta 200 variables y 5 columnas de clave por vista, 20 vistas por conjunto de entrenamiento y 1000 entidades por lectura en línea. Crear conjuntos de entrenamiento y actualizar tienen un límite de frecuencia por persona. Las cuentas de demostración pueden ver el almacén de variables, pero no cambiarlo.

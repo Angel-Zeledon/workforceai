@@ -1718,6 +1718,7 @@ class FeatureStore(_Resource):
         key_map: Mapping[str, str] | None = None,
         project_id: str | None = None,
         preview: bool = False,
+        engine: str = "auto",
     ) -> TrainingSet | dict[str, Any]:
         """Join ``label_data_source_id`` with feature views as of each label's time.
 
@@ -1731,6 +1732,7 @@ class FeatureStore(_Resource):
             "timestamp_column": timestamp_column,
             "key_map": dict(key_map or {}),
             "project_id": project_id,
+            "engine": engine,
             "features": [
                 {"feature_view_id": f} if isinstance(f, str) else dict(f) for f in features
             ],
@@ -1755,6 +1757,129 @@ class FeatureStore(_Resource):
     def get_feature_lookups(self, deployment_id: str) -> list[dict[str, Any]]:
         body = self._http.json("GET", f"/deployments/{deployment_id}/feature-lookups")
         return list((body or {}).get("items", []))
+
+
+    # --- backends, streams, transforms, warehouse joins
+    def backends(self) -> dict[str, Any]:
+        """Online stores this server offers (database, Redis) and the read cache settings."""
+        return self._http.json("GET", "/feature-store/backends") or {}
+
+    def benchmark(self, view_id: str, *, samples: int = 200) -> dict[str, Any]:
+        """Read latency (p50, p95, p99 in ms) of the view's online store."""
+        return self._http.json(
+            "GET", f"/feature-views/{view_id}/online-benchmark", params={"samples": samples}
+        ) or {}
+
+    def list_streams(self, view_id: str) -> dict[str, Any]:
+        """Streaming ingestions of a view (``items``) with the limits and what the server supports."""
+        return self._http.json("GET", f"/feature-views/{view_id}/streams") or {}
+
+    def create_stream(self, view_id: str, name: str, kind: str, input: str, **options: Any) -> dict[str, Any]:
+        """Add a stream (created stopped). ``kind``: ``platform``, ``redis_streams`` or ``kafka``.
+
+        Options: ``group``, ``start``, ``max_batch``, ``max_per_second``, ``url`` (Redis),
+        ``hosts`` / ``username`` / ``password`` / ``security_protocol`` (Kafka), ``suite_id``.
+        """
+        body = {"name": name, "kind": kind, "input": input, **options}
+        return self._http.json("POST", f"/feature-views/{view_id}/streams", json=body)
+
+    def get_stream(self, stream_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/feature-streams/{stream_id}")
+
+    def update_stream(self, stream_id: str, **changes: Any) -> dict[str, Any]:
+        """PATCH: ``name``, ``max_batch``, ``max_per_second``, ``suite_id``, ``enabled`` (start / stop)."""
+        return self._http.json("PATCH", f"/feature-streams/{stream_id}", json=changes)
+
+    def start_stream(self, stream_id: str) -> dict[str, Any]:
+        return self.update_stream(stream_id, enabled=True)
+
+    def stop_stream(self, stream_id: str) -> dict[str, Any]:
+        return self.update_stream(stream_id, enabled=False)
+
+    def delete_stream(self, stream_id: str) -> None:
+        self._http.json("DELETE", f"/feature-streams/{stream_id}")
+
+    def list_transforms(self, workspace_id: str) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/feature-transforms")
+        return list((body or {}).get("items", []))
+
+    def create_transform(
+        self,
+        workspace_id: str,
+        name: str,
+        outputs: Sequence[Mapping[str, Any]],
+        *,
+        inputs: Sequence[Mapping[str, Any]] | None = None,
+        description: str | None = None,
+        project_id: str | None = None,
+    ) -> dict[str, Any]:
+        """A set of request-time formulas: ``outputs=[{"name", "expr", "dtype"}]``, ``inputs=[{"name", "dtype"}]``."""
+        body = {
+            "name": name,
+            "description": description,
+            "project_id": project_id,
+            "inputs": [dict(i) for i in inputs or []],
+            "outputs": [dict(o) for o in outputs],
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/feature-transforms", json=body)
+
+    def preview_transform(
+        self,
+        workspace_id: str,
+        outputs: Sequence[Mapping[str, Any]],
+        rows: Sequence[Mapping[str, Any]],
+        *,
+        inputs: Sequence[Mapping[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Run formulas over sample rows without saving; returns ``{"rows", "errors"}``."""
+        body = {
+            "inputs": [dict(i) for i in inputs or []],
+            "outputs": [dict(o) for o in outputs],
+            "rows": [dict(r) for r in rows],
+        }
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/feature-transforms/preview", json=body
+        ) or {}
+
+    def get_transform(self, transform_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/feature-transforms/{transform_id}")
+
+    def update_transform(self, transform_id: str, **changes: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/feature-transforms/{transform_id}", json=changes)
+
+    def delete_transform(self, transform_id: str) -> None:
+        self._http.json("DELETE", f"/feature-transforms/{transform_id}")
+
+    def set_deployment_transforms(self, deployment_id: str, transform_ids: Sequence[str]) -> list[dict[str, Any]]:
+        """The transform sets a deployment applies after its feature lookups, in order."""
+        body = self._http.json(
+            "PUT",
+            f"/deployments/{deployment_id}/feature-transforms",
+            json={"transforms": [{"transform_id": t} for t in transform_ids]},
+        )
+        return list((body or {}).get("items", []))
+
+    def get_deployment_transforms(self, deployment_id: str) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/deployments/{deployment_id}/feature-transforms")
+        return list((body or {}).get("items", []))
+
+    def training_set_sql(
+        self,
+        workspace_id: str,
+        label_data_source_id: str,
+        features: Sequence[str | Mapping[str, Any]],
+        *,
+        timestamp_column: str | None = None,
+        key_map: Mapping[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """The warehouse SQL of a training set (``pushable``, ``sql``, ``dialect``) or why it cannot run there."""
+        body = {
+            "label_data_source_id": label_data_source_id,
+            "timestamp_column": timestamp_column,
+            "key_map": dict(key_map or {}),
+            "features": [{"feature_view_id": f} if isinstance(f, str) else dict(f) for f in features],
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/training-sets/sql", json=body) or {}
 
 
 class DataQuality(_Resource):
@@ -1806,6 +1931,51 @@ class DataQuality(_Resource):
 
     def delete_suite(self, suite_id: str) -> None:
         self._http.json("DELETE", f"/validation/suites/{suite_id}")
+
+    # --- quarantine and imports
+    def quarantine(self, suite_id: str, *, status: str = "open", limit: int = 50, offset: int = 0) -> dict[str, Any]:
+        """Rows a suite set aside (``items``, ``total``, ``counts``); ``status``: open, released, discarded, all."""
+        return self._http.json(
+            "GET",
+            f"/validation/suites/{suite_id}/quarantine",
+            params={"status": status, "limit": limit, "offset": offset},
+        ) or {}
+
+    def resolve_quarantine(self, suite_id: str, status: str, ids: Sequence[str] | None = None) -> dict[str, Any]:
+        """Mark open rows ``released`` or ``discarded`` (all open rows when ``ids`` is omitted)."""
+        body: dict[str, Any] = {"status": status}
+        if ids:
+            body["ids"] = list(ids)
+        return self._http.json("POST", f"/validation/suites/{suite_id}/quarantine/resolve", json=body)
+
+    def clean_copy(self, suite_id: str, *, dataset_id: str | None = None, name: str | None = None) -> dict[str, Any]:
+        """Save the data without the rows that break the suite's failing row-level rules as a new data source."""
+        return self._http.json(
+            "POST", f"/validation/suites/{suite_id}/clean-copy", json={"dataset_id": dataset_id, "name": name}
+        )
+
+    def import_suite(
+        self,
+        data_source_id: str,
+        content: str,
+        *,
+        format: str = "auto",
+        create: bool = False,
+        name: str | None = None,
+        quarantine_enabled: bool = False,
+    ) -> dict[str, Any]:
+        """Convert a Great Expectations suite or a pandera schema (JSON / YAML text) into rules.
+
+        Without ``create`` it is a preview (``rules``, ``skipped``); no package is needed.
+        """
+        body = {
+            "content": content,
+            "format": format,
+            "create": create,
+            "name": name,
+            "quarantine_enabled": quarantine_enabled,
+        }
+        return self._http.json("POST", f"/data-sources/{data_source_id}/validation/import", json=body)
 
     # --- dataset versions
     def versions(self, data_source_id: str) -> list[dict[str, Any]]:

@@ -58,6 +58,11 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_feature_views` | Lista el catálogo del [almacén de variables](/docs/guides/data/feature-store/): variables, claves de entidad, frescura y variables con deriva | `read` |
 | `get_feature_view` | Describe una vista de variables: variables con su tipo, estadísticas y deriva, frescura, y los conjuntos de entrenamiento, modelos y despliegues que la usan | `read` |
 | `get_online_features` | Lee los últimos valores publicados de hasta 100 entidades | `read` |
+| `get_feature_store_backends` | Almacenes en línea del servidor (base de datos, Redis) y ajustes de caché | `read` |
+| `list_feature_streams` | Ingestas en flujo de una vista: estado, filas y rechazos | `read` |
+| `list_feature_transforms` | Conjuntos de transformaciones al vuelo de un espacio de trabajo con sus fórmulas | `read` |
+| `list_quarantined_rows` | Filas que una suite de validación apartó, con las reglas que incumplieron | `read` |
+| `get_training_set_sql` | El SQL de almacén que ejecutaría un conjunto de entrenamiento, o por qué no puede | `read` |
 | `list_prompts` | Lista los prompts registrados de un espacio de trabajo con su última versión y sus alias ([guía](/docs/api/prompts/)) | `read` |
 | `get_prompt` | Una versión de un prompt por nombre y alias o número: plantilla o mensajes, variables, ajustes del modelo | `read` |
 | `list_traces` | Trazas LLM recientes de un espacio de trabajo: estado, duración, tokens, coste, opiniones ([guía](/docs/api/llm-tracing/)) | `read` |

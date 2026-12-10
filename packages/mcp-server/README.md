@@ -72,6 +72,11 @@ client that can, or the `mcp-remote` bridge.
 | `list_feature_views` | Feature store catalogue: features, entity keys, freshness, drift | read-only | `read` |
 | `get_feature_view` | One feature view: features, statistics, drift, freshness, what uses it | read-only | `read` |
 | `get_online_features` | Newest published feature values for up to 100 entities | read-only | `read` |
+| `get_feature_store_backends` | Online stores of the server (database, Redis), cache settings | read-only | `read` |
+| `list_feature_streams` | Streaming feature ingestions of a view: state, rows, rejections | read-only | `read` |
+| `list_feature_transforms` | On-demand transform sets with their formulas | read-only | `read` |
+| `list_quarantined_rows` | Rows a validation suite set aside, with the rules they broke | read-only | `read` |
+| `get_training_set_sql` | Warehouse SQL of a point-in-time training set, or why it cannot run there | read-only | `read` |
 | `list_training_jobs` | Training jobs of a workspace (your own code on your compute agents): status, nodes, GPU hours, package | read-only | `read` |
 | `get_training_job` | One training job: nodes, error, last log lines, tracking run, package and registry version | read-only | `read` |
 | `list_model_packages` | Model packages (trained by a job or imported): flavor, origin, serving status, registry version | read-only | `read` |
