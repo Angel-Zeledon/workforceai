@@ -45,3 +45,201 @@ These entries were written by the branches into docs/revamp/release_notes_pycare
 - `ADDED`, `SECURITY` — **Tamper-evident audit log.** New `audit_logs` rows carry `chain_scope`, `chain_actor`, `chain_seq`, `prev_hash`, `entry_hash` (SHA-256 chain per workspace, set in a `before_flush` hook; Postgres advisory lock, SQLite `BEGIN IMMEDIATE`); `GET /workspaces/{id}/audit-chain/verify`. Migration `e7c3a9b1d5f2` (after `f1a3c5e7b9d2`), no backfill: the chain starts at the first row written after the upgrade.
 
 
+
+
+# Release notes collected at INT21b (waves 10-13)
+
+Text from each branch's report ("Release-note text") or from its reverted `docs/revamp/` edit; drafted from the report where a branch had neither. reasoncodes and evidence are above (INT21a).
+
+## fairness2 (feat/studio-v2-fairness2 @ 29391996)
+
+### ADDED
+- **Fairness at the decision.** Approval rate, adverse impact ratio with the four-fifths flag, approval difference and error rates (FNR/TPR/FPR, equal opportunity) per group at the cut-off actually used (explicit, deployment rule, saved decision or model default), with Wilson / Newcombe / log-ratio confidence intervals and minimum group sizes (statuses flag / inconclusive / ok / insufficient).
+- Age bands, any category, user-defined groups (API); test-only columns from a separate data source joined by id after scoring, never in the model frame.
+- Scheduled fairness checks of live decisions (`fairness_check` jobs, history, `fairness.flag` webhook and email). Stable summary schema `mymlflow.fairness.summary` v1 (REST + MCP `get_fairness_summary`). Mitigations are advisory text only.
+- Docs: Model validation > Fairness at the decision (en+es).
+### INTERNAL
+- Migration `d3a5c7e9b1f2`. Included in evidence packs at INT21b (`validation/fairness_summary.json`, `operations/fairness_checks.json`).
+
+_Drafted at INT21b from the branch report._
+
+## finetune (feat/studio-v2-finetune @ 814c78f4)
+
+### ADDED
+- **Fine-tuning and foundation models.** A curated catalog of open models with license level (yes / conditions / no), gated flag and VRAM needs; live Hub lookup through the egress guard; import into the registry (non-commercial models need an explicit license acknowledgement).
+- Fine-tune jobs on your GPU agents: classification, NER, LLM LoRA and QLoRA, base and tuned model scored on the same held-out split; provider-hosted fine-tuning for OpenAI-compatible APIs. Weights never leave the agent (`agent://` / `provider://` registry paths).
+- Base-vs-tuned comparison, deploy to the LLM gateway or as an agent command. Evaluation cap `max_finetune_jobs_per_month` = 3. SDK `foundation_models` / `finetuning`, MCP `list_foundation_models`, `list_finetune_jobs`. Web tab Models > Fine-tuning (en+es). Docs `api/finetune`.
+### INTERNAL
+- Migration `fa1e7c3b9d21`. At INT21b the fine-tune training runs as a dltrain training job (see "INT21b seams").
+
+_Drafted at INT21b from the branch report._
+
+## labeling (feat/studio-v2-labeling @ e52bac0b)
+
+- `ADDED` — **Data labeling (own implementation).** Projects over a dataset version for table rows, texts and images (single and multi-label, text spans, bounding boxes) with a label schema, instructions and keyboard shortcuts; annotators and reviewers per project plus a new workspace role `annotator` that only sees assigned items; several annotators per item with percent agreement, Cohen / Fleiss kappa and reviewer adjudication; suggestions from a deployed model, a finished AI extraction job or an import (always marked as suggestions); active learning (TF-IDF + logistic regression ranking, retrain hook every N labels); progress dashboard; export as a new immutable dataset version with who / when / source / pre-label columns. REST `/labeling/*` (tag `labeling`), SDK `client.labeling`, MCP `list_labeling_projects` and `get_labeling_progress`, UI en / es, docs. Evaluation cap `max_labeling_items` (2,000 by default on evaluation). Migration `a7d3e9c1b5f2`. No new dependency.
+
+## dataval (feat/studio-v2-dataval @ 30e8e8c7)
+
+- `ADDED` — **Data validation suites, immutable dataset versions with diff, lineage graph with impact (WAVE11-DATAVAL).** Suites of rules (column/type, nulls, unique, range, allowed set, regex, row count, freshness, PSI/KS distribution, cross-column) with suggestions from a profile, per-rule pass/warn/fail, run history and per-stage off/warn/block policy (ingest, refresh, train, batch score, schedule); block holds a refreshed version, refuses a train (422 `data_validation_blocked`) or fails a scoring run; alerts through webhooks `data_validation.failed/.warning` and email; scheduled kind `data_validation`. Dataset versions gain `parent_id`, `source_kind` and an immutability guard (migration f3d7b1a9c5e2) plus a diff by key. Lineage graph (source, version, run, model version, deployment, predictions) and impact analysis built from existing foreign keys and `Lineage` edges. Evaluation caps: 10 suites, 50 runs a day (402/429). Routes tagged `data-validation`, `data-versions`, `lineage-graph`; Python client `data_quality`; four MCP read tools; UI tabs Checks and Versions and an Impact card in Lineage (en+es); docs en+es. No new dependencies. Files: `services/api/pycaret_server/dataval/`, `api/dataval.py`.
+
+## featstore (feat/studio-v2-featstore @ 732b7d6f)
+
+- `ADDED` — **Feature store (WAVE11-FEATSTORE).** Feature views over existing data sources (entity keys, optional event-time column, typed features, description, owner, tags, lookback; definition changes make a new version, older versions stay readable), point-in-time training sets (`merge_asof` backward per key, exact time counts, lookback as tolerance, static views joined by key; saved as a `csv_upload` dataset usable by experiments and the pipeline builder), materialization to an online store in the app database (`feature_online_rows`, newest row per entity, replaced in one transaction, cap checked first) by hand or on a schedule (`ScheduledJob` kind `feature_materialize`, managed only through the feature-store API), freshness (`fresh` / `stale` / `never` / `off`), per-feature statistics and drift against the first refresh (reuses `drift_monitor._score_features`, PSI >= 0.2), lineage (training sets, datasets, experiments, pipeline specs, runs, models, deployments; hidden projects filtered), and deployment feature lookups: REST predict, batch files and scheduled predictions fill missing features from the online store by entity key (caller values win; response `feature_lookup`). Router `api/feature_store.py` (tag `feature-store`), package `pycaret_server/featstore/`, migration `a9f4c2e6b8d1` (five tables, after `f1a3c5e7b9d2`). Roles as projects (workspace viewers read, editors write, project views scoped to project members, outsiders 404); demo read-only; API-key scopes (`online` and training-set preview accept `read`); rate limits `featstore-build` and `featstore-online`. Evaluation caps `PlanLimits.max_feature_views` (10) and `max_online_feature_rows` (100,000), shown on Usage & limits (402 `feature_view_limit_reached`, `online_feature_rows_limit_reached`). Client `client.feature_store` (create / get / find / list / update view, materialize, stats, lineage, online features, training sets, lookups); MCP read tools `list_feature_views`, `get_feature_view`, `get_online_features`. Web: Feature store page (catalogue search, detail with features, stats and drift, freshness and schedule, versions, used by, online try-out, new view and training-set dialogs), Feature lookups card on deployments, "build from the feature store" in the new-pipeline dialog, en+es strings, errors and help. Docs `guides/data/feature-store` en+es. No new dependency. Tests: `services/api/tests/test_feature_store.py`, `packages/sdk-python/tests/test_feature_store.py`, MCP `test_feature_store_read_tools`, web `pages/FeatureStore.test.tsx` (written, not yet run: tests run on the integrated branch).
+
+## genaiops (feat/studio-v2-genaiops @ 6127d563)
+
+- `ADDED` — **GenAI ops: prompt registry (Wave 11).** Prompts per workspace (text template or chat messages with `{{ variables }}`, optional model settings), immutable versions with commit messages, aliases (`production`, `staging`...; moving one is a rollout or rollback), line diff between versions (plus variables and model settings changed), server-side render, load by name for code (`GET /workspaces/{ws}/genai/prompts/by-name/{name}?alias=|version=&app=`) and lineage (evaluation runs, apps, LLM endpoints that used a version). Routes in `services/api/pycaret_server/api/genai_prompts.py`, logic in `genai/prompts.py`; OpenAPI tag `genai`. Own implementation, no new dependency.
+- `ADDED` — **GenAI ops: LLM tracing.** OTLP/HTTP trace receiver at `POST /api/v1/tracking/otlp/v1/traces` (JSON and protobuf, gzip; own wire decoder in `genai/otlp.py`), API keys with scope `track`, workspace from the key binding or `X-Workspace-Id`. Spans map GenAI semantic-convention, OpenInference and `mymlflow.*` attributes to kinds (llm, retrieval, tool, chain, agent, embedding), tokens, cost (endpoint prices), input/output; `mymlflow.prompt` (`name@3` / `name:alias`) links a span to a prompt version; credential-like attributes are dropped. Caps answer as OTLP partial success. Explorer routes (filters, search, tree + timeline, per-day stats) in `api/genai_traces.py`.
+- `ADDED` — **The platform's own AI calls are traced.** AI advisor consultations (`LLMRouter.consult`) and "Ask your documents" (retrieval span + answer) write `source=platform` traces without the question, passages or answer text; LLM endpoint gateway calls that carry a W3C `traceparent` are added to the caller's trace as an `llm` span with model, tokens, cost and latency only (`llm_endpoints/gateway.py::parse_traceparent`, `core.py::_trace_call`). Switch: `PYCARET_GENAI_TRACE_PLATFORM`.
+- `ADDED` — **Evaluation on traces.** Human feedback per trace or span (thumbs, label, comment, corrected answer), LLM judges on selected traces through an LLM endpoint (rubric, budget, advisory verdicts stored as feedback; worker thread `genai/judge_jobs.py`), JSONL/CSV export with feedback, and LLM evaluation test sets built from traces (expected = corrected answer, trace output or empty). LLM evaluation candidates accept `prompt` (`name`, `name@3`, `name:production`) instead of `system_prompt` and record the run in the prompt's lineage.
+- `ADDED` — **Trace caps and retention.** Evaluation accounts: `max_traces_per_day` 1000 and `max_trace_retention_days` 14 (new `PlanLimits` fields; "LLM traces today" usage item with `period="day"`); self-hosted: `PYCARET_GENAI_TRACE_RETENTION_DAYS` (30), no daily cap. Expired traces are purged by the scheduler job `system:genai-maintenance` (every 15 min), which also fails judge runs left behind by a restart. Kill switch `PYCARET_GENAI_ENABLED`; size caps `PYCARET_GENAI_MAX_*`.
+- `ADDED` — **Web app: Prompts and Traces tabs on the Models page**, MCP read tools `list_prompts`, `get_prompt`, `list_traces`, `get_trace`, client `client.prompts`, `client.traces`, `client.tracer(...)` (span context manager, decorator, `traceparent()`), docs `api/prompts` and `api/llm-tracing` (en + es).
+- `TESTS` — **GenAI ops** (`services/api/tests/test_genai_prompts.py`, `test_genai_traces.py`, `packages/sdk-python/tests/test_genai.py`, MCP `test_tools.py`): versions, aliases, diff, render, caps, roles, demo block, kill switch, eval candidates by prompt reference, OTLP JSON and hand-encoded protobuf + gzip, auth and workspace rules, daily and span caps as partial success, feedback, export, test sets, judge runs against the fake upstream, platform and gateway traces, purge, and migration `a4d9e2c7f1b8` reversibility.
+- `INTERNAL` — **Migration `a4d9e2c7f1b8` (GenAI ops, after `f1a3c5e7b9d2`):** tables `genai_prompts`, `genai_prompt_versions`, `genai_prompt_aliases`, `genai_prompt_links`, `genai_traces`, `genai_spans`, `genai_feedback`, `genai_judge_jobs`; reversible on SQLite and Postgres.
+- `ADDED` — **(phase 2, partial) Masking rules on trace ingest** (email, phone, payment card with Luhn, IBAN, SSN/DNI/NIE, IPv4, own regex; per app), **per-workspace trace retention** within the license limit, and **per-app project visibility** of traces (`genai/masking.py`, `genai/service.py`). Routes and online evaluation pending.
+
+## dltrain (feat/studio-v2-dltrain @ 636da8d5)
+
+- ADDED: Code-first training jobs on workspace compute agents: upload a folder or use a git repository, pick a versioned environment (pip, conda or container image), hyperparameters, inputs and plain env vars (secrets through connections). Logs stream live, metrics go through the SDK, and the output package is registered as a registry version.
+- ADDED: Distributed training with torchrun across several agents (gang placement, master address, node retry), and bring-your-own container (agents with `MLFLOW_AGENT_DOCKER=1`).
+- ADDED: Environments registry (versioned, deduplicated by spec hash, archivable) and an agent environment cache.
+- ADDED: Model packages (`mymlflow-package/1`): sklearn, xgboost, lightgbm, catboost, pytorch, tensorflow/keras, transformers, onnx and python_function. Import of models trained elsewhere. Serving and batch scoring on agents through an outbound-only relay; the ONNX flavor becomes a server-served model.
+- ADDED: Package serving runs in the package's own environment (built once and cached on the agent); `environment_id` on import and serve.
+- ADDED: `DELETE /api/v1/model-packages/{id}`, refused while served, deployed or in production, and audited.
+- ADDED: Evaluation caps for concurrent training jobs and monthly GPU hours; package and ONNX server-model bytes count in storage.
+- BUILD: CUDA compute-agent image (`Dockerfile.agent-cuda`) and a Helm `gpuAgents` node-pool option.
+- TESTS: dltrain API tests, a live-server end-to-end test with the real agent loop, and per-framework import tests (frameworks skipped when not installed).
+- DEPS: none.
+
+## tracksrv (feat/studio-v2-tracksrv @ aa6838bc)
+
+##### Experiment tracking at parity (tracksrv, 2026-12-09)
+
+- `ADDED` — **Tracking data model (migration `c4e8a2f6d1b3`, after `f1a3c5e7b9d2`).** Nested runs (`tracking_runs.parent_run_id`), run notes, soft delete of runs and experiments, latest value per metric (`tracking_metric_latest`, back-filled) for search and ordering, dataset inputs, logged models and their files, registry aliases and key/value tags, reports with versions, import jobs. Registry versions gain `deployable`, `source`, `logged_model_id`.
+- `ADDED` — **Native tracking API** (`api/tracking_v2.py`, tag `tracking`): experiments list/rename/tag/delete/restore; run rename/notes/parent, delete/restore, tag removal; `POST /tracking/runs/search` with a filter language (`metrics.auc > 0.8 AND params.model = 'xgb'`, `tags.*`, `attributes.*`, `datasets.*`), order by and page tokens (`tracking/search.py`); dataset inputs linked to dataset versions (lineage edge); artifact browsing by folder, previews (image, CSV, JSON, text, sandboxed HTML, confusion matrix), inline raster images with a sandbox CSP, presigned links on S3-compatible stores; logged models (create, streamed file upload, finalize, register). Compare takes 2 to 20 runs and lists confusion matrices and `system/*` metrics.
+- `ADDED` — **Wire compatibility with clients that speak the MLflow REST protocol** (`tracking_compat*.py`): experiment and run search/lifecycle, paged metric history and bulk intervals, batch logging, dataset inputs, the proxied artifact service under `/api/2.0/mlflow-artifacts/`, logged models, and the model registry (registered models, versions, stages, aliases, tags, search, download URI). Implemented from the public REST reference behaviour only; tests replay hand-written fixtures; the `mlflow` package is not a dependency, not even for tests. MLflow is a trademark of its owner and is named descriptively.
+- `ADDED` — **Reports** (`api/tracking_reports.py`, `tracking/reports.py`, tag `tracking-reports`): markdown, chart, table, params diff, scatter and parallel-coordinates blocks over selected runs, every save a version, export to self-contained HTML (inline SVG) and PDF (own PDF writer).
+- `ADDED` — **Import** (`api/tracking_import.py`, `tracking/importer.py`, tag `tracking-import`): experiments, runs (nesting, notes, inputs, metric history), artifacts and registry metadata from a server speaking the MLflow REST protocol through our own client (SSRF guard via `security/egress.py`, token never stored), and W&B CSV/JSON exports.
+- `ADDED` — **Python SDK tracking** (`packages/sdk-python/mlflow_es/tracking/`): client and fluent API (nested runs, params, metrics, tags, notes, artifacts, inputs, `log_model` with flavor, signature and input example, register), system metrics sampler (CPU, RAM, GPU via `nvidia-smi`; optional `psutil` extra), autologging hooks for scikit-learn, XGBoost, LightGBM, CatBoost, Lightning, Keras and the Hugging Face Trainer.
+- `ADDED` — **Web**: project tracking runs table (filter box, column chooser, group by, nested rows, bulk delete/restore), run page notes/inputs/models tabs and artifact browser with previews, chart smoothing / log scale / step-time axis, compare 2 to 20 runs (params diff, overlaid charts, parallel coordinates, scatter, confusion matrices side by side, system metrics), Reports list and editor, import dialog. en + es.
+- `ADDED` — **MCP read tools**: `tracking_list_experiments`, `tracking_search_runs`, `tracking_get_run`, `tracking_metric_history`, `tracking_compare_runs`, `tracking_list_reports`.
+- `ADDED` — **Evaluation caps** `max_tracking_runs` (2 000) and `max_tracking_bytes` (1 GB) in `PlanLimits`, shown on the usage page as `tracking_runs` and `tracking_storage`; logged-model bytes count toward storage and purge.
+- `SECURITY` — **Registry versions made from code are never deployable.** The server never loads files logged from code: such versions store a sentinel path (`tracking-model:<id>` / `tracking-run:<id>/<path>`), deploy-from-version answers 409 `registry_version_not_deployable`, challengers and batch predictions ignore them, and the model page hides Deploy.
+- `DOCS` — Site pages (en + es): track experiments from your code, clients that speak the MLflow REST protocol, import runs, reports.
+- `DEPS` — `psutil>=5.9` (BSD-3-Clause) as the optional `system` extra of the Python SDK only. No other new dependency.
+
+- `CHANGED` — Protocol `experiments/create` on a taken name answers RESOURCE_ALREADY_EXISTS (HTTP 400); clients look the name up with `experiments/get-by-name` first.
+
+## hpo (feat/studio-v2-hpo @ 16b8ba4d)
+
+- `ADDED`, `DEPS` — Hyperparameter optimization studies. New engine package `pycaret.core.hpo` (stateless ask/tell, resumable, shareable by several workers): random, grid, Bayesian TPE and NSGA-II (optuna, MIT) and CMA-ES (`cmaes>=0.11`, MIT, in the `tuning` extra); median, percentile, ASHA, Hyperband, threshold early stopping for CV folds and warm-start iterations; spaces with float / int / choice / bool, log scale and conditional parameters; constraints on fit time, prediction time and model size; up to three goals with Pareto front; history, parallel coordinates data, fANOVA importance. Tables `hpo_studies`, `hpo_trials` (migration `a7d3b1c9e5f2`). REST under `/projects/{id}/optimization-studies`, `/optimization-studies/{id}`, `/optimization-trials/{id}/report|tell`. Model studies run as a `hpo_study` job or on a compute agent (`hpo_worker` jobs); external studies and custom training jobs use ask/report/tell or a registered launcher (`pycaret.core.hpo.interface`). New action `hpo_fit` trains the best configuration. Algorithms-step tuning gains `method: "hpo"`. Caps `PlanLimits.max_hpo_trials_per_study` 50, `max_hpo_parallelism` 2, `max_hpo_active_studies` 2, `max_hpo_studies` 20; ceilings 500 trials / 6 h / 16 workers. SDK `client.optimization`, MCP `list_optimization_studies` / `get_optimization_study`, web Optimization pages en+es, `hpo_*` errors en+es.
+- ADR (2026-12-09, hyperparameter studies): optuna is the search backend (MIT, already optional); CMA-ES uses `cmaes` directly with deterministic replay because optuna's CMA-ES keeps state in trial attributes; pruners are pure python because optuna's Hyperband is storage-coupled; NSGA-II restores generation attributes on a rebuilt study; studies are a pure function of spec + stored trials so they resume and parallelise through the database.
+
+---
+
+## serving (feat/studio-v2-serving @ c2b9f855)
+
+### ADDED
+- **Dedicated serving runtime** (`pycaret-server serving-runtime`): manifest, DB or pool sources; bearer token from the environment; `/healthz`, `/readyz`, Prometheus `/metrics`, dynamic batching, LRU multi-model store.
+- Per-deployment routing (in-process default, dedicated runtime with optional fallback), coded `serving_runtime_unavailable` / `serving_runtime_timeout`.
+- p95 / error-rate SLOs per window with `deployment.slo_breached` / `slo_recovered` webhooks.
+- Canary and blue/green rollouts that build on challengers, with automatic rollback on the guard; async predictions; stream consumers; load tests. Evaluation caps for runtimes, replicas, consumers, pending async requests and load-test size.
+### INTERNAL
+- Migration `b8d2f4a6c1e3`. At INT21b rollouts start and advance only through the independent-validation gate.
+
+_Drafted at INT21b from the branch report._
+
+## monitor2 (feat/studio-v2-monitor2 @ e80dd11b)
+
+---
+### Session 2026-12-09 — Monitoring v2 + explainability + Responsible AI (docs, client methods, MCP tools)
+Baseline: branch `feat/studio-v2-monitor2`.
+Environment: no changes.
+### ADDED
+- `ADDED` — **Monitoring v2 + explainability for every model + Responsible AI.** Routes (tags `model-monitoring`, `explanations`, `responsible-ai`): `GET/PUT /deployments/{id}/model-monitor`, `POST .../model-monitor/run[?rebuild_baseline=true]`, `GET .../model-monitor/windows`, `GET .../model-monitor/alerts`, `POST /monitor-alerts/{id}/acknowledge`, `POST .../model-monitor/validate-formula`, `POST .../ground-truth` (up to 5,000 per call), `GET .../ground-truth/summary`, `GET .../explanations`, `POST .../explain`; `GET /runs/{run}/trials/{trial}/rai` with `/explain`, `/pdp`, `/importance`, `/error-analysis`, `/counterfactuals`, `/scorecard.json`, `/scorecard.pdf?lang=en|es`; what-if `/explain` and `/counterfactuals` on trials and deployments. Predict accepts `explain`, `explain_class` and `prediction_ids` and returns per-row `explanation`, `explanation_info` or `explanation_error`. Tables created by migration `b8d4f2a6c1e9`. Settings: `max_explained_rows_per_day` (evaluation accounts: 2,000), `explain_max_rows` (10), `explain_max_evals` (60,000), `explain_max_seconds` (8), `ground_truth_max_per_call` (5,000) and the explain / rai / monitor-run rate limits. Limits: 20 rules, 10 custom metrics, 3 segments, 3 channels per rule. Webhook event `monitor.alert`; scheduler kind `model_monitor`. Code in `services/api/pycaret_server/{monitor2,xai,rai}/`.
+- `ADDED` — **Client methods.** `Deployments`: `model_monitor`, `update_model_monitor`, `run_model_monitor`, `monitor_windows`, `monitor_alerts`, `acknowledge_monitor_alert`, `validate_monitor_formula`, `send_ground_truth` (chunks of 5,000), `ground_truth_summary`, `explanations`, `explain`; `predict` takes `explain`, `explain_class`, `prediction_ids`. `Runs`: `rai_overview`, `rai_explain`, `rai_pdp`, `rai_importance`, `rai_error_analysis`, `rai_counterfactuals`, `rai_scorecard`, `rai_scorecard_pdf`. File: `packages/sdk-python/mlflow_es/resources.py`.
+- `ADDED` — **MCP read tools:** `get_model_monitor`, `list_monitor_windows`, `list_monitor_alerts`, `list_prediction_explanations`, `get_rai_overview`, `get_rai_scorecard` (scope `read`). File: `packages/mcp-server/mlflow_es_mcp/server.py`.
+### DOCS
+- `DOCS` — **New guides (en + es):** `guides/deployments/model-monitoring` and `guides/models/responsible-ai`, registered in `apps/site/lib/docs/nav.ts`; the MCP tool tables list the six new tools.
+### TESTS
+- `TESTS` — **Client and MCP tests written** (`packages/sdk-python/tests/test_resources.py`, `packages/mcp-server/tests/test_tools.py`); not run in this session (static checks only).
+
+## pipedag (feat/studio-v2-pipedag @ f2defb7e)
+
+- ADDED: DAG pipelines (`/orchestration`): versioned definitions as UI/YAML/SDK, steps for data load, validation, prepare, train, evaluate gate vs champion, register, approval, deploy, batch predict, notify, condition; fan-out/in, retry, timeout, step cache; runs with per-step status/logs, rerun from a failed step, cancel, lineage.
+- ADDED: pipeline triggers: schedule, new data, drift alert, webhook, git push (GitHub/GitLab/Gitea) with de-bounce.
+- ADDED: exports to Airflow DAG, Prefect flow, Kubeflow-compatible YAML, GitHub Actions and GitLab CI; `airflow-provider-mymlflow` and `prefect-mymlflow` packages; `mlflow-es` pipelines client and CLI; MCP DAG read tools.
+- ADDED: scheduler leader lock (lease + tick claim) so several API replicas do not double-run schedules; migration `f7d2a4c6e8b1`.
+- CHANGED: evaluation caps for pipelines, steps, runs per day, triggers.
+- TESTS: `tests/test_pipedag.py`.
+
+## notebooks (feat/studio-v2-notebooks @ ca47edba)
+
+### ADDED
+- **Hosted notebooks.** One Jupyter (or code-server) server per user and workspace on the workspace's compute agents (never on the API host in production), sizes small..xlarge and gpu-small, idle shutdown, persistent home, hours metered per workspace-month.
+- Kernels are pre-authenticated with a short-lived workspace key that is revoked on stop; proxy with HMAC tickets, separate notebook origin, WebSocket relay with Origin check.
+- Immutable versions with diff and restore, git push/pull, parameterised runs in a throwaway papermill container, schedule kind `notebook_run`, CLI device sign-in, SDK `client.notebooks`, JupyterLite with a read-only key. Evaluation caps: 1 server, 40 h/month, 30 runs/month, 2 CPU, 4 GB, 50 versions.
+### INTERNAL
+- Migration `n1b3d5f7a9c2` (non-hex id, kept). The tunnel broker is in-process (multi-replica needs Redis or sticky routing).
+
+_Drafted at INT21b from the branch report._
+
+## Drafts for INT20/INT21a branches without notes
+
+### backtest
+
+#### ADDED
+- **Check a model on new data (backtest).** Score a trial or a deployment on newer labelled data with the same metrics as the leaderboard, original vs new, and a verdict (worse only beyond max(5% relative, the noise for that many rows); unclear below the minimum rows).
+- Business view at the deployment rule or saved decision (acted, right, caught, missed, money when costs are set), drift of the inputs, time series scored only after the run's last date.
+- Retrain with the new data (combined with the original training data by default, or new rows only) after a preview; it starts a normal run and never promotes by itself. MCP `check_model_on_new_data`, `get_new_data_check`. Docs: Monitoring > Check on new data (en+es).
+#### CHANGED (INT21b)
+- PR-AUC is about the class the engine scored it on (the run's positive class, else the rarer class) and the default class acted on follows the evaluation defaults (`default_positive`), so backtest values compare with the training values.
+
+### crmsync
+
+#### ADDED
+- **Send a scored list to a CRM or store** (`POST /deployments/{id}/crm-push`): HubSpot contacts, Shopify and WooCommerce customers. Same order as scheduled lists: opt-out list first, the action rule (yes/no), the stable control group (written as `control`, no score), then the write. Fields `mymlflow_score` and `mymlflow_decision`.
+- Preview by default (counts, ten sample rows, warnings); a real push needs `confirm_write` equal to the previewed count, runs as a background job in batches with retries, and joins the monitoring (real outcomes by id). People who opt out later have their fields emptied on the next push.
+#### ADDED (INT21b)
+- Optional `reasons_field` (UI: "Also write the reasons of a 'no'"): when the deployment has reason codes on, each "no" gets its main reasons (`CODE: text | ...`), everyone else gets the field emptied.
+#### INTERNAL
+- Migration `f7d3b9a5c1e8` (`crm_push_runs`).
+
+### klaviyo
+
+#### ADDED
+- **Klaviyo connector** (source and CRM push destination): profiles with consent and suppression, Placed Order events as orders, email opens / clicks / unsubscribes, any metric's events. Push writes profile properties; clearing unsets them. Profiles suppressed in Klaviyo are skipped (counted as "Unsubscribed in the destination"), not copied into the workspace opt-out list.
+- **Holded connector** (source): contacts, orders (invoices and sales receipts, net of VAT; drafts and cancelled do not count as sales), order lines, refunds (credit notes netted against their invoice).
+- Connection form, Send to CRM tab and docs (Connections > Klaviyo and Holded) in en+es.
+
+### valreport
+
+#### ADDED
+- **Validation and monitoring reports.** A deterministic report of a trial or of the model a deployment serves, computed from the stored model file (fixed seeds and bins, no LLM): AUC / Gini, KS, PR-AUC lift, calibration by bands (Hosmer-Lemeshow and per band), observed vs expected, rank-ordering, PSI / CSI with limits, weakest segment, out-of-time sample from a labelled data source.
+- Traffic-light thresholds, editable texts, draft then final (immutable, with a content SHA-256); JSON export with the integrity hash and a PDF; scheduled monitoring reports per deployment with notifications. Web Validation tab, MCP read tools, docs (en+es).
+#### INTERNAL
+- Migration `b7d2e4f6a813`; computation runs on the background job queue. Included in evidence packs at INT21b (`validation/reports/`).
+
+### validator
+
+#### ADDED
+- **Independent model validation.** Optional per workspace (and per project): validators are granted by owners/admins (a capability, not a role; an external viewer can be one). Request, findings (high/medium/low, due date, owner), builder responses, re-checks, decision approve / approve with conditions / reject with rationale. High open findings block approval; the validator cannot be the builder, the requester or the promoter.
+- The gate covers creating deployments, rollbacks, challenger promotion and split traffic, retrain promotion (parked as a challenger with an automatic request) and registry production moves. Emergency override by an owner with a written reason (audited, webhook, email, red banner until validated).
+- Append-only, SHA-256 chained history. Docs: Model validation > Independent validation (en+es).
+#### CHANGED (INT21b)
+- Each validation event is also anchored in the workspace audit-log hash chain (the chain evidence packs verify); `chain_ok` checks both.
+- The same gate now covers every promotion path merged at INT21: promoted trials and hpo best-params fits, fine-tunes, training-job packages and imported models (staged, not made current, while validation is required), serving rollouts (start, resume, advance) and the pipeline `deploy` step (parks the model as a challenger with a validation request).
+#### INTERNAL
+- Migration `a7d3e9c1b5f4`.
+
+## INT21b seams (integration work)
+
+### CHANGED
+- Pipelines: the `python` step and `train` with mode `custom` run as training jobs (your code on your agents, with tracking run, logs, caps and audit); new optional params `project_id`, `environment_id`, `register_name`. The `validate` step with a `suite_id` runs the data-validation suite on the step's data source.
+- Hyperparameter studies: external studies can launch each trial as a training job (launcher kind `training_job`); the code logs the objective on its tracking run, every step goes to the pruner, and the concurrent-job cap means "wait", not "fail".
+- Fine-tuning: training runs as a training job on the chosen GPU agent; progress and the result come back through the job's log lines (`@@FT`).
+- Evidence packs: five more parts (validation reports, independent validation, fairness of decisions, reason codes, backtests).
+- Every evaluation cap is readable in the limits API.
+- Wording: "evaluation caps" replaces "plan quota" in the MCP server instructions and docs strings.
+### INTERNAL
+- `pycaret_server/seams.py` installs the integration defaults once (never over an explicit `set_*`); dltrain exposes log/finish listener hooks.
