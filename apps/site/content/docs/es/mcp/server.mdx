@@ -34,6 +34,12 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `deploy_best` | Despliega el mejor modelo de una ejecución y devuelve la URL del endpoint, una petición de ejemplo y fragmentos de código | `write` |
 | `explain_run` | Explica una ejecución en lenguaje sencillo con los resultados guardados | `read` |
 | `get_drift_report` | Muestra el reporte de deriva más reciente y el historial de puntuaciones de un despliegue | `read` |
+| `get_model_monitor` | Muestra los ajustes de monitoreo, la línea base, las reglas de alerta y la última ejecución de un despliegue | `read` |
+| `list_monitor_windows` | Lista las ventanas de monitoreo de un despliegue con sus métricas | `read` |
+| `list_monitor_alerts` | Lista las alertas abiertas por las reglas de monitoreo de un despliegue | `read` |
+| `list_prediction_explanations` | Lista explicaciones muestreadas de filas de producción | `read` |
+| `get_rai_overview` | Muestra qué se puede evaluar de un modelo entrenado (explicaciones, análisis de errores, equilibrio de datos) | `read` |
+| `get_rai_scorecard` | Devuelve la ficha de IA responsable de un modelo como datos | `read` |
 | `list_prediction_schedules` | Lista las [predicciones programadas](/docs/guides/deployments/scheduled-predictions/) de un despliegue con su último resultado | `read` |
 | `create_prediction_schedule` | Programa las predicciones de un conjunto de datos según un calendario (la vista previa no necesita confirmación) | `write` |
 | `run_prediction_schedule` | Ejecuta ahora una predicción programada | `write` |

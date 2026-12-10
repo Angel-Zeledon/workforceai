@@ -352,5 +352,49 @@
   "excludeActed": {
     "title": "Leave out customers you acted on",
     "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
+  },
+  "explainPredictions": {
+    "title": "Explain predictions",
+    "body": "Adds, for the first rows of the call, how much each input pushed the answer up or down from the average. It costs extra time and counts against a daily cap of explained rows."
+  },
+  "modelMonitor": {
+    "title": "Model monitoring",
+    "body": "Checks the answers and inputs of this deployment window by window against a reference, and the results once you send the real answers. Rules turn a move that is too big into an alert."
+  },
+  "monitorWindow": {
+    "title": "Window",
+    "body": "The slice of time each set of numbers covers: an hour, a day or a week. Smaller windows react faster but hold fewer rows, so they are noisier."
+  },
+  "monitorBaseline": {
+    "title": "Reference",
+    "body": "What today's traffic is compared against: the data the model was trained on, or a period of real traffic you pick when the model was behaving well."
+  },
+  "labelDelay": {
+    "title": "Answer delay",
+    "body": "How long after a window ends the real answers usually arrive. Results of the window stay provisional until then, so a late answer does not look like a drop in quality."
+  },
+  "monitorSegments": {
+    "title": "Groups",
+    "body": "Results and shares are also shown for each value of up to three inputs, so a problem that only hits one group (a region, a plan) is not hidden by the average."
+  },
+  "explainSampling": {
+    "title": "Explained sample",
+    "body": "A small share of live predictions is explained and stored. It lets monitoring notice when the inputs the model relies on change, even if the data itself looks the same."
+  },
+  "monitorRule": {
+    "title": "Alert rule",
+    "body": "Watches one metric. It opens an alert after the metric stays past the threshold for the chosen number of windows, and closes it after it stays back for the chosen number."
+  },
+  "monitorRecovery": {
+    "title": "Recovery value",
+    "body": "The alert only closes once the metric is back past this value, which should sit on the safe side of the threshold. It stops an alert from opening and closing again and again."
+  },
+  "customMetric": {
+    "title": "Custom metric",
+    "body": "A number you define with a short formula over the rows of a window, for example the share of one answer or the average of an input. You can chart it and alert on it."
+  },
+  "groundTruth": {
+    "title": "Real answers",
+    "body": "What really happened for a past prediction, sent by its prediction id. They let the platform measure accuracy and error instead of only watching for change."
   }
 }

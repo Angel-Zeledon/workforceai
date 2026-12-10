@@ -84,6 +84,7 @@ import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { FairnessPanel } from '@/components/fairness/FairnessPanel';
 import { UpliftPanel } from '@/components/uplift/UpliftPanel';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
+import { ResponsibleAIPanel } from '@/components/rai/ResponsibleAIPanel';
 import { ImpactPanel } from '@/components/impact/ImpactPanel';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import { ModelKeyCharts } from '@/components/charts/ModelKeyCharts';
@@ -114,6 +115,7 @@ type Tab =
   | 'plots'
   | 'predict'
   | 'whatif'
+  | 'rai'
   | 'validation'
   | 'modelCard'
   | 'impact'
@@ -314,6 +316,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       { value: 'plots', label: t('trialDetail.tabs.plots'), badge: tdForTabs?.available_plots?.length || 0 },
       { value: 'predict', label: t('trialDetail.tabs.predict') },
       ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'whatif' as const, label: t('trialDetail.tabs.whatif') }] : []),
+      ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'rai' as const, label: t('trialDetail.tabs.rai') }] : []),
       { value: 'validation', label: t('trialDetail.tabs.validation') },
       { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
       ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'fairness' as const, label: t('trialDetail.tabs.fairness') }] : []),
@@ -717,6 +720,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
           />
         )}
         {tab.value === 'whatif' && <WhatIfPanel target={{ kind: 'trial', runId, trialId }} />}
+        {tab.value === 'rai' && <ResponsibleAIPanel runId={runId} trialId={trialId} onOpenTab={(v) => tab.setValue(v)} />}
         {tab.value === 'validation' && (
           <ValidationTab
             runId={runId}

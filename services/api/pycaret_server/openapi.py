@@ -149,6 +149,9 @@ TAGS: list[dict[str, str]] = [
     {"name": "monitoring", "description": "Deployment metrics and alert rules."},
     {"name": "drift", "description": "Data-drift reports."},
     {"name": "drift-alerts", "description": "Drift thresholds and alerts."},
+    {"name": "model-monitoring", "description": "Monitoring of a deployment by hour, day or week: prediction drift, input drift, data quality, performance once the real answers arrive, custom metrics, alert rules and retraining hooks."},
+    {"name": "explanations", "description": "Why a deployed model gave an answer: per-input contributions on demand and for a sample of production rows."},
+    {"name": "responsible-ai", "description": "Responsible AI for a trained model: explanations, partial dependence, error analysis, counterfactual examples, data balance and a scorecard PDF."},
     {"name": "retraining", "description": "Guarded scheduled retraining."},
     {"name": "pipeline-specs", "description": "Visual pipeline definitions."},
     {

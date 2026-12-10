@@ -15,6 +15,7 @@ Supported event types (v1):
   - ``run.succeeded`` / ``run.failed`` / ``run.cancelled``
   - ``deployment.created`` / ``deployment.deleted`` / ``deployment.rollback``
   - ``drift.alert`` / ``retrain.decision``
+  - ``monitor.alert`` (model monitoring v2 alert rules)
   - ``schedule.failed``
 """
 
@@ -51,6 +52,7 @@ VALID_EVENT_TYPES = {
     "deployment.decision_rule_recalibrated",
     "drift.alert",
     "llm.alert",
+    "monitor.alert",
     "retrain.decision",
     "schedule.failed",
     "prediction.completed",

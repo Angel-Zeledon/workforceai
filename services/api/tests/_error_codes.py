@@ -34,6 +34,9 @@ HELPERS = {
     "DataPrepError",
     "SyntheticError",
     "OrdersError",
+    # Monitoring v2 / explanations / Responsible AI: ``X(code, message, **params)``.
+    "ExplainError",
+    "FormulaError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}

@@ -457,6 +457,33 @@ def require_log_bytes(db: Session, workspace_id: str, size: int) -> None:
         )
 
 
+def claim_explained_rows(db: Session, workspace_id: str, n: int) -> bool:
+    """Whether ``n`` more rows may be explained today (on demand + sampled production rows).
+
+    Counted per workspace owner like the prediction-log bytes; the caller commits.
+    """
+    if n <= 0:
+        return True
+    plan, limits = plans._workspace_limits(db, workspace_id)
+    if limits is None or limits.max_explained_rows_per_day is None:
+        return True
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return True
+    return _claim_daily(db, ws.created_by, f"explain:{plan}", n, limits.max_explained_rows_per_day)
+
+
+def require_explained_rows(db: Session, workspace_id: str, n: int) -> None:
+    """429 when today's explained rows are used up."""
+    if not claim_explained_rows(db, workspace_id, n):
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "explain_daily_limit",
+            "This workspace explained all the rows it can today. The counter starts again at 00:00 UTC.",
+            headers=_until_midnight(),
+        )
+
+
 def admit_run(db: Session, workspace_id: str, user_id: str | None) -> None:
     """Admit one training (run, tune, bag or blend) started by ``user_id``.
 

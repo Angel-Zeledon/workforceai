@@ -68,6 +68,7 @@ from pycaret_server.api import (
     text_features,
     decision,
     outcomes,
+    rai,
     gains,
     impact,
     whatif,
@@ -75,6 +76,7 @@ from pycaret_server.api import (
     llm,
     members,
     model_library,
+    model_monitor,
     model_report,
     monitoring,
     notebooks,
@@ -526,6 +528,10 @@ def create_app() -> FastAPI:
         outcomes.router,
         # What-if explorer: move a row's values, find what would flip the outcome.
         whatif.router,
+        # Monitoring v2 (windows, alert rules, ground truth), explanations and Responsible AI.
+        model_monitor.router,
+        model_monitor.xrouter,
+        rai.router,
         # Automatic feature engineering: propose new columns, measure which help.
         autofe.router,
         use_case_templates.router,

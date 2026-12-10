@@ -136,6 +136,9 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # Rows explained per UTC day (``explain=true`` on predictions, sampled production
+    # explanations, the explain routes). ``None`` = unlimited.
+    max_explained_rows_per_day: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +185,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_explained_rows_per_day": 2_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -363,6 +367,22 @@ class Settings(BaseSettings):
     rate_limit_whatif_window_seconds: int = Field(60, ge=1)
     whatif_search_seconds: float = Field(6.0, gt=0)
     whatif_search_max_evals: int = Field(20_000, ge=100)
+    # Explanations (Shapley values, PDP / ICE) and the Responsible AI tools. One request
+    # may score at most ``explain_max_evals`` rows in ``explain_max_seconds``; ``explain=true``
+    # on /predict explains at most ``explain_max_rows`` rows (the rest come back without).
+    explain_max_rows: int = Field(10, ge=1, le=100)
+    explain_max_evals: int = Field(60_000, ge=1_000)
+    explain_max_seconds: float = Field(8.0, gt=0)
+    explain_background_rows: int = Field(30, ge=5, le=200)
+    explain_top_features: int = Field(20, ge=1, le=200)
+    rate_limit_explain: int = Field(60, ge=0)
+    rate_limit_explain_demo: int = Field(15, ge=0)
+    rate_limit_rai: int = Field(20, ge=0)
+    rate_limit_rai_demo: int = Field(6, ge=0)
+    rate_limit_rai_window_seconds: int = Field(60, ge=1)
+    # Monitoring v2: "run now" calls per user and minute, ground-truth rows per call.
+    rate_limit_monitor_run: int = Field(6, ge=0)
+    ground_truth_max_per_call: int = Field(5_000, ge=1)
     # Automatic feature engineering (background job, one per workspace). The
     # request may ask for less than the defaults and never for more than the
     # caps; the plan's per-model training time further limits the time budget.

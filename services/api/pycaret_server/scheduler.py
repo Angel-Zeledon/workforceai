@@ -461,6 +461,37 @@ def run_deployment_retrain(job_id: str) -> None:
         s.commit()
 
 
+def run_model_monitor(job_id: str) -> None:
+    """Monitoring v2 tick: compute the deployment's due windows and evaluate its alert rules.
+
+    Target is the deployment id (see ``pycaret_server.monitor2.engine``).
+    """
+    from pycaret_server.monitor2.engine import run_monitor
+
+    with get_session() as s:
+        job = s.get(ScheduledJob, job_id)
+        if job is None or not job.enabled:
+            return
+        deployment_id = (job.target_id or "").strip()
+        try:
+            result = run_monitor(s, deployment_id)
+            job = s.get(ScheduledJob, job_id)
+            if job is None:
+                return
+            job.last_status = "ok" if result.get("status") == "ok" else "skipped"
+            job.last_error = result.get("reason")
+        except Exception as exc:  # noqa: BLE001 - stored on the job; the next tick retries
+            _log.exception("model_monitor job %s failed", job_id)
+            s.rollback()
+            job = s.get(ScheduledJob, job_id)
+            if job is None:
+                return
+            job.last_status = "error"
+            job.last_error = f"{type(exc).__name__}: {exc}"[:2000]
+        job.last_run_at = datetime.now(UTC)
+        s.commit()
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -468,6 +499,7 @@ JOB_HANDLERS = {
     "batch_predict": run_batch_predict,
     "dataset_refresh": run_dataset_refresh,
     "deployment_retrain": run_deployment_retrain,
+    "model_monitor": run_model_monitor,
 }
 
 

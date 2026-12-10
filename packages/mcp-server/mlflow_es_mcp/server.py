@@ -98,6 +98,12 @@ TOOL_SCOPES = {
     "deploy_model": "write",
     "predict": "predict",
     "get_drift_report": "read",
+    "get_model_monitor": "read",
+    "list_monitor_windows": "read",
+    "list_monitor_alerts": "read",
+    "get_rai_overview": "read",
+    "get_rai_scorecard": "read",
+    "list_prediction_explanations": "read",
     "quick_train": "write",
     "deploy_best": "write",
     "explain_run": "read",
@@ -116,6 +122,12 @@ DatasetId = Annotated[
 ]
 RunId = Annotated[
     str, Field(description="Run id, from list_runs or start_training_run.", pattern=_ID)
+]
+DeploymentId = Annotated[
+    str, Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID)
+]
+TrialId = Annotated[
+    str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
 ]
 EndpointSlug = Annotated[
     str, Field(description="Deployment endpoint slug, from list_deployments.", pattern=_SLUG)
@@ -142,7 +154,9 @@ describe_dataset (check the target and suggested task) -> start_training_run
 -> get_run_status until it is 'succeeded' -> get_leaderboard ->
 register_model (best trial) -> deploy_model -> predict. list_pipelines,
 list_runs and list_models show what is already there; get_drift_report reads
-monitoring for a deployment.
+monitoring for a deployment; get_model_monitor, list_monitor_windows,
+list_monitor_alerts and list_prediction_explanations read its model monitoring, and
+get_rai_overview / get_rai_scorecard read the Responsible AI view of a model.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -1360,6 +1374,79 @@ def build_server(
                     for r in reports
                 ],
             }
+
+    @tool(title="Get model monitoring", annotations=read_only)
+    def get_model_monitor(ctx: Context, deployment_id: DeploymentId) -> dict[str, Any]:
+        """Model-monitoring settings of a deployment: window size, baseline, label delay,
+        segments, custom metrics, alert rules, open alert count and the last run."""
+        with sdk(ctx) as c:
+            body = dict(c.deployments.model_monitor(deployment_id))
+            body.pop("catalog", None)  # long and the same for every deployment of a task
+            return body
+
+    @tool(title="List monitoring windows", annotations=read_only)
+    def list_monitor_windows(
+        ctx: Context,
+        deployment_id: DeploymentId,
+        granularity: Annotated[
+            str | None,
+            Field(
+                description="hour, day or week; default is the configured one.",
+                pattern=r"^(hour|day|week)$",
+            ),
+        ] = None,
+        limit: Annotated[int, Field(description="Windows to return, newest last.", ge=1, le=60)] = 14,
+    ) -> dict[str, Any]:
+        """Monitoring windows of a deployment with their metrics (volume, errors, prediction
+        and input drift, data quality, accuracy or error once real answers arrive). A window
+        marked provisional may still change while answers are arriving."""
+        with sdk(ctx) as c:
+            body = c.deployments.monitor_windows(
+                deployment_id, granularity=granularity, limit=limit, details=False
+            )
+            return body if isinstance(body, dict) else {"windows": body}
+
+    @tool(title="List monitoring alerts", annotations=read_only)
+    def list_monitor_alerts(
+        ctx: Context,
+        deployment_id: DeploymentId,
+        status: Annotated[
+            str | None,
+            Field(description="open, acknowledged or resolved.", pattern=r"^(open|acknowledged|resolved)$"),
+        ] = None,
+        limit: Annotated[int, Field(description="Maximum alerts.", ge=1, le=100)] = 50,
+    ) -> dict[str, Any]:
+        """Alerts opened by the monitoring rules of a deployment (metric, threshold, last
+        value, how many windows, status)."""
+        with sdk(ctx) as c:
+            body = c.deployments.monitor_alerts(deployment_id, status=status, limit=limit)
+            return body if isinstance(body, dict) else {"alerts": body}
+
+    @tool(title="List prediction explanations", annotations=read_only)
+    def list_prediction_explanations(
+        ctx: Context,
+        deployment_id: DeploymentId,
+        limit: Annotated[int, Field(description="Explanations to return.", ge=1, le=200)] = 20,
+    ) -> dict[str, Any]:
+        """Sampled explanations of production rows (base value plus one contribution per input)
+        and the mean absolute contribution per input over them."""
+        with sdk(ctx) as c:
+            body = c.deployments.explanations(deployment_id, limit=limit)
+            return body if isinstance(body, dict) else {"items": body}
+
+    @tool(title="Get Responsible AI overview", annotations=read_only)
+    def get_rai_overview(ctx: Context, run_id: RunId, trial_id: TrialId) -> dict[str, Any]:
+        """What can be assessed for a trained model (explanations, error analysis, counterfactual
+        examples, data balance, fairness, monitoring) and a summary of each part."""
+        with sdk(ctx) as c:
+            return c.runs.rai_overview(run_id, trial_id)
+
+    @tool(title="Get Responsible AI scorecard", annotations=read_only)
+    def get_rai_scorecard(ctx: Context, run_id: RunId, trial_id: TrialId) -> dict[str, Any]:
+        """The Responsible AI scorecard of a model as data: performance, fairness, top inputs,
+        weakest cohorts, data balance, monitoring status and what was not assessed."""
+        with sdk(ctx) as c:
+            return c.runs.rai_scorecard(run_id, trial_id)
 
     @tool(
         title="Check a model for bias between groups",

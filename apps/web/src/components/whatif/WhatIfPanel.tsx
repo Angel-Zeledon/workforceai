@@ -5,7 +5,7 @@
  * computed on the server and nothing is saved.
  */
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Info, Lock, RotateCcw, Search } from 'lucide-react';
+import { Info, Lock, Lightbulb, RotateCcw, Search } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseApiError, errorMessage } from '@/api/errors';
@@ -24,6 +24,8 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
+import { ContributionBars } from '@/components/rai/ContributionBars';
+import { CounterfactualSearch } from '@/components/rai/CounterfactualSearch';
 import { Slider } from '@/components/ui/Slider';
 import { formatNumber, formatPercent } from '@/i18n/format';
 import { SensitivityChart } from './SensitivityChart';
@@ -200,6 +202,8 @@ function Explorer({ target, meta }: { target: WhatIfTarget; meta: WhatIfMeta }) 
       </div>
 
       <ChangesCard target={target} meta={meta} row={settled} predicted={p?.prediction ?? null} />
+      <ExplainCard target={target} meta={meta} row={settled} predicted={p?.prediction ?? null} />
+      <CounterfactualCard target={target} meta={meta} row={settled} predicted={p?.prediction ?? null} />
     </div>
   );
 }
@@ -539,5 +543,62 @@ function ChangesResult({ res }: { res: WhatIfChanges }) {
       {res.truncated && <p className="mt-2 text-[12px] text-ink-500 dark:text-ink-400">{t('whatif.changes.truncated')}</p>}
       <p className="mt-2 text-[12px] text-ink-500 dark:text-ink-400">{t('whatif.changes.caveat')}</p>
     </div>
+  );
+}
+
+/** Why the model gives this answer for the current values (nothing is saved). */
+function ExplainCard({ target, meta, row, predicted }: { target: WhatIfTarget; meta: WhatIfMeta; row: WhatIfRow; predicted: Scalar }) {
+  const { t } = useTranslation('rai');
+  const isClass = meta.task === 'classification';
+  const [cls, setCls] = useState('');
+  const wanted = isClass ? cls || (predicted !== null ? String(predicted) : (meta.classes?.[0] ?? '')) : '';
+  const explain = useMutation({ mutationFn: () => whatifApi.explain(target, row, wanted || undefined) });
+  const reset = explain.reset;
+  useEffect(() => {
+    reset();
+  }, [row, wanted, reset]);
+  return (
+    <Card header={t('whatifExplain.title')}>
+      <p className="mb-3 max-w-prose text-[13px] text-ink-600 dark:text-ink-300">{t('whatifExplain.lead')}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        {isClass && meta.classes && (
+          <div className="min-w-[8rem]">
+            <label htmlFor="whatif-explain-class" className="mb-1 block text-[12px] text-ink-600 dark:text-ink-300">
+              {t('whatifExplain.forClass')}
+            </label>
+            <Select id="whatif-explain-class" value={wanted} options={meta.classes.map((c) => ({ value: c, label: c }))} onChange={setCls} />
+          </div>
+        )}
+        <Button variant="primary" icon={Lightbulb} disabled={explain.isPending} onClick={() => explain.mutate()}>
+          {explain.isPending ? t('whatifExplain.working') : t('whatifExplain.run')}
+        </Button>
+      </div>
+      <div aria-live="polite" className="mt-3">
+        {explain.isError && (
+          <p role="alert" className="text-[13px] text-danger-600 dark:text-danger-400">
+            {errorMessage(explain.error)}
+          </p>
+        )}
+        {explain.data && <ContributionBars item={explain.data} probability={isClass} />}
+      </div>
+    </Card>
+  );
+}
+
+/** Counterfactual examples for the current values. */
+function CounterfactualCard({ target, meta, row, predicted }: { target: WhatIfTarget; meta: WhatIfMeta; row: WhatIfRow; predicted: Scalar }) {
+  const { t } = useTranslation('rai');
+  return (
+    <Card header={t('whatifCf.title')}>
+      <p className="mb-3 max-w-prose text-[13px] text-ink-600 dark:text-ink-300">{t('whatifCf.lead')}</p>
+      <CounterfactualSearch
+        task={meta.task}
+        classes={meta.classes}
+        features={meta.features.map((f) => ({ name: f.name, changeable: f.changeable, blocked: f.blocked }))}
+        row={row}
+        current={predicted}
+        search={(body) => whatifApi.counterfactuals(target, { row, ...body })}
+      />
+    </Card>
   );
 }

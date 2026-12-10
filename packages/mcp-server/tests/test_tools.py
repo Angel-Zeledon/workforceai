@@ -31,6 +31,12 @@ READ_ONLY = {
     "get_run_status",
     "get_leaderboard",
     "get_drift_report",
+    "get_model_monitor",
+    "list_monitor_windows",
+    "list_monitor_alerts",
+    "get_rai_overview",
+    "get_rai_scorecard",
+    "list_prediction_explanations",
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
@@ -766,3 +772,53 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_model_monitoring_and_rai_read_tools():
+    base = f"{API}/deployments/dep1/model-monitor"
+    respx.get(base).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "configured": True,
+                "config": {"granularity": "day"},
+                "catalog": [{"metric": "predictions"}],
+                "open_alerts": 1,
+            },
+        )
+    )
+    wins = respx.get(f"{base}/windows").mock(
+        return_value=httpx.Response(
+            200, json={"windows": [{"window_start": "2026-12-01T00:00:00Z", "metrics": {"predictions": 10}}]}
+        )
+    )
+    alerts = respx.get(f"{base}/alerts").mock(
+        return_value=httpx.Response(200, json={"alerts": [{"id": "a1", "status": "open"}]})
+    )
+    respx.get(f"{API}/deployments/dep1/explanations").mock(
+        return_value=httpx.Response(200, json={"items": [], "mean_abs": [{"feature": "age", "mean_abs": 0.2}]})
+    )
+    respx.get(f"{API}/runs/r1/trials/t1/rai").mock(
+        return_value=httpx.Response(200, json={"task": "classification"})
+    )
+    respx.get(f"{API}/runs/r1/trials/t1/rai/scorecard.json").mock(
+        return_value=httpx.Response(200, json={"schema": "scorecard"})
+    )
+    server = build_server(CFG)
+    mon = payload(call(server, "get_model_monitor", {"deployment_id": "dep1"}))
+    assert mon["configured"] is True and "catalog" not in mon and mon["open_alerts"] == 1
+    out = payload(
+        call(server, "list_monitor_windows", {"deployment_id": "dep1", "granularity": "week", "limit": 5})
+    )
+    assert out["windows"][0]["metrics"]["predictions"] == 10
+    params = wins.calls.last.request.url.params
+    assert params["granularity"] == "week" and params["limit"] == "5" and params["details"] == "false"
+    out = payload(call(server, "list_monitor_alerts", {"deployment_id": "dep1", "status": "open"}))
+    assert out["alerts"][0]["id"] == "a1" and alerts.calls.last.request.url.params["status"] == "open"
+    bad = call(server, "list_monitor_alerts", {"deployment_id": "dep1", "status": "weird"})
+    assert bad.is_error
+    out = payload(call(server, "list_prediction_explanations", {"deployment_id": "dep1"}))
+    assert out["mean_abs"][0]["feature"] == "age"
+    assert payload(call(server, "get_rai_overview", {"run_id": "r1", "trial_id": "t1"}))["task"] == "classification"
+    assert payload(call(server, "get_rai_scorecard", {"run_id": "r1", "trial_id": "t1"}))["schema"] == "scorecard"

@@ -369,3 +369,147 @@ def test_prediction_values_flatten_row_objects():
     )
     assert p.values == ["yes", "no"]
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
+
+
+@respx.mock
+def test_predict_with_explain_and_prediction_ids(client):
+    route = respx.post(f"{API}/deployments/churn-v1/predict").mock(
+        return_value=httpx.Response(
+            200, json={"predictions": [{"index": 0, "prediction": "yes", "explanation": {"base_value": 0.3}}]}
+        )
+    )
+    pred = client.deployments.predict(
+        "churn-v1", {"x": 1}, explain=True, explain_class="yes", prediction_ids=["order-7"]
+    )
+    assert json.loads(route.calls.last.request.content) == {
+        "rows": [{"x": 1}],
+        "explain": True,
+        "explain_class": "yes",
+        "prediction_ids": ["order-7"],
+    }
+    assert pred.raw["predictions"][0]["explanation"]["base_value"] == 0.3
+    client.deployments.predict("churn-v1", {"x": 1})
+    assert json.loads(route.calls.last.request.content) == {"rows": [{"x": 1}]}
+
+
+@respx.mock
+def test_model_monitor_settings_runs_windows_and_alerts(client):
+    base = f"{API}/deployments/d1/model-monitor"
+    respx.get(base).mock(return_value=httpx.Response(200, json={"configured": False}))
+    put = respx.put(base).mock(return_value=httpx.Response(200, json={"configured": True}))
+    run = respx.post(f"{base}/run").mock(return_value=httpx.Response(200, json={"status": "ok"}))
+    wins = respx.get(f"{base}/windows").mock(return_value=httpx.Response(200, json={"windows": []}))
+    alerts = respx.get(f"{base}/alerts").mock(return_value=httpx.Response(200, json={"alerts": []}))
+    ack = respx.post(f"{API}/monitor-alerts/a1/acknowledge").mock(
+        return_value=httpx.Response(200, json={"id": "a1", "status": "acknowledged"})
+    )
+    formula = respx.post(f"{base}/validate-formula").mock(
+        return_value=httpx.Response(200, json={"ok": True})
+    )
+    d = client.deployments
+    assert d.model_monitor("d1") == {"configured": False}
+    assert d.update_model_monitor("d1", {"enabled": True})["configured"] is True
+    assert json.loads(put.calls.last.request.content) == {"enabled": True}
+    d.run_model_monitor("d1")
+    assert "rebuild_baseline" not in run.calls.last.request.url.params
+    d.run_model_monitor("d1", rebuild_baseline=True)
+    assert run.calls.last.request.url.params["rebuild_baseline"] == "true"
+    d.monitor_windows("d1")
+    params = wins.calls.last.request.url.params
+    assert params["limit"] == "60" and params["details"] == "true" and "granularity" not in params
+    d.monitor_windows("d1", granularity="week", limit=5, details=False)
+    params = wins.calls.last.request.url.params
+    assert params["granularity"] == "week" and params["details"] == "false"
+    d.monitor_alerts("d1", status="open")
+    assert alerts.calls.last.request.url.params["status"] == "open"
+    assert d.acknowledge_monitor_alert("a1")["status"] == "acknowledged"
+    assert d.validate_monitor_formula("d1", "accuracy - 0.9")["ok"] is True
+    assert json.loads(formula.calls.last.request.content) == {"formula": "accuracy - 0.9"}
+
+
+@respx.mock
+def test_send_ground_truth_chunks_and_sums(client):
+    route = respx.post(f"{API}/deployments/d1/ground-truth").mock(
+        side_effect=lambda request: httpx.Response(
+            200,
+            json={
+                "accepted": len(json.loads(request.content)["items"]),
+                "created": 0,
+                "updated": 0,
+                "rejected": 0,
+            },
+        )
+    )
+    items = [{"prediction_id": f"r:{i}", "value": "yes"} for i in range(12_001)]
+    out = client.deployments.send_ground_truth("d1", items)
+    sizes = [len(json.loads(c.request.content)["items"]) for c in route.calls]
+    assert sizes == [5000, 5000, 2001]
+    assert out["accepted"] == 12_001 and len(out["responses"]) == 3
+    with pytest.raises(ValueError):
+        client.deployments.send_ground_truth("d1", [])
+
+
+@respx.mock
+def test_ground_truth_summary_explanations_and_explain(client):
+    respx.get(f"{API}/deployments/d1/ground-truth/summary").mock(
+        return_value=httpx.Response(200, json={"total": 3})
+    )
+    exp = respx.get(f"{API}/deployments/d1/explanations").mock(
+        return_value=httpx.Response(200, json={"items": [], "mean_abs": []})
+    )
+    explain = respx.post(f"{API}/deployments/d1/explain").mock(
+        return_value=httpx.Response(200, json={"explanations": [], "features": ["x"]})
+    )
+    assert client.deployments.ground_truth_summary("d1") == {"total": 3}
+    client.deployments.explanations("d1", limit=10)
+    assert exp.calls.last.request.url.params["limit"] == "10"
+    client.deployments.explain("d1", {"x": 1}, cls="yes", top=5)
+    assert json.loads(explain.calls.last.request.content) == {
+        "rows": [{"x": 1}],
+        "method": "auto",
+        "class": "yes",
+        "top": 5,
+    }
+
+
+@respx.mock
+def test_rai_methods_map_to_routes(client):
+    base = f"{API}/runs/r1/trials/t1/rai"
+    respx.get(base).mock(return_value=httpx.Response(200, json={"task": "classification"}))
+    ex = respx.post(f"{base}/explain").mock(return_value=httpx.Response(200, json={"explanations": []}))
+    pdp = respx.post(f"{base}/pdp").mock(return_value=httpx.Response(200, json={"grid": []}))
+    imp = respx.get(f"{base}/importance").mock(return_value=httpx.Response(200, json={"items": []}))
+    err = respx.post(f"{base}/error-analysis").mock(return_value=httpx.Response(200, json={"cohorts": []}))
+    cf = respx.post(f"{base}/counterfactuals").mock(return_value=httpx.Response(200, json={"examples": []}))
+    sc = respx.get(f"{base}/scorecard.json").mock(return_value=httpx.Response(200, json={"schema": "x"}))
+    pdf = respx.get(f"{base}/scorecard.pdf").mock(
+        return_value=httpx.Response(200, content=b"%PDF-1.4 test")
+    )
+    r = client.runs
+    assert r.rai_overview("r1", "t1")["task"] == "classification"
+    r.rai_explain("r1", "t1", sample_indexes=[0, 1], cls="yes")
+    assert json.loads(ex.calls.last.request.content) == {
+        "method": "auto",
+        "sample_indexes": [0, 1],
+        "class": "yes",
+    }
+    with pytest.raises(ValueError):
+        r.rai_explain("r1", "t1")
+    r.rai_pdp("r1", "t1", "age", ice_rows=10)
+    assert json.loads(pdp.calls.last.request.content) == {"feature": "age", "ice_rows": 10}
+    r.rai_importance("r1", "t1", cls="yes")
+    assert imp.calls.last.request.url.params["class"] == "yes"
+    r.rai_error_analysis("r1", "t1", max_depth=2)
+    assert json.loads(err.calls.last.request.content) == {"max_depth": 2}
+    r.rai_counterfactuals(
+        "r1", "t1", {"age": 30}, {"class": "no"}, immutable=["sex"], ranges={"age": {"min": 20, "max": 40}}
+    )
+    assert json.loads(cf.calls.last.request.content) == {
+        "row": {"age": 30},
+        "goal": {"class": "no"},
+        "immutable": ["sex"],
+        "ranges": {"age": {"min": 20, "max": 40}},
+    }
+    assert r.rai_scorecard("r1", "t1") == {"schema": "x"}
+    assert r.rai_scorecard_pdf("r1", "t1", "es") == b"%PDF-1.4 test"
+    assert pdf.calls.last.request.url.params["lang"] == "es"

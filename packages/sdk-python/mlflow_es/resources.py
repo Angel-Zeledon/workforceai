@@ -59,6 +59,10 @@ FOLD_STRATEGIES = (
 )
 
 
+#: Most real answers the server accepts in one call.
+GROUND_TRUTH_CHUNK = 5000
+
+
 class _Resource:
     def __init__(self, http: HTTPTransport) -> None:
         self._http = http
@@ -610,6 +614,122 @@ class Runs(_Resource):
             return self._http.download_to(route, path)
         return self._http.download(route).content
 
+    # ---- Responsible AI of a trial's model
+
+    def _rai(self, run_id: str, trial_id: str, suffix: str = "") -> str:
+        return f"/runs/{run_id}/trials/{trial_id}/rai{suffix}"
+
+    def rai_overview(self, run_id: str, trial_id: str) -> dict[str, Any]:
+        """What can be assessed for the model and a summary of each part."""
+        return self._http.json("GET", self._rai(run_id, trial_id))
+
+    def rai_explain(
+        self,
+        run_id: str,
+        trial_id: str,
+        *,
+        rows: Sequence[Mapping[str, Any]] | None = None,
+        sample_indexes: Sequence[int] | None = None,
+        cls: str | None = None,
+        method: str = "auto",
+        top: int | None = None,
+    ) -> dict[str, Any]:
+        """Shapley-style contributions of rows you send or of holdout rows by index."""
+        if (rows is None) == (sample_indexes is None):
+            raise ValueError("pass exactly one of rows or sample_indexes")
+        body: dict[str, Any] = {"method": method}
+        if rows is not None:
+            body["rows"] = _rows(rows)
+        else:
+            body["sample_indexes"] = list(sample_indexes or [])
+        if cls is not None:
+            body["class"] = cls
+        if top is not None:
+            body["top"] = top
+        return self._http.json("POST", self._rai(run_id, trial_id, "/explain"), json=body)
+
+    def rai_pdp(
+        self,
+        run_id: str,
+        trial_id: str,
+        feature: str,
+        *,
+        feature2: str | None = None,
+        cls: str | None = None,
+        grid_points: int | None = None,
+        ice_rows: int | None = None,
+        centered: bool | None = None,
+    ) -> dict[str, Any]:
+        """Partial dependence and ICE curves of one input (a 2-input grid with ``feature2``)."""
+        body: dict[str, Any] = {"feature": feature}
+        for key, value in (
+            ("feature2", feature2),
+            ("class", cls),
+            ("grid_points", grid_points),
+            ("ice_rows", ice_rows),
+            ("centered", centered),
+        ):
+            if value is not None:
+                body[key] = value
+        return self._http.json("POST", self._rai(run_id, trial_id, "/pdp"), json=body)
+
+    def rai_importance(
+        self, run_id: str, trial_id: str, *, cls: str | None = None, method: str = "auto"
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"method": method}
+        if cls is not None:
+            params["class"] = cls
+        return self._http.json(
+            "GET", self._rai(run_id, trial_id, "/importance"), params=params
+        )
+
+    def rai_error_analysis(
+        self, run_id: str, trial_id: str, **options: Any
+    ) -> dict[str, Any]:
+        """Cohorts where the model fails most. Options: ``max_depth``, ``min_leaf_rows``,
+        ``features``, ``error_threshold``, ``heat_x``, ``heat_y``."""
+        return self._http.json(
+            "POST", self._rai(run_id, trial_id, "/error-analysis"), json=options
+        )
+
+    def rai_counterfactuals(
+        self,
+        run_id: str,
+        trial_id: str,
+        row: Mapping[str, Any],
+        goal: Mapping[str, Any],
+        *,
+        immutable: Sequence[str] | None = None,
+        ranges: Mapping[str, Mapping[str, Any]] | None = None,
+        max_changes: int | None = None,
+        count: int | None = None,
+    ) -> dict[str, Any]:
+        """Nearest feasible changes to ``row`` that reach ``goal``. Protected and id-like
+        inputs never change.
+
+        ``goal`` is ``{"class": "no"}`` for classification, or
+        ``{"op": "at_least" | "at_most" | "about", "value": 100, "tolerance"?: 5}`` for regression.
+        """
+        body: dict[str, Any] = {"row": dict(row), "goal": dict(goal)}
+        if immutable is not None:
+            body["immutable"] = list(immutable)
+        if ranges is not None:
+            body["ranges"] = {k: dict(v) for k, v in ranges.items()}
+        if max_changes is not None:
+            body["max_changes"] = max_changes
+        if count is not None:
+            body["count"] = count
+        return self._http.json("POST", self._rai(run_id, trial_id, "/counterfactuals"), json=body)
+
+    def rai_scorecard(self, run_id: str, trial_id: str) -> dict[str, Any]:
+        """The Responsible AI scorecard as JSON."""
+        return self._http.json("GET", self._rai(run_id, trial_id, "/scorecard.json"))
+
+    def rai_scorecard_pdf(self, run_id: str, trial_id: str, lang: str = "en") -> bytes:
+        """The Responsible AI scorecard as a PDF (``lang``: ``en`` or ``es``)."""
+        route = self._rai(run_id, trial_id, "/scorecard.pdf")
+        return self._http.download(route, params={"lang": lang}).content
+
 
 def _rows(rows: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     if isinstance(rows, Mapping):
@@ -719,11 +839,30 @@ class Deployments(_Resource):
         )
 
     def predict(
-        self, endpoint_slug: str, rows: Mapping[str, Any] | Sequence[Mapping[str, Any]]
+        self,
+        endpoint_slug: str,
+        rows: Mapping[str, Any] | Sequence[Mapping[str, Any]],
+        *,
+        explain: bool = False,
+        explain_class: str | None = None,
+        prediction_ids: Sequence[str | int | float | None] | None = None,
     ) -> Prediction:
-        """Score one row (a dict) or many (a list of dicts) online."""
+        """Score one row (a dict) or many (a list of dicts) online.
+
+        ``explain=True`` adds a per-row ``explanation`` (base value plus one
+        contribution per input; see ``Prediction.raw``), for the first rows of
+        the call only. ``prediction_ids`` (one per row) are your own ids, used
+        later to match real answers with :meth:`send_ground_truth`.
+        """
         path = f"/deployments/{endpoint_slug}/predict"
-        return Prediction.from_dict(self._http.json("POST", path, json={"rows": _rows(rows)}))
+        body: dict[str, Any] = {"rows": _rows(rows)}
+        if explain:
+            body["explain"] = True
+            if explain_class is not None:
+                body["explain_class"] = explain_class
+        if prediction_ids is not None:
+            body["prediction_ids"] = list(prediction_ids)
+        return Prediction.from_dict(self._http.json("POST", path, json=body))
 
     def predict_by_name(
         self,
@@ -809,6 +948,123 @@ class Deployments(_Resource):
         """Monitoring time series (latency, volume, errors) for a deployment."""
         body = self._http.json("GET", f"/deployments/{deployment_id}/metrics", params=params)
         return body if isinstance(body, dict) else {"items": body}
+
+    # ---- model monitoring (windows, alerts, real answers) and explanations
+
+    def model_monitor(self, deployment_id: str) -> dict[str, Any]:
+        """Monitoring settings, metric catalogue, limits, baseline and schedule."""
+        return self._http.json("GET", f"/deployments/{deployment_id}/model-monitor")
+
+    def update_model_monitor(self, deployment_id: str, config: Mapping[str, Any]) -> dict[str, Any]:
+        """Save the monitoring settings (the whole settings object, not a patch)."""
+        return self._http.json(
+            "PUT", f"/deployments/{deployment_id}/model-monitor", json=dict(config)
+        )
+
+    def run_model_monitor(
+        self, deployment_id: str, *, rebuild_baseline: bool = False
+    ) -> dict[str, Any]:
+        """Compute new / open / provisional windows now and evaluate the alert rules."""
+        params = {"rebuild_baseline": "true"} if rebuild_baseline else None
+        return self._http.json(
+            "POST", f"/deployments/{deployment_id}/model-monitor/run", params=params, timeout=300.0
+        )
+
+    def monitor_windows(
+        self,
+        deployment_id: str,
+        *,
+        granularity: str | None = None,
+        limit: int = 60,
+        details: bool = True,
+    ) -> dict[str, Any]:
+        """Monitoring windows, oldest first (``hour``, ``day`` or ``week``)."""
+        params: dict[str, Any] = {"limit": limit, "details": str(details).lower()}
+        if granularity is not None:
+            params["granularity"] = granularity
+        return self._http.json(
+            "GET", f"/deployments/{deployment_id}/model-monitor/windows", params=params
+        )
+
+    def monitor_alerts(
+        self, deployment_id: str, *, status: str | None = None, limit: int = 100
+    ) -> dict[str, Any]:
+        """Alerts opened by the monitoring rules (``status``: open, acknowledged, resolved)."""
+        params: dict[str, Any] = {"limit": limit}
+        if status is not None:
+            params["status"] = status
+        return self._http.json(
+            "GET", f"/deployments/{deployment_id}/model-monitor/alerts", params=params
+        )
+
+    def acknowledge_monitor_alert(self, alert_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/monitor-alerts/{alert_id}/acknowledge")
+
+    def validate_monitor_formula(self, deployment_id: str, formula: str) -> dict[str, Any]:
+        """Check a custom-metric formula; raises a 422 ``APIError`` when it cannot be used."""
+        return self._http.json(
+            "POST",
+            f"/deployments/{deployment_id}/model-monitor/validate-formula",
+            json={"formula": formula},
+        )
+
+    def send_ground_truth(
+        self,
+        deployment_id: str,
+        items: Sequence[Mapping[str, Any]],
+        *,
+        chunk_size: int = GROUND_TRUTH_CHUNK,
+    ) -> dict[str, Any]:
+        """Send real answers (``prediction_id``, ``value``, optional ``observed_at``).
+
+        Calls are split into chunks of ``chunk_size`` (at most 5,000, the server's
+        cap). Returns the summed ``accepted`` / ``created`` / ``updated`` / ``rejected`` counts and the
+        per-chunk responses under ``responses``.
+        """
+        size = max(1, min(int(chunk_size), GROUND_TRUTH_CHUNK))
+        rows = [dict(i) for i in items]
+        if not rows:
+            raise ValueError("items must not be empty")
+        responses: list[dict[str, Any]] = []
+        for start in range(0, len(rows), size):
+            body = self._http.json(
+                "POST",
+                f"/deployments/{deployment_id}/ground-truth",
+                json={"items": rows[start : start + size]},
+            )
+            responses.append(body if isinstance(body, dict) else {})
+        total: dict[str, Any] = {"responses": responses}
+        for key in ("accepted", "created", "updated", "rejected"):
+            vals = [r.get(key) for r in responses]
+            if any(isinstance(v, (int, float)) for v in vals):
+                total[key] = sum(v for v in vals if isinstance(v, (int, float)))
+        return total
+
+    def ground_truth_summary(self, deployment_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/deployments/{deployment_id}/ground-truth/summary")
+
+    def explanations(self, deployment_id: str, *, limit: int = 50) -> dict[str, Any]:
+        """Sampled explanations of production rows and the mean absolute contribution per input."""
+        return self._http.json(
+            "GET", f"/deployments/{deployment_id}/explanations", params={"limit": limit}
+        )
+
+    def explain(
+        self,
+        deployment_id: str,
+        rows: Mapping[str, Any] | Sequence[Mapping[str, Any]],
+        *,
+        cls: str | None = None,
+        method: str = "auto",
+        top: int | None = None,
+    ) -> dict[str, Any]:
+        """Explain rows (at most 10 per call) with a deployed model; nothing is logged."""
+        body: dict[str, Any] = {"rows": _rows(rows), "method": method}
+        if cls is not None:
+            body["class"] = cls
+        if top is not None:
+            body["top"] = top
+        return self._http.json("POST", f"/deployments/{deployment_id}/explain", json=body)
 
 
 class Drift(_Resource):

@@ -3424,3 +3424,25 @@ Environment: <changes from previous session, if any>.
 
 - `TYPE[, BREAKING]` — **Short title.** Detail. Files. Rationale.
 -->
+
+
+---
+
+# Session 2026-12-09 — Monitoring v2 + explainability + Responsible AI (docs, client methods, MCP tools)
+
+Baseline: branch `feat/studio-v2-monitor2`.
+Environment: no changes.
+
+## ADDED
+
+- `ADDED` — **Monitoring v2 + explainability for every model + Responsible AI.** Routes (tags `model-monitoring`, `explanations`, `responsible-ai`): `GET/PUT /deployments/{id}/model-monitor`, `POST .../model-monitor/run[?rebuild_baseline=true]`, `GET .../model-monitor/windows`, `GET .../model-monitor/alerts`, `POST /monitor-alerts/{id}/acknowledge`, `POST .../model-monitor/validate-formula`, `POST .../ground-truth` (up to 5,000 per call), `GET .../ground-truth/summary`, `GET .../explanations`, `POST .../explain`; `GET /runs/{run}/trials/{trial}/rai` with `/explain`, `/pdp`, `/importance`, `/error-analysis`, `/counterfactuals`, `/scorecard.json`, `/scorecard.pdf?lang=en|es`; what-if `/explain` and `/counterfactuals` on trials and deployments. Predict accepts `explain`, `explain_class` and `prediction_ids` and returns per-row `explanation`, `explanation_info` or `explanation_error`. Tables created by migration `b8d4f2a6c1e9`. Settings: `max_explained_rows_per_day` (evaluation accounts: 2,000), `explain_max_rows` (10), `explain_max_evals` (60,000), `explain_max_seconds` (8), `ground_truth_max_per_call` (5,000) and the explain / rai / monitor-run rate limits. Limits: 20 rules, 10 custom metrics, 3 segments, 3 channels per rule. Webhook event `monitor.alert`; scheduler kind `model_monitor`. Code in `services/api/pycaret_server/{monitor2,xai,rai}/`.
+- `ADDED` — **Client methods.** `Deployments`: `model_monitor`, `update_model_monitor`, `run_model_monitor`, `monitor_windows`, `monitor_alerts`, `acknowledge_monitor_alert`, `validate_monitor_formula`, `send_ground_truth` (chunks of 5,000), `ground_truth_summary`, `explanations`, `explain`; `predict` takes `explain`, `explain_class`, `prediction_ids`. `Runs`: `rai_overview`, `rai_explain`, `rai_pdp`, `rai_importance`, `rai_error_analysis`, `rai_counterfactuals`, `rai_scorecard`, `rai_scorecard_pdf`. File: `packages/sdk-python/mlflow_es/resources.py`.
+- `ADDED` — **MCP read tools:** `get_model_monitor`, `list_monitor_windows`, `list_monitor_alerts`, `list_prediction_explanations`, `get_rai_overview`, `get_rai_scorecard` (scope `read`). File: `packages/mcp-server/mlflow_es_mcp/server.py`.
+
+## DOCS
+
+- `DOCS` — **New guides (en + es):** `guides/deployments/model-monitoring` and `guides/models/responsible-ai`, registered in `apps/site/lib/docs/nav.ts`; the MCP tool tables list the six new tools.
+
+## TESTS
+
+- `TESTS` — **Client and MCP tests written** (`packages/sdk-python/tests/test_resources.py`, `packages/mcp-server/tests/test_tools.py`); not run in this session (static checks only).

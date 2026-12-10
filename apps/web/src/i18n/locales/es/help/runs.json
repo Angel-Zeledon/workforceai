@@ -330,5 +330,29 @@
   "whatIfProtected": {
     "title": "Atributo protegido",
     "body": "Un rasgo personal del que no deberían depender las decisiones, como la edad, el sexo, la raza o la religión. Puede ser una entrada del modelo, pero nunca se sugiere como cambio."
+  },
+  "raiBalance": {
+    "title": "Equilibrio de los datos",
+    "body": "Cómo se reparten las filas de prueba entre las clases de respuesta y entre grupos. Un grupo muy pequeño o una gran diferencia entre grupos se marca, porque el modelo puede rendir peor con ellos."
+  },
+  "raiExplain": {
+    "title": "Explicación de una fila",
+    "body": "Muestra cuánto empujó cada entrada la respuesta de esta fila hacia arriba o hacia abajo respecto a la respuesta media. Los empujes suman la diferencia, así que no se oculta nada."
+  },
+  "raiImportance": {
+    "title": "Importancia global",
+    "body": "El tamaño medio del empuje de cada entrada sobre muchas filas de prueba. Un peso alto significa que el modelo se apoya mucho en esa entrada, sea cual sea el tipo de modelo."
+  },
+  "raiPdp": {
+    "title": "Dependencia parcial",
+    "body": "La respuesta media al fijar una entrada en cada valor mientras las demás quedan como están. Las líneas tenues son filas individuales, y muestran cuándo la media esconde comportamientos distintos."
+  },
+  "raiErrors": {
+    "title": "Análisis de errores",
+    "body": "Divide las filas de prueba en grupos definidos por condiciones simples y los ordena por la frecuencia con que el modelo se equivoca. Señala dónde mirar, no la causa."
+  },
+  "raiCounterfactual": {
+    "title": "Contrafactual",
+    "body": "El cambio más pequeño en las entradas de una fila que haría que el modelo respondiera distinto. Las entradas protegidas y los identificadores nunca cambian. Describe al modelo, no lo que pasaría en la vida real."
   }
 }

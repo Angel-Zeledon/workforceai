@@ -1367,6 +1367,95 @@ def _with_suppressed(preds: list, skipped: list[int], total: int) -> list:
     return out
 
 
+MAX_PREDICTION_ID_LENGTH = 200
+
+
+def _prediction_ids(payload: dict, n: int) -> list[str | None] | None:
+    """Caller ids of the rows (``prediction_ids``), used to join real answers later."""
+    ids = payload.get("prediction_ids")
+    if ids is None:
+        return None
+    if not isinstance(ids, list) or len(ids) != n:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "prediction_ids_invalid",
+            "prediction_ids must be a list with one id (text or number, or null) per row",
+            max_length=MAX_PREDICTION_ID_LENGTH,
+        )
+    out: list[str | None] = []
+    for v in ids:
+        if v is None:
+            out.append(None)
+        elif isinstance(v, (str, int)) and not isinstance(v, bool) and 0 < len(str(v)) <= MAX_PREDICTION_ID_LENGTH:
+            out.append(str(v))
+        else:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "prediction_ids_invalid",
+                "prediction_ids must be a list with one id (text or number, or null) per row",
+                max_length=MAX_PREDICTION_ID_LENGTH,
+            )
+    return out
+
+
+def _explain_flag(payload: dict, request: Request) -> bool:
+    v = payload.get("explain")
+    if v is None:
+        v = request.query_params.get("explain")
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes")
+    return v is True
+
+
+def _log_meta(served: Any, prediction_ids: list[str | None] | None) -> dict | None:
+    meta: dict[str, Any] = {}
+    if served is not None:
+        meta["challenger_id"] = served[0].id
+    if prediction_ids is not None:
+        meta["ids"] = prediction_ids[:_MAX_LOG_ROWS]
+    return meta or None
+
+
+def _explain_predictions(
+    db: Session,
+    d: Deployment,
+    rows: list,
+    preds: list,
+    served: Any,
+    skipped: list[int],
+    text_truncated: Any,
+    payload: dict,
+) -> dict[str, Any]:
+    """``explain=true``: per-row ``explanation`` on the first rows, or ``explanation_error``."""
+    from pycaret_server.xai.service import for_prediction
+
+    def err(code: str, detail: str) -> dict[str, Any]:
+        return {"explanation_error": {"code": code, "detail": detail}}
+
+    if served is not None:
+        return err("explain_not_for_challenger", "this call was answered by a challenger model")
+    if text_truncated is not None:
+        return err("explain_not_available_for_task", "explanations do not cover text models")
+    cls = payload.get("explain_class")
+    res = for_prediction(db, d, rows, cls=str(cls) if cls is not None else None)
+    if "error" in res:
+        return {"explanation_error": res["error"]}
+    by_index = res["by_index"]
+    merged = []
+    for i, p in enumerate(preds):
+        e = by_index.get(i)
+        if e is not None and isinstance(p, dict):
+            merged.append({**p, "explanation": e})
+        elif e is not None:
+            merged.append({"index": i, "prediction": p, "explanation": e})
+        else:
+            merged.append(p)
+    return {
+        "predictions": _with_suppressed(merged, skipped, len(merged) + len(skipped)),
+        "explanation_info": res["info"],
+    }
+
+
 def _execute_prediction(
     *,
     d: Deployment,
@@ -1454,6 +1543,10 @@ def _execute_prediction(
 
     # Only the rows actually scored count against the monthly prediction volume.
     check_endpoint_predictions(db, d.workspace_id, len(rows))
+
+    # Monitoring v2: caller ids to join real answers later, and explanations on demand.
+    prediction_ids = _prediction_ids(payload, len(rows))
+    want_explain = _explain_flag(payload, request)
 
     if authorised is None and image_features_of(db, d) is not None:
         raise ApiError(
@@ -1557,6 +1650,17 @@ def _execute_prediction(
             # Strangers on a public route learn what answered, not internal ids.
             "model": _without_internal_ids(_answering_model(db, d, served)),
             **({"text_truncated": text_truncated} if text_truncated is not None else {}),
+            # Explanations would make a public endpoint an oracle for copying the model.
+            **(
+                {
+                    "explanation_error": {
+                        "code": "explain_not_for_public",
+                        "detail": "explanations are only given to members of the deployment's workspace",
+                    }
+                }
+                if want_explain
+                else {}
+            ),
         }
 
     rule_used = apply_decision_rule(d, preds)
@@ -1577,7 +1681,7 @@ def _execute_prediction(
             error=None,
             request_sample=_log_sample(db, d, rows),
             response_sample=_log_outputs(db, d, preds),
-            meta={"challenger_id": served[0].id} if served is not None else None,
+            meta=_log_meta(served, prediction_ids),
             user_id=user.id if user else None,
         )
     )
@@ -1602,11 +1706,23 @@ def _execute_prediction(
             challengers.submit_shadows(db, d, request_id, rows)
         except Exception:  # noqa: BLE001
             logging.getLogger(__name__).warning("shadow dispatch failed", exc_info=True)
+        # A sample of production rows is explained in the background (monitoring v2).
+        try:
+            from pycaret_server.xai.service import maybe_sample
 
+            if text_truncated is None:
+                maybe_sample(db, d, request_id, rows, prediction_ids)
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("explanation sampling failed", exc_info=True)
+
+    out_preds = _with_suppressed(preds, skipped, n_requested)
+    explained: dict[str, Any] = {}
+    if want_explain:
+        explained = _explain_predictions(db, d, rows, preds, served, skipped, text_truncated, payload)
     return {
         "deployment_id": d.id,
         "endpoint_slug": d.endpoint_slug,
-        "predictions": _with_suppressed(preds, skipped, n_requested),
+        "predictions": explained.pop("predictions", out_preds),
         "latency_ms": latency,
         "request_id": request_id,
         "ignored_columns": ignored,
@@ -1614,6 +1730,8 @@ def _execute_prediction(
         "model": _answering_model(db, d, served),
         **({"decision_rule": rule_used} if rule_used else {}),
         **({"text_truncated": text_truncated} if text_truncated is not None else {}),
+        **({"prediction_ids": prediction_ids} if prediction_ids is not None else {}),
+        **explained,
     }
 
 

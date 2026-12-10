@@ -810,7 +810,8 @@
       "impact": "Impact",
       "fairness": "Fairness",
       "uplift": "Who it helps",
-      "whatif": "What if"
+      "whatif": "What if",
+      "rai": "Responsible AI"
     },
     "rankBest": "{{rank}} · Best",
     "builtFrom_one": "Built from {{count}} source trial",
