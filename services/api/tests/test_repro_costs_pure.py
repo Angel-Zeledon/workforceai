@@ -60,3 +60,16 @@ def test_pricing_and_slices():
     s = day_slices(datetime(2026, 12, 1, 23, tzinfo=UTC), datetime(2026, 12, 3, 1, tzinfo=UTC))
     assert [x[0] for x in s] == ["2026-12-01", "2026-12-02", "2026-12-03"]
     assert csv_safe("=1+1").startswith("'") and csv_safe("ok") == "ok"
+
+
+def test_dataset_version_resolver_seam(monkeypatch):
+    """A registered resolver wins; a failing one is skipped; no answer falls back to ``{}``."""
+    from pycaret_server.repro import service
+
+    monkeypatch.setattr(service, "_RESOLVERS", [])
+    assert service.resolve_dataset_version(None, None, "a" * 64) == {}
+    service.register_dataset_version_resolver(lambda db, ds, h: 1 / 0)
+    service.register_dataset_version_resolver(
+        lambda db, ds, h: {"dataset_id": "dv1", "data_version": 4, "extra": "dropped"}
+    )
+    assert service.resolve_dataset_version(None, "ds", "a" * 64) == {"dataset_id": "dv1", "data_version": 4}

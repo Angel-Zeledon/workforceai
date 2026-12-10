@@ -8,6 +8,7 @@ once; there is no update path (a second write for the same run + scope is refuse
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -109,17 +110,40 @@ def hash_upload(path: str | None, workspace_id: str | None, db: Session | None =
         return None
 
 
+#: ``(db, data_source_id, data_hash) -> {"dataset_id", "data_version"}`` or ``{}``.
+DatasetVersionResolver = Callable[[Session, str, str], dict[str, Any]]
+_RESOLVERS: list[DatasetVersionResolver] = []
+
+
+def register_dataset_version_resolver(fn: DatasetVersionResolver) -> None:
+    """Seam for immutable dataset versions (the ``dataval`` branch calls this once at import).
+
+    Registered resolvers are asked first, in order; the first non-empty answer wins. Without any
+    (or when none knows the hash) the built-in lookup over ``datasets.content_hash`` answers, and
+    when that finds nothing the run keeps its own computed ``data_hash``.
+    """
+    if fn not in _RESOLVERS:
+        _RESOLVERS.append(fn)
+
+
 def resolve_dataset_version(
     db: Session, data_source_id: str | None, data_hash: str | None
 ) -> dict[str, Any]:
-    """Which stored dataset version holds ``data_hash``.
+    """Which stored dataset version holds ``data_hash``: ``{"dataset_id", "data_version"}`` or ``{}``.
 
-    Thin interface for ``dataval`` (immutable dataset versions): today it matches the existing
-    ``datasets`` rows by content hash; when versions become first-class this is the one function
-    to point at them. ``{}`` when no version has that hash (an upload is not versioned yet).
+    ``{}`` means no version has that hash (an upload is not versioned): the record then keeps
+    the hash computed from the bytes, with ``data_hash_source="computed"``.
     """
     if not data_source_id or not data_hash:
         return {}
+    for resolver in _RESOLVERS:
+        try:
+            got = resolver(db, data_source_id, data_hash)
+        except Exception:  # noqa: BLE001 - a resolver outage must not stop a run
+            _log.warning("dataset version resolver failed", exc_info=True)
+            continue
+        if got:
+            return {"dataset_id": got.get("dataset_id"), "data_version": got.get("data_version")}
     row = db.scalar(
         select(Dataset)
         .where(Dataset.data_source_id == data_source_id, Dataset.content_hash == data_hash)
