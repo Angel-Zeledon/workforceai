@@ -317,6 +317,7 @@
       "featureViews": "Vistas de variables",
       "onlineFeatureRows": "Filas de variables en línea",
       "traces": "Trazas hoy",
+      "onlineEvals": "Evaluaciones en línea hoy",
       "trainingJobs": "Trabajos de entrenamiento en curso",
       "trainingGpuHours": "Horas de GPU este mes",
       "trackingRuns": "Ejecuciones desde código",

@@ -85,6 +85,7 @@ class UsageItem(BaseModel):
         "tracking_imports",
         "serving_runtimes",
         "stream_consumers",
+        "online_evals",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -341,6 +342,12 @@ def _traces_today(db: Session, workspace_id: str) -> int:
     return traces_today(db, workspace_id)
 
 
+def _online_evals_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.genai.online import evals_today
+
+    return evals_today(db, workspace_id)
+
+
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
@@ -569,6 +576,14 @@ def get_billing(
                 current=_serving_count(db, ws.id, "consumers"),
                 max=cap("max_stream_consumers"),
                 unit="count",
+            ),
+            UsageItem(
+                key="online_evals",
+                label="Online evaluations today",
+                current=_online_evals_today(db, ws.id),
+                max=cap("max_online_evals_per_day"),
+                unit="count",
+                period="day",
             ),
         ]
     options: list[PlanOption] = []

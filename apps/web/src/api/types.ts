@@ -2239,7 +2239,8 @@ export interface UsageItem {
     | 'tracking_storage'
     | 'tracking_imports'
     | 'serving_runtimes'
-    | 'stream_consumers';
+    | 'stream_consumers'
+    | 'online_evals';
   label: string;
   current: number;
   /** `null` means unlimited. */

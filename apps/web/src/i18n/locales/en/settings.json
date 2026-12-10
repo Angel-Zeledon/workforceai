@@ -317,6 +317,7 @@
       "featureViews": "Feature views",
       "onlineFeatureRows": "Online feature rows",
       "traces": "Traces today",
+      "onlineEvals": "Online evaluations today",
       "trainingJobs": "Training jobs running",
       "trainingGpuHours": "GPU hours this month",
       "trackingRuns": "Runs logged from code",

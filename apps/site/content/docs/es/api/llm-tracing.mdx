@@ -256,17 +256,18 @@ Una ejecución de juez puntúa las trazas que eliges. La evaluación en línea p
 
 ### Reglas
 
-Un espacio de trabajo puede tener hasta 20 reglas. Cada regla tiene:
+Un espacio de trabajo puede tener hasta 20 reglas (3 en una cuenta de evaluación). Solo los administradores del espacio las crean, cambian o borran, porque una regla gasta presupuesto y envía texto de trazas a un modelo. Cada regla tiene:
 
 | Campo | Significado |
 | --- | --- |
 | `name` | único en el espacio de trabajo; se muestra junto a cada veredicto |
-| `endpoint` | el [endpoint de LLM](/docs/api/llm-endpoints/) que juzga |
-| `rubric` | cómo es una buena respuesta, igual que en una ejecución de juez |
+| `kind` | `llm` (por defecto): un endpoint de LLM califica cada respuesta; `heuristic`: una comprobación por reglas, consulta [Comprobaciones por reglas](#comprobaciones-por-reglas). No se puede cambiar una vez creada la regla |
+| `endpoint` | el [endpoint de LLM](/docs/api/llm-endpoints/) que juzga (reglas `llm`) |
+| `rubric` | cómo es una buena respuesta, igual que en una ejecución de juez (reglas `llm`) |
 | `sample_rate` | la parte de las trazas que se puntúa: más de 0 y como máximo 1 (0,1 por defecto, una traza de cada diez) |
 | `pass_score` | la puntuación a partir de la cual un veredicto cuenta como aprobado (0,7 por defecto) |
-| `service`, `source` | opcionales: solo las trazas de esta aplicación, o solo las de este origen (`otlp`, `platform` o `gateway`) |
-| `daily_budget_usd` | lo máximo que la regla puede gastar por día UTC (1 por defecto, como máximo el presupuesto máximo de juez, 20 por defecto) |
+| `service`, `source` | opcionales: solo las trazas de esta aplicación, o solo las de este origen (`otlp`, `sdk`, `platform` o `gateway`) |
+| `daily_budget_usd` | lo máximo que la regla puede gastar por día UTC (1 por defecto, como máximo el presupuesto máximo de juez, 20 por defecto); solo reglas `llm` |
 | `alert_below`, `alert_min_samples` | alerta opcional, consulta [Alertas](#alertas) |
 | `enabled` | apaga la regla sin borrarla |
 
@@ -277,17 +278,40 @@ curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rul
   -d '{"name": "policy-live", "endpoint": "judge", "rubric": "The answer must match the current return policy.", "service": "helpdesk-bot", "sample_rate": 0.05, "daily_budget_usd": 2, "alert_below": 0.6}'
 ```
 
+### Comprobaciones por reglas
+
+Una regla con `kind` `heuristic` no llama a ningún modelo y no cuesta nada. Pon en `heuristic` una de estas comprobaciones y, si necesita un valor, en `heuristic_param`. El veredicto es 1 si la comprobación pasa y 0 si no, con un motivo breve.
+
+| `heuristic` | Pasa cuando | `heuristic_param` |
+| --- | --- | --- |
+| `answer_present` | la traza tiene una respuesta no vacía | ninguno |
+| `no_error` | ningún paso de la traza falló | ninguno |
+| `latency_under_ms` | la traza tardó como máximo este tiempo | milisegundos |
+| `cost_under_usd` | la traza costó como máximo esta cantidad | USD |
+| `contains` | la respuesta contiene el texto (sin distinguir mayúsculas) | texto, hasta 300 caracteres |
+| `not_contains` | la respuesta no contiene el texto | texto |
+| `matches` | la respuesta coincide con la expresión regular | expresión, con los mismos límites que las [reglas de enmascaramiento](#reglas-de-enmascaramiento) |
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "fast-enough", "kind": "heuristic", "heuristic": "latency_under_ms", "heuristic_param": "3000", "sample_rate": 1}'
+```
+
 ### Cómo se puntúan las trazas
 
 - La decisión de muestreo es fija para cada par de regla y traza, y una regla puntúa cada traza como máximo una vez.
 - Una traza se puntúa más o menos un minuto después de que llegue su último span, así que los spans que llegan en lotes posteriores forman parte de lo que lee el juez.
 - Un trabajo en segundo plano se ejecuta cada 2 minutos y puntúa como máximo 20 trazas por regla en cada pasada.
+- Solo se puntúan las trazas que llegan después de crear la regla; volver a activar una regla en pausa no puntúa lo que llegó mientras estaba apagada.
 - Cada veredicto se guarda como una valoración de juez en la traza, con el nombre de la regla como nombre del juez y el id de la regla en `online_rule_id`, y actualiza la puntuación de juez de la traza. Como todo veredicto, es orientativo y no cambia nada más.
 
 ### Gasto
 
 - Cada llamada pasa por el endpoint de LLM, así que también se aplican su presupuesto mensual, su límite de llamadas y sus registros de uso.
-- Cuando la regla agota su presupuesto diario, la puntuación se pausa hasta el siguiente día UTC. Las trazas que llegan mientras tanto no se puntúan después.
+- Cuando la regla agota su presupuesto diario, la puntuación se pausa hasta el siguiente día UTC y `last_error` es `genai_online_budget_reached`. Las trazas que llegan mientras tanto no se puntúan después.
+- Una cuenta de evaluación tiene además un límite diario de veredictos con modelo para todo el espacio (200 por día UTC). Al alcanzarlo, las reglas se pausan con `genai_online_cap_reached` hasta las 00:00 UTC. Las comprobaciones por reglas no cuentan.
 - Cuando la puntuación falla, por ejemplo porque el endpoint rechaza la llamada, la regla muestra el motivo en `last_error`.
 
 Como las ejecuciones de juez, la evaluación en línea necesita que los endpoints de LLM estén activados en el servidor. Un administrador del servidor puede apagarla con `PYCARET_GENAI_ONLINE_ENABLED=false`.
@@ -355,7 +379,7 @@ curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/app-project
   -d '{"service": "hr-assistant", "project_id": "<id del proyecto>"}'
 ```
 
-- Las trazas de una aplicación asociada solo las ven las personas que pueden leer ese proyecto: en la lista, el detalle, la exportación, las estadísticas, las ejecuciones de juez, los conjuntos de prueba creados a partir de trazas, las valoraciones y las herramientas MCP.
+- Las trazas de una aplicación asociada solo las ven los administradores del espacio y los miembros de ese proyecto (las personas añadidas a él): en la lista, el detalle, la exportación, las estadísticas, las ejecuciones de juez, los conjuntos de prueba creados a partir de trazas, las valoraciones y las herramientas MCP.
 - Los administradores del espacio de trabajo ven todas las trazas.
 - La asociación también se aplica a las trazas ya guardadas.
 - Las aplicaciones sin asociación siguen visibles para todos los miembros. Envía `"project_id": null` para quitar una asociación.
@@ -425,7 +449,9 @@ En la cuenta de evaluación alojada las trazas se guardan en nuestro servidor: u
 | Presupuesto de juez por ejecución, por defecto y máximo (USD) | 1 y 20 | `PYCARET_GENAI_JUDGE_DEFAULT_BUDGET_USD`, `PYCARET_GENAI_JUDGE_MAX_BUDGET_USD` |
 | Filas por exportación | 5.000 | `PYCARET_GENAI_EXPORT_MAX_ROWS` |
 | Evaluación en línea | activada | `PYCARET_GENAI_ONLINE_ENABLED` |
-| Reglas de evaluación en línea por espacio de trabajo | 20 | `PYCARET_GENAI_MAX_ONLINE_RULES` |
+| Reglas de evaluación en línea por espacio de trabajo | 20 (3 en una cuenta de evaluación) | `PYCARET_GENAI_MAX_ONLINE_RULES` |
+| Segundos entre pasadas de evaluación en línea | 120 | `PYCARET_GENAI_ONLINE_INTERVAL_SECONDS` |
+| Veredictos en línea con modelo por espacio y día UTC | sin límite (200 en una cuenta de evaluación) | límite de evaluación `max_online_evals_per_day` |
 | Espera tras el último span de una traza antes de puntuarla en línea (segundos) | 60 | `PYCARET_GENAI_ONLINE_SETTLE_SECONDS` |
 | Trazas puntuadas por regla en línea en cada pasada | 20 | `PYCARET_GENAI_ONLINE_MAX_PER_TICK` |
 | Reglas de enmascaramiento por espacio de trabajo | 50 | `PYCARET_GENAI_MAX_MASK_RULES` |
@@ -433,8 +459,8 @@ En la cuenta de evaluación alojada las trazas se guardan en nuestro servidor: u
 ## Quién puede hacer qué
 
 - Todos los miembros del espacio de trabajo, incluidos los lectores, pueden listar, buscar, abrir y exportar las trazas que pueden ver, leer sus estadísticas, leer las ejecuciones de juez, las reglas en línea, las alertas y los ajustes del espacio de trabajo, y listar y probar las reglas de enmascaramiento.
-- Los miembros que pueden escribir en el espacio de trabajo envían trazas, dan valoraciones, inician y cancelan ejecuciones de juez, crean, cambian y borran reglas en línea, resuelven alertas, crean conjuntos de prueba y borran trazas.
-- Los administradores del espacio de trabajo cambian la retención, asocian aplicaciones a proyectos, gestionan las reglas de enmascaramiento y ven todas las trazas.
+- Los miembros que pueden escribir en el espacio de trabajo envían trazas, dan valoraciones, inician y cancelan ejecuciones de juez, resuelven alertas, crean conjuntos de prueba y borran trazas.
+- Los administradores del espacio de trabajo cambian la retención, asocian aplicaciones a proyectos, gestionan las reglas de enmascaramiento y las reglas en línea, y ven todas las trazas.
 - Las cuentas de demostración pueden leer, pero no cambiar nada.
 
 ## Referencia de la API
@@ -456,11 +482,11 @@ Todas las rutas están bajo `/api/v1`, con la etiqueta `genai` en el documento O
 | `GET/POST /workspaces/{id}/genai/judge-jobs` | listar ejecuciones de juez e iniciar una: `trace_ids`, `endpoint`, `rubric`, `name`, `pass_score`, `budget_usd` |
 | `GET /genai/judge-jobs/{id}` | una ejecución de juez con su avance y su gasto |
 | `POST /genai/judge-jobs/{id}/cancel` | detener una ejecución de juez |
-| `GET/POST /workspaces/{id}/genai/online-rules` | listar las reglas de evaluación en línea y crear una |
-| `PATCH/DELETE /genai/online-rules/{id}` | cambiar o borrar una regla en línea |
+| `GET/POST /workspaces/{id}/genai/online-rules` | listar las reglas de evaluación en línea y crear una (POST: admin) |
+| `PATCH/DELETE /genai/online-rules/{id}` | cambiar o borrar una regla en línea (admin) |
 | `GET /genai/online-rules/{id}/series` | puntuaciones a lo largo del tiempo: `days`, `bucket` (`hour` o `day`) |
 | `GET /workspaces/{id}/genai/online-alerts` | alertas: `status` (`open`, `resolved` o `all`) |
-| `POST /genai/online-alerts/{id}/resolve` | resolver una alerta |
+| `POST /genai/online-alerts/{id}/resolve` | resolver una alerta (miembros que pueden escribir) |
 | `GET/PUT /workspaces/{id}/genai/settings` | leer o cambiar la retención del espacio de trabajo: `retention_days` (PUT: administrador) |
 | `GET /workspaces/{id}/genai/services` | nombres de aplicación vistos en el espacio de trabajo |
 | `PUT /workspaces/{id}/genai/app-projects` | asociar una aplicación a un proyecto: `service`, `project_id` (administrador) |
@@ -474,6 +500,7 @@ Los errores usan el cuerpo descrito en [Errores y límites de tasa](/docs/api/er
 
 | Estado | `code` | Significado |
 | --- | --- | --- |
+| `403` | `genai_admin_required` | solo los administradores del espacio cambian la retención, la asociación a proyectos, las reglas de enmascaramiento y las reglas en línea |
 | `404` | `genai_disabled` | los prompts y las trazas están apagados en este servidor |
 | `403` | `genai_demo_blocked` | las cuentas de demostración no pueden enviar trazas ni dar valoraciones |
 | `400` | `genai_otlp_invalid` | el cuerpo no es una exportación de trazas OTLP válida, o usa una codificación distinta de gzip o deflate; `reason` indica por qué |

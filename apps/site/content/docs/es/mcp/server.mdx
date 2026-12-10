@@ -61,6 +61,7 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_prompts` | Lista los prompts registrados de un espacio de trabajo con su última versión y sus alias ([guía](/docs/api/prompts/)) | `read` |
 | `get_prompt` | Una versión de un prompt por nombre y alias o número: plantilla o mensajes, variables, ajustes del modelo | `read` |
 | `list_traces` | Trazas LLM recientes de un espacio de trabajo: estado, duración, tokens, coste, opiniones ([guía](/docs/api/llm-tracing/)) | `read` |
+| `get_online_evaluation` | Calidad del tráfico LLM real: reglas de evaluación en línea con puntuaciones de 24 horas, gasto y alertas abiertas ([guía](/docs/api/llm-tracing/)) | `read` |
 | `get_trace` | Una traza LLM paso a paso, con opiniones y veredictos de jueces (las entradas y salidas largas se recortan) | `read` |
 | `list_training_jobs` | Lista los [trabajos de entrenamiento](/docs/training/custom-jobs/) de un espacio de trabajo, si quieres solo los de un proyecto o un estado: nombre, estado, nodos, horas de GPU y paquete | `read` |
 | `get_training_job` | Muestra un trabajo de entrenamiento: estado, nodos, error, las últimas líneas del registro, y su paquete y versión en el registro de modelos | `read` |

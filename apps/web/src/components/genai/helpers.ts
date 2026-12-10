@@ -1,6 +1,16 @@
 /** Pure helpers of the Prompts and Traces tabs (no React). */
 
-import type { MaskDetector, MaskRuleBody, OnlineRule, OnlineRuleBody, PromptMessage, TraceSource, TraceSpan } from '@/api/genai';
+import type {
+  MaskDetector,
+  MaskRuleBody,
+  OnlineHeuristic,
+  OnlineKind,
+  OnlineRule,
+  OnlineRuleBody,
+  PromptMessage,
+  TraceSource,
+  TraceSpan,
+} from '@/api/genai';
 
 /** Same rule as the server: a name made of letters, digits, `_` and `.` between double braces. */
 const VAR_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_.]{0,63})\s*\}\}/g;
@@ -183,11 +193,25 @@ export function maskRuleBody(f: {
   };
 }
 
+/** Which checks need a value, and of what kind. */
+export const HEURISTIC_PARAM: Record<OnlineHeuristic, 'none' | 'number' | 'text' | 'pattern'> = {
+  answer_present: 'none',
+  no_error: 'none',
+  latency_under_ms: 'number',
+  cost_under_usd: 'number',
+  contains: 'text',
+  not_contains: 'text',
+  matches: 'pattern',
+};
+
 /** The online rule form as typed (strings, so half-typed numbers survive). */
 export interface OnlineRuleForm {
   name: string;
+  kind: OnlineKind;
   endpoint: string;
   rubric: string;
+  heuristic: OnlineHeuristic;
+  param: string;
   /** Percent of matching traces, 0-100. */
   samplePct: string;
   service: string;
@@ -200,7 +224,16 @@ export interface OnlineRuleForm {
   enabled: boolean;
 }
 
-export type OnlineFormError = 'name' | 'endpoint' | 'rubric' | 'sample' | 'pass' | 'budget' | 'alert' | 'minSamples';
+export type OnlineFormError =
+  | 'name'
+  | 'endpoint'
+  | 'rubric'
+  | 'param'
+  | 'sample'
+  | 'pass'
+  | 'budget'
+  | 'alert'
+  | 'minSamples';
 
 const num = (s: string) => (s.trim() === '' ? Number.NaN : Number(s));
 
@@ -208,13 +241,16 @@ const num = (s: string) => (s.trim() === '' ? Number.NaN : Number(s));
 export function onlineRuleForm(rule: OnlineRule | null, defaultBudget: number, firstEndpoint: string): OnlineRuleForm {
   return {
     name: rule?.name ?? '',
+    kind: rule?.kind ?? (firstEndpoint ? 'llm' : 'heuristic'),
     endpoint: rule?.endpoint ?? firstEndpoint,
     rubric: rule?.rubric ?? '',
+    heuristic: rule?.heuristic ?? 'answer_present',
+    param: rule?.heuristic_param ?? '',
     samplePct: String(rule ? Math.round(rule.sample_rate * 10000) / 100 : 10),
     service: rule?.service ?? '',
     source: rule?.source ?? '',
     passScore: String(rule?.pass_score ?? 0.7),
-    budget: String(rule?.daily_budget_usd ?? defaultBudget),
+    budget: String(rule?.daily_budget_usd || defaultBudget),
     alertBelow: rule?.alert_below == null ? '' : String(rule.alert_below),
     minSamples: String(rule?.alert_min_samples ?? 10),
     enabled: rule?.enabled ?? true,
@@ -225,15 +261,29 @@ export function onlineRuleForm(rule: OnlineRule | null, defaultBudget: number, f
 export function onlineRuleBody(f: OnlineRuleForm, maxBudget: number): { body: OnlineRuleBody } | { error: OnlineFormError } {
   const name = f.name.trim();
   if (!name || name.length > 60) return { error: 'name' };
-  if (!f.endpoint) return { error: 'endpoint' };
-  const rubric = f.rubric.trim();
-  if (!rubric || rubric.length > 2000) return { error: 'rubric' };
+  const common = {
+    name,
+    kind: f.kind,
+  };
+  let specific: Partial<OnlineRuleBody>;
+  if (f.kind === 'llm') {
+    if (!f.endpoint) return { error: 'endpoint' };
+    const rubric = f.rubric.trim();
+    if (!rubric || rubric.length > 2000) return { error: 'rubric' };
+    const budget = num(f.budget);
+    if (!(budget > 0 && budget <= maxBudget)) return { error: 'budget' };
+    specific = { endpoint: f.endpoint, rubric, daily_budget_usd: budget };
+  } else {
+    const need = HEURISTIC_PARAM[f.heuristic];
+    const param = f.param.trim();
+    if (need === 'number' && !(param !== '' && Number.isFinite(Number(param)) && Number(param) >= 0)) return { error: 'param' };
+    if ((need === 'text' || need === 'pattern') && (param === '' || param.length > 300)) return { error: 'param' };
+    specific = { heuristic: f.heuristic, heuristic_param: need === 'none' ? null : param };
+  }
   const pct = num(f.samplePct);
   if (!(pct > 0 && pct <= 100)) return { error: 'sample' };
   const pass = num(f.passScore);
   if (!(pass >= 0 && pass <= 1)) return { error: 'pass' };
-  const budget = num(f.budget);
-  if (!(budget > 0 && budget <= maxBudget)) return { error: 'budget' };
   let alertBelow: number | null = null;
   if (f.alertBelow.trim() !== '') {
     alertBelow = num(f.alertBelow);
@@ -243,18 +293,16 @@ export function onlineRuleBody(f: OnlineRuleForm, maxBudget: number): { body: On
   if (!(Number.isInteger(min) && min >= 1 && min <= 1000)) return { error: 'minSamples' };
   return {
     body: {
-      name,
-      endpoint: f.endpoint,
-      rubric,
+      ...common,
+      ...specific,
       sample_rate: Math.round(pct * 100) / 10000,
       service: f.service.trim() || null,
       source: f.source || null,
       pass_score: pass,
-      daily_budget_usd: budget,
       alert_below: alertBelow,
       alert_min_samples: min,
       enabled: f.enabled,
-    },
+    } as OnlineRuleBody,
   };
 }
 

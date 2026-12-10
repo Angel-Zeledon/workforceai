@@ -60,6 +60,7 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_prompts` | Lists the registered prompts of a workspace with their latest version and aliases ([guide](/docs/api/prompts/)) | `read` |
 | `get_prompt` | One prompt version by name and alias or number: template or messages, variables, model settings | `read` |
 | `list_traces` | Recent LLM traces of a workspace: status, duration, tokens, cost, feedback ([guide](/docs/api/llm-tracing/)) | `read` |
+| `get_online_evaluation` | Quality of live LLM traffic: online evaluation rules with 24-hour scores, spend and open alerts ([guide](/docs/api/llm-tracing/)) | `read` |
 | `get_trace` | One LLM trace step by step, with feedback and judge verdicts (long inputs and outputs are cut) | `read` |
 | `list_training_jobs` | Lists the [training jobs](/docs/training/custom-jobs/) of a workspace, optionally of one project or one status: name, status, nodes, GPU hours and package | `read` |
 | `get_training_job` | Shows one training job: status, nodes, error, the last log lines, and its package and registry version | `read` |

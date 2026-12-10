@@ -327,6 +327,18 @@ export interface MaskTestResult {
 
 // ---------------------------------------------------- online evaluation
 
+export type OnlineKind = 'llm' | 'heuristic';
+export const ONLINE_HEURISTICS = [
+  'answer_present',
+  'no_error',
+  'latency_under_ms',
+  'cost_under_usd',
+  'contains',
+  'not_contains',
+  'matches',
+] as const;
+export type OnlineHeuristic = (typeof ONLINE_HEURISTICS)[number];
+
 export interface OnlineRule {
   id: string;
   name: string;
@@ -334,8 +346,12 @@ export interface OnlineRule {
   service: string | null;
   source: TraceSource | null;
   sample_rate: number;
-  endpoint: string;
-  rubric: string;
+  /** `llm`: an LLM endpoint grades the answer; `heuristic`: a rule-based check, no model call. */
+  kind: OnlineKind;
+  heuristic: OnlineHeuristic | null;
+  heuristic_param: string | null;
+  endpoint: string | null;
+  rubric: string | null;
   pass_score: number;
   daily_budget_usd: number;
   spent_today_usd: number;
@@ -350,8 +366,11 @@ export interface OnlineRule {
 
 export interface OnlineRuleBody {
   name: string;
-  endpoint: string;
-  rubric: string;
+  kind?: OnlineKind;
+  endpoint?: string;
+  rubric?: string;
+  heuristic?: OnlineHeuristic;
+  heuristic_param?: string | null;
   sample_rate: number;
   service?: string | null;
   source?: TraceSource | null;

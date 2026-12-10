@@ -231,3 +231,57 @@ The controller ordered a wrap-up while this was in progress. Everything is commi
 4. **Viewers cannot give feedback.** Feedback, judges, test sets and deletes need a workspace writer, and demo accounts are read-only.
 5. **The daily cap refuses new traces only.** Spans that extend a trace already stored are accepted, so a trace is never cut in half at midnight.
 6. **Loading a prompt by name with `app=` records lineage.** This is a small write, and it also happens when the caller is a viewer or uses a read key.
+
+## Session 2026-12-09 (Mac)
+
+Branch `feat/studio-v2-genaiops`, worktree `.worktrees/sv2-genaiops`, on top of `5edb06110`. Static checks only (ast.parse with warnings as errors, ruff F/E9, json.load of every changed JSON, no control bytes, no conflict markers, one alembic head). Nothing was executed: no pytest, no vitest, no tsc.
+
+### Built (phase 2 is now complete)
+- **Online evaluation worker `genai/online.py`**
+  - Two judge kinds. `llm`: an LLM endpoint grades the answer through `llm_endpoints.internal.chat_once` (endpoint budget, rate limit, usage rows apply) with the existing strict-JSON judge. `heuristic`: no model call, no cost. Checks: `answer_present`, `no_error`, `latency_under_ms`, `cost_under_usd`, `contains`, `not_contains`, `matches` (the `matches` regex reuses the masking compile limits).
+  - Deterministic sampling per rule and trace (sha256 against `sample_rate`). Settle delay, a `cursor_at` cursor claimed atomically (compare-and-set), so two processes never score the same trace. Only traces created after the rule are scored.
+  - Caps: `genai_online_max_per_tick` per rule per run, the rule's daily USD budget (resets 00:00 UTC), and the evaluation account's `max_online_evals_per_day` (200, model-judged verdicts only) plus `max_online_rules` (3). A reached cap or budget pauses the rule until the next day and sets `last_error` (`genai_online_budget_reached` / `genai_online_cap_reached`); traces arriving while paused are skipped, not queued. Three failed judge calls stop a run (`genai_online_judge_failed`).
+  - Verdicts are `genai_feedback` rows (`source=judge`, `online_rule_id`), with `refresh_judge_score`.
+  - Alerts: mean of the latest `alert_min_samples` verdicts in 24 h under `alert_below` opens one alert per rule and fires webhook `genai.alert` (added to `VALID_EVENT_TYPES`); it auto-resolves when the mean recovers; it can also be resolved by hand.
+  - Scheduler job `system:genai-online` (every `genai_online_interval_seconds`), registered in `app.py`; the app is passed with `online.set_app(app)`.
+- **Routes, `api/genai_settings.py`** (tag `genai`, summaries, docstrings)
+  - `GET/PUT /workspaces/{ws}/genai/settings`, `PUT .../genai/app-projects` (re-stamps stored traces), `GET .../genai/services`.
+  - Masking-rule CRUD and `POST .../masking-rules/test` (stored rules or a draft; any member may test).
+  - Online-rule CRUD, `GET /genai/online-rules/{id}/series`, `GET .../online-alerts`, `POST /genai/online-alerts/{id}/resolve`.
+  - Management is workspace-admin only (`genai_admin_required`); everyone reads; demo accounts are blocked; resolving an alert needs a workspace writer.
+- **Error codes en+es:** the 9 pending codes plus `genai_admin_required` and the stored `last_error` texts (`genai_online_budget_reached`, `genai_online_cap_reached`, `genai_online_judge_failed`, `genai_online_rule_stopped`).
+- **Web**
+  - `TraceSettingsPanel.tsx` is un-wipped and mounted.
+  - New `OnlineEvalPanel.tsx`: rules with last-24 h stats, spend, open alert and `last_error`; add/edit dialog for both judge kinds; series chart (PlotlyFigure); alerts list with resolve; delete confirm.
+  - `TracesPanel` has three sections (Traces / Online evaluation / Settings) in `?view=`.
+  - Help tips (<= 320 chars, en+es): `genaiAppProject`, `genaiMaskDetector`, `genaiMasking`, `genaiOnline`, `genaiSampleRate`, `genaiOnlineBudget`, `genaiOnlineAlert`, `genaiHeuristic`, `genaiPassScore`.
+  - i18n `genai.json` en+es (plurals only `_one`/`_other`). `genai.alert` added to the webhook event list.
+  - Vitest: `OnlineEval.test.tsx`.
+- **SDK / MCP (read only):** `client.traces.online_rules/online_series/online_alerts`; MCP tool `get_online_evaluation`. Docs en+es: `api/llm-tracing` (rule kinds, caps, roles, wording fixed to "members of that project") and `mcp/server`.
+- **Tests (written, not run):** `services/api/tests/test_genai_settings.py` (retention, purge on lowering, project visibility 404 vs admin/member, masking CRUD/validation/test box/ingest masking, sampling, heuristics, rule validation/caps/roles, tick behaviour, series, alerts open/auto-resolve/manual, settle delay, per-tick cap, kill switch, LLM judge with the fake upstream and budget pause, evaluation cap, OpenAPI tag, migration up/down); MCP and SDK tests.
+
+### Migration
+- New `669f2c9722ec`, `down_revision = a4d9e2c7f1b8`. Adds `genai_online_rules.kind` (server default `llm`), `heuristic`, `heuristic_param`. Reversible (batch alter). The uniqueness of the id was checked with `git grep` over `refs/heads/feat/studio-v2-*`: not found. `a4d9e2c7f1b8` is unchanged, with `down_revision f1a3c5e7b9d2`; the integrator re-chains it.
+
+### New env vars / limits
+- `PYCARET_GENAI_ONLINE_INTERVAL_SECONDS` (already in config, now used). No other new env var.
+- Plan limits: `max_online_evals_per_day` (evaluation 200) and `max_online_rules` (evaluation 3), also in the billing limits read model and `types.ts`.
+- New dependencies: none.
+
+### Not done / seams
+- No usage-page item for online evaluations (only the plan limit fields); no lock badge on restricted traces and no "online" marker on verdicts in the trace detail UI.
+- `docs/revamp/` was not touched; release-note text is in `release-notes-int21.md`.
+- Nothing was run, so expect fixes after the campaign. Most likely spots: DOM labels in `OnlineEval.test.tsx`, `mymlflow.masked` count in `test_masking_applies_when_traces_are_stored`, and `fire_event_async` in the alert tests.
+- The scheduler needs `online.set_app(app)` for LLM rules (done in the lifespan); heuristic rules run without it.
+
+### Decisions for the owner
+1. Online rules are admin-managed (they spend budget and send trace text to a model); writers can only resolve alerts.
+2. A paused or over-cap rule skips traces instead of building a backlog.
+3. The evaluation cap counts model-judged verdicts only; rule-based checks are free and uncapped.
+
+### Follow-up 2026-12-09 (Mac): the three not-done items
+- **Usage page:** new usage item `online_evals` ("Online evaluations today", model-judged verdicts today vs `max_online_evals_per_day`, period day) in `api/billing.py`, `types.ts`, `UsagePlan.tsx` (label, icon, help `workspace.quotaOnlineEvals`), en+es. Pytest assertion added in `test_evaluation_limits.py`.
+- **Lock badge:** `RestrictedBadge` ("Project only", tooltip explains who sees it) on rows of the trace list and in the trace detail header, from `project_id`.
+- **Online marker:** verdicts written by an online rule show an "Online" pill in the trace detail (`online_rule_id`).
+- **Vitest:** two tests in `Genai.test.tsx` (lock in detail and list; "Online" pill only on the online verdict).
+- **Owner rule (Docker only):** after this order nothing ran on the host. Before it, in the main task, I ran on the host `python3` ast/json checks and `uvx ruff` (static, read-only, no servers or tests); none of it was run since. These edits were made with the file tools only, so they have no static check yet. Run `ast.parse`, `json.load` and the suites in the Docker campaign.

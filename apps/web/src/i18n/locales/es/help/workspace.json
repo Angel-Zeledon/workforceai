@@ -387,6 +387,46 @@
     "title": "Trazas por día",
     "body": "Trazas LLM guardadas hoy por este espacio de trabajo. Vuelve a contar cada día a las 00:00 UTC."
   },
+  "quotaOnlineEvals": {
+    "title": "Evaluaciones en línea por día",
+    "body": "Veredictos que un juez con modelo de lenguaje escribió hoy sobre trazas reales, en todo el espacio. Al llegar al límite, las reglas se pausan hasta las 00:00 UTC. Las comprobaciones por reglas no cuestan y no cuentan."
+  },
+  "genaiAppProject": {
+    "title": "Limitar a un proyecto",
+    "body": "Las trazas de una app pueden contener texto de clientes. Si vinculas una app a un proyecto, sus trazas solo las ven los administradores del espacio y los miembros de ese proyecto. El resto de miembros no las ve."
+  },
+  "genaiMaskDetector": {
+    "title": "Detector",
+    "body": "Qué buscar. Correo, teléfono, tarjeta (validada con Luhn), IBAN, documento (SSN, DNI, NIE) y dirección IP encuentran los patrones por ti. Expresión propia te deja escribir una expresión regular para cualquier otra cosa."
+  },
+  "genaiMasking": {
+    "title": "Reglas de enmascarado",
+    "body": "Sustituyen los datos personales por una etiqueta antes de guardar la traza, así nunca llegan a la base de datos ni a quien lee las trazas. Solo afecta a trazas nuevas; las ya guardadas no cambian."
+  },
+  "genaiOnline": {
+    "title": "Evaluación en línea",
+    "body": "Un juez que puntúa en segundo plano una parte de tus trazas reales, para que veas si baja la calidad sin revisar a mano. Los veredictos son consejos guardados como valoraciones; nada se bloquea ni cambia en tu app."
+  },
+  "genaiSampleRate": {
+    "title": "Parte de las trazas",
+    "body": "Qué parte de las trazas que cumplen el filtro se puntúa. Un 10% puntúa una de cada diez. Una misma traza siempre entra o no entra, así que nunca se puntúa dos veces. Menos parte cuesta menos."
+  },
+  "genaiOnlineBudget": {
+    "title": "Presupuesto diario",
+    "body": "Lo máximo que esta regla puede gastar al día (UTC) en llamadas al juez. Al agotarse, la regla se pausa hasta las 00:00 UTC y las trazas que lleguen mientras tanto no se puntúan."
+  },
+  "genaiOnlineAlert": {
+    "title": "Alerta",
+    "body": "Abre una alerta cuando la media de los últimos veredictos en 24 horas baja de este valor y avisa a los webhooks suscritos a genai.alert. Se cierra sola cuando la media se recupera."
+  },
+  "genaiHeuristic": {
+    "title": "Comprobación por reglas",
+    "body": "Una comprobación fija sin llamar a un modelo y sin coste: hay respuesta, nada falló, fue lo bastante rápida o barata, o contiene o coincide con un texto. Puntúa 1 si pasa y 0 si no."
+  },
+  "genaiPassScore": {
+    "title": "Nota de aprobado",
+    "body": "Las notas iguales o superiores a este valor cuentan como aprobadas en la tasa de aprobados. No cambia los veredictos."
+  },
   "quotaTrackingRuns": {
     "title": "Ejecuciones registradas desde código",
     "body": "Ejecuciones que tu propio código de entrenamiento envió a este espacio (por la API o un cliente compatible). Borra las antiguas para hacer sitio."
