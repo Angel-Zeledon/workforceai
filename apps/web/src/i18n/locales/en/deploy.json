@@ -1415,5 +1415,15 @@
         "failed": "The last update on {{date}} failed. The previous version keeps working."
       }
     }
+  },
+  "scaleBatch": {
+    "title": "Score a large dataset",
+    "lead": "Score a data source that was prepared for large data. It is split into partitions that run in parallel and can be resumed.",
+    "source": "Data source",
+    "choose": "Choose a data source",
+    "start": "Score in partitions",
+    "progress": "Partitions scored",
+    "status": "{{done}} of {{total}} partitions scored, {{rows}} rows, {{failed}} failed.",
+    "resume": "Resume"
   }
 }

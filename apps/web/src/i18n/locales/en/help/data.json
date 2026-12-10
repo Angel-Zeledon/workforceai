@@ -417,5 +417,34 @@
   "customersPricesIncludeTax": {
     "title": "Prices include tax",
     "body": "Turn this on when the amounts in your file include VAT, as in most European shops, so revenue matches your accounts. With a tax column, it is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
+  },
+  "scaleOutOfCore": {
+    "title": "Out-of-core processing",
+    "body": "The table is stored as Parquet files and read one piece at a time, so statistics, samples and data preparation work on data larger than the server's memory.",
+    "example": "Example: 50 million rows profiled without loading them all."
+  },
+  "scalePartition": {
+    "title": "Partition",
+    "body": "One Parquet file holding a slice of the rows. Partitions are read and scored one by one, in parallel, and a failed one can be retried without redoing the rest."
+  },
+  "scaleMemory": {
+    "title": "Memory estimate",
+    "body": "What loading the whole table into memory would need, compared with the share of server memory allowed for it. Past the budget, only piece-by-piece steps run."
+  },
+  "scaleStratified": {
+    "title": "Stratified sample",
+    "body": "A sample that keeps every class of the target, with a minimum per class, so a rare class is not lost when most rows are left out."
+  },
+  "scaleTimeSample": {
+    "title": "Time-aware sample",
+    "body": "For data ordered in time: keeps the most recent rows, or a random draw kept in date order, so the model is not trained on a shuffled past."
+  },
+  "scalePushdown": {
+    "title": "Push-down",
+    "body": "Filters, column choices and totals run inside your database, so only the rows you need travel to the server."
+  },
+  "scaleFullRefit": {
+    "title": "Refit on all rows",
+    "body": "The search runs on a sample. Refit trains the best algorithm again on every row, keeping the same preparation, and checks it on a held-out tenth of the data."
   }
 }

@@ -602,5 +602,15 @@
     "retrievalKeyword": "Búsqueda por palabras",
     "retrievalHybrid": "Búsqueda por palabras y significado",
     "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos."
+  },
+  "scaleLimits": {
+    "title": "Datos grandes",
+    "maxRows": "Filas en un conjunto grande",
+    "maxBatchRows": "Filas en un lote por particiones",
+    "sampleRows": "Filas en una muestra de entrenamiento",
+    "memory": "Memoria para una carga en memoria",
+    "engines": "Motores de este servidor",
+    "installed": "instalado",
+    "notInstalled": "no instalado"
   }
 }

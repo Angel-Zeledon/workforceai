@@ -1417,5 +1417,15 @@
         "failed": "La última actualización del {{date}} falló. La versión anterior sigue funcionando."
       }
     }
+  },
+  "scaleBatch": {
+    "title": "Puntuar un conjunto grande",
+    "lead": "Puntúa una fuente de datos preparada para datos grandes. Se divide en particiones que se ejecutan en paralelo y se pueden reanudar.",
+    "source": "Fuente de datos",
+    "choose": "Elige una fuente de datos",
+    "start": "Puntuar por particiones",
+    "progress": "Particiones puntuadas",
+    "status": "{{done}} de {{total}} particiones puntuadas, {{rows}} filas, {{failed}} fallidas.",
+    "resume": "Reanudar"
   }
 }

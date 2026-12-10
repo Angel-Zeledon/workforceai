@@ -352,5 +352,9 @@
   "excludeActed": {
     "title": "Leave out customers you acted on",
     "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
+  },
+  "scaleBatch": {
+    "title": "Scoring in partitions",
+    "body": "For files too big for one pass. The data is split into partitions scored in parallel; if some fail, Resume retries only those and keeps the finished ones."
   }
 }

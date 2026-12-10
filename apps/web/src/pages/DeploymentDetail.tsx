@@ -31,6 +31,7 @@ import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
+import { PartitionedBatchCard } from '@/components/scale/PartitionedBatchCard';
 import {
   authLabel,
   formatLatency,
@@ -325,6 +326,7 @@ export function DeploymentDetail() {
                 defaultControlPct={d.default_control_pct ?? 0}
               />
               <SavedBatchCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
+              <PartitionedBatchCard deploymentId={d.id} workspaceId={d.workspace_id} active={d.status === 'active'} canWrite={canWrite} />
               <HoldoutPanel deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
             </div>
           )}

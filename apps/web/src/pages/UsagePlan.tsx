@@ -36,6 +36,7 @@ import type { UsageItem } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card } from '@/components/ui/Card';
 import { formatBytes } from '@/pages/usagePlan.helpers';
+import { ScaleLimitsCard } from '@/components/scale/ScaleLimitsCard';
 import { formatInteger } from '@/i18n/format';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 
@@ -292,6 +293,8 @@ export function UsagePlan() {
               {data.storage_shared ? ` ${t('usagePlan.storageShared')}` : null}
             </p>
           </section>
+
+          <ScaleLimitsCard wsId={wsId} />
 
           {!selfHosted ? <LicenseCard salesEmail={data.sales_email} licenseUrl={data.license_url} /> : null}
         </>

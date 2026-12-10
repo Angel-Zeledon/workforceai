@@ -602,5 +602,15 @@
     "retrievalKeyword": "Search by words",
     "retrievalHybrid": "Search by words and meaning",
     "viewerNote": "You can ask questions. Only editors and admins can add or delete documents."
+  },
+  "scaleLimits": {
+    "title": "Large data",
+    "maxRows": "Rows in one large dataset",
+    "maxBatchRows": "Rows in one partitioned batch",
+    "sampleRows": "Rows in a training sample",
+    "memory": "Memory for one in-memory load",
+    "engines": "Engines on this server",
+    "installed": "installed",
+    "notInstalled": "not installed"
   }
 }

@@ -33,6 +33,7 @@ import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { useModelFormats } from '@/hooks/useModelDownload';
 import { useOnnxSupport } from '@/hooks/useOnnxSupport';
 import { RunExplainerCard } from '@/components/RunExplainerCard';
+import { RunScaleBanner } from '@/components/scale/RunScaleBanner';
 import { RunTrainingPanel } from '@/components/RunTrainingPanel';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { Button } from '@/components/ui/Button';
@@ -378,6 +379,7 @@ export function RunPage() {
       <div {...tab.panelProps} className="space-y-5">
         {tab.value === 'leaderboard' && (
           <>
+            {succeeded && <RunScaleBanner runId={runId} bestTrial={best ? { id: best.id, model_id: best.model_id } : null} canEdit={canEdit} />}
             <RunLeaderboard data={data} onCompare={openCompare} />
             {succeeded && <RunExplainerCard runId={runId} />}
             {succeeded && r.workspace_id && (

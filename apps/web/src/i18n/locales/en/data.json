@@ -1634,5 +1634,39 @@
     },
     "fromValue": "From its own value",
     "fromWeight": "From its weight"
+  },
+  "scale": {
+    "title": "Large data",
+    "lead": "When a table is too big for memory, prepare it for large data: it is stored in partitions and read piece by piece. One copy holds up to {{max}} rows here.",
+    "prepare": "Prepare for large data",
+    "refresh": "Prepare again",
+    "remove": "Delete the copy",
+    "onCap": "If it has more rows than the limit",
+    "onCapFail": "Stop with an error",
+    "onCapTruncate": "Keep the first rows",
+    "building": "Preparing: {{rows}} rows in {{partitions}} partitions so far.",
+    "rows": "Rows",
+    "partitions": "Partitions",
+    "size": "Size on disk",
+    "memory": "Memory needed",
+    "memoryValue": "{{need}} of {{budget}} available",
+    "fits": "It fits in memory.",
+    "outOfCore": "It does not fit in memory, so it is processed piece by piece.",
+    "truncated": "Only the first rows were kept.",
+    "previewSample": "Preview the training sample",
+    "sampleResult": "Training would use {{sample}} of {{total}} rows ({{strategy}}).",
+    "strategy": {
+      "all": "all rows",
+      "random": "random",
+      "stratified": "stratified by class",
+      "time_recent": "most recent rows",
+      "time_ordered": "random, in time order"
+    },
+    "trainedOn": "Trained on {{sample}} of {{total}} rows ({{strategy}}).",
+    "refit": "Refit on all rows",
+    "refitHint": "Refit the best model on every row",
+    "refitQueued": "Refit queued. A new model appears in the leaderboard when it finishes.",
+    "sampleOnly": "This algorithm learns from the sample only.",
+    "needsDask": "This algorithm needs a Dask cluster, which is not set up on this server."
   }
 }
