@@ -221,11 +221,15 @@ def panel_data(db: Session, user: Any, panel: dict[str, Any]) -> dict[str, Any]:
     base: dict[str, Any] = {"runs": [{"id": r, "name": data.names[r]} for r in ok], "hidden": data.missing(ids)}
     if kind == "line":
         lines: list[dict[str, Any]] = []
+        skipped = 0  # NaN / infinite points are not drawn; the panel says how many
+        for metric in panel["metrics"]:
+            for r in ok:
+                skipped += sum(1 for p in data.history(r, metric) if _num(p["value"]) is None)
         for metric in panel["metrics"]:
             for name, pts in rep.series(data, {**panel, "run_ids": ok, "metric": metric}):
                 step = max(1, math.ceil(len(pts) / MAX_POINTS))
                 lines.append({"metric": metric, "run": name, "points": [[x, y] for x, y in pts[::step]]})
-        return {**base, "series": lines}
+        return {**base, "series": lines, "skipped_points": skipped}
     if kind == "scatter":
         pts_out = []
         for r in ok:

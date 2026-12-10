@@ -83,7 +83,8 @@
     "columnHint": "Usa params.<nombre>, metrics.<nombre> o tags.<nombre>.",
     "filePath": "Ruta del archivo en la ejecución",
     "filePathHint": "Una imagen, audio, página HTML o tabla registrada que cada ejecución guardó en esta ruta.",
-    "text": "Texto"
+    "text": "Texto",
+    "skipped": "{{count}} punto(s) NaN o infinitos no se dibujan."
   },
   "table": {
     "search": "Buscar",

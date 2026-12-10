@@ -31,6 +31,10 @@ def _fk(name: str, target: str, *, ondelete: str, nullable: bool) -> sa.Column:
 
 
 def upgrade() -> None:
+    # NaN metric values are stored as NULL (SQLite cannot hold NaN).
+    for t in ("tracking_metrics", "tracking_metric_latest"):
+        with op.batch_alter_table(t) as b:
+            b.alter_column("value", existing_type=sa.Float(), nullable=True)
     op.create_table(
         "tracking_alert_rules",
         *_base(),
@@ -78,6 +82,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    for t in ("tracking_metrics", "tracking_metric_latest"):
+        op.execute(f"UPDATE {t} SET value = 0 WHERE value IS NULL")
+        with op.batch_alter_table(t) as b:
+            b.alter_column("value", existing_type=sa.Float(), nullable=False)
     op.drop_table("tracking_dashboards")
     op.drop_index("ix_tracking_alert_events_rule_run", table_name="tracking_alert_events")
     op.drop_table("tracking_alert_events")

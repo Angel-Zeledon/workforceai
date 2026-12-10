@@ -79,6 +79,7 @@ export interface Dashboard extends DashboardSummary {
 interface DataBase {
   runs?: { id: string; name: string }[];
   hidden?: number;
+  skipped_points?: number;
   error?: string;
 }
 export interface PanelData extends DataBase {

@@ -3590,7 +3590,8 @@ class TrackingMetric(Base):
         ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
     )
     key: Mapped[str] = mapped_column(String(250), nullable=False)
-    value: Mapped[float] = mapped_column(Float, nullable=False)
+    # NULL is NaN (SQLite cannot store NaN); infinities are stored as they are.
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
     step: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
@@ -3634,7 +3635,7 @@ class TrackingMetricLatest(Base):
 
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
     key: Mapped[str] = mapped_column(String(250), primary_key=True)
-    value: Mapped[float] = mapped_column(Float, nullable=False)
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)  # NULL is NaN
     step: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
     # Id of the ``tracking_metrics`` row the value came from (ties on step: the later row wins).

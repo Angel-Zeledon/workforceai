@@ -121,6 +121,19 @@ def clean_value(key: str, value: Any, kind: str) -> str:
     return text
 
 
+def jv(v: float | None) -> float | str | None:
+    """JSON form of a stored metric value: NULL is NaN; NaN and infinities travel as strings."""
+    if v is None:
+        return "NaN"
+    if isinstance(v, float) and not math.isfinite(v):
+        return "NaN" if math.isnan(v) else ("Infinity" if v > 0 else "-Infinity")
+    return v
+
+
+def _db_value(v: float) -> float | None:
+    return None if math.isnan(v) else v
+
+
 def clean_metric(item: dict[str, Any]) -> tuple[str, float, int, int]:
     """``(key, value, step, ts_ms)`` of one metric entry, or a coded 422."""
     key = clean_key(item.get("key"), "metric")
@@ -129,9 +142,12 @@ def clean_metric(item: dict[str, Any]) -> tuple[str, float, int, int]:
         if isinstance(raw, str) and (len(raw) > 64 or not raw.isascii()):
             raise ValueError
         value = float(raw)  # type: ignore[arg-type]
+        bad = isinstance(raw, bool) or (raw is None)
     except (TypeError, ValueError, OverflowError):
+        bad = True
         value = math.nan
-    if isinstance(raw, bool) or not math.isfinite(value):
+    # NaN and +-Infinity are real values (a diverged loss): kept as sent, shown as NaN / Infinity.
+    if bad:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "tracking_metric_invalid",
@@ -520,14 +536,14 @@ def log_batch(
         db.execute(
             insert(TrackingMetric),
             [
-                {"run_id": run_id, "key": k, "value": v, "step": st, "ts_ms": ts}
+                {"run_id": run_id, "key": k, "value": _db_value(v), "step": st, "ts_ms": ts}
                 for k, v, st, ts in rows
             ],
         )
         tr.metric_keys += len(new_keys)
         tr.metric_points += len(rows)
         latest = max(rows, key=lambda r: r[3])
-        tr.last_metric_key, tr.last_metric_value = latest[0], latest[1]
+        tr.last_metric_key, tr.last_metric_value = latest[0], _db_value(latest[1])
         _update_latest(db, run_id, rows)
     db.commit()
     if metrics:
@@ -554,9 +570,9 @@ def _update_latest(db: Session, run_id: str, rows: list[tuple[str, float, int, i
     for key, (_k, value, step, ts) in best.items():
         cur = have.get(key)
         if cur is None:
-            db.add(TrackingMetricLatest(run_id=run_id, key=key, value=value, step=step, ts_ms=ts))
+            db.add(TrackingMetricLatest(run_id=run_id, key=key, value=_db_value(value), step=step, ts_ms=ts))
         elif step >= cur.step:
-            cur.value, cur.step, cur.ts_ms = value, step, ts
+            cur.value, cur.step, cur.ts_ms = _db_value(value), step, ts
 
 
 def _param_conflict(key: str) -> ApiError:
@@ -596,7 +612,7 @@ def final_metrics(db: Session, run_id: str) -> dict[str, dict[str, Any]]:
     if rows or not db.scalar(
         select(func.count()).select_from(TrackingMetric).where(TrackingMetric.run_id == run_id)
     ):
-        return {k: {"value": v, "step": st, "timestamp": ts} for k, v, st, ts in rows}
+        return {k: {"value": jv(v), "step": st, "timestamp": ts} for k, v, st, ts in rows}
     return _final_metrics_from_points(db, run_id)
 
 
@@ -623,7 +639,7 @@ def kv_of_many(db: Session, run_ids: list[str], kind: str) -> dict[str, dict[str
             TrackingKV.run_id.in_(run_ids), TrackingKV.kind == kind
         )
     ):
-        out[rid][key] = value
+        out[rid][key] = jv(value)  # type: ignore[assignment]
     return out
 
 
@@ -651,7 +667,7 @@ def _final_metrics_from_points(db: Session, run_id: str) -> dict[str, dict[str, 
         if key not in best or rid > best[key][0]:
             best[key] = (rid, value, step, ts)
     return {
-        k: {"value": v[1], "step": v[2], "timestamp": v[3]} for k, v in sorted(best.items())
+        k: {"value": jv(v[1]), "step": v[2], "timestamp": v[3]} for k, v in sorted(best.items())
     }
 
 
@@ -666,7 +682,7 @@ def metric_points_page(
         .offset(max(0, offset))
         .limit(max(1, limit))
     ).all()
-    return [{"step": st, "value": v, "timestamp": ts} for st, v, ts in rows]
+    return [{"step": st, "value": jv(v), "timestamp": ts} for st, v, ts in rows]
 
 
 def metric_history(
@@ -719,7 +735,7 @@ def metric_history(
     )
     out: dict[str, list[dict[str, Any]]] = {}
     for k, step, value, ts in db.execute(q):
-        out.setdefault(k, []).append({"step": step, "value": value, "timestamp": ts})
+        out.setdefault(k, []).append({"step": step, "value": jv(value), "timestamp": ts})
     return out
 
 

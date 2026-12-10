@@ -83,7 +83,8 @@
     "columnHint": "Use params.<name>, metrics.<name> or tags.<name>.",
     "filePath": "File path in the run",
     "filePathHint": "An image, audio, HTML page or logged table that every run saved under this path.",
-    "text": "Text"
+    "text": "Text",
+    "skipped": "{{count}} NaN or infinite point(s) are not drawn."
   },
   "table": {
     "search": "Search",

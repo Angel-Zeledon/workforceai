@@ -19,6 +19,9 @@ export function PanelView({ panel, data }: { panel: Panel; data: PanelData | und
   if (!data) return <p className="text-sm text-ink-500">{t('panel.loading')}</p>;
   if (data.error) return <p className="text-sm text-danger-600 dark:text-danger-400">{t('panel.unavailable')}</p>;
   const hidden = data.hidden ? <p className="text-xs text-ink-500">{t('panel.hidden', { count: data.hidden })}</p> : null;
+  const skipped = data.skipped_points ? (
+    <p className="text-xs text-ink-500">{t('panel.skipped', { count: data.skipped_points })}</p>
+  ) : null;
   const empty = <p className="text-sm text-ink-500">{t('panel.empty')}</p>;
   switch (panel.type) {
     case 'line': {
@@ -36,6 +39,7 @@ export function PanelView({ panel, data }: { panel: Panel; data: PanelData | und
             logY={panel.log_y}
             xMode={panel.x === 'time' ? 'relative' : 'step'}
           />
+          {skipped}
           {hidden}
         </>
       );
