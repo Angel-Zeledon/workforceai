@@ -56,6 +56,7 @@ import { PredictTester } from '@/components/PredictTester';
 import { PublicFormCard } from '@/components/deploy/PublicFormCard';
 import { ReasonCodesCard } from '@/components/deploy/ReasonCodesCard';
 import { FeatureLookupsCard } from '@/components/featstore/FeatureLookupsCard';
+import { DeploymentTransformsCard } from '@/components/featstore/FeaturePlatformPanels';
 import { Card } from '@/components/ui/Card';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -281,6 +282,9 @@ export function DeploymentDetail() {
           )}
           {depTab === 'overview' && (
             <FeatureLookupsCard deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} />
+          )}
+          {depTab === 'overview' && (
+            <DeploymentTransformsCard deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} />
           )}
           {depTab === 'overview' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">

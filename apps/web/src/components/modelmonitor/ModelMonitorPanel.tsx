@@ -28,6 +28,7 @@ import { RuleEditor } from './RuleEditor';
 import {
   DEFAULT_LOOKBACK,
   GRANULARITIES,
+  MAX_EMBED_COLUMNS,
   fromLocalInput,
   sameConfig,
   toBody,
@@ -332,6 +333,13 @@ function SettingsForm({
         end: patch.end ?? ref?.end ?? '',
       },
     });
+  const embedKind = (c: string): 'off' | 'text' | 'embedding' =>
+    (cfg.text_columns ?? []).includes(c) ? 'text' : (cfg.embedding_columns ?? []).includes(c) ? 'embedding' : 'off';
+  const setEmbedKind = (c: string, kind: 'off' | 'text' | 'embedding') =>
+    update({
+      text_columns: [...(cfg.text_columns ?? []).filter((x) => x !== c), ...(kind === 'text' ? [c] : [])],
+      embedding_columns: [...(cfg.embedding_columns ?? []).filter((x) => x !== c), ...(kind === 'embedding' ? [c] : [])],
+    });
   const toggleSegment = (name: string, on: boolean) =>
     update({ segments: on ? [...cfg.segments, name] : cfg.segments.filter((x) => x !== name) });
 
@@ -427,6 +435,42 @@ function SettingsForm({
             </ul>
           )}
           <p className="mt-1 text-[11.5px] text-ink-500 dark:text-ink-400">{t('settings.segmentsHint', { max: limits.max_segments })}</p>
+        </fieldset>
+      </div>
+
+      <div className="md:col-span-2" data-testid="embed-settings">
+        <fieldset>
+          <legend className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+            {t('settings.embed.title')}
+            <HelpTip id="deploy.monitorEmbed" />
+          </legend>
+          {columns.length === 0 ? (
+            <p className="text-[12px] text-ink-500 dark:text-ink-400">{t('settings.segmentsNone')}</p>
+          ) : (
+            <ul className="flex max-h-40 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto">
+              {columns.map((c) => (
+                <li key={c} className="flex items-center gap-2 text-[13px] text-ink-800 dark:text-ink-100">
+                  {c}
+                  <select
+                    className="input !w-auto !py-0.5 text-[12px]"
+                    aria-label={t('settings.embed.aria', { column: c })}
+                    disabled={disabled}
+                    value={embedKind(c)}
+                    onChange={(e) => setEmbedKind(c, e.target.value as 'off' | 'text' | 'embedding')}
+                  >
+                    <option value="off">{t('settings.embed.off')}</option>
+                    <option value="text" disabled={embedKind(c) !== 'text' && (cfg.text_columns ?? []).length >= MAX_EMBED_COLUMNS}>
+                      {t('settings.embed.text')}
+                    </option>
+                    <option value="embedding" disabled={embedKind(c) !== 'embedding' && (cfg.embedding_columns ?? []).length >= MAX_EMBED_COLUMNS}>
+                      {t('settings.embed.embedding')}
+                    </option>
+                  </select>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-[11.5px] text-ink-500 dark:text-ink-400">{t('settings.embed.hint', { max: MAX_EMBED_COLUMNS })}</p>
         </fieldset>
       </div>
 

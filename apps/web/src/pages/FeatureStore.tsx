@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { TransformsCard } from '@/components/featstore/FeaturePlatformPanels';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -164,6 +165,7 @@ export function FeatureStore() {
           void qc.invalidateQueries({ queryKey: ['feature-views', wsId] });
         }}
       />
+      <TransformsCard workspaceId={wsId} canWrite={canWrite} />
       <TrainingSetDialog
         open={setOpen}
         onClose={() => setSetOpen(false)}

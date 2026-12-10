@@ -510,7 +510,7 @@
   },
   "onlineStore": {
     "title": "Online store",
-    "body": "The newest value of every entity, published by a refresh so deployments can read features by key in milliseconds."
+    "body": "Where the latest values of a view are kept for prediction-time lookups. The database needs no setup; Redis answers faster at high request rates. Switching empties the old store, so refresh the view afterwards."
   },
   "featureFreshness": {
     "title": "Freshness",
@@ -531,5 +531,25 @@
   "featureVersion": {
     "title": "Versions",
     "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
+  },
+  "featureStream": {
+    "title": "Streaming ingestion",
+    "body": "A consumer reads feature rows from a Redis stream or Kafka topic and updates the online store as they arrive. A row needs the entity key and the event time; older events never overwrite newer ones. Rows can be checked by a validation suite first."
+  },
+  "featureTransform": {
+    "title": "Request-time transforms",
+    "body": "Formulas evaluated on each request over the sent fields and looked-up features, like a ratio of two fields. They use a safe formula language, never code. A value the caller sends for the same name wins."
+  },
+  "warehouseJoin": {
+    "title": "Join in the warehouse",
+    "body": "When the label table and the feature sources are tables of the same warehouse connection, the point-in-time join runs there as one read-only query instead of loading the tables here. Show the SQL to review it."
+  },
+  "quarantine": {
+    "title": "Quarantine",
+    "body": "Rows that break a row-level rule are set aside with the reasons instead of vanishing. Release a row you judge fine, discard it, or save a copy of the data without the bad rows."
+  },
+  "validationImport": {
+    "title": "Import a suite",
+    "body": "Converts a Great Expectations suite or a pandera schema into rules with its own parser. Checks with no equivalent are listed as skipped; custom code in the file is never executed."
   }
 }

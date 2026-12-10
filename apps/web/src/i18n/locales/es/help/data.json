@@ -509,8 +509,8 @@
     "example": "Ejemplo: 30 días para una foto mensual."
   },
   "onlineStore": {
-    "title": "Almacén en línea",
-    "body": "El último valor de cada entidad, publicado en cada actualización para que los despliegues lean las variables por clave en milisegundos."
+    "title": "Almacén online",
+    "body": "Dónde se guardan los últimos valores de una vista para consultarlos al predecir. La base de datos no necesita configuración; Redis responde más rápido con muchas peticiones. Al cambiar se vacía el almacén anterior, así que actualiza la vista después."
   },
   "featureFreshness": {
     "title": "Frescura",
@@ -531,5 +531,25 @@
   "featureVersion": {
     "title": "Versiones",
     "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
+  },
+  "featureStream": {
+    "title": "Ingesta en streaming",
+    "body": "Un consumidor lee filas de variables de un stream de Redis o un topic de Kafka y actualiza el almacén online al llegar. Cada fila necesita la clave de entidad y la hora del evento; los eventos antiguos nunca pisan a los nuevos. Una suite de validación puede revisar las filas antes."
+  },
+  "featureTransform": {
+    "title": "Transformaciones en la petición",
+    "body": "Fórmulas que se evalúan en cada petición con los campos enviados y las variables consultadas, como el cociente de dos campos. Usan un lenguaje de fórmulas seguro, nunca código. Un valor enviado con el mismo nombre prevalece."
+  },
+  "warehouseJoin": {
+    "title": "Cruce en el almacén de datos",
+    "body": "Cuando la tabla de etiquetas y los orígenes de variables son tablas de la misma conexión, el cruce temporal se ejecuta allí en una consulta de solo lectura en lugar de cargar las tablas aquí. Muestra el SQL para revisarlo."
+  },
+  "quarantine": {
+    "title": "Cuarentena",
+    "body": "Las filas que incumplen una regla de fila se apartan con sus motivos en lugar de desaparecer. Libera una fila que consideres correcta, descártala o guarda una copia de los datos sin las filas erróneas."
+  },
+  "validationImport": {
+    "title": "Importar una suite",
+    "body": "Convierte una suite de Great Expectations o un esquema de pandera en reglas con un analizador propio. Las comprobaciones sin equivalente se indican como omitidas; el código personalizado del archivo nunca se ejecuta."
   }
 }

@@ -46,7 +46,9 @@
     "input_drift": "Input drift",
     "attribution_drift": "Attribution drift",
     "performance": "Performance",
-    "custom": "Custom metrics"
+    "custom": "Custom metrics",
+    "text_drift": "Text drift",
+    "embedding_drift": "Embedding drift"
   },
   "perfStatus": {
     "final": "Final",
@@ -80,7 +82,12 @@
     "rmse": "RMSE",
     "mape": "MAPE",
     "r2": "R²",
-    "bias": "Bias"
+    "bias": "Bias",
+    "text_length_psi": "Text length PSI",
+    "text_token_js": "Vocabulary shift (JS distance)",
+    "text_oov_rate": "Unseen word rate",
+    "embedding_centroid_distance": "Embedding centroid distance",
+    "embedding_mmd": "Embedding distribution shift (MMD)"
   },
   "settings": {
     "window": "Window size",
@@ -100,7 +107,15 @@
     "perDay": "Explained rows per day",
     "perDayHint": "Up to {{max}} per day.",
     "minRows": "Minimum rows per window",
-    "minLabelled": "Minimum answered rows for results"
+    "minLabelled": "Minimum answered rows for results",
+    "embed": {
+      "title": "Text and embedding inputs",
+      "aria": "How to watch {{column}}",
+      "off": "Not watched",
+      "text": "Text",
+      "embedding": "Embedding",
+      "hint": "Up to {{max}} text and {{max}} embedding inputs. The first traffic (or the reference period) is the comparison."
+    }
   },
   "dashboard": {
     "title": "Dashboard",

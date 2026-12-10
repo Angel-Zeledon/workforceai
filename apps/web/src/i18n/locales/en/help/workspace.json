@@ -455,5 +455,17 @@
     "title": "DAG pipeline",
     "body": "A workflow of steps with dependencies. Steps that do not depend on each other run in parallel; each step has its own status, logs and results, and a failed run can restart from the failed step.",
     "example": "Example: load data, validate, train, compare with the live model, ask for approval, deploy."
+  },
+  "quotaFeatureStreams": {
+    "title": "Feature streams",
+    "body": "How many streaming consumers the workspace can run to push feature rows into online stores in the evaluation."
+  },
+  "quotaFeatureTransforms": {
+    "title": "Transform sets",
+    "body": "How many sets of request-time formulas the workspace can keep in the evaluation."
+  },
+  "quotaQuarantinedRows": {
+    "title": "Quarantined rows",
+    "body": "How many rows that failed validation the workspace can hold for review at once in the evaluation. Release or discard rows to make room."
   }
 }

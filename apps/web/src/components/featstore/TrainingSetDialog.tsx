@@ -14,6 +14,7 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { formatInteger } from '@/i18n/format';
+import { featPlatformApi, type JoinEngine, type TrainingSetSql } from '@/api/featPlatform';
 import type { TrainingSet, TrainingSetBody, TrainingSetPreview } from './featstoreTypes';
 
 const PREVIEW_COLUMNS = 12;
@@ -40,6 +41,8 @@ export function TrainingSetDialog({
   const [keyMap, setKeyMap] = useState<Record<string, string>>({});
   const [timeColumn, setTimeColumn] = useState('');
   const [preview, setPreview] = useState<TrainingSetPreview | null>(null);
+  const [engine, setEngine] = useState<JoinEngine>('auto');
+  const [sqlPlan, setSqlPlan] = useState<TrainingSetSql | null>(null);
 
   const views = useQuery({
     queryKey: ['feature-views', wsId, ''],
@@ -86,6 +89,19 @@ export function TrainingSetDialog({
     key_map: Object.fromEntries(Object.entries(keyMap).filter(([, v]) => v)),
     timestamp_column: timeColumn || null,
     features: viewIds.map((id) => ({ feature_view_id: id })),
+    engine,
+  });
+  const sqlRun = useMutation({
+    mutationFn: () => {
+      const b = body();
+      return featPlatformApi.trainingSetSql(wsId, {
+        label_data_source_id: b.label_data_source_id,
+        key_map: b.key_map,
+        timestamp_column: b.timestamp_column,
+        features: b.features,
+      });
+    },
+    onSuccess: setSqlPlan,
   });
 
   const previewRun = useMutation({
@@ -111,7 +127,10 @@ export function TrainingSetDialog({
     }
   }, [open, resetPreview, resetBuild]);
   // Any change makes the preview out of date.
-  useEffect(() => setPreview(null), [labelsId, viewIds, keyMap, timeColumn]);
+  useEffect(() => {
+    setPreview(null);
+    setSqlPlan(null);
+  }, [labelsId, viewIds, keyMap, timeColumn]);
 
   const missing = !name.trim()
     ? t('featureStore.set.needName')
@@ -242,8 +261,51 @@ export function TrainingSetDialog({
           </div>
         ) : null}
 
+        {labelsId ? (
+          <div className="space-y-2" data-testid="join-engine">
+            <WithHelp id="data.warehouseJoin">
+              <label className="field" htmlFor="ts-engine">
+                {t('featureStore.platform.engine.label')}
+              </label>
+            </WithHelp>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                id="ts-engine"
+                className="w-64"
+                value={engine}
+                onChange={(v) => setEngine(v as JoinEngine)}
+                options={[
+                  { value: 'auto', label: t('featureStore.platform.engine.auto') },
+                  { value: 'local', label: t('featureStore.platform.engine.local') },
+                  { value: 'warehouse', label: t('featureStore.platform.engine.warehouse') },
+                ]}
+              />
+              <Button disabled={!!missing || sqlRun.isPending} onClick={() => sqlRun.mutate()}>
+                {t('featureStore.platform.engine.showSql')}
+              </Button>
+            </div>
+            {sqlRun.isError ? <p className="error">{errorMessage(sqlRun.error)}</p> : null}
+            {sqlPlan ? (
+              sqlPlan.pushable && sqlPlan.sql ? (
+                <pre className="max-h-48 overflow-auto rounded bg-ink-50 p-2 text-[12px] dark:bg-ink-800" data-testid="warehouse-sql">
+                  {sqlPlan.sql}
+                </pre>
+              ) : (
+                <p className="text-xs text-ink-500" data-testid="warehouse-sql-reason">
+                  {t('featureStore.platform.engine.notPushable', {
+                    reason: t(`featureStore.platform.engine.reasons.${sqlPlan.reason ?? 'unknown'}`, { defaultValue: sqlPlan.detail ?? '' }),
+                  })}
+                </p>
+              )
+            ) : null}
+          </div>
+        ) : null}
+
         {preview ? (
           <div className="space-y-2" data-testid="training-set-preview">
+            {preview.summary.engine === 'warehouse' ? (
+              <p className="text-xs text-ink-500">{t('featureStore.platform.engine.ranInWarehouse')}</p>
+            ) : null}
             <ul className="space-y-0.5 text-xs text-ink-600 dark:text-ink-300">
               {preview.summary.views.map((v) => (
                 <li key={v.feature_view_id}>

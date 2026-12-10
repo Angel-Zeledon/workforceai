@@ -323,7 +323,10 @@
       "trackingStorage": "Archivos desde código",
       "trackingImports": "Importaciones iniciadas hoy",
       "servingRuntimes": "Runtimes de servicio",
-      "streamConsumers": "Consumidores de streams"
+      "streamConsumers": "Consumidores de streams",
+      "featureStreams": "Flujos de variables",
+      "featureTransforms": "Conjuntos de transformaciones",
+      "quarantinedRows": "Filas en cuarentena"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

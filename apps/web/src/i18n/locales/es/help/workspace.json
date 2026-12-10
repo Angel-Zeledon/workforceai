@@ -455,5 +455,17 @@
     "title": "Pipeline en DAG",
     "body": "Un flujo de pasos con dependencias. Los pasos que no dependen entre sí se ejecutan en paralelo; cada paso tiene su estado, registro y resultados, y una ejecución fallida puede reiniciarse desde el paso que falló.",
     "example": "Ejemplo: cargar datos, validar, entrenar, comparar con el modelo en vivo, pedir aprobación y desplegar."
+  },
+  "quotaFeatureStreams": {
+    "title": "Flujos de variables",
+    "body": "Cuántos consumidores en streaming puede ejecutar el espacio de trabajo para enviar filas de variables a los almacenes online durante la evaluación."
+  },
+  "quotaFeatureTransforms": {
+    "title": "Conjuntos de transformaciones",
+    "body": "Cuántos conjuntos de fórmulas en tiempo de petición puede guardar el espacio de trabajo durante la evaluación."
+  },
+  "quotaQuarantinedRows": {
+    "title": "Filas en cuarentena",
+    "body": "Cuántas filas que no pasaron la validación puede guardar el espacio de trabajo para revisarlas a la vez durante la evaluación. Libera o descarta filas para hacer sitio."
   }
 }

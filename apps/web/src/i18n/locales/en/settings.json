@@ -323,7 +323,10 @@
       "trackingStorage": "Files logged from code",
       "trackingImports": "Imports started today",
       "servingRuntimes": "Serving runtimes",
-      "streamConsumers": "Stream consumers"
+      "streamConsumers": "Stream consumers",
+      "featureStreams": "Feature streams",
+      "featureTransforms": "Transform sets",
+      "quarantinedRows": "Quarantined rows"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
