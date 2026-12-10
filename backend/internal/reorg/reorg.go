@@ -17,9 +17,11 @@ import (
 	"strings"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/branch"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/houserules"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/positions"
 )
@@ -76,6 +78,16 @@ type Chart interface {
 	CountPlacements(ctx context.Context, dept string) (int, error)
 	SubDepartments(ctx context.Context, dept string) (int, error)
 	DeleteDepartment(ctx context.Context, dept string) error
+}
+
+// TreeChart is what the org chart adds for departments that have sub-departments and for closing without deleting. A
+// chart that does not implement it keeps the old behavior: a department with sub-departments is not merged, and the
+// old department is deleted.
+type TreeChart interface {
+	// Reparent hangs the department from another one ("" = top level).
+	Reparent(ctx context.Context, dept, newParent string) error
+	// CloseMerged closes the department as merged into another: nothing is deleted, it can be restored for a period.
+	CloseMerged(ctx context.Context, dept, into string) error
 }
 
 // Positions is internal/positions.
@@ -145,14 +157,16 @@ type Tasks interface {
 
 // Config wires the service. Only Offices, Chart and Positions are required.
 type Config struct {
-	Offices    *offices.Service
-	Chart      Chart
-	Positions  Positions
-	Drive      Drive
-	Relocator  Relocator
-	Budgets    Budgets
-	Rules      Rules
-	Tasks      Tasks
+	Offices   *offices.Service
+	Chart     Chart
+	Positions Positions
+	Drive     Drive
+	Relocator Relocator
+	Budgets   Budgets
+	Rules     Rules
+	Tasks     Tasks
+	// Holds (optional): a department under a legal hold is not merged away. A nil service holds nothing.
+	Holds      *legalhold.Service
 	Audit      func(ctx context.Context, org, actor, action, id string, d map[string]any)
 	OrgID      string
 	MaxFiles   int // cap of the files counted for a preview (default 5000)
@@ -180,6 +194,9 @@ func (s *Service) audit(ctx context.Context, org string, a Actor, action, id str
 		s.cfg.Audit(ctx, org, a.UserID, action, id, d)
 	}
 }
+
+// SetLegalHolds installs the legal holds (wiring: they are built after the departments). Call it before serving.
+func (s *Service) SetLegalHolds(h *legalhold.Service) { s.cfg.Holds = h }
 
 // person: only people reorganise; an agent, a token or the platform never does.
 func person(a Actor) error {
@@ -427,17 +444,20 @@ type MergePlan struct {
 		NewName   string `json:"new_name"`
 		Occupants int    `json:"occupants"`
 	} `json:"positions"`
-	Members     []Ref    `json:"members"`
-	Leaders     []Ref    `json:"leaders"` // leaders of the old department: who may keep leading
-	KeepLeaders []string `json:"keep_leaders"`
-	Placements  int      `json:"placements"`
-	Notes       int      `json:"notes"`
-	Folder      string   `json:"folder"` // the folder that receives its files: «De Ventas»
-	Folders     int      `json:"folders"`
-	Files       int      `json:"files"`
-	Counts      Counts   `json:"counts"`
-	Budget      Budget   `json:"budget"`
-	HouseRules  bool     `json:"house_rules"` // it has instructions: they stay as an archived version
+	Members []Ref `json:"members"`
+	// Children are the sub-departments of the old one: they go under the new one with everything they hold (their
+	// agents, files and memory stay with each of them: a merge never mixes the content of a sub-department).
+	Children    []OfficeRef `json:"children"`
+	Leaders     []Ref       `json:"leaders"` // leaders of the old department: who may keep leading
+	KeepLeaders []string    `json:"keep_leaders"`
+	Placements  int         `json:"placements"`
+	Notes       int         `json:"notes"`
+	Folder      string      `json:"folder"` // the folder that receives its files: «De Ventas»
+	Folders     int         `json:"folders"`
+	Files       int         `json:"files"`
+	Counts      Counts      `json:"counts"`
+	Budget      Budget      `json:"budget"`
+	HouseRules  bool        `json:"house_rules"` // it has instructions: they stay as an archived version
 	Moved       struct {
 		Members int `json:"members"`
 		Notes   int `json:"notes"`
@@ -476,6 +496,12 @@ func (s *Service) mergePlan(ctx context.Context, org string, m *offices.Model, f
 		p.Agents = append(p.Agents, r)
 	}
 	p.Members = personRefs(m, from.Members)
+	p.Children = []OfficeRef{}
+	for _, c := range m.Children(from.ID) {
+		if co, ok := m.Office(c); ok {
+			p.Children = append(p.Children, OfficeRef{c, co.Name})
+		}
+	}
 	real := []string{}
 	for _, l := range from.Leads {
 		if m.IsLead(l, from.ID) && slicesContains(from.Members, l) {
@@ -565,10 +591,79 @@ func (s *Service) mergeChecks(ctx context.Context, m *offices.Model, a Actor, fr
 		if n, err := s.cfg.Chart.SubDepartments(ctx, from.ID); err != nil {
 			return from, into, err
 		} else if n > 0 {
-			return from, into, conflict("has_subdepartments", "the department has sub-departments: move or delete them first")
+			if _, ok := s.cfg.Chart.(TreeChart); !ok {
+				return from, into, conflict("has_subdepartments", "the department has sub-departments: move or delete them first")
+			}
+		}
+	}
+	if m.IsAncestor(from.ID, into.ID) {
+		return from, into, conflict("into_own_branch", "a department cannot be merged into one of its own sub-departments: choose another destination")
+	}
+	if s.cfg.Holds != nil {
+		// the department itself, the ones above it and the ones under it: a hold anywhere on the branch keeps it where it is
+		ids := append(append([]string{from.ID}, m.Ancestors(from.ID)...), m.Descendants(from.ID)...)
+		if s.cfg.Holds.Covers(ctx, s.org(ctx), ids...) {
+			return from, into, conflict("legal_hold", "the department is under a legal hold: it cannot be merged until the hold is closed")
+		}
+	}
+	// its sub-departments go under the destination: their names must not repeat among the new siblings, the tree must
+	// have the room, and an open sub-department does not go under a private destination
+	sealed := m.OwnVisibility(into.ID) == offices.Private || m.PrivateAbove(into.ID) != ""
+	for _, c := range m.Children(from.ID) {
+		co, _ := m.Office(c)
+		for _, k := range m.Children(into.ID) {
+			if ko, ok := m.Office(k); ok && strings.EqualFold(ko.Name, co.Name) {
+				return from, into, conflict("child_name_taken", "%q already exists in %s: rename one of them first", co.Name, into.Name)
+			}
+		}
+		if m.Depth(into.ID)+branchHeight(m, c, 0) > offices.MaxTreeDepth {
+			return from, into, conflict("too_deep", "the sub-departments would go deeper than %d levels under %s", offices.MaxTreeDepth, into.Name)
+		}
+		if sealed && m.OwnVisibility(c) == offices.Open {
+			return from, into, conflict("private_into_open_children", "%s is private: close its sub-department %q first (its history becomes sealed)", into.Name, co.Name)
+		}
+	}
+	// the limits of its sub-departments must fit in the limit of the destination (what the department above allows)
+	if s.cfg.Budgets != nil && len(m.Children(from.ID)) > 0 {
+		if limits, err := s.cfg.Budgets.DepartmentLimits(ctx, s.org(ctx)); err == nil {
+			t, after := branch.Tree{}, branch.Tree{}
+			for _, o := range m.Offices() {
+				if !o.General {
+					t[o.ID] = m.Parent(o.ID)
+					if o.ID != from.ID {
+						after[o.ID] = m.Parent(o.ID)
+					}
+				}
+			}
+			for _, c := range m.Children(from.ID) {
+				after[c] = into.ID
+			}
+			next := map[string]float64{}
+			for k, v := range limits {
+				if k != from.ID {
+					next[k] = v
+				}
+			}
+			if viol := branch.NewViolations(t.Violations(limits), after.Violations(next)); len(viol) > 0 {
+				e := conflict("budget_over_allocated", "the limits of the sub-departments do not fit in the limit of the destination: lower them first")
+				e.Details = map[string]any{"department": viol[0].Department, "limit_usd": viol[0].Limit, "allocated_usd": viol[0].Allocated}
+				return from, into, e
+			}
 		}
 	}
 	return from, into, nil
+}
+
+// branchHeight is how many levels the branch of an office has (an office without children is 1).
+func branchHeight(m *offices.Model, id string, hops int) int {
+	best := 0
+	if hops > 2*offices.MaxTreeDepth {
+		return 1
+	}
+	for _, c := range m.Children(id) {
+		best = max(best, branchHeight(m, c, hops+1))
+	}
+	return best + 1
 }
 
 // MergePreview says what merging department `from` into `in.Into` would do.
@@ -742,17 +837,38 @@ func (s *Service) Merge(ctx context.Context, a Actor, fromID string, in MergeInp
 			return retry("instructions", err)
 		}
 	}
-	// 8. the old department goes
-	if err := s.cfg.Offices.Disable(ctx, org, v, from.ID); err != nil && !errors.Is(err, domain.ErrNotFound) {
-		return retry("closing", err)
+	// 8. its sub-departments go under the new one (each keeps its own agents, files and memory)
+	tc, hasTree := s.cfg.Chart.(TreeChart)
+	if hasTree {
+		for _, c := range plan.Children {
+			if err := tc.Reparent(ctx, c.ID, into.ID); err != nil {
+				return retry("sub-departments", err)
+			}
+		}
+		if _, err := s.cfg.Offices.Fresh(ctx, org); err != nil {
+			return retry("sub-departments", err)
+		}
 	}
-	if err := s.cfg.Chart.DeleteDepartment(ctx, from.ID); err != nil && !errors.Is(err, domain.ErrNotFound) {
-		return retry("closing", err)
+	// 9. the old department goes: closed when the chart can (restorable for a period, nothing deleted), else deleted
+	if hasTree {
+		if err := tc.CloseMerged(ctx, from.ID, into.ID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return retry("closing", err)
+		}
+		if _, err := s.cfg.Offices.Fresh(ctx, org); err != nil {
+			return retry("closing", err)
+		}
+	} else {
+		if err := s.cfg.Offices.Disable(ctx, org, v, from.ID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return retry("closing", err)
+		}
+		if err := s.cfg.Chart.DeleteDepartment(ctx, from.ID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return retry("closing", err)
+		}
 	}
 	plan.Applied = true
 	s.audit(ctx, org, a, "office.merged", from.ID, map[string]any{"into": into.ID, "from_name": from.Name, "into_name": into.Name,
 		"agents": len(plan.Agents), "positions": len(plan.Positions), "members": ab.Members, "leaders": ab.Leaders, "notes": ab.Notes,
-		"files": plan.Files, "budget_from": plan.Budget.FromUSD, "budget_into": plan.Budget.IntoUSD, "house_rules": plan.HouseRules, "moved": plan.Counts})
+		"files": plan.Files, "children": len(plan.Children), "budget_from": plan.Budget.FromUSD, "budget_into": plan.Budget.IntoUSD, "house_rules": plan.HouseRules, "moved": plan.Counts})
 	return plan, nil
 }
 

@@ -66,6 +66,11 @@ type Handler struct {
 	Now      func() time.Time
 	// OnLimitChange (optional) is called after a department limit changed (wakes the calls paused on it).
 	OnLimitChange func()
+	// LimitGuard (optional) refuses a limit that breaks the allocation of the department tree (a department never gets
+	// more than the one above it allows, nor less than what is allocated under it); AfterLimit (optional) runs after it
+	// was written, to carry a change of a department that splits its budget down to its children.
+	LimitGuard func(ctx context.Context, org, dept string, usd float64) error
+	AfterLimit func(ctx context.Context, org, dept, actor string)
 	// PeriodStart (optional) is the start of the budget period of the organization (month or fiscal year) the spend of
 	// the departments counts from; nil = the calendar month.
 	PeriodStart func(ctx context.Context, org string) time.Time
@@ -334,9 +339,18 @@ func (h *Handler) putDepartmentLimit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, fmt.Errorf("%w: monthly_usd must be between 0 and 1e9", ErrInvalid))
 		return
 	}
+	if h.LimitGuard != nil {
+		if err := h.LimitGuard(r.Context(), h.Env.Org(r), d, body.MonthlyUSD); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	if err := h.Admin.SetDepartmentLimit(r.Context(), h.Env.Org(r), d, body.MonthlyUSD, h.Env.Actor(r)); err != nil {
 		h.fail(w, err)
 		return
+	}
+	if h.AfterLimit != nil {
+		h.AfterLimit(r.Context(), h.Env.Org(r), d, h.Env.Actor(r))
 	}
 	if h.OnLimitChange != nil {
 		h.OnLimitChange()

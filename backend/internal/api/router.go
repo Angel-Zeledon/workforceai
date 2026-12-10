@@ -29,6 +29,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/branch"
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/piimode"
@@ -183,6 +184,9 @@ type Deps struct {
 	Positions *positions.Service
 	// Reorg serves /agents/{id}/move and /offices/{id}/merge (reorg.go): move an agent, merge departments. Optional.
 	Reorg *reorg.Service
+	// Branch serves the branch operations of the department tree (office_branch.go): the preview and the confirmed move,
+	// closing and restoring a branch, autonomy ceilings and the split of a budget. Optional.
+	Branch *branch.Service
 	// DeptDefaults serves /offices/{id}/defaults (dept_defaults.go): the rules of a department (starting level, monthly
 	// cap per agent, "nothing leaves without approval") that its positions and agents inherit. Optional.
 	DeptDefaults *deptdefaults.Service

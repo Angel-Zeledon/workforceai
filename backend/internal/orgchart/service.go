@@ -213,7 +213,20 @@ func (s *Service) CreateDepartment(ctx context.Context, in DepartmentInput) (Dep
 
 // UpdateDepartment replaces a department; a rename updates the tag of its agents.
 func (s *Service) UpdateDepartment(ctx context.Context, id string, in DepartmentInput) (Department, error) {
-	return s.putDepartment(ctx, id, normalizeDept(in), false)
+	in = normalizeDept(in)
+	if _, ok := s.Store.(TreeStore); ok {
+		// a change of parent is a move, and a move is atomic against the whole tree (MoveDepartment)
+		if all, err := s.Store.ListDepartments(ctx, s.org(ctx)); err == nil {
+			for _, d := range all {
+				if d.ID == id && d.ParentID != in.ParentID {
+					if _, err := s.MoveDepartment(ctx, id, in.ParentID); err != nil {
+						return Department{}, err
+					}
+				}
+			}
+		}
+	}
+	return s.putDepartment(ctx, id, in, false)
 }
 
 func (s *Service) putDepartment(ctx context.Context, id string, in DepartmentInput, create bool) (Department, error) {
@@ -238,7 +251,18 @@ func (s *Service) MoveDepartment(ctx context.Context, id, newParent string) (Dep
 			return d, nil
 		}
 		if WouldCycle(all, id, newParent) {
-			return Department{}, invalid("a department cannot move under itself or under one of its own")
+			return Department{}, invalid("a department cannot move under itself or under one of its own (it would be a cycle)")
+		}
+		if ts, ok := s.Store.(TreeStore); ok {
+			// atomic against the whole tree: two moves at the same moment can never leave a loop
+			before, after, err := ts.MoveChecked(ctx, s.org(ctx), id, newParent, s.now())
+			if err != nil {
+				return Department{}, err
+			}
+			s.invalidate(s.org(ctx))
+			s.audit(ctx, "department.moved", "department", id, map[string]any{"name": after.Name, "parent_id": after.ParentID,
+				"cost_center": after.CostCenter, "from_parent_id": before.ParentID})
+			return after, nil
 		}
 		return s.putDepartmentAs(ctx, id, DepartmentInput{Name: d.Name, ParentID: newParent, Head: d.Head, CostCenter: d.CostCenter}, false, "department.moved")
 	}

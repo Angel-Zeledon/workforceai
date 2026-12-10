@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/branch"
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/overrides"
@@ -21,7 +22,7 @@ import (
 // limit (the strictest wins), its starting level is inherited below the position's, and "nothing leaves without
 // approval" is enforced by the policy for every action that is not internal work.
 func bindPositionLimits(svc *positions.Service, dept *deptdefaults.Service, ovr overrides.Store, policySvc *application.PolicyService,
-	orch *application.Orchestrator, trustSvc *trust.Service, perms *application.PermissionsService, store application.Store, orgCfg *application.OrgConfig) {
+	orch *application.Orchestrator, trustSvc *trust.Service, perms *application.PermissionsService, store application.Store, orgCfg *application.OrgConfig, br *branch.Service) {
 	if svc == nil {
 		return
 	}
@@ -43,6 +44,23 @@ func bindPositionLimits(svc *positions.Service, dept *deptdefaults.Service, ovr 
 		}
 		if perms != nil {
 			perms.DeptLevel = dept.DefaultLevelFor
+		}
+	}
+	if br != nil {
+		// the autonomy ceilings of the departments above the agent join the specialty's and the position's: the strictest
+		// wins. An unreadable tree is unknown, and the callers fail closed.
+		below := limits
+		limits = func(ctx context.Context, org, agentID string) (application.PositionLimits, error) {
+			l, err := below(ctx, org, agentID)
+			if err != nil {
+				return l, err
+			}
+			c, cerr := br.CeilingFor(ctx, org, agentID)
+			if cerr != nil {
+				return l, cerr
+			}
+			l.AutonomyCeiling = application.StrictestCeiling(l.AutonomyCeiling, c)
+			return l, nil
 		}
 	}
 	svc.SetOverrides(ovr)

@@ -50,12 +50,15 @@ type MemoryStore struct {
 	place map[string]map[string]Placement
 	rules map[string]map[string]Rule
 	appl  map[string]map[string]Applied
+	// closed are the soft-deleted departments (treeops.go); a closed department is not in deps.
+	closed map[string]map[string]archivedRow
 }
 
 // NewMemoryStore returns an empty MemoryStore.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{deps: map[string]map[string]Department{}, jobs: map[string]map[string]Job{},
-		place: map[string]map[string]Placement{}, rules: map[string]map[string]Rule{}, appl: map[string]map[string]Applied{}}
+		place: map[string]map[string]Placement{}, rules: map[string]map[string]Rule{}, appl: map[string]map[string]Applied{},
+		closed: map[string]map[string]archivedRow{}}
 }
 
 func sub[T any](m map[string]map[string]T, org string) map[string]T {

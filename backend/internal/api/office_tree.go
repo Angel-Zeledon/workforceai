@@ -22,6 +22,7 @@ func (s *server) mountOfficeTree(r chi.Router) {
 	read := s.can(auth.PermAgentsRead)
 	r.With(read).Post("/offices/{id}/children", s.createSubOffice)
 	r.With(read).Post("/offices/{id}/move", s.moveOffice)
+	s.mountOfficeBranch(r)
 }
 
 // officeForStructure finds the office for a person who changes its structure. A private office is invisible to whoever
@@ -88,10 +89,24 @@ func (s *server) createSubOffice(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) moveOffice(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ParentID string `json:"parent_id"`
+		ParentID     string `json:"parent_id"`
+		ConfirmToken string `json:"confirm_token"` // the token of the preview (POST /offices/{id}/move/preview)
 	}
 	if err := s.decode(w, r, &body); err != nil {
 		s.fail(w, err)
+		return
+	}
+	if s.Branch != nil { // the move needs the confirmation of what it changes
+		id := chi.URLParam(r, "id")
+		if _, err := s.Branch.Move(r.Context(), s.branchActor(r), id, body.ParentID, body.ConfirmToken); err != nil {
+			s.branchFail(w, err)
+			return
+		}
+		if o, ok := s.officeAfterMove(r, id); ok {
+			s.writeOffice(w, r, o, http.StatusOK)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	v, org, id := s.viewer(r), s.org(r), chi.URLParam(r, "id")

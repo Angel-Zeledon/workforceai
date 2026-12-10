@@ -6,13 +6,14 @@ import { go } from "@/lib/navBridge";
 import { directionApi } from "@/lib/directionApi";
 import { useCurrentOffice } from "@/lib/currentOffice";
 import { ALL_OFFICES } from "@/lib/currentOfficeLogic";
-import { attentionCount, enterHref, isStale, leadsLine, sortRows, waitingParts, type DirectionRow, type DirectionSort } from "@/lib/directionLogic";
+import { attentionCount, enterHref, hasTree, isStale, leadsLine, sortRows, waitingParts, type DirectionRow, type DirectionSort } from "@/lib/directionLogic";
 import { PageHeader } from "../nav/ui2";
 import { Icon } from "../icons";
 import { Btn, Loading } from "../ui";
 import { ErrorNote } from "../ui/ErrorNote";
 import { useViewer } from "../connections/shared";
 import { AdoptionTab } from "./AdoptionTab";
+import { DirectionTree } from "./DirectionTree";
 import { OutcomesPanel } from "./OutcomesPanel";
 import { ChargebackPanel } from "./ChargebackPanel";
 import { useMyFunctions } from "@/lib/useMyFunctions";
@@ -43,6 +44,8 @@ export function DirectionPanel() {
   }, [isAdmin]);
   useEffect(() => { void load(); }, [load]);
 
+  const [view, setView] = useState<"tree" | "cards">("tree");
+  const treeAvailable = rows ? hasTree(rows) : false; // an older server does not send the tree: only the cards
   const sorted = useMemo(() => (rows ? sortRows(rows, sort, now) : []), [rows, sort, now]);
   const waiting = rows ? attentionCount(rows) : 0;
 
@@ -82,9 +85,19 @@ export function DirectionPanel() {
             {waiting === 0 ? t("dir.summary.calm") : t(waiting === 1 ? "dir.summary.one" : "dir.summary.other", { n: waiting })}
           </p>
         )}
-        <ul className="grid gap-3 lg:grid-cols-2" data-testid="direction-list">
-          {sorted.map((r) => <Card key={r.id} r={r} now={now} onEnter={() => enter(r)} onApprovals={() => approvals(r)} />)}
-        </ul>
+        {rows && treeAvailable && (
+          <div role="group" aria-label={t("branch.view.label")} className="flex w-fit rounded-[10px] border border-line bg-panel p-0.5 text-[12.5px] font-medium">
+            {(["tree", "cards"] as const).map((v) => (
+              <button key={v} type="button" data-testid={`direction-view-${v}`} aria-pressed={view === v} onClick={() => setView(v)}
+                className={`min-h-9 rounded-[8px] px-3 transition ${view === v ? "bg-accent text-white" : "text-ink2 hover:bg-panel2"}`}>{t(`branch.view.${v}`)}</button>
+            ))}
+          </div>
+        )}
+        {rows && treeAvailable && view === "tree"
+          ? <DirectionTree rows={rows} onEnter={enter} onChanged={() => void load()} />
+          : <ul className="grid gap-3 lg:grid-cols-2" data-testid="direction-list">
+              {sorted.map((r) => <Card key={r.id} r={r} now={now} onEnter={() => enter(r)} onApprovals={() => approvals(r)} />)}
+            </ul>}
       </div>}
     </div>
   );
