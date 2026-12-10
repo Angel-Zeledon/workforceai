@@ -6,12 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WorkspaceMembers } from './WorkspaceMembers';
 import { useAuthStore } from '@/state/auth';
 
-const m = vi.hoisted(() => ({ list: vi.fn(), changeRole: vi.fn(), customRoles: vi.fn() }));
+const m = vi.hoisted(() => ({ list: vi.fn(), changeRole: vi.fn(), customRoles: vi.fn(), invite: vi.fn() }));
 
 vi.mock('@/api/endpoints', () => ({
   membersApi: {
     list: (ws: string) => m.list(ws),
-    invite: vi.fn(),
+    invite: (ws: string, body: unknown) => m.invite(ws, body),
     changeRole: (ws: string, uid: string, body: unknown) => m.changeRole(ws, uid, body),
     remove: vi.fn(),
     customRoles: (ws: string) => m.customRoles(ws),
@@ -111,5 +111,42 @@ describe('<WorkspaceMembers> with custom roles', () => {
     mount();
     expect(await screen.findByText(ROLE.name)).toBeInTheDocument();
     expect(m.customRoles).not.toHaveBeenCalled();
+  });
+
+  it('invites with a custom role, sending its id and base role', async () => {
+    setMe('admin');
+    m.invite.mockResolvedValue({});
+    m.list.mockResolvedValue([
+      { user_id: 'admin', email: 'admin@example.com', display_name: null, role: 'admin', is_active: true, created_at: NOW },
+    ]);
+    mount();
+    const user = userEvent.setup();
+    const roleSelect = document.getElementById('inv-role') as HTMLSelectElement;
+    await waitFor(() => expect(within(roleSelect).getByRole('option', { name: ROLE.name })).toBeInTheDocument());
+    await user.type(document.getElementById('inv-email') as HTMLInputElement, 'carol@example.com');
+    await user.selectOptions(roleSelect, `custom:${ROLE.id}`);
+    await user.click(screen.getByRole('button', { name: 'Invite' }));
+    await waitFor(() =>
+      expect(m.invite).toHaveBeenCalledWith('ws-1', {
+        email: 'carol@example.com',
+        role: 'data_scientist',
+        custom_role_id: 'cr1',
+      }),
+    );
+  });
+
+  it('invites with a built-in role as before', async () => {
+    setMe('admin');
+    m.invite.mockResolvedValue({});
+    m.list.mockResolvedValue([
+      { user_id: 'admin', email: 'admin@example.com', display_name: null, role: 'admin', is_active: true, created_at: NOW },
+    ]);
+    mount();
+    const user = userEvent.setup();
+    await screen.findAllByText('admin@example.com');
+    await user.type(document.getElementById('inv-email') as HTMLInputElement, 'dan@example.com');
+    await user.selectOptions(document.getElementById('inv-role') as HTMLSelectElement, 'viewer');
+    await user.click(screen.getByRole('button', { name: 'Invite' }));
+    await waitFor(() => expect(m.invite).toHaveBeenCalledWith('ws-1', { email: 'dan@example.com', role: 'viewer' }));
   });
 });

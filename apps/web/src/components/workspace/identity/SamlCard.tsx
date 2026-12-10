@@ -21,6 +21,8 @@ interface Draft {
   enabled: boolean;
   entityId: string;
   ssoUrl: string;
+  sloUrl: string;
+  signRequests: boolean;
   certs: string;
   domains: string;
   role: SsoRole;
@@ -36,6 +38,8 @@ function draftOf(c: SamlConfig | null): Draft {
     enabled: c ? c.enabled : true,
     entityId: c?.idp_entity_id ?? '',
     ssoUrl: c?.idp_sso_url ?? '',
+    sloUrl: c?.idp_slo_url ?? '',
+    signRequests: c?.sign_requests ?? true,
     certs: '',
     domains: (c?.allowed_domains ?? []).join(', '),
     role: c && ROLES.includes(c.default_role as SsoRole) ? (c.default_role as SsoRole) : 'member',
@@ -68,7 +72,13 @@ export function SamlCard({ wsId }: { wsId: string }) {
     mutationFn: () =>
       samlApi.parseMetadata(wsId, metaXml.trim() ? { xml: metaXml.trim() } : { url: metaUrl.trim() }),
     onSuccess: (r) => {
-      setD((prev) => ({ ...prev, entityId: r.idp_entity_id, ssoUrl: r.idp_sso_url, certs: r.idp_certs.join('\n\n') }));
+      setD((prev) => ({
+        ...prev,
+        entityId: r.idp_entity_id,
+        ssoUrl: r.idp_sso_url,
+        sloUrl: r.idp_slo_url ?? '',
+        certs: r.idp_certs.join('\n\n'),
+      }));
       setNote(t('identity.saml.imported', { count: r.idp_certs.length }));
     },
   });
@@ -80,6 +90,8 @@ export function SamlCard({ wsId }: { wsId: string }) {
         enabled: d.enabled,
         idp_entity_id: d.entityId.trim(),
         idp_sso_url: d.ssoUrl.trim(),
+        idp_slo_url: d.sloUrl.trim() || null,
+        sign_requests: d.signRequests,
         allowed_domains: parseDomains(d.domains),
         default_role: d.role,
         enforce_sso: d.enforce && d.enabled,
@@ -108,8 +120,13 @@ export function SamlCard({ wsId }: { wsId: string }) {
   const c = cfg.data ?? null;
   const spValues = c ?? sp.data ?? null;
   const hasCerts = splitPems(d.certs).length > 0 || (c?.idp_certs.length ?? 0) > 0;
+  const sloOk = !d.sloUrl.trim() || /^https:\/\//i.test(d.sloUrl.trim());
   const canSave =
-    !!d.entityId.trim() && /^https?:\/\//i.test(d.ssoUrl.trim()) && parseDomains(d.domains).length > 0 && hasCerts;
+    !!d.entityId.trim() &&
+    /^https?:\/\//i.test(d.ssoUrl.trim()) &&
+    sloOk &&
+    parseDomains(d.domains).length > 0 &&
+    hasCerts;
 
   return (
     <Card
@@ -146,6 +163,7 @@ export function SamlCard({ wsId }: { wsId: string }) {
                 <CopyField label={t('identity.saml.acsUrl')} value={spValues.acs_url} />
                 <CopyField label={t('identity.saml.metadataUrl')} value={spValues.metadata_url} />
                 <CopyField label={t('identity.saml.loginUrl')} value={spValues.login_url} />
+                {spValues.slo_url && <CopyField label={t('identity.saml.sloUrl')} value={spValues.slo_url} />}
               </div>
             ) : sp.isLoading ? null : (
               <p className="hint">{t('identity.saml.spUnavailable')}</p>
@@ -231,6 +249,27 @@ export function SamlCard({ wsId }: { wsId: string }) {
               />
             </div>
             <div className="md:col-span-2">
+              <div className="mb-1 flex items-center gap-1">
+                <label className="field" htmlFor={`${id}-slo`}>
+                  {t('identity.saml.idpSloUrl')}
+                </label>
+                <HelpTip id="workspace.samlSlo" />
+              </div>
+              <input
+                id={`${id}-slo`}
+                className="input"
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                aria-invalid={!sloOk || undefined}
+                value={d.sloUrl}
+                onChange={(e) => set('sloUrl', e.target.value)}
+              />
+              <p className={`mt-1 ${sloOk ? 'hint' : 'error'}`}>
+                {sloOk ? t('identity.saml.idpSloHint') : t('identity.saml.idpSloHttps')}
+              </p>
+            </div>
+            <div className="md:col-span-2">
               <label className="field" htmlFor={`${id}-certs`}>
                 {t('identity.saml.certs')}
               </label>
@@ -310,6 +349,19 @@ export function SamlCard({ wsId }: { wsId: string }) {
                 <span className="inline-flex items-center gap-1 text-sm">
                   {t('identity.saml.idpInitiated')}
                   <HelpTip id="workspace.samlIdpInitiated" />
+                </span>
+              </div>
+            </div>
+            <div className="md:col-span-2">
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={d.signRequests}
+                  onChange={(v) => set('signRequests', v)}
+                  aria-label={t('identity.saml.signRequests')}
+                />
+                <span className="inline-flex items-center gap-1 text-sm">
+                  {t('identity.saml.signRequests')}
+                  <HelpTip id="workspace.samlSignRequests" />
                 </span>
               </div>
             </div>

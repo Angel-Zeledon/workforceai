@@ -17,6 +17,8 @@ const m = vi.hoisted(() => ({
   webauthnRegisterOptions: vi.fn(),
   webauthnRegisterVerify: vi.fn(),
   saveBlob: vi.fn(),
+  supported: vi.fn(() => false),
+  createCredential: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -26,11 +28,16 @@ vi.mock('@/api/endpoints', () => ({
     totpConfirm: (code: string, name?: string) => m.totpConfirm(code, name),
     removeFactor: (id: string, pw?: string) => m.removeFactor(id, pw),
     regenerateRecoveryCodes: (pw?: string) => m.regenerateRecoveryCodes(pw),
-    webauthnRegisterOptions: (pw?: string) => m.webauthnRegisterOptions(pw),
+    webauthnRegisterOptions: (pw?: string, passkey?: boolean) => m.webauthnRegisterOptions(pw, passkey),
     webauthnRegisterVerify: (b: unknown) => m.webauthnRegisterVerify(b),
   },
 }));
 vi.mock('@/api/downloads', () => ({ saveBlob: m.saveBlob }));
+vi.mock('@/lib/webauthn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/webauthn')>()),
+  webauthnSupported: () => m.supported(),
+  createCredential: (o: unknown) => m.createCredential(o),
+}));
 
 const OFF: MfaStatus = {
   enabled: false,
@@ -71,6 +78,7 @@ const SETUP = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.status.mockResolvedValue(OFF);
+  m.supported.mockReturnValue(false);
 });
 
 describe('<TwoFactorPanel>', () => {
@@ -171,6 +179,45 @@ describe('<TwoFactorPanel>', () => {
     mount();
     await screen.findByText('Two-step verification is off.');
     expect(screen.queryByRole('button', { name: 'Add security key' })).toBeNull();
+  });
+
+  it('adds a passkey: asks for a discoverable credential and badges it', async () => {
+    m.supported.mockReturnValue(true);
+    m.status.mockResolvedValue({ ...ON, webauthn_available: true });
+    m.webauthnRegisterOptions.mockResolvedValue({ options: { challenge: 'AA' }, state: 'S1' });
+    m.createCredential.mockResolvedValue({ id: 'c1' });
+    m.webauthnRegisterVerify.mockResolvedValue({ recovery_codes: [] });
+    const user = userEvent.setup();
+    mount();
+    expect(await screen.findByText(/signs you in without your password/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add passkey' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a passkey' });
+    await user.type(within(dialog).getByLabelText('Name'), 'Laptop');
+    m.status.mockResolvedValue({
+      ...ON,
+      webauthn_available: true,
+      factors: [APP, { id: 'f2', kind: 'webauthn', name: 'Laptop', passkey: true, created_at: APP.created_at, last_used_at: null }],
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(m.webauthnRegisterOptions).toHaveBeenCalledWith(undefined, true));
+    expect(m.webauthnRegisterVerify).toHaveBeenCalledWith({ state: 'S1', name: 'Laptop', credential: { id: 'c1' } });
+    expect(await screen.findByText(/Passkey added\./)).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'Your second factors' });
+    await waitFor(() => expect(within(list).getAllByText('Passkey').length).toBeGreaterThan(0));
+  });
+
+  it('adds a plain security key without the passkey flag', async () => {
+    m.supported.mockReturnValue(true);
+    m.status.mockResolvedValue({ ...ON, webauthn_available: true });
+    m.webauthnRegisterOptions.mockResolvedValue({ options: { challenge: 'AA' }, state: 'S1' });
+    m.createCredential.mockResolvedValue({ id: 'c1' });
+    m.webauthnRegisterVerify.mockResolvedValue({ recovery_codes: [] });
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Add security key' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a security key' });
+    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(m.webauthnRegisterOptions).toHaveBeenCalledWith(undefined, false));
   });
 
   it('shows the loading error with a retry', async () => {

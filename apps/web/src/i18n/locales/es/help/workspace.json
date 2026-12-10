@@ -349,5 +349,13 @@
   "scimToken": {
     "title": "Token SCIM",
     "body": "El secreto que usa tu proveedor de identidad para llamar a la URL de SCIM. Se muestra una vez; crea uno por proveedor y revócalo si se filtra."
+  },
+  "samlSlo": {
+    "title": "Cierre de sesión único",
+    "body": "La dirección del proveedor de identidad para el cierre de sesión único de SAML. Con ella, cerrar sesión aquí también termina la sesión en el proveedor, y un cierre iniciado en el proveedor la termina aquí. Déjala vacía para cerrar sesión solo aquí."
+  },
+  "samlSignRequests": {
+    "title": "Firmar las solicitudes",
+    "body": "Firma nuestras solicitudes de inicio y cierre de sesión con la clave SAML de este espacio de trabajo, para que el proveedor de identidad compruebe que vienen de nosotros. Déjalo activado salvo que tu proveedor rechace solicitudes firmadas."
   }
 }

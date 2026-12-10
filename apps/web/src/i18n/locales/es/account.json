@@ -153,6 +153,16 @@
       "setUp": "Configúrala ahora",
       "signInAgain": "Cierra sesión y vuelve a entrar con tu segundo factor.",
       "dismiss": "Cerrar"
+    },
+    "kindPasskey": "Llave de acceso",
+    "passkey": {
+      "add": "Añadir llave de acceso",
+      "badge": "Llave de acceso",
+      "explain": "Una llave de acceso te permite entrar sin contraseña, con la huella, la cara o el PIN de tu dispositivo. Cuenta por sí sola como verificación en dos pasos.",
+      "title": "Añadir una llave de acceso",
+      "body": "Ponle un nombre y sigue las indicaciones del navegador. La llave de acceso se guarda en este dispositivo o en tu gestor de contraseñas y te pide la huella, la cara o el PIN.",
+      "defaultName": "Llave de acceso",
+      "added": "Se añadió la llave de acceso. La próxima vez, elige «Entrar con una llave de acceso» en la página de inicio de sesión."
     }
   }
 }

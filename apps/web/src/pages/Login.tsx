@@ -16,6 +16,7 @@ import { BrandMark } from '@/components/BrandMark';
 import { PasswordInput } from '@/components/PasswordInput';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
 import { MfaChallenge } from '@/components/auth/MfaChallenge';
+import { PasskeyButton } from '@/components/auth/PasskeyButton';
 import { mfaChallengeFrom, type MfaChallengeData, type MfaRestartCode } from '@/components/auth/mfaChallenge.helpers';
 
 /** Split-layout shell shared by Login and Signup. */
@@ -80,6 +81,8 @@ export function Login() {
   const googleEnabled = !!config.data?.google_enabled;
   const googleError = new URLSearchParams(loc.search).get('google_error');
   const ssoError = new URLSearchParams(loc.search).get('sso_error');
+  // Back from the identity provider's single logout.
+  const signedOutSso = new URLSearchParams(loc.search).get('signed_out') === '1';
 
   // Single sign-on is routed by the email's domain: once the address looks complete,
   // ask whether its organization signs in through its own identity provider.
@@ -185,6 +188,15 @@ export function Login() {
           <span>{t(`mfa.restart.${mfaRestart}`)}</span>
         </div>
       )}
+      {signedOutSso && !ssoError && (
+        <div
+          role="status"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2.5 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-100"
+        >
+          <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+          <span>{t('sso.signedOut')}</span>
+        </div>
+      )}
       {googleError && <GoogleError code={googleError} />}
       {ssoError && (
         <div
@@ -193,7 +205,9 @@ export function Login() {
         >
           <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
           <span>
-            <strong className="block font-medium">{t('sso.errors.title')}</strong>
+            <strong className="block font-medium">
+              {ssoError.startsWith('saml_logout') ? t('sso.errors.logoutTitle') : t('sso.errors.title')}
+            </strong>
             {t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.unknown') })}
           </span>
         </div>
@@ -270,6 +284,15 @@ export function Login() {
           </button>
         )}
       </form>
+      <div className="mt-4">
+        <PasskeyButton
+          onSuccess={finish}
+          onStart={() => {
+            setMfaRestart(null);
+            login.reset();
+          }}
+        />
+      </div>
       {demoEnabled && !demoRequested && (
         <div className="mt-5">
           <p className="mb-3 text-center text-xs uppercase tracking-wide muted">{t('demo.or')}</p>

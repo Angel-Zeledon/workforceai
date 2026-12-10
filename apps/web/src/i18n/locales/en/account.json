@@ -153,6 +153,16 @@
       "setUp": "Set it up now",
       "signInAgain": "Sign out and sign in again with your second factor.",
       "dismiss": "Dismiss"
+    },
+    "kindPasskey": "Passkey",
+    "passkey": {
+      "add": "Add passkey",
+      "badge": "Passkey",
+      "explain": "A passkey signs you in without your password, using your device's fingerprint, face or PIN. It counts as two-step verification on its own.",
+      "title": "Add a passkey",
+      "body": "Give it a name, then follow your browser's prompt. The passkey is saved on this device or your password manager and asks for your fingerprint, face or PIN.",
+      "defaultName": "Passkey",
+      "added": "Passkey added. Next time, choose \"Sign in with a passkey\" on the sign-in page."
     }
   }
 }

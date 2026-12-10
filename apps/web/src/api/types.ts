@@ -1313,6 +1313,8 @@ export interface MemberRead {
 export interface InviteRequest {
   email: string;
   role?: WorkspaceRole;
+  /** A workspace custom role; the server sets `role` to its base role. */
+  custom_role_id?: string;
 }
 
 export interface PatchRoleRequest {
@@ -3552,6 +3554,8 @@ export interface MfaFactor {
   id: string;
   kind: MfaFactorKind;
   name: string;
+  /** A passkey: a security key that also signs in without the password. */
+  passkey?: boolean;
   created_at: string;
   last_used_at: string | null;
 }
@@ -3673,6 +3677,10 @@ export interface SamlConfig {
   idp_entity_id: string;
   idp_sso_url: string;
   idp_certs: SamlCertInfo[];
+  /** The IdP's single-logout endpoint (null: sign-out stays local). */
+  idp_slo_url: string | null;
+  /** Sign our AuthnRequest and LogoutRequest with the SP key. */
+  sign_requests: boolean;
   allowed_domains: string[];
   default_role: string;
   enforce_sso: boolean;
@@ -3684,6 +3692,8 @@ export interface SamlConfig {
   acs_url: string;
   metadata_url: string;
   login_url: string;
+  /** Our single-logout endpoint, to register at the IdP. */
+  slo_url: string;
   sp_cert_pem: string | null;
 }
 
@@ -3693,6 +3703,8 @@ export interface SamlConfigWrite {
   idp_sso_url: string;
   /** PEM certificates; omit to keep the stored ones. */
   idp_certs?: string[];
+  idp_slo_url?: string | null;
+  sign_requests?: boolean;
   allowed_domains: string[];
   default_role: string;
   enforce_sso: boolean;
@@ -3708,6 +3720,7 @@ export interface SamlServiceProvider {
   acs_url: string;
   metadata_url: string;
   login_url: string;
+  slo_url: string;
 }
 
 /** POST /workspaces/{ws}/saml/metadata: the parsed IdP metadata (not saved). */
@@ -3715,6 +3728,7 @@ export interface SamlMetadataResult {
   idp_entity_id: string;
   idp_sso_url: string;
   idp_certs: string[];
+  idp_slo_url: string | null;
 }
 
 // ──────────────────────────────────────────────────────────── SCIM provisioning

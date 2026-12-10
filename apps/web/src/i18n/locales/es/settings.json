@@ -766,7 +766,12 @@
       "saved": "Guardado.",
       "remove": "Quitar SAML",
       "removeTitle": "¿Quitar el inicio de sesión único SAML?",
-      "removeBody": "Los miembros volverán a entrar con contraseña u otro método. Quienes se crearon con inicio de sesión único no tienen contraseña y tendrán que restablecerla."
+      "removeBody": "Los miembros volverán a entrar con contraseña u otro método. Quienes se crearon con inicio de sesión único no tienen contraseña y tendrán que restablecerla.",
+      "sloUrl": "URL de cierre de sesión único",
+      "idpSloUrl": "URL de cierre de sesión del proveedor de identidad (opcional)",
+      "idpSloHint": "Si la indicas, al cerrar sesión aquí también se cierra en el proveedor de identidad.",
+      "idpSloHttps": "Usa una dirección https://.",
+      "signRequests": "Firmar las solicitudes"
     },
     "scim": {
       "title": "Aprovisionamiento automático (SCIM)",

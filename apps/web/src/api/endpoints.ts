@@ -253,6 +253,11 @@ export const authApi = {
   /** Revoke a refresh token server-side (the access token expires on its own). */
   logout: (refresh_token: string) =>
     api.post<void>('/auth/logout', { refresh_token }, { timeout: 5_000 }).then((r) => r.data),
+  /** Revoke like /auth/logout; `redirect_url` is the SAML IdP's logout page when the session came from one. */
+  logoutSso: (refresh_token: string) =>
+    api
+      .post<{ redirect_url: string | null }>('/auth/logout/sso', { refresh_token }, { timeout: 5_000 })
+      .then((r) => r.data),
   me: () => api.get<User>('/auth/me').then((r) => r.data),
   updateProfile: (body: { display_name: string | null }) =>
     api.patch<User>('/auth/me', body).then((r) => r.data),
@@ -3318,9 +3323,13 @@ export const mfaApi = {
     api
       .post<MfaConfirmResult>('/auth/mfa/totp/confirm', name ? { code, name } : { code })
       .then((r) => r.data),
-  webauthnRegisterOptions: (password?: string) =>
+  /** `passkey`: a discoverable credential with user verification that can sign in alone. */
+  webauthnRegisterOptions: (password?: string, passkey = false) =>
     api
-      .post<WebauthnOptions>('/auth/mfa/webauthn/register/options', reauth(password))
+      .post<WebauthnOptions>(
+        '/auth/mfa/webauthn/register/options',
+        passkey ? { ...reauth(password), passkey: true } : reauth(password),
+      )
       .then((r) => r.data),
   webauthnRegisterVerify: (body: { state: string; name: string; credential: Record<string, unknown> }) =>
     api.post<MfaConfirmResult>('/auth/mfa/webauthn/register/verify', body).then((r) => r.data),
@@ -3337,6 +3346,11 @@ export const mfaApi = {
     api.post<TokenPair>('/auth/login/mfa', body).then((r) => r.data),
   loginWebauthnOptions: (mfa_token: string) =>
     api.post<WebauthnOptions>('/auth/login/mfa/webauthn/options', { mfa_token }).then((r) => r.data),
+  /** Password-less sign-in: a challenge any passkey for this site may answer. */
+  passkeyOptions: () => api.post<WebauthnOptions>('/auth/passkey/options', {}).then((r) => r.data),
+  /** Answers like /auth/login; the passkey counts as both steps. */
+  passkeyLogin: (body: { state: string; credential: Record<string, unknown> }) =>
+    api.post<TokenPair>('/auth/passkey/login', body).then((r) => r.data),
 };
 
 // ───────────────────────────── workspace roles, group mappings, security policy

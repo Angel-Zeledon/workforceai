@@ -10,7 +10,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Copy, Download, KeyRound, ShieldAlert, ShieldCheck, Smartphone } from 'lucide-react';
+import { Copy, Download, Fingerprint, KeyRound, ShieldAlert, ShieldCheck, Smartphone } from 'lucide-react';
 import { mfaApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
@@ -238,11 +238,14 @@ function TotpSetupDialog({
 }
 
 function KeyNameDialog({
+  passkey,
   pending,
   error,
   onSubmit,
   onClose,
 }: {
+  /** A passkey (signs in on its own) rather than a security key used as second step. */
+  passkey: boolean;
   pending: boolean;
   error: string | null;
   onSubmit: (name: string) => void;
@@ -251,12 +254,14 @@ function KeyNameDialog({
   const { t } = useTranslation('account');
   const id = useId();
   const [name, setName] = useState('');
+  const k = passkey ? 'security.passkey' : 'security.key';
+  const defaultName = t(`${k}.defaultName`);
   return (
-    <Dialog open onClose={onClose} title={t('security.key.title')} description={t('security.key.body')} size="sm">
+    <Dialog open onClose={onClose} title={t(`${k}.title`)} description={t(`${k}.body`)} size="sm">
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit(name.trim() || t('security.key.defaultName'));
+          onSubmit(name.trim() || defaultName);
         }}
         className="space-y-3"
       >
@@ -267,7 +272,7 @@ function KeyNameDialog({
           id={`${id}-name`}
           className="input"
           maxLength={64}
-          placeholder={t('security.key.defaultName')}
+          placeholder={defaultName}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -289,7 +294,7 @@ function KeyNameDialog({
 
 type Pending =
   | { kind: 'totp' }
-  | { kind: 'key'; name: string }
+  | { kind: 'key'; name: string; passkey: boolean }
   | { kind: 'remove'; factor: MfaFactor }
   | { kind: 'regenerate' };
 
@@ -302,7 +307,7 @@ export function TwoFactorPanel() {
   const [askPassword, setAskPassword] = useState<Pending | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<MfaFactor | null>(null);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
-  const [keyDialog, setKeyDialog] = useState(false);
+  const [keyDialog, setKeyDialog] = useState<'key' | 'passkey' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -320,7 +325,7 @@ export function TwoFactorPanel() {
         case 'remove':
           return { kind: 'status' as const, status: await mfaApi.removeFactor(action.factor.id, password) };
         case 'key': {
-          const { options, state } = await mfaApi.webauthnRegisterOptions(password);
+          const { options, state } = await mfaApi.webauthnRegisterOptions(password, action.passkey);
           const credential = await createCredential(options);
           const r = await mfaApi.webauthnRegisterVerify({ state, name: action.name, credential });
           return { kind: 'codes' as const, codes: r.recovery_codes };
@@ -336,14 +341,14 @@ export function TwoFactorPanel() {
       setAskPassword(null);
       setConfirmRemove(null);
       setConfirmRegenerate(false);
-      setKeyDialog(false);
+      setKeyDialog(null);
       if (r.kind === 'totp') setSetup(r.setup);
       else if (r.kind === 'status') {
         qc.setQueryData(STATUS_KEY, r.status);
         setNotice(t('security.removed', { name: action.kind === 'remove' ? action.factor.name : '' }));
       } else {
         if (r.codes.length) setCodes(r.codes);
-        if (action.kind === 'key') setNotice(t('security.key.added'));
+        if (action.kind === 'key') setNotice(t(action.passkey ? 'security.passkey.added' : 'security.key.added'));
         void refresh();
       }
     },
@@ -351,7 +356,7 @@ export function TwoFactorPanel() {
       if (isPasswordRequired(err) && password === undefined) {
         setConfirmRemove(null);
         setConfirmRegenerate(false);
-        setKeyDialog(false);
+        setKeyDialog(null);
         setAskPassword(action);
         return;
       }
@@ -418,13 +423,22 @@ export function TwoFactorPanel() {
                     <div className="flex min-w-0 items-start gap-2">
                       {f.kind === 'totp' ? (
                         <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden />
+                      ) : f.passkey ? (
+                        <Fingerprint className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden />
                       ) : (
                         <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden />
                       )}
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-ink-900 dark:text-ink-50">{f.name}</p>
+                        <p className="flex items-center gap-2 text-sm font-medium text-ink-900 dark:text-ink-50">
+                          <span className="truncate">{f.name}</span>
+                          {f.passkey && (
+                            <span className="shrink-0 rounded-full border border-accent-200 bg-accent-50 px-2 py-0.5 text-[11px] font-medium text-accent-800 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-200">
+                              {t('security.passkey.badge')}
+                            </span>
+                          )}
+                        </p>
                         <p className="text-xs text-ink-500">
-                          {t(f.kind === 'totp' ? 'security.kindTotp' : 'security.kindKey')}
+                          {t(f.kind === 'totp' ? 'security.kindTotp' : f.passkey ? 'security.kindPasskey' : 'security.kindKey')}
                           {' · '}
                           {t('security.added', { date: formatDate(f.created_at, 'date') })}
                           {' · '}
@@ -467,13 +481,28 @@ export function TwoFactorPanel() {
                   disabled={run.isPending}
                   onClick={() => {
                     setDialogError(null);
-                    setKeyDialog(true);
+                    setKeyDialog('key');
                   }}
                 >
                   {t('security.addKey')}
                 </Button>
               )}
+              {s.webauthn_available && keysSupported && (
+                <Button
+                  icon={Fingerprint}
+                  disabled={run.isPending}
+                  onClick={() => {
+                    setDialogError(null);
+                    setKeyDialog('passkey');
+                  }}
+                >
+                  {t('security.passkey.add')}
+                </Button>
+              )}
             </div>
+            {s.webauthn_available && keysSupported && (
+              <p className="text-xs text-ink-500">{t('security.passkey.explain')}</p>
+            )}
             {!hasTotp && s.factors.length === 0 && <p className="text-xs text-ink-500">{t('security.appsHint')}</p>}
             {error && (
               <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
@@ -531,10 +560,11 @@ export function TwoFactorPanel() {
       )}
       {keyDialog && (
         <KeyNameDialog
+          passkey={keyDialog === 'passkey'}
           pending={run.isPending}
           error={dialogError}
-          onClose={() => setKeyDialog(false)}
-          onSubmit={(name) => run.mutate({ action: { kind: 'key', name } })}
+          onClose={() => setKeyDialog(null)}
+          onSubmit={(name) => run.mutate({ action: { kind: 'key', name, passkey: keyDialog === 'passkey' } })}
         />
       )}
       <ConfirmDialog

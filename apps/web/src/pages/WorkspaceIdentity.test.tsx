@@ -67,6 +67,8 @@ const SAML: SamlConfig = {
   idp_entity_id: 'https://idp.acme.test/entity',
   idp_sso_url: 'https://idp.acme.test/sso',
   idp_certs: [{ fingerprint_sha256: 'AA:BB', subject: 'CN=idp', not_after: '2030-01-01T00:00:00Z' }],
+  idp_slo_url: null,
+  sign_requests: true,
   allowed_domains: ['acme.test'],
   default_role: 'member',
   enforce_sso: false,
@@ -78,6 +80,7 @@ const SAML: SamlConfig = {
   acs_url: 'https://app.test/api/v1/auth/saml/ws-1/acs',
   metadata_url: 'https://app.test/api/v1/auth/saml/ws-1/metadata',
   login_url: 'https://app.test/api/v1/auth/saml/ws-1/login',
+  slo_url: 'https://app.test/api/v1/auth/saml/ws-1/slo',
   sp_cert_pem: null,
 };
 
@@ -86,6 +89,7 @@ const SP = {
   acs_url: SAML.acs_url,
   metadata_url: SAML.metadata_url,
   login_url: SAML.login_url,
+  slo_url: SAML.slo_url,
 };
 
 function makeWrapper() {
@@ -172,6 +176,7 @@ describe('<WorkspaceIdentity> SAML', () => {
       idp_entity_id: 'https://idp.acme.test/entity',
       idp_sso_url: 'https://idp.acme.test/sso',
       idp_certs: [PEM],
+      idp_slo_url: 'https://idp.acme.test/slo',
     });
     m.saveSaml.mockResolvedValue(SAML);
     const user = userEvent.setup();
@@ -184,6 +189,7 @@ describe('<WorkspaceIdentity> SAML', () => {
     await waitFor(() => expect(m.parseMetadata).toHaveBeenCalledWith('ws-1', { url: 'https://idp.acme.test/metadata' }));
     expect(screen.getByLabelText('Identity provider entity ID')).toHaveValue('https://idp.acme.test/entity');
     expect(screen.getByLabelText('Signing certificates')).toHaveValue(PEM);
+    expect(screen.getByLabelText('Identity provider logout URL (optional)')).toHaveValue('https://idp.acme.test/slo');
     await user.type(within(card('SAML single sign-on')).getByLabelText('Allowed email domains'), 'acme.test');
     await user.click(within(card('SAML single sign-on')).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -198,6 +204,8 @@ describe('<WorkspaceIdentity> SAML', () => {
           default_role: 'member',
           enforce_sso: false,
           allow_idp_initiated: false,
+          idp_slo_url: 'https://idp.acme.test/slo',
+          sign_requests: true,
         }),
       ),
     );
@@ -222,6 +230,29 @@ describe('<WorkspaceIdentity> SAML', () => {
     // The SP values stay, so the admin can configure a new identity provider.
     await waitFor(() => expect(screen.queryByText('CN=idp')).toBeNull());
     expect(screen.getByText(SP.acs_url)).toBeInTheDocument();
+  });
+
+  it('shows our logout URL, requires https for the IdP logout URL and saves the signing switch', async () => {
+    m.saml.mockResolvedValue(SAML);
+    m.saveSaml.mockResolvedValue(SAML);
+    const user = userEvent.setup();
+    render(<WorkspaceIdentity />, { wrapper: makeWrapper() });
+    expect(await screen.findByText(SAML.slo_url)).toBeInTheDocument();
+    const saml = card('SAML single sign-on');
+    const slo = within(saml).getByLabelText('Identity provider logout URL (optional)');
+    await user.type(slo, 'http://idp.acme.test/slo');
+    expect(within(saml).getByText('Use an https:// address.')).toBeInTheDocument();
+    expect(within(saml).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.clear(slo);
+    await user.type(slo, 'https://idp.acme.test/slo');
+    await user.click(within(saml).getByRole('switch', { name: 'Sign requests' }));
+    await user.click(within(saml).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(m.saveSaml).toHaveBeenCalledWith(
+        'ws-1',
+        expect.objectContaining({ idp_slo_url: 'https://idp.acme.test/slo', sign_requests: false }),
+      ),
+    );
   });
 
   it('explains when the SP values are unavailable (no public base URL)', async () => {

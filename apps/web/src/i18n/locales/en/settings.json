@@ -766,7 +766,12 @@
       "saved": "Saved.",
       "remove": "Remove SAML",
       "removeTitle": "Remove SAML single sign-on?",
-      "removeBody": "Members will sign in with a password or another sign-in method again. People created through single sign-on have no password and will need to reset it."
+      "removeBody": "Members will sign in with a password or another sign-in method again. People created through single sign-on have no password and will need to reset it.",
+      "sloUrl": "Single logout URL",
+      "idpSloUrl": "Identity provider logout URL (optional)",
+      "idpSloHint": "When set, signing out here also signs people out at the identity provider.",
+      "idpSloHttps": "Use an https:// address.",
+      "signRequests": "Sign requests"
     },
     "scim": {
       "title": "Automatic provisioning (SCIM)",

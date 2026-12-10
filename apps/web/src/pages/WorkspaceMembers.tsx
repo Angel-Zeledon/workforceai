@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { membersApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
-import { ADMIN_WORKSPACE_ROLES, type CustomRole, type MemberRead, type PatchRoleRequest, type WorkspaceRole } from '@/api/types';
+import { ADMIN_WORKSPACE_ROLES, type CustomRole, type InviteRequest, type MemberRead, type PatchRoleRequest, type WorkspaceRole } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -50,6 +50,16 @@ const ROLE_LABEL = {
   viewer: 'roles.viewer',
   service_account: 'roles.service_account',
 } as const satisfies Record<WorkspaceRole, string>;
+
+/** Invite body for a select value: a built-in role, or `custom:<id>` (sent with its base role). */
+function inviteBody(email: string, value: string, customRoles: CustomRole[]): InviteRequest {
+  if (value.startsWith('custom:')) {
+    const id = value.slice('custom:'.length);
+    const cr = customRoles.find((c) => c.id === id);
+    return { email, role: (cr?.base_role ?? 'member') as WorkspaceRole, custom_role_id: id };
+  }
+  return { email, role: value as WorkspaceRole };
+}
 
 export function WorkspaceMembers() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -91,7 +101,8 @@ export function WorkspaceMembers() {
 
   // ────────── invite form
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<WorkspaceRole>('member');
+  // A built-in role id, or `custom:<id>` for a workspace custom role.
+  const [inviteRole, setInviteRole] = useState<string>('member');
 
   const [invited, setInvited] = useState<string | null>(null);
   // The members page and the Settings > General tile count members under different keys.
@@ -102,7 +113,7 @@ export function WorkspaceMembers() {
 
   const invite = useMutation({
     mutationFn: () =>
-      membersApi.invite(wsId, { email: inviteEmail.trim(), role: inviteRole }),
+      membersApi.invite(wsId, inviteBody(inviteEmail.trim(), inviteRole, customRoles.data ?? [])),
     onSuccess: () => {
       setInvited(inviteEmail.trim());
       setInviteEmail('');
@@ -177,13 +188,32 @@ export function WorkspaceMembers() {
                 id="inv-role"
                 className="input"
                 value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value as WorkspaceRole)}
+                onChange={(e) => setInviteRole(e.target.value)}
               >
-                {ROLE_OPTIONS.map((r) => (
-                  <option key={r} value={r}>
-                    {t(ROLE_LABEL[r])}
-                  </option>
-                ))}
+                {(customRoles.data ?? []).length > 0 ? (
+                  <>
+                    <optgroup label={t('workspaceMembers.builtinRoles')}>
+                      {ROLE_OPTIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {t(ROLE_LABEL[r])}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label={t('workspaceMembers.customRoles')}>
+                      {(customRoles.data ?? []).map((c) => (
+                        <option key={c.id} value={`custom:${c.id}`}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </>
+                ) : (
+                  ROLE_OPTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {t(ROLE_LABEL[r])}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <button

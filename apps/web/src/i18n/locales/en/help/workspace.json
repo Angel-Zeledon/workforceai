@@ -349,5 +349,13 @@
   "scimToken": {
     "title": "SCIM token",
     "body": "The secret your identity provider uses to call the SCIM URL. It is shown once; create one per identity provider and revoke it if it leaks."
+  },
+  "samlSlo": {
+    "title": "Single logout",
+    "body": "The identity provider's endpoint for SAML single logout. With it, signing out here also ends the session at the provider, and a logout started at the provider ends it here. Leave it empty to sign out only here."
+  },
+  "samlSignRequests": {
+    "title": "Sign requests",
+    "body": "Signs our sign-in and logout requests with this workspace's SAML key, so the identity provider can check they come from us. Keep it on unless your provider rejects signed requests."
   }
 }
