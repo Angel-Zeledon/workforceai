@@ -158,6 +158,10 @@ export const DOCS_NAV: DocsNavSection[] = [
     title: { en: 'Security', es: 'Seguridad' },
     items: [
       'security/overview',
+      'security/two-factor',
+      'security/roles-and-permissions',
+      'security/sso-saml',
+      'security/scim',
       'security/trust',
     ],
   },

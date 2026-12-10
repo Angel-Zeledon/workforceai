@@ -1,0 +1,167 @@
+---
+sourceHash: "60f28965bf41"
+title: "Permisos, roles personalizados y asignación de grupos"
+description: "El catálogo de permisos, lo que incluye cada rol predefinido, cómo restringir un rol con un rol personalizado y cómo los grupos del proveedor de identidad fijan los roles."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Cada solicitud a un espacio de trabajo necesita un **permiso**, como `experiment.write` para lanzar un entrenamiento o `deployment.manage` para crear un endpoint. Un miembro tiene un conjunto de permisos a través de su **rol**. Esta página lista todos los permisos, los permisos de cada rol predefinido y las dos formas en que un administrador puede ajustar el acceso: roles personalizados y asignación de grupos del proveedor de identidad.
+
+Para los roles de proyecto, los proyectos privados y cómo se combinan los roles del espacio de trabajo y del proyecto, consulta [Roles y permisos](/docs/concepts/roles-and-permissions/) en Conceptos.
+
+## Cómo se comprueban los permisos
+
+- **Una comprobación para cada ruta.** mymlflow sabe qué permiso necesita cada ruta de la API y lo comprueba antes de que la solicitud haga nada. La app web, la API REST, las claves de API y el servidor MCP pasan todos por la misma comprobación.
+- **Las solicitudes rechazadas** responden `403` con el código `role_lacks_permission`. La respuesta indica el permiso que falta en `params.permission`.
+- **La app web oculta lo que no puedes hacer.** Lee tus permisos efectivos y omite los botones que serían rechazados.
+- **Los administradores de la plataforma** (superusuarios de la instalación) no están limitados por los roles del espacio de trabajo.
+- **Las claves de API actúan como su dueño.** Una clave nunca tiene más permisos que la persona que la creó, y sus alcances pueden restringirla aún más. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+## Catálogo de permisos
+
+Los permisos se agrupan en cinco niveles, del menos al más potente.
+
+### Lectura
+
+| Permiso | Permite |
+|---|---|
+| `workspace.read` | Ver todo en el espacio de trabajo: datasets, pipelines, entrenamientos, modelos, despliegues e informes. |
+| `model.predict` | Enviar datos a un modelo desplegado y obtener predicciones. |
+| `comment.write` | Escribir comentarios. |
+
+### Escritura (construir)
+
+| Permiso | Permite |
+|---|---|
+| `data.write` | Añadir, actualizar y preparar datasets; consultar conexiones. |
+| `experiment.write` | Crear proyectos, pipelines y entrenamientos; entrenar modelos. |
+| `analysis.write` | Crear y guardar análisis, como análisis de clientes y exportaciones. |
+| `model.register` | Registrar modelos y versiones, pasarlos a staging y pedir su promoción. |
+| `label.write` | Etiquetar datos en tareas de etiquetado. |
+| `llm.use` | Usar las funciones del asistente de IA. |
+| `report.share` | Compartir informes y modelos con enlaces. |
+
+### Operación (publicar y ejecutar)
+
+| Permiso | Permite |
+|---|---|
+| `deployment.manage` | Crear, cambiar y quitar despliegues. |
+| `model.production` | Pasar una versión de modelo a producción y revertirla. |
+| `schedule.manage` | Crear y cambiar programaciones, como las actualizaciones automáticas. |
+| `monitoring.manage` | Configurar el monitoreo, las alertas de deriva y el reentrenamiento. |
+| `compute.manage` | Gestionar agentes de cómputo y workers. |
+| `connection.manage` | Crear y cambiar conexiones a bases de datos y secretos. |
+| `llm.manage` | Configurar el proveedor de IA del espacio de trabajo. |
+| `approval.decide` | Aprobar o rechazar solicitudes de aprobación. |
+
+### Administración
+
+| Permiso | Permite |
+|---|---|
+| `member.manage` | Invitar y quitar miembros, cambiar roles. |
+| `settings.manage` | Cambiar los ajustes y las políticas del espacio de trabajo. |
+| `audit.read` | Leer y exportar el registro de auditoría. |
+| `apikey.manage` | Ver y revocar las claves de API de otros miembros. |
+| `workspace.delete` | Eliminar el espacio de trabajo. |
+
+### Propietario
+
+| Permiso | Permite |
+|---|---|
+| `billing.manage` | Gestionar la licencia y la facturación del espacio de trabajo. |
+
+## Roles predefinidos
+
+| Rol | Permisos |
+|---|---|
+| **Propietario** | Todos los permisos. |
+| **Administrador** | Todos los permisos. |
+| **Administrador de proyectos** | Todos los permisos salvo `billing.manage`. |
+| **Ingeniero de ML** | Niveles de lectura, escritura y operación. |
+| **Miembro** | Niveles de lectura, escritura y operación. |
+| **Científico de datos** | Niveles de lectura, escritura y operación. |
+| **Analista** | Nivel de lectura, más `analysis.write`, `llm.use` y `report.share`. |
+| **Anotador** | `workspace.read`, `comment.write` y `label.write`. |
+| **Lector** | Nivel de lectura. |
+| **Cuenta de servicio** | `workspace.read` y `model.predict`. Pensada para código que llama a modelos. |
+
+Ingeniero de ML, Miembro y Científico de datos son editores completos, así que los miembros existentes conservan lo que podían hacer antes. Para dar a alguien un perfil más restringido, por ejemplo un científico de datos que no debe desplegar, usa un [rol personalizado](#roles-personalizados).
+
+Algunas acciones mantienen además su propia regla encima del permiso. Por ejemplo, solo un propietario o administrador puede cambiar la política de inicio de sesión del espacio de trabajo, y el último administrador de un espacio de trabajo no puede ser eliminado ni degradado.
+
+## Roles personalizados
+
+Un rol personalizado es una versión con nombre y más restringida de un rol predefinido. Eliges un **rol base** y marcas los permisos que conserva el rol personalizado.
+
+- **Solo restringe.** Los permisos efectivos del miembro son los que marcaste y que el rol base también tiene. Un rol personalizado nunca puede dar más que su rol base.
+- **El rol base sigue contando.** Las comprobaciones que dependen del rol en sí, como "¿es esta persona administradora?", usan el rol base.
+- **Los cambios se aplican al momento.** Editar un rol personalizado cambia el acceso de todos los que lo tienen.
+- **Límites.** Un espacio de trabajo puede tener hasta **50** roles personalizados. El rol base no puede ser Propietario.
+- **Eliminar.** Un rol personalizado que tiene algún miembro o que usa alguna asignación de grupo no se puede eliminar (`409 custom_role_in_use`). Pasa primero esos miembros y asignaciones a otro rol. Así nadie recibe sin aviso el rol base, que es más amplio.
+
+Para asignar un rol personalizado, abre **Ajustes** > **Miembros** y elígelo en la lista de roles del miembro. A través de la API, envía `custom_role_id` al cambiar un miembro.
+
+**Ejemplo.** Un rol "Científico de datos (sin despliegue)" basado en **Científico de datos**, con el nivel de operación desmarcado, permite construir y registrar modelos, pero no desplegarlos ni pasarlos a producción.
+
+## Asignación de grupos
+
+Cuando las personas inician sesión a través de tu proveedor de identidad ([SAML](/docs/security/sso-saml/) u OIDC) o se aprovisionan con [SCIM](/docs/security/scim/), mymlflow recibe los grupos a los que pertenecen. Una asignación de grupo indica qué rol da un grupo en el espacio de trabajo; por ejemplo, `ml-platform-admins` da **Administrador** y `data-science` da **Científico de datos**.
+
+- Escribe el nombre o el identificador del grupo exactamente como lo envía tu proveedor de identidad. La comparación no distingue mayúsculas y minúsculas.
+- Una asignación da un rol predefinido (nunca Propietario) o un rol personalizado.
+- Un espacio de trabajo puede tener hasta **200** asignaciones. Guardar la lista sustituye la lista anterior.
+
+### Cuándo se aplican los roles de grupo
+
+- **Miembros nuevos.** La primera vez que alguien inicia sesión con el inicio de sesión único o lo crea SCIM, su rol sale de sus grupos. Si ningún grupo coincide, recibe el rol por defecto de la configuración del proveedor de identidad.
+- **Miembros existentes.** Su rol sigue a sus grupos solo cuando la **sincronización de roles por grupo** está activada en la política de seguridad del espacio de trabajo. Entonces el rol se recalcula en cada inicio de sesión único y en cada cambio de grupo de SCIM.
+
+### Reglas de sincronización
+
+1. **Gana el rol más alto.** Cuando varios grupos de una persona están asignados, recibe el más potente de esos roles. Un rol predefinido gana a un rol personalizado con la misma base.
+2. **Ningún grupo coincidente** significa el rol por defecto de la configuración del proveedor de identidad.
+3. **Los propietarios nunca cambian.** La sincronización no toca a un Propietario, y ninguna asignación puede convertir a alguien en Propietario.
+4. **El último administrador nunca se degrada.** Si un cambio dejaría el espacio de trabajo sin administrador, ese miembro conserva su rol.
+
+Cada cambio que hace la sincronización de grupos se escribe en el registro de auditoría como `member.role.sync`.
+
+## Referencia de la API
+
+Todas las rutas empiezan por `/api/v1/workspaces/{workspace_id}`.
+
+| Método y ruta | Qué hace | Quién puede llamarla |
+|---|---|---|
+| `GET /permissions` | El catálogo, los permisos de cada rol predefinido y los roles personalizados del espacio de trabajo. | Miembros |
+| `GET /my-permissions` | Tus permisos efectivos aquí. | Miembros |
+| `GET /roles` | Lista los roles personalizados. | Miembros |
+| `POST /roles` | Crea un rol personalizado: `name`, `description`, `base_role`, `permissions`. | Administradores |
+| `PATCH /roles/{role_id}` | Cambia un rol personalizado. | Administradores |
+| `DELETE /roles/{role_id}` | Elimina un rol personalizado que nadie usa. | Administradores |
+| `PATCH /members/{user_id}` | Cambia el `role` o el `custom_role_id` de un miembro. | Administradores |
+| `GET /group-mappings` | Las asignaciones de grupos y si la sincronización de roles por grupo está activada. | Miembros |
+| `PUT /group-mappings` | Sustituye las asignaciones: `{"mappings": [{"group": "...", "role": "..."}]}`. | Administradores |
+| `GET /security-policy` | Exigencia de dos pasos y sincronización de roles por grupo. | Miembros |
+| `PUT /security-policy` | Cambia `require_mfa`, `sso_satisfies_mfa` y `group_role_sync`. | Propietarios y administradores |
+
+## Códigos de error
+
+| Código | Estado | Significado |
+|---|---|---|
+| `role_lacks_permission` | 403 | Tu rol no permite esta acción. |
+| `custom_role_limit` | 409 | El espacio de trabajo ya tiene 50 roles personalizados. |
+| `custom_role_name_taken` | 409 | Otro rol personalizado tiene este nombre. |
+| `custom_role_in_use` | 409 | Algún miembro o asignación de grupo sigue usando el rol. |
+| `custom_role_base_invalid` | 422 | El rol base no existe o es Propietario. |
+| `custom_role_permission_outside_base` | 422 | Marcaste un permiso que el rol base no tiene. |
+| `group_mapping_duplicate` | 422 | El mismo grupo aparece dos veces. |
+| `group_mapping_role_invalid` | 422 | El rol de una asignación no existe o es Propietario. |
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Inicio de sesión único con SAML" href="/docs/security/sso-saml/">Envía los grupos desde tu proveedor de identidad.</Card>
+<Card title="Aprovisionamiento con SCIM" href="/docs/security/scim/">Crea y quita miembros automáticamente.</Card>
+<Card title="Autenticación en dos pasos" href="/docs/security/two-factor/">Exige un segundo factor en un espacio de trabajo.</Card>
+</CardGrid>
