@@ -43,13 +43,20 @@ type Resolver interface {
 type NetGuard struct {
 	Ports    []int
 	Resolver Resolver
+	// Internal is an explicit permission, given by the platform administrator of one organization, to reach part of its
+	// private network. nil (the default everywhere) means: public addresses only.
+	Internal *Internal
 }
 
 func (g NetGuard) ports() []int {
-	if len(g.Ports) == 0 {
-		return []int{80, 443}
+	base := g.Ports
+	if len(base) == 0 {
+		base = []int{80, 443}
 	}
-	return g.Ports
+	if g.Internal != nil && len(g.Internal.Ports) > 0 {
+		return append(append([]int{}, base...), g.Internal.Ports...)
+	}
+	return base
 }
 
 func (g NetGuard) resolver() Resolver {
@@ -121,12 +128,12 @@ func (g NetGuard) CheckURL(raw string) (*url.URL, string, error) {
 	if !ok {
 		return nil, "", ErrPort
 	}
-	host, err = NormalizeHost(host)
+	host, err = g.normalizeHost(host)
 	if err != nil {
 		return nil, "", err
 	}
 	if a, err := netip.ParseAddr(host); err == nil {
-		if err := CheckAddr(a); err != nil {
+		if err := g.checkAddr(a, ""); err != nil {
 			return nil, "", err
 		}
 	}
@@ -264,12 +271,12 @@ func allZero(b []byte) bool {
 // answers must be public: one private record rejects the host (an attacker controls DNS and could race).
 func (g NetGuard) Resolve(ctx context.Context, host string) ([]netip.Addr, error) {
 	if a, err := netip.ParseAddr(host); err == nil {
-		if err := CheckAddr(a); err != nil {
+		if err := g.checkAddr(a, ""); err != nil {
 			return nil, err
 		}
 		return []netip.Addr{a.Unmap()}, nil
 	}
-	if _, err := NormalizeHost(host); err != nil {
+	if _, err := g.normalizeHost(host); err != nil {
 		return nil, err
 	}
 	addrs, err := g.resolver().LookupNetIP(ctx, "ip", host)
@@ -278,7 +285,7 @@ func (g NetGuard) Resolve(ctx context.Context, host string) ([]netip.Addr, error
 	}
 	out := make([]netip.Addr, 0, len(addrs))
 	for _, a := range addrs {
-		if err := CheckAddr(a); err != nil {
+		if err := g.checkAddr(a, host); err != nil {
 			return nil, err
 		}
 		out = append(out, a.Unmap())
@@ -289,6 +296,12 @@ func (g NetGuard) Resolve(ctx context.Context, host string) ([]netip.Addr, error
 // ControlFunc is the last line of defense, run by the dialer on the final socket address: even if every other
 // check had a bug, a connection to a forbidden address is refused by the kernel call itself.
 func (g NetGuard) ControlFunc() func(network, address string, c syscall.RawConn) error {
+	return g.ControlFuncFor("")
+}
+
+// ControlFuncFor is ControlFunc for a dial that started from the name host (an allowlisted internal name may reach a
+// private address; an IP literal or an unlisted name may not).
+func (g NetGuard) ControlFuncFor(host string) func(network, address string, c syscall.RawConn) error {
 	return func(network, address string, _ syscall.RawConn) error {
 		h, p, err := net.SplitHostPort(address)
 		if err != nil {
@@ -298,7 +311,7 @@ func (g NetGuard) ControlFunc() func(network, address string, c syscall.RawConn)
 		if err != nil {
 			return ErrBlockedAddr
 		}
-		if err := CheckAddr(a); err != nil {
+		if err := g.checkAddr(a, host); err != nil {
 			return err
 		}
 		n, _ := strconv.Atoi(p)

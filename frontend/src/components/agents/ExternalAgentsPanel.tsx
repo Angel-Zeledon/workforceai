@@ -6,6 +6,7 @@ import { extAgentsApi } from "@/lib/extAgentsApi";
 import { ENDPOINT_TYPES, draftIssue, emptyDraft, extStateKey, sortExt, usd, type ExtAgent, type ExtDraft, type ExtList } from "@/lib/extAgentsLogic";
 import { DATA_CATEGORIES, toggleData } from "@/lib/intakeLogic";
 import { btnDanger, btnGhost, btnPrimary, inputCls } from "../org/shared";
+import { ExtNetPanel } from "./ExtNetPanel";
 
 const STATE_TONE: Record<string, string> = { "ext.state.working": "text-emerald-700", "ext.state.killed": "text-red-600", "ext.state.paused": "text-amber-700" };
 
@@ -68,6 +69,7 @@ export function ExternalAgentsPanel({ offices }: { offices: { id: string; name: 
         </ul>
       )}
       {error && <p role="alert" className="text-[12px] font-semibold text-red-600">{error}</p>}
+      <ExtNetPanel />
     </section>
   );
 }

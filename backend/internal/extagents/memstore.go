@@ -13,10 +13,13 @@ type MemStore struct {
 	mu     sync.Mutex
 	agents map[string]Agent
 	calls  map[string]Call
+	net    map[string]NetPolicy
 }
 
 // NewMemStore builds an empty MemStore.
-func NewMemStore() *MemStore { return &MemStore{agents: map[string]Agent{}, calls: map[string]Call{}} }
+func NewMemStore() *MemStore {
+	return &MemStore{agents: map[string]Agent{}, calls: map[string]Call{}, net: map[string]NetPolicy{}}
+}
 
 var _ Store = (*MemStore)(nil)
 
@@ -104,6 +107,24 @@ func (m *MemStore) ListPending(_ context.Context, org string) ([]Call, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.inOrg(org, func(c Call) bool { return c.Status == CallPending }), nil
+}
+
+var _ NetPolicyStore = (*MemStore)(nil)
+
+func (m *MemStore) GetNetPolicy(_ context.Context, org string) (NetPolicy, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := m.net[org]
+	p.Allow, p.Ports = slices.Clone(p.Allow), slices.Clone(p.Ports)
+	return p, nil
+}
+
+func (m *MemStore) PutNetPolicy(_ context.Context, org string, p NetPolicy) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p.Allow, p.Ports = slices.Clone(p.Allow), slices.Clone(p.Ports)
+	m.net[org] = p
+	return nil
 }
 
 func (m *MemStore) Spend(_ context.Context, org, extID, officeID string, since time.Time) (float64, error) {

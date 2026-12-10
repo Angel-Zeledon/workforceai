@@ -1,0 +1,337 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+
+	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/needsyou"
+	"aiworkforce/backend/internal/pilots"
+)
+
+// Bounded pilots (internal/pilots): a sponsor, named people, departments, success criteria, dates and a budget; a dashboard of
+// progress against the criteria; reminders; extend, convert or end at the decision date.
+//
+//	GET  /pilots                              the pilots the viewer sees (direction: all; a sponsor: theirs)
+//	POST /pilots                              create one (Dirección de negocio)
+//	GET  /pilots/{id}                         the pilot and its dashboard (sponsor and direction)
+//	PUT  /pilots/{id}                         {participants, offices, budget_usd, note, data_handling, keep_days} (sponsor, direction)
+//	PUT  /pilots/{id}/criteria/{cid}/value    {value, note} the value of a criterion a person judges (sponsor, direction)
+//	POST /pilots/{id}/decision                {outcome: extend|convert|end, note, new_decision_date} (convert: Finanzas)
+//
+// While a pilot is open and restricts access, a person who is not named (and is not the owner or an administrator) answers 403
+// «pilot_access» on every route: nobody else ever had access.
+
+func (s *server) mountPilots(r chi.Router) {
+	if s.Pilots == nil {
+		return
+	}
+	read := s.can(auth.PermAgentsRead)
+	r.With(read).Get("/pilots", s.listPilots)
+	r.With(read).Post("/pilots", s.createPilot)
+	r.With(read).Get("/pilots/{id}", s.getPilot)
+	r.With(read).Put("/pilots/{id}", s.updatePilot)
+	r.With(read).Put("/pilots/{id}/criteria/{cid}/value", s.pilotManualValue)
+	r.With(read).Post("/pilots/{id}/decision", s.decidePilot)
+}
+
+// pilotGate keeps everybody who is not named out of a company that is in a pilot (see pilots.Service.Allowed).
+func (s *server) pilotGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.Pilots == nil || !s.AuthEnabled {
+			next.ServeHTTP(w, r)
+			return
+		}
+		p, ok := auth.PrincipalFrom(r.Context())
+		if !ok {
+			next.ServeHTTP(w, r)
+			return
+		}
+		admin := p.Role == auth.RoleOwner || p.Role == auth.RoleAdmin
+		if !s.Pilots.Allowed(r.Context(), p.OrgID, p.UserID, admin) {
+			codeErr(w, http.StatusForbidden, "pilot_access", "your company is running a pilot and your access is not part of it")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// nyPilot: «Te necesitan» for the sponsor and the direction when a pilot is 14 days or less from its decision date, or past it.
+func (s *server) nyPilot(r *http.Request, v nyViewer) needsyou.Source {
+	if s.Pilots == nil {
+		return needsyou.Source{}
+	}
+	return needsyou.Source{Kind: needsyou.KindPilot, Collect: func(ctx context.Context, _ bool) ([]needsyou.Item, error) {
+		ps, err := s.Pilots.Attention(ctx, s.org(r))
+		if err != nil {
+			return nil, err
+		}
+		dir := s.pilotDirection(r)
+		lang := s.orgLang(ctx)
+		now := s.Pilots.NowUTC()
+		var out []needsyou.Item
+		for _, p := range ps {
+			if !dir && p.SponsorID != v.uid {
+				continue
+			}
+			left := p.DaysLeft(now)
+			out = append(out, needsyou.Item{ID: p.ID, Title: p.Name, Detail: pilotDueText(lang, left), CreatedAt: p.UpdatedAt, Target: "/direction?pilot=" + url.QueryEscape(p.ID),
+				Urgency: pilotUrgency(left), Params: map[string]string{"days_left": strconv.Itoa(left), "decision_date": p.DecisionDate}})
+		}
+		return out, nil
+	}}
+}
+
+func pilotUrgency(left int) string {
+	if left <= 3 {
+		return needsyou.UrgencyHigh
+	}
+	return needsyou.UrgencyNormal
+}
+
+func pilotDueText(lang string, left int) string {
+	if lang == "en" {
+		switch {
+		case left < 0:
+			return "The decision date passed: extend, convert or end the pilot."
+		case left == 0:
+			return "The decision is today: extend, convert or end the pilot."
+		}
+		return strconv.Itoa(left) + " days to decide: extend, convert or end the pilot."
+	}
+	switch {
+	case left < 0:
+		return "Pasó la fecha de decisión: amplía, convierte o termina el piloto."
+	case left == 0:
+		return "La decisión es hoy: amplía, convierte o termina el piloto."
+	case left == 1:
+		return "Falta 1 día para decidir: amplía, convierte o termina el piloto."
+	}
+	return "Faltan " + strconv.Itoa(left) + " días para decidir: amplía, convierte o termina el piloto."
+}
+
+// pilotRights: direction (business or finance function), finance (the contract), and the sponsor of one pilot.
+func (s *server) pilotDirection(r *http.Request) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	return ok && p.HasAnyFunction(auth.FuncBusiness, auth.FuncFinance)
+}
+
+func (s *server) pilotFinance(r *http.Request) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	return ok && p.HasFunction(auth.FuncFinance)
+}
+
+func (s *server) pilotBusiness(r *http.Request) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	return ok && p.HasFunction(auth.FuncBusiness)
+}
+
+func (s *server) pilotSponsor(r *http.Request, p pilots.Pilot) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	pr, ok := auth.PrincipalFrom(r.Context())
+	return ok && pr.UserID == p.SponsorID
+}
+
+type pilotOut struct {
+	pilots.Pilot
+	Phase    string `json:"phase"`
+	DaysLeft int    `json:"days_left"`
+}
+
+func (s *server) pilotOutOf(p pilots.Pilot) pilotOut {
+	now := s.Pilots.NowUTC()
+	return pilotOut{Pilot: p, Phase: p.Phase(now), DaysLeft: p.DaysLeft(now)}
+}
+
+func (s *server) listPilots(w http.ResponseWriter, r *http.Request) {
+	ps, err := s.Pilots.List(r.Context(), s.org(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	dir := s.pilotDirection(r)
+	out := []pilotOut{}
+	for _, p := range ps {
+		if dir || s.pilotSponsor(r, p) {
+			out = append(out, s.pilotOutOf(p))
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"pilots": out, "can_create": s.pilotBusiness(r)})
+}
+
+type pilotBody struct {
+	Name         string   `json:"name"`
+	SponsorID    string   `json:"sponsor_id"`
+	StartDate    string   `json:"start_date"`
+	DecisionDate string   `json:"decision_date"`
+	BudgetUSD    float64  `json:"budget_usd"`
+	Offices      []string `json:"offices"`
+	Participants []string `json:"participants"`
+	Criteria     []struct {
+		Name      string  `json:"name"`
+		Metric    string  `json:"metric"`
+		Direction string  `json:"direction"`
+		Target    float64 `json:"target"`
+	} `json:"criteria"`
+	RestrictAccess *bool  `json:"restrict_access"`
+	DataHandling   string `json:"data_handling"`
+	KeepDays       int    `json:"keep_days"`
+	Note           string `json:"note"`
+}
+
+func (s *server) createPilot(w http.ResponseWriter, r *http.Request) {
+	if !s.pilotBusiness(r) {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the business direction can create a pilot")
+		return
+	}
+	var in pilotBody
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	crit := make([]pilots.CriterionInput, 0, len(in.Criteria))
+	for _, c := range in.Criteria {
+		crit = append(crit, pilots.CriterionInput{Name: c.Name, Metric: c.Metric, Direction: c.Direction, Target: c.Target})
+	}
+	p, err := s.Pilots.Create(r.Context(), s.org(r), s.actor(r), pilots.Input{Name: in.Name, SponsorID: in.SponsorID, StartDate: in.StartDate,
+		DecisionDate: in.DecisionDate, BudgetUSD: in.BudgetUSD, Offices: in.Offices, Participants: in.Participants, Criteria: crit, Restrict: in.RestrictAccess,
+		DataHandling: in.DataHandling, KeepDays: in.KeepDays, Note: in.Note})
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, s.pilotOutOf(p))
+}
+
+// pilotFor loads a pilot the viewer may see (direction or its sponsor); anyone else gets 404.
+func (s *server) pilotFor(w http.ResponseWriter, r *http.Request) (pilots.Pilot, bool) {
+	p, err := s.Pilots.Get(r.Context(), s.org(r), chi.URLParam(r, "id"))
+	if err != nil {
+		s.fail(w, err)
+		return p, false
+	}
+	if !s.pilotDirection(r) && !s.pilotSponsor(r, p) {
+		s.fail(w, pilots.ErrNotFound)
+		return p, false
+	}
+	return p, true
+}
+
+func (s *server) getPilot(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.pilotFor(w, r)
+	if !ok {
+		return
+	}
+	d, err := s.Pilots.Dashboard(r.Context(), s.org(r), p.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	mayDecide := p.Open() && (s.pilotBusiness(r) || s.pilotSponsor(r, p))
+	writeJSON(w, http.StatusOK, map[string]any{"pilot": s.pilotOutOf(p), "dashboard": d, "can_decide": mayDecide,
+		"can_convert": p.Open() && s.pilotFinance(r), "can_edit": mayDecide})
+}
+
+func (s *server) updatePilot(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.pilotFor(w, r)
+	if !ok {
+		return
+	}
+	if !s.pilotBusiness(r) && !s.pilotSponsor(r, p) {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the sponsor and the business direction can change a pilot")
+		return
+	}
+	var in struct {
+		Participants *[]string `json:"participants"`
+		Offices      *[]string `json:"offices"`
+		BudgetUSD    *float64  `json:"budget_usd"`
+		Note         *string   `json:"note"`
+		DataHandling *string   `json:"data_handling"`
+		KeepDays     *int      `json:"keep_days"`
+	}
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	np, err := s.Pilots.Update(r.Context(), s.org(r), s.actor(r), p.ID, pilots.Update{Participants: in.Participants, Offices: in.Offices, BudgetUSD: in.BudgetUSD,
+		Note: in.Note, DataHandling: in.DataHandling, KeepDays: in.KeepDays})
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.pilotOutOf(np))
+}
+
+func (s *server) pilotManualValue(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.pilotFor(w, r)
+	if !ok {
+		return
+	}
+	if !s.pilotBusiness(r) && !s.pilotSponsor(r, p) {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the sponsor and the business direction can enter a value")
+		return
+	}
+	var in struct {
+		Value float64 `json:"value"`
+		Note  string  `json:"note"`
+	}
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	np, err := s.Pilots.RecordManual(r.Context(), s.org(r), s.actor(r), p.ID, chi.URLParam(r, "cid"), in.Value, in.Note)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.pilotOutOf(np))
+}
+
+func (s *server) decidePilot(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.pilotFor(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Outcome         string `json:"outcome"`
+		Note            string `json:"note"`
+		NewDecisionDate string `json:"new_decision_date"`
+	}
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	switch in.Outcome {
+	case pilots.DecideConvert:
+		if !s.pilotFinance(r) { // the contract is finance's
+			codeErr(w, http.StatusForbidden, "forbidden", "only finance can turn a pilot into the contract")
+			return
+		}
+	default:
+		if !s.pilotBusiness(r) && !s.pilotSponsor(r, p) {
+			codeErr(w, http.StatusForbidden, "forbidden", "only the sponsor and the business direction decide on a pilot")
+			return
+		}
+	}
+	np, err := s.Pilots.Decide(r.Context(), s.org(r), s.actor(r), p.ID, pilots.DecideInput{Outcome: in.Outcome, Note: in.Note, NewDecisionDate: in.NewDecisionDate})
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.pilotOutOf(np))
+}

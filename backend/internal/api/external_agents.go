@@ -51,6 +51,7 @@ func (s *server) mountExternalAgents(r chi.Router) {
 	r.With(read).Post("/external-agents/{id}/kill", s.killExt)
 	r.With(read).Post("/external-agents/{id}/revive", s.reviveExt)
 	r.With(read).Post("/external-agents/{id}/call", s.callExt)
+	s.mountExternalNet(r)
 }
 
 func (s *server) extAgentFail(w http.ResponseWriter, err error) {
@@ -330,7 +331,7 @@ func (s *server) discoverExt(w http.ResponseWriter, r *http.Request) {
 		codeErr(w, http.StatusForbidden, "forbidden", "only the leader of a department or the direction can register an external agent")
 		return
 	}
-	d, err := s.ExtAgents.Discover(r.Context(), in.URL)
+	d, err := s.ExtAgents.DiscoverFor(r.Context(), s.org(r), in.URL)
 	if err != nil {
 		s.extAgentFail(w, err)
 		return
