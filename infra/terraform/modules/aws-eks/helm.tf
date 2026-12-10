@@ -16,9 +16,10 @@ locals {
     effect   = "NoSchedule"
   }
 
-  # Values that wire the managed AWS services into the chart. Anything the
-  # chart does not know is ignored by Helm, so this stays valid across chart
-  # versions. Override or extend with var.extra_helm_values.
+  # Values that wire the managed AWS services into the chart. Every key must
+  # exist in infra/helm/pycaret/values.yaml: Helm silently ignores unknown
+  # keys, so a typo here is not an error, it is a setting that never applies.
+  # Override or extend with var.extra_helm_values.
   chart_values = merge(
     {
       global = merge(
@@ -32,12 +33,12 @@ locals {
       minio    = { enabled = false }
 
       externalPostgres = {
-        existingSecret    = local.postgres_secret_name
-        existingSecretKey = "url"
+        existingSecret = local.postgres_secret_name
+        key            = "url"
       }
       externalRedis = {
-        existingSecret    = local.redis_secret_name
-        existingSecretKey = "url"
+        existingSecret = local.redis_secret_name
+        key            = "url"
       }
       externalS3 = {
         endpoint = "https://s3.${data.aws_region.current.name}.amazonaws.com"
@@ -57,15 +58,31 @@ locals {
       secrets = {
         existingSecret = local.app_secret_name
       }
-      # Compatibility with chart versions that reference the secrets by name.
+      # The per-key refs are only read when secrets.existingSecret is empty;
+      # they point at the same Secret so both chart code paths agree.
       api = {
-        jwtSecretRef      = { name = local.app_secret_name, key = "jwt-secret" }
-        encryptionKeyRef  = { name = local.app_secret_name, key = "secrets-key" }
-        image             = { for k, v in { repository = var.api_image_repository } : k => v if v != "" }
+        jwtSecretRef     = { name = local.app_secret_name, key = "jwt-secret" }
+        encryptionKeyRef = { name = local.app_secret_name, key = "secrets-key" }
+        image            = { for k, v in { repository = var.api_image_repository } : k => v if v != "" }
+        autoscaling = {
+          enabled     = var.api_autoscaling_enabled
+          minReplicas = var.api_min_replicas
+          maxReplicas = var.api_max_replicas
+        }
       }
       worker = {
         image = { for k, v in { repository = var.api_image_repository } : k => v if v != "" }
+        autoscaling = {
+          enabled     = var.worker_autoscaling_enabled
+          minReplicas = var.worker_min_replicas
+          maxReplicas = var.worker_max_replicas
+        }
       }
+
+      # Dedicated single-replica scheduler; the chart then sets
+      # PYCARET_SCHEDULER_ENABLED=false on the API pods.
+      scheduler  = { enabled = var.scheduler_enabled }
+      migrations = { enabled = var.migrations_enabled }
       web = {
         image = { for k, v in { repository = var.web_image_repository } : k => v if v != "" }
       }
@@ -161,6 +178,18 @@ resource "helm_release" "ingress_nginx" {
   depends_on = [aws_eks_node_group.cpu, aws_eks_addon.core]
 }
 
+resource "helm_release" "metrics_server" {
+  count = var.install_metrics_server ? 1 : 0
+
+  name       = "metrics-server"
+  namespace  = "kube-system"
+  repository = "https://kubernetes-sigs.github.io/metrics-server"
+  chart      = "metrics-server"
+  version    = "3.12.2"
+
+  depends_on = [aws_eks_node_group.cpu, aws_eks_addon.core]
+}
+
 resource "helm_release" "nvidia_device_plugin" {
   count = var.enable_gpu_node_group && var.install_nvidia_device_plugin ? 1 : 0
 
@@ -207,6 +236,7 @@ resource "helm_release" "mymlflow" {
     kubernetes_secret.postgres,
     kubernetes_secret.redis,
     helm_release.ingress_nginx,
+    helm_release.metrics_server,
     aws_iam_role_policy.app_s3,
     aws_db_instance.this,
     aws_elasticache_replication_group.this,

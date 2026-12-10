@@ -346,3 +346,59 @@ variable "extra_helm_values" {
   type        = any
   default     = {}
 }
+
+# ---------------------------------------------------------------- app settings passed to the chart
+
+variable "scheduler_enabled" {
+  description = "Run the periodic scheduler in its own single-replica Deployment (chart scheduler.enabled). The chart then sets PYCARET_SCHEDULER_ENABLED=false on the API pods, so API replicas never duplicate scheduled jobs."
+  type        = bool
+  default     = true
+}
+
+variable "migrations_enabled" {
+  description = "Run database migrations as a Helm pre-install/pre-upgrade hook Job (chart migrations.enabled)."
+  type        = bool
+  default     = true
+}
+
+variable "api_autoscaling_enabled" {
+  description = "Create a HorizontalPodAutoscaler for the API (chart api.autoscaling.enabled). Needs metrics-server in the cluster."
+  type        = bool
+  default     = true
+}
+
+variable "api_min_replicas" {
+  description = "Minimum API replicas when autoscaling is enabled."
+  type        = number
+  default     = 2
+}
+
+variable "api_max_replicas" {
+  description = "Maximum API replicas when autoscaling is enabled."
+  type        = number
+  default     = 6
+}
+
+variable "worker_autoscaling_enabled" {
+  description = "Create a HorizontalPodAutoscaler for the CPU workers (chart worker.autoscaling.enabled). Needs metrics-server in the cluster."
+  type        = bool
+  default     = true
+}
+
+variable "worker_min_replicas" {
+  description = "Minimum CPU worker replicas when autoscaling is enabled."
+  type        = number
+  default     = 2
+}
+
+variable "worker_max_replicas" {
+  description = "Maximum CPU worker replicas when autoscaling is enabled."
+  type        = number
+  default     = 10
+}
+
+variable "install_metrics_server" {
+  description = "Install metrics-server with Helm (EKS does not ship it). The API and worker autoscalers need it."
+  type        = bool
+  default     = true
+}
