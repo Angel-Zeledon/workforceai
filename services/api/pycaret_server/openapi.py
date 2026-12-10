@@ -242,6 +242,27 @@ TAGS: list[dict[str, str]] = [
         "description": "Test sets and evaluation runs for LLM endpoints, live quality monitoring, samples and alerts.",
     },
     {
+        "name": "custom-metrics",
+        "description": "Custom model metrics defined once (a safe expression, or a Python function that runs only on a compute agent) "
+        "and used in AutoML leaderboards, tuning objectives and monitoring.",
+    },
+    {
+        "name": "custom-estimators",
+        "description": "Bring your own scikit-learn compatible estimator from a training environment into the AutoML leaderboard; it trains on a compute agent.",
+    },
+    {
+        "name": "neural-networks",
+        "description": "Whether neural networks can join an AutoML comparison on this server (deep-learning extras, GPU image).",
+    },
+    {
+        "name": "vision-finetuning",
+        "description": "Fine-tune an image classifier or object detector on a compute agent, from base models with checked licences.",
+    },
+    {
+        "name": "bias-mitigation",
+        "description": "Apply reweighing or a per-group threshold optimizer to a model and compare fairness before and after.",
+    },
+    {
         "name": "data-validation",
         "description": "Validation suites for a data source (rules such as not null, unique, range, allowed values, "
         "pattern, row count, freshness, drift against an earlier version), suggested from the data, run on new data, "

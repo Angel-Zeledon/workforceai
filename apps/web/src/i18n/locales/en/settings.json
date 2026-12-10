@@ -743,5 +743,43 @@
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving..."
+  },
+  "breadth": {
+    "title": "Model breadth",
+    "intro": "Metrics, neural networks, your own estimators and image models that plug into AutoML, tuning and monitoring.",
+    "metrics": {
+      "title": "Custom metrics",
+      "help": "Define a metric once with a safe expression over y_true, y_pred and y_score. Use it in leaderboards, tuning and monitors.",
+      "higher": "Higher is better",
+      "lower": "Lower is better",
+      "archive": "Archive",
+      "empty": "No custom metrics yet.",
+      "name": "Name",
+      "expression": "Expression",
+      "expressionPlaceholder": "fp() * 5 + fn()",
+      "direction": "Direction",
+      "add": "Add metric"
+    },
+    "neural": {
+      "title": "Neural networks in AutoML",
+      "ready": "Neural networks can join a comparison.",
+      "readyGpu": "Neural networks can join a comparison, and this server uses the GPU image.",
+      "absent": "Neural networks are not installed on this server, so the option stays hidden in new runs."
+    },
+    "estimators": {
+      "title": "Your own estimators",
+      "help": "A scikit-learn compatible class from a training environment. It trains on a compute agent and joins the leaderboard.",
+      "empty": "No estimators yet."
+    },
+    "vision": {
+      "title": "Image models to fine-tune",
+      "help": "Base models for classification and detection, with the licence of each. Weights without a licence of their own ask you to confirm before use.",
+      "task": {
+        "classification": "Classification",
+        "detection": "Detection"
+      },
+      "conditions": "Check terms",
+      "permissive": "Permissive"
+    }
   }
 }

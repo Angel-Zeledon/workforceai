@@ -163,8 +163,38 @@ def _study_json(db: Session, study: HpoStudy, *, detail: bool = True) -> dict[st
     return out
 
 
-def _metric_names(task: str | None) -> set[str]:
-    names = set(MEASURED)
+def _direction_of(metric: str, custom: dict[str, bool] | None) -> str:
+    """Default direction: a custom metric's own, else the engine's."""
+    if custom and metric in custom:
+        return "maximize" if custom[metric] else "minimize"
+    return default_direction(metric)
+
+
+def _workspace_custom(db: Session, workspace_id: str, task: str) -> list[dict[str, Any]]:
+    """Expression metrics of the workspace a study could optimise when its source run used them."""
+    from pycaret_server.modelmetrics.models import ModelMetric
+
+    rows = db.scalars(
+        select(ModelMetric).where(
+            ModelMetric.workspace_id == workspace_id,
+            ModelMetric.archived_at.is_(None),
+            ModelMetric.task.in_(("any", task)),
+        )
+    )
+    return [
+        {"metric": m.name, "direction": "maximize" if m.greater_is_better else "minimize", "kind": m.kind}
+        for m in rows
+    ]
+
+
+def _run_custom(run: Run | None) -> dict[str, bool]:
+    """``{name: greater_is_better}`` of the custom metrics a run was trained with (frozen in its snapshot)."""
+    defs = ((run.snapshot or {}).get("custom_metrics") if run is not None else None) or []
+    return {str(d["name"]): bool(d.get("greater_is_better", True)) for d in defs if isinstance(d, dict) and d.get("name")}
+
+
+def _metric_names(task: str | None, extra: set[str] | None = None) -> set[str]:
+    names = set(MEASURED) | set(extra or ())
     if task in ("classification", "regression"):
         names |= {m["metric"] for m in metric_options(task)}
         if task == "classification":
@@ -211,7 +241,9 @@ def _source(db: Session, user: Any, project: Project, trial_id: str) -> tuple[Ru
     return run, t
 
 
-def _complete_raw_spec(raw: dict[str, Any], *, task: str | None, space_default: list[dict[str, Any]]) -> dict[str, Any]:
+def _complete_raw_spec(
+    raw: dict[str, Any], *, task: str | None, space_default: list[dict[str, Any]], custom: dict[str, bool] | None = None
+) -> dict[str, Any]:
     """Fill what a beginner leaves out: metric, space, sampler, folds, pruner knobs."""
     spec = dict(raw)
     if not spec.get("objectives") and not spec.get("objective"):
@@ -220,7 +252,7 @@ def _complete_raw_spec(raw: dict[str, Any], *, task: str | None, space_default: 
     else:
         objs = spec.get("objectives") or [spec.get("objective")]
         spec["objectives"] = [
-            {**o, "direction": o.get("direction") or default_direction(str(o.get("metric", "")))}
+            {**o, "direction": o.get("direction") or _direction_of(str(o.get("metric", "")), custom)}
             for o in objs
             if isinstance(o, dict)
         ]
@@ -257,8 +289,8 @@ def _complete_raw_spec(raw: dict[str, Any], *, task: str | None, space_default: 
     return spec
 
 
-def _check_metrics(spec: engine.StudySpec, task: str | None) -> None:
-    allowed = _metric_names(task) if task else None
+def _check_metrics(spec: engine.StudySpec, task: str | None, extra: set[str] | None = None) -> None:
+    allowed = _metric_names(task, extra) if task else None
     for o in spec.objectives:
         if allowed is not None and o.metric not in allowed:
             raise ApiError(_422, "hpo_metric_unknown", f"unknown metric {o.metric[:40]!r}", metric=o.metric[:40])
@@ -302,6 +334,7 @@ def options(
         "pruners": list(PRUNERS),
         "resources": list(engine.RESOURCES),
         "metrics": metric_options(task),
+        "custom_metrics": _workspace_custom(db, workspace_id, task),
         "measured_metrics": list(MEASURED),
         "param_types": ["float", "int", "categorical", "bool"],
         "limits": {
@@ -378,7 +411,9 @@ def create_study(
         run, trial = _source(db, user, project, body.source_trial_id)
         task, model_id = _task_of(run), trial.model_id
         kind = "model"
-        raw = _complete_raw_spec(body.spec, task=task, space_default=_default_space_for(task, model_id))
+        raw = _complete_raw_spec(
+            body.spec, task=task, space_default=_default_space_for(task, model_id), custom=_run_custom(run)
+        )
         if not raw.get("space"):
             raise ApiError(_422, "hpo_no_default_space", "this model has no tunable parameters; give a search space")
     else:
@@ -392,7 +427,7 @@ def create_study(
         spec = engine.parse_spec(raw)
     except HpoSpecError as exc:
         raise api_error(exc) from exc
-    _check_metrics(spec, task)
+    _check_metrics(spec, task, set(_run_custom(run)))
     limits.check_budget(caps, spec)
 
     stored = spec.to_json()

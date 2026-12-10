@@ -408,6 +408,17 @@ def _explained_shares(
     return {f: v / total for f, v in acc.items()}
 
 
+def _model_metric_value(db: Session, dep: Any, metric_id: str, rows: list[dict[str, Any]], task: Any, positive: Any) -> float | None:
+    """A workspace custom metric (expression kind) over the labelled rows of the window."""
+    from pycaret_server.modelmetrics import service as mm
+    from pycaret_server.modelmetrics.models import ModelMetric
+
+    row = db.get(ModelMetric, metric_id)
+    if row is None or row.workspace_id != getattr(dep, "workspace_id", row.workspace_id):
+        return None
+    return mm.window_value(row, rows, task=task, positive=positive)
+
+
 def _segment_of(spec: dict[str, Any], v: Any) -> str:
     if S.is_missing(v):
         return "(missing)"
@@ -621,6 +632,11 @@ def compute_window(
     custom: dict[str, Any] = {}
     env_rows = [F.row_env({k: v for k, v in r.items() if not k.startswith("_")}) for r in rows]
     for c in cfg.get("custom_metrics") or []:
+        if c.get("metric_id"):
+            v = _model_metric_value(db, dep, c["metric_id"], rows, task, positive)
+            custom[c["name"]] = v
+            metrics[f"custom:{c['name']}"] = v
+            continue
         try:
             tree = F.parse(c["formula"])
         except F.FormulaError:

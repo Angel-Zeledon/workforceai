@@ -42,6 +42,7 @@ const ServingRuntimes = lazy(() => import('@/pages/ServingRuntimes').then((m) =>
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
 const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
 const MetricDefinitions = lazy(() => import('@/pages/MetricDefinitions').then((m) => ({ default: m.MetricDefinitions })));
+const ModelBreadthPanel = lazy(() => import('@/components/ModelBreadthPanel').then((m) => ({ default: m.ModelBreadthPanel })));
 const Clients = lazy(() => import('@/pages/Clients').then((m) => ({ default: m.Clients })));
 
 /** A sub-area of a section, addressable by `#id`. */
@@ -128,7 +129,14 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
     case 'knowledge':
       return <Knowledge />;
     case 'metrics':
-      return <MetricDefinitions />;
+      return (
+        <div className="space-y-10">
+          <MetricDefinitions />
+          <Area id="model-breadth">
+            <ModelBreadthPanel wsId={wsId} />
+          </Area>
+        </div>
+      );
   }
 }
 

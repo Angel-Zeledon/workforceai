@@ -78,6 +78,10 @@ _COMPARE_ONLY_KEYS = frozenset(
         "errors",
         "budget_time",
         "parallel",
+        # Model breadth (``pycaret_server.breadth``): consumed at dispatch, frozen into the snapshot.
+        "neural",
+        "custom_metrics",
+        "custom_estimators",
     }
 )
 BASELINE_NAME = "baseline"
@@ -299,6 +303,27 @@ def dispatch_run(
             db, project.workspace_id if project else "", payload.compute_agent_id
         )
         snapshot["compute"] = {"type": "agent", "agent_id": agent.id, "agent_name": agent.name}
+
+    # Model breadth: neural networks, custom metrics, bring-your-own estimators (frozen into the snapshot).
+    if project is not None and payload.plan_params:
+        from pycaret_server import breadth
+
+        clean, extra_ids, extra_snap = breadth.prepare(
+            db, project.workspace_id, experiment.task, payload.plan, dict(payload.plan_params),
+            on_agent=agent is not None,
+        )
+        payload.plan_params = clean
+        snapshot.update(extra_snap)
+        snapshot["plan_params"] = dict(clean)
+        if extra_ids:
+            if payload.plan == "compare":
+                base = clean.get("include_models") or clean.get("include") or model_ids_for_compare(experiment.task)
+                clean["include_models"] = [*base, *[m for m in extra_ids if m not in base]]
+                clean.pop("include", None)
+            elif payload.plan == "search":
+                base = clean.get("include_models") or model_ids_for_compare(experiment.task)
+                clean["include_models"] = [*base, *[m for m in extra_ids if m not in base]]
+            snapshot["plan_params"] = dict(clean)
 
     # Plan quota (Task 28): refuse before any Run / Trial row exists.
     if project is not None:

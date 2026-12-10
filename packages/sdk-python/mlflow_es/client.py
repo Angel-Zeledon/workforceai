@@ -12,6 +12,7 @@ from mlflow_es._http import HTTPTransport
 from mlflow_es._version import __version__
 from mlflow_es.credentials import read_credentials
 from mlflow_es.errors import ConfigurationError
+from mlflow_es.breadth import BiasMitigation, CustomEstimators, ModelMetrics, NeuralNetworks, VisionFinetuning
 from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
 from mlflow_es.resources import (
@@ -180,6 +181,11 @@ class Client:
         #: Experiment tracking (runs, metrics, artifacts, logged models, search).
         self.tracking = TrackingClient(self._http)
         self.optimization = Optimization(self._http)
+        self.model_metrics = ModelMetrics(self._http)
+        self.custom_estimators = CustomEstimators(self._http)
+        self.neural_networks = NeuralNetworks(self._http)
+        self.vision_finetuning = VisionFinetuning(self._http)
+        self.bias_mitigation = BiasMitigation(self._http)
         self.serving = Serving(self._http)
         self.pipelines = Pipelines(self._http)
         self.orchestration = self.pipelines

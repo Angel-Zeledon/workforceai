@@ -703,6 +703,16 @@ def create_app() -> FastAPI:
 
     app.include_router(dataval_api.router, prefix="/api/v1")
 
+    # Model breadth (wave 14): custom metrics, bring-your-own estimators, neural networks in AutoML,
+    # vision fine-tuning on agents, bias mitigation.
+    from pycaret_server.api import fairness_mitigation as fairness_mitigation_api
+    from pycaret_server.api import model_metrics as model_metrics_api
+    from pycaret_server.api import vision_finetune as vision_finetune_api
+
+    app.include_router(model_metrics_api.router, prefix="/api/v1")
+    app.include_router(vision_finetune_api.router, prefix="/api/v1")
+    app.include_router(fairness_mitigation_api.router, prefix="/api/v1")
+
     # Tracking at parity: experiments lifecycle, nested runs, search, inputs, artifacts, models.
     from pycaret_server.api import tracking_v2
 

@@ -336,6 +336,12 @@ def _start_and_describe(db: Session, agent: AgentPrincipal, job: Job) -> dict[st
             "task": (run.snapshot or {}).get("task"),
             "target": (run.snapshot or {}).get("target"),
             "plan_params": (run.snapshot or {}).get("plan_params") or {},
+            # Frozen custom metrics and bring-your-own estimators (``pycaret_server.breadth``).
+            **{
+                k: (run.snapshot or {})[k]
+                for k in ("custom_metrics", "byo_estimators")
+                if (run.snapshot or {}).get(k)
+            },
         },
         "data": data,
         "uploads": {
