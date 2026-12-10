@@ -229,3 +229,22 @@ None new this session. The existing `PYCARET_SCALE_*` settings in `config.py` ar
    - `control_pct` is unsupported in partitioned batches.
    - Dask full fit scatters from the server.
 5. Nothing has ever been run: expect first-run fixes in the backend and in the vitest files (typecheck included).
+
+## Session 2026-12-09 (Mac), follow-up
+
+Branch `feat/studio-v2-scale` (worktree `.worktrees/sv2-scale`), 3 more commits (736665efe, 038c6d140, ea66a83ef). Never pushed.
+
+Done:
+- Agent routes `/agent/scale/*` (claim with lease, heartbeat with cancel flag, input, model, streamed output, fail), reusing compute-agent bearer auth; agents advertise `frameworks.scale_v1` (409 `scale_agent_not_capable` otherwise). Agent client loop claims a partition before the normal long poll.
+- Sweeper: scheduler job `system:scale-sweep` (`PYCARET_SCALE_SWEEP_INTERVAL_SECONDS`, default 60) requeues expired partitions or fails them after max attempts, then finalizes the batch.
+- Spark connection kind in Add data / Connections (en+es, HelpTip `data.sparkConnect`, vitest).
+- Code gaps closed: dedupe now deterministic (QUALIFY row_number, order from preceding sort else all columns); as-of joins support `tolerance_days` and `nearest`; `control_pct` supported in partitioned batches; training sample for datasets over `PYCARET_SCALE_SYNC_SAMPLE_MAX_ROWS` is drawn in a job (`POST /scale-datasets/{id}/training-sample`, run answers 409 `scale_sample_not_ready` until ready).
+- `infra/docker/Dockerfile.api` syncs `--extra scale` (DuckDB, MIT); Dask/Ray/Spark stay out of the image.
+- Tests written, not run: `services/api/tests/test_scale_agents.py`, additions to `test_scale_core.py`, `connectionForm.helpers.test.ts`, `scale/SparkHelp.test.tsx`.
+- Checks, run inside Docker (`mymlflow-pytest` image, read-only mount): ast.parse of changed .py, json.load of locale JSON, no control bytes or conflict markers in the diff.
+
+NOT done / remaining:
+- No test suite, typecheck or lint was run (owner rule); the new tests and the nearest as-of SQL are unverified at runtime.
+- Dask full-fit still scatters transformed partitions from the server (bandwidth-limited); documented limitation.
+- `uv.lock` unchanged this round (no new deps); transitive licenses of dask/ray/pyspark not audited.
+- Earlier host-side python/uv runs happened before the Docker-only rule.
