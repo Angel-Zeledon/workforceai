@@ -76,6 +76,7 @@ class UsageItem(BaseModel):
         "agency_clients",
         "tracking_runs",
         "tracking_storage",
+        "tracking_imports",
     ]
     label: str
     current: int
@@ -415,6 +416,15 @@ def get_billing(
                     db, ws.id, "max_tracking_bytes", get_settings().tracking_max_bytes_per_workspace
                 ),
                 unit="bytes",
+            ),
+            UsageItem(
+                key="tracking_imports",
+                label="Imports started today",
+                current=tracking_svc.workspace_imports_today(db, ws.id),
+                max=tracking_svc.workspace_cap(
+                    db, ws.id, "max_tracking_imports_per_day", max(1, get_settings().tracking_max_imports_per_day)
+                ),
+                unit="count",
             ),
         ]
     options: list[PlanOption] = []

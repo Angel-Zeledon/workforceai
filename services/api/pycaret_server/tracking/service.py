@@ -879,6 +879,23 @@ def workspace_cap(db: Session, workspace_id: str, limit_field: str | None, base_
     return cap
 
 
+def workspace_imports_today(db: Session, workspace_id: str) -> int:
+    """Imports started in the last 24 hours (the window the per-day cap uses)."""
+    from datetime import timedelta
+
+    from pycaret_server.db.models import TrackingImport
+
+    since = datetime.now(UTC) - timedelta(days=1)
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(TrackingImport)
+            .where(TrackingImport.workspace_id == workspace_id, TrackingImport.created_at >= since)
+        )
+        or 0
+    )
+
+
 def workspace_run_count(db: Session, workspace_id: str) -> int:
     return int(
         db.scalar(

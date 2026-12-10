@@ -305,6 +305,10 @@
     "title": "Ejecuciones registradas desde código",
     "body": "Ejecuciones que tu propio código de entrenamiento envió a este espacio (por la API o un cliente compatible). Borra las antiguas para hacer sitio."
   },
+  "quotaTrackingImports": {
+    "title": "Importaciones de ejecuciones desde otros servidores",
+    "body": "Importaciones que iniciaste en las últimas 24 horas (desde otro servidor de seguimiento o archivos de W&B). El contador se libera al pasar un día."
+  },
   "quotaTrackingStorage": {
     "title": "Archivos registrados desde código",
     "body": "Bytes de los archivos y modelos que guardan en este espacio tus ejecuciones registradas desde código."

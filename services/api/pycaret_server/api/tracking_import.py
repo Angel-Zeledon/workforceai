@@ -98,7 +98,9 @@ def _admit(db: Session, user: Any, ws: str, project_id: str) -> Project:
             "tracking_import_busy",
             "an import is already running in this workspace",
         )
-    per_day = get_settings().tracking_max_imports_per_day
+    base = get_settings().tracking_max_imports_per_day
+    # The evaluation cap (5 a day) applies on top of the install's own per-day setting.
+    per_day = svc.workspace_cap(db, ws, "max_tracking_imports_per_day", base) if base > 0 else 0
     if per_day > 0:
         since = datetime.now(UTC) - timedelta(days=1)
         n = db.scalar(

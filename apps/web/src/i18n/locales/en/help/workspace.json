@@ -305,6 +305,10 @@
     "title": "Runs logged from code",
     "body": "Runs your own training code sent to this workspace (through the API or a compatible client). Delete old runs to make room."
   },
+  "quotaTrackingImports": {
+    "title": "Imports of runs from other servers",
+    "body": "Imports you started in the last 24 hours (from another tracking server or W&B files). The count frees up as they age past a day."
+  },
   "quotaTrackingStorage": {
     "title": "Files logged from code",
     "body": "Bytes of the files and models your runs logged from code keep in this workspace."

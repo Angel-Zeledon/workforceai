@@ -306,7 +306,8 @@
       "endpointPredictions": "Predicciones de endpoints este mes",
       "agencyClients": "Clientes de agencia",
       "trackingRuns": "Ejecuciones desde código",
-      "trackingStorage": "Archivos desde código"
+      "trackingStorage": "Archivos desde código",
+      "trackingImports": "Importaciones iniciadas hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

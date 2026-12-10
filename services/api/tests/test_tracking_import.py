@@ -346,6 +346,35 @@ def test_per_day_limit(make, fake) -> None:  # noqa: ARG001
     assert r.status_code == 429 and r.json()["code"] == "tracking_import_limit_per_day"
 
 
+def test_evaluation_cap_of_five_imports_a_day(w: World, monkeypatch) -> None:
+    from pycaret_server.billing import plans
+    from pycaret_server.config import PlanLimits
+
+    limits = PlanLimits(max_tracking_imports_per_day=2)
+    monkeypatch.setattr(plans, "_workspace_limits", lambda db, ws: ("evaluation", limits))
+    assert w.server().status_code == 201
+    assert w.server().status_code == 201
+    r = w.server()
+    assert r.status_code == 429 and r.json()["code"] == "tracking_import_limit_per_day"
+    assert r.json()["params"]["max"] == 2
+    assert "2" in r.json()["detail"]
+    usage = w.c.get(f"{API}/workspaces/{w.ws}/billing", headers=w.admin).json()["usage"]
+    item = next(u for u in usage if u["key"] == "tracking_imports")
+    assert item["current"] == 2 and item["max"] == 2
+
+
+def test_evaluation_import_cap_default_is_five() -> None:
+    from pycaret_server.config import DEFAULT_PLAN_LIMITS
+
+    assert DEFAULT_PLAN_LIMITS["evaluation"]["max_tracking_imports_per_day"] == 5
+
+
+def test_without_an_evaluation_limit_the_install_setting_rules(w: World) -> None:
+    # No PlanLimits override: the per-day install setting (20) is the only cap.
+    for _ in range(3):
+        assert w.server().status_code == 201
+
+
 def test_an_unreachable_or_refusing_source_fails_the_job(w: World, monkeypatch) -> None:
     from pycaret_server.tracking import importer
 

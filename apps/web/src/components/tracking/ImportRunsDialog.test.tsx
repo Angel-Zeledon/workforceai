@@ -185,4 +185,21 @@ describe('ImportRunsDialog', () => {
     expect(await screen.findByText('The server answered 401')).toBeInTheDocument();
     expect(screen.getByTestId('import-job')).toHaveTextContent('Failed');
   });
+
+  it('shows the evaluation cap of imports with the limit in the message', async () => {
+    m.importMlflow.mockRejectedValue({
+      response: {
+        status: 429,
+        data: {
+          detail: 'This workspace can start at most 5 imports a day',
+          code: 'tracking_import_limit_per_day',
+          params: { max: 5 },
+        },
+      },
+    });
+    renderDialog();
+    await userEvent.type(await screen.findByLabelText('Server address'), 'https://tracking.example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Start import' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/at most 5 imports a day/);
+  });
 });

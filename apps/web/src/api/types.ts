@@ -2154,6 +2154,7 @@ export interface PlanLimits {
   max_agency_clients?: number | null;
   max_tracking_runs?: number | null;
   max_tracking_bytes?: number | null;
+  max_tracking_imports_per_day?: number | null;
 }
 
 export interface UsageItem {
@@ -2168,7 +2169,8 @@ export interface UsageItem {
     | 'endpoint_predictions'
     | 'agency_clients'
     | 'tracking_runs'
-    | 'tracking_storage';
+    | 'tracking_storage'
+    | 'tracking_imports';
   label: string;
   current: number;
   /** `null` means unlimited. */

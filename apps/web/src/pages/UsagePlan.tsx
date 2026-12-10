@@ -58,6 +58,7 @@ const USAGE_LABEL_KEYS = {
   agency_clients: 'usagePlan.usageLabels.agencyClients',
   tracking_runs: 'usagePlan.usageLabels.trackingRuns',
   tracking_storage: 'usagePlan.usageLabels.trackingStorage',
+  tracking_imports: 'usagePlan.usageLabels.trackingImports',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -72,6 +73,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   agency_clients: Building2,
   tracking_runs: Activity,
   tracking_storage: HardDrive,
+  tracking_imports: Activity,
 };
 
 const QUOTA_HELP = {
@@ -86,6 +88,7 @@ const QUOTA_HELP = {
   agency_clients: 'workspace.quotaClients',
   tracking_runs: 'workspace.quotaTrackingRuns',
   tracking_storage: 'workspace.quotaTrackingStorage',
+  tracking_imports: 'workspace.quotaTrackingImports',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

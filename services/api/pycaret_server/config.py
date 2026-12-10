@@ -139,6 +139,8 @@ class PlanLimits(BaseModel):
     # Runs logged from code a workspace may keep, and bytes of their files and models.
     max_tracking_runs: int | None = Field(default=None, ge=0)
     max_tracking_bytes: int | None = Field(default=None, ge=0)
+    # Imports from other tracking servers / W&B exports a workspace may start per day.
+    max_tracking_imports_per_day: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -187,6 +189,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_agency_clients": 5,
         "max_tracking_runs": 2_000,
         "max_tracking_bytes": 1 * _GB,
+        "max_tracking_imports_per_day": 5,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
