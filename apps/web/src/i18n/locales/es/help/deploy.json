@@ -544,5 +544,9 @@
   "groundTruth": {
     "title": "Respuestas reales",
     "body": "Lo que ocurrió de verdad con una predicción pasada, enviado con su id de predicción. Permiten medir el acierto y el error en lugar de solo vigilar los cambios."
+  },
+  "crmReasons": {
+    "title": "Motivos en el CRM",
+    "body": "Cuando el despliegue tiene los códigos de motivo activados, cada 'no' recibe también sus motivos principales (código: texto) en este campo. Al resto se le vacía, así ningún motivo antiguo se queda en una persona."
   }
 }

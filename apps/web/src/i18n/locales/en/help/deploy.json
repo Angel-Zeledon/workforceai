@@ -544,5 +544,9 @@
   "groundTruth": {
     "title": "Real answers",
     "body": "What really happened for a past prediction, sent by its prediction id. They let the platform measure accuracy and error instead of only watching for change."
+  },
+  "crmReasons": {
+    "title": "Reasons in the CRM",
+    "body": "When the deployment has reason codes on, each 'no' also gets its main reasons (code: text) in this field. Everyone else gets it emptied, so an old reason never stays on a person."
   }
 }

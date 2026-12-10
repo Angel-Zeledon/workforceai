@@ -8,6 +8,9 @@ push to HubSpot, Shopify or WooCommerce goes through the very same code
 * ``score_field``: the model's score (the rule's score, else the prediction), never for control rows;
 * ``decision_field``: ``yes`` / ``no`` from the action rule, or ``control`` for the stable control
   group (nobody should be contacted on that value). Without a rule only control rows get it.
+* ``reasons_field`` (optional): the adverse-action reasons of a ``no`` decision when the deployment
+  has reason codes on (``CODE: text | CODE: text``, built from :func:`reasoncodes.service.flatten`
+  columns); emptied for everyone else so an old reason never stays on a person.
 
 People on the opt-out list are never written (and counted); anyone on it who was written before has both
 fields emptied at the destination (``cleared``). A real push is a ``CrmPushRun`` run by a background job
@@ -54,6 +57,7 @@ class PushSpec:
     score_field: str
     decision_field: str
     control_pct: int = 0
+    reasons_field: str | None = None
 
 
 @dataclass
@@ -98,7 +102,41 @@ def spec_of(run: CrmPushRun) -> PushSpec:
         score_field=f["score"],
         decision_field=f["decision"],
         control_pct=int(run.control_pct or 0),
+        reasons_field=f.get("reasons") or None,
     )
+
+
+#: Longest reasons text written to one CRM field (most CRMs cap text properties near 64 KB;
+#: a short line stays readable in a contact view).
+REASONS_MAX = 1000
+
+
+def reason_columns(db: Session, d: Deployment, scored: pd.DataFrame) -> list[tuple[str, str]] | None:
+    """``[(code column, text column), ...]`` of the deployment's reason codes in ``scored``.
+
+    The names are the ones :func:`reasoncodes.service.flatten` gives the batch files and scheduled
+    lists; ``None`` when reason codes are off or the columns are not there.
+    """
+    from pycaret_server.reasoncodes import service as rc
+
+    cfg = rc.active(db, d)
+    if cfg is None:
+        return None
+    names = list(rc.flatten([], int(cfg["top_n"])))
+    pairs = [(names[i], names[i + 1]) for i in range(0, len(names) - 1, 2)]
+    if not pairs or any(c not in scored.columns or t not in scored.columns for c, t in pairs):
+        return None
+    return pairs
+
+
+def reasons_text(row: Any, pairs: list[tuple[str, str]]) -> str:
+    parts = []
+    for code_col, text_col in pairs:
+        code = str(row[code_col] or "").strip()
+        if code:
+            text = str(row[text_col] or "").strip()
+            parts.append(f"{code}: {text}" if text else code)
+    return " | ".join(parts)[:REASONS_MAX]
 
 
 def build_plan(
@@ -148,6 +186,7 @@ def build_plan(
         )
     score_col = rule_cols["score"] if rule_cols else ("prediction" if "prediction" in scored else None)
     dec_col = rule_cols["decision"] if rule_cols else None
+    pairs = reason_columns(db, d, scored) if spec.reasons_field else None
     counts = {"no_id": 0, "duplicate_id": 0, "no_score": 0, "control": 0}
     people: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -174,7 +213,10 @@ def build_plan(
         if score is None and decision is None:
             counts["no_score"] += 1
             continue
-        people.append({"id": rid, "score": score, "decision": decision})
+        person: dict[str, Any] = {"id": rid, "score": score, "decision": decision}
+        if spec.reasons_field:
+            person["reasons"] = reasons_text(scored.loc[idx], pairs) if pairs and decision == "no" else ""
+        people.append(person)
     plan_counts = {
         "rows_read": int(shaped.rows_in + shaped.suppressed),
         "opted_out": int(shaped.suppressed),
@@ -196,6 +238,8 @@ def build_plan(
     )
     if rule_cols is None:
         plan.warnings.append("no_action_rule")
+    if spec.reasons_field and pairs is None:
+        plan.warnings.append("no_reason_codes")
     suggested = action_monitor.default_control_pct(db, d)
     if not spec.control_pct and suggested:
         plan.warnings.append("control_group_suggested")
@@ -298,10 +342,18 @@ def _to_clear(db: Session, workspace_id: str, plan: Plan) -> list[str]:
     return list(todo)[:CLEAR_MAX]
 
 
+def _fields(spec: PushSpec) -> list[tuple[str, str]]:
+    """``(destination field, plan key)`` of every field a push writes."""
+    out = [(spec.decision_field, "decision"), (spec.score_field, "score")]
+    if spec.reasons_field:
+        out.append((spec.reasons_field, "reasons"))
+    return out
+
+
 def _clear_opted_out(
     db: Session, d: Deployment, plan: Plan, *, driver: Any, config: dict[str, Any], secret: str | None, spec: PushSpec
 ) -> tuple[int, int]:
-    """Empty both fields of the people on the opt-out list who were written before.
+    """Empty the fields of the people on the opt-out list who were written before.
 
     Returns ``(cleared, failed)``. Safe to repeat: every push does it again.
     """
@@ -309,7 +361,7 @@ def _clear_opted_out(
     failed: set[str] = set()
     for start in range(0, len(ids), CHUNK):
         recs = [{"id": i, "value": ""} for i in ids[start : start + CHUNK]]
-        for field_name in (spec.decision_field, spec.score_field):
+        for field_name, _key in _fields(spec):
             res = _push_retrying(
                 driver,
                 config=config,
@@ -399,8 +451,8 @@ def execute(
             break
         chunk = people[start : start + CHUNK]
         try:
-            for field_name, key in ((spec.decision_field, "decision"), (spec.score_field, "score")):
-                recs = [{"id": p["id"], "value": p[key]} for p in chunk if p[key] is not None]
+            for field_name, key in _fields(spec):
+                recs = [{"id": p["id"], "value": p.get(key)} for p in chunk if p.get(key) is not None]
                 if not recs:
                     continue
                 res = _push_retrying(

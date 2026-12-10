@@ -1551,7 +1551,8 @@
     "warning": {
       "no_action_rule": "This deployment has no yes/no rule turned on, so only the score is written.",
       "control_group_suggested": "Retention lists work best with a control group. Suggested: {{pct}}%.",
-      "control_group_used_before": "An earlier list of this model used a control group and this one has none: those people could be contacted."
+      "control_group_used_before": "An earlier list of this model used a control group and this one has none: those people could be contacted.",
+      "no_reason_codes": "Reason codes are off for this deployment, so the reasons field is only emptied."
     },
     "tooMany": "This list is over the limit of {{max}} people per push. Narrow the data source.",
     "confirm": "Send to {{count}} people",
@@ -1579,7 +1580,8 @@
       "cancelling": "Cancelling",
       "cancelled": "Cancelled"
     },
-    "stopped": "The service stopped answering or refused the key. Some people may already have been written."
+    "stopped": "The service stopped answering or refused the key. Some people may already have been written.",
+    "withReasons": "Also write the reasons of a 'no' to {{field}}"
   },
   "reasonCodes": {
     "title": "Reason codes",

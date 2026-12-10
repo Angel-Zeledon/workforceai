@@ -1551,7 +1551,8 @@
     "warning": {
       "no_action_rule": "Este despliegue no tiene activada una regla sí/no, así que solo se escribe la puntuación.",
       "control_group_suggested": "Las listas de retención funcionan mejor con un grupo de control. Sugerido: {{pct}}%.",
-      "control_group_used_before": "Una lista anterior de este modelo usó un grupo de control y esta no: esas personas podrían ser contactadas."
+      "control_group_used_before": "Una lista anterior de este modelo usó un grupo de control y esta no: esas personas podrían ser contactadas.",
+      "no_reason_codes": "Los códigos de motivo están desactivados en este despliegue, así que el campo de motivos solo se vacía."
     },
     "tooMany": "Esta lista supera el límite de {{max}} personas por envío. Reduce la fuente de datos.",
     "confirm": "Enviar a {{count}} personas",
@@ -1579,7 +1580,8 @@
       "cancelling": "Cancelando",
       "cancelled": "Cancelado"
     },
-    "stopped": "El servicio dejó de responder o rechazó la clave. Es posible que ya se haya escrito a algunas personas."
+    "stopped": "El servicio dejó de responder o rechazó la clave. Es posible que ya se haya escrito a algunas personas.",
+    "withReasons": "Escribir también los motivos de un 'no' en {{field}}"
   },
   "reasonCodes": {
     "title": "Códigos de motivo",

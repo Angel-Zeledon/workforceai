@@ -53,7 +53,9 @@ const TONE: Record<CrmPushStatus, ChipTone> = {
   cancelled: 'neutral',
 };
 
-const WARNINGS = ['no_action_rule', 'control_group_suggested', 'control_group_used_before'] as const;
+const WARNINGS = ['no_action_rule', 'control_group_suggested', 'control_group_used_before', 'no_reason_codes'] as const;
+/** Destination field for the reasons of a 'no' (deployments with reason codes on). */
+const REASONS_FIELD = 'mymlflow_reasons';
 
 export function CrmPushTab({
   deploymentId,
@@ -71,6 +73,7 @@ export function CrmPushTab({
   const [idColumn, setIdColumn] = useState('');
   const [idIsEmail, setIdIsEmail] = useState(false);
   const [pct, setPct] = useState(String(defaultControlPct));
+  const [withReasons, setWithReasons] = useState(false);
   const [preview, setPreview] = useState<CrmPushPreview | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -103,6 +106,7 @@ export function CrmPushTab({
     id_property: hubspot && idIsEmail ? 'email' : null,
     control_pct: controlPct,
     dry_run: dry,
+    ...(withReasons ? { reasons_field: REASONS_FIELD } : {}),
     ...(confirm === undefined ? {} : { confirm_write: confirm }),
   });
   const forget = () => {
@@ -208,6 +212,18 @@ export function CrmPushTab({
                     {t('crm.idIsEmail')}
                   </label>
                 )}
+                <label className="mt-1.5 flex items-center gap-2 text-[12px]">
+                  <Checkbox
+                    checked={withReasons}
+                    onChange={(v) => {
+                      setWithReasons(v);
+                      forget();
+                    }}
+                    aria-label={t('crm.withReasons', { field: REASONS_FIELD })}
+                  />
+                  {t('crm.withReasons', { field: REASONS_FIELD })}
+                  <HelpTip id="deploy.crmReasons" />
+                </label>
               </div>
               <div>
                 <label htmlFor={ids.pct} className="mb-1 flex items-center gap-1 text-[12px] font-medium">

@@ -47,6 +47,11 @@ class CrmPushIn(BaseModel):
     id_property: str | None = Field(default=None, max_length=32, description='HubSpot only: "email" when the id column holds emails.')
     score_field: str = Field(default=DEFAULT_SCORE_FIELD, max_length=64)
     decision_field: str = Field(default=DEFAULT_DECISION_FIELD, max_length=64)
+    reasons_field: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Optional field for the reasons of a 'no' decision (deployments with reason codes on); emptied for everyone else.",
+    )
     control_pct: int = Field(
         default=0,
         ge=0,
@@ -71,7 +76,7 @@ def _public_plan(plan: crm_push.Plan, spec: crm_push.PushSpec, suggested: int) -
         "counts": plan.counts,
         "sample": plan.sample,
         "warnings": plan.warnings,
-        "fields": {"score": spec.score_field, "decision": spec.decision_field},
+        "fields": {"score": spec.score_field, "decision": spec.decision_field, "reasons": spec.reasons_field},
         "control_pct": spec.control_pct,
         "suggested_control_pct": suggested,
         "has_rule": plan.has_rule,
@@ -123,7 +128,10 @@ def crm_push_route(
             target=body.target,
         )
     names: dict[str, str] = {}
-    for key, raw in (("score", body.score_field), ("decision", body.decision_field)):
+    wanted = [("score", body.score_field), ("decision", body.decision_field)]
+    if body.reasons_field:
+        wanted.append(("reasons", body.reasons_field))
+    for key, raw in wanted:
         try:
             names[key] = check_field(raw)
         except InvalidNameError as exc:
@@ -139,11 +147,11 @@ def crm_push_route(
                 f"the field name must start with {PUSH_FIELD_PREFIX!r} so core properties stay untouched",
                 prefix=PUSH_FIELD_PREFIX,
             )
-    if names["score"] == names["decision"]:
+    if len(set(names.values())) != len(names):
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "connector_push_invalid_field",
-            "the score and the decision need two different fields",
+            "the score, the decision and the reasons need different fields",
         )
     if body.id_property not in (None, "", "email"):
         raise ApiError(
@@ -159,6 +167,7 @@ def crm_push_route(
         score_field=names["score"],
         decision_field=names["decision"],
         control_pct=int(body.control_pct),
+        reasons_field=names.get("reasons"),
     )
     enforce_limit(
         request,
@@ -221,6 +230,7 @@ def crm_push_route(
         fields={
             "score": spec.score_field,
             "decision": spec.decision_field,
+            "reasons": spec.reasons_field,
             "id_property": spec.id_property,
             "confirmed": body.confirm_write,
         },

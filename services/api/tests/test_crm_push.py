@@ -738,3 +738,35 @@ def test_migration_follows_the_actmon_head() -> None:
     heads = script.get_heads()
     assert len(heads) == 1
     assert "f7d3b9a5c1e8" in {r.revision for r in script.walk_revisions("base", heads[0])}
+
+
+# ------------------------------------------------------------ INT21b: reason codes
+
+
+def test_reason_codes_travel_in_an_optional_field(monkeypatch):
+    import pandas as pd
+
+    from pycaret_server import crm_push
+    from pycaret_server.reasoncodes import service as rc
+
+    monkeypatch.setattr(rc, "active", lambda db, d: {"top_n": 2})
+    scored = pd.DataFrame(
+        {
+            "reason_1_code": ["R03", ""],
+            "reason_1_text": ["Debt is high relative to income", ""],
+            "reason_2_code": ["R07", ""],
+            "reason_2_text": ["", ""],
+            "reason_codes": ["R03|R07", ""],
+        }
+    )
+    pairs = crm_push.reason_columns(None, None, scored)
+    assert pairs == [("reason_1_code", "reason_1_text"), ("reason_2_code", "reason_2_text")]
+    assert crm_push.reasons_text(scored.loc[0], pairs) == "R03: Debt is high relative to income | R07"
+    assert crm_push.reasons_text(scored.loc[1], pairs) == ""
+    monkeypatch.setattr(rc, "active", lambda db, d: None)
+    assert crm_push.reason_columns(None, None, scored) is None
+
+    spec = crm_push.PushSpec("id", "contacts", None, "mymlflow_score", "mymlflow_decision", reasons_field="mymlflow_reasons")
+    assert crm_push._fields(spec)[-1] == ("mymlflow_reasons", "reasons")
+    plain = crm_push.PushSpec("id", "contacts", None, "mymlflow_score", "mymlflow_decision")
+    assert [k for _f, k in crm_push._fields(plain)] == ["decision", "score"]

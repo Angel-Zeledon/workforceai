@@ -25,7 +25,11 @@ export interface CrmPushSampleRow {
   decision: string | null;
 }
 
-export type CrmPushWarning = 'no_action_rule' | 'control_group_suggested' | 'control_group_used_before';
+export type CrmPushWarning =
+  | 'no_action_rule'
+  | 'control_group_suggested'
+  | 'control_group_used_before'
+  | 'no_reason_codes';
 
 export interface CrmPushPreview {
   dry_run: boolean;
@@ -34,7 +38,7 @@ export interface CrmPushPreview {
   counts: CrmPushCounts;
   sample: CrmPushSampleRow[];
   warnings: string[];
-  fields: { score: string; decision: string };
+  fields: { score: string; decision: string; reasons?: string | null };
   control_pct: number;
   suggested_control_pct: number;
   has_rule: boolean;
@@ -73,6 +77,8 @@ export interface CrmPushBody {
   id_property?: 'email' | null;
   control_pct: number;
   dry_run: boolean;
+  /** Also write the reasons of a 'no' to this field (reason codes on). */
+  reasons_field?: string;
   confirm_write?: number;
 }
 
