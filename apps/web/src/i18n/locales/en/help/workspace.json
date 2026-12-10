@@ -300,5 +300,22 @@
   "quotaClients": {
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
+  },
+  "costPrices": {
+    "title": "Unit prices",
+    "body": "What your own compute costs per CPU hour, GPU hour and GB of memory hour. mymlflow multiplies them by measured usage. They start at zero and are your estimate, not a bill.",
+    "example": "Example: 0.04 per CPU hour on your own server."
+  },
+  "costBudgets": {
+    "title": "Budgets",
+    "body": "A monthly limit for the workspace, a project, an experiment or a person. You get a warning at the chosen percentage and an alert when it is used up. It resets on the 1st (UTC)."
+  },
+  "costBlock": {
+    "title": "Pause new runs",
+    "body": "When the budget is used up, new training runs are refused until next month or until you raise the budget. Runs already in progress are not stopped."
+  },
+  "costIdle": {
+    "title": "Idle resources",
+    "body": "Deployments that received no predictions and notebooks nobody has used for a while, with what leaving them on costs per month. Stop or archive them to save compute."
   }
 }

@@ -21,6 +21,7 @@ import {
 } from '@/api/costs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDecimal } from '@/i18n/format';
 
 const ENV_FILES: Record<EnvFormat, string> = {
@@ -148,7 +149,14 @@ function Record({ rec }: { rec: ReproRecord }) {
   const none = t('repro.none');
   return (
     <dl className="divide-y divide-ink-100 dark:divide-ink-800">
-      <Row label={t('repro.dataHash')}>
+      <Row
+        label={
+          <span className="inline-flex items-center gap-1">
+            {t('repro.dataHash')}
+            <HelpTip id="runs.dataHash" />
+          </span>
+        }
+      >
         <span className="font-mono text-xs">{rec.data_hash ?? none}</span>
         {rec.data_version != null && <span className="ml-2 text-xs">{t('repro.dataVersion')} {rec.data_version}</span>}
       </Row>
@@ -223,6 +231,7 @@ export function RunReproCard({ runId, terminal }: { runId: string; terminal: boo
       header={
         <>
           <span>{t('repro.title')}</span>
+          <HelpTip id="runs.reproducibility" />
           {cost.data?.priced && (
             <span className="ml-auto text-xs font-normal text-ink-500 dark:text-ink-400">
               {formatMoney(cost.data.cost, cost.data.currency)}
@@ -249,6 +258,7 @@ export function RunReproCard({ runId, terminal }: { runId: string; terminal: boo
             </Button>
           ))
         ) : null}
+        {data?.environments_used ? <HelpTip id="runs.envLock" /> : null}
         <label className="text-xs">
           <span className="field">{t('repro.toleranceLabel')}</span>
           <input className="input w-24" value={rtol} onChange={(e) => setRtol(e.target.value)} />
@@ -260,6 +270,7 @@ export function RunReproCard({ runId, terminal }: { runId: string; terminal: boo
         <Button icon={RotateCcw} variant="primary" disabled={!terminal || go.isPending} onClick={() => go.mutate()}>
           {go.isPending ? t('repro.reproducing') : t('repro.reproduce')}
         </Button>
+        <HelpTip id="runs.reproduce" />
       </div>
       {go.isSuccess && <p className="mt-2 text-sm text-success-600">{t('repro.started')}</p>}
       {go.error && <p className="error mt-2">{errorMessage(go.error)}</p>}

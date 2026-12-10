@@ -330,5 +330,21 @@
   "whatIfProtected": {
     "title": "Atributo protegido",
     "body": "Un rasgo personal del que no deberían depender las decisiones, como la edad, el sexo, la raza o la religión. Puede ser una entrada del modelo, pero nunca se sugiere como cambio."
+  },
+  "reproducibility": {
+    "title": "Reproducibilidad",
+    "body": "Con qué y sobre qué se entrenó esta ejecución: una huella de los datos, el commit del código, los paquetes instalados, las semillas y el hardware. Se escribe al empezar la ejecución y nunca se edita."
+  },
+  "reproduce": {
+    "title": "Reproducir",
+    "body": "Vuelve a entrenar con los mismos datos, ajustes y semillas y compara las métricas con esta ejecución. Si la diferencia supera la tolerancia, se indican las causas probables: versiones nuevas de paquetes, semilla sin fijar..."
+  },
+  "dataHash": {
+    "title": "Huella de los datos",
+    "body": "Una huella corta de las filas exactas con las que se entrenó. Si el archivo cambia en un solo valor, la huella cambia, así sabes si dos ejecuciones vieron los mismos datos."
+  },
+  "envLock": {
+    "title": "Entorno bloqueado",
+    "body": "Las versiones exactas de los paquetes con los que se entrenó, en un archivo desde el que puedes instalar (requirements de pip o conda). Úsalo para reconstruir el mismo entorno en otro sitio."
   }
 }

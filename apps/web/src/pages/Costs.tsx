@@ -24,6 +24,7 @@ import {
 } from '@/api/costs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDecimal } from '@/i18n/format';
 
@@ -225,7 +226,12 @@ function Prices({ wsId }: { wsId: string }) {
   const byTarget = new Map((q.data?.prices ?? []).map((p) => [p.target, p]));
   return (
     <section aria-labelledby="costs-prices" className="space-y-2">
-      <SectionHeader id="costs-prices" title={t('costs.prices.title')} description={t('costs.prices.hint')} />
+      <SectionHeader
+        id="costs-prices"
+        title={t('costs.prices.title')}
+        description={t('costs.prices.hint')}
+        help={<HelpTip id="workspace.costPrices" />}
+      />
       {q.error && <p className="error">{errorMessage(q.error)}</p>}
       {q.data &&
         TARGETS.map((target) => (
@@ -302,7 +308,12 @@ function Budgets({ wsId }: { wsId: string }) {
   });
   return (
     <section aria-labelledby="costs-budgets" className="space-y-3">
-      <SectionHeader id="costs-budgets" title={t('costs.budgets.title')} description={t('costs.budgets.hint')} />
+      <SectionHeader
+        id="costs-budgets"
+        title={t('costs.budgets.title')}
+        description={t('costs.budgets.hint')}
+        help={<HelpTip id="workspace.costBudgets" />}
+      />
       {budgets.error && <p className="error">{errorMessage(budgets.error)}</p>}
       {budgets.data && budgets.data.length === 0 && (
         <p className="text-sm text-ink-500 dark:text-ink-400">{t('costs.budgets.empty')}</p>
@@ -373,6 +384,7 @@ function Budgets({ wsId }: { wsId: string }) {
               onChange={(e) => setForm({ ...form, block_new_jobs: e.target.checked })}
             />
             {t('costs.budgets.block')}
+            <HelpTip id="workspace.costBlock" />
           </label>
           <label className="flex items-center gap-1.5 text-xs">
             <input
@@ -415,7 +427,12 @@ function Idle({ wsId }: { wsId: string }) {
   const d = q.data;
   return (
     <section aria-labelledby="costs-idle" className="space-y-2">
-      <SectionHeader id="costs-idle" title={t('costs.idle.title')} description={t('costs.idle.hint')} />
+      <SectionHeader
+        id="costs-idle"
+        title={t('costs.idle.title')}
+        description={t('costs.idle.hint')}
+        help={<HelpTip id="workspace.costIdle" />}
+      />
       {q.error && <p className="error">{errorMessage(q.error)}</p>}
       {d && d.deployments.length === 0 && d.notebooks.length === 0 && (
         <p className="text-sm text-ink-500 dark:text-ink-400">{t('costs.idle.empty')}</p>

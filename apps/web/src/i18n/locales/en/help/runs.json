@@ -330,5 +330,21 @@
   "whatIfProtected": {
     "title": "Protected attribute",
     "body": "A personal trait that decisions should not depend on, such as age, sex, race or religion. It can still be an input of the model, but it is never suggested as a change."
+  },
+  "reproducibility": {
+    "title": "Reproducibility",
+    "body": "What this run trained on and with: a fingerprint of the data, the code commit, the installed packages, the seeds and the hardware. It is written when the run starts and never edited."
+  },
+  "reproduce": {
+    "title": "Reproduce",
+    "body": "Trains again with the same data, settings and seeds, then compares the metrics with this run. A difference beyond the tolerance is reported with its likely causes, such as new package versions or no fixed seed."
+  },
+  "dataHash": {
+    "title": "Data hash",
+    "body": "A short fingerprint of the exact rows the run trained on. If the file changes by a single value, the hash changes, so you can tell whether two runs saw the same data."
+  },
+  "envLock": {
+    "title": "Environment lock",
+    "body": "The exact package versions the run trained with, as a file you can install from (pip requirements or conda). Use it to rebuild the same environment elsewhere."
   }
 }
