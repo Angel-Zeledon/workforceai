@@ -396,7 +396,7 @@ def get_billing(
             UsageItem(
                 key="automl_runs_today",
                 label="AutoML runs today",
-                current=account_limits.automl_used_today(db, user.id, plan)[0],
+                current=account_limits.automl_used_today(db, ws.id)[0],
                 max=cap("max_automl_runs_per_day"),
                 unit="count",
                 period="day",
@@ -404,7 +404,7 @@ def get_billing(
             UsageItem(
                 key="automl_minutes_today",
                 label="AutoML minutes today",
-                current=account_limits.automl_used_today(db, user.id, plan)[1],
+                current=account_limits.automl_used_today(db, ws.id)[1],
                 max=cap("max_automl_minutes_per_day"),
                 unit="minutes",
                 period="day",

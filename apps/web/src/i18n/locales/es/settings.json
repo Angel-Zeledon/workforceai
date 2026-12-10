@@ -304,8 +304,8 @@
       "deployments": "Despliegues",
       "trainingMinutes": "Minutos de entrenamiento este mes",
       "endpointPredictions": "Predicciones de endpoints este mes",
-      "automlRunsToday": "Ejecuciones AutoML hoy",
-      "automlMinutesToday": "Minutos de AutoML hoy",
+      "automlRunsToday": "Ejecuciones AutoML hoy (todo el espacio de trabajo)",
+      "automlMinutesToday": "Minutos de AutoML hoy (todo el espacio de trabajo)",
       "agencyClients": "Clientes de agencia"
     },
     "nearLimit": "Cerca del límite",

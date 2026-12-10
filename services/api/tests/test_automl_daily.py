@@ -82,10 +82,23 @@ def test_daily_minutes_cap_and_usage(hosted: World, monkeypatch) -> None:
     user = hosted.ids["editor"]
     with _db() as db:
         claim_automl_day(db, hosted.ws, user, 60)
-        assert automl_used_today(db, user, "free")[1] == 60
+        assert automl_used_today(db, hosted.ws)[1] == 60
         with pytest.raises(ApiError) as err:
             claim_automl_day(db, hosted.ws, user, 60)
     assert err.value.code == "automl_daily_minutes_reached"
+
+
+def test_daily_budget_is_shared_by_the_whole_workspace(hosted: World, monkeypatch) -> None:
+    from pycaret_server.billing.account_limits import automl_used_today, claim_automl_day
+
+    _limits(monkeypatch, max_automl_runs_per_day=2)
+    with _db() as db:
+        claim_automl_day(db, hosted.ws, hosted.ids["editor"], 10)
+        claim_automl_day(db, hosted.ws, hosted.ids["owner"], 10)
+        assert automl_used_today(db, hosted.ws)[0] == 2
+        with pytest.raises(ApiError) as err:
+            claim_automl_day(db, hosted.ws, hosted.ids["wsadmin"], 10)
+    assert err.value.code == "automl_daily_runs_reached"
 
 
 def test_no_daily_cap_when_billing_is_off(world: World) -> None:

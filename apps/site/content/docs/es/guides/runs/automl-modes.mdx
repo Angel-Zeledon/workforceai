@@ -1,5 +1,5 @@
 ---
-sourceHash: "150ab9f5117b"
+sourceHash: "4d4b8572939b"
 title: "Modos de AutoML y clasificación de modelos"
 description: "Elige hasta dónde llega la búsqueda de algoritmos, fija presupuestos de modelos y tiempo, y luego compara, inspecciona y reta a los modelos que produce."
 status: complete
@@ -29,7 +29,7 @@ La parte de filas (32 %) y el número de modelos que se reentrenan (4 en Piloto 
 - **Máximo de minutos** es un presupuesto de tiempo contado desde el inicio de la ejecución (de 1 a 1440). Un modelo que no haya empezado cuando se agote se omite. Los que ya entrenan terminan.
 - **Parar antes** deja de empezar modelos nuevos cuando varios seguidos (de 2 a 20) no superaron la mejor puntuación hasta el momento.
 
-La evaluación alojada limita cada ejecución a 30 modelos y 60 minutos, y a cada persona a 5 ejecuciones de AutoML y 120 minutos de AutoML al día (el contador vuelve a empezar a las 00:00 UTC; la página de Uso muestra lo que queda). Si pides más, o no pones límite, la tarjeta avisa de que la ejecución usará ese límite y el registro de la búsqueda lo anota. Una ejecución que no cabe en los minutos de hoy se rechaza con un mensaje que lo explica. Una instalación con licencia no tiene estos topes salvo que el administrador los fije.
+La evaluación alojada limita cada ejecución a 30 modelos y 60 minutos, y a cada espacio de trabajo a 5 ejecuciones de AutoML y 120 minutos de AutoML al día, compartidos por todos sus miembros (el contador vuelve a empezar a las 00:00 UTC; la página de Uso muestra lo que queda). Si pides más, o no pones límite, la tarjeta avisa de que la ejecución usará ese límite y el registro de la búsqueda lo anota. Una ejecución que no cabe en los minutos de hoy se rechaza con un mensaje que lo explica. Una instalación con licencia no tiene estos topes salvo que el administrador los fije.
 
 ## Lee la clasificación
 

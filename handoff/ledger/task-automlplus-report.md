@@ -134,3 +134,6 @@ Marked non-exportable with a reason, following the existing pattern: `ONNX_SUPPO
 ### Open points
 - Not run: pytest, vitest, tsc (no campaign yet). The Usage page type `UsageItem.key` gained two literals; a typecheck should confirm exhaustive records.
 - Per-user (not per-workspace) daily counters, as for runs per day; say if the owner wants them per workspace.
+
+### Update: daily AutoML caps count per workspace (coordinator decision)
+The 5 runs and 120 minutes per day are now shared by the whole workspace, so inviting members never multiplies them. `claim_automl_day` / `automl_used_today(db, workspace_id)` in `billing/account_limits.py` keep the same `UserDailyUsage` ledger, held by the workspace owner with bucket names `ar:<workspace tag>` and `am:<workspace tag>` (no schema change). Error texts (en+es), Usage page labels ("whole workspace"), docs en+es and tests (`test_daily_budget_is_shared_by_the_whole_workspace`) updated. AutoDoc stays synchronous. Still not run: pytest, vitest, tsc.
