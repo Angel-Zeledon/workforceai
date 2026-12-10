@@ -333,7 +333,7 @@
   },
   "hpoSampler": {
     "title": "Método de búsqueda",
-    "body": "Cómo se eligen los siguientes ajustes a probar. Aleatorio prueba cualquier valor del rango. Cuadrícula prueba todas las combinaciones. Bayesiano (TPE) aprende de los ensayos anteriores y se centra en las zonas prometedoras. CMA-ES afina los ajustes numéricos poco a poco."
+    "body": "Cómo se eligen los siguientes ajustes a probar. Aleatorio prueba cualquier valor del rango. Cuadrícula prueba todas las combinaciones. Bayesiano (TPE) aprende de los ensayos previos. CMA-ES afina ajustes numéricos. NSGA-II evoluciona los buenos ajustes y sirve para varios objetivos a la vez."
   },
   "hpoPruner": {
     "title": "Parada temprana",

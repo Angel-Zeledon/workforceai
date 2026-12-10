@@ -151,6 +151,11 @@ def _safe_name(s: str) -> str:
 def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool = True, want_onnx: bool = True,
                 model_dir: str | None = None, heartbeat_interval: float | None = None) -> str:
     """Run one claimed job end to end; returns ``succeeded`` | ``failed`` | ``cancelled``."""
+    if job.get("kind") == "hpo_worker":
+        from pycaret_server.agents.hpo_worker import process_hpo_job
+
+        return process_hpo_job(client, job, heartbeat_interval=heartbeat_interval)
+
     import pandas as pd
 
     from pycaret_server.agents.runner import BufferLogger, TrainResult, train_job

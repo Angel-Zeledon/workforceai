@@ -160,7 +160,17 @@ def _train(job, payload, snap, run, model_id, is_baseline, frame, logger, starte
     tuning_skipped = None
     cv_history = None
     tuned_metrics = None
-    if tuning.get("method") in ("random", "grid", "optuna") and not is_baseline:
+    if tuning.get("method") == "hpo" and not is_baseline:
+        from pycaret_server.hpo import inline as _hpo_inline
+
+        model, tuned_info, tuned_metrics = _hpo_inline.apply(
+            exp,
+            model,
+            {**tuning, "fixed_params": list(payload.get("fixed_params") or [])},
+            optimize=_configured_metric(snap.get("plan_params"), spec.plan_params),
+            task=spec.task.value,
+        )
+    elif tuning.get("method") in ("random", "grid", "optuna") and not is_baseline:
         kw: dict[str, Any] = {
             "search_algorithm": tuning["method"],
             "fold": _tuning_folds(tuning, spec),

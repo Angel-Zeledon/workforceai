@@ -1361,7 +1361,9 @@
     "hpo_no_launcher": "This study has no way to start jobs here. Send the trials from your own code instead.",
     "hpo_data_unavailable": "The data of this model could not be loaded, so the study could not start.",
     "hpo_failed": "The study stopped because of an unexpected error.",
-    "hpo_no_trial_succeeded": "No trial finished successfully, so the study stopped. Check the error of the trials."
+    "hpo_no_trial_succeeded": "No trial finished successfully, so the study stopped. Check the error of the trials.",
+    "hpo_agent_needs_model": "Only a study that tunes one of your models can run on a compute agent.",
+    "hpo_worker_lost": "The compute agent running this study stopped answering, so the study stopped. Run more trials to continue."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

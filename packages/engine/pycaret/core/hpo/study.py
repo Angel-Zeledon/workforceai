@@ -22,7 +22,7 @@ from pycaret.core.hpo import pruners as _pruners
 from pycaret.core.hpo import space as _space
 from pycaret.core.hpo.space import HpoSpecError, ParamSpec
 
-SAMPLERS = ("random", "grid", "tpe", "cmaes")
+SAMPLERS = ("random", "grid", "tpe", "cmaes", "nsga2")
 DIRECTIONS = ("maximize", "minimize")
 OPS = ("<=", ">=")
 RESOURCES = ("cv_folds", "iterations")
@@ -57,6 +57,7 @@ def available_samplers() -> list[str]:
     out = ["random", "grid"]
     if optuna_available():
         out.append("tpe")
+        out.append("nsga2")
     if cmaes_available():
         out.append("cmaes")
     return out
@@ -179,8 +180,8 @@ def parse_spec(raw: Any, *, default_metric: str | None = None) -> StudySpec:
         raise HpoSpecError("hpo_sampler_invalid", f"unknown sampler {str(sampler)[:30]!r}", sampler=str(sampler)[:30])
     seed = _int(s.get("seed"), "seed", 0, 2**31 - 1, 0) or 0
     grid_points = _int(s.get("grid_points"), "grid_points", 1, 50, 5) or 5
-    if sampler == "tpe" and not optuna_available():
-        raise HpoSpecError("hpo_sampler_unavailable", INSTALL_HINT, sampler="tpe")
+    if sampler in ("tpe", "nsga2") and not optuna_available():
+        raise HpoSpecError("hpo_sampler_unavailable", INSTALL_HINT, sampler=sampler)
     if sampler == "cmaes":
         if not cmaes_available():
             raise HpoSpecError("hpo_sampler_unavailable", CMA_HINT, sampler="cmaes")
@@ -466,15 +467,30 @@ def suggest(spec: StudySpec, trials: list[TrialRecord], number: int) -> dict[str
     return _tpe_suggest(spec, trials, number)
 
 
+#: NSGA-II keeps generations in a trial attribute named after the sampler class; a study rebuilt
+#: from stored trials has to restore it, or every ask would look like generation 0.
+_NSGA_GENERATION_KEY = "NSGAIISampler:generation"
+
+
+def nsga_population(spec: StudySpec) -> int:
+    """Individuals per generation: small budgets need small generations to evolve at all."""
+    return max(4, min(24, spec.max_trials // 4))
+
+
 def _tpe_suggest(spec: StudySpec, trials: list[TrialRecord], number: int) -> dict[str, Any]:
     optuna = require_optuna()
     from optuna.trial import TrialState, create_trial
 
     by_name = {p.name: p for p in spec.space}
-    startup = min(10, max(3, spec.max_trials // 4))
-    sampler = optuna.samplers.TPESampler(
-        seed=spec.seed + number, n_startup_trials=startup, constant_liar=spec.parallelism > 1 and not spec.multi
-    )
+    pop = nsga_population(spec)
+    if spec.sampler == "nsga2":
+        sampler = optuna.samplers.NSGAIISampler(population_size=pop, seed=spec.seed + number)
+    else:
+        startup = min(10, max(3, spec.max_trials // 4))
+        sampler = optuna.samplers.TPESampler(
+            seed=spec.seed + number, n_startup_trials=startup, constant_liar=spec.parallelism > 1 and not spec.multi
+        )
+    added = 0
     directions = ["maximize" if o.maximize else "minimize" for o in spec.objectives]
     previous = optuna.logging.get_verbosity()
     optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -488,19 +504,24 @@ def _tpe_suggest(spec: StudySpec, trials: list[TrialRecord], number: int) -> dic
             if not params or not all(_space.in_range(by_name[n], v) for n, v in params.items()):
                 continue
             dists = {n: _space.optuna_distribution(by_name[n]) for n in params}
+            attrs = {_NSGA_GENERATION_KEY: added // pop} if spec.sampler == "nsga2" else None
             try:
                 if t.state == "complete" and t.number in pen:
-                    ot = create_trial(state=TrialState.COMPLETE, values=pen[t.number], params=params, distributions=dists)
+                    ot = create_trial(
+                        state=TrialState.COMPLETE, values=pen[t.number], params=params, distributions=dists,
+                        system_attrs=attrs,
+                    )
                 elif t.state == "pruned" and not spec.multi and t.intermediate:
                     ot = create_trial(
-                        state=TrialState.PRUNED, params=params, distributions=dists,
+                        state=TrialState.PRUNED, params=params, distributions=dists, system_attrs=attrs,
                         intermediate_values={int(k): float(v) for k, v in t.intermediate.items() if math.isfinite(v)},
                     )
                 elif t.state == "running":
-                    ot = create_trial(state=TrialState.RUNNING, params=params, distributions=dists)
+                    ot = create_trial(state=TrialState.RUNNING, params=params, distributions=dists, system_attrs=attrs)
                 else:
                     continue
                 study.add_trial(ot)
+                added += 1
             except Exception:  # noqa: BLE001 - a trial the sampler cannot take is just not used
                 continue
         trial = study.ask()

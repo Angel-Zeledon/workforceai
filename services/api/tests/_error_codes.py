@@ -55,6 +55,7 @@ EXTRA = {
     "hpo_data_unavailable": "The data of this model could not be loaded.",
     "hpo_failed": "The study stopped because of an unexpected error.",
     "hpo_no_trial_succeeded": "No trial finished successfully.",
+    "hpo_worker_lost": "The compute agent running the study stopped answering.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
 }

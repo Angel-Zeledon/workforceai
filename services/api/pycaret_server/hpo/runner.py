@@ -117,6 +117,49 @@ def handle_job(job: Job, session: Session) -> None:
     execute(study_id)
 
 
+def enqueue_agent(db: Session, study: HpoStudy, agent_id: str) -> None:
+    """Hand a model study to a compute agent: one ``hpo_worker`` job per parallel slot.
+
+    The agent downloads the data like for a training job, builds the objective itself and pulls
+    candidates with ask / report / tell over the agent protocol.
+    """
+    from pycaret_server.api.runs import _build_action_spec_from_trial
+
+    run = db.get(Run, study.source_run_id) if study.source_run_id else None
+    trial = db.get(Trial, study.source_trial_id) if study.source_trial_id else None
+    if run is None or trial is None:
+        raise ApiError(409, "hpo_source_missing", "the trial this study tunes no longer exists")
+    spec = service.spec_of(study)
+    action = _build_action_spec_from_trial(run, trial, action="hpo", action_params={}, db=db)
+    payload = {
+        "study_id": study.id,
+        "task": action.task.value,
+        "target": action.target,
+        "setup_params": action.setup_params,
+        "sklearn_dataset": action.sklearn_dataset,
+        "data_source_path": action.data_source_path,
+        "model_id": trial.model_id,
+        "experiment_id": action.experiment_id,
+    }
+    first = None
+    for _ in range(max(1, spec.parallelism)):
+        job = Job(
+            kind="hpo_worker", status="queued", run_id=run.id, agent_id=agent_id, payload=payload,
+            max_attempts=1, queue="agent",
+        )
+        db.add(job)
+        db.flush()
+        first = first or job
+    study.job_id = first.id if first else None
+    study.status = "running"
+    study.stop_reason = None
+    study.error_code = None
+    study.error_detail = None
+    study.finished_at = None
+    study.started_at = datetime.now(UTC)
+    db.commit()
+
+
 # ------------------------------------------------------------------ objective
 
 
@@ -249,19 +292,7 @@ def execute(study_id: str) -> str:
             for f in futures:
                 f.result()
         session = get_session()
-        if outcome["give_up"]:
-            return _finish(session, study_id, "failed", "error", "hpo_no_trial_succeeded", outcome["give_up"])
-        reasons = [r for r in outcome["reasons"] if r]
-        for pick in ("cancelled", "timeout", "max_trials", "exhausted"):
-            if pick in reasons:
-                reason = pick
-                break
-        else:
-            reason = "max_trials"
-        counts = service.counts(session, study_id)
-        if counts["complete"] == 0 and reason != "cancelled":
-            return _finish(session, study_id, "failed", reason, "hpo_no_trial_succeeded", "")
-        return _finish(session, study_id, "completed", reason, None, "")
+        return settle(session, study_id, outcome["reasons"], outcome["give_up"])
     except Exception as exc:  # noqa: BLE001
         try:
             session.rollback()
@@ -275,6 +306,20 @@ def execute(study_id: str) -> str:
             s2.close()
     finally:
         session.close()
+
+
+def settle(session: Session, study_id: str, reasons: list[str | None], give_up: str | None) -> str:
+    """Close a study once its workers are done: completed, failed or cancelled, with the reason."""
+    if give_up:
+        return _finish(session, study_id, "failed", "error", "hpo_no_trial_succeeded", give_up)
+    seen = [r for r in reasons if r]
+    if "worker_lost" in seen and not any(r in seen for r in ("max_trials", "exhausted", "timeout", "cancelled")):
+        return _finish(session, study_id, "failed", "error", "hpo_worker_lost", "")
+    reason = next((p for p in ("cancelled", "timeout", "max_trials", "exhausted") if p in seen), "max_trials")
+    counts = service.counts(session, study_id)
+    if counts["complete"] == 0 and reason != "cancelled":
+        return _finish(session, study_id, "failed", reason, "hpo_no_trial_succeeded", "")
+    return _finish(session, study_id, "completed", reason, None, "")
 
 
 def _finish(session: Session, study_id: str, status_value: str, reason: str, code: str | None, detail: str) -> str:

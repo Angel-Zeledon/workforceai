@@ -333,7 +333,7 @@
   },
   "hpoSampler": {
     "title": "Search method",
-    "body": "How the next settings to try are chosen. Random tries anything in range. Grid tries every combination. Bayesian (TPE) learns from past trials and focuses on promising areas. CMA-ES refines numeric settings step by step."
+    "body": "How the next settings to try are chosen. Random tries anything in range. Grid tries every combination. Bayesian (TPE) learns from past trials. CMA-ES refines numeric settings. NSGA-II evolves good settings and suits several goals at once."
   },
   "hpoPruner": {
     "title": "Early stopping",

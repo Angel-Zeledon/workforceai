@@ -161,6 +161,55 @@ def agent_events(job_id: str, body: EventsBody, agent: CurrentAgent, db: DbDep) 
     return {"accepted": service.post_events(db, agent, job_id, body.events)}
 
 
+class HpoReportBody(BaseModel):
+    step: int = Field(ge=0, le=10**9)
+    value: float
+
+
+class HpoTellBody(BaseModel):
+    state: Literal["complete", "pruned", "fail"] = "complete"
+    values: Any = None
+    metrics: dict[str, float] | None = None
+    error: str | None = Field(default=None, max_length=300)
+
+
+class HpoFinishBody(BaseModel):
+    reason: str | None = Field(default=None, max_length=24)
+    error: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/jobs/{job_id}/hpo/ask", dependencies=[BodyCap])
+def agent_hpo_ask(job_id: str, agent: CurrentAgent, db: DbDep) -> dict:
+    """Next candidate of the job's optimization study, or ``{trial: null, stop_reason}``."""
+    from pycaret_server.agents import hpo_service
+
+    return hpo_service.ask(db, agent, job_id)
+
+
+@router.post("/jobs/{job_id}/hpo/trials/{trial_id}/report", dependencies=[BodyCap])
+def agent_hpo_report(job_id: str, trial_id: str, body: HpoReportBody, agent: CurrentAgent, db: DbDep) -> dict:
+    """Intermediate value of a trial; ``should_prune: true`` means stop it and tell ``pruned``."""
+    from pycaret_server.agents import hpo_service
+
+    return hpo_service.report(db, agent, job_id, trial_id, body.step, body.value)
+
+
+@router.post("/jobs/{job_id}/hpo/trials/{trial_id}/tell", dependencies=[BodyCap])
+def agent_hpo_tell(job_id: str, trial_id: str, body: HpoTellBody, agent: CurrentAgent, db: DbDep) -> dict:
+    """Final result of a trial: finished (values), pruned or failed."""
+    from pycaret_server.agents import hpo_service
+
+    return hpo_service.tell(db, agent, job_id, trial_id, body.model_dump())
+
+
+@router.post("/jobs/{job_id}/hpo/finish", dependencies=[BodyCap])
+def agent_hpo_finish(job_id: str, body: HpoFinishBody, agent: CurrentAgent, db: DbDep) -> dict:
+    """The worker has nothing more to run; the last one to finish settles the study."""
+    from pycaret_server.agents import hpo_service
+
+    return hpo_service.finish(db, agent, job_id, body.model_dump())
+
+
 @router.get("/jobs/{job_id}/data")
 def agent_data(
     job_id: str,
@@ -176,7 +225,7 @@ def agent_data(
     ``agent_max_data_downloads`` times.
     """
     signing.verify(agent.id, job_id, "data", exp, sig)
-    job = service.own_job(db, agent, job_id)
+    job = service.own_job(db, agent, job_id, ("trial", "hpo_worker"))
     if job.status != "running" or job.locked_by != f"agent:{agent.id}":
         raise service.not_found()
     path = (job.payload or {}).get("data_source_path")

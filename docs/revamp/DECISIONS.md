@@ -4,14 +4,6 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
-## 2026-12-09 · Hyperparameter studies: optuna as the search backend, `cmaes` for CMA-ES
-
-- **Decision:** `pycaret.core.hpo` runs studies (random, grid, TPE, CMA-ES; median / percentile / ASHA / Hyperband / threshold pruning; constraints; Pareto front) with its own orchestration. optuna (MIT, already in the `tuning` extra) is only the TPE sampler and the importance evaluator; each `ask` rebuilds an in-memory optuna study from the rows the database keeps, so nothing optuna-specific is persisted. The `tuning` extra adds `cmaes>=0.11` (MIT, pure numpy) for the CMA-ES sampler, driven directly (optuna's CMA-ES keeps its state in trial attributes, which a stateless replay would lose). Pruners are our own small pure-python code (no optuna coupling).
-- **Alternatives considered:** optuna storage in our database (rejected: ties our schema to optuna's), Ray Tune / HyperOpt / Ax (rejected: heavy, or a second backend), `optuna-integration` pruners (rejected: need live optuna trials).
-- **Why:** studies must survive restarts, run on several workers and expose the same ask / report / tell protocol over REST to scripts, compute agents and custom jobs.
-
----
-
 ## 2026-12-07 · pypdf for knowledge-base PDF text extraction
 
 - **Decision:** `pypdf>=5` (locked at 7.3.0) extracts text from PDFs uploaded to "Ask your documents". It is imported only in `services/api/.../rag/parse_child.py`, which runs in a bounded child process with size and page caps, so a malformed or hostile PDF can only stall or kill that child, not the API process.

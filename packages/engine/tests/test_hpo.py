@@ -883,3 +883,41 @@ def test_experiment_hpo_prepare_and_fit():
     fitted = exp.hpo_fit(created.pipeline, {"max_depth": 3})
     assert fitted.pipeline.steps[-1][1].max_depth == 3 and fitted.best_params == {"max_depth": 3}
     assert fitted.metrics is not None
+
+
+# ----------------------------------------------------------------- NSGA-II
+
+
+def _nsga_spec(**kw):
+    raw = {
+        "objectives": [{"metric": "a", "direction": "maximize"}, {"metric": "b", "direction": "minimize"}],
+        "space": [{"name": "x", "type": "float", "low": 0, "high": 1}, {"name": "y", "type": "float", "low": 0, "high": 1}],
+        "sampler": {"name": "nsga2", "seed": 3},
+        "budget": {"max_trials": 40},
+    }
+    raw.update(kw)
+    return ST.parse_spec(raw)
+
+
+@pytest.mark.skipif("nsga2" not in ST.available_samplers(), reason="optuna not installed")
+def test_nsga2_is_listed_and_valid_for_one_or_two_goals():
+    assert "nsga2" in ST.available_samplers()
+    assert _nsga_spec().sampler == "nsga2"
+    one = _nsga_spec(objectives=[{"metric": "a", "direction": "maximize"}])
+    assert one.sampler == "nsga2"
+
+
+@pytest.mark.skipif("nsga2" not in ST.available_samplers(), reason="optuna not installed")
+def test_nsga2_evolves_towards_the_front_and_is_stateless():
+    spec = _nsga_spec()
+    recs: list[TrialRecord] = []
+    for n in range(40):
+        p = ST.suggest(spec, recs, n)
+        assert 0 <= p["x"] <= 1 and 0 <= p["y"] <= 1
+        # the true trade-off: a = x, b = (1 - x)^2 + y; a smaller y dominates
+        recs.append(TrialRecord(number=n, state="complete", params=p, values=[p["x"], (1 - p["x"]) ** 2 + p["y"]]))
+    first, last = recs[:10], recs[-10:]
+    mean_y = lambda rs: sum(r.params["y"] for r in rs) / len(rs)  # noqa: E731
+    assert mean_y(last) < mean_y(first)  # later generations breed from the good parents
+    # same history, same answer: nothing is kept between asks
+    assert ST.suggest(spec, recs[:20], 20) == ST.suggest(spec, recs[:20], 20)

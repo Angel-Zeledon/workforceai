@@ -1361,7 +1361,9 @@
     "hpo_no_launcher": "Este estudio no puede lanzar trabajos aquí. Envía los ensayos desde tu propio código.",
     "hpo_data_unavailable": "No se pudieron cargar los datos de este modelo, así que el estudio no pudo empezar.",
     "hpo_failed": "El estudio se detuvo por un error inesperado.",
-    "hpo_no_trial_succeeded": "Ningún ensayo terminó bien, así que el estudio se detuvo. Revisa el error de los ensayos."
+    "hpo_no_trial_succeeded": "Ningún ensayo terminó bien, así que el estudio se detuvo. Revisa el error de los ensayos.",
+    "hpo_agent_needs_model": "Solo un estudio que optimiza uno de tus modelos puede ejecutarse en un agente de cómputo.",
+    "hpo_worker_lost": "El agente de cómputo que ejecutaba este estudio dejó de responder, así que el estudio se detuvo. Haz más ensayos para continuar."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

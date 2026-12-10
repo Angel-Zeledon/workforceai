@@ -61,6 +61,9 @@ class StudyCreate(BaseModel):
         description="objectives, constraints, space, sampler, pruner, budget, cv, resource.",
     )
     start: bool = True
+    agent_id: str | None = Field(
+        default=None, max_length=64, description="Model study only: run the trials on this compute agent."
+    )
     launcher: dict[str, Any] | None = Field(
         default=None, description="External study only: {kind, config} of a registered job launcher."
     )
@@ -151,11 +154,12 @@ def _study_json(db: Session, study: HpoStudy, *, detail: bool = True) -> dict[st
     out["best"] = best[0] if single and best else None
     out["pareto_size"] = None if single else len(best)
     if detail:
-        spec = {k: v for k, v in (study.spec or {}).items() if k != "launcher"}
+        spec = {k: v for k, v in (study.spec or {}).items() if k not in ("launcher", "agent_id")}
         out["spec"] = spec
         out["best_trials"] = best
         out["final_trial"] = _final_trial(db, study)
         out["has_launcher"] = bool((study.spec or {}).get("launcher"))
+        out["agent_id"] = (study.spec or {}).get("agent_id")
     return out
 
 
@@ -228,8 +232,10 @@ def _complete_raw_spec(raw: dict[str, Any], *, task: str | None, space_default: 
         sampler = {"name": sampler}
     sampler = dict(sampler)
     sampler.setdefault("name", "tpe" if engine.optuna_available() else "random")
-    if len(spec["objectives"]) > 1 and sampler["name"] == "cmaes":
-        sampler["name"] = "tpe"
+    if len(spec["objectives"]) > 1 and sampler["name"] in ("cmaes", "tpe") and not (spec.get("sampler") or {}):
+        sampler["name"] = "nsga2" if engine.optuna_available() else "random"
+    elif len(spec["objectives"]) > 1 and sampler["name"] == "cmaes":
+        sampler["name"] = "nsga2" if engine.optuna_available() else "random"
     spec["sampler"] = sampler
     if task:
         cv = dict(spec.get("cv") or {})
@@ -396,6 +402,13 @@ def create_study(
         stored["launcher"] = {
             k: body.launcher[k] for k in ("kind", "config", "trial_timeout_s") if k in body.launcher
         }
+    if body.agent_id:
+        if kind != "model":
+            raise ApiError(_422, "hpo_agent_needs_model", "only a study that tunes a model can run on a compute agent")
+        from pycaret_server.agents.service import resolve_agent_for_dispatch
+
+        resolve_agent_for_dispatch(db, project.workspace_id, body.agent_id)
+        stored["agent_id"] = body.agent_id
     study = HpoStudy(
         workspace_id=project.workspace_id,
         project_id=project.id,
@@ -418,7 +431,13 @@ def create_study(
 
 def _start(db: Session, study: HpoStudy, caps: limits.HpoCaps) -> None:
     limits.check_can_activate(db, study.workspace_id, caps, exclude_id=study.id)
-    if study.kind == "model" or (study.spec or {}).get("launcher"):
+    agent_id = (study.spec or {}).get("agent_id")
+    if agent_id:
+        from pycaret_server.agents.service import resolve_agent_for_dispatch
+
+        resolve_agent_for_dispatch(db, study.workspace_id, agent_id)
+        runner.enqueue_agent(db, study, agent_id)
+    elif study.kind == "model" or (study.spec or {}).get("launcher"):
         runner.enqueue(db, study)
     else:
         study.status = "running"

@@ -92,7 +92,7 @@ def test_options_list_methods_metrics_and_limits(world: World) -> None:
     assert r.status_code == 200, r.text
     body = r.json()
     names = {s["name"]: s["available"] for s in body["samplers"]}
-    assert names["random"] and names["grid"] and set(names) == {"random", "grid", "tpe", "cmaes"}
+    assert names["random"] and names["grid"] and set(names) == {"random", "grid", "tpe", "cmaes", "nsga2"}
     assert {"R2", "MAE", "latency_ms"} <= {m["metric"] for m in body["metrics"]}
     assert {m["metric"]: m["direction"] for m in body["metrics"]}["MAE"] == "minimize"
     assert body["limits"]["max_trials"] >= 1 and body["limits"]["folds"]["min"] == 2
