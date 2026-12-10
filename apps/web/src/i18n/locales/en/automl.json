@@ -1,1 +1,164 @@
-{}
+{
+  "title": "Algorithm search",
+  "loading": "Loading...",
+  "manualNote": "Manual: the run trains exactly the algorithms you choose below.",
+  "pickedNote": "The mode chooses the algorithms. The list below is not used while a mode other than Manual is selected.",
+  "mode": {
+    "quick": {
+      "name": "Quick",
+      "detail": "A short list of fast, usually strong algorithms with 3 folds. Minutes, not hours."
+    },
+    "autopilot": {
+      "name": "Autopilot",
+      "detail": "Tries the usual algorithms on {{sample}}% of the rows, then retrains the best {{top}} on all rows with a small search.",
+      "detailOneStage": "Tries the usual algorithms on all rows. Forecasting and unsupervised tasks have a single stage."
+    },
+    "comprehensive": {
+      "name": "Comprehensive",
+      "detail": "Tries every algorithm this server has, then tunes the best {{topAll}} with a larger search. Takes longest."
+    },
+    "manual": {
+      "name": "Manual",
+      "detail": "You choose the algorithms and their settings, as before."
+    }
+  },
+  "budget": {
+    "models": "Most models",
+    "minutes": "Most minutes",
+    "none": "no limit",
+    "cutTo": "Your account allows {{value}}: the run will use that.",
+    "invalid": "Models: a whole number from 1 to {{models}}. Minutes: a whole number from 1 to {{minutes}}. Early stopping: 2 to 20."
+  },
+  "earlyStop": {
+    "label": "Stop early after",
+    "patience": "Models in a row without improvement",
+    "models": "models in a row without improvement"
+  },
+  "imbalance": {
+    "label": "Rare class",
+    "method": {
+      "none": "No balancing",
+      "class_weight": "Weight the rare class",
+      "oversample": "Oversample the rare class",
+      "smote": "SMOTE (synthetic examples)",
+      "undersample": "Undersample the common class"
+    }
+  },
+  "review": {
+    "mode": "{{mode}} mode (the algorithms are chosen for you)"
+  },
+  "insights": {
+    "title": "Compare every model",
+    "recommendations": "Which model to use",
+    "metric": "Metric",
+    "noRecommendations": "There are no scored models to recommend yet.",
+    "pickHint": "Tick {{min}} to {{max}} models to compare them.",
+    "latencyAxis": "Prediction time per 1,000 rows (ms)",
+    "frontier": "Best for their speed",
+    "others": "Other models",
+    "frontierTitle": "Accuracy against speed",
+    "col": {
+      "model": "Model",
+      "cv": "Cross-validation",
+      "holdout": "Holdout",
+      "train": "Training time",
+      "latency": "Prediction time / 1,000 rows",
+      "size": "Size",
+      "notes": "Notes"
+    },
+    "rec": {
+      "most_accurate": "Most accurate",
+      "fast_accurate": "Fast and accurate",
+      "deployment": "Best to deploy"
+    },
+    "reason": {
+      "best_score": "Highest score ({{score}}).",
+      "same_accuracy_faster": "Within {{gap}}% of the best score, and about {{speedup}} times faster to predict.",
+      "best_and_fastest": "It is both the most accurate and the fastest of the strong models.",
+      "stable_fast_close_to_best": "Within {{gap}}% of the best score, trained on all rows, no overfitting warning and quick to predict.",
+      "no_clean_candidate": "Every close model has a warning or was trained on a sample, so the most accurate one is shown. Check its notes."
+    },
+    "note": {
+      "overfit": "Much better on training data than on new data",
+      "warnings": "Has warnings",
+      "sample": "Trained on {{share}} of the rows",
+      "frontier": "Best for its speed",
+      "promoted": "Saved as a model"
+    }
+  },
+  "compare": {
+    "open": "Compare ({{n}})",
+    "pick": "Pick",
+    "pickModel": "Pick {{name}} to compare",
+    "title": "Models side by side",
+    "metric": "Metric",
+    "overfit": "Overfitting warning",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "log": {
+    "title": "Search log",
+    "hide": "Hide",
+    "show": "Show",
+    "closed": "What was tried, in which order, and why each model stopped where it did.",
+    "summary": "{{mode}} mode, {{stages}} stage(s), {{minutes}} minutes used.",
+    "capped": "Your account limits a run to {{models}} models and {{minutes}} minutes; the search was cut to that.",
+    "stage": "Stage {{n}}",
+    "decision": {
+      "advanced": "Moved on to stage 2",
+      "eliminated": "Dropped after stage 1",
+      "retrained": "Retrained on all rows and tuned",
+      "skipped_budget": "Skipped: time budget used",
+      "skipped_models": "Skipped: model limit reached",
+      "skipped_early_stop": "Skipped: no improvement for several models",
+      "succeeded": "Trained",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "queued": "Waiting",
+      "running": "Training",
+      "not_started": "Not started",
+      "other": "-"
+    }
+  },
+  "blueprint": {
+    "title": "Blueprint",
+    "hide": "Hide",
+    "show": "Show",
+    "closed": "The steps a row goes through, from the raw data to the prediction.",
+    "truncated": "The graph is cut: the model has more steps than are drawn.",
+    "pickHint": "Click a step to see its settings.",
+    "columns": "Columns:",
+    "noParams": "This step has no settings.",
+    "kind": {
+      "input": "Raw data",
+      "impute": "Fill missing values",
+      "encode": "Turn text into numbers",
+      "scale": "Scale numbers",
+      "features": "Create features",
+      "select": "Select features",
+      "resample": "Rebalance classes",
+      "transform": "Transform",
+      "model": "Algorithm",
+      "output": "Prediction"
+    }
+  },
+  "challenger": {
+    "open": "Add as challenger",
+    "title": "Add as challenger",
+    "description": "Run this model next to the live one on a deployment, and compare them on real requests.",
+    "deployment": "Deployment",
+    "pick": "Choose a deployment",
+    "none": "This workspace has no active deployment yet.",
+    "mode": "How it runs",
+    "shadow": "Silent copy (its answers are not returned)",
+    "split": "Answers a share of the requests",
+    "percent": "Share of requests (%)",
+    "cancel": "Cancel",
+    "add": "Add challenger",
+    "adding": "Adding...",
+    "close": "Close",
+    "done": "The model now runs as a challenger.",
+    "donePromoted": "The model was saved to the registry and now runs as a challenger.",
+    "openDeployment": "Open the deployment"
+  }
+}

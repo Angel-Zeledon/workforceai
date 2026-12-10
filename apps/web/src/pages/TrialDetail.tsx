@@ -69,6 +69,7 @@ import { PipelineDiagram } from '@/components/PipelineDiagram';
 import { plainStepName } from '@/components/pipelineNames';
 import type { PipelineNode, PlotEnvelope, SeriesResults, TaskType } from '@/api/types';
 import { ForecastBacktestPanel } from '@/components/automl/ForecastBacktestPanel';
+import { TrialTools } from '@/components/automl/TrialTools';
 import { SeriesResultsSection } from '@/components/SeriesResultsSection';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -958,6 +959,15 @@ function OverviewTab({
       )}
       {/* automl: forecast backtest (time-series trials only) */}
       {String(snapshot.task) === 'time_series' && (<ForecastBacktestPanel runId={runId} trialId={trialId} />)}
+      {['classification', 'regression', 'time_series'].includes(String(snapshot.task)) && (
+        <TrialTools
+          runId={runId}
+          trialId={trialId}
+          workspaceId={_run?.workspace_id ?? null}
+          canEdit={canEdit}
+          canChallenge={['classification', 'regression'].includes(String(snapshot.task))}
+        />
+      )}
       {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}
       {(kind === 'blended' || kind === 'stacked') && (
         <EnsembleContributionSection

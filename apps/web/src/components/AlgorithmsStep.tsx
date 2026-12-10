@@ -29,6 +29,7 @@ import {
   selectionFromEntries,
 } from './AlgorithmsStep.helpers';
 import { Button } from '@/components/ui/Button';
+import { AutoMLSettings } from './automl/AutoMLSettings';
 import { ForecastSettings } from './ForecastSettings';
 import { resolveForecast } from './ForecastSettings.helpers';
 import {
@@ -63,6 +64,8 @@ export interface AlgorithmsStepProps {
   datasetColumns?: DatasetColumn[];
   steps?: PipelineSpecStep[];
   target?: string | null;
+  /** Workspace whose AutoML caps are shown. */
+  workspaceId?: string | null;
 }
 
 interface Draft {
@@ -87,6 +90,7 @@ export function AlgorithmsStep({
   datasetColumns,
   steps,
   target,
+  workspaceId,
 }: AlgorithmsStepProps) {
   const { t } = useTranslation('experiments');
   const isForecast = task === 'time_series';
@@ -180,6 +184,15 @@ export function AlgorithmsStep({
         disabled={disabled}
       />
       <div className="min-w-0">
+        {task !== 'clustering' && task !== 'anomaly' && (
+          <AutoMLSettings
+            task={task}
+            selection={modelSelection}
+            onChange={onChange}
+            workspaceId={workspaceId}
+            disabled={disabled}
+          />
+        )}
         {isForecast && (
           <ForecastSettings
             value={forecast}

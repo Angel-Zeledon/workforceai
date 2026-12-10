@@ -79,6 +79,8 @@ export function selectionFromEntries(
   if (forecast) next.forecast = { ...forecast };
   if (validation) next.validation = { ...validation };
   if (base.llm && base.llm.candidates.length > 0) next.llm = base.llm;
+  if (base.automl) next.automl = base.automl;
+  if (base.imbalance) next.imbalance = base.imbalance;
   return next;
 }
 
@@ -207,7 +209,9 @@ export function trainBlocker(
   | 'algorithms.step.reasonSeries'
   | 'algorithms.step.reasonValidation'
   | null {
-  if (entriesFromSelection(selection).length === 0) return 'algorithms.step.reasonNone';
+  // A mode other than Manual picks the algorithms itself.
+  const picked = selection.automl !== undefined && selection.automl.mode !== 'manual';
+  if (!picked && entriesFromSelection(selection).length === 0) return 'algorithms.step.reasonNone';
   if (
     task === 'time_series' &&
     datasetRows != null &&
