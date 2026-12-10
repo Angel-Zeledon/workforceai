@@ -127,6 +127,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'model-validation/independent-validation',
       'model-validation/reason-codes',
       'model-validation/fairness-at-the-decision',
+      'model-validation/evidence-pack',
+      'model-validation/audit-log-integrity',
     ],
   },
   {

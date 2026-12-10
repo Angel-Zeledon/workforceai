@@ -412,5 +412,17 @@
   "reasonStability": {
     "title": "Comprobación de estabilidad",
     "body": "Ejecuta la tabla sobre la validación: cuántas veces aparece cada motivo, si uno cubre casi todos los rechazos (no dice nada) y si personas casi idénticas reciben los mismos motivos."
+  },
+  "evidenceManifest": {
+    "title": "Manifiesto",
+    "body": "Una lista de cada archivo del paquete con su huella SHA-256. Si un archivo cambia aunque sea un carácter, su huella ya no coincide con la lista."
+  },
+  "evidenceSignature": {
+    "title": "Firma",
+    "body": "El servidor firma el manifiesto con una clave privada. Cualquiera puede comprobar la firma con la clave pública, pero solo el servidor puede hacer una válida. Prueba que el paquete no cambió desde que se generó."
+  },
+  "auditChain": {
+    "title": "Cadena de auditoría",
+    "body": "Cada entrada de auditoría guarda la huella de la anterior. Editar o quitar una entrada rompe los enlaces posteriores, así que la manipulación se vuelve visible. Las entradas anteriores a esta función no están enlazadas."
   }
 }

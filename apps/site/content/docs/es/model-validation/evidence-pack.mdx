@@ -1,0 +1,60 @@
+---
+title: "Paquete de evidencia para auditores"
+description: "Un ZIP firmado por despliegue y periodo con la identidad del modelo, documentos, aprobaciones, historial de despliegues y entradas de auditoría, y una forma de comprobar que nadie lo cambió."
+status: complete
+updated: "2026-12-09"
+---
+
+Los equipos de riesgo de modelos y los auditores hacen las mismas preguntas sobre un modelo de scoring de crédito o de fraude: qué es exactamente, con qué datos se entrenó, quién lo aprobó, qué sirvió y cuándo, y si algo cambió desde entonces. El **paquete de evidencia** las responde en una sola descarga.
+
+<Warning title="Apoyo documental, no una certificación">
+Un paquete de evidencia le ayuda a producir la evidencia que le pide su regulador o auditor. Registra lo que mymlflow guarda; no afirma que un modelo cumpla ninguna norma.
+</Warning>
+
+## Crear un paquete
+
+1. Abra el despliegue y elija la pestaña **Evidencia**.
+2. Elija el periodo (últimos 30, 90 o 365 días, o fechas propias) y pulse **Generar paquete de evidencia**.
+3. El paquete se genera en segundo plano. Cuando su estado sea **Listo**, pulse **Descargar**.
+
+Solo propietarios, administradores y validadores del espacio de trabajo pueden crear, listar o descargar paquetes. Cada generación, descarga y verificación queda en el registro de auditoría. Se genera un paquete a la vez por despliegue.
+
+## Qué contiene
+
+| Archivo | Qué guarda |
+|---|---|
+| `identity/model_identity.json` | Ids de pipeline y trial, SHA-256 del archivo del modelo, algoritmo, hiperparámetros, variables, fuente y versión de los datos de entrenamiento con número de filas y hash del contenido, versiones del motor y del servidor, quién lo entrenó y lo promovió |
+| `documents/model_card.pdf` y `.json` | La ficha del modelo del despliegue |
+| `validation/fairness.json` | El último análisis de equidad del holdout, si se ejecutó |
+| `validation/holdout_evaluations.json` | Métricas de validación y evaluaciones contra resultados reales |
+| `governance/approvals.json` | Solicitudes y decisiones de aprobación con nombres, fechas y motivos |
+| `governance/decision_rules.json` | La regla de decisión y los cambios hechos en el periodo |
+| `operations/deployments.json` | Versiones del modelo, retadores, decisiones de reentrenamiento y eventos de despliegue |
+| `operations/drift_reports.json`, `operations/monitoring.json` | Informes de deriva, alertas y conteo de solicitudes del periodo |
+| `audit/audit_entries.json`, `audit/audit_chain.json` | Entradas del registro de auditoría de este modelo en el periodo y el resultado de la comprobación de la cadena de auditoría |
+| `providers.json`, `README.txt` | Qué aportó cada parte (incluidas las que no tenían nada que decir y por qué) y cómo verificar el paquete |
+
+Una parte sin datos aparece en `providers.json` con un motivo como `no_fairness_analysis`; nunca se omite en silencio. Otras funciones de validación añaden sus propios archivos al paquete.
+
+## Comprobar que un paquete no se modificó
+
+`manifest.json` lista cada archivo con su SHA-256. `manifest.sig.json` firma el manifiesto con una clave Ed25519 de su servidor. Para verificar:
+
+- la página **Verificar evidencia** (enlace en la pestaña **Evidencia**, o `/evidence/verify`): suba el ZIP y lea **Íntegro** o **Modificado**, con los archivos que cambiaron, faltan o se añadieron;
+- la línea de comandos, en cualquier equipo con el paquete del servidor: `python -m pycaret_server.evidence.verify pack.zip --key-id <id de clave>`. Termina con código 0 si está íntegro y 1 si fue modificado.
+
+El id de la clave se publica en `GET /api/v1/evidence/public-key`. Entréguelo al auditor por separado del paquete. Un paquete con firma válida pero hecha con otra clave se muestra como **Firmado con otra clave**: es consistente, pero no lo firmó su servidor.
+
+### Límites que conviene conocer
+
+- La clave de firma se deriva de `PYCARET_EVIDENCE_SIGNING_KEY` (recomendado: 32 bytes aleatorios en base64) o, si no está definida, de los secretos del servidor. Si la clave cambia, los paquetes antiguos siguen siendo consistentes pero muestran otro id de clave.
+- Quien controle su servidor puede firmar un paquete. La firma prueba que el paquete no cambió desde que su servidor lo generó, no que el servidor fuera honesto.
+- El paquete lista lo que hoy está guardado. Las filas borradas por su configuración de retención no aparecen.
+
+## API y MCP
+
+Etiqueta **evidence**: `POST /api/v1/deployments/{id}/evidence-packs`, `GET /api/v1/deployments/{id}/evidence-packs`, `GET /api/v1/evidence-packs/{id}`, `GET /api/v1/evidence-packs/{id}/download`, `POST /api/v1/evidence/verify` y `GET /api/v1/evidence/public-key`. El servidor MCP tiene la herramienta de lectura `list_evidence_packs`.
+
+## Para quien desarrolla la plataforma
+
+Cada parte del paquete es un *proveedor de evidencia*: una función registrada con `@evidence_provider("clave", order=..., title={...})` en `pycaret_server/evidence/` y listada en `PROVIDER_MODULES`. Recibe el despliegue, la versión del modelo, el trial, la ejecución y el periodo, y devuelve archivos o un motivo de "vacío". Un proveedor que falla se registra como fallido y nunca detiene el paquete.

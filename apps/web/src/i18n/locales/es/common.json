@@ -261,6 +261,7 @@
       "apiKeys": "Claves de API",
       "auditLog": "Registro de auditoría",
       "platformUsers": "Usuarios de la plataforma",
+      "evidenceVerify": "Verificar evidencia",
       "workspaceSettings": "Ajustes del espacio",
       "settings": "Ajustes",
       "integrations": "Integraciones",

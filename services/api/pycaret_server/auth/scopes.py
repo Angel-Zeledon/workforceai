@@ -65,6 +65,8 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Customer pack analysis only reads the orders (no model, nothing stored).
     ("POST", "/api/v1/data-sources/{data_source_id}/customers/analyze"): frozenset({"read"}),
     ("POST", "/api/v1/data-sources/{data_source_id}/customers/export"): frozenset({"read"}),
+    # Checking an uploaded evidence pack only reads it (nothing is stored).
+    ("POST", "/api/v1/evidence/verify"): frozenset({"read"}),
     # Deployment inference: what a ``predict`` key exists for.
     ("POST", "/api/v1/deployments/{endpoint_slug}/predict"): frozenset({"predict"}),
     ("POST", "/api/v1/inference/{workspace_id}/{model_name}/predict"): frozenset({"predict"}),

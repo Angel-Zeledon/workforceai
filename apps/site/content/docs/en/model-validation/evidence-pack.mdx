@@ -1,0 +1,60 @@
+---
+title: "Evidence pack for auditors"
+description: "One signed ZIP per deployment and period with the model's identity, documents, approvals, deployment history and audit entries, plus a way to check that nobody changed it."
+status: complete
+updated: "2026-12-09"
+---
+
+Model risk teams and auditors ask the same questions about a credit-scoring or fraud model: what exactly is it, what data trained it, who approved it, what served when, and has anything been changed since. The **evidence pack** answers them with one download.
+
+<Warning title="Documentation support, not a certification">
+An evidence pack helps you produce the evidence your regulator or auditor asks for. It records what mymlflow stores; it does not state that a model complies with any regulation.
+</Warning>
+
+## Create a pack
+
+1. Open the deployment and select the **Evidence** tab.
+2. Choose the period (last 30, 90 or 365 days, or your own dates) and select **Generate evidence pack**.
+3. The pack is built in the background. When its status is **Ready**, select **Download**.
+
+Only workspace owners, admins and validators can create, list or download packs. Every generation, download and verification is written to the audit log. One pack at a time is built per deployment.
+
+## What is inside
+
+| File | What it holds |
+|---|---|
+| `identity/model_identity.json` | Pipeline and trial ids, SHA-256 of the model file, algorithm, hyperparameters, features, training data source and version with row count and content hash, engine and server versions, who trained and promoted it |
+| `documents/model_card.pdf` and `.json` | The model card of the deployment |
+| `validation/fairness.json` | The last fairness analysis of the holdout, if one was run |
+| `validation/holdout_evaluations.json` | Validation metrics and evaluations against real outcomes |
+| `governance/approvals.json` | Approval requests and decisions with names, timestamps and reasons |
+| `governance/decision_rules.json` | The decision rule and the changes made to it in the period |
+| `operations/deployments.json` | Model versions, challengers, retrain decisions and deployment events |
+| `operations/drift_reports.json`, `operations/monitoring.json` | Drift reports, alerts and request counts of the period |
+| `audit/audit_entries.json`, `audit/audit_chain.json` | Audit-log entries for this model in the period and the result of the audit-chain check |
+| `providers.json`, `README.txt` | What each part contributed (including parts that had nothing to say and why) and how to verify the pack |
+
+A part that has no data is listed in `providers.json` with a reason such as `no_fairness_analysis`; it is never left out silently. Other validation features add their own files to the pack.
+
+## Check that a pack was not changed
+
+`manifest.json` lists every file with its SHA-256. `manifest.sig.json` signs the manifest with an Ed25519 key of your server. To verify, use either:
+
+- the page **Verify evidence** (link on the **Evidence** tab, or `/evidence/verify`): upload the ZIP and read **Intact** or **Altered**, with the files that changed, went missing or were added;
+- the command line, on any machine with the server package: `python -m pycaret_server.evidence.verify pack.zip --key-id <key id>`. It exits 0 when intact and 1 when altered.
+
+The key id is published at `GET /api/v1/evidence/public-key`. Give it to the auditor separately from the pack. A pack whose signature is valid but made with a different key is shown as **Signed by another key**: it is consistent, but it was not signed by your server.
+
+### Limits to know
+
+- The signing key is derived from `PYCARET_EVIDENCE_SIGNING_KEY` (recommended: set it to 32 random bytes, base64) or, when it is not set, from the server secrets. If the key changes, old packs still verify as consistent but show another key id.
+- Anyone who controls your server can sign a pack. The signature proves the pack is unchanged since your server made it, not that the server was honest.
+- The pack lists what is stored today. Rows that were deleted by your retention settings are not in it.
+
+## API and MCP
+
+Tag **evidence**: `POST /api/v1/deployments/{id}/evidence-packs`, `GET /api/v1/deployments/{id}/evidence-packs`, `GET /api/v1/evidence-packs/{id}`, `GET /api/v1/evidence-packs/{id}/download`, `POST /api/v1/evidence/verify` and `GET /api/v1/evidence/public-key`. The MCP server has the read tool `list_evidence_packs`.
+
+## For developers of the platform
+
+Each part of the pack is an *evidence provider*: a function registered with `@evidence_provider("key", order=..., title={...})` in `pycaret_server/evidence/` and listed in `PROVIDER_MODULES`. It receives the deployment, model version, trial, run and period and returns files or an "empty" reason. A provider that fails is recorded as failed and never stops the pack.

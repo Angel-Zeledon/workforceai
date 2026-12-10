@@ -1456,7 +1456,17 @@
     "reasoncodes_timeout": "Calcular los motivos tardó más de {{seconds}} segundos. Envía menos filas o usa un método más rápido.",
     "reasoncodes_too_costly": "Esto necesitaría {{evals}} evaluaciones del modelo, más de las {{max}} permitidas. Envía menos filas o usa un método más rápido.",
     "reasoncodes_too_many_rows": "Una vista previa admite como máximo {{max}} filas.",
-    "reasoncodes_unknown_code": "'{{code_}}' no es un código de motivo permitido de este despliegue."
+    "reasoncodes_unknown_code": "'{{code_}}' no es un código de motivo permitido de este despliegue.",
+    "evidence_role_required": "Los paquetes de evidencia son para propietarios, administradores y validadores del espacio de trabajo.",
+    "evidence_pack_not_found": "No encontramos ese paquete de evidencia.",
+    "evidence_pack_in_progress": "Ya se está generando un paquete de evidencia de este despliegue. Espere a que termine.",
+    "evidence_pack_not_ready": "El paquete de evidencia todavía no está listo.",
+    "evidence_pack_failed": "No se pudo generar este paquete de evidencia. Inicie uno nuevo.",
+    "evidence_pack_file_missing": "El archivo de este paquete de evidencia ya no está guardado. Inicie uno nuevo.",
+    "evidence_pack_too_large": "El paquete de evidencia supera el tamaño permitido. Pruebe con un periodo más corto o pida a un administrador que suba el límite.",
+    "evidence_period_invalid": "El periodo debe empezar antes de terminar y abarcar como máximo 10 años.",
+    "evidence_upload_empty": "El archivo está vacío.",
+    "evidence_upload_too_large": "El archivo es más grande de lo que puede ser un paquete de evidencia ({{limit_mb}} MB)."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

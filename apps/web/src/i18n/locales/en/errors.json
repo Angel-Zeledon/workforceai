@@ -1456,7 +1456,17 @@
     "reasoncodes_timeout": "Computing the reasons took longer than {{seconds}} seconds. Send fewer rows or use a faster method.",
     "reasoncodes_too_costly": "This would need {{evals}} model evaluations, more than the {{max}} allowed. Send fewer rows or use a faster method.",
     "reasoncodes_too_many_rows": "A preview takes at most {{max}} rows.",
-    "reasoncodes_unknown_code": "'{{code_}}' is not an allowed reason code of this deployment."
+    "reasoncodes_unknown_code": "'{{code_}}' is not an allowed reason code of this deployment.",
+    "evidence_role_required": "Evidence packs are for workspace owners, admins and validators.",
+    "evidence_pack_not_found": "We could not find that evidence pack.",
+    "evidence_pack_in_progress": "An evidence pack for this deployment is still being built. Wait for it to finish.",
+    "evidence_pack_not_ready": "The evidence pack is not ready yet.",
+    "evidence_pack_failed": "This evidence pack could not be built. Start a new one.",
+    "evidence_pack_file_missing": "The file of this evidence pack is no longer stored. Start a new one.",
+    "evidence_pack_too_large": "The evidence pack is larger than the allowed size. Try a shorter period or ask an administrator to raise the limit.",
+    "evidence_period_invalid": "The period must start before it ends and cover at most 10 years.",
+    "evidence_upload_empty": "The file is empty.",
+    "evidence_upload_too_large": "The file is larger than an evidence pack can be ({{limit_mb}} MB)."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

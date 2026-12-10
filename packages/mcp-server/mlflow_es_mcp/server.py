@@ -88,6 +88,7 @@ TOOL_SCOPES = {
     "create_prediction_schedule": "write",
     "run_prediction_schedule": "write",
     "list_action_rules": "read",
+    "list_evidence_packs": "read",
     "test_action_rule": "write",
     "describe_dataset": "read",
     "upload_dataset": "write",
@@ -1332,6 +1333,38 @@ def build_server(
         with sdk(ctx) as c:
             x = c.request("GET", f"/metric-definitions/{metric_id}")
             return _metric_row(x, full=True)
+
+    @tool(title="List evidence packs", annotations=read_only)
+    def list_evidence_packs(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """The evidence packs of a deployment: signed ZIPs for auditors (model identity, documents,
+        approvals, deployment history, audit entries) with status, period, size, SHA-256 and the id of
+        the key that signed them. Only workspace owners, admins and validators can read them. The ZIP
+        itself is downloaded in the web app, where each download is audited."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/deployments/{deployment_id}/evidence-packs")
+            return {
+                "packs": [
+                    {
+                        "pack_id": x["id"],
+                        "status": x["status"],
+                        "period_start": x.get("period_start"),
+                        "period_end": x.get("period_end"),
+                        "created_at": x.get("created_at"),
+                        "size_bytes": x.get("size_bytes"),
+                        "sha256": x.get("sha256"),
+                        "key_id": x.get("key_id"),
+                        "file_count": x.get("file_count"),
+                        "error_code": x.get("error_code"),
+                    }
+                    for x in (body if isinstance(body, list) else [])
+                ]
+            }
 
     @tool(
         title="Send a test event through an action rule",

@@ -1044,6 +1044,17 @@ class Settings(BaseSettings):
     extract_cell_chars: int = Field(1000, ge=50, le=10_000)
     extract_max_bytes: int = Field(50_000_000, ge=100_000)
     extract_workers: int = Field(2, ge=1, le=16)
+    # --- Evidence packs (package ``evidence``) ---
+    # Base64 (url-safe) 32 bytes that seed the Ed25519 key that signs pack manifests. Empty:
+    # derived from the secrets key, then from the JWT secret (development only).
+    evidence_signing_key: str | None = None
+    evidence_pack_max_mb: int = Field(200, ge=1, le=2000)
+    evidence_file_max_mb: int = Field(25, ge=1, le=500)
+    evidence_workers: int = Field(1, ge=1, le=4)
+    evidence_audit_max_rows: int = Field(50_000, ge=100, le=1_000_000)
+    rate_limit_evidence_generate: int = Field(6, ge=0)
+    rate_limit_evidence_window_seconds: int = Field(3600, ge=1)
+    rate_limit_evidence_verify: int = Field(20, ge=0)
     extract_daily_tokens_workspace: int = Field(2_000_000, ge=0)
     rate_limit_extract_preview: int = Field(10, ge=0)
     rate_limit_extract_window_seconds: int = Field(300, ge=1)

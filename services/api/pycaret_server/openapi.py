@@ -127,6 +127,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "reason-codes", "description": "Adverse-action reason codes: map model inputs to customer-facing reasons (English and Spanish), give the top reasons for every denied decision, check they are informative and stable, and print a notice of reasons."},
     {"name": "recommenders", "description": "Product recommenders: suggest what to offer each customer, with an offline test against best sellers."},
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
+    {"name": "evidence", "description": "Evidence packs for auditors: a signed ZIP per deployment and period (identity, documents, approvals, deployment history, audit entries), its verification, and the audit-log hash chain. Documentation support, not a certification."},
     {"name": "compliance", "description": "EU compliance pack: model card, AI risk self-assessment and prediction record keeping. Documentation support, not legal advice."},
     {"name": "actions", "description": "Rules that send a message (Slack, Telegram, Zapier, Make, n8n, a signed webhook or email) when a prediction finishes, drift is found, retraining ends or a deployment fails."},
     {"name": "validation", "description": "Model validation reports for credit-scoring and fraud models (discrimination, calibration by band, rank ordering, PSI/CSI stability, segments, sensitivity) and scheduled monitoring reports. Evidence for your model risk review, not a certification."},

@@ -30,6 +30,7 @@ import { ValidationOverrideBanner, ValidationPanel } from '@/components/deploy/V
 import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { CompliancePanel } from '@/components/compliance/CompliancePanel';
 import { ValidationReportPanel } from '@/components/valreport/ValidationReportPanel';
+import { EvidencePanel } from '@/components/evidence/EvidencePanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { CrmPushTab } from '@/components/deploy/CrmPushTab';
@@ -73,6 +74,7 @@ type DepTab =
   | 'challengers'
   | 'compliance'
   | 'validation'
+  | 'evidence'
   | 'approvals'
   | 'versions';
 
@@ -94,6 +96,7 @@ export function DeploymentDetail() {
       { value: 'challengers', label: t('detail.tabs.challengers') },
       { value: 'compliance', label: t('detail.tabs.compliance') },
       { value: 'validation', label: tv('tab') },
+      { value: 'evidence', label: t('detail.tabs.evidence') },
       { value: 'approvals', label: t('detail.tabs.approvals') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
@@ -386,6 +389,7 @@ export function DeploymentDetail() {
           )}
           {depTab === 'compliance' && <CompliancePanel deploymentId={d.id} />}
           {depTab === 'validation' && <ValidationReportPanel scope={{ kind: 'deployment', deploymentId: d.id }} />}
+          {depTab === 'evidence' && <EvidencePanel deploymentId={d.id} />}
           {depTab === 'challengers' && (
             <ChallengersPanel
               deploymentId={d.id}

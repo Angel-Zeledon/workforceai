@@ -36,6 +36,7 @@ READ_ONLY = {
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
+    "list_evidence_packs",
     "get_uplift_options",
     "get_fairness_summary",
     "analyze_customers",
@@ -731,6 +732,32 @@ def test_metric_definition_tools_are_read_only_and_trimmed():
     respx.get(f"{API}/metric-definitions/m1").mock(return_value=httpx.Response(200, json=row))
     one = payload(call(build_server(CFG), "get_metric_definition", {"metric_id": "m1"}))
     assert one["spec"]["filters"][0]["column"] == "counts_as_sale" and len(one["versions"]) == 2
+
+
+def test_list_evidence_packs_summarises_without_leaking_paths():
+    listing = respx.get(f"{API}/deployments/d1/evidence-packs").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "p1",
+                    "status": "succeeded",
+                    "period_start": "2026-09-01T00:00:00Z",
+                    "period_end": "2026-12-01T00:00:00Z",
+                    "created_at": "2026-12-01T00:00:00Z",
+                    "size_bytes": 1234,
+                    "sha256": "a" * 64,
+                    "key_id": "0123456789abcdef",
+                    "file_count": 12,
+                    "stored_path": "/srv/must-not-leak.zip",
+                    "providers": [{"provider": "identity"}],
+                }
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_evidence_packs", {"deployment_id": "d1"}))
+    assert listing.called and out["packs"][0]["pack_id"] == "p1" and out["packs"][0]["key_id"]
+    assert "must-not-leak" not in json.dumps(out)
 
 
 @respx.mock

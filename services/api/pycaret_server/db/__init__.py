@@ -40,6 +40,7 @@ from pycaret_server.db.models import (
     ApprovalWorkflow,
     Artifact,
     AuditLog,
+    EvidencePack,
     BatchPrediction,
     BillingEvent,
     BillingPayment,
@@ -159,6 +160,7 @@ __all__ = [
     "ApprovalWorkflow",
     "Artifact",
     "AuditLog",
+    "EvidencePack",
     "BatchPrediction",
     "BillingEvent",
     "BillingPayment",
@@ -269,3 +271,6 @@ __all__ = [
     "get_session",
     "session_factory",
 ]
+
+# Registers the audit-log hash-chain hook on every Session.
+from pycaret_server.db import audit_chain as _audit_chain  # noqa: E402,F401

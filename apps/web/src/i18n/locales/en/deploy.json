@@ -98,7 +98,8 @@
       "sheets": "Sheets and Excel",
       "compliance": "Compliance",
       "approvals": "Approvals",
-      "crm": "Send to CRM"
+      "crm": "Send to CRM",
+      "evidence": "Evidence"
     },
     "details": "Details",
     "deploymentId": "Deployment ID",
@@ -1671,5 +1672,75 @@
     "noticeRef": "Reference (optional)",
     "noticeContact": "How to contact you",
     "noticeFooter": "Extra text your regulator or counsel requires (optional)"
+  },
+  "evidence": {
+    "title": "Evidence pack",
+    "intro": "One signed ZIP for auditors and model risk teams: the model's identity and training data, documents, approvals, deployment history and audit entries for the period you choose. It helps you produce the evidence your regulator or auditor asks for; it is not a certification.",
+    "restricted": "Evidence packs are for workspace owners, admins and validators.",
+    "loadError": "We could not load the evidence packs.",
+    "period": "Period",
+    "periodDays": "Last {{n}} days",
+    "periodCustom": "Custom dates",
+    "from": "From",
+    "to": "To",
+    "generate": "Generate evidence pack",
+    "generating": "Starting...",
+    "verifyLink": "Verify a pack",
+    "empty": "No packs yet. Generate one to hand to your auditor.",
+    "listTitle": "Packs of this deployment",
+    "status": {
+      "queued": "Waiting",
+      "running": "Building",
+      "succeeded": "Ready",
+      "failed": "Failed"
+    },
+    "period_range": "{{from}} to {{to}}",
+    "createdBy": "{{when}} by {{who}}",
+    "files": "{{n}} files",
+    "keyId": "Key {{id}}",
+    "download": "Download",
+    "downloadError": "The download failed.",
+    "parts": "{{ok}} parts included, {{empty}} without data, {{failed}} failed",
+    "failedHint": "Starting a new pack usually fixes this.",
+    "verify": {
+      "title": "Verify evidence",
+      "intro": "Upload an evidence pack ZIP to check that no file was changed after your server signed it. The file is read, not stored.",
+      "file": "Evidence pack (ZIP)",
+      "run": "Verify",
+      "running": "Checking...",
+      "result": {
+        "intact": "Intact",
+        "altered": "Altered",
+        "unverified_key": "Signed by another key",
+        "invalid": "Not an evidence pack"
+      },
+      "intactBody": "Every file matches the signed manifest.",
+      "alteredBody": "The pack does not match what the server signed.",
+      "unverifiedBody": "The pack is consistent, but it was not signed by this server's current key.",
+      "invalidBody": "The file is not a readable evidence pack.",
+      "summary": "{{ok}} of {{total}} files match",
+      "modified": "Changed files",
+      "missing": "Missing files",
+      "extra": "Files added",
+      "pack": "Pack {{id}}, generated {{when}}",
+      "key": "Signing key {{id}}",
+      "keyServer": "It is this server's key.",
+      "keyOther": "It is not this server's current key.",
+      "reasons": {
+        "files_modified": "At least one file was changed.",
+        "files_missing": "At least one listed file is missing.",
+        "files_added": "The ZIP has files that the manifest does not list.",
+        "manifest_hash_mismatch": "The manifest was changed after it was signed.",
+        "signature_invalid": "The signature is not valid.",
+        "signature_malformed": "The signature is damaged.",
+        "signature_unsupported": "The signature type is not supported.",
+        "key_id_mismatch": "The key id does not match the key.",
+        "signed_with_another_key": "The signing key is not this server's current key.",
+        "not_a_zip": "The file is not a ZIP.",
+        "pack_too_large": "The ZIP is too large to check.",
+        "manifest_or_signature_missing": "manifest.json or manifest.sig.json is missing.",
+        "manifest_unreadable": "manifest.json cannot be read."
+      }
+    }
   }
 }
