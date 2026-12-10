@@ -31,6 +31,9 @@ vi.mock('@/api/training', async (importOriginal) => ({
     serverModel: (id: string, body: unknown) => serverModelMock(id, body),
   },
   trainingJobsApi: { get: (id: string) => jobMock(id) },
+  trainingEnvironmentsApi: {
+    list: () => Promise.resolve([trainingEnvironment({ id: 'env-7', name: 'torch-gpu', version: 3 })]),
+  },
 }));
 vi.mock('@/api/endpoints', () => ({
   workspacesApi: { get: () => new Promise(() => {}) },
@@ -140,6 +143,22 @@ describe('<ModelPackageDetail>', () => {
     await user.click(screen.getByRole('button', { name: 'Start serving' }));
     await waitFor(() => expect(serveMock).toHaveBeenCalledWith('pkg-1', { agent_id: 'a1', gpu: true }));
     expect(await screen.findByText('On GPU box · with GPU')).toBeInTheDocument();
+  });
+
+  it('serves in a picked environment', async () => {
+    const off = modelPackage({
+      serving: { status: 'off', agent_id: null, agent_name: null, gpu: false, job_id: null, error: null },
+    });
+    getMock.mockResolvedValue(off);
+    serveMock.mockResolvedValue(off);
+    const user = userEvent.setup();
+    render(<ModelPackageDetail />, { wrapper });
+    await screen.findByRole('option', { name: /torch-gpu v3/ });
+    await user.selectOptions(screen.getByLabelText('Environment'), 'env-7');
+    await user.click(screen.getByRole('button', { name: 'Start serving' }));
+    await waitFor(() =>
+      expect(serveMock).toHaveBeenCalledWith('pkg-1', expect.objectContaining({ environment_id: 'env-7' })),
+    );
   });
 
   it('deletes the package after confirming and goes back to the list', async () => {

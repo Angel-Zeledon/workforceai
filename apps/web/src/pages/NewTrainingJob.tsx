@@ -11,7 +11,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
 import { computeAgentsApi, connectionsApi, dataSourcesApi, datasetsApi, gitApi } from '@/api/endpoints';
-import { trainingCodeApi, trainingEnvironmentsApi, trainingJobsApi } from '@/api/training';
+import { trainingCodeApi, trainingJobsApi } from '@/api/training';
+import { EnvironmentPicker } from '@/components/training/EnvironmentPicker';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
@@ -140,11 +141,6 @@ export function NewTrainingJob() {
   const set = (patch: Partial<TrainingFormState>) => setForm((f) => ({ ...f, ...patch }));
 
   const repos = useQuery({ queryKey: ['git-repos', wsId], queryFn: () => gitApi.list(wsId), enabled: !!wsId });
-  const envs = useQuery({
-    queryKey: ['training-environments', wsId, false],
-    queryFn: () => trainingEnvironmentsApi.list(wsId),
-    enabled: !!wsId,
-  });
   const sources = useQuery({
     queryKey: ['data-sources', wsId],
     queryFn: () => dataSourcesApi.list(wsId),
@@ -340,25 +336,13 @@ export function NewTrainingJob() {
           {field(
             'environmentId',
             t('form.environment'),
-            <select
+            <EnvironmentPicker
+              wsId={wsId}
               id="environmentId"
-              className="input"
               value={form.environmentId}
-              onChange={(e) => set({ environmentId: e.target.value })}
-            >
-              <option value="">{t('form.environmentNone')}</option>
-              {(envs.data ?? [])
-                .filter((v) => !v.archived_at)
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {t('form.environmentOption', {
-                      name: v.name,
-                      version: v.version,
-                      kind: t(`env.kinds.${v.kind}`),
-                    })}
-                  </option>
-                ))}
-            </select>,
+              onChange={(environmentId) => set({ environmentId })}
+              emptyLabel={t('form.environmentNone')}
+            />,
             <Link
               to={settingsPath(wsId, 'environments')}
               className="font-medium text-accent-700 hover:underline dark:text-accent-300"

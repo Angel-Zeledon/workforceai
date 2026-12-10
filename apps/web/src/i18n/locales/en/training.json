@@ -210,6 +210,15 @@
     "errors": {
       "name": "Give the environment a name.",
       "spec": "Fill in the packages or the image."
+    },
+    "picker": {
+      "new": "New environment",
+      "formTitle": "New environment version",
+      "archivedGroup": "Archived (read-only)",
+      "archivedChosen": "{{name}} v{{version}} is archived. Pick an active version to run a new job.",
+      "failed": "The environment could not be saved. Check the spec and try again.",
+      "servePick": "Environment",
+      "serveNone": "The package's own or the agent's"
     }
   },
   "pkg": {

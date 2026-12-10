@@ -210,6 +210,15 @@
     "errors": {
       "name": "Pon un nombre al entorno.",
       "spec": "Indica los paquetes o la imagen."
+    },
+    "picker": {
+      "new": "Nuevo entorno",
+      "formTitle": "Nueva versión de entorno",
+      "archivedGroup": "Archivados (solo lectura)",
+      "archivedChosen": "{{name}} v{{version}} está archivado. Elige una versión activa para lanzar un trabajo nuevo.",
+      "failed": "No se pudo guardar el entorno. Revisa la especificación e inténtalo de nuevo.",
+      "servePick": "Entorno",
+      "serveNone": "El propio del paquete o el del agente"
     }
   },
   "pkg": {

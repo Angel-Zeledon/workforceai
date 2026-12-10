@@ -277,6 +277,8 @@ export interface PackageImportParams {
   /** JSON text of `{inputs: [...], outputs: [...]}`. */
   signature?: string;
   gpu?: boolean;
+  /** An active environment of the workspace to serve the package in. */
+  environment_id?: string;
 }
 
 export interface PackagePrediction {
@@ -377,10 +379,11 @@ export const modelPackagesApi = {
           register: params.register ?? true,
           signature: params.signature || undefined,
           gpu: params.gpu ?? false,
+          environment_id: params.environment_id || undefined,
         },
       })
       .then((r) => r.data),
-  serve: (id: string, body: { agent_id?: string; gpu?: boolean }) =>
+  serve: (id: string, body: { agent_id?: string; gpu?: boolean; environment_id?: string }) =>
     api.post<ModelPackage>(`/model-packages/${enc(id)}/serve`, body).then((r) => r.data),
   stop: (id: string) => api.post<ModelPackage>(`/model-packages/${enc(id)}/stop`).then((r) => r.data),
   /** Delete the package, its file and its registry version (refused while served or deployed). */

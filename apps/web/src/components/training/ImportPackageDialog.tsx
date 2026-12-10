@@ -4,6 +4,7 @@
  * and whether to add it to the registry in the query (API contract).
  */
 import { useState } from 'react';
+import { EnvironmentPicker } from './EnvironmentPicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck } from 'lucide-react';
@@ -29,6 +30,7 @@ export function ImportPackageDialog({ open, wsId, onClose, onImported }: ImportP
   const [flavor, setFlavor] = useState<PackageFlavor | ''>('');
   const [signature, setSignature] = useState('');
   const [gpu, setGpu] = useState(false);
+  const [envId, setEnvId] = useState('');
   const [register, setRegister] = useState(true);
   const [tried, setTried] = useState(false);
 
@@ -49,6 +51,7 @@ export function ImportPackageDialog({ open, wsId, onClose, onImported }: ImportP
         register,
         signature: signature.trim() ? JSON.stringify(JSON.parse(signature)) : undefined,
         gpu,
+        environment_id: envId || undefined,
       }),
     onSuccess: (pkg) => {
       void qc.invalidateQueries({ queryKey: ['model-packages', wsId] });
@@ -153,6 +156,18 @@ export function ImportPackageDialog({ open, wsId, onClose, onImported }: ImportP
           {shown('signature') ? <p className="error">{shown('signature')}</p> : null}
         </div>
         <div className="flex flex-col gap-2 text-sm text-ink-800 dark:text-ink-100">
+          <div>
+            <label className="field" htmlFor="pkg-env">
+              {t('env.picker.servePick')}
+            </label>
+            <EnvironmentPicker
+              wsId={wsId}
+              id="pkg-env"
+              value={envId}
+              onChange={setEnvId}
+              emptyLabel={t('env.picker.serveNone')}
+            />
+          </div>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={gpu} onChange={(e) => setGpu(e.target.checked)} />
             {t('pkg.importDialog.gpu')}

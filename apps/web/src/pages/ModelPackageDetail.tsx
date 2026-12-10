@@ -6,6 +6,7 @@
  * for ONNX models make a copy the server itself can serve.
  */
 import { useState, type ReactNode } from 'react';
+import { EnvironmentPicker } from '@/components/training/EnvironmentPicker';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -76,6 +77,7 @@ function ServingCard({ pkg, canWrite }: { pkg: ModelPackage; canWrite: boolean }
   const qc = useQueryClient();
   const [agentId, setAgentId] = useState('');
   const [gpu, setGpu] = useState(pkg.gpu);
+  const [envId, setEnvId] = useState(pkg.environment_id ?? '');
   const [confirmStop, setConfirmStop] = useState(false);
   const agents = useQuery({
     queryKey: ['compute-agents', pkg.workspace_id],
@@ -84,7 +86,12 @@ function ServingCard({ pkg, canWrite }: { pkg: ModelPackage; canWrite: boolean }
   const online = (agents.data ?? []).filter((a) => a.status === 'online');
   const onPackage = (p: ModelPackage) => qc.setQueryData(['model-package', pkg.id], p);
   const serve = useMutation({
-    mutationFn: () => modelPackagesApi.serve(pkg.id, { agent_id: agentId || undefined, gpu }),
+    mutationFn: () => modelPackagesApi.serve(pkg.id, {
+        agent_id: agentId || undefined,
+        gpu,
+        // Left out when unchanged: the server keeps the package's own environment.
+        environment_id: envId && envId !== pkg.environment_id ? envId : undefined,
+      }),
     onSuccess: onPackage,
   });
   const stop = useMutation({
@@ -141,6 +148,18 @@ function ServingCard({ pkg, canWrite }: { pkg: ModelPackage; canWrite: boolean }
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="min-w-0 flex-1">
+              <label className="field" htmlFor="serve-env">
+                {t('env.picker.servePick')}
+              </label>
+              <EnvironmentPicker
+                wsId={pkg.workspace_id}
+                id="serve-env"
+                value={envId}
+                onChange={setEnvId}
+                emptyLabel={t('env.picker.serveNone')}
+              />
             </div>
             <div className="flex items-center gap-2 pb-2 text-sm text-ink-800 dark:text-ink-100">
               <Switch checked={gpu} onChange={setGpu} aria-label={t('pkg.serve.useGpu')} />
