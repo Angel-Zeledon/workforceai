@@ -72,6 +72,7 @@ import (
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
+	"aiworkforce/backend/internal/pilots"
 	"aiworkforce/backend/internal/peoplechat"
 	"aiworkforce/backend/internal/portal"
 	"aiworkforce/backend/internal/presence"
@@ -217,6 +218,8 @@ type Deps struct {
 	ExtAgents *extagents.Service
 	// DocRetention is the retention of documents by type with a janitor and a preview (document_retention.go). Optional.
 	DocRetention *docretention.Service
+	// Pilots is the bounded pilot of a corporation: sponsor, named people, criteria, dashboard, decision (pilots.go). Optional.
+	Pilots *pilots.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
@@ -399,7 +402,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
 		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
-			r.Use(s.authenticate, s.tenant, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
+			r.Use(s.authenticate, s.tenant, s.pilotGate, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents", s.listAgents)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}", s.getAgent)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}/detail", s.agentDetail)
@@ -469,6 +472,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
 			s.mountDocRetention(r)   // retention of documents by type: policies down the tree, janitor, preview (document_retention.go)
+			s.mountPilots(r)         // bounded pilot: named people, criteria, dashboard, decision (pilots.go)
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
 			s.mountAgentTenure(r)    // temporary helpers: end date, extend, let it end (agent_tenure.go)
 			s.mountAcademy(r)        // training centre: progress, exams and Mi equipo (academy.go)

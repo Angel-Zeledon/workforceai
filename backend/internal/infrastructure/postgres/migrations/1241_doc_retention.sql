@@ -98,6 +98,7 @@ BEGIN
             -- the log is append-only for the application
             IF t = 'doc_retention_log' THEN
                 EXECUTE format('GRANT SELECT, INSERT ON %I TO app_user', t);
+                EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON %I FROM app_user', t);
             ELSE
                 EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO app_user', t);
             END IF;

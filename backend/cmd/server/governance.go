@@ -29,6 +29,7 @@ import (
 // edited, previewed and run by hand, but nothing runs on its own).
 func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder,
 	auditSvc *application.AuditService, orch *application.Orchestrator, sealer webhooks.Sealer, wh *webhooks.Service, officesSvc *offices.Service, deps *api.Deps) {
+	wirePilots(ctx, log, pg, store, rec, officesSvc, func() application.OrgLister { l, _ := store.(application.OrgLister); return l }(), deps) // bounded pilots (migration 1242)
 	if pg == nil {
 		deps.PersonQuota = &personquota.Service{Store: personquota.NewMemStore()} // demo: quotas live in memory
 		wireBudgetCaps(deps, orch, rec, budgetcaps.NewMemStore(), nil, nil)       // demo: modes and extras live in memory
