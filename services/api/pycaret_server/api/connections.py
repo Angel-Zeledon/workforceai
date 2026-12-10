@@ -365,7 +365,11 @@ def _target_config(c: Connection, table: str | None, query: str | None) -> dict[
         config["query"] = _check_query(query, c.kind)
     else:
         tbl = str(table)
-        if "." in tbl:
+        if c.kind == "databricks":
+            # The browser lists ``catalog.schema.table`` (or ``schema.table``); the driver
+            # splits the dotted name itself, so it must reach it whole.
+            config["table"] = tbl
+        elif "." in tbl:
             # BigQuery lists tables as ``dataset.table`` and its driver reads
             # ``dataset``, so a connection without a default dataset still works.
             prefix_key = "dataset" if c.kind == "bigquery" else "schema"

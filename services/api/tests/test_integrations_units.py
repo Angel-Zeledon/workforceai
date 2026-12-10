@@ -121,3 +121,28 @@ def test_type_mapping_normalise_frame_is_noop_on_plain_frames():
 
     df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
     assert normalise_frame(df)["a"].tolist() == [1, 2]
+
+
+def test_databricks_table_names_split_into_catalog_schema_table():
+    from pycaret_server.datasources.databricks_driver import DatasourceDriverError, _parts
+
+    base = {"catalog": "main", "schema": "dflt"}
+    assert _parts({**base, "table": "orders"}) == ["`main`", "`dflt`", "`orders`"]
+    assert _parts({**base, "table": "sales.orders"}) == ["`main`", "`sales`", "`orders`"]
+    # The three-part name the catalog browser lists wins over the connection's defaults.
+    assert _parts({**base, "table": "other.sales.orders"}) == ["`other`", "`sales`", "`orders`"]
+    assert _parts({"table": "other.sales.orders"}) == ["`other`", "`sales`", "`orders`"]
+    with pytest.raises(DatasourceDriverError):
+        _parts({"table": "a.b.c.d"})
+
+
+def test_databricks_three_part_table_reaches_the_driver_whole():
+    from pycaret_server.api.connections import _target_config
+    from pycaret_server.datasources.databricks_driver import _resolve_query
+    from pycaret_server.db import Connection
+
+    conn = Connection(name="dbx", kind="databricks", config={"server_hostname": "x", "catalog": "main"})
+    cfg = _target_config(conn, "cat2.sales.orders", None)
+    assert cfg["table"] == "cat2.sales.orders"
+    assert "schema" not in cfg
+    assert _resolve_query(cfg) == "SELECT * FROM `cat2`.`sales`.`orders`"

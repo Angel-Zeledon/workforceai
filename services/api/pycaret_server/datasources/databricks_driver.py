@@ -64,8 +64,10 @@ def _parts(config: dict[str, Any]) -> list[str]:
         raise DatasourceDriverError("databricks config needs 'table' or 'query'")
     names = [str(table)]
     # "schema.table" and "catalog.schema.table" as listed by the browser.
-    if "." in names[0] and not config.get("schema"):
+    if "." in names[0]:
         names = names[0].split(".")
+    if len(names) > 3:
+        raise DatasourceDriverError("databricks table must be table, schema.table or catalog.schema.table")
     schema = config.get("schema")
     catalog = config.get("catalog")
     if len(names) == 3:
