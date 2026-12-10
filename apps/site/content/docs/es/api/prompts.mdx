@@ -1,5 +1,5 @@
 ---
-sourceHash: "bd307ac7983e"
+sourceHash: "fdb2270a11f2"
 title: "Registro de prompts"
 description: "Guarda tus prompts en un solo lugar con versiones numeradas que nunca cambian, mueve alias como production para publicar o revertir, y consulta qué aplicaciones, evaluaciones y endpoints usan cada versión."
 status: complete
@@ -258,6 +258,8 @@ Los errores usan el cuerpo descrito en [Errores y límites de tasa](/docs/api/er
 | `409` | `genai_too_many_prompts` | el espacio de trabajo alcanzó su límite de prompts |
 | `409` | `genai_too_many_versions` | el prompt alcanzó su límite de versiones |
 | `409` | `genai_too_many_aliases` | el prompt ya tiene 20 alias |
+
+El [playground](/docs/api/agent-evaluation/#playground) ejecuta un mensaje con hasta tres versiones o alias de prompt lado a lado y guarda la ejecución como una traza enlazada a cada versión, y un [pipeline RAG](/docs/api/rag-pipelines/) puede responder con un prompt del registro que use `{{context}}` y `{{question}}`.
 
 ## Relacionado
 

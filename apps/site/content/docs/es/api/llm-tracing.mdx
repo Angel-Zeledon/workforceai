@@ -1,5 +1,5 @@
 ---
-sourceHash: "c1cbd080ece0"
+sourceHash: "7babd7c75285"
 title: "Trazado de LLM"
 description: "Envía las trazas de tu aplicación de LLM con cualquier exportador de OpenTelemetry y después búscalas, valora las respuestas, puntúalas con jueces LLM a mano o de forma automática, oculta los datos personales y conviértelas en conjuntos de prueba."
 status: complete
@@ -505,6 +505,8 @@ Los errores usan el cuerpo descrito en [Errores y límites de tasa](/docs/api/er
 | `409` | `genai_too_many_mask_rules` | el espacio de trabajo ya tiene el número máximo de reglas de enmascaramiento |
 | `404` | `genai_mask_rule_not_found` | la regla de enmascaramiento no existe |
 | `429` | | demasiadas solicitudes; espera el tiempo indicado en `Retry-After` |
+
+Las conversaciones de las trazas se pueden juzgar completas, se pueden medir las llamadas a herramientas y simular usuarios: consulta [Agentes y conversaciones](/docs/api/agent-evaluation/). Las llamadas por el gateway pueden revisarlas los [guardarraíles](/docs/api/guardrails/), que marcan la traza de una petición que atraparon.
 
 ## Relacionado
 
