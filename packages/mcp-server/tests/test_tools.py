@@ -24,6 +24,8 @@ READ_ONLY = {
     "list_pipelines",
     "list_runs",
     "list_models",
+    "list_connections",
+    "browse_connection",
     "list_projects",
     "list_datasets",
     "describe_dataset",

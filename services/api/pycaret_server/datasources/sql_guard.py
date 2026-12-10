@@ -45,7 +45,7 @@ from pycaret_server.datasources.base import DatasourceDriverError
 MAX_QUERY_CHARS = 20_000
 
 SQL_DIALECTS = frozenset(
-    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery", "spark"}
+    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery", "spark", "databricks"}
 )
 
 
@@ -211,6 +211,24 @@ _FORBIDDEN_PREFIXES = (
     "SYSTEM$",
 )
 
+# Databricks SQL functions that call out, spend money or run JVM code from a query.
+_DATABRICKS_FORBIDDEN = frozenset(
+    {
+        "HTTP_REQUEST",
+        "AI_QUERY",
+        "AI_GENERATE_TEXT",
+        "REFLECT",
+        "TRY_REFLECT",
+        "JAVA_METHOD",
+        "READ_FILES",
+        "READ_KAFKA",
+        "READ_KINESIS",
+        "READ_PUBSUB",
+        "STREAM",
+        "REMOTE_QUERY",
+    }
+)
+
 # T-SQL table / locking hints (``WITH (...)`` is rejected separately).
 _SQLSERVER_HINTS = frozenset(
     {
@@ -248,7 +266,7 @@ _SQLSERVER_FORBIDDEN = frozenset(
 # Spark SQL substitutes ``${var}`` (session configuration) into the text, so
 # ``$`` is refused there too.
 _DOLLAR_DIALECTS = frozenset({"postgres", "redshift", "snowflake", "spark"})
-_BACKTICK_DIALECTS = frozenset({"mysql", "bigquery", "spark"})
+_BACKTICK_DIALECTS = frozenset({"mysql", "bigquery", "spark", "databricks"})
 # Spark SQL: functions that call arbitrary Java methods on the cluster.
 _SPARK_FORBIDDEN = frozenset({"REFLECT", "JAVA_METHOD", "TRY_REFLECT", "CACHE", "UNCACHE", "MSCK"})
 _BLANKS = " \t\r\n"
@@ -500,6 +518,8 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
         if dialect == "sqlserver"
         else _SPARK_FORBIDDEN
         if dialect == "spark"
+        else _DATABRICKS_FORBIDDEN
+        if dialect == "databricks"
         else frozenset()
     )
     # On Postgres / Redshift / MySQL a word glued to a period that is glued to a
@@ -626,7 +646,7 @@ def resolve_user_query(config: dict[str, Any], dialect: str) -> str | None:
 
 # ---------------------------------------------------------------- limits
 
-_LIMIT_KINDS = frozenset({"postgres", "redshift", "mysql", "snowflake", "bigquery", "spark"})
+_LIMIT_KINDS = frozenset({"postgres", "redshift", "mysql", "snowflake", "bigquery", "spark", "databricks"})
 
 
 def limited_select(dialect: str, query: str, n: int) -> str:

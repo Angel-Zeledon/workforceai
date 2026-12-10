@@ -1,0 +1,22 @@
+---
+title: "Importar desde y subir a Hugging Face"
+description: "Mira e importa datasets y modelos de Hugging Face con revisión de licencias, y sube un modelo registrado a tu propio repositorio."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+Crea una conexión de Hugging Face con un token de acceso (opcional para repositorios públicos). En **Agregar datos > Hugging Face**, elige Dataset o Modelo, escribe el repositorio, pulsa **Ver** y revisa la clase de licencia y el acceso. Confirma la licencia cuando no sea claramente permisiva y pulsa **Importar**.
+
+- **Datasets**: revisa primero el repositorio (licencia, acceso restringido) e importa una partición como fuente de datos (máximo 200.000 filas; se descartan las columnas de imagen y audio).
+- **Modelos**: solo se importan archivos seguros (safetensors, ONNX, JSON, texto, GGUF). Los pesos basados en pickle (`.bin`, `.pt`) nunca se descargan.
+- **Subir**: un modelo registrado se exporta y se sube, con una tarjeta de modelo generada, a un repositorio de tu cuenta. Es privado salvo que indiques lo contrario.
+
+Las licencias se conservan y se respetan. Una licencia claramente permisiva (Apache-2.0, MIT, CC-BY ...) se importa directamente. Cualquier otra (no comercial, share-alike, desconocida) te pide confirmar antes. Un repositorio restringido necesita un token que ya tenga acceso; mymlflow nunca acepta términos por ti. Un modelo importado con licencia no permisiva no se puede subir de nuevo.
+
+## Subir un modelo
+
+Abre un modelo en **Modelos**, usa el menú de la versión y elige **Subir a Hugging Face**. Elige una conexión de Hugging Face cuyo token pueda escribir, escribe `dueño/nombre`, el id de licencia del modelo (por ejemplo `apache-2.0`) y un formato, y deja marcado **privado** salvo que lo quieras público. Una versión importada con una licencia que no permite claramente redistribuirla no se puede subir de vuelta; la opción del menú queda desactivada y el servidor también la rechaza.
+
+Vuelve a [Almacenamiento cloud, Databricks, Hugging Face y trackers](/docs/guides/data/cloud-integrations/).

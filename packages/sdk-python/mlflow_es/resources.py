@@ -3296,3 +3296,79 @@ class Scale(_Resource):
     def resume(self, batch_id: str) -> dict[str, Any]:
         """Re-queue failed and stalled partitions; finished ones are kept."""
         return self._http.json("POST", f"/batch-jobs/{batch_id}/resume")
+
+
+class Integrations(_Resource):
+    """Cloud buckets, Databricks and the Hugging Face / Weights & Biases hubs of a workspace."""
+
+    def connections(self, workspace_id: str) -> list[dict[str, Any]]:
+        """Connections of a workspace (the secret is never included)."""
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/connections")
+        return body if isinstance(body, list) else []
+
+    def browse(
+        self, workspace_id: str, connection_id: str, path: str = "", *, cursor: str | None = None, limit: int = 200
+    ) -> dict[str, Any]:
+        """One level of a bucket (folders and files) or of a Databricks Unity Catalog."""
+        params: dict[str, Any] = {"path": path, "limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        return self._http.json(
+            "GET", f"/workspaces/{workspace_id}/connections/{connection_id}/browse", params=params
+        )
+
+    def export_to_bucket(
+        self,
+        workspace_id: str,
+        connection_id: str,
+        *,
+        source_type: str,
+        source_id: str,
+        path: str,
+        format: str = "onnx",
+    ) -> dict[str, Any]:
+        """Write a batch-prediction output (``batch_prediction``) or a model export (``model_version``)."""
+        body = {"source_type": source_type, "source_id": source_id, "path": path, "format": format}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/connections/{connection_id}/export", json=body
+        )
+
+    def huggingface_preview(
+        self, workspace_id: str, repo_id: str, *, kind: str = "dataset", connection_id: str | None = None
+    ) -> dict[str, Any]:
+        body = {"repo_id": repo_id, "kind": kind, "connection_id": connection_id}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/preview", json=body
+        )
+
+    def import_huggingface_dataset(
+        self, workspace_id: str, repo_id: str, *, accept_license: bool = False, **options: Any
+    ) -> dict[str, Any]:
+        body = {"repo_id": repo_id, "accept_license": accept_license, **options}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/datasets/import", json=body
+        )
+
+    def import_huggingface_model(
+        self, workspace_id: str, repo_id: str, *, accept_license: bool = False, **options: Any
+    ) -> dict[str, Any]:
+        body = {"repo_id": repo_id, "accept_license": accept_license, **options}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/models/import", json=body
+        )
+
+    def push_model_to_huggingface(self, workspace_id: str, **body: Any) -> dict[str, Any]:
+        """Needs ``connection_id``, ``version_id``, ``repo_id`` and ``license``."""
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/models/push", json=body
+        )
+
+    def import_wandb_runs(self, workspace_id: str, **body: Any) -> dict[str, Any]:
+        """Needs ``connection_id``, ``entity``, ``project`` and ``project_id``."""
+        return self._http.json("POST", f"/workspaces/{workspace_id}/integrations/wandb/import", json=body)
+
+    def export_run(self, workspace_id: str, run_id: str, **body: Any) -> dict[str, Any]:
+        """Send a run to W&B or Comet; needs ``connection_id`` and ``project``."""
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/runs/{run_id}/export", json=body
+        )

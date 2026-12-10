@@ -139,6 +139,25 @@
     "prompts": "Prompts",
     "traces": "Traces"
   },
+  "hubPush": {
+    "title": "Push {{name}} v{{version}} to Hugging Face",
+    "description": "Export this version and upload it, with a generated model card, to your own Hugging Face repository.",
+    "blocked": "This version was imported from Hugging Face under a license that does not clearly allow redistribution, so it cannot be pushed back.",
+    "connection": "Access token (needs write access)",
+    "pickConnection": "Pick a connection",
+    "noConnection": "Create a Hugging Face connection with a write token first (Settings > Connections).",
+    "repo": "Repository (owner/name)",
+    "license": "License of the model",
+    "format": "File format",
+    "bundle": "Bundle (model and code)",
+    "private": "Keep the repository private (recommended).",
+    "note": "The license you type goes on the model card. Check that you may share the model and the data it learned from.",
+    "push": "Push",
+    "pushing": "Pushing...",
+    "cancel": "Cancel",
+    "close": "Close",
+    "menu": "Push to Hugging Face"
+  },
   "finetune": {
     "title": "Foundation models and fine-tuning",
     "intro": "Start from an open model, adapt it to your data and compare it with the original on the same rows.",

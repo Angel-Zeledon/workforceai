@@ -13,10 +13,15 @@ read-only session the server can force, so the connection's role must
 be read-only (least privilege): that is the only barrier against a
 user-defined function with side effects.
 
-Auth: password auth only for v1 (matching the single-secret-value model
-every other driver in this package uses) — ``secret_value`` is the
-Snowflake password. Key-pair / OAuth auth would need a richer secret
-shape and is explicitly deferred (see the design doc's non-goals).
+Auth: ``secret_value`` is either the Snowflake password, or a **key pair**:
+an unencrypted or encrypted PKCS#8 private key in PEM form (``-----BEGIN ...``), or JSON
+``{"private_key": "<pem>", "passphrase": "<optional>"}``. The key is loaded with
+``cryptography`` and handed to the connector as DER bytes (the connector then signs a JWT
+itself); nothing about the key is ever written to the config.
+
+Results are read in Arrow batches (``fetch_pandas_batches``) and stop at the row cap, and
+every frame goes through :func:`type_mapping.normalise_frame` (NUMBER -> int / float,
+dates, VARIANT / ARRAY / OBJECT text).
 
 ``_connect()`` is factored out (like BigQuery's ``_client()``)
 specifically so tests can monkeypatch it with a fake connection/cursor,
@@ -35,6 +40,47 @@ from pycaret_server.datasources.base import (
     SchemaDescription,
 )
 from pycaret_server.datasources.sql_guard import resolve_user_query
+from pycaret_server.datasources.type_mapping import normalise_frame
+
+
+def parse_key_pair(secret_value: str | None) -> tuple[bytes, None] | None:
+    """``(DER bytes of the private key, None)`` when the secret holds a key pair, else ``None``.
+
+    Raises :class:`DatasourceDriverError` (client-safe text, no key material) for a key that
+    cannot be read.
+    """
+    import json
+
+    text = (secret_value or "").strip()
+    passphrase: str | None = None
+    if text.startswith("{"):
+        try:
+            obj = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(obj, dict) or "private_key" not in obj:
+            return None
+        text = str(obj["private_key"]).strip()
+        passphrase = obj.get("passphrase") or None
+    if not text.startswith("-----BEGIN"):
+        return None
+    from cryptography.hazmat.primitives import serialization
+
+    try:
+        key = serialization.load_pem_private_key(
+            text.encode("utf-8"), password=passphrase.encode("utf-8") if passphrase else None
+        )
+    except (ValueError, TypeError) as exc:
+        raise DatasourceDriverError(
+            "The Snowflake private key could not be read. Check that it is a PKCS#8 PEM key and, "
+            "if it is encrypted, that the passphrase is right."
+        ) from exc
+    der = key.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    return der, None
 
 
 def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
@@ -52,8 +98,12 @@ def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
         "account": account,
         "host": snowflake_host(account),
         "user": user,
-        "password": secret_value,
     }
+    pair = parse_key_pair(secret_value)
+    if pair is not None:
+        kwargs["private_key"] = pair[0]
+    else:
+        kwargs["password"] = secret_value
     for key in ("warehouse", "database", "schema", "role"):
         if config.get(key):
             kwargs[key] = config[key]
@@ -71,6 +121,26 @@ def _run_user_sql(cur: Any, sql: str) -> None:
     reject a multi-statement string even if validation were bypassed.
     """
     cur.execute(sql, num_statements=1, timeout=sql_guard.query_timeout_s())
+
+
+def _fetch_frame(cur: Any, cap: int | None = None) -> Any:
+    """The current result as one normalised DataFrame, reading Arrow batches and stopping one
+    row past ``cap`` (so a result far over the cap is never fully downloaded)."""
+    import pandas as pd
+
+    batches = getattr(cur, "fetch_pandas_batches", None)
+    if batches is None:
+        return normalise_frame(cur.fetch_pandas_all())
+    frames: list[Any] = []
+    total = 0
+    for part in batches():
+        frames.append(part)
+        total += len(part)
+        if cap is not None and total > cap:
+            break
+    if not frames:
+        return pd.DataFrame()
+    return normalise_frame(frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True))
 
 
 def _rollback(conn: Any) -> None:
@@ -169,7 +239,7 @@ class SnowflakeDriver(ProbedConnection, DatasourceDriver):
                         _run_user_sql(
                             cur, sql_guard.limited_select("snowflake", query, int(sample_rows))
                         )
-                        df = cur.fetch_pandas_all()
+                        df = _fetch_frame(cur)
                         _rollback(conn)
                         _run_user_sql(cur, sql_guard.counted_select("snowflake", query))
                         count_row = cur.fetchone()
@@ -182,7 +252,7 @@ class SnowflakeDriver(ProbedConnection, DatasourceDriver):
                         sample_rows=sample_rows_from_dataframe(df),
                     )
                 cur.execute(f"{query} LIMIT {int(sample_rows)}")
-                df = cur.fetch_pandas_all()
+                df = _fetch_frame(cur)
                 cur.execute(f"SELECT COUNT(*) AS c FROM ({query})")
                 count_row = cur.fetchone()
                 row_count = int(count_row[0]) if count_row else None
@@ -214,7 +284,7 @@ class SnowflakeDriver(ProbedConnection, DatasourceDriver):
                     for stmt in sql_guard.session_guard_statements("snowflake"):
                         cur.execute(stmt)
                     _run_user_sql(cur, sql_guard.limited_select("snowflake", query, cap + 1))
-                    df = cur.fetch_pandas_all()
+                    df = _fetch_frame(cur, cap)
                 finally:
                     _rollback(conn)
                 sql_guard.check_row_cap(len(df), cap)

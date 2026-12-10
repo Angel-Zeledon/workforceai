@@ -1035,7 +1035,8 @@
     "allProjects": "Todos los proyectos",
     "emptyTitle": "Aún no hay ejecuciones",
     "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline en alguno de tus proyectos.",
-    "emptyCta": "Ir a Proyectos"
+    "emptyCta": "Ir a Proyectos",
+    "importWandb": "Importar desde Weights & Biases"
   },
   "failure": {
     "failure_cancelled": {
@@ -1810,5 +1811,21 @@
     "calibrationOff": "Sus probabilidades se desvían {{points}} puntos de media. Úsalo para ordenar filas, pero calíbralo antes de leer una puntuación como una frecuencia.",
     "measured": "Medido con {{rows}} filas reservadas que el modelo nunca vio.",
     "measuredRecent": "Medido con las {{rows}} filas más recientes ({{from}} a {{to}}), que el modelo nunca vio."
+  },
+  "trackerExport": {
+    "title": "Exportar la ejecución a W&B o Comet",
+    "description": "Envía esta ejecución, con sus parámetros, etiquetas e historial de métricas, a un proyecto de Weights & Biases o Comet.",
+    "connection": "Conexión del rastreador",
+    "pickConnection": "Elige una conexión",
+    "noConnection": "Primero crea una conexión de Weights & Biases o Comet con tu clave de API (Ajustes > Conexiones).",
+    "project": "Nombre del proyecto",
+    "entity": "Entidad o espacio de trabajo (opcional)",
+    "note": "Se crea una ejecución nueva en ese proyecto. Esta ejecución no cambia.",
+    "send": "Exportar",
+    "sending": "Exportando...",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "done": "Exportada ({{points}} puntos de métricas).",
+    "menu": "Exportar a W&B o Comet"
   }
 }

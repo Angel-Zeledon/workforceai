@@ -35,6 +35,12 @@ SSL_FAILED = "ssl_failed"
 HOST_BLOCKED = "host_blocked"
 DRIVER_UNAVAILABLE = "driver_unavailable"
 UNKNOWN = "unknown"
+# Object storage / Databricks (integrations).
+BUCKET_NOT_FOUND = "bucket_not_found"
+OBJECT_NOT_FOUND = "object_not_found"
+CREDENTIALS_MISSING = "credentials_missing"
+AMBIENT_CREDENTIALS_DISABLED = "ambient_credentials_disabled"
+WAREHOUSE_UNAVAILABLE = "warehouse_unavailable"
 # Shopify (2026 app model): the connection needs the authorization step, the app belongs to
 # another organisation than the store, or the token reads only part of the orders.
 SHOPIFY_NOT_AUTHORIZED = "shopify_not_authorized"
@@ -69,6 +75,21 @@ MESSAGES: dict[str, str] = {
         "or ask the operator to install it."
     ),
     UNKNOWN: "Could not connect. See the server log for details.",
+    BUCKET_NOT_FOUND: (
+        "The bucket or container was not found. Check its name, the region and the endpoint."
+    ),
+    OBJECT_NOT_FOUND: "The file or folder was not found in the bucket. Check the path.",
+    CREDENTIALS_MISSING: (
+        "This connection needs credentials. Link a secret with the access keys or the key file."
+    ),
+    AMBIENT_CREDENTIALS_DISABLED: (
+        "Using the server's own cloud identity is turned off. Link a secret with credentials, "
+        "or ask the operator to allow it (PYCARET_OBJECT_ALLOW_AMBIENT_CREDENTIALS)."
+    ),
+    WAREHOUSE_UNAVAILABLE: (
+        "The SQL warehouse could not be used. Check the HTTP path, that the warehouse exists "
+        "and is running, and that this identity may use it."
+    ),
     SHOPIFY_NOT_AUTHORIZED: (
         "This connection is not authorized in Shopify yet, or the authorization expired. "
         "Press Authorize in Shopify."
@@ -251,6 +272,22 @@ def _structured(e: BaseException) -> str | None:
 _TEXT: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(
+            r"invalid access token|token is invalid|invalid_token|unauthorized|http 401|"
+            r"status code 401|invalid client secret|invalid_client",
+            re.I,
+        ),
+        AUTH_FAILED,
+    ),
+    (
+        re.compile(
+            r"warehouse.{0,40}(?:not found|does not exist|stopped|not running)|"
+            r"no such warehouse|invalid http path|resource_does_not_exist",
+            re.I,
+        ),
+        WAREHOUSE_UNAVAILABLE,
+    ),
+    (
+        re.compile(
             r"password authentication failed|authentication failed|access denied for user|"
             r"login failed|invalid username(?:/| or )password|incorrect username or password|"
             r"invalid credentials|invalid authorization specification|"
@@ -342,9 +379,15 @@ def classify_connect_error(exc: BaseException, user_values: Iterable[Any] = ()) 
     # Egress-policy and BigQuery-credential refusals are written by this
     # server and name the setting the operator can change.
     from pycaret_server.datasources.bigquery_driver import BigQueryCredentialError
+    from pycaret_server.datasources.object_errors import IntegrationError
     from pycaret_server.security.egress import EgressBlockedError
 
     for e in _chain(exc):
+        if isinstance(e, IntegrationError):
+            # Written by this server: a stable code and, for config problems, its own text.
+            if e.code in MESSAGES and not e.detail:
+                return failure(e.code)
+            return ConnectFailure(e.code if e.code in MESSAGES else INVALID_CONFIG, str(e))
         if isinstance(e, EgressBlockedError):
             return failure(HOST_BLOCKED)
         if isinstance(e, BigQueryCredentialError):

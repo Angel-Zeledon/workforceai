@@ -149,6 +149,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Deployed models an agent may call, with their columns.",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
+    {
+        "name": "integrations",
+        "description": "Cloud buckets, Databricks, Hugging Face, Weights & Biases and Comet: browse and export files, import datasets, models and runs, push models.",
+    },
     {"name": "external-deployments", "description": "Monitor models served outside mymlflow."},
     {"name": "evaluations", "description": "Check a live model against a file of cases whose real results you already know."},
     {"name": "registry", "description": "Registered models and their versions."},

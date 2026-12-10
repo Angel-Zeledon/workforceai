@@ -1035,7 +1035,8 @@
     "allProjects": "All projects",
     "emptyTitle": "No runs yet",
     "emptyBody": "Runs appear here once you train a pipeline in one of your projects.",
-    "emptyCta": "Go to Projects"
+    "emptyCta": "Go to Projects",
+    "importWandb": "Import from Weights & Biases"
   },
   "failure": {
     "failure_cancelled": {
@@ -1810,5 +1811,21 @@
     "calibrationOff": "Its probabilities are off by {{points}} points on average. Rank rows with it, but calibrate it before reading a score as a rate.",
     "measured": "Measured on {{rows}} held-out rows the model never saw.",
     "measuredRecent": "Measured on the {{rows}} most recent rows ({{from}} to {{to}}), which the model never saw."
+  },
+  "trackerExport": {
+    "title": "Export run to W&B or Comet",
+    "description": "Send this run, with its parameters, tags and metric history, to a Weights & Biases or Comet project.",
+    "connection": "Tracker connection",
+    "pickConnection": "Pick a connection",
+    "noConnection": "Create a Weights & Biases or Comet connection with your API key first (Settings > Connections).",
+    "project": "Project name",
+    "entity": "Entity or workspace (optional)",
+    "note": "A new run is created in that project. Nothing changes in this run.",
+    "send": "Export",
+    "sending": "Exporting...",
+    "cancel": "Cancel",
+    "close": "Close",
+    "done": "Exported ({{points}} metric points).",
+    "menu": "Export to W&B or Comet"
   }
 }

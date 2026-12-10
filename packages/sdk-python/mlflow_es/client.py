@@ -27,6 +27,7 @@ from mlflow_es.resources import (
     Labeling,
     FeatureStore,
     ModelPackages,
+    Integrations,
     Models,
     Pipelines,
     Notebooks,
@@ -186,6 +187,7 @@ class Client:
         self.orchestration = self.pipelines
         self.notebooks = Notebooks(self._http)
         self.scale = Scale(self._http)
+        self.integrations = Integrations(self._http)
 
     # ------------------------------------------------------------ construction
 

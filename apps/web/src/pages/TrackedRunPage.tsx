@@ -33,6 +33,7 @@ import { Slider } from '@/components/ui/Slider';
 import { RunStatusPill } from '@/components/ui/StatusPill';
 import { Switch } from '@/components/ui/Switch';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
+import { ExportRunDialog } from '@/components/integrations/ExportRunDialog';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { EMPTY_VALUE, formatDateTime, formatDecimal, formatDuration } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
@@ -54,6 +55,7 @@ export function TrackedRunPage({ runId }: { runId: string }) {
     enabled: !!run.data,
   });
   const { canEdit } = useProjectAccess(run.data?.project_id);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const tabs: TabItem<TabId>[] = [
     { value: 'metrics', label: t('tracking.tabs.metrics'), badge: run.data?.counts.metrics || undefined },
@@ -114,6 +116,13 @@ export function TrackedRunPage({ runId }: { runId: string }) {
         status={<RunStatusPill status={r.status} />}
         meta={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">{meta}</span>}
         tabs={<Tabs {...tab.tabsProps} />}
+        overflow={canEdit ? [{ label: t('trackerExport.menu'), onSelect: () => setExportOpen(true) }] : undefined}
+      />
+      <ExportRunDialog
+        workspaceId={r.workspace_id}
+        runId={r.id}
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
       />
       <div {...tab.panelProps}>
         {tab.value === 'metrics' && <MetricsPanel run={r} series={metrics.data} loading={metrics.isLoading} />}

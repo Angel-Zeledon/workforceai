@@ -16,6 +16,8 @@ import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PushToHubDialog } from '@/components/integrations/PushToHubDialog';
+import { pushBlockedByLicense } from '@/components/integrations/integrations.helpers';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
@@ -96,6 +98,7 @@ export function RegisteredModelDetail() {
 
   const [deployingVersion, setDeployingVersion] =
     useState<RegisteredModelVersion | null>(null);
+  const [pushingVersion, setPushingVersion] = useState<RegisteredModelVersion | null>(null);
 
   const setStatus = useMutation({
     mutationFn: ({
@@ -415,6 +418,7 @@ export function RegisteredModelDetail() {
                 }
                 onRollback={() => rollback.mutate(v.id)}
                 onDeploy={() => setDeployingVersion(v)}
+                onPushToHub={() => setPushingVersion(v)}
                 canWrite={canWrite}
                 canRollback={isAdmin}
                 disabled={
@@ -427,6 +431,16 @@ export function RegisteredModelDetail() {
           </ul>
         )}
       </section>
+
+      {pushingVersion && (
+        <PushToHubDialog
+          workspaceId={wsId}
+          version={pushingVersion}
+          modelName={model.data?.name ?? 'model'}
+          open
+          onClose={() => setPushingVersion(null)}
+        />
+      )}
 
       {deployingVersion && (
         <DeployDialog
@@ -468,6 +482,7 @@ function VersionRow({
   onArchive,
   onRollback,
   onDeploy,
+  onPushToHub,
   canWrite,
   canRollback,
   disabled,
@@ -480,6 +495,7 @@ function VersionRow({
   onArchive: () => void;
   onRollback: () => void;
   onDeploy: () => void;
+  onPushToHub: () => void;
   canWrite: boolean;
   canRollback: boolean;
   disabled: boolean;
@@ -524,6 +540,13 @@ function VersionRow({
       },
     });
   }
+  rowMenu.push({ type: 'separator' });
+  rowMenu.push({
+    label: t('hubPush.menu'),
+    onSelect: onPushToHub,
+    // Versions imported under a restrictive license are never offered for upload.
+    disabled: pushBlockedByLicense(version.params),
+  });
   const primary =
     metrics.Accuracy ?? metrics.AUC ?? metrics.F1 ?? metrics.R2 ?? null;
 

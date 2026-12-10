@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { DownloadCloud } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,7 @@ import { projectsApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { WandbImportDialog } from '@/components/integrations/WandbImportDialog';
 import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
 import { RunRow } from '@/pages/ProjectRuns';
@@ -31,6 +33,7 @@ export function WorkspaceRuns() {
   const projectId = params.get('project') ?? '';
   const q = params.get('q') ?? '';
   const [search, setSearch] = useState(q);
+  const [wandbOpen, setWandbOpen] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -66,7 +69,19 @@ export function WorkspaceRuns() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('workspaceRuns.title')} meta={t('workspaceRuns.subtitle')} />
+      <PageHeader
+        title={t('workspaceRuns.title')}
+        meta={t('workspaceRuns.subtitle')}
+        secondary={[
+          { label: t('workspaceRuns.importWandb'), icon: DownloadCloud, onClick: () => setWandbOpen(true) },
+        ]}
+      />
+      <WandbImportDialog
+        workspaceId={wsId}
+        open={wandbOpen}
+        onClose={() => setWandbOpen(false)}
+        projectId={projectId || undefined}
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="field">

@@ -43,6 +43,12 @@ export const DOCS_NAV: DocsNavSection[] = [
     items: [
       'guides/data/add-data',
       'guides/data/connections',
+      'guides/data/cloud-integrations',
+      'guides/data/connect-buckets',
+      'guides/data/connect-databricks',
+      'guides/data/connect-huggingface',
+      'guides/data/connect-wandb-comet',
+      'guides/data/connect-snowflake-bigquery',
       'guides/data/explore',
       'guides/data/classify-images',
       'guides/data/data-doctor',

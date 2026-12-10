@@ -1,0 +1,26 @@
+---
+title: "Connect S3, GCS and Azure Blob"
+description: "Read files and folders from S3, MinIO, R2, Wasabi, Google Cloud Storage and Azure Blob, browse them and add them as data sources."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+Pick **Amazon S3 / S3-compatible**, **Google Cloud Storage** or **Azure Blob / ADLS Gen2**.
+
+| Provider | Credentials in the secret |
+|---|---|
+| S3, MinIO, R2, Wasabi | Secret access key (the access key id goes in the connection), or an IAM role |
+| GCS | Service-account JSON |
+| Azure | Account key, SAS token or managed identity |
+
+Leaving the secret empty uses the server's own cloud identity, but only when the operator turned that on.
+
+In **Add data > Connect a database**, test the connection and press **Browse files and tables**. Open folders (long listings load page by page with **Load more**), pick a file or use a whole folder, check the first rows with **Preview rows**, name it and press **Add data source**. A Delta folder shows a **Use this Delta table** button. A file can be CSV, Parquet, JSON, JSON lines or Excel; a folder is read as one table, including Hive-style partitions (`year=2026/`) and Delta tables. Reads respect your server's outbound allow-list.
+
+## Writing back
+
+A bucket connection is read-only until you set **Writing** to allow it (`allow_write`) in the connection form, and you can limit it to one folder with **Allowed folder for writing** (`write_prefix`). The same form has **Storage provider** (Amazon S3, MinIO, Cloudflare R2, Wasabi or other) and **File format** (detect, CSV, Parquet, JSON, JSON lines, Excel or Delta). Then a batch-prediction output or a model export (ONNX, joblib or bundle) can be written to the bucket from the API (`POST /workspaces/{id}/connections/{id}/export`).
+
+Back to [Cloud storage, Databricks, Hugging Face and trackers](/docs/guides/data/cloud-integrations/).

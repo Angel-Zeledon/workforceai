@@ -35,7 +35,12 @@
       "shopify_not_authorized": "Esta conexión aún no está autorizada en Shopify, o la autorización caducó. Pulsa Autorizar en Shopify.",
       "shopify_shop_not_permitted": "Shopify solo da token a esta app para tiendas de su propia organización. Para la tienda de un cliente, configura la conexión como 'La tienda de un cliente' y autoriza en Shopify.",
       "shopify_orders_limited_60d": "Conectado, pero solo verás los pedidos de los últimos 60 días: a la app le falta el permiso Read all orders (read_all_orders). Añádelo a la app y vuelve a probar.",
-      "shopify_missing_scopes": "Conectado, pero la app no puede leer pedidos, clientes o productos. Dale acceso de lectura a pedidos (con todos los pedidos), clientes y productos, y vuelve a probar."
+      "shopify_missing_scopes": "Conectado, pero la app no puede leer pedidos, clientes o productos. Dale acceso de lectura a pedidos (con todos los pedidos), clientes y productos, y vuelve a probar.",
+      "bucket_not_found": "No se encontró el bucket o contenedor, o estas credenciales no pueden verlo.",
+      "object_not_found": "No se encontró el archivo o la carpeta.",
+      "credentials_missing": "No se indicaron credenciales. Añade un secreto a esta conexión.",
+      "ambient_credentials_disabled": "Este servidor no permite usar sus propias credenciales cloud. Añade un secreto a la conexión.",
+      "warehouse_unavailable": "El SQL warehouse está detenido o no disponible. Inícialo en Databricks e inténtalo de nuevo."
     },
     "browse": {
       "title": "Explorar tablas · {{name}}",
@@ -95,8 +100,10 @@
       "csvUpload": "Archivo CSV (URI)",
       "excelUpload": "Archivo Excel",
       "parquetUpload": "Archivo Parquet",
-      "s3": "Amazon S3",
-      "derived": "Dataset preparado"
+      "s3": "Amazon S3 / compatible con S3",
+      "derived": "Dataset preparado",
+      "gcs": "Google Cloud Storage",
+      "azureBlob": "Azure Blob / Data Lake"
     },
     "fields": {
       "host": "Host",
@@ -118,6 +125,20 @@
       "siteUrl": "Dirección de la tienda (https)",
       "since": "Fecha de inicio (opcional)",
       "shopifyAuth": "De quién es la tienda",
+      "bucket": "Bucket o contenedor",
+      "region": "Región",
+      "endpointUrl": "URL del endpoint (compatible con S3)",
+      "prefix": "Prefijo de carpeta (opcional)",
+      "serverHostname": "Nombre del servidor",
+      "httpPath": "Ruta HTTP del SQL warehouse",
+      "catalog": "Catálogo",
+      "baseUrl": "URL del servidor (opcional)",
+      "entity": "Entidad / espacio (opcional)",
+      "provider": "Proveedor de almacenamiento",
+      "accountId": "ID de cuenta (Cloudflare R2)",
+      "format": "Formato de archivo",
+      "writeAccess": "Escritura",
+      "writePrefix": "Carpeta permitida para escribir (opcional)",
       "clusterId": "ID del clúster de Databricks (opcional)",
       "klaviyoMetric": "Métrica a leer como eventos (opcional)",
       "holdedCancelled": "Valores de estado anulado (opcional)"
@@ -126,6 +147,9 @@
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
       "woocommerce": "Claves de la API REST (clave de cliente:secreto de cliente)",
       "hubspot": "Token de app privada",
+      "tokenGeneric": "Token de acceso",
+      "objectStore": "Clave secreta, JSON de cuenta de servicio o token SAS (vacío = credenciales del servidor, si el operador lo permite)",
+      "databricks": "Token de acceso personal",
       "spark": "Token de acceso (opcional)",
       "klaviyo": "Clave privada de API (pk_...)",
       "holded": "Clave de API de Holded"
@@ -152,6 +176,26 @@
     "shopifyAuthModes": {
       "app": "Mi propia tienda (una app de mi Dev Dashboard)",
       "oauth": "La tienda de un cliente (la app de mi agencia, autorizada en Shopify)"
+    },
+    "providers": {
+      "aws": "Amazon S3",
+      "minio": "MinIO",
+      "r2": "Cloudflare R2",
+      "wasabi": "Wasabi",
+      "other": "Otro compatible con S3"
+    },
+    "formats": {
+      "auto": "Detectar por el nombre del archivo",
+      "csv": "CSV",
+      "parquet": "Parquet",
+      "json": "JSON",
+      "jsonl": "JSON por líneas",
+      "excel": "Excel",
+      "delta": "Tabla Delta"
+    },
+    "writeModes": {
+      "readOnly": "Solo lectura",
+      "write": "Permitir escribir resultados y exportaciones"
     },
     "sparkLead": "Se conecta por Spark Connect, así que las tablas grandes se leen por trozos."
   },

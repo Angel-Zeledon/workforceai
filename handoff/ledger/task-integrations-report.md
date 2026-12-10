@@ -82,3 +82,54 @@ MCP tool-list test updated. `tests/fixtures/wire/README.md` states fixture prove
    my choices; adjust in `config.py`.
 3. Whether to accept the `experimental` label on Snowflake/BigQuery until live accounts are tested.
 4. HF models imported under non-permissive licenses are stored but cannot be pushed back; confirm policy.
+
+## Session 2026-12-09 (Mac)
+
+Worktree `.worktrees/sv2-integrations`, branch `feat/studio-v2-integrations`, from 2abab00b. Commits: 3b3cc9293, eda560bde, ae25523a9.
+Static checks only: JSON files parse, no control bytes in the diff, en/es `data.json` key sets identical, HelpTip bodies <= 320.
+`npx tsc` / vitest NOT run (no `node_modules` in `apps/web`; nothing installed).
+
+### Built
+- `apps/web/src/api/integrations.ts`: typed `integrationsApi` (browse, hfPreview, hfImportDataset, hfImportModel, wandbProjects, wandbImport).
+- `components/integrations/ObjectBrowserDialog.tsx`: S3/GCS/Azure bucket and Databricks catalog browser; breadcrumbs, cursor paging ("Load more"),
+  pick a file, a partitioned folder or a Delta folder (or a catalog table), ranged preview, name check, create data source (snapshot).
+  Entry: Add data > Connect a database, after a passing test, button "Browse files and tables" (S3, GCS, Azure, Databricks).
+- `HuggingFaceImportDialog.tsx`: dataset or model preview (license + class, gating, downloads, safe-file count/size), config/split, optional token
+  connection; license confirmation checkbox required for any non-permissive class; models without safe files blocked. Entry: Add data > new "Hugging Face" tab.
+- `WandbImportDialog.tsx`: W&B connection, entity, project list, receiving project, run limit, report (imported/skipped/failed/truncated).
+  Entry: Runs page header action "Import from Weights & Biases".
+- i18n en+es: `data:integrations.*`, `addData.{tabHub,browse,hubIntro,openHub}`, `runs:workspaceRuns.importWandb`; 6 new HelpTips in `help/data.json` en+es
+  (bucketPath, hfToken, hfLicense, hfGated, wandbKey, wandbCaps). Plural keys use only `_one/_other`.
+- vitest: `ObjectBrowserDialog.test.tsx` (7 + catalog walk), `HuggingFaceImportDialog.test.tsx` (7), `WandbImportDialog.test.tsx` (3), helpers covered.
+- Docs en+es (`guides/data/cloud-integrations.mdx`): added where each dialog lives and its button names. Still one combined page, not one per connector.
+- Already present, verified by grep: SDK `client.integrations`, MCP `list_connections` / `browse_connection`, OpenAPI tag `integrations` registered in `openapi.py`.
+- Ambient server credentials stay OFF by default (`object_allow_ambient_credentials=False`); not touched.
+
+### New dependencies this session
+None (frontend uses existing react-query and lucide-react icons). Backend extras unchanged from the table above (all Apache-2.0 / MIT).
+
+### Not done / risks
+- Nothing executed: expect small first-run breakages (labels/roles in tests, i18next key typing, existing AddDataDialog/WorkspaceRuns tests that mock modules).
+- Form fields `allow_write`, `provider`, `format` selects in ConnectionForm still missing (set via API).
+- Databricks tables register with the three-part name `catalog.schema.table`; relies on `connections.py` splitting at the first dot then the driver `_parts` handling it. Unverified; check on first run.
+- HF model push and Comet/W&B export have no UI. No HF "dataset preview rows" before import (only the card).
+- No Playwright/visual check of the dialogs.
+
+### Decisions for the owner
+1. Keep ambient credentials default OFF (unchanged).
+2. Hugging Face entry is a tab in Add data; W&B is a Runs page action. Say if you prefer both under Settings > Connections.
+
+### Follow-up (same session, coordinator request)
+Static checks only (JSON parse, ast.parse, no control bytes); nothing run.
+1. Connection form: object kinds now have `provider` (S3 only, plus `account_id` for R2), `format`, `allow_write` (Read only / Allow writing),
+   `write_prefix`; defaults ('' ) are left out of the saved config. Strings en+es, 3 HelpTips, helper tests in `connectionForm.helpers.test.ts`.
+2. UI: `PushToHubDialog` (model version menu "Push to Hugging Face"; disabled and warned when the version was imported under a non-permissive
+   license, server refuses it too; private by default; license id required) and `ExportRunDialog` (tracked run page "..." menu, W&B or Comet).
+   Backend export already existed (`/integrations/runs/{id}/export`, `/huggingface/models/push`); no backend change needed. vitest for both.
+3. Docs: `cloud-integrations` is now an overview + errors; new pages `connect-buckets`, `connect-databricks`, `connect-huggingface`,
+   `connect-wandb-comet`, `connect-snowflake-bigquery` in en+es, added to `lib/docs/nav.ts`.
+4. Databricks three-part name: CONFIRMED BUG. `_target_config` split `cat.schema.table` at the first dot (schema=cat, table="schema.table"), and the
+   driver `_parts` did not split when a schema was set, producing a single quoted identifier. Fixed: Databricks tables pass whole; `_parts` always
+   splits dotted names (1-3 parts, more is refused). Tests: `test_databricks_table_names_split_into_catalog_schema_table`,
+   `test_databricks_three_part_table_reaches_the_driver_whole` in `services/api/tests/test_integrations_units.py`.
+No new dependencies, env vars or migrations. Still not done: HF dataset row preview before import; Comet history import.
