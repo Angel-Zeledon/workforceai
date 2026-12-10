@@ -142,7 +142,7 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {it.kind === "quota" && <QuotaDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("quota", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {it.kind === "overage" && <OverageDecision id={it.id} suggested={Number(it.params?.suggested) || 0} currency={it.params?.currency || undefined} onAnswered={() => { useNeedsYou.getState().drop("overage", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
-        {it.kind === "exceptional" && <ExceptionalDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("exceptional", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
+        {it.kind === "exceptional" && (it.params?.state ?? "decide") === "decide" && <ExceptionalDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("exceptional", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {actions.map((a, i) => (
           <Btn key={a} kind={i === 0 && (a === "approve" || a === "accept") ? "primary" : "ghost"} disabled={busy} data-testid={`needs-you-${a}-${it.id}`} onClick={() => onAct(a)}>{label[a]}</Btn>
         ))}

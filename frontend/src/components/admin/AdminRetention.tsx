@@ -9,6 +9,7 @@ import { showArea } from "@/lib/functionsLogic";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { AdminLegal } from "./AdminLegal";
 import { AdminUsageDetail } from "./AdminUsageDetail";
+import { AdminChatRead } from "./AdminChatRead";
 
 /** Data retention policy (owner), preview and manual run, plus the full organization export. */
 export function AdminRetention() {
@@ -79,6 +80,7 @@ export function AdminRetention() {
         <div><Btn onClick={exportAll}>{t("adm.ret.exportBtn")}</Btn></div>
       </Panel>
       <AdminUsageDetail />
+      <AdminChatRead />
       {showArea(held, "legal") && <AdminLegal />}
     </div>
   );

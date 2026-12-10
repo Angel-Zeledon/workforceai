@@ -4,6 +4,23 @@ export interface ExceptionalCase {
   id: string; office_id: string; office_name: string; requested_by: string; reason: string; hours: number;
   status: string; state: "pending" | "active" | "expired" | "denied" | "revoked";
   requested_at: string; decided_by?: string; decided_at?: string; decision_note?: string; expires_at?: string;
+  /** standard: the leader of the department decides; investigation: two people of Cumplimiento. Always read-only. */
+  kind?: "standard" | "investigation"; mode?: "read"; confidential?: boolean; legal_basis?: string;
+  approvals?: { by: string; role: string; at: string; note?: string }[];
+}
+
+export const MIN_BASIS = 10;
+
+/** Who decides a request, as the person asking should be told (i18n key). */
+export const deciderKey = (c: Pick<ExceptionalCase, "kind">): string => (c.kind === "investigation" ? "func.xa.decider.compliance" : "func.xa.decider.leader");
+
+/** An investigation needs two approvals; a standard request, the leader's. */
+export const approvalsNeeded = (c: Pick<ExceptionalCase, "kind">): number => (c.kind === "investigation" ? 2 : 1);
+
+/** The request can be sent with this kind: a confidential investigation also needs its legal basis. */
+export function canSendKind(kind: string, confidential: boolean, basis: string): boolean {
+  if (confidential) return kind === "investigation" && basis.trim().length >= MIN_BASIS;
+  return kind === "standard" || kind === "investigation";
 }
 
 export const DEFAULT_HOURS = 72;
