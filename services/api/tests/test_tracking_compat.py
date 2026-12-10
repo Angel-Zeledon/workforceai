@@ -34,7 +34,10 @@ def test_the_client_flow_works_with_a_bearer_key(w: World) -> None:
     again = c.get(f"{M}/experiments/get-by-name", params={"experiment_name": "iris"}, headers=h)
     exp = again.json()["experiment"]
     assert exp["experiment_id"] == eid and exp["name"] == "iris" and exp["lifecycle_stage"] == "active"
-    assert c.post(f"{M}/experiments/create", json={"name": "iris"}, headers=h).json()["experiment_id"] == eid
+    # a taken name is RESOURCE_ALREADY_EXISTS (HTTP 400); get-by-name finds it, so
+    # "get or create" clients keep working
+    dup = c.post(f"{M}/experiments/create", json={"name": "iris"}, headers=h)
+    assert dup.status_code == 400 and dup.json()["error_code"] == "RESOURCE_ALREADY_EXISTS"
     assert c.get(f"{M}/experiments/get", params={"experiment_id": eid}, headers=h).status_code == 200
 
     # start_run
@@ -225,3 +228,33 @@ def test_calls_outside_the_protocol_do_not_exist(w: World) -> None:
     ):
         r = w.c.request(method, f"{M}/{path}", json={}, headers=h)
         assert r.status_code in (404, 405), (path, r.status_code)
+
+
+def test_get_or_create_clients_find_the_existing_experiment(w: World) -> None:
+    """The client pattern: get-by-name first, create only when missing; a create race answers
+    RESOURCE_ALREADY_EXISTS and the client looks the name up again."""
+    c, h = w.c, _bearer_key(w)
+
+    def get_or_create(name: str) -> str:
+        got = c.get(f"{M}/experiments/get-by-name", params={"experiment_name": name}, headers=h)
+        if got.status_code == 200:
+            return got.json()["experiment"]["experiment_id"]
+        assert got.json()["error_code"] == "RESOURCE_DOES_NOT_EXIST"
+        made = c.post(f"{M}/experiments/create", json={"name": name}, headers=h)
+        if made.status_code == 400 and made.json()["error_code"] == "RESOURCE_ALREADY_EXISTS":
+            return get_or_create(name)
+        assert made.status_code == 200, made.text
+        return made.json()["experiment_id"]
+
+    first = get_or_create("churn")
+    assert get_or_create("churn") == first
+    assert get_or_create("proj/deep") == get_or_create("proj/deep")
+    dup = c.post(f"{M}/experiments/create", json={"name": "proj/deep"}, headers=h)
+    assert dup.status_code == 400 and dup.json()["error_code"] == "RESOURCE_ALREADY_EXISTS"
+
+    # a deleted experiment still holds its name, and get-by-name says it is deleted
+    assert c.post(f"{M}/experiments/delete", json={"experiment_id": first}, headers=h).status_code == 200
+    dup = c.post(f"{M}/experiments/create", json={"name": "churn"}, headers=h)
+    assert dup.json()["error_code"] == "RESOURCE_ALREADY_EXISTS"
+    got = c.get(f"{M}/experiments/get-by-name", params={"experiment_name": "churn"}, headers=h)
+    assert got.json()["experiment"]["lifecycle_stage"] == "deleted"

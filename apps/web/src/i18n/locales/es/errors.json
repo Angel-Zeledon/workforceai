@@ -1016,6 +1016,7 @@
     "tracking_metric_invalid": "La métrica {{key}} necesita un número finito como valor y números enteros como paso y marca de tiempo.",
     "tracking_file_path_invalid": "La ruta de un archivo debe ser relativa, usar / entre carpetas, no tener .. y medir como máximo 512 caracteres.",
     "tracking_experiment_name_taken": "Ya existe un experimento llamado {{name}} en este proyecto y no es un experimento de código.",
+    "tracking_experiment_exists": "Ya existe un experimento llamado {{name}}.",
     "tracking_experiment_not_found": "No se encontró el experimento.",
     "tracking_workspace_ambiguous": "Esta cuenta pertenece a más de un espacio de trabajo. Usa una clave de API limitada a uno.",
     "tracking_project_not_found": "No se encontró el proyecto {{name}} en este espacio de trabajo.",

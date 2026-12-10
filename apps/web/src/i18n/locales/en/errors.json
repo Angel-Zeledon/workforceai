@@ -1016,6 +1016,7 @@
     "tracking_metric_invalid": "The metric {{key}} needs a finite number as its value and whole numbers as its step and timestamp.",
     "tracking_file_path_invalid": "A file path must be relative, use / between folders, have no .. and be at most 512 characters.",
     "tracking_experiment_name_taken": "An experiment named {{name}} already exists in this project and it is not a code experiment.",
+    "tracking_experiment_exists": "An experiment named {{name}} already exists.",
     "tracking_experiment_not_found": "Experiment not found.",
     "tracking_workspace_ambiguous": "This account belongs to more than one workspace. Use an API key limited to one workspace.",
     "tracking_project_not_found": "The project {{name}} was not found in this workspace.",

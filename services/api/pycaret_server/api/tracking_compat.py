@@ -438,12 +438,26 @@ def _page_fingerprint(*parts: str) -> str:
 # ------------------------------------------------------------ experiments
 
 
-@router.post("/experiments/create", summary="Create an experiment (or return the one with that name)")
+@router.post("/experiments/create", summary="Create an experiment")
 def experiments_create(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
+    """A taken name (deleted experiments included) is RESOURCE_ALREADY_EXISTS, as in the
+    protocol; "get or create" clients look the name up with ``get-by-name`` first."""
     body = _need(payload, "name")
     _writes(request, user)
-    exp = _find_experiment(db, user, body["name"], create=True)
-    assert exp is not None
+    ws = svc.workspace_for_user(db, user)
+    project_name, exp_name = _split(body["name"])
+    project = svc_project(
+        db, user, ws, project_name or svc.DEFAULT_PROJECT, create=project_name is None
+    )
+    assert project is not None
+    exp, created = svc.get_or_create_experiment(db, user, project.id, exp_name)
+    if not created:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "tracking_experiment_exists",
+            f"an experiment named {body['name']} already exists",
+            name=str(body["name"])[:300],
+        )
     return {"experiment_id": exp.id}
 
 
