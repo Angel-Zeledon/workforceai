@@ -44,8 +44,8 @@ type Store interface {
 	// RecentStarted lists the runs that started work since, newest first (for the chain of an agent's event).
 	RecentStarted(ctx context.Context, org string, since time.Time) ([]Run, error)
 	CountSkipped(ctx context.Context, org, triggerID string, reasons []string, since time.Time) (int, error)
-	// Prune drops the replay cache and the runs older than the given times.
-	Prune(ctx context.Context, seenBefore, runsBefore time.Time) error
+	// Prune drops the replay cache and the runs of one organization older than the given times.
+	Prune(ctx context.Context, org string, seenBefore, runsBefore time.Time) error
 }
 
 // Requests starts the work: the same Submit path as POST /requests, asked from the trigger's office on behalf of the
@@ -117,6 +117,9 @@ type Service struct {
 	rmu  sync.Mutex
 	rej  map[string]time.Time // last audited signature rejection per trigger (the log must not be floodable)
 
+	pmu    sync.Mutex
+	pruned map[string]time.Time
+
 	cmu   sync.Mutex
 	cache map[string]cachedTriggers // folder triggers per organization (a file write must not read the table every time)
 }
@@ -131,7 +134,7 @@ func New(cfg Config) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{cfg: cfg, echo: map[string]time.Time{}, rej: map[string]time.Time{}, cache: map[string]cachedTriggers{}}
+	return &Service{cfg: cfg, echo: map[string]time.Time{}, rej: map[string]time.Time{}, cache: map[string]cachedTriggers{}, pruned: map[string]time.Time{}}
 }
 
 func (s *Service) now() time.Time { return s.cfg.Now().UTC() }
@@ -761,6 +764,7 @@ func (s *Service) Fire(ctx context.Context, org string, t Trigger, ev Event) Out
 	if t.Kind == KindConnector && ev.Origin.Kind == "external" && s.echoed(org, t.ConnectionID) {
 		ev.Echo = true
 	}
+	s.maybePrune(ctx, org)
 	skip := func(reason string, depth int, lineage []string, hash string, extra map[string]any) Outcome {
 		s.record(ctx, org, t, Run{Status: RunSkipped, Reason: reason, EventType: ev.Type, PayloadHash: hash, Depth: depth, Lineage: lineage, Origin: ev.Origin.Kind})
 		d := map[string]any{"office_id": t.OfficeID, "reason": reason, "kind": t.Kind, "origin": ev.Origin.Kind, "event_type": ev.Type}
@@ -993,4 +997,17 @@ func (s *Service) folderTriggers(ctx context.Context, org string) ([]Trigger, er
 	s.cache[org] = cachedTriggers{at: s.now(), ts: ts}
 	s.cmu.Unlock()
 	return ts, nil
+}
+
+// maybePrune forgets the replay cache and the runs that are too old to matter, at most once an hour per organization.
+func (s *Service) maybePrune(ctx context.Context, org string) {
+	s.pmu.Lock()
+	due := s.now().Sub(s.pruned[org]) > time.Hour
+	if due {
+		s.pruned[org] = s.now()
+	}
+	s.pmu.Unlock()
+	if due {
+		_ = s.cfg.Store.Prune(ctx, org, s.now().Add(-SeenRetention), s.now().Add(-RunsRetention))
+	}
 }

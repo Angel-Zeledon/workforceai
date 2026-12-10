@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -201,22 +202,20 @@ func (m *MemStore) CountSkipped(_ context.Context, org, triggerID string, reason
 	return n, nil
 }
 
-func (m *MemStore) Prune(_ context.Context, seenBefore, runsBefore time.Time) error {
+func (m *MemStore) Prune(_ context.Context, org string, seenBefore, runsBefore time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for k, at := range m.seen {
-		if at.Before(seenBefore) {
+		if strings.HasPrefix(k, org+"|") && at.Before(seenBefore) {
 			delete(m.seen, k)
 		}
 	}
-	for org, rs := range m.runs {
-		var keep []Run
-		for _, r := range rs {
-			if !r.At.Before(runsBefore) {
-				keep = append(keep, r)
-			}
+	var keep []Run
+	for _, r := range m.runs[org] {
+		if !r.At.Before(runsBefore) {
+			keep = append(keep, r)
 		}
-		m.runs[org] = keep
 	}
+	m.runs[org] = keep
 	return nil
 }
