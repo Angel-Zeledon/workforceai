@@ -725,6 +725,9 @@ def run_cost_accrual() -> None:
             accrue_always_on(db)
             for ws_id in db.scalars(select(Workspace.id)).all():
                 evaluate_budgets(db, ws_id)
+            from pycaret_server.costs.notebook_hook import stop_idle_sessions
+
+            stop_idle_sessions(db)
     except Exception:  # noqa: BLE001 - the next tick retries
         _log.exception("cost accrual failed")
 

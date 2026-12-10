@@ -38,6 +38,7 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.costs import budgets as bud
 from pycaret_server.costs import idle as idle_mod
 from pycaret_server.costs import pricing, report
+from pycaret_server.costs.limits import check_budget_quota
 from pycaret_server.costs.usage import accrue_always_on
 from pycaret_server.db import (
     ComputeAgent,
@@ -372,6 +373,7 @@ def create_budget(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     _require_admin(user, db, workspace_id)
+    check_budget_quota(db, workspace_id)
     scope_id = workspace_id if body.scope_kind == "workspace" else body.scope_id
     _check_scope(db, workspace_id, body.scope_kind, scope_id)
     currency = body.currency.upper()

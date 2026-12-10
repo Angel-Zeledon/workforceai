@@ -1334,6 +1334,8 @@
     "repro_run_not_finished": "La ejecución sigue en marcha. Reprodúcela cuando termine.",
     "repro_data_changed": "Los datos ya no coinciden con los que usó esta ejecución, así que los resultados no pueden coincidir. Reprodúcela igualmente para ver cuánto se mueven.",
     "reproduction_not_found": "No se encontró esta reproducción.",
+    "reproduction_daily_limit": "Este espacio puede iniciar {{max}} reproducciones al día. Vuelve a intentarlo mañana.",
+    "cost_budget_limit": "Este espacio puede tener como máximo {{max}} presupuestos de coste. Elimina uno o edita uno existente.",
     "cost_budget_blocks_new_jobs": "El presupuesto {{name}} se ha agotado este mes ({{spent}} de {{amount}} {{currency}}), así que los nuevos entrenamientos están en pausa. Sube el presupuesto o desactiva el bloqueo en Costes.",
     "cost_price_target_invalid": "Elige predeterminado, servidor, agente, un agente concreto, notebook o despliegue como destino.",
     "cost_agent_not_found": "No se encontró ese agente de cómputo en este espacio de trabajo.",

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.project_access import require_run_role
 from pycaret_server.api.schemas import RunCreate
 from pycaret_server.auth import CurrentUser
+from pycaret_server.costs.limits import check_reproduction_quota
 from pycaret_server.db import ReproRecord, Run, RunReproduction, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.repro import compare as cmp
@@ -215,6 +216,7 @@ def reproduce_run(
             original=data["original"],
             current=data["current"],
         )
+    check_reproduction_quota(db, project.workspace_id)
     env_now = service.current_environment()
     src_env = service.environment_for(db, run_id)
     env_info = {

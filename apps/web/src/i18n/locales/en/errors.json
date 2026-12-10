@@ -1334,6 +1334,8 @@
     "repro_run_not_finished": "The run is still running. Reproduce it once it has finished.",
     "repro_data_changed": "The data no longer matches what this run trained on, so the results cannot match. Reproduce anyway to see how far they move.",
     "reproduction_not_found": "This reproduction was not found.",
+    "reproduction_daily_limit": "This workspace can start {{max}} reproductions per day. Try again tomorrow.",
+    "cost_budget_limit": "This workspace can keep at most {{max}} cost budgets. Remove one or edit an existing budget.",
     "cost_budget_blocks_new_jobs": "The budget {{name}} is used up this month ({{spent}} of {{amount}} {{currency}}), so new training runs are paused. Raise the budget or turn off the block in Costs.",
     "cost_price_target_invalid": "Choose default, server, agent, a specific agent, notebook or deployment as the target.",
     "cost_agent_not_found": "That compute agent was not found in this workspace.",

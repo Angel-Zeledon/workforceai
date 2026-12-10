@@ -136,6 +136,10 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # Reproductions ("run it again and compare") a workspace may start per UTC day, and the
+    # cost budgets it may keep. ``None`` = unlimited.
+    max_reproductions_per_day: int | None = Field(default=None, ge=0)
+    max_cost_budgets: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +186,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_reproductions_per_day": 10,
+        "max_cost_budgets": 5,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -909,6 +915,9 @@ class Settings(BaseSettings):
     notebook_data_dir: str | None = None
     notebook_network: str | None = None
     notebook_idle_timeout_seconds: int = 1800
+    # Cost management: stop a notebook session idle for this many hours, whatever its own
+    # ``idle_timeout_seconds`` says (0 = off). Checked every 15 minutes by the cost job.
+    cost_notebook_idle_stop_hours: float = Field(0.0, ge=0, le=720)
     # ``lite`` — notebooks run in the user's browser (JupyterLite + Pyodide)
     # served from a SEPARATE origin, ``notebook_origin`` (scheme://host[:port],
     # e.g. https://notebooks.mymlflow.com). Nothing executes on this server.

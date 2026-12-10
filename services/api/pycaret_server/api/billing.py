@@ -99,6 +99,8 @@ class PlanLimitsRead(BaseModel):
     max_run_seconds: int | None = None
     # Series one forecasting run trains (one per SKU / store).
     max_forecast_series: int | None = None
+    max_reproductions_per_day: int | None = None
+    max_cost_budgets: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
