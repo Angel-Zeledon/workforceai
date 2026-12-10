@@ -1,5 +1,6 @@
 import { DemoBanner } from '@/components/Demo';
 import { OfflineBanner } from '@/components/workspace/OfflineBanner';
+import { MfaRequiredBanner } from '@/components/workspace/MfaRequiredBanner';
 import { Suspense } from 'react';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -293,6 +294,7 @@ export function Layout() {
         <div className="flex-1 flex flex-col min-w-0">
           <DemoBanner user={me.data ?? user} />
           <OfflineBanner />
+          <MfaRequiredBanner />
           <TopBar mobileSwitcher={switcher('chip')} />
 
           <main

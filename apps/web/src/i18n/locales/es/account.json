@@ -146,6 +146,13 @@
       "body": "Por seguridad, escribe tu contraseña para cambiar la verificación en dos pasos.",
       "password": "Contraseña actual",
       "confirm": "Confirmar"
+    },
+    "banner": {
+      "workspace": "Este espacio de trabajo exige verificación en dos pasos.",
+      "installation": "Esta instalación exige verificación en dos pasos.",
+      "setUp": "Configúrala ahora",
+      "signInAgain": "Cierra sesión y vuelve a entrar con tu segundo factor.",
+      "dismiss": "Cerrar"
     }
   }
 }

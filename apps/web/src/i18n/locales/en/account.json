@@ -146,6 +146,13 @@
       "body": "For your security, enter your password to change two-step verification.",
       "password": "Current password",
       "confirm": "Confirm"
+    },
+    "banner": {
+      "workspace": "This workspace requires two-step verification.",
+      "installation": "This installation requires two-step verification.",
+      "setUp": "Set it up now",
+      "signInAgain": "Sign out and sign in again with your second factor.",
+      "dismiss": "Dismiss"
     }
   }
 }

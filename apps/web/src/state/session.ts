@@ -9,6 +9,7 @@ import { forgetPlacesInMemory as resetPlaces } from '@/nav/pipelinePlaces';
 import { REFRESH_KEY, useAuthStore } from '@/state/auth';
 import { runBeforeSignOut } from '@/state/beforeSignOut';
 import { useDownloads } from '@/state/downloads';
+import { useMfaNotice } from '@/state/mfaNotice';
 import { UI_PREFS_KEY } from '@/state/uiPrefs';
 
 /** Device-level keys that survive a sign-out (theme, language, cookie notice). */
@@ -23,6 +24,7 @@ const APP_PREFIXES = ['pycaret.', 'pycaret-', 'mlflow.draft.', 'mlflow.pipelines
  */
 export function clearUserStorage(): void {
   useDownloads.getState().reset();
+  useMfaNotice.getState().dismiss();
   resetPlaces();
   try {
     const doomed: string[] = [];

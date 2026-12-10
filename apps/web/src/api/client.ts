@@ -19,6 +19,7 @@ import axios from 'axios';
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/state/auth';
 import { currentLanguage } from '@/i18n';
+import { noteMfaRequired } from '@/state/mfaNotice';
 
 const baseURL = '/api/v1';
 
@@ -60,6 +61,8 @@ function createClient(): AxiosInstance {
     (r) => r,
     async (error: AxiosError) => {
       const original = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
+      // 403 "two-step verification required": one banner in the shell (state/mfaNotice).
+      noteMfaRequired(error);
       if (!original || original._retried) throw error;
       if (error.response?.status !== 401) throw error;
 
