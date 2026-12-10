@@ -191,6 +191,9 @@ TAGS: list[dict[str, str]] = [
     },
     {"name": "webhooks", "description": "Outgoing event webhooks."},
     {"name": "notebooks", "description": "Hosted notebooks and their sessions."},
+    {"name": "notebook-servers", "description": "Real Jupyter servers per user on your compute agents: sizes, start, stop, idle shutdown, authenticated proxy."},
+    {"name": "notebook-management", "description": "Notebook versions, git sync, parameterised runs (jobs), pipeline step and script export."},
+    {"name": "cli-auth", "description": "Sign in the mymlflow command line (device flow)."},
     {"name": "llm", "description": "Advisory AI consultations (never act on their own)."},
     {
         "name": "llm-endpoints",

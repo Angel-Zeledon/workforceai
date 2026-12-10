@@ -262,6 +262,12 @@ def run_agent(
             backoff = min(30.0, backoff * 2)
     backoff = 1.0
     servers: list[threading.Thread] = []
+    if os.environ.get("MLFLOW_AGENT_NOTEBOOKS", "").strip().lower() in ("1", "true", "yes"):
+        from pycaret_server.agents.notebook_host import NotebookHost
+
+        host = NotebookHost(client, api_url=base_url)
+        threading.Thread(target=host.loop, args=(stop,), name="notebook-host", daemon=True).start()
+        _log.info("notebook servers and jobs enabled on this agent")
     while not stop.is_set():
         try:
             wait = wait_seconds if wait_seconds is not None else int(hello["long_poll_seconds"])

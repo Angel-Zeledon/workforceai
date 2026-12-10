@@ -35,6 +35,12 @@ api:
   env:
     PYCARET_ENVIRONMENT: prod
     PYCARET_RUNS_BACKEND: redis
+    # Notebook servers (off by default). With several API replicas the Redis tunnel broker is used
+    # automatically (auto + RUNS_BACKEND=redis): no sticky sessions needed on the ingress. To turn
+    # the feature on, uncomment and set the origin that serves only the notebook proxy:
+    # PYCARET_NOTEBOOK_SERVERS_ENABLED: "true"
+    # PYCARET_NOTEBOOK_SERVER_ORIGIN: https://nb.example.com
+    # PYCARET_NOTEBOOK_TUNNEL_BROKER: auto   # memory | redis | auto
     # s3 = any S3-compatible store (see externalS3 / minio). `local` would need
     # a ReadWriteMany volume shared by api and worker; not templated here.
     PYCARET_STORAGE_BACKEND: s3

@@ -313,7 +313,9 @@
       "optimization": "Optimization",
       "optimizationStudy": "Optimization study",
       "orchestration": "DAG pipelines",
-      "orchestrationDetail": "DAG pipeline"
+      "orchestrationDetail": "DAG pipeline",
+      "notebookServers": "Notebook servers",
+      "deviceSignIn": "CLI sign-in"
     }
   },
   "access": {

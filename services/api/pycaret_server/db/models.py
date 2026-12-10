@@ -1826,6 +1826,170 @@ class NotebookSession(UUIDMixin, TimestampMixin, Base):
     error: Mapped[str | None] = mapped_column(Text)
 
 
+class NotebookServer(UUIDMixin, TimestampMixin, Base):
+    """A user's real Jupyter server (per user and workspace) on a compute agent or container.
+
+    Never runs on the API host in production. ``status``: ``pending`` (queued for the agent),
+    ``starting``, ``running``, ``stopping``, ``stopped``, ``failed``. ``jupyter_token_enc`` is
+    the token only the API / agent know (encrypted at rest); the browser never sees it.
+    """
+
+    __tablename__ = "notebook_servers"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False, default="My notebook server")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", index=True)
+    runtime: Mapped[str] = mapped_column(String(16), nullable=False, default="agent")
+    # ``jupyterlab`` | ``code-server``
+    flavor: Mapped[str] = mapped_column(String(16), nullable=False, default="jupyterlab")
+    size: Mapped[str] = mapped_column(String(24), nullable=False, default="small")
+    cpu: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    memory_mb: Mapped[int] = mapped_column(Integer, nullable=False, default=2048)
+    gpu: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    access: Mapped[str] = mapped_column(String(12), nullable=False, default="full")
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
+    image: Mapped[str | None] = mapped_column(String(256))
+    handle: Mapped[str | None] = mapped_column(String(128))
+    # ``host:port`` the proxy dials for direct runtimes (``docker``); empty for the agent tunnel.
+    upstream: Mapped[str | None] = mapped_column(String(128))
+    home_volume: Mapped[str] = mapped_column(String(96), nullable=False)
+    jupyter_token_enc: Mapped[str | None] = mapped_column(Text)
+    api_key_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    api_key_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    idle_timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=3600)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_activity_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    metered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_reason: Mapped[str | None] = mapped_column(String(24))
+    tunnel_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class NotebookCommand(UUIDMixin, TimestampMixin, Base):
+    """Work for a compute agent: start / stop a server, refresh its key, run a notebook.
+
+    ``payload_enc`` holds the encrypted JSON payload (it may carry the kernel API key); it is
+    blanked once the command is finished.
+    """
+
+    __tablename__ = "notebook_commands"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    server_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    run_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    # start_server | stop_server | refresh_credentials | run_notebook
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    # queued | claimed | done | failed
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="queued", index=True)
+    payload_enc: Mapped[str | None] = mapped_column(Text)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class NotebookUsage(UUIDMixin, TimestampMixin, Base):
+    """Seconds of notebook-server time a workspace used in a UTC month (``period`` = ``YYYY-MM``)."""
+
+    __tablename__ = "notebook_usage"
+    __table_args__ = (UniqueConstraint("workspace_id", "period", name="uq_notebook_usage_ws_period"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class NotebookVersion(UUIDMixin, Base):
+    """An immutable saved state of a notebook."""
+
+    __tablename__ = "notebook_versions"
+    __table_args__ = (UniqueConstraint("notebook_id", "version", name="uq_notebook_version"),)
+
+    notebook_id: Mapped[str] = mapped_column(
+        ForeignKey("notebooks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    object_uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    # save | git | restore | upload
+    source: Mapped[str] = mapped_column(String(12), nullable=False, default="save")
+    message: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+
+class NotebookRun(UUIDMixin, TimestampMixin, Base):
+    """One parameterised execution of a notebook on a compute agent (papermill-style)."""
+
+    __tablename__ = "notebook_runs"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    notebook_id: Mapped[str] = mapped_column(
+        ForeignKey("notebooks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int | None] = mapped_column(Integer)
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
+    # queued | running | succeeded | failed | cancelled
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="queued", index=True)
+    trigger: Mapped[str] = mapped_column(String(12), nullable=False, default="manual")
+    parameters: Mapped[dict | None] = mapped_column(JSON)
+    schedule_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    output_uri: Mapped[str | None] = mapped_column(String(1024))
+    output_sha256: Mapped[str | None] = mapped_column(String(64))
+    output_bytes: Mapped[int | None] = mapped_column(Integer)
+    error_cells: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[float | None] = mapped_column(Float)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class DeviceAuthorization(UUIDMixin, TimestampMixin, Base):
+    """CLI sign-in (device flow): the CLI polls with ``device_hash`` until a user approves ``user_code``."""
+
+    __tablename__ = "device_authorizations"
+
+    device_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    user_code: Mapped[str] = mapped_column(String(12), unique=True, nullable=False, index=True)
+    client_name: Mapped[str] = mapped_column(String(64), nullable=False, default="mymlflow-cli")
+    # pending | approved | denied | consumed
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending", index=True)
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Analysis(UUIDMixin, TimestampMixin, Base):
     """Phase 11: a Statistical-computing peer to Experiment.
 

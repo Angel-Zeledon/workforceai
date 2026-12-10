@@ -37,6 +37,7 @@ import enLlm from '@/i18n/locales/en/llm.json';
 import enModels from '@/i18n/locales/en/models.json';
 import enMonitoring from '@/i18n/locales/en/monitoring.json';
 import enModelmonitor from '@/i18n/locales/en/modelmonitor.json';
+import enNbservers from '@/i18n/locales/en/nbservers.json';
 import enNav from '@/i18n/locales/en/nav.json';
 import enReports from '@/i18n/locales/en/reports.json';
 import enRai from '@/i18n/locales/en/rai.json';
@@ -72,6 +73,7 @@ import esLlm from '@/i18n/locales/es/llm.json';
 import esModels from '@/i18n/locales/es/models.json';
 import esMonitoring from '@/i18n/locales/es/monitoring.json';
 import esModelmonitor from '@/i18n/locales/es/modelmonitor.json';
+import esNbservers from '@/i18n/locales/es/nbservers.json';
 import esNav from '@/i18n/locales/es/nav.json';
 import esReports from '@/i18n/locales/es/reports.json';
 import esRai from '@/i18n/locales/es/rai.json';
@@ -86,6 +88,7 @@ export const en = {
   common: enCommon,
   errors: enErrors,
   nav: enNav,
+  nbservers: enNbservers,
   auth: enAuth,
   account: enAccount,
   workspaces: enWorkspaces,
@@ -128,6 +131,7 @@ export const es: Record<Namespace, ResourceKey> = {
   common: esCommon,
   errors: esErrors,
   nav: esNav,
+  nbservers: esNbservers,
   auth: esAuth,
   account: esAccount,
   workspaces: esWorkspaces,

@@ -53,12 +53,18 @@ RUN curl -fsSL -o /tmp/pyodide.tar.bz2 \
       "https://github.com/pyodide/pyodide/releases/download/${PYODIDE_VERSION}/pyodide-${PYODIDE_VERSION}.tar.bz2" \
     && if [ -n "${PYODIDE_SHA256}" ]; then echo "${PYODIDE_SHA256}  /tmp/pyodide.tar.bz2" | sha256sum -c -; fi
 
+# mlflow_es_lite: the zero-dependency SDK for browser notebooks, built from source
+# (deterministic, stdlib only) next to `comm` so `import mlflow_es_lite` just works.
+COPY infra/notebooks/build_lite_sdk.py /tmp/build_lite_sdk.py
+COPY packages/sdk-python/mlflow_es_lite /tmp/mlflow_es_lite
+RUN python /tmp/build_lite_sdk.py /lite-wheels /tmp/mlflow_es_lite
+
 COPY infra/notebooks/jupyter-lite.json /lite/jupyter-lite.json
 RUN jupyter lite build \
       --lite-dir /lite \
       --output-dir /lite/_output \
       --pyodide /tmp/pyodide.tar.bz2 \
-      --piplite-wheels "$(ls /lite-wheels/comm-*.whl)" \
+      $(for w in /lite-wheels/*.whl; do printf -- "--piplite-wheels %s " "$w"; done) \
     && rm /tmp/pyodide.tar.bz2 \
     && find /lite/_output -name "*.map" -delete
 
@@ -92,6 +98,9 @@ LABEL org.opencontainers.image.title="pycaret-notebooks"
 LABEL org.opencontainers.image.description="JupyterLite + Pyodide notebooks (static, own origin)"
 LABEL org.opencontainers.image.source="https://github.com/pycaret/pycaret"
 
+# Optional API origin for mlflow_es_lite (added to connect-src when non-empty).
+# Defined-but-empty so the base image's envsubst renders it.
+ENV NOTEBOOK_API_ORIGIN=""
 USER root
 # *.template files are rendered with the container env by the base image's
 # entrypoint (/docker-entrypoint.d/20-envsubst-on-templates.sh).

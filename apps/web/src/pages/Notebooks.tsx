@@ -23,6 +23,7 @@ import { notebooksApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
 import type { Notebook, NotebookSessionStart } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { LiteLimitsBanner } from '@/components/notebooks/LiteLimitsBanner';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { WithHelp } from '@/components/ui/HelpTip';
@@ -129,11 +130,13 @@ export function Notebooks() {
             {lite ? t('notebooks.lite.subtitle') : t('notebooks.subtitle')}
           </WithHelp>
         }
+        secondary={[{ label: t('servers.link', { ns: 'nbservers' }), to: `/workspaces/${wsId}/notebook-servers` }]}
         primary={
           canEdit ? { label: t('notebooks.newButton'), icon: Plus, onClick: openCreate } : undefined
         }
       />
 
+      {lite && <LiteLimitsBanner workspaceId={wsId} sampleMb={Math.round(runtime.sampleMaxBytes / (1024 * 1024))} />}
       {!canEdit && (
         <p className="text-sm text-ink-500 dark:text-ink-400">
           {lite ? t('notebooks.lite.viewerNote') : t('notebooks.viewerNote')}

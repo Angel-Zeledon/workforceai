@@ -64,6 +64,9 @@ _VALID_KINDS = {
 
     # Data validation suite run (own endpoints: /validation/suites/{id}/schedule).
     "data_validation",
+
+    # Wave 13 — a parameterised notebook run on a compute agent.
+    "notebook_run",
 }
 
 
@@ -208,6 +211,18 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
                 target_id=target_id,
                 workspace_id=workspace_id,
             )
+    elif kind == "notebook_run":
+        from pycaret_server.db import Notebook
+
+        nb = db.get(Notebook, target_id)
+        if nb is None or nb.workspace_id != workspace_id:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "notebook_target_id_not_in_workspace",
+                f"notebook {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
+            )
     else:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -286,6 +301,19 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
         return
     if kind == "dataset_refresh":
         _validate_refresh_spec(spec)
+        return
+    if kind == "notebook_run":
+        from pycaret_server.notebooks import content as _nbc
+
+        try:
+            _nbc.clean_parameters(spec.get("parameters"))
+        except _nbc.NotebookContentError as exc:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "notebook_parameters_invalid",
+                f"the parameters are not valid: {exc}",
+                reason=str(exc),
+            ) from exc
         return
     if kind == "drift_monitor":
         if "psi_threshold" in spec:

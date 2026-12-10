@@ -280,6 +280,81 @@ class DriftReport(_Model):
     created_at: str | None = None
 
 
+TERMINAL_NOTEBOOK_RUN_STATUSES = frozenset({"succeeded", "failed", "cancelled"})
+
+
+@dataclass(frozen=True)
+class NotebookServer(_Model):
+    """A per-user Jupyter server running on one of the workspace's compute agents."""
+
+    id: str = ""
+    workspace_id: str = ""
+    name: str = ""
+    status: str = ""
+    runtime: str = ""
+    flavor: str = "jupyterlab"
+    size: str = ""
+    cpu: float = 0.0
+    memory_mb: int = 0
+    gpu: int = 0
+    access: str = "full"
+    agent_id: str | None = None
+    idle_timeout_seconds: int = 0
+    idle_stop_in_seconds: int | None = None
+    connected: bool = False
+    started_at: str | None = None
+    stopped_at: str | None = None
+    stop_reason: str | None = None
+    error: str | None = None
+
+    @property
+    def is_running(self) -> bool:
+        return self.status == "running"
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status in ("stopped", "failed")
+
+
+@dataclass(frozen=True)
+class NotebookVersion(_Model):
+    notebook_id: str = ""
+    version: int = 0
+    sha256: str = ""
+    size_bytes: int = 0
+    source: str = "save"
+    message: str | None = None
+    created_by: str | None = None
+    created_at: str | None = None
+
+
+@dataclass(frozen=True)
+class NotebookRun(_Model):
+    """One parameterised execution of a notebook (a notebook job)."""
+
+    id: str = ""
+    workspace_id: str = ""
+    notebook_id: str = ""
+    version: int | None = None
+    status: str = ""
+    trigger: str = "manual"
+    parameters: dict[str, Any] = field(default_factory=dict)
+    has_output: bool = False
+    error_cells: int = 0
+    error: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    duration_ms: float | None = None
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status in TERMINAL_NOTEBOOK_RUN_STATUSES
+
+    @property
+    def succeeded(self) -> bool:
+        return self.status == "succeeded"
+
+
 @dataclass(frozen=True)
 class OptimizationTrial(_Model):
     """One candidate of an optimization study."""

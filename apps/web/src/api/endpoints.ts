@@ -3746,3 +3746,5 @@ export const orchestrationApi = {
     api.get<SchedulerStatus>(`/workspaces/${ws}/orchestration/scheduler`).then((r) => r.data),
   limits: (ws: string) => api.get<OrchLimits>(`/workspaces/${ws}/orchestration/limits`).then((r) => r.data),
 };
+// ───────────────────────────── Wave 13: notebook servers, versions, jobs, device sign-in
+export { deviceAuthApi, notebookMgmtApi, notebookServersApi } from '@/api/notebookServers';
