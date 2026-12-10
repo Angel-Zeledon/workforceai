@@ -1,0 +1,45 @@
+---
+sourceHash: "27701ff5a0e8"
+title: "Entrenamiento distribuido y GPU"
+description: "Cuando un proceso no basta, cómo torchrun reparte un trabajo entre GPU y máquinas, y qué debe hacer tu código."
+kind: concept
+minutes: 7
+app:
+  section: runs
+  demo: false
+theory: ["algorithms/neural-networks"]
+docs: ["training/distributed", "training/custom-jobs"]
+checkpoint: "Deberías ver un trabajo de entrenamiento con una distribución de varias GPU o máquinas, un único registro para todo el trabajo y un modelo escrito por un solo proceso."
+---
+
+En este paso configurarás un trabajo que usa varias GPU y aprenderás qué cambia en tu código. Importa porque el coste de un modelo grande es sobre todo esperar, y los errores de configuración salen caros.
+
+## La idea
+
+En el entrenamiento **con datos en paralelo**, cada proceso tiene una copia del modelo y trabaja con una porción distinta de cada lote, y los procesos promedian sus gradientes. mymlflow lanza tu script con `torchrun`, da a cada proceso su rango y la dirección de la primera máquina, y trata todos como un solo trabajo: empiezan juntos y, si uno falla, todos paran. Un trabajo puede usar hasta 8 máquinas (cada una un agente de cómputo) y muchas GPU por máquina. Tu código hace el trabajo habitual de PyTorch (`init_process_group`, `DistributedDataParallel`) y debe dejar que solo el **rango 0** registre métricas y escriba el paquete del modelo; si no, cada proceso escribe el mismo archivo.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Nuevo trabajo de entrenamiento**. En **Recursos**, pide las **GPU por máquina** que necesites (y un **Tipo de GPU** si importa).
+2. En **Entrenamiento distribuido**, elige **Varias GPU o máquinas (torchrun)**. Define **Máquinas** y **Procesos por máquina**; para una máquina con varias GPU, usa una máquina y un proceso por GPU.
+3. Si quieres, elige **Máquinas a usar (opcional)**, o deja que mymlflow coloque el trabajo en agentes que encajen.
+4. En tu script, lee tu rango del entorno que fija `torchrun` y protege con él el registro y el guardado.
+5. Inicia el trabajo. Abre su sección **Máquinas** para ver cada nodo y lee el registro único. **Cancelar el trabajo** detiene todos los nodos y un trabajo cancelado no se reintenta.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Escribir el modelo desde todos los procesos. Solo debe hacerlo el rango 0.
+- Olvidar que las máquinas deben alcanzarse entre sí por el puerto maestro.
+- Escalar el tamaño del lote con las GPU sin ajustar la tasa de aprendizaje.
+
+## Como científico de datos
+
+Mide antes de escalar: si una segunda GPU no hace la época casi el doble de rápida, el cuello de botella es la lectura de datos o la comunicación. Los reintentos reinician todo el conjunto de máquinas, así que guarda puntos de control en tu código si la ejecución es larga.

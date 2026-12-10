@@ -1,0 +1,44 @@
+---
+title: "Read the leaderboard, the search log and the blueprint"
+description: "Use the recommendations, compare models, see why each one stopped where it did and open the steps of a fitted model."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["evaluation/cross-validation", "ensembles/blending-and-stacking"]
+docs: ["guides/runs/read-a-run", "guides/runs/improve-a-model"]
+checkpoint: "You should see the Which model to use recommendations with a reason each, a Search log with a decision per model, and a Blueprint of one model."
+---
+
+In this step you will read what an AutoML run tells you beyond the top score. It matters because the highest score is not always the model to deploy: speed, size and overfitting count too.
+
+## The idea
+
+A good leaderboard answers three questions: **which model** (the score and a recommendation with a reason), **how it got there** (the search log: moved on, dropped, skipped by a budget) and **what it is** (the blueprint: the chain of steps a row goes through, from raw data to prediction). The accuracy-against-speed chart joins the models that nothing beats on both. Prediction time is measured once after training on this server, so use it to compare models with each other, not as a promise for production.
+
+## Step by step
+
+<Steps>
+
+1. Open a finished run. Under the model table, read **Which model to use**: **Most accurate**, **Fast and accurate** and **Best to deploy**, each with its reason.
+2. Read the columns **Cross-validation**, **Holdout**, **Training time**, **Prediction time / 1,000 rows**, **Size** and **Notes**. Look for the note about much better results on training data than on new data.
+3. Tick two to six models and select **Compare** to see them side by side with the difference to the first.
+4. Open the **Search log** to read, stage by stage, why each model stopped: **Moved on to stage 2**, **Dropped after stage 1**, **Retrained on all rows and tuned** or skipped by a budget.
+5. Open a model and its **Blueprint**; select a step to see its settings and columns. Use **Add as challenger** to run it next to a live deployment.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Choosing the top score without looking at the overfitting note.
+- Comparing prediction time across different machines. Compare on one run, on one server.
+- Skipping the blueprint. It is where you notice that a column was treated differently from what you assumed.
+
+## As a data scientist
+
+Write down why you chose a model next to the run: "most accurate", "fast and accurate" or "best to deploy" is a reason a reviewer can follow. A challenger lets real traffic make the final call.

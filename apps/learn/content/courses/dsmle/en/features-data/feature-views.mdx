@@ -1,0 +1,45 @@
+---
+title: "Feature views and training sets without leakage"
+description: "Define a feature view over a dataset, build a training set with point-in-time values and serve the newest values online."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: ["features/feature-engineering", "data/data-leakage"]
+docs: ["guides/data/feature-store", "concepts/data"]
+checkpoint: "You should see a feature view with a version, a training set saved as a dataset whose preview says how many rows found values, and a Fresh state when serving online."
+---
+
+In this step you will define reusable features once and use them to build a training set that does not look into the future. It matters because a feature computed with data that did not exist yet makes a model look great in testing and fail live.
+
+## The idea
+
+A **feature view** is a named, versioned definition over one dataset: **entity keys** (who a row describes), an optional **time column** (when each value was true), the **features** and a **lookback** (how old a value may be and still count). A **point-in-time join** gives each label row the newest value at or before its own time, never a later one, and leaves empty a value older than the lookback. That is the rule that keeps the future out of training. The same view can be published to an **online store** so a deployment reads the newest value by key: the caller sends only `customer_id`, and training and serving use the same definition.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data** and select **Feature store**, then **New feature view**. Name it, pick the **Dataset**, the **Entity keys**, the **Time column** (or none for one row per entity), the **Features** and the **Lookback**.
+2. Turn on **Serve online** and choose an **Automatic refresh**, or leave it for **Refresh now** by hand.
+3. Select **Build training set**. Pick the **Label table**, the **Feature views**, map each key to a column and choose the **Label time column**.
+4. Select **Preview** to see the first rows and how many rows found values in each view, then **Build training set**. It is saved as a dataset you can use in a pipeline.
+5. Open the view and its tabs: **Features** (missing share, range, **Drift (PSI)**), **Freshness** (**Fresh**, **Stale**, **Not published yet**, **Offline only**), **Versions**, **Used by** and **Try it** to read the values a deployment would get for a key.
+6. On a deployment, the **Feature lookups** card chooses the request field for each key.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Building a training set without a label time column. It then uses the newest values, which is right only for labels about today.
+- Changing a view in place. Changing the dataset, keys, time column or features creates a new version; the old one stays readable.
+- Skipping the freshness state. A stale online value is a silent wrong answer.
+
+## As a data scientist
+
+Define a feature once and let training, serving and monitoring read the same definition. Use **Used by** before you change one, and watch the drift of each feature after every refresh.

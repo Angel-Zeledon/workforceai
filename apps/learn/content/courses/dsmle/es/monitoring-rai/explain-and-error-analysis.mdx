@@ -1,0 +1,45 @@
+---
+sourceHash: "a52a8b159835"
+title: "Explica un modelo y encuentra dónde falla"
+description: "Explica una respuesta, mira la importancia global y la dependencia parcial, analiza errores por cohorte y pregunta qué cambiaría una respuesta."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: ["interpretability/shap", "interpretability/feature-importance", "interpretability/partial-dependence"]
+docs: ["guides/models/responsible-ai", "guides/deployments/model-monitoring"]
+checkpoint: "Deberías ver una explicación cuyas contribuciones suman desde la respuesta media hasta la respuesta de una fila, una lista de importancia, un árbol de errores y ejemplos contrafactuales."
+---
+
+En este paso abrirás las herramientas de IA responsable de un modelo entrenado. Importa porque una puntuación media esconde a quién falla el modelo, y una decisión que no puedes explicar es difícil de defender.
+
+## La idea
+
+Cuatro preguntas, cuatro herramientas. **Por qué** esta respuesta: una explicación de **Shapley** muestra cuánto empujó cada entrada una respuesta hacia arriba o hacia abajo, y las piezas suman exactamente: respuesta media más contribuciones es la respuesta de esa fila. **Qué entradas importan** en general: la importancia global, y la **dependencia parcial** muestra cómo se mueve la respuesta al cambiar una entrada. **Dónde falla**: el análisis de errores construye un árbol de cohortes (grupos de filas definidos por unas pocas condiciones) con una tasa de error alta, más un mapa de calor sobre dos entradas. **Qué tendría que cambiar**: los ejemplos contrafactuales buscan cambios pequeños que inviertan la respuesta; las entradas que no pueden cambiar se fijan y otras se limitan a un rango, y el resultado usa el menor número de cambios. Son explicaciones del modelo, no causas en el mundo.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre un modelo de clasificación o regresión entrenado y su sección **IA responsable**. Lee primero **Con qué se ha comprobado el modelo** (equilibrio del objetivo y de los grupos).
+2. Elige una **Fila de prueba** y pulsa **Explicar esta fila**. Lee el valor base, la respuesta de la fila y qué entradas empujan hacia arriba o hacia abajo. Fíjate si es **Exacta** o **Estimada**.
+3. Abre **Importancia global**, luego **Cómo una entrada mueve la respuesta** y elige una entrada.
+4. Abre **Análisis de errores** y pulsa **Analizar errores**. Lee las cohortes con más errores y, si quieres, añade una **Entrada del mapa de calor** y una **Segunda entrada**.
+5. Abre **Ejemplos contrafactuales**, marca las entradas que no pueden cambiar y lee los cambios más cortos que dan una respuesta distinta.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Leer una contribución como una causa. Es cómo usó este modelo la entrada.
+- Explicar solo filas típicas. Elige las que el modelo falló.
+- Sugerir cambios en una entrada que una persona no puede cambiar, como la edad. Fíjala antes.
+
+## Como científico de datos
+
+Haz de "¿Dónde falla?" una rutina antes de cada despliegue y guarda la ficha de una página con el modelo. Las mismas herramientas valen para modelos desplegados, y en las cuentas de evaluación se aplica un límite diario de filas explicadas.

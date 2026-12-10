@@ -1,0 +1,44 @@
+---
+title: "Explain a model and find where it fails"
+description: "Explain one answer, see global importance and partial dependence, analyse errors by cohort and ask what would change an answer."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: ["interpretability/shap", "interpretability/feature-importance", "interpretability/partial-dependence"]
+docs: ["guides/models/responsible-ai", "guides/deployments/model-monitoring"]
+checkpoint: "You should see an explanation whose contributions add up from the average answer to the answer for a row, an importance list, an error tree and counterfactual examples."
+---
+
+In this step you will open the Responsible AI tools of a trained model. It matters because an average score hides who the model fails, and a decision you cannot explain is hard to defend.
+
+## The idea
+
+Four questions, four tools. **Why** this answer: a **Shapley** explanation shows how much each input pushed one answer up or down, and the pieces add up exactly: average answer plus contributions equals the answer for that row. **Which inputs matter** overall: global importance, and **partial dependence** shows how the answer moves when one input changes. **Where it fails**: error analysis builds a tree of cohorts (groups of rows defined by a few conditions) with a high error rate, plus a heatmap over two inputs. **What would have to change**: counterfactual examples find small changes that flip the answer; inputs that cannot change can be fixed and others limited to a range, and the result uses the fewest changes. These are explanations of the model, not causes in the world.
+
+## Step by step
+
+<Steps>
+
+1. Open a trained classification or regression model and its **Responsible AI** section. Read **What the model was checked on** (balance of the target and groups) first.
+2. Pick a **Test row** and select **Explain this row**. Read the base value, the answer for the row and which inputs push up or down. Note whether it is **Exact** or **Estimated**.
+3. Open **Global importance**, then **How one input moves the answer** and choose an input.
+4. Open **Error analysis** and select **Analyze errors**. Read the cohorts with the most errors and, if you want, add a **Heatmap input** and a **Second input**.
+5. Open **Counterfactual examples**, mark inputs that cannot change, and read the shortest changes that give a different answer.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Reading a contribution as a cause. It is how this model used the input.
+- Explaining only typical rows. Pick the ones the model got wrong.
+- Suggesting changes to an input a person cannot change, such as age. Fix it first.
+
+## As a data scientist
+
+Make "Where does it fail?" a routine before every deployment, and keep the one-page scorecard with the model. The same tools work for deployed models, and a daily cap on explained rows applies on evaluation accounts.

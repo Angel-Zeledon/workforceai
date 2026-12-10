@@ -1,0 +1,45 @@
+---
+sourceHash: "6f9d3dfd2c42"
+title: "Prompts, trazas y evaluación para aplicaciones con LLM"
+description: "Versiona prompts con alias, envía trazas desde tu aplicación y puntúa un conjunto de pruebas antes de cambiar nada."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: ["mlops/monitoring", "mlops/reproducibility"]
+docs: ["api/prompts", "api/llm-tracing", "api/llm-evaluation"]
+checkpoint: "Deberías ver un prompt con versiones y un alias de producción, un árbol de trazas con tokens y coste, y una evaluación que compara dos candidatos con las mismas filas."
+---
+
+En este paso aplicarás los hábitos de la operación de modelos a una aplicación con LLM. Importa porque un prompt es código que cambia el comportamiento, y sin historial ni prueba nadie sabe si el último cambio ayudó.
+
+## La idea
+
+Un **prompt** en el registro tiene un nombre, **versiones** numeradas e inmutables (texto con variables como `{{ customer_name }}`, o mensajes de chat) y **alias** móviles como `production`: se publica apuntando el alias a una versión nueva y se revierte apuntándolo a la antigua, sin volver a desplegar nada. Una **traza** registra cada paso de una petición (llamadas al modelo, recuperación, herramientas, agentes) como tramos con tiempos, tokens y coste, recibidos por el protocolo estándar OpenTelemetry, así que la respuesta a "¿por qué dijo eso?" es un árbol que puedes leer. La **evaluación** puntúa un conjunto de pruebas frente a candidatos (un endpoint con un prompt opcional) con comprobaciones como coincidencia exacta, contiene, patrón, JSON válido y esquema, más un juez de IA opcional que es una opinión, nunca un veredicto. Las tres juntas cierran el ciclo: cambia un prompt, pruébalo, publícalo por alias, observa las trazas.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Prompts** y pulsa **Nuevo prompt**. Elige **Texto** o **Mensajes de chat**, escribe la plantilla con variables y créalo. Usa **Pruébalo** para rellenar las variables.
+2. Cambia la redacción y **Guardar versión** con una nota en **Qué cambió (opcional)**. Usa **Comparar versiones** para ver las líneas y variables que cambiaron. En **Alias**, usa **Apuntar el alias aquí** para mover `production`.
+3. Abre **Dónde se usa** para ver qué ejecuciones de evaluación, aplicaciones y endpoints cargan cada versión.
+4. Abre **Trazas**, pulsa **Enviar trazas** y sigue los pasos: una clave de API `track` y un exportador OTLP/HTTP. Abre una traza y lee los tramos, los tokens y el coste.
+5. En **Modelos**, **LLM**, crea un conjunto de pruebas, elige dos candidatos (dos modelos, o dos versiones de prompt) y las comprobaciones. Compara las tasas de acierto y mueve el alias si gana la versión nueva.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Editar un prompt en el código en lugar de guardar una versión.
+- Evaluar con un conjunto de pruebas que contiene los ejemplos con los que ajustaste el prompt.
+- Fiarse del juez de IA como veredicto. Lee las filas tú mismo.
+
+## Como científico de datos
+
+Pon la versión del prompt en la traza (un atributo `mymlflow.prompt`) para que una mala respuesta señale la redacción que la produjo. La función está activada por defecto y disponible en la cuenta de evaluación con límites; el texto sensible se puede enmascarar en las trazas.

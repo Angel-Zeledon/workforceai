@@ -1,0 +1,44 @@
+---
+title: "Bring runs and models in"
+description: "Import runs from a tracking server or a W&B export, and register a model your code logged."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["guides/runs/import-runs", "api/mlflow-protocol", "guides/models/registry"]
+checkpoint: "You should see an import job that ends as Done (or Done with gaps), the imported runs in Runs from code, and a logged model with a Register button."
+---
+
+In this step you will bring existing experiments into a project and register a model that your code logged. It matters because most teams do not start from zero: history that stays elsewhere is history nobody compares against.
+
+## The idea
+
+An **import** is a background job that copies experiments, runs, metric history, datasets used, optional files and registered-model records from a server that speaks the MLflow REST protocol, or from W&B export files. Imported runs look like any other run. Imported model versions come in as **records only**: mymlflow does not load model files from another server, so they cannot be deployed. A model that **your code logs** to mymlflow is different: it has files, a signature and a flavor, and it can be registered into the registry.
+
+## Step by step
+
+<Steps>
+
+1. Open **Reports** and select **Import runs**. Choose the tab **From a tracking server** and the **Project** that receives the runs.
+2. Type the **Server address**, add an **Access token** if the server needs one (it is used only while the job runs and is never stored), and optionally list **Experiments** and a **Most runs to import**.
+3. Select **Start import**. The job goes **Queued**, **Running**, then **Done**, **Done with gaps** or **Failed**; the list shows counts of runs, metrics, files and models.
+4. For W&B, use the tab **From W&B export files** and upload the **Runs table (CSV)** and the **History files (JSON)**.
+5. Open a run that logged a model and its **Models** tab. Select **Register**, give a **Registered model name** and confirm; the model becomes a version in the registry.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Expecting imported model versions to be deployable. Retrain in the app or register an ONNX file.
+- Putting a private address as the server. Private and loopback addresses are refused unless an administrator of a self-hosted server allows them.
+- Starting several imports at once. One runs at a time per workspace, with a daily limit.
+
+## As a data scientist
+
+Import the history you need to compare against, not everything. Keep the source server running until the import ends **Done**, and read the counts of skipped items before trusting the comparison.

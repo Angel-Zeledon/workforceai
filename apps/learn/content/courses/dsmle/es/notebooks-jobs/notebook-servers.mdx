@@ -1,0 +1,46 @@
+---
+sourceHash: "22f06f038d24"
+title: "Trabaja en un servidor de notebooks"
+description: "Inicia una sesión de JupyterLab o code-server en tu agente de cómputo, versiona un notebook y ejecútalo como trabajo."
+kind: app
+minutes: 8
+app:
+  section: overview
+  demo: false
+theory: ["craft/ml-workflow"]
+docs: ["guides/notebooks-and-analyses", "training/custom-jobs"]
+checkpoint: "Deberías ver tu servidor con el estado En marcha y un botón Abrir, una versión en el historial del notebook y una ejecución listada en Ejecuciones tras lanzar el notebook como trabajo."
+---
+
+En este paso iniciarás un servidor de notebooks en una máquina de cómputo de tu espacio de trabajo, guardarás versiones de un notebook y lo ejecutarás como trabajo con parámetros. Importa porque explorar es rápido en un notebook, pero solo el trabajo que se puede repetir sin ti es un trabajo en el que puedes confiar.
+
+## La idea
+
+Un **servidor de notebooks** es una sesión de JupyterLab (o code-server) que corre en uno de tus **agentes de cómputo**, nunca en el servidor de la aplicación, con el tamaño que elijas (CPU, memoria y, si quieres, GPU). Sus kernels ya entran con una clave de vida corta, así que el código puede leer datos y registrar ejecuciones sin una contraseña en el archivo. Un notebook tiene **versiones** que puedes comparar y restaurar, se puede enviar a Git y se puede **ejecutar como trabajo**: las celdas etiquetadas como parámetros se sustituyen por los valores que des y el notebook resultante se guarda.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Servidores de notebooks**. En **Iniciar un servidor**, elige el **Tamaño**, el **Editor**, un **Agente de cómputo** (o cualquiera en línea), el **Acceso** (**Acceso completo** o **Solo lectura**) y **Detener por inactividad tras (minutos)**.
+2. Pulsa **Iniciar servidor**. El estado pasa de **Pendiente** e **Iniciando** a **En marcha**; entonces pulsa **Abrir**.
+3. Escribe un notebook que registre una ejecución. En una celda etiquetada como parámetros, define los valores que un trabajo puede cambiar.
+4. Pulsa **Versiones** para ver el historial, comparar una versión antigua con la última y **Restaurar** una. Usa **Git push** o **Git pull** para sincronizar con un repositorio.
+5. Pulsa **Ejecutar como trabajo**, da los valores de los parámetros y pulsa **Ejecutar**. Síguelo en **Ejecuciones** y usa **Descargar resultado** cuando termine.
+6. Revisa **Uso y límites** para ver servidores en marcha, horas de servidor y ejecuciones de notebook de este mes.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Dejar un servidor en marcha. Se detiene por inactividad, pero elige ese tiempo a propósito.
+- Escribir en el código rutas, claves o valores que un trabajo debería recibir como parámetros.
+- Tratar el notebook como el producto. Pasa lo que funciona a un pipeline o a un trabajo de entrenamiento.
+
+## Como científico de datos
+
+Usa el notebook para explorar y el trabajo para repetir. Si lo que compartes es la salida de un notebook ejecutado como trabajo, los parámetros y la salida guardada lo hacen reproducible. La cuenta de evaluación tiene esta función con límites de servidores, horas, ejecuciones y tamaño; una instalación con licencia define los suyos.

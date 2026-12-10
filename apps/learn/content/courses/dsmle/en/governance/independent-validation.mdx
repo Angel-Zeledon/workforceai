@@ -1,0 +1,44 @@
+---
+title: "Independent validation and the validation report"
+description: "Require a second pair of eyes that did not build the model, record findings, and compute a validation report with traffic lights."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: ["responsible-ml/model-documentation"]
+docs: ["model-validation/independent-validation", "model-validation/validation-report"]
+checkpoint: "You should see a validation with findings, a decision with a written rationale, and a validation report whose tests show green, amber, red or grey lights."
+---
+
+In this step you will follow a model through an independent review. It matters when a model decides about money or people: the question is "who, other than its builders, challenged it before customers met it?"
+
+## The idea
+
+**Independent validation** is a gate with a rule about people. A **validator** is a capability a member holds, not a role, and cannot be a builder of the model (the creator of its pipeline or training run) or the requester. The validator records **findings** (high, medium, low) that are never edited or deleted, the builder responds, the validator re-checks and decides: **Approve**, **Approve with conditions** or **Reject**, always with a written rationale. A high finding that is not closed blocks every approval. A **validation report** supports the decision with deterministic tests computed from the stored model: discrimination (AUC, Gini, KS), calibration, stability (PSI and CSI) and sensitivity, each with a traffic light and the limits used. No language model writes or decides anything in it. It helps you produce evidence; it is not a certification.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings > General > Independent validation** (owners and admins). Switch on **Require independent validation before a model goes live** and choose the **validators**.
+2. On a model, request a validation. As the validator, record **findings** with a severity, a description and an optional due date.
+3. As the builder, respond to each finding. As the validator, **re-check**: close it or reopen it with a note.
+4. Open the **Validation** tab of the trained model and **New report**. Fill in **Scope**, **Model purpose** and **Limitations**, optionally add an out-of-time sample, and **Run tests**.
+5. Read the lights, write the **Validator's conclusion**, **Finalize** the report, then decide with a rationale of at least 10 characters.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Asking the model's own builder to validate it. The rule refuses it, and so should the process.
+- Reading a green light as a pass without reading the limits that were used.
+- Using the emergency override as a shortcut. It is visible, recorded and emailed to admins.
+
+## As a data scientist
+
+A good finding says what, where, how bad and what would close it. Keep the report and the decision together: the evidence pack of the next step packages both.

@@ -1,0 +1,44 @@
+---
+title: "Environments and model packages"
+description: "Why a job needs a pinned environment, and how a model package carries a trained model to the registry and to serving."
+kind: concept
+minutes: 7
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility", "mlops/deployment"]
+docs: ["training/environments", "training/model-packages"]
+checkpoint: "You should see an environment with a version number that never changes, and a model package listed with its flavor, ready to register or serve."
+---
+
+In this step you will connect the environment and the package of a training job to two ideas: pinned software and a portable model. It matters because "it worked on my machine" is the most common reason a model cannot be reproduced or served.
+
+## The idea
+
+An **environment** is the software a job needs (a pip file, a conda file or a container image). Environments are **versioned and immutable**: the same spec gives the same version, a changed spec gives the next one, and a job records the exact version it used. A **model package** is the output side: a folder with the model files and a small description file (`mymlflow-package.json`) that names the flavor (for example PyTorch, TensorFlow, a Transformers model, XGBoost, scikit-learn or ONNX), the signature and the requirements. The server reads only the description, never loads your model files, and the agent loads them when it serves or scores.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings** and the **Environments** section. Select a new environment, choose the kind (`pip`, `conda` or `image`), paste the spec and save. Save a changed spec under the same name to get version 2.
+2. In **New training job**, pick the environment in **Environment** and note its version. Use **Manage environments** to get back to the list.
+3. When a job writes a package, open its **Results** and the **Model package** link. Read the flavor, the signature and the requirements.
+4. From the package page, register it as a model version, or import a model trained elsewhere from the **Model packages** list (pickle, TorchScript, Keras, ONNX and more).
+5. An ONNX package can also become a server model, scored by the application itself.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Leaving package versions open (`torch` instead of `torch==2.5.1`). The spec keeps its fingerprint while the installed packages change.
+- Importing a pickle from someone you do not trust. Packages from jobs and imports are kept in quarantine and are only loaded on an agent.
+- Skipping the signature. Without it nobody knows what the endpoint expects.
+
+## As a data scientist
+
+Pin everything that can change an answer: packages, data version, code ref and seed. The package makes the model a unit you can register, serve and audit.

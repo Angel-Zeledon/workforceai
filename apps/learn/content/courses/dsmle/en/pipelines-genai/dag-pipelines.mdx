@@ -1,0 +1,45 @@
+---
+title: "Build a DAG pipeline with triggers"
+description: "Define steps that wait for each other, gate a model against the current one, and start the pipeline from a schedule, new data, drift or a push."
+kind: app
+minutes: 9
+app:
+  section: pipelines
+  demo: false
+theory: ["mlops/retraining", "mlops/reproducibility"]
+docs: ["guides/pipelines/orchestration", "monitoring/retraining"]
+checkpoint: "You should see a pipeline version with steps on a canvas, a run with a status per step and a trigger that started a run on its own."
+---
+
+In this step you will build a workflow that retrains a model and ships it only if it earns it. It matters because a model that is only trained by hand is a model that is not retrained.
+
+## The idea
+
+A **DAG pipeline** is a set of steps in which each one says which steps it waits for, so steps that do not depend on each other run in parallel. Step types include loading data, validating it, preparing it, training (AutoML or your own code), **evaluating against the current champion** as a gate, registering, asking for approval, deploying, batch predicting, notifying and branching. A run keeps a status, log, output and artifacts **per step**, can be **rerun from the failed step** (finished steps are reused), caches steps with the same inputs, and has retries and time limits. Definitions are versioned; the same definition can be edited visually, as YAML or in Python. **Triggers** start it: a schedule, data arrival, a drift alert, a webhook or a Git push.
+
+## Step by step
+
+<Steps>
+
+1. Open **Pipelines** and **DAG pipelines**. Create one from the retrain template and use **Add step** to place steps on the canvas.
+2. Connect steps: click the right dot of one and then the left dot of the next. Select a step to edit its settings. Open the **YAML** tab and use **Check and apply**.
+3. Add an evaluation step that compares the new model with the champion, and an approval or deploy step that only runs when it wins.
+4. Run it with **Parameters** and watch each step. If one fails, use **Rerun from the failed step** and see that the earlier steps are reused.
+5. Open **Triggers** and add one: a schedule, data arrival, drift alert, webhook or Git push. Note that a secret is shown only once.
+6. Use **Export** to get the same definition for Airflow, Prefect, Kubeflow, GitHub Actions or GitLab CI.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- A trainer with no gate. A retrain that is never compared with the champion is a regression waiting to happen.
+- Triggering on every data change with no minimum interval.
+- Putting a secret in a step. Use connections.
+
+## As a data scientist
+
+A pipeline is where your team's release process becomes code. Keep the definition in version control and run it from CI too. The evaluation account limits pipelines, steps, daily runs, triggers and parallelism; a licensed install sets its own.

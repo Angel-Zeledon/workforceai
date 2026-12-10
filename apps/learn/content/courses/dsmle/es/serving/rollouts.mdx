@@ -1,0 +1,45 @@
+---
+sourceHash: "631703277fb4"
+title: "Despliega un modelo nuevo con sombra, canary y blue/green"
+description: "Añade un retador, obsérvalo en modo sombra y luego mueve el tráfico por pasos con una reversión automática."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/deployment", "mlops/monitoring"]
+docs: ["guides/deployments/rollouts", "guides/deployments/deploy-and-test"]
+checkpoint: "Deberías ver una tarjeta de despliegue gradual con el paso actual y la parte del tráfico, los errores y la latencia del modelo nuevo y un historial de pasos."
+---
+
+En este paso reemplazarás un modelo en vivo sin un gran cambio brusco. Importa porque el momento en que un modelo nuevo se encuentra con tráfico real es cuando salen sus sorpresas.
+
+## La idea
+
+Tres formas de probar un modelo nuevo, de menor a mayor riesgo. **Sombra**: quien llama recibe siempre el modelo actual, y el nuevo puntúa una copia de cada petición cuyas respuestas solo se registran, de modo que puedes comparar sin riesgo. **Canary**: el modelo nuevo responde a una parte creciente (por ejemplo 10, 25, 50 por ciento y luego todo), lo que limita a cuánta gente puede llegar un modelo malo. **Blue/green**: todo el tráfico cambia de golpe mientras el modelo antiguo sigue cargado y listo, para volver atrás al instante. Una **protección** (tasa máxima de errores, latencia p95 máxima, mínimo de peticiones) se comprueba cada 30 segundos, y un incumplimiento devuelve el tráfico automáticamente. Si el modelo nuevo falla una petición, la responde el actual, así que quien llama nunca ve un error causado por el despliegue gradual.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el endpoint y su pestaña **Retadores**. Añade el modelo nuevo, primero en modo **Sombra**.
+2. Con suficiente tráfico, lee con qué frecuencia coinciden los dos modelos.
+3. Abre la pestaña **Servicio**, en **Despliegue gradual**, pulsa **Iniciar despliegue**, elige el retador y una estrategia. Para **Canary** define los pasos (por ejemplo 10, 25, 50) y cuánto dura cada uno; para **Blue/green**, el tiempo de observación.
+4. Define la **Tasa máxima de errores**, la **Latencia p95 máxima (ms)** y el **Mínimo de peticiones** de la protección, o déjalos vacíos para usar los objetivos de SLO del endpoint.
+5. Sigue la tarjeta. Usa **Pausar**, **Reanudar**, **Siguiente paso** o **Volver atrás** según haga falta. Al final el modelo antiguo queda como campeón anterior.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Saltarse la sombra e ir directo a canary con un modelo que nadie comparó.
+- Un mínimo de peticiones demasiado bajo: una sola petición lenta provoca una reversión.
+- Dejar el campeón anterior para siempre. Archívalo cuando el despliegue gradual haya terminado y todo esté tranquilo.
+
+## Como científico de datos
+
+Un despliegue gradual convierte "creemos que es mejor" en evidencia con tráfico real. Solo administradores inician despliegues graduales y, con las aprobaciones activadas, el modelo debe estar aprobado antes. La cuenta de evaluación limita un retador a la mitad del tráfico hasta la promoción final.

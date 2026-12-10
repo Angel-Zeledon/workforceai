@@ -1,0 +1,44 @@
+---
+title: "Roles, sign-in and who may do what"
+description: "How workspace and project roles, API keys and sign-in controls fit together, and how to give a person the least access that works."
+kind: concept
+minutes: 7
+app:
+  section: settings
+  demo: false
+theory: ["responsible-ml/privacy"]
+docs: ["concepts/roles-and-permissions", "security/overview"]
+checkpoint: "You should see the Members list with a role for each person, an API key limited to a scope, and a clear idea of who can register, deploy and approve."
+---
+
+In this step you will look at access the way an admin of a machine learning platform must. It matters because the same rules that protect a model from the wrong person also protect the person from blame.
+
+## The idea
+
+Access has two layers. A **workspace role** says what someone may do across a workspace (owner, admin, ML engineer, data scientist, member, viewer), and a **project role** says what they may do inside a project; the effective role is the same in the app, the REST API and the MCP server. Code uses **API keys** with a scope (read, write, predict, admin), and a key never has more rights than its creator, so a key that only predicts limits the damage if it leaks. Sign-in controls add layers on top: two-factor authentication, single sign-on and provisioning from your identity provider, and a workspace policy that requires them. An external reviewer can be a **viewer** who also holds the validator capability, which grants review without export or edit rights.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings** and **Members**. Read each person's role and choose the lowest one that lets them do their job; to add a person, enter an **Email**, choose a **Role** and select **Invite**.
+2. Open **API keys** and create one with the least scope that works, for example `predict` for a service that only calls an endpoint. It is shown once.
+3. Open **Account** and look at the security section of your own account: set up a second factor if it is offered.
+4. Ask an owner which actions need an approver or a validator in your workspace (model approvals, independent validation) and who holds those roles.
+5. Read the audit log of the workspace and find the entries for the actions you just took.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Giving everyone admin to avoid friction. Approvals and validation then protect nothing.
+- Using a personal login for a service. Use a key with a narrow scope.
+- Forgetting that the last admin of a workspace cannot be removed: keep two.
+
+## As a data scientist
+
+Least privilege is cheap to set up and expensive to retrofit. Self-hosted workspaces can connect SAML single sign-on and provisioning and require two-factor sign-in; ask your administrator what is on in yours. See [Security overview](/docs/security/overview/).

@@ -1,0 +1,44 @@
+---
+title: "Distributed training and GPUs"
+description: "When one process is not enough, how torchrun spreads a job over GPUs and machines, and what your code must do."
+kind: concept
+minutes: 7
+app:
+  section: runs
+  demo: false
+theory: ["algorithms/neural-networks"]
+docs: ["training/distributed", "training/custom-jobs"]
+checkpoint: "You should see a training job with a distribution of several GPUs or machines, one log for the whole job and a model written by a single process."
+---
+
+In this step you will set up a job that uses several GPUs, and learn what changes in your code. It matters because the cost of a large model is mostly waiting, and the setup mistakes are expensive.
+
+## The idea
+
+In **data-parallel** training, every process holds a copy of the model and works on a different slice of each batch, and the processes average their gradients. mymlflow starts your script with `torchrun`, gives every process its rank and the address of the first machine, and treats all of them as one job: they start together, and if one fails, all stop. A job can use up to 8 machines (each one a compute agent) and many GPUs per machine. Your code does the usual PyTorch work (`init_process_group`, `DistributedDataParallel`) and must let only **rank 0** log metrics and write the model package, or every process writes the same file.
+
+## Step by step
+
+<Steps>
+
+1. Open **New training job**. Under **Resources**, ask for the **GPUs per machine** you need (and a **GPU type** if it matters).
+2. Under **Distributed training**, choose **Several GPUs or machines (torchrun)**. Set **Machines** and **Processes per machine**; for one machine with several GPUs, use one machine and one process per GPU.
+3. Optionally pick **Machines to use (optional)**, or let mymlflow place the job on agents that fit.
+4. In your script, read your rank from the environment `torchrun` sets, and guard logging and saving with it.
+5. Start the job. Open its **Machines** section to see each node, and read the single log. **Cancel job** stops every node and a cancelled job is not retried.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Writing the model from every process. Only rank 0 should.
+- Forgetting that the machines must reach each other on the master port.
+- Scaling the batch size with the GPUs without adjusting the learning rate.
+
+## As a data scientist
+
+Measure before scaling: if a second GPU does not make an epoch almost twice as fast, the input pipeline or the communication is the bottleneck. Retries restart the whole set of machines, so keep checkpoints in your code if a run is long.

@@ -1,0 +1,44 @@
+---
+sourceHash: "ba1795d85303"
+title: "Clases poco frecuentes y backtests de pronósticos"
+description: "Cómo equilibrar un resultado poco frecuente sin fugas y cómo probar un pronóstico como se va a usar."
+kind: concept
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["data/imbalanced-data", "time-series/backtesting"]
+docs: ["tasks/time-series", "modeling/metrics"]
+checkpoint: "Deberías ver un método de Clase poco frecuente en el paso Modelos y, en un modelo de pronóstico, un backtest con el error de cada origen de pronóstico."
+---
+
+En este paso conocerás dos problemas en los que el enfoque evidente engaña: un resultado poco frecuente y un pronóstico. Importa porque ambos producen números bonitos que se deshacen en producción.
+
+## La idea
+
+Con un resultado poco frecuente, un modelo que siempre dice "no" acierta casi siempre. Puedes **ponderar** la clase poco frecuente, **sobremuestrearla**, crear ejemplos sintéticos (**SMOTE**) o **submuestrear** la clase común. La regla que mantiene honesta la puntuación: el remuestreo se aplica solo a las filas con las que un modelo se **entrena** dentro de cada partición de validación cruzada, nunca a las filas con las que se **puntúa**. Si remuestreas primero y divides después, copias de la misma fila quedan a ambos lados y la puntuación sale inflada. Un pronóstico tiene su propia regla: no se puede mezclar el tiempo. Un **backtest de origen móvil** entrena con el pasado hasta una fecha, pronostica el periodo siguiente, adelanta la fecha y repite, de modo que el error que lees es el de pronósticos hechos sin conocer el futuro.
+
+## Paso a paso
+
+<Steps>
+
+1. En el paso **Modelos**, abre **Clase poco frecuente** en un modelo de sí/no y compara **Sin equilibrar**, **Dar más peso a la clase rara**, **Duplicar ejemplos de la clase rara**, **SMOTE (ejemplos sintéticos)** y **Reducir la clase común**.
+2. Ejecuta el pipeline dos veces, con y sin método, y compara la **exhaustividad** y la **precisión** en la reserva en lugar de la exactitud.
+3. En un modelo de pronóstico, abre su página y el panel de backtest y elige cuántos orígenes y qué horizonte probar.
+4. Lee el error por origen y los intervalos. Un modelo cuyo error crece en los orígenes recientes ya está derivando antes de desplegarlo.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Equilibrar toda la tabla antes de dividir. Eso es fuga de datos.
+- Juzgar un modelo de clase poco frecuente por su exactitud.
+- Hacer el backtest con un solo origen. Un periodo con suerte prueba poco.
+
+## Como científico de datos
+
+Elige primero la métrica (exhaustividad con una precisión que puedas asumir, o coste) y después el método de equilibrado que la sirva. En pronósticos, elige el horizonte según la decisión que apoya.
