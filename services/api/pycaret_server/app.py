@@ -164,6 +164,7 @@ from pycaret_server.scheduler import (
     schedule_genai_maintenance,
     schedule_genai_online,
     schedule_cost_accrual,
+    schedule_notebook_idle_stop,
     schedule_llm_maintenance,
     schedule_onvo_sync,
     schedule_record_retention,
@@ -260,6 +261,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("cost accrual scheduling failed")
+    try:
+        schedule_notebook_idle_stop()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("notebook idle stop scheduling failed")
     try:
         schedule_llm_maintenance()
     except Exception:  # noqa: BLE001

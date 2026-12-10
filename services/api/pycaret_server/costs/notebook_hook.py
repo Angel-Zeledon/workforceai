@@ -9,6 +9,10 @@ Two hooks, both usable without the notebook runtime being present:
   with its own session manager can supply the real stop; the default stops the container through
   the notebook manager and marks the row stopped, as the manager's own idle reaper does.
 
+Notebook *servers* (the notebooks feature: per-user JupyterLab on a compute agent) have their
+own stop path; :func:`set_server_idle_stopper` plugs it in (``seams.install`` registers
+``notebooks.servers.stop_idle_notebooks``), so the same idle limit stops both kinds.
+
 Both are called by the platform (the 15 minute cost job; ``api/notebooks.py`` may call the first),
 never by the user, and neither changes how a session is billed: usage is priced by
 ``costs.usage.accrue_always_on`` from the session's own timestamps.
@@ -30,6 +34,8 @@ from pycaret_server.db import NotebookSession
 _log = logging.getLogger(__name__)
 
 SessionStopper = Callable[[Session, NotebookSession], None]
+#: ``(db, older_than, workspace_id=None, now=None) -> stopped server ids`` (commits itself).
+ServerIdleStopper = Callable[..., list[str]]
 
 
 def _default_stopper(db: Session, sess: NotebookSession) -> None:
@@ -51,6 +57,15 @@ def set_session_stopper(fn: SessionStopper | None) -> None:
     """Replace how an idle session is stopped (``None`` restores the default)."""
     global _stopper
     _stopper = fn or _default_stopper
+
+
+_server_stopper: ServerIdleStopper | None = None
+
+
+def set_server_idle_stopper(fn: ServerIdleStopper | None) -> None:
+    """Register how idle notebook servers are stopped (``None``: only sessions are stopped)."""
+    global _server_stopper
+    _server_stopper = fn
 
 
 def check_notebook_start(db: Session, workspace_id: str, user_id: str | None) -> None:
@@ -98,4 +113,12 @@ def stop_idle_sessions(
         )
     if stopped:
         db.commit()
+    if _server_stopper is not None:
+        try:
+            ids = _server_stopper(db, timedelta(hours=limit), workspace_id=workspace_id, now=now)
+        except Exception:  # noqa: BLE001 - sessions were stopped; servers retry next tick
+            _log.warning("idle notebook server stop failed", exc_info=True)
+            db.rollback()
+            ids = []
+        stopped.extend({"server_id": sid, "workspace_id": workspace_id} for sid in ids)
     return stopped

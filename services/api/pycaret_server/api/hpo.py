@@ -392,6 +392,10 @@ def create_study(
             raise ApiError(_422, "hpo_space_invalid", "the search space needs at least one parameter", reason="empty")
         if body.launcher is not None and str(body.launcher.get("kind")) not in LAUNCHERS:
             raise ApiError(_422, "hpo_launcher_unknown", "unknown job launcher", launcher=str(body.launcher.get("kind"))[:40])
+        if body.launcher is not None and str(body.launcher.get("kind")) == "scale_backend":
+            from pycaret_server.seams import check_scale_launcher_config
+
+            check_scale_launcher_config(body.launcher.get("config") or {})
     try:
         spec = engine.parse_spec(raw)
     except HpoSpecError as exc:

@@ -291,6 +291,10 @@ def start_session(
         out["token"] = live.token
         return out
 
+    # A new session spends compute: refused (402) while a blocking cost budget is used up.
+    from pycaret_server.costs.notebook_hook import check_notebook_start
+
+    check_notebook_start(db, n.workspace_id, user.id)
     s = NotebookSession(
         workspace_id=n.workspace_id,
         notebook_id=notebook_id,

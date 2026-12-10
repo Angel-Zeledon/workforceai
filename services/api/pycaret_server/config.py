@@ -1071,6 +1071,11 @@ class Settings(BaseSettings):
     scale_batch_partition_rows: int = Field(default=250_000, ge=1_000)
     scale_batch_max_rows: int = Field(default=500_000_000, ge=1_000)
     scale_local_parallelism: int = Field(default=2, ge=1, le=64)
+    # Hyperparameter search on a scale backend (launcher kind ``scale_backend``): the
+    # ``module:function`` trial functions studies may run, comma-separated; ``module.*``
+    # allows every function of a module. Empty = the launcher is off (it runs operator
+    # code on the server or the Ray / Dask cluster, so it is opt-in).
+    hpo_scale_functions: str = ""
     scale_task_lease_seconds: int = Field(default=900, ge=30)
     scale_task_max_attempts: int = Field(default=3, ge=1, le=20)
     # Rows of a partitioned batch kept for monitoring (drift, scored ids).

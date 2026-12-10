@@ -1008,9 +1008,6 @@ def run_cost_accrual() -> None:
             accrue_always_on(db)
             for ws_id in db.scalars(select(Workspace.id)).all():
                 evaluate_budgets(db, ws_id)
-            from pycaret_server.costs.notebook_hook import stop_idle_sessions
-
-            stop_idle_sessions(db)
     except Exception:  # noqa: BLE001 - the next tick retries
         _log.exception("cost accrual failed")
 
@@ -1025,3 +1022,47 @@ def schedule_cost_accrual() -> None:
         max_instances=1,
         coalesce=True,
     )
+
+
+#: APScheduler id of the cost-control idle stop of notebook sessions and notebook servers.
+NOTEBOOK_IDLE_STOP_JOB_ID = "system:notebook-idle-stop"
+
+
+def run_notebook_idle_stop() -> list[dict]:
+    """Stop notebook sessions and servers idle longer than ``cost_notebook_idle_stop_hours``.
+
+    Separate from the cost accrual so a pricing failure never keeps idle notebooks running.
+    Returns what was stopped (empty when the setting is 0 = off).
+    """
+    from pycaret_server.config import get_settings
+    from pycaret_server.db import session as sess_mod
+
+    if not get_settings().cost_notebook_idle_stop_hours:
+        return []
+    try:
+        from pycaret_server import seams
+        from pycaret_server.costs.notebook_hook import stop_idle_sessions
+
+        seams.install()  # registers the notebook-server stopper (idempotent)
+        with sess_mod.session_factory() as db:
+            return stop_idle_sessions(db)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("notebook idle stop failed")
+        return []
+
+
+def schedule_notebook_idle_stop() -> bool:
+    """Every 15 minutes, only when ``PYCARET_COST_NOTEBOOK_IDLE_STOP_HOURS`` is above 0."""
+    from pycaret_server.config import get_settings
+
+    if not get_settings().cost_notebook_idle_stop_hours:
+        return False
+    get_scheduler().add_job(
+        run_notebook_idle_stop,
+        IntervalTrigger(minutes=15),
+        id=NOTEBOOK_IDLE_STOP_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    return True

@@ -155,6 +155,10 @@ def start(workspace_id: str, payload: ServerStart, request: Request, user: Curre
     servers.require_enabled()
     _refuse_kernel_key(request, db)
     _can_use(user, db, workspace_id)
+    # Refused (402 ``cost_budget_blocks_new_jobs``) while a blocking cost budget is used up.
+    from pycaret_server.costs.notebook_hook import check_notebook_start
+
+    check_notebook_start(db, workspace_id, user.id)
     srv = servers.start_server(
         db,
         user=user,

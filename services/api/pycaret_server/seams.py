@@ -12,6 +12,14 @@ the seams is used (``install`` is idempotent and cheap):
 * finetune training jobs -> dltrain jobs on the chosen GPU agent (:class:`DltrainFinetuneSubmitter`);
   the script's ``@@FT`` lines arrive through the job's logs.
 
+INT21c adds:
+
+* repro's dataset-version lookup -> dataval's immutable dataset versions
+  (:func:`dataval_dataset_version`);
+* cost management's idle stop -> notebook servers (``notebooks.servers.stop_idle_notebooks``);
+* hpo trial launchers -> scale execution backends (launcher kind ``scale_backend``,
+  :class:`ScaleBackendTrialLauncher`).
+
 Every class only translates between the two contracts; placement, evaluation caps,
 tracking runs, key minting and audit stay in :mod:`pycaret_server.dltrain.jobs`.
 """
@@ -63,15 +71,196 @@ def install() -> None:
         )
         if "training_job" not in LAUNCHERS:
             register_launcher("training_job", DltrainTrialLauncher.factory)
+        if "scale_backend" not in LAUNCHERS:
+            register_launcher("scale_backend", ScaleBackendTrialLauncher.factory)
         ft_submit.install_default(DltrainFinetuneSubmitter())
         dl_jobs.add_log_listener(finetune_log_listener)
         dl_jobs.add_finish_listener(finetune_finish_listener)
+
+        from pycaret_server.repro import service as repro_service
+
+        repro_service.register_dataset_version_resolver(dataval_dataset_version)
+
+        from pycaret_server.costs import notebook_hook
+        from pycaret_server.notebooks import servers as nb_servers
+
+        notebook_hook.set_server_idle_stopper(nb_servers.stop_idle_notebooks)
 
 
 def reset_for_tests() -> None:
     """Forget the install flag (tests that swap seams call ``install`` again afterwards)."""
     global _installed
     _installed = False
+
+
+# ------------------------------------------------------------------ repro <-> dataval
+
+
+def _bare_sha256(value: str) -> str:
+    v = value.strip().lower()
+    return v[7:] if v.startswith("sha256:") else v
+
+
+def dataval_dataset_version(db: Session, data_source_id: str, data_hash: str) -> dict[str, Any]:
+    """Which immutable dataset version (dataval) holds the bytes a run trained on.
+
+    Hashes are compared with or without the ``sha256:`` prefix. A version still ``held``
+    by a failing validation suite is only chosen when no served version has the same bytes.
+    ``{}`` when no version matches (repro then keeps the run's computed hash).
+    """
+    from pycaret_server.db.models import Dataset
+
+    if not data_source_id or not data_hash:
+        return {}
+    bare = _bare_sha256(data_hash)
+    rows = list(
+        db.scalars(
+            select(Dataset)
+            .where(
+                Dataset.data_source_id == data_source_id,
+                Dataset.content_hash.in_((bare, f"sha256:{bare}")),
+            )
+            .order_by(Dataset.version.desc())
+        ).all()
+    )
+    if not rows:
+        return {}
+    row = next((r for r in rows if (r.status or "active") != "held"), rows[0])
+    return {"dataset_id": row.id, "data_version": row.version}
+
+
+# ------------------------------------------------------------------ hpo <-> scale
+
+
+def _allowed_scale_function(ref: str) -> bool:
+    """Is ``module:function`` in the operator's ``hpo_scale_functions`` allow-list?"""
+    from pycaret_server.config import get_settings
+
+    allowed = [a.strip() for a in (get_settings().hpo_scale_functions or "").split(",") if a.strip()]
+    if not ref or ":" not in ref:
+        return False
+    module = ref.split(":", 1)[0]
+    return any(ref == a or (a.endswith(".*") and module == a[:-2]) for a in allowed)
+
+
+def check_scale_launcher_config(config: dict[str, Any]) -> None:
+    """422 at study creation for a ``scale_backend`` launcher the operator did not allow."""
+    from fastapi import status
+
+    from pycaret_server.errors import ApiError
+    from pycaret_server.scale.backends import _BACKENDS
+
+    backend = str(config.get("backend") or "queue")
+    if backend not in _BACKENDS:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "hpo_scale_backend_unknown",
+            "unknown execution backend",
+            backend=backend[:20],
+        )
+    ref = str(config.get("function") or "")
+    if not _allowed_scale_function(ref):
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "hpo_scale_function_not_allowed",
+            "this trial function is not allowed on this server",
+            function=ref[:120],
+        )
+
+
+def _resolve_function(ref: str) -> Any:
+    import importlib
+
+    module, _, name = ref.partition(":")
+    fn = importlib.import_module(module)
+    for part in name.split("."):
+        fn = getattr(fn, part)
+    if not callable(fn):
+        raise TypeError(f"{ref} is not callable")
+    return fn
+
+
+class ScaleBackendTrialLauncher:
+    """Each hpo trial is one call ``fn(params)`` on a scale execution backend.
+
+    ``launcher.config``: ``backend`` (``queue`` | ``local`` | ``ray`` | ``dask`` or one added
+    with ``scale.backends.register_backend``; default ``queue``) and ``function``
+    (``module:function``, importable on the server and on the cluster workers, and allowed by
+    ``PYCARET_HPO_SCALE_FUNCTIONS``). The function returns a number, a list (one value per
+    goal) or ``{"values", "metrics", "intermediate"}``. ``backend.map`` never raises: a failed
+    call comes back as an exception object and the trial fails with its text. A remote call
+    cannot be interrupted, so ``cancel`` only stops waiting for it.
+    """
+
+    def __init__(self, workspace_id: str, study_spec: dict[str, Any], config: dict[str, Any]) -> None:
+        self.workspace_id = workspace_id
+        self.config = {k: v for k, v in dict(config or {}).items() if not str(k).startswith("_")}
+        self.backend_name = str(self.config.get("backend") or "queue")
+        self.function = str(self.config.get("function") or "")
+        self._handles: dict[int, dict[str, Any]] = {}
+        self._seq = 0
+        self._lock = threading.Lock()
+
+    @classmethod
+    def factory(cls, workspace_id: str, study_spec: dict[str, Any], config: dict[str, Any]) -> ScaleBackendTrialLauncher:
+        return cls(workspace_id, study_spec, config)
+
+    def launch(self, params: dict[str, Any]) -> int:
+        with self._lock:
+            self._seq += 1
+            handle = self._seq
+            self._handles[handle] = {"state": "running", "intermediate": {}}
+        if not _allowed_scale_function(self.function):
+            self._finish(handle, {"state": "failed", "error": "hpo_scale_function_not_allowed", "intermediate": {}})
+            return handle
+        try:
+            from pycaret_server.scale.backends import get_backend
+
+            backend = get_backend(self.backend_name)
+            backend.check()
+            fn = _resolve_function(self.function)
+        except Exception as exc:  # noqa: BLE001 - ScaleError (missing extra, no cluster), import errors
+            code = getattr(exc, "code", None) or type(exc).__name__
+            self._finish(handle, {"state": "failed", "error": f"{code}: {exc}"[:300], "intermediate": {}})
+            return handle
+
+        def work() -> None:
+            try:
+                (out,) = backend.map(fn, [dict(params)])
+            except Exception as exc:  # noqa: BLE001 - a backend bug must still end the trial
+                out = exc
+            self._finish(handle, self._outcome(out))
+
+        threading.Thread(target=work, name=f"hpo-scale-{handle}", daemon=True).start()
+        return handle
+
+    @staticmethod
+    def _outcome(out: Any) -> dict[str, Any]:
+        if isinstance(out, BaseException):
+            return {"state": "failed", "error": f"{type(out).__name__}: {out}"[:300], "intermediate": {}}
+        if isinstance(out, dict):
+            return {
+                "state": "complete",
+                "values": out.get("values", out.get("value")),
+                "metrics": out.get("metrics") or {},
+                "intermediate": out.get("intermediate") or {},
+            }
+        return {"state": "complete", "values": out, "intermediate": {}}
+
+    def _finish(self, handle: int, state: dict[str, Any]) -> None:
+        with self._lock:
+            if self._handles.get(handle, {}).get("state") == "cancelled":
+                return
+            self._handles[handle] = state
+
+    def poll(self, handle: int) -> dict[str, Any]:
+        with self._lock:
+            return dict(self._handles.get(handle) or {"state": "failed", "error": "unknown trial"})
+
+    def cancel(self, handle: int) -> None:
+        with self._lock:
+            if self._handles.get(handle, {}).get("state") == "running":
+                self._handles[handle] = {"state": "cancelled", "intermediate": {}}
 
 
 # ------------------------------------------------------------------ shared helpers
