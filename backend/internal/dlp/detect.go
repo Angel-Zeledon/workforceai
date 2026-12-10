@@ -71,9 +71,10 @@ type hit struct {
 
 var (
 	sep         = `[ \t\-]`
+	sepW        = `[ \t\-]{0,3}` // "4111 - 1111 - 1111": up to three separator characters between two digits
 	ibanRe      = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9])([A-Za-z]{2}\d{2}(?:` + sep + `?[A-Za-z0-9]{4}){2,7}(?:` + sep + `?[A-Za-z0-9]{1,3})?)`)
-	clabeRe     = regexp.MustCompile(`(?:^|[^A-Za-z0-9])(\d(?:` + sep + `?\d){17})(?:[^A-Za-z0-9]|$)`)
-	cardRe      = regexp.MustCompile(`(?:^|[^A-Za-z0-9])(\d(?:` + sep + `?\d){12,18})(?:[^A-Za-z0-9]|$)`)
+	clabeRe     = regexp.MustCompile(`(?:^|[^A-Za-z0-9])(\d(?:` + sepW + `\d){17})(?:[^A-Za-z0-9]|$)`)
+	cardRe      = regexp.MustCompile(`(?:^|[^A-Za-z0-9])(\d(?:` + sepW + `\d){12,18})(?:[^A-Za-z0-9]|$)`)
 	curpStates  = `AS|BC|BS|CC|CL|CM|CS|CH|DF|DG|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE`
 	curpRe      = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9])([A-Z]{4}\d{6}[HMX](?:` + curpStates + `)[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\d)(?:[^A-Za-z0-9]|$)`)
 	rfcRe       = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9])([A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})(?:[^A-Za-z0-9]|$)`)
@@ -81,6 +82,7 @@ var (
 	nieRe       = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9])([XYZ][ \-]?\d{7}[ \-]?[A-Za-z])(?:[^A-Za-z0-9]|$)`)
 	ctxGap      = `[ \t]*(?:(?:es|is|fue|was)\b)?[ \t]*[:=#.\-]*[ \t]*(?:n[uú]m(?:ero)?\.?|no\.?|n[°º])?[ \t]*[:=#.\-]*[ \t]*`
 	nssRe       = regexp.MustCompile(`(?i)(?:\bnss\b|\bimss\b|n[uú]mero de seguridad social|seguro social|social security(?: number)?|\bssn\b|afiliaci[oó]n)` + ctxGap + `(\d(?:[ \-]?\d){10})(?:[^A-Za-z0-9]|$)`)
+	emailLoose  = regexp.MustCompile(`[A-Za-z0-9%+\-]+(?:[ \t]*\.[ \t]*[A-Za-z0-9%+\-]+)*[ \t]*@[ \t]*[A-Za-z0-9\-]+(?:[ \t]*\.[ \t]*[A-Za-z0-9\-]+)*[ \t]*\.[ \t]*[A-Za-z]{2,}`)
 	emailRe     = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`)
 	emailAtRe   = regexp.MustCompile(`(?i)[A-Za-z0-9._%+\-]+[ \t]*[\(\[\{][ \t]*(?:at|arroba)[ \t]*[\)\]\}][ \t]*[A-Za-z0-9\-]+(?:[ \t]*[\(\[\{]?[ \t]*(?:dot|punto)[ \t]*[\)\]\}]?[ \t]*[A-Za-z0-9\-]+)+`)
 	ibanLen     = map[string]int{"ES": 24, "DE": 22, "FR": 27, "IT": 27, "PT": 25, "GB": 22, "NL": 18, "BE": 16, "CH": 21, "AT": 20, "IE": 22, "LU": 20, "PL": 28, "SE": 24, "NO": 15, "DK": 18, "FI": 18, "GR": 27, "CZ": 24, "RO": 24, "HU": 28, "SK": 24, "BR": 29, "CR": 22, "DO": 28, "GT": 28, "SV": 28, "AE": 23, "SA": 24, "TR": 26}
@@ -333,6 +335,9 @@ func direct(plain string, want map[string]bool) []hit {
 	}
 	if want[DetEmail] {
 		for _, m := range emailRe.FindAllStringIndex(plain, -1) {
+			out = append(out, hit{DetEmail, br[m[0]], br[m[1]]})
+		}
+		for _, m := range emailLoose.FindAllStringIndex(plain, -1) {
 			out = append(out, hit{DetEmail, br[m[0]], br[m[1]]})
 		}
 		for _, m := range emailAtRe.FindAllStringIndex(plain, -1) {

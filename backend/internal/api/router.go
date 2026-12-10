@@ -32,6 +32,7 @@ import (
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/piimode"
+	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/budgetcaps"
@@ -43,6 +44,7 @@ import (
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/docindex"
+	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
@@ -230,6 +232,10 @@ type Deps struct {
 	HouseRules *houserules.Service
 	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
 	PIIMode *piimode.Service
+	// Triggers serves the event triggers of a department (triggers.go) and the public POST /triggers/{id}/events. Optional.
+	Triggers *triggers.Service
+	// DLP serves the data-protection rules (dlp.go); the gateway reads the same service. Optional.
+	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
@@ -393,6 +399,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
+		s.mountTriggersPublic(r)  // event triggers: POST /triggers/{id}/events, authenticated by its HMAC signature
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
 		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
@@ -477,6 +484,8 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAbsences(r)
 			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
 			s.mountPIIMode(r)
+			s.mountTriggers(r) // event triggers per department, ERP profiles and report (triggers.go)
+			s.mountDLP(r)      // data-protection rules per department, connection and agent (dlp.go)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)

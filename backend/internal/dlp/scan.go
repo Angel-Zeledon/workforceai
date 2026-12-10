@@ -341,7 +341,9 @@ func mask(s string, hits []ohit) string {
 			if hits[j].b > end {
 				end = hits[j].b
 			}
-			labels = append(labels, hits[j].det)
+			if hits[j].det != h.det {
+				labels = append(labels, hits[j].det)
+			}
 		}
 		if h.a >= pos {
 			b.WriteString(string(rs[pos:h.a]))

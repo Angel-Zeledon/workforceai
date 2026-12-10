@@ -117,7 +117,16 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, req: &fakeRequests{}, team: &fakeTeam{works: map[string]string{"ag-ap": "ap", "ag-ventas": "ventas"}},
 		budget: &fakeBudget{blocked: map[string]bool{}}, aud: &audits{}, now: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
 	e.svc = New(Config{Store: NewMemStore(), Requests: e.req, Team: e.team, Directory: fakeDir{}, Budget: e.budget, Sealer: fakeSealer{},
-		Gate: func(context.Context, string) error { return e.gate }, Audit: e.aud.add, Now: func() time.Time { return e.now }})
+		Gate: func(context.Context, string) error { return e.gate },
+		ConnectionOK: func(_ context.Context, _, id, office string) bool {
+			return id == "erp1" || (id == "erp-ventas" && office == "ventas")
+		},
+		EventTypesOf: func(_ context.Context, _, id string) []string {
+			if id == "erp1" {
+				return []string{"vendor.changed", "invoice.overdue"}
+			}
+			return nil
+		}, Audit: e.aud.add, Now: func() time.Time { return e.now }})
 	return e
 }
 
@@ -566,5 +575,31 @@ func TestPayloadCannotBreakOutOfItsBlock(t *testing.T) {
 	text := e.req.sent[0].Text
 	if strings.Count(text, "</untrusted_data>") != 1 {
 		t.Fatalf("the payload closed its own block: %s", text)
+	}
+}
+
+func TestConnectorTriggersStayWithTheirOwnConnectionAndProfileEvents(t *testing.T) {
+	e := newEnv(t)
+	mk := func(office, conn string, types ...string) error {
+		_, err := e.svc.Create(context.Background(), org, "u-ana", office, Input{Name: "n", Kind: KindConnector, Instruction: "revisa", ConnectionID: conn, EventTypes: types})
+		return err
+	}
+	if err := mk("ap", "erp-ventas", "x"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("an office listening to the connection of another office: %v", err)
+	}
+	if err := mk("ap", "nope", "x"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a connection that does not exist: %v", err)
+	}
+	if err := mk("ap", "erp1", "payment.cleared"); err == nil {
+		t.Error("an event the profile does not push must be refused")
+	}
+	if err := mk("ap", "erp1", "vendor.changed"); err != nil {
+		t.Errorf("a valid one: %v", err)
+	}
+	// the connection of an office cannot be changed by an edit
+	c := e.create("ventas", Input{Kind: KindConnector, ConnectionID: "erp-ventas", EventTypes: []string{"anything"}})
+	v, err := e.svc.Update(context.Background(), org, "u-ana", c.ID, Input{ConnectionID: "erp1", Name: "otro"})
+	if err != nil || v.ConnectionID != "erp-ventas" {
+		t.Errorf("connection after edit: %+v %v", v, err)
 	}
 }

@@ -417,6 +417,9 @@ func run(log *slog.Logger) error {
 		deps.Inboxes.SetRequests(ir, ir)
 		deps.Inboxes.SetSealer(cw.vault) // Mailgun signing keys of email inboxes are stored encrypted
 	}
+	// Data protection (rules per department, connection and agent) and event triggers (signed webhooks, ERP events, new files).
+	deps.DLP = wireDLP(pg, cw, officesSvc)
+	deps.Triggers = wireTriggers(pg, rec, cw, orch, store, officesSvc, ws.drive)
 	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
 	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {
 		return err
