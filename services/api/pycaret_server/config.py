@@ -942,6 +942,10 @@ class Settings(BaseSettings):
     notebook_proxy_ticket_ttl_seconds: int = Field(3600, ge=60)
     notebook_proxy_max_body_bytes: int = Field(100 * 1024 * 1024, ge=1024)
     notebook_server_reap_interval_seconds: int = Field(60, ge=5)
+    # Where the agent tunnels of notebook servers are tracked: ``memory`` (one API replica), ``redis``
+    # (any replica can route to the tunnel owner; uses ``redis_url``) or ``auto`` (redis when runs_backend=redis).
+    notebook_tunnel_broker: str = "auto"
+    notebook_tunnel_owner_ttl_seconds: int = Field(30, ge=6, le=600)
     # JSON object overriding / extending the size catalogue (see notebooks/sizes.py).
     notebook_sizes_json: str | None = None
     # Notebook jobs (papermill-style runs on a compute agent).

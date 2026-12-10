@@ -67,6 +67,32 @@ On the API side (all `PYCARET_`-prefixed):
 Route that origin to the API with only `/api/v1/notebook-servers/*/(enter|proxy/*)` allowed
 (WebSockets included); `infra/docker/Caddyfile.mymlflow.example` has a ready block.
 
+### Several API replicas (Kubernetes / Helm)
+
+The agent holds one WebSocket tunnel per server, and that socket ends on a single API replica. With
+`PYCARET_NOTEBOOK_TUNNEL_BROKER=auto` (default) the API uses a Redis broker whenever
+`PYCARET_RUNS_BACKEND=redis`, which is the Helm default: the replica that holds the tunnel publishes an
+owner key (`nbt:owner:<server id>`, refreshed every TTL/3) and every other replica relays browser
+requests and WebSockets to it over Redis pub/sub. **Sticky sessions are not required.** With one replica
+(`memory`) nothing changes and Redis is not used for notebooks.
+
+| Variable | Meaning |
+|---|---|
+| `PYCARET_NOTEBOOK_TUNNEL_BROKER` | `auto` (default), `memory` (in-process only) or `redis` (force it; uses `PYCARET_REDIS_URL`). |
+| `PYCARET_NOTEBOOK_TUNNEL_OWNER_TTL_SECONDS` | Lifetime of the owner key (default 30). If a replica dies, requests fail until the agent reconnects (a few seconds) or the key expires. |
+
+In Helm set these under `api.env` (see the commented lines in `values.yaml`); the notebook origin
+(`PYCARET_NOTEBOOK_SERVER_ORIGIN`) needs its own Ingress host that forwards only
+`/api/v1/notebook-servers/*/(enter|proxy/*)`, WebSockets enabled, with a generous read timeout. Install
+the Redis extra (`pycaret-server[redis]`, included in `[prod]`).
+
+### Stopping idle servers from other features
+
+`pycaret_server.notebooks.servers.stop_idle_notebooks(db, older_than, workspace_id=None)` stops running
+servers idle for longer than `older_than` (a `timedelta`; never longer than each server's own idle
+timeout allows), audited as `notebook.server.idle_stop`, and returns the stopped ids. The cost controls
+call it from their scheduler; the regular reaper keeps applying each server's own timeout.
+
 ## Notebook jobs and schedules
 
 Tag one cell `parameters` (View > Cell toolbar > Tags) with the defaults:

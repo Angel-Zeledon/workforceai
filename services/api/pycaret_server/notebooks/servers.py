@@ -746,6 +746,30 @@ def reap(db: Session, now: datetime | None = None) -> dict[str, int]:
     return out
 
 
+def stop_idle_notebooks(
+    db: Session, older_than: timedelta, *, workspace_id: str | None = None, now: datetime | None = None
+) -> list[str]:
+    """Stop running notebook servers idle for longer than ``older_than``; returns the stopped server ids.
+
+    The seam for cost controls (repro/costs): it applies a stricter threshold than each server's own
+    ``idle_timeout_seconds`` (it never lengthens it), records the stop as ``idle`` (audit ``idle_stop``)
+    and commits. Safe to call from any replica or scheduler tick; the agent stop command is queued, not run inline.
+    """
+    now = now or _now()
+    q = select(NotebookServer).where(NotebookServer.status == "running")
+    if workspace_id is not None:
+        q = q.where(NotebookServer.workspace_id == workspace_id)
+    stopped: list[str] = []
+    for srv in db.scalars(q).all():
+        last = _aware(srv.last_activity_at) or _aware(srv.started_at) or now
+        if (now - last) > older_than:
+            _request_stop(db, srv, "idle")
+            stopped.append(srv.id)
+    if stopped:
+        db.commit()
+    return stopped
+
+
 def _request_stop(db: Session, srv: NotebookServer, reason: str) -> None:
     if srv.runtime == "agent" and srv.agent_id:
         srv.status = "stopping"
@@ -849,7 +873,11 @@ def server_view(db: Session, srv: NotebookServer) -> dict[str, Any]:
         "started_at": srv.started_at.isoformat() if srv.started_at else None,
         "stopped_at": srv.stopped_at.isoformat() if srv.stopped_at else None,
         "stop_reason": srv.stop_reason,
-        "connected": broker.connected(srv.id) if srv.runtime == "agent" else srv.status == "running",
+        "connected": (
+            broker.connected(srv.id)
+            if srv.runtime == "agent" and not broker.distributed
+            else srv.status == "running"
+        ),
         "error": srv.error,
         "created_at": srv.created_at.isoformat() if srv.created_at else None,
     }

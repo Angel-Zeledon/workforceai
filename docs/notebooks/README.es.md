@@ -67,6 +67,32 @@ En la API (todas con prefijo `PYCARET_`):
 Dirige ese origen a la API permitiendo solo `/api/v1/notebook-servers/*/(enter|proxy/*)`
 (con WebSockets); `infra/docker/Caddyfile.mymlflow.example` trae un bloque listo.
 
+### Varias réplicas de la API (Kubernetes / Helm)
+
+El agente mantiene un túnel WebSocket por servidor y ese socket termina en una sola réplica de la API.
+Con `PYCARET_NOTEBOOK_TUNNEL_BROKER=auto` (por defecto) la API usa un broker Redis cuando
+`PYCARET_RUNS_BACKEND=redis`, que es lo habitual en Helm: la réplica que tiene el túnel publica una clave
+de propietario (`nbt:owner:<id del servidor>`, renovada cada TTL/3) y las demás réplicas le reenvían las
+peticiones y WebSockets del navegador por pub/sub de Redis. **No hacen falta sesiones sticky.** Con una
+sola réplica (`memory`) nada cambia y Redis no se usa para cuadernos.
+
+| Variable | Significado |
+|---|---|
+| `PYCARET_NOTEBOOK_TUNNEL_BROKER` | `auto` (por defecto), `memory` (solo en proceso) o `redis` (forzarlo; usa `PYCARET_REDIS_URL`). |
+| `PYCARET_NOTEBOOK_TUNNEL_OWNER_TTL_SECONDS` | Vida de la clave de propietario (30 por defecto). Si una réplica cae, las peticiones fallan hasta que el agente reconecta (unos segundos) o la clave expira. |
+
+En Helm configúralas en `api.env` (líneas comentadas en `values.yaml`); el origen de cuadernos
+(`PYCARET_NOTEBOOK_SERVER_ORIGIN`) necesita su propio host de Ingress que reenvíe solo
+`/api/v1/notebook-servers/*/(enter|proxy/*)`, con WebSockets y un timeout de lectura amplio. Instala el
+extra de Redis (`pycaret-server[redis]`, incluido en `[prod]`).
+
+### Parar servidores inactivos desde otras funciones
+
+`pycaret_server.notebooks.servers.stop_idle_notebooks(db, older_than, workspace_id=None)` para los
+servidores en ejecución inactivos más de `older_than` (un `timedelta`; nunca más permisivo que el
+timeout de cada servidor), registra `notebook.server.idle_stop` y devuelve los ids parados. Los controles
+de costes lo llaman desde su planificador; el reaper normal sigue aplicando el timeout de cada servidor.
+
 ## Trabajos de cuaderno y programaciones
 
 Etiqueta una celda como `parameters` (Ver > Barra de celda > Etiquetas) con los valores por defecto:

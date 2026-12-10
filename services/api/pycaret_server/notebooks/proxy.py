@@ -47,7 +47,7 @@ async def http(
     client: Any = None,
 ) -> UpstreamResponse:
     if srv.runtime == "agent":
-        conn = broker.get(srv.id)
+        conn = await broker.resolve(srv.id)
         if conn is None:
             raise NotConnected("the notebook server is not connected yet")
         resp = await conn.http(method, path, query, headers, body, extra_headers=_token_header(srv))
@@ -118,7 +118,7 @@ async def open_ws(
     srv: NotebookServer, path: str, query: str, headers: list[tuple[str, str]], subprotocols: list[str]
 ) -> Any:
     if srv.runtime == "agent":
-        conn = broker.get(srv.id)
+        conn = await broker.resolve(srv.id)
         if conn is None:
             raise NotConnected("the notebook server is not connected yet")
         return await conn.open_ws(path, query, headers, subprotocols, extra_headers=_token_header(srv))

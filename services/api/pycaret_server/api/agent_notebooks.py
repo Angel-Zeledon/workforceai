@@ -214,7 +214,7 @@ async def tunnel(websocket: WebSocket, server_id: str) -> None:
         await websocket.send_text(json.dumps(frame, separators=(",", ":")))
 
     conn = TunnelConnection(server_id, send)
-    broker.register(conn)
+    await broker.aregister(conn)
     try:
         while True:
             text = await websocket.receive_text()
@@ -229,4 +229,4 @@ async def tunnel(websocket: WebSocket, server_id: str) -> None:
     except Exception:  # noqa: BLE001 - a dropped socket ends the tunnel; the agent reconnects
         pass
     finally:
-        broker.unregister(conn)
+        await broker.aunregister(conn)
