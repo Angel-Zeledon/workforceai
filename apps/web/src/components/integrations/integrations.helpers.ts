@@ -42,3 +42,18 @@ export const BROWSABLE_KINDS = ['s3', 'gcs', 'azure_blob', 'databricks'] as cons
 export function isBrowsableKind(kind: string): boolean {
   return (BROWSABLE_KINDS as readonly string[]).includes(kind);
 }
+
+/** A version imported from the Hub under a license that does not clearly allow redistribution. */
+export function pushBlockedByLicense(params: Record<string, unknown> | undefined | null): boolean {
+  return params?.flavor === 'huggingface' && params?.license_class !== 'permissive';
+}
+
+/** Hugging Face license id, e.g. apache-2.0 (the server's rule). */
+export function looksLikeLicenseId(v: string): boolean {
+  return /^[a-z0-9][a-z0-9.+-]{1,63}$/.test(v.trim().toLowerCase());
+}
+
+/** `owner/name` (a push needs an owner). */
+export function looksLikeOwnerRepo(v: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(v.trim());
+}

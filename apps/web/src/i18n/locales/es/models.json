@@ -135,5 +135,24 @@
     "approvals": "Aprobaciones",
     "lineage": "Linaje",
     "llms": "LLMs"
+  },
+  "hubPush": {
+    "title": "Subir {{name}} v{{version}} a Hugging Face",
+    "description": "Exporta esta versión y súbela, con una tarjeta de modelo generada, a tu propio repositorio de Hugging Face.",
+    "blocked": "Esta versión se importó de Hugging Face con una licencia que no permite claramente redistribuirla, así que no se puede subir de vuelta.",
+    "connection": "Token de acceso (con permiso de escritura)",
+    "pickConnection": "Elige una conexión",
+    "noConnection": "Primero crea una conexión de Hugging Face con un token de escritura (Ajustes > Conexiones).",
+    "repo": "Repositorio (dueño/nombre)",
+    "license": "Licencia del modelo",
+    "format": "Formato de archivo",
+    "bundle": "Paquete (modelo y código)",
+    "private": "Mantener el repositorio privado (recomendado).",
+    "note": "La licencia que escribas va en la tarjeta del modelo. Comprueba que puedes compartir el modelo y los datos con que aprendió.",
+    "push": "Subir",
+    "pushing": "Subiendo...",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "menu": "Subir a Hugging Face"
   }
 }

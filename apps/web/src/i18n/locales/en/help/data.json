@@ -453,5 +453,9 @@
   "allowWrite": {
     "title": "Writing to the bucket",
     "body": "Connections are read only. Allow writing to let batch prediction results and model exports be saved here. You can limit it to one folder, so nothing outside it is ever written."
+  },
+  "trackerExport": {
+    "title": "Export to a tracker",
+    "body": "Copies this run to a Weights & Biases or Comet project, using the API key of the connection you pick. A new run is created there; this run is not changed. Long metric histories are thinned to a point cap."
   }
 }

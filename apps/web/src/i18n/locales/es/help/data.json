@@ -453,5 +453,9 @@
   "allowWrite": {
     "title": "Escribir en el bucket",
     "body": "Las conexiones son de solo lectura. Permite escribir para guardar aquí resultados de predicción por lotes y exportaciones de modelos. Puedes limitarlo a una carpeta; nada fuera de ella se escribe."
+  },
+  "trackerExport": {
+    "title": "Exportar a un rastreador",
+    "body": "Copia esta ejecución a un proyecto de Weights & Biases o Comet, con la clave de API de la conexión que elijas. Allí se crea una ejecución nueva; esta no cambia. Los historiales largos de métricas se reducen a un tope de puntos."
   }
 }

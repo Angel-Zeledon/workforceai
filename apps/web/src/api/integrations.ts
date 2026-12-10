@@ -95,6 +95,30 @@ export interface RunImportReport {
   runs: Record<string, unknown>[];
 }
 
+export interface HfPushBody {
+  connection_id: string;
+  version_id: string;
+  repo_id: string;
+  format: 'onnx' | 'joblib' | 'bundle';
+  license: string;
+  private: boolean;
+}
+
+export interface HfPushed {
+  repo_id: string;
+  url: string;
+  commit: string | null;
+  file: string;
+  bytes: number;
+  private: boolean;
+}
+
+export interface RunExported {
+  target: 'wandb' | 'comet';
+  url: string | null;
+  points: number;
+}
+
 export const integrationsApi = {
   browse: (
     workspace_id: string,
@@ -134,5 +158,17 @@ export const integrationsApi = {
   wandbImport: (workspace_id: string, body: WandbImportBody) =>
     api
       .post<RunImportReport>(`/workspaces/${workspace_id}/integrations/wandb/import`, body)
+      .then((r) => r.data),
+  hfPushModel: (workspace_id: string, body: HfPushBody) =>
+    api
+      .post<HfPushed>(`/workspaces/${workspace_id}/integrations/huggingface/models/push`, body)
+      .then((r) => r.data),
+  exportRun: (
+    workspace_id: string,
+    run_id: string,
+    body: { connection_id: string; project: string; entity?: string | null },
+  ) =>
+    api
+      .post<RunExported>(`/workspaces/${workspace_id}/integrations/runs/${run_id}/export`, body)
       .then((r) => r.data),
 };
