@@ -776,6 +776,12 @@ def evaluate_drift_report(db: Session, report: DriftReport) -> DriftAlert | None
     notify_drift_alert(db, alert, report)
     db.commit()
     db.refresh(alert)
+    try:
+        from pycaret_server.pipedag import triggers as pipedag_triggers
+
+        pipedag_triggers.on_drift_alert(db, alert)
+    except Exception:  # noqa: BLE001 - a pipeline problem never blocks drift monitoring
+        db.rollback()
     return alert
 
 

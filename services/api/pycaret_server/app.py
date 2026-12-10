@@ -226,6 +226,16 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).exception("scheduler hydration failed")
     try:
+        from pycaret_server import scheduler_lock
+        from pycaret_server.pipedag import engine as pipedag_engine
+
+        scheduler_lock.schedule_heartbeat()
+        pipedag_engine.schedule_sweep()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("pipeline scheduling failed")
+    try:
         schedule_demo_purge()
     except Exception:  # noqa: BLE001
         import logging
@@ -344,6 +354,12 @@ async def _lifespan(app: FastAPI):
         reset_orchestrator()
         reset_registry()
         reset_llm_router()
+        try:
+            from pycaret_server import scheduler_lock
+
+            scheduler_lock.release_on_shutdown()
+        except Exception:  # noqa: BLE001
+            pass
         shutdown_scheduler()
         try:
             from pycaret_server.serving_ops import gateway as _serving_gateway
@@ -675,6 +691,11 @@ def create_app() -> FastAPI:
     from pycaret_server.api import tracking_reports
 
     app.include_router(tracking_reports.router, prefix="/api/v1")
+
+    # DAG pipelines: definitions, runs, triggers, exports.
+    from pycaret_server.api import orchestration as orchestration_api
+
+    app.include_router(orchestration_api.router, prefix="/api/v1")
     # Calls of the MLflow tracking REST protocol, for clients that speak it.
     from pycaret_server.api import tracking_compat
 

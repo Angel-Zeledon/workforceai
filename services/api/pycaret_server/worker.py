@@ -473,6 +473,16 @@ def _handle_scheduled_prediction(job: Job, session) -> None:
 register_handler("scheduled_prediction", _handle_scheduled_prediction)
 
 
+def _handle_pipedag_step(job: Job, session) -> None:
+    """One step of a DAG pipeline run (``pycaret_server.pipedag``): heartbeats and enforces its timeout."""
+    from pycaret_server.pipedag.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("pipedag_step", _handle_pipedag_step)
+
+
 def _handle_crm_push(job: Job, session) -> None:
     """One write-back of a scored list to a CRM or store (``pycaret_server.crm_push``)."""
     from pycaret_server.crm_push import handle_job

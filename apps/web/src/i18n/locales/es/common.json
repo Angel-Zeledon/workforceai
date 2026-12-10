@@ -311,7 +311,9 @@
       "modelPackages": "Paquetes de modelo",
       "modelPackage": "Paquete de modelo",
       "optimization": "Optimización",
-      "optimizationStudy": "Estudio de optimización"
+      "optimizationStudy": "Estudio de optimización",
+      "orchestration": "Pipelines en DAG",
+      "orchestrationDetail": "Pipeline en DAG"
     }
   },
   "access": {

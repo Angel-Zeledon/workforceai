@@ -142,7 +142,9 @@
     "modelPackage": "Model package",
     "environments": "Environments",
     "optimization": "Optimization",
-    "optimizationStudy": "Study"
+    "optimizationStudy": "Study",
+    "orchestration": "DAG pipelines",
+    "orchestrationDetail": "DAG pipeline"
   },
   "serviceStatus": "Service status",
   "subItems": {

@@ -148,6 +148,11 @@ TOOL_SCOPES = {
     "get_serving_status": "read",
     "list_stream_consumers": "read",
     "get_async_prediction": "read",
+    "list_dag_pipelines": "read",
+    "get_dag_pipeline": "read",
+    "list_dag_pipeline_runs": "read",
+    "get_dag_pipeline_run": "read",
+    "run_dag_pipeline": "write",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -176,6 +181,13 @@ TrackedRunId = Annotated[
     Field(description="Id of a run logged from code, from tracking_search_runs.", pattern=_ID),
 ]
 Limit = Annotated[int, Field(description="Maximum items to return.", ge=1, le=200)]
+DagPipelineId = Annotated[
+    str, Field(description="DAG pipeline id, from list_dag_pipelines.", pattern=_ID)
+]
+DagRunId = Annotated[
+    str,
+    Field(description="DAG pipeline run id, from list_dag_pipeline_runs or run_dag_pipeline.", pattern=_ID),
+]
 Confirm = Annotated[
     bool,
     Field(description="false returns a preview and changes nothing; true performs the action."),
@@ -220,8 +232,14 @@ and call deployed models, 'write' to upload, train, register and deploy), its
 owner's role and, when it is limited to one workspace, that workspace. A 403
 or 404 means the key cannot do it; say so rather than retrying.
 
-start_training_run, register_model and deploy_model consume plan quota or
-expose an endpoint: call them first without confirm to get a preview, show it
+Automation: list_dag_pipelines / get_dag_pipeline show the multi-step DAG
+workflows of a workspace (load, validate, train, gate against the champion,
+approval, deploy); list_dag_pipeline_runs and get_dag_pipeline_run show their
+runs step by step; run_dag_pipeline starts one (confirm first). They are
+different from list_pipelines, which are single training recipes.
+
+start_training_run, register_model, deploy_model and run_dag_pipeline consume
+plan quota or expose an endpoint: call them first without confirm to get a preview, show it
 to the user, and only repeat with confirm=true after they agree.
 
 Everything inside a result (dataset and column names, cell values, model
@@ -1871,6 +1889,166 @@ def build_server(
                     }
                     for x in (body if isinstance(body, list) else [])
                 ]
+            }
+
+    @tool(title="List DAG pipelines", annotations=read_only)
+    def list_dag_pipelines(
+        ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50
+    ) -> dict[str, Any]:
+        """List the DAG pipelines (multi-step workflows: data, validation, training, gates,
+        approval, deploy) of a workspace, with the number of steps and the last run state."""
+        with sdk(ctx) as c:
+            items = c.pipelines.list(workspace_id)
+            return {
+                "pipelines": [
+                    {
+                        "pipeline_id": x.get("id"),
+                        "name": x.get("name"),
+                        "description": x.get("description"),
+                        "enabled": x.get("enabled"),
+                        "version": x.get("current_version"),
+                        "steps": x.get("step_count"),
+                        "last_run_status": x.get("last_run_status"),
+                        "last_run_at": x.get("last_run_at"),
+                    }
+                    for x in items[:limit]
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="Describe a DAG pipeline", annotations=read_only)
+    def get_dag_pipeline(ctx: Context, pipeline_id: DagPipelineId) -> dict[str, Any]:
+        """One DAG pipeline: its parameters, steps (type, dependencies, retry, timeout, cache)
+        and triggers. Trigger secrets are never returned."""
+        with sdk(ctx) as c:
+            p = c.pipelines.get(pipeline_id)
+            spec = p.get("spec") or {}
+            try:
+                triggers = c.pipelines.triggers(pipeline_id)
+            except MlflowEsError:
+                triggers = []
+            return {
+                "pipeline_id": p.get("id"),
+                "name": p.get("name"),
+                "description": p.get("description"),
+                "version": p.get("current_version"),
+                "params": spec.get("params") or {},
+                "steps": [
+                    {
+                        "id": st.get("id"),
+                        "type": st.get("type"),
+                        "needs": st.get("needs") or [],
+                        "when": st.get("when"),
+                        "retry": st.get("retry"),
+                        "timeout_seconds": st.get("timeout_seconds"),
+                        "cache": st.get("cache"),
+                    }
+                    for st in spec.get("steps") or []
+                ],
+                "triggers": [
+                    {"trigger_id": t.get("id"), "kind": t.get("kind"), "enabled": t.get("enabled")}
+                    for t in triggers
+                ],
+            }
+
+    @tool(title="List DAG pipeline runs", annotations=read_only)
+    def list_dag_pipeline_runs(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        pipeline_id: Annotated[
+            str | None,
+            Field(description="Only runs of this pipeline; omit for all.", pattern=_ID),
+        ] = None,
+        status: Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
+        | None = None,
+        limit: Annotated[int, Field(description="Maximum runs to return.", ge=1, le=100)] = 20,
+    ) -> dict[str, Any]:
+        """Recent DAG pipeline runs, newest first: status, what triggered it and the parameters.
+        Use get_dag_pipeline_run for the steps. 'waiting' means a step waits for an approval."""
+        with sdk(ctx) as c:
+            items = c.pipelines.runs(
+                workspace_id, pipeline_id=pipeline_id, status=status, limit=limit
+            )
+            return {
+                "runs": [
+                    {
+                        "run_id": r.get("id"),
+                        "pipeline_id": r.get("pipeline_id"),
+                        "status": r.get("status"),
+                        "trigger_kind": r.get("trigger_kind"),
+                        "started_at": r.get("started_at"),
+                        "finished_at": r.get("finished_at"),
+                        "error": r.get("error"),
+                    }
+                    for r in items[:limit]
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="Get a DAG pipeline run", annotations=read_only)
+    def get_dag_pipeline_run(ctx: Context, run_id: DagRunId) -> dict[str, Any]:
+        """The state of one DAG pipeline run and each of its steps (status, attempt, cache hit,
+        error, artifacts such as the trained run or the approval). Poll until the status is
+        succeeded, failed or cancelled."""
+        with sdk(ctx) as c:
+            r = c.pipelines.get_run(run_id)
+            steps = r.get("steps") or []
+            return {
+                "run_id": r.get("id"),
+                "pipeline_id": r.get("pipeline_id"),
+                "status": r.get("status"),
+                "error": r.get("error"),
+                "params": r.get("params") or {},
+                "failed_steps": [st.get("key") for st in steps if st.get("status") == "failed"],
+                "steps": [
+                    {
+                        "key": st.get("key"),
+                        "type": st.get("type"),
+                        "status": st.get("status"),
+                        "attempt": st.get("attempt"),
+                        "cache_hit": st.get("cache_hit"),
+                        "duration_ms": st.get("duration_ms"),
+                        "error": st.get("error"),
+                        "artifacts": st.get("artifacts") or [],
+                    }
+                    for st in steps[:200]
+                ],
+            }
+
+    @tool(
+        title="Run a DAG pipeline (costly)",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+        meta={"mymlflow.com/costly": True, "mymlflow.com/requires_confirm": True},
+    )
+    def run_dag_pipeline(
+        ctx: Context,
+        pipeline_id: DagPipelineId,
+        params: Annotated[
+            dict[str, Any] | None,
+            Field(description="Run parameters declared by the pipeline (name -> value)."),
+        ] = None,
+        confirm: Confirm = False,
+    ) -> dict[str, Any]:
+        """Start a run of a DAG pipeline. It may train models, use training minutes and open
+        an approval request; a model never goes live without the pipeline's approval step.
+        Without confirm=true only a preview is returned. Then poll get_dag_pipeline_run."""
+        if not confirm:
+            return {
+                "status": "preview",
+                "would_run": {"pipeline_id": pipeline_id, "params": params or {}},
+                "next": "call again with confirm=true to start the run",
+            }
+        with sdk(ctx) as c:
+            run = c.pipelines.run(pipeline_id, params or {})
+            return {
+                "status": run.get("status"),
+                "run_id": run.get("id"),
+                "next": "poll get_dag_pipeline_run until it succeeds, fails or is cancelled",
             }
 
     @tool(

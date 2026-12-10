@@ -38,6 +38,8 @@ const TrackingCompare = lazy(() => import('@/pages/TrackingCompare').then((m) =>
 const Reports = lazy(() => import('@/pages/Reports').then((m) => ({ default: m.Reports })));
 const ReportEditor = lazy(() => import('@/pages/ReportEditor').then((m) => ({ default: m.ReportEditor })));
 const WorkspaceRuns = lazy(() => import('@/pages/WorkspaceRuns').then((m) => ({ default: m.WorkspaceRuns })));
+const Orchestration = lazy(() => import('@/pages/Orchestration').then((m) => ({ default: m.Orchestration })));
+const OrchestrationDetail = lazy(() => import('@/pages/OrchestrationDetail').then((m) => ({ default: m.OrchestrationDetail })));
 const WorkspacePipelines = lazy(() => import('@/pages/WorkspacePipelines').then((m) => ({ default: m.WorkspacePipelines })));
 const Optimization = lazy(() => import('@/pages/Optimization').then((m) => ({ default: m.Optimization })));
 const OptimizationStudy = lazy(() => import('@/pages/OptimizationStudy').then((m) => ({ default: m.OptimizationStudy })));
@@ -161,6 +163,8 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/pipelines" element={<WorkspacePipelines />} />
         <Route path="/workspaces/:wsId/reports" element={<Reports />} />
         <Route path="/workspaces/:wsId/reports/:reportId" element={<ReportEditor />} />
+        <Route path="/workspaces/:wsId/orchestration" element={<Orchestration />} />
+        <Route path="/workspaces/:wsId/orchestration/:pipelineId" element={<OrchestrationDetail />} />
         {/* Project Runs list (navigation redesign). */}
         <Route
           path="/workspaces/:wsId/projects/:projectId/runs"

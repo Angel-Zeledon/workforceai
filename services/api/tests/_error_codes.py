@@ -37,6 +37,7 @@ HELPERS = {
     "LabelingError",
     "ExplainError",
     "FormulaError",
+    "StepError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -139,6 +140,8 @@ def scan() -> dict[str, dict]:
                 code_node, msg = node.args[1], node.args[2]
             elif name in HELPERS and len(node.args) >= 2:
                 code_node, msg = node.args[0], node.args[1]
+            elif name == "_perr" and len(node.args) >= 3:  # pipedag.spec: (errors, code, message)
+                code_node, msg = node.args[1], node.args[2]
             else:
                 continue
             if isinstance(code_node, ast.Name) and code_node.id == "code":
@@ -151,6 +154,8 @@ def scan() -> dict[str, dict]:
                 code = f"<non-literal {path.name}:{node.lineno}>"
             kw = {k.arg: ast.unparse(k.value) for k in node.keywords if k.arg}
             kw.pop("headers", None)
+            if name in ("_perr", "StepError"):  # pipedag attaches the step id to what it stores
+                kw["step_id"] = "step_id"
             tpl = _template(msg, kw)
             entry = found.setdefault(code, {"template": tpl, "params": sorted(kw), "files": []})
             if entry["template"] is None and tpl is not None:

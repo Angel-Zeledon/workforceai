@@ -260,7 +260,8 @@
     "emptyTitle": "No pipelines yet",
     "emptyBody": "Open a project and create your first pipeline there.",
     "emptyCta": "Go to Projects",
-    "loadError": "Could not load the pipelines of {{name}}."
+    "loadError": "Could not load the pipelines of {{name}}.",
+    "dagLink": "DAG pipelines"
   },
   "list": {
     "title": "Pipelines",

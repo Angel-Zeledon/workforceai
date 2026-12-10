@@ -27,6 +27,7 @@ from mlflow_es.resources import (
     FeatureStore,
     ModelPackages,
     Models,
+    Pipelines,
     Projects,
     Runs,
     TrainingEnvironments,
@@ -172,6 +173,8 @@ class Client:
         self.tracking = TrackingClient(self._http)
         self.optimization = Optimization(self._http)
         self.serving = Serving(self._http)
+        self.pipelines = Pipelines(self._http)
+        self.orchestration = self.pipelines
 
     # ------------------------------------------------------------ construction
 

@@ -53,7 +53,11 @@ export function WorkspacePipelines() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('workspaceList.title')} meta={t('workspaceList.subtitle')} />
+      <PageHeader
+        title={t('workspaceList.title')}
+        meta={t('workspaceList.subtitle')}
+        secondary={[{ label: t('workspaceList.dagLink'), to: `/workspaces/${wsId}/orchestration` }]}
+      />
 
       <label className="field inline-flex flex-col">
         <span className="muted small">{t('workspaceList.project')}</span>

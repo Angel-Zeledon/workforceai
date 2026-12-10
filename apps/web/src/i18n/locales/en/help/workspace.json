@@ -450,5 +450,10 @@
   "quotaStreamConsumers": {
     "title": "Stream consumers",
     "body": "How many stream consumers this workspace can keep in the evaluation, across all its deployments."
+  },
+  "pipelineDag": {
+    "title": "DAG pipeline",
+    "body": "A workflow of steps with dependencies. Steps that do not depend on each other run in parallel; each step has its own status, logs and results, and a failed run can restart from the failed step.",
+    "example": "Example: load data, validate, train, compare with the live model, ask for approval, deploy."
   }
 }
