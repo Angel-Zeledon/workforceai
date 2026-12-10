@@ -253,8 +253,24 @@ def reap_stale_jobs(minutes: float = 60.0) -> int:
         return int(res.rowcount or 0)
 
 
+def purge_ragops() -> int:
+    """Guardrail events past their retention and runs a crashed process left behind."""
+    from sqlalchemy import delete
+
+    from pycaret_server.llm_endpoints.core import session_factory
+    from pycaret_server.ragops import runs
+    from pycaret_server.ragops.models import GuardrailEvent
+
+    cutoff = datetime.now(UTC) - timedelta(days=get_settings().ragops_guardrail_event_days)
+    with session_factory()() as db:
+        res = db.execute(delete(GuardrailEvent).where(GuardrailEvent.created_at < cutoff))
+        db.commit()
+        n = int(res.rowcount or 0)
+    return n + runs.reap_stale()
+
+
 def run_maintenance() -> None:
-    for fn in (purge_expired, reap_stale_jobs):
+    for fn in (purge_expired, reap_stale_jobs, purge_ragops):
         try:
             fn()
         except Exception:  # noqa: BLE001 - the next tick retries

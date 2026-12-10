@@ -95,6 +95,12 @@ class Plan:
     #: ``(trace_id, parent_span_id)`` from the caller's W3C ``traceparent`` header: the call is
     #: then added to that trace as an ``llm`` span (metadata only, see genai).
     trace_parent: tuple[str, str] | None = None
+    #: Normalized guardrail config of the endpoint (``ragops.guardrails``), ``None`` when none is on.
+    guard: dict[str, Any] | None = None
+    #: ``"<direction>:<rule>:<action>"`` of every guardrail that fired on this call (trace flags).
+    guard_flags: list[str] = field(default_factory=list)
+    #: Set when the call went through a deployed RAG pipeline: ``{"pipeline", "sources", ...}``.
+    rag_meta: dict[str, Any] | None = None
 
     def cost_for(self, attempt: Attempt | None, tokens_in: int, tokens_out: int) -> int:
         if attempt is None or attempt.price is None:
@@ -104,6 +110,28 @@ class Plan:
 
 def new_request_id() -> str:
     return "req_" + uuid.uuid4().hex[:24]
+
+
+def workspace_of(db: Session, api_key_id: str | None, workspace_header: str | None) -> str:
+    """The workspace of a gateway call: the key's own, else the ``X-Workspace-Id`` header."""
+    key = db.get(ApiKey, api_key_id) if api_key_id else None
+    if key is not None and key.workspace_id is not None:
+        if workspace_header and workspace_header != key.workspace_id:
+            raise ApiError(
+                status.HTTP_403_FORBIDDEN,
+                "llm_workspace_mismatch",
+                "this API key belongs to a different workspace",
+            )
+        workspace_id: str | None = key.workspace_id
+    else:
+        workspace_id = workspace_header
+    if not workspace_id:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "llm_workspace_required",
+            "send the workspace id in the X-Workspace-Id header (or use a key bound to a workspace)",
+        )
+    return workspace_id
 
 
 def prepare(
@@ -122,22 +150,7 @@ def prepare(
     from pycaret_server.api.workspaces import _require_access
 
     key = db.get(ApiKey, api_key_id) if api_key_id else None
-    if key is not None and key.workspace_id is not None:
-        if workspace_header and workspace_header != key.workspace_id:
-            raise ApiError(
-                status.HTTP_403_FORBIDDEN,
-                "llm_workspace_mismatch",
-                "this API key belongs to a different workspace",
-            )
-        workspace_id: str | None = key.workspace_id
-    else:
-        workspace_id = workspace_header
-    if not workspace_id:
-        raise ApiError(
-            status.HTTP_400_BAD_REQUEST,
-            "llm_workspace_required",
-            "send the workspace id in the X-Workspace-Id header (or use a key bound to a workspace)",
-        )
+    workspace_id = workspace_of(db, api_key_id, workspace_header)
     member = _require_access(user, db, workspace_id)
     if member is not None and member.role == "viewer":
         raise ApiError(
@@ -251,6 +264,10 @@ def prepare(
             else None
         ),
     )
+    if kind == "chat" and get_settings().ragops_enabled:
+        from pycaret_server.ragops import guardrails
+
+        plan.guard = guardrails.load_for_endpoint(db, ep.id)
     s = get_settings()
     ws_row = db.get(Workspace, workspace_id)
     free = ws_row is not None and effective_plan(ws_row) in ("evaluation", "free")
@@ -485,6 +502,14 @@ def _trace_call(
         }
         if attempt is not None:
             attrs["gen_ai.request.model"] = attempt.model
+        if plan.guard_flags:
+            attrs["mymlflow.guardrail.flags"] = ",".join(plan.guard_flags)[:300]
+            blocked = any(f.endswith(":block") for f in plan.guard_flags)
+            attrs["mymlflow.tag.guardrail"] = "blocked" if blocked else "flagged"
+        if plan.rag_meta:
+            attrs["mymlflow.rag.pipeline"] = str(plan.rag_meta.get("pipeline", ""))[:64]
+            attrs["mymlflow.rag.chunks"] = ",".join(plan.rag_meta.get("chunk_ids", []))[:300]
+            attrs["mymlflow.tag.rag_pipeline"] = str(plan.rag_meta.get("pipeline", ""))[:64]
         span = RawSpan(
             trace_id=trace_id,
             span_id=new_span_id(),

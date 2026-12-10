@@ -338,7 +338,28 @@ def _quality(plan: Plan, req: dict[str, Any], body: dict[str, Any]) -> dict[str,
         return None
 
 
-async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONResponse:
+async def _guard_output(plan: Plan, req: dict[str, Any], body: dict[str, Any], app: Any) -> Any:
+    """Output guardrails of a non-stream answer: records events, may mask ``body``; returns a
+    ``guardrails.Blocked`` when the answer must be withheld (``None`` otherwise). Never raises."""
+    from pycaret_server.ragops import guardrails
+
+    if plan.guard is None or plan.kind != "chat":
+        return None
+    blocked = None
+    try:
+        findings = await guardrails.check_output(plan, req, body, app)
+    except guardrails.Blocked as exc:
+        blocked = exc
+        findings = [exc.finding]
+    except Exception:  # noqa: BLE001 - a guardrail bug must not fail a call that already ran
+        _log.exception("guardrail output check failed (request %s)", plan.request_id)
+        return None
+    if findings:
+        await _thread(guardrails.record, plan, findings)
+    return blocked
+
+
+async def _run_plain(plan: Plan, req: dict[str, Any], release: Any, app: Any = None) -> SafeJSONResponse:
     s = get_settings()
     started = time.monotonic()
     settle = Settlement(plan, started)
@@ -368,10 +389,11 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONR
             except Exception:  # noqa: BLE001 - an odd request or answer must still settle
                 failures.append(UpstreamFailure("bad_response"))
                 break
+            blocked = await _guard_output(plan, req, res.body, app)
             cost = await settle(
-                status_="ok",
-                http_status=200,
-                error_code=None,
+                status_="error" if blocked else "ok",
+                http_status=422 if blocked else 200,
+                error_code="llm_guardrail_output_blocked" if blocked else None,
                 tokens_in=res.input_tokens,
                 tokens_out=res.output_tokens,
                 estimated=res.estimated,
@@ -379,7 +401,14 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONR
                 fallback_used=i > 0,
                 quality=_quality(plan, req, res.body),
             )
-            return SafeJSONResponse(res.body, headers=_hdr(plan, cost))
+            if blocked:
+                raise blocked.api_error(headers=_hdr(plan, cost))
+            headers = _hdr(plan, cost)
+            if plan.guard_flags:
+                headers["x-mlflow-guardrails"] = ",".join(plan.guard_flags)[:300]
+            if plan.rag_meta:
+                res.body["rag"] = {"pipeline": plan.rag_meta["pipeline"], "sources": plan.rag_meta["sources"]}
+            return SafeJSONResponse(res.body, headers=headers)
         raise await _fail(plan, failures, settle, attempt)
     except ApiError:
         await settle(status_="error", http_status=500, error_code="llm_internal", attempt=attempt)
@@ -428,6 +457,7 @@ class StreamLease:
         self.release = release
         self.req = req
         self.settle = Settlement(plan, started)
+        self.app: Any = None
         self.stream: upstream.OpenStream | None = None
         self.attempt: Attempt | None = None
         self.fallback_used = False
@@ -506,6 +536,7 @@ async def _stream_body(
     deadline = lease.settle.started + min(limit, s.llm_ep_max_stream_seconds)
     usage: dict[str, Any] | None = None
     out_chars = 0
+    text_parts: list[str] = []
     state, http_status, code = "ok", 200, None
     chunks = stream.chunks().__aiter__()
     try:
@@ -537,6 +568,8 @@ async def _stream_body(
                 piece = (c.get("delta") or {}).get("content") if isinstance(c, dict) else None
                 if isinstance(piece, str):
                     out_chars += len(piece)
+                    if plan.guard is not None and out_chars <= 60_000:
+                        text_parts.append(piece)
             yield _sse(chunk)
     except UpstreamFailure as f:
         state, http_status = ("timeout", 504) if f.reason == "timeout" else ("error", 502)
@@ -550,6 +583,12 @@ async def _stream_body(
         yield _stream_error(code)
     finally:
         tin, tout, _est = await lease.close(state, http_status, code, usage, out_chars)
+    if state == "ok" and plan.guard is not None and text_parts:
+        # Bytes already left: a stream's answer can only be flagged (calls that need masking or
+        # blocking of answers are refused up front when they ask for a stream).
+        await _guard_output(
+            plan, lease.req, {"choices": [{"message": {"content": "".join(text_parts)}}]}, lease.app
+        )
     if state == "ok":
         if usage is None and wants_usage:
             yield _sse(
@@ -569,12 +608,13 @@ async def _stream_body(
 
 
 async def _run_stream(
-    plan: Plan, req: dict[str, Any], release: Any, wants_usage: bool
+    plan: Plan, req: dict[str, Any], release: Any, wants_usage: bool, app: Any = None
 ) -> StreamingResponse:
     s = get_settings()
     started = time.monotonic()
     client = upstream.make_client()
     lease = StreamLease(plan, client, release, started, req)
+    lease.app = app
     failures: list[UpstreamFailure] = []
     attempt: Attempt | None = None
     try:
@@ -594,6 +634,10 @@ async def _run_stream(
                 min(plan.max_stream_seconds or 10**9, s.llm_ep_max_stream_seconds) + WATCHDOG_GRACE
             )
             headers = {**_hdr(plan), "cache-control": "no-cache", "x-accel-buffering": "no"}
+            if plan.rag_meta:
+                headers["x-mlflow-rag-sources"] = ",".join(plan.rag_meta["chunk_ids"])[:600]
+            if plan.guard_flags:
+                headers["x-mlflow-guardrails"] = ",".join(plan.guard_flags)[:300]
             return StreamingResponse(
                 _stream_body(lease, stream, wants_usage),
                 media_type="text/event-stream",
@@ -618,26 +662,73 @@ async def _run_stream(
 # -------------------------------------------------------------------- routes
 
 
+async def _guard_input(plan: Plan, req: dict[str, Any], app: Any, stream: bool) -> None:
+    """Input guardrails (may mask ``req`` in place). A refused call writes its usage row
+    (no tokens, no cost) and raises the coded error; nothing reaches the provider."""
+    if plan.guard is None or plan.kind != "chat":
+        return
+    from pycaret_server.ragops import guardrails
+
+    if stream and guardrails.output_blocks_stream(plan.guard):
+        err = ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "llm_guardrail_stream_unsupported",
+            "this endpoint checks answers before returning them: call it without stream",
+        )
+        await _thread(
+            core.finalize, plan, status_="error", http_status=400, error_code=err.code, tokens_in=0,
+            tokens_out=0, estimated=False, attempt=None, latency_ms=0, fallback_used=False,
+            release_reservation=False,
+        )  # fmt: skip
+        raise err
+    try:
+        findings = await guardrails.check_input(plan, req, app)
+    except guardrails.Blocked as exc:
+        await _thread(guardrails.record, plan, [exc.finding])
+        err = exc.api_error(headers={"x-request-id": plan.request_id})
+        await _thread(
+            core.finalize, plan, status_="error", http_status=err.status_code, error_code=err.code,
+            tokens_in=0, tokens_out=0, estimated=False, attempt=None, latency_ms=0,
+            fallback_used=False, release_reservation=False,
+        )  # fmt: skip
+        raise err from None
+    except Exception:  # noqa: BLE001 - a guardrail bug must not take the endpoint down
+        _log.exception("guardrail input check failed (request %s)", plan.request_id)
+        return
+    if findings:
+        await _thread(guardrails.record, plan, findings)
+
+
 async def _call(request: Request, user: Any, db: Session, workspace: str | None, kind: str) -> Any:
     _require_enabled()
     req = await _read_json(request)
     alias = _check_shape(req, kind)
     stream = kind == "chat" and bool(req.get("stream"))
     api_key_id = getattr(request.state, "api_key_id", None)
+    rag_meta = None
+    if kind == "chat" and get_settings().ragops_enabled:
+        from pycaret_server.ragops import gateway_hooks
+
+        # A deployed RAG pipeline answers to its serve name: retrieve, then call its generation endpoint.
+        rag_meta = await _thread(
+            gateway_hooks.maybe_rewrite, db, request.app, user, api_key_id, workspace, req, alias
+        )
     plan = await _thread(
-        core.prepare, db, user, api_key_id, workspace, alias, kind=kind, stream=stream, req=req,
-        ip=client_ip(request),
+        core.prepare, db, user, api_key_id, workspace, req["model"].strip() if rag_meta else alias,
+        kind=kind, stream=stream, req=req, ip=client_ip(request),
     )  # fmt: skip
     plan.trace_parent = parse_traceparent(request.headers.get("traceparent"))
+    plan.rag_meta = rag_meta
     # Nothing below holds a database connection while the provider answers.
     await _thread(db.close)
+    await _guard_input(plan, req, request.app, stream)
     release = await _admit(request, plan)
     if kind == "embeddings":
         return await _run_plain(plan, req, release)
     if stream:
         wants = bool((req.get("stream_options") or {}).get("include_usage"))
-        return await _run_stream(plan, req, release, wants)
-    return await _run_plain(plan, req, release)
+        return await _run_stream(plan, req, release, wants, request.app)
+    return await _run_plain(plan, req, release, request.app)
 
 
 @router.post("/chat/completions", summary="Chat completions (OpenAI format)")
@@ -660,6 +751,23 @@ async def embeddings(
 ) -> Any:
     """OpenAI-compatible embeddings; the alias must point at an OpenAI-compatible provider."""
     return await _call(request, user, db, x_workspace_id, "embeddings")
+
+
+def _rag_models(db: Session, workspace_id: str) -> list[dict[str, Any]]:
+    """Deployed RAG pipelines answer to their serve name like any other alias."""
+    if not get_settings().ragops_enabled:
+        return []
+    from pycaret_server.ragops import gateway_hooks
+
+    return [
+        {
+            "id": p.serve_name,
+            "object": "model",
+            "created": int(p.created_at.timestamp()),
+            "owned_by": "mymlflow-rag",
+        }
+        for p in gateway_hooks.deployed_names(db, workspace_id)
+    ]
 
 
 @router.get("/models", summary="List the workspace's endpoint aliases")
@@ -699,5 +807,6 @@ def list_models(
                 "owned_by": "mymlflow",
             }
             for r in rows
-        ],
+        ]
+        + _rag_models(db, ws),
     }
