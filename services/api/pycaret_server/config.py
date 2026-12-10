@@ -1318,6 +1318,12 @@ class Settings(BaseSettings):
     # Fairness analysis (scores the holdout once per request): per user.
     rate_limit_fairness: int = Field(20, ge=0)
     rate_limit_fairness_window_seconds: int = Field(600, ge=1)
+    # Model validation reports: running the tests scores the model several times;
+    # exports (PDF / JSON) read stored results only.
+    rate_limit_valreport: int = Field(10, ge=0)
+    rate_limit_valreport_window_seconds: int = Field(600, ge=1)
+    rate_limit_valreport_export: int = Field(30, ge=0)
+    rate_limit_valreport_export_window_seconds: int = Field(600, ge=1)
 
     # --- EU compliance pack (model card, record keeping) ---
     # Model card JSON / PDF per user; the PDF is built from stored data only.

@@ -120,6 +120,11 @@ export const DOCS_NAV: DocsNavSection[] = [
     ],
   },
   {
+    id: 'model-validation',
+    title: { en: 'Model validation', es: 'Validación de modelos' },
+    items: ['model-validation/validation-report'],
+  },
+  {
     id: 'api',
     title: { en: 'REST API', es: 'API REST' },
     items: [

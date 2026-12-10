@@ -39,6 +39,8 @@ READ_ONLY = {
     "get_new_data_check",
     "list_metric_definitions",
     "get_metric_definition",
+    "list_validation_reports",
+    "get_validation_report",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -864,3 +866,54 @@ def test_check_by_trial_and_get_new_data_check_are_plain_calls():
     assert start.called and out["status"] == "queued"
     again = payload(call(build_server(CFG), "get_new_data_check", {"check_id": "b1"}))
     assert again["status"] == "running" and "verdict" not in again
+@respx.mock
+def test_validation_report_tools_are_read_only_gets():
+    listed = respx.get(f"{API}/runs/r1/trials/t1/validation-reports").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {"id": "v1", "kind": "validation", "version": 2, "status": "final", "overall": "amber",
+                     "lights": {"green": 8, "amber": 1, "red": 0, "grey": 2}, "texts": {"scope": "hidden"}}
+                ],
+                "options": {"classes": ["bad", "good"]},
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "list_validation_reports", {"run_id": "r1", "trial_id": "t1"}))
+    assert listed.called and listed.calls.last.request.method == "GET"
+    (rep,) = out["reports"]
+    assert rep["id"] == "v1" and rep["overall"] == "amber" and rep["lights"]["green"] == 8
+    assert "texts" not in rep and "monitoring" not in out
+
+    dep = respx.get(f"{API}/deployments/d1/validation-reports").mock(
+        return_value=httpx.Response(
+            200, json={"items": [], "monitoring": {"enabled": True, "cadence": "monthly", "spec": "x"}}
+        )
+    )
+    out = payload(call(build_server(CFG), "list_validation_reports", {"deployment_id": "d1"}))
+    assert dep.called and out["monitoring"]["cadence"] == "monthly" and "spec" not in out["monitoring"]
+    assert call(build_server(CFG), "list_validation_reports", {"run_id": "r1"}).is_error
+    assert call(build_server(CFG), "list_validation_reports", {"deployment_id": "../x"}).is_error
+
+    one = respx.get(f"{API}/validation-reports/v1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "v1", "kind": "validation", "version": 2, "status": "final", "overall": "amber",
+                "content_sha256": "a" * 64, "integrity_ok": True,
+                "texts": {"conclusion": "Fit for use."},
+                "results": {
+                    "task": "classification",
+                    "model": {"positive_class": "bad"},
+                    "tests": [{"key": "auc", "value": 0.81, "light": "green", "green": 0.7, "amber": 0.6,
+                               "direction": "higher", "reason": None, "gini": 0.62}],
+                },
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_validation_report", {"report_id": "v1"}))
+    assert one.called and one.calls.last.request.method == "GET"
+    assert out["tests"][0]["key"] == "auc" and out["tests"][0]["light"] == "green"
+    assert out["conclusion"] == "Fit for use." and out["integrity_ok"] is True
+    assert out["positive_class"] == "bad"

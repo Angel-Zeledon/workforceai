@@ -105,8 +105,10 @@ class Document:
         accent: str | None = None,
         logo: _Logo | None = None,
         white_label: bool = False,
+        max_pages: int = MAX_PAGES,
     ) -> None:
         self.k = 0.93 if compact else 1.0
+        self.max_pages = max_pages
         # White label (agency mode): the client's colour and logo replace the product's.
         self.accent = accent or ACCENT
         self.logo = logo
@@ -122,7 +124,7 @@ class Document:
 
     # ---------------------------------------------------------------- paging
     def _new_page(self) -> bool:
-        if len(self.pages) >= MAX_PAGES:
+        if len(self.pages) >= self.max_pages:
             self.truncated = True
             return False
         self.pages.append(_Page())
@@ -247,6 +249,67 @@ class Document:
             c.text(MARGIN + label_w + track + 8, self.y - size, value, "F2", size, INK9)
             self.y -= size + 7
         self.y -= 4
+
+    def table(
+        self,
+        header: list[str],
+        rows: list[list[str]],
+        widths: list[float],
+        *,
+        size: float = 8.5,
+        marks: list[str | None] | None = None,
+    ) -> None:
+        """A simple grid: bold header, one line per cell (clipped to its width).
+
+        ``widths`` are shares of the content width; ``marks`` an optional colour
+        per row drawn as a small square before the first cell (traffic lights).
+        A header is repeated on every new page the table runs onto.
+        """
+        total = sum(widths) or 1.0
+        cols = [CONTENT_W * w / total for w in widths]
+        pad = 10.0 if marks else 0.0
+        line_h = size + 6
+
+        def clip(text: str, width: float, font: str) -> str:
+            s = str(text)
+            if text_width(s, font, size) <= width:
+                return s
+            while s and text_width(s + "...", font, size) > width:
+                s = s[:-1]
+            return s + "..."
+
+        def draw_header() -> None:
+            c = self._c
+            c.fill_color("#f4f4f5")
+            c.rect(MARGIN, self.y - line_h + 2, CONTENT_W, line_h)
+            x = MARGIN
+            for i, (h, w) in enumerate(zip(header, cols, strict=False)):
+                off = pad if i == 0 else 0.0
+                c.text(x + 3 + off, self.y - size - 1, clip(h, w - 6 - off, "F2"), "F2", size, INK6)
+                x += w
+            self.y -= line_h
+
+        if not self._room(line_h * 2):
+            return
+        draw_header()
+        for r, row in enumerate(rows):
+            if self.y - line_h < MARGIN + 28:
+                if not self._new_page():
+                    return
+                draw_header()
+            c = self._c
+            x = MARGIN
+            if marks and r < len(marks) and marks[r]:
+                c.fill_color(marks[r])
+                c.rect(MARGIN + 3, self.y - size + 0.5, 6, 6)
+            for i, (cell, w) in enumerate(zip(row, cols, strict=False)):
+                off = pad if i == 0 else 0.0
+                c.text(x + 3 + off, self.y - size - 1, clip(cell, w - 6 - off, "F1"), "F1", size, INK9)
+                x += w
+            c.stroke_color(RULE)
+            c.line(MARGIN, self.y - line_h + 2, PAGE_W - MARGIN, self.y - line_h + 2, 0.3)
+            self.y -= line_h
+        self.y -= 6
 
     def note(self, text: str, *, size: float = 9) -> None:
         self.paragraph(text, size=size, color=INK6)

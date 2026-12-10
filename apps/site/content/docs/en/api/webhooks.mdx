@@ -62,6 +62,7 @@ mymlflow stores the secret encrypted. It is not possible to read it back; to cha
 | `drift.alert` | A deployment's drift alert opens: a feature's PSI first exceeded its threshold |
 | `llm.alert` | A quality alert of an LLM endpoint opens (errors, latency, refusals, empty answers or schema failures above your limit) |
 | `retrain.decision` | A scheduled retraining settled its decision |
+| `validation.monitoring` | A scheduled or on-demand monitoring report of a deployment came out amber or red |
 
 You can also subscribe to `deployment.created`, `deployment.deleted`, `deployment.rollback` and `schedule.failed`. These names are accepted, but the current release does not send them yet, so a webhook that listens only to them receives nothing. Check this page after an upgrade.
 
@@ -98,6 +99,7 @@ Every delivery is an HTTP `POST` with a JSON body in this envelope:
 | `run.succeeded`, `run.failed`, `run.cancelled` | `workspace_id`, `run_id`, `experiment_id`, `status`, `duration_ms`, `error` (the message for a failed run, otherwise `null`) |
 | `drift.alert` | `workspace_id`, `deployment_id`, `event` (`opened`), `alert_id`, `status`, `report_id`, `drift_score`, `drift_status`, `psi_threshold`, `max_psi`, `breached_features` (a list of objects with the feature, its PSI and its threshold) |
 | `retrain.decision` | `workspace_id`, `deployment_id`, `decision_id`, `status`, `run_id`, `primary_metric`, `current_value`, `candidate_value`, `margin`, `margin_type`, `new_pipeline_id`, `reason` |
+| `validation.monitoring` | `workspace_id`, `deployment_id`, `endpoint_slug`, `report_id`, `version`, `overall`, `tests` (key, light and value of each amber or red test) |
 | `test.ping` (the **Test** button) | `workspace_id` and `test: true` |
 
 New fields can be added at any time; ignore the ones you do not use. The request also carries these headers:

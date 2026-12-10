@@ -128,6 +128,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
     {"name": "compliance", "description": "EU compliance pack: model card, AI risk self-assessment and prediction record keeping. Documentation support, not legal advice."},
     {"name": "actions", "description": "Rules that send a message (Slack, Telegram, Zapier, Make, n8n, a signed webhook or email) when a prediction finishes, drift is found, retraining ends or a deployment fails."},
+    {"name": "validation", "description": "Model validation reports for credit-scoring and fraud models (discrimination, calibration by band, rank ordering, PSI/CSI stability, segments, sensitivity) and scheduled monitoring reports. Evidence for your model risk review, not a certification."},
     {"name": "model-approvals", "description": "Ask for a second person to approve a model before it goes live, and decide those requests."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {

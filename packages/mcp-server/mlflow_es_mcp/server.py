@@ -105,6 +105,8 @@ TOOL_SCOPES = {
     "get_uplift_options": "read",
     "check_model_on_new_data": "write",
     "get_new_data_check": "read",
+    "list_validation_reports": "read",
+    "get_validation_report": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1646,6 +1648,99 @@ def build_server(
         (verdict, metrics, business view, input drift, warnings)."""
         with sdk(ctx) as c:
             return _backtest_summary(c.request("GET", f"/backtests/{check_id}"))
+
+    @tool(title="List the validation reports of a model or deployment", annotations=read_only)
+    def list_validation_reports(
+        ctx: Context,
+        run_id: Annotated[
+            str | None, Field(description="Run id, from list_runs (with trial_id).", pattern=_ID)
+        ] = None,
+        trial_id: Annotated[
+            str | None, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ] = None,
+        deployment_id: Annotated[
+            str | None,
+            Field(description="Deployment id, instead of run_id + trial_id.", pattern=_ID),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Read-only. The model validation reports (drafts and final versions) of a trained
+        model, or of the model a deployment serves plus its scheduled monitoring reports:
+        version, status, overall traffic light (green / amber / red / grey) and the count of
+        each light. Reports are made and finalized by a validator in the web app."""
+        if deployment_id:
+            path = f"/deployments/{deployment_id}/validation-reports"
+        elif run_id and trial_id:
+            path = f"/runs/{run_id}/trials/{trial_id}/validation-reports"
+        else:
+            raise ToolError("give run_id and trial_id, or deployment_id")
+        with sdk(ctx) as c:
+            res = c.request("GET", path)
+        out: dict[str, Any] = {
+            "reports": [
+                {
+                    k: r.get(k)
+                    for k in (
+                        "id",
+                        "kind",
+                        "version",
+                        "status",
+                        "title",
+                        "overall",
+                        "lights",
+                        "computed_at",
+                        "finalized_at",
+                        "artifact_sha256",
+                    )
+                }
+                for r in (res.get("items") or [])[:100]
+            ],
+        }
+        if deployment_id:
+            mon = res.get("monitoring") or {}
+            out["monitoring"] = {
+                k: mon.get(k) for k in ("enabled", "cadence", "source", "last_run_at", "last_status")
+            }
+        return out
+
+    @tool(title="Read a model validation report", annotations=read_only)
+    def get_validation_report(
+        ctx: Context,
+        report_id: Annotated[
+            str, Field(description="Report id, from list_validation_reports.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Read-only. Every test of a validation or monitoring report with its value, traffic
+        light and green / amber limits (AUC / Gini, KS, PR-AUC lift, calibration,
+        rank ordering, PSI / CSI stability, segments, sensitivity, override rate), the
+        validator's conclusion and, for a final report, its content hash and whether the
+        stored content still matches it. Evidence for a model risk review, not a
+        certification."""
+        with sdk(ctx) as c:
+            res = c.request("GET", f"/validation-reports/{report_id}")
+        results = res.get("results") or {}
+        texts = res.get("texts") or {}
+        return {
+            "id": res.get("id"),
+            "kind": res.get("kind"),
+            "version": res.get("version"),
+            "status": res.get("status"),
+            "overall": res.get("overall"),
+            "task": results.get("task"),
+            "positive_class": (results.get("model") or {}).get("positive_class"),
+            "tests": [
+                {
+                    k: t.get(k)
+                    for k in ("key", "value", "light", "green", "amber", "direction", "reason")
+                }
+                for t in (results.get("tests") or [])[:30]
+            ],
+            "conclusion": clean_text(texts.get("conclusion") or "", 2000) or None,
+            "computed_at": res.get("computed_at"),
+            "finalized_at": res.get("finalized_at"),
+            "content_sha256": res.get("content_sha256"),
+            "integrity_ok": res.get("integrity_ok"),
+            "artifact_sha256": res.get("artifact_sha256"),
+        }
 
     devpath.register(
         devpath.Helpers(

@@ -105,6 +105,7 @@ import {
   metricSlug,
   type ResultTrial,
 } from './runResults.helpers';
+import { ValidationReportPanel } from '@/components/valreport/ValidationReportPanel';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -2095,11 +2096,12 @@ function ValidationTab({
   task: string | null;
 }) {
   const { t } = useTranslation('runs');
-  const [sub, setSub] = useState<'cv' | 'cohorts'>('cv');
+  const { t: tv } = useTranslation('valreport');
+  const [sub, setSub] = useState<'cv' | 'cohorts' | 'report'>('cv');
   return (
     <div>
-      <div className="inline-flex rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5 text-xs mb-4">
-        {(['cv', 'cohorts'] as const).map((k) => (
+      <div className="inline-flex flex-wrap rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5 text-xs mb-4">
+        {(['cv', 'cohorts', 'report'] as const).map((k) => (
           <button
             key={k}
             type="button"
@@ -2110,12 +2112,13 @@ function ValidationTab({
                 : 'text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50'
             }`}
           >
-            {k === 'cv' ? t('validation.cv') : t('validation.cohorts')}
+            {k === 'cv' ? t('validation.cv') : k === 'cohorts' ? t('validation.cohorts') : tv('subtab')}
           </button>
         ))}
       </div>
       {sub === 'cv' && <CVPanel runId={runId} trialId={trialId} task={task} />}
       {sub === 'cohorts' && <CohortPanel runId={runId} trialId={trialId} />}
+      {sub === 'report' && <ValidationReportPanel scope={{ kind: 'trial', runId, trialId }} />}
     </div>
   );
 }

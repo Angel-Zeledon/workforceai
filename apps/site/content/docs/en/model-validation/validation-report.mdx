@@ -1,0 +1,122 @@
+---
+title: "Model validation report"
+description: "Validate a credit-scoring or fraud model: discrimination, calibration by band, rank ordering, PSI/CSI stability, segments and sensitivity, with traffic lights, a frozen final version and scheduled monitoring reports."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "evaluation/roc-auc"
+  - "evaluation/calibration"
+  - "mlops/drift"
+  - "responsible-ml/model-documentation"
+---
+
+A model validation report is the document a validator writes before a credit-scoring or fraud model is used, and again at each review. mymlflow computes every test from the stored model file and its data, with fixed seeds and fixed bins, so the same model always gives the same numbers. You write the scope, the limitations and the conclusion. When you finalize the report, it is frozen and tied to the model file by its hash.
+
+The report helps you produce the evidence your regulator or auditor asks for. It is not a certification, and the conclusion is always yours. No language model writes or decides anything in it.
+
+## Where to find it
+
+- **On a trained model**: open the model from a run, go to the **Validation** tab and choose **Validation report**.
+- **On a deployment**: open the deployment and go to the **Validation** tab. It lists the reports of the model the deployment serves now, and its monitoring reports, and holds the monitoring schedule.
+
+Validation reports cover yes/no classification models (the usual case for credit risk and fraud) and regression models. A model with three or more classes is refused with `valreport_needs_two_classes`.
+
+## Write and run a report
+
+1. Click **New report**. A draft is created and tied to the sha256 of the model file.
+2. Fill in **Scope**, **Model purpose**, **Limitations**, **Assumptions** and, if you want, **Methodology notes**.
+3. Under **Test settings**, check the **class the score predicts** (the default, fraud or bad-payer class). The default is the class of the deployment's action rule, then the saved decision of the model, then the rarer class.
+4. Optionally choose an **out-of-time sample**: a labelled data source from a later period, with the same columns as the training data. Choose up to five **segment columns**, for example region or product.
+5. Click **Run tests**. The tests run in the background with up to 20,000 rows for each sample. The report shows the current step and a progress bar, and you can leave the page and come back. **Cancel** stops the run without saving anything; the report keeps its previous results. If the run fails, the report says why with an error code.
+6. Read the traffic lights, write the **Validator's conclusion** and click **Finalize**.
+
+A draft can be edited and run again as often as needed. A final report cannot be changed. To revise one, click **New version from this one**: the new draft copies the texts and settings, and the final version stays as it was.
+
+## The samples
+
+| Sample | What it is |
+|---|---|
+| Development | The rows the model was trained on, split the same way as the training run (same seed and share; the newest rows when the run used a time holdout). |
+| Holdout | The rows the model never saw. Performance, calibration, rank ordering, segments and sensitivity are measured here. |
+| Out of time | Your labelled data source. Rows without an outcome are left out and counted. |
+
+Stability compares the development sample with the out-of-time sample when you chose one, and with the holdout otherwise.
+
+## The tests and their default limits
+
+Each test gets a light: **green** meets the green limit, **amber** the amber one, **red** neither. **Grey** means the test could not be measured, and the report says why (for example "no out-of-time sample chosen" or "too few real outcomes yet"). The overall light is the worst measured one.
+
+| Test | What it measures | Green | Amber |
+|---|---|---|---|
+| AUC (and Gini) | How well the score ranks bad cases above good ones. Gini = 2 x AUC - 1. | at least 0.70 | at least 0.60 |
+| KS | Largest gap between the bad and good cumulative distributions, with the score where it happens. | at least 0.30 | at least 0.20 |
+| PR-AUC lift | Precision-recall area divided by the base rate: useful when positives are rare (fraud). | at least 2.0 | at least 1.2 |
+| AUC drop | Holdout AUC minus out-of-time AUC. | at most 0.05 | at most 0.10 |
+| Calibration | Hosmer-Lemeshow p-value over ten score bands. Each band also gets a binomial test and is flagged when p is below 0.05. | at least 0.05 | at least 0.01 |
+| Observed vs expected | Gap between the real rate and the mean predicted probability, as a share: observed / expected, minus 1, without sign. | at most 0.10 | at most 0.25 |
+| Rank ordering | Breaks in the bad rate across deciles, from the highest score down. | 0 | at most 1 |
+| Score PSI | Population stability of the score, on the development deciles. | below 0.10 | below 0.25 |
+| Worst CSI | The highest PSI of any input column (CSI). | below 0.10 | below 0.25 |
+| Weakest segment | Lowest AUC of any group with enough rows of both outcomes (50 rows, 5 of each). | at least 0.70 | at least 0.60 |
+| Sensitivity | Largest mean change of the probability when one of the top five numeric drivers moves +10% or -10%. | below 0.05 | below 0.10 |
+| Override rate | Monitoring only: share of decisions where the person did not follow the action rule. | at most 0.10 | at most 0.20 |
+
+For regression models the report uses R2 (green at least 0.50, amber at least 0.25), R2 drop, observed vs expected (as a share of the outcome's spread), rank ordering, PSI and CSI, the worst segment's MAE against the overall MAE (green at most 1.25, amber at most 1.50) and sensitivity relative to the spread of the predictions.
+
+You can change any limit under **Traffic-light limits**. The limits used, defaults or not, are written into the report and its PDF, so a reader always knows what green meant.
+
+## Export
+
+- **PDF**: summary of tests, scope and purpose, data, methodology (model type, inputs, preparation steps, hyperparameters, split, model file hash), performance, stability, calibration by band, rank ordering, segments, sensitivity, limitations and assumptions, the conclusion and an appendix with the ids and the content hash. A draft is marked as such.
+- **JSON**: the whole record with the disclaimer and how the content hash is computed (sha256 of the JSON of the listed fields, sorted keys, no spaces), for your archive or your own tools.
+
+Each export is written to the audit log with who exported it and when.
+
+## Integrity
+
+When you finalize, mymlflow records who finalized and when, and a sha256 of everything the report says. Every time the report is read, the hash is checked again: the report shows "content matches its hash", or a red warning if the stored content was changed outside the product.
+
+## Ongoing monitoring reports
+
+On a deployment's **Validation** tab, a workspace admin can schedule a monitoring report:
+
+- **Cadence**: monthly (the 1st at 06:00 UTC) or quarterly (1 January, April, July and October).
+- **Data**:
+  - **Scored rows and real outcomes by id** (default): what the deployment's batch files and scheduled lists scored, matched with the outcomes you send later by id. See [Real results](/docs/monitoring/real-results/). The score PSI uses the last period; AUC, KS and calibration use the outcomes that matured (at least 100, with 5 of each class); CSI uses the logged request samples.
+  - **A labelled data source**, scored with the deployed model at each run. Add a **final decision column** (yes/no) to get the override rate against the action rule's cut-off.
+- **Notify**: when a report is amber or red, a `validation.monitoring` webhook is sent and the deployment owner gets an email (their drift-alert email setting applies).
+
+Each run stores a final monitoring report version. **Make a report now** makes one in the background with the saved settings, with the same progress and **Cancel** as a validation run.
+
+## Permissions and limits
+
+| Action | Who |
+|---|---|
+| Read reports and export them | Anyone who can see the model or deployment |
+| Create, edit, run, finalize, delete drafts | Editors of the project (workspace writers on a deployment) |
+| Change the monitoring schedule, make a monitoring report now | Workspace admins |
+
+Running tests is limited to 10 per user every 10 minutes and exports to 30. Texts are up to 8,000 characters each. Demo accounts cannot schedule monitoring.
+
+## API and MCP
+
+All routes are under the `validation` tag of the [REST API](/docs/api/overview/): list and create reports for a trial (`/runs/{run_id}/trials/{trial_id}/validation-reports`) or a deployment (`/deployments/{id}/validation-reports`), read, edit, run and finalize one (`/validation-reports/{id}`), follow or cancel a run (`/validation-report-jobs/{job_id}`), export it (`report.pdf`, `report.json`) and manage monitoring (`/deployments/{id}/validation-monitoring`).
+
+Running the tests (`POST /validation-reports/{id}/run`) and making a monitoring report now answer `202` with a job: poll `GET /validation-report-jobs/{job_id}` until `status` is `succeeded` (then `result.report_id` holds the report), `failed` (with a coded `error`) or `cancelled`. Only one run per report, and one monitoring report per deployment, can be in progress (`409 valreport_already_running`); a report cannot be finalized or deleted while its tests run.
+
+The [MCP server](/docs/mcp/server/) has two read-only tools: `list_validation_reports` and `get_validation_report`.
+
+## Errors
+
+| Code | What to do |
+|---|---|
+| `valreport_needs_two_classes` | The tests need a yes/no target. Use a model with two classes. |
+| `valreport_data_unavailable` | The training data can no longer be loaded. Restore the data source of the run. |
+| `valreport_source_missing_columns` | The out-of-time or monitoring data source lacks model columns. Add them. |
+| `valreport_source_missing_target` | The data source has no outcome column. Name it under **Outcome column**. |
+| `valreport_conclusion_required` | Write the validator's conclusion before finalizing. |
+| `valreport_not_run` | Run the tests before finalizing. |
+| `valreport_final_immutable` | A final report cannot change. Start a new version from it. |
+| `valreport_bad_threshold` | A limit is not a number, or green is less strict than amber. |
+| `valreport_already_running` | The tests are already running. Wait for them or cancel them. |
+| `valreport_job_failed` | The run stopped on an unexpected error. Run the tests again; if it repeats, check the model and its data. |

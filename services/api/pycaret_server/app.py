@@ -111,6 +111,7 @@ from pycaret_server.api import (
     trials,
     uplift,
     use_case_templates,
+    validation_reports,
     webhooks,
     workspaces,
 )
@@ -488,6 +489,7 @@ def create_app() -> FastAPI:
         model_report.router,
         fairness.router,
         uplift.router,
+        validation_reports.router,
         recommenders.router,
         schedules.router,
         templates.router,

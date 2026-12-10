@@ -522,6 +522,16 @@ register_handler("backtest", _handle_backtest)
 register_handler("dataprep_run", _handle_dataprep_run)
 
 
+def _handle_validation_report(job: Job, session) -> None:
+    """Validation / monitoring report computation (``pycaret_server.valreport.jobs``)."""
+    from pycaret_server.valreport.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("validation_report", _handle_validation_report)
+
+
 def _handle_git_publish(job: Job, session) -> None:
     """Phase 5: publish a project's experiments/trials/runs to a Git repo.
 

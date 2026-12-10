@@ -1,0 +1,123 @@
+---
+sourceHash: "6a91eece730b"
+title: "Informe de validación de modelos"
+description: "Valida un modelo de riesgo de crédito o de fraude: discriminación, calibración por banda, ordenación, estabilidad PSI/CSI, segmentos y sensibilidad, con semáforos, una versión final congelada e informes de seguimiento programados."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "evaluation/roc-auc"
+  - "evaluation/calibration"
+  - "mlops/drift"
+  - "responsible-ml/model-documentation"
+---
+
+Un informe de validación es el documento que escribe un validador antes de que se use un modelo de riesgo de crédito o de fraude, y de nuevo en cada revisión. mymlflow calcula cada prueba con el archivo del modelo guardado y sus datos, con semillas y tramos fijos, así que el mismo modelo da siempre las mismas cifras. Tú escribes el alcance, las limitaciones y la conclusión. Al finalizar el informe, queda congelado y ligado al archivo del modelo por su hash.
+
+El informe te ayuda a reunir la evidencia que pide tu regulador o auditor. No es una certificación y la conclusión siempre es tuya. Ningún modelo de lenguaje escribe ni decide nada en él.
+
+## Dónde encontrarlo
+
+- **En un modelo entrenado**: abre el modelo desde una ejecución, ve a la pestaña **Validación** y elige **Informe de validación**.
+- **En un despliegue**: abre el despliegue y ve a la pestaña **Validación**. Muestra los informes del modelo que sirve ahora el despliegue y sus informes de seguimiento, y contiene la programación del seguimiento.
+
+Los informes cubren modelos de clasificación sí/no (el caso habitual en riesgo de crédito y fraude) y modelos de regresión. Un modelo con tres o más clases se rechaza con `valreport_needs_two_classes`.
+
+## Escribir y ejecutar un informe
+
+1. Pulsa **Nuevo informe**. Se crea un borrador ligado al sha256 del archivo del modelo.
+2. Rellena **Alcance**, **Propósito del modelo**, **Limitaciones**, **Supuestos** y, si quieres, **Notas de metodología**.
+3. En **Ajustes de las pruebas**, comprueba la **clase que predice la puntuación** (la clase de impago o de fraude). Por defecto es la clase de la regla de acción del despliegue, después la decisión guardada del modelo y después la clase más rara.
+4. Si quieres, elige una **muestra fuera de tiempo**: una fuente de datos etiquetada de un periodo posterior, con las mismas columnas que los datos de entrenamiento. Elige hasta cinco **columnas de segmento**, por ejemplo región o producto.
+5. Pulsa **Ejecutar pruebas**. Las pruebas se ejecutan en segundo plano con hasta 20.000 filas de cada muestra. El informe muestra el paso actual y una barra de progreso, y puedes salir de la página y volver. **Cancelar** detiene la ejecución sin guardar nada; el informe conserva sus resultados anteriores. Si la ejecución falla, el informe dice por qué con un código de error.
+6. Lee los semáforos, escribe la **Conclusión del validador** y pulsa **Finalizar**.
+
+Un borrador se puede editar y volver a ejecutar cuantas veces haga falta. Un informe final no se puede cambiar. Para revisarlo, pulsa **Nueva versión a partir de esta**: el nuevo borrador copia los textos y ajustes, y la versión final se queda como estaba.
+
+## Las muestras
+
+| Muestra | Qué es |
+|---|---|
+| Desarrollo | Las filas con las que se entrenó el modelo, separadas igual que en la ejecución (misma semilla y proporción; las filas más recientes si la ejecución reservó por tiempo). |
+| Reservada | Las filas que el modelo nunca vio. Aquí se miden rendimiento, calibración, ordenación, segmentos y sensibilidad. |
+| Fuera de tiempo | Tu fuente de datos etiquetada. Las filas sin resultado se dejan fuera y se cuentan. |
+
+La estabilidad compara la muestra de desarrollo con la muestra fuera de tiempo si elegiste una, y si no con la reservada.
+
+## Las pruebas y sus límites por defecto
+
+Cada prueba recibe un semáforo: **verde** cumple el límite verde, **ámbar** el ámbar y **rojo** ninguno. **Gris** significa que no se pudo medir, y el informe dice por qué (por ejemplo "no se eligió muestra fuera de tiempo" o "aún hay pocos resultados reales"). El semáforo global es el peor medido.
+
+| Prueba | Qué mide | Verde | Ámbar |
+|---|---|---|---|
+| AUC (y Gini) | Lo bien que la puntuación ordena los casos malos por encima de los buenos. Gini = 2 x AUC - 1. | al menos 0,70 | al menos 0,60 |
+| KS | Mayor diferencia entre las distribuciones acumuladas de malos y buenos, con la puntuación donde ocurre. | al menos 0,30 | al menos 0,20 |
+| Lift PR-AUC | Área precisión-exhaustividad dividida por la tasa base: útil cuando los positivos son raros (fraude). | al menos 2,0 | al menos 1,2 |
+| Caída de AUC | AUC en la reservada menos AUC fuera de tiempo. | como mucho 0,05 | como mucho 0,10 |
+| Calibración | p de Hosmer-Lemeshow sobre diez bandas de puntuación. Cada banda tiene además una prueba binomial y se marca si p es menor de 0,05. | al menos 0,05 | al menos 0,01 |
+| Observado frente a esperado | Diferencia entre la tasa real y la probabilidad media predicha, como proporción: observada / esperada, menos 1, sin signo. | como mucho 0,10 | como mucho 0,25 |
+| Ordenación | Rupturas de la tasa de malos entre deciles, de la puntuación más alta a la más baja. | 0 | como mucho 1 |
+| PSI de la puntuación | Estabilidad poblacional de la puntuación, en los deciles de desarrollo. | menos de 0,10 | menos de 0,25 |
+| Peor CSI | El mayor PSI de cualquier columna de entrada (CSI). | menos de 0,10 | menos de 0,25 |
+| Segmento más débil | El menor AUC de cualquier grupo con suficientes filas de ambos resultados (50 filas, 5 de cada). | al menos 0,70 | al menos 0,60 |
+| Sensibilidad | Mayor cambio medio de la probabilidad cuando uno de los cinco factores numéricos principales se mueve +10% o -10%. | menos de 0,05 | menos de 0,10 |
+| Tasa de anulaciones | Solo seguimiento: proporción de decisiones en que la persona no siguió la regla de acción. | como mucho 0,10 | como mucho 0,20 |
+
+Para modelos de regresión el informe usa R2 (verde al menos 0,50, ámbar al menos 0,25), caída de R2, observado frente a esperado (como proporción de la dispersión del resultado), ordenación, PSI y CSI, el MAE del peor segmento frente al MAE global (verde como mucho 1,25, ámbar como mucho 1,50) y la sensibilidad respecto a la dispersión de las predicciones.
+
+Puedes cambiar cualquier límite en **Límites del semáforo**. Los límites usados, por defecto o no, quedan escritos en el informe y en su PDF, así que quien lo lea sabe siempre qué significaba verde.
+
+## Exportar
+
+- **PDF**: resumen de pruebas, alcance y propósito, datos, metodología (tipo de modelo, entradas, pasos de preparación, hiperparámetros, separación, hash del archivo del modelo), rendimiento, estabilidad, calibración por banda, ordenación, segmentos, sensibilidad, limitaciones y supuestos, la conclusión y un anexo con los identificadores y el hash del contenido. Un borrador se marca como tal.
+- **JSON**: el registro completo con el aviso y cómo se calcula el hash del contenido (sha256 del JSON de los campos listados, claves ordenadas, sin espacios), para tu archivo o tus propias herramientas.
+
+Cada exportación queda en el registro de auditoría con quién la hizo y cuándo.
+
+## Integridad
+
+Al finalizar, mymlflow registra quién finalizó y cuándo, y un sha256 de todo lo que dice el informe. Cada vez que se lee el informe se vuelve a comprobar el hash: el informe muestra "el contenido coincide con su hash", o un aviso en rojo si el contenido guardado se cambió fuera del producto.
+
+## Informes de seguimiento continuo
+
+En la pestaña **Validación** de un despliegue, un administrador del espacio de trabajo puede programar un informe de seguimiento:
+
+- **Frecuencia**: mensual (el día 1 a las 06:00 UTC) o trimestral (1 de enero, abril, julio y octubre).
+- **Datos**:
+  - **Filas puntuadas y resultados reales por id** (por defecto): lo que puntuaron los archivos por lotes y las listas programadas del despliegue, cruzado con los resultados que envías después por id. Consulta [Resultados reales](/docs/monitoring/real-results/). El PSI de la puntuación usa el último periodo; AUC, KS y calibración usan los resultados que maduraron (al menos 100, con 5 de cada clase); el CSI usa las muestras de peticiones registradas.
+  - **Una fuente de datos etiquetada**, puntuada con el modelo desplegado en cada ejecución. Añade una **columna de decisión final** (sí/no) para obtener la tasa de anulaciones frente al punto de corte de la regla de acción.
+- **Avisar**: cuando un informe es ámbar o rojo se envía un webhook `validation.monitoring` y el responsable del despliegue recibe un correo (se aplica su ajuste de correos de alertas de deriva).
+
+Cada ejecución guarda una versión final del informe de seguimiento. **Crear un informe ahora** crea uno en segundo plano con los ajustes guardados, con el mismo progreso y el mismo **Cancelar** que una ejecución de validación.
+
+## Permisos y límites
+
+| Acción | Quién |
+|---|---|
+| Leer informes y exportarlos | Cualquiera que pueda ver el modelo o el despliegue |
+| Crear, editar, ejecutar, finalizar y borrar borradores | Editores del proyecto (quien puede escribir en el espacio de trabajo, en un despliegue) |
+| Cambiar la programación del seguimiento, crear un informe de seguimiento ahora | Administradores del espacio de trabajo |
+
+Ejecutar pruebas está limitado a 10 por usuario cada 10 minutos, y las exportaciones a 30. Cada texto admite hasta 8.000 caracteres. Las cuentas de demostración no pueden programar el seguimiento.
+
+## API y MCP
+
+Todas las rutas están bajo la etiqueta `validation` de la [API REST](/docs/api/overview/): listar y crear informes de un modelo (`/runs/{run_id}/trials/{trial_id}/validation-reports`) o de un despliegue (`/deployments/{id}/validation-reports`), leer, editar, ejecutar y finalizar uno (`/validation-reports/{id}`), seguir o cancelar una ejecución (`/validation-report-jobs/{job_id}`), exportarlo (`report.pdf`, `report.json`) y gestionar el seguimiento (`/deployments/{id}/validation-monitoring`).
+
+Ejecutar las pruebas (`POST /validation-reports/{id}/run`) y crear un informe de seguimiento ahora responden `202` con una tarea: consulta `GET /validation-report-jobs/{job_id}` hasta que `status` sea `succeeded` (entonces `result.report_id` tiene el informe), `failed` (con un `error` con código) o `cancelled`. Solo puede haber una ejecución en curso por informe, y un informe de seguimiento por despliegue (`409 valreport_already_running`); un informe no se puede finalizar ni borrar mientras se ejecutan sus pruebas.
+
+El [servidor MCP](/docs/mcp/server/) tiene dos herramientas de solo lectura: `list_validation_reports` y `get_validation_report`.
+
+## Errores
+
+| Código | Qué hacer |
+|---|---|
+| `valreport_needs_two_classes` | Las pruebas necesitan un objetivo sí/no. Usa un modelo con dos clases. |
+| `valreport_data_unavailable` | Los datos de entrenamiento ya no se pueden cargar. Recupera la fuente de datos de la ejecución. |
+| `valreport_source_missing_columns` | A la fuente de datos fuera de tiempo o de seguimiento le faltan columnas del modelo. Añádelas. |
+| `valreport_source_missing_target` | La fuente de datos no tiene columna de resultado. Indícala en **Columna de resultado**. |
+| `valreport_conclusion_required` | Escribe la conclusión del validador antes de finalizar. |
+| `valreport_not_run` | Ejecuta las pruebas antes de finalizar. |
+| `valreport_final_immutable` | Un informe final no puede cambiar. Crea una nueva versión a partir de él. |
+| `valreport_bad_threshold` | Un límite no es un número, o el verde es menos exigente que el ámbar. |
+| `valreport_already_running` | Las pruebas ya se están ejecutando. Espera a que terminen o cancélalas. |
+| `valreport_job_failed` | La ejecución se detuvo por un error inesperado. Vuelve a ejecutar las pruebas; si se repite, revisa el modelo y sus datos. |

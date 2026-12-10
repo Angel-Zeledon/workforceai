@@ -28,6 +28,7 @@ import { SavedBatchCard } from '@/components/deploy/SavedBatchCard';
 import { ApprovalsPanel } from '@/components/deploy/ApprovalsPanel';
 import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { CompliancePanel } from '@/components/compliance/CompliancePanel';
+import { ValidationReportPanel } from '@/components/valreport/ValidationReportPanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { CrmPushTab } from '@/components/deploy/CrmPushTab';
@@ -69,11 +70,13 @@ type DepTab =
   | 'monitor'
   | 'challengers'
   | 'compliance'
+  | 'validation'
   | 'approvals'
   | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
+  const { t: tv } = useTranslation('valreport');
   const { deploymentId = '' } = useParams<{ deploymentId: string }>();
   const nav = useNavigate();
   const tab = useUrlTab<DepTab>({
@@ -88,6 +91,7 @@ export function DeploymentDetail() {
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'challengers', label: t('detail.tabs.challengers') },
       { value: 'compliance', label: t('detail.tabs.compliance') },
+      { value: 'validation', label: tv('tab') },
       { value: 'approvals', label: t('detail.tabs.approvals') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
@@ -375,6 +379,7 @@ export function DeploymentDetail() {
             </div>
           )}
           {depTab === 'compliance' && <CompliancePanel deploymentId={d.id} />}
+          {depTab === 'validation' && <ValidationReportPanel scope={{ kind: 'deployment', deploymentId: d.id }} />}
           {depTab === 'challengers' && (
             <ChallengersPanel
               deploymentId={d.id}
