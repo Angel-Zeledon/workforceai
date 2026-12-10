@@ -6,6 +6,10 @@ import { branchIds, buildTree, nodeTotals, visibleNodes, type DirectionRow, type
 import { destinations } from "@/lib/branchLogic";
 import { Btn } from "../ui";
 import { MoveBranchDialog } from "./MoveBranchDialog";
+import { ArchiveBranchDialog } from "./ArchiveBranchDialog";
+import { CeilingDialog } from "./CeilingDialog";
+import { SplitDialog } from "./SplitDialog";
+import { ClosedBranches } from "./ClosedBranches";
 
 /**
  * The departments as a tree (department › subdepartment › …). Each line shows the totals of its whole branch; a branch
@@ -16,6 +20,8 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
   const roots = useMemo(() => buildTree(rows), [rows]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [moving, setMoving] = useState<DirectionRow | null>(null);
+  const [dlg, setDlg] = useState<{ kind: "archive" | "ceiling" | "split"; row: DirectionRow } | null>(null);
+  const [closedVersion, setClosedVersion] = useState(0);
   const nodes = useMemo(() => visibleNodes(roots, collapsed), [roots, collapsed]);
   const general = rows.find((r) => r.general);
 
@@ -30,9 +36,15 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
       </div>
       <ul role="tree" className="divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-panel">
         {nodes.map((n) => (
-          <Line key={n.row.id} n={n} open={!collapsed.has(n.row.id)} onToggle={() => toggle(n.row.id)} onEnter={() => onEnter(n.row)} onMove={n.row.general ? undefined : () => setMoving(n.row)} />
+          <Line key={n.row.id} n={n} open={!collapsed.has(n.row.id)} onToggle={() => toggle(n.row.id)} onEnter={() => onEnter(n.row)} onMove={n.row.general ? undefined : () => setMoving(n.row)}
+            onArchive={n.row.general ? undefined : () => setDlg({ kind: "archive", row: n.row })} onCeiling={n.row.general ? undefined : () => setDlg({ kind: "ceiling", row: n.row })}
+            onSplit={n.row.children?.length ? () => setDlg({ kind: "split", row: n.row }) : undefined} />
         ))}
       </ul>
+      <ClosedBranches places={rows} version={closedVersion} onRestored={onChanged} />
+      {dlg?.kind === "archive" && <ArchiveBranchDialog row={dlg.row} onClose={() => setDlg(null)} onDone={() => { setDlg(null); setClosedVersion((v) => v + 1); onChanged(); }} />}
+      {dlg?.kind === "ceiling" && <CeilingDialog row={dlg.row} onClose={() => setDlg(null)} onDone={() => { setDlg(null); onChanged(); }} />}
+      {dlg?.kind === "split" && <SplitDialog row={dlg.row} onClose={() => setDlg(null)} onDone={() => { setDlg(null); onChanged(); }} />}
       {moving && (
         <MoveBranchDialog row={moving} fromParent={moving.parent_id || general?.id || ""} onClose={() => setMoving(null)}
           places={destinations(rows, branchIds(roots, moving.id), moving.parent_id || general?.id || "")}
@@ -42,7 +54,9 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
   );
 }
 
-function Line({ n, open, onToggle, onEnter, onMove }: { n: TreeNode; open: boolean; onToggle: () => void; onEnter: () => void; onMove?: () => void }) {
+function Line({ n, open, onToggle, onEnter, onMove, onArchive, onCeiling, onSplit }: {
+  n: TreeNode; open: boolean; onToggle: () => void; onEnter: () => void; onMove?: () => void; onArchive?: () => void; onCeiling?: () => void; onSplit?: () => void;
+}) {
   const { t } = useT();
   const r = n.row;
   const total = nodeTotals(r);
@@ -62,6 +76,9 @@ function Line({ n, open, onToggle, onEnter, onMove }: { n: TreeNode; open: boole
       <span className="flex gap-2">
         <Btn data-testid={`direction-node-enter-${r.id}`} onClick={onEnter}>{t("dir.enter")}</Btn>
         {onMove && <Btn data-testid={`direction-node-move-${r.id}`} onClick={onMove}>{t("branch.move.button")}</Btn>}
+        {onCeiling && <Btn data-testid={`direction-node-ceiling-${r.id}`} onClick={onCeiling}>{t("branch.ce.button")}</Btn>}
+        {onSplit && <Btn data-testid={`direction-node-split-${r.id}`} onClick={onSplit}>{t("branch.sp.button")}</Btn>}
+        {onArchive && <Btn data-testid={`direction-node-archive-${r.id}`} kind="danger" onClick={onArchive}>{t("branch.ar.button")}</Btn>}
       </span>
     </li>
   );
