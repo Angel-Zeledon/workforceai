@@ -286,6 +286,22 @@
     "title": "Approver",
     "body": "A workspace admin, or a person an admin picked, who may approve or reject a request. Nobody approves their own request unless they are the only approver."
   },
+  "validator": {
+    "title": "Validator",
+    "body": "A person allowed to challenge models and approve or reject them for going live. They never validate a model they built or asked to have validated."
+  },
+  "finding": {
+    "title": "Finding",
+    "body": "A problem or question the validator records about a model, with severity, an optional due date and owner. The builder answers it and the validator closes it."
+  },
+  "effectiveChallenge": {
+    "title": "Independent validation",
+    "body": "A review by someone who did not build the model, with written findings and a decision. Banks call this effective challenge (SR 11-7). It helps you show your auditor who checked what."
+  },
+  "emergencyOverride": {
+    "title": "Emergency override",
+    "body": "A workspace owner can put a model live without validation by giving a written reason. It is recorded in the audit log and shown on the endpoint until a validation approves the model."
+  },
   "holdout": {
     "title": "Test with your own data",
     "body": "A file of past cases whose real result you already know. The model scores it without seeing the result, and we compare its answers with the truth.",

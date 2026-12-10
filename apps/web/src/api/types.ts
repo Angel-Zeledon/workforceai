@@ -1074,6 +1074,8 @@ export interface Deployment {
   decision_rule?: DecisionRule | null;
   /** Control group (percent) the batch panel and schedule wizard start with: 10 for retention cases. */
   default_control_pct?: number;
+  /** Emergency override of independent validation still flagging this endpoint. */
+  validation_override?: ValidationOverride | null;
 }
 
 /** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */
@@ -3296,6 +3298,89 @@ export interface ApprovalSettings {
   approver_ids: string[];
   approvers: (ApprovalPerson & { kind: 'admin' | 'designated' })[];
   plan_allows: boolean;
+}
+
+/** Independent model validation (segregation of duties). */
+export type ValidationState = 'open' | 'approved' | 'approved_conditions' | 'rejected';
+export type FindingSeverity = 'high' | 'medium' | 'low';
+export type FindingStatus = 'open' | 'responded' | 'closed';
+export type ValidationDecision = 'approve' | 'approve_with_conditions' | 'reject';
+export interface ValidationFinding {
+  id: string;
+  validation_id: string;
+  seq: number;
+  severity: FindingSeverity;
+  text: string;
+  due_date: string | null;
+  overdue: boolean;
+  owner: ApprovalPerson | null;
+  created_by: ApprovalPerson | null;
+  created_at: string | null;
+  status: FindingStatus;
+  response: string | null;
+  closed_by: ApprovalPerson | null;
+  closed_at: string | null;
+}
+export interface ValidationEventRow {
+  id: string;
+  kind: string;
+  actor: ApprovalPerson | null;
+  at: string | null;
+  payload: Record<string, unknown> | null;
+  hash: string;
+}
+export interface ModelValidation {
+  id: string;
+  workspace_id: string;
+  pipeline_id: string | null;
+  registered_model_version_id: string | null;
+  model_label: string | null;
+  state: ValidationState;
+  requested_by: ApprovalPerson | null;
+  request_note: string | null;
+  created_at: string | null;
+  decided_by: ApprovalPerson | null;
+  decided_at: string | null;
+  rationale: string | null;
+  conditions: { seq: number; severity: FindingSeverity; text: string; due_date: string | null }[] | null;
+  builders: ApprovalPerson[];
+  counts: { findings: number; open: number; open_high: number };
+  can_validate: boolean;
+  is_builder: boolean;
+  findings?: ValidationFinding[];
+  events?: ValidationEventRow[];
+  chain_ok?: boolean;
+}
+export interface ValidationOverride {
+  id: string;
+  action: string | null;
+  reason: string | null;
+  slug: string | null;
+  model: string | null;
+  pipeline_id: string | null;
+  deployment_id: string | null;
+  by: ApprovalPerson | null;
+  at: string | null;
+}
+export interface DeploymentValidation {
+  deployment_id: string;
+  endpoint_slug: string;
+  pipeline_id: string | null;
+  registered_model_version_id: string | null;
+  required: boolean;
+  status: 'not_required' | 'none' | ValidationState;
+  validation: ModelValidation | null;
+  open_validation_id: string | null;
+  override: ValidationOverride | null;
+  is_validator: boolean;
+  validators: ApprovalPerson[];
+  project_scoped: boolean;
+}
+export interface ValidationSettings {
+  required: boolean;
+  project_ids: string[];
+  validator_ids: string[];
+  validators: ApprovalPerson[];
 }
 
 /** A saved batch job: a named way of scoring a file. */

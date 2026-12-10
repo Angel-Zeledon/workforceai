@@ -97,6 +97,13 @@ import type {
   RiskQuestionnaire,
   RiskResult,
   ApprovalSettings,
+  DeploymentValidation,
+  FindingSeverity,
+  ModelValidation,
+  ValidationDecision,
+  ValidationFinding,
+  ValidationSettings,
+  ValidationState,
   BatchDefinition,
   HoldoutEvaluation,
   ModelApproval,
@@ -3070,6 +3077,43 @@ export const approvalsApi = {
     api
       .post<ModelApproval>(`/deployments/${deployment_id}/approval-requests`, { note })
       .then((r) => r.data),
+};
+
+/** Independent model validation: settings, requests, findings and decisions. */
+export const validationApi = {
+  settings: (workspace_id: string) =>
+    api.get<ValidationSettings>(`/workspaces/${workspace_id}/validation-settings`).then((r) => r.data),
+  saveSettings: (
+    workspace_id: string,
+    body: { required?: boolean; project_ids?: string[]; validator_ids?: string[] },
+  ) =>
+    api
+      .put<ValidationSettings>(`/workspaces/${workspace_id}/validation-settings`, body)
+      .then((r) => r.data),
+  list: (workspace_id: string, state?: ValidationState) =>
+    api
+      .get<ModelValidation[]>(`/workspaces/${workspace_id}/validations`, { params: { state } })
+      .then((r) => r.data),
+  forDeployment: (deployment_id: string) =>
+    api.get<DeploymentValidation>(`/deployments/${deployment_id}/validation`).then((r) => r.data),
+  request: (
+    workspace_id: string,
+    body: { pipeline_id?: string | null; registered_model_version_id?: string | null; note?: string },
+  ) => api.post<ModelValidation>(`/workspaces/${workspace_id}/validations`, body).then((r) => r.data),
+  addFinding: (
+    id: string,
+    body: { severity: FindingSeverity; text: string; due_date?: string },
+  ) => api.post<ValidationFinding>(`/validations/${id}/findings`, body).then((r) => r.data),
+  respond: (finding_id: string, response: string) =>
+    api
+      .post<ValidationFinding>(`/validation-findings/${finding_id}/respond`, { response })
+      .then((r) => r.data),
+  recheck: (finding_id: string, outcome: 'close' | 'reopen', note?: string) =>
+    api
+      .post<ValidationFinding>(`/validation-findings/${finding_id}/recheck`, { outcome, note })
+      .then((r) => r.data),
+  decide: (id: string, decision: ValidationDecision, rationale: string) =>
+    api.post<ModelValidation>(`/validations/${id}/decision`, { decision, rationale }).then((r) => r.data),
 };
 
 /** Saved batch jobs of a deployment. */

@@ -30,6 +30,7 @@ const AdminIntegrations = lazy(() => import('@/pages/AdminIntegrations').then((m
 const LLMSettings = lazy(() => import('@/pages/LLMSettings').then((m) => ({ default: m.LLMSettings })));
 const Webhooks = lazy(() => import('@/pages/Webhooks').then((m) => ({ default: m.Webhooks })));
 const GitRepositories = lazy(() => import('@/pages/GitRepositories').then((m) => ({ default: m.GitRepositories })));
+const ValidationSettingsCard = lazy(() => import('@/components/ValidationSettingsCard').then((m) => ({ default: m.ValidationSettingsCard })));
 const ApprovalSettingsCard = lazy(() => import('@/components/ApprovalSettingsCard').then((m) => ({ default: m.ApprovalSettingsCard })));
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
@@ -58,6 +59,9 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
             <ApprovalSettingsCard />
           </Area>
           <WorkspaceOwnership wsId={wsId} />
+          <Area id="validation">
+            <ValidationSettingsCard />
+          </Area>
           <WorkspaceDangerZone wsId={wsId} />
         </div>
       );

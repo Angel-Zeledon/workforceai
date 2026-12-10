@@ -751,9 +751,13 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
     direction = "higher is better" if hib else "lower is better"
     rows = f"on the same {same.rows} held-out rows"
     if improvement > 0 and improvement >= required:
-        from pycaret_server import model_approvals
+        from pycaret_server import model_approvals, validation
 
-        gated = model_approvals.is_required(db, dep.workspace_id)
+        # A retrained model was never validated by anyone, so it never swaps in unattended
+        # while independent validation is on (same parking as an approval requirement).
+        gated = model_approvals.is_required(db, dep.workspace_id) or validation.is_active(
+            db, dep.workspace_id, dep.pipeline_id
+        )
         pipe = _promote(db, dep, winner, run, decision, gated=gated)
         beats = (
             f"Candidate {metric} {cand:.4f} beats current {cur:.4f} by {improvement:.4f} {rows} "
@@ -764,8 +768,8 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
                 db,
                 decision,
                 "kept",
-                f"{beats} This workspace requires approval: {pipe.name} v{pipe.version} waits "
-                "as a paused challenger and an approval request is open.",
+                f"{beats} This workspace requires approval or independent validation: "
+                f"{pipe.name} v{pipe.version} waits as a paused challenger.",
             )
             return
         _settle(
@@ -900,16 +904,30 @@ def _promote(
         db.add(ch)
         db.flush()
         decision.new_pipeline_id = pipe.id
-        model_approvals.open_request(
-            db,
-            dep,
-            model_approvals.PROMOTE_CHALLENGER,
-            None,
-            note=f"Scheduled retrain (decision {decision.id}) beat the current model.",
-            challenger=ch,
-            label=ch.label,
-            commit=False,
-        )
+        if model_approvals.is_required(db, dep.workspace_id):
+            model_approvals.open_request(
+                db,
+                dep,
+                model_approvals.PROMOTE_CHALLENGER,
+                None,
+                note=f"Scheduled retrain (decision {decision.id}) beat the current model.",
+                challenger=ch,
+                label=ch.label,
+                commit=False,
+            )
+        from pycaret_server import validation
+
+        if validation.is_active(db, dep.workspace_id, dep.pipeline_id):
+            validation.open_request(
+                db,
+                dep.workspace_id,
+                pipe.id,
+                rmv_id,
+                None,
+                note=f"Scheduled retrain (decision {decision.id}) beat the current model.",
+                label=ch.label,
+                commit=False,
+            )
         db.commit()
         return pipe
     dep.pipeline_id = pipe.id

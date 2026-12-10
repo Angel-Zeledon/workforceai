@@ -1184,6 +1184,86 @@
       }
     }
   },
+  "validation": {
+    "title": "Independent validation",
+    "intro": "When validation is required, someone who did not build the model must challenge it and approve it before it can go live. Findings, answers and the decision are kept as evidence.",
+    "loadError": "We could not load the validation status.",
+    "notRequired": "This workspace does not require independent validation for this model.",
+    "status": {
+      "not_required": "Not required",
+      "none": "Not validated yet",
+      "open": "Validation in progress",
+      "approved": "Approved",
+      "approved_conditions": "Approved with conditions",
+      "rejected": "Rejected"
+    },
+    "ask": "Ask for validation",
+    "validators": "Validators: {{names}}",
+    "noValidators": "No validators are set yet. An owner or admin chooses them in Settings.",
+    "decidedBy": "Decided by {{name}} on {{when}}.",
+    "rationaleLine": "Rationale: {{text}}",
+    "conditions": "Conditions",
+    "chainBroken": "The evidence log does not match its checksums. Contact an administrator.",
+    "findings": "Findings",
+    "addFinding": "Add a finding",
+    "findingHint": "Describe what the builder must fix or explain. A finding cannot be edited afterwards.",
+    "saveFinding": "Save finding",
+    "severity": "Severity",
+    "sev": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "findingText": "What you found",
+    "dueDate": "Due date (optional)",
+    "fstatus": {
+      "open": "Open",
+      "responded": "Answered",
+      "closed": "Closed"
+    },
+    "due": "Due {{date}}",
+    "overdue": "Overdue since {{date}}",
+    "owner": "Owner: {{name}}",
+    "response": "Answer: {{text}}",
+    "respond": "Answer",
+    "close": "Close",
+    "reopen": "Reopen",
+    "act": {
+      "respond": {
+        "title": "Answer this finding",
+        "label": "What did you change or explain?",
+        "confirm": "Send answer"
+      },
+      "close": {
+        "title": "Close this finding",
+        "label": "Note (optional)",
+        "confirm": "Close finding"
+      },
+      "reopen": {
+        "title": "Reopen this finding",
+        "label": "Why is it not solved?",
+        "confirm": "Reopen"
+      }
+    },
+    "decide": "Decide",
+    "decideTitle": "Decide this validation",
+    "decideHint": "The decision and your rationale cannot be changed afterwards. A high-severity finding that is still open blocks approval.",
+    "decision": "Decision",
+    "dec": {
+      "approve": "Approve",
+      "approve_with_conditions": "Approve with conditions",
+      "reject": "Reject"
+    },
+    "rationale": "Rationale (at least 10 characters)",
+    "overrideTitle": "Emergency override",
+    "overrideBody": "{{name}} put this model live without independent validation on {{when}}.",
+    "overrideReason": "Reason: {{reason}}",
+    "inboxTitle": "Independent validations",
+    "inboxCount_one": "{{count}} in progress",
+    "inboxCount_other": "{{count}} in progress",
+    "rowCounts": "{{open}} open of {{total}} findings",
+    "yourTurn": "Waiting for you"
+  },
   "approvals": {
     "title": "Approvals",
     "intro": "When your workspace requires approval, a new endpoint or a change of the model that answers waits here until an approver signs it.",

@@ -286,6 +286,22 @@
     "title": "Aprobador",
     "body": "Un administrador del espacio, o una persona que un administrador eligió, que puede aprobar o rechazar una solicitud. Nadie aprueba su propia solicitud salvo que sea el único aprobador."
   },
+  "validator": {
+    "title": "Validador",
+    "body": "Persona autorizada para cuestionar modelos y aprobarlos o rechazarlos para su puesta en marcha. Nunca valida un modelo que construyó o para el que pidió la validación."
+  },
+  "finding": {
+    "title": "Hallazgo",
+    "body": "Un problema o pregunta que el validador anota sobre un modelo, con gravedad, fecha límite y responsable opcionales. Quien construyó el modelo lo responde y el validador lo cierra."
+  },
+  "effectiveChallenge": {
+    "title": "Validación independiente",
+    "body": "Una revisión hecha por alguien que no construyó el modelo, con hallazgos escritos y una decisión. En banca se llama challenge efectivo (SR 11-7). Te ayuda a mostrar a tu auditor quién revisó qué."
+  },
+  "emergencyOverride": {
+    "title": "Anulación de emergencia",
+    "body": "Una persona propietaria del espacio puede poner un modelo en marcha sin validación dando un motivo escrito. Queda en el registro de auditoría y se muestra en el endpoint hasta que una validación apruebe el modelo."
+  },
   "holdout": {
     "title": "Prueba con tus propios datos",
     "body": "Un archivo de casos pasados cuyo resultado real ya conoces. El modelo lo calcula sin ver el resultado y comparamos sus respuestas con la realidad.",

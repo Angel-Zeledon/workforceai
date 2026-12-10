@@ -25,11 +25,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Body, Depends, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields
+from pycaret_server import body_fields, validation
 from pycaret_server.api.governance import min_production_approvals, requested_approvals
 from pycaret_server.api.project_access import (
     is_workspace_admin,
@@ -316,6 +316,15 @@ def set_version_status(
         raise ApiError(status.HTTP_400_BAD_REQUEST, "invalid_status", "invalid status")
     if new_status == "production" or payload.get("set_current"):
         _require_direct_promoter(user, db, m.workspace_id)
+        validation.require_validated_for_version(
+            db,
+            v,
+            m.workspace_id,
+            actor=user,
+            action="registry_production",
+            override=validation.override_from(payload),
+            label=m.name,
+        )
     leaves_current = new_status != "production" and m.current_version_id == v.id
     if leaves_current:
         if payload.get("no_current") is True:
@@ -462,6 +471,7 @@ def rollback_to_version(
     version_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    payload: Annotated[dict[str, Any] | None, Body()] = None,
 ) -> dict:
     """Flip the parent model's ``current_version_id`` back to this version.
 
@@ -474,6 +484,16 @@ def rollback_to_version(
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
+    validation.require_validated_for_version(
+        db,
+        v,
+        m.workspace_id,
+        actor=user,
+        action="rollback",
+        rollback=True,
+        override=validation.override_from(payload),
+        label=m.name,
+    )
     # Mirror set_version_status semantics: only one prod version.
     others = db.scalars(
         select(RegisteredModelVersion).where(

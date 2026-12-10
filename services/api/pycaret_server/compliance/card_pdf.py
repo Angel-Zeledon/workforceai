@@ -63,6 +63,18 @@ T: dict[str, dict[str, str]] = {
         "h_appr": "Approval",
         "promoted": "Promoted by",
         "approvers": "Approved by",
+        "h_val": "Independent validation",
+        "val_status": "Result",
+        "val_by": "Validated by",
+        "val_when": "Decided on",
+        "val_why": "Rationale",
+        "val_open": "Open findings",
+        "val_override": "EMERGENCY OVERRIDE: put live without independent validation",
+        "val_s_none": "Not validated yet",
+        "val_s_open": "Validation in progress",
+        "val_s_approved": "Approved",
+        "val_s_approved_conditions": "Approved with conditions",
+        "val_s_rejected": "Rejected",
         "h_rk": "Record keeping",
         "rk_inputs": "Inputs stored",
         "rk_outputs": "Outputs stored",
@@ -143,6 +155,18 @@ T: dict[str, dict[str, str]] = {
         "h_appr": "Aprobación",
         "promoted": "Promovido por",
         "approvers": "Aprobado por",
+        "h_val": "Validación independiente",
+        "val_status": "Resultado",
+        "val_by": "Validado por",
+        "val_when": "Decidido el",
+        "val_why": "Justificación",
+        "val_open": "Hallazgos abiertos",
+        "val_override": "ANULACIÓN DE EMERGENCIA: puesto en marcha sin validación independiente",
+        "val_s_none": "Aún sin validar",
+        "val_s_open": "Validación en curso",
+        "val_s_approved": "Aprobado",
+        "val_s_approved_conditions": "Aprobado con condiciones",
+        "val_s_rejected": "Rechazado",
         "h_rk": "Registro de predicciones",
         "rk_inputs": "Entradas guardadas",
         "rk_outputs": "Salidas guardadas",
@@ -326,6 +350,26 @@ def build(card: dict[str, Any], app_name: str) -> Document:
                 (t["approvers"], ", ".join(a["name"] for a in appr["approvers"] if a.get("name"))),
             ]
         )
+
+    val = card.get("validation") or {}
+    if val.get("required") or val.get("validated_by") or val.get("override"):
+        doc.heading(t["h_val"])
+        kv(
+            [
+                (t["val_status"], t.get(f"val_s_{val.get('status')}", val.get("status"))),
+                (t["val_by"], (val.get("validated_by") or {}).get("name")),
+                (t["val_when"], (val.get("decided_at") or "")[:10]),
+                (t["val_why"], _clip(val.get("rationale") or "", 400)),
+                (t["val_open"], (val.get("findings") or {}).get("open")),
+            ]
+        )
+        ov = val.get("override")
+        if ov:
+            doc.paragraph(t["val_override"])
+            doc.note(
+                _clip(f"{(ov.get('by') or {}).get('name', '')} {(ov.get('at') or '')[:10]}: {ov.get('reason') or ''}", 500),
+                size=8.5,
+            )
 
     rk = card["record_keeping"]
     doc.heading(t["h_rk"])

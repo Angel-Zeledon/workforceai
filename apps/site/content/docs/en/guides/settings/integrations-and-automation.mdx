@@ -64,6 +64,7 @@ Available events:
 | `deployment.rollback` | A deployment is pointed at another version. |
 | `deployment.challenger_promoted` | A challenger becomes the answering model. |
 | `approval.requested`, `approval.approved`, `approval.rejected` | A [model approval](/docs/guides/deployments/model-approvals/) is asked for or decided. |
+| `validation.requested`, `validation.decided`, `validation.override` | An [independent validation](/docs/model-validation/independent-validation/) is asked for or decided, or a model is put live with an emergency override. |
 | `drift.alert` | A drift alert fires. |
 | `retrain.decision` | A guarded retraining finishes with a decision. |
 | `schedule.failed` | A scheduled job fails. |

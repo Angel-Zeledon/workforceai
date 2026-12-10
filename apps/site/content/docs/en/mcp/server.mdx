@@ -33,6 +33,7 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `deploy_best` | Deploys the best model of a run and returns the endpoint URL, an example request and snippets | `write` |
 | `explain_run` | Explains a run in plain language from stored results | `read` |
 | `get_drift_report` | Shows the latest drift report and the score history of a deployment | `read` |
+| `get_model_validation` | Shows whether the model of a deployment was independently validated: who, the outcome, open findings and any emergency override | `read` |
 | `list_prediction_schedules` | Lists the [scheduled predictions](/docs/guides/deployments/scheduled-predictions/) of a deployment with their last result | `read` |
 | `create_prediction_schedule` | Schedules predictions of a dataset on a timetable (the preview needs no confirmation) | `write` |
 | `run_prediction_schedule` | Runs a scheduled prediction now | `write` |

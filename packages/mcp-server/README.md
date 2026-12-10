@@ -61,6 +61,7 @@ client that can, or the `mcp-remote` bridge.
 | `get_new_data_check` | Status and result of a check on new data | read-only | `read` |
 | `list_validation_reports` | Validation and monitoring reports of a model or deployment, with their traffic lights | read-only | `read` |
 | `get_validation_report` | Every test of one report (value, light, limits), the conclusion and its hash check | read-only | `read` |
+| `get_model_validation` | Independent validation status of a deployment: validator, findings, emergency override | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |
 | `start_training_run` | Experiment + compare run | costly, `confirm` | `write` |

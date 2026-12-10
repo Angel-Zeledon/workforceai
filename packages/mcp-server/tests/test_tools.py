@@ -31,6 +31,7 @@ READ_ONLY = {
     "get_run_status",
     "get_leaderboard",
     "get_drift_report",
+    "get_model_validation",
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
@@ -276,6 +277,36 @@ def test_predict_and_drift():
     assert out["predictions"] == [0, 1]
     drift = payload(call(server, "get_drift_report", {"deployment_id": "dep1"}))
     assert drift["latest"]["report_id"] == "dr2" and len(drift["history"]) == 2
+
+
+@respx.mock
+def test_get_model_validation_summarises_status_findings_and_override():
+    respx.get(f"{API}/deployments/dep1/validation").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "endpoint_slug": "scoring-v1",
+                "required": True,
+                "status": "approved_conditions",
+                "override": {"reason": "fraud spike", "by": {"name": "Boss"}},
+                "validation": {
+                    "decided_by": {"name": "Val"},
+                    "decided_at": "2026-12-09T10:00:00+00:00",
+                    "rationale": "ok with a plan",
+                    "counts": {"findings": 2, "open": 1, "open_high": 0},
+                    "chain_ok": True,
+                    "findings": [
+                        {"seq": 1, "severity": "medium", "text": "PSI", "status": "open"},
+                        {"seq": 2, "severity": "low", "text": "docs", "status": "closed"},
+                    ],
+                },
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_model_validation", {"deployment_id": "dep1"}))
+    assert out["status"] == "approved_conditions" and out["validated_by"] == "Val"
+    assert [f["seq"] for f in out["open_findings"]] == [1]
+    assert out["emergency_override"]["reason"] == "fraud spike" and out["evidence_chain_ok"] is True
 
 
 @respx.mock

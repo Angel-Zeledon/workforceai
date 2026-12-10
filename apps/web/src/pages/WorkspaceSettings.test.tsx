@@ -15,6 +15,7 @@ vi.mock('@/pages/LLMSettings', () => ({ LLMSettings: () => <h2>AI assistant</h2>
 vi.mock('@/pages/Webhooks', () => ({ Webhooks: () => <h2>Webhooks</h2> }));
 vi.mock('@/pages/GitRepositories', () => ({ GitRepositories: () => <h2>Git</h2> }));
 vi.mock('@/components/ApprovalSettingsCard', () => ({ ApprovalSettingsCard: () => <h2>Model approvals</h2> }));
+vi.mock('@/components/ValidationSettingsCard', () => ({ ValidationSettingsCard: () => <h2>Independent validation</h2> }));
 vi.mock('@/components/PublicLinksCard', () => ({ PublicLinksCard: () => <h2>Public links</h2> }));
 vi.mock('@/pages/Schedules', () => ({ Schedules: () => <h2>Schedules</h2> }));
 vi.mock('@/pages/ExperimentTemplates', () => ({ ExperimentTemplates: () => <h2>Experiment templates</h2> }));

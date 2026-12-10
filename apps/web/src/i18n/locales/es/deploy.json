@@ -1184,6 +1184,86 @@
       }
     }
   },
+  "validation": {
+    "title": "Validación independiente",
+    "intro": "Cuando se exige validación, alguien que no construyó el modelo debe cuestionarlo y aprobarlo antes de ponerlo en marcha. Los hallazgos, las respuestas y la decisión quedan como evidencia.",
+    "loadError": "No pudimos cargar el estado de la validación.",
+    "notRequired": "Este espacio no exige validación independiente para este modelo.",
+    "status": {
+      "not_required": "No requerida",
+      "none": "Aún sin validar",
+      "open": "Validación en curso",
+      "approved": "Aprobado",
+      "approved_conditions": "Aprobado con condiciones",
+      "rejected": "Rechazado"
+    },
+    "ask": "Pedir validación",
+    "validators": "Validadores: {{names}}",
+    "noValidators": "Aún no hay validadores. Un propietario o administrador los elige en Ajustes.",
+    "decidedBy": "Decidido por {{name}} el {{when}}.",
+    "rationaleLine": "Justificación: {{text}}",
+    "conditions": "Condiciones",
+    "chainBroken": "El registro de evidencia no coincide con sus sumas de control. Avisa a un administrador.",
+    "findings": "Hallazgos",
+    "addFinding": "Añadir un hallazgo",
+    "findingHint": "Describe qué debe corregir o explicar quien construyó el modelo. Un hallazgo no se puede editar después.",
+    "saveFinding": "Guardar hallazgo",
+    "severity": "Gravedad",
+    "sev": {
+      "high": "Alta",
+      "medium": "Media",
+      "low": "Baja"
+    },
+    "findingText": "Qué encontraste",
+    "dueDate": "Fecha límite (opcional)",
+    "fstatus": {
+      "open": "Abierto",
+      "responded": "Respondido",
+      "closed": "Cerrado"
+    },
+    "due": "Vence el {{date}}",
+    "overdue": "Vencido desde el {{date}}",
+    "owner": "Responsable: {{name}}",
+    "response": "Respuesta: {{text}}",
+    "respond": "Responder",
+    "close": "Cerrar",
+    "reopen": "Reabrir",
+    "act": {
+      "respond": {
+        "title": "Responder a este hallazgo",
+        "label": "¿Qué cambiaste o explicaste?",
+        "confirm": "Enviar respuesta"
+      },
+      "close": {
+        "title": "Cerrar este hallazgo",
+        "label": "Nota (opcional)",
+        "confirm": "Cerrar hallazgo"
+      },
+      "reopen": {
+        "title": "Reabrir este hallazgo",
+        "label": "¿Por qué no está resuelto?",
+        "confirm": "Reabrir"
+      }
+    },
+    "decide": "Decidir",
+    "decideTitle": "Decidir esta validación",
+    "decideHint": "La decisión y tu justificación no se pueden cambiar después. Un hallazgo de gravedad alta aún abierto bloquea la aprobación.",
+    "decision": "Decisión",
+    "dec": {
+      "approve": "Aprobar",
+      "approve_with_conditions": "Aprobar con condiciones",
+      "reject": "Rechazar"
+    },
+    "rationale": "Justificación (al menos 10 caracteres)",
+    "overrideTitle": "Anulación de emergencia",
+    "overrideBody": "{{name}} puso este modelo en marcha sin validación independiente el {{when}}.",
+    "overrideReason": "Motivo: {{reason}}",
+    "inboxTitle": "Validaciones independientes",
+    "inboxCount_one": "{{count}} en curso",
+    "inboxCount_other": "{{count}} en curso",
+    "rowCounts": "{{open}} abiertos de {{total}} hallazgos",
+    "yourTurn": "Esperando por ti"
+  },
   "approvals": {
     "title": "Aprobaciones",
     "intro": "Cuando tu espacio exige aprobación, un endpoint nuevo o un cambio del modelo que responde espera aquí hasta que un aprobador lo firme.",

@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields
+from pycaret_server import body_fields, validation
 from pycaret_server.api.project_access import is_workspace_admin, require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
@@ -395,6 +395,15 @@ def _dispatch_action(db: Session, w: ApprovalWorkflow, executor_user_id: str) ->
         # The target must belong to the approval's workspace, or a request
         # opened elsewhere could promote another tenant's version.
         v, m = promotion_target(db, w.workspace_id, w.target_id)
+        validation.require_validated_for_version(
+            db,
+            v,
+            w.workspace_id,
+            actor_id=w.requested_by,
+            action="registry_production",
+            override_since=w.created_at,
+            label=m.name,
+        )
         # Archive any current production version, then flip.
         others = db.scalars(
             select(RegisteredModelVersion).where(
@@ -420,6 +429,17 @@ def _dispatch_action(db: Session, w: ApprovalWorkflow, executor_user_id: str) ->
             raise ApiError(
                 status.HTTP_404_NOT_FOUND, "challenger_not_found", "challenger not found"
             )
+        validation.require_validated(
+            db,
+            workspace_id=d.workspace_id,
+            pipeline_id=c.pipeline_id,
+            version_id=c.registered_model_version_id,
+            actor_id=w.requested_by,
+            deployment=d,
+            action="rollback" if c.former_champion else "promote_challenger",
+            rollback=bool(c.former_champion),
+            override_since=w.created_at,
+        )
         challengers.promote_now(db, d, c, executor_user_id)
         return
     raise ApiError(

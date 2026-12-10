@@ -1,0 +1,76 @@
+---
+title: "Independent validation"
+description: "Make someone who did not build a model challenge it, record findings, and keep the evidence before it goes live."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "responsible-ml/privacy"
+---
+
+Banks, fintechs and credit cooperatives are asked the same question about every credit or fraud model: **who, other than its builders, challenged it before it reached customers?** Independent validation is how mymlflow records that answer. It helps you produce the evidence your regulator or auditor asks for; it does not by itself make you compliant with any specific rule.
+
+It is off by default. While it is off, nothing in mymlflow changes.
+
+## Turn it on
+
+Open **Settings > General > Independent validation** (owners and admins only).
+
+- Switch on **Require independent validation before a model goes live**.
+- Optionally limit it to some projects. With no project selected it covers every model of the workspace.
+- Choose the **validators**. A validator is a *capability*, not a role: any member can hold it, including an external reviewer with the read-only **viewer** role who can read models but cannot export data or change anything else.
+
+## Who is independent
+
+A person can decide a validation only if they are a validator and are **not** a builder of the model (the creator of its pipeline or training run) and did **not** ask for the validation. When the model goes live, the person who puts it live cannot be the validator either.
+
+## The review
+
+1. Anyone who can edit asks for a validation of a model. Validators get an email.
+2. The validator records **findings**: severity (high, medium or low), a description, an optional due date and an optional owner. A finding is never edited or deleted.
+3. The builder answers each finding with a response. The finding then waits for the validator.
+4. The validator **re-checks**: close it, or reopen it with a note.
+5. The validator decides, always with a written rationale (at least 10 characters):
+   - **Approve**: no open findings.
+   - **Approve with conditions**: only medium or low findings remain open; they are copied into the decision as conditions with their due dates.
+   - **Reject**.
+
+A finding with high severity that is not closed blocks every kind of approval. A decision cannot be changed; to review again, ask for a new validation.
+
+## Where the gate applies
+
+While validation is required, a model must be approved before any of these change what an endpoint serves: creating an endpoint, making a challenger the answering model, sending live traffic to a challenger (split), a scheduled retrain (the new model waits as a paused challenger and a validation is requested for you), and moving a registry version to production.
+
+**Rolling back** to a model that was validated at some earlier time is allowed without a new validation, so an incident is never blocked.
+
+## Emergency override
+
+A workspace **owner** can put a model live without validation by adding a written reason (10 to 500 characters) to the action (`emergency_override` in the request, or the "Emergency override" option in the dialog). It is never silent:
+
+- the endpoint shows a red **Emergency override** banner with the reason, the person and the time, until a validation approves the model it serves;
+- an `override` event is written to the validation log and to the audit log, owners and admins get an email, and the `validation.override` webhook fires;
+- the model card PDF prints the override in its **Independent validation** section.
+
+## Evidence
+
+Every request, finding, response, re-check, decision and override is an append-only entry with who, when and what. Entries are chained with a SHA-256 hash, so a changed or removed entry is detected (`chain_ok` in the validation). The same facts appear in the audit log, in the model card and through the MCP tool `get_model_validation`.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `GET` / `PUT /workspaces/{id}/validation-settings` | Read or change `required`, `project_ids`, `validator_ids` (owners and admins). |
+| `GET` / `POST /workspaces/{id}/validations` | List validations, or ask for one (`pipeline_id` or `registered_model_version_id`). |
+| `GET /validations/{id}` | One validation with findings, history and `chain_ok`. |
+| `POST /validations/{id}/findings` | Validator: `severity`, `text`, `due_date?`, `owner_user_id?`. |
+| `POST /validation-findings/{id}/respond` | Builder: `response`. |
+| `POST /validation-findings/{id}/recheck` | Validator: `outcome` (`close` or `reopen`) and `note`. |
+| `POST /validations/{id}/decision` | Validator: `decision` (`approve`, `approve_with_conditions`, `reject`) and `rationale`. |
+| `GET /deployments/{id}/validation` | Status of the model an endpoint serves, with any override. |
+| `GET /workspaces/{id}/validation-overrides` | Every emergency override. |
+
+Webhooks: `validation.requested`, `validation.decided`, `validation.override`.
+
+<CardGrid>
+<Card title="Model approvals" href="/docs/guides/deployments/model-approvals/">The second pair of eyes on every change of live model.</Card>
+<Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">The read-only viewer role used by external validators.</Card>
+</CardGrid>

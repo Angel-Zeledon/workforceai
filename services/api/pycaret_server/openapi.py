@@ -130,6 +130,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "actions", "description": "Rules that send a message (Slack, Telegram, Zapier, Make, n8n, a signed webhook or email) when a prediction finishes, drift is found, retraining ends or a deployment fails."},
     {"name": "validation", "description": "Model validation reports for credit-scoring and fraud models (discrimination, calibration by band, rank ordering, PSI/CSI stability, segments, sensitivity) and scheduled monitoring reports. Evidence for your model risk review, not a certification."},
     {"name": "model-approvals", "description": "Ask for a second person to approve a model before it goes live, and decide those requests."},
+    {"name": "model-validation", "description": "Independent validation of a model before it goes live: validators, findings, decisions, emergency overrides and the evidence trail."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "images",
