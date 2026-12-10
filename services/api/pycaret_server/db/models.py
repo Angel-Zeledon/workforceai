@@ -3653,6 +3653,198 @@ class RecommenderCatalogItem(UUIDMixin, Base):
 
 
 # -----------------------------------------------------------------------------
+# code-first training (dltrain): environments, code bundles, jobs, model packages
+# -----------------------------------------------------------------------------
+
+
+class TrainingEnvironment(UUIDMixin, TimestampMixin, Base):
+    """A named, versioned software environment for training jobs and package serving.
+
+    Versions are immutable: a change is a new row with ``version + 1``. ``spec_hash`` is
+    the sha256 of the canonical spec; agents cache built environments under it.
+    """
+
+    __tablename__ = "training_environments"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "name", "version", name="uq_training_env_version"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # ``pip`` | ``conda`` | ``image``.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    python_version: Mapped[str | None] = mapped_column(String(16))
+    spec: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    spec_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    gpu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    description: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class TrainingCodeBundle(UUIDMixin, TimestampMixin, Base):
+    """An uploaded folder (zip / tar.gz) a training job runs. Stored, never executed here."""
+
+    __tablename__ = "training_code_bundles"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    filename: Mapped[str] = mapped_column(String(256), nullable=False)
+    # ``zip`` | ``tar``.
+    archive: Mapped[str] = mapped_column(String(8), nullable=False)
+    stored_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    file_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class TrainingJob(UUIDMixin, TimestampMixin, Base):
+    """User code run on the workspace's own compute agents (one ``jobs`` row per node).
+
+    ``spec`` keeps what the person asked for (source, command, inputs, hyperparameters,
+    resources, distribution, agent pins); the columns are what the scheduler and the
+    list need. Secrets are never stored here: connections and the git token are looked up
+    when a node is claimed.
+    """
+
+    __tablename__ = "training_jobs"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    # ``queued`` | ``running`` | ``succeeded`` | ``failed`` | ``cancelled``.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
+    spec: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    environment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("training_environments.id", ondelete="SET NULL"), index=True
+    )
+    nodes: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    gpu_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_retries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=4 * 3600)
+    tracking_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), index=True
+    )
+    # The short-lived ``track`` key the job's code logs with (revoked at the end).
+    api_key_id: Mapped[str | None] = mapped_column(
+        ForeignKey("api_keys.id", ondelete="SET NULL"), index=True
+    )
+    package_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    gpu_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error: Mapped[str | None] = mapped_column(Text)
+    retry_of: Mapped[str | None] = mapped_column(String(36), index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class TrainingJobLog(Base):
+    """One log line a node of a training job printed (bounded per job)."""
+
+    __tablename__ = "training_job_logs"
+    __table_args__ = (Index("ix_training_job_logs_job_id_id", "training_job_id", "id"),)
+
+    id: Mapped[int] = mapped_column(_BigId, primary_key=True, autoincrement=True)
+    training_job_id: Mapped[str] = mapped_column(
+        ForeignKey("training_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    node: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # ``stdout`` | ``stderr`` | ``system``.
+    stream: Mapped[str] = mapped_column(String(8), nullable=False, default="stdout")
+    text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ModelPackage(UUIDMixin, TimestampMixin, Base):
+    """A framework model in our package format (trained by a job or imported).
+
+    The files live under the agent quarantine prefix: the server reads the JSON manifest
+    it was sent and never opens the model files (ONNX goes through the sandbox only).
+    """
+
+    __tablename__ = "model_packages"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    flavor: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    framework: Mapped[str | None] = mapped_column(String(64))
+    framework_version: Mapped[str | None] = mapped_column(String(32))
+    manifest: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    stored_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    # ``tar`` (a package folder) | ``file`` (one imported model file).
+    archive: Mapped[str] = mapped_column(String(8), nullable=False, default="tar")
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    gpu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    environment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("training_environments.id", ondelete="SET NULL"), index=True
+    )
+    # ``training_job`` | ``import``.
+    origin: Mapped[str] = mapped_column(String(16), nullable=False, default="import")
+    training_job_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    registered_model_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("registered_model_versions.id", ondelete="SET NULL"), index=True
+    )
+    server_model_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="SET NULL"), index=True
+    )
+    # Bytes of the server model built from an ONNX package (counted toward storage
+    # while ``server_model_id`` points at it).
+    server_model_bytes: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    # Serving on an agent: ``off`` | ``starting`` | ``ready`` | ``failed``.
+    serving_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="off", server_default="off"
+    )
+    serving_job_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    serving_agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
+    serving_gpu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    serving_error: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class PackageRequest(UUIDMixin, TimestampMixin, Base):
+    """One REST prediction waiting for (or answered by) the agent serving a package."""
+
+    __tablename__ = "package_requests"
+
+    package_id: Mapped[str] = mapped_column(
+        ForeignKey("model_packages.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    job_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    # ``pending`` | ``taken`` | ``done`` | ``failed``.
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="pending", index=True)
+    payload: Mapped[dict | None] = mapped_column(JSON)
+    response: Mapped[dict | None] = mapped_column(JSON)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# -----------------------------------------------------------------------------
 # feature store (``pycaret_server.featstore``)
 # -----------------------------------------------------------------------------
 

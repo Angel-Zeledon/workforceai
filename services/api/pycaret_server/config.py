@@ -159,6 +159,11 @@ class PlanLimits(BaseModel):
     max_online_evals_per_day: int | None = Field(default=None, ge=0)
     max_online_rules: int | None = Field(default=None, ge=0)
 
+    # Code-first training jobs on the workspace's own agents: jobs queued or running at
+    # once, and GPU hours (GPUs x running time of every node) per UTC calendar month.
+    max_concurrent_training_jobs: int | None = Field(default=None, ge=0)
+    max_training_gpu_hours_per_month: int | None = Field(default=None, ge=0)
+
 
 # Placeholder quotas for the hosted plans; operators override them through
 # PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
@@ -214,6 +219,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_validation_runs_per_day": 50,
         "max_feature_views": 10,
         "max_online_feature_rows": 100_000,
+        "max_concurrent_training_jobs": 2,
+        "max_training_gpu_hours_per_month": 10,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -586,6 +593,35 @@ class Settings(BaseSettings):
     # Docker image the "add agent" command names (the same image as the API).
     # Empty = the tag of this server's own version (never a floating ``latest``).
     agent_docker_image: str = ""
+    # ---- Code-first training jobs (dltrain): user code on the workspace's own agents.
+    # Training jobs queued or running per workspace (safety net; the evaluation cap is
+    # ``PlanLimits.max_concurrent_training_jobs``).
+    dltrain_max_active_jobs_per_workspace: int = Field(20, ge=1)
+    # Machines (nodes) one distributed job may use, and GPUs it may ask per node.
+    dltrain_max_nodes: int = Field(8, ge=1, le=64)
+    dltrain_max_gpus_per_node: int = Field(16, ge=0, le=64)
+    # Longest a job may ask to run (its own timeout is capped to this).
+    dltrain_max_timeout_seconds: int = Field(7 * 24 * 3600, ge=60)
+    # An uploaded code folder: archive bytes, files inside, bytes once unpacked.
+    dltrain_max_bundle_bytes: int = Field(200 * 1024 * 1024, ge=1024)
+    dltrain_max_bundle_files: int = Field(5000, ge=1)
+    dltrain_max_bundle_unpacked_bytes: int = Field(1024 * 1024 * 1024, ge=1024)
+    # A model package (trained or imported) and its manifest.
+    dltrain_max_package_bytes: int = Field(4 * 1024 * 1024 * 1024, ge=1024)
+    dltrain_max_manifest_bytes: int = Field(256 * 1024, ge=1024)
+    # Log lines a job keeps (all nodes, all attempts) and their total bytes.
+    dltrain_max_log_lines_per_job: int = Field(50_000, ge=100)
+    dltrain_max_log_bytes_per_job: int = Field(20 * 1024 * 1024, ge=10_000)
+    # Environments per workspace (all versions) and the largest spec text.
+    dltrain_max_environments_per_workspace: int = Field(200, ge=1)
+    dltrain_max_spec_bytes: int = Field(64 * 1024, ge=256)
+    # A REST prediction relayed to the agent serving a package: rows and wait.
+    dltrain_predict_max_rows: int = Field(1000, ge=1)
+    dltrain_predict_timeout_seconds: int = Field(30, ge=1, le=300)
+    # Rate limits per workspace per hour: job submissions, imports, relayed predictions.
+    rate_limit_training_jobs: int = Field(60, ge=1)
+    rate_limit_package_imports: int = Field(30, ge=1)
+    rate_limit_package_predict: int = Field(6000, ge=1)
     # --- data preparation recipes ("Prepare data", derived datasets) ---
     # Rows read from each input, rows / columns / cells of any table inside a recipe
     # (the plan's dataset caps apply to the result as well), memory estimate in MB,

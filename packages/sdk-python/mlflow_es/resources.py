@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 import httpx
 
 from mlflow_es._pagination import paginate
-from mlflow_es.errors import RunFailedError, WaitTimeoutError
+from mlflow_es.errors import RunFailedError, TrainingJobFailedError, WaitTimeoutError
 from mlflow_es.models import (
     ApiKey,
     BatchJob,
@@ -31,10 +31,13 @@ from mlflow_es.models import (
     Experiment,
     LabelingProgress,
     LabelingProject,
+    ModelPackage,
     Prediction,
     Project,
     RegisteredModel,
     Run,
+    TrainingEnvironment,
+    TrainingJob,
     Trial,
     User,
     Workspace,
@@ -1290,3 +1293,582 @@ class Labeling(_Resource):
         """Write the labels (with who, when and the pre-label shown) as a new dataset version."""
         body = {"column": column, "only_labeled": only_labeled}
         return self._http.json("POST", f"/labeling/projects/{project_id}/export", json=body)
+
+
+# ---------------------------------------------------------------- training from code
+
+#: Folders never packed into an uploaded code folder.
+CODE_EXCLUDE = frozenset(
+    {
+        ".git",
+        ".hg",
+        ".svn",
+        "__pycache__",
+        ".venv",
+        "venv",
+        "node_modules",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".ipynb_checkpoints",
+        ".DS_Store",
+    }
+)
+#: Folders never packed into an imported model folder.
+MODEL_EXCLUDE = frozenset({".git", "__pycache__", ".ipynb_checkpoints", ".DS_Store"})
+#: Server caps of an uploaded code folder (the server checks them again).
+MAX_CODE_BYTES = 200 * 1024 * 1024
+MAX_CODE_FILES = 5000
+#: Bodies up to this size are sent from memory; larger ones are streamed from disk.
+_IN_MEMORY_BODY = 16 * 1024 * 1024
+_ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".tar")
+
+
+def _is_archive(name: str) -> bool:
+    return name.lower().endswith(_ARCHIVE_SUFFIXES)
+
+
+def zip_folder(
+    folder: str | os.PathLike[str],
+    *,
+    exclude: frozenset[str] | set[str] = CODE_EXCLUDE,
+    max_files: int = MAX_CODE_FILES,
+    max_bytes: int = MAX_CODE_BYTES,
+) -> tuple[BinaryIO, int, int]:
+    """Zip the *contents* of ``folder`` into a temporary file.
+
+    Returns ``(file, size_bytes, file_count)``; the caller closes the file (it
+    is deleted on close). Folder and file names in ``exclude`` are skipped,
+    links are skipped (the server refuses them), and the caps are checked
+    while packing so a too-large folder fails before anything is sent.
+    """
+    import zipfile
+
+    root = Path(folder)
+    if not root.is_dir():
+        raise NotADirectoryError(f"not a folder: {root}")
+    tmp = tempfile.TemporaryFile(prefix="mlflow-es-", suffix=".zip")
+    count = 0
+    raw_total = 0
+    try:
+        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for dirpath, dirnames, filenames in os.walk(root):
+                here = Path(dirpath)
+                dirnames[:] = sorted(
+                    d for d in dirnames if d not in exclude and not (here / d).is_symlink()
+                )
+                for name in sorted(filenames):
+                    full = here / name
+                    if name in exclude or name.endswith((".pyc", ".pyo")) or full.is_symlink():
+                        continue
+                    count += 1
+                    if count > max_files:
+                        raise ValueError(f"{root} has more than {max_files} files")
+                    raw_total += full.stat().st_size
+                    if raw_total > max_bytes:
+                        raise ValueError(f"{root} is larger than {max_bytes // (1024 * 1024)} MB")
+                    zf.write(full, full.relative_to(root).as_posix())
+        size = tmp.tell()
+        if count == 0:
+            raise ValueError(f"{root} has no files to upload")
+        if size > max_bytes:
+            raise ValueError(f"the zipped folder is larger than {max_bytes // (1024 * 1024)} MB")
+        tmp.seek(0)
+    except BaseException:
+        tmp.close()
+        raise
+    return tmp, size, count
+
+
+def _body_from(handle: BinaryIO, size: int) -> Callable[[], Any]:
+    """A per-attempt body factory: bytes for small files, 1 MB chunks otherwise."""
+    if size <= _IN_MEMORY_BODY:
+        handle.seek(0)
+        data = handle.read()
+        return lambda: data
+
+    def chunks() -> Iterator[bytes]:
+        handle.seek(0)
+        while True:
+            block = handle.read(1024 * 1024)
+            if not block:
+                return
+            yield block
+
+    return chunks
+
+
+def _open_upload(
+    path: str | os.PathLike[str],
+    *,
+    exclude: frozenset[str] | set[str],
+    max_files: int,
+    max_bytes: int,
+) -> tuple[BinaryIO, int, str]:
+    """``(handle, size, filename)`` of a folder (zipped) or of a single file."""
+    src = Path(path)
+    if src.is_dir():
+        handle, size, _ = zip_folder(src, exclude=exclude, max_files=max_files, max_bytes=max_bytes)
+        return handle, size, f"{src.resolve().name or 'folder'}.zip"
+    if not src.is_file():
+        raise FileNotFoundError(f"no such file or folder: {src}")
+    size = src.stat().st_size
+    if size > max_bytes:
+        raise ValueError(f"{src} is larger than {max_bytes // (1024 * 1024)} MB")
+    return src.open("rb"), size, src.name
+
+
+class TrainingEnvironments(_Resource):
+    """Named, versioned software environments a training job runs in.
+
+    ``kind`` is ``pip`` (``spec`` = requirements.txt text), ``conda``
+    (environment.yml text) or ``image`` (a container image reference). A
+    version never changes: creating a name again with a new spec adds a
+    version; the same spec returns the existing one.
+    """
+
+    def list(
+        self, workspace_id: str, *, include_archived: bool = False
+    ) -> list[TrainingEnvironment]:
+        """Every version of every environment, newest first."""
+        body = self._http.json(
+            "GET",
+            f"/workspaces/{workspace_id}/training-environments",
+            params={"include_archived": "true" if include_archived else None},
+        )
+        return [TrainingEnvironment.from_dict(e) for e in _items(body)]
+
+    def create(
+        self,
+        workspace_id: str,
+        name: str,
+        *,
+        kind: str,
+        spec: str,
+        python_version: str | None = None,
+        gpu: bool = False,
+        description: str | None = None,
+    ) -> TrainingEnvironment:
+        if kind not in ("pip", "conda", "image"):
+            raise ValueError("kind must be one of: pip, conda, image")
+        body: dict[str, Any] = {"name": name, "kind": kind, "spec": spec, "gpu": bool(gpu)}
+        if python_version is not None:
+            body["python_version"] = python_version
+        if description is not None:
+            body["description"] = description
+        path = f"/workspaces/{workspace_id}/training-environments"
+        return TrainingEnvironment.from_dict(self._http.json("POST", path, json=body))
+
+    def get(self, environment_id: str) -> TrainingEnvironment:
+        path = f"/training-environments/{environment_id}"
+        return TrainingEnvironment.from_dict(self._http.json("GET", path))
+
+    def archive(self, environment_id: str) -> None:
+        """Hide a version from new jobs (409 while an active job still uses it)."""
+        self._http.json("DELETE", f"/training-environments/{environment_id}")
+
+
+def _items(body: Any) -> list[dict[str, Any]]:
+    if isinstance(body, list):
+        return body
+    if isinstance(body, dict):
+        for key in ("items", "data", "results"):
+            if isinstance(body.get(key), list):
+                return body[key]
+    return []
+
+
+class TrainingJobs(_Resource):
+    """Your own training code, run on the workspace's compute agents."""
+
+    def upload_code(
+        self,
+        workspace_id: str,
+        path: str | os.PathLike[str],
+        *,
+        exclude: frozenset[str] | set[str] | None = None,
+        timeout: float = 900.0,
+    ) -> dict[str, Any]:
+        """Upload a code folder (zipped here) or a ready ``.zip`` / ``.tar.gz``.
+
+        Returns the bundle ``{id, filename, sha256, size_bytes, file_count,
+        created_at}``; pass ``bundle_id=`` to :meth:`create`. Version-control
+        folders, virtualenvs, caches and links are left out of a folder
+        (``exclude`` replaces that list). At most 200 MB and 5000 files.
+        """
+        src = Path(path)
+        if src.is_file() and not _is_archive(src.name):
+            raise ValueError("upload a folder, a .zip or a .tar.gz archive")
+        handle, size, filename = _open_upload(
+            src,
+            exclude=CODE_EXCLUDE if exclude is None else exclude,
+            max_files=MAX_CODE_FILES,
+            max_bytes=MAX_CODE_BYTES,
+        )
+        try:
+            body = self._http.json(
+                "PUT",
+                f"/workspaces/{workspace_id}/training-code",
+                params={"filename": filename},
+                content=_body_from(handle, size),
+                headers={"Content-Type": "application/octet-stream", "Content-Length": str(size)},
+                timeout=timeout,
+            )
+        finally:
+            handle.close()
+        return dict(body or {})
+
+    def create(
+        self,
+        workspace_id: str,
+        *,
+        project_id: str,
+        name: str,
+        command: str,
+        source: Mapping[str, Any] | None = None,
+        bundle_id: str | None = None,
+        repository_id: str | None = None,
+        ref: str | None = None,
+        subdir: str | None = None,
+        environment_id: str | None = None,
+        inputs: Sequence[Mapping[str, Any]] | None = None,
+        hyperparameters: Mapping[str, Any] | None = None,
+        env: Mapping[str, str] | None = None,
+        connection_ids: Sequence[str] | None = None,
+        resources: Mapping[str, Any] | None = None,
+        distribution: Mapping[str, Any] | None = None,
+        agent_ids: Sequence[str] | None = None,
+        max_retries: int | None = None,
+        timeout_minutes: int | None = None,
+        register: str | Mapping[str, Any] | None = None,
+    ) -> TrainingJob:
+        """Submit a training job (returns at once with ``status='queued'``).
+
+        The code comes from ``source`` as the API takes it, or from the
+        shorthands: ``bundle_id`` (from :meth:`upload_code`) or
+        ``repository_id`` + ``ref`` (a linked Git repository), each with an
+        optional ``subdir``.
+
+        Parameters
+        ----------
+        command
+            What runs in the code folder, e.g. ``python train.py --epochs 5``.
+        inputs
+            ``[{"name": "train", "kind": "dataset", "id": "..."}]``; each lands
+            as ``<name>.csv`` in ``$MLFLOW_INPUT_DIR``.
+        resources
+            ``{"cpu", "memory_gb", "gpu_count", "gpu_type"}`` an agent must offer.
+        distribution
+            ``{"kind": "torchrun", "nodes": 2, "processes_per_node": 4,
+            "master_port": 29500}``; omitted = one process on one node.
+        agent_ids
+            Pin the agents (one per node); omitted = the scheduler picks.
+        register
+            A model name (or ``{"name", "description"}``): a package written to
+            ``$MLFLOW_OUTPUT_DIR`` becomes a new version of that model.
+        """
+        if source is None:
+            if bundle_id and repository_id:
+                raise ValueError("give bundle_id or repository_id, not both")
+            if bundle_id:
+                source = {"kind": "upload", "bundle_id": bundle_id}
+            elif repository_id:
+                source = {"kind": "git", "repository_id": repository_id, "ref": ref}
+            else:
+                raise ValueError("give source=, bundle_id= or repository_id=")
+            if subdir:
+                source = {**source, "subdir": subdir}
+        body: dict[str, Any] = {
+            "project_id": project_id,
+            "name": name,
+            "source": dict(source),
+            "command": command,
+        }
+        optional: dict[str, Any] = {
+            "environment_id": environment_id,
+            "inputs": [dict(i) for i in inputs] if inputs is not None else None,
+            "hyperparameters": dict(hyperparameters) if hyperparameters is not None else None,
+            "env": dict(env) if env is not None else None,
+            "connection_ids": list(connection_ids) if connection_ids is not None else None,
+            "resources": dict(resources) if resources is not None else None,
+            "distribution": dict(distribution) if distribution is not None else None,
+            "agent_ids": list(agent_ids) if agent_ids is not None else None,
+            "max_retries": max_retries,
+            "timeout_minutes": timeout_minutes,
+            "register": {"name": register} if isinstance(register, str) else (
+                dict(register) if register is not None else None
+            ),
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})
+        path = f"/workspaces/{workspace_id}/training-jobs"
+        return TrainingJob.from_dict(self._http.json("POST", path, json=body))
+
+    def list(
+        self,
+        workspace_id: str,
+        *,
+        project_id: str | None = None,
+        status: str | None = None,
+        limit: int = 100,
+    ) -> list[TrainingJob]:
+        """Jobs of a workspace, newest first (optionally one project / status)."""
+        body = self._http.json(
+            "GET",
+            f"/workspaces/{workspace_id}/training-jobs",
+            params={"project_id": project_id, "status": status, "limit": limit},
+        )
+        return [TrainingJob.from_dict(j) for j in _items(body)]
+
+    def get(self, job_id: str) -> TrainingJob:
+        return TrainingJob.from_dict(self._http.json("GET", f"/training-jobs/{job_id}"))
+
+    def logs(self, job_id: str, *, after: int = 0, limit: int = 500) -> dict[str, Any]:
+        """One page of log lines: ``{lines: [{seq, node, stream, text, at}], next, done}``.
+
+        Pass the returned ``next`` as ``after`` to read on from there.
+        """
+        body = self._http.json(
+            "GET", f"/training-jobs/{job_id}/logs", params={"after": after, "limit": limit}
+        )
+        return dict(body or {"lines": [], "next": after, "done": False})
+
+    def follow_logs(
+        self,
+        job_id: str,
+        *,
+        after: int = 0,
+        poll_interval: float = 2.0,
+        timeout: float | None = None,
+    ) -> Iterator[dict[str, Any]]:
+        """Yield log lines as they arrive until the job has finished and all are read.
+
+        Raises :class:`~mlflow_es.errors.WaitTimeoutError` after ``timeout``
+        seconds (``None`` waits for as long as the job runs).
+        """
+        deadline = None if timeout is None else time.monotonic() + timeout
+        cursor = after
+        while True:
+            page = self.logs(job_id, after=cursor)
+            lines = list(page.get("lines") or [])
+            yield from lines
+            nxt = page.get("next")
+            if isinstance(nxt, int) and nxt > cursor:
+                cursor = nxt
+            elif lines and isinstance(lines[-1].get("seq"), int):
+                cursor = max(cursor, lines[-1]["seq"])
+            if page.get("done") and not lines:
+                return
+            if lines:
+                continue  # more may be waiting: read on without sleeping
+            if deadline is not None and time.monotonic() >= deadline:
+                raise WaitTimeoutError(f"logs of training job {job_id} still open after {timeout}s")
+            self._http.sleep(poll_interval)
+
+    def cancel(self, job_id: str) -> TrainingJob:
+        """Stop every node of the job (a cancelled job is never retried)."""
+        return TrainingJob.from_dict(self._http.json("POST", f"/training-jobs/{job_id}/cancel"))
+
+    def retry(self, job_id: str) -> TrainingJob:
+        """Submit the same job again; the new job's ``retry_of`` is the old id."""
+        return TrainingJob.from_dict(self._http.json("POST", f"/training-jobs/{job_id}/retry"))
+
+    def wait(
+        self,
+        job_id: str,
+        *,
+        timeout: float = 24 * 3600.0,
+        poll_interval: float = 5.0,
+        max_poll_interval: float = 60.0,
+        backoff: float = 1.5,
+        raise_on_failure: bool = True,
+        on_poll: Callable[[TrainingJob], None] | None = None,
+    ) -> TrainingJob:
+        """Poll until the job is ``succeeded``, ``failed`` or ``cancelled``.
+
+        Raises :class:`~mlflow_es.errors.TrainingJobFailedError` for a failed
+        or cancelled job unless ``raise_on_failure=False``, and
+        :class:`~mlflow_es.errors.WaitTimeoutError` after ``timeout`` seconds.
+        """
+        job = _poll(
+            lambda: self.get(job_id),
+            lambda j: j.is_terminal,
+            timeout=timeout,
+            poll_interval=poll_interval,
+            max_poll_interval=max_poll_interval,
+            backoff=backoff,
+            sleep=self._http.sleep,
+            what=f"training job {job_id}",
+            on_poll=on_poll,
+        )
+        if raise_on_failure and not job.succeeded:
+            raise TrainingJobFailedError(job)
+        return job
+
+
+class ModelPackages(_Resource):
+    """Models in our package format: trained by a job or imported, served on your agents.
+
+    The server never loads these files (they may hold pickles): a package is
+    served and batch-scored on a workspace agent. An ONNX package can also
+    become an ordinary server-side model with :meth:`server_model`.
+    """
+
+    def list(self, workspace_id: str) -> list[ModelPackage]:
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/model-packages")
+        return [ModelPackage.from_dict(p) for p in _items(body)]
+
+    def get(self, package_id: str) -> ModelPackage:
+        return ModelPackage.from_dict(self._http.json("GET", f"/model-packages/{package_id}"))
+
+    def import_file(
+        self,
+        workspace_id: str,
+        path: str | os.PathLike[str],
+        *,
+        name: str,
+        flavor: str | None = None,
+        signature: Mapping[str, Any] | None = None,
+        gpu: bool = False,
+        register: bool = True,
+        environment_id: str | None = None,
+        timeout: float = 900.0,
+    ) -> ModelPackage:
+        """Import a model trained elsewhere.
+
+        ``path`` is one model file (``.pkl``/``.joblib``, ``.pt``/``.pth``
+        TorchScript, ``.keras``/``.h5``, ``.json``/``.ubj``, ``.txt``,
+        ``.cbm``, ``.onnx``), an archive, or a folder (zipped here: a package
+        written by :func:`mlflow_es.packages.save_package`, a SavedModel or a
+        Hugging Face model folder). ``flavor`` may be left out for a package
+        folder: its manifest says it. ``environment_id``: the environment the
+        model is served in (else the agent's Python, or one built from the
+        package's requirements).
+        """
+        src = Path(path)
+        if flavor is None and src.is_dir():
+            manifest = src / "mymlflow-package.json"
+            if manifest.is_file():
+                import json as _json
+
+                flavor = str(_json.loads(manifest.read_text(encoding="utf-8")).get("flavor") or "")
+        if not flavor:
+            raise ValueError("flavor is required (sklearn, xgboost, lightgbm, catboost, pytorch, ...)")
+        handle, size, filename = _open_upload(
+            src, exclude=MODEL_EXCLUDE, max_files=MAX_CODE_FILES, max_bytes=2 * 1024**3
+        )
+        params: dict[str, Any] = {
+            "name": name,
+            "flavor": flavor,
+            "filename": filename,
+            "register": "true" if register else "false",
+            "gpu": "true" if gpu else "false",
+        }
+        if environment_id:
+            params["environment_id"] = environment_id
+        if signature is not None:
+            import json as _json
+
+            params["signature"] = _json.dumps(dict(signature), separators=(",", ":"))
+        try:
+            body = self._http.json(
+                "POST",
+                f"/workspaces/{workspace_id}/model-packages/import",
+                params=params,
+                content=_body_from(handle, size),
+                headers={"Content-Type": "application/octet-stream", "Content-Length": str(size)},
+                timeout=timeout,
+            )
+        finally:
+            handle.close()
+        return ModelPackage.from_dict(body)
+
+    def serve(
+        self,
+        package_id: str,
+        *,
+        agent_id: str | None = None,
+        gpu: bool | None = None,
+        environment_id: str | None = None,
+    ) -> ModelPackage:
+        """Start serving on a workspace agent (any suitable one unless ``agent_id``).
+
+        The model runs in ``environment_id``, else in the package's own environment.
+        """
+        body: dict[str, Any] = {}
+        if environment_id is not None:
+            body["environment_id"] = environment_id
+        if agent_id is not None:
+            body["agent_id"] = agent_id
+        if gpu is not None:
+            body["gpu"] = bool(gpu)
+        path = f"/model-packages/{package_id}/serve"
+        return ModelPackage.from_dict(self._http.json("POST", path, json=body))
+
+    def stop(self, package_id: str) -> ModelPackage:
+        return ModelPackage.from_dict(self._http.json("POST", f"/model-packages/{package_id}/stop"))
+
+    def delete(self, package_id: str) -> None:
+        """Delete the package, its file and its registry version.
+
+        Refused (409 ``model_package_in_use``) while served, deployed or in production.
+        """
+        self._http.json("DELETE", f"/model-packages/{package_id}")
+
+    def predict(
+        self, package_id: str, rows: Mapping[str, Any] | Sequence[Mapping[str, Any]]
+    ) -> Prediction:
+        """Score up to 1000 rows on the agent serving the package."""
+        out = _rows(rows)
+        if len(out) > 1000:
+            raise ValueError("at most 1000 rows per prediction")
+        path = f"/model-packages/{package_id}/predict"
+        return Prediction.from_dict(self._http.json("POST", path, json={"rows": out}))
+
+    def batch(
+        self,
+        package_id: str,
+        input_id: str,
+        *,
+        input_kind: str = "dataset",
+        agent_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Score a whole dataset on an agent; returns ``{job_id, status}``."""
+        body: dict[str, Any] = {"input": {"kind": input_kind, "id": input_id}}
+        if agent_id is not None:
+            body["agent_id"] = agent_id
+        return dict(self._http.json("POST", f"/model-packages/{package_id}/batch", json=body) or {})
+
+    def batches(self, package_id: str) -> list[dict[str, Any]]:
+        """Batch scorings of a package: ``[{job_id, status, rows, created_at, finished_at, error}]``."""
+        return _items(self._http.json("GET", f"/model-packages/{package_id}/batches"))
+
+    def download_batch(
+        self, job_id: str, path: str | os.PathLike[str] | None = None
+    ) -> bytes | Path:
+        """The scored CSV: bytes, or streamed to ``path``."""
+        route = f"/package-batches/{job_id}/download"
+        if path is not None:
+            return self._http.download_to(route, path)
+        return self._http.download(route).content
+
+    def server_model(
+        self,
+        package_id: str,
+        *,
+        name: str | None = None,
+        input_columns: Sequence[str] | None = None,
+        classes: Sequence[Any] | None = None,
+        task: str | None = None,
+    ) -> RegisteredModel:
+        """ONNX packages only: make a model the server itself can deploy."""
+        body: dict[str, Any] = {}
+        if name is not None:
+            body["name"] = name
+        if input_columns is not None:
+            body["input_columns"] = list(input_columns)
+        if classes is not None:
+            body["classes"] = list(classes)
+        if task is not None:
+            body["task"] = task
+        path = f"/model-packages/{package_id}/server-model"
+        return RegisteredModel.from_dict(self._http.json("POST", path, json=body))

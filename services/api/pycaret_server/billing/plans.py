@@ -261,7 +261,36 @@ def _artifact_bytes(db: Session, workspace_id: str) -> int:
         )
         or 0
     )
-    return trials + tracked + agents
+    from pycaret_server.db import ModelPackage, TrainingCodeBundle
+
+    from sqlalchemy import case
+
+    packages = int(
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(
+                        ModelPackage.size_bytes
+                        + case(
+                            (ModelPackage.server_model_id.is_not(None), ModelPackage.server_model_bytes),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                )
+            ).where(ModelPackage.workspace_id == workspace_id)
+        )
+        or 0
+    )
+    bundles = int(
+        db.scalar(
+            select(func.coalesce(func.sum(TrainingCodeBundle.size_bytes), 0)).where(
+                TrainingCodeBundle.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+    return trials + tracked + agents + packages + bundles
 
 
 def _fresh_cutoff() -> datetime:

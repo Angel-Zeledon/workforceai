@@ -1,0 +1,94 @@
+---
+sourceHash: "4083e4eec4ed"
+title: "Entrenamiento distribuido"
+description: "Entrena en varias GPU de una máquina o en varias máquinas con torchrun, y ejecuta tu trabajo dentro de tu propia imagen de contenedor."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un [trabajo de entrenamiento](/docs/training/custom-jobs/) puede repartir su trabajo entre varias GPU. mymlflow inicia tu comando con `torchrun`, da a cada proceso las direcciones y números que necesita y trata todos los procesos como un solo trabajo: empiezan juntos y, si uno falla, se detienen juntos.
+
+## Elige una distribución
+
+La **distribución** del trabajo tiene cuatro ajustes:
+
+| Ajuste | Significado |
+|---|---|
+| `kind` | `none` (un solo proceso, por defecto) o `torchrun`. |
+| `nodes` | Cuántas máquinas participan, como máximo 8. Cada nodo es un agente de cómputo. |
+| `processes_per_node` | Cuántos procesos se inician en cada máquina, normalmente uno por GPU (como máximo 16 GPU por nodo). |
+| `master_port` | El puerto de red en el que escucha la primera máquina para que las demás se unan. |
+
+Tu código usa las herramientas habituales de PyTorch para esto (por ejemplo `torch.distributed.init_process_group` y `DistributedDataParallel`); lee su propio rango de las variables que define `torchrun`.
+
+## Varias GPU en una máquina
+
+Pon `nodes` a 1 y `processes_per_node` al número de GPU, y pide el mismo número en **Recursos**:
+
+```json
+{
+  "command": "train.py --epochs 20",
+  "resources": {"gpu_count": 4},
+  "distribution": {"kind": "torchrun", "nodes": 1, "processes_per_node": 4, "master_port": 29500}
+}
+```
+
+Con `torchrun`, el comando es el script y sus argumentos: el agente ejecuta por ti `torchrun --nnodes 1 --node_rank 0 --nproc_per_node 4 ... train.py --epochs 20`.
+
+## Varias máquinas
+
+Pon en `nodes` el número de máquinas. mymlflow coloca un nodo en cada agente (elige agentes que cumplen los recursos, o usa los agentes que indiques en `agent_ids`) y los inicia todos a la vez. Cada nodo recibe:
+
+| Variable | Valor |
+|---|---|
+| `MASTER_ADDR` | La dirección del agente que ejecuta el nodo 0. |
+| `MASTER_PORT` | El `master_port` que elegiste. |
+| `NNODES` | El número de nodos. |
+| `NODE_RANK` | El número de este nodo, desde 0. |
+| `WORLD_SIZE` | El número total de procesos. |
+
+La dirección del nodo 0 es la que su agente anuncia con el ajuste `MLFLOW_AGENT_ADVERTISE_ADDR` al conectarse. Defínelo en cada máquina que pueda participar en un trabajo de varios nodos, con una dirección que las demás máquinas alcancen (por ejemplo una IP privada de tu red). Las máquinas deben poder conectarse entre sí en `master_port` y en los puertos que PyTorch abre para su propio tráfico, así que ponlas en la misma red y permite ese tráfico entre ellas en tu cortafuegos. mymlflow no transporta este tráfico: los procesos hablan entre sí directamente.
+
+<Note>
+
+Solo el proceso con rango 0 debe registrar métricas y escribir el paquete de modelo. Todos los procesos ejecutan el mismo script, así que protege el registro con el rango, como en [Registrar métricas desde tu código](/docs/training/custom-jobs/#registrar-métricas-desde-tu-código).
+
+</Note>
+
+## Fallos y reintentos
+
+Un trabajo de varios nodos funciona o falla en grupo:
+
+- Si un nodo falla, el intento falla y se pide a los demás nodos que se detengan.
+- Con reintentos, un intento nuevo vuelve a iniciar todos los nodos, no solo el que falló.
+- **Cancelar** detiene todos los nodos; un trabajo cancelado nunca se reintenta.
+- Las horas de GPU cuentan todos los nodos: el número de GPU de cada nodo multiplicado por su tiempo en marcha.
+
+Cada nodo muestra su propio estado, agente, hora de inicio y de fin y código de salida en la página del trabajo y en la lista `nodes` de la respuesta de la API.
+
+## Usa tu propia imagen de contenedor
+
+Si tu código necesita librerías del sistema, una versión concreta de CUDA o una imagen preparada por tu equipo, usa un [entorno](/docs/training/environments/) de tipo `image`. El agente ejecuta entonces tu comando dentro de esa imagen con `docker run`, con la carpeta de trabajo montada, y le pasa las GPU con `--gpus`.
+
+El agente solo puede hacerlo si quien lo administra lo permite:
+
+1. Docker está instalado en la máquina.
+2. El agente puede usar el socket de Docker (para un agente que a su vez corre en un contenedor, monta `/var/run/docker.sock`).
+3. El agente se inicia con `MLFLOW_AGENT_DOCKER=1`.
+
+Los agentes sin estos ajustes nunca toman trabajos que usan un entorno de imagen.
+
+<Warning title="Acceder al socket de Docker es controlar la máquina entera">
+
+Un proceso que puede hablar con el socket de Docker puede iniciar un contenedor con cualquier carpeta de la máquina montada, así que tiene el mismo poder que el administrador de la máquina. Actívalo solo en máquinas dedicadas al entrenamiento, para espacios de trabajo cuyos miembros sean de confianza, y descarga imágenes solo de registros en los que confíes.
+
+</Warning>
+
+## Relacionado
+
+<CardGrid>
+<Card title="Trabajos de entrenamiento" href="/docs/training/custom-jobs/">Envía un trabajo y lee su registro.</Card>
+<Card title="Entornos" href="/docs/training/environments/">Paquetes, conda o tu propia imagen.</Card>
+<Card title="Instalar en Kubernetes" href="/docs/self-hosting/kubernetes/">Ejecuta agentes con GPU en tu clúster.</Card>
+</CardGrid>

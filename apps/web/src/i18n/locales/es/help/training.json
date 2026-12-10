@@ -1,0 +1,140 @@
+{
+  "trainingJob": {
+    "title": "Trabajo de entrenamiento",
+    "body": "Tu propio código de entrenamiento, ejecutado en una de las máquinas del espacio de trabajo. Tú das el código y el comando; nosotros preparamos la máquina, le pasamos tus datos, guardamos los registros y las métricas y el modelo que escribe."
+  },
+  "codeSource": {
+    "title": "Código",
+    "body": "De dónde toma el trabajo tu código: un repositorio Git vinculado en una rama, etiqueta o commit, o una carpeta que subes como archivo .zip o .tar.gz."
+  },
+  "command": {
+    "title": "Comando",
+    "body": "Lo que ejecuta la máquina para entrenar, desde la carpeta del código. Tu código lee sus datos de MLFLOW_INPUT_DIR y escribe el modelo en MLFLOW_OUTPUT_DIR.",
+    "example": "Ejemplo: python train.py --epochs 10"
+  },
+  "environment": {
+    "title": "Entorno",
+    "body": "Los paquetes de Python o la imagen de contenedor en los que se ejecuta el trabajo. La máquina lo prepara una vez y lo reutiliza en trabajos posteriores con la misma especificación."
+  },
+  "environmentKind": {
+    "title": "Tipo",
+    "body": "pip instala una lista requirements.txt, conda crea un environment.yml y una imagen de contenedor ejecuta tu propia imagen (para eso la máquina necesita Docker)."
+  },
+  "environmentVersion": {
+    "title": "Versión",
+    "body": "Guardar otra especificación con el mismo nombre crea una versión nueva. Las versiones anteriores nunca cambian, así que un trabajo siempre puede repetirse igual."
+  },
+  "inputs": {
+    "title": "Datos",
+    "body": "Fuentes de datos que lee el trabajo. Cada una llega como un archivo CSV con su nombre en la carpeta indicada por MLFLOW_INPUT_DIR.",
+    "example": "Ejemplo: con el nombre train, tu código lee $MLFLOW_INPUT_DIR/train.csv"
+  },
+  "hyperparameters": {
+    "title": "Hiperparámetros",
+    "body": "Ajustes para tu código de entrenamiento, como la tasa de aprendizaje o el número de épocas. Llegan como variables de entorno HP_<NAME> y en un archivo hyperparameters.json."
+  },
+  "envVars": {
+    "title": "Variables de entorno",
+    "body": "Valores normales extra que tu código lee con os.environ. No pongas contraseñas aquí: usa una conexión, cuyos secretos nunca llegan a los registros."
+  },
+  "connections": {
+    "title": "Conexiones",
+    "body": "Credenciales guardadas (bases de datos, almacenamiento) que el trabajo puede usar. Llegan como variables de entorno MLFLOW_CONN_<NAME>_<FIELD> y nunca se escriben en los registros."
+  },
+  "resources": {
+    "title": "Recursos",
+    "body": "Lo que debe ofrecer cada máquina para ejecutar el trabajo. Solo se eligen máquinas con al menos estas CPU, esta memoria y estas GPU."
+  },
+  "distributed": {
+    "title": "Entrenamiento distribuido",
+    "body": "Entrena en varias GPU o máquinas a la vez con torchrun. Tu código debe usar PyTorch distribuido. Las máquinas que trabajan juntas deben poder comunicarse por la red."
+  },
+  "agentPins": {
+    "title": "Máquinas que usar",
+    "body": "Ejecutar solo en estas máquinas. Déjalo vacío para que elijamos máquinas en línea que cumplan los recursos."
+  },
+  "retries": {
+    "title": "Reintentos",
+    "body": "Cuántas veces se repite un intento fallido, por ejemplo cuando una máquina se desconecta. Un trabajo que cancelas nunca se repite."
+  },
+  "timeout": {
+    "title": "Límite de tiempo",
+    "body": "Si el trabajo dura más, se detiene y se marca como fallido. En la cuenta de evaluación también se recorta a las horas de GPU que quedan este mes."
+  },
+  "registerAs": {
+    "title": "Guardar el modelo",
+    "body": "Si tu código escribe un paquete de modelo en MLFLOW_OUTPUT_DIR, se convierte en una nueva versión de este modelo en el registro, lista para servir."
+  },
+  "gpuHours": {
+    "title": "Horas de GPU",
+    "body": "Tiempo en GPU: el número de GPU usadas multiplicado por cuánto tiempo funcionaron. Dos GPU durante 30 minutos son una hora de GPU."
+  },
+  "logs": {
+    "title": "Registros",
+    "body": "Lo que tu código imprimió, línea a línea, desde cada máquina. El número entre corchetes es el rango de la máquina. Las líneas se actualizan cada pocos segundos mientras el trabajo se ejecuta."
+  },
+  "rank": {
+    "title": "Rango",
+    "body": "La posición de cada máquina en un trabajo distribuido. El rango 0 coordina a las demás y guarda el modelo."
+  },
+  "exitCode": {
+    "title": "Código de salida",
+    "body": "El número que devolvió el comando al terminar. 0 significa que terminó bien; cualquier otro, que falló."
+  },
+  "trackingRun": {
+    "title": "Métricas y archivos",
+    "body": "Cada trabajo tiene una ejecución en este proyecto. Las métricas, parámetros y archivos que registra tu código aparecen allí, con gráficos por paso."
+  },
+  "modelPackage": {
+    "title": "Paquete de modelo",
+    "body": "Un modelo entrenado con lo que necesita para funcionar: sus archivos, su framework y una descripción de sus entradas y salidas. Se ejecuta en tus propias máquinas."
+  },
+  "flavor": {
+    "title": "Framework",
+    "body": "La biblioteca con la que se hizo el modelo, como scikit-learn, PyTorch u ONNX. Decide cómo se carga el modelo para predecir."
+  },
+  "signature": {
+    "title": "Entradas y salidas",
+    "body": "Las columnas (o tensores) que espera el modelo y lo que devuelve, con sus tipos. Las predicciones se comprueban con ellas."
+  },
+  "serving": {
+    "title": "Servicio",
+    "body": "Mantiene el modelo cargado en una de tus máquinas para que responda predicciones al momento. La máquina debe seguir en línea."
+  },
+  "gpuServing": {
+    "title": "Usar la GPU",
+    "body": "Carga el modelo en la GPU de la máquina cuando tiene una. Más rápido para modelos de aprendizaje profundo; los modelos tipo scikit-learn no la necesitan."
+  },
+  "testPrediction": {
+    "title": "Probar una predicción",
+    "body": "Envía unas filas en JSON y mira qué responde el modelo, sin escribir código. El modelo debe estar sirviéndose."
+  },
+  "batchScoring": {
+    "title": "Puntuar un conjunto de datos",
+    "body": "Pasa el modelo por cada fila de una fuente de datos en una de tus máquinas y te da los resultados en un archivo CSV."
+  },
+  "serverModel": {
+    "title": "Modelo de servidor",
+    "body": "Un modelo ONNX también puede ejecutarse en el propio servidor. Esto crea una copia que puedes desplegar y vigilar como los modelos entrenados aquí, sin una máquina propia."
+  },
+  "importModel": {
+    "title": "Importar un modelo",
+    "body": "Trae un modelo entrenado en otro sitio. Sus archivos se guardan aparte y solo se cargan en tus propias máquinas, así que el servidor nunca ejecuta código de ellos."
+  },
+  "quotaTrainingJobs": {
+    "title": "Trabajos de entrenamiento en curso",
+    "body": "Cuántos trabajos de entrenamiento pueden esperar o ejecutarse a la vez. Otro trabajo puede empezar cuando uno termina."
+  },
+  "quotaGpuHours": {
+    "title": "Horas de GPU este mes",
+    "body": "Tiempo de GPU que pueden usar los trabajos de entrenamiento cada mes en tus máquinas. El contador vuelve a empezar el día 1 (UTC)."
+  },
+  "capabilities": {
+    "title": "Puede ejecutar",
+    "body": "Los tipos de trabajo que acepta esta máquina. Actualiza la máquina a la última versión para ejecutar trabajos de entrenamiento y servir modelos."
+  },
+  "advertiseAddr": {
+    "title": "Dirección para otras máquinas",
+    "body": "La dirección que usan las demás máquinas para llegar a esta en un trabajo de entrenamiento distribuido. Se define con MLFLOW_AGENT_ADVERTISE_ADDR en la máquina."
+  }
+}

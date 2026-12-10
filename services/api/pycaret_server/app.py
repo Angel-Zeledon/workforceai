@@ -600,6 +600,15 @@ def create_app() -> FastAPI:
     ):
         app.include_router(router, prefix="/api/v1")
 
+    # Training from code: environments, jobs on the workspace's own agents, model packages.
+    from pycaret_server.api import agent_work as agent_work_api
+    from pycaret_server.api import model_packages as model_packages_api
+    from pycaret_server.api import training as training_api
+
+    app.include_router(training_api.router, prefix="/api/v1")
+    app.include_router(model_packages_api.router, prefix="/api/v1")
+    app.include_router(agent_work_api.router, prefix="/api/v1")
+
     # LLM endpoints: management API under /api/v1, the OpenAI-format gateway at
     # /llm/v1 (404 llm_endpoints_disabled unless PYCARET_LLM_ENDPOINTS_ENABLED).
     from pycaret_server.llm_endpoints import gateway as llm_gateway

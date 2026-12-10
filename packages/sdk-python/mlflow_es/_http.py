@@ -101,6 +101,13 @@ def _close_files(files: Mapping[str, Any] | None) -> None:
             close()
 
 
+def _close_body(body: Any) -> None:
+    """Close a streamed body (a generator over an open file) after its attempt."""
+    close = getattr(body, "close", None)
+    if callable(close) and not isinstance(body, bytes | bytearray):
+        close()
+
+
 class HTTPTransport:
     """Thin wrapper over :class:`httpx.Client` that adds auth and retries.
 
@@ -207,6 +214,7 @@ class HTTPTransport:
         json: Any = None,
         data: Mapping[str, Any] | None = None,
         files: Callable[[], Mapping[str, Any]] | None = None,
+        content: bytes | Callable[[], Any] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float | httpx.Timeout | None = None,
     ) -> httpx.Response:
@@ -214,6 +222,9 @@ class HTTPTransport:
 
         ``files`` is a zero-argument factory, not a mapping, so every retry
         gets freshly opened file handles instead of an exhausted stream.
+        ``content`` is a raw request body: bytes, or a zero-argument factory
+        returning bytes or an iterator of byte chunks (one per attempt, for
+        the same reason).
         """
         method = method.upper()
         url = self.url(path)
@@ -224,6 +235,7 @@ class HTTPTransport:
         attempt = 0
         while True:
             built = files() if files is not None else None
+            body = content() if callable(content) else content
             try:
                 response = self._client.request(
                     method,
@@ -232,12 +244,14 @@ class HTTPTransport:
                     json=json,
                     data=data,
                     files=built,
+                    content=body,
                     headers=merged_headers,
                     timeout=timeout if timeout is not None else self.timeout,
                     follow_redirects=False,
                 )
             except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
                 _close_files(built)
+                _close_body(body)
                 if attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
@@ -250,6 +264,7 @@ class HTTPTransport:
                 raise cls(f"could not connect to {self.base_url}: {exc}") from exc
             except httpx.TimeoutException as exc:
                 _close_files(built)
+                _close_body(body)
                 if replay_safe and attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
@@ -257,6 +272,7 @@ class HTTPTransport:
                 raise APITimeoutError(f"{method} {url} timed out: {exc}") from exc
             except httpx.TransportError as exc:
                 _close_files(built)
+                _close_body(body)
                 if replay_safe and attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
@@ -264,6 +280,7 @@ class HTTPTransport:
                 raise APIConnectionError(f"{method} {url} failed: {exc}") from exc
 
             _close_files(built)
+            _close_body(body)
             self._record_rate_limit(response)
             if response.is_success or response.is_redirect:
                 return response

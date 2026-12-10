@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UsagePlan } from './UsagePlan';
-import { formatBytes } from './usagePlan.helpers';
+import { formatBytes, formatHours } from './usagePlan.helpers';
 import type { BillingOverview, PlanLimits } from '@/api/types';
 
 const getMock = vi.fn();
@@ -124,6 +124,33 @@ describe('<UsagePlan>', () => {
     expect(screen.queryByRole('button', { name: /upgrade|pay|checkout|manage billing/i })).not.toBeInTheDocument();
     expect(screen.queryByText('Plans')).not.toBeInTheDocument();
     expect(screen.queryByText(/Pro|Team plan/)).not.toBeInTheDocument();
+  });
+
+  it('evaluation: training jobs running and GPU hours this month, hours with one decimal', async () => {
+    getMock.mockResolvedValue(
+      evaluation({
+        usage: [
+          { key: 'training_jobs', label: 'Training jobs', current: 1, max: 2, unit: 'count' },
+          { key: 'training_gpu_hours', label: 'GPU hours', current: 2.5, max: 10, unit: 'hours', period: 'month' },
+        ],
+      }),
+    );
+    render(wrap());
+    expect(await screen.findByRole('meter', { name: 'Training jobs running usage' })).toHaveAttribute(
+      'aria-valuetext',
+      '1 of 2',
+    );
+    const hours = screen.getByRole('meter', { name: 'GPU hours this month usage' });
+    expect(hours).toHaveAttribute('aria-valuenow', '2.5');
+    expect(hours).toHaveAttribute('aria-valuetext', '2.5 h of 10.0 h');
+    expect(screen.getByText('2.5 h')).toBeInTheDocument();
+    expect(screen.getByText('GPU hours this month')).toBeInTheDocument();
+  });
+
+  it('formats GPU hours with one decimal', () => {
+    expect(formatHours(0)).toBe('0.0');
+    expect(formatHours(2.46)).toBe('2.5');
+    expect(formatHours(12)).toBe('12.0');
   });
 
   it('formats bytes in binary units', () => {

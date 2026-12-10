@@ -110,6 +110,24 @@ class RunFailedError(MlflowEsError):
         super().__init__(f"run {run.id} finished with status {run.status!r}: {run.error or ''}")
 
 
+class TrainingJobFailedError(RunFailedError):
+    """A training job finished as ``failed`` or ``cancelled``.
+
+    The final job is attached as ``job`` (and ``run``, for code that already
+    catches :class:`RunFailedError`); ``job.error_code`` says why.
+    """
+
+    def __init__(self, job: Any) -> None:
+        self.job = job
+        self.run = job
+        code = getattr(job, "error_code", None)
+        reason = f"{code}: " if code else ""
+        MlflowEsError.__init__(
+            self,
+            f"training job {job.id} finished with status {job.status!r}: {reason}{job.error or ''}",
+        )
+
+
 class WaitTimeoutError(MlflowEsError):
     """A ``wait`` helper gave up before the resource reached a terminal state."""
 

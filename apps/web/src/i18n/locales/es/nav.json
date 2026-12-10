@@ -130,7 +130,13 @@
     "metrics": "Métricas",
     "labeling": "Etiquetado de datos",
     "labelingProject": "Etiquetado de datos",
-    "featureStore": "Almacén de variables"
+    "featureStore": "Almacén de variables",
+    "trainingJobs": "Trabajos de entrenamiento",
+    "newTrainingJob": "Nuevo trabajo de entrenamiento",
+    "trainingJob": "Trabajo de entrenamiento",
+    "modelPackages": "Paquetes de modelo",
+    "modelPackage": "Paquete de modelo",
+    "environments": "Entornos"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {

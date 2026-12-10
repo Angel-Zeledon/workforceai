@@ -316,7 +316,9 @@
       "finetuneJobs": "Fine-tuning jobs this month",
       "featureViews": "Feature views",
       "onlineFeatureRows": "Online feature rows",
-      "traces": "Traces today"
+      "traces": "Traces today",
+      "trainingJobs": "Training jobs running",
+      "trainingGpuHours": "GPU hours this month"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
@@ -337,7 +339,8 @@
       "contact": "Contact sales",
       "page": "About the license"
     },
-    "perDay": "Counts again every day at 00:00 UTC."
+    "perDay": "Counts again every day at 00:00 UTC.",
+    "hours": "{{value}} h"
   },
   "planLimitNotice": {
     "viewUsage": "See your limits",
@@ -403,7 +406,15 @@
       "unix": "Linux / macOS",
       "windows": "Windows"
     },
-    "fileNote": "The token goes into a private file (mlflow-agent.env), not into the container's command line, so it is not visible in ps or docker inspect. The lines you paste do stay in your shell history: delete them from it afterwards (for example history -d), or create the file in a text editor instead. Delete the file once the container runs, or keep it readable by your user only. The container is read-only and limited to 8 GB of memory and 4 CPUs: change --memory and --cpus to fit the machine."
+    "fileNote": "The token goes into a private file (mlflow-agent.env), not into the container's command line, so it is not visible in ps or docker inspect. The lines you paste do stay in your shell history: delete them from it afterwards (for example history -d), or create the file in a text editor instead. Delete the file once the container runs, or keep it readable by your user only. The container is read-only and limited to 8 GB of memory and 4 CPUs: change --memory and --cpus to fit the machine.",
+    "capabilities": "Can run",
+    "advertiseAddr": "Address for other machines: {{addr}}",
+    "capability": {
+      "trial": "AutoML training",
+      "custom_train": "Training jobs",
+      "pkg_serve": "Model serving",
+      "pkg_batch": "Batch scoring"
+    }
   },
   "agency": {
     "title": "Clients",

@@ -132,6 +132,69 @@ The in-cluster PostgreSQL and Redis are single instances without replication. Fo
 
 Health checks use two addresses of the API: `/healthz` tells Kubernetes whether the process is alive, and `/readyz` whether the database is reachable. A pod that cannot reach the database receives no traffic.
 
+## GPU compute agents
+
+[Training jobs from your own code](/docs/training/custom-jobs/) and served [model packages](/docs/training/model-packages/) run on compute agents, never in the API or the workers. The chart can run agents on a GPU node pool of your cluster.
+
+### Build the CUDA agent image
+
+Your installation ships a Dockerfile for GPU agents, `Dockerfile.agent-cuda`. It builds the same application as the API image on top of an NVIDIA CUDA runtime image. Build it from the root of the installation files and push it to your registry:
+
+```bash
+docker build -f infra/docker/Dockerfile.agent-cuda \
+  --build-arg CUDA_TAG=12.6.3-cudnn-runtime-ubuntu24.04 \
+  -t registry.example.com/mymlflow-agent-cuda:<version> .
+docker push registry.example.com/mymlflow-agent-cuda:<version>
+```
+
+The CUDA components come from NVIDIA's own images, under NVIDIA's licence terms. They are downloaded when you build the image; mymlflow does not ship or redistribute them.
+
+The GPU nodes need the NVIDIA driver and the NVIDIA device plugin, so that Kubernetes offers the `nvidia.com/gpu` resource.
+
+### Turn on the agents
+
+Add a machine under **Settings**, **Compute**, **Add machine** in the workspace that will use the GPUs, and keep its token in a secret:
+
+```bash
+kubectl -n mlflow create secret generic mymlflow-agent-token --from-literal=token=<agent token>
+```
+
+Then turn on `gpuAgents` in your values file:
+
+```yaml title="values-mine.yaml"
+gpuAgents:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: registry.example.com/mymlflow-agent-cuda
+    tag: "<version>"
+  tokenSecretRef:
+    name: mymlflow-agent-token
+    key: token
+  serverUrl: ""            # empty: https://<global.domain>
+  gpusPerAgent: 1
+  nodeSelector:
+    nvidia.com/gpu.present: "true"
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  envCacheSize: 50Gi       # emptyDir for the environment build cache
+  advertiseFromPodIP: true # address other agents use in multi-node jobs
+```
+
+Each replica connects to mymlflow with the token from the secret. `gpuAgents` is off by default.
+
+| Value | What it does |
+|---|---|
+| `gpuAgents.serverUrl` | The address the agents connect to (`MLFLOW_AGENT_URL`). Empty means `https://` plus `global.domain`. |
+| `gpuAgents.tokenSecretRef` | The secret and key that hold the agent token (`MLFLOW_AGENT_TOKEN`). |
+| `gpuAgents.gpusPerAgent` | GPUs each agent pod asks for. The chart sets the pod's `nvidia.com/gpu` limit from it; `gpuAgents.resources` holds CPU and memory only. |
+| `gpuAgents.envCacheSize` | Size of the scratch volume used as the environment build cache (`MLFLOW_AGENT_ENV_CACHE`). It is emptied when the pod restarts. |
+| `gpuAgents.advertiseFromPodIP` | Sets `MLFLOW_AGENT_ADVERTISE_ADDR` to the pod's IP, so the agents can find each other in [multi-node jobs](/docs/training/distributed/). |
+
+These pods do not get the Docker socket, so environments of kind `image` do not run on them. Use `pip` [environments](/docs/training/environments/) (the CUDA agent image does not include conda), or run a separate agent on a machine where you allow Docker (`MLFLOW_AGENT_DOCKER=1`).
+
 ## Ingress and TLS
 
 The chart creates an ingress with these routes on the app host:

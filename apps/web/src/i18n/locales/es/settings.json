@@ -316,7 +316,9 @@
       "finetuneJobs": "Trabajos de ajuste fino este mes",
       "featureViews": "Vistas de variables",
       "onlineFeatureRows": "Filas de variables en línea",
-      "traces": "Trazas hoy"
+      "traces": "Trazas hoy",
+      "trainingJobs": "Trabajos de entrenamiento en curso",
+      "trainingGpuHours": "Horas de GPU este mes"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
@@ -337,7 +339,8 @@
       "contact": "Contactar con ventas",
       "page": "Sobre la licencia"
     },
-    "perDay": "Vuelve a contar cada día a las 00:00 UTC."
+    "perDay": "Vuelve a contar cada día a las 00:00 UTC.",
+    "hours": "{{value}} h"
   },
   "planLimitNotice": {
     "viewUsage": "Ver tus límites",
@@ -403,7 +406,15 @@
       "unix": "Linux / macOS",
       "windows": "Windows"
     },
-    "fileNote": "El token va a un archivo privado (mlflow-agent.env), no a la línea de comandos del contenedor, así que no se ve en ps ni en docker inspect. Las líneas que pegas sí quedan en el historial de tu terminal: bórralas después (por ejemplo con history -d) o crea el archivo con un editor de texto. Borra el archivo cuando el contenedor esté en marcha, o déjalo legible solo para tu usuario. El contenedor es de solo lectura y está limitado a 8 GB de memoria y 4 CPU: cambia --memory y --cpus según la máquina."
+    "fileNote": "El token va a un archivo privado (mlflow-agent.env), no a la línea de comandos del contenedor, así que no se ve en ps ni en docker inspect. Las líneas que pegas sí quedan en el historial de tu terminal: bórralas después (por ejemplo con history -d) o crea el archivo con un editor de texto. Borra el archivo cuando el contenedor esté en marcha, o déjalo legible solo para tu usuario. El contenedor es de solo lectura y está limitado a 8 GB de memoria y 4 CPU: cambia --memory y --cpus según la máquina.",
+    "capabilities": "Puede ejecutar",
+    "advertiseAddr": "Dirección para otras máquinas: {{addr}}",
+    "capability": {
+      "trial": "Entrenamiento AutoML",
+      "custom_train": "Trabajos de entrenamiento",
+      "pkg_serve": "Servir modelos",
+      "pkg_batch": "Puntuación por lotes"
+    }
   },
   "agency": {
     "title": "Clientes",

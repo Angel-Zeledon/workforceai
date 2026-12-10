@@ -167,6 +167,11 @@ def _clean_info(raw: dict[str, Any]) -> dict[str, Any]:
                 {"name": str(g.get("name", ""))[:80], "memory_gb": num(g.get("memory_gb"), 4096)}
             )
     frameworks = raw.get("frameworks") if isinstance(raw.get("frameworks"), dict) else {}
+    caps = raw.get("capabilities") if isinstance(raw.get("capabilities"), list) else []
+    addr = raw.get("advertise_addr")
+    addr = str(addr).strip()[:255] if isinstance(addr, str) and addr.strip() else None
+    if addr is not None and not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,255}", addr):
+        addr = None
     return {
         "version": str(raw.get("version", ""))[:32],
         "os": str(raw.get("os", ""))[:64],
@@ -175,7 +180,14 @@ def _clean_info(raw: dict[str, Any]) -> dict[str, Any]:
         "ram_gb": num(raw.get("ram_gb"), 65536),
         "gpus": gpus,
         "frameworks": {str(k)[:24]: bool(v) for k, v in list(frameworks.items())[:12]},
+        # What this agent can run beyond AutoML trials (training jobs, package serving).
+        "capabilities": sorted({str(c)[:32] for c in caps[:16] if str(c) in _CAPABILITIES}),
+        # Address other agents of the workspace reach this one on (multi-machine training).
+        "advertise_addr": addr,
     }
+
+
+_CAPABILITIES = frozenset({"custom_train", "pkg_serve"})
 
 
 def hello(db: Session, agent: AgentPrincipal, raw_info: dict[str, Any]) -> dict[str, Any]:
@@ -219,11 +231,14 @@ def maybe_sweep(db: Session) -> None:
 
 def try_claim(db: Session, agent: AgentPrincipal) -> dict[str, Any] | None:
     """Atomically take the oldest queued job assigned to ``agent``; its descriptor or ``None``."""
+    from pycaret_server.dltrain import agent_side
+
     maybe_sweep(db)
     db.rollback()
+    kinds = ("trial", *agent_side.kinds_for(db, agent))
     candidates = db.scalars(
         select(Job)
-        .where(Job.agent_id == agent.id, Job.status == "queued", Job.kind == "trial")
+        .where(Job.agent_id == agent.id, Job.status == "queued", Job.kind.in_(kinds))
         .order_by(Job.created_at)
         .limit(5)
     ).all()
@@ -248,6 +263,15 @@ def try_claim(db: Session, agent: AgentPrincipal) -> dict[str, Any] | None:
         db.expire_all()
         job = db.get(Job, job.id)
         assert job is not None
+        if job.kind != "trial":
+            try:
+                return agent_side.describe(db, agent, job)
+            except ApiError as exc:
+                db.rollback()
+                job = db.get(Job, job.id)
+                if job is not None:
+                    agent_side.unusable(db, job, str(exc.detail))
+                continue
         try:
             return _start_and_describe(db, agent, job)
         except ApiError as exc:
@@ -570,6 +594,13 @@ def sweep(db: Session) -> dict[str, int]:
                 out["failed"] += 1
     purge_abandoned_artifacts(db)
     resume_onnx_checks(db)
+    try:
+        from pycaret_server.dltrain import agent_side
+
+        agent_side.sweep(db)
+    except Exception:  # noqa: BLE001 - the trial sweep above must not depend on it
+        _log.exception("training job sweep failed")
+        db.rollback()
     return out
 
 
@@ -932,7 +963,12 @@ def purge_abandoned_artifacts(db: Session) -> int:
     exists. A file of a queued or running job is never touched.
     """
     cutoff = _now() - timedelta(minutes=10)
-    rows = db.scalars(select(AgentArtifact).where(AgentArtifact.created_at < cutoff)).all()
+    # Training-job packages and batch outputs have their own lifecycle (dltrain).
+    rows = db.scalars(
+        select(AgentArtifact).where(
+            AgentArtifact.created_at < cutoff, AgentArtifact.kind.in_(("model", "onnx"))
+        )
+    ).all()
     n = 0
     for r in rows:
         job = db.get(Job, r.job_id) if r.job_id else None

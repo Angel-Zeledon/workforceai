@@ -1,0 +1,87 @@
+{{- if .Values.gpuAgents.enabled }}
+{{- $g := .Values.gpuAgents }}
+{{- $resources := deepCopy (default (dict) $g.resources) }}
+{{- $limits := default (dict) $resources.limits }}
+{{- $_ := set $limits "nvidia.com/gpu" (int $g.gpusPerAgent) }}
+{{- $_ := set $resources "limits" $limits }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pycaret.gpuAgent.name" . }}
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gpu-agent
+spec:
+  replicas: {{ $g.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: gpu-agent
+  template:
+    metadata:
+      labels:
+        {{- include "pycaret.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: gpu-agent
+    spec:
+      # A running job is cancelled on the server when its agent stops sending
+      # heartbeats; give the agent time to report a clean stop first.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      {{- with $g.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $g.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $g.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: agent
+          image: {{ include "pycaret.image" (dict "Values" .Values "image" $g.image) }}
+          imagePullPolicy: {{ .Values.global.pullPolicy }}
+          env:
+            - name: MLFLOW_AGENT_URL
+              value: {{ default (include "pycaret.appUrl" .) $g.serverUrl | quote }}
+            - name: MLFLOW_AGENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $g.tokenSecretRef.name }}
+                  key: {{ $g.tokenSecretRef.key }}
+            - name: MLFLOW_AGENT_ENV_CACHE
+              value: /var/cache/mymlflow-agent/envs
+            {{- if $g.advertiseFromPodIP }}
+            - name: MLFLOW_AGENT_ADVERTISE_ADDR
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            {{- end }}
+            {{- with $g.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml $resources | nindent 12 }}
+          volumeMounts:
+            - name: env-cache
+              mountPath: /var/cache/mymlflow-agent/envs
+            - name: dshm
+              mountPath: /dev/shm
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: env-cache
+          emptyDir:
+            sizeLimit: {{ $g.envCacheSize | quote }}
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ $g.shmSize | quote }}
+        - name: tmp
+          emptyDir: {}
+{{- end }}

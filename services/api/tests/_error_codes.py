@@ -51,6 +51,16 @@ EXTRA = {
     "rag_pdf_encrypted": "The PDF is password protected.",
     "rag_unsafe_archive": "The document looks unsafe and was refused.",
     "rag_parse_unavailable": "Reading this kind of file is not available on this server.",
+    # Why a training job failed: stored on the job (``TrainingJob.error_code``) by
+    # ``dltrain.jobs``, never raised as an ApiError.
+    "training_command_failed": "The training command exited with an error.",
+    "training_node_failed": "A node of the training job failed.",
+    "training_node_lost": "A compute agent stopped responding during the training job.",
+    "training_agent_revoked": "A compute agent of this job was removed.",
+    "training_agent_offline": "A compute agent of this job has been offline too long.",
+    "training_job_timeout": "The training job ran longer than its time limit.",
+    "training_package_invalid": "The training job finished, but its model package is not valid.",
+    "training_job_unusable": "The training job could not start on the compute agent.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
 }

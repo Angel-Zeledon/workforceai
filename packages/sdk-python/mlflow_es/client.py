@@ -24,9 +24,12 @@ from mlflow_es.resources import (
     FoundationModels,
     Labeling,
     FeatureStore,
+    ModelPackages,
     Models,
     Projects,
     Runs,
+    TrainingEnvironments,
+    TrainingJobs,
     Workspaces,
 )
 
@@ -158,6 +161,9 @@ class Client:
         self.feature_store = FeatureStore(self._http)
         self.prompts = Prompts(self._http)
         self.traces = Traces(self._http)
+        self.training_environments = TrainingEnvironments(self._http)
+        self.training_jobs = TrainingJobs(self._http)
+        self.model_packages = ModelPackages(self._http)
 
     # ------------------------------------------------------------ construction
 

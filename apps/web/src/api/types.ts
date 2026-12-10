@@ -2162,6 +2162,9 @@ export interface PlanLimits {
   max_online_evals_per_day?: number | null;
   /** Online evaluation rules per workspace. */
   max_online_rules?: number | null;
+  /** Training jobs (your own code on your machines) waiting or running at once. */
+  max_concurrent_training_jobs?: number | null;
+  max_training_gpu_hours_per_month?: number | null;
 }
 
 export interface UsageItem {
@@ -2178,12 +2181,15 @@ export interface UsageItem {
     | 'finetune_jobs'
     | 'feature_views'
     | 'online_feature_rows'
-    | 'traces';
+    | 'traces'
+    | 'training_jobs'
+    | 'training_gpu_hours';
   label: string;
   current: number;
   /** `null` means unlimited. */
   max: number | null;
-  unit: 'count' | 'bytes' | 'minutes';
+  /** `hours`: a decimal number of hours (GPU hours), shown with one decimal. */
+  unit: 'count' | 'bytes' | 'minutes' | 'hours';
   /** `month` / `day` when the counter starts again every UTC month / day. */
   period?: 'month' | 'day' | null;
 }
@@ -2537,6 +2543,10 @@ export interface ComputeAgent {
   frameworks: Record<string, boolean>;
   has_gpu: boolean;
   active_jobs: number;
+  /** Kinds of work the agent accepts (`trial`, `custom_train`, `pkg_serve`, `pkg_batch`). */
+  capabilities: string[];
+  /** Address other agents use to reach this one (multi-machine training); null when not set. */
+  advertise_addr: string | null;
 }
 
 /** Returned once on create and on rotate: the token is never shown again. */

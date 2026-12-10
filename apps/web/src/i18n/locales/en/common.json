@@ -301,7 +301,12 @@
       "start": "Start with a question",
       "labeling": "Data labeling",
       "labelingProject": "Data labeling",
-      "featureStore": "Feature store"
+      "featureStore": "Feature store",
+      "trainingJobs": "Training jobs",
+      "newTrainingJob": "New training job",
+      "trainingJob": "Training job",
+      "modelPackages": "Model packages",
+      "modelPackage": "Model package"
     }
   },
   "access": {

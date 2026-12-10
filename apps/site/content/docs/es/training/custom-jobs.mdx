@@ -1,0 +1,224 @@
+---
+sourceHash: "ea1a2d69f07b"
+title: "Trabajos de entrenamiento con tu propio código"
+description: "Ejecuta tu propio script de entrenamiento en tus propias máquinas: código de Git o de una carpeta, un entorno, entradas, hiperparámetros, registro en vivo, métricas y un modelo registrado al final."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un **trabajo de entrenamiento** ejecuta un comando que tú escribes (por ejemplo `python train.py --epochs 10`) en una de tus propias máquinas, con tu código, tus librerías y tus datos. mymlflow envía el trabajo a la máquina, te devuelve su registro en vivo, guarda las métricas que tu código informa y, si tu código deja un paquete de modelo, lo registra como una versión de modelo.
+
+Úsalo cuando el AutoML integrado no basta: un modelo de deep learning, una función de pérdida propia, un framework que mymlflow no entrena por ti o un bucle de entrenamiento que ya tienes.
+
+## Dónde se ejecutan
+
+Los trabajos se ejecutan solo en los **agentes de cómputo** de tu espacio de trabajo: máquinas que conectas en **Ajustes**, **Cómputo**, **Añadir máquina**. El agente se conecta hacia mymlflow, así que no abres ningún puerto. El servidor de mymlflow nunca ejecuta tu código.
+
+Al enviar un trabajo eliges tú los agentes o dejas que mymlflow elija agentes conectados que tengan la CPU, la memoria y las GPU que pediste. Un trabajo con varios nodos ocupa un agente por nodo.
+
+## De qué se compone un trabajo
+
+| Parte | Qué indicas |
+|---|---|
+| **Origen** | Un repositorio Git vinculado al proyecto, con una rama o etiqueta (`ref`) y una subcarpeta opcional (`subdir`); o una carpeta que subes como `.zip` o `.tar.gz` (como máximo 200 MB y 5000 archivos). |
+| **Comando** | El comando de shell que inicia el entrenamiento, ejecutado desde la carpeta del código. |
+| **Entorno** | Los paquetes de Python, el entorno conda o la imagen de contenedor que necesita el comando. Consulta [Entornos](/docs/training/environments/). |
+| **Entradas** | Datasets u orígenes de datos del espacio de trabajo. Cada uno se descarga como `<name>.csv` en la carpeta de entradas. |
+| **Hiperparámetros** | Nombres y valores (texto, números o verdadero/falso) que lee tu código. |
+| **Variables de entorno** | Valores simples que lee tu código. No pongas secretos aquí: usa conexiones. |
+| **Conexiones** | Conexiones guardadas del espacio de trabajo. Sus campos llegan a tu código como `MLFLOW_CONN_<NAME>_<FIELD>` y nunca se escriben en el registro ni en el trabajo. |
+| **Recursos** | CPU, memoria en GB, número de GPU y tipo de GPU. Deciden qué agentes pueden tomar el trabajo. |
+| **Distribución** | Un solo proceso, o `torchrun` en una o varias máquinas. Consulta [Entrenamiento distribuido](/docs/training/distributed/). |
+| **Reintentos** | Cuántas veces se vuelve a lanzar un intento fallido, de 0 a 5 (por defecto 0). Un trabajo cancelado nunca se reintenta. |
+| **Tiempo máximo** | De 1 a 10080 minutos (por defecto 240). Un trabajo que sigue en marcha al llegar al límite falla. |
+| **Registrar** | Un nombre de modelo. Si lo indicas, el paquete que escribe tu trabajo se convierte en una nueva versión de ese modelo. |
+
+El token de acceso Git del repositorio y los secretos de las conexiones solo viajan al agente que ejecuta el trabajo, dentro del mensaje de inicio del trabajo.
+
+## Enviar un trabajo
+
+<Steps>
+
+### Abre el proyecto
+
+En el proyecto, abre **Trabajos de entrenamiento** y elige **Nuevo trabajo de entrenamiento**.
+
+### Elige el origen y el comando
+
+Elige un repositorio vinculado y una rama, o sube una carpeta. Escribe el comando, por ejemplo `python train.py`.
+
+### Elige el entorno y las entradas
+
+Elige una versión de entorno y añade los datasets que lee tu código y los hiperparámetros.
+
+### Ajusta recursos, reintentos y tiempo máximo
+
+Pide las GPU que necesitas, cuántos reintentos aceptas y cuándo debe rendirse el trabajo. Añade un nombre de modelo en registrar si quieres el resultado en el registro de modelos.
+
+### Envíalo
+
+El trabajo empieza como `queued`, pasa a `running` cuando un agente lo toma y termina como `succeeded`, `failed` o `cancelled`.
+
+</Steps>
+
+### Desde la API REST
+
+Si tu código no está en Git, sube primero una carpeta. El cuerpo de la petición es el archivo comprimido tal cual.
+
+<Endpoint method="PUT" path="/api/v1/workspaces/{workspace_id}/training-code" />
+
+```bash
+curl -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/training-code?filename=code.zip" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  --data-binary @code.zip
+```
+
+La respuesta contiene el `id` del paquete de código, su `sha256`, `size_bytes` y `file_count`. Después envía el trabajo:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-jobs" />
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/training-jobs" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "project_id": "<project id>",
+    "name": "image-classifier-baseline",
+    "source": {"kind": "upload", "bundle_id": "<bundle id>", "subdir": null},
+    "command": "python train.py --epochs 10",
+    "environment_id": "<environment id>",
+    "inputs": [{"name": "train", "kind": "dataset", "id": "<dataset id>"}],
+    "hyperparameters": {"learning_rate": 0.001, "batch_size": 64},
+    "env": {"LOG_LEVEL": "info"},
+    "resources": {"cpu": 8, "memory_gb": 32, "gpu_count": 1, "gpu_type": null},
+    "max_retries": 1,
+    "timeout_minutes": 240,
+    "register": {"name": "image-classifier", "description": "Baseline from train.py"}
+  }'
+```
+
+Para código en Git usa `"source": {"kind": "git", "repository_id": "<repository id>", "ref": "main", "subdir": "training"}`. Omite `agent_ids` para que mymlflow elija los agentes.
+
+Listar y leer trabajos requiere el rol de lector en el espacio de trabajo; enviar, cancelar y reintentar requiere el rol de editor. Las cuentas de demostración no pueden enviar trabajos.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/v1/workspaces/{workspace_id}/training-jobs` | Trabajos, del más reciente al más antiguo. Filtra con `project_id`, `status` y `limit` (por defecto 100). |
+| `GET /api/v1/training-jobs/{id}` | Un trabajo, con sus nodos, intento, ejecución de seguimiento, paquete y versión en el registro. |
+| `GET /api/v1/training-jobs/{id}/logs` | Líneas del registro (ver más abajo). |
+| `POST /api/v1/training-jobs/{id}/cancel` | Detiene todos los nodos del trabajo. |
+| `POST /api/v1/training-jobs/{id}/retry` | Envía un trabajo nuevo con la misma configuración. Su `retry_of` apunta al anterior. |
+
+## Qué encuentra tu código en la máquina
+
+El agente prepara una carpeta de trabajo, instala o reutiliza el entorno, descarga las entradas e inicia tu comando con estas variables:
+
+| Variable | Qué contiene |
+|---|---|
+| `MLFLOW_TRACKING_URL` | La dirección de mymlflow a la que informa tu código. |
+| `MLFLOW_RUN_ID` | La ejecución de seguimiento que pertenece a este trabajo. |
+| `MLFLOW_TRACKING_TOKEN` | Una clave de corta duración que solo puede registrar en el seguimiento de este espacio de trabajo. Caduca al llegar el tiempo máximo del trabajo y se revoca cuando el trabajo termina. |
+| `MLFLOW_OUTPUT_DIR` | Carpeta para el paquete de modelo. Escribe aquí `mymlflow-package.json` y los archivos del modelo para registrar un modelo. |
+| `MLFLOW_INPUT_DIR` | Carpeta con un `<name>.csv` por entrada. |
+| `MLFLOW_HYPERPARAMETERS` | Ruta de `hyperparameters.json`, con todos los hiperparámetros. |
+| `HP_<NAME>` | Una variable por hiperparámetro, por ejemplo `HP_LEARNING_RATE`. |
+| `MLFLOW_CONN_<NAME>_<FIELD>` | Los campos de cada conexión que añadiste. |
+| `MASTER_ADDR`, `MASTER_PORT`, `WORLD_SIZE`, `NODE_RANK`, `NNODES` | Se definen en los trabajos con `torchrun`. Consulta [Entrenamiento distribuido](/docs/training/distributed/). |
+
+## Registro
+
+Mientras el trabajo se ejecuta, su página muestra el registro en vivo: la salida estándar y de error de cada nodo, más líneas de sistema del agente (construcción del entorno, descargas, código de salida). Desde la API se lee con un cursor:
+
+<Endpoint method="GET" path="/api/v1/training-jobs/{id}/logs?after=0&limit=500" />
+
+La respuesta tiene `lines` (cada una con `seq`, `node`, `stream`, `text` y `at`), `next` (pásalo como `after` en la siguiente llamada) y `done` (verdadero cuando el trabajo ha terminado y no llegarán más líneas). El número de líneas que se guardan por trabajo es limitado, así que registra el progreso, no cada lote.
+
+## Registrar métricas desde tu código
+
+Cada trabajo tiene su ejecución de seguimiento. Tu código registra en ella parámetros, etiquetas y puntos de métricas con dos rutas, usando `MLFLOW_TRACKING_TOKEN` como cabecera `X-API-Key`:
+
+- `POST /api/v1/tracking/runs/{run_id}/log-batch` con `params`, `tags` y `metrics` (una lista de `key`, `value`, `step` y `timestamp` en milisegundos). Como máximo 1000 puntos de métricas por petición.
+- `PUT /api/v1/tracking/runs/{run_id}/files/{path}` con el archivo tal cual como cuerpo, para gráficos, informes o checkpoints que quieras guardar junto a la ejecución.
+
+Este ejemplo usa solo la librería estándar de Python. Junta los puntos y los envía en grupos, así un bucle largo hace pocas peticiones:
+
+```python title="track.py"
+import json
+import os
+import time
+import urllib.request
+
+URL = os.environ["MLFLOW_TRACKING_URL"].rstrip("/")
+RUN = os.environ["MLFLOW_RUN_ID"]
+KEY = os.environ["MLFLOW_TRACKING_TOKEN"]
+# En un trabajo distribuido solo informa el primer proceso.
+LEADER = os.environ.get("RANK", "0") == "0"
+_points = []
+
+
+def _send(method, path, body, content_type):
+    req = urllib.request.Request(
+        f"{URL}/api/v1/tracking/runs/{RUN}{path}",
+        data=body,
+        method=method,
+        headers={"X-API-Key": KEY, "Content-Type": content_type},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        resp.read()
+
+
+def log_params(params):
+    if LEADER:
+        body = json.dumps({"params": params}).encode()
+        _send("POST", "/log-batch", body, "application/json")
+
+
+def log_metric(key, value, step):
+    if not LEADER:
+        return
+    _points.append({"key": key, "value": float(value), "step": step,
+                    "timestamp": int(time.time() * 1000)})
+    if len(_points) >= 500:
+        flush()
+
+
+def flush():
+    if LEADER and _points:
+        body = json.dumps({"metrics": _points}).encode()
+        _send("POST", "/log-batch", body, "application/json")
+        _points.clear()
+
+
+def log_file(local_path, name):
+    if LEADER:
+        with open(local_path, "rb") as f:
+            _send("PUT", f"/files/{name}", f.read(), "application/octet-stream")
+```
+
+Llama a `flush()` una vez más al final del entrenamiento. En un trabajo distribuido todos los procesos ejecutan el mismo script; solo el proceso con rango 0 debe registrar, como arriba, o cada métrica aparecerá varias veces.
+
+## Registrar el resultado
+
+Cuando tu comando termina con código 0, el agente revisa `MLFLOW_OUTPUT_DIR`. Si contiene un archivo `mymlflow-package.json`, la carpeta se sube como **paquete de modelo**. mymlflow comprueba la lista de archivos y la descripción, guarda el paquete y, si el trabajo tiene un nombre para registrar, añade una nueva versión de ese modelo al registro. El formato del paquete se explica en [Paquetes de modelo](/docs/training/model-packages/).
+
+Un trabajo que termina bien sin paquete simplemente no tiene modelo: sus métricas y archivos quedan en la ejecución de seguimiento.
+
+## Reintentos, cancelación y fallos
+
+- Un intento fallido (código de salida distinto de 0, o un agente que deja de responder) vuelve a empezar mientras el número de intento no supere `max_retries`. El campo `attempt` del trabajo te dice cuál se está ejecutando.
+- **Cancelar** detiene todos los nodos: el agente pide al proceso que se detenga y lo termina si no lo hace.
+- Un trabajo fallido muestra `error_code` y `error`, y el código de salida de cada nodo. El registro es el mejor sitio para ver por qué.
+
+## Límites de la evaluación
+
+En la evaluación alojada, cada espacio de trabajo puede ejecutar como máximo **2 trabajos de entrenamiento a la vez** y usar **10 horas de GPU al mes**. Las horas de GPU son el número de GPU de cada nodo multiplicado por el tiempo que estuvo en marcha, medido mientras el trabajo informa de su estado. Cuando se agota el mes, los trabajos nuevos se rechazan, y el tiempo máximo de un trabajo se recorta a las horas que quedan. Las dos cifras se muestran en **Uso y límites**, en los ajustes del espacio de trabajo. Un servidor propio con licencia no tiene límites de evaluación.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Entrenamiento distribuido" href="/docs/training/distributed/">Varias GPU o varias máquinas con torchrun.</Card>
+<Card title="Entornos" href="/docs/training/environments/">Los paquetes e imágenes con los que se ejecuta tu comando.</Card>
+<Card title="Paquetes de modelo" href="/docs/training/model-packages/">Qué escribir para que un trabajo registre un modelo.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea una clave para enviar trabajos desde scripts.</Card>
+</CardGrid>

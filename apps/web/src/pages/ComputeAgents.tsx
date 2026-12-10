@@ -21,6 +21,9 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { formatDate } from '@/i18n/format';
 import { hardwareLine, type T } from '@/components/computeAgents.helpers';
 
+/** Kinds of work an agent can advertise that this build has a label for. */
+const KNOWN_CAPABILITIES = ['trial', 'custom_train', 'pkg_serve', 'pkg_batch'] as const;
+
 const DOT: Record<string, string> = {
   online: 'bg-success-500',
   offline: 'bg-ink-400',
@@ -186,6 +189,31 @@ export function ComputeAgents() {
                     ? t('compute.revokedOn', { date: formatDate(a.revoked_at ?? a.created_at, 'date') })
                     : hardwareLine(a, t as unknown as T)}
                 </p>
+                {a.status !== 'revoked' && ((a.capabilities ?? []).length > 0 || a.advertise_addr) ? (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-600 dark:text-ink-300">
+                    {(a.capabilities ?? []).length > 0 ? (
+                      <>
+                        <WithHelp id="training.capabilities">{t('compute.capabilities')}</WithHelp>
+                        {(a.capabilities ?? []).map((c) =>
+                          (KNOWN_CAPABILITIES as readonly string[]).includes(c) ? (
+                            <span key={c} className="pill-neutral">
+                              {t(`compute.capability.${c as (typeof KNOWN_CAPABILITIES)[number]}`)}
+                            </span>
+                          ) : (
+                            <span key={c} className="pill-neutral font-mono" data-i18n-ignore>
+                              {c}
+                            </span>
+                          ),
+                        )}
+                      </>
+                    ) : null}
+                    {a.advertise_addr ? (
+                      <WithHelp id="training.advertiseAddr">
+                        <span>{t('compute.advertiseAddr', { addr: a.advertise_addr })}</span>
+                      </WithHelp>
+                    ) : null}
+                  </div>
+                ) : null}
                 <p className="text-xs text-ink-500">
                   <span className="font-mono">{a.token_prefix}…</span>
                   {' · '}

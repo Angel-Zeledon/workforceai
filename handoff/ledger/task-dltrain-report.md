@@ -125,3 +125,31 @@ None. The CUDA image is built FROM `nvidia/cuda` (NVIDIA Deep Learning Container
 3. **Agents run training jobs and serve packages by default** (`MLFLOW_AGENT_CAPABILITIES=custom_train,pkg_serve`). An empty value keeps an agent on AutoML trials only. Training jobs execute the user's code on the user's machine, which is the point of the feature. The server still never runs it.
 4. **Container jobs (BYOC)** need `MLFLOW_AGENT_DOCKER=1` and a Docker socket on the agent, so they are opt-in on that machine.
 5. **The tracking key for a job** is a real `track`-scoped API key owned by the job's submitter. It is limited to one workspace, expires at the job deadline plus 1 h, and is revoked when the job ends.
+
+## Session 2026-12-09 (Mac)
+
+Static checks only (ast.parse with warnings as errors, json.load of locales, no control bytes). No pytest, vitest or tsc run.
+
+### Done
+- **Environment picker** (`apps/web/src/components/training/EnvironmentPicker.tsx`): choose an active version, see archived versions in a disabled "Archived (read-only)" group with a notice when the current value is archived, and create a new pip/conda/image version inline (name, kind, spec, GPU) that is selected on success. Used in:
+  - New training job (replaces the old select),
+  - serving a package (`ModelPackageDetail`; `environment_id` is only sent when it differs from the package's own),
+  - the import dialog (`environment_id` query param).
+  `api/training.ts` gained `environment_id` on `PackageImportParams` and `serve`. Strings in `env.picker.*` en+es; the help tip reuses `training.environmentKind` (already <= 320 chars). Vitest: new `EnvironmentPicker.test.tsx` (list, archived read-only, validation, create and select) and a serve-with-environment case in `ModelPackageDetail.test.tsx`.
+- **SDK tests** (`packages/sdk-python/tests/test_training.py`, respx mocks like the rest of the file): `environment_id` on `import_file` and `serve`, `packages.delete()` and the 409 `model_package_in_use` refusal. Environments, jobs, uploads and logs were already covered.
+
+### Still NOT DONE
+- Nothing executed. The 409 assertion in the SDK delete test is deliberately loose (exception type depends on `mlflow_es.errors`); tighten on first run.
+- `ModelPackageDetail`/import tests that do not mock `trainingEnvironmentsApi` will see the picker's query fail silently (select shows only the empty option). Check on first vitest run.
+- The environment picker is not on the pipeline editor or HPO form yet (those branches do not exist here); reuse `<EnvironmentPicker wsId id value onChange emptyLabel />`.
+- Unchanged from before: no explicit demo-account test for DELETE; conda is not in the CUDA image.
+
+### Seams for the integrator
+Server entry point for everything below is `pycaret_server.dltrain.jobs.submit(db, user, ws_id, body, retry_of=None) -> TrainingJob`. `body` is the same dict as `POST /workspaces/{ws}/training-jobs` (project_id, name, source, command, environment_id, inputs, hyperparameters, env, connection_ids, resources, distribution, agent_ids, max_retries, timeout_minutes, register). It enforces placement, evaluation caps (`check_limits`) and mints the tracking run. Read status from `TrainingJob.status` / `.tracking_run_id`; node jobs via `node_jobs()`.
+1. **pipedag `python/custom-training` step.** The step executor builds the body above from its node params, calls `submit`, and polls the job (or subscribes to the logs route) until `succeeded` / `failed` / `cancelled`. Outputs: `package_id`, `registered_model_version`, `tracking_run_id`. Cancel of the DAG run must call the cancel route for the job. Inputs from upstream datasets map to `inputs: [{name, kind: "dataset", id}]`.
+2. **hpo `TrialLauncher`.** A launcher that, per trial, calls `submit` with the trial's parameters in `hyperparameters` (they reach the code as `HP_*` and `MLFLOW_HYPERPARAMETERS`, and are logged as run params), `max_retries=0`, and reads the objective from the job's tracking run metrics (the code uses `mlflow_es.tracking.JobRun.from_env()`). Concurrency must respect `PlanLimits.max_concurrent_training_jobs` (default 2 in evaluation) — treat the `plan limit` error code as "wait", not "fail trial".
+3. **finetune `JobSubmitter`.** Same call with `distribution={kind: "torchrun", nodes, processes_per_node}` and a GPU `resources` request, an `image` or pip environment carrying transformers/peft, and `register={name}` so the result lands as a registry version of flavor `transformers`. GPU hours are charged per heartbeat.
+4. **Helm `gpuAgents` vs platform `gpuWorker`.** `gpuAgents` (this branch, `templates/gpu-agent-deployment.yaml`) are compute **agents**: outbound-only, run user code and serve packages, advertise `MLFLOW_AGENT_CAPABILITIES=custom_train,pkg_serve`, use `Dockerfile.agent-cuda`. A platform `gpuWorker` (if another branch adds one) is a server-side worker that runs platform-owned jobs (trusted images) and must never run user training code. Keep the two values blocks and Deployments separate; do not point `gpuWorker` at the agent token. If both are wanted on one GPU pool, share the `nodeSelector`/`tolerations` defaults only.
+
+### Decisions for the owner
+- Archived environments stay visible but unselectable in the picker; serving a package whose own environment is archived needs a different version picked (the server refuses archived ones).

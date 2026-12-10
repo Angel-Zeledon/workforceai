@@ -66,6 +66,10 @@ client that can, or the `mcp-remote` bridge.
 | `list_feature_views` | Feature store catalogue: features, entity keys, freshness, drift | read-only | `read` |
 | `get_feature_view` | One feature view: features, statistics, drift, freshness, what uses it | read-only | `read` |
 | `get_online_features` | Newest published feature values for up to 100 entities | read-only | `read` |
+| `list_training_jobs` | Training jobs of a workspace (your own code on your compute agents): status, nodes, GPU hours, package | read-only | `read` |
+| `get_training_job` | One training job: nodes, error, last log lines, tracking run, package and registry version | read-only | `read` |
+| `list_model_packages` | Model packages (trained by a job or imported): flavor, origin, serving status, registry version | read-only | `read` |
+| `list_training_environments` | Environment versions for training jobs: kind, Python, GPU, spec, archived | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
 | `get_fairness_summary` | Stored fairness evidence of a model version (stable JSON: decision-level rates, four-fifths flags, monitoring history) | read-only | `read` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |

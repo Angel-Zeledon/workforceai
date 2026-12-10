@@ -113,6 +113,46 @@ cursors once the server pages results; every list method already accepts paged
 responses. Every model keeps the
 full server payload in `.raw` (`.to_dict()`).
 
+## Training from code
+
+Run your own training script on the workspace's compute agents (GPUs, several
+machines with `torchrun`), log from inside it, and get a model package back.
+
+```python
+bundle = client.training_jobs.upload_code(ws.id, "./my-trainer")   # folder -> zip
+env = client.training_environments.create(ws.id, "torch", kind="pip", spec="torch==2.5.1")
+job = client.training_jobs.create(
+    ws.id, project_id=project.id, name="resnet", command="python train.py",
+    bundle_id=bundle["id"], environment_id=env.id,
+    inputs=[{"name": "train", "kind": "dataset", "id": ds.id}],
+    hyperparameters={"lr": 0.001}, resources={"gpu_count": 1}, register="resnet",
+)
+for line in client.training_jobs.follow_logs(job.id):
+    print(line["text"])
+job = client.training_jobs.wait(job.id)
+pkg = client.model_packages.get(job.package_id)
+client.model_packages.serve(pkg.id, gpu=True)
+```
+
+Inside the job (`train.py`):
+
+```python
+from mlflow_es.packages import save_package, infer_signature
+from mlflow_es.tracking import JobRun
+import os
+
+run = JobRun.from_env()            # rank 0 logs; other ranks are no-ops
+run.log_metric("loss", 0.42, step=1)
+save_package(os.environ["MLFLOW_OUTPUT_DIR"], flavor="pytorch", model=net,
+             torchscript=True, signature=infer_signature(x_example, y_example))
+```
+
+`mlflow_es.packages` imports no ML framework at import time; each flavor
+(sklearn, xgboost, lightgbm, catboost, pytorch, tensorflow, transformers,
+onnx, python_function) imports its library only when you save that flavor.
+`client.model_packages.import_file(ws.id, "model.joblib", name=..., flavor="sklearn")`
+imports a model trained elsewhere.
+
 ## Errors and retries
 
 All exceptions derive from `mlflow_es.MlflowEsError`:

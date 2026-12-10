@@ -67,6 +67,11 @@ const Customers = lazy(() => import('@/pages/Customers').then((m) => ({ default:
 const FeatureStore = lazy(() => import('@/pages/FeatureStore').then((m) => ({ default: m.FeatureStore })));
 const PipelineStudioList = lazy(() => import('@/pages/PipelineStudioList').then((m) => ({ default: m.PipelineStudioList })));
 const PipelineStudio = lazy(() => import('@/pages/PipelineStudio').then((m) => ({ default: m.PipelineStudio })));
+const TrainingJobs = lazy(() => import('@/pages/TrainingJobs').then((m) => ({ default: m.TrainingJobs })));
+const NewTrainingJob = lazy(() => import('@/pages/NewTrainingJob').then((m) => ({ default: m.NewTrainingJob })));
+const TrainingJobDetail = lazy(() => import('@/pages/TrainingJobDetail').then((m) => ({ default: m.TrainingJobDetail })));
+const ModelPackages = lazy(() => import('@/pages/ModelPackages').then((m) => ({ default: m.ModelPackages })));
+const ModelPackageDetail = lazy(() => import('@/pages/ModelPackageDetail').then((m) => ({ default: m.ModelPackageDetail })));
 
 /**
  * Routing, outermost first: the error boundary (no blank page on a crash),
@@ -158,6 +163,12 @@ function AppRoutes() {
           path="/workspaces/:wsId/projects/:projectId/tracking/compare"
           element={<TrackingCompare />}
         />
+        {/* Training jobs (your own code on your machines) and the model packages they make. */}
+        <Route path="/workspaces/:wsId/projects/:projectId/training-jobs" element={<TrainingJobs />} />
+        <Route path="/workspaces/:wsId/projects/:projectId/training-jobs/new" element={<NewTrainingJob />} />
+        <Route path="/workspaces/:wsId/projects/:projectId/training-jobs/:jobId" element={<TrainingJobDetail />} />
+        <Route path="/workspaces/:wsId/model-packages" element={<ModelPackages />} />
+        <Route path="/workspaces/:wsId/model-packages/:packageId" element={<ModelPackageDetail />} />
         {/* Settings hub; sub-pages by slug (see SettingsHub). */}
         <Route path="/workspaces/:wsId/settings" element={<SettingsRoute />} />
         <Route path="/workspaces/:wsId/settings/:settingsTab" element={<SettingsRoute />} />
