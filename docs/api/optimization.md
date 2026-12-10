@@ -24,6 +24,12 @@ Leave `space` out to start from the model's default ranges (`c.optimization.defa
 - **Optimize settings** (same menu): the full form, with editable ranges, conditional settings, limits and several goals.
 - **Algorithms step** of a pipeline: choose **Smart search** on an algorithm; it saves `tuning: {"method": "hpo", "sampler": "tpe", "pruner": "asha", "n_trials": 20, "timeout": 600, "folds": 5}` and runs on the same engine. Pipelines saved with `method: "optuna"` keep working and show as Bayesian.
 
+### Ranges, compute agent and training the best settings
+
+- **Search ranges**: in Tune, Optimize settings and the Algorithms step (Smart search, "Search ranges") each setting shows its From / To, log scale and choices. Edit them, or leave a setting out of the search. Invalid ranges (From not below To, log scale with a lower bound of 0 or less, fewer than two choices, whole-number settings with decimals) are flagged next to the setting and block starting. In the Algorithms step they are stored as `tuning.space`; "Use the model's own ranges" removes it. The model's defaults come from `GET /describe/models/{id}?task=...` as `hpo_space`.
+- **Compute agent**: when the workspace has agents, Tune and Optimize settings let you run the study on one (`agent_id` when creating the study).
+- **Train when finished**: `train_best: true` when creating a model study with one goal trains the best settings as a new model of the run once the study completes. If that cannot start (a limit, no feasible trial) the study still completes and you can use "Train best settings" on its page.
+
 ## Charts on a study page
 
 - **Progress**: the result of every trial and the best so far.
