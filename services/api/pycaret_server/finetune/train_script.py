@@ -71,6 +71,15 @@ def write_result(out_dir: str, result: dict[str, Any]) -> None:
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "result.json"), "w", encoding="utf-8") as fh:
         json.dump(result, fh)
+    # Also on stdout: when the script runs as a training job the server reads its log lines
+    # (``seams.finetune_log_listener``), not the file. A log line keeps 4000 characters, so
+    # only a few short text samples travel this way.
+    slim = dict(result)
+    slim["samples"] = [
+        {k: str(v)[:120] for k, v in s.items()} for s in (result.get("samples") or [])[:5] if isinstance(s, dict)
+    ]
+    sys.stdout.write(PREFIX + json.dumps({"result": slim}, separators=(",", ":"), default=str) + "\n")
+    sys.stdout.flush()
 
 
 # ------------------------------------------------------------ classification

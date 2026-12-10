@@ -461,6 +461,10 @@ def create_app() -> FastAPI:
     from pycaret_server.sharing.redact import install as install_log_redaction
 
     install_log_redaction()
+    # Cross-feature seams: pipedag <- dataval / dltrain, hpo and finetune <- dltrain (INT21b).
+    from pycaret_server import seams
+
+    seams.install()
     mcp_holder: list[Any] = []
 
     app = FastAPI(

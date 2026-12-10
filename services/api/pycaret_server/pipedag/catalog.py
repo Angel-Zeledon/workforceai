@@ -92,6 +92,9 @@ STEP_TYPES: dict[str, dict[str, Any]] = {
             _p("ref", description="branch, tag or commit (custom)"),
             _p("entrypoint", description="script or module:function (custom)"),
             _p("args", "object", description="arguments handed to the code (custom)"),
+            _p("project_id", description="project the training job is filed in (custom); default the oldest"),
+            _p("environment_id", description="training environment version (custom); default the agent's Python"),
+            _p("register_name", description="register the job's model package under this name (custom)"),
         ],
     },
     "evaluate": {
@@ -167,6 +170,8 @@ STEP_TYPES: dict[str, dict[str, Any]] = {
             _p("entrypoint", required=True, description="script path or module:function"),
             _p("args", "object"),
             _p("agent_id", description="compute agent; default any usable agent"),
+            _p("project_id", description="project the training job is filed in; default the oldest"),
+            _p("environment_id", description="training environment version; default the agent's Python"),
         ],
     },
     "batch_predict": {

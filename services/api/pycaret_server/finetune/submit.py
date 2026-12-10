@@ -60,17 +60,30 @@ class DbJobSubmitter:
 
 
 _submitter: JobSubmitter = DbJobSubmitter()
+_explicit = False
 
 
 def get_submitter() -> JobSubmitter:
+    from pycaret_server import seams
+
+    seams.install()
     return _submitter
 
 
 def set_submitter(s: JobSubmitter) -> JobSubmitter:
-    """Replace the submitter (integration and tests); returns the previous one."""
-    global _submitter
+    """Replace the submitter (tests, operators); returns the previous one. Sticks over the
+    integration default."""
+    global _submitter, _explicit
     prev, _submitter = _submitter, s
+    _explicit = True
     return prev
+
+
+def install_default(s: JobSubmitter) -> None:
+    """Integration default (INT21b: dltrain training jobs), unless one was set explicitly."""
+    global _submitter
+    if not _explicit:
+        _submitter = s
 
 
 def describe(job: AgentJob) -> dict[str, Any]:

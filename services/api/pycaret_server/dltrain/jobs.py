@@ -41,6 +41,30 @@ KIND = "custom_train"
 CAPABILITY = "custom_train"
 ACTIVE = ("queued", "running")
 TERMINAL = ("succeeded", "failed", "cancelled")
+
+#: Features built on training jobs (fine-tuning) follow their jobs through these hooks:
+#: ``log(db, job, texts)`` sees every incoming log line, ``finish(db, job)`` the final state.
+#: Registered by :mod:`pycaret_server.seams`; a failing listener never breaks the job.
+_LOG_LISTENERS: list[Any] = []
+_FINISH_LISTENERS: list[Any] = []
+
+
+def add_log_listener(fn: Any) -> None:
+    if fn not in _LOG_LISTENERS:
+        _LOG_LISTENERS.append(fn)
+
+
+def add_finish_listener(fn: Any) -> None:
+    if fn not in _FINISH_LISTENERS:
+        _FINISH_LISTENERS.append(fn)
+
+
+def _notify(listeners: list[Any], *args: Any) -> None:
+    for fn in list(listeners):
+        try:
+            fn(*args)
+        except Exception:  # noqa: BLE001 - a listener problem is logged, the job goes on
+            _log.warning("training job listener %s failed", getattr(fn, "__name__", fn), exc_info=True)
 EXPERIMENT_NAME = "Training jobs"
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$")
 _REF_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/\-]{0,127}$")
@@ -574,6 +598,9 @@ def add_logs(db: Session, job: TrainingJob, node: int, lines: list[dict[str, Any
     from pycaret_server.billing.account_limits import claim_log_bytes
 
     s = get_settings()
+    if _LOG_LISTENERS:
+        texts = [str(ln.get("text") or "") for ln in lines[:500] if isinstance(ln, dict)]
+        _notify(_LOG_LISTENERS, db, job, texts)
     stats = dict((job.spec or {}).get("_log") or {"lines": 0, "bytes": 0})
     kept = 0
     for ln in lines[:500]:
@@ -670,6 +697,7 @@ def finish_job(db: Session, job: TrainingJob, status_name: str, code: str | None
     _audit(db, job.workspace_id, None, f"training_job.{status_name}", job.id, {"code": code} if code else None)
     db.commit()
     _end_run(db, job, {"succeeded": "succeeded", "failed": "failed"}.get(status_name, "cancelled"))
+    _notify(_FINISH_LISTENERS, db, job)
 
 
 def node_failed(db: Session, job: TrainingJob, node: Job, code: str, message: str) -> None:

@@ -166,11 +166,21 @@ def enqueue_agent(db: Session, study: HpoStudy, agent_id: str) -> None:
 def build_objective(db: Session, study: HpoStudy, spec: StudySpec) -> Any:
     """``objective(params, report) -> Evaluation`` for the study."""
     if study.kind == "external":
+        from pycaret_server import seams
+
+        seams.install()
         cfg = (study.spec or {}).get("launcher") or {}
         factory = LAUNCHERS.get(str(cfg.get("kind")))
         if factory is None:
             raise _StudyFailed("hpo_no_launcher")
-        launcher = factory(study.workspace_id, study.spec, cfg.get("config") or {})
+        # Ids the launcher needs to start jobs on the study's behalf (INT21b dltrain seam).
+        config = {
+            **(cfg.get("config") or {}),
+            "_study_id": study.id,
+            "_project_id": study.project_id,
+            "_user_id": study.created_by,
+        }
+        launcher = factory(study.workspace_id, study.spec, config)
         n = len(spec.objectives)
 
         def launched(params: dict[str, Any], report: Any) -> Any:

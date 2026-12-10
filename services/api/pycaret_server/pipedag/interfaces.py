@@ -113,16 +113,41 @@ class _DefaultLineage:
 _validation: ValidationBackend = _NoSuites()
 _custom_jobs: CustomJobBackend = _NoCustomJobs()
 _lineage: LineageSink = _DefaultLineage()
+# Set once a backend was chosen explicitly (tests, operators): the integration defaults
+# installed by ``pycaret_server.seams`` never replace an explicit choice.
+_explicit: set[str] = set()
 
 
 def set_validation_backend(backend: ValidationBackend | None) -> None:
     global _validation
     _validation = backend or _NoSuites()
+    _explicit.add("validation")
 
 
 def set_custom_job_backend(backend: CustomJobBackend | None) -> None:
     global _custom_jobs
     _custom_jobs = backend or _NoCustomJobs()
+    _explicit.add("custom_jobs")
+
+
+def install_defaults(
+    *, validation: ValidationBackend | None = None, custom_jobs: CustomJobBackend | None = None
+) -> None:
+    """Integration defaults (INT21b): dataval suites and dltrain jobs, unless set explicitly."""
+    global _validation, _custom_jobs
+    if validation is not None and "validation" not in _explicit:
+        _validation = validation
+    if custom_jobs is not None and "custom_jobs" not in _explicit:
+        _custom_jobs = custom_jobs
+
+
+def _ensure_seams() -> None:
+    try:
+        from pycaret_server import seams
+
+        seams.install()
+    except Exception:  # noqa: BLE001 - the safe defaults above keep working
+        _log.warning("integration seams could not be installed", exc_info=True)
 
 
 def set_lineage_sink(sink: LineageSink | None) -> None:
@@ -131,10 +156,12 @@ def set_lineage_sink(sink: LineageSink | None) -> None:
 
 
 def validation_backend() -> ValidationBackend:
+    _ensure_seams()
     return _validation
 
 
 def custom_job_backend() -> CustomJobBackend:
+    _ensure_seams()
     return _custom_jobs
 
 

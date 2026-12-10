@@ -608,6 +608,11 @@ def _custom_job(ctx: StepContext, kind: str) -> Any:
                 "args": ctx.params.get("args") or {},
                 "agent_id": ctx.params.get("agent_id"),
                 "pipeline_run_id": ctx.run_id,
+                # dltrain jobs (INT21b seam): who started it, where it is filed, how it runs.
+                "user_id": ctx.user_id,
+                "project_id": ctx.params.get("project_id"),
+                "environment_id": ctx.params.get("environment_id"),
+                "register_name": ctx.params.get("register_name"),
             }
             ext = backend.submit(ctx.db, ctx.workspace_id, spec)
             ctx.state["custom_job_id"] = ext
