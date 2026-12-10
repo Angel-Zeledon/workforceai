@@ -166,9 +166,6 @@ def test_panel_single_series_note():
 
 @pytest.fixture
 def world(client) -> World:  # noqa: F811
-    from pycaret_server.api import automl_forecast
-
-    client.app.include_router(automl_forecast.router, prefix="/api/v1")
     return make_world(client)
 
 

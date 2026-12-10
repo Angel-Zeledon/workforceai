@@ -76,6 +76,12 @@ def test_limits_lists_modes_and_search_shape(world: World) -> None:
     assert body["max_models"]["max"] == 100
 
 
+def test_limits_by_workspace(world: World) -> None:
+    r = _get(world, "/automl/limits", workspace_id=world.ws)
+    assert r.status_code == 200 and "cap" in r.json()["max_models"]
+    assert _get(world, "/automl/limits", who="outsider", workspace_id=world.ws).status_code == 403
+
+
 def test_limits_unknown_experiment_and_outsider(world: World) -> None:
     assert _get(world, "/automl/limits", experiment_id="nope").status_code == 404
     assert _get(world, "/automl/limits", who="outsider", experiment_id=world.experiment).status_code in (403, 404)

@@ -46,16 +46,21 @@ def automl_limits(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     experiment_id: Annotated[str | None, Query(max_length=36)] = None,
+    workspace_id: Annotated[str | None, Query(max_length=36)] = None,
 ) -> dict[str, Any]:
     """Modes, the account caps on models and minutes, and the search shape.
 
-    Pass ``experiment_id`` to get the caps of that experiment's workspace;
-    without it only the install's search shape is returned (no caps).
+    Pass ``experiment_id`` or ``workspace_id`` to get the caps of that workspace;
+    without either only the install's search shape is returned (no caps).
     """
     from pycaret_server.api.project_access import require_project_role
+    from pycaret_server.api.workspaces import _require_access
     from pycaret_server.runs.dispatch import automl_caps
 
     caps: tuple[int | None, int | None] = (None, None)
+    if workspace_id and not experiment_id:
+        _require_access(user, db, workspace_id)
+        caps = automl_caps(db, workspace_id)
     if experiment_id:
         exp = db.get(Experiment, experiment_id)
         project = db.get(Project, exp.project_id) if exp is not None else None

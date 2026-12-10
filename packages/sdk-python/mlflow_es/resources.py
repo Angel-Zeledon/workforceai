@@ -838,9 +838,13 @@ class Drift(_Resource):
 class Automl(_Resource):
     """AutoML run insights: leaderboard columns, search log, blueprint, compare, challenger."""
 
-    def limits(self, experiment_id: str | None = None) -> dict[str, Any]:
+    def limits(
+        self, experiment_id: str | None = None, *, workspace_id: str | None = None
+    ) -> dict[str, Any]:
         """Modes, the account caps on models and minutes, and the search shape."""
-        params = {"experiment_id": experiment_id} if experiment_id else None
+        params = {
+            k: v for k, v in (("experiment_id", experiment_id), ("workspace_id", workspace_id)) if v
+        } or None
         return self._http.json("GET", "/automl/limits", params=params)
 
     def insights(self, run_id: str, *, metric: str | None = None) -> dict[str, Any]:
