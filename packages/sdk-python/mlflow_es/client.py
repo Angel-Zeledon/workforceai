@@ -31,6 +31,7 @@ from mlflow_es.resources import (
     Runs,
     TrainingEnvironments,
     TrainingJobs,
+    Serving,
     Workspaces,
 )
 from mlflow_es.tracking._client import TrackingClient
@@ -170,6 +171,7 @@ class Client:
         #: Experiment tracking (runs, metrics, artifacts, logged models, search).
         self.tracking = TrackingClient(self._http)
         self.optimization = Optimization(self._http)
+        self.serving = Serving(self._http)
 
     # ------------------------------------------------------------ construction
 

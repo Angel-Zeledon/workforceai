@@ -413,6 +413,16 @@ def _handle_text_embed(job: Job, session) -> None:
 register_handler("text_embed", _handle_text_embed)
 
 
+def _handle_async_predict(job: Job, session) -> None:
+    """Queued predictions (``POST /deployments/{slug}/predict-async``)."""
+    from pycaret_server.serving_ops.async_predict import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("async_predict", _handle_async_predict)
+
+
 def _handle_llm_extract(job: Job, session) -> None:
     """Zero-shot labeling / extraction of a text column (``pycaret_server.llm_extract``)."""
     from pycaret_server.llm_extract.runner import handle_job

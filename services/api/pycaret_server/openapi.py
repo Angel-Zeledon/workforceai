@@ -337,6 +337,7 @@ TAGS: list[dict[str, str]] = [
         "LLM traces received over OpenTelemetry OTLP/HTTP and from the platform's own AI calls, "
         "human feedback, LLM judges on traces, exports and test sets built from traces.",
     },
+    {"name": "serving", "description": "Run deployments on dedicated serving runtimes with replicas and autoscaling, roll out new models by canary or blue/green with automatic rollback, set latency SLOs, load test, and predict asynchronously or from Redis Streams and Kafka."},
 ]
 
 _ERROR_SCHEMA: dict[str, Any] = {

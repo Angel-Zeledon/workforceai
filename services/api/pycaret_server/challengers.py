@@ -224,6 +224,10 @@ class ShadowJob:
     path: str
     request_id: str
     rows: list[dict]
+    # Where the deployment's models run (``serving_ops.gateway.ServingTarget``);
+    # ``None`` = in-process. Shadow copies of a dedicated deployment are mirrored
+    # to its runtime, not scored in the API process.
+    target: Any = None
 
 
 class ShadowDispatcher:
@@ -332,9 +336,11 @@ def _score_shadow(job: ShadowJob) -> None:
 
     status_, error, latency, values = "ok", None, None, None
     try:
-        preds, latency = get_registry().predict(
-            challenger_key(job.slug, job.challenger_id), job.path, job.rows
-        )
+        key = challenger_key(job.slug, job.challenger_id)
+        if job.target is not None:
+            preds, latency, _ignored = job.target.predict(key, job.path, job.rows)
+        else:
+            preds, latency = get_registry().predict(key, job.path, job.rows)
         values = _values(preds)
     except Exception as exc:  # noqa: BLE001
         status_, error = "error", f"{type(exc).__name__}: {exc}"[:2000]
@@ -358,9 +364,13 @@ def _score_shadow(job: ShadowJob) -> None:
 
 
 def submit_shadows(
-    db: Session, d: Deployment, request_id: str, rows: list[dict]
+    db: Session, d: Deployment, request_id: str, rows: list[dict], *, target: Any = None
 ) -> None:
-    """Hand a copy of a served request to every shadow challenger (never blocks)."""
+    """Hand a copy of a served request to every shadow challenger (never blocks).
+
+    ``target`` (a ``ServingTarget``) mirrors the copies to the deployment's serving
+    runtime when it has one.
+    """
     shadows = db.scalars(
         select(DeploymentChallenger).where(
             DeploymentChallenger.deployment_id == d.id, DeploymentChallenger.mode == "shadow"
@@ -382,7 +392,17 @@ def submit_shadows(
         if path is None or too_big:
             disp.note_drop(c.id)
             continue
-        disp.submit(ShadowJob(c.id, d.id, d.endpoint_slug, path, request_id, copy))
+        disp.submit(
+            ShadowJob(
+                c.id,
+                d.id,
+                d.endpoint_slug,
+                path,
+                request_id,
+                copy,
+                target if target is not None and getattr(target, "dedicated", False) else None,
+            )
+        )
 
 
 # --------------------------------------------------------------- serving

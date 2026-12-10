@@ -1,0 +1,130 @@
+---
+sourceHash: "db5538b587a0"
+title: "Runtimes de servicio dedicados"
+description: "Ejecuta runtimes de servicio y consumidores de streams en tu propio servidor o clúster de Kubernetes: réplicas, autoescalado, escalado a cero y GPU."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Por defecto, los endpoints responden desde dentro de la aplicación, y una instalación pequeña no necesita nada más. Esta página es para quien opera la instalación y quiere [runtimes de servicio](/docs/guides/deployments/serving-runtimes/): procesos o contenedores aparte que puntúan las predicciones de los endpoints que se les asignan, y el ejecutor de los [consumidores de streams](/docs/guides/deployments/async-and-streaming/#consumidores-de-streams).
+
+Un runtime usa la misma imagen que la aplicación. Necesita la base de datos y el almacenamiento de artefactos de la instalación (carga los modelos desde ahí y escribe los registros de predicción), y solo acepta peticiones que llevan un token compartido. No publiques su puerto: solo la aplicación y los servicios de tu red deben llegar a él.
+
+## Elige cómo arrancan los runtimes
+
+| `MLFLOW_SERVING_RUNTIME_LAUNCHER` | Dónde se ejecutan los runtimes | Para |
+|---|---|---|
+| `external` (por defecto) | Contenedores o pods que ejecutas tú (servicio de Compose, chart de Helm). La aplicación encuentra un runtime por su nombre con `MLFLOW_SERVING_RUNTIME_URL_TEMPLATE`, por ejemplo `http://serving-{name}:8040`. | Docker Compose y Kubernetes. |
+| `process` | La aplicación arranca un proceso local por runtime, en un puerto libre de la misma máquina, y los vuelve a arrancar tras su propio reinicio. | Un solo servidor sin contenedores para cada runtime. Sin réplicas. |
+
+Los ajustes de la aplicación se pueden escribir como `MLFLOW_<NOMBRE>` o `PYCARET_<NOMBRE>`; las dos formas funcionan.
+
+| Ajuste | Por defecto | Qué hace |
+|---|---|---|
+| `MLFLOW_SERVING_RUNTIME_TOKEN` | vacío | Secreto compartido entre la aplicación y sus runtimes. Obligatorio con `external`; se genera al arrancar con `process`. Usa un valor aleatorio largo, por ejemplo `openssl rand -hex 32`. |
+| `MLFLOW_SERVING_RUNTIME_URL_TEMPLATE` | `http://serving-{name}:8040` | Cómo llega la aplicación a un runtime. `{name}` es el nombre del runtime elegido en la app. Sin `{name}`, todos los nombres de runtime van a la misma dirección (un grupo compartido). |
+| `MLFLOW_SERVING_RUNTIME_TIMEOUT_SECONDS` | 30 | Espera máxima de una respuesta del runtime. |
+| `MLFLOW_SERVING_METRICS_OPEN` | `false` | Permite leer `/metrics` sin el token a quien llegue al runtime, para un Prometheus de la misma red. |
+| `MLFLOW_STREAM_ALLOWED_HOSTS` | vacío | Hosts internos (Redis, Kafka) a los que pueden conectarse los consumidores de streams. Los hosts de internet siempre están permitidos. |
+
+## Docker Compose
+
+El archivo Compose de producción tiene dos perfiles opcionales.
+
+<Steps>
+
+### Fija el token
+
+Añade al `.env` que está junto al archivo Compose:
+
+```bash title=".env"
+PYCARET_SERVING_RUNTIME_TOKEN=<valor aleatorio largo>
+PYCARET_SERVING_RUNTIME_URL_TEMPLATE=http://serving:8040
+PYCARET_SERVING_REPLICAS=2
+```
+
+Con esa plantilla, todos los nombres de runtime creados en la app los sirve un mismo grupo de contenedores de runtime.
+
+### Arranca los runtimes
+
+```bash
+docker compose -f infra/docker/docker-compose.prod.yml --profile serving up -d
+```
+
+El servicio `serving` arranca `PYCARET_SERVING_REPLICAS` contenedores. Docker reparte las peticiones entre ellos.
+
+### Arranca los consumidores de streams (opcional)
+
+```bash
+docker compose -f infra/docker/docker-compose.prod.yml --profile streams up -d
+```
+
+El servicio `streams` ejecuta todos los consumidores de streams iniciados en la app. Puedes ejecutar más de una copia: cada consumidor lo reclama un solo ejecutor a la vez, y otro lo toma si ese ejecutor se detiene.
+
+</Steps>
+
+Compose no tiene autoescalado: cambia `PYCARET_SERVING_REPLICAS` y vuelve a ejecutar `up -d` para escalar.
+
+## Kubernetes
+
+El chart de Helm crea un Deployment y un Service por grupo de runtime, con el nombre `<release>-serving-<grupo>`. El nombre del grupo debe ser el nombre del runtime usado en la app.
+
+```yaml title="values-mine.yaml"
+serving:
+  enabled: true
+  tokenSecretRef:
+    name: mlflow-serving
+    key: token
+  groups:
+    - name: default
+      replicas: 1
+      resources:
+        requests: { cpu: 500m, memory: 1Gi }
+        limits: { cpu: "2", memory: 4Gi }
+      autoscaling:
+        enabled: true
+        minReplicas: 1
+        maxReplicas: 6
+        metric: cpu            # cpu | rps | latency
+        target: 70             # % de CPU, peticiones por segundo por pod o p95 en segundos
+      scaleToZero:
+        enabled: false         # necesita KEDA
+      gpu:
+        enabled: false
+        count: 1
+        nodeSelector: {}
+        tolerations: []
+```
+
+Crea antes el secreto del token:
+
+```bash
+kubectl -n mlflow create secret generic mlflow-serving \
+  --from-literal=token="$(openssl rand -hex 32)"
+```
+
+| Valor | Qué hace |
+|---|---|
+| `serving.enabled` | Activa los runtimes y da a la API el token y la plantilla de dirección. |
+| `serving.groups[].replicas` | Número fijo de pods cuando el autoescalado está desactivado. |
+| `autoscaling.metric: cpu` | Un HorizontalPodAutoscaler sobre el uso de CPU. Funciona en cualquier clúster con el metrics server. |
+| `autoscaling.metric: rps` o `latency` | Un HorizontalPodAutoscaler sobre las métricas de pod `mymlflow_serving_requests_per_second` o `mymlflow_serving_p95_seconds`. Necesitan Prometheus y prometheus-adapter, configurado para calcularlas a partir del `/metrics` del runtime. |
+| `scaleToZero.enabled` | Un ScaledObject de KEDA en lugar del autoescalador, con un mínimo de cero pods. Necesita KEDA instalado. La primera petición tras un periodo sin tráfico espera a que arranque un pod y cargue sus modelos. |
+| `gpu.enabled` | Pide `nvidia.com/gpu` (`gpu.count`) y aplica el selector de nodos y las tolerancias de tus nodos con GPU. Necesita el device plugin de NVIDIA. |
+
+Los pods usan `/healthz` como prueba de vida y `/readyz` como prueba de disponibilidad, así que un pod solo recibe tráfico cuando sus modelos están cargados. Dentro del clúster, el `/metrics` del runtime está abierto para que Prometheus lo recoja.
+
+Los ajustes de runtime guardados en la app (réplicas, autoescalado, GPU) también se pueden descargar como manifiestos listos desde **Ajustes > Runtimes de servicio > Manifiestos**, para clústeres gestionados con GitOps en lugar del chart.
+
+## Kafka
+
+Los consumidores de streams para Kafka necesitan el conector de Kafka opcional en la imagen (el extra `kafka` del paquete del servidor, que usa el cliente de Kafka con licencia Apache-2.0). Sin él no se pueden crear consumidores de Kafka; los de Redis Streams funcionan con el Redis que ya tiene la instalación.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Runtimes de servicio" href="/docs/guides/deployments/serving-runtimes/">Qué hacen los usuarios con los runtimes.</Card>
+<Card title="Instalar en Kubernetes" href="/docs/self-hosting/kubernetes/">El resto del chart.</Card>
+<Card title="Configuración" href="/docs/self-hosting/configuration/">Todos los ajustes de la plataforma.</Card>
+</CardGrid>

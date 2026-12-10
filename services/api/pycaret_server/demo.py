@@ -153,6 +153,7 @@ _BILLING = "Demo workspaces have no billing. Create a free evaluation account to
 _BACKTEST = "Checking a model on new data is not available in the demo."
 _METRICS = "Demo accounts cannot define or approve metrics."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
+_SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
 _HPO = "Optimization studies run many trainings and are not available in the demo."
 _FEATURES = "The feature store is read-only in the demo."
 
@@ -302,6 +303,19 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/optimization-studies/{study_id}/start"): _HPO,
     ("POST", "/optimization-studies/{study_id}/resume"): _HPO,
     ("POST", "/optimization-studies/{study_id}/train-best"): _HPO,
+    ("POST", "/workspaces/{workspace_id}/serving-runtimes"): _SERVING,
+    ("PATCH", "/serving-runtimes/{runtime_id}"): _SERVING,
+    ("DELETE", "/serving-runtimes/{runtime_id}"): _SERVING,
+    ("POST", "/serving-runtimes/{runtime_id}/start"): _SERVING,
+    ("POST", "/serving-runtimes/{runtime_id}/stop"): _SERVING,
+    ("PUT", "/deployments/{deployment_id}/serving"): _SERVING,
+    ("POST", "/deployments/{deployment_id}/rollouts"): _SERVING,
+    ("POST", "/rollouts/{rollout_id}/{action}"): _SERVING,
+    ("POST", "/deployments/{endpoint_slug}/predict-async"): _SERVING,
+    ("POST", "/deployments/{deployment_id}/stream-consumers"): _SERVING,
+    ("PATCH", "/stream-consumers/{consumer_id}"): _SERVING,
+    ("DELETE", "/stream-consumers/{consumer_id}"): _SERVING,
+    ("POST", "/deployments/{deployment_id}/load-test"): _SERVING,
 }
 
 #: ``(method, path prefix) -> reason`` for whole route families.

@@ -442,5 +442,13 @@
   "trkImportWandb": {
     "title": "W&B export files",
     "body": "Export the runs table as CSV and the history of each run as JSON from W&B, then upload them here. Runs and metrics are created in the project you pick."
+  },
+  "quotaServingRuntimes": {
+    "title": "Serving runtimes",
+    "body": "How many dedicated serving runtimes this workspace can keep in the evaluation, and how many replicas each can run."
+  },
+  "quotaStreamConsumers": {
+    "title": "Stream consumers",
+    "body": "How many stream consumers this workspace can keep in the evaluation, across all its deployments."
   }
 }

@@ -442,5 +442,13 @@
   "trkImportWandb": {
     "title": "Archivos exportados de W&B",
     "body": "Exporta la tabla de ejecuciones como CSV y el historial de cada ejecución como JSON desde W&B, y súbelos aquí. Las ejecuciones y métricas se crean en el proyecto que elijas."
+  },
+  "quotaServingRuntimes": {
+    "title": "Runtimes de servicio",
+    "body": "Cuántos runtimes de servicio dedicados puede tener este espacio de trabajo en la evaluación y cuántas réplicas puede ejecutar cada uno."
+  },
+  "quotaStreamConsumers": {
+    "title": "Consumidores de streams",
+    "body": "Cuántos consumidores de streams puede tener este espacio de trabajo en la evaluación, entre todos sus despliegues."
   }
 }

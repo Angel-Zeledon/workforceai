@@ -59,6 +59,9 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `get_training_job` | Shows one training job: status, nodes, error, the last log lines, and its package and registry version | `read` |
 | `list_model_packages` | Lists the [model packages](/docs/training/model-packages/) of a workspace: flavor, origin, serving status and registry version | `read` |
 | `list_training_environments` | Lists the [environments](/docs/training/environments/) of a workspace and their versions: kind, Python version, GPU and whether they are archived | `read` |
+| `get_serving_status` | Shows where an endpoint runs (in-process or a [serving runtime](/docs/guides/deployments/serving-runtimes/)), the runtime health, the SLO state and the active rollout | `read` |
+| `list_stream_consumers` | Lists the [stream consumers](/docs/guides/deployments/async-and-streaming/) of an endpoint with their counters | `read` |
+| `get_async_prediction` | Shows the status and, when finished, the result of an async prediction | `read` |
 
 There are no tools that delete anything.
 

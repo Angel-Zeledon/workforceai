@@ -1,5 +1,5 @@
 ---
-sourceHash: "6f02528fab86"
+sourceHash: "e4a0e021cbd8"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -60,6 +60,9 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `get_training_job` | Muestra un trabajo de entrenamiento: estado, nodos, error, las últimas líneas del registro, y su paquete y versión en el registro de modelos | `read` |
 | `list_model_packages` | Lista los [paquetes de modelo](/docs/training/model-packages/) de un espacio de trabajo: tipo de modelo (flavor), origen, estado del servicio y versión en el registro de modelos | `read` |
 | `list_training_environments` | Lista los [entornos](/docs/training/environments/) de un espacio de trabajo y sus versiones: tipo, versión de Python, GPU y si están archivados | `read` |
+| `get_serving_status` | Muestra dónde se ejecuta un endpoint (en el proceso o en un [runtime de servicio](/docs/guides/deployments/serving-runtimes/)), la salud del runtime, el estado del SLO y el despliegue gradual activo | `read` |
+| `list_stream_consumers` | Lista los [consumidores de streams](/docs/guides/deployments/async-and-streaming/) de un endpoint con sus contadores | `read` |
+| `get_async_prediction` | Muestra el estado y, cuando termina, el resultado de una predicción asíncrona | `read` |
 
 No hay herramientas que eliminen nada.
 

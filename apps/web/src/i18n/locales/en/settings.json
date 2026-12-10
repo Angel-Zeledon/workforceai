@@ -321,7 +321,9 @@
       "trainingGpuHours": "GPU hours this month",
       "trackingRuns": "Runs logged from code",
       "trackingStorage": "Files logged from code",
-      "trackingImports": "Imports started today"
+      "trackingImports": "Imports started today",
+      "servingRuntimes": "Serving runtimes",
+      "streamConsumers": "Stream consumers"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

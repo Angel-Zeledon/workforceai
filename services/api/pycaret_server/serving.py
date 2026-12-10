@@ -75,36 +75,21 @@ class DeploymentRegistry:
         if not rows:
             raise ValueError("rows must be a non-empty list of record dicts")
         pipe = self.get(slug, path)
-        df = conform_input(pipe, pd.DataFrame.from_records(rows))
-        t0 = time.perf_counter()
-        y = predict_typed(pipe, df)
-        # Pull probabilities when available — we never want a deploy that
-        # *can* surface confidence to silently drop it.
-        proba = None
-        classes: list | None = None
-        if hasattr(pipe, "predict_proba"):
-            try:
-                proba = pipe.predict_proba(df)
-                classes = list(getattr(pipe, "classes_", []))
-            except Exception:  # noqa: BLE001 — best effort; bare predict still works
-                proba = None
-                classes = None
-        latency = (time.perf_counter() - t0) * 1000
+        preds, latency = score_rows(pipe, rows)
         with self._lock:
             self._latencies.setdefault(slug, []).append(latency)
             # Cap the rolling window at 100 to bound memory.
             if len(self._latencies[slug]) > 100:
                 self._latencies[slug] = self._latencies[slug][-100:]
-        preds: list[dict] = []
-        for i, v in enumerate(y):
-            row: dict = {"index": i, "prediction": _jsonify(v)}
-            if proba is not None and i < len(proba):
-                row["probabilities"] = {
-                    str(_jsonify(c)): float(proba[i][j])
-                    for j, c in enumerate(classes or range(len(proba[i])))
-                }
-            preds.append(row)
         return preds, latency
+
+    def note_latency(self, slug: str, latency_ms: float) -> None:
+        """Record a latency measured elsewhere (a dedicated serving runtime's answer)."""
+        with self._lock:
+            window = self._latencies.setdefault(slug, [])
+            window.append(float(latency_ms))
+            if len(window) > 100:
+                self._latencies[slug] = window[-100:]
 
     def predict_frame(self, slug: str, path: str, df: pd.DataFrame) -> tuple[pd.DataFrame, float]:
         """Vectorised batch prediction over a DataFrame.
@@ -188,6 +173,63 @@ class DeploymentRegistry:
 
             onnx_check.require_enabled()
         return obj
+
+
+def score_rows(pipe: Any, rows: list[dict]) -> tuple[list[dict], float]:
+    """Score row-dicts with a loaded pipeline: ``(predictions, latency_ms)``.
+
+    The one prediction contract shared by the in-process registry and the
+    standalone serving runtime (``pycaret_server.serving_runtime``): each item is
+    ``{"index", "prediction"}`` plus ``probabilities`` (class -> likelihood) when the
+    pipeline exposes ``predict_proba``. Pipelines without probability support fall
+    back silently: the UI just renders the bare prediction.
+    """
+    if not rows:
+        raise ValueError("rows must be a non-empty list of record dicts")
+    df = conform_input(pipe, pd.DataFrame.from_records(rows))
+    t0 = time.perf_counter()
+    y = predict_typed(pipe, df)
+    # Pull probabilities when available: a deploy that *can* surface confidence
+    # never silently drops it.
+    proba = None
+    classes: list | None = None
+    if hasattr(pipe, "predict_proba"):
+        try:
+            proba = pipe.predict_proba(df)
+            classes = list(getattr(pipe, "classes_", []))
+        except Exception:  # noqa: BLE001 - best effort; bare predict still works
+            proba = None
+            classes = None
+    latency = (time.perf_counter() - t0) * 1000
+    preds: list[dict] = []
+    for i, v in enumerate(y):
+        row: dict = {"index": i, "prediction": _jsonify(v)}
+        if proba is not None and i < len(proba):
+            row["probabilities"] = {
+                str(_jsonify(c)): float(proba[i][j])
+                for j, c in enumerate(classes or range(len(proba[i])))
+            }
+        preds.append(row)
+    return preds, latency
+
+
+def ignored_columns_of(expected: list[str] | None, rows: list[dict]) -> list[str]:
+    """Row keys a model with input columns ``expected`` was not trained on (first-seen order)."""
+    if expected is None:
+        return []
+    known = set(expected)
+    seen: dict[str, None] = {}
+    for row in rows:
+        if isinstance(row, dict):
+            for key in row:
+                if str(key) not in known:
+                    seen.setdefault(str(key), None)
+    return list(seen)
+
+
+def load_pipeline(path: str) -> Any:
+    """Load a stored pipeline the way the registry does (quarantine and ONNX guards included)."""
+    return DeploymentRegistry()._load(path)
 
 
 def pipeline_input_columns(pipe: Any) -> list[str] | None:

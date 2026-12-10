@@ -254,6 +254,24 @@ def _check_uploads(args: argparse.Namespace) -> int:
     return 1 if lines else 0
 
 
+def _stream_consumers(args: argparse.Namespace) -> int:
+    """Run every enabled stream consumer until stopped (several copies may run)."""
+    import logging
+
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.serving_ops.streams.supervisor import Supervisor, wait_forever
+
+    logging.basicConfig(level=logging.INFO)
+    wait_forever(Supervisor(sess_mod.session_factory, poll_seconds=float(args.poll)))
+    return 0
+
+
+def _load_test(args: argparse.Namespace) -> int:
+    from pycaret_server.serving_ops.loadtest import cli
+
+    return cli(args)
+
+
 def _version(_args: argparse.Namespace) -> int:
     print(__version__)
     return 0
@@ -354,6 +372,35 @@ def main(argv: list[str] | None = None) -> int:
     )
     chk.add_argument("--json", action="store_true", help="print the report as JSON")
     chk.set_defaults(fn=_check_uploads)
+
+    srt = sub.add_parser(
+        "serving-runtime",
+        help="Run a dedicated model-serving runtime (PYCARET_SERVING_RUNTIME_TOKEN required)",
+    )
+    from pycaret_server.serving_runtime import runner as _serving_runner
+
+    _serving_runner.add_arguments(srt)
+    srt.set_defaults(fn=_serving_runner.run)
+
+    stc = sub.add_parser(
+        "stream-consumers",
+        help="Run the enabled stream consumers (Redis Streams / Kafka -> predictions)",
+    )
+    stc.add_argument("--poll", type=float, default=5.0, help="seconds between consumer list checks")
+    stc.set_defaults(fn=_stream_consumers)
+
+    lt = sub.add_parser(
+        "load-test",
+        help="Send N predictions to a predict URL and print p50 / p95 / p99 latency",
+    )
+    lt.add_argument("url", help="the deployment's predict URL")
+    lt.add_argument("--requests", type=int, default=100)
+    lt.add_argument("--concurrency", type=int, default=4)
+    lt.add_argument("--header", action="append", default=[], help="'Name: value' (repeatable)")
+    lt.add_argument("--body", required=True, help="JSON body, or @file.json")
+    lt.add_argument("--timeout", type=float, default=30.0)
+    lt.add_argument("--json", action="store_true", help="print the report as JSON")
+    lt.set_defaults(fn=_load_test)
 
     ver = sub.add_parser("version", help="Print the server version and exit")
     ver.set_defaults(fn=_version)

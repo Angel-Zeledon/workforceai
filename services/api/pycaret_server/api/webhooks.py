@@ -65,6 +65,12 @@ VALID_EVENT_TYPES = {
     "validation.monitoring",
     "data_validation.failed",
     "data_validation.warning",
+    "deployment.slo_breached",
+    "deployment.slo_recovered",
+    "deployment.rollout_started",
+    "deployment.rollout_completed",
+    "deployment.rollout_rolled_back",
+    "async_prediction.finished",
 }
 
 

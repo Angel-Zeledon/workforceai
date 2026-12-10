@@ -3559,3 +3559,97 @@ export const hpoApi = {
   trainBest: (id: string, trial_number?: number) =>
     api.post(`/optimization-studies/${id}/train-best`, { trial_number }).then((r) => r.data),
 };
+
+// ─── Model serving (dedicated runtimes, scaling, rollouts, async, streams) ───
+
+import type {
+  AsyncPrediction,
+  DeploymentServing,
+  DeploymentServingConfigUpdate,
+  LoadTestBody,
+  LoadTestReport,
+  ManifestFormat,
+  Rollout,
+  RolloutAction,
+  RolloutStartBody,
+  ServingRuntime,
+  ServingRuntimeBody,
+  ServingRuntimeHealth,
+  ServingRuntimeList,
+  StreamConsumer,
+  StreamConsumerCreate,
+  StreamConsumerList,
+  StreamConsumerUpdate,
+} from './types';
+
+/** Serving runtimes of a workspace (where dedicated deployments run, and how they scale). */
+export const servingRuntimesApi = {
+  list: (workspace_id: string) =>
+    api.get<ServingRuntimeList>(`/workspaces/${workspace_id}/serving-runtimes`).then((r) => r.data),
+  create: (workspace_id: string, body: ServingRuntimeBody & { name: string }) =>
+    api
+      .post<ServingRuntime>(`/workspaces/${workspace_id}/serving-runtimes`, body)
+      .then((r) => r.data),
+  get: (id: string) => api.get<ServingRuntime>(`/serving-runtimes/${id}`).then((r) => r.data),
+  update: (id: string, body: ServingRuntimeBody) =>
+    api.patch<ServingRuntime>(`/serving-runtimes/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/serving-runtimes/${id}`).then((r) => r.data),
+  health: (id: string) =>
+    api.get<ServingRuntimeHealth>(`/serving-runtimes/${id}/health`).then((r) => r.data),
+  start: (id: string) =>
+    api.post<ServingRuntime>(`/serving-runtimes/${id}/start`).then((r) => r.data),
+  stop: (id: string) => api.post<ServingRuntime>(`/serving-runtimes/${id}/stop`).then((r) => r.data),
+  /** Saves the rendered Kubernetes / compose manifest as a file. */
+  downloadManifests: (id: string, name: string, format: ManifestFormat) =>
+    downloadBlob(
+      `/serving-runtimes/${id}/manifests?format=${format}`,
+      `${name}-${format === 'kubernetes' ? 'k8s' : 'compose'}.yaml`,
+    ),
+};
+
+/** Where and how one deployment is served: runtime, batching, SLO, rollouts, load test. */
+export const servingApi = {
+  get: (deployment_id: string) =>
+    api.get<DeploymentServing>(`/deployments/${deployment_id}/serving`).then((r) => r.data),
+  update: (deployment_id: string, body: DeploymentServingConfigUpdate) =>
+    api.put<DeploymentServing>(`/deployments/${deployment_id}/serving`, body).then((r) => r.data),
+  rollouts: (deployment_id: string) =>
+    api.get<{ items: Rollout[] }>(`/deployments/${deployment_id}/rollouts`).then((r) => r.data),
+  startRollout: (deployment_id: string, body: RolloutStartBody) =>
+    api.post<Rollout>(`/deployments/${deployment_id}/rollouts`, body).then((r) => r.data),
+  rolloutAction: (rollout_id: string, action: RolloutAction) =>
+    api.post<Rollout>(`/rollouts/${rollout_id}/${action}`).then((r) => r.data),
+  /** Runs inside the request (capped number of calls), hence the longer timeout. */
+  loadTest: (deployment_id: string, body: LoadTestBody) =>
+    api
+      .post<LoadTestReport>(`/deployments/${deployment_id}/load-test`, body, { timeout: 180_000 })
+      .then((r) => r.data),
+};
+
+/** Predictions answered later (queue + polling / callback). */
+export const asyncPredictionsApi = {
+  list: (deployment_id: string) =>
+    api
+      .get<{ items: AsyncPrediction[] }>(`/deployments/${deployment_id}/async-predictions`)
+      .then((r) => r.data),
+  get: (id: string) => api.get<AsyncPrediction>(`/async-predictions/${id}`).then((r) => r.data),
+};
+
+/** Stream consumers: read messages from a queue, write predictions back. */
+export const streamConsumersApi = {
+  list: (deployment_id: string) =>
+    api
+      .get<StreamConsumerList>(`/deployments/${deployment_id}/stream-consumers`)
+      .then((r) => r.data),
+  create: (deployment_id: string, body: StreamConsumerCreate) =>
+    api
+      .post<StreamConsumer>(`/deployments/${deployment_id}/stream-consumers`, body)
+      .then((r) => r.data),
+  get: (id: string) => api.get<StreamConsumer>(`/stream-consumers/${id}`).then((r) => r.data),
+  update: (id: string, body: StreamConsumerUpdate) =>
+    api.patch<StreamConsumer>(`/stream-consumers/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/stream-consumers/${id}`).then((r) => r.data),
+  start: (id: string) =>
+    api.post<StreamConsumer>(`/stream-consumers/${id}/start`).then((r) => r.data),
+  stop: (id: string) => api.post<StreamConsumer>(`/stream-consumers/${id}/stop`).then((r) => r.data),
+};

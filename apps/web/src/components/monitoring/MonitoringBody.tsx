@@ -49,6 +49,7 @@ const METRICS = [
   { value: 'requests_per_minute', label: 'rules.metric.rpm' },
   { value: 'error_rate', label: 'rules.metric.errorRate' },
   { value: 'drift_score', label: 'rules.metric.driftScore' },
+  { value: 'slo_breach', label: 'rules.metric.sloBreach' },
 ] as const;
 
 function formatWindow(t: TFunction<'monitoring'>, seconds: number): string {

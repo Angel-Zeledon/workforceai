@@ -26,6 +26,7 @@ import {
   KeyRound,
   Layers,
   Mail,
+  Radio,
   Rocket,
   Server,
   Sparkles,
@@ -70,6 +71,8 @@ const USAGE_LABEL_KEYS = {
   tracking_runs: 'usagePlan.usageLabels.trackingRuns',
   tracking_storage: 'usagePlan.usageLabels.trackingStorage',
   tracking_imports: 'usagePlan.usageLabels.trackingImports',
+  serving_runtimes: 'usagePlan.usageLabels.servingRuntimes',
+  stream_consumers: 'usagePlan.usageLabels.streamConsumers',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -91,6 +94,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   tracking_runs: Activity,
   tracking_storage: HardDrive,
   tracking_imports: Activity,
+  serving_runtimes: Server,
+  stream_consumers: Radio,
 };
 
 const QUOTA_HELP = {
@@ -112,6 +117,8 @@ const QUOTA_HELP = {
   tracking_runs: 'workspace.quotaTrackingRuns',
   tracking_storage: 'workspace.quotaTrackingStorage',
   tracking_imports: 'workspace.quotaTrackingImports',
+  serving_runtimes: 'workspace.quotaServingRuntimes',
+  stream_consumers: 'workspace.quotaStreamConsumers',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

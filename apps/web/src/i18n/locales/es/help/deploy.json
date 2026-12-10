@@ -424,5 +424,81 @@
   "auditChain": {
     "title": "Cadena de auditoría",
     "body": "Cada entrada de auditoría guarda la huella de la anterior. Editar o quitar una entrada rompe los enlaces posteriores, así que la manipulación se vuelve visible. Las entradas anteriores a esta función no están enlazadas."
+  },
+  "servingRuntime": {
+    "title": "Runtime de servicio",
+    "body": "Un proceso aparte que responde las predicciones de uno o más despliegues, con sus propias réplicas, recursos y escalado. Sin él, la app responde las predicciones."
+  },
+  "servingMode": {
+    "title": "Modo de servicio",
+    "body": "Dentro de la app: la propia app responde las predicciones. Runtime dedicado: las predicciones van a un proceso de servicio aparte que escala por su cuenta."
+  },
+  "servingFallback": {
+    "title": "Respaldo dentro de la app",
+    "body": "Si no se puede llegar al runtime dedicado, la app responde la solicitud para que quien llama siga recibiendo una predicción, aunque más lenta."
+  },
+  "replica": {
+    "title": "Réplica",
+    "body": "Una copia en ejecución del runtime de servicio. Más réplicas responden más solicitudes a la vez; el runtime reparte el tráfico entre ellas."
+  },
+  "autoscaling": {
+    "title": "Autoescalado",
+    "body": "Añadir o quitar réplicas solo según cambia la carga, a partir del uso de CPU, las solicitudes por segundo o la latencia frente al objetivo que fijes."
+  },
+  "scaleToZero": {
+    "title": "Escalar a cero",
+    "body": "Cuando no llegan solicitudes durante un rato, se detienen todas las réplicas y no usan recursos. La siguiente solicitud vuelve a arrancar una."
+  },
+  "coldStart": {
+    "title": "Arranque en frío",
+    "body": "La espera de la primera solicitud después de escalar a cero: una réplica tiene que arrancar y cargar el modelo antes de responder."
+  },
+  "dynamicBatching": {
+    "title": "Agrupación dinámica",
+    "body": "Las solicitudes que llegan con pocos milisegundos de diferencia se puntúan juntas en una llamada al modelo. Más rápido con mucho tráfico; cada una puede esperar hasta la ventana."
+  },
+  "slo": {
+    "title": "SLO",
+    "body": "Objetivo de nivel de servicio: la latencia y la tasa de errores que este endpoint debe respetar, medidas en una ventana reciente. Salir del objetivo queda registrado como evento."
+  },
+  "latencyP99": {
+    "title": "Latencia p99",
+    "body": "El tiempo en que se respondió el 99% de las solicitudes. Solo 1 de cada 100 tardó más. Muestra los casos más lentos que nota quien llama."
+  },
+  "canary": {
+    "title": "Canary",
+    "body": "El retador recibe primero una parte pequeña del tráfico y luego partes mayores paso a paso. Si falla, el despliegue se revierte antes de que lo note la mayoría."
+  },
+  "blueGreen": {
+    "title": "Azul/verde",
+    "body": "El retador recibe todo el tráfico de una vez mientras el modelo actual sigue listo. Si salta la protección durante la comprobación, el tráfico vuelve de inmediato."
+  },
+  "rollout": {
+    "title": "Despliegue gradual",
+    "body": "Sustituir el modelo actual por un retador por pasos, vigilando errores y latencia en cada uno, en lugar de cambiar a todos de golpe."
+  },
+  "rolloutGuard": {
+    "title": "Protección de reversión",
+    "body": "Límites que se comprueban en cada paso. Si la tasa de errores o la latencia p95 del retador los supera, el tráfico vuelve solo al modelo actual."
+  },
+  "asyncInference": {
+    "title": "Inferencia asíncrona",
+    "body": "Envía filas y recibe un id al momento. La predicción se calcula en segundo plano; pide el resultado después o recíbelo en una dirección de callback."
+  },
+  "asyncCallback": {
+    "title": "Callback",
+    "body": "Una dirección tuya que recibe el resultado cuando termina una predicción asíncrona. La solicitud va firmada para que compruebes que viene de aquí."
+  },
+  "streamConsumer": {
+    "title": "Consumidor de stream",
+    "body": "Un proceso que lee mensajes de una cola de forma continua, puntúa las filas con este endpoint y escribe las predicciones en otra cola."
+  },
+  "consumerGroup": {
+    "title": "Grupo de consumidores",
+    "body": "Un nombre compartido por quienes leen la misma cola para que cada mensaje se procese una sola vez. Déjalo vacío para usar uno propio de este consumidor."
+  },
+  "loadTest": {
+    "title": "Prueba de carga",
+    "body": "Envía una ráfaga de solicitudes de ejemplo, varias a la vez, por la ruta de servicio real e informa de lo rápido que se respondieron y cuántas fallaron."
   }
 }

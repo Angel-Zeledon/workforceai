@@ -121,4 +121,6 @@ __all__ = [
     "FeatureView",
     "OnlineFeatures",
     "TrainingSet",
+    "Serving",
+    "verify_callback_signature",
 ]

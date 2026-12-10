@@ -35,6 +35,12 @@ const EVENT_TYPES = [
   'drift.alert',
   'retrain.decision',
   'schedule.failed',
+  'deployment.slo_breached',
+  'deployment.slo_recovered',
+  'deployment.rollout_started',
+  'deployment.rollout_completed',
+  'deployment.rollout_rolled_back',
+  'async_prediction.finished',
 ];
 
 /** True for an absolute http(s) URL with a host: what the API accepts. */

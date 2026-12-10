@@ -7,12 +7,18 @@ to the API prefix, so the ``/api/v1`` -> ``/vN`` move is a client setting.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+
 import io
+import math
 import os
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO
 
@@ -962,6 +968,385 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+# ---------------------------------------------------------------- serving platform
+
+#: Rollout actions accepted by :meth:`Serving.rollout_action`.
+ROLLOUT_ACTIONS = ("pause", "resume", "advance", "rollback")
+#: Async prediction states after which the answer no longer changes.
+ASYNC_TERMINAL = frozenset({"succeeded", "failed", "expired"})
+#: Header that carries the signature of an async prediction callback.
+SIGNATURE_HEADER = "X-Mymlflow-Signature"
+
+
+def verify_callback_signature(secret: str, body: bytes, header: str | None) -> bool:
+    """Whether an async prediction callback really comes from the platform.
+
+    ``header`` is the value of ``X-Mymlflow-Signature`` (``sha256=<hex>``): the
+    HMAC-SHA256 of the raw request ``body`` keyed with the ``callback_secret``
+    returned when the prediction was sent. Compare before parsing the JSON.
+    """
+    if not secret or not header:
+        return False
+    if isinstance(body, str):  # tolerate text bodies; the platform signs UTF-8 bytes
+        body = body.encode("utf-8")
+    expected = "sha256=" + hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header.strip())
+
+
+def _percentile(sorted_values: Sequence[float], q: float) -> float | None:
+    """Nearest-rank percentile of already sorted values (``q`` in 0..100)."""
+    if not sorted_values:
+        return None
+    rank = math.ceil(q / 100.0 * len(sorted_values))
+    return float(sorted_values[min(len(sorted_values) - 1, max(0, rank - 1))])
+
+
+def latency_summary(latencies_ms: Sequence[float]) -> dict[str, float | None]:
+    """``{min, mean, p50, p95, p99, max}`` of latencies in milliseconds."""
+    values = sorted(float(v) for v in latencies_ms)
+    if not values:
+        return {k: None for k in ("min", "mean", "p50", "p95", "p99", "max")}
+    return {
+        "min": values[0],
+        "mean": sum(values) / len(values),
+        "p50": _percentile(values, 50),
+        "p95": _percentile(values, 95),
+        "p99": _percentile(values, 99),
+        "max": values[-1],
+    }
+
+
+class Serving(_Resource):
+    """Where endpoints run (in-process or a dedicated runtime), rollouts, SLOs,
+    async and streaming predictions, and load tests."""
+
+    # ------------------------------------------------------------ deployment config
+
+    def get_serving(self, deployment_id: str) -> dict[str, Any]:
+        """Config, runtime, SLO state, rollout and last load test of a deployment."""
+        return dict(self._http.json("GET", f"/deployments/{deployment_id}/serving") or {})
+
+    def set_serving(
+        self,
+        deployment_id: str,
+        *,
+        mode: str | None = None,
+        runtime_id: str | None = None,
+        fallback_in_process: bool | None = None,
+        batching: Mapping[str, Any] | None = None,
+        slo: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Change where a deployment runs and its batching / SLO (partial update).
+
+        ``mode`` is ``in_process`` or ``dedicated`` (then ``runtime_id``).
+        ``batching`` takes ``enabled``, ``max_rows``, ``window_ms``; ``slo`` takes
+        ``p95_ms``, ``error_rate`` (0..1) and ``window_seconds``.
+        """
+        body: dict[str, Any] = {}
+        if mode is not None:
+            body["mode"] = mode
+        if runtime_id is not None:
+            body["runtime_id"] = runtime_id
+        if fallback_in_process is not None:
+            body["fallback_in_process"] = fallback_in_process
+        if batching is not None:
+            body["batching"] = dict(batching)
+        if slo is not None:
+            body["slo"] = dict(slo)
+        path = f"/deployments/{deployment_id}/serving"
+        return dict(self._http.json("PUT", path, json=body) or {})
+
+    # ------------------------------------------------------------ runtimes
+
+    def list_runtimes(self, workspace_id: str) -> dict[str, Any]:
+        """``{items, launcher, limits}`` of the workspace's serving runtimes."""
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/serving-runtimes")
+        return dict(body or {"items": []})
+
+    def create_runtime(self, workspace_id: str, name: str, **settings: Any) -> dict[str, Any]:
+        """Create a runtime (workspace admins). ``settings``: ``min_replicas``,
+        ``max_replicas``, ``scale_to_zero``, ``autoscale_metric``, ``autoscale_target``,
+        ``gpu``, ``gpu_count``, ``cpu``, ``memory_mb``, ``max_models``."""
+        body = {"name": name, **settings}
+        path = f"/workspaces/{workspace_id}/serving-runtimes"
+        return dict(self._http.json("POST", path, json=body) or {})
+
+    def get_runtime(self, runtime_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/serving-runtimes/{runtime_id}") or {})
+
+    def update_runtime(self, runtime_id: str, **settings: Any) -> dict[str, Any]:
+        path = f"/serving-runtimes/{runtime_id}"
+        return dict(self._http.json("PATCH", path, json=dict(settings)) or {})
+
+    def delete_runtime(self, runtime_id: str) -> None:
+        """Delete a runtime; refused (409) while deployments use it."""
+        self._http.json("DELETE", f"/serving-runtimes/{runtime_id}")
+
+    def runtime_health(self, runtime_id: str) -> dict[str, Any]:
+        """Ask the runtime now: ``{status, ready, models_loaded, detail, checked_at}``."""
+        return dict(self._http.json("GET", f"/serving-runtimes/{runtime_id}/health") or {})
+
+    def runtime_manifests(self, runtime_id: str, *, format: str = "kubernetes") -> str:
+        """Kubernetes or Compose manifests (YAML text) for the runtime's scaling settings."""
+        if format not in ("kubernetes", "compose"):
+            raise ValueError("format must be 'kubernetes' or 'compose'")
+        response = self._http.request(
+            "GET", f"/serving-runtimes/{runtime_id}/manifests", params={"format": format}
+        )
+        return response.text
+
+    # ------------------------------------------------------------ rollouts
+
+    def start_rollout(
+        self,
+        deployment_id: str,
+        challenger_id: str,
+        *,
+        strategy: str = "canary",
+        steps: Sequence[int] | None = None,
+        step_seconds: int | None = None,
+        guard: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Start a ``canary`` (growing ``steps`` of traffic, then promote) or
+        ``blue_green`` (switch at once, then verify) rollout of a challenger.
+
+        ``guard`` (``max_error_rate``, ``max_p95_ms``, ``min_requests``) triggers
+        the automatic rollback; empty uses the deployment's SLO targets.
+        """
+        if strategy not in ("canary", "blue_green"):
+            raise ValueError("strategy must be 'canary' or 'blue_green'")
+        body: dict[str, Any] = {"challenger_id": challenger_id, "strategy": strategy}
+        if steps is not None:
+            body["steps"] = [int(s) for s in steps]
+        if step_seconds is not None:
+            body["step_seconds"] = int(step_seconds)
+        if guard is not None:
+            body["guard"] = dict(guard)
+        path = f"/deployments/{deployment_id}/rollouts"
+        return dict(self._http.json("POST", path, json=body) or {})
+
+    def list_rollouts(self, deployment_id: str) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/deployments/{deployment_id}/rollouts") or {}
+        items = body.get("items", []) if isinstance(body, dict) else body
+        return [dict(r) for r in items]
+
+    def rollout_action(self, rollout_id: str, action: str) -> dict[str, Any]:
+        """``pause`` | ``resume`` | ``advance`` | ``rollback`` a rollout."""
+        if action not in ROLLOUT_ACTIONS:
+            raise ValueError(f"action must be one of {', '.join(ROLLOUT_ACTIONS)}")
+        return dict(self._http.json("POST", f"/rollouts/{rollout_id}/{action}") or {})
+
+    # ------------------------------------------------------------ async predictions
+
+    def predict_async(
+        self,
+        endpoint_slug: str,
+        rows: Mapping[str, Any] | Sequence[Mapping[str, Any]],
+        *,
+        callback_url: str | None = None,
+    ) -> dict[str, Any]:
+        """Queue a prediction; returns ``{id, status, status_url, callback_secret}``.
+
+        Keep ``callback_secret`` to check callbacks with
+        :func:`verify_callback_signature`; it is shown only once.
+        """
+        body: dict[str, Any] = {"rows": _rows(rows)}
+        if callback_url:
+            body["callback_url"] = callback_url
+        path = f"/deployments/{endpoint_slug}/predict-async"
+        return dict(self._http.json("POST", path, json=body) or {})
+
+    def get_async_prediction(self, prediction_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/async-predictions/{prediction_id}") or {})
+
+    def list_async_predictions(self, deployment_id: str) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/deployments/{deployment_id}/async-predictions") or {}
+        items = body.get("items", []) if isinstance(body, dict) else body
+        return [dict(r) for r in items]
+
+    def wait_async_prediction(
+        self,
+        prediction_id: str,
+        *,
+        timeout: float = 600.0,
+        poll_interval: float = 1.0,
+        max_poll_interval: float = 15.0,
+    ) -> dict[str, Any]:
+        """Poll until the prediction is ``succeeded``, ``failed`` or ``expired``.
+
+        Raises :class:`~mlflow_es.errors.WaitTimeoutError` after ``timeout``
+        seconds; a ``failed`` result is returned (read its ``error``), not raised.
+        """
+        return _poll(
+            lambda: self.get_async_prediction(prediction_id),
+            lambda p: p.get("status") in ASYNC_TERMINAL,
+            timeout=timeout,
+            poll_interval=poll_interval,
+            max_poll_interval=max_poll_interval,
+            backoff=1.5,
+            sleep=self._http.sleep,
+            what=f"async prediction {prediction_id}",
+        )
+
+    #: Module helper exposed on the resource for discoverability.
+    verify_callback_signature = staticmethod(verify_callback_signature)
+
+    # ------------------------------------------------------------ stream consumers
+
+    def list_stream_consumers(self, deployment_id: str) -> dict[str, Any]:
+        """``{items, limits, platform_available, kafka_available}``."""
+        body = self._http.json("GET", f"/deployments/{deployment_id}/stream-consumers")
+        return dict(body or {"items": []})
+
+    def create_stream_consumer(
+        self,
+        deployment_id: str,
+        *,
+        name: str,
+        kind: str,
+        input: str,
+        output: str | None = None,
+        group: str | None = None,
+        start: str | None = None,
+        max_batch: int | None = None,
+        max_per_second: float | None = None,
+        url: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        security_protocol: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a consumer: ``kind`` is ``platform``, ``redis_streams`` or ``kafka``.
+
+        ``url`` is the Redis URL or the Kafka bootstrap servers; credentials are
+        stored encrypted and never returned.
+        """
+        if kind not in ("platform", "redis_streams", "kafka"):
+            raise ValueError("kind must be 'platform', 'redis_streams' or 'kafka'")
+        body: dict[str, Any] = {"name": name, "kind": kind, "input": input}
+        optional = {
+            "output": output,
+            "group": group,
+            "start": start,
+            "max_batch": max_batch,
+            "max_per_second": max_per_second,
+            "url": url,
+            "username": username,
+            "password": password,
+            "security_protocol": security_protocol,
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})
+        path = f"/deployments/{deployment_id}/stream-consumers"
+        return dict(self._http.json("POST", path, json=body) or {})
+
+    def get_stream_consumer(self, consumer_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/stream-consumers/{consumer_id}") or {})
+
+    def update_stream_consumer(self, consumer_id: str, **changes: Any) -> dict[str, Any]:
+        """Change ``name``, ``output``, ``max_batch``, ``max_per_second`` or ``enabled``."""
+        path = f"/stream-consumers/{consumer_id}"
+        return dict(self._http.json("PATCH", path, json=dict(changes)) or {})
+
+    def delete_stream_consumer(self, consumer_id: str) -> None:
+        self._http.json("DELETE", f"/stream-consumers/{consumer_id}")
+
+    def start_stream_consumer(self, consumer_id: str) -> dict[str, Any]:
+        return dict(self._http.json("POST", f"/stream-consumers/{consumer_id}/start") or {})
+
+    def stop_stream_consumer(self, consumer_id: str) -> dict[str, Any]:
+        return dict(self._http.json("POST", f"/stream-consumers/{consumer_id}/stop") or {})
+
+    # ------------------------------------------------------------ load tests
+
+    def server_load_test(
+        self,
+        deployment_id: str,
+        *,
+        requests: int = 100,
+        concurrency: int = 4,
+        rows: Sequence[Mapping[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Load test run by the platform against the deployment's model (not logged).
+
+        Returns ``{requests, ok, errors, concurrency, duration_ms, rps,
+        latency_ms: {min, mean, p50, p95, p99, max}, backend, error_samples, at}``.
+        """
+        body: dict[str, Any] = {"requests": int(requests), "concurrency": int(concurrency)}
+        if rows is not None:
+            body["rows"] = _rows(rows)
+        path = f"/deployments/{deployment_id}/load-test"
+        return dict(self._http.json("POST", path, json=body, timeout=300.0) or {})
+
+    def load_test(
+        self,
+        endpoint_slug: str,
+        rows: Mapping[str, Any] | Sequence[Mapping[str, Any]],
+        *,
+        requests: int = 100,
+        concurrency: int = 4,
+        timeout: float = 30.0,
+        clock: Callable[[], float] = time.perf_counter,
+    ) -> dict[str, Any]:
+        """Send ``requests`` real predict calls from this machine and report latency.
+
+        End to end (network included), with this client's credentials and no
+        retries. These calls are real predictions: they are logged and count
+        against the workspace's prediction volume. Returns ``{requests, ok,
+        errors, concurrency, duration_ms, rps, latency_ms: {min, mean, p50, p95,
+        p99, max}, error_samples}`` (latencies of successful calls only).
+        """
+        if requests < 1:
+            raise ValueError("requests must be at least 1")
+        if concurrency < 1:
+            raise ValueError("concurrency must be at least 1")
+        concurrency = min(int(concurrency), int(requests))
+        body = {"rows": _rows(rows)}
+        url = self._http.url(f"/deployments/{endpoint_slug}/predict")
+        headers = dict(self._http.headers)
+        client = self._http._client
+        lock = threading.Lock()
+        latencies: list[float] = []
+        errors: list[str] = []
+
+        def one() -> None:
+            t0 = clock()
+            try:
+                response = client.request(
+                    "POST",
+                    url,
+                    json=body,
+                    headers=headers,
+                    timeout=timeout,
+                    follow_redirects=False,
+                )
+                elapsed = (clock() - t0) * 1000.0
+                if response.is_success:
+                    with lock:
+                        latencies.append(elapsed)
+                    return
+                message = f"HTTP {response.status_code}"
+            except httpx.HTTPError as exc:
+                message = f"{type(exc).__name__}: {exc}"
+            with lock:
+                errors.append(message[:300])
+
+        started = clock()
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            for future in [pool.submit(one) for _ in range(int(requests))]:
+                future.result()
+        duration_ms = (clock() - started) * 1000.0
+        sent = len(latencies) + len(errors)
+        return {
+            "requests": int(requests),
+            "ok": len(latencies),
+            "errors": len(errors),
+            "concurrency": concurrency,
+            "duration_ms": duration_ms,
+            "rps": sent / (duration_ms / 1000.0) if duration_ms > 0 else None,
+            "latency_ms": latency_summary(latencies),
+            "error_samples": sorted(set(errors))[:5],
+        }
 
 
 class FeatureStore(_Resource):

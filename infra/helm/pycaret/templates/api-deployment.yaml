@@ -75,6 +75,18 @@ spec:
                   name: {{ .Values.externalS3.credentialsSecretRef.name }}
                   key: secretKey
             {{- end }}
+            {{- if .Values.serving.enabled }}
+            # Dedicated model-serving runtimes (templates/serving-runtime.yaml).
+            - name: PYCARET_SERVING_RUNTIME_LAUNCHER
+              value: "external"
+            - name: PYCARET_SERVING_RUNTIME_URL_TEMPLATE
+              value: {{ printf "http://%s-serving-{name}:8040" .Release.Name | quote }}
+            - name: PYCARET_SERVING_RUNTIME_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.serving.tokenSecretRef.name }}
+                  key: {{ .Values.serving.tokenSecretRef.key }}
+            {{- end }}
             {{- range $k, $v := .Values.api.env }}
             - name: {{ $k }}
               value: {{ $v | quote }}

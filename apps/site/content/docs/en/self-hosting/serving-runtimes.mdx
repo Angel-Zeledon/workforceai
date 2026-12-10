@@ -1,0 +1,129 @@
+---
+title: "Dedicated serving runtimes"
+description: "Run serving runtimes and stream consumers on your own server or Kubernetes cluster: replicas, autoscaling, scale to zero and GPU."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Endpoints answer from inside the application by default, and a small installation needs nothing more. This page is for operators who want [serving runtimes](/docs/guides/deployments/serving-runtimes/): separate processes or containers that score predictions for the endpoints moved to them, and the runner of [stream consumers](/docs/guides/deployments/async-and-streaming/#stream-consumers).
+
+A runtime uses the same image as the application. It needs the database and the artifact storage of the installation (it loads the models from there and writes prediction records), and it only accepts requests that carry a shared token. Do not publish its port: only the application and services inside your network should reach it.
+
+## Choose how runtimes are started
+
+| `MLFLOW_SERVING_RUNTIME_LAUNCHER` | Where runtimes run | For |
+|---|---|---|
+| `external` (default) | Containers or pods you run (Compose service, Helm chart). The application finds a runtime by name through `MLFLOW_SERVING_RUNTIME_URL_TEMPLATE`, for example `http://serving-{name}:8040`. | Docker Compose and Kubernetes. |
+| `process` | The application starts one local process per runtime, on a free port of the same machine, and restarts them after its own restart. | A single server without containers for each runtime. No replicas. |
+
+Application settings can be written as `MLFLOW_<NAME>` or `PYCARET_<NAME>`; both work.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `MLFLOW_SERVING_RUNTIME_TOKEN` | empty | Shared secret between the application and its runtimes. Required with `external`; generated at start with `process`. Use a long random value, for example `openssl rand -hex 32`. |
+| `MLFLOW_SERVING_RUNTIME_URL_TEMPLATE` | `http://serving-{name}:8040` | How the application reaches a runtime. `{name}` is the runtime name chosen in the app. Without `{name}`, every runtime name goes to the same address (one shared pool). |
+| `MLFLOW_SERVING_RUNTIME_TIMEOUT_SECONDS` | 30 | Longest wait for a runtime answer. |
+| `MLFLOW_SERVING_METRICS_OPEN` | `false` | Let anyone who reaches the runtime read `/metrics` without the token, for a Prometheus inside the same network. |
+| `MLFLOW_STREAM_ALLOWED_HOSTS` | empty | Internal hosts (Redis, Kafka) that stream consumers may connect to. Hosts on the internet are always allowed. |
+
+## Docker Compose
+
+The production Compose file has two optional profiles.
+
+<Steps>
+
+### Set the token
+
+Add to the `.env` next to the Compose file:
+
+```bash title=".env"
+PYCARET_SERVING_RUNTIME_TOKEN=<long random value>
+PYCARET_SERVING_RUNTIME_URL_TEMPLATE=http://serving:8040
+PYCARET_SERVING_REPLICAS=2
+```
+
+With the template above, every runtime name created in the app is served by one pool of runtime containers.
+
+### Start the runtimes
+
+```bash
+docker compose -f infra/docker/docker-compose.prod.yml --profile serving up -d
+```
+
+The `serving` service starts `PYCARET_SERVING_REPLICAS` containers. Docker spreads requests over them.
+
+### Start the stream consumers (optional)
+
+```bash
+docker compose -f infra/docker/docker-compose.prod.yml --profile streams up -d
+```
+
+The `streams` service runs every stream consumer that is started in the app. You can run more than one copy: each consumer is claimed by one runner at a time, and taken over by another if that runner stops.
+
+</Steps>
+
+Compose has no autoscaling: change `PYCARET_SERVING_REPLICAS` and run `up -d` again to scale.
+
+## Kubernetes
+
+The Helm chart creates one Deployment and one Service per runtime group, named `<release>-serving-<group>`. The group name must be the runtime name used in the app.
+
+```yaml title="values-mine.yaml"
+serving:
+  enabled: true
+  tokenSecretRef:
+    name: mlflow-serving
+    key: token
+  groups:
+    - name: default
+      replicas: 1
+      resources:
+        requests: { cpu: 500m, memory: 1Gi }
+        limits: { cpu: "2", memory: 4Gi }
+      autoscaling:
+        enabled: true
+        minReplicas: 1
+        maxReplicas: 6
+        metric: cpu            # cpu | rps | latency
+        target: 70             # % CPU, requests per second per pod, or p95 seconds
+      scaleToZero:
+        enabled: false         # needs KEDA
+      gpu:
+        enabled: false
+        count: 1
+        nodeSelector: {}
+        tolerations: []
+```
+
+Create the token secret first:
+
+```bash
+kubectl -n mlflow create secret generic mlflow-serving \
+  --from-literal=token="$(openssl rand -hex 32)"
+```
+
+| Value | What it does |
+|---|---|
+| `serving.enabled` | Turns runtimes on and gives the API the token and the address template. |
+| `serving.groups[].replicas` | Fixed number of pods when autoscaling is off. |
+| `autoscaling.metric: cpu` | A HorizontalPodAutoscaler on CPU use. Works on any cluster with the metrics server. |
+| `autoscaling.metric: rps` or `latency` | A HorizontalPodAutoscaler on the pod metrics `mymlflow_serving_requests_per_second` or `mymlflow_serving_p95_seconds`. These need Prometheus and the prometheus-adapter, configured to derive them from the runtime's `/metrics`. |
+| `scaleToZero.enabled` | A KEDA ScaledObject instead of the autoscaler, with a minimum of zero pods. Needs KEDA installed. The first request after a quiet period waits for a pod to start and load its models. |
+| `gpu.enabled` | Requests `nvidia.com/gpu` (`gpu.count`) and applies the node selector and tolerations of your GPU nodes. Needs the NVIDIA device plugin. |
+
+The pods use `/healthz` as liveness probe and `/readyz` as readiness probe, so a pod receives traffic only once its models are loaded. In the cluster the runtime's `/metrics` is open to scraping.
+
+The runtime settings stored in the app (replicas, autoscaling, GPU) can also be downloaded as ready manifests from **Settings > Serving runtimes > Manifests**, for clusters managed with GitOps instead of the chart.
+
+## Kafka
+
+Stream consumers for Kafka need the optional Kafka connector in the image (the `kafka` extra of the server package, which uses the Apache-2.0 licensed Kafka client). Without it, Kafka consumers cannot be created; Redis Streams consumers work with the Redis the installation already has.
+
+## Related
+
+<CardGrid>
+<Card title="Serving runtimes" href="/docs/guides/deployments/serving-runtimes/">What users do with runtimes.</Card>
+<Card title="Install on Kubernetes" href="/docs/self-hosting/kubernetes/">The rest of the chart.</Card>
+<Card title="Configuration" href="/docs/self-hosting/configuration/">Every setting of the platform.</Card>
+</CardGrid>

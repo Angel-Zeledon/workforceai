@@ -1,0 +1,133 @@
+---
+title: "Serving runtimes"
+description: "Serve an endpoint from its own process or container, scale it, batch requests and read its metrics."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+By default, an endpoint answers from inside the mymlflow API: the model is loaded once and kept in memory. That is the right choice for most installations and needs no setup. When a model is heavy, gets a lot of traffic or needs a GPU, you can move it to a **serving runtime**: a separate process or container that only scores requests.
+
+Nothing changes for the people who call the endpoint. The URL, the request body, the answer and the error codes stay the same. mymlflow keeps checking access, counting usage, logging predictions and running challengers; only the scoring moves.
+
+## In-process or dedicated
+
+| | In-process (default) | Dedicated runtime |
+|---|---|---|
+| Where the model runs | Inside the API | Its own process or container |
+| Setup | None | A runtime started by your installation (see [Dedicated serving runtimes](/docs/self-hosting/serving-runtimes/)) |
+| Scaling | With the API | Its own replicas, autoscaling, scale to zero |
+| GPU | No | Yes, when the runtime runs on a GPU node |
+| Request batching | No | Optional (dynamic batching) |
+| Metrics | Monitor tab | Monitor tab plus a Prometheus endpoint |
+
+You choose per endpoint, so a small model can stay in-process while a large one gets its own runtime.
+
+## Create a runtime and move an endpoint
+
+<Steps>
+
+### Create the runtime
+
+Workspace admins open **Settings > Serving runtimes** and select **New runtime**. Give it a short name (lowercase letters, digits and dashes). The name must match a runtime your installation runs; on a self-hosted server your operator tells you which names exist.
+
+### Move the endpoint
+
+Open the endpoint, select the **Serving** tab and change **Where it runs** to **Dedicated runtime**. Pick the runtime and save. The next prediction is scored there.
+
+### Check the status
+
+The tab shows whether the runtime is **ready**, **starting** or **unreachable**, and how many models it has loaded.
+
+</Steps>
+
+With **Answer in-process if the runtime is down** switched on (the default), the endpoint keeps answering from the API while the runtime is unreachable, for example during a restart or a cold start. Switch it off to get an error instead (`serving_runtime_unavailable`, or `serving_runtime_timeout` when the runtime does not answer in time), for example when the model is too large for the API.
+
+## Several models in one runtime
+
+One runtime can serve many endpoints. Every endpoint attached to it, and its challengers, is loaded on demand and kept in memory; when more models than **Max models** are loaded, the one used least recently is unloaded first. This is how you serve many small models without one container each.
+
+A runtime also has one URL for all its models. Send the endpoint slug in `model`:
+
+<Endpoint method="POST" path="/api/v1/serving-runtimes/{runtime_id}/predict" />
+
+```json
+{ "model": "churn-v3", "rows": [{ "tenure": 3, "plan": "basic" }] }
+```
+
+The call is checked, logged and counted exactly like a call to that endpoint's own URL.
+
+## Scaling
+
+Each runtime stores how it should scale. Your installation applies these settings (the Kubernetes chart and the manifests below read them):
+
+| Setting | What it does |
+|---|---|
+| **Min replicas** / **Max replicas** | How many copies run. |
+| **Autoscale on** | `cpu` (CPU use), `rps` (requests per second per replica) or `latency` (95th percentile). |
+| **Target** | The value autoscaling keeps each replica at, for example 70 (% CPU), 50 (requests per second) or 0.2 (seconds). |
+| **Scale to zero** | Stops every replica when there is no traffic. |
+| **GPU** and **GPU count** | Run the replicas on GPU nodes. |
+| **CPU** and **Memory** | Resources reserved per replica. |
+| **Max models** | Models kept in memory at once. |
+
+<Note title="Cold start">
+With scale to zero, the first request after a quiet period waits until a replica has started and loaded the model. That takes from a few seconds to a few minutes, depending on the model size. With **Answer in-process if the runtime is down** on, that first request is answered by the API meanwhile.
+</Note>
+
+Select **Manifests** on the runtime to download a Kubernetes manifest (Deployment, Service, and a HorizontalPodAutoscaler, or a KEDA ScaledObject for scale to zero) or a Docker Compose service, filled in with these settings:
+
+<Endpoint method="GET" path="/api/v1/serving-runtimes/{runtime_id}/manifests?format=kubernetes" />
+
+The hosted evaluation account allows one runtime with one replica and no GPU. See [Evaluation and license](/docs/resources/evaluation-and-license/).
+
+## Dynamic batching
+
+Heavy models score many rows at once much faster than one row at a time. With **Batching** on, the runtime holds each request for up to **Window (ms)** and scores every request that arrived in that window as one batch, up to **Max rows**. Each caller still gets only its own answer.
+
+A short window (5 to 20 ms) adds little delay and helps most when many small requests arrive at the same time. If one request in a batch is invalid, the others are scored again one by one, so a bad request never fails someone else's.
+
+## Health and metrics
+
+A runtime answers on port 8040:
+
+| Address | What it is |
+|---|---|
+| `GET /healthz` | The process is alive. |
+| `GET /readyz` | Every model it must preload is loaded (503 until then). Use it as the readiness probe. |
+| `GET /metrics` | Metrics in Prometheus format. |
+
+The metrics are:
+
+| Metric | Type | What it counts |
+|---|---|---|
+| `mymlflow_serving_requests_total{model,status}` | counter | Requests, by model and result. |
+| `mymlflow_serving_rows_total{model}` | counter | Rows scored. |
+| `mymlflow_serving_request_duration_seconds{model}` | histogram | Time to score a request. |
+| `mymlflow_serving_errors_total{model,code}` | counter | Failed requests, by error code. |
+| `mymlflow_serving_inflight_requests` | gauge | Requests being scored now. |
+| `mymlflow_serving_batch_rows` | histogram | Rows per batch, when batching is on. |
+| `mymlflow_serving_models_loaded` | gauge | Models in memory. |
+| `mymlflow_serving_log_dropped_total` | counter | Prediction records not written because the queue was full. |
+| `process_start_time_seconds` | gauge | When the process started. |
+
+## Prediction records
+
+Every call that goes through the endpoint URL is recorded as before, so the **Monitor** tab, drift checks, real results and challenger comparisons work the same for a dedicated runtime. Services inside your network that call a runtime directly are recorded too: the runtime writes the records itself, in the background, and counts the ones it had to drop.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `GET` / `POST /workspaces/{id}/serving-runtimes` | List or create runtimes (admins create). |
+| `GET` / `PATCH` / `DELETE /serving-runtimes/{id}` | Read, change or delete a runtime. A runtime with endpoints cannot be deleted. |
+| `GET /serving-runtimes/{id}/health` | Ask the runtime now. |
+| `GET /serving-runtimes/{id}/manifests?format=kubernetes` | Manifests (`kubernetes` or `compose`). |
+| `GET` / `PUT /deployments/{id}/serving` | Where an endpoint runs, batching, SLO, rollout and last load test. |
+
+<CardGrid>
+<Card title="Rollouts" href="/docs/guides/deployments/rollouts/">Move traffic to a new model step by step.</Card>
+<Card title="SLOs and load tests" href="/docs/monitoring/slos-and-load-tests/">Set latency and error targets and measure them.</Card>
+<Card title="Async and streaming" href="/docs/guides/deployments/async-and-streaming/">Long predictions and message queues.</Card>
+<Card title="Dedicated serving runtimes" href="/docs/self-hosting/serving-runtimes/">Run them on your own server or cluster.</Card>
+</CardGrid>
