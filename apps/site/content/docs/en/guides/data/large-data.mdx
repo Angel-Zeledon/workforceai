@@ -68,3 +68,10 @@ The Parquet storage, statistics, sampling and partitioned scoring need nothing b
 Set `PYCARET_SCALE_DASK_SCHEDULER` or `PYCARET_SCALE_RAY_ADDRESS` to use a cluster. `PYCARET_SCALE_MEMORY_BUDGET_BYTES` sets how much memory one in-memory load may use (default: 40 percent of the machine). **Usage & limits** lists the engines installed.
 
 For the API, see the `data-scale` group in the API reference. The Python SDK has `client.scale`, and the MCP server has the read tool `describe_large_data`.
+
+### Compute agents, Spark and the product image
+
+- A compute agent that advertises partition scoring (`scale_v1`) takes partitions of a batch started with the `agents` backend. Each partition is leased; a heartbeat keeps the lease, and a sweep every `PYCARET_SCALE_SWEEP_INTERVAL_SECONDS` (default 60) puts the partitions of a silent agent back in the queue, or fails them after the maximum attempts. **Resume** re-queues failed partitions only.
+- Datasets above `PYCARET_SCALE_SYNC_SAMPLE_MAX_ROWS` (default 5 million rows) draw the training sample in a background job. Start it with `POST /scale-datasets/{id}/training-sample`; a run started before it is ready answers `scale_sample_not_ready`.
+- **Spark / Databricks** is a connection kind in **Add data**: host, optional port (15002) and cluster ID, and an optional access token.
+- The product Docker image ships the `scale` extra (DuckDB). Dask, Ray and Spark are not in the image; install them in a derived image if you need them.

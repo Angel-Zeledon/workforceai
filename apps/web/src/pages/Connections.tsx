@@ -525,6 +525,7 @@ const NEW_CONNECTION_KINDS = [
   'redshift',
   'snowflake',
   'bigquery',
+  'spark',
   'shopify',
   'woocommerce',
   'hubspot',

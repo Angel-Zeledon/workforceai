@@ -115,12 +115,14 @@
       "shop": "Tienda (nombre o nombre.myshopify.com)",
       "siteUrl": "Dirección de la tienda (https)",
       "since": "Fecha de inicio (opcional)",
-      "shopifyAuth": "De quién es la tienda"
+      "shopifyAuth": "De quién es la tienda",
+      "clusterId": "ID del clúster de Databricks (opcional)"
     },
     "secretLabels": {
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
       "woocommerce": "Claves de la API REST (clave de cliente:secreto de cliente)",
-      "hubspot": "Token de app privada"
+      "hubspot": "Token de app privada",
+      "spark": "Token de acceso (opcional)"
     },
     "storeHints": {
       "shopify": "En el Dev Dashboard de Shopify crea una app con acceso de lectura a pedidos (y a todos los pedidos), clientes y productos, instálala en la tienda y pega su ID de cliente, dos puntos y su secreto de cliente. También sirve el token de una app creada en el panel antes de 2026. Para la tienda de un cliente, elige 'La tienda de un cliente' y pulsa Autorizar en Shopify.",
@@ -131,7 +133,8 @@
       "sqlserver": "Usa un inicio de sesión que solo pueda leer (por ejemplo, db_datareader). SQL Server no tiene una sesión de solo lectura que el servidor pueda imponer.",
       "bigquery": "Usa una cuenta de servicio con roles de solo lectura (BigQuery Data Viewer y Job User). BigQuery no tiene una sesión de solo lectura que el servidor pueda imponer.",
       "snowflake": "Usa un rol que solo pueda leer. Snowflake no tiene una sesión de solo lectura que el servidor pueda imponer.",
-      "oracle": "Usa un usuario que solo pueda leer, sin EXECUTE sobre paquetes como UTL_HTTP o HTTPURITYPE. Una transacción de solo lectura no detiene las funciones declaradas como transacciones autónomas."
+      "oracle": "Usa un usuario que solo pueda leer, sin EXECUTE sobre paquetes como UTL_HTTP o HTTPURITYPE. Una transacción de solo lectura no detiene las funciones declaradas como transacciones autónomas.",
+      "spark": "Usa un token o usuario que solo pueda leer. Spark no tiene una sesión de solo lectura que el servidor pueda imponer."
     },
     "sslModes": {
       "default": "Predeterminada",
@@ -141,7 +144,8 @@
     "shopifyAuthModes": {
       "app": "Mi propia tienda (una app de mi Dev Dashboard)",
       "oauth": "La tienda de un cliente (la app de mi agencia, autorizada en Shopify)"
-    }
+    },
+    "sparkLead": "Se conecta por Spark Connect, así que las tablas grandes se leen por trozos."
   },
   "secrets": {
     "title": "Secretos",

@@ -117,6 +117,11 @@ export function ConnectionFields({
           </label>
         ),
       )}
+      {kind === 'spark' && (
+        <p className="text-xs text-ink-500" data-testid="spark-connect-hint">
+          <WithHelp id="data.sparkConnect">{t('connectionForm.sparkLead')}</WithHelp>
+        </p>
+      )}
       {loginHint && (
         <p className="text-xs text-ink-500" data-testid="read-only-login-hint">
           {t(loginHint)}

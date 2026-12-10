@@ -446,5 +446,9 @@
   "scaleFullRefit": {
     "title": "Reentrenar con todas las filas",
     "body": "La búsqueda se hace con una muestra. Reentrenar vuelve a entrenar el mejor algoritmo con todas las filas, con la misma preparación, y lo comprueba con una décima parte retenida."
+  },
+  "sparkConnect": {
+    "title": "Spark Connect",
+    "body": "Un clúster de Spark o Databricks al que se llega por Spark Connect (puerto 15002 por defecto). Las tablas se leen por trozos y las predicciones se pueden escribir en una tabla. Necesita el paquete de Spark en el servidor."
   }
 }

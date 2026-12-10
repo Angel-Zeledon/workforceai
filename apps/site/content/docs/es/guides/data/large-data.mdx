@@ -68,3 +68,10 @@ El almacenamiento Parquet, las estadísticas, el muestreo y la puntuación por p
 Define `PYCARET_SCALE_DASK_SCHEDULER` o `PYCARET_SCALE_RAY_ADDRESS` para usar un clúster. `PYCARET_SCALE_MEMORY_BUDGET_BYTES` fija cuánta memoria puede usar una carga en memoria (por defecto, el 40 por ciento de la máquina). **Uso y límites** lista los motores instalados.
 
 Para la API, consulta el grupo `data-scale` de la referencia. El SDK de Python tiene `client.scale` y el servidor MCP tiene la herramienta de lectura `describe_large_data`.
+
+### Agentes de cómputo, Spark y la imagen del producto
+
+- Un agente de cómputo que anuncie puntuación de particiones (`scale_v1`) toma particiones de un lote iniciado con el backend `agents`. Cada partición se arrienda; un latido mantiene el arrendamiento, y un barrido cada `PYCARET_SCALE_SWEEP_INTERVAL_SECONDS` (por defecto 60) devuelve a la cola las particiones de un agente en silencio, o las marca como fallidas tras el máximo de intentos. **Reanudar** vuelve a encolar solo las fallidas.
+- Los conjuntos por encima de `PYCARET_SCALE_SYNC_SAMPLE_MAX_ROWS` (por defecto 5 millones de filas) obtienen la muestra de entrenamiento en un trabajo en segundo plano. Se inicia con `POST /scale-datasets/{id}/training-sample`; una ejecución iniciada antes de que esté lista responde `scale_sample_not_ready`.
+- **Spark / Databricks** es un tipo de conexión en **Añadir datos**: host, puerto opcional (15002), ID de clúster y un token de acceso opcional.
+- La imagen Docker del producto incluye el extra `scale` (DuckDB). Dask, Ray y Spark no vienen en la imagen; instálalos en una imagen derivada si los necesitas.
