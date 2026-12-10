@@ -65,6 +65,7 @@ from pycaret_server.api import (
     fairness,
     fairness_decision,
     recommenders,
+    feature_platform,
     feature_store,
     git_repos,
     holdout_evaluations,
@@ -583,6 +584,7 @@ def create_app() -> FastAPI:
         recommenders.router,
         # Feature store: feature views, online store, point-in-time training sets.
         feature_store.router,
+        feature_platform.router,
         schedules.router,
         templates.router,
         webhooks.router,

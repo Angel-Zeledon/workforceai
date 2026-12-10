@@ -23,6 +23,7 @@ MAX_RULES = 20
 MAX_CHANNELS = 3
 MAX_EXPLAIN_RATE = 0.2
 MAX_EXPLAIN_PER_DAY = 2000
+MAX_EMBED_COLUMNS = 5
 COMPARATORS = ("gt", "gte", "lt", "lte")
 CHANNELS = ("slack", "email", "webhook")
 #: Schedule cadence per window size (seconds between checks).
@@ -43,6 +44,11 @@ CATALOG: dict[str, dict[str, Any]] = {
     "dq_out_of_range_rate": {"family": "quality"},
     "dq_new_category_rate": {"family": "quality"},
     "dq_schema_violation_rate": {"family": "quality"},
+    "text_length_psi": {"family": "text_drift"},
+    "text_token_js": {"family": "text_drift"},
+    "text_oov_rate": {"family": "text_drift"},
+    "embedding_centroid_distance": {"family": "embedding_drift"},
+    "embedding_mmd": {"family": "embedding_drift"},
     "attribution_ndcg": {"family": "attribution_drift"},
     "attribution_shift_max": {"family": "attribution_drift"},
     "label_coverage": {"family": "performance", "labels": True},
@@ -68,6 +74,8 @@ def defaults(granularity: str = "day") -> dict[str, Any]:
         "min_labelled": 30,
         "min_rows": 100,
         "segments": [],
+        "text_columns": [],
+        "embedding_columns": [],
         "custom_metrics": [],
         "rules": [],
         "explain_sample_rate": 0.0,
@@ -178,6 +186,24 @@ def validate(body: Any, *, features: list[str] | None, task: str | None) -> dict
                 column=str(s)[:200],
             )
     cfg["segments"] = list(segs)
+
+    for key, label in (("text_columns", "text"), ("embedding_columns", "embedding")):
+        cols = body.get(key) or []
+        if not isinstance(cols, list) or len(cols) > MAX_EMBED_COLUMNS or len(set(map(str, cols))) != len(cols):
+            raise _bad(
+                "monitor_too_many_embed_columns",
+                f"at most {MAX_EMBED_COLUMNS} {label} columns",
+                max=MAX_EMBED_COLUMNS,
+                kind=label,
+            )
+        for col in cols:
+            if not isinstance(col, str) or (features is not None and col not in features):
+                raise _bad(
+                    "monitor_unknown_column",
+                    f"{str(col)[:200]!r} is not an input of this model",
+                    column=str(col)[:200],
+                )
+        cfg[key] = list(cols)
 
     customs = body.get("custom_metrics") or []
     if not isinstance(customs, list) or len(customs) > MAX_CUSTOM:

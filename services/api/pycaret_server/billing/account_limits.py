@@ -264,15 +264,93 @@ def feature_view_count(db: Session, workspace_id: str) -> int:
 
 
 def online_feature_row_count(db: Session, workspace_id: str, *, excluding_view: str | None = None) -> int:
-    """Rows held in the workspace's online feature store (optionally without one view)."""
-    from pycaret_server.db import FeatureOnlineRow
+    """Rows held in the workspace's online feature store (optionally without one view).
+
+    Database-backed views count their stored rows; Redis-backed views count what their
+    last refresh (or stream) wrote.
+    """
+    from pycaret_server.db import FeatureOnlineRow, FeatureView
 
     q = select(func.count()).select_from(FeatureOnlineRow).where(
         FeatureOnlineRow.workspace_id == workspace_id
     )
     if excluding_view is not None:
         q = q.where(FeatureOnlineRow.feature_view_id != excluding_view)
-    return int(db.scalar(q) or 0)
+    n = int(db.scalar(q) or 0)
+    rq = select(func.coalesce(func.sum(FeatureView.online_row_count), 0)).where(
+        FeatureView.workspace_id == workspace_id, FeatureView.online_store == "redis"
+    )
+    if excluding_view is not None:
+        rq = rq.where(FeatureView.id != excluding_view)
+    return n + int(db.scalar(rq) or 0)
+
+
+def feature_stream_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.featstore.models import FeatureStreamIngest
+
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(FeatureStreamIngest)
+            .where(FeatureStreamIngest.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def feature_transform_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.featstore.models import FeatureTransform
+
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(FeatureTransform)
+            .where(FeatureTransform.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def quarantined_row_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.dataval import quarantine
+
+    return quarantine.open_count(db, workspace_id)
+
+
+def check_feature_stream_create(db: Session, workspace_id: str) -> None:
+    """402 when the workspace already runs as many feature streams as its limits allow."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_feature_stream_ingests
+    if cap is None:
+        return
+    used = feature_stream_count(db, workspace_id)
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "feature_stream_limit_reached",
+            f"This workspace already has {used} of the {cap} feature streams the evaluation "
+            "allows. Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
+            used=used,
+            cap=cap,
+        )
+
+
+def check_feature_transform_create(db: Session, workspace_id: str) -> None:
+    """402 when the workspace already holds as many transform sets as its limits allow."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_feature_transforms
+    if cap is None:
+        return
+    used = feature_transform_count(db, workspace_id)
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "feature_transform_limit_reached",
+            f"This workspace already has {used} of the {cap} transform sets the evaluation "
+            "allows. Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
+            used=used,
+            cap=cap,
+        )
 
 
 def check_feature_view_create(db: Session, workspace_id: str) -> None:

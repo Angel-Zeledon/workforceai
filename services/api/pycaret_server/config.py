@@ -165,6 +165,11 @@ class PlanLimits(BaseModel):
     # held in the online store, per workspace. ``None`` = unlimited.
     max_feature_views: int | None = Field(default=None, ge=0)
     max_online_feature_rows: int | None = Field(default=None, ge=0)
+    # Feature streams (push ingestion), on-demand transform sets, and rows held in
+    # quarantine (open ones), per workspace. ``None`` = unlimited.
+    max_feature_stream_ingests: int | None = Field(default=None, ge=0)
+    max_feature_transforms: int | None = Field(default=None, ge=0)
+    max_quarantined_rows: int | None = Field(default=None, ge=0)
 
     # LLM traces (``genai``): new traces accepted per workspace per UTC day, and the
     # longest time (days) one is kept. ``None`` = the install's settings.
@@ -261,6 +266,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_validation_runs_per_day": 50,
         "max_feature_views": 10,
         "max_online_feature_rows": 100_000,
+        "max_feature_stream_ingests": 2,
+        "max_feature_transforms": 20,
+        "max_quarantined_rows": 20_000,
         "max_concurrent_training_jobs": 2,
         "max_training_gpu_hours_per_month": 10,
         "max_tracking_runs": 2_000,
@@ -544,6 +552,13 @@ class Settings(BaseSettings):
     rate_limit_featstore_build_window_seconds: int = Field(60, ge=1)
     rate_limit_featstore_online: int = Field(600, ge=0)
     rate_limit_featstore_online_window_seconds: int = Field(60, ge=1)
+    # Online store backends: Redis (low latency) next to the database table. ``None`` = ``redis_url``.
+    feature_redis_url: str | None = None
+    # Seconds a looked-up online row is kept in this process (0 = no cache).
+    feature_cache_seconds: float = Field(5.0, ge=0, le=300)
+    feature_cache_max_entries: int = Field(50_000, ge=0)
+    # Rows one on-demand transform call may evaluate, and its time budget.
+    feature_transform_max_rows: int = Field(1_000, ge=1)
     plot_render_concurrency: int = Field(3, ge=1)
     plot_render_wait_seconds: float = Field(2.0, gt=0)
     plot_render_per_user: int = Field(2, ge=1)

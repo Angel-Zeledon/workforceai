@@ -16,6 +16,7 @@ import time
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
@@ -32,19 +33,25 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def claim(db: Session, consumer_id: str, owner: str, *, seconds: int = LEASE_SECONDS) -> bool:
-    """Take or renew the lease of one consumer (atomic UPDATE)."""
+def claim(
+    db: Session, consumer_id: str, owner: str, *, seconds: int = LEASE_SECONDS, model: Any = StreamConsumer
+) -> bool:
+    """Take or renew the lease of one consumer (atomic UPDATE).
+
+    ``model`` is any table with ``enabled`` / ``lease_owner`` / ``lease_until`` (serving stream
+    consumers by default, feature stream ingests too).
+    """
     now = _now()
     n = db.execute(
-        update(StreamConsumer)
+        update(model)
         .where(
-            StreamConsumer.id == consumer_id,
-            StreamConsumer.enabled.is_(True),
+            model.id == consumer_id,
+            model.enabled.is_(True),
             or_(
-                StreamConsumer.lease_owner.is_(None),
-                StreamConsumer.lease_owner == owner,
-                StreamConsumer.lease_until.is_(None),
-                StreamConsumer.lease_until < now,
+                model.lease_owner.is_(None),
+                model.lease_owner == owner,
+                model.lease_until.is_(None),
+                model.lease_until < now,
             ),
         )
         .values(lease_owner=owner, lease_until=now + timedelta(seconds=seconds))
@@ -53,10 +60,10 @@ def claim(db: Session, consumer_id: str, owner: str, *, seconds: int = LEASE_SEC
     return bool(n)
 
 
-def release(db: Session, consumer_id: str, owner: str) -> None:
+def release(db: Session, consumer_id: str, owner: str, *, model: Any = StreamConsumer) -> None:
     db.execute(
-        update(StreamConsumer)
-        .where(StreamConsumer.id == consumer_id, StreamConsumer.lease_owner == owner)
+        update(model)
+        .where(model.id == consumer_id, model.lease_owner == owner)
         .values(lease_owner=None, lease_until=None, state="stopped")
     )
     db.commit()
@@ -102,22 +109,32 @@ class Supervisor:
         self.workers: dict[str, _Worker] = {}
         self._stop = threading.Event()
 
+    def _kinds(self) -> list[tuple[Any, Any]]:
+        """``(table, runner class)`` of everything this supervisor runs: scoring consumers and
+        feature stream ingests."""
+        from pycaret_server.featstore.models import FeatureStreamIngest
+        from pycaret_server.featstore.streaming import IngestRunner
+
+        return [(StreamConsumer, ConsumerRunner), (FeatureStreamIngest, IngestRunner)]
+
     def sync_once(self) -> None:
         """Start the consumers this supervisor holds, stop the ones it lost."""
+        wanted: dict[str, Any] = {}
         with self._factory() as db:
-            ids = db.scalars(select(StreamConsumer.id).where(StreamConsumer.enabled.is_(True))).all()
-            wanted: set[str] = set()
-            for cid in ids:
-                if claim(db, cid, self.owner):
-                    wanted.add(cid)
+            for model, runner_cls in self._kinds():
+                ids = db.scalars(select(model.id).where(model.enabled.is_(True))).all()
+                for cid in ids:
+                    if claim(db, cid, self.owner, model=model):
+                        wanted[cid] = runner_cls
             for cid in list(self.workers):
                 if cid not in wanted:
                     self._stop_worker(cid)
-                    release(db, cid, self.owner)
-        for cid in wanted:
+                    for model, _cls in self._kinds():
+                        release(db, cid, self.owner, model=model)
+        for cid, runner_cls in wanted.items():
             w = self.workers.get(cid)
             if w is None or not w.thread.is_alive():
-                runner = ConsumerRunner(
+                runner = runner_cls(
                     cid, self._factory, consumer_name=self.owner, block_ms=self.block_ms
                 )
                 w = _Worker(runner)
@@ -148,7 +165,8 @@ class Supervisor:
             self._stop_worker(cid)
             try:
                 with self._factory() as db:
-                    release(db, cid, self.owner)
+                    for model, _cls in self._kinds():
+                        release(db, cid, self.owner, model=model)
             except Exception:  # noqa: BLE001
                 pass
 

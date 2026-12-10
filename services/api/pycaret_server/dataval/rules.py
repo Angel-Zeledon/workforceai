@@ -31,6 +31,8 @@ RULE_TYPES = (
     "distribution",
     "cross_column",
     "required_if",
+    "expression",
+    "aggregate",
 )
 SEVERITIES = ("warn", "fail")
 COLUMN_TYPES = ("numeric", "integer", "string", "boolean", "datetime")
@@ -38,9 +40,25 @@ OPS = ("<", "<=", ">", ">=", "==", "!=")
 MAX_RULES = 100
 MAX_SET_VALUES = 500
 MAX_PATTERN = 200
+MAX_EXPR_CHARS = 500
 MAX_REGEX_ROWS = 50_000
 MAX_DIST_ROWS = 100_000
+#: Rows a row-level rule (expression, quarantine) looks at in one evaluation.
+MAX_EXPR_ROWS = 500_000
+MAX_EXPR_SECONDS = 10.0
 EXAMPLES = 5
+AGGREGATE_STATS = (
+    "mean",
+    "median",
+    "std",
+    "min",
+    "max",
+    "sum",
+    "nunique",
+    "unique_pct",
+    "null_pct",
+    "column_count",
+)
 
 #: Parameters each rule type accepts (besides ``type``, ``severity``, ``id``, ``note``).
 PARAMS: dict[str, tuple[str, ...]] = {
@@ -50,12 +68,14 @@ PARAMS: dict[str, tuple[str, ...]] = {
     "unique": ("columns", "max_violation_pct"),
     "range": ("column", "min", "max", "max_violation_pct"),
     "allowed_set": ("column", "values", "max_violation_pct"),
-    "regex": ("column", "pattern", "max_violation_pct"),
+    "regex": ("column", "pattern", "negate", "max_violation_pct"),
     "row_count": ("min", "max"),
     "freshness": ("max_age_hours", "column"),
     "distribution": ("column", "method", "warn_at", "fail_at"),
     "cross_column": ("left", "op", "right", "max_violation_pct"),
     "required_if": ("column", "when_column", "when_equals", "max_violation_pct"),
+    "expression": ("expr", "when", "max_violation_pct"),
+    "aggregate": ("stat", "column", "min", "max"),
 }
 
 
@@ -106,6 +126,23 @@ def unsafe_pattern(pattern: str) -> str | None:
     if re.search(r"\((?:[^()\\]|\\.)*(?:[+*]|\{\d*,\d*\}|\|)(?:[^()\\]|\\.)*\)\s*(?:[+*]|\{)", pattern):
         return "pattern nests repetitions, which can hang the server"
     return None
+
+
+def _expr_text(value: Any, name: str) -> str:
+    """A formula of the data-prep expression language (parsed, never executed as code)."""
+    from pycaret_server.dataprep import expr as dpx
+    from pycaret_server.dataprep.errors import DataPrepError
+
+    if not isinstance(value, str) or not value.strip():
+        raise RuleInvalid(f"{name} must be a formula")
+    text = value.strip()
+    if len(text) > MAX_EXPR_CHARS:
+        raise RuleInvalid(f"{name} is longer than {MAX_EXPR_CHARS} characters")
+    try:
+        dpx.parse(text)
+    except DataPrepError as exc:
+        raise RuleInvalid(f"{name}: {str(exc)[:160]}") from exc
+    return text
 
 
 def normalize_rule(raw: Any, index: int = 0) -> dict[str, Any]:
@@ -178,6 +215,8 @@ def normalize_rule(raw: Any, index: int = 0) -> dict[str, Any]:
         if why:
             raise RuleInvalid(why)
         out["pattern"] = pat
+        if raw.get("negate"):
+            out["negate"] = True
         pct("max_violation_pct", 0)
     elif rtype == "row_count":
         if raw.get("min") is None and raw.get("max") is None:
@@ -218,6 +257,25 @@ def normalize_rule(raw: Any, index: int = 0) -> dict[str, Any]:
             raise RuleInvalid("when_equals must be a number, text or boolean")
         out["when_equals"] = we if isinstance(we, int | float | bool) else str(we)[:200]
         pct("max_violation_pct", 0)
+    elif rtype == "expression":
+        out["expr"] = _expr_text(raw.get("expr"), "expr")
+        if raw.get("when") not in (None, ""):
+            out["when"] = _expr_text(raw["when"], "when")
+        pct("max_violation_pct", 0)
+    elif rtype == "aggregate":
+        stat = raw.get("stat")
+        if stat not in AGGREGATE_STATS:
+            raise RuleInvalid(f"stat must be one of {', '.join(AGGREGATE_STATS)}")
+        out["stat"] = stat
+        if stat != "column_count":
+            out["column"] = _col(raw.get("column"))
+        if raw.get("min") is None and raw.get("max") is None:
+            raise RuleInvalid("aggregate needs min, max or both")
+        for k in ("min", "max"):
+            if raw.get(k) is not None:
+                out[k] = _num(raw[k], k)
+        if "min" in out and "max" in out and out["min"] > out["max"]:
+            raise RuleInvalid("min must not be above max")
     rid = raw.get("id")
     if rid is not None:
         if not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", rid):
@@ -395,6 +453,231 @@ def _distribution(df: pd.DataFrame, rule: dict, ctx: Context) -> dict[str, Any]:
                    f"{rule['warn_at' if status == 'warn' else 'fail_at']:g}", params=params)
 
 
+def _eval_formula(df: pd.DataFrame, text: str) -> pd.Series:
+    """``text`` over ``df`` as a True/False Series (nulls count as False)."""
+    from pycaret_server.dataprep import expr as dpx
+    from pycaret_server.dataprep.errors import Deadline
+
+    out = dpx.evaluate(text, df, Deadline(MAX_EXPR_SECONDS))
+    if pd.api.types.is_bool_dtype(out.dtype) and not pd.api.types.is_extension_array_dtype(out.dtype):
+        return out.astype(bool)
+    obj = out.astype(object)
+    values = {v for v in obj.dropna().unique().tolist()}
+    if not values <= {True, False}:
+        raise ValueError("not_boolean")
+    return obj.where(obj.notna(), False).astype(bool)
+
+
+def _expr_rows(df: pd.DataFrame) -> pd.DataFrame:
+    return df if len(df) <= MAX_EXPR_ROWS else df.head(MAX_EXPR_ROWS)
+
+
+def _formula_columns(*texts: str) -> set[str]:
+    from pycaret_server.dataprep import expr as dpx
+
+    cols: set[str] = set()
+    for t in texts:
+        cols |= dpx.columns_used(dpx.parse(t))
+    return cols
+
+
+def _expression_mask(df: pd.DataFrame, rule: dict[str, Any]) -> tuple[pd.Series, pd.Series]:
+    """``(violations, checked)`` row masks of an ``expression`` rule over ``df`` (index of ``df``)."""
+    frame = _expr_rows(df)
+    ok = _eval_formula(frame, rule["expr"])
+    checked = _eval_formula(frame, rule["when"]) if rule.get("when") else pd.Series(True, index=frame.index)
+    return (~ok) & checked, checked
+
+
+def _expression(df: pd.DataFrame, rule: dict[str, Any]) -> dict[str, Any]:
+    from pycaret_server.dataprep.errors import DataPrepError
+
+    texts = [rule["expr"], *([rule["when"]] if rule.get("when") else [])]
+    missing = sorted(c for c in _formula_columns(*texts) if c not in df.columns)
+    if missing:
+        return _missing(rule, missing[0])
+    try:
+        bad, checked = _expression_mask(df, rule)
+    except DataPrepError as exc:
+        return _result(rule, "fail", "expression_error", f"the formula could not run: {str(exc)[:160]}",
+                       params={"expr": rule["expr"][:200]})
+    except ValueError:
+        return _result(rule, "fail", "expression_not_boolean",
+                       "the formula must give true or false for each row", params={"expr": rule["expr"][:200]})
+    frame = _expr_rows(df)
+    first = _formula_columns(rule["expr"])
+    ex = _examples(frame.loc[bad, sorted(first)[0]]) if first and bool(bad.any()) else []
+    return _tolerance(rule, int(bad.sum()), int(checked.sum()), "expression_failed",
+                      f"rows where {rule['expr'][:80]}", ex, expr=rule["expr"][:200])
+
+
+def _stat_of(df: pd.DataFrame, stat: str, col: str | None) -> float | None:
+    if stat == "column_count":
+        return float(len(df.columns))
+    s = df[col]
+    if stat == "nunique":
+        return float(s.nunique())
+    if stat == "unique_pct":
+        nn = s.dropna()
+        return None if not len(nn) else 100.0 * nn.nunique() / len(nn)
+    if stat == "null_pct":
+        return 0.0 if not len(s) else 100.0 * float(s.isna().sum()) / len(s)
+    num = _numeric(s).dropna()
+    if not len(num):
+        return None
+    return float(getattr(num, stat)())
+
+
+def _aggregate(df: pd.DataFrame, rule: dict[str, Any]) -> dict[str, Any]:
+    stat, col = rule["stat"], rule.get("column")
+    if col is not None and col not in df.columns:
+        return _missing(rule, col)
+    value = _stat_of(df, stat, col)
+    lo, hi = rule.get("min"), rule.get("max")
+    params = {"column": col, "stat": stat, "value": None if value is None else round(value, 6), "min": lo, "max": hi}
+    if value is None or (lo is not None and value < lo) or (hi is not None and value > hi):
+        shown = "no numbers" if value is None else f"{value:.6g}"
+        return _result(rule, "fail", "aggregate_out_of_range",
+                       f"{stat} of {col or 'the table'} is {shown}, expected {lo if lo is not None else 'any'} "
+                       f"to {hi if hi is not None else 'any'}", params=params)
+    return _result(rule, "pass", "ok", f"{stat} of {col or 'the table'} is {value:.6g}", params=params)
+
+
+# ------------------------------------------------------------------ row masks
+
+#: Rule types that can say which rows break them (the others judge the table as a whole).
+ROW_LEVEL = (
+    "not_null",
+    "column_type",
+    "range",
+    "allowed_set",
+    "regex",
+    "cross_column",
+    "required_if",
+    "unique",
+    "expression",
+)
+
+
+def violation_mask(df: pd.DataFrame, rule: dict[str, Any]) -> pd.Series | None:
+    """True for each row of ``df`` that breaks ``rule``; ``None`` when the rule is not row-level
+    or cannot run (missing column, bad formula). The index is the index of ``df``."""
+    t = rule["type"]
+    if t not in ROW_LEVEL:
+        return None
+    try:
+        return _violation_mask(df, rule)
+    except Exception:  # noqa: BLE001 - a rule that cannot run quarantines nothing
+        return None
+
+
+def _violation_mask(df: pd.DataFrame, rule: dict[str, Any]) -> pd.Series | None:  # noqa: C901
+    t = rule["type"]
+    false = pd.Series(False, index=df.index)
+    if t == "unique":
+        if any(c not in df.columns for c in rule["columns"]):
+            return None
+        return df.duplicated(subset=rule["columns"], keep="first")
+    if t == "expression":
+        if any(c not in df.columns for c in _formula_columns(rule["expr"], *([rule["when"]] if rule.get("when") else []))):
+            return None
+        bad, _ = _expression_mask(df, rule)
+        return bad.reindex(df.index, fill_value=False)
+    if t == "cross_column":
+        l, r = rule["left"], rule["right"]
+        if l not in df.columns or r not in df.columns:
+            return None
+        both = df[[l, r]].dropna()
+        a, b = _numeric(both[l]), _numeric(both[r])
+        if not (a.notna().all() and b.notna().all()):
+            a, b = _datetime(both[l]), _datetime(both[r])
+            if a.isna().any() or b.isna().any():
+                a, b = both[l].map(_norm), both[r].map(_norm)
+        ok = {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b, "==": a == b, "!=": a != b}[rule["op"]]
+        return (~ok).reindex(df.index, fill_value=False)
+    if t == "required_if":
+        c, w = rule["column"], rule["when_column"]
+        if c not in df.columns or w not in df.columns:
+            return None
+        hit = df[w].notna() & (df[w].map(_norm) == _norm(rule["when_equals"]))
+        return hit & df[c].isna()
+    c = rule["column"]
+    if c not in df.columns:
+        return None
+    s = df[c]
+    if t == "not_null":
+        return s.isna()
+    v = s.dropna()
+    if t == "column_type":
+        return (~_type_mask(s, rule["dtype"])).reindex(df.index, fill_value=False)
+    if t == "range":
+        num = _numeric(v)
+        bad = num.isna()
+        if rule.get("min") is not None:
+            bad |= num < rule["min"]
+        if rule.get("max") is not None:
+            bad |= num > rule["max"]
+        return bad.reindex(df.index, fill_value=False)
+    if t == "allowed_set":
+        allowed = {_norm(x) for x in rule["values"]}
+        return (~v.map(_norm).isin(allowed)).reindex(df.index, fill_value=False)
+    if t == "regex":
+        if unsafe_pattern(rule["pattern"]):
+            return false
+        text = v.map(lambda x: _norm(x)[:500])
+        ok = text.str.fullmatch(rule["pattern"])
+        if rule.get("negate"):
+            ok = ~ok
+        return (~ok).reindex(df.index, fill_value=False)
+    return None
+
+
+def quarantine_plan(
+    df: pd.DataFrame, rules_: list[dict[str, Any]], *, limit: int = 1000
+) -> tuple[list[dict[str, Any]], int, pd.Series]:
+    """Rows that break a ``fail``-severity row-level rule.
+
+    Returns ``(items, total, mask)``: ``items`` holds up to ``limit`` of
+    ``{"position", "reasons": [{"rule_id", "type", "code"}]}`` (position = row number in ``df``),
+    ``total`` how many rows are bad, ``mask`` the bad rows of ``df`` (its index).
+    """
+    frame = df if len(df) <= MAX_EXPR_ROWS else df.head(MAX_EXPR_ROWS)
+    bad_any = pd.Series(False, index=frame.index)
+    per_rule: list[tuple[dict[str, Any], pd.Series]] = []
+    for r in rules_:
+        if r.get("severity", "fail") != "fail":
+            continue
+        m = violation_mask(frame, r)
+        if m is None or not bool(m.any()):
+            continue
+        m = m.reindex(frame.index, fill_value=False).astype(bool)
+        per_rule.append((r, m))
+        bad_any |= m
+    positions = np.flatnonzero(bad_any.to_numpy())
+    items: list[dict[str, Any]] = []
+    for pos in positions[:limit]:
+        reasons = [
+            {"rule_id": r.get("id"), "type": r["type"], "code": _REASON_CODE.get(r["type"], "rule_failed")}
+            for r, m in per_rule
+            if bool(m.iloc[int(pos)])
+        ]
+        items.append({"position": int(pos), "reasons": reasons})
+    return items, int(len(positions)), bad_any
+
+
+_REASON_CODE = {
+    "not_null": "null_pct",
+    "column_type": "type_mismatch",
+    "range": "out_of_range",
+    "allowed_set": "not_allowed",
+    "regex": "regex_mismatch",
+    "cross_column": "compare_violation",
+    "required_if": "required_missing",
+    "unique": "duplicates",
+    "expression": "expression_failed",
+}
+
+
 def evaluate(df: pd.DataFrame, rule: dict[str, Any], ctx: Context) -> dict[str, Any]:
     """Run one (normalized) rule; never raises for data problems."""
     try:
@@ -475,6 +758,10 @@ def _evaluate(df: pd.DataFrame, rule: dict[str, Any], ctx: Context) -> dict[str,
                           f"{c} required when {w} = {rule['when_equals']}", column=c, when_column=w)
     if t == "distribution":
         return _distribution(df, rule, ctx)
+    if t == "expression":
+        return _expression(df, rule)
+    if t == "aggregate":
+        return _aggregate(df, rule)
 
     c = rule["column"]
     if c not in df.columns:
@@ -515,6 +802,8 @@ def _evaluate(df: pd.DataFrame, rule: dict[str, Any], ctx: Context) -> dict[str,
         sample = v if len(v) <= MAX_REGEX_ROWS else v.sample(MAX_REGEX_ROWS, random_state=0)
         text = sample.map(lambda x: _norm(x)[:500])
         ok = text.str.fullmatch(rule["pattern"])
+        if rule.get("negate"):
+            ok = ~ok
         return _tolerance(rule, int((~ok).sum()), len(text), "regex_mismatch", f"{c!r} matches the pattern",
                           _examples(sample[~ok]), column=c)
     raise RuleInvalid(f"unknown rule type {t}")

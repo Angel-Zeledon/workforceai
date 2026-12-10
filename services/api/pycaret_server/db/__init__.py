@@ -352,6 +352,7 @@ __all__ = [
 # with the data model so workers and tests see them without importing the API layer.
 from pycaret_server.dataval import models as _dataval_models  # noqa: E402,F401
 from pycaret_server.dataval import versions as _dataval_versions  # noqa: E402,F401
+from pycaret_server.featstore import models as _featstore_models  # noqa: E402,F401
 
 # Registers the audit-log hash-chain hook on every Session.
 from pycaret_server.db import audit_chain as _audit_chain  # noqa: E402,F401
