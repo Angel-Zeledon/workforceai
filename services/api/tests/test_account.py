@@ -259,20 +259,28 @@ def test_delete_refused_for_sole_admin_of_shared_workspace(client) -> None:
         assert db.scalar(select(User).where(User.email == "ada@example.com")).is_active is True
 
 
-def test_delete_ok_when_another_admin_exists_and_keeps_workspace(client) -> None:
+def test_delete_refused_for_owner_of_shared_workspace_until_transferred(client) -> None:
     from pycaret_server.db import User, Workspace, WorkspaceMember
 
     t = _signup(client)
     _signup(client, "bob@example.com", "Bob")
     wid = _add_member("bob@example.com", "admin")
+    r = _delete(client, t["headers"])
+    assert r.status_code == 409
+    assert "Ada's workspace" in r.json()["detail"]
+    with _db() as db:
+        ada = db.scalar(select(User).where(User.email == "ada@example.com"))
+        bob = db.scalar(select(User).where(User.email == "bob@example.com"))
+        db.get(Workspace, wid).created_by = bob.id  # what an accepted transfer does
+        db.commit()
     assert _delete(client, t["headers"]).status_code == 204
     with _db() as db:
-        bob = db.scalar(select(User).where(User.email == "bob@example.com"))
         assert wid in {w.id for w in db.scalars(select(Workspace))}
         members = db.scalars(
             select(WorkspaceMember).where(WorkspaceMember.workspace_id == wid)
         ).all()
         assert [m.user_id for m in members] == [bob.id]
+        assert ada.id != bob.id
 
 
 def test_patch_me_ignores_email_and_privilege_fields(client) -> None:

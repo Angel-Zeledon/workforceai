@@ -304,5 +304,9 @@
   "startHolidays": {
     "title": "Festivos del país",
     "body": "Añade como columnas los festivos de tu país, los puentes y los grandes días de venta (Black Friday, Hot Sale, Buen Fin), para que la previsión espere los picos y bajadas que provocan."
+  },
+  "owner": {
+    "title": "Propietario",
+    "body": "La persona que tiene el espacio de trabajo: sus límites se cuentan sobre ella y solo ella puede traspasarlo a otra persona. Los administradores pueden hacer todo lo demás. El propietario puede traspasarlo cuando se va o termina un proyecto de cliente."
   }
 }

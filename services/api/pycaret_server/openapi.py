@@ -114,6 +114,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "compute-agent", "description": "The protocol a compute agent speaks (agent token only): claim jobs, heartbeats, data, uploads, results."},
     {"name": "workspaces", "description": "Workspaces: the tenancy boundary."},
     {"name": "workspace-members", "description": "Who belongs to a workspace, and their role."},
+    {"name": "workspace-ownership", "description": "Hand a workspace to a new owner: propose, accept, decline, cancel, and the support recovery path."},
     {"name": "projects", "description": "Projects group experiments inside a workspace."},
     {"name": "project-members", "description": "Per-project roles."},
     {"name": "experiments", "description": "Experiments: a task, a target and its runs."},

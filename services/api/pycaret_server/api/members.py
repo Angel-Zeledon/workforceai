@@ -81,6 +81,11 @@ def _serialise(m: WorkspaceMember, u: User) -> MemberRead:
     )
 
 
+def ws_owner_id(db: Session, workspace_id: str) -> str | None:
+    """The owner of record (``Workspace.created_by``); only a transfer changes it."""
+    return db.scalar(select(Workspace.created_by).where(Workspace.id == workspace_id))
+
+
 def _admin_count(db: Session, workspace_id: str) -> int:
     """Count currently-active admin-class members in the workspace.
 
@@ -256,6 +261,12 @@ def change_role(
             "cannot demote the last admin of this workspace",
         )
 
+    if user_id == ws_owner_id(db, workspace_id) and payload.role not in ADMIN_ROLES:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "workspace_owner_cannot_be_demoted",
+            "the workspace owner cannot be demoted; transfer ownership first",
+        )
     old_role = m.role
     m.role = payload.role
     audit.record_event(
@@ -309,6 +320,12 @@ def remove_member(
             "cannot remove the last admin of this workspace",
         )
 
+    if user_id == ws_owner_id(db, workspace_id):
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "workspace_owner_cannot_be_removed",
+            "the workspace owner cannot be removed; transfer ownership first",
+        )
     from pycaret_server.api.project_access import drop_project_roles
 
     drop_project_roles(db, workspace_id, user_id)

@@ -183,6 +183,8 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/auth/me/notifications"): _NOTIFY,
     ("POST", "/workspaces"): "Demo accounts have a single workspace.",
     ("POST", "/workspaces/{workspace_id}/members"): _INVITE,
+    ("POST", "/workspaces/{workspace_id}/ownership/transfers"): _INVITE,
+    ("POST", "/workspace-transfers/{transfer_id}/accept"): _INVITE,
     ("PATCH", "/workspaces/{workspace_id}/members/{user_id}"): _INVITE,
     ("POST", "/projects/{project_id}/members"): _INVITE,
     ("PATCH", "/projects/{project_id}/members/{user_id}"): _INVITE,
