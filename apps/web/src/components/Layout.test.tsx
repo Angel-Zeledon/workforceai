@@ -324,6 +324,27 @@ describe('<Layout> mobile tab bar', () => {
     expect(tabBar().getByRole('button', { name: 'More' })).toHaveFocus();
   });
 
+  // Owner decision (INT21c): the 9 stable items stay because a 375px phone shows them cleanly:
+  // five equal slots (four tabs + More, labels truncate) and every other item in the More sheet,
+  // which scrolls within 85% of the screen height.
+  it('375px: four tabs + More hold all 9 items once each, and the More sheet scrolls', () => {
+    setup('/workspaces/w1/projects/p1/runs');
+    const bar = tabBar();
+    const tabs = bar.getAllByRole('link').map((a) => a.textContent);
+    expect(tabs).toHaveLength(4);
+    expect(bar.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(bar.getByRole('button', { name: 'More' }));
+    const panel = screen.getByRole('dialog', { name: 'More' });
+    const inSheet = within(panel).getAllByRole('link').map((a) => a.textContent);
+    const main = ['Start with a question', 'Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments', 'Reports'];
+    for (const name of main) {
+      expect(tabs.filter((x) => x === name).length + inSheet.filter((x) => x === name).length).toBe(1);
+    }
+    expect(inSheet).toContain('Feature store');
+    expect(panel.className).toMatch(/overflow-y-auto/);
+    expect(panel.className).toMatch(/max-h-\[85vh\]/);
+  });
+
   it('workspace level: the same tabs (all links); More holds Settings', () => {
     setup('/workspaces/w1/settings/members');
     expect(tabBar().getByRole('link', { name: 'Pipelines' })).toBeInTheDocument();
