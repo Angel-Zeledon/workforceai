@@ -1,0 +1,57 @@
+---
+sourceHash: "4d18ee760c96"
+title: "El archivo de proyecto"
+description: "mymlflow.yaml describe qué ejecutar, con qué parámetros, entorno y cómputo. También se leen archivos al estilo MLproject."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+`mymlflow.yaml` está en la raíz de tu código. [`mymlflow run`](/docs/training/cli/) lo lee, así que el mismo archivo sirve desde tu terminal, CI y notebooks.
+
+```yaml
+name: churn
+project: Churn                         # proyecto de la plataforma (nombre o id); o usa --project
+command: python train.py --lr {lr} --epochs {epochs}
+parameters:
+  lr: {type: float, default: 0.01}
+  epochs: 5                            # un valor suelto es el valor por defecto
+environment:
+  pip: [scikit-learn, pandas]
+  python: "3.12"
+compute: {cpu: 4, memory_gb: 16, gpu: 1, gpu_type: A100}
+inputs:
+  - {name: train, dataset: 7f3c...}    # llega como $MLFLOW_INPUT_DIR/train.csv
+env: {SEED: "7"}
+exclude: [data/, "*.parquet"]
+register: churn-model
+timeout_minutes: 120
+retries: 1
+entry_points:                          # más comandos con nombre (se ejecutan con -e evaluate)
+  evaluate:
+    command: python evaluate.py --split {split}
+    parameters: {split: {type: string, default: test}}
+```
+
+## Ajustes
+
+| Ajuste | Significado |
+|---|---|
+| `name` | Nombre del trabajo (por defecto, el nombre de la carpeta). |
+| `command` | Lo que se ejecuta en la carpeta del código. `{nombre}` se sustituye por el valor del parámetro, entrecomillado para el shell. Los mismos valores llegan también como variables `HP_<NOMBRE>` y se registran como parámetros de la ejecución. |
+| `parameters` | Nombre a `{type, default, description}`. Tipos: `string`, `int`, `float`, `bool`, `path`, `uri`. Sin valor por defecto, es obligatorio. |
+| `environment` | Uno de `pip` (lista de requisitos), `requirements` (un archivo), `conda` (un archivo), `image` (una imagen de contenedor) o `name` (un entorno existente, con `version` opcional). La misma especificación da siempre la misma versión de entorno, así que las repeticiones reutilizan la construcción en caché. `python` y `gpu` lo afinan. |
+| `compute` | `cpu`, `memory_gb`, `gpu`, `gpu_type`, `nodes`, `processes_per_node`, `launcher: torchrun`, `agents` (ids que se fijan). |
+| `inputs` | Conjuntos de datos o fuentes de datos entregados al trabajo como archivos: `{name, dataset}` o `{name, data_source}`. |
+| `env`, `connections` | Variables simples; ids de conexiones cuyos secretos llegan solo al agente. |
+| `exclude` | Más patrones que no se suben (estilo gitignore). |
+| `register` | Modelo del registro del que el paquete de salida pasa a ser una versión. |
+| `entry_points` | Comandos adicionales con sus propios parámetros. |
+
+Los ajustes desconocidos se rechazan con su nombre, para que un error de tecleo no se quede en nada. Los archivos indicados en `requirements` o `conda` deben estar dentro de la carpeta del proyecto.
+
+## Archivos al estilo MLproject
+
+Un archivo llamado `MLproject` se lee con la misma estructura: `name`, `entry_points` (cada uno con `command` y `parameters`) y uno de `conda_env` (un archivo), `python_env` (un archivo cuyas `dependencies` pasan a ser requisitos pip) o `docker_env` con una `image`. El proyecto, el espacio de trabajo y el cómputo no forman parte de ese formato, así que indica `--project`, `--gpus` y demás en la línea de comandos.
+
+El archivo lo lee el analizador propio de mymlflow. Admite el YAML que usan la mayoría de los archivos de proyecto (mapas, listas, texto entrecomillado, `[a, b]` y `{a: b}` en una línea, bloques `|` y `>`, comentarios). Los anclajes, etiquetas y varios documentos en un archivo se rechazan indicando la línea.
