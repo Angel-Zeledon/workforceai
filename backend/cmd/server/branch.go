@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"log/slog"
+	"time"
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/branch"
@@ -91,4 +93,26 @@ func (w branchWork) PendingApprovals(ctx context.Context, org string) (map[strin
 		out[o]++
 	}
 	return out, nil
+}
+
+// startBranchJanitor closes for good, once an hour, the closed branches past their recovery period (never one under a legal
+// hold; nothing is physically deleted). It runs until ctx ends.
+func startBranchJanitor(ctx context.Context, log *slog.Logger, br *branch.Service, org string) {
+	if br == nil {
+		return
+	}
+	go func() {
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			if rep := br.Sweep(application.WithOrg(ctx, org)); rep.Purged+rep.Held+rep.Errors > 0 {
+				log.Info("branch janitor", "closed_for_good", rep.Purged, "held", rep.Held, "errors", rep.Errors)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
 }

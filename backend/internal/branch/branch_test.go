@@ -787,3 +787,59 @@ func TestPrivateBranchAnswersNotFoundToOthers(t *testing.T) {
 		t.Fatal("leaked")
 	}
 }
+
+func TestSweepClosesForGoodOnlyWhatIsPastItsPeriodAndNotHeld(t *testing.T) {
+	e := newEnv(t)
+	cxp, prov, tes := e.id["Cuentas por pagar"], e.id["Proveedores nacionales"], e.id["Tesorería"]
+	closeIt := func(id string) {
+		p, _ := e.svc.PreviewArchive(e.ctx, owner, id)
+		if _, err := e.svc.Archive(e.ctx, owner, id, p.Token); err != nil {
+			t.Fatal(err)
+		}
+	}
+	closeIt(cxp)
+	// nothing is old enough: nothing changes
+	if rep := e.svc.Sweep(e.ctx); rep.Purged != 0 || rep.Held != 0 || rep.Errors != 0 {
+		t.Fatalf("early sweep = %+v", rep)
+	}
+	e.mu.Lock()
+	e.now = e.now.Add(10 * 24 * time.Hour)
+	e.mu.Unlock()
+	closeIt(tes) // closed 10 days later: still recoverable when the first one expires
+	e.mu.Lock()
+	e.now = e.now.Add(orgchart.RecoveryPeriod - 5*24*time.Hour)
+	e.mu.Unlock()
+	// the first branch is past its period but a legal hold covers a department under it: it stays closed
+	h, err := e.holds.Open(e.ctx, org, "u-owner", legalhold.OpenInput{Scope: legalhold.ScopeDepartment, Target: prov, Reason: "litigio"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := e.svc.Sweep(e.ctx)
+	if rep.Purged != 0 || rep.Held != 1 {
+		t.Fatalf("held sweep = %+v", rep)
+	}
+	if list, _ := e.svc.Closed(e.ctx, owner); len(list) != 2 {
+		t.Fatalf("a held branch must stay in the list: %+v", list)
+	}
+	// the hold ends: now it is closed for good, the younger one stays, and the audit says so
+	if err := e.holds.CloseHold(e.ctx, org, h.ID, "u-owner", ""); err != nil {
+		t.Fatal(err)
+	}
+	rep = e.svc.Sweep(e.ctx)
+	if rep.Purged != 1 || rep.Held != 0 || len(rep.Batches) != 1 {
+		t.Fatalf("sweep = %+v", rep)
+	}
+	list, _ := e.svc.Closed(e.ctx, owner)
+	if len(list) != 1 || list[0].ID != tes || !list[0].CanRestore {
+		t.Fatalf("closed after the sweep = %+v", list)
+	}
+	if _, err := e.svc.Restore(e.ctx, owner, cxp, false, ""); err == nil {
+		t.Fatal("a branch closed for good was restored")
+	}
+	if rep = e.svc.Sweep(e.ctx); rep.Purged != 0 {
+		t.Fatalf("a second pass must do nothing: %+v", rep)
+	}
+	if !contains(e.audits, "branch.purged") || !contains(e.audits, "department.purged") {
+		t.Fatalf("closing for good must be audited: %v", e.audits)
+	}
+}
