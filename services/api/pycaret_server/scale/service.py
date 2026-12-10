@@ -379,6 +379,38 @@ def delete_files(row: Any) -> int:
     return delete_dataset_files(row.workspace_id, row.id, parts)
 
 
+def purge_workspace(db: Session, workspace_id: str) -> int:
+    """Delete the Parquet parts of every large dataset of a workspace (before it is removed).
+
+    Rows go with the workspace (cascade); only the object-store files need this.
+    Never raises: a part that cannot be deleted is left to the storage clean-up.
+    """
+    from pycaret_server.db import ScaleDataset
+
+    n = 0
+    for row in db.scalars(select(ScaleDataset).where(ScaleDataset.workspace_id == workspace_id)):
+        try:
+            n += delete_files(row)
+        except Exception:  # noqa: BLE001
+            _log.warning("could not delete the files of scale dataset %s", row.id, exc_info=True)
+    return n
+
+
+def purge_source(db: Session, data_source_id: str) -> int:
+    """Delete the large datasets (rows and parts) that belong to a data source being removed."""
+    from pycaret_server.db import ScaleDataset
+
+    n = 0
+    for row in db.scalars(select(ScaleDataset).where(ScaleDataset.data_source_id == data_source_id)):
+        try:
+            delete_files(row)
+        except Exception:  # noqa: BLE001
+            _log.warning("could not delete the files of scale dataset %s", row.id, exc_info=True)
+        db.delete(row)
+        n += 1
+    return n
+
+
 def _fail(session: Session, dataset_id: str, writer: Any, err: dict[str, Any]) -> str:
     try:
         session.rollback()

@@ -1427,7 +1427,9 @@ def delete_data_source(
 
     invalidate_profile_cache(data_source_id)
     from pycaret_server.drivers import digest as _digests
+    from pycaret_server.scale import service as _scale
 
+    _scale.purge_source(db, data_source_id)  # partitioned copies: rows and Parquet parts
     _digests.unschedule_where(db, DriverDigest.data_source_id == data_source_id)
     db.delete(ds)
     db.commit()

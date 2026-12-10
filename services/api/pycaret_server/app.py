@@ -44,6 +44,7 @@ from pycaret_server.api import (
     customers,
     data_import,
     data_prep,
+    scale as scale_api,
     data_refresh,
     data_doctor,
     data_sources,
@@ -461,6 +462,8 @@ def create_app() -> FastAPI:
         tracking.router,
         # Prepare data: recipes that build a derived dataset.
         data_prep.router,
+        # Data at scale: partitioned Parquet, out-of-core stats, partitioned batch.
+        scale_api.router,
         data_refresh.router,
         deployments.router,
         challengers_api.router,

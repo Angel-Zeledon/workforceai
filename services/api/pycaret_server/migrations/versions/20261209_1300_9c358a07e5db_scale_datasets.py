@@ -5,7 +5,7 @@ out-of-core recipe output or a partitioned batch output) and ``scale_tasks``
 (one partition of a distributed batch prediction, with its lease). Reversible:
 downgrade drops exactly these two tables.
 
-Revision ID: a7c3e9b1d5f2
+Revision ID: 9c358a07e5db
 Revises: f1a3c5e7b9d2
 Create Date: 2026-12-09 13:00:00.000000+00:00
 """
@@ -15,7 +15,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "a7c3e9b1d5f2"
+revision = "9c358a07e5db"
 down_revision = "f1a3c5e7b9d2"
 branch_labels = None
 depends_on = None
