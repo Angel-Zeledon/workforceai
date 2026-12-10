@@ -193,7 +193,7 @@ export function AlgorithmCard({
           entry={entry}
           onChange={onChange}
           disabledReason={tuningReason === null ? null : t(tuningReason)}
-          bayesianAvailable={card.data?.tuning_methods?.includes('optuna') ?? false}
+          smartAvailable={card.data?.tuning_methods?.includes('hpo') ?? false}
           limits={card.data?.tuning_limits}
           gridSizes={card.data?.tuning_grid?.sizes}
         />

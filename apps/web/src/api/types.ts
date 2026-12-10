@@ -1764,7 +1764,7 @@ export interface PipelineSpecStep {
   enabled: boolean;
 }
 
-export type TuningMethod = 'none' | 'random' | 'grid' | 'optuna';
+export type TuningMethod = 'none' | 'random' | 'grid' | 'optuna' | 'hpo';
 
 /** Per-algorithm tuning, run after training. `n_iter` applies to random search
  *  only; `n_trials` (trial budget) and `timeout` (seconds) to `optuna` only. */
@@ -1774,6 +1774,9 @@ export interface TuningConfig {
   folds?: number;
   n_trials?: number;
   timeout?: number;
+  /** `hpo` only: search method and early stopping (names from the optimization options). */
+  sampler?: string;
+  pruner?: string | null;
   /** Refuse an oversize grid instead of letting the server switch to random search. */
   strict_grid?: boolean;
   /** Written by the server when it replaced an oversize grid with random search. */
@@ -3605,11 +3608,21 @@ export interface HpoStudy {
   created_at: string;
 }
 
+export interface HpoParallelRow {
+  number: number;
+  params: Record<string, string | number | boolean | null | undefined>;
+  value: number | null;
+  state: string;
+}
+
 export interface HpoAnalysis {
-  history: { number: number; value: number | null; best_so_far: number | null; state: string }[];
+  history: { number: number; value: number | null; best_so_far: number | null; state: string; feasible?: boolean; values?: number[] | null }[];
   importance: Record<string, number>;
-  parallel: { params: string[]; rows: Record<string, unknown>[] };
-  curves: { number: number; state: string; points: [number, number][] }[];
+  parallel: { params: string[]; objective?: string; rows: HpoParallelRow[] };
+  /** Intermediate values per trial: step (as text) to value. */
+  curves: { number: number; state: string; steps: Record<string, number> }[];
+  /** True when the study has several goals (the `best` list is then the Pareto front). */
+  pareto?: boolean;
   best: HpoTrial[];
   counts: HpoStudy['counts'];
 }

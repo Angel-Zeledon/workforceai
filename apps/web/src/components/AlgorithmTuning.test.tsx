@@ -16,7 +16,7 @@ const LIMITS: TuningLimits = {
 };
 
 function setup(
-  bayesianAvailable: boolean,
+  smartAvailable: boolean,
   initial?: ModelSelectionEntry,
   /** `null`: the model card (and its limits) has not loaded yet. */
   limits: TuningLimits | null = LIMITS,
@@ -31,7 +31,7 @@ function setup(
         name="Random Forest"
         entry={entry}
         disabledReason={null}
-        bayesianAvailable={bayesianAvailable}
+        smartAvailable={smartAvailable}
         limits={limits ?? undefined}
         onChange={(next) => {
           onChange(next);
@@ -44,7 +44,7 @@ function setup(
   return { onChange };
 }
 
-describe('AlgorithmTuning: Bayesian search', () => {
+describe('AlgorithmTuning: smart search (optimization engine)', () => {
   it('takes its defaults and ranges from the server limits', async () => {
     const user = userEvent.setup();
     const { onChange } = setup(true, undefined, {
@@ -75,7 +75,7 @@ describe('AlgorithmTuning: Bayesian search', () => {
 
   it('stays inert until the server limits are known', () => {
     setup(true, undefined, null);
-    for (const name of ['None', 'Random search', 'Grid search', 'Bayesian']) {
+    for (const name of ['None', 'Random search', 'Grid search', 'Smart search']) {
       expect(screen.getByRole('radio', { name })).toHaveAttribute('aria-disabled', 'true');
     }
     expect(screen.queryByRole('button', { name: 'About tuning Random Forest' })).not.toBeInTheDocument();
@@ -84,12 +84,12 @@ describe('AlgorithmTuning: Bayesian search', () => {
   it('sends the trial budget and timeout with their defaults, then edits', async () => {
     const user = userEvent.setup();
     const { onChange } = setup(true);
-    await user.click(screen.getByRole('radio', { name: 'Bayesian' }));
+    await user.click(screen.getByRole('radio', { name: 'Smart search' }));
     expect(onChange).toHaveBeenLastCalledWith({
       id: 'rf',
       mode: 'auto',
       params: {},
-      tuning: { method: 'optuna', folds: 5, n_trials: 20, timeout: 600 },
+      tuning: { method: 'hpo', folds: 5, n_trials: 20, timeout: 600, sampler: 'tpe' },
     });
     expect(screen.queryByRole('spinbutton', { name: 'Iterations' })).not.toBeInTheDocument();
     const trials = screen.getByRole('spinbutton', { name: 'Trials' });
@@ -103,14 +103,14 @@ describe('AlgorithmTuning: Bayesian search', () => {
       id: 'rf',
       mode: 'auto',
       params: {},
-      tuning: { method: 'optuna', folds: 5, n_trials: 40, timeout: 10 },
+      tuning: { method: 'hpo', folds: 5, n_trials: 40, timeout: 10, sampler: 'tpe' },
     });
   });
 
-  it('switching back to random search drops the optuna-only keys', async () => {
+  it('switching back to random search drops the smart-search keys', async () => {
     const user = userEvent.setup();
     const { onChange } = setup(true);
-    await user.click(screen.getByRole('radio', { name: 'Bayesian' }));
+    await user.click(screen.getByRole('radio', { name: 'Smart search' }));
     await user.click(screen.getByRole('radio', { name: 'Random search' }));
     expect(onChange).toHaveBeenLastCalledWith({
       id: 'rf',
@@ -126,7 +126,7 @@ describe('AlgorithmTuning: Bayesian search', () => {
       id: 'rf',
       mode: 'auto',
       params: {},
-      tuning: { method: 'optuna', folds: 5, n_trials: 20, timeout: 600 },
+      tuning: { method: 'hpo', folds: 5, n_trials: 20, timeout: 600, sampler: 'tpe' },
     });
     await user.hover(screen.getByRole('button', { name: 'About trials' }));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/1 to\s*200, default 20/);
@@ -135,13 +135,47 @@ describe('AlgorithmTuning: Bayesian search', () => {
     expect(await screen.findByText(/10 to\s*3,600, default 600/)).toBeInTheDocument();
   });
 
-  it('disables Bayesian with the reason when the server has no optuna', () => {
+  it('chooses the search method and early stopping', async () => {
+    const user = userEvent.setup();
+    const { onChange } = setup(true);
+    await user.click(screen.getByRole('radio', { name: 'Smart search' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method' }), 'cmaes');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Early stop' }), 'asha');
+    expect(onChange).toHaveBeenLastCalledWith({
+      id: 'rf',
+      mode: 'auto',
+      params: {},
+      tuning: { method: 'hpo', folds: 5, n_trials: 20, timeout: 600, sampler: 'cmaes', pruner: 'asha' },
+    });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Early stop' }), 'none');
+    const last = onChange.mock.calls.at(-1)?.[0] as { tuning: Record<string, unknown> };
+    expect(last.tuning.pruner).toBeUndefined();
+  });
+
+  it('shows no method or early-stop controls for random search', async () => {
+    const user = userEvent.setup();
+    setup(true);
+    await user.click(screen.getByRole('radio', { name: 'Random search' }));
+    expect(screen.queryByRole('combobox', { name: 'Method' })).not.toBeInTheDocument();
+  });
+
+  it('keeps showing a stored Bayesian (optuna) selection', () => {
+    setup(true, {
+      id: 'rf',
+      mode: 'auto',
+      params: {},
+      tuning: { method: 'optuna', folds: 5, n_trials: 20, timeout: 600 },
+    });
+    expect(screen.getByRole('radio', { name: 'Bayesian' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('disables smart search with the reason when the server cannot run it', () => {
     setup(false);
-    const radio = screen.getByRole('radio', { name: 'Bayesian' });
+    const radio = screen.getByRole('radio', { name: 'Smart search' });
     expect(radio).toHaveAttribute('aria-disabled', 'true');
-    expect(radio).toHaveAttribute('title', expect.stringMatching(/pycaret-server\[tuning\]/));
     // Disabled options never expose `title` to keyboard or touch users, so the reason is also visible text.
-    expect(screen.getByText(/Bayesian search needs optuna/)).toBeVisible();
+    expect(screen.getByText(/Smart search is not available/)).toBeVisible();
+    expect(screen.queryByRole('radio', { name: 'Bayesian' })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Random search' })).not.toHaveAttribute(
       'aria-disabled',
       'true',

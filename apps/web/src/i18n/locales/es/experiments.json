@@ -75,7 +75,7 @@
     "tuning": {
       "label": "Ajuste",
       "aboutAria": "Acerca del ajuste de {{name}}",
-      "about": "Busca en los rangos de hiperparámetros propios de este algoritmo después del entrenamiento. La búsqueda aleatoria prueba un número fijo de combinaciones; la búsqueda en cuadrícula prueba todas las combinaciones (como máximo {{max}}); la búsqueda bayesiana (optuna, TPE) usa los puntajes obtenidos hasta el momento para elegir la siguiente combinación. Los parámetros que fijas manualmente no cambian y no se buscan.",
+      "about": "Busca en los rangos de hiperparámetros propios de este algoritmo después del entrenamiento. La búsqueda aleatoria prueba un número fijo de combinaciones; la búsqueda en cuadrícula prueba todas (como máximo {{max}}); la búsqueda inteligente usa el motor de optimización: aprende de los puntajes obtenidos para elegir la siguiente combinación y puede detener pronto las pruebas flojas. Los parámetros que fijas manualmente no cambian y no se buscan.",
       "methodAria": "Ajuste de {{name}}",
       "none": "Ninguno",
       "random": "Búsqueda aleatoria",
@@ -85,14 +85,31 @@
       "iterations": "Iteraciones",
       "trials": "Pruebas",
       "trialsAboutAria": "Acerca de las pruebas",
-      "trialsAbout": "Cuántas combinaciones de hiperparámetros puede probar la búsqueda bayesiana (de {{min}} a {{max}}, predeterminado {{default}}). Cada prueba es un entrenamiento con validación cruzada, así que más pruebas suelen encontrar mejores valores, pero tardan proporcionalmente más.",
+      "trialsAbout": "Cuántas combinaciones de hiperparámetros puede probar la búsqueda inteligente (de {{min}} a {{max}}, predeterminado {{default}}). Cada prueba es un entrenamiento con validación cruzada, así que más pruebas suelen encontrar mejores valores, pero tardan proporcionalmente más.",
       "timeout": "Tiempo límite (s)",
       "timeoutAboutAria": "Acerca del tiempo límite del ajuste",
       "timeoutAbout": "Límite de tiempo real para la búsqueda, en segundos (de {{min}} a {{max}}, predeterminado {{default}}). Cuando se agota, no empieza ninguna prueba nueva; la que está en curso termina y se conserva el mejor resultado hasta ese momento. La página de la prueba muestra cuántas pruebas se ejecutaron.",
       "folds": "Particiones de validación cruzada",
       "gridSize": "La búsqueda en rejilla probará {{count}} combinaciones.",
       "gridTooBig": "La búsqueda en rejilla probaría {{count}} combinaciones, más que el límite de {{max}}. Si la mantienes, el servidor hará una búsqueda aleatoria de {{trials}} intentos.",
-      "useRandom": "Usar búsqueda aleatoria ({{trials}} intentos)"
+      "useRandom": "Usar búsqueda aleatoria ({{trials}} intentos)",
+      "smart": "Búsqueda inteligente",
+      "smartUnavailable": "La búsqueda inteligente no está disponible en este servidor.",
+      "sampler": "Método",
+      "pruner": "Parada temprana",
+      "samplers": {
+        "tpe": "Bayesiana (TPE)",
+        "random": "Aleatoria",
+        "cmaes": "CMA-ES",
+        "nsga2": "NSGA-II"
+      },
+      "pruners": {
+        "none": "Desactivada",
+        "median": "Mediana",
+        "percentile": "Percentil",
+        "asha": "ASHA",
+        "hyperband": "Hyperband"
+      }
     },
     "step": {
       "selected_one": "{{count}} algoritmo seleccionado",
