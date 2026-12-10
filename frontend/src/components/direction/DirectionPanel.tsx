@@ -15,6 +15,8 @@ import { useViewer } from "../connections/shared";
 import { AdoptionTab } from "./AdoptionTab";
 import { OutcomesPanel } from "./OutcomesPanel";
 import { ChargebackPanel } from "./ChargebackPanel";
+import { SloPanel } from "./SloPanel";
+import { TracesPanel } from "./TracesPanel";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { showArea } from "@/lib/functionsLogic";
 
@@ -33,9 +35,14 @@ export function DirectionPanel() {
   const { isAdmin } = useViewer();
   const held = useMyFunctions();
   // «Imputación» is for Finanzas and the business direction (the server decides; null while loading shows it)
-  const adminTabs: DirTab[] = showArea(held, "billing") ? ["today", "outcomes", "adoption", "chargeback"] : ["today", "outcomes", "adoption"];
+  const adminTabs: DirTab[] = [
+    "today", "outcomes", "adoption",
+    ...(showArea(held, "billing") ? (["chargeback"] as DirTab[]) : []),
+    ...(showArea(held, "platform") ? (["service"] as DirTab[]) : []), // the objectives and the error budget: administration of the platform
+    ...(showArea(held, "audit") ? (["traces"] as DirTab[]) : []), // the trace of any conversation: compliance and the business direction
+  ];
   const [tab, setTab] = useState<DirTab>("today");
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); if (q === "servicio") setTab("service"); if (q === "trazas") setTab("traces"); }, []);
 
   const load = useCallback(async () => {
     if (!isAdmin) return; // a department lead only has the adoption of their departments (the server decides what is theirs)
@@ -74,6 +81,8 @@ export function DirectionPanel() {
       {tab === "adoption" && <AdoptionTab />}
       {tab === "outcomes" && <OutcomesPanel />}
       {tab === "chargeback" && <ChargebackPanel />}
+      {tab === "service" && <SloPanel />}
+      {tab === "traces" && <TracesPanel scopes={["all", "branch", "mine"]} />}
       {tab === "today" && <div className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
         {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "dir.err.load" }} />}
         {!rows && err == null && <Loading rows={4} />}
@@ -90,7 +99,7 @@ export function DirectionPanel() {
   );
 }
 
-type DirTab = "today" | "adoption" | "outcomes" | "chargeback";
+type DirTab = "today" | "adoption" | "outcomes" | "chargeback" | "service" | "traces";
 
 function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void; kinds: DirTab[] }) {
   const { t } = useT();
