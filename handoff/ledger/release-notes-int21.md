@@ -243,3 +243,27 @@ _Drafted at INT21b from the branch report._
 - Wording: "evaluation caps" replaces "plan quota" in the MCP server instructions and docs strings.
 ### INTERNAL
 - `pycaret_server/seams.py` installs the integration defaults once (never over an explicit `set_*`); dltrain exposes log/finish listener hooks.
+
+## INT21c (integration work, branch feat/studio-v2-int21)
+
+Merged here. The full release-note text of each branch is in its `task-<name>-report.md`:
+- **genaiops follow-ups** (`1eff7893`): online evaluation panel and trace settings (web), MCP and SDK read access to online evaluation, docs en+es, an "Online evaluations today" usage item, a lock badge on restricted traces and an online marker on verdicts.
+- **hpo follow-ups** (`2108a4b4`): editable search ranges, a compute-agent choice and "train the best when finished" (Tune dialog, Optimization form, Algorithms step), with docs en+es.
+- **scale** (`461a44e7`): data at scale (partitioned Parquet, DuckDB recipes, Dask/Ray/Spark backends, scale sweep job); `scale` extra in the API image.
+- **integrations** (`ad62f1ca`): S3/GCS/Azure buckets, Databricks (its own kind, next to Spark), Hugging Face, W&B and Comet import/export; caps for cloud connections and import bytes.
+- **automlplus** (`4093e5e6`): resampling (oversample/SMOTE-style/undersample) inside CV folds, AutoML modes and caps (per run, and per workspace per day), AutoML forecast and AutoDoc routes.
+- **repro** (`2c793ce6`): run fingerprints, reproduce, environment export, plus costs (prices, usage, budgets, idle, CSV); migration `f7d2b4a6c8e1`.
+
+Seams:
+- `ADDED` **Runs created through the tracking API record their provenance.** `POST /tracking/runs` and the MLflow-compatible `runs/create` accept a `repro` payload (record_run_repro). The SDK `start_run` sends it for top-level runs; turn it off with `log_repro=False` or `MLFLOW_ES_LOG_REPRO=0`.
+- `ADDED` **Reproductions resolve the dataset version from data validation** (content hash, newest first, "held" versions last).
+- `ADDED` **Notebook sessions and notebook servers check the cost budgets before they start** (`402 cost_budget_blocks_new_jobs`). Idle notebook servers are stopped by the scheduler job `system:notebook-idle-stop`, which runs every 15 minutes when `PYCARET_COST_NOTEBOOK_IDLE_STOP_HOURS` > 0.
+- `ADDED` **HPO trials can run on a scale backend** (launcher `scale_backend`). Only functions listed in `PYCARET_HPO_SCALE_FUNCTIONS` may run; new codes `hpo_scale_function_not_allowed` and `hpo_scale_backend_unknown`.
+- `ADDED` **Pipeline step `notebook`** runs a saved notebook through the notebooks job API, with parameters, version and agent. New code `pipeline_notebooks_unavailable`; orchestration docs en+es.
+- `CHANGED` **AutoML "add as challenger" passes an owner's `emergency_override` to the validation gate.** Registration (`promote_trial`) and split challengers (`add_challenger`) were already gated.
+- `CHANGED` **Serving runtimes of active dedicated deployments start when the server starts** (`process` launcher). The others still start on demand.
+- `CHANGED` **Rollouts work with workspace approvals on, once the challenger is approved.** Before this they were refused, with `rollout_needs_approval_off`, which is now removed.
+- `ADDED` **Every evaluation cap is readable.** `PlanLimitsRead` gains the scale and integration caps. The web `PlanLimits` type gains those, the AutoML caps and 7 older fields. A new "Cloud connections" usage meter is added, with help for it and for the two AutoML meters, en+es.
+- `FIXED` **The `finetune_jobs` usage item can be built again.** Its key was missing from the `UsageItem` literal.
+- `BUILD` **`uv.lock` regenerated** (integrations extras, confluent-kafka, moto). Licenses are in `deps-int21.md`.
+- `TESTS` **`services/api/tests/test_int21c_seams.py`**, plus updates to `test_serving_api.py`, `test_tracking_fluent.py`, `test_tracking_client.py`, `Layout.test.tsx` (375px More sheet) and the migration chain tests.
