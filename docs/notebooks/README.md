@@ -160,13 +160,56 @@ mymlflow whoami
 `login` stores a 30-day key in `~/.config/mymlflow/credentials.json` (owner-only); the SDK reads
 it, so `Client()` works in any script. `mymlflow logout` removes it.
 
-- **VS Code**: `mymlflow ide vscode` prints a settings snippet; `mymlflow ide devcontainer`
+- **VS Code**: in the browser (`code-server` flavor) or on your computer over SSH, see below.
+  `mymlflow ide vscode` prints a settings snippet; `mymlflow ide devcontainer`
   writes `.devcontainer/devcontainer.json` and `.env.example` for Dev Containers / Remote.
-  Or open a `code-server` flavor server in the browser.
 - **JetBrains Gateway / PyCharm**: use the same dev container, or connect to the notebook
   server's address from the IDE's Jupyter integration. The server is behind the platform proxy,
   so use the URL that **Open** gives (it carries a one-minute ticket).
 - Servers: `mymlflow servers list|start|stop|open`.
+
+### VS Code in the browser
+
+Start a server with the **code-server** editor (Notebook servers page, or
+`mymlflow servers start --flavor code-server`). **Open in VS Code (browser)** (or
+`mymlflow code SERVER_ID`) opens it in a new tab through the same one-minute ticket and proxy as
+JupyterLab. code-server is MIT licensed and only present when the image was built with
+`--build-arg INSTALL_CODE_SERVER=1`; otherwise the server stops with a clear message.
+
+### VS Code on your computer and SSH
+
+Start the server with at least one **SSH public key** (up to 5; the box on the page, or
+`mymlflow servers start --ssh [--ssh-key ~/.ssh/id_ed25519.pub]`; without `--ssh-key` the CLI
+reads your default public key). Then:
+
+```bash
+mymlflow ssh SERVER_ID                 # an interactive shell in the server
+mymlflow ssh-config SERVER_ID >> ~/.ssh/config   # adds Host mymlflow-<id8> for any SSH client
+```
+
+With that host in your SSH config, VS Code's **Remote-SSH: Connect to Host...** lists
+`mymlflow-<id8>`; JetBrains Gateway and `scp`/`rsync` work the same way. The **Connect your
+editor** panel of the page shows the exact command and config block.
+
+How it stays safe:
+
+- Only the **public keys you listed** can log in: no passwords, no root, public-key
+  authentication only. The key is checked by the server's own `sshd`, not by the platform.
+- No port is open anywhere. The platform relays the bytes through the same **outbound tunnel**
+  the compute agent already keeps open; `sshd` listens only on the agent host's loopback.
+- Opening the relay needs an authenticated call that returns a **one-minute, single-purpose
+  ticket** (`POST /notebook-servers/{id}/ssh-ticket`); only the server's owner gets one. Tickets
+  of other purposes (the browser cookie) do not work and vice versa. `mymlflow ssh-proxy` is the
+  `ProxyCommand` that does this for you.
+- An open session counts as activity (the idle shutdown does not stop it), at most 4 sessions per
+  server; every connection is written to the audit log (`notebook.server.ssh`).
+- Servers that run directly on the API host in development cannot offer SSH
+  (`notebook_ssh_unavailable`); a server started without keys must be started again with one
+  (`notebook_ssh_not_enabled`).
+
+Operations: build the image with `--build-arg INSTALL_SSHD=1` (OpenSSH server, BSD licence). The
+entrypoint starts `sshd` as a normal user on port 2222 only when `MLFLOW_SSH_AUTHORIZED_KEYS_B64`
+is set, with its host key stored in the user's home volume (so the fingerprint stays stable).
 
 ## Evaluation accounts
 

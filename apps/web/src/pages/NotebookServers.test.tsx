@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { NotebookServers } from './NotebookServers';
+import { NotebookServers, splitKeys } from './NotebookServers';
 
 const m = vi.hoisted(() => ({
   sizes: vi.fn(),
@@ -12,10 +12,11 @@ const m = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
   open: vi.fn(),
+  connect: vi.fn(),
   agents: vi.fn(),
 }));
 vi.mock('@/api/notebookServers', () => ({
-  notebookServersApi: { sizes: m.sizes, usage: m.usage, list: m.list, start: m.start, stop: m.stop, open: m.open },
+  notebookServersApi: { sizes: m.sizes, usage: m.usage, list: m.list, start: m.start, stop: m.stop, open: m.open, connect: m.connect },
 }));
 vi.mock('@/api/endpoints', () => ({ computeAgentsApi: { list: m.agents } }));
 
@@ -59,7 +60,27 @@ beforeEach(() => {
   m.usage.mockResolvedValue(USAGE);
   m.list.mockResolvedValue([]);
   m.agents.mockResolvedValue([{ id: 'a1', name: 'agent-1', status: 'online' }]);
+  m.connect.mockRejectedValue(new Error('not mocked'));
 });
+
+const KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeFakeFakeFakeFakeFake me@laptop';
+const CONNECT = {
+  server_id: 's1',
+  status: 'running',
+  flavor: 'jupyterlab',
+  vscode: { available: false, reason_code: 'notebook_flavor_not_code_server' },
+  ssh: {
+    enabled: true,
+    available: true,
+    reason_code: null,
+    user: 'jovyan',
+    host_alias: 'mymlflow-s1',
+    proxy_command: 'mymlflow ssh-proxy s1',
+    ssh_config: 'Host mymlflow-s1\n    ProxyCommand mymlflow ssh-proxy s1\n',
+    vscode_remote_uri: 'vscode://vscode-remote/ssh-remote+mymlflow-s1/home/jovyan/work',
+  },
+  open_endpoint: '/notebook-servers/s1/open',
+};
 
 describe('NotebookServers', () => {
   it('renders sizes, flavors and usage against the caps', async () => {
@@ -120,5 +141,52 @@ describe('NotebookServers', () => {
     m.sizes.mockRejectedValue(ApiError(404, 'off', { code: 'notebook_servers_disabled', params: {} }));
     renderPage();
     expect(await screen.findByText('Notebook servers are not enabled')).toBeInTheDocument();
+  });
+
+  it('splits SSH keys one per line and ignores blanks', () => {
+    expect(splitKeys('')).toBeUndefined();
+    expect(splitKeys(`\n${KEY}\n\n  ${KEY}2  \n`)).toEqual([KEY, `${KEY}2`]);
+  });
+
+  it('sends the pasted SSH keys when starting', async () => {
+    m.start.mockResolvedValue({ ...SERVER, status: 'pending' });
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('SSH public keys (optional)'), KEY);
+    await userEvent.click(screen.getByRole('button', { name: 'Start server' }));
+    await waitFor(() => expect(m.start).toHaveBeenCalled());
+    expect(m.start.mock.calls[0][1].ssh_public_keys).toEqual([KEY]);
+  });
+
+  it('describes each flavor under the selector', async () => {
+    renderPage();
+    expect(await screen.findByText(/Notebooks, terminal and files in the browser/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Editor'), 'code-server');
+    expect(screen.getByText(/VS Code in the browser \(open source code-server\)/)).toBeInTheDocument();
+  });
+
+  it('shows the SSH connect panel of a running server', async () => {
+    m.list.mockResolvedValue([{ ...SERVER, ssh_enabled: true }]);
+    m.connect.mockResolvedValue(CONNECT);
+    renderPage();
+    expect(await screen.findByText('Connect your editor')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('mymlflow ssh s1')).toBeInTheDocument();
+    expect(screen.getByText(/pick mymlflow-s1/)).toBeInTheDocument();
+  });
+
+  it('explains why SSH is not available', async () => {
+    m.list.mockResolvedValue([SERVER]);
+    m.connect.mockResolvedValue({
+      ...CONNECT,
+      ssh: { ...CONNECT.ssh, enabled: false, available: false, reason_code: 'notebook_ssh_not_enabled' },
+    });
+    renderPage();
+    expect(await screen.findByText(/SSH is off for this server/)).toBeInTheDocument();
+  });
+
+  it('offers Open in VS Code (browser) on a code-server server', async () => {
+    m.list.mockResolvedValue([{ ...SERVER, flavor: 'code-server' }]);
+    m.connect.mockResolvedValue({ ...CONNECT, flavor: 'code-server', vscode: { available: true, reason_code: null } });
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Open in VS Code (browser)' })).toBeEnabled();
   });
 });

@@ -7,8 +7,10 @@ through :class:`~pycaret_server.notebooks.runtime.DockerLauncher` (refused in pr
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -36,6 +38,41 @@ ACTIVE = ("pending", "starting", "running")
 LIVE = ("pending", "starting", "running", "stopping")
 FLAVORS = ("jupyterlab", "code-server")
 ACCESS = ("full", "read_only")
+MAX_SSH_KEYS = 5
+_SSH_KEY = re.compile(
+    r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|"
+    r"sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]{16,}={0,3}(?: [^\x00-\x1f\x7f]{1,128})?"
+)
+SSH_USER = "jovyan"
+
+
+def clean_ssh_keys(keys: Any) -> list[str]:
+    """Validated OpenSSH public keys (one line each, no options prefix); 422 ``notebook_ssh_key_invalid``."""
+    if keys is None:
+        return []
+    bad = None
+    out: list[str] = []
+    if not isinstance(keys, (list, tuple)) or len(keys) > MAX_SSH_KEYS:
+        bad = "count"
+    else:
+        for k in keys:
+            line = k.strip() if isinstance(k, str) else ""
+            if not line or len(line) > 2048 or not _SSH_KEY.fullmatch(line):
+                bad = "format"
+                break
+            if line not in out:
+                out.append(line)
+    if bad:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "notebook_ssh_key_invalid",
+            "the SSH public keys are not valid (up to 5 single-line OpenSSH public keys)",
+            reason=bad, max=MAX_SSH_KEYS,
+        )
+    return out
+
+
+def encode_ssh_keys(keys: list[str]) -> str:
+    return base64.b64encode("\n".join(keys).encode("utf-8")).decode("ascii")
 KEY_PREFIX = "pck_"
 #: A claimed command nobody finished within this long goes back to the queue (agent crashed).
 COMMAND_RECLAIM_SECONDS = 300
@@ -418,10 +455,17 @@ def start_server(
     name: str | None = None,
     env: dict[str, Any] | None = None,
     request: Any = None,
+    ssh_public_keys: list[str] | None = None,
 ) -> NotebookServer:
     require_enabled()
     s = get_settings()
     runtime = runtime_name()
+    ssh_keys = clean_ssh_keys(ssh_public_keys)
+    if ssh_keys and runtime != "agent":
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "notebook_ssh_unavailable",
+            "SSH is only available on servers that run on a compute agent", runtime=runtime,
+        )
     if flavor not in FLAVORS:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "notebook_flavor_unknown",
@@ -496,6 +540,7 @@ def start_server(
         jupyter_token_enc=encrypt(jtoken),
         idle_timeout_seconds=idle,
         last_activity_at=_now(),
+        ssh_enabled=bool(ssh_keys),
     )
     db.add(srv)
     db.flush()
@@ -506,11 +551,13 @@ def start_server(
     srv.api_key_id = key.id
     srv.api_key_expires_at = key.expires_at
     spec_env = _server_env(srv, plaintext, jtoken, env)
+    if ssh_keys:
+        spec_env["MLFLOW_SSH_AUTHORIZED_KEYS_B64"] = encode_ssh_keys(ssh_keys)
     audit.record_event(
         db, "notebook.server.start", request=request, user_id=user.id, workspace_id=workspace_id,
         target_type="notebook_server", target_id=srv.id,
         payload={"size": chosen.name, "flavor": flavor, "runtime": runtime,
-                 "agent_id": srv.agent_id, "access": access},
+                 "agent_id": srv.agent_id, "access": access, "ssh": bool(ssh_keys)},
     )
     if runtime == "agent":
         assert agent is not None
@@ -519,7 +566,7 @@ def start_server(
             payload={
                 "server_id": srv.id, "image": srv.image, "flavor": flavor, "cpu": srv.cpu,
                 "memory_mb": srv.memory_mb, "gpu": srv.gpu, "home_volume": srv.home_volume,
-                "base_url": rt.base_url_for(srv.id), "env": spec_env,
+                "base_url": rt.base_url_for(srv.id), "env": spec_env, "ssh": bool(ssh_keys),
             },
         )
         db.commit()
@@ -860,6 +907,7 @@ def server_view(db: Session, srv: NotebookServer) -> dict[str, Any]:
         "memory_mb": srv.memory_mb,
         "gpu": srv.gpu,
         "access": srv.access,
+        "ssh_enabled": bool(srv.ssh_enabled),
         "agent_id": srv.agent_id,
         "agent_name": agent.name if agent is not None else None,
         "home_volume": srv.home_volume,
@@ -880,4 +928,54 @@ def server_view(db: Session, srv: NotebookServer) -> dict[str, Any]:
         ),
         "error": srv.error,
         "created_at": srv.created_at.isoformat() if srv.created_at else None,
+    }
+
+
+# ------------------------------------------------------------------ connect (VS Code / SSH)
+
+
+def host_alias(server_id: str) -> str:
+    return "mymlflow-" + server_id.replace("-", "")[:8]
+
+
+def connect_info(srv: NotebookServer) -> dict[str, Any]:
+    """How to reach a server from an IDE: VS Code in the browser (code-server) and SSH (VS Code Remote-SSH)."""
+    alias = host_alias(srv.id)
+    running = srv.status == "running"
+    vscode_reason = None
+    if srv.flavor != "code-server":
+        vscode_reason = "notebook_flavor_not_code_server"
+    elif not running:
+        vscode_reason = "notebook_server_not_running"
+    ssh_reason = None
+    if not srv.ssh_enabled:
+        ssh_reason = "notebook_ssh_not_enabled"
+    elif srv.runtime != "agent":
+        ssh_reason = "notebook_ssh_unavailable"
+    elif not running:
+        ssh_reason = "notebook_server_not_running"
+    cfg = (
+        f"Host {alias}\n"
+        f"    HostName {alias}\n"
+        f"    User {SSH_USER}\n"
+        f"    ProxyCommand mymlflow ssh-proxy {srv.id}\n"
+        "    StrictHostKeyChecking accept-new\n"
+        "    ServerAliveInterval 30\n"
+    )
+    return {
+        "server_id": srv.id,
+        "status": srv.status,
+        "flavor": srv.flavor,
+        "vscode": {"available": vscode_reason is None, "reason_code": vscode_reason},
+        "ssh": {
+            "enabled": bool(srv.ssh_enabled),
+            "available": ssh_reason is None,
+            "reason_code": ssh_reason,
+            "user": SSH_USER,
+            "host_alias": alias,
+            "proxy_command": f"mymlflow ssh-proxy {srv.id}",
+            "ssh_config": cfg,
+            "vscode_remote_uri": f"vscode://vscode-remote/ssh-remote+{alias}/home/jovyan/work",
+        },
+        "open_endpoint": f"/notebook-servers/{srv.id}/open",
     }

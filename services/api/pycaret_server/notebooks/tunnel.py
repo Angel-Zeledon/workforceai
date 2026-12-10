@@ -4,7 +4,7 @@ The agent opens ONE outbound WebSocket per running server (``/agent/notebooks/se
 nothing listens for the API. The API multiplexes browser HTTP requests and WebSockets over it as JSON
 text frames (bodies are base64). Frames:
 
-  API -> agent   req{id,method,path,query,headers,body}  ws_open{id,path,query,headers,subprotocols}
+  API -> agent   req{id,method,path,query,headers,body}  ws_open{id,path,query,headers,subprotocols[,target:"ssh"]}
                  ws_msg{id,text|data}  ws_close{id,code}
   agent -> API   res{id,status,headers}  chunk{id,data}  end{id}  ws_ok{id,subprotocol}
                  ws_msg{id,text|data}  ws_close{id,code}  err{id,message}  ping{}
@@ -68,6 +68,10 @@ STRIP_RESPONSE_HEADERS = frozenset(
         "content-security-policy",
     }
 )
+
+
+#: Values of the ``target`` field of a ``ws_open`` frame (none = the server's web port).
+WS_TARGETS = frozenset({"ssh"})
 
 
 class TunnelError(RuntimeError):
@@ -259,19 +263,24 @@ class TunnelConnection:
         headers: list[tuple[str, str]] | dict[str, str],
         subprotocols: list[str],
         extra_headers: list[tuple[str, str]] | None = None,
+        target: str | None = None,
     ) -> WsStream:
+        if target is not None and target not in WS_TARGETS:
+            raise TunnelError("unknown tunnel target")
         s = self._open()
         try:
-            await self._send(
-                {
-                    "t": "ws_open",
-                    "id": s.id,
-                    "path": path,
-                    "query": query,
-                    "headers": forward_headers(headers) + [[k, v] for k, v in extra_headers or []],
-                    "subprotocols": subprotocols,
-                }
-            )
+            frame_out: dict[str, Any] = {
+                "t": "ws_open",
+                "id": s.id,
+                "path": path,
+                "query": query,
+                "headers": forward_headers(headers) + [[k, v] for k, v in extra_headers or []],
+                "subprotocols": subprotocols,
+            }
+            if target is not None:
+                # ``ssh``: the agent bridges the stream to the server's sshd as raw TCP bytes.
+                frame_out["target"] = target
+            await self._send(frame_out)
             frame = await s.get(self.timeout)
         except BaseException:
             self._drop(s.id)

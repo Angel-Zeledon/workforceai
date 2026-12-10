@@ -161,13 +161,58 @@ mymlflow whoami
 `login` guarda una clave de 30 días en `~/.config/mymlflow/credentials.json` (solo tu usuario); el
 SDK la lee, así que `Client()` funciona en cualquier script. `mymlflow logout` la borra.
 
-- **VS Code**: `mymlflow ide vscode` imprime un fragmento de ajustes; `mymlflow ide devcontainer`
-  escribe `.devcontainer/devcontainer.json` y `.env.example` para Dev Containers / Remote. O abre
-  un servidor de variante `code-server` en el navegador.
+- **VS Code**: en el navegador (variante `code-server`) o en tu ordenador por SSH, ver abajo.
+  `mymlflow ide vscode` imprime un fragmento de ajustes; `mymlflow ide devcontainer`
+  escribe `.devcontainer/devcontainer.json` y `.env.example` para Dev Containers / Remote.
 - **JetBrains Gateway / PyCharm**: usa el mismo dev container, o conecta la integración Jupyter del
   IDE a la dirección del servidor. El servidor está detrás del proxy de la plataforma: usa la URL
   que da **Abrir** (lleva un ticket de un minuto).
 - Servidores: `mymlflow servers list|start|stop|open`.
+
+### VS Code en el navegador
+
+Inicia un servidor con el editor **code-server** (página Servidores de cuadernos, o
+`mymlflow servers start --flavor code-server`). **Abrir en VS Code (navegador)** (o
+`mymlflow code SERVER_ID`) lo abre en una pestaña nueva con el mismo ticket de un minuto y el mismo
+proxy que JupyterLab. code-server tiene licencia MIT y solo está si la imagen se construyó con
+`--build-arg INSTALL_CODE_SERVER=1`; si no, el servidor se detiene con un mensaje claro.
+
+### VS Code en tu ordenador y SSH
+
+Inicia el servidor con al menos una **clave pública SSH** (hasta 5; el cuadro de la página, o
+`mymlflow servers start --ssh [--ssh-key ~/.ssh/id_ed25519.pub]`; sin `--ssh-key` la CLI lee tu
+clave pública por defecto). Después:
+
+```bash
+mymlflow ssh SERVER_ID                 # una terminal interactiva en el servidor
+mymlflow ssh-config SERVER_ID >> ~/.ssh/config   # añade Host mymlflow-<id8> para cualquier cliente SSH
+```
+
+Con ese host en tu configuración SSH, **Remote-SSH: Connect to Host...** de VS Code lista
+`mymlflow-<id8>`; JetBrains Gateway, `scp` y `rsync` funcionan igual. El panel **Conecta tu
+editor** de la página muestra el comando y el bloque de configuración exactos.
+
+Por qué es seguro:
+
+- Solo entran las **claves públicas que indicaste**: sin contraseñas, sin root, solo autenticación
+  por clave pública. La clave la comprueba el `sshd` del propio servidor, no la plataforma.
+- No hay ningún puerto abierto. La plataforma reenvía los bytes por el mismo **túnel saliente** que
+  el agente de cómputo ya mantiene abierto; `sshd` solo escucha en el loopback del equipo del agente.
+- Abrir el relé exige una llamada autenticada que devuelve un **ticket de un minuto y de un solo
+  uso** (`POST /notebook-servers/{id}/ssh-ticket`); solo lo obtiene el dueño del servidor. Los
+  tickets de otros usos (la cookie del navegador) no valen aquí ni al revés. `mymlflow ssh-proxy`
+  es el `ProxyCommand` que lo hace por ti.
+- Una sesión abierta cuenta como actividad (el apagado por inactividad no la corta), con un máximo
+  de 4 sesiones por servidor; cada conexión queda en el registro de auditoría
+  (`notebook.server.ssh`).
+- Los servidores que se ejecutan directamente en el equipo de la API en desarrollo no ofrecen SSH
+  (`notebook_ssh_unavailable`); un servidor iniciado sin claves hay que iniciarlo de nuevo con una
+  (`notebook_ssh_not_enabled`).
+
+Operación: construye la imagen con `--build-arg INSTALL_SSHD=1` (servidor OpenSSH, licencia BSD). El
+entrypoint arranca `sshd` como usuario normal en el puerto 2222 solo cuando existe
+`MLFLOW_SSH_AUTHORIZED_KEYS_B64`, con su clave de host guardada en el volumen del usuario (la huella
+se mantiene estable).
 
 ## Cuentas de evaluación
 

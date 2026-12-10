@@ -298,6 +298,7 @@ class NotebookServer(_Model):
     memory_mb: int = 0
     gpu: int = 0
     access: str = "full"
+    ssh_enabled: bool = False
     agent_id: str | None = None
     idle_timeout_seconds: int = 0
     idle_stop_in_seconds: int | None = None

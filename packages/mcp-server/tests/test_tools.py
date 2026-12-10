@@ -87,6 +87,7 @@ READ_ONLY = {
     "get_dag_pipeline_run",
     "list_notebook_servers",
     "list_notebook_runs",
+    "get_notebook_server_connect",
     "get_notebook_run",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
@@ -2025,3 +2026,27 @@ def test_validation_report_tools_are_read_only_gets():
     assert out["tests"][0]["key"] == "auc" and out["tests"][0]["light"] == "green"
     assert out["conclusion"] == "Fit for use." and out["integrity_ok"] is True
     assert out["positive_class"] == "bad"
+
+
+@respx.mock
+def test_notebook_server_connect_tool_returns_no_ticket():
+    respx.get(f"{API}/notebook-servers/s1/connect").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "server_id": "s1",
+                "status": "running",
+                "flavor": "code-server",
+                "vscode": {"available": True, "reason_code": None},
+                "ssh": {
+                    "enabled": True, "available": True, "reason_code": None,
+                    "host_alias": "mymlflow-s1", "ssh_config": "Host mymlflow-s1",
+                    "vscode_remote_uri": "vscode://vscode-remote/ssh-remote+mymlflow-s1/home/jovyan/work",
+                    "proxy_command": "mymlflow ssh-proxy s1",
+                },
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_notebook_server_connect", {"server_id": "s1"}))
+    assert out["ssh"]["host_alias"] == "mymlflow-s1" and out["vscode_in_browser"]["available"] is True
+    assert "ticket" not in json.dumps(out)

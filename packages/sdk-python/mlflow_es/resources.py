@@ -3012,11 +3012,16 @@ class Notebooks(_Resource):
         wait: bool = False,
         timeout: float = 600.0,
     ) -> NotebookServer:
-        """Start your server. ``access="read_only"`` gives the kernel a read-only API key."""
+        """Start your server. ``access="read_only"`` gives the kernel a read-only API key.
+
+        ``ssh_public_keys`` (up to 5 OpenSSH public key lines) turns SSH on: VS Code
+        Remote-SSH and ``mymlflow ssh`` can then log in with the matching private key.
+        """
         body: dict[str, Any] = {"size": size, "flavor": flavor, "access": access}
         for k, v in (
             ("agent_id", agent_id),
             ("idle_timeout_seconds", idle_timeout_seconds),
+        ssh_public_keys: Sequence[str] | None = None,
             ("name", name),
             ("env", dict(env) if env else None),
         ):
@@ -3027,6 +3032,7 @@ class Notebooks(_Resource):
         )
         return self.wait_running(srv.id, timeout=timeout) if wait else srv
 
+            ("ssh_public_keys", list(ssh_public_keys) if ssh_public_keys else None),
     def get_server(self, server_id: str) -> NotebookServer:
         return NotebookServer.from_dict(self._http.json("GET", f"/notebook-servers/{server_id}"))
 
@@ -3046,6 +3052,14 @@ class Notebooks(_Resource):
         poll_interval: float = 2.0,
         max_poll_interval: float = 10.0,
     ) -> NotebookServer:
+    def connect(self, server_id: str) -> dict[str, Any]:
+        """How an IDE reaches the server: ``vscode`` (browser), ``ssh`` (alias, ssh_config, proxy command)."""
+        return dict(self._http.json("GET", f"/notebook-servers/{server_id}/connect") or {})
+
+    def ssh_ticket(self, server_id: str) -> dict[str, Any]:
+        """``{"ticket", "expires_in", "path"}``: opens the SSH WebSocket once, within a minute."""
+        return dict(self._http.json("POST", f"/notebook-servers/{server_id}/ssh-ticket") or {})
+
         """Poll until ``running``; raises when it ends as ``failed`` / ``stopped``."""
         srv = _poll(
             lambda: self.get_server(server_id),

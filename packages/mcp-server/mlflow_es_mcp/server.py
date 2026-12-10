@@ -190,6 +190,9 @@ DagRunId = Annotated[
 ]
 NotebookId = Annotated[str, Field(description="Notebook id (from the Notebooks page).", pattern=_ID)]
 NotebookRunId = Annotated[
+NotebookServerId = Annotated[
+    str, Field(description="Notebook server id, from list_notebook_servers.", pattern=_ID)
+]
     str, Field(description="Notebook run id, from list_notebook_runs.", pattern=_ID)
 ]
 Confirm = Annotated[
@@ -981,6 +984,30 @@ def build_server(
 
     @tool(title="List notebook runs", annotations=read_only)
     def list_notebook_runs(
+    @tool(title="Get how to connect an editor to a notebook server", annotations=read_only)
+    def get_notebook_server_connect(ctx: Context, server_id: NotebookServerId) -> dict[str, Any]:
+        """VS Code in the browser and SSH details of your notebook server (alias, ssh config, why not available).
+
+        Read only: it never opens a connection and returns no keys or tickets.
+        """
+        with sdk(ctx) as c:
+            info = c.notebooks.connect(server_id)
+            ssh = info.get("ssh") or {}
+            return {
+                "server_id": info.get("server_id", server_id),
+                "status": info.get("status"),
+                "flavor": info.get("flavor"),
+                "vscode_in_browser": info.get("vscode"),
+                "ssh": {
+                    "enabled": ssh.get("enabled"),
+                    "available": ssh.get("available"),
+                    "reason_code": ssh.get("reason_code"),
+                    "host_alias": ssh.get("host_alias"),
+                    "ssh_config": ssh.get("ssh_config"),
+                    "vscode_remote_uri": ssh.get("vscode_remote_uri"),
+                },
+            }
+
         ctx: Context, notebook_id: NotebookId, limit: Limit = 20
     ) -> dict[str, Any]:
         """List a notebook's job runs, newest first (status, parameters, duration, failed cells)."""
