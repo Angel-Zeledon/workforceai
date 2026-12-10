@@ -285,3 +285,7 @@ Branch `feat/studio-v2-genaiops`, worktree `.worktrees/sv2-genaiops`, on top of 
 - **Online marker:** verdicts written by an online rule show an "Online" pill in the trace detail (`online_rule_id`).
 - **Vitest:** two tests in `Genai.test.tsx` (lock in detail and list; "Online" pill only on the online verdict).
 - **Owner rule (Docker only):** after this order nothing ran on the host. Before it, in the main task, I ran on the host `python3` ast/json checks and `uvx ruff` (static, read-only, no servers or tests); none of it was run since. These edits were made with the file tools only, so they have no static check yet. Run `ast.parse`, `json.load` and the suites in the Docker campaign.
+
+## Branch tests (Docker) 2026-12-09
+
+Branch runs cancelled (genaiops-py1, genaiops-py2, genaiops-ci1 never started, queued behind other jobs); covered by campaign c1. No fixes made.
