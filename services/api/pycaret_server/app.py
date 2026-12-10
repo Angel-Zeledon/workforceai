@@ -47,6 +47,8 @@ from pycaret_server.api import (
     data_refresh,
     data_doctor,
     data_sources,
+    automl as automl_api,
+    automl_forecast,
     challengers as challengers_api,
     model_approvals as model_approvals_api,
     deployments,
@@ -464,6 +466,9 @@ def create_app() -> FastAPI:
         data_refresh.router,
         deployments.router,
         challengers_api.router,
+        # AutoML: leaderboard insights, search log, blueprint, compare, quick challenger, forecast backtest.
+        automl_api.router,
+        automl_forecast.router,
         compliance_api.router,
         model_approvals_api.router,
         integrations.router,

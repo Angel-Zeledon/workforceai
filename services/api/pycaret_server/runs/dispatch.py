@@ -433,6 +433,22 @@ def dispatch_run(
     return r
 
 
+def automl_caps(db: Session, workspace_id: str | None) -> tuple[int | None, int | None]:
+    """``(max_models, max_minutes)`` the workspace's account allows one AutoML run."""
+    from pycaret_server.config import get_settings
+
+    if db is None or not workspace_id or not get_settings().billing_enabled:
+        return None, None
+    from pycaret_server.billing.plans import effective_plan, limits_for
+    from pycaret_server.db import Workspace
+
+    ws = db.get(Workspace, workspace_id)
+    limits = limits_for(effective_plan(ws)) if ws is not None else None
+    if limits is None:
+        return None, None
+    return limits.max_automl_models, limits.max_automl_minutes
+
+
 def _resolve_automl(
     db: Session, experiment: Experiment, payload: RunCreate
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -463,6 +479,8 @@ def _resolve_automl(
             exclude=params.get("exclude_models") or params.get("exclude"),
         )
     )
+    caps = automl_caps(db, project.workspace_id if project else None)
+    settings, capped = modes.apply_caps(settings, *caps)
     kept, cut = modes.candidates(experiment.task, settings, manual=manual, disabled=off)
     if not kept:
         raise ApiError(
@@ -483,7 +501,7 @@ def _resolve_automl(
     if settings.mode == "quick" and experiment.task in modes.STAGED_TASKS:
         params.setdefault("fold", modes.QUICK_FOLDS)
     payload.plan_params = params
-    return modes.plan_block(experiment.task, settings, kept, cut), imbalance_block
+    return modes.plan_block(experiment.task, settings, kept, cut, capped), imbalance_block
 
 
 def _automl_stage_two(plan_params: dict[str, Any], task: str) -> int:

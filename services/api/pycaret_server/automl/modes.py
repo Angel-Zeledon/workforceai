@@ -199,15 +199,57 @@ def staged(task: str, settings: AutoMLSettings) -> bool:
     return settings.mode in ("autopilot", "comprehensive") and task in STAGED_TASKS
 
 
+def _server() -> Any:
+    from pycaret_server.config import get_settings
+
+    return get_settings()
+
+
+def server_defaults() -> dict[str, Any]:
+    """The install's search shape (``PYCARET_AUTOML_*``), shown by ``GET /automl/limits``."""
+    st = _server()
+    return {
+        "autopilot_sample": float(st.automl_autopilot_sample),
+        "autopilot_top": int(st.automl_autopilot_top),
+        "comprehensive_top": int(st.automl_comprehensive_top),
+        "min_sample_rows": int(st.automl_min_sample_rows),
+    }
+
+
 def stage_one_sample(task: str, settings: AutoMLSettings) -> float | None:
     """Share of the rows stage 1 trains on (``None``: all rows)."""
     if settings.mode == "autopilot" and task in STAGED_TASKS:
-        return AUTOPILOT_SAMPLE
+        share = float(_server().automl_autopilot_sample)
+        return None if share >= 1.0 else share
     return None
 
 
 def stage_two_size(settings: AutoMLSettings) -> int:
-    return COMPREHENSIVE_TOP if settings.mode == "comprehensive" else AUTOPILOT_TOP
+    st = _server()
+    return int(
+        st.automl_comprehensive_top if settings.mode == "comprehensive" else st.automl_autopilot_top
+    )
+
+
+def apply_caps(
+    settings: AutoMLSettings, max_models: int | None, max_minutes: int | None
+) -> tuple[AutoMLSettings, dict[str, Any]]:
+    """Cut the budgets to the account's caps (``None`` = no cap).
+
+    A run that asks for more, or for no limit, gets the cap; the second value
+    says which budgets were cut (``{"max_models": 30}``) so the run can show it.
+    """
+    from dataclasses import replace
+
+    cut: dict[str, Any] = {}
+    models, minutes = settings.max_models, settings.max_minutes
+    if max_models is not None and (models is None or models > max_models):
+        models = max_models
+        cut["max_models"] = max_models
+    if max_minutes is not None and (minutes is None or minutes > max_minutes):
+        minutes = max_minutes
+        cut["max_minutes"] = max_minutes
+    return replace(settings, max_models=models, max_minutes=minutes), cut
 
 
 def stage_two_tuning(settings: AutoMLSettings) -> dict[str, Any]:
@@ -231,7 +273,11 @@ def stage_two_tuning(settings: AutoMLSettings) -> dict[str, Any]:
 
 
 def plan_block(
-    task: str, settings: AutoMLSettings, kept: list[str], cut: list[str]
+    task: str,
+    settings: AutoMLSettings,
+    kept: list[str],
+    cut: list[str],
+    capped: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """What the run snapshot records about its search (read by the log and the worker)."""
     return {
@@ -239,10 +285,11 @@ def plan_block(
         "task": task,
         "stages": 2 if staged(task, settings) else 1,
         "sample": stage_one_sample(task, settings),
-        "min_sample_rows": AUTOPILOT_MIN_SAMPLE_ROWS,
+        "min_sample_rows": int(_server().automl_min_sample_rows),
         "stage_two_size": stage_two_size(settings) if staged(task, settings) else 0,
         "stage_two_tuning": stage_two_tuning(settings) if staged(task, settings) else None,
         "candidates": list(kept),
         "cut_by_max_models": list(cut),
         "folds": QUICK_FOLDS if settings.mode == "quick" else None,
+        "capped_by_account": dict(capped or {}),
     }

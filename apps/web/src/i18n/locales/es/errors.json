@@ -1341,7 +1341,11 @@
     "backtest_coverage_out_of_range": "El nivel de la banda debe estar entre 50 % y 99 %.",
     "backtest_horizon_invalid": "El horizonte de pronóstico debe ser de al menos 1.",
     "backtest_model_failed": "No se pudo reentrenar el modelo para la prueba histórica ({{reason}}).",
-    "backtest_timed_out": "La prueba histórica tardó demasiado; prueba con menos ventanas o una serie más corta."
+    "backtest_timed_out": "La prueba histórica tardó demasiado; prueba con menos ventanas o una serie más corta.",
+    "automl_compare_count": "Elige de {{min}} a {{max}} modelos para comparar.",
+    "challenger_deployment_required": "Elige el despliegue al que este modelo debe retar.",
+    "blueprint_trial_not_ready": "El modelo aún no terminó de entrenarse, así que todavía no tiene plano.",
+    "blueprint_unavailable": "No se pudo leer el modelo guardado, así que no se puede dibujar su plano."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
