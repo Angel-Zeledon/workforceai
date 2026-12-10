@@ -300,5 +300,54 @@
   "quotaClients": {
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
+  },
+  "permissionTiers": {
+    "title": "Permission tiers",
+    "body": "Permissions are grouped from least to most powerful: read (see and predict), build (data, experiments, models), operate (deploy, schedules, connections), administer (members, settings, audit) and owner (usage and limits)."
+  },
+  "customRole": {
+    "title": "Custom role",
+    "body": "A built-in role with some permissions removed. A member with a custom role can never do more than its base role, and changes to the custom role apply to everyone who has it.",
+    "example": "Example: \"Data scientist without deploy\"."
+  },
+  "customRoleBase": {
+    "title": "Base role",
+    "body": "The built-in role this custom role narrows. You can only keep permissions the base role has; members with the custom role count as this role everywhere a role is shown."
+  },
+  "requireMfa": {
+    "title": "Require two-step verification",
+    "body": "Every member must sign in with a second factor (authenticator app or security key) to use this workspace. Turn it on for yourself first, so you do not lock yourself out."
+  },
+  "ssoSatisfiesMfa": {
+    "title": "Single sign-on as second step",
+    "body": "When on, people who sign in through your identity provider are not asked for a second factor here: your identity provider is trusted to have asked for one."
+  },
+  "groupRoleSync": {
+    "title": "Roles from groups",
+    "body": "When on, each member's role follows the group mappings every time they sign in through single sign-on or your identity provider updates them through SCIM. Manual role changes are overwritten."
+  },
+  "groupMapping": {
+    "title": "Group mapping",
+    "body": "Links a group from your identity provider to a role here. The group is matched exactly as the identity provider sends it, which may be a name or an ID."
+  },
+  "saml": {
+    "title": "SAML 2.0",
+    "body": "A standard way to sign in with your company account. Your identity provider checks who the person is and sends a signed answer; this workspace trusts it because it holds the provider's certificate."
+  },
+  "samlSpValues": {
+    "title": "Service provider values",
+    "body": "Your identity provider needs these to know where to send people back. Most providers accept the metadata URL; otherwise copy the entity ID and ACS URL into the new application."
+  },
+  "samlIdpInitiated": {
+    "title": "Sign-in from the portal",
+    "body": "Lets people start from the app tile in your identity provider's portal. It is off by default because such sign-ins cannot be tied to a request started here."
+  },
+  "scim": {
+    "title": "SCIM provisioning",
+    "body": "Your identity provider creates, updates and deactivates members here as you assign or remove people in it, and keeps groups in step. Deactivated people lose access straight away."
+  },
+  "scimToken": {
+    "title": "SCIM token",
+    "body": "The secret your identity provider uses to call the SCIM URL. It is shown once; create one per identity provider and revoke it if it leaks."
   }
 }

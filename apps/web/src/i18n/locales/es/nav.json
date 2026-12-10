@@ -123,6 +123,8 @@
     "prepareData": "Preparar datos",
     "security": "Seguridad",
     "knowledge": "Conocimiento",
-    "customers": "Mis clientes"
+    "customers": "Mis clientes",
+    "roles": "Roles y permisos",
+    "identity": "SSO y aprovisionamiento"
   }
 }

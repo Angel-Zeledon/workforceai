@@ -602,5 +602,208 @@
     "retrievalKeyword": "Búsqueda por palabras",
     "retrievalHybrid": "Búsqueda por palabras y significado",
     "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos."
+  },
+  "roles": {
+    "title": "Roles y permisos",
+    "subtitle": "Qué puede hacer cada rol en este espacio de trabajo y tus propios roles basados en ellos.",
+    "perm": {
+      "workspace": {
+        "read": "Ver el espacio de trabajo",
+        "delete": "Eliminar el espacio de trabajo"
+      },
+      "model": {
+        "predict": "Obtener predicciones",
+        "register": "Guardar y registrar modelos",
+        "production": "Pasar modelos a producción"
+      },
+      "comment": {
+        "write": "Comentar"
+      },
+      "data": {
+        "write": "Añadir y cambiar datos"
+      },
+      "experiment": {
+        "write": "Crear y ejecutar experimentos"
+      },
+      "analysis": {
+        "write": "Crear análisis"
+      },
+      "label": {
+        "write": "Etiquetar datos"
+      },
+      "llm": {
+        "use": "Usar el asistente de IA",
+        "manage": "Configurar proveedores de IA"
+      },
+      "report": {
+        "share": "Compartir informes"
+      },
+      "deployment": {
+        "manage": "Desplegar modelos"
+      },
+      "schedule": {
+        "manage": "Gestionar programaciones"
+      },
+      "monitoring": {
+        "manage": "Gestionar monitoreo y alertas"
+      },
+      "compute": {
+        "manage": "Gestionar el cómputo"
+      },
+      "connection": {
+        "manage": "Gestionar conexiones y secretos"
+      },
+      "approval": {
+        "decide": "Aprobar o rechazar solicitudes"
+      },
+      "member": {
+        "manage": "Gestionar miembros y roles"
+      },
+      "settings": {
+        "manage": "Cambiar la configuración del espacio"
+      },
+      "audit": {
+        "read": "Leer el registro de auditoría"
+      },
+      "apikey": {
+        "manage": "Gestionar las claves API del espacio"
+      },
+      "billing": {
+        "manage": "Gestionar uso y límites"
+      }
+    },
+    "tiers": {
+      "read": "Lectura",
+      "write": "Construir",
+      "operate": "Operar",
+      "admin": "Administrar",
+      "owner": "Propietario"
+    },
+    "matrix": {
+      "title": "Roles predefinidos",
+      "intro": "Una marca indica que el rol incluye ese permiso.",
+      "permission": "Permiso",
+      "yes": "Incluido",
+      "no": "No incluido"
+    },
+    "custom": {
+      "title": "Roles personalizados",
+      "intro": "Un rol personalizado es un rol predefinido al que se le quitan permisos, por ejemplo un científico de datos que no puede desplegar.",
+      "create": "Nuevo rol personalizado",
+      "createTitle": "Nuevo rol personalizado",
+      "editTitle": "Editar {{name}}",
+      "editAria": "Editar {{name}}",
+      "deleteAria": "Eliminar {{name}}",
+      "deleteTitle": "¿Eliminar {{name}}?",
+      "deleteBody": "Antes hay que pasar a otro rol a los miembros y asignaciones de grupo que lo usan.",
+      "name": "Nombre",
+      "description": "Descripción (opcional)",
+      "base": "Basado en",
+      "permissions": "Permisos",
+      "permissionsHint": "Solo se pueden elegir permisos que tiene {{role}}. Ver el espacio de trabajo siempre está incluido.",
+      "permissionCount_one": "{{count}} permiso",
+      "permissionCount_other": "{{count}} permisos",
+      "members": "Miembros",
+      "empty": "Este espacio de trabajo no tiene roles personalizados.",
+      "emptyAdmin": "Aún no hay roles personalizados. Crea uno para dar a alguien menos que un rol predefinido."
+    }
+  },
+  "identity": {
+    "title": "SSO y aprovisionamiento",
+    "subtitle": "Reglas de inicio de sesión, inicio de sesión único SAML, alta automática de usuarios y roles por grupo.",
+    "copy": "Copiar {{what}}",
+    "adminOnly": "Solo los propietarios y administradores del espacio pueden cambiar esto.",
+    "adminOnlyPage": "El inicio de sesión único, el aprovisionamiento y las asignaciones de grupo los gestionan los propietarios y administradores del espacio.",
+    "oidcElsewhere": "¿Usas OpenID Connect en lugar de SAML?",
+    "oidcLink": "Configúralo en Seguridad",
+    "policy": {
+      "title": "Política de inicio de sesión",
+      "intro": "Reglas que debe cumplir cada miembro de este espacio de trabajo.",
+      "requireMfa": "Exigir verificación en dos pasos",
+      "requireMfaHint": "Quien no la tenga no podrá abrir este espacio hasta activarla y volver a iniciar sesión.",
+      "ssoSatisfies": "El inicio de sesión único cuenta como verificación en dos pasos",
+      "ssoSatisfiesHint": "Confía en el segundo paso de tu proveedor de identidad para quien entra a través de él.",
+      "groupSync": "Los grupos del proveedor de identidad fijan los roles",
+      "groupSyncHint": "Los roles siguen las asignaciones de grupo de abajo en cada inicio de sesión y cambio de aprovisionamiento.",
+      "needsYourMfaTitle": "Primero activa la verificación en dos pasos para ti",
+      "setUpMfa": "Configurar la verificación en dos pasos"
+    },
+    "saml": {
+      "title": "Inicio de sesión único SAML",
+      "intro": "Permite que tu equipo entre con un proveedor de identidad SAML 2.0 como Okta, Microsoft Entra ID, Google Workspace o ADFS.",
+      "statusOn": "Activado",
+      "statusOff": "Desactivado",
+      "spTitle": "Da estos valores a tu proveedor de identidad",
+      "spEntityId": "ID de entidad del SP (audiencia)",
+      "acsUrl": "URL ACS (URL de respuesta)",
+      "metadataUrl": "URL de metadatos del SP",
+      "loginUrl": "URL de inicio de sesión",
+      "spAfterSave": "Guarda la configuración una vez para obtener los valores que necesita tu proveedor de identidad.",
+      "importTitle": "Importar desde los metadatos del proveedor de identidad",
+      "importHint": "Pega el XML de metadatos o indica su URL: se rellenan los campos de abajo. No se guarda nada hasta que pulses Guardar.",
+      "metadataXml": "XML de metadatos",
+      "metadataUrlInput": "URL de metadatos",
+      "import": "Importar metadatos",
+      "importing": "Importando…",
+      "imported_one": "Rellenado desde los metadatos ({{count}} certificado).",
+      "imported_other": "Rellenado desde los metadatos ({{count}} certificados).",
+      "idpEntityId": "ID de entidad del proveedor de identidad",
+      "idpSsoUrl": "URL de inicio de sesión del proveedor de identidad",
+      "certs": "Certificados de firma",
+      "currentCerts": "Certificados guardados",
+      "expires": "caduca el {{date}}",
+      "certsHint": "Pega el certificado de firma del proveedor de identidad (PEM). Añade un segundo mientras rota su clave.",
+      "certsKeep": "Déjalo vacío para conservar los certificados guardados; pega otros nuevos para sustituirlos.",
+      "domainsHint": "Las personas con estos dominios de correo entran a través de este proveedor de identidad.",
+      "enabled": "El inicio de sesión único SAML está activado",
+      "idpInitiated": "Permitir entrar desde el portal del proveedor de identidad",
+      "attributes": "Nombres de atributos",
+      "attributesHint": "Solo si tu proveedor de identidad envía el correo, el nombre o los grupos con otros nombres de atributo.",
+      "emailAttr": "Atributo de correo",
+      "nameAttr": "Atributo de nombre",
+      "groupsAttr": "Atributo de grupos",
+      "attrDefault": "Predeterminado",
+      "saved": "Guardado.",
+      "remove": "Quitar SAML",
+      "removeTitle": "¿Quitar el inicio de sesión único SAML?",
+      "removeBody": "Los miembros volverán a entrar con contraseña u otro método. Quienes se crearon con inicio de sesión único no tienen contraseña y tendrán que restablecerla."
+    },
+    "scim": {
+      "title": "Aprovisionamiento automático (SCIM)",
+      "intro": "Permite que Okta o Microsoft Entra ID den de alta, actualicen y den de baja miembros y grupos aquí automáticamente.",
+      "baseUrl": "URL base de SCIM",
+      "tokenName": "Nombre del token",
+      "tokenNamePlaceholder": "Okta",
+      "create": "Crear token",
+      "creating": "Creando…",
+      "createdOnce": "Token \"{{name}}\" creado. Cópialo ahora: solo se muestra una vez.",
+      "token": "Token",
+      "dismiss": "Ya lo copié",
+      "empty": "Aún no hay tokens.",
+      "created": "Creado",
+      "lastUsed": "Último uso",
+      "status": "Estado",
+      "never": "Nunca",
+      "active": "Activo",
+      "revoked": "Revocado",
+      "revoke": "Revocar",
+      "revokeAria": "Revocar {{name}}",
+      "revokeTitle": "¿Revocar {{name}}?",
+      "revokeBody": "Tu proveedor de identidad ya no podrá aprovisionar personas con este token. Los miembros ya aprovisionados se mantienen."
+    },
+    "groups": {
+      "title": "Asignaciones de grupo",
+      "intro": "Da un rol a todos los miembros de un grupo del proveedor de identidad. Si alguien está en varios grupos, gana el rol más alto.",
+      "syncOff": "Las asignaciones se guardan pero no se aplican: activa \"Los grupos del proveedor de identidad fijan los roles\" en la política de inicio de sesión.",
+      "empty": "Aún no hay asignaciones de grupo.",
+      "group": "Grupo",
+      "groupPlaceholder": "Nombre o ID del grupo tal como lo envía tu proveedor de identidad",
+      "role": "Rol",
+      "builtin": "Roles predefinidos",
+      "custom": "Roles personalizados",
+      "add": "Añadir asignación",
+      "removeAria": "Quitar la asignación de {{group}}",
+      "duplicate": "El grupo {{group}} aparece dos veces."
+    }
   }
 }

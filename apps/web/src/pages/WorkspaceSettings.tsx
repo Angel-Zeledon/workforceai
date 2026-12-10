@@ -22,6 +22,8 @@ import {
 const AdminWorkspace = lazy(() => import('@/pages/AdminWorkspace').then((m) => ({ default: m.AdminWorkspace })));
 const WorkspaceMembers = lazy(() => import('@/pages/WorkspaceMembers').then((m) => ({ default: m.WorkspaceMembers })));
 const UsagePlan = lazy(() => import('@/pages/UsagePlan').then((m) => ({ default: m.UsagePlan })));
+const WorkspaceRoles = lazy(() => import('@/pages/WorkspaceRoles').then((m) => ({ default: m.WorkspaceRoles })));
+const WorkspaceIdentity = lazy(() => import('@/pages/WorkspaceIdentity').then((m) => ({ default: m.WorkspaceIdentity })));
 const WorkspaceSecurity = lazy(() => import('@/pages/WorkspaceSecurity').then((m) => ({ default: m.WorkspaceSecurity })));
 const Connections = lazy(() => import('@/pages/Connections').then((m) => ({ default: m.Connections })));
 const Secrets = lazy(() => import('@/pages/Secrets').then((m) => ({ default: m.Secrets })));
@@ -60,6 +62,10 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       );
     case 'members':
       return <WorkspaceMembers />;
+    case 'roles':
+      return <WorkspaceRoles />;
+    case 'identity':
+      return <WorkspaceIdentity />;
     case 'usage':
       return <UsagePlan />;
     case 'security':

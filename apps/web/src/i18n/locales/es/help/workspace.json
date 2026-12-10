@@ -300,5 +300,54 @@
   "quotaClients": {
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
+  },
+  "permissionTiers": {
+    "title": "Niveles de permiso",
+    "body": "Los permisos van de menor a mayor alcance: lectura (ver y predecir), construir (datos, experimentos, modelos), operar (desplegar, programaciones, conexiones), administrar (miembros, configuración, auditoría) y propietario (uso y límites)."
+  },
+  "customRole": {
+    "title": "Rol personalizado",
+    "body": "Un rol predefinido con algunos permisos quitados. Quien tenga un rol personalizado nunca puede hacer más que su rol base, y los cambios del rol se aplican a todos los que lo tienen.",
+    "example": "Ejemplo: \"Científico de datos sin despliegue\"."
+  },
+  "customRoleBase": {
+    "title": "Rol base",
+    "body": "El rol predefinido que este rol personalizado restringe. Solo puedes conservar permisos que tenga el rol base; sus miembros cuentan como ese rol allí donde se muestra un rol."
+  },
+  "requireMfa": {
+    "title": "Exigir verificación en dos pasos",
+    "body": "Todos los miembros deben entrar con un segundo factor (app de autenticación o llave de seguridad) para usar este espacio. Actívala primero para ti, así no te quedas fuera."
+  },
+  "ssoSatisfiesMfa": {
+    "title": "Inicio de sesión único como segundo paso",
+    "body": "Si está activado, a quien entra con tu proveedor de identidad no se le pide aquí un segundo factor: se confía en que tu proveedor ya lo pidió."
+  },
+  "groupRoleSync": {
+    "title": "Roles por grupos",
+    "body": "Si está activado, el rol de cada miembro sigue las asignaciones de grupo cada vez que entra con inicio de sesión único o tu proveedor lo actualiza por SCIM. Los cambios de rol manuales se sobrescriben."
+  },
+  "groupMapping": {
+    "title": "Asignación de grupo",
+    "body": "Une un grupo de tu proveedor de identidad con un rol aquí. El grupo se compara exactamente como lo envía el proveedor, que puede ser un nombre o un ID."
+  },
+  "saml": {
+    "title": "SAML 2.0",
+    "body": "Un estándar para entrar con la cuenta de tu empresa. Tu proveedor de identidad comprueba quién es la persona y envía una respuesta firmada; este espacio confía en ella porque guarda el certificado del proveedor."
+  },
+  "samlSpValues": {
+    "title": "Valores del proveedor de servicio",
+    "body": "Tu proveedor de identidad los necesita para saber adónde devolver a las personas. La mayoría acepta la URL de metadatos; si no, copia el ID de entidad y la URL ACS en la nueva aplicación."
+  },
+  "samlIdpInitiated": {
+    "title": "Entrar desde el portal",
+    "body": "Permite empezar desde el icono de la app en el portal de tu proveedor de identidad. Está desactivado por defecto porque esos accesos no se pueden ligar a una solicitud iniciada aquí."
+  },
+  "scim": {
+    "title": "Aprovisionamiento SCIM",
+    "body": "Tu proveedor de identidad crea, actualiza y desactiva miembros aquí según asignas o quitas personas en él, y mantiene los grupos al día. Quien se desactiva pierde el acceso al momento."
+  },
+  "scimToken": {
+    "title": "Token SCIM",
+    "body": "El secreto que usa tu proveedor de identidad para llamar a la URL de SCIM. Se muestra una vez; crea uno por proveedor y revócalo si se filtra."
   }
 }

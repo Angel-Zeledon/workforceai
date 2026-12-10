@@ -12,8 +12,10 @@
 export const SETTINGS_SECTIONS = [
   'general',
   'members',
+  'roles',
   'usage',
   'security',
+  'identity',
   'connections',
   'integrations',
   'automation',
@@ -29,8 +31,10 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   general: 'general',
   members: 'members',
+  roles: 'roles',
   usage: 'usagePlan',
   security: 'security',
+  identity: 'identity',
   connections: 'connections',
   integrations: 'integrations',
   automation: 'automation',
