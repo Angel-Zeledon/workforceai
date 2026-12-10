@@ -10,6 +10,7 @@ import {
   Bot,
   Database,
   Layers,
+  Play,
   ScrollText,
   Sparkles,
   Square,
@@ -580,12 +581,23 @@ export function TraceDetailView({ traceId, canWrite, isAdmin, onBack }: TraceDet
             </p>
           )}
         </div>
-        {canWrite && (
-          <button type="button" className="btn-ghost text-danger-700 dark:text-danger-400" onClick={() => setRemoving(true)}>
-            <Trash2 className="mr-1 inline h-4 w-4" aria-hidden />
-            {t('trace.delete')}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canWrite && (
+            <Link
+              to={`/workspaces/${tr.workspace_id}/rag?tab=playground&trace=${encodeURIComponent(tr.id)}`}
+              className="btn-ghost text-sm"
+            >
+              <Play className="mr-1 inline h-4 w-4" aria-hidden />
+              {t('trace.openPlayground')}
+            </Link>
+          )}
+          {canWrite && (
+            <button type="button" className="btn-ghost text-danger-700 dark:text-danger-400" onClick={() => setRemoving(true)}>
+              <Trash2 className="mr-1 inline h-4 w-4" aria-hidden />
+              {t('trace.delete')}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
