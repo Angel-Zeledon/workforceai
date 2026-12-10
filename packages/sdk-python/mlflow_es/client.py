@@ -22,6 +22,7 @@ from mlflow_es.resources import (
     FineTuning,
     FoundationModels,
     Labeling,
+    FeatureStore,
     Models,
     Projects,
     Runs,
@@ -153,6 +154,7 @@ class Client:
         self.finetuning = FineTuning(self._http)
         self.labeling = Labeling(self._http)
         self.data_quality = DataQuality(self._http)
+        self.feature_store = FeatureStore(self._http)
 
     # ------------------------------------------------------------ construction
 

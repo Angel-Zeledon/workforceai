@@ -9,6 +9,7 @@ import {
   dataSourcesApi,
   deploymentsApi,
   experimentsApi,
+  featureStoreApi,
   projectsApi,
   type ScheduleKind,
 } from '@/api/endpoints';
@@ -66,6 +67,11 @@ export function useTargetNames(workspaceId: string, kinds: Set<ScheduleKind>) {
   const deployments = useDeploymentOptions(workspaceId, DEPLOYMENT_KINDS.some((k) => kinds.has(k)));
   const experiments = useExperimentOptions(workspaceId, kinds.has('retrain'));
   const sources = useDataSourceOptions(workspaceId, kinds.has('dataset_refresh'));
+  const featureViews = useQuery({
+    queryKey: ['feature-views', workspaceId, 'schedule-targets'],
+    queryFn: () => featureStoreApi.list(workspaceId, { include_archived: true }),
+    enabled: !!workspaceId && kinds.has('feature_materialize'),
+  });
 
   return (kind: ScheduleKind, id: string | null): string | null | undefined => {
     if (!id) return null;
@@ -73,6 +79,11 @@ export function useTargetNames(workspaceId: string, kinds: Set<ScheduleKind>) {
     if (DEPLOYMENT_KINDS.includes(kind)) {
       if (!deployments.data) return deployments.isError ? null : undefined;
       return deployments.data.find((d) => d.id === id)?.endpoint_slug ?? null;
+    }
+    if (kind === 'feature_materialize') {
+      if (!featureViews.data) return featureViews.isError ? null : undefined;
+      const v = featureViews.data.find((x) => x.id === id);
+      return v ? `${v.name} v${v.version}` : null;
     }
     if (kind === 'retrain') {
       if (!experiments.data) return experiments.isError ? null : undefined;

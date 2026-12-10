@@ -312,5 +312,13 @@
   "quotaFinetune": {
     "title": "Fine-tuning jobs",
     "body": "How many fine-tuning jobs this workspace can start per month in the evaluation. Failed and deleted jobs count. It starts again on the 1st (UTC)."
+  },
+  "quotaFeatureViews": {
+    "title": "Feature views",
+    "body": "How many feature views (latest versions, archived ones included) the workspace can hold in the evaluation."
+  },
+  "quotaOnlineFeatureRows": {
+    "title": "Online feature rows",
+    "body": "How many entity rows all feature views together can publish to the online store in the evaluation."
   }
 }

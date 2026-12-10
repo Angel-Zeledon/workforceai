@@ -177,6 +177,9 @@ class PredictResponse(BaseModel):
         default=None,
         description="The model behind this route: algorithm, recipe, trial, run and version.",
     )
+    # A deployment with feature lookups (feature store) also answers
+    # ``feature_lookup``: ``{found, missing, views}``, how many rows found their
+    # entity in the online store. Absent otherwise (``extra="allow"``).
 
 
 _PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
@@ -1493,6 +1496,12 @@ def _execute_prediction(
                     "column_mapping": column_mapping,
                 }
 
+    # Feature store: the deployment's declared features are read from the online
+    # store for each row's entity key (values the caller sent win).
+    from pycaret_server.featstore.online import enrich_rows
+
+    feature_lookup = enrich_rows(db, d, rows)
+
     # Only the rows actually scored count against the monthly prediction volume.
     check_endpoint_predictions(db, d.workspace_id, len(rows))
 
@@ -1663,6 +1672,7 @@ def _execute_prediction(
         **({"decision_rule": rule_used} if rule_used else {}),
         **({"reason_codes": reason_info} if reason_info else {}),
         **({"text_truncated": text_truncated} if text_truncated is not None else {}),
+        **({"feature_lookup": feature_lookup} if feature_lookup else {}),
     }
 
 
@@ -1703,6 +1713,11 @@ def predict(
     are filled with the training median for numeric columns (models built in
     Studio); a missing column or a non-numeric value in a numeric column is a
     422 with a ``code``.
+
+    A deployment with feature lookups (``PUT /deployments/{id}/feature-lookups``)
+    needs only the entity key in each row (for example ``customer_id``): the
+    other features are read from the online feature store, and the response
+    says how many rows found their entity (``feature_lookup``).
 
     Version-pinned: a slug always serves one specific Pipeline. For an
     "always-production" URL that survives version rollovers, see

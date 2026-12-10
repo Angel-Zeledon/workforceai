@@ -99,6 +99,10 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Recommender serving: a predict-only key may ask for suggestions.
     ("POST", "/api/v1/recommenders/{recommender_id}/recommend"): frozenset({"read", "predict"}),
     ("POST", "/api/v1/recommenders/{recommender_id}/similar"): frozenset({"read", "predict"}),
+    # Feature store: reading online feature values is a read (or a predict key's job);
+    # a training-set preview saves nothing.
+    ("POST", "/api/v1/feature-views/{view_id}/online"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/workspaces/{workspace_id}/training-sets/preview"): frozenset({"read"}),
     # POST routes that change nothing.
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),

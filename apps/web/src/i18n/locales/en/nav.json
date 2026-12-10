@@ -129,7 +129,11 @@
     "start": "Start with a question",
     "metrics": "Metrics",
     "labeling": "Data labeling",
-    "labelingProject": "Data labeling"
+    "labelingProject": "Data labeling",
+    "featureStore": "Feature store"
   },
-  "serviceStatus": "Service status"
+  "serviceStatus": "Service status",
+  "subItems": {
+    "featureStore": "Feature store"
+  }
 }

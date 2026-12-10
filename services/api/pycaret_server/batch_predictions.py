@@ -326,6 +326,12 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
             df = read_frame(store.get_bytes(b.input_uri), b.input_format)
             if df.empty:
                 raise BatchError("the uploaded file has no rows", code="batch_file_has_no_rows")
+            # Feature store: fill the deployment's declared features from the online store.
+            from pycaret_server.featstore.online import enrich_frame
+
+            df, feature_lookup = enrich_frame(session, d, df)
+            if feature_lookup:
+                b.options = {**(b.options or {}), "feature_lookup": feature_lookup}
             uri = _artifact_uri(session, d)
             expected, warnings = _expected_columns(session, d, uri)
             b.warnings = warnings or None

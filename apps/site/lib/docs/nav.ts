@@ -52,6 +52,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/data/customers',
       'guides/data/metric-definitions',
       'guides/data/labeling',
+      'guides/data/feature-store',
       'guides/pipelines/pipeline-studio',
       'guides/pipelines/templates-and-wizard',
       'guides/runs/read-a-run',

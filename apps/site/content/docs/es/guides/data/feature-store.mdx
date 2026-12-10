@@ -1,0 +1,112 @@
+---
+title: "Almacén de variables"
+description: "Define las variables una vez, crea conjuntos de entrenamiento sin fugas del futuro y deja que los despliegues lean los últimos valores por clave."
+status: complete
+updated: "2026-12-09"
+---
+
+El **almacén de variables** guarda en un solo sitio las variables que se reutilizan. Las describes una vez sobre un conjunto de datos y después:
+
+- los **conjuntos de entrenamiento** reciben los valores que cada fila habría visto en su propia fecha, nunca posteriores;
+- los **despliegues** leen los últimos valores por clave, así quien llama envía solo `customer_id` en lugar de todas las variables;
+- ves lo frescos que están los valores, cómo se distribuyen, si tienen deriva y qué los usa.
+
+Ábrelo desde **Datos → Almacén de variables** (el botón de arriba en la lista de conjuntos de datos).
+
+## Vistas de variables
+
+Una **vista de variables** es una definición con nombre y versión sobre un conjunto de datos:
+
+| Parte | Qué dice | Ejemplo |
+|---|---|---|
+| Claves de entidad | La columna o columnas que dicen a quién o a qué describe una fila | `customer_id`, o `store_id` + `product_id` |
+| Columna de tiempo | Cuándo era cierto cada valor (opcional) | `as_of` |
+| Variables | Las columnas que quieres reutilizar, con su tipo (`int`, `float`, `string`, `bool`, `timestamp`) | `orders_90d`, `spend_90d` |
+| Antigüedad máxima | Cuánto puede tener un valor y seguir contando (opcional) | 30 días |
+| Descripción, responsable, etiquetas | Ayudan a otros a encontrarla y confiar en ella | `ventas`, `abandono` |
+
+Sin columna de tiempo, el conjunto de datos se lee como una fila actual por entidad (una tabla de perfil). Con ella, es un historial: muchas filas por entidad, cada una válida desde su momento.
+
+Busca en el catálogo por nombre, descripción, nombre de variable o etiqueta. Quien puede ver el espacio de trabajo puede buscar y leer todas las vistas del espacio; una vista creada dentro de un proyecto solo la ven los miembros de ese proyecto.
+
+### Versiones
+
+Cambiar el conjunto de datos, las claves, la columna de tiempo o la lista de variables crea una **nueva versión**. La anterior sigue legible, así los conjuntos de entrenamiento y los modelos creados con ella siguen apuntando a lo que usaron. La descripción, las etiquetas, el responsable, la antigüedad máxima y la actualización programada cambian en el sitio. Solo se puede cambiar la versión más reciente.
+
+## Conjuntos de entrenamiento sin fugas
+
+**Crear conjunto de entrenamiento** une una **tabla de etiquetas** (una fila por ejemplo, con el objetivo y normalmente una fecha) con una o más vistas de variables:
+
+1. Elige la tabla de etiquetas y las vistas de variables.
+2. Asigna a cada clave de entidad una columna de la tabla de etiquetas (las columnas con el mismo nombre se eligen solas).
+3. Elige la columna de tiempo de la etiqueta. Cada fila recibe entonces, para cada variable, el valor más reciente en ese momento o antes. Nunca se usan valores posteriores, así no se cuela nada del futuro en el entrenamiento. Los valores más antiguos que la antigüedad máxima de la vista quedan vacíos.
+4. **Vista previa** muestra las primeras filas y cuántas filas encontraron valores en cada vista. **Crear** guarda el resultado como un nuevo conjunto de datos.
+
+Sin columna de tiempo en las etiquetas se usan los valores más recientes, lo que solo es correcto si las etiquetas son de hoy.
+
+El nuevo conjunto de datos funciona como cualquier archivo subido: empieza un experimento con él o elígelo en el constructor de pipelines. El constructor de pipelines también ofrece **O crea uno desde el almacén de variables**, que abre el mismo formulario y selecciona el resultado.
+
+Si dos vistas comparten un nombre de variable, la segunda se renombra a `<vista>__<variable>` y la vista previa lo indica.
+
+## Almacén en línea y frescura
+
+Con **Servir en línea** activado, una **actualización** lee el conjunto de datos y publica el último valor de cada entidad en el almacén en línea. Actualiza a mano con **Actualizar ahora** o elige una **actualización automática** (desde cada 15 minutos hasta una vez por semana). Si una actualización falla, se mantienen los valores anteriores.
+
+La frescura dice si puedes fiarte de ellos:
+
+| Estado | Significado |
+|---|---|
+| Al día | Se actualizó a tiempo |
+| Desactualizada | Ha pasado más del doble del intervalo (un día si no hay programación) |
+| Sin publicar | Nunca se actualizó |
+| Solo sin conexión | El servicio en línea está desactivado; la vista solo se usa para conjuntos de entrenamiento |
+
+**Probar** lee los valores que recibiría ahora un despliegue para la clave que escribas, e indica si falta un valor o si es más antiguo que la antigüedad máxima.
+
+## Estadísticas y deriva
+
+Cada actualización registra, por variable, la proporción de faltantes, el número de valores distintos, el rango, la media y los cuantiles de los números, y los valores más comunes del texto. La primera actualización es la referencia; las siguientes se comparan con ella con el índice de estabilidad poblacional (PSI), la misma medida que usa el monitoreo de despliegues. Una variable con 0,2 o más se marca con deriva en el catálogo y en el historial de actualizaciones.
+
+## Despliegues que leen variables por clave
+
+En la pestaña **Resumen** de un despliegue, la tarjeta **Búsquedas de variables** lista las vistas que lee el endpoint. Para cada una elige el campo de la petición que trae cada clave (por defecto, el nombre de la clave). Entonces:
+
+- una petición de predicción solo necesita la clave y el endpoint completa las variables desde el almacén en línea;
+- si quien llama envía un valor, se respeta, así puedes seguir sobrescribiendo una variable;
+- los archivos por lotes y las predicciones programadas se completan igual;
+- la respuesta dice cuántas filas encontraron sus variables (`feature_lookup`).
+
+No se puede eliminar una vista de variables que lee un despliegue; quita antes la búsqueda.
+
+```bash
+curl -s -X POST "$BASE/deployments/churn-prod/predict" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"rows": [{"customer_id": "C1042"}]}'
+```
+
+## Qué usa una variable
+
+**Usada por** lista los conjuntos de entrenamiento creados con la vista, los experimentos y pipelines sobre esos conjuntos de datos, los modelos que produjeron y los despliegues que se entrenaron con ella o la leen en línea. El trabajo de proyectos que no puedes ver no aparece.
+
+## Desde la API
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/v1/workspaces/{id}/feature-views?q=` | Busca en el catálogo |
+| `POST /api/v1/workspaces/{id}/feature-views` | Crea una vista (`materialize: true` la publica enseguida) |
+| `GET`, `PATCH`, `DELETE /api/v1/feature-views/{id}` | Lee, cambia (nueva versión si cambia la definición), elimina |
+| `POST /api/v1/feature-views/{id}/materialize` | Actualiza los valores en línea |
+| `GET /api/v1/feature-views/{id}/stats` | Estadísticas y deriva |
+| `POST /api/v1/feature-views/{id}/online` | Últimos valores de hasta 1000 entidades |
+| `GET /api/v1/feature-views/{id}/lineage` | Qué usa la vista |
+| `POST /api/v1/workspaces/{id}/training-sets` | Crea un conjunto de entrenamiento (`/preview` para probarlo antes) |
+| `PUT /api/v1/deployments/{id}/feature-lookups` | Define las búsquedas de un despliegue |
+
+Leer valores en línea necesita una clave de API con `read` o `predict`; crear y actualizar necesitan `write`. Las herramientas del asistente `list_feature_views`, `get_feature_view` y `get_online_features` leen el almacén (consulta [Servidor MCP](/docs/mcp/server/)).
+
+## Límites
+
+Las cuentas de evaluación tienen todas las funciones, con estos volúmenes: **10 vistas de variables** y **100.000 filas en línea** en total. Tu uso actual está en **Ajustes → Uso y límites**. Con licencia no hay límites.
+
+Por petición: hasta 200 variables y 5 columnas de clave por vista, 20 vistas por conjunto de entrenamiento y 1000 entidades por lectura en línea. Crear conjuntos de entrenamiento y actualizar tienen un límite de frecuencia por persona. Las cuentas de demostración pueden ver el almacén de variables, pero no cambiarlo.

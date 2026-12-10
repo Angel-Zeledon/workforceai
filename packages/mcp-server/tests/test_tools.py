@@ -53,6 +53,9 @@ READ_ONLY = {
     "get_validation_run",
     "list_dataset_versions",
     "get_lineage_impact",
+    "list_feature_views",
+    "get_feature_view",
+    "get_online_features",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -904,6 +907,72 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_feature_store_read_tools():
+    view = {
+        "id": "fv1",
+        "name": "customer_stats",
+        "version": 2,
+        "description": "Orders per customer",
+        "data_source_name": "orders.csv",
+        "entity_keys": ["customer_id"],
+        "timestamp_column": "as_of",
+        "ttl_seconds": 86400,
+        "features": [{"name": "orders_90d", "dtype": "int"}],
+        "tags": ["sales"],
+        "freshness": {"state": "fresh"},
+        "drifted_features": ["orders_90d"],
+        "online_row_count": 40,
+        "stats": {
+            "features": {"orders_90d": {"null_share": 0.0}},
+            "drift": {"features": {"orders_90d": {"psi": 0.31, "drifted": True}}},
+        },
+    }
+    lst = respx.get(f"{API}/workspaces/w1/feature-views").mock(
+        return_value=httpx.Response(200, json={"items": [view]})
+    )
+    out = payload(call(build_server(CFG), "list_feature_views", {"workspace_id": "w1", "query": "cust"}))
+    assert lst.calls[0].request.url.params["q"] == "cust"
+    (fv,) = out["feature_views"]
+    assert fv["feature_view_id"] == "fv1" and fv["features"] == ["orders_90d"]
+    assert fv["freshness"] == "fresh" and fv["drifted_features"] == ["orders_90d"]
+
+    respx.get(f"{API}/feature-views/fv1").mock(return_value=httpx.Response(200, json=view))
+    respx.get(f"{API}/feature-views/fv1/lineage").mock(
+        return_value=httpx.Response(
+            200,
+            json={"training_sets": [{"name": "churn"}], "models": [], "deployments": [{"endpoint_slug": "churn-v1"}]},
+        )
+    )
+    got = payload(call(build_server(CFG), "get_feature_view", {"feature_view_id": "fv1"}))
+    assert got["features"][0] == {
+        "name": "orders_90d",
+        "type": "int",
+        "description": None,
+        "null_share": 0.0,
+        "psi": 0.31,
+        "drifted": True,
+    }
+    assert got["used_by"] == {"training_sets": ["churn"], "models": [], "deployments": ["churn-v1"]}
+
+    online = respx.post(f"{API}/feature-views/fv1/online").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "name": "customer_stats",
+                "version": 2,
+                "freshness": {"state": "fresh"},
+                "results": [{"entity": {"customer_id": "C1"}, "status": "found", "values": {"orders_90d": 3}}],
+            },
+        )
+    )
+    res = payload(
+        call(build_server(CFG), "get_online_features", {"feature_view_id": "fv1", "entities": [{"customer_id": "C1"}]})
+    )
+    assert json.loads(online.calls[0].request.content) == {"entities": [{"customer_id": "C1"}]}
+    assert res["results"][0]["values"] == {"orders_90d": 3} and res["freshness"] == "fresh"
 
 
 @respx.mock

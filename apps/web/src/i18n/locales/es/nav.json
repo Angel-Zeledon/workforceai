@@ -129,7 +129,11 @@
     "start": "Empezar con una pregunta",
     "metrics": "Métricas",
     "labeling": "Etiquetado de datos",
-    "labelingProject": "Etiquetado de datos"
+    "labelingProject": "Etiquetado de datos",
+    "featureStore": "Almacén de variables"
   },
-  "serviceStatus": "Estado del servicio"
+  "serviceStatus": "Estado del servicio",
+  "subItems": {
+    "featureStore": "Almacén de variables"
+  }
 }

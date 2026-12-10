@@ -23,10 +23,12 @@ import {
   HardDrive,
   Infinity as InfinityIcon,
   KeyRound,
+  Layers,
   Mail,
   Rocket,
   Server,
   Sparkles,
+  Table2,
   Timer,
   Users,
 } from 'lucide-react';
@@ -58,6 +60,8 @@ const USAGE_LABEL_KEYS = {
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
   finetune_jobs: 'usagePlan.usageLabels.finetuneJobs',
+  feature_views: 'usagePlan.usageLabels.featureViews',
+  online_feature_rows: 'usagePlan.usageLabels.onlineFeatureRows',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -71,6 +75,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   endpoint_predictions: Activity,
   agency_clients: Building2,
   finetune_jobs: Sparkles,
+  feature_views: Layers,
+  online_feature_rows: Table2,
 };
 
 const QUOTA_HELP = {
@@ -84,6 +90,8 @@ const QUOTA_HELP = {
   endpoint_predictions: 'workspace.quotaPredictions',
   agency_clients: 'workspace.quotaClients',
   finetune_jobs: 'workspace.quotaFinetune',
+  feature_views: 'workspace.quotaFeatureViews',
+  online_feature_rows: 'workspace.quotaOnlineFeatureRows',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

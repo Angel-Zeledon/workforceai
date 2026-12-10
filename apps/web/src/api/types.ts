@@ -2152,6 +2152,8 @@ export interface PlanLimits {
   max_training_cpu_minutes_per_month?: number | null;
   max_agency_clients?: number | null;
   max_finetune_jobs_per_month?: number | null;
+  max_feature_views?: number | null;
+  max_online_feature_rows?: number | null;
 }
 
 export interface UsageItem {
@@ -2165,7 +2167,9 @@ export interface UsageItem {
     | 'training_minutes'
     | 'endpoint_predictions'
     | 'agency_clients'
-    | 'finetune_jobs';
+    | 'finetune_jobs'
+    | 'feature_views'
+    | 'online_feature_rows';
   label: string;
   current: number;
   /** `null` means unlimited. */

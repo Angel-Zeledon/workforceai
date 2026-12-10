@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
 vi.mock('@/api/endpoints', () => ({
+  featureStoreApi: { lookups: () => Promise.resolve([]), list: () => Promise.resolve([]) },
   deploymentsApi: {
     get: () =>
       Promise.resolve({

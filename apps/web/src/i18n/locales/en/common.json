@@ -300,7 +300,8 @@
       "customers": "My customers",
       "start": "Start with a question",
       "labeling": "Data labeling",
-      "labelingProject": "Data labeling"
+      "labelingProject": "Data labeling",
+      "featureStore": "Feature store"
     }
   },
   "access": {

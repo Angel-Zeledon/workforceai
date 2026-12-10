@@ -462,6 +462,42 @@ def run_deployment_retrain(job_id: str) -> None:
 
 
 @_emits_schedule_failed
+def run_feature_materialize(job_id: str) -> None:
+    """Refresh a feature view's online store (target = the feature view id).
+
+    The outcome is recorded on a ``FeatureMaterialization`` row and on the
+    view (freshness); a failed refresh keeps the previous online values.
+    """
+    from pycaret_server.db import FeatureView
+    from pycaret_server.featstore.online import materialize
+
+    with get_session() as s:
+        job = s.get(ScheduledJob, job_id)
+        if job is None or not job.enabled:
+            return
+        view = s.get(FeatureView, (job.target_id or "").strip())
+        if view is None or view.status != "active" or not view.online_enabled:
+            job.last_run_at = datetime.now(UTC)
+            job.last_status = "skipped"
+            job.last_error = "feature view not found or not served online"
+            s.commit()
+            return
+        creator = job.created_by
+        outcome = materialize(s, view, trigger="schedule", user_id=creator)
+        job = s.get(ScheduledJob, job_id)
+        if job is None:
+            return
+        job.last_run_at = datetime.now(UTC)
+        if outcome.error is None:
+            job.last_status = "ok"
+            job.last_error = None
+        else:
+            job.last_status = "error"
+            job.last_error = f"{outcome.error.code}: {outcome.error.detail}"
+        s.commit()
+
+
+@_emits_schedule_failed
 def run_data_validation(job_id: str) -> None:
     """Scheduled run of a data validation suite (target = the suite id)."""
     from pycaret_server.dataval.service import run_scheduled
@@ -514,6 +550,7 @@ JOB_HANDLERS = {
     "validation_monitor": run_validation_monitor,
     "fairness_check": run_fairness_check,
     "data_validation": run_data_validation,
+    "feature_materialize": run_feature_materialize,
 }
 
 

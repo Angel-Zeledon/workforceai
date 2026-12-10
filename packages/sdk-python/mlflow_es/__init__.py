@@ -61,8 +61,10 @@ from mlflow_es.models import (
     Trial,
     User,
     Workspace,
+    FeatureView,
+    OnlineFeatures,
+    TrainingSet,
 )
-
 __all__ = [
     "APIConnectionError",
     "APIError",
@@ -98,4 +100,7 @@ __all__ = [
     "WaitTimeoutError",
     "Workspace",
     "__version__",
+    "FeatureView",
+    "OnlineFeatures",
+    "TrainingSet",
 ]

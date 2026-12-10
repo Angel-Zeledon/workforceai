@@ -300,7 +300,8 @@
       "customers": "Mis clientes",
       "start": "Empezar con una pregunta",
       "labeling": "Etiquetado de datos",
-      "labelingProject": "Etiquetado de datos"
+      "labelingProject": "Etiquetado de datos",
+      "featureStore": "Almacén de variables"
     }
   },
   "access": {

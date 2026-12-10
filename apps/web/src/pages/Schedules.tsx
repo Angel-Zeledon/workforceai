@@ -53,6 +53,7 @@ const KIND_LABEL = {
   dataset_refresh: 'schedules.kinds.datasetRefresh',
   deployment_retrain: 'schedules.kinds.deploymentRetrain',
   fairness_check: 'schedules.kinds.fairnessCheck',
+  feature_materialize: 'schedules.kinds.featureMaterialize',
 } as const satisfies Record<ScheduleKind, string>;
 
 /** The browser's time zone name ("Europe/Madrid"), for the UTC hint. */
@@ -441,6 +442,7 @@ const TARGET_LABEL = {
   dataset_refresh: 'schedules.targets.dataSource',
   deployment_retrain: 'schedules.targets.deployment',
   fairness_check: 'schedules.targets.deployment',
+  feature_materialize: 'schedules.targets.featureView',
 } as const satisfies Record<ScheduleKind, string>;
 
 function NewScheduleForm({

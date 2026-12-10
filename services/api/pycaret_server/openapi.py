@@ -311,6 +311,7 @@ TAGS: list[dict[str, str]] = [
         "name": "labeling",
         "description": "Data labeling: projects over a dataset version, annotators and reviewers, queue, agreement metrics, pre-labels, active learning, export as a new dataset version.",
     },
+    {"name": "feature-store", "description": "Feature store: reusable feature views over your data sources, versioned; point-in-time training sets without leakage; an online store refreshed on a schedule and read by deployments, with statistics, drift and lineage."},
 ]
 
 _ERROR_SCHEMA: dict[str, Any] = {

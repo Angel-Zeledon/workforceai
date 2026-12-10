@@ -313,7 +313,9 @@
       "trainingMinutes": "Training minutes this month",
       "endpointPredictions": "Endpoint predictions this month",
       "agencyClients": "Agency clients",
-      "finetuneJobs": "Fine-tuning jobs this month"
+      "finetuneJobs": "Fine-tuning jobs this month",
+      "featureViews": "Feature views",
+      "onlineFeatureRows": "Online feature rows"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

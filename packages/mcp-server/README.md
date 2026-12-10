@@ -63,6 +63,9 @@ client that can, or the `mcp-remote` bridge.
 | `get_validation_report` | Every test of one report (value, light, limits), the conclusion and its hash check | read-only | `read` |
 | `get_model_validation` | Independent validation status of a deployment: validator, findings, emergency override | read-only | `read` |
 | `get_reason_codes` | Adverse-action reason code table of a deployment (codes, texts, method, last check) | read-only | `read` |
+| `list_feature_views` | Feature store catalogue: features, entity keys, freshness, drift | read-only | `read` |
+| `get_feature_view` | One feature view: features, statistics, drift, freshness, what uses it | read-only | `read` |
+| `get_online_features` | Newest published feature values for up to 100 entities | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
 | `get_fairness_summary` | Stored fairness evidence of a model version (stable JSON: decision-level rates, four-fifths flags, monitoring history) | read-only | `read` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |

@@ -26,6 +26,7 @@ const m = vi.hoisted(() => ({
   removeTemplate: vi.fn(),
   git: vi.fn(),
   members: vi.fn(),
+  featureViews: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -53,6 +54,7 @@ vi.mock('@/api/endpoints', () => ({
   dataSourcesApi: { list: vi.fn().mockResolvedValue([]) },
   secretsApi: { list: vi.fn().mockResolvedValue([]) },
   membersApi: { list: m.members },
+  featureStoreApi: { list: m.featureViews },
 }));
 
 import { Schedules } from './Schedules';
@@ -84,6 +86,7 @@ beforeEach(() => {
   m.webhooks.mockResolvedValue({ items: [] });
   m.templates.mockResolvedValue({ items: [] });
   m.git.mockResolvedValue([]);
+  m.featureViews.mockResolvedValue([{ id: 'fv-1', name: 'customer_stats', version: 2 }]);
 });
 
 const SCHEDULE = {
@@ -138,6 +141,30 @@ describe('Schedules', () => {
     expect(await screen.findByText(/finished correctly/)).toBeInTheDocument();
     const options = within(screen.getByLabelText('Kind')).getAllByRole('option').map((o) => o.textContent);
     expect(options).not.toContain('Fairness check');
+  });
+
+  it('labels a scheduled feature refresh and names its feature view', async () => {
+    m.schedules.mockResolvedValue({
+      items: [
+        {
+          ...SCHEDULE,
+          id: 's3',
+          kind: 'feature_materialize',
+          target_id: 'fv-1',
+          schedule: { interval_seconds: 3600 },
+          last_status: 'ok',
+          last_error: null,
+          last_error_code: null,
+          last_error_params: undefined,
+        },
+      ],
+    });
+    renderAt(<Schedules />, 'schedules');
+    expect(await screen.findByText('customer_stats v2')).toBeInTheDocument();
+    expect(screen.getAllByText('Refresh feature values').length).toBeGreaterThan(0);
+    expect(m.featureViews).toHaveBeenCalledWith('ws-1', { include_archived: true });
+    expect(screen.queryByText('Other task')).not.toBeInTheDocument();
+    expect(screen.queryByText(/feature_materialize/)).not.toBeInTheDocument();
   });
 
   it('does not offer the legacy drift snapshot kind in the form', async () => {

@@ -59,7 +59,7 @@ Two errors carry an object in `detail` so that a client can react to them.
 }
 ```
 
-`limit` is one of `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members`, `agents` and `gpu` (the hosted server has no GPU). `current` and `max` are counts, or bytes for `dataset_size` and `storage`. Other limits have their own codes: `workspace_limit_reached`, `project_limit_reached`, `deployment_limit_reached`, `dataset_rows_limit` and `dataset_columns_limit` (402), and `monthly_prediction_limit_reached`, `training_minutes_limit_reached`, `daily_run_limit_reached` and `concurrent_run_limit_reached` (429, with a `Retry-After` header). The limits are listed under **Usage & limits** in the workspace settings. A licensed self-hosted server has no evaluation limits. The numbers in the example are only an illustration.
+`limit` is one of `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members`, `agents` and `gpu` (the hosted server has no GPU). `current` and `max` are counts, or bytes for `dataset_size` and `storage`. Other limits have their own codes: `workspace_limit_reached`, `project_limit_reached`, `deployment_limit_reached`, `dataset_rows_limit`, `dataset_columns_limit`, `feature_view_limit_reached` and `online_feature_rows_limit_reached` (402), and `monthly_prediction_limit_reached`, `training_minutes_limit_reached`, `daily_run_limit_reached` and `concurrent_run_limit_reached` (429, with a `Retry-After` header). The limits are listed under **Usage & limits** in the workspace settings. A licensed self-hosted server has no evaluation limits. The numbers in the example are only an illustration.
 
 ## Rate limits
 

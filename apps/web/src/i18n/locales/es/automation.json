@@ -33,13 +33,15 @@
       "deploymentRetrain": "Reentrenamiento con salvaguarda",
       "fairnessCheck": "Revisión de equidad",
       "fairnessCheckHint": "Revisa de nuevo las decisiones recientes de un despliegue por trato desigual. Se configura en la pestaña Equidad del modelo.",
-      "unknown": "Otra tarea"
+      "unknown": "Otra tarea",
+      "featureMaterialize": "Actualizar valores de variables"
     },
     "targets": {
       "deployment": "Despliegue",
       "experiment": "Experimento",
       "workspace": "Espacio de trabajo",
-      "dataSource": "Fuente de datos"
+      "dataSource": "Fuente de datos",
+      "featureView": "Vista de variables"
     },
     "thisWorkspace": "este espacio de trabajo",
     "newTitle": "Nueva programación",

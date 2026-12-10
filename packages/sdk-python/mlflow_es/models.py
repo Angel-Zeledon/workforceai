@@ -281,6 +281,70 @@ class DriftReport(_Model):
 
 
 @dataclass(frozen=True)
+class FeatureView(_Model):
+    """One version of a feature view (features defined over a dataset)."""
+
+    id: str = ""
+    workspace_id: str = ""
+    project_id: str | None = None
+    name: str = ""
+    version: int = 1
+    is_latest: bool = True
+    description: str | None = None
+    tags: list[str] = field(default_factory=list)
+    data_source_id: str | None = None
+    entity_keys: list[str] = field(default_factory=list)
+    timestamp_column: str | None = None
+    features: list[dict[str, Any]] = field(default_factory=list)
+    ttl_seconds: int | None = None
+    online_enabled: bool = True
+    status: str = "active"
+    online_row_count: int = 0
+    freshness: dict[str, Any] = field(default_factory=dict)
+    schedule: dict[str, Any] | None = None
+    drifted_features: list[str] = field(default_factory=list)
+    stats: dict[str, Any] | None = None
+    created_at: str | None = None
+
+    @property
+    def feature_names(self) -> list[str]:
+        return [f.get("name", "") for f in self.features]
+
+
+@dataclass(frozen=True)
+class TrainingSet(_Model):
+    """A point-in-time correct training table saved as a dataset (``data_source_id``)."""
+
+    id: str = ""
+    workspace_id: str = ""
+    project_id: str | None = None
+    name: str = ""
+    label_data_source_id: str | None = None
+    data_source_id: str | None = None
+    key_map: dict[str, str] = field(default_factory=dict)
+    timestamp_column: str | None = None
+    features: list[dict[str, Any]] = field(default_factory=list)
+    row_count: int = 0
+    summary: dict[str, Any] | None = None
+    created_at: str | None = None
+
+
+@dataclass(frozen=True)
+class OnlineFeatures(_Model):
+    """Online values per entity: ``results[i]["status"]`` is found / missing / expired / no_key."""
+
+    feature_view_id: str = ""
+    name: str = ""
+    version: int = 1
+    results: list[dict[str, Any]] = field(default_factory=list)
+    freshness: dict[str, Any] = field(default_factory=dict)
+
+    def to_rows(self) -> list[dict[str, Any] | None]:
+        """One ``{feature: value}`` per entity, ``None`` when it has no fresh values."""
+        return [r.get("values") for r in self.results]
+
+
+@dataclass(frozen=True)
 class LabelingProject(_Model):
     """A data labeling project over one dataset version (rows, texts or images)."""
 

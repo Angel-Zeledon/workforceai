@@ -145,6 +145,11 @@ class PlanLimits(BaseModel):
     max_validation_suites: int | None = Field(default=None, ge=0)
     max_validation_runs_per_day: int | None = Field(default=None, ge=0)
 
+    # Feature store: feature views (latest versions, not archived) and rows
+    # held in the online store, per workspace. ``None`` = unlimited.
+    max_feature_views: int | None = Field(default=None, ge=0)
+    max_online_feature_rows: int | None = Field(default=None, ge=0)
+
 
 # Placeholder quotas for the hosted plans; operators override them through
 # PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
@@ -194,6 +199,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_labeling_items": 2_000,
         "max_validation_suites": 10,
         "max_validation_runs_per_day": 50,
+        "max_feature_views": 10,
+        "max_online_feature_rows": 100_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -229,6 +236,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_forecast_series": 20,
         "max_labeling_items": 2_000,
         "agency": False,
+        "max_feature_views": 10,
+        "max_online_feature_rows": 100_000,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -260,6 +269,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "model_approvals": False,
         "max_form_predictions_per_month": 10_000,
         "agency": False,
+        "max_feature_views": 100,
+        "max_online_feature_rows": 2_000_000,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -291,6 +302,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "model_approvals": True,
         "max_form_predictions_per_month": 100_000,
         "agency": True,
+        "max_feature_views": 1_000,
+        "max_online_feature_rows": 20_000_000,
     },
 }
 
@@ -422,6 +435,12 @@ class Settings(BaseSettings):
     rate_limit_recsys: int = Field(600, ge=0)
     rate_limit_recsys_demo: int = Field(120, ge=0)
     rate_limit_recsys_window_seconds: int = Field(60, ge=1)
+    # Feature store: training-set builds and manual materializations per user,
+    # and online feature reads per user (``api/feature_store.py``).
+    rate_limit_featstore_build: int = Field(10, ge=0)
+    rate_limit_featstore_build_window_seconds: int = Field(60, ge=1)
+    rate_limit_featstore_online: int = Field(600, ge=0)
+    rate_limit_featstore_online_window_seconds: int = Field(60, ge=1)
     plot_render_concurrency: int = Field(3, ge=1)
     plot_render_wait_seconds: float = Field(2.0, gt=0)
     plot_render_per_user: int = Field(2, ge=1)

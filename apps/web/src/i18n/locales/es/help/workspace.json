@@ -312,5 +312,13 @@
   "quotaFinetune": {
     "title": "Trabajos de ajuste fino",
     "body": "Cuántos trabajos de ajuste fino puede iniciar este espacio al mes en la evaluación. Cuentan los fallidos y los borrados. Vuelve a empezar el día 1 (UTC)."
+  },
+  "quotaFeatureViews": {
+    "title": "Vistas de variables",
+    "body": "Cuántas vistas de variables (últimas versiones, archivadas incluidas) puede tener el espacio de trabajo en la evaluación."
+  },
+  "quotaOnlineFeatureRows": {
+    "title": "Filas de variables en línea",
+    "body": "Cuántas filas de entidad pueden publicar entre todas las vistas de variables en el almacén en línea durante la evaluación."
   }
 }

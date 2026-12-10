@@ -48,6 +48,9 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `analyze_customers` | Customer analytics from an orders table: key numbers, RFM segments, ABC, cohorts and overdue customers (no model is trained; [guide](/docs/guides/data/customers/)) | `read` |
 | `check_model_on_new_data` | Scores new data whose real outcome you know with a trained model or a deployment and says if it is still as good as when it was trained (original and new numbers, verdict, business view, drift); never retrains ([guide](/docs/monitoring/check-on-new-data/)) | `write` |
 | `get_new_data_check` | Status and result of a check on new data | `read` |
+| `list_feature_views` | Lists the [feature store](/docs/guides/data/feature-store/) catalogue: features, entity keys, freshness and drifted features | `read` |
+| `get_feature_view` | Describes one feature view: features with types, statistics and drift, freshness, and the training sets, models and deployments that use it | `read` |
+| `get_online_features` | Reads the newest published feature values for up to 100 entities | `read` |
 
 There are no tools that delete anything.
 

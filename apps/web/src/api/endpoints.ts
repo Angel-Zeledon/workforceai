@@ -39,6 +39,22 @@ import type {
   FairnessState,
 } from '@/components/fairness/fairnessTypes';
 import type { UpliftOptions, UpliftRequest, UpliftResult } from '@/components/uplift/upliftTypes';
+import type {
+  FeatureLineage,
+  FeatureLookup,
+  FeatureLookupInput,
+  FeatureMaterialization,
+  FeatureStatsResponse,
+  FeatureView,
+  FeatureViewCreate,
+  FeatureViewCreated,
+  FeatureViewPatch,
+  MaterializeResult,
+  OnlineResponse,
+  TrainingSet,
+  TrainingSetBody,
+  TrainingSetPreview,
+} from '@/components/featstore/featstoreTypes';
 import { api } from './client';
 import type {
   AgencyClient,
@@ -1720,7 +1736,9 @@ export type ScheduleKind =
   | 'batch_predict'
   | 'dataset_refresh'
   | 'deployment_retrain'
-  | 'fairness_check';
+  | 'fairness_check'
+  /** Refresh of a feature view's online values; created and changed in the feature store. */
+  | 'feature_materialize';
 
 export interface Schedule {
   id: string;
@@ -3454,4 +3472,60 @@ export const fairnessMonitorApi = {
       .then((r) => r.data),
   check: (deployment_id: string) =>
     api.post<FairnessCheckRow>(`/deployments/${deployment_id}/fairness-check`).then((r) => r.data),
+};
+
+/** Feature store: reusable features, point-in-time training sets, online values. */
+export const featureStoreApi = {
+  list: (
+    workspace_id: string,
+    params: { q?: string; tag?: string; project_id?: string; include_archived?: boolean } = {},
+  ) =>
+    api
+      .get<{ items: FeatureView[] }>(`/workspaces/${workspace_id}/feature-views`, { params })
+      .then((r) => r.data.items),
+  get: (id: string) => api.get<FeatureView>(`/feature-views/${id}`).then((r) => r.data),
+  /** Publishing right away reads the whole dataset, hence the longer timeout. */
+  create: (workspace_id: string, body: FeatureViewCreate) =>
+    api
+      .post<FeatureViewCreated>(`/workspaces/${workspace_id}/feature-views`, body, { timeout: 120_000 })
+      .then((r) => r.data),
+  update: (id: string, body: FeatureViewPatch) =>
+    api.patch<FeatureView>(`/feature-views/${id}`, body, { timeout: 120_000 }).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/feature-views/${id}`).then((r) => r.data),
+  versions: (id: string) =>
+    api.get<{ items: FeatureView[] }>(`/feature-views/${id}/versions`).then((r) => r.data.items),
+  materialize: (id: string) =>
+    api
+      .post<MaterializeResult>(`/feature-views/${id}/materialize`, undefined, { timeout: 120_000 })
+      .then((r) => r.data),
+  materializations: (id: string) =>
+    api
+      .get<{ items: FeatureMaterialization[] }>(`/feature-views/${id}/materializations`)
+      .then((r) => r.data.items),
+  stats: (id: string) => api.get<FeatureStatsResponse>(`/feature-views/${id}/stats`).then((r) => r.data),
+  online: (id: string, entities: Record<string, unknown>[], features?: string[]) =>
+    api
+      .post<OnlineResponse>(`/feature-views/${id}/online`, { entities, ...(features ? { features } : {}) })
+      .then((r) => r.data),
+  lineage: (id: string) => api.get<FeatureLineage>(`/feature-views/${id}/lineage`).then((r) => r.data),
+  trainingSets: (workspace_id: string) =>
+    api
+      .get<{ items: TrainingSet[] }>(`/workspaces/${workspace_id}/training-sets`)
+      .then((r) => r.data.items),
+  previewTrainingSet: (workspace_id: string, body: TrainingSetBody) =>
+    api
+      .post<TrainingSetPreview>(`/workspaces/${workspace_id}/training-sets/preview`, body, { timeout: 120_000 })
+      .then((r) => r.data),
+  buildTrainingSet: (workspace_id: string, body: TrainingSetBody) =>
+    api
+      .post<TrainingSet>(`/workspaces/${workspace_id}/training-sets`, body, { timeout: 120_000 })
+      .then((r) => r.data),
+  lookups: (deployment_id: string) =>
+    api
+      .get<{ items: FeatureLookup[] }>(`/deployments/${deployment_id}/feature-lookups`)
+      .then((r) => r.data.items),
+  setLookups: (deployment_id: string, lookups: FeatureLookupInput[]) =>
+    api
+      .put<{ items: FeatureLookup[] }>(`/deployments/${deployment_id}/feature-lookups`, { lookups })
+      .then((r) => r.data.items),
 };

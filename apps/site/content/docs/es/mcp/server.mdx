@@ -1,5 +1,5 @@
 ---
-sourceHash: "75abaa6cf0b3"
+sourceHash: "98569453d0ef"
 sourceHash: "592d333e9f3c"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
@@ -50,6 +50,9 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
 | `check_model_on_new_data` | Puntúa con un modelo entrenado o un despliegue datos nuevos cuyo resultado real conoces y dice si sigue siendo tan bueno como cuando se entrenó (cifras originales y nuevas, veredicto, vista de negocio, deriva); nunca reentrena ([guía](/docs/monitoring/check-on-new-data/)) | `write` |
 | `get_new_data_check` | Estado y resultado de una comprobación con datos nuevos | `read` |
+| `list_feature_views` | Lista el catálogo del [almacén de variables](/docs/guides/data/feature-store/): variables, claves de entidad, frescura y variables con deriva | `read` |
+| `get_feature_view` | Describe una vista de variables: variables con su tipo, estadísticas y deriva, frescura, y los conjuntos de entrenamiento, modelos y despliegues que la usan | `read` |
+| `get_online_features` | Lee los últimos valores publicados de hasta 100 entidades | `read` |
 
 No hay herramientas que eliminen nada.
 
