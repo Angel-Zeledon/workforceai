@@ -238,6 +238,20 @@ def test_admin_config_roundtrip(world):
     assert r.status_code == 200 and len(r.json()["idp_certs"]) == 1
 
 
+def test_service_provider_values_before_any_config(world):
+    url = f"{API}/workspaces/{world.ws}/saml/service-provider"
+    r = world.c.get(url, headers=world.wsadmin)
+    assert r.status_code == 200, r.text
+    sp = r.json()
+    assert sp["sp_entity_id"] == sp["metadata_url"] == f"{BASE}/api/v1/auth/saml/{world.ws}/metadata"
+    assert sp["acs_url"] == f"{BASE}/api/v1/auth/saml/{world.ws}/acs"
+    assert sp["login_url"].startswith(f"{BASE}/api/v1/auth/saml/{world.ws}/")
+    # The same values the saved configuration reports.
+    saved = put(world).json()
+    assert {k: saved[k] for k in sp} == sp
+    assert world.c.get(url, headers=world.member).status_code == 403
+
+
 def test_members_cannot_configure(world):
     r = world.c.put(f"{API}/workspaces/{world.ws}/saml", headers=world.member, json={})
     assert r.status_code in (403, 422)

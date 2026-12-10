@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   saveMappings: vi.fn(),
   catalogue: vi.fn(),
   saml: vi.fn(),
+  sp: vi.fn(),
   saveSaml: vi.fn(),
   removeSaml: vi.fn(),
   parseMetadata: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('@/api/endpoints', () => ({
   },
   samlApi: {
     get: (ws: string) => m.saml(ws),
+    serviceProvider: (ws: string) => m.sp(ws),
     save: (ws: string, b: unknown) => m.saveSaml(ws, b),
     remove: (ws: string) => m.removeSaml(ws),
     parseMetadata: (ws: string, b: unknown) => m.parseMetadata(ws, b),
@@ -79,6 +81,13 @@ const SAML: SamlConfig = {
   sp_cert_pem: null,
 };
 
+const SP = {
+  sp_entity_id: SAML.sp_entity_id,
+  acs_url: SAML.acs_url,
+  metadata_url: SAML.metadata_url,
+  login_url: SAML.login_url,
+};
+
 function makeWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -109,6 +118,7 @@ beforeEach(() => {
   m.mappings.mockResolvedValue({ mappings: [], group_role_sync: false });
   m.catalogue.mockResolvedValue(CATALOGUE);
   m.saml.mockResolvedValue(null);
+  m.sp.mockResolvedValue(SP);
   m.scim.mockResolvedValue({ base_url: 'https://app.test/api/v1/scim/v2', tokens: [] });
 });
 
@@ -166,7 +176,9 @@ describe('<WorkspaceIdentity> SAML', () => {
     m.saveSaml.mockResolvedValue(SAML);
     const user = userEvent.setup();
     render(<WorkspaceIdentity />, { wrapper: makeWrapper() });
-    expect(await screen.findByText(/Save the settings once/)).toBeInTheDocument();
+    // The values for the identity provider are there before anything is saved.
+    expect(await screen.findByText(SP.acs_url)).toBeInTheDocument();
+    expect(m.sp).toHaveBeenCalledWith('ws-1');
     await user.type(screen.getByLabelText('Metadata URL'), 'https://idp.acme.test/metadata');
     await user.click(screen.getByRole('button', { name: 'Import metadata' }));
     await waitFor(() => expect(m.parseMetadata).toHaveBeenCalledWith('ws-1', { url: 'https://idp.acme.test/metadata' }));
@@ -189,7 +201,6 @@ describe('<WorkspaceIdentity> SAML', () => {
         }),
       ),
     );
-    // The values for the identity provider appear once saved.
     expect(await screen.findByText(SAML.acs_url)).toBeInTheDocument();
   });
 
@@ -208,7 +219,16 @@ describe('<WorkspaceIdentity> SAML', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Remove SAML single sign-on?' });
     await user.click(within(dialog).getByRole('button', { name: 'Remove SAML' }));
     await waitFor(() => expect(m.removeSaml).toHaveBeenCalledWith('ws-1'));
-    expect(await screen.findByText(/Save the settings once/)).toBeInTheDocument();
+    // The SP values stay, so the admin can configure a new identity provider.
+    await waitFor(() => expect(screen.queryByText('CN=idp')).toBeNull());
+    expect(screen.getByText(SP.acs_url)).toBeInTheDocument();
+  });
+
+  it('explains when the SP values are unavailable (no public base URL)', async () => {
+    m.sp.mockRejectedValue(apiError(409, 'sso_not_available'));
+    render(<WorkspaceIdentity />, { wrapper: makeWrapper() });
+    expect(await screen.findByText(/PYCARET_PUBLIC_BASE_URL/)).toBeInTheDocument();
+    expect(screen.queryByText(SP.acs_url)).toBeNull();
   });
 
   it('shows a metadata error', async () => {

@@ -68,6 +68,15 @@ class SamlConfigRead(BaseModel):
     sp_cert_pem: str = Field(description="Certificate the identity provider may encrypt assertions to.")
 
 
+class SamlServiceProvider(BaseModel):
+    """The values an identity provider needs, available before any configuration exists."""
+
+    sp_entity_id: str = Field(description="Give this to the identity provider (also called Audience).")
+    acs_url: str = Field(description="Assertion Consumer Service URL to register at the identity provider.")
+    metadata_url: str = Field(description="SP metadata the identity provider can import.")
+    login_url: str = Field(description="Starts a sign-in through this workspace's identity provider.")
+
+
 class SamlConfigWrite(BaseModel):
     enabled: bool = True
     idp_entity_id: str = Field(min_length=1, max_length=512)
@@ -193,6 +202,21 @@ def get_saml(workspace_id: str, user: CurrentUser, db: DbDep) -> SamlConfigRead 
     _require_admin(user, db, workspace_id)
     cfg = _config(db, workspace_id)
     return _read(cfg) if cfg is not None else None
+
+
+@admin_router.get("/service-provider", response_model=SamlServiceProvider)
+def get_service_provider(workspace_id: str, user: CurrentUser, db: DbDep) -> SamlServiceProvider:
+    """Our SP values, so an admin can register them at the IdP before saving anything."""
+    _workspace(db, workspace_id)
+    _require_admin(user, db, workspace_id)
+    if not sso.available():
+        raise _not_available()
+    return SamlServiceProvider(
+        sp_entity_id=saml.sp_entity_id(workspace_id),
+        acs_url=saml.acs_url(workspace_id),
+        metadata_url=saml.sp_entity_id(workspace_id),
+        login_url=saml.login_url(workspace_id),
+    )
 
 
 @admin_router.put("", response_model=SamlConfigRead)

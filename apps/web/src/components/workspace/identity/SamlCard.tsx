@@ -53,6 +53,7 @@ export function SamlCard({ wsId }: { wsId: string }) {
   const qc = useQueryClient();
   const id = useId();
   const cfg = useQuery({ queryKey: ['saml', wsId], queryFn: () => samlApi.get(wsId) });
+  const sp = useQuery({ queryKey: ['saml-sp', wsId], queryFn: () => samlApi.serviceProvider(wsId) });
   const [d, setD] = useState<Draft>(() => draftOf(null));
   const [metaXml, setMetaXml] = useState('');
   const [metaUrl, setMetaUrl] = useState('');
@@ -105,6 +106,7 @@ export function SamlCard({ wsId }: { wsId: string }) {
   });
 
   const c = cfg.data ?? null;
+  const spValues = c ?? sp.data ?? null;
   const hasCerts = splitPems(d.certs).length > 0 || (c?.idp_certs.length ?? 0) > 0;
   const canSave =
     !!d.entityId.trim() && /^https?:\/\//i.test(d.ssoUrl.trim()) && parseDomains(d.domains).length > 0 && hasCerts;
@@ -138,15 +140,15 @@ export function SamlCard({ wsId }: { wsId: string }) {
               {t('identity.saml.spTitle')}
               <HelpTip id="workspace.samlSpValues" />
             </h3>
-            {c ? (
+            {spValues ? (
               <div className="grid gap-3 md:grid-cols-2">
-                <CopyField label={t('identity.saml.spEntityId')} value={c.sp_entity_id} />
-                <CopyField label={t('identity.saml.acsUrl')} value={c.acs_url} />
-                <CopyField label={t('identity.saml.metadataUrl')} value={c.metadata_url} />
-                <CopyField label={t('identity.saml.loginUrl')} value={c.login_url} />
+                <CopyField label={t('identity.saml.spEntityId')} value={spValues.sp_entity_id} />
+                <CopyField label={t('identity.saml.acsUrl')} value={spValues.acs_url} />
+                <CopyField label={t('identity.saml.metadataUrl')} value={spValues.metadata_url} />
+                <CopyField label={t('identity.saml.loginUrl')} value={spValues.login_url} />
               </div>
-            ) : (
-              <p className="hint">{t('identity.saml.spAfterSave')}</p>
+            ) : sp.isLoading ? null : (
+              <p className="hint">{t('identity.saml.spUnavailable')}</p>
             )}
           </section>
 

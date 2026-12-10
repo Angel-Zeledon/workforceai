@@ -738,7 +738,7 @@
       "acsUrl": "URL ACS (URL de respuesta)",
       "metadataUrl": "URL de metadatos del SP",
       "loginUrl": "URL de inicio de sesión",
-      "spAfterSave": "Guarda la configuración una vez para obtener los valores que necesita tu proveedor de identidad.",
+      "spUnavailable": "Estos valores aparecen cuando el servidor tiene configurada su URL pública (PYCARET_PUBLIC_BASE_URL).",
       "importTitle": "Importar desde los metadatos del proveedor de identidad",
       "importHint": "Pega el XML de metadatos o indica su URL: se rellenan los campos de abajo. No se guarda nada hasta que pulses Guardar.",
       "metadataXml": "XML de metadatos",

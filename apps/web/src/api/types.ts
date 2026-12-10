@@ -3702,6 +3702,14 @@ export interface SamlConfigWrite {
   groups_attribute?: string | null;
 }
 
+/** GET /workspaces/{ws}/saml/service-provider: the values to register at the IdP, before any save. */
+export interface SamlServiceProvider {
+  sp_entity_id: string;
+  acs_url: string;
+  metadata_url: string;
+  login_url: string;
+}
+
 /** POST /workspaces/{ws}/saml/metadata: the parsed IdP metadata (not saved). */
 export interface SamlMetadataResult {
   idp_entity_id: string;

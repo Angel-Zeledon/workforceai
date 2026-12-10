@@ -122,6 +122,7 @@ import type {
   SamlConfig,
   SamlConfigWrite,
   SamlMetadataResult,
+  SamlServiceProvider,
   ScimTokenCreated,
   ScimTokenList,
   SecurityPolicy,
@@ -3375,6 +3376,9 @@ export const samlApi = {
     api.put<SamlConfig>(`/workspaces/${workspace_id}/saml`, body).then((r) => r.data),
   remove: (workspace_id: string) =>
     api.delete<void>(`/workspaces/${workspace_id}/saml`).then((r) => r.data),
+  /** Our SP values (entity ID, ACS URL, …); available before anything is saved. */
+  serviceProvider: (workspace_id: string) =>
+    api.get<SamlServiceProvider>(`/workspaces/${workspace_id}/saml/service-provider`).then((r) => r.data),
   /** Parse identity-provider metadata (pasted XML or a URL); nothing is saved. */
   parseMetadata: (workspace_id: string, body: { xml?: string; url?: string }) =>
     api
