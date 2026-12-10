@@ -52,6 +52,9 @@ client that can, or the `mcp-remote` bridge.
 | `list_runs` | Training runs of a project with their best model | read-only | `read` |
 | `get_run_status` | Run status and per-trial progress | read-only | `read` |
 | `get_leaderboard` | Ranked trials with CV metrics; best trial id | read-only | `read` |
+| `get_automl_insights` | Leaderboard insights: CV vs holdout, time, latency, size, recommendations | read-only | `read` |
+| `get_model_blueprint` | A trained model as a graph of steps with parameters | read-only | `read` |
+| `get_automl_search_log` | What the AutoML search tried and why it stopped | read-only | `read` |
 | `list_models` | Registered model versions that can be deployed | read-only | `read` |
 | `list_deployments` | Deployed models the key can call | read-only | `predict` or `read` |
 | `describe_deployment` | Input columns, types, categories and an example request | read-only | `predict` or `read` |

@@ -35,6 +35,9 @@ READ_ONLY = {
     "list_prediction_schedules",
     "list_action_rules",
     "get_uplift_options",
+    "get_automl_insights",
+    "get_model_blueprint",
+    "get_automl_search_log",
     "analyze_customers",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}

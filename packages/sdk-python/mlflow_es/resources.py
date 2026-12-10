@@ -830,3 +830,54 @@ class Drift(_Resource):
     def latest(self, deployment_id: str) -> DriftReport | None:
         reports = self.list(deployment_id, limit=1)
         return reports[0] if reports else None
+
+
+# ---------------------------------------------------------------- AutoML
+
+
+class Automl(_Resource):
+    """AutoML run insights: leaderboard columns, search log, blueprint, compare, challenger."""
+
+    def limits(self, experiment_id: str | None = None) -> dict[str, Any]:
+        """Modes, the account caps on models and minutes, and the search shape."""
+        params = {"experiment_id": experiment_id} if experiment_id else None
+        return self._http.json("GET", "/automl/limits", params=params)
+
+    def insights(self, run_id: str, *, metric: str | None = None) -> dict[str, Any]:
+        """Cross-validation vs holdout, time, latency, size, frontiers and recommendations."""
+        params = {"metric": metric} if metric else None
+        return self._http.json("GET", f"/runs/{run_id}/automl/insights", params=params)
+
+    def log(self, run_id: str) -> dict[str, Any]:
+        """What the search tried, per stage, and why each candidate stopped."""
+        return self._http.json("GET", f"/runs/{run_id}/automl/log")
+
+    def compare(self, run_id: str, trial_ids: Sequence[str]) -> dict[str, Any]:
+        """Two to six trials side by side."""
+        params = {"trial_ids": ",".join(trial_ids)}
+        return self._http.json("GET", f"/runs/{run_id}/automl/compare", params=params)
+
+    def blueprint(self, run_id: str, trial_id: str) -> dict[str, Any]:
+        """The trained pipeline as a graph of steps."""
+        return self._http.json("GET", f"/runs/{run_id}/trials/{trial_id}/blueprint")
+
+    def challenger(
+        self,
+        run_id: str,
+        trial_id: str,
+        deployment_id: str,
+        *,
+        mode: str = "shadow",
+        split_percent: int | None = None,
+        name: str | None = None,
+        label: str | None = None,
+    ) -> dict[str, Any]:
+        """Promote the trial if needed and add it as a challenger of a deployment."""
+        body: dict[str, Any] = {"deployment_id": deployment_id, "mode": mode}
+        if split_percent is not None:
+            body["split_percent"] = split_percent
+        if name:
+            body["name"] = name
+        if label:
+            body["label"] = label
+        return self._http.json("POST", f"/runs/{run_id}/trials/{trial_id}/challenger", json=body)

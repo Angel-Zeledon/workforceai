@@ -369,3 +369,28 @@ def test_prediction_values_flatten_row_objects():
     )
     assert p.values == ["yes", "no"]
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
+
+
+@respx.mock
+def test_automl_reads_and_challenger(client):
+    lim = respx.get(f"{API}/automl/limits").mock(
+        return_value=httpx.Response(200, json={"modes": ["quick"]})
+    )
+    ins = respx.get(f"{API}/runs/r1/automl/insights").mock(
+        return_value=httpx.Response(200, json={"rows": []})
+    )
+    cmp_ = respx.get(f"{API}/runs/r1/automl/compare").mock(
+        return_value=httpx.Response(200, json={"trials": []})
+    )
+    ch = respx.post(f"{API}/runs/r1/trials/t1/challenger").mock(
+        return_value=httpx.Response(201, json={"promoted": True})
+    )
+    assert client.automl.limits("e1")["modes"] == ["quick"]
+    assert lim.calls[0].request.url.params["experiment_id"] == "e1"
+    client.automl.insights("r1", metric="F1")
+    assert ins.calls[0].request.url.params["metric"] == "F1"
+    client.automl.compare("r1", ["t1", "t2"])
+    assert cmp_.calls[0].request.url.params["trial_ids"] == "t1,t2"
+    assert client.automl.challenger("r1", "t1", "d1", mode="split", split_percent=10)["promoted"]
+    body = json.loads(ch.calls[0].request.content)
+    assert body == {"deployment_id": "d1", "mode": "split", "split_percent": 10}
