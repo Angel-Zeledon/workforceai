@@ -1366,7 +1366,8 @@
     "training_agent_offline": "Un agente de cómputo de este trabajo lleva demasiado tiempo desconectado.",
     "training_job_timeout": "El trabajo de entrenamiento superó su tiempo límite.",
     "training_package_invalid": "El trabajo de entrenamiento terminó, pero su paquete de modelo no es válido.",
-    "training_job_unusable": "El trabajo de entrenamiento no pudo iniciar en el agente de cómputo (falta su código, su entorno o sus entradas)."
+    "training_job_unusable": "El trabajo de entrenamiento no pudo iniciar en el agente de cómputo (falta su código, su entorno o sus entradas).",
+    "model_package_in_use": "Este paquete de modelo está en uso ({{reason}}): deja de servirlo, elimina sus despliegues, saca su versión de producción o elimina primero el modelo de servidor creado a partir de él."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

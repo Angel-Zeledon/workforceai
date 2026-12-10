@@ -15,6 +15,7 @@ const batchesMock = vi.fn();
 const downloadMock = vi.fn();
 const serverModelMock = vi.fn();
 const jobMock = vi.fn();
+const removeMock = vi.fn();
 
 vi.mock('@/api/training', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/training')>()),
@@ -22,6 +23,7 @@ vi.mock('@/api/training', async (importOriginal) => ({
     get: (id: string) => getMock(id),
     serve: (id: string, body: unknown) => serveMock(id, body),
     stop: () => Promise.reject(new Error('not used')),
+    remove: (id: string) => removeMock(id),
     predict: (id: string, rows: unknown) => predictMock(id, rows),
     batch: (id: string, body: unknown) => batchMock(id, body),
     batches: (id: string) => batchesMock(id),
@@ -53,6 +55,7 @@ function wrapper({ children }: { children: ReactNode }) {
       <MemoryRouter initialEntries={['/workspaces/ws-1/model-packages/pkg-1']}>
         <Routes>
           <Route path="/workspaces/:wsId/model-packages/:packageId" element={children} />
+          <Route path="/workspaces/:wsId/model-packages" element={<p>Package list</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -60,7 +63,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  for (const m of [getMock, serveMock, predictMock, batchMock, batchesMock, downloadMock, serverModelMock, jobMock]) {
+  for (const m of [getMock, serveMock, predictMock, batchMock, batchesMock, downloadMock, serverModelMock, jobMock, removeMock]) {
     m.mockReset();
   }
   batchesMock.mockResolvedValue([
@@ -137,5 +140,20 @@ describe('<ModelPackageDetail>', () => {
     await user.click(screen.getByRole('button', { name: 'Start serving' }));
     await waitFor(() => expect(serveMock).toHaveBeenCalledWith('pkg-1', { agent_id: 'a1', gpu: true }));
     expect(await screen.findByText('On GPU box · with GPU')).toBeInTheDocument();
+  });
+
+  it('deletes the package after confirming and goes back to the list', async () => {
+    getMock.mockResolvedValue(modelPackage());
+    removeMock.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<ModelPackageDetail />, { wrapper });
+
+    await user.click(await screen.findByRole('button', { name: 'Delete package' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('This cannot be undone.');
+    const buttons = screen.getAllByRole('button', { name: 'Delete package' });
+    await user.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(removeMock).toHaveBeenCalledWith('pkg-1'));
+    expect(await screen.findByText('Package list')).toBeInTheDocument();
   });
 });

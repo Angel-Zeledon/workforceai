@@ -352,6 +352,13 @@
         "name": "Pon un nombre al modelo.",
         "signature": "Esto no es un JSON con listas de entradas y salidas."
       }
+    },
+    "delete": {
+      "title": "Eliminar este paquete",
+      "hint": "Elimina el archivo y su versión del registro. No es posible mientras se sirve, está desplegado o en producción.",
+      "button": "Eliminar paquete",
+      "confirmTitle": "¿Eliminar {{name}}?",
+      "confirmBody": "Se eliminan el archivo del paquete y su versión del registro. No se puede deshacer."
     }
   }
 }

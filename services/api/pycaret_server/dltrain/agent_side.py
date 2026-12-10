@@ -254,7 +254,10 @@ def _describe_package(db: Session, agent: AgentPrincipal, job: Job) -> dict[str,
     if pkg is None or pkg.workspace_id != agent.workspace_id:
         raise not_found()
     s = get_settings()
-    env = db.get(TrainingEnvironment, pkg.environment_id) if pkg.environment_id else None
+    env_id = p.get("environment_id") or pkg.environment_id
+    env = db.get(TrainingEnvironment, env_id) if env_id else None
+    if env is not None and env.workspace_id != pkg.workspace_id:
+        env = None
     manifest = {k: v for k, v in (pkg.manifest or {}).items() if not k.startswith("_")}
     out: dict[str, Any] = {
         "kind": job.kind,

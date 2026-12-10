@@ -133,6 +133,7 @@ def upgrade() -> None:
         sa.Column("training_job_id", sa.String(length=36), nullable=True),
         _fk("registered_model_version_id", "registered_model_versions.id", "SET NULL"),
         _fk("server_model_id", "pipelines.id", "SET NULL"),
+        sa.Column("server_model_bytes", sa.BigInteger(), nullable=False, server_default="0"),
         sa.Column("serving_status", sa.String(length=16), nullable=False, server_default="off"),
         sa.Column("serving_job_id", sa.String(length=36), nullable=True),
         _fk("serving_agent_id", "compute_agents.id", "SET NULL"),

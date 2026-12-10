@@ -352,6 +352,13 @@
         "name": "Give the model a name.",
         "signature": "This is not JSON with inputs and outputs lists."
       }
+    },
+    "delete": {
+      "title": "Delete this package",
+      "hint": "Removes the file and its registry version. Not possible while it is served, deployed or in production.",
+      "button": "Delete package",
+      "confirmTitle": "Delete {{name}}?",
+      "confirmBody": "The package file and its registry version are removed. This cannot be undone."
     }
   }
 }

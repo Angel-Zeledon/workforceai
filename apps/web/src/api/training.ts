@@ -383,6 +383,8 @@ export const modelPackagesApi = {
   serve: (id: string, body: { agent_id?: string; gpu?: boolean }) =>
     api.post<ModelPackage>(`/model-packages/${enc(id)}/serve`, body).then((r) => r.data),
   stop: (id: string) => api.post<ModelPackage>(`/model-packages/${enc(id)}/stop`).then((r) => r.data),
+  /** Delete the package, its file and its registry version (refused while served or deployed). */
+  remove: (id: string) => api.delete(`/model-packages/${enc(id)}`).then(() => undefined),
   predict: (id: string, rows: Record<string, unknown>[]) =>
     api.post<PackagePrediction>(`/model-packages/${enc(id)}/predict`, { rows }).then((r) => r.data),
   batch: (id: string, body: { input: { kind: TrainingInputKind; id: string }; agent_id?: string }) =>

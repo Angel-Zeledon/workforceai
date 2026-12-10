@@ -123,6 +123,10 @@ The answer has `predictions`, the `agent_id` that answered and `latency_ms`. A r
 
 `POST /api/v1/model-packages/{id}/stop` stops serving.
 
+### Where the model runs
+
+When the package has an environment (the one of the training job that produced it, or one you pick with `environment_id` when you import or serve it), the agent builds that environment, or reuses it from the same cache training jobs use, and loads the model in a separate process inside it. Without an environment, the agent looks at the package's `requirements`: when its own Python already has them, it loads the model directly; otherwise it builds a pip environment with those requirements once and keeps it for next time. An environment of kind `image` runs the model with Docker, on agents started with `MLFLOW_AGENT_DOCKER=1`. The environment needs `pandas` next to the model's own library.
+
 ## Batch scoring
 
 To score a whole dataset of the workspace on an agent:
@@ -138,6 +142,12 @@ A package with flavor `onnx` can also become an ordinary mymlflow model, served 
 <Endpoint method="POST" path="/api/v1/model-packages/{id}/server-model" />
 
 Send `{"name": "churn-onnx"}`, optionally with `input_columns`, `classes` (the class labels in output order) and `task` (`classification` or `regression`). The result is a registered model you can [deploy](/docs/guides/deployments/deploy-and-test/), monitor and score in batches with the usual tools. Other flavors are always served on your agents.
+
+## Delete a package
+
+<Endpoint method="DELETE" path="/api/v1/model-packages/{id}" />
+
+Removes the package file and its registry version. mymlflow refuses (`409`, `model_package_in_use`) while the package is being served, while its registry version or its server model is deployed, while that version is in production, and while a server model built from it still exists. Every deletion is recorded in the audit log.
 
 ## Related
 

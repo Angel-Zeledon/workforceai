@@ -3,6 +3,7 @@
   GET  /workspaces/{ws}/model-packages               list
   POST /workspaces/{ws}/model-packages/import        import an externally trained model (raw body)
   GET  /model-packages/{id}                          detail: flavor, signature, files, serving
+  DELETE /model-packages/{id}                        delete (not while served / deployed / in production)
   POST /model-packages/{id}/serve | /stop            serve on a compute agent (GPU optional) / stop
   POST /model-packages/{id}/predict                  REST prediction relayed to that agent
   POST /model-packages/{id}/batch                    score a dataset on an agent (CSV out)
@@ -44,6 +45,10 @@ DbDep = Annotated[Session, Depends(get_db)]
 class ServeIn(BaseModel):
     agent_id: str | None = Field(default=None, max_length=64, description="Empty = any online agent that can serve.")
     gpu: bool = Field(default=False, description="Load the model on a GPU of the agent.")
+    environment_id: str | None = Field(
+        default=None, max_length=64,
+        description="Environment the model runs in; empty = the package's own (from its job or import).",
+    )
 
 
 class PredictIn(BaseModel):
@@ -104,6 +109,7 @@ async def import_package(
     signature: str | None = Query(None, max_length=16384, description="JSON {inputs, outputs}."),
     gpu: bool = False,
     register: bool = True,
+    environment_id: str | None = Query(None, max_length=64, description="Environment the model is served in."),
 ) -> dict[str, Any]:
     """Bring a model trained elsewhere: pickle / joblib (scikit-learn), TorchScript, Keras,
     native XGBoost / LightGBM / CatBoost files, ONNX, or a zip / tar.gz of a package folder,
@@ -133,6 +139,7 @@ async def import_package(
             p = pkgsvc.import_model(
                 db, user, workspace_id, name=name, flavor=flavor, filename=filename, tmp_path=path,
                 size=size, sha=sha, signature_raw=signature, gpu=gpu, register=register,
+                environment_id=environment_id,
             )
             return pkgsvc.serialise(db, p)
 
@@ -147,11 +154,18 @@ def get_package(package_id: str, user: CurrentUser, db: DbDep) -> dict[str, Any]
     return pkgsvc.serialise(db, _pkg(db, user, package_id))
 
 
+@router.delete("/model-packages/{package_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_package(package_id: str, user: CurrentUser, db: DbDep) -> None:
+    """Delete a package, its file and its registry version (not while served, deployed or in production)."""
+    p = _pkg(db, user, package_id, write=True)
+    pkgsvc.delete(db, user, p)
+
+
 @router.post("/model-packages/{package_id}/serve")
 def serve_package(package_id: str, payload: ServeIn, user: CurrentUser, db: DbDep) -> dict[str, Any]:
     """Load the model on one of the workspace's compute agents and answer REST predictions."""
     p = _pkg(db, user, package_id, write=True)
-    pkgsvc.serve(db, p, payload.agent_id, payload.gpu)
+    pkgsvc.serve(db, p, payload.agent_id, payload.gpu, payload.environment_id)
     db.refresh(p)
     return pkgsvc.serialise(db, p)
 

@@ -1270,6 +1270,7 @@ class ModelPackages(_Resource):
         signature: Mapping[str, Any] | None = None,
         gpu: bool = False,
         register: bool = True,
+        environment_id: str | None = None,
         timeout: float = 900.0,
     ) -> ModelPackage:
         """Import a model trained elsewhere.
@@ -1279,7 +1280,9 @@ class ModelPackages(_Resource):
         ``.cbm``, ``.onnx``), an archive, or a folder (zipped here: a package
         written by :func:`mlflow_es.packages.save_package`, a SavedModel or a
         Hugging Face model folder). ``flavor`` may be left out for a package
-        folder: its manifest says it.
+        folder: its manifest says it. ``environment_id``: the environment the
+        model is served in (else the agent's Python, or one built from the
+        package's requirements).
         """
         src = Path(path)
         if flavor is None and src.is_dir():
@@ -1300,6 +1303,8 @@ class ModelPackages(_Resource):
             "register": "true" if register else "false",
             "gpu": "true" if gpu else "false",
         }
+        if environment_id:
+            params["environment_id"] = environment_id
         if signature is not None:
             import json as _json
 
@@ -1318,10 +1323,20 @@ class ModelPackages(_Resource):
         return ModelPackage.from_dict(body)
 
     def serve(
-        self, package_id: str, *, agent_id: str | None = None, gpu: bool | None = None
+        self,
+        package_id: str,
+        *,
+        agent_id: str | None = None,
+        gpu: bool | None = None,
+        environment_id: str | None = None,
     ) -> ModelPackage:
-        """Start serving on a workspace agent (any suitable one unless ``agent_id``)."""
+        """Start serving on a workspace agent (any suitable one unless ``agent_id``).
+
+        The model runs in ``environment_id``, else in the package's own environment.
+        """
         body: dict[str, Any] = {}
+        if environment_id is not None:
+            body["environment_id"] = environment_id
         if agent_id is not None:
             body["agent_id"] = agent_id
         if gpu is not None:
@@ -1331,6 +1346,13 @@ class ModelPackages(_Resource):
 
     def stop(self, package_id: str) -> ModelPackage:
         return ModelPackage.from_dict(self._http.json("POST", f"/model-packages/{package_id}/stop"))
+
+    def delete(self, package_id: str) -> None:
+        """Delete the package, its file and its registry version.
+
+        Refused (409 ``model_package_in_use``) while served, deployed or in production.
+        """
+        self._http.json("DELETE", f"/model-packages/{package_id}")
 
     def predict(
         self, package_id: str, rows: Mapping[str, Any] | Sequence[Mapping[str, Any]]

@@ -6,10 +6,10 @@
  * for ONNX models make a copy the server itself can serve.
  */
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Boxes, Download, Play, Square } from 'lucide-react';
+import { Boxes, Download, Play, Square, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { computeAgentsApi, dataSourcesApi } from '@/api/endpoints';
 import {
@@ -373,6 +373,51 @@ function ServerModelCard({ pkg, canWrite }: { pkg: ModelPackage; canWrite: boole
   );
 }
 
+function DeletePackageCard({ pkg }: { pkg: ModelPackage }) {
+  const { t } = useTranslation('training');
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => modelPackagesApi.remove(pkg.id),
+    onSuccess: () => {
+      setOpen(false);
+      void qc.invalidateQueries({ queryKey: ['model-packages', pkg.workspace_id] });
+      navigate(`/workspaces/${pkg.workspace_id}/model-packages`);
+    },
+  });
+  return (
+    <section className="card flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="pkg-delete">
+      <div>
+        <h2 id="pkg-delete" className={H2}>
+          {t('pkg.delete.title')}
+        </h2>
+        <p className="hint">{t('pkg.delete.hint')}</p>
+      </div>
+      <button
+        type="button"
+        className="btn-secondary"
+        onClick={() => {
+          remove.reset();
+          setOpen(true);
+        }}
+      >
+        <Trash2 size={14} aria-hidden /> {t('pkg.delete.button')}
+      </button>
+      <ConfirmDialog
+        open={open}
+        title={t('pkg.delete.confirmTitle', { name: pkg.name })}
+        body={t('pkg.delete.confirmBody')}
+        confirmLabel={t('pkg.delete.button')}
+        pending={remove.isPending}
+        error={remove.error ? errorMessage(remove.error) : undefined}
+        onConfirm={() => remove.mutate()}
+        onClose={() => setOpen(false)}
+      />
+    </section>
+  );
+}
+
 export function ModelPackageDetail() {
   const { t } = useTranslation('training');
   const { wsId = '', packageId = '' } = useParams<{ wsId: string; packageId: string }>();
@@ -507,6 +552,8 @@ export function ModelPackageDetail() {
           </table>
         </div>
       </section>
+
+      {canWrite && <DeletePackageCard pkg={p} />}
     </div>
   );
 }

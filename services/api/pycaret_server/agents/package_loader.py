@@ -5,14 +5,32 @@ deserialised. Framework libraries are imported only for the flavor in use, so an
 agent without, say, TensorFlow still serves scikit-learn models.
 
 ``load(folder, manifest, gpu)`` returns an object with ``predict(frame) -> list``.
+
+The file is self-contained (standard library + the framework + pandas): the agent
+copies it next to a package and runs it with the package's own environment as a
+worker (``python package_loader.py <folder> <manifest.json> <gpu>``) that reads one
+JSON line ``{"rows": [...]}`` per request on stdin and answers one JSON line.
 """
 
 from __future__ import annotations
 
 import importlib
+import json
+import posixpath
 import sys
 from pathlib import Path
 from typing import Any
+
+
+def _safe_rel(path: str) -> str | None:
+    """A relative path that stays inside the package (POSIX form), else None."""
+    p = str(path).replace("\\", "/")
+    if not p or p.startswith("/") or (len(p) > 1 and p[1] == ":"):
+        return None
+    norm = posixpath.normpath(p)
+    if norm in (".", "") or norm.startswith("../") or norm == "..":
+        return None
+    return norm
 
 
 class PackageModel:
@@ -105,9 +123,7 @@ def load(root: Path, manifest: dict[str, Any], gpu: bool = False) -> PackageMode
     opts = manifest.get("options") or {}
     named = opts.get("model_file") or opts.get("model_dir")
     if isinstance(named, str) and named:
-        from pycaret_server.dltrain.package import safe_relpath
-
-        rel = safe_relpath(named)
+        rel = _safe_rel(named)
         if rel is None:
             raise RuntimeError("the package names a model file outside itself")
         path = root / rel
@@ -177,3 +193,45 @@ def load(root: Path, manifest: dict[str, Any], gpu: bool = False) -> PackageMode
 
 
 __all__ = ["PackageModel", "load"]
+
+
+def _json_default(o: Any) -> Any:
+    item = getattr(o, "item", None)
+    if callable(item):
+        return item()
+    tolist = getattr(o, "tolist", None)
+    if callable(tolist):
+        return tolist()
+    return str(o)
+
+
+def _stdio_main(argv: list[str]) -> int:
+    """Worker mode: load once, then answer ``{"rows": [...]}`` lines until stdin closes."""
+    folder, manifest_path, gpu = Path(argv[0]), Path(argv[1]), argv[2] == "1"
+    out = sys.stdout
+    try:
+        import pandas as pd
+
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        model = load(folder, manifest, gpu)
+    except Exception as exc:  # noqa: BLE001
+        out.write(json.dumps({"ready": False, "error": f"{type(exc).__name__}: {exc}"[:500]}) + "\n")
+        out.flush()
+        return 1
+    out.write(json.dumps({"ready": True}) + "\n")
+    out.flush()
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            rows = json.loads(line).get("rows") or []
+            answer: dict[str, Any] = {"predictions": model.predict(pd.DataFrame.from_records(rows))}
+        except Exception as exc:  # noqa: BLE001 - one bad request never stops the worker
+            answer = {"error": f"{type(exc).__name__}: {exc}"[:500]}
+        out.write(json.dumps(answer, default=_json_default) + "\n")
+        out.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_stdio_main(sys.argv[1:]))

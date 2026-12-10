@@ -231,6 +231,7 @@ def _manifest_of_stored(uri: str) -> tuple[dict[str, Any], dict[str, int]]:
 def import_model(
     db: Session, user: Any, ws_id: str, *, name: str, flavor: str | None, filename: str,
     tmp_path: str, size: int, sha: str, signature_raw: str | None, gpu: bool, register: bool,
+    environment_id: str | None = None,
 ) -> ModelPackage:
     """Keep an externally trained model as a package. The file is stored, never opened.
 
@@ -241,6 +242,7 @@ def import_model(
 
     s = get_settings()
     clean_name = clean_model_name(name)
+    env_id = _environment_id(db, ws_id, environment_id)
     lower = filename.lower()
     is_archive = lower.endswith(fmt.ARCHIVE_EXTENSIONS)
     signature = fmt.read_signature_param(signature_raw)
@@ -285,6 +287,7 @@ def import_model(
         sha256=sha,
         size_bytes=size,
         gpu=bool(manifest.get("gpu")) or gpu,
+        environment_id=env_id,
         origin="import",
         created_by=user.id,
     )
@@ -330,13 +333,34 @@ def _pick_serving_agent(db: Session, ws_id: str, agent_id: str | None, gpu: bool
     return ok[0]
 
 
-def serve(db: Session, p: ModelPackage, agent_id: str | None, gpu: bool) -> None:
+def _environment_id(db: Session, ws_id: str, env_id: str | None) -> str | None:
+    """An environment of the workspace a package runs in (checked), or None."""
+    if not env_id:
+        return None
+    from pycaret_server.dltrain.environments import get_env
+
+    env = get_env(db, env_id, ws_id)
+    if env.archived_at is not None:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "training_environment_invalid",
+            "this environment version is archived",
+            field="environment_id",
+            reason="archived",
+        )
+    return env.id
+
+
+def serve(db: Session, p: ModelPackage, agent_id: str | None, gpu: bool, environment_id: str | None = None) -> None:
+    """Queue serving on an agent; the model runs in ``environment_id``, else the package's own one."""
     if p.serving_status in ("starting", "ready"):
         raise ApiError(status.HTTP_409_CONFLICT, "package_already_serving", "this model is already being served")
+    env_id = _environment_id(db, p.workspace_id, environment_id) or p.environment_id
     agent = _pick_serving_agent(db, p.workspace_id, agent_id, gpu)
     job = Job(
         kind=SERVE_KIND, status="queued", run_id=None,
-        payload={"package_id": p.id, "gpu": gpu}, attempts=0, max_attempts=1, queue="agent",
+        payload={"package_id": p.id, "gpu": gpu, "environment_id": env_id}, attempts=0, max_attempts=1,
+        queue="agent",
         correlation_id=p.id, requested_resources={"gpu": 1 if gpu else 0}, agent_id=agent.id,
     )
     db.add(job)
@@ -445,7 +469,8 @@ def start_batch(db: Session, p: ModelPackage, inp: dict[str, Any], agent_id: str
     agent = _pick_serving_agent(db, p.workspace_id, agent_id, False)
     job = Job(
         kind=BATCH_KIND, status="queued", run_id=None,
-        payload={"package_id": p.id, "input": clean}, attempts=0, max_attempts=1, queue="agent",
+        payload={"package_id": p.id, "input": clean, "environment_id": p.environment_id}, attempts=0,
+        max_attempts=1, queue="agent",
         correlation_id=p.id, agent_id=agent.id,
     )
     db.add(job)
@@ -527,6 +552,88 @@ def onnx_bytes(p: ModelPackage) -> bytes:
     )
 
 
+def _counted_elsewhere(db: Session, p: ModelPackage, pipeline_id: str) -> bool:
+    """Another package already counts this server model's bytes."""
+    return bool(db.scalar(
+        select(func.count()).select_from(ModelPackage).where(
+            ModelPackage.server_model_id == pipeline_id, ModelPackage.id != p.id,
+            ModelPackage.server_model_bytes > 0,
+        )
+    ))
+
+
+# ---------------------------------------------------------------------- delete
+
+
+def _in_use(reason: str, message: str) -> ApiError:
+    return ApiError(status.HTTP_409_CONFLICT, "model_package_in_use", message, reason=reason)
+
+
+def delete(db: Session, user: Any, p: ModelPackage) -> None:
+    """Remove a package and its stored file (and its registry version).
+
+    Refused while it is served on an agent, while its server model or registry
+    version is deployed, while that version is in production, or while a server
+    model built from it exists (delete that model first). Audited.
+    """
+    from pycaret_server.db import AuditLog, Deployment
+    from pycaret_server.storage import get_object_store
+
+    if p.serving_status in ("starting", "ready"):
+        raise _in_use("serving", "stop serving this model first")
+    rmv = db.get(RegisteredModelVersion, p.registered_model_version_id) if p.registered_model_version_id else None
+    deployed = select(func.count()).select_from(Deployment)
+    conds = []
+    if p.server_model_id:
+        conds.append(Deployment.pipeline_id == p.server_model_id)
+    if rmv is not None:
+        conds.append(Deployment.registered_model_version_id == rmv.id)
+    if conds:
+        from sqlalchemy import or_
+
+        if int(db.scalar(deployed.where(or_(*conds))) or 0):
+            raise _in_use("deployed", "this model is deployed; remove its deployments first")
+    if rmv is not None and rmv.status == "production":
+        raise _in_use("production", "this registry version is in production; move it out of production first")
+    if p.server_model_id and db.get(Pipeline, p.server_model_id) is not None:
+        raise _in_use("server_model", "a server model was built from this package; delete that model first")
+    uris = [p.stored_path]
+    for job in db.scalars(select(Job).where(Job.correlation_id == p.id, Job.kind.in_((SERVE_KIND, BATCH_KIND)))).all():
+        for art in db.scalars(select(AgentArtifact).where(AgentArtifact.job_id == job.id)).all():
+            uris.append(art.stored_path)
+            db.delete(art)
+        if job.status in ("queued", "running"):
+            job.status, job.finished_at, job.locked_by = "cancelled", _now(), None
+    for r in db.scalars(select(PackageRequest).where(PackageRequest.package_id == p.id)).all():
+        db.delete(r)
+    if rmv is not None:
+        model = db.get(RegisteredModel, rmv.registered_model_id)
+        p.registered_model_version_id = None
+        db.flush()
+        if model is not None and model.current_version_id == rmv.id:
+            other = db.scalar(
+                select(RegisteredModelVersion).where(
+                    RegisteredModelVersion.registered_model_id == model.id, RegisteredModelVersion.id != rmv.id
+                ).order_by(RegisteredModelVersion.version.desc()).limit(1)
+            )
+            model.current_version_id = other.id if other else None
+            db.flush()
+        db.delete(rmv)
+    db.add(AuditLog(
+        workspace_id=p.workspace_id, user_id=getattr(user, "id", None), action="model_package.delete",
+        method="DELETE", path=f"/model-packages/{p.id}", target_type="model_package", target_id=p.id,
+        status_code=204, payload={"name": p.name, "flavor": p.flavor, "size_bytes": int(p.size_bytes)},
+    ))
+    db.delete(p)
+    db.commit()
+    store = get_object_store()
+    for uri in uris:
+        try:
+            store.delete(uri)
+        except Exception:  # noqa: BLE001 - the rows are gone; a leftover object is only space
+            pass
+
+
 def make_server_model(db: Session, user: Any, p: ModelPackage, body: dict[str, Any]) -> Pipeline:
     """Build a server-servable model from an ONNX package through the sandboxed ONNX path."""
     from pycaret_server.billing.plans import check_storage_left
@@ -579,7 +686,9 @@ def make_server_model(db: Session, user: Any, p: ModelPackage, body: dict[str, A
         .order_by(Pipeline.version.desc()).limit(1)
     )
     if prior is not None and prior.sha256 == digest:
-        p.server_model_id = prior.id
+        if p.server_model_id != prior.id:
+            p.server_model_id = prior.id
+            p.server_model_bytes = 0 if _counted_elsewhere(db, p, prior.id) else len(blob)
         db.commit()
         return prior  # the same model again: no new blob, no new version
     from pycaret_server.api.tracking import cfg_versions
@@ -607,6 +716,7 @@ def make_server_model(db: Session, user: Any, p: ModelPackage, body: dict[str, A
     db.add(pipe)
     db.flush()
     p.server_model_id = pipe.id
+    p.server_model_bytes = len(blob)
     db.commit()
     db.refresh(pipe)
     return pipe

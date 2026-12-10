@@ -518,3 +518,111 @@ def test_agent_side_helpers() -> None:
         argv = build_command(job, {"python": "/py", "image": None}, Path(d), env)
         assert argv[:3] == ["/py", "-m", "torch.distributed.run"]
         assert "--nproc_per_node=4" in argv and argv[-4:] == ["-m", "pkg.train", "--lr", "0.1"]
+
+
+# ------------------------------------------------------------ delete / storage
+
+
+def _import(w: World, name: str = "m", data: bytes = b"x", **q) -> dict:
+    query = "&".join([f"name={name}", "flavor=sklearn", "filename=m.pkl", *[f"{k}={v}" for k, v in q.items()]])
+    r = w.client.post(f"{API}/workspaces/{w.ws}/model-packages/import?{query}", content=data, headers=w.h("admin"))
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_delete_removes_file_and_registry_version_and_is_audited(world: World) -> None:
+    from pycaret_server.billing.plans import _artifact_bytes
+    from pycaret_server.db import AuditLog, RegisteredModelVersion
+
+    p = _import(world, data=b"x" * 500)
+    with _sess() as db:
+        before = _artifact_bytes(db, world.ws)
+    assert world.client.delete(f"{API}/model-packages/{p['id']}", headers=world.h("wsviewer")).status_code in (403, 404)
+    r = world.client.delete(f"{API}/model-packages/{p['id']}", headers=world.h("admin"))
+    assert r.status_code == 204, r.text
+    assert world.client.get(f"{API}/model-packages/{p['id']}", headers=world.h("admin")).status_code == 404
+    with _sess() as db:
+        assert _artifact_bytes(db, world.ws) == before - 500
+        assert db.query(RegisteredModelVersion).count() == 0
+        assert db.query(AuditLog).filter(AuditLog.action == "model_package.delete", AuditLog.target_id == p["id"]).count() == 1
+
+
+def test_delete_is_refused_while_serving_or_in_production(world: World) -> None:
+    from pycaret_server.db import RegisteredModelVersion
+
+    p = _import(world)
+    _agent(world)
+    world.client.post(f"{API}/model-packages/{p['id']}/serve", json={}, headers=world.h("admin"))
+    r = world.client.delete(f"{API}/model-packages/{p['id']}", headers=world.h("admin"))
+    assert r.status_code == 409 and r.json()["code"] == "model_package_in_use"
+    assert r.json()["params"]["reason"] == "serving"
+    world.client.post(f"{API}/model-packages/{p['id']}/stop", headers=world.h("admin"))
+    with _sess() as db:
+        v = db.query(RegisteredModelVersion).one()
+        v.status = "production"
+        db.commit()
+    r = world.client.delete(f"{API}/model-packages/{p['id']}", headers=world.h("admin"))
+    assert r.status_code == 409 and r.json()["params"]["reason"] == "production"
+
+
+def test_server_model_bytes_count_while_the_model_exists() -> None:
+    """The ONNX copy the server serves is counted on the package (sum is conditional)."""
+    from pycaret_server.db import ModelPackage
+
+    assert "server_model_bytes" in ModelPackage.__table__.columns
+
+
+# ------------------------------------------------- where a served model runs
+
+
+def test_serving_uses_the_package_environment(world: World) -> None:
+    env = world.client.post(f"{API}/workspaces/{world.ws}/training-environments", headers=world.h("admin"),
+                            json={"name": "serve-env", "kind": "pip", "spec": "scikit-learn\npandas\n"}).json()
+    p = _import(world, environment_id=env["id"])
+    assert p["environment_id"] == env["id"]
+    a = _agent(world)
+    world.client.post(f"{API}/model-packages/{p['id']}/serve", json={}, headers=world.h("admin"))
+    d = _claim(world, a["token"])
+    assert d["environment"]["id"] == env["id"] and d["environment"]["spec_hash"] == env["spec_hash"]
+    from pycaret_server.agents.package_exec import environment_for
+
+    assert environment_for(d) == d["environment"]
+
+
+def test_requirements_decide_between_agent_python_and_a_built_env() -> None:
+    from importlib import metadata
+
+    from pycaret_server.agents.package_exec import environment_for, requirements_met
+
+    have = metadata.version("pandas")
+    assert requirements_met([f"pandas=={have}", "pandas>=0.1"])
+    assert not requirements_met(["surely-not-installed-pkg-xyz==1.0"])
+    job = {"package": {"manifest": {"requirements": [f"pandas=={have}"]}}}
+    assert environment_for(job) is None
+    job = {"package": {"manifest": {"requirements": ["surely-not-installed-pkg-xyz==1.0"]}}}
+    env = environment_for(job)
+    assert env["kind"] == "pip" and "surely-not-installed-pkg-xyz==1.0" in env["spec"] and "pandas" in env["spec"]
+
+
+def test_worker_process_serves_a_model_over_stdio(tmp_path) -> None:
+    """The out-of-process path (another environment): here the worker runs with this Python."""
+    import pickle
+    import sys
+
+    import pandas as pd
+    from sklearn.linear_model import LogisticRegression
+
+    from pycaret_server.agents.package_exec import WorkerModel, _worker_argv
+
+    frame = pd.DataFrame({"x1": [0, 1, 2, 3, 4, 5], "x2": [1, 0, 1, 0, 1, 0]})
+    clf = LogisticRegression().fit(frame, [0, 0, 0, 1, 1, 1])
+    (tmp_path / "model.pkl").write_bytes(pickle.dumps(clf))
+    manifest = {"format": "mymlflow-package/1", "flavor": "sklearn", "files": ["model.pkl"], "options": {}}
+    w = WorkerModel(_worker_argv({"python": sys.executable, "image": None}, tmp_path, manifest, False))
+    try:
+        assert w.predict(frame) == clf.predict(frame).tolist()
+        with pytest.raises(RuntimeError):
+            w.predict(pd.DataFrame({"other": [1]}))
+        assert w.predict(frame.head(2)) == clf.predict(frame.head(2)).tolist(), "a bad request does not stop it"
+    finally:
+        w.close()

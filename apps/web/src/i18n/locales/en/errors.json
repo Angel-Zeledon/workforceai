@@ -1366,7 +1366,8 @@
     "training_agent_offline": "A compute agent of this job has been offline too long.",
     "training_job_timeout": "The training job ran longer than its time limit.",
     "training_package_invalid": "The training job finished, but its model package is not valid.",
-    "training_job_unusable": "The training job could not start on the compute agent (its code, environment or inputs are missing)."
+    "training_job_unusable": "The training job could not start on the compute agent (its code, environment or inputs are missing).",
+    "model_package_in_use": "This model package is in use ({{reason}}): stop serving it, remove its deployments, take its version out of production or delete the server model built from it first."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -1,5 +1,5 @@
 ---
-sourceHash: "01bc3dfa748f"
+sourceHash: "65341d8feac0"
 title: "Paquetes de modelo"
 description: "El formato de carpeta que convierte un modelo entrenado en cualquier sitio en un modelo registrado: tipos de modelo, firma, importar un archivo, servirlo en tu propia GPU, puntuación por lotes y ONNX."
 status: complete
@@ -124,6 +124,10 @@ La respuesta tiene `predictions`, el `agent_id` que respondió y `latency_ms`. U
 
 `POST /api/v1/model-packages/{id}/stop` deja de servirlo.
 
+### Dónde se ejecuta el modelo
+
+Si el paquete tiene un entorno (el del trabajo de entrenamiento que lo produjo, o uno que eliges con `environment_id` al importarlo o servirlo), el agente construye ese entorno, o lo reutiliza de la misma caché que usan los trabajos de entrenamiento, y carga el modelo en un proceso aparte dentro de él. Sin entorno, el agente revisa los `requirements` del paquete: si su propio Python ya los tiene, carga el modelo directamente; si no, construye una vez un entorno pip con esos requisitos y lo guarda para la próxima. Un entorno de tipo `image` ejecuta el modelo con Docker, en agentes iniciados con `MLFLOW_AGENT_DOCKER=1`. El entorno necesita `pandas` junto a la biblioteca del modelo.
+
 ## Puntuación por lotes
 
 Para puntuar un dataset completo del espacio de trabajo en un agente:
@@ -139,6 +143,12 @@ Un paquete de tipo `onnx` también puede convertirse en un modelo normal de myml
 <Endpoint method="POST" path="/api/v1/model-packages/{id}/server-model" />
 
 Envía `{"name": "churn-onnx"}`, si quieres con `input_columns`, `classes` (las etiquetas de clase en el orden de salida) y `task` (`classification` o `regression`). El resultado es un modelo registrado que puedes [desplegar](/docs/guides/deployments/deploy-and-test/), monitorizar y usar en lotes con las herramientas de siempre. Los demás tipos se sirven siempre en tus agentes.
+
+## Eliminar un paquete
+
+<Endpoint method="DELETE" path="/api/v1/model-packages/{id}" />
+
+Elimina el archivo del paquete y su versión del registro. mymlflow lo rechaza (`409`, `model_package_in_use`) mientras el paquete se está sirviendo, mientras su versión del registro o su modelo del servidor están desplegados, mientras esa versión está en producción y mientras exista un modelo del servidor creado a partir de él. Cada eliminación queda en el registro de auditoría.
 
 ## Relacionado
 

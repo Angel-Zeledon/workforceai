@@ -3512,6 +3512,11 @@ class ModelPackage(UUIDMixin, TimestampMixin, Base):
     server_model_id: Mapped[str | None] = mapped_column(
         ForeignKey("pipelines.id", ondelete="SET NULL"), index=True
     )
+    # Bytes of the server model built from an ONNX package (counted toward storage
+    # while ``server_model_id`` points at it).
+    server_model_bytes: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     # Serving on an agent: ``off`` | ``starting`` | ``ready`` | ``failed``.
     serving_status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="off", server_default="off"
