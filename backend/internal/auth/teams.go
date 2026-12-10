@@ -230,6 +230,20 @@ func (s *Service) MarkOrgSetupDone(ctx context.Context, org string) error {
 	return s.store.MarkOrgSetupDone(ctx, org, s.now())
 }
 
+// PrincipalOf is the principal a person has in an organization: their role and functions as of NOW (ErrForbidden when they are
+// not a member any more). A channel that acts for a sponsor (internal/channels) asks it on every call, so it never does more than
+// the sponsor can today and stops the day the sponsor leaves the company.
+func (s *Service) PrincipalOf(ctx context.Context, org, userID string) (Principal, error) {
+	m, err := s.store.GetMembership(ctx, org, userID)
+	if errors.Is(err, ErrNotFound) {
+		return Principal{}, ErrForbidden
+	}
+	if err != nil {
+		return Principal{}, err
+	}
+	return Principal{UserID: userID, OrgID: org, Role: m.Role, Functions: m.Functions}, nil
+}
+
 // MemberProfile returns the profile of a person in an organization (ErrNotFound when there is none).
 func (s *Service) MemberProfile(ctx context.Context, org, userID string) (MemberProfile, error) {
 	return s.store.GetMemberProfile(ctx, org, userID)

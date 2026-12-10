@@ -58,7 +58,7 @@ func (d docSpend) Record(ctx context.Context, org string, tokens int, usd float6
 }
 
 func bindDocIndex(ctx context.Context, log *slog.Logger, doc *docindex.Service, store application.Store, rec *application.Recorder, orch *application.Orchestrator,
-	modelPolicy *application.ModelPolicyService, llmSvc *application.LLMService, orgCfg *application.OrgConfig) {
+	modelPolicy *application.ModelPolicyService, llmSvc *application.LLMService, orgCfg *application.OrgConfig, blocked func(ctx context.Context, org, provider string) bool) {
 	if doc == nil {
 		return
 	}
@@ -67,6 +67,15 @@ func bindDocIndex(ctx context.Context, log *slog.Logger, doc *docindex.Service, 
 		rc.Allowed = func(c context.Context, org, provider string) bool {
 			allowed := modelPolicy.Runtime(application.WithOrg(c, org)).AllowedProviders
 			return len(allowed) == 0 || slices.Contains(allowed, provider)
+		}
+	}
+	if blocked != nil { // zero retention and regions apply to the text sent to an embeddings provider too (the company-wide index mixes departments)
+		prev := rc.Allowed
+		rc.Allowed = func(c context.Context, org, provider string) bool {
+			if blocked(c, org, provider) {
+				return false
+			}
+			return prev == nil || prev(c, org, provider)
 		}
 	}
 	if llmSvc != nil {

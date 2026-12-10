@@ -66,6 +66,10 @@ export const CODE_PHRASE: Record<string, string> = {
   provider_auth: "provider_auth", provider_model_not_found: "provider_model_not_found", no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited",
   provider_unavailable: "provider_unavailable", all_providers_failed: "provider_unavailable", provider_content_blocked: "provider_content_blocked", model_timeout: "model_timeout", model_bad_output: "model_bad_output",
  
+  // data protection, holdings, entry channels
+  zero_retention_unavailable: "zero_retention", region_blocked: "region_blocked", data_key_revoked: "data_key_revoked", key_service_unavailable: "data_key_revoked",
+  byok_not_enabled: "byok_state", byok_conflict: "byok_state", unknown_key_service: "byok_state", holding_code_invalid: "holding_code", holding_already_member: "holding_member",
+  holding_not_director: "holding_director", channel_sponsor_gone: "channel_sponsor", channel_limit_reached: "channel_limit", origin_not_allowed: "origin_blocked",
   insufficient_coins: "no_coins", already_owned: "owned", not_owned: "not_owned", layout_conflict: "layout_conflict",
   // goals, watchdog, projects
   cascade_changed: "cascade_changed", cascade_hidden: "cascade_changed", skip_blocks_result: "skip_blocked", skip_needs_confirm: "skip_confirm",

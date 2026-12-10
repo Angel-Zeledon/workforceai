@@ -203,6 +203,11 @@ class _ProviderPolicyMixin(_Base):
     role_models: dict[str, str] | None = None
     provider_credentials: list[ProviderCredential] | None = Field(default=None, repr=False)
     byo_only: bool = False
+    # Zero retention and residency (providers.py): decided by the server for the request's department/organization.
+    zero_retention_required: bool = False
+    zdr_attested: list[str] | None = None
+    data_regions: list[str] | None = None
+    provider_regions: dict[str, str] | None = None
     # Personal data (app/pii.py): mask | strict | allow, decided by the server for the request's department.
     # house_rules.pii_mode (the effective office of the agent) wins over it; "" = the default (mask).
     pii_mode: str = ""

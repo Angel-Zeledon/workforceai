@@ -8,12 +8,15 @@ import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 import { PiiModeControl } from "./PiiModeControl";
 import { DlpPanel } from "./DlpPanel";
 import { TriggersPanel } from "./TriggersPanel";
+import { ZeroRetentionControl } from "../settings/DataProtectionSettings";
+import { useMyFunctions } from "@/lib/useMyFunctions";
 
 /** "Cómo trabajamos": the instructions every agent follows. Direction edits the company's and the responsible of a
  *  department edits theirs (the server says who: `can_write`); everybody else reads them. Each save is a version
  *  (who and when) and an earlier one can be brought back. */
 export function HouseRulesPanel({ scope, refId = "", title }: { scope: RulesScope; refId?: string; title?: string }) {
   const { t } = useT();
+  const held = useMyFunctions();
   const [view, setView] = useState<RulesView | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,6 +87,7 @@ export function HouseRulesPanel({ scope, refId = "", title }: { scope: RulesScop
       {!company && refId && <PiiModeControl officeId={refId} />}
       {!company && refId && <DlpPanel officeId={refId} />}
       {!company && refId && <TriggersPanel officeId={refId} />}
+      {!company && refId && <ZeroRetentionControl officeId={refId} canChange={held === null || held.includes("platform") || held.includes("compliance")} />}
 
       {view.version > 0 && <p className="text-[11.5px] text-mute">{t("rules.last", { who: view.author_name || t("rules.someone"), when: view.updated_at ? fmtDateTime(view.updated_at) : "", n: view.version })}</p>}
       {error && <div role="alert" data-testid="rules-error" className="text-[12.5px] font-semibold text-red-600">{error}</div>}

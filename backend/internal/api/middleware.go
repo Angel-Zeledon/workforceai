@@ -54,6 +54,10 @@ func (p originPolicy) allowed(origin string) bool {
 
 func (s *server) cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/channel/widget") {
+			next.ServeHTTP(w, r) // the intranet widget answers its own CORS: it grants an origin only after checking the channel (channels.go)
+			return
+		}
 		h := w.Header()
 		h.Add("Vary", "Origin")
 		if origin := r.Header.Get("Origin"); origin != "" && s.origins.allowed(origin) {
