@@ -141,8 +141,8 @@ def test_new_roles_are_narrow():
         ("POST", f"{API}/runs/{{run_id}}/trials/{{trial_id}}/predict", "model.predict"),
         ("POST", "/llm/v1/chat/completions", "model.predict"),
         ("POST", "/llm/v1/embeddings", "model.predict"),
-        ("POST", f"{API}/data-sources/{{data_source_id}}/synthetic", "workspace.read"),
-        ("DELETE", f"{API}/data-sources/{{data_source_id}}/doctor/dismissals", "workspace.read"),
+        ("POST", f"{API}/data-sources/{{data_source_id}}/synthetic", "data.write"),
+        ("DELETE", f"{API}/data-sources/{{data_source_id}}/doctor/dismissals", "data.write"),
         ("POST", f"{API}/llm/extract-jobs/{{job_id}}/cancel", "workspace.read"),
         ("DELETE", f"{API}/extract-jobs/{{job_id}}", "workspace.read"),
         # Seams with parallel branches.
@@ -232,6 +232,38 @@ def test_narrow_roles_cannot_manage_connections(client, role):  # noqa: F811
     if role in ("analyst", "annotator"):
         assert r.json()["code"] == "role_lacks_permission"
         assert r.json()["params"]["permission"] == "connection.manage"
+
+
+def _upload(c, h, ws):
+    r = c.post(
+        f"{API}/workspaces/{ws}/data-sources/upload",
+        headers=h,
+        files={"file": ("d.csv", b"a,b\n1,2\n3,4\n5,6\n", "text/csv")},
+        data={"name": "d"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+@pytest.mark.parametrize("role", ["viewer", "analyst", "annotator"])
+def test_read_only_roles_cannot_copy_data_or_restore_findings(client, role):  # noqa: F811
+    """Owner decision 2026-12-09: these write, so they need data.write."""
+    admin, ws = _bootstrap(client)
+    ds = _upload(client, admin, ws)
+    _uid, h = add_user(ws, f"{role}@example.com", role)
+    r = client.post(f"{API}/data-sources/{ds}/synthetic", headers=h, json={"rows": 10})
+    assert r.status_code == 403, r.text
+    r = client.delete(f"{API}/data-sources/{ds}/doctor/dismissals", headers=h)
+    assert r.status_code == 403, r.text
+
+
+@pytest.mark.parametrize("role", ["member", "data_scientist", "ml_engineer"])
+def test_editors_still_restore_findings(client, role):  # noqa: F811
+    admin, ws = _bootstrap(client)
+    ds = _upload(client, admin, ws)
+    _uid, h = add_user(ws, f"{role}@example.com", role)
+    r = client.delete(f"{API}/data-sources/{ds}/doctor/dismissals", headers=h)
+    assert r.status_code == 204, r.text
 
 
 def test_member_still_refused_by_admin_handlers(client):  # noqa: F811

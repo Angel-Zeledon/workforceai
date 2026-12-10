@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session
 from pycaret_server import audit, crypto, sso
 from pycaret_server.api.workspaces import _require_owner_or_admin as _require_admin
 from pycaret_server.auth import CurrentUser, create_refresh_token
-from pycaret_server.billing.plans import require_team_feature
 from pycaret_server.db import Session as UserSession
 from pycaret_server.db import (
     UserIdentity,
@@ -175,7 +174,6 @@ def put_sso(
     """Create or update the workspace's OpenID Connect provider."""
     _workspace(db, workspace_id)
     _require_admin(user, db, workspace_id)
-    require_team_feature(db, workspace_id, "Single sign-on")
     if not sso.available():
         raise ApiError(
             status.HTTP_409_CONFLICT,

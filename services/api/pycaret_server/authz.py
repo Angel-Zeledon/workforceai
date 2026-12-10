@@ -167,6 +167,8 @@ _EXEMPT_PREFIXES: tuple[str, ...] = (
 _EXEMPT_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("GET", f"{_API}/workspaces"),
+        # The OpenAPI document is public (it lists routes, not data).
+        ("GET", f"{_API}/openapi.json"),
         ("POST", f"{_API}/workspaces"),
     }
 )
@@ -195,11 +197,11 @@ OVERRIDES: dict[tuple[str, str], str] = {
     # member whose role was lowered after starting the job.
     ("POST", f"{_API}/llm/extract-jobs/{{job_id}}/cancel"): "workspace.read",
     ("DELETE", f"{_API}/extract-jobs/{{job_id}}"): "workspace.read",
-    # Handler gaps kept as they were (owner decision pending, see the platform
-    # report): any member could make a synthetic copy and restore a dismissed
-    # data-doctor finding.
-    ("POST", f"{_API}/data-sources/{{data_source_id}}/synthetic"): "workspace.read",
-    ("DELETE", f"{_API}/data-sources/{{data_source_id}}/doctor/dismissals"): "workspace.read",
+    # Owner decision 2026-12-09: a synthetic copy creates a dataset and a
+    # restored finding undoes a dismissal (which already needs data.write), so
+    # both need write access (viewers used to slip through the handlers).
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/synthetic"): "data.write",
+    ("DELETE", f"{_API}/data-sources/{{data_source_id}}/doctor/dismissals"): "data.write",
     ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/build"): "data.write",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/customers/example"): "data.write",
     # Calling a model.
