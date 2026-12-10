@@ -66,6 +66,8 @@ export interface ApiSource {
   no_key?: boolean;
   /** mcp only: the id of the company connector (a program inside its network) that carries the calls; base_url is then an internal address. */
   connector_id?: string;
+  /** mcp only: the ERP profile (see GET /erp-profiles). The server reads the tools against it: writes always ask a person, accounting, payments and suppliers are marked sensitive. */
+  profile?: string;
   /** mcp only, auth style "oauth": the company login. The server fills the addresses by discovering them; the browser only says the scopes. */
   oauth?: McpOAuthInfo;
 }
