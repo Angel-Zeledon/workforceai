@@ -353,5 +353,8 @@ __all__ = [
 from pycaret_server.dataval import models as _dataval_models  # noqa: E402,F401
 from pycaret_server.dataval import versions as _dataval_versions  # noqa: E402,F401
 
+# Registry / governance closeout tables (transfers, CI links, catalogs, audit sinks).
+from pycaret_server.govern2 import models as _govern2_models  # noqa: E402,F401
+
 # Registers the audit-log hash-chain hook on every Session.
 from pycaret_server.db import audit_chain as _audit_chain  # noqa: E402,F401

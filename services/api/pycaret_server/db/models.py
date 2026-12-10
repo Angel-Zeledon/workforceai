@@ -554,7 +554,7 @@ class ProjectMember(UUIDMixin, TimestampMixin, Base):
 
 
 class Comment(UUIDMixin, TimestampMixin, Base):
-    """Markdown comment on an experiment, a pipeline spec family or a run.
+    """Markdown comment on an experiment, a pipeline spec family, a run, a registered model or a deployment.
 
     ``target_id`` is the experiment / run id, or the spec ``family_id`` so a
     thread survives new spec versions. ``body`` is stored raw; the web renders
@@ -564,8 +564,13 @@ class Comment(UUIDMixin, TimestampMixin, Base):
 
     __tablename__ = "comments"
 
-    project_id: Mapped[str] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    # ``None`` for the thread of a registered model or deployment that belongs to no project.
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    # Set for ``registered_model`` / ``deployment`` threads (access follows the workspace).
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=True, index=True
     )
     target_type: Mapped[str] = mapped_column(String(32), nullable=False)
     target_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)

@@ -300,6 +300,14 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).exception("prediction purge scheduling failed")
     try:
+        from pycaret_server.scheduler import schedule_audit_sinks
+
+        schedule_audit_sinks()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("audit stream scheduling failed")
+    try:
         schedule_audit_retention()
     except Exception:  # noqa: BLE001
         import logging
@@ -770,6 +778,15 @@ def create_app() -> FastAPI:
     app.include_router(genai_prompts_api.router, prefix="/api/v1")
     app.include_router(genai_traces_api.router, prefix="/api/v1")
     app.include_router(genai_settings_api.router, prefix="/api/v1")
+    # Registry governance: aliases, transfers between workspaces / installations, CI status,
+    # column-level lineage, OpenLineage export, catalog sync, audit streams.
+    from pycaret_server.api import audit_streams as audit_streams_api
+    from pycaret_server.api import lineage_governance as lineage_governance_api
+    from pycaret_server.api import registry_governance as registry_governance_api
+
+    app.include_router(registry_governance_api.router, prefix="/api/v1")
+    app.include_router(lineage_governance_api.router, prefix="/api/v1")
+    app.include_router(audit_streams_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

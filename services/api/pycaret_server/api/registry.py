@@ -264,6 +264,9 @@ def delete_model(
             "registered model has deployments; delete them first",
             count=int(in_use),
         )
+    from pycaret_server.api.comments import delete_comments_for
+
+    delete_comments_for(db, "registered_model", m.id)
     db.delete(m)
     db.commit()
     return None

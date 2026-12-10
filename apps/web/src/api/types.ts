@@ -2161,6 +2161,12 @@ export interface PlanLimits {
   max_finetune_jobs_per_month?: number | null;
   max_feature_views?: number | null;
   max_online_feature_rows?: number | null;
+  /** Audit-log streams per workspace. */
+  max_audit_sinks?: number | null;
+  /** External catalog connections per workspace. */
+  max_catalog_connections?: number | null;
+  /** Model versions copied or imported into a workspace per UTC day. */
+  max_model_transfers_per_day?: number | null;
   /** LLM traces stored per workspace per UTC day. */
   max_traces_per_day?: number | null;
   /** Days a trace is kept before it is deleted. */

@@ -752,6 +752,32 @@ def schedule_audit_retention() -> None:
     )
 
 
+#: APScheduler id of the audit-stream shipper (syslog / HTTP / S3 Object Lock).
+AUDIT_SINKS_JOB_ID = "system:audit-sinks"
+
+
+def run_audit_sinks() -> None:
+    from pycaret_server.govern2.sinks import run_all
+
+    try:
+        run_all()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("audit streams failed")
+
+
+def schedule_audit_sinks() -> None:
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_audit_sinks,
+        IntervalTrigger(seconds=get_settings().audit_sink_interval_seconds),
+        id=AUDIT_SINKS_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the LLM endpoints maintenance (stale reservations, old usage rows).
 LLM_MAINTENANCE_JOB_ID = "system:llm-endpoints-maintenance"
 

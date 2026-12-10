@@ -52,6 +52,10 @@ def install() -> None:
         if _installed:
             return
         _installed = True
+        # Registry events (version / stage / alias / approval) as webhooks and commit statuses.
+        from pycaret_server.govern2 import events as registry_events
+
+        registry_events.install()
         from pycaret.core.hpo.interface import LAUNCHERS, register_launcher
 
         from pycaret_server.dltrain import jobs as dl_jobs
