@@ -477,7 +477,8 @@ func run(log *slog.Logger) error {
 			return err
 		}
 		idw.startJanitor(ctx, log)
-		startBranchJanitor(ctx, log, deps.Branch, cfg.App.OrgID)
+		branchOrgs, _ := store.(application.OrgLister)
+		startBranchJanitor(ctx, log, deps.Branch, branchOrgs)
 		svc, err := auth.NewService(auth.Config{
 			Policy:              idw.sso, // per-organization sign-in policy (require MFA, enforce SSO)
 			AutoJoin:            idw.sso, // join the organization that verified your e-mail domain, once the address is proven

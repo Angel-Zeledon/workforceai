@@ -843,3 +843,43 @@ func TestSweepClosesForGoodOnlyWhatIsPastItsPeriodAndNotHeld(t *testing.T) {
 		t.Fatalf("closing for good must be audited: %v", e.audits)
 	}
 }
+
+func TestSweepAllVisitsEveryOrganizationAndKeepsThemApart(t *testing.T) {
+	e := newEnv(t)
+	ctxA := e.ctx
+	ctxB := application.WithOrg(context.Background(), "org-b")
+	ctxC := application.WithOrg(context.Background(), "org-c")
+	mk := func(ctx context.Context, name string) string {
+		d, err := e.chart.CreateDepartment(ctx, orgchart.DepartmentInput{Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.ID
+	}
+	a, b, c := mk(ctxA, "Legal A"), mk(ctxB, "Legal B"), mk(ctxC, "Legal C")
+	for ctx, id := range map[context.Context]string{ctxA: a, ctxB: b} {
+		if _, err := e.chart.ArchiveBranch(ctx, id, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.mu.Lock()
+	e.now = e.now.Add(20 * 24 * time.Hour)
+	e.mu.Unlock()
+	if _, err := e.chart.ArchiveBranch(ctxC, c, "", ""); err != nil { // closed 20 days later: still recoverable
+		t.Fatal(err)
+	}
+	e.mu.Lock()
+	e.now = e.now.Add(orgchart.RecoveryPeriod - 10*24*time.Hour) // A and B are past their period, C is not
+	e.mu.Unlock()
+	rep := e.svc.SweepAll(context.Background(), []string{"org-b", "org-c", "org-b", ""})
+	if rep.Purged != 2 || rep.Errors != 0 {
+		t.Fatalf("sweep = %+v (the default organization and org-b were due)", rep)
+	}
+	left := func(ctx context.Context) int { l, _ := e.chart.Archived(ctx); return len(l) }
+	if left(ctxA) != 0 || left(ctxB) != 0 || left(ctxC) != 1 {
+		t.Fatalf("closed left: A=%d B=%d C=%d", left(ctxA), left(ctxB), left(ctxC))
+	}
+	if rep = e.svc.SweepAll(context.Background(), []string{"org-b", "org-c"}); rep.Purged != 0 {
+		t.Fatalf("second pass = %+v", rep)
+	}
+}

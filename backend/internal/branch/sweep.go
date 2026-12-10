@@ -15,6 +15,28 @@ type SweepReport struct {
 	Batches []string
 }
 
+// SweepAll sweeps each organization in turn (each one under its own context, so what is read and written never crosses
+// organizations) and adds the reports up. A failing organization does not stop the others.
+func (s *Service) SweepAll(ctx context.Context, orgs []string) SweepReport {
+	var total SweepReport
+	seen := map[string]bool{}
+	for _, org := range application.WithDefaultOrg(orgs, s.cfg.OrgID) {
+		if org == "" || seen[org] {
+			continue
+		}
+		seen[org] = true
+		if ctx.Err() != nil {
+			break
+		}
+		r := s.Sweep(application.WithOrg(ctx, org))
+		total.Purged += r.Purged
+		total.Held += r.Held
+		total.Errors += r.Errors
+		total.Batches = append(total.Batches, r.Batches...)
+	}
+	return total
+}
+
 // Sweep permanently closes the closed branches whose recovery period has ended. "Permanently" means they can no longer be
 // restored or listed: nothing is physically deleted (their rows and everything keyed to their ids stay), and a branch
 // covered by a legal hold (the branch itself, anything above it or under it) is left as it is, closed and past its
