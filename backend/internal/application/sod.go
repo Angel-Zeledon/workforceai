@@ -206,16 +206,57 @@ func (s *SoD) Conflict(ctx context.Context, org string, ap domain.Approval, pers
 	return SoDConflict{}, false
 }
 
+// ApprovalResolved is told when an approval was approved: whoever decided it (and those they decided for) did the
+// function that approving it means (approving a supplier or a bank change) on its subjects, so the ledger carries
+// it and they cannot later approve, for instance, a payment to that supplier.
+func (s *SoD) ApprovalResolved(ctx context.Context, org string, ap domain.Approval) {
+	if s == nil || ap.TaskID == "" {
+		return
+	}
+	s.mu.Lock()
+	var st dutyState
+	if err := s.load(ctx, org, scopeSoDDuties, &st); err != nil {
+		s.mu.Unlock()
+		return
+	}
+	var cur *DutyRecord
+	for i := len(st.Records) - 1; i >= 0; i-- {
+		r := st.Records[i]
+		if r.TaskID == ap.TaskID && r.Action == ap.Action && r.Approves != "" {
+			cur = &st.Records[i]
+			break
+		}
+	}
+	s.mu.Unlock()
+	if cur == nil || len(cur.Subjects) == 0 || !policy.IsPriorDuty(cur.Approves) {
+		return
+	}
+	seen := map[string]bool{}
+	for _, d := range ap.Decisions {
+		who := []string{d.By}
+		for _, o := range d.OnBehalfOf {
+			who = append(who, o.ID)
+		}
+		for _, w := range who {
+			if p := PersonID(w); p != "" && !seen[p] {
+				seen[p] = true
+				s.Note(ctx, p, policy.Classification{Duty: cur.Approves, Subjects: cur.Subjects}, ap.TaskID, ap.Action+"#approved")
+			}
+		}
+	}
+}
+
 // dutyWords are the plain words the person reads when the matrix refuses them.
 var dutyWords = map[policy.Duty]string{
-	policy.DutySupplierMaster: "dar de alta o cambiar a este proveedor",
-	policy.DutyBankData:       "registrar o cambiar sus datos bancarios",
-	policy.DutyJournalPrepare: "preparar este asiento",
-	policy.DutyPaymentApprove: "aprobar sus pagos",
-	policy.DutyBankApprove:    "aprobar el cambio de datos bancarios",
-	policy.DutyBankVerify:     "verificar el cambio de datos bancarios",
-	policy.DutyJournalReview:  "revisar el asiento",
-	policy.DutyPeriodClose:    "firmar el cierre del periodo",
+	policy.DutySupplierMaster:  "dar de alta o cambiar a este proveedor",
+	policy.DutyBankData:        "registrar o cambiar sus datos bancarios",
+	policy.DutyJournalPrepare:  "preparar este asiento",
+	policy.DutyPaymentApprove:  "aprobar sus pagos",
+	policy.DutyBankApprove:     "aprobar el cambio de datos bancarios",
+	policy.DutySupplierApprove: "aprobar el alta o el cambio de este proveedor",
+	policy.DutyBankVerify:      "verificar el cambio de datos bancarios",
+	policy.DutyJournalReview:   "revisar el asiento",
+	policy.DutyPeriodClose:     "firmar el cierre del periodo",
 }
 
 // Words is the sentence of a conflict, for the person (no codes).

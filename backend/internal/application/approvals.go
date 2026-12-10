@@ -797,6 +797,14 @@ func (a *Approvals) resolveLocked(ctx context.Context, ap domain.Approval, st do
 		Payload: map[string]any{"approval": ap},
 		Text:    fmt.Sprintf("Aprobación %s: %s%s", spanishStatus(st), ap.Title, behalfSuffix(ctx))})
 
+	if st == domain.ApprovalApproved {
+		if g, ok := a.dutyGuard().(interface {
+			ApprovalResolved(ctx context.Context, org string, ap domain.Approval)
+		}); ok {
+			g.ApprovalResolved(ctx, a.org(ctx), ap) // the approver of a supplier or bank change carries it in the ledger
+		}
+	}
+
 	a.mu.Lock()
 	ch := a.waiters[id]
 	delete(a.waiters, id)
