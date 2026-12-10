@@ -1,0 +1,22 @@
+---
+title: "Import from and push to Hugging Face"
+description: "Preview and import Hugging Face datasets and models with license checks, and push a registered model to your own repository."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+Create a Hugging Face connection with an access token (optional for public repositories). In **Add data > Hugging Face**, choose Dataset or Model, type the repository, press **Preview** and check the license class and access. Confirm the license when it is not plainly permissive, then press **Import**.
+
+- **Datasets**: preview the repository first (license, gating), then import a split as a data source (at most 200,000 rows; image and audio columns are dropped).
+- **Models**: only safe files are imported (safetensors, ONNX, JSON, text, GGUF). Pickle-based weights (`.bin`, `.pt`) are never downloaded.
+- **Push**: a registered model is exported and uploaded with a generated model card to a repository under your account. It is private unless you say otherwise.
+
+Licenses are kept and respected. A plainly permissive license (Apache-2.0, MIT, CC-BY ...) imports directly. Anything else (non-commercial, share-alike, unknown) asks you to confirm first. A gated repository needs a token that already has access; mymlflow never accepts terms for you. A model imported under a non-permissive license cannot be pushed back.
+
+## Push a model
+
+Open a model in **Models**, use the version's menu and choose **Push to Hugging Face**. Pick a Hugging Face connection whose token can write, type `owner/name`, the model's license id (for example `apache-2.0`) and a format, and keep **private** ticked unless you want it public. A version that was itself imported under a license that does not clearly allow redistribution cannot be pushed back; the menu entry is disabled and the server refuses it too.
+
+Back to [Cloud storage, Databricks, Hugging Face and trackers](/docs/guides/data/cloud-integrations/).

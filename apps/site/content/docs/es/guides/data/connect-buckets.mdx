@@ -1,0 +1,26 @@
+---
+title: "Conectar S3, GCS y Azure Blob"
+description: "Lee archivos y carpetas de S3, MinIO, R2, Wasabi, Google Cloud Storage y Azure Blob, explóralos y agrégalos como fuentes de datos."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+Elige **Amazon S3 / compatible con S3**, **Google Cloud Storage** o **Azure Blob / ADLS Gen2**.
+
+| Proveedor | Credenciales en el secreto |
+|---|---|
+| S3, MinIO, R2, Wasabi | Clave de acceso secreta (el id de la clave va en la conexión), o un rol IAM |
+| GCS | JSON de cuenta de servicio |
+| Azure | Clave de cuenta, token SAS o identidad administrada |
+
+Dejar el secreto vacío usa la identidad cloud del propio servidor, pero solo si el operador lo activó.
+
+En **Agregar datos > Conectar una base de datos**, prueba la conexión y pulsa **Explorar archivos y tablas**. Abre carpetas (los listados largos cargan por páginas con **Cargar más**), elige un archivo o usa una carpeta entera, mira las primeras filas con **Vista previa de filas**, ponle nombre y pulsa **Agregar fuente de datos**. Una carpeta Delta muestra el botón **Usar esta tabla Delta**. Un archivo puede ser CSV, Parquet, JSON, JSON lines o Excel; una carpeta se lee como una sola tabla, con particiones estilo Hive (`year=2026/`) y tablas Delta. Las lecturas respetan la lista de salida permitida de tu servidor.
+
+## Escribir de vuelta
+
+Una conexión a bucket es de solo lectura hasta que activas **allow_write**, y puedes limitarla a un `write_prefix`. Entonces la salida de una predicción por lotes o la exportación de un modelo (ONNX, joblib o bundle) se puede escribir en el bucket desde la API (`POST /workspaces/{id}/connections/{id}/export`).
+
+Vuelve a [Almacenamiento cloud, Databricks, Hugging Face y trackers](/docs/guides/data/cloud-integrations/).

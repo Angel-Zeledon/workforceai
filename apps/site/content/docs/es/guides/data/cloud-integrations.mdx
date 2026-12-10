@@ -1,6 +1,6 @@
 ---
 title: "Almacenamiento cloud, Databricks, Hugging Face y trackers"
-description: "Lee archivos de S3, GCS y Azure, consulta Databricks, importa datasets y modelos de Hugging Face y mueve ejecuciones desde y hacia Weights & Biases y Comet."
+description: "Resumen de las integraciones cloud y de trackers, con los errores frecuentes y un enlace a una página por conector."
 status: complete
 updated: "2026-12-09"
 lessons:
@@ -11,46 +11,13 @@ Todo empieza como una **conexión** en Ajustes, con la clave guardada en un **se
 
 Una cuenta de evaluación tiene todas las funciones, con límites: hasta 10 conexiones cloud y 200 MB por importación. Una licencia quita los límites.
 
-## Buckets: S3, GCS y Azure
+## Páginas por conector
 
-Elige **Amazon S3 / compatible con S3**, **Google Cloud Storage** o **Azure Blob / ADLS Gen2**.
-
-| Proveedor | Credenciales en el secreto |
-|---|---|
-| S3, MinIO, R2, Wasabi | Clave de acceso secreta (el id de la clave va en la conexión), o un rol IAM |
-| GCS | JSON de cuenta de servicio |
-| Azure | Clave de cuenta, token SAS o identidad administrada |
-
-Dejar el secreto vacío usa la identidad cloud del propio servidor, pero solo si el operador lo activó.
-
-En **Agregar datos > Conectar una base de datos**, prueba la conexión y pulsa **Explorar archivos y tablas**. Abre carpetas (los listados largos cargan por páginas con **Cargar más**), elige un archivo o usa una carpeta entera, mira las primeras filas con **Vista previa de filas**, ponle nombre y pulsa **Agregar fuente de datos**. Una carpeta Delta muestra el botón **Usar esta tabla Delta**. Un archivo puede ser CSV, Parquet, JSON, JSON lines o Excel; una carpeta se lee como una sola tabla, con particiones estilo Hive (`year=2026/`) y tablas Delta. Las lecturas respetan la lista de salida permitida de tu servidor.
-
-### Escribir de vuelta
-
-Una conexión a bucket es de solo lectura hasta que activas **allow_write**, y puedes limitarla a un `write_prefix`. Entonces la salida de una predicción por lotes o la exportación de un modelo (ONNX, joblib o bundle) se puede escribir en el bucket desde la API (`POST /workspaces/{id}/connections/{id}/export`).
-
-## Databricks
-
-Indica el nombre del servidor y la ruta HTTP de un SQL warehouse, y un token de acceso personal. Explora el Unity Catalog (catálogo, esquema, tabla) y lee tablas o ejecuta un `SELECT` de solo lectura. Las tablas Delta en buckets se leen con el lector Delta.
-
-## Hugging Face
-
-Crea una conexión de Hugging Face con un token de acceso (opcional para repositorios públicos). En **Agregar datos > Hugging Face**, elige Dataset o Modelo, escribe el repositorio, pulsa **Ver** y revisa la clase de licencia y el acceso. Confirma la licencia cuando no sea claramente permisiva y pulsa **Importar**.
-
-- **Datasets**: revisa primero el repositorio (licencia, acceso restringido) e importa una partición como fuente de datos (máximo 200.000 filas; se descartan las columnas de imagen y audio).
-- **Modelos**: solo se importan archivos seguros (safetensors, ONNX, JSON, texto, GGUF). Los pesos basados en pickle (`.bin`, `.pt`) nunca se descargan.
-- **Subir**: un modelo registrado se exporta y se sube, con una tarjeta de modelo generada, a un repositorio de tu cuenta. Es privado salvo que indiques lo contrario.
-
-Las licencias se conservan y se respetan. Una licencia claramente permisiva (Apache-2.0, MIT, CC-BY ...) se importa directamente. Cualquier otra (no comercial, share-alike, desconocida) te pide confirmar antes. Un repositorio restringido necesita un token que ya tenga acceso; mymlflow nunca acepta términos por ti. Un modelo importado con licencia no permisiva no se puede subir de nuevo.
-
-## Weights & Biases y Comet
-
-- **Importar**: en la página **Ejecuciones** pulsa **Importar desde Weights & Biases**, elige tu conexión de W&B, lista los proyectos y elige el proyecto de W&B y el proyecto que recibe las ejecuciones. Elige un proyecto de W&B y trae sus ejecuciones como ejecuciones registradas (config como parámetros, historial de métricas, valores finales, etiquetas). Las ya importadas se omiten, así que puedes repetir la importación. Los archivos y artefactos no se descargan; sus nombres quedan en una etiqueta.
-- **Exportar**: envía una de tus ejecuciones a W&B o Comet.
-
-## Snowflake y BigQuery
-
-Snowflake acepta un par de claves (PEM PKCS#8, o JSON con frase de paso) además de contraseña. Los resultados grandes se leen por lotes y se detienen en tu límite de filas. Ambos siguen marcados como experimentales hasta verificarlos con cuentas reales.
+- [Conectar S3, GCS y Azure Blob](/docs/guides/data/connect-buckets/)
+- [Conectar Databricks](/docs/guides/data/connect-databricks/)
+- [Importar desde y subir a Hugging Face](/docs/guides/data/connect-huggingface/)
+- [Mover ejecuciones desde y hacia Weights & Biases y Comet](/docs/guides/data/connect-wandb-comet/)
+- [Notas de Snowflake y BigQuery](/docs/guides/data/connect-snowflake-bigquery/)
 
 ## Errores frecuentes
 

@@ -1,0 +1,17 @@
+---
+title: "Move runs to and from Weights & Biases and Comet"
+description: "Import Weights & Biases runs as tracked runs and export one of your runs to Weights & Biases or Comet."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+- **Import**: on the **Runs** page press **Import from Weights & Biases**, pick your W&B connection, list the projects, choose the W&B project and the project that receives the runs. The runs come in as tracked runs (config as params, metric history, final values, tags). Runs imported earlier are skipped, so you can repeat the import. Files and artifacts are not downloaded; their names are kept in a tag.
+- **Export**: send one of your runs to W&B or Comet.
+
+## Export a run
+
+Open a tracked run, use the **...** menu and choose **Export to W&B or Comet**. Pick the connection, the project name and, optionally, the entity or workspace. A new run is created there with the parameters, tags, metric history (thinned to a point cap) and final values; your run is not changed.
+
+Back to [Cloud storage, Databricks, Hugging Face and trackers](/docs/guides/data/cloud-integrations/).

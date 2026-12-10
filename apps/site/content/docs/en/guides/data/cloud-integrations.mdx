@@ -1,6 +1,6 @@
 ---
 title: "Cloud storage, Databricks, Hugging Face and trackers"
-description: "Read files from S3, GCS and Azure, query Databricks, import Hugging Face datasets and models, and move runs to and from Weights & Biases and Comet."
+description: "Overview of the cloud and tracker integrations, with the common errors and a link to one page per connector."
 status: complete
 updated: "2026-12-09"
 lessons:
@@ -11,46 +11,13 @@ All of these start as a **connection** in Settings, with the key kept in a **sec
 
 An evaluation account has every feature, with limits: up to 10 cloud connections and 200 MB per import. A license removes the limits.
 
-## Buckets: S3, GCS and Azure
+## Pages per connector
 
-Pick **Amazon S3 / S3-compatible**, **Google Cloud Storage** or **Azure Blob / ADLS Gen2**.
-
-| Provider | Credentials in the secret |
-|---|---|
-| S3, MinIO, R2, Wasabi | Secret access key (the access key id goes in the connection), or an IAM role |
-| GCS | Service-account JSON |
-| Azure | Account key, SAS token or managed identity |
-
-Leaving the secret empty uses the server's own cloud identity, but only when the operator turned that on.
-
-In **Add data > Connect a database**, test the connection and press **Browse files and tables**. Open folders (long listings load page by page with **Load more**), pick a file or use a whole folder, check the first rows with **Preview rows**, name it and press **Add data source**. A Delta folder shows a **Use this Delta table** button. A file can be CSV, Parquet, JSON, JSON lines or Excel; a folder is read as one table, including Hive-style partitions (`year=2026/`) and Delta tables. Reads respect your server's outbound allow-list.
-
-### Writing back
-
-A bucket connection is read-only until you turn on **allow_write**, and you can limit it to a `write_prefix`. Then a batch-prediction output or a model export (ONNX, joblib or bundle) can be written to the bucket from the API (`POST /workspaces/{id}/connections/{id}/export`).
-
-## Databricks
-
-Give the server hostname and the HTTP path of a SQL warehouse, and a personal access token. Browse the Unity Catalog (catalog, schema, table) and read tables or run a read-only `SELECT`. Delta tables in buckets are read with the Delta reader.
-
-## Hugging Face
-
-Create a Hugging Face connection with an access token (optional for public repositories). In **Add data > Hugging Face**, choose Dataset or Model, type the repository, press **Preview** and check the license class and access. Confirm the license when it is not plainly permissive, then press **Import**.
-
-- **Datasets**: preview the repository first (license, gating), then import a split as a data source (at most 200,000 rows; image and audio columns are dropped).
-- **Models**: only safe files are imported (safetensors, ONNX, JSON, text, GGUF). Pickle-based weights (`.bin`, `.pt`) are never downloaded.
-- **Push**: a registered model is exported and uploaded with a generated model card to a repository under your account. It is private unless you say otherwise.
-
-Licenses are kept and respected. A plainly permissive license (Apache-2.0, MIT, CC-BY ...) imports directly. Anything else (non-commercial, share-alike, unknown) asks you to confirm first. A gated repository needs a token that already has access; mymlflow never accepts terms for you. A model imported under a non-permissive license cannot be pushed back.
-
-## Weights & Biases and Comet
-
-- **Import**: on the **Runs** page press **Import from Weights & Biases**, pick your W&B connection, list the projects, choose the W&B project and the project that receives the runs. Choose a W&B project and bring its runs in as tracked runs (config as params, metric history, final values, tags). Runs imported earlier are skipped, so you can repeat the import. Files and artifacts are not downloaded; their names are kept in a tag.
-- **Export**: send one of your runs to W&B or Comet.
-
-## Snowflake and BigQuery
-
-Snowflake accepts a key pair (PKCS#8 PEM, or JSON with a passphrase) as well as a password. Large results are read in batches and stop at your row limit. Both stay marked experimental until they are verified against live accounts.
+- [Connect S3, GCS and Azure Blob](/docs/guides/data/connect-buckets/)
+- [Connect Databricks](/docs/guides/data/connect-databricks/)
+- [Import from and push to Hugging Face](/docs/guides/data/connect-huggingface/)
+- [Move runs to and from Weights & Biases and Comet](/docs/guides/data/connect-wandb-comet/)
+- [Snowflake and BigQuery notes](/docs/guides/data/connect-snowflake-bigquery/)
 
 ## Common errors
 
