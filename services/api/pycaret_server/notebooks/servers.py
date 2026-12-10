@@ -567,6 +567,8 @@ def _server_env(srv: NotebookServer, api_key: str, jtoken: str, extra: dict[str,
             "MLFLOW_ES_WORKSPACE_ID": srv.workspace_id,
             "JUPYTER_TOKEN": jtoken,
             "JUPYTER_BASE_URL": rt.base_url_for(srv.id),
+            # Only the API proxy can reach the server, and it checks Origin itself before relaying.
+            "JUPYTER_ALLOW_ORIGIN_PAT": ".*",
             "NB_FLAVOR": srv.flavor,
             "PYCARET_NOTEBOOK_SERVER_ID": srv.id,
         }
