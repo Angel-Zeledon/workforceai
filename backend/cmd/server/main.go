@@ -278,7 +278,8 @@ func run(log *slog.Logger) error {
 	orgChartSvc := wireOrgChart(pg, store, authStore, rec, orch, ws.projects, cfg.App.OrgID)
 	// <<< corporate organization model
 	// Passage index (capability 6): embeddings provider, data policy, budget and locale, then the worker.
-	bindDocIndex(ctx, log, ws.docIndex, store, rec, orch, modelPolicy, llmSvc, orgCfg)
+	var dataProt *dataProtect // built below, once the departments exist (dataprotect.go); the embeddings check reads it lazily
+	bindDocIndex(ctx, log, ws.docIndex, store, rec, orch, modelPolicy, llmSvc, orgCfg, func(c context.Context, org, provider string) bool { return dataProt.embeddingsBlocked(c, org, provider) })
 	meetingsSvc := wireMeetings(log, pg, store, rec, orch, cw, ws.drive) // meetings
 
 	// Standing per-project approvals: "always allow this internal, reversible action in this project".
@@ -348,6 +349,7 @@ func run(log *slog.Logger) error {
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
 	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch) // agents of other platforms, governed here
 	houseRulesSvc, piiModeSvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID) // "Cómo trabajamos": before Recover, so resumed work already follows it
+	dataProt = wireDataProtect(log, pg, store, authStore, officesSvc, extAgentsSvc, rt, cw.vault, cfg.App.OrgID) // zero retention, regions, own key, holdings, entry channels (dataprotect.go)
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
 	overridesStore := wireOverrides(pg) // own values of the agents: a position or a department that changes a value leaves them alone
 	if orgCfg != nil {
@@ -411,6 +413,7 @@ func run(log *slog.Logger) error {
 	// Client portal (B13): read-only share links of a project with the firm's branding.
 	deps.Portal, deps.PortalLimiter, deps.TrustedProxies = wirePortal(cfg, pg, rec, ws.projects, ws.artifacts, authStore), limiter, cfg.TrustedProxies
 	// Data inboxes: a URL + secret token any software can push JSON, CSV or files to; each push is a tainted drive file.
+	deps.DataGuard, deps.BYOK, deps.Holding, deps.Channels = dataProt.guard, dataProt.byok, dataProt.holding, dataProt.channels
 	deps.Inboxes, deps.InboxLimiter, deps.InboxBaseURL = wireInboxes(cfg, pg, rec, cw.ctl, custSvc, ws.drive), limiter, inboxBaseURL(cfg.UIBaseURL)
 	if deps.Inboxes != nil { // inbox triggers: an arrival may start a (tainted) request through the orchestrator
 		ir := inboxRequests{orch: orch, agents: store}
@@ -471,6 +474,7 @@ func run(log *slog.Logger) error {
 		} else {
 			log.Warn("no SMTP configured: new accounts are not verified and passwords cannot be reset by e-mail")
 		}
+		deps.ChannelMailer = authMailer // the answer to an e-mail received by a department address goes out the same way (nil: no reply)
 		idw, err := wireIdentity(pg, authStore, cw.vault, rec, cfg.UIBaseURL)
 		if err != nil {
 			return err

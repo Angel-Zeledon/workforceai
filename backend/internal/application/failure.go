@@ -1,6 +1,7 @@
 package application
 
 import (
+	"aiworkforce/backend/internal/byok"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -19,10 +20,10 @@ import (
 
 // Failure codes (the runtime's codes plus the ones the backend decides itself).
 const (
-	FailAuth           = "provider_auth"
-	FailNoBalance      = "provider_no_balance"
-	FailModelNotFound  = "provider_model_not_found"
-	FailNoAllowed      = "no_allowed_provider"
+	FailAuth          = "provider_auth"
+	FailNoBalance     = "provider_no_balance"
+	FailModelNotFound = "provider_model_not_found"
+	FailNoAllowed     = "no_allowed_provider"
 	// FailZeroRetention: zero retention is mandatory for this data and no allowed provider can promise it.
 	FailZeroRetention = "zero_retention_unavailable"
 	// FailRegionBlocked: the organization's data may only be processed in some regions and no allowed provider is in one.
@@ -104,6 +105,8 @@ func Classify(err error) Failure {
 		f.Code = FailCallBudget
 	case errors.Is(err, ErrProviderNoBalance):
 		f.Code = FailNoBalance
+	case errors.Is(err, byok.ErrKeyRevoked) || errors.Is(err, byok.ErrKeyUnavailable):
+		f.Code = FailDataKeyRevoked
 	case hasRT && runtimeFailCode(re) != "":
 		f.Code = runtimeFailCode(re)
 	case errors.Is(err, context.DeadlineExceeded):

@@ -400,6 +400,10 @@ func closed() Effective {
 	return Effective{ZeroRetentionRequired: true, DataRegions: []string{"unavailable"}, InheritedFrom: "org"}
 }
 
+// Refresh forgets what was cached: called when something outside the service changes what applies (a holding's floor, a company
+// joining or leaving a holding) so the change is not delayed by the cache.
+func (s *Service) Refresh() { s.drop() }
+
 func (s *Service) drop() {
 	s.mu.Lock()
 	s.cache = nil
@@ -412,6 +416,11 @@ func (s *Service) AnyRequired(ctx context.Context, org string) bool {
 	o, err := s.GetOrg(ctx, org)
 	if err != nil || o.ZeroRetention {
 		return true
+	}
+	if s.Floor != nil {
+		if fz, _, err := s.Floor(ctx, org); err != nil || fz {
+			return true
+		}
 	}
 	rules, err := s.Store.Offices(ctx, org)
 	if err != nil {

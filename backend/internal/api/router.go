@@ -2,6 +2,11 @@
 package api
 
 import (
+	"aiworkforce/backend/internal/byok"
+	"aiworkforce/backend/internal/channels"
+	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/holding"
+	"aiworkforce/backend/internal/mailer"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -228,6 +233,14 @@ type Deps struct {
 	Absences *absences.Service
 	// HouseRules serves /rules (house_rules.go): "Cómo trabajamos", the instructions every agent follows. Optional.
 	HouseRules *houserules.Service
+	// DataGuard (zero retention, regions), BYOK (the company's own key), Holding (several companies) and Channels (API, department
+	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
+	DataGuard *dataguard.Service
+	BYOK      *byok.Manager
+	Holding   *holding.Service
+	Channels  *channels.Service
+	// ChannelMailer answers e-mails received by a department address (nil = no reply by e-mail).
+	ChannelMailer mailer.Mailer
 	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
 	PIIMode *piimode.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
@@ -393,6 +406,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
+		s.mountChannelsPublic(r)  // entry points: API token, department e-mail webhook, intranet widget (channels.go)
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
 		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
@@ -481,6 +495,9 @@ func NewRouter(d Deps) http.Handler {
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
 			s.mountInboxes(r)    // data inboxes: admin routes
+			s.mountDataGuard(r)  // zero retention per provider, regions and the company's own key (dataguard.go)
+			s.mountHolding(r)    // several companies under one direction (holding.go)
+			s.mountChannels(r)   // entry points: admin routes (channels.go)
 			s.mountConnectors(r) // network connectors: create, list, rotate, revoke
 			s.mountPush(r)
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal

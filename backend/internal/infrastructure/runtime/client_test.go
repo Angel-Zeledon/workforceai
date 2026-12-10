@@ -77,6 +77,45 @@ func TestClientSendsPIIMode(t *testing.T) {
 	}
 }
 
+// The company's data-protection rules (zero retention, regions) travel on every runtime call, next to the policy, and the
+// caller's own body can never override them; an empty rule adds nothing.
+func TestClientSendsDataGuard(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"objectives":[],"tasks":[]}`))
+	}))
+	defer srv.Close()
+	fields := map[string]any{"zero_retention_required": true, "data_regions": []string{"mx"}, "zdr_attested": []string{"anthropic"}}
+	c := New(srv.URL).WithDataGuard(func(context.Context) map[string]any { return fields })
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	if body["zero_retention_required"] != true || body["request_text"] != "hola" {
+		t.Fatalf("guard alone: %v", body)
+	}
+	if r, _ := body["data_regions"].([]any); len(r) != 1 || r[0] != "mx" {
+		t.Fatalf("regions: %v", body)
+	}
+	c.WithPolicy(func(context.Context) application.RuntimePolicy {
+		return application.RuntimePolicy{AllowedProviders: []string{"anthropic"}}
+	})
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	if body["zero_retention_required"] != true || body["allowed_providers"] == nil {
+		t.Fatalf("guard with policy: %v", body)
+	}
+	fields = map[string]any{}
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, has := body["zero_retention_required"]; has {
+		t.Fatalf("no rule must add nothing: %v", body)
+	}
+}
+
 // K1: the slash commands' two runtime calls speak the Python contract (paths and field names).
 func TestClientSummarizeAndContextSizes(t *testing.T) {
 	var paths []string

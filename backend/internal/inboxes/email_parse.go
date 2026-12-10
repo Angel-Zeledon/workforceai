@@ -225,8 +225,11 @@ func parsePostmark(raw []byte) (inbound, error) {
 		case "message-id":
 			m.MessageID = strings.TrimSpace(h.Value)
 		case "received-spf":
-			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(h.Value)), "fail") {
+			v := strings.ToLower(strings.TrimSpace(h.Value))
+			if strings.HasPrefix(v, "fail") {
 				m.AuthFailed = true
+			} else if strings.HasPrefix(v, "pass") {
+				m.AuthPassed = true
 			}
 		}
 	}
@@ -249,6 +252,25 @@ func parseMailgun(f map[string]string, files []formFile) (inbound, error) {
 		mgTimestamp: f["timestamp"], mgToken: f["token"], mgSignature: f["signature"]}
 	if m.From == "" {
 		m.From = f["sender"]
+	}
+	// Mailgun's own verdict travels in the message headers (X-Mailgun-Spf / X-Mailgun-Dkim-Check-Result).
+	if hs := f["message-headers"]; hs != "" {
+		var rows [][]string
+		if json.Unmarshal([]byte(hs), &rows) == nil {
+			spf, dkim := "", ""
+			for _, r := range rows {
+				if len(r) == 2 {
+					switch strings.ToLower(r[0]) {
+					case "x-mailgun-spf":
+						spf = strings.ToLower(strings.TrimSpace(r[1]))
+					case "x-mailgun-dkim-check-result":
+						dkim = strings.ToLower(strings.TrimSpace(r[1]))
+					}
+				}
+			}
+			m.AuthFailed = spf == "fail" || dkim == "fail"
+			m.AuthPassed = !m.AuthFailed && (spf == "pass" || dkim == "pass")
+		}
 	}
 	for _, fl := range files {
 		m.Attachments = append(m.Attachments, attachment{Name: fl.name, Type: fl.ctype, Data: fl.data})
@@ -285,6 +307,7 @@ func parseSendGrid(f map[string]string, files []formFile) (inbound, error) {
 	}
 	spf := strings.ToLower(strings.TrimSpace(f["SPF"]))
 	m.AuthFailed = spf == "fail" || strings.Contains(strings.ToLower(f["dkim"]), ": fail")
+	m.AuthPassed = !m.AuthFailed && spf == "pass"
 	for _, fl := range files {
 		m.Attachments = append(m.Attachments, attachment{Name: fl.name, Type: fl.ctype, Data: fl.data})
 	}
