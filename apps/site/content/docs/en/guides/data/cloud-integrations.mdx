@@ -23,7 +23,7 @@ Pick **Amazon S3 / S3-compatible**, **Google Cloud Storage** or **Azure Blob / A
 
 Leaving the secret empty uses the server's own cloud identity, but only when the operator turned that on.
 
-Use **Browse** to walk through folders and pick a file. A file can be CSV, Parquet, JSON, JSON lines or Excel; a folder is read as one table, including Hive-style partitions (`year=2026/`) and Delta tables. Reads respect your server's outbound allow-list.
+In **Add data > Connect a database**, test the connection and press **Browse files and tables**. Open folders (long listings load page by page with **Load more**), pick a file or use a whole folder, check the first rows with **Preview rows**, name it and press **Add data source**. A Delta folder shows a **Use this Delta table** button. A file can be CSV, Parquet, JSON, JSON lines or Excel; a folder is read as one table, including Hive-style partitions (`year=2026/`) and Delta tables. Reads respect your server's outbound allow-list.
 
 ### Writing back
 
@@ -35,7 +35,7 @@ Give the server hostname and the HTTP path of a SQL warehouse, and a personal ac
 
 ## Hugging Face
 
-Create a Hugging Face connection with an access token.
+Create a Hugging Face connection with an access token (optional for public repositories). In **Add data > Hugging Face**, choose Dataset or Model, type the repository, press **Preview** and check the license class and access. Confirm the license when it is not plainly permissive, then press **Import**.
 
 - **Datasets**: preview the repository first (license, gating), then import a split as a data source (at most 200,000 rows; image and audio columns are dropped).
 - **Models**: only safe files are imported (safetensors, ONNX, JSON, text, GGUF). Pickle-based weights (`.bin`, `.pt`) are never downloaded.
@@ -45,7 +45,7 @@ Licenses are kept and respected. A plainly permissive license (Apache-2.0, MIT, 
 
 ## Weights & Biases and Comet
 
-- **Import**: choose a W&B project and bring its runs in as tracked runs (config as params, metric history, final values, tags). Runs imported earlier are skipped, so you can repeat the import. Files and artifacts are not downloaded; their names are kept in a tag.
+- **Import**: on the **Runs** page press **Import from Weights & Biases**, pick your W&B connection, list the projects, choose the W&B project and the project that receives the runs. Choose a W&B project and bring its runs in as tracked runs (config as params, metric history, final values, tags). Runs imported earlier are skipped, so you can repeat the import. Files and artifacts are not downloaded; their names are kept in a tag.
 - **Export**: send one of your runs to W&B or Comet.
 
 ## Snowflake and BigQuery
