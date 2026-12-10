@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Building2, CircleAlert, Info } from 'lucide-react';
 import { authApi, ssoApi } from '@/api/endpoints';
+import type { TokenPair } from '@/api/types';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { returnPath } from '@/state/sessionRouting';
@@ -14,6 +15,7 @@ import { LegalFooter } from '@/legal/LegalFooter';
 import { BrandMark } from '@/components/BrandMark';
 import { PasswordInput } from '@/components/PasswordInput';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
+import { MfaChallenge, mfaChallengeFrom, type MfaChallengeData, type MfaRestartCode } from '@/components/auth/MfaChallenge';
 
 /** Split-layout shell shared by Login and Signup. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
@@ -98,19 +100,61 @@ export function Login() {
   const viaSso = ssoOn && looksLikeEmail && typed === email.trim() && !!discover.data?.sso;
   const ssoActive = viaSso && !usePassword;
 
+  // Second step when the account has two-factor authentication (401 `mfa_required`).
+  const [challenge, setChallenge] = useState<MfaChallengeData | null>(null);
+  const [mfaRestart, setMfaRestart] = useState<MfaRestartCode | null>(null);
+  const finish = (pair: TokenPair) => {
+    setTokens(pair);
+    // Back to the page that sent us here (path + query + hash), else home.
+    nav(returnPath(loc.state) ?? '/', { replace: true });
+  };
+
   const login = useMutation({
     mutationFn: () => authApi.login({ email, password }),
-    onSuccess: (pair) => {
-      setTokens(pair);
-      // Back to the page that sent us here (path + query + hash), else home.
-      nav(returnPath(loc.state) ?? '/', { replace: true });
+    onMutate: () => setMfaRestart(null),
+    onSuccess: finish,
+    onError: (err) => {
+      const next = mfaChallengeFrom(err);
+      if (next) setChallenge(next);
     },
   });
+  const loginError = login.error && !mfaChallengeFrom(login.error) ? login.error : null;
 
   if (sessionEnd === 'demoExpired') {
     return (
       <AuthShell>
         <DemoEnded allowSignup={allowSignup} />
+      </AuthShell>
+    );
+  }
+
+  if (challenge) {
+    return (
+      <AuthShell>
+        <MfaChallenge
+          mfaToken={challenge.mfaToken}
+          methods={challenge.methods}
+          onSuccess={finish}
+          onRestart={(code) => {
+            setChallenge(null);
+            setPassword('');
+            login.reset();
+            setMfaRestart(code);
+          }}
+        />
+        <p className="mt-5 text-center text-sm">
+          <button
+            type="button"
+            className="text-accent-700 underline hover:no-underline dark:text-accent-400"
+            onClick={() => {
+              setChallenge(null);
+              setPassword('');
+              login.reset();
+            }}
+          >
+            {t('mfa.backToSignIn')}
+          </button>
+        </p>
       </AuthShell>
     );
   }
@@ -129,6 +173,15 @@ export function Login() {
         >
           <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
           <span>{sessionEnd === 'expired' ? t('login.expired') : t('login.signedOutElsewhere')}</span>
+        </div>
+      )}
+      {mfaRestart && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+        >
+          <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+          <span>{t(`mfa.restart.${mfaRestart}`)}</span>
         </div>
       )}
       {googleError && <GoogleError code={googleError} />}
@@ -194,7 +247,7 @@ export function Login() {
           />
         </div>
         )}
-        {login.error && <p role="alert" className="error">{errorMessage(login.error)}</p>}
+        {loginError && <p role="alert" className="error">{errorMessage(loginError)}</p>}
         <button
           type="submit"
           className="btn-accent w-full"
