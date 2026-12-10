@@ -43,7 +43,7 @@ from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBea
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server import demo
+from pycaret_server import authz, demo
 from pycaret_server.auth.scopes import apply_api_key_policy
 from pycaret_server.auth.tokens import TokenPayload, decode_token
 from pycaret_server.auth.workspace_binding import bind_session
@@ -175,6 +175,7 @@ def get_current_user_allow_unverified(
         # Demo accounts: expiry (401 demo_expired) and restricted routes.
         demo.enforce_request_policy(request, user)
         request.state.audit_user = user
+        authz.prepare_request(request, db, user, strength=_session_strength(payload))
         return user
 
     # 2) Fall back to the API key header.
@@ -188,9 +189,32 @@ def get_current_user_allow_unverified(
         apply_api_key_policy(request, user, key)
         request.state.audit_user = user
         request.state.audit_api_key_id = getattr(key, "id", None)
+        _prepare_key_request(request, db, user)
         return user
 
     raise _auth_error("missing_credentials", "missing Authorization or X-API-Key header")
+
+
+def _session_strength(payload: TokenPayload) -> str:
+    if payload.mfa:
+        return authz.STRENGTH_MFA
+    if payload.am == "sso":
+        return authz.STRENGTH_SSO
+    return authz.STRENGTH_PASSWORD
+
+
+def _prepare_key_request(request: Request, db: Session, user: User) -> None:
+    """Workspace permissions for an API-key call; the key counts as MFA when its owner enrolled."""
+    from pycaret_server import mfa
+
+    enrolled = mfa.has_factor(db, user.id)
+    authz.prepare_request(
+        request,
+        db,
+        user,
+        strength=authz.STRENGTH_KEY_ENROLLED if enrolled else authz.STRENGTH_KEY,
+        enrolled=enrolled,
+    )
 
 
 def _require_verified(user: User) -> None:
@@ -247,6 +271,7 @@ def get_current_user_bearer_key(
         _require_verified(user)
         apply_api_key_policy(request, user, key)
         request.state.audit_user = user
+        _prepare_key_request(request, db, user)
         return user
     user = get_current_user_allow_unverified(request, creds, db, api_key, x_pycaret_key)
     _require_verified(user)

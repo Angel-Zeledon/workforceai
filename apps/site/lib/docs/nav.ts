@@ -149,6 +149,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'self-hosting/domains-and-tls',
       'self-hosting/backups-and-upgrades',
       'self-hosting/kubernetes',
+      'self-hosting/terraform',
       'self-hosting/platform-admin',
     ],
   },

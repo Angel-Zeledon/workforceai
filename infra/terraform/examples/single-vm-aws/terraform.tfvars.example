@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars and edit. Contains no secrets.
+
+region      = "eu-west-1"
+domain      = "mlflow.example.com"
+admin_email = "admin@example.com"
+
+# Online install: the installer archive and registry you received with your license.
+installer_url    = "https://downloads.example.com/mlflow-installer-1.0.0.tar.gz"
+installer_sha256 = "<sha256 of the installer archive>"
+registry         = "registry.example.com/mlflow"
+mlflow_version   = "1.0.0"
+
+# Air-gapped install instead (the VM image needs Docker preinstalled; see the module README):
+# install_mode  = "bundle"
+# bundle_url    = "https://downloads.example.com/mlflow-1.0.0-amd64.tar.gz"
+# bundle_sha256 = "<sha256 from SHA256SUMS>"
+
+# ssh_cidr_blocks = ["203.0.113.10/32"]

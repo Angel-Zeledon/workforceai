@@ -6,7 +6,9 @@ metadata:
     {{- include "pycaret.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
+  {{- if not .Values.api.autoscaling.enabled }}
   replicas: {{ .Values.api.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "pycaret.selectorLabels" . | nindent 6 }}
@@ -16,7 +18,17 @@ spec:
       labels:
         {{- include "pycaret.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: api
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
+      serviceAccountName: {{ include "pycaret.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- include "pycaret.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- include "pycaret.podScheduling" (dict "root" . "c" .Values.api "component" "api" "inherit" true) | nindent 6 }}
       containers:
         - name: api
           image: {{ include "pycaret.image" (dict "Values" .Values "image" .Values.api.image) }}
@@ -25,62 +37,27 @@ spec:
           ports:
             - containerPort: 8020
               name: http
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
           env:
-            - name: PYCARET_DATABASE_URL
-              value: {{ include "pycaret.databaseUrl" . | quote }}
-            - name: PYCARET_REDIS_URL
-              value: {{ include "pycaret.redisUrl" . | quote }}
-            - name: PYCARET_STORAGE_ENDPOINT_URL
-              value: {{ include "pycaret.s3Endpoint" . | quote }}
-            - name: PYCARET_STORAGE_BUCKET
-              value: {{ include "pycaret.s3Bucket" . | quote }}
-            - name: PYCARET_PUBLIC_BASE_URL
-              value: {{ include "pycaret.appUrl" . | quote }}
-            - name: PYCARET_CORS_ORIGINS
-              value: {{ printf "[\"%s\"]" (include "pycaret.appUrl" .) | quote }}
-            - name: PYCARET_JWT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.api.jwtSecretRef.name }}
-                  key: {{ .Values.api.jwtSecretRef.key }}
-            - name: PYCARET_SECRETS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.api.encryptionKeyRef.name }}
-                  key: {{ .Values.api.encryptionKeyRef.key }}
-            {{- if .Values.postgres.enabled }}
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.postgres.passwordSecretRef.name }}
-                  key: {{ .Values.postgres.passwordSecretRef.key }}
+            {{- include "pycaret.serverEnv" . | trim | nindent 12 }}
+            {{- if .Values.scheduler.enabled }}
+            # The dedicated scheduler Deployment runs the periodic scheduler.
+            - name: PYCARET_SCHEDULER_ENABLED
+              value: "false"
             {{- end }}
-            {{- if .Values.minio.enabled }}
-            - name: PYCARET_STORAGE_ACCESS_KEY
-              value: {{ .Values.minio.rootUser | quote }}
-            - name: PYCARET_STORAGE_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.minio.rootPasswordSecretRef.name }}
-                  key: {{ .Values.minio.rootPasswordSecretRef.key }}
-            {{- else if .Values.externalS3.credentialsSecretRef.name }}
-            - name: PYCARET_STORAGE_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalS3.credentialsSecretRef.name }}
-                  key: accessKey
-            - name: PYCARET_STORAGE_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalS3.credentialsSecretRef.name }}
-                  key: secretKey
-            {{- end }}
-            {{- range $k, $v := .Values.api.env }}
-            - name: {{ $k }}
-              value: {{ $v | quote }}
+            {{- with .Values.api.extraEnv }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
+          # Startup gives slow first boots time before liveness applies.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            failureThreshold: {{ .Values.api.startupProbe.failureThreshold }}
+            periodSeconds: {{ .Values.api.startupProbe.periodSeconds }}
           # Liveness stays on /healthz: it asserts only that the process
           # answers HTTP, which is the right question for "should kubelet
           # restart this container". Restarting on a database blip would
@@ -89,8 +66,8 @@ spec:
             httpGet:
               path: /healthz
               port: http
-            initialDelaySeconds: 15
             periodSeconds: 30
+            timeoutSeconds: 5
           # Readiness must be /readyz, not /healthz. /healthz returns
           # {"ok": true} unconditionally, so a pod that could not reach
           # Postgres was still added to the Service endpoints and took
@@ -99,8 +76,8 @@ spec:
             httpGet:
               path: /readyz
               port: http
-            initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 5
 ---
 apiVersion: v1
 kind: Service

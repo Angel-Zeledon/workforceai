@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import authz
 from pycaret_server import body_fields
 from pycaret_server.api.governance import min_production_approvals, requested_approvals
 from pycaret_server.api.project_access import (
@@ -316,6 +317,8 @@ def set_version_status(
         raise ApiError(status.HTTP_400_BAD_REQUEST, "invalid_status", "invalid status")
     if new_status == "production" or payload.get("set_current"):
         _require_direct_promoter(user, db, m.workspace_id)
+        # A custom role based on admin may still lack "move to production".
+        authz.require(db, user, m.workspace_id, "model.production")
     leaves_current = new_status != "production" and m.current_version_id == v.id
     if leaves_current:
         if payload.get("no_current") is True:

@@ -1,0 +1,141 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default deny for ingress to every pod of this release, then explicit allows.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pycaret.fullname" . }}-default-deny-ingress
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+  policyTypes: ["Ingress"]
+---
+# Ingress controller -> web and api.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pycaret.fullname" . }}-allow-ingress-controller
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: ["web", "api", "site"]
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressController.namespaceSelector | nindent 14 }}
+      ports:
+        - port: 8080
+          protocol: TCP
+        - port: 8020
+          protocol: TCP
+---
+# web (nginx proxy) -> api.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pycaret.fullname" . }}-allow-web-to-api
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pycaret.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: web
+      ports:
+        - port: 8020
+          protocol: TCP
+{{- range $dep := list (dict "name" "postgres" "port" 5432 "enabled" $.Values.postgres.enabled) (dict "name" "redis" "port" 6379 "enabled" $.Values.redis.enabled) (dict "name" "minio" "port" 9000 "enabled" $.Values.minio.enabled) }}
+{{- if $dep.enabled }}
+---
+# api / worker / scheduler / migration job -> {{ $dep.name }}.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pycaret.fullname" $ }}-allow-server-to-{{ $dep.name }}
+  labels:
+    {{- include "pycaret.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $dep.name }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pycaret.selectorLabels" $ | nindent 14 }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: ["api", "worker", "gpu-worker", "scheduler", "migrate"]
+      ports:
+        - port: {{ $dep.port }}
+          protocol: TCP
+{{- end }}
+{{- end }}
+{{- if .Values.networkPolicy.egress.enabled }}
+---
+# Egress allow-list for the server pods (api, worker, gpu-worker, scheduler,
+# migration job): DNS, the in-cluster dependencies, and the configured CIDRs
+# (identity providers, AI providers, managed databases, object storage).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pycaret.fullname" . }}-server-egress
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: ["api", "worker", "gpu-worker", "scheduler", "migrate"]
+  policyTypes: ["Egress"]
+  egress:
+    {{- if .Values.networkPolicy.egress.allowDns }}
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- end }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pycaret.selectorLabels" . | nindent 14 }}
+    {{- if .Values.networkPolicy.egress.allowedCidrs }}
+    - to:
+        {{- range .Values.networkPolicy.egress.allowedCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        {{- range .Values.networkPolicy.egress.allowedPorts }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}

@@ -6,7 +6,9 @@ metadata:
     {{- include "pycaret.labels" . | nindent 4 }}
     app.kubernetes.io/component: worker
 spec:
+  {{- if not .Values.worker.autoscaling.enabled }}
   replicas: {{ .Values.worker.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "pycaret.selectorLabels" . | nindent 6 }}
@@ -16,7 +18,18 @@ spec:
       labels:
         {{- include "pycaret.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: worker
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
+      serviceAccountName: {{ include "pycaret.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      {{- include "pycaret.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- include "pycaret.podScheduling" (dict "root" . "c" .Values.worker "component" "worker" "inherit" true) | nindent 6 }}
       containers:
         - name: worker
           image: {{ include "pycaret.image" (dict "Values" .Values "image" .Values.worker.image) }}
@@ -25,51 +38,16 @@ spec:
             - pycaret-server
             - worker
             - --queues
-            - {{ .Values.worker.queues }}
+            - {{ .Values.worker.queues | quote }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
           env:
-            - name: PYCARET_DATABASE_URL
-              value: {{ include "pycaret.databaseUrl" . | quote }}
-            - name: PYCARET_REDIS_URL
-              value: {{ include "pycaret.redisUrl" . | quote }}
-            - name: PYCARET_STORAGE_ENDPOINT_URL
-              value: {{ include "pycaret.s3Endpoint" . | quote }}
-            - name: PYCARET_STORAGE_BUCKET
-              value: {{ include "pycaret.s3Bucket" . | quote }}
-            - name: PYCARET_RUNS_BACKEND
-              value: "redis"
-            - name: PYCARET_STORAGE_BACKEND
-              value: "s3"
-            - name: PYCARET_SECRETS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.api.encryptionKeyRef.name }}
-                  key: {{ .Values.api.encryptionKeyRef.key }}
-            {{- if .Values.postgres.enabled }}
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.postgres.passwordSecretRef.name }}
-                  key: {{ .Values.postgres.passwordSecretRef.key }}
-            {{- end }}
-            {{- if .Values.minio.enabled }}
-            - name: PYCARET_STORAGE_ACCESS_KEY
-              value: {{ .Values.minio.rootUser | quote }}
-            - name: PYCARET_STORAGE_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.minio.rootPasswordSecretRef.name }}
-                  key: {{ .Values.minio.rootPasswordSecretRef.key }}
-            {{- else if .Values.externalS3.credentialsSecretRef.name }}
-            - name: PYCARET_STORAGE_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalS3.credentialsSecretRef.name }}
-                  key: accessKey
-            - name: PYCARET_STORAGE_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalS3.credentialsSecretRef.name }}
-                  key: secretKey
+            {{- include "pycaret.serverEnv" . | trim | nindent 12 }}
+            {{- with .Values.worker.extraEnv }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}
+          # No probes on purpose: the worker has no HTTP endpoint, and a
+          # long training job must never be killed by a failed health check.
+          # If the process dies, Kubernetes restarts the container.

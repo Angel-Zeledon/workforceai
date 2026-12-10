@@ -2517,6 +2517,14 @@ async def ws_events(websocket: WebSocket, run_id: str) -> None:
 
     await websocket.accept()
 
+    # Redis backend: bridge the worker pods' events into this process BEFORE the
+    # stored events are read, so nothing published in between is lost.
+    from starlette.concurrency import run_in_threadpool
+
+    from pycaret_server.runs.pubsub import ensure_subscribed
+
+    await run_in_threadpool(ensure_subscribed, run_id)
+
     # If the run already reached a terminal state before the client subscribed,
     # replay the stored events then close. Otherwise subscribe for live fan-out.
     session = get_session()

@@ -1,0 +1,67 @@
+# Small install for a laptop or a test cluster: PostgreSQL and Redis run
+# inside the cluster, one replica of everything, no network policies.
+#
+#   kubectl create namespace mlflow
+#   kubectl -n mlflow create secret generic pycaret-jwt --from-literal=secret="$(openssl rand -base64 48)"
+#   kubectl -n mlflow create secret generic pycaret-encryption --from-literal=key="$(openssl rand -base64 32)"
+#   kubectl -n mlflow create secret generic pycaret-postgres --from-literal=password="$(openssl rand -base64 24)"
+#   kubectl -n mlflow create secret generic mlflow-s3 --from-literal=accessKey=... --from-literal=secretKey=...
+#   helm install mlflow ./infra/helm/pycaret -n mlflow -f infra/helm/pycaret/values-dev.yaml
+#
+# Do not use --wait on the first install: the migration job runs after the
+# in-cluster PostgreSQL is created, and the API only becomes ready once it ends.
+
+fullnameOverride: mlflow
+
+global:
+  domain: mlflow.localtest.me
+
+# The in-cluster PostgreSQL does not exist before the first install, so run the
+# migration job after it (and before every upgrade).
+migrations:
+  hooks: "post-install,pre-upgrade"
+
+# Use the namespace default ServiceAccount (a hook ServiceAccount would be
+# created too late in post-install mode).
+serviceAccount:
+  create: false
+
+api:
+  replicaCount: 1
+  resources:
+    requests: {cpu: 100m, memory: 384Mi}
+    limits: {cpu: 1000m, memory: 1Gi}
+worker:
+  replicaCount: 1
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: 2000m, memory: 3Gi}
+web:
+  replicaCount: 1
+scheduler:
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+
+postgres:
+  persistence:
+    size: 5Gi
+redis:
+  persistence:
+    size: 1Gi
+
+externalS3:
+  endpoint: ""            # fill in, or enable minio with an image you can pull
+  bucket: mlflow-dev
+  credentialsSecretRef:
+    name: mlflow-s3
+
+ingress:
+  className: nginx
+  annotations: {}         # no cert-manager in dev
+  tls:
+    enabled: false
+
+observability:
+  podDisruptionBudget:
+    enabled: false        # single replicas: a budget would block node drains

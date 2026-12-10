@@ -2,11 +2,11 @@
 title: "Install on Kubernetes"
 description: "Install the platform with the Helm chart."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-09"
 lessons: []
 ---
 
-You can run mymlflow on a Kubernetes cluster with the Helm chart that comes with your installation package. The chart deploys the API, the workers, the web app, and, if you want, PostgreSQL and Redis inside the cluster. This page walks you through an installation and explains the settings that matter.
+You can run mymlflow on a Kubernetes cluster with the Helm chart that comes with your installation package. The chart deploys the API, the workers, a scheduler, the web app, and, if you want, PostgreSQL and Redis inside the cluster. It also runs the database migrations for you on every install and upgrade. This page walks you through an installation and explains the settings that matter.
 
 <Warning title="Test in a staging cluster first">
 The chart is a starting point for operators who know Kubernetes. It has not been verified against every cluster setup. Install it in a staging namespace and test sign-in, a training run, a deployment and a backup restore before you use it for production. If you want the shortest supported path, use the [Docker installer](/docs/self-hosting/install/) on one server.
@@ -90,9 +90,9 @@ externalS3:
 helm install mlflow <path to the chart> -n mlflow -f values-mine.yaml
 ```
 
-### Run the database migrations
+### Let the migrations run
 
-On a new PostgreSQL database the API does not start until the schema exists, so its pods restart until you do this. Run the migration once with the same image and the same database settings as the API, for example as a one-off job or pod, using the command `pycaret-server migrate`. When it finishes, the API pods become ready. For later upgrades, see [Backups and upgrades](/docs/self-hosting/backups-and-upgrades/#upgrade-on-kubernetes).
+The chart runs the migrations itself, as a Kubernetes job that Helm starts before the new version (`pycaret-server migrate`). You do not have to do anything. If you use the PostgreSQL that the chart creates, read [Database migrations](#database-migrations) below: on the very first install that database does not exist yet when the job would start. For later upgrades, see [Backups and upgrades](/docs/self-hosting/backups-and-upgrades/#upgrade-on-kubernetes).
 
 ### Create the first account
 
@@ -118,7 +118,7 @@ The `doctor` command checks the database, Redis and the artifact storage.
 | `global.siteDomain` | empty | Optional host for a public landing page. Used only with `site.enabled`. |
 | `api.replicaCount` | 2 | Number of API pods. |
 | `worker.replicaCount` | 2 | Number of worker pods. Workers run the training jobs. |
-| `worker.queues` | `default,cpu-heavy` | Which job queues the workers read. Add a separate release with `gpu` for a GPU node pool. |
+| `worker.queues` | `default,cpu-heavy` | Which job queues the workers read. For GPU nodes, use `gpuWorker` (see below). |
 | `web.replicaCount` | 2 | Number of web pods. |
 | `postgres.enabled` | `true` | Run PostgreSQL in the cluster. Set `false` and fill `externalPostgres.url` to use a managed database. |
 | `postgres.persistence.size` | `20Gi` | Disk for the in-cluster database. |
@@ -126,11 +126,87 @@ The `doctor` command checks the database, Redis and the artifact storage.
 | `externalS3.*` | empty | Endpoint, bucket, region and credentials of the object storage. Required. |
 | `api.env` | production defaults | Extra environment variables for the API. See [Configuration](/docs/self-hosting/configuration/). |
 | `api.resources`, `worker.resources` | 250m to 1 CPU and 0.5 to 1 GiB for the API, 0.5 to 2 CPU and 1 to 4 GiB for workers | Raise the worker limits for large datasets. |
-| `observability.podDisruptionBudget.enabled` | `true` | Keeps at least one pod during maintenance of nodes. |
+| `observability.podDisruptionBudget.enabled` | `true` | Keeps at least one API, web and worker pod during maintenance of nodes. Turn it off when you run a single replica. |
 
 The in-cluster PostgreSQL and Redis are single instances without replication. For a production installation, use managed services for both, and back them up.
 
 Health checks use two addresses of the API: `/healthz` tells Kubernetes whether the process is alive, and `/readyz` whether the database is reachable. A pod that cannot reach the database receives no traffic.
+
+## Database migrations
+
+With `migrations.enabled` (the default) the chart starts a job before each install and upgrade that runs `pycaret-server migrate`. Helm waits for it to finish. Two things follow from "before":
+
+- The secrets must already exist when you run `helm install`, because the chart's own resources are not created yet. Create them with `kubectl` as shown above, or use `secrets.existingSecret` or `externalSecrets`.
+- The PostgreSQL that the chart creates does not exist before the first install. In that case set `migrations.hooks: "post-install,pre-upgrade"` and do not use `--wait` on the first install. With a managed database the default (`pre-install,pre-upgrade`) is correct.
+
+## The scheduler
+
+Scheduled work (for example scheduled retraining) must run in exactly one process. The chart therefore starts one extra pod, the scheduler, and tells the API pods not to schedule. You can scale the API without running anything twice. The server also keeps a lock in the database, so the separation is a second layer of safety. Set `scheduler.enabled: false` only if you run a single API pod.
+
+## Managed PostgreSQL, Redis and storage
+
+```yaml title="values-mine.yaml"
+postgres:
+  enabled: false
+externalPostgres:
+  existingSecret: mlflow-db     # a secret with the full connection URL under the key "url"
+redis:
+  enabled: false
+externalRedis:
+  existingSecret: mlflow-redis
+externalS3:
+  endpoint: https://s3.eu-west-1.amazonaws.com
+  bucket: <your bucket>
+  region: eu-west-1
+  existingSecret: mlflow-s3     # leave empty to use a cloud role instead of keys
+```
+
+You can put the URL directly in `externalPostgres.url` and `externalRedis.url`, but then it is visible in the Helm values; a secret is better. To use a cloud role instead of access keys, leave the S3 secret empty and add the role to the service account, for example `serviceAccount.annotations: {eks.amazonaws.com/role-arn: <role>}`. No keys are stored.
+
+## Secrets
+
+The signing key and the encryption key can come from:
+
+- one secret you create, named in `secrets.existingSecret`, with the keys `jwt-secret` and `secrets-key`;
+- your secret manager, through the External Secrets operator: set `externalSecrets.enabled: true` and fill `secretStoreRef` and `remoteKeys`;
+- the single-key secrets shown in the install steps (the default).
+
+## Autoscaling and availability
+
+- `api.autoscaling.enabled` and `worker.autoscaling.enabled` add a Horizontal Pod Autoscaler with minimum, maximum and CPU or memory targets. It needs metrics-server in the cluster. The fixed `replicaCount` is then ignored.
+- Pod disruption budgets protect the API, web and worker pods during node maintenance.
+- `topologySpread.enabled: true` spreads the pods over nodes or zones.
+- `nodeSelector`, `tolerations` and `affinity` place the pods; `podAnnotations`, `podSecurityContext` and `securityContext` adjust them. By default the pods run as a non-root user.
+
+## GPU workers
+
+To train on GPU nodes, turn on a second worker pool that reads only the `gpu` queue:
+
+```yaml title="values-mine.yaml"
+gpuWorker:
+  enabled: true
+  image:
+    repository: <registry>/<api image with GPU support>
+  nodeSelector:
+    nvidia.com/gpu.present: "true"
+  resources:
+    limits:
+      nvidia.com/gpu: 1
+```
+
+The GPU nodes need the NVIDIA device plugin. The default settings already tolerate the common `nvidia.com/gpu` taint.
+
+## Network policies
+
+Set `networkPolicy.enabled: true` to close the installation to everything except what it needs: the ingress controller reaches the web app and the API, the web app reaches the API, and the API, workers and scheduler reach PostgreSQL, Redis and the object store that the chart runs. Because the API calls sign-in providers and AI providers, the server pods may also connect to the addresses in `networkPolicy.egress.allowedCidrs` (default: everywhere, on ports 443, 5432 and 6379). Narrow this list to your own ranges. Set `networkPolicy.ingressController.namespaceSelector` to the namespace of your ingress controller. Your cluster must enforce network policies.
+
+## Air-gapped installations
+
+Copy the images to a registry inside your network, then set `api.image.repository`, `worker.image.repository` and `web.image.repository` (and `postgres.image` and `redis.image` if you use those) to the copied names. If the registry needs a login, create a pull secret and list it in `global.imagePullSecrets`. Point `externalS3.endpoint` to a storage service inside your network.
+
+## Examples in the chart
+
+The chart folder has ready examples: `values-dev.yaml` (small, everything in the cluster), `values-prod.yaml` (managed services, autoscaling, network policies) and `values-examples/cert-manager-ingress.yaml` (automatic certificates). Copy one and replace the placeholders.
 
 ## Ingress and TLS
 
@@ -156,7 +232,7 @@ The rate limiter and the audit log use the client's address. Make sure your ingr
 
 ## Upgrades
 
-To upgrade, back up the database and the artifacts, change `global.imageTag`, run `helm upgrade`, and apply the migrations. The exact steps, the order of the workers and the rollback are on [Backups and upgrades](/docs/self-hosting/backups-and-upgrades/#upgrade-on-kubernetes).
+To upgrade, back up the database and the artifacts, change `global.imageTag` and run `helm upgrade`. The migration job runs first; if it fails, the upgrade stops and the old pods keep running. The exact steps, the order of the workers and the rollback are on [Backups and upgrades](/docs/self-hosting/backups-and-upgrades/#upgrade-on-kubernetes).
 
 ```bash
 helm upgrade mlflow <path to the chart> -n mlflow -f values-mine.yaml --set global.imageTag=<new version>

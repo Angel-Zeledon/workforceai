@@ -34,6 +34,8 @@ class TokenPayload:
     iat: int
     typ: str  # "access" | "refresh"
     tv: int = 0  # the user's token_version when minted (AU-3)
+    mfa: bool = False  # the sign-in passed a second factor
+    am: str | None = None  # how the session started: pwd / sso / google / demo
 
 
 def _now_ts() -> int:
@@ -47,6 +49,8 @@ def create_access_token(
     is_superuser: bool = False,
     ttl_minutes: int | None = None,
     token_version: int = 0,
+    mfa: bool = False,
+    auth_method: str | None = None,
 ) -> str:
     """Encode a signed access JWT for ``user_id``.
 
@@ -61,9 +65,12 @@ def create_access_token(
         "is_superuser": is_superuser,
         "typ": "access",
         "tv": int(token_version),
+        "mfa": bool(mfa),
         "iat": now,
         "exp": now + ttl_minutes * 60,
     }
+    if auth_method:
+        claims["am"] = auth_method
     return jwt.encode(claims, _settings.jwt_secret, algorithm=_settings.jwt_algorithm)
 
 
@@ -99,4 +106,6 @@ def decode_token(token: str) -> TokenPayload:
         iat=int(claims["iat"]),
         typ=claims.get("typ", "access"),
         tv=int(claims.get("tv", 0)),
+        mfa=claims.get("mfa") is True,
+        am=claims.get("am") if isinstance(claims.get("am"), str) else None,
     )

@@ -48,9 +48,15 @@ def get_scheduler() -> BackgroundScheduler:
     global _scheduler
     with _lock:
         if _scheduler is None:
+            from pycaret_server.config import get_settings
+
             _scheduler = BackgroundScheduler(timezone="UTC")
-            _scheduler.start(paused=False)
-            _log.info("Scheduler started.")
+            # ``PYCARET_SCHEDULER_ENABLED=false`` (API pods behind a separate
+            # scheduler Deployment): jobs are still registered, so the API's
+            # bookkeeping works, but nothing fires in this process.
+            enabled = get_settings().scheduler_enabled
+            _scheduler.start(paused=not enabled)
+            _log.info("Scheduler started%s.", "" if enabled else " paused (scheduler_enabled=false)")
         return _scheduler
 
 
@@ -96,6 +102,69 @@ def register_jobs_from_db() -> int:
     return n
 
 
+#: APScheduler id of the periodic resync from ``scheduled_jobs``.
+RECONCILE_JOB_ID = "system:scheduled-jobs-reconcile"
+#: ``ScheduledJob`` ids this process scheduled, with what they were scheduled as.
+_db_jobs: dict[str, tuple[str, str]] = {}
+
+
+def _fingerprint(row: ScheduledJob) -> tuple[str, str]:
+    import json
+
+    return (str(row.kind), json.dumps(row.schedule or {}, sort_keys=True, default=str))
+
+
+def reconcile_jobs_from_db() -> tuple[int, int]:
+    """Bring the live scheduler in line with ``scheduled_jobs``: ``(added_or_changed, removed)``.
+
+    A schedule created, edited or deleted through another replica's API only
+    reaches this process's scheduler through the table, so the process that
+    runs the jobs re-reads it every minute. Idempotent; safe on every replica.
+    """
+    sched = get_scheduler()
+    with get_session() as s:
+        rows = s.query(ScheduledJob).filter(ScheduledJob.enabled.is_(True)).all()
+        wanted = {row.id: row for row in rows}
+        changed = 0
+        for job_id, row in wanted.items():
+            fp = _fingerprint(row)
+            if _db_jobs.get(job_id) == fp and sched.get_job(job_id) is not None:
+                continue
+            try:
+                _add_to_scheduler(sched, row)
+                changed += 1
+            except Exception as exc:  # noqa: BLE001
+                _log.warning("reconcile: cannot schedule job %s: %s", job_id, exc)
+    removed = 0
+    for job_id in [j for j in list(_db_jobs) if j not in wanted]:
+        try:
+            sched.remove_job(job_id)
+        except Exception:  # noqa: BLE001 - already gone
+            pass
+        _db_jobs.pop(job_id, None)
+        removed += 1
+    return changed, removed
+
+
+def run_reconcile() -> None:
+    try:
+        reconcile_jobs_from_db()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("scheduled-jobs reconcile failed")
+
+
+def schedule_reconcile() -> None:
+    """Resync ``scheduled_jobs`` every minute (multi-replica installs)."""
+    get_scheduler().add_job(
+        run_reconcile,
+        IntervalTrigger(seconds=60),
+        id=RECONCILE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 def schedule_job(job: ScheduledJob) -> None:
     """Add or replace a job in the live scheduler."""
     sched = get_scheduler()
@@ -108,6 +177,7 @@ def schedule_job(job: ScheduledJob) -> None:
 
 
 def unschedule_job(job_id: str) -> None:
+    _db_jobs.pop(job_id, None)
     sched = get_scheduler()
     try:
         sched.remove_job(job_id)
@@ -138,6 +208,7 @@ def _add_to_scheduler(sched: BackgroundScheduler, row: ScheduledJob) -> None:
         replace_existing=True,
         misfire_grace_time=300,
     )
+    _db_jobs[row.id] = _fingerprint(row)
 
 
 #: ``last_error`` text written when a retrain tick cannot find its experiment.

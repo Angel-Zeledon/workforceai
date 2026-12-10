@@ -138,6 +138,7 @@ from pycaret_server.scheduler import (
     schedule_demo_purge,
     schedule_llm_maintenance,
     schedule_onvo_sync,
+    schedule_reconcile,
     schedule_record_retention,
     schedule_audit_retention,
     schedule_share_purge,
@@ -210,6 +211,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("scheduler hydration failed")
+    try:
+        schedule_reconcile()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("scheduler reconcile scheduling failed")
     try:
         schedule_demo_purge()
     except Exception:  # noqa: BLE001

@@ -1,0 +1,122 @@
+---
+title: "Deploy with Terraform"
+description: "Create the servers, database and storage for mymlflow on AWS with ready-made Terraform modules."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+If you manage your cloud with Terraform or OpenTofu, mymlflow comes with modules that build everything for you. They work with Terraform 1.5 or newer and OpenTofu 1.6 or newer. You get them with your installation package, in the folder `infra/terraform`.
+
+## Which module should I use
+
+| Module | What it builds | Use it when |
+|--------|----------------|-------------|
+| `aws-eks` | A private network, a Kubernetes cluster (EKS), a managed PostgreSQL database (RDS), a managed Redis (ElastiCache), a storage bucket (S3), access roles and generated secrets. It can also install the Helm chart. | Production, many users, high availability, GPU workers |
+| `single-vm` | The start-up script that installs Docker and mymlflow on a new server. | You create the server yourself, on any cloud or on your own hardware |
+| `single-vm/aws` | One EC2 server with a fixed IP address and a firewall, using the script above. | A small team, a trial, or a simple setup on AWS |
+
+Google Cloud and Azure modules are not available yet. On those clouds, use the [Helm chart on Kubernetes](/docs/self-hosting/kubernetes/) or the [Docker installer](/docs/self-hosting/install/) on a virtual machine.
+
+## Before you start
+
+- An AWS account and credentials that can create networks, EKS, RDS, ElastiCache, S3, IAM and Secrets Manager resources.
+- Terraform or OpenTofu, `kubectl`, `helm` and the AWS command line tool on your computer.
+- A domain name that you can point to the new environment.
+- A place to keep the Terraform state. Use an S3 bucket with a DynamoDB lock table. The state holds generated passwords, so limit who can read it.
+
+## One server on AWS
+
+<Steps>
+
+### Copy the example
+
+```bash
+cd infra/terraform/examples/single-vm-aws
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Edit `terraform.tfvars`: your domain, the administrator email, and the installer address and checksum you received with your license. For a server without internet access, switch to `install_mode = "bundle"` and give the address of the offline bundle.
+
+### Create the server
+
+```bash
+terraform init
+terraform apply
+```
+
+Terraform prints the public IP address. Create a DNS `A` record for your domain that points to it.
+
+### Read the first password
+
+The installer needs a few minutes. Then read the one-time administrator password and delete the log:
+
+```bash
+aws ssm start-session --target <instance id>
+sudo cat /var/log/mymlflow-bootstrap.log
+sudo rm /var/log/mymlflow-bootstrap.log
+```
+
+</Steps>
+
+The server keeps its data on its own disk. Copy the backups that `mlflowctl backup` creates to another place, or take disk snapshots.
+
+## Production on Kubernetes (EKS)
+
+<Steps>
+
+### Copy the example
+
+```bash
+cd infra/terraform/examples/aws-eks-production
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Set your domain, the addresses allowed to reach the Kubernetes API, and the image tag of your release. If you keep the images in your own registry, set the two image repositories.
+
+### Apply in two steps
+
+A new cluster does not exist yet when Terraform prepares its Kubernetes tools, so create the infrastructure first:
+
+```bash
+terraform init
+terraform apply -var install_chart=false -var install_ingress_nginx=false
+terraform apply
+```
+
+The second command installs the entry point (ingress-nginx) and the mymlflow Helm chart. The database, Redis and storage are managed by AWS, so nothing stateful runs inside the cluster. The pods reach the bucket through an IAM role, so no access keys are stored anywhere.
+
+### Point your domain to the cluster
+
+```bash
+aws eks update-kubeconfig --region <region> --name <cluster name>
+kubectl -n ingress-nginx get svc ingress-nginx-controller
+```
+
+Create a DNS `CNAME` from your domain to the load balancer host name. For automatic HTTPS, install cert-manager with a cluster issuer, as described in [Install on Kubernetes](/docs/self-hosting/kubernetes/).
+
+</Steps>
+
+### GPU workers
+
+Set `enable_gpu_node_group = true` in the example. The module adds a GPU node group that only accepts GPU workloads, installs the NVIDIA device plugin and turns on the GPU worker in the chart. GPU servers are billed for every hour they run.
+
+## Secrets and keys
+
+Terraform generates the database password, the Redis token, the session signing secret and the encryption key. It stores them in AWS Secrets Manager and gives them to the application. Keep an offline copy of the encryption key (`secrets-key`). Without it, stored secrets such as connection passwords cannot be read after a restore.
+
+## Upgrade
+
+Change `image_tag` and run `terraform apply`. The chart rolls the application and runs the database migrations. Take a database snapshot first.
+
+## Destroy safely
+
+1. Take a database snapshot and copy the bucket if you want to keep the data. Keep a copy of the encryption key.
+2. Remove the Helm chart and the ingress controller first, so the load balancer they created is deleted.
+3. Turn off database deletion protection (`db_deletion_protection = false`) and apply.
+4. Allow the bucket to be emptied (`s3_force_destroy = true`) and apply.
+5. Run `terraform destroy`.
+
+## Offline and private registries
+
+For servers without internet, build an offline bundle as described in [Install with Docker Compose](/docs/self-hosting/install/). For Kubernetes, copy the images to a registry your cluster can reach and set `api_image_repository` and `web_image_repository`.

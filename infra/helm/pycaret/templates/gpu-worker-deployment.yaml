@@ -1,0 +1,56 @@
+{{- if .Values.gpuWorker.enabled }}
+# Optional worker pool for GPU nodes. Reads only the queues in
+# gpuWorker.queues (default "gpu"). It is not autoscaled.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pycaret.gpuWorker.name" . }}
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gpu-worker
+spec:
+  replicas: {{ .Values.gpuWorker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: gpu-worker
+  template:
+    metadata:
+      labels:
+        {{- include "pycaret.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: gpu-worker
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "pycaret.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      terminationGracePeriodSeconds: {{ .Values.gpuWorker.terminationGracePeriodSeconds }}
+      {{- if .Values.gpuWorker.runtimeClassName }}
+      runtimeClassName: {{ .Values.gpuWorker.runtimeClassName }}
+      {{- end }}
+      {{- include "pycaret.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- include "pycaret.podScheduling" (dict "root" . "c" .Values.gpuWorker "component" "gpu-worker" "inherit" false) | nindent 6 }}
+      containers:
+        - name: gpu-worker
+          image: {{ include "pycaret.gpuWorkerImage" . }}
+          imagePullPolicy: {{ .Values.global.pullPolicy }}
+          command:
+            - pycaret-server
+            - worker
+            - --queues
+            - {{ .Values.gpuWorker.queues | quote }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            {{- include "pycaret.serverEnv" . | trim | nindent 12 }}
+            {{- with .Values.gpuWorker.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.gpuWorker.resources | nindent 12 }}
+          # No probes: no HTTP endpoint (see the worker Deployment).
+{{- end }}

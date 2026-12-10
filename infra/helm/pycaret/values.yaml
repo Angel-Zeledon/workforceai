@@ -1,15 +1,21 @@
-# Default values for the PyCaret Platform Helm chart.
+# Default values for the mymlflow Helm chart.
 #
-# Override per environment via `--values prod.yaml` or `--set` flags. The
-# defaults aim for a single-namespace self-host on a small cluster
-# (3 nodes, 16 GB / node). Tune `replicaCount` and resource limits for
-# anything larger.
+# Override per environment with `-f values-mine.yaml` or `--set`. See
+# values-dev.yaml (small, in-cluster dependencies) and values-prod.yaml
+# (managed Postgres/Redis/S3, autoscaling, network policies) for examples.
+# The defaults target a small self-host (3 nodes, 16 GB each).
+
+# Short resource names (for example "mlflow-api"). Empty = <release>-<chart>.
+fullnameOverride: ""
 
 global:
-  # Image tag used by api + worker (they share an image). Bumped per
-  # release.
+  # Image tag used by api, worker, scheduler and the migration job (they
+  # share one image). Bumped per release.
   imageTag: "0.1.0"
   pullPolicy: IfNotPresent
+  # Secrets for pulling images from a private registry (air-gapped installs).
+  # Example: [{name: my-registry-secret}]
+  imagePullSecrets: []
   storageClass: ""  # falls back to the cluster default
   # The APP host (e.g. app.example.com): ingress, CORS and
   # PYCARET_PUBLIC_BASE_URL all point here.
@@ -18,9 +24,106 @@ global:
   # Deployment when site.enabled=true.
   siteDomain: ""
 
-# ─────────────────────── api (FastAPI backend)
+# ----------------------------------------------------------------- shared pod settings
+# Applied to api, worker, scheduler, the migration job (and web/site for the
+# scheduling and annotation keys). Each component can override nodeSelector,
+# tolerations and affinity with its own key of the same name.
+
+serviceAccount:
+  # Create a ServiceAccount for the chart's pods. Set false to use an existing
+  # one (serviceAccount.name) or the namespace default.
+  create: true
+  name: ""  # empty = <fullname>
+  # Annotations for IRSA (eks.amazonaws.com/role-arn) or GKE workload identity
+  # (iam.gke.io/gcp-service-account).
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}  # added to every pod of the chart (not the dependencies)
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Optional even spreading of pods over nodes/zones (one constraint per
+# component, selecting that component's own pods).
+topologySpread:
+  enabled: false
+  maxSkew: 1
+  topologyKey: kubernetes.io/hostname  # or topology.kubernetes.io/zone
+  whenUnsatisfiable: ScheduleAnyway
+
+# Pod and container security for the api/worker/scheduler/job image
+# (Dockerfile.api runs as user "pycaret", uid 10001).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+
+# ----------------------------------------------------------------- secrets
+# Three ways to provide the JWT signing key and the encryption key:
+#  1. secrets.existingSecret: one pre-created Secret with the keys below.
+#  2. externalSecrets.enabled: the chart renders an ExternalSecret that builds
+#     that Secret from your secret manager (needs the external-secrets operator).
+#  3. neither: the per-key api.jwtSecretRef / api.encryptionKeyRef below
+#     (original behaviour).
+# The chart never creates secret values and never stores passwords.
+secrets:
+  existingSecret: ""
+  keys:
+    jwt: jwt-secret
+    encryption: secrets-key
+
+externalSecrets:
+  enabled: false  # renders an external-secrets.io/v1beta1 ExternalSecret
+  refreshInterval: 1h
+  secretStoreRef:
+    name: ""  # name of your SecretStore / ClusterSecretStore
+    kind: ClusterSecretStore
+  # Name of the Secret the operator creates. Empty = <fullname>-secrets.
+  targetSecretName: ""
+  # Map of Secret key -> remote location. Add more keys as needed.
+  remoteKeys:
+    jwt-secret:
+      key: ""       # path/name in the secret manager
+      property: ""  # optional field inside that entry
+    secrets-key:
+      key: ""
+      property: ""
+
+# ----------------------------------------------------------------- migrations
+# `pycaret-server migrate` (alembic upgrade head) as a Helm hook Job.
+# A pre-install hook runs BEFORE the chart's own resources exist, so:
+#  - Secrets must already exist (kubectl create secret ...) or come from an
+#    ExternalSecret (rendered as a hook too);
+#  - the ServiceAccount is rendered as a hook as well (kept after the hook);
+#  - the in-cluster postgres does not exist yet on first install: with
+#    postgres.enabled=true set migrations.hooks to "post-install,pre-upgrade"
+#    and do not use --wait on the first install (see values-dev.yaml).
+migrations:
+  enabled: true
+  hooks: "pre-install,pre-upgrade"  # value of the helm.sh/hook annotation
+  hookWeight: "0"
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# ----------------------------------------------------------------- api (FastAPI backend)
 
 api:
+  # Ignored when api.autoscaling.enabled=true (the HPA owns the replica count).
   replicaCount: 2
   image:
     repository: ghcr.io/pycaret/pycaret-api
@@ -32,6 +135,8 @@ api:
     limits:
       cpu: 1000m
       memory: 1Gi
+  # Environment variables for every server process (api, worker, scheduler,
+  # gpuWorker, migration job).
   env:
     PYCARET_ENVIRONMENT: prod
     PYCARET_RUNS_BACKEND: redis
@@ -39,10 +144,26 @@ api:
     # a ReadWriteMany volume shared by api and worker; not templated here.
     PYCARET_STORAGE_BACKEND: s3
     PYCARET_DEBUG: "false"
+  # Extra container env entries in raw Kubernetes form (valueFrom allowed).
+  extraEnv: []
   service:
     type: ClusterIP
     port: 8020
-  # Mounted under /run/secrets for the API process.
+  # Horizontal Pod Autoscaler (autoscaling/v2). Needs metrics-server.
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 0  # 0 = do not scale on memory
+  # Start-up allowance: failureThreshold x periodSeconds before liveness takes over.
+  startupProbe:
+    failureThreshold: 30
+    periodSeconds: 5
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  # Used when secrets.existingSecret / externalSecrets are not set.
   jwtSecretRef:
     name: pycaret-jwt
     key: secret
@@ -50,9 +171,37 @@ api:
     name: pycaret-encryption
     key: key
 
-# ─────────────────────── worker (Phase 1 + Phase 9 handlers)
+# ----------------------------------------------------------------- scheduler
+# The periodic scheduler (retraining schedules, cleanups) must run in exactly
+# one process. With scheduler.enabled=true the chart runs it in a dedicated
+# single-replica Deployment and sets PYCARET_SCHEDULER_ENABLED=false on the
+# API pods. The server also takes a database leader lock for the scheduler;
+# this split is defence in depth so that scaling the API never duplicates jobs.
+# Set enabled=false to keep the scheduler inside the API process (single API
+# replica only).
+scheduler:
+  enabled: true
+  image:
+    repository: ""  # empty = same as api.image
+    tag: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  startupProbe:
+    failureThreshold: 30
+    periodSeconds: 5
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ----------------------------------------------------------------- worker
 
 worker:
+  # Ignored when worker.autoscaling.enabled=true.
   replicaCount: 2
   image:
     repository: ghcr.io/pycaret/pycaret-api
@@ -65,10 +214,51 @@ worker:
       cpu: 2000m
       memory: 4Gi
   queues: "default,cpu-heavy"
-  # Set replicaCount > 0 + queues="gpu" on a GPU node pool for Phase 14
-  # workload separation.
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 75
+    targetMemoryUtilizationPercentage: 0
+  # Seconds a worker gets to finish its current job on shutdown.
+  terminationGracePeriodSeconds: 120
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
-# ─────────────────────── web (React UI)
+# ----------------------------------------------------------------- gpuWorker
+# Optional second worker pool that reads only the "gpu" queue, scheduled on GPU
+# nodes. (GPU compute agents that connect from outside the cluster are a
+# separate feature and are not configured here.)
+gpuWorker:
+  enabled: false
+  replicaCount: 1
+  queues: "gpu"
+  # Empty repository/tag = same image as `worker`. Set a CUDA-enabled image here.
+  image:
+    repository: ""
+    tag: ""
+  # Runtime class for the NVIDIA container runtime, if your cluster needs one.
+  runtimeClassName: ""
+  resources:
+    requests:
+      cpu: "1"
+      memory: 4Gi
+    limits:
+      cpu: "4"
+      memory: 16Gi
+      nvidia.com/gpu: 1
+  nodeSelector: {}  # e.g. {nvidia.com/gpu.present: "true"}
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  affinity: {}
+  terminationGracePeriodSeconds: 300
+  extraEnv: []
+
+# ----------------------------------------------------------------- web (React UI)
 
 web:
   replicaCount: 2
@@ -85,8 +275,22 @@ web:
   service:
     type: ClusterIP
     port: 80
+  # The web image runs nginx as user "nginx" (uid 101) on port 8080.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
-# ─────────────────────── site (static landing, apps/site)
+# ----------------------------------------------------------------- site (static landing, apps/site)
 
 site:
   # Off by default. Build the image from infra/docker/Dockerfile.site.
@@ -105,11 +309,21 @@ site:
   service:
     type: ClusterIP
     port: 80
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
 
-# ─────────────────────── postgres (Phase 3)
+# ----------------------------------------------------------------- postgres (in-cluster, single instance)
 
 postgres:
-  enabled: true  # set false to bring your own (RDS, CloudSQL, …)
+  enabled: true  # set false to bring your own (RDS, CloudSQL, ...)
   image:
     repository: postgres
     tag: "16-alpine"
@@ -130,11 +344,14 @@ postgres:
     name: pycaret-postgres
     key: password
 
-# Used only when postgres.enabled=false.
+# Used only when postgres.enabled=false. Give EITHER the URL (visible in the
+# manifests, fine for dev) OR a Secret that holds the full URL.
 externalPostgres:
   url: ""  # postgresql+psycopg://user:pass@host:5432/db
+  existingSecret: ""  # Secret holding the full URL (preferred)
+  key: url            # key inside existingSecret
 
-# ─────────────────────── redis (Phase 1 + 6)
+# ----------------------------------------------------------------- redis (in-cluster, single instance)
 
 redis:
   enabled: true
@@ -143,6 +360,7 @@ redis:
     tag: "7-alpine"
   persistence:
     size: 4Gi
+    storageClass: ""
   resources:
     requests:
       cpu: 100m
@@ -151,10 +369,13 @@ redis:
       cpu: 500m
       memory: 1Gi
 
+# Used only when redis.enabled=false. URL or a Secret holding the URL.
 externalRedis:
-  url: ""  # redis://host:6379/0
+  url: ""  # redis://host:6379/0 (rediss:// for TLS)
+  existingSecret: ""
+  key: url
 
-# ─────────────────────── minio (Phase 2)
+# ----------------------------------------------------------------- minio (in-cluster object store)
 
 # Disabled by default: minio/minio can no longer be pulled from Docker Hub.
 # Set enabled=true only with an image you can pull (repository/tag below),
@@ -166,6 +387,7 @@ minio:
     tag: "latest"
   persistence:
     size: 50Gi
+    storageClass: ""
   resources:
     requests:
       cpu: 200m
@@ -174,22 +396,28 @@ minio:
       cpu: 1000m
       memory: 2Gi
   rootUser: minioadmin
-  # Real installs override via a sealed-secret / external-secrets entry.
+  # Real installs point this at a pre-created Secret.
   rootPasswordSecretRef:
     name: pycaret-minio
     key: password
   bucket: pycaret-artifacts
 
 # Used when minio.enabled=false (the default). Required for artifacts.
+# Credentials: a Secret (credentialsSecretRef.name or existingSecret) OR none at
+# all, in which case the pods use the cloud identity of the ServiceAccount
+# (IRSA / workload identity) and no static keys are stored.
 externalS3:
-  endpoint: ""
+  endpoint: ""  # empty = the provider default (AWS)
   bucket: ""
   region: us-east-1
-  # Secret with keys ``accessKey`` + ``secretKey``.
+  existingSecret: ""
+  accessKeyKey: accessKey
+  secretKeyKey: secretKey
+  # Original form, still supported: Secret with the keys above.
   credentialsSecretRef:
     name: ""
 
-# ─────────────────────── ingress
+# ----------------------------------------------------------------- ingress
 
 ingress:
   enabled: true
@@ -200,16 +428,40 @@ ingress:
     enabled: true
     secretName: pycaret-tls
   # Routes on the app host:
-  #   <domain>/      → web
-  #   <domain>/api   → api
-  # Plus <global.siteDomain>/ → site when site.enabled=true.
+  #   <domain>/      -> web
+  #   <domain>/api   -> api
+  # Plus <global.siteDomain>/ -> site when site.enabled=true.
   hostname: ""  # app host; defaults to global.domain
 
-# ─────────────────────── observability
+# ----------------------------------------------------------------- network policies
+# Off by default. When enabled: ingress to every pod of the release is denied
+# except what is listed below, and the server pods get an egress allow-list.
+
+networkPolicy:
+  enabled: false
+  ingressController:
+    # Namespace that runs your ingress controller.
+    namespaceSelector:
+      kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    enabled: true  # restrict egress of api/worker/scheduler/job pods
+    allowDns: true
+    # Where the server pods may connect outside the cluster: identity
+    # providers, AI providers, managed Postgres/Redis/S3, webhooks. Narrow
+    # this list to your own ranges where you can.
+    allowedCidrs:
+      - 0.0.0.0/0
+    # TCP ports allowed towards allowedCidrs.
+    allowedPorts: [443, 5432, 6379]
+
+# ----------------------------------------------------------------- observability / availability
 
 observability:
   serviceMonitor:
     enabled: false
+  # PodDisruptionBudgets for api, web and worker. With a single replica set
+  # enabled=false (a budget of 1 would block node drains).
   podDisruptionBudget:
     enabled: true
     minAvailable: 1
+    maxUnavailable: ""  # if set, used instead of minAvailable

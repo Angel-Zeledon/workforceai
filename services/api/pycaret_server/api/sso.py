@@ -42,7 +42,7 @@ admin_router = APIRouter(prefix="/workspaces/{workspace_id}/sso", tags=["sso"])
 _log = logging.getLogger(__name__)
 
 _LIMIT = Depends(limit_by_ip("login", "rate_limit_login_ip", "rate_limit_login_window_seconds"))
-SsoRole = Literal["viewer", "member", "data_scientist", "ml_engineer"]
+SsoRole = Literal["viewer", "annotator", "analyst", "member", "data_scientist", "ml_engineer"]
 
 
 # ------------------------------------------------------------------ admin
@@ -415,7 +415,15 @@ def callback(
         user = sso.resolve_user(db, cfg, identity)
         user.last_login_at = datetime.now(UTC)
         plain, token_hash, expires_at = create_refresh_token()
-        db.add(UserSession(user_id=user.id, refresh_token_hash=token_hash, expires_at=expires_at))
+        db.add(
+            UserSession(
+                user_id=user.id,
+                refresh_token_hash=token_hash,
+                expires_at=expires_at,
+                mfa=False,
+                auth_method="sso",
+            )
+        )
         audit.record_event(
             db,
             "auth.sso.login.success",

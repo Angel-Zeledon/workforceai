@@ -33,6 +33,7 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import authz
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
@@ -56,7 +57,7 @@ _RANK = {"viewer": 1, "editor": 2, "owner": 3}
 # Workspace roles that never get more than ``viewer`` on any project, explicit
 # grant or not (same read-only set as ``connections.SQL_RUN_ROLES`` and
 # ``use_case_templates._WRITE_ROLES`` exclude).
-READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account"})
+READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account", "annotator"})
 
 
 def require_workspace_writer(user: Any, db: Session, workspace_id: str) -> WorkspaceMember | None:
@@ -134,12 +135,15 @@ def _default_role(workspace_role: str) -> str | None:
 
 
 def _membership(db: Session, user: Any, workspace_id: str) -> WorkspaceMember | None:
-    return db.scalar(
+    m = db.scalar(
         select(WorkspaceMember).where(
             WorkspaceMember.workspace_id == workspace_id,
             WorkspaceMember.user_id == user.id,
         )
     )
+    # Same funnel as ``_require_access``: route permission + MFA policy.
+    authz.enforce_membership(db, m)
+    return m
 
 
 def is_workspace_admin(db: Session, user: Any, workspace_id: str) -> bool:

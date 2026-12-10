@@ -17,7 +17,16 @@ spec:
       labels:
         {{- include "pycaret.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: site
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
+      automountServiceAccountToken: false
+      {{- include "pycaret.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.site.podSecurityContext | nindent 8 }}
+      {{- include "pycaret.podScheduling" (dict "root" . "c" .Values.site "component" "site" "inherit" true) | nindent 6 }}
       containers:
         - name: site
           image: {{ include "pycaret.image" (dict "Values" .Values "image" .Values.site.image) }}
@@ -25,10 +34,18 @@ spec:
           ports:
             - containerPort: 8080
               name: http
+          securityContext:
+            {{- toYaml .Values.site.securityContext | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
           readinessProbe:
             httpGet:
               path: /healthz
               port: http
+            periodSeconds: 10
           resources:
             {{- toYaml .Values.site.resources | nindent 12 }}
 ---

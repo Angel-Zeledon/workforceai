@@ -1,0 +1,600 @@
+"""Workspace permissions: the role matrix, each route's required permission, central enforcement.
+
+Three pieces, the same shape as API-key scopes (``auth.scopes``):
+
+* **Catalogue.** :data:`PERMISSIONS` (key -> tier) and the built-in roles'
+  permission sets (:data:`ROLE_PERMISSIONS`). Custom roles
+  (:class:`~pycaret_server.db.WorkspaceRole`) are a named subset on top of a
+  built-in base role: effective = custom ∩ base, so a custom role only narrows.
+* **Route permission.** Derived from the matched route: exempt families
+  (account, setup, installation admin, public pages, SCIM, agent protocol),
+  then ``(method, path)`` overrides, then path rules, then tag rules. A route
+  nothing classifies falls back (``GET`` -> ``workspace.read``, otherwise
+  ``experiment.write``) so it never fails at runtime, but
+  ``tests/test_authz_routes.py`` walks ``app.routes`` and fails on any fallback.
+* **Enforcement, once.** The authentication dependency every protected route
+  has calls :func:`prepare_request`: it records the route's permission and the
+  session's strength on the request's DB session (``db.info``, the same
+  request-scoped trick as workspace-bound API keys) and checks a
+  ``{workspace_id}`` path parameter right away. Routes that reach their
+  workspace through an object (``/deployments/{id}``) go through the
+  membership funnel every handler already calls (``_require_access``,
+  ``project_access._membership``), which calls :func:`enforce_membership`.
+  Handlers keep their coarse checks (admin / writer / read-only); this module
+  is the finer gate under them. Body-dependent decisions (a registry version
+  moved to ``production``) call :func:`require` in the handler.
+
+The workspace two-factor policy rides on the same funnel: a member whose
+session did not pass a second factor gets 403 ``workspace_requires_mfa`` on
+every route of a workspace that requires it.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from typing import Any
+
+from fastapi import Request, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from pycaret_server.errors import ApiError
+
+# ----------------------------------------------------------------- catalogue
+
+#: permission -> tier (``read`` < ``write`` < ``operate`` < ``admin`` < ``owner``).
+PERMISSIONS: dict[str, str] = {
+    # read
+    "workspace.read": "read",
+    "model.predict": "read",
+    "comment.write": "read",
+    # write (build)
+    "data.write": "write",
+    "experiment.write": "write",
+    "analysis.write": "write",
+    "model.register": "write",
+    "label.write": "write",
+    "llm.use": "write",
+    "report.share": "write",
+    # operate (ship and run)
+    "deployment.manage": "operate",
+    "model.production": "operate",
+    "schedule.manage": "operate",
+    "monitoring.manage": "operate",
+    "compute.manage": "operate",
+    "connection.manage": "operate",
+    "llm.manage": "operate",
+    "approval.decide": "operate",
+    # admin
+    "member.manage": "admin",
+    "settings.manage": "admin",
+    "audit.read": "admin",
+    "apikey.manage": "admin",
+    "workspace.delete": "admin",
+    # owner
+    "billing.manage": "owner",
+}
+TIERS = ("read", "write", "operate", "admin", "owner")
+ALL: frozenset[str] = frozenset(PERMISSIONS)
+
+
+def _tier(*tiers: str) -> frozenset[str]:
+    return frozenset(p for p, t in PERMISSIONS.items() if t in tiers)
+
+
+READ = _tier("read")
+BUILD = _tier("write")
+OPERATE = _tier("operate")
+
+#: Built-in roles. ``member`` / ``project_admin`` keep exactly what they could
+#: do before roles became real; ``data_scientist``, ``ml_engineer``,
+#: ``analyst`` and ``annotator`` are the job roles.
+ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
+    "owner": ALL,
+    "admin": ALL,
+    "project_admin": ALL - {"billing.manage"},
+    "ml_engineer": READ | BUILD | OPERATE,
+    "member": READ | BUILD | (OPERATE - {"approval.decide"}),
+    "data_scientist": READ | BUILD,
+    "analyst": READ | {"analysis.write", "llm.use", "report.share"},
+    "annotator": frozenset({"workspace.read", "comment.write", "label.write"}),
+    "viewer": READ,
+    "service_account": frozenset({"workspace.read", "model.predict"}),
+}
+#: Roles in the order shown to people (most to least privileged).
+ROLE_ORDER: tuple[str, ...] = (
+    "owner",
+    "admin",
+    "project_admin",
+    "ml_engineer",
+    "member",
+    "data_scientist",
+    "analyst",
+    "annotator",
+    "viewer",
+    "service_account",
+)
+#: Rank used when several identity-provider groups map to different roles.
+ROLE_RANK: dict[str, int] = {r: len(ROLE_ORDER) - i for i, r in enumerate(ROLE_ORDER)}
+#: Roles a custom role may be based on, and a group mapping may grant (never owner).
+ASSIGNABLE_BASE_ROLES: tuple[str, ...] = tuple(r for r in ROLE_ORDER if r != "owner")
+#: An unknown stored role string (a newer branch's role) reads, nothing more.
+_UNKNOWN_ROLE = frozenset({"workspace.read"})
+
+
+def role_permissions(role: str | None) -> frozenset[str]:
+    return ROLE_PERMISSIONS.get(role or "", _UNKNOWN_ROLE)
+
+
+def custom_permissions(base_role: str, permissions: Iterable[str]) -> frozenset[str]:
+    """Effective permissions of a custom role: its list within its base role."""
+    return role_permissions(base_role) & frozenset(p for p in permissions if p in PERMISSIONS)
+
+
+def best_role(roles: Iterable[str]) -> str | None:
+    """The most privileged of ``roles`` (``None`` for an empty list)."""
+    ranked = [r for r in roles if r in ROLE_RANK]
+    return max(ranked, key=ROLE_RANK.__getitem__) if ranked else None
+
+
+# ------------------------------------------------------------ route mapping
+
+EXEMPT = None  # the route is not a workspace action (account, public, protocol)
+_SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
+_API = "/api/v1"
+
+#: Route families that are about the caller's account, the installation, or
+#: carry their own credential (SCIM token, agent token, public link token).
+_EXEMPT_PREFIXES: tuple[str, ...] = (
+    f"{_API}/auth/",
+    f"{_API}/setup",
+    f"{_API}/admin/",
+    f"{_API}/academy",
+    f"{_API}/public/",
+    f"{_API}/scim/",
+    f"{_API}/agent/",
+    f"{_API}/billing/stripe/",
+    f"{_API}/billing/onvo/",
+    f"{_API}/describe/",
+)
+_EXEMPT_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("GET", f"{_API}/workspaces"),
+        ("POST", f"{_API}/workspaces"),
+    }
+)
+#: Non-``/api/v1`` families that ARE workspace actions.
+_CLASSIFIED_ROOTS: tuple[str, ...] = (f"{_API}/", "/api/2.0/mlflow/", "/llm/v1/")
+
+#: ``(method, path) -> permission`` exceptions to the rules below.
+OVERRIDES: dict[tuple[str, str], str] = {
+    # Reads disguised as POST.
+    ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
+    ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",
+    ("POST", f"{_API}/pipeline-specs/{{spec_id}}/preflight"): "workspace.read",
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/analyze"): "analysis.write",
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/export"): "analysis.write",
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/build"): "data.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/customers/example"): "data.write",
+    # Calling a model.
+    ("POST", f"{_API}/deployments/{{endpoint_slug}}/predict"): "model.predict",
+    ("POST", f"{_API}/deployments/{{endpoint_slug}}/predict-image"): "model.predict",
+    ("POST", f"{_API}/inference/{{workspace_id}}/{{model_name}}/predict"): "model.predict",
+    ("POST", f"{_API}/inference/{{workspace_id}}/{{model_name}}/predict-image"): "model.predict",
+    ("POST", f"{_API}/deployments/{{deployment_ref}}/batch"): "model.predict",
+    ("POST", f"{_API}/recommenders/{{recommender_id}}/recommend"): "model.predict",
+    ("POST", f"{_API}/recommenders/{{recommender_id}}/similar"): "model.predict",
+    # Registry: a move to production is re-checked in the handler (body-dependent).
+    ("POST", f"{_API}/registered-models/{{model_id}}/versions/{{version_id}}/promote"): (
+        "model.register"
+    ),
+    ("POST", f"{_API}/registered-models/{{model_id}}/versions/{{version_id}}/rollback"): (
+        "model.production"
+    ),
+    ("POST", f"{_API}/registered-models/{{model_id}}/versions/{{version_id}}/deployments"): (
+        "deployment.manage"
+    ),
+    ("POST", f"{_API}/tracking/runs/{{run_id}}/models"): "model.register",
+    # Promoting a candidate writes a pipeline + registered model version (staging).
+    ("POST", f"{_API}/runs/{{run_id}}/trials/{{trial_id}}/promote"): "model.register",
+    ("DELETE", f"{_API}/runs/{{run_id}}/trials/{{trial_id}}/promote"): "model.register",
+    # Workspace record.
+    ("PATCH", f"{_API}/workspaces/{{workspace_id}}"): "settings.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}"): "workspace.delete",
+    # Who may see the trail / revoke others' keys.
+    ("GET", f"{_API}/workspaces/{{workspace_id}}/audit-logs"): "audit.read",
+    ("GET", f"{_API}/workspaces/{{workspace_id}}/audit-logs/export"): "audit.read",
+    ("GET", f"{_API}/workspaces/{{workspace_id}}/api-keys"): "apikey.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/api-keys/{{key_id}}"): "apikey.manage",
+    # Querying a connection is reading data; creating one is not.
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/connections/{{connection_id}}/preview"): (
+        "data.write"
+    ),
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/data-sources/from-connection"): "data.write",
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/refresh"): "data.write",
+    ("PUT", f"{_API}/data-sources/{{data_source_id}}/auto-refresh"): "schedule.manage",
+    ("POST", f"{_API}/git-repositories/{{repo_id}}/publish"): "experiment.write",
+    ("POST", f"{_API}/runs/{{run_id}}/promote"): "deployment.manage",
+    ("DELETE", f"{_API}/pipelines/{{pipeline_id}}"): "model.register",
+    ("PUT", f"{_API}/deployments/{{deployment_id}}/decision"): "deployment.manage",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/share-settings"): "settings.manage",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/approval-settings"): "settings.manage",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/agency"): "settings.manage",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/agency/logo"): "settings.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/agency/logo"): "settings.manage",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/audit-retention"): "settings.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/approvals"): "model.register",
+    ("POST", f"{_API}/deployments/{{deployment_id}}/approval-requests"): "model.register",
+    ("POST", f"{_API}/registered-models/{{model_id}}/versions/{{version_id}}/request-promotion"): (
+        "model.register"
+    ),
+    ("POST", f"{_API}/llm/data-sources/{{data_source_id}}/drivers/narrate"): "llm.use",
+    ("POST", f"{_API}/llm/workspaces/{{workspace_id}}/knowledge/ask"): "llm.use",
+    ("POST", f"{_API}/data-sources/{{source_id}}/text-train"): "experiment.write",
+    ("POST", f"{_API}/image-sources/{{source_id}}/train"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/llm/test-connection"): "llm.manage",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/llm/settings"): "llm.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/llm/settings"): "llm.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/connections/{{connection_id}}/push"): (
+        "connection.manage"
+    ),
+}
+
+#: Ordered ``(methods, regex on the route template, permission)``; first match
+#: wins. ``methods`` ``None`` = any write method.
+_W = None
+PATH_RULES: tuple[tuple[frozenset[str] | None, re.Pattern[str], str], ...] = tuple(
+    (m, re.compile(rx), p)
+    for m, rx, p in (
+        # logging from code: never "monitoring" even for .../metrics
+        (_W, r"^/api/v1/tracking/", "experiment.write"),
+        # platform administration of the workspace (this branch)
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/(roles|group-mappings|scim-tokens)(/|$)", "member.manage"),
+        (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/(scim-tokens)(/|$)", "member.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/(saml|sso|security-policy)(/|$)", "settings.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/members(/|$)", "member.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/billing(/|$)", "billing.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/(connections|secrets|webhooks|integrations|git-repositories)(/|$)", "connection.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/compute-agents(/|$)", "compute.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/(llm-endpoints|llm-providers|llm-prices)(/|$)", "llm.manage"),
+        (_W, r"^/api/v1/(llm-endpoints|llm-providers)/\{[a-z_]+\}$", "llm.manage"),
+        (_W, r"^/api/v1/llm-endpoints/\{endpoint_id\}/monitor/", "monitoring.manage"),
+        (_W, r"^/api/v1/llm-alerts/", "monitoring.manage"),
+        (_W, r"^/api/v1/action-destinations(/|$)|^/api/v1/workspaces/\{workspace_id\}/action-destinations$", "connection.manage"),
+        (_W, r"^/api/v1/(action-rules|action-deliveries)/|/action-rules$", "schedule.manage"),
+        (_W, r"/(prediction-schedules|batch-definitions)(/|$)|^/api/v1/(schedules|prediction-schedules|batch-definitions)/", "schedule.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/schedules$|/retrain-settings$", "schedule.manage"),
+        (_W, r"/(drift-settings|drift-check|drift-reports|metrics|outcomes|actuals|predictions)$|^/api/v1/(alert-rules|drift-alerts)/|/alert-rules$", "monitoring.manage"),
+        (_W, r"/(challengers|form|compliance|record-keeping)(/|$)|^/api/v1/deployments/\{deployment_id\}(/rollback)?$|/external-deployments(/|$)|^/api/v1/external-deployments/|/deployments$", "deployment.manage"),
+        (_W, r"/opt-outs(/|$)", "data.write"),
+        (_W, r"^/api/v1/(approvals|model-approvals)/\{approval_id\}/(approve|reject|execute)$", "approval.decide"),
+        (_W, r"/shares(/|$)|^/api/v1/shares/|/clients(/|$)", "report.share"),
+        (_W, r"/comments$|^/api/v1/comments/|/my-state/|/recommendation-dismissals$", "comment.write"),
+        (_W, r"/whatif/(predict|sensitivity|changes)$", "model.predict"),
+        (_W, r"^/api/v1/llm/|/ask/|/ask$|^/api/v1/extract-jobs/", "llm.use"),
+        (_W, r"^/api/v1/analyses(/|$)|/analyses$|/drivers/analyze$", "analysis.write"),
+        (_W, r"^/api/v1/registered-models/|/registered-models$|/model-library(/|$)|/decision$", "model.register"),
+        (_W, r"/(data-sources|data-prep|knowledge|image-sources)(/|$)|^/api/v1/data-sources/|^/api/v1/image-sources/", "data.write"),
+    )
+)
+
+#: tag -> (permission for reads, permission for writes).
+TAG_RULES: dict[str, tuple[str, str]] = {
+    tag: ("workspace.read", write)
+    for tag, write in {
+        "actions": "schedule.manage",
+        "agency": "report.share",
+        "agent-tools": "model.predict",
+        "analyses": "analysis.write",
+        "ask-data": "llm.use",
+        "audit-logs": "settings.manage",
+        "autofe": "experiment.write",
+        "batch-predictions": "schedule.manage",
+        "billing": "billing.manage",
+        "challengers": "deployment.manage",
+        "comments": "comment.write",
+        "compliance": "deployment.manage",
+        "compute-agents": "compute.manage",
+        "customers": "analysis.write",
+        "data-catalog": "connection.manage",
+        "data-doctor": "data.write",
+        "data-import": "data.write",
+        "data-prep": "data.write",
+        "data-refresh": "data.write",
+        "data-sources": "data.write",
+        "deployments": "deployment.manage",
+        "describe": "workspace.read",
+        "drift": "monitoring.manage",
+        "drift-alerts": "monitoring.manage",
+        "drivers": "analysis.write",
+        "ensembles": "experiment.write",
+        "evaluations": "experiment.write",
+        "experiment-templates": "experiment.write",
+        "experiments": "experiment.write",
+        "external-deployments": "deployment.manage",
+        "git": "connection.manage",
+        "integrations": "connection.manage",
+        "governance": "model.register",
+        "images": "data.write",
+        "knowledge": "data.write",
+        "llm": "llm.use",
+        "llm-endpoints": "llm.manage",
+        "llm-eval": "experiment.write",
+        "llm-extract": "llm.use",
+        "llm-gateway": "llm.use",
+        "llm-vs": "experiment.write",
+        "model-approvals": "model.register",
+        "model-library": "model.register",
+        "monitoring": "monitoring.manage",
+        "notebooks": "experiment.write",
+        "pipeline-specs": "experiment.write",
+        "pipeline-steps": "experiment.write",
+        "pipeline-templates": "experiment.write",
+        "plots": "experiment.write",
+        "prediction-schedules": "schedule.manage",
+        "project-members": "experiment.write",
+        "project-state": "comment.write",
+        "projects": "experiment.write",
+        "Public forms": "deployment.manage",
+        "recommendations": "comment.write",
+        "recommenders": "experiment.write",
+        "registry": "model.register",
+        "retraining": "schedule.manage",
+        "runs": "experiment.write",
+        "sample-datasets": "data.write",
+        "schedules": "schedule.manage",
+        "Sharing": "report.share",
+        "sso": "settings.manage",
+        "text": "data.write",
+        "tracking": "experiment.write",
+        "tracking-compat": "experiment.write",
+        "trials": "experiment.write",
+        "use-case-templates": "experiment.write",
+        "webhooks": "connection.manage",
+        "workspace-members": "member.manage",
+        "workspaces": "settings.manage",
+        "api-keys": "apikey.manage",
+        # this branch
+        "workspace-roles": "member.manage",
+        "workspace-security": "settings.manage",
+        "saml": "settings.manage",
+        "scim": "member.manage",
+        "mfa": "settings.manage",
+    }.items()
+}
+_FALLBACK_READ = "workspace.read"
+_FALLBACK_WRITE = "experiment.write"
+
+
+def classify(method: str, path: str, tags: Iterable[str] = ()) -> tuple[str | None, str]:
+    """``(permission, source)``; source is exempt / override / path / tag / fallback."""
+    method = method.upper()
+    if (method, path) in _EXEMPT_ROUTES:
+        return EXEMPT, "exempt"
+    if not path.startswith(_CLASSIFIED_ROOTS) or path.startswith(_EXEMPT_PREFIXES):
+        return EXEMPT, "exempt"
+    hit = OVERRIDES.get((method, path))
+    if hit is not None:
+        return hit, "override"
+    write = method not in _SAFE
+    for methods, rx, perm in PATH_RULES:
+        if (methods is None and write) or (methods is not None and method in methods):
+            if rx.search(path):
+                return perm, "path"
+    for tag in tags:
+        rule = TAG_RULES.get(tag)
+        if rule is not None:
+            return (rule[1] if write else rule[0]), "tag"
+    return (_FALLBACK_WRITE if write else _FALLBACK_READ), "fallback"
+
+
+_route_cache: dict[tuple[str, int], str | None] = {}
+
+
+def route_permission(method: str, path: str, route: Any = None) -> str | None:
+    """Permission the matched route needs (``None``: not a workspace action)."""
+    key = (method.upper(), id(route) if route is not None else hash(path))
+    if key in _route_cache:
+        return _route_cache[key]
+    perm, _src = classify(method, path, getattr(route, "tags", None) or ())
+    if len(_route_cache) < 20_000:
+        _route_cache[key] = perm
+    return perm
+
+
+# --------------------------------------------------------------- enforcement
+
+_PERM_KEY = "pycaret_authz_permission"
+_USER_KEY = "pycaret_authz_user_id"
+_STRENGTH_KEY = "pycaret_authz_strength"
+_CACHE_KEY = "pycaret_authz_cache"
+_ENROLLED_KEY = "pycaret_authz_enrolled"
+
+#: Session strength values (``db.info[_STRENGTH_KEY]``).
+STRENGTH_MFA = "mfa"  # a second factor was passed at sign-in
+STRENGTH_SSO = "sso"  # signed in through a workspace identity provider
+STRENGTH_PASSWORD = "pwd"  # one factor only
+STRENGTH_KEY_ENROLLED = "key+mfa"  # API key of a user with a second factor
+STRENGTH_KEY = "key"  # API key of a user without one
+
+
+def _forbidden_permission(permission: str) -> ApiError:
+    return ApiError(
+        status.HTTP_403_FORBIDDEN,
+        "role_lacks_permission",
+        f"your role in this workspace does not allow this action ({permission})",
+        permission=permission,
+    )
+
+
+def member_permissions(db: Session, member: Any) -> frozenset[str]:
+    """Effective permissions of a ``WorkspaceMember`` row (custom role applied)."""
+    from pycaret_server.db import WorkspaceRole
+
+    base = role_permissions(member.role)
+    custom_id = getattr(member, "custom_role_id", None)
+    if not custom_id:
+        return base
+    cache = db.info.setdefault(_CACHE_KEY, {})
+    key = ("role", custom_id)
+    if key not in cache:
+        cr = db.get(WorkspaceRole, custom_id)
+        cache[key] = (
+            custom_permissions(cr.base_role, cr.permissions or []) & base
+            if cr is not None and cr.workspace_id == member.workspace_id
+            else base
+        )
+    return cache[key]
+
+
+def _policy(db: Session, workspace_id: str) -> Any:
+    from pycaret_server.db import WorkspaceSecurityPolicy
+
+    cache = db.info.setdefault(_CACHE_KEY, {})
+    key = ("policy", workspace_id)
+    if key not in cache:
+        cache[key] = db.scalar(
+            select(WorkspaceSecurityPolicy).where(
+                WorkspaceSecurityPolicy.workspace_id == workspace_id
+            )
+        )
+    return cache[key]
+
+
+def mfa_satisfied(strength: str | None, policy: Any) -> bool:
+    if strength in (STRENGTH_MFA, STRENGTH_KEY_ENROLLED):
+        return True
+    return strength == STRENGTH_SSO and bool(getattr(policy, "sso_satisfies_mfa", True))
+
+
+def _enforce_mfa_policy(db: Session, workspace_id: str) -> None:
+    policy = _policy(db, workspace_id)
+    if policy is None or not policy.require_mfa:
+        return
+    strength = db.info.get(_STRENGTH_KEY)
+    if mfa_satisfied(strength, policy):
+        return
+    raise ApiError(
+        status.HTTP_403_FORBIDDEN,
+        "workspace_requires_mfa",
+        "This workspace requires two-factor authentication. Set it up in your account "
+        "and sign in again.",
+        enrolled=bool(db.info.get(_ENROLLED_KEY)),
+    )
+
+
+def enforce_membership(db: Session, member: Any) -> None:
+    """The route's permission and the workspace's MFA policy for the caller's membership.
+
+    Called from the membership funnel. A no-op outside a request (no permission
+    recorded on the session), for another user's row, and on exempt routes.
+    """
+    user_id = db.info.get(_USER_KEY)
+    if user_id is None or member is None or member.user_id != user_id:
+        return
+    perm = db.info.get(_PERM_KEY)
+    if perm is None:
+        return
+    if perm not in member_permissions(db, member):
+        raise _forbidden_permission(perm)
+    _enforce_mfa_policy(db, member.workspace_id)
+
+
+def prepare_request(
+    request: Request, db: Session, user: Any, *, strength: str, enrolled: bool = False
+) -> None:
+    """Record the route's permission for this request and check a ``{workspace_id}`` path now.
+
+    Superusers (installation admins, never through a workspace-bound key) are
+    not limited by workspace roles; the bypass is already dropped for keys
+    without the ``admin`` scope before this runs.
+    """
+    route = request.scope.get("route")
+    path = getattr(route, "path", None) or request.url.path
+    perm = route_permission(request.method, path, route)
+    request.state.auth_strength = strength
+    request.state.auth_enrolled = enrolled
+    _enforce_installation_mfa(request, perm, strength, user)
+    if getattr(user, "is_superuser", False):
+        return
+    db.info[_PERM_KEY] = perm
+    db.info[_USER_KEY] = user.id
+    db.info[_STRENGTH_KEY] = strength
+    db.info[_ENROLLED_KEY] = enrolled
+    workspace_id = request.path_params.get("workspace_id")
+    if perm is None or not workspace_id:
+        return
+    from pycaret_server.db import WorkspaceMember
+
+    member = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user.id
+        )
+    )
+    # Not a member: the route answers its own 403 / 404, exactly as before.
+    if member is not None:
+        enforce_membership(db, member)
+
+
+def _enforce_installation_mfa(request: Request, perm: str | None, strength: str, user: Any) -> None:
+    from pycaret_server.config import get_settings
+
+    if perm is None or not get_settings().mfa_required:
+        return
+    if strength in (STRENGTH_MFA, STRENGTH_KEY_ENROLLED, STRENGTH_SSO):
+        return
+    if getattr(user, "is_demo", False):
+        return
+    raise ApiError(
+        status.HTTP_403_FORBIDDEN,
+        "installation_requires_mfa",
+        "Two-factor authentication is required on this installation. Set it up in your "
+        "account and sign in again.",
+    )
+
+
+def require(db: Session, user: Any, workspace_id: str, permission: str) -> None:
+    """403 unless ``user`` holds ``permission`` in ``workspace_id`` (in-handler checks)."""
+    if getattr(user, "is_superuser", False):
+        return
+    from pycaret_server.db import WorkspaceMember
+
+    member = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user.id
+        )
+    )
+    if member is None or permission not in member_permissions(db, member):
+        raise _forbidden_permission(permission)
+
+
+def has(db: Session, user: Any, workspace_id: str, permission: str) -> bool:
+    try:
+        require(db, user, workspace_id, permission)
+    except ApiError:
+        return False
+    return True
+
+
+def effective_permissions(db: Session, user: Any, workspace_id: str) -> frozenset[str]:
+    if getattr(user, "is_superuser", False):
+        return ALL
+    from pycaret_server.db import WorkspaceMember
+
+    member = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user.id
+        )
+    )
+    return member_permissions(db, member) if member is not None else frozenset()
+
+
+def request_strength(request: Request) -> str | None:
+    """Session strength recorded for this request (``None`` before authentication)."""
+    return getattr(request.state, "auth_strength", None)
+
+
+def invalidate(db: Session) -> None:
+    """Drop cached roles / policies of this request (after the route changed them)."""
+    db.info.pop(_CACHE_KEY, None)
