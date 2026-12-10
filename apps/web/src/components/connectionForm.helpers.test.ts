@@ -96,3 +96,25 @@ describe('Shopify sign-in modes', () => {
     expect(isTestWarning(null)).toBe(false);
   });
 });
+
+describe('object storage fields', () => {
+  it('offers provider, format and write choices and keeps defaults out of the config', () => {
+    expect(selectChoices('provider').options.map((o) => o.value)).toEqual(['', 'minio', 'r2', 'wasabi', 'other']);
+    expect(selectChoices('format').options.map((o) => o.value)).toContain('delta');
+    expect(selectChoices('allow_write').options.map((o) => o.value)).toEqual(['', 'true']);
+    expect(
+      buildConnectionConfig('s3', { bucket: 'b', provider: '', format: '', allow_write: '' }),
+    ).toEqual({ bucket: 'b' });
+    expect(
+      buildConnectionConfig('gcs', { bucket: 'b', allow_write: 'true', write_prefix: 'exports/', format: 'parquet' }),
+    ).toEqual({ bucket: 'b', allow_write: 'true', write_prefix: 'exports/', format: 'parquet' });
+  });
+
+  it('has every label translated in en and es', () => {
+    for (const lng of ['en', 'es']) {
+      for (const k of ['provider', 'accountId', 'format', 'writeAccess', 'writePrefix']) {
+        expect(i18n.t(`connectionForm.fields.${k}`, { ns: 'settings', lng })).not.toContain('connectionForm');
+      }
+    }
+  });
+});

@@ -131,7 +131,12 @@
       "httpPath": "Ruta HTTP del SQL warehouse",
       "catalog": "Catálogo",
       "baseUrl": "URL del servidor (opcional)",
-      "entity": "Entidad / espacio (opcional)"
+      "entity": "Entidad / espacio (opcional)",
+      "provider": "Proveedor de almacenamiento",
+      "accountId": "ID de cuenta (Cloudflare R2)",
+      "format": "Formato de archivo",
+      "writeAccess": "Escritura",
+      "writePrefix": "Carpeta permitida para escribir (opcional)"
     },
     "secretLabels": {
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
@@ -160,6 +165,26 @@
     "shopifyAuthModes": {
       "app": "Mi propia tienda (una app de mi Dev Dashboard)",
       "oauth": "La tienda de un cliente (la app de mi agencia, autorizada en Shopify)"
+    },
+    "providers": {
+      "aws": "Amazon S3",
+      "minio": "MinIO",
+      "r2": "Cloudflare R2",
+      "wasabi": "Wasabi",
+      "other": "Otro compatible con S3"
+    },
+    "formats": {
+      "auto": "Detectar por el nombre del archivo",
+      "csv": "CSV",
+      "parquet": "Parquet",
+      "json": "JSON",
+      "jsonl": "JSON por líneas",
+      "excel": "Excel",
+      "delta": "Tabla Delta"
+    },
+    "writeModes": {
+      "readOnly": "Solo lectura",
+      "write": "Permitir escribir resultados y exportaciones"
     }
   },
   "secrets": {

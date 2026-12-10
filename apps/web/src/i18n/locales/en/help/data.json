@@ -441,5 +441,17 @@
   "wandbCaps": {
     "title": "Import limits",
     "body": "Each import brings in up to a fixed number of runs, and long metric histories are thinned evenly to a point cap. Runs already imported are skipped, so you can repeat it to bring the rest."
+  },
+  "objectProvider": {
+    "title": "Storage provider",
+    "body": "Which S3-compatible service holds the bucket. Amazon S3 is the default. Cloudflare R2 also needs its account ID; MinIO, Wasabi and other services need an endpoint URL."
+  },
+  "objectFormat": {
+    "title": "File format",
+    "body": "How the files are read. Detect looks at the file name (for a folder, the most common type). Pick a format to force it, or Delta table for a folder that holds a Delta log."
+  },
+  "allowWrite": {
+    "title": "Writing to the bucket",
+    "body": "Connections are read only. Allow writing to let batch prediction results and model exports be saved here. You can limit it to one folder, so nothing outside it is ever written."
   }
 }

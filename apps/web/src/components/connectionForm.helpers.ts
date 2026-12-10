@@ -30,13 +30,23 @@ export const SSL_MODES = ['', 'require', 'verify'] as const;
  *  'oauth' = an agency app authorized on a client's store. */
 export const SHOPIFY_AUTH_MODES = ['', 'oauth'] as const;
 
+/** Object storage: the S3 flavour (values of `provider`; '' = AWS). */
+export const OBJECT_PROVIDERS = ['', 'minio', 'r2', 'wasabi', 'other'] as const;
+/** How a bucket path is read (values of `format`; '' = detect from the extension). */
+export const OBJECT_FORMATS = ['', 'csv', 'parquet', 'json', 'jsonl', 'excel', 'delta'] as const;
+/** Whether the connection may write files back (values of `allow_write`; '' = read only). */
+export const OBJECT_WRITE_MODES = ['', 'true'] as const;
+
 type SelectLabel =
   | `connectionForm.shopifyAuthModes.${'app' | 'oauth'}`
-  | `connectionForm.sslModes.${'default' | 'require' | 'verify'}`;
+  | `connectionForm.sslModes.${'default' | 'require' | 'verify'}`
+  | `connectionForm.providers.${'aws' | 'minio' | 'r2' | 'wasabi' | 'other'}`
+  | `connectionForm.formats.${'auto' | 'csv' | 'parquet' | 'json' | 'jsonl' | 'excel' | 'delta'}`
+  | `connectionForm.writeModes.${'readOnly' | 'write'}`;
 
 /** Values, option label keys (ns `settings`) and help id of a select field. */
 export function selectChoices(key: string): {
-  help: 'data.shopifyAuth' | 'data.sslMode';
+  help: 'data.shopifyAuth' | 'data.sslMode' | 'data.objectProvider' | 'data.objectFormat' | 'data.allowWrite';
   options: { value: string; label: SelectLabel }[];
 } {
   if (key === 'auth') {
@@ -45,6 +55,33 @@ export function selectChoices(key: string): {
       options: SHOPIFY_AUTH_MODES.map((m) => ({
         value: m,
         label: `connectionForm.shopifyAuthModes.${m || 'app'}` as const,
+      })),
+    };
+  }
+  if (key === 'provider') {
+    return {
+      help: 'data.objectProvider',
+      options: OBJECT_PROVIDERS.map((m) => ({
+        value: m,
+        label: `connectionForm.providers.${m || 'aws'}` as const,
+      })),
+    };
+  }
+  if (key === 'format') {
+    return {
+      help: 'data.objectFormat',
+      options: OBJECT_FORMATS.map((m) => ({
+        value: m,
+        label: `connectionForm.formats.${m || 'auto'}` as const,
+      })),
+    };
+  }
+  if (key === 'allow_write') {
+    return {
+      help: 'data.allowWrite',
+      options: OBJECT_WRITE_MODES.map((m) => ({
+        value: m,
+        label: `connectionForm.writeModes.${m ? 'write' : 'readOnly'}` as const,
       })),
     };
   }
@@ -61,6 +98,13 @@ export function selectChoices(key: string): {
 export function needsShopifyAuthorization(kind: string, config: Record<string, unknown>): boolean {
   return kind === 'shopify' && String(config.auth ?? '').toLowerCase() === 'oauth';
 }
+
+/** Read format and opt-in writing, the same for every bucket kind. */
+const OBJECT_COMMON_FIELDS: ConfigField[] = [
+  { key: 'format', label: 'format', type: 'select' },
+  { key: 'allow_write', label: 'writeAccess', type: 'select' },
+  { key: 'write_prefix', label: 'writePrefix', placeholder: 'exports/' },
+];
 
 export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
   postgres: [
@@ -117,20 +161,25 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'schema', label: 'schemaOptional' },
   ],
   s3: [
+    { key: 'provider', label: 'provider', type: 'select' },
     { key: 'bucket', label: 'bucket' },
     { key: 'region', label: 'region', placeholder: 'us-east-1' },
+    { key: 'account_id', label: 'accountId' },
     { key: 'endpoint_url', label: 'endpointUrl', placeholder: 'https://minio.example.com' },
     { key: 'prefix', label: 'prefix' },
+    ...OBJECT_COMMON_FIELDS,
   ],
   gcs: [
     { key: 'bucket', label: 'bucket' },
     { key: 'project_id', label: 'projectId' },
     { key: 'prefix', label: 'prefix' },
+    ...OBJECT_COMMON_FIELDS,
   ],
   azure_blob: [
     { key: 'account', label: 'account', placeholder: 'mystorageaccount' },
     { key: 'bucket', label: 'bucket' },
     { key: 'prefix', label: 'prefix' },
+    ...OBJECT_COMMON_FIELDS,
   ],
   huggingface: [],
   wandb: [{ key: 'base_url', label: 'baseUrl', placeholder: 'https://api.wandb.ai' }],

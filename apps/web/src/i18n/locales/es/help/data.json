@@ -441,5 +441,17 @@
   "wandbCaps": {
     "title": "Límites de importación",
     "body": "Cada importación trae hasta un número fijo de ejecuciones, y los historiales largos de métricas se reducen de forma pareja a un tope de puntos. Las ejecuciones ya importadas se omiten, así que puedes repetirlo para traer el resto."
+  },
+  "objectProvider": {
+    "title": "Proveedor de almacenamiento",
+    "body": "Qué servicio compatible con S3 guarda el bucket. Amazon S3 es el predeterminado. Cloudflare R2 pide además su ID de cuenta; MinIO, Wasabi y otros necesitan una dirección de endpoint."
+  },
+  "objectFormat": {
+    "title": "Formato de archivo",
+    "body": "Cómo se leen los archivos. Detectar mira el nombre del archivo (en una carpeta, el tipo más común). Elige un formato para forzarlo, o Tabla Delta si la carpeta tiene un registro Delta."
+  },
+  "allowWrite": {
+    "title": "Escribir en el bucket",
+    "body": "Las conexiones son de solo lectura. Permite escribir para guardar aquí resultados de predicción por lotes y exportaciones de modelos. Puedes limitarlo a una carpeta; nada fuera de ella se escribe."
   }
 }
