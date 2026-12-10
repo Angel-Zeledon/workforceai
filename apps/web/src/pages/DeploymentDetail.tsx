@@ -21,6 +21,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { DeploymentCostCard } from '@/components/DeploymentCostCard';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { HoldoutPanel } from '@/components/deploy/HoldoutPanel';
 import { SavedBatchCard } from '@/components/deploy/SavedBatchCard';
@@ -368,6 +369,7 @@ export function DeploymentDetail() {
           {depTab === 'approvals' && (
             <ApprovalsPanel deploymentId={d.id} status={d.status} canWrite={canWrite} />
           )}
+          {depTab === 'versions' && <DeploymentCostCard deploymentId={d.id} />}
           {depTab === 'versions' && (
             <DeploymentVersionsCard
               deploymentId={d.id}

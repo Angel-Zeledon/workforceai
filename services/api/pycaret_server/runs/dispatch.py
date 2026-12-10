@@ -304,6 +304,16 @@ def dispatch_run(
             db, project.workspace_id, requested=requested, use_gpu=use_gpu and agent is None
         )
         check_inline_data(db, project.workspace_id, payload.data_inline)
+        # A budget the owner set to block new jobs (cost management): refuse before queuing.
+        from pycaret_server.costs.budgets import check_new_job
+
+        check_new_job(
+            db,
+            project.workspace_id,
+            project_id=project.id,
+            experiment_id=experiment.id,
+            user_id=user_id,
+        )
         admit_run(db, project.workspace_id, user_id)
         # Demo workspaces: one training at a time, a fixed budget (demo.py).
         # The claim is committed together with the Run row below.
@@ -354,6 +364,23 @@ def dispatch_run(
             )
     except Exception:  # noqa: BLE001
         pass
+
+    # Reproducibility: what this run trains on, with and where (immutable, best-effort).
+    try:
+        from pycaret_server.repro.service import record_run_start
+
+        record_run_start(
+            db,
+            r,
+            workspace_id=ws_id or (project.workspace_id if project else ""),
+            ds=db.get(DataSource, payload.data_source_id) if payload.data_source_id else None,
+            inline_rows=list(payload.data_inline) if payload.data_inline else None,
+            spec_steps=snapshot.get("pipeline_spec_steps"),
+            user_id=user_id,
+        )
+    except Exception:  # noqa: BLE001 - provenance never blocks training
+        db.rollback()
+        logging.getLogger(__name__).warning("could not record run provenance", exc_info=True)
 
     # ──────────────── decompose into Trial rows + Trial-Jobs ────────
     if payload.plan == "compare":

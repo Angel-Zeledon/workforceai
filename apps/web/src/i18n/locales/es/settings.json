@@ -602,5 +602,127 @@
     "retrievalKeyword": "Búsqueda por palabras",
     "retrievalHybrid": "Búsqueda por palabras y significado",
     "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos."
+  },
+  "costs": {
+    "title": "Costes",
+    "subtitle": "Lo que cuesta tu propio cómputo: entrenamientos, notebooks, despliegues y tokens de la pasarela de IA. Los precios los pones tú; la licencia no mide consumo.",
+    "period": {
+      "label": "Periodo",
+      "month": "Este mes",
+      "days30": "Últimos 30 días",
+      "days90": "Últimos 90 días"
+    },
+    "groupBy": {
+      "label": "Agrupar por",
+      "kind": "Tipo",
+      "project": "Proyecto",
+      "experiment": "Experimento",
+      "user": "Usuario",
+      "target": "Destino de cómputo",
+      "day": "Día",
+      "month": "Mes"
+    },
+    "kinds": {
+      "trial": "Entrenamiento",
+      "notebook": "Notebooks",
+      "deployment": "Despliegues",
+      "llm": "Pasarela de IA"
+    },
+    "summary": {
+      "total": "Total",
+      "compute": "Cómputo",
+      "llm": "Tokens de IA",
+      "cpuHours": "Horas de CPU",
+      "gpuHours": "Horas de GPU",
+      "memHours": "Horas de GB",
+      "empty": "No hay consumo registrado en este periodo.",
+      "name": "Nombre",
+      "cost": "Coste",
+      "llmCost": "Coste de IA",
+      "exportCsv": "Exportar CSV",
+      "unpriced": "Aún no hay precios. Define tus precios unitarios abajo para ver dinero; las horas ya se cuentan.",
+      "none": "(ninguno)"
+    },
+    "prices": {
+      "title": "Precios unitarios",
+      "hint": "El coste de tu propia infraestructura. Un destino sin precios usa el predeterminado; sin predeterminado es cero.",
+      "target": "Destino",
+      "cpuHour": "Por hora de CPU",
+      "gpuHour": "Por hora de GPU",
+      "memHour": "Por hora de GB",
+      "cores": "Núcleos (siempre activo)",
+      "memGb": "GB (siempre activo)",
+      "currency": "Moneda",
+      "save": "Guardar precios",
+      "saved": "Precios guardados",
+      "remove": "Quitar",
+      "targets": {
+        "default": "Predeterminado",
+        "server": "Este servidor",
+        "agent": "Cualquier agente de cómputo",
+        "notebook": "Sesiones de notebook",
+        "deployment": "Despliegues"
+      },
+      "adminOnly": "Solo los administradores del espacio pueden cambiar los precios."
+    },
+    "budgets": {
+      "title": "Presupuestos",
+      "hint": "Un límite mensual por espacio, proyecto, experimento o usuario. Recibes una alerta al llegar al aviso y cuando se agota; opcionalmente se pausan los nuevos entrenamientos.",
+      "name": "Nombre",
+      "scope": "Alcance",
+      "scopeId": "Id",
+      "amount": "Importe mensual",
+      "warnPct": "Avisar al %",
+      "block": "Pausar nuevos entrenamientos al agotarse",
+      "includeLlm": "Incluir tokens de IA",
+      "create": "Añadir presupuesto",
+      "delete": "Eliminar",
+      "spent": "{{spent}} de {{amount}} {{currency}}",
+      "state": {
+        "ok": "En orden",
+        "warn": "Cerca del límite",
+        "exceeded": "Agotado",
+        "disabled": "Apagado"
+      },
+      "blocking": "Los nuevos entrenamientos están en pausa",
+      "empty": "Aún no hay presupuestos.",
+      "alerts": "Alertas recientes",
+      "alertLine": "{{budget}}: {{level}} ({{spent}} de {{amount}})",
+      "levels": {
+        "warn": "aviso",
+        "exceeded": "agotado"
+      },
+      "scopes": {
+        "workspace": "Espacio",
+        "project": "Proyecto",
+        "experiment": "Experimento",
+        "user": "Usuario"
+      }
+    },
+    "idle": {
+      "title": "Recursos inactivos",
+      "hint": "Los despliegues que nadie llama y los notebooks que nadie usa también cuestan dinero.",
+      "deployments": "Despliegues sin tráfico",
+      "notebooks": "Notebooks inactivos",
+      "idleDays": "{{count}} días inactivo",
+      "idleHours": "{{count}} h inactivo",
+      "monthly": "{{value}} {{currency}} al mes",
+      "empty": "Nada inactivo. Bien.",
+      "saving": "Hasta {{value}} {{currency}} al mes si los detienes."
+    },
+    "run": {
+      "title": "Coste de esta ejecución",
+      "total": "{{value}} {{currency}}",
+      "hours": "{{cpu}} h CPU, {{gpu}} h GPU",
+      "unpriced": "Sin precio: define los precios unitarios en Ajustes, Costes."
+    },
+    "deployment": {
+      "title": "Coste de servicio",
+      "month": "Este mes",
+      "days30": "Últimos 30 días",
+      "total": "Total",
+      "hours": "Horas activo",
+      "unpriced": "Sin precio: define un precio de despliegue en Ajustes, Costes."
+    }
   }
 }

@@ -119,6 +119,8 @@ TAGS: list[dict[str, str]] = [
     {"name": "experiments", "description": "Experiments: a task, a target and its runs."},
     {"name": "runs", "description": "Train models: submit a run, follow it, read the leaderboard."},
     {"name": "trials", "description": "One trained model of a run."},
+    {"name": "reproducibility", "description": "What a run was trained on, with and where (data hash, code commit, environment, seeds, hardware), environment lock files, and re-running a run to compare."},
+    {"name": "costs", "description": "Cost of your own compute: unit prices per target, usage and cost by project, user and day, budgets with alerts, idle resources, CSV export."},
     {"name": "data-sources", "description": "Upload files or register datasets to train on."},
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},

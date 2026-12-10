@@ -67,7 +67,19 @@ def collect_info() -> dict[str, Any]:
         frameworks = {"torch": bool(av.torch_available()), "keras": bool(av.keras_available())}
     except Exception:  # noqa: BLE001
         pass
+    repro: dict[str, Any] = {}
+    try:
+        from pycaret_server.repro import fingerprint as fp
+
+        repro = {
+            "python": platform.python_version(),
+            "packages": fp.pip_freeze(),
+            "image_digest": fp.container_digest() or "",
+        }
+    except Exception:  # noqa: BLE001
+        pass
     return {
+        **repro,
         "version": __version__,
         "os": f"{platform.system()} {platform.release()}"[:64],
         "hostname": platform.node()[:64],

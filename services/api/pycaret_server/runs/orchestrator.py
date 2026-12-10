@@ -1498,6 +1498,14 @@ def _execute_trial_job(job_id: str) -> None:
             run.started_at = run.started_at or now
         session.commit()
         _fire_run_event(run_id, "trial.running")
+        try:
+            # Where this trial runs: the worker's own environment (best-effort provenance).
+            from pycaret_server.repro.service import record_trial_start
+
+            record_trial_start(session, trial, run)
+        except Exception:  # noqa: BLE001 - provenance never blocks training
+            session.rollback()
+            _log.warning("could not record trial provenance %s", trial_id, exc_info=True)
 
         orchestrator = get_orchestrator()
         explain_args: tuple[Any, ...] | None = None
@@ -1798,6 +1806,15 @@ def _finish_trial_if_active(session, trial_id: str, values: dict[str, Any]) -> b
     trial = session.get(Trial, trial_id)
     if trial is not None:
         session.refresh(trial)
+    if result.rowcount and trial is not None:
+        try:
+            # Compute used by this trial, priced with the workspace's own unit prices.
+            from pycaret_server.costs.usage import record_trial_usage
+
+            record_trial_usage(session, trial)
+        except Exception:  # noqa: BLE001 - cost tracking never blocks training
+            session.rollback()
+            _log.warning("could not record usage of trial %s", trial_id, exc_info=True)
     return bool(result.rowcount)
 
 
