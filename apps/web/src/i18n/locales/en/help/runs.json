@@ -343,5 +343,26 @@
   "hpoConstraint": {
     "title": "Limit",
     "body": "A condition a candidate must meet to count, such as a prediction time or model size ceiling. A trial that breaks it is kept in the table but is never picked as the best one."
+  },
+  "hpoPareto": {
+    "title": "Pareto front",
+    "body": "With several goals, one setting can win on one goal and lose on another. The Pareto front holds the trials no other trial beats on every goal at once: the trade-offs worth choosing between."
+  },
+  "hpoCurves": {
+    "title": "Learning curves",
+    "body": "The score a trial reported along the way, fold by fold or step by step. A dotted line is a trial stopped early because it trailed the others, which saves time for better candidates."
+  },
+  "hpoParallel": {
+    "title": "Parallel coordinates",
+    "body": "Each line is one trial, crossing one vertical axis per setting and ending at its result. Orange lines scored well, grey ones poorly; green is the best. Look for where the good lines bunch together.",
+    "example": "Dotted lines were stopped early."
+  },
+  "hpoImportance": {
+    "title": "Setting importance",
+    "body": "How much of the variation in the result each setting explains, from the finished trials (fANOVA). A high bar means the result is sensitive to that setting, so it is worth searching a wider or finer range."
+  },
+  "hpoSmart": {
+    "title": "Smart search",
+    "body": "Tries combinations one after another and learns from the scores so far, so later trials land in better regions than random picks. It can also stop weak trials early. The same engine as the Optimization page."
   }
 }

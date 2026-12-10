@@ -819,7 +819,7 @@
     "eventLogHint": "Registro de eventos del motor en vivo para esta ejecución",
     "compareHint": "Compara esta prueba con otro candidato",
     "compare": "Comparar",
-    "tuneHint": "Búsqueda aleatoria en el espacio de hiperparámetros del estimador",
+    "tuneHint": "Búsqueda rápida de mejores parámetros con el motor de optimización",
     "tune": "Ajustar",
     "ensembleHint": "Aplica bagging o boosting a este estimador",
     "ensemble": "Ensamblar",

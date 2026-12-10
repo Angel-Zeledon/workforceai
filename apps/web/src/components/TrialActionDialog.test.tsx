@@ -6,9 +6,11 @@ import type { ReactNode } from 'react';
 
 vi.mock('@/api/endpoints', () => ({
   runsApi: { createEnsemble: vi.fn(), ensembleOptions: vi.fn() },
+  hpoApi: { defaults: vi.fn(), options: vi.fn(), create: vi.fn() },
 }));
 
-import { runsApi } from '@/api/endpoints';
+import { hpoApi, runsApi } from '@/api/endpoints';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BlendDialog, StackDialog } from './TrialActionDialog';
 
 const trials = [
@@ -18,7 +20,15 @@ const trials = [
 
 function wrap(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <Routes>
+          <Route path="*" element={ui} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 const common = {
@@ -139,15 +149,101 @@ describe('CalibrateDialog', () => {
   });
 });
 
+const DEFAULTS = {
+  task: 'classification',
+  model_id: 'rf',
+  supported: true,
+  space: [{ name: 'n_estimators', type: 'int', low: 10, high: 300 }],
+  objectives: [{ metric: 'AUC', direction: 'maximize' }],
+  sampler: 'tpe',
+  folds: 5,
+  max_trials: 25,
+};
+const OPTIONS = {
+  samplers: [
+    { name: 'tpe', available: true, multi_objective: false },
+    { name: 'cmaes', available: false, multi_objective: false },
+  ],
+  pruners: ['median', 'asha'],
+  metrics: [
+    { metric: 'AUC', direction: 'maximize' },
+    { metric: 'LogLoss', direction: 'minimize' },
+  ],
+  measured_metrics: [],
+  limits: { max_trials: 100, parallelism: 2, timeout_s: 3600, folds: { default: 5, min: 2, max: 10 } },
+  defaults: { max_trials: 20, parallelism: 1 },
+};
+
 describe('TuneDialog', () => {
-  it('leaves classification on automatic (PR-AUC / AUC / Accuracy) and explains it', async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('runs tuning as an optimization study with the model search space', async () => {
+    vi.mocked(hpoApi.defaults).mockResolvedValue(DEFAULTS as never);
+    vi.mocked(hpoApi.options).mockResolvedValue(OPTIONS as never);
+    vi.mocked(hpoApi.create).mockResolvedValue({ id: 's1' } as never);
+    const tune = vi.fn();
+    (runsApi as unknown as { trialTune: typeof tune }).trialTune = tune;
+    const { TuneDialog } = await import('./TrialActionDialog');
+    wrap(
+      <TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="rf" task="classification" workspaceId="w1" projectId="p1" />,
+    );
+    const trials = await screen.findByLabelText('Number of trials');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start search' })).toBeEnabled());
+    await userEvent.clear(trials);
+    await userEvent.type(trials, '40');
+    await userEvent.selectOptions(screen.getByLabelText('Early stop'), 'asha');
+    expect(screen.getByRole('option', { name: /cmaes/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Start search' }));
+    expect(hpoApi.create).toHaveBeenCalledWith('p1', {
+      source_trial_id: 't1',
+      spec: {
+        space: DEFAULTS.space,
+        objectives: [{ metric: 'AUC', direction: 'maximize' }],
+        sampler: { name: 'tpe' },
+        pruner: { name: 'asha' },
+        budget: { max_trials: 40, parallelism: 1 },
+        cv: { folds: 5 },
+      },
+    });
+    expect(tune).not.toHaveBeenCalled();
+  });
+
+  it('takes the direction of the chosen goal', async () => {
+    vi.mocked(hpoApi.defaults).mockResolvedValue(DEFAULTS as never);
+    vi.mocked(hpoApi.options).mockResolvedValue(OPTIONS as never);
+    vi.mocked(hpoApi.create).mockResolvedValue({ id: 's1' } as never);
+    const { TuneDialog } = await import('./TrialActionDialog');
+    wrap(<TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="rf" task="classification" workspaceId="w1" projectId="p1" />);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start search' })).toBeEnabled());
+    await userEvent.selectOptions(screen.getByLabelText('Goal'), 'LogLoss');
+    await userEvent.click(screen.getByRole('button', { name: 'Start search' }));
+    const body = vi.mocked(hpoApi.create).mock.calls[0]?.[1] as { spec: { objectives: unknown[] } };
+    expect(body.spec.objectives).toEqual([{ metric: 'LogLoss', direction: 'minimize' }]);
+  });
+
+  it('keeps the plain random search for models the engine does not cover', async () => {
+    vi.mocked(hpoApi.defaults).mockResolvedValue({ ...DEFAULTS, supported: false, space: [] } as never);
+    const { TuneDialog } = await import('./TrialActionDialog');
+    const tune = vi.fn().mockResolvedValue({});
+    (runsApi as unknown as { trialTune: typeof tune }).trialTune = tune;
+    wrap(<TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="lr" task="classification" workspaceId="w1" projectId="p1" />);
+    expect(screen.getByText(/Automatic: PR-AUC when the class you look for is under 10%/)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'PR-AUC' })).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start tuning' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Start tuning' }));
+    expect(tune).toHaveBeenCalledWith('r1', 't1', { n_iter: 10 });
+    expect(hpoApi.create).not.toHaveBeenCalled();
+  });
+
+  it('without a project it falls back to random search', async () => {
     const { TuneDialog } = await import('./TrialActionDialog');
     const tune = vi.fn().mockResolvedValue({});
     (runsApi as unknown as { trialTune: typeof tune }).trialTune = tune;
     wrap(<TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="lr" task="classification" />);
-    expect(screen.getByText(/Automatic: PR-AUC when the class you look for is under 10%/)).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'PR-AUC' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Start tuning' }));
     expect(tune).toHaveBeenCalledWith('r1', 't1', { n_iter: 10 });
+    expect(hpoApi.defaults).not.toHaveBeenCalled();
   });
 });

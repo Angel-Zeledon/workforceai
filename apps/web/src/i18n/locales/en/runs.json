@@ -819,7 +819,7 @@
     "eventLogHint": "Live engine event log for this run",
     "compareHint": "Compare this trial with another candidate",
     "compare": "Compare",
-    "tuneHint": "Random-search the estimator hyperparameter space",
+    "tuneHint": "Quick search for better settings with the optimization engine",
     "tune": "Tune",
     "ensembleHint": "Bag or boost this estimator",
     "ensemble": "Ensemble",

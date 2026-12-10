@@ -343,5 +343,26 @@
   "hpoConstraint": {
     "title": "Límite",
     "body": "Una condición que debe cumplir un candidato para contar, como un tope de tiempo de predicción o de tamaño del modelo. Un ensayo que la incumple se queda en la tabla, pero nunca se elige como el mejor."
+  },
+  "hpoPareto": {
+    "title": "Frente de Pareto",
+    "body": "Con varios objetivos, una configuración puede ganar en uno y perder en otro. El frente de Pareto reúne las pruebas que ninguna otra supera en todos los objetivos a la vez: los compromisos que vale la pena comparar."
+  },
+  "hpoCurves": {
+    "title": "Curvas de aprendizaje",
+    "body": "El puntaje que una prueba fue informando por el camino, pliegue a pliegue o paso a paso. Una línea punteada es una prueba detenida pronto por ir por detrás de las demás, lo que ahorra tiempo para mejores candidatas."
+  },
+  "hpoParallel": {
+    "title": "Coordenadas paralelas",
+    "body": "Cada línea es una prueba que cruza un eje vertical por parámetro y termina en su resultado. Las naranjas puntuaron bien, las grises mal; la verde es la mejor. Mira dónde se agrupan las líneas buenas.",
+    "example": "Las líneas punteadas se detuvieron pronto."
+  },
+  "hpoImportance": {
+    "title": "Importancia de los parámetros",
+    "body": "Cuánta de la variación del resultado explica cada parámetro, según las pruebas terminadas (fANOVA). Una barra alta indica que el resultado es sensible a ese parámetro y conviene buscar un rango más amplio o fino."
+  },
+  "hpoSmart": {
+    "title": "Búsqueda inteligente",
+    "body": "Prueba combinaciones una tras otra y aprende de los puntajes anteriores, de modo que las siguientes caen en zonas mejores que al azar. También puede detener pronto las pruebas flojas. Es el mismo motor que la página Optimización."
   }
 }

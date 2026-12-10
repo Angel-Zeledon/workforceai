@@ -22,7 +22,9 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from './Dialog';
-import { runsApi } from '@/api/endpoints';
+import { hpoApi, runsApi } from '@/api/endpoints';
+import type { HpoDefaults } from '@/api/types';
+import { useNavigate } from 'react-router-dom';
 import { errorMessage } from '@/api/client';
 import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText';
 import { MAX_ESTIMATORS, MIN_ESTIMATORS, clampEstimators } from './trialActionLimits';
@@ -44,6 +46,8 @@ export function TuneDialog({
   trialId,
   modelLabel,
   task,
+  workspaceId,
+  projectId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -52,6 +56,205 @@ export function TuneDialog({
   trialId: string;
   modelLabel: string;
   task: string | null | undefined;
+  /** With the project, lets tuning run as an optimization study (the model's own search space). */
+  workspaceId?: string | null;
+  projectId?: string | null;
+}) {
+  const defaults = useQuery({
+    queryKey: ['hpo', 'defaults', runId, trialId],
+    queryFn: () => hpoApi.defaults(runId, trialId),
+    enabled: open && !!workspaceId && !!projectId,
+    retry: false,
+  });
+  const study = !!workspaceId && !!projectId && defaults.data?.supported === true;
+  // Until the engine has answered, nothing is shown that could submit the wrong path; if it
+  // cannot serve this model (other task types, no search space) the plain random search stays.
+  const waiting = !!workspaceId && !!projectId && defaults.isPending && !defaults.isError;
+  if (study && workspaceId && projectId && defaults.data) {
+    return (
+      <HpoTuneDialog
+        open={open}
+        onClose={onClose}
+        trialId={trialId}
+        modelLabel={modelLabel}
+        workspaceId={workspaceId}
+        projectId={projectId}
+        defaults={defaults.data}
+      />
+    );
+  }
+  return (
+    <LegacyTuneDialog
+      open={open}
+      onClose={onClose}
+      onSubmitted={onSubmitted}
+      runId={runId}
+      trialId={trialId}
+      modelLabel={modelLabel}
+      task={task}
+      loading={waiting}
+    />
+  );
+}
+
+/** Tune as an optimization study: goal, number of trials, search method and early stopping. */
+function HpoTuneDialog({
+  open,
+  onClose,
+  trialId,
+  modelLabel,
+  workspaceId,
+  projectId,
+  defaults,
+}: {
+  open: boolean;
+  onClose: () => void;
+  trialId: string;
+  modelLabel: string;
+  workspaceId: string;
+  projectId: string;
+  defaults: HpoDefaults;
+}) {
+  const { t } = useTranslation('hpo');
+  const uid = useId();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const task = defaults.task === 'regression' ? 'regression' : 'classification';
+  const options = useQuery({
+    queryKey: ['hpo', 'options', workspaceId, task],
+    queryFn: () => hpoApi.options(workspaceId, task),
+    enabled: open,
+  });
+  const [metric, setMetric] = useState(defaults.objectives[0]?.metric ?? '');
+  const [trials, setTrials] = useState(defaults.max_trials);
+  const [sampler, setSampler] = useState(defaults.sampler || 'tpe');
+  const [pruner, setPruner] = useState('none');
+  const maxTrials = options.data?.limits.max_trials;
+  const direction =
+    options.data?.metrics.find((m) => m.metric === metric)?.direction ??
+    defaults.objectives[0]?.direction ??
+    'maximize';
+  const mut = useMutation({
+    mutationFn: () =>
+      hpoApi.create(projectId, {
+        source_trial_id: trialId,
+        spec: {
+          space: defaults.space,
+          objectives: [{ metric, direction }],
+          sampler: { name: sampler },
+          pruner: pruner === 'none' ? null : { name: pruner },
+          budget: { max_trials: trials, parallelism: 1 },
+          cv: { folds: defaults.folds },
+        },
+      }),
+    onSuccess: (s) => {
+      void qc.invalidateQueries({ queryKey: ['hpo', 'studies', projectId] });
+      onClose();
+      nav(`/workspaces/${workspaceId}/projects/${projectId}/optimization/${s.id}`);
+    },
+  });
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('tune.title', { model: modelLabel })}
+      description={t('tune.description')}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          mut.mutate();
+        }}
+      >
+        {options.isPending ? <p className="text-sm text-ink-500">{t('tune.loading')}</p> : null}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor={`${uid}-metric`} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+              {t('tune.goal')}
+            </label>
+            <select id={`${uid}-metric`} className="input" value={metric} onChange={(e) => setMetric(e.target.value)}>
+              {(options.data?.metrics ?? defaults.objectives).map((m) => (
+                <option key={m.metric} value={m.metric}>
+                  {m.metric}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor={`${uid}-trials`} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+              {t('tune.trials')}
+            </label>
+            <input
+              id={`${uid}-trials`}
+              type="number"
+              min={1}
+              max={maxTrials}
+              className="input"
+              value={trials}
+              onChange={(e) => setTrials(Math.max(1, Math.min(maxTrials ?? 500, Number(e.target.value) || 1)))}
+            />
+          </div>
+          <div>
+            <label htmlFor={`${uid}-sampler`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+              {t('tune.sampler')} <HelpTip id="runs.hpoSampler" />
+            </label>
+            <select id={`${uid}-sampler`} className="input" value={sampler} onChange={(e) => setSampler(e.target.value)}>
+              {(options.data?.samplers ?? [{ name: sampler, available: true }]).map((sm) => (
+                <option key={sm.name} value={sm.name} disabled={!sm.available}>
+                  {sm.name}
+                  {sm.available ? '' : ` (${t('dialog.samplerOff')})`}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor={`${uid}-pruner`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+              {t('tune.pruner')} <HelpTip id="runs.hpoPruner" />
+            </label>
+            <select id={`${uid}-pruner`} className="input" value={pruner} onChange={(e) => setPruner(e.target.value)}>
+              <option value="none">{t('dialog.pruner_none')}</option>
+              {(options.data?.pruners ?? []).map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {mut.error && (
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+        )}
+        <DialogFooter
+          onClose={onClose}
+          submitting={mut.isPending}
+          submitLabel={t('tune.start')}
+          disabled={!options.data || !metric}
+        />
+      </form>
+    </Dialog>
+  );
+}
+
+/** Plain random search, kept for the models the optimization engine does not cover. */
+function LegacyTuneDialog({
+  open,
+  onClose,
+  onSubmitted,
+  runId,
+  trialId,
+  modelLabel,
+  task,
+  loading,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmitted?: () => void;
+  runId: string;
+  trialId: string;
+  modelLabel: string;
+  task: string | null | undefined;
+  loading: boolean;
 }) {
   const { t } = useTranslation('runs');
   const uid = useId();
@@ -150,6 +353,7 @@ export function TuneDialog({
           onClose={onClose}
           submitting={mut.isPending}
           submitLabel={t('trialActions.tuneSubmit')}
+          disabled={loading}
         />
       </form>
     </Dialog>

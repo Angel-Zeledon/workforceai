@@ -20,6 +20,12 @@ vi.mock('@/api/endpoints', async (original) => ({
     trainBest: vi.fn(),
   },
 }));
+vi.mock('react-plotly.js', () => ({ default: () => <div data-testid="plot" /> }));
+class FakeResizeObserver {
+  observe() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 const access = vi.hoisted(() => ({ value: { isAdmin: true, isLoading: false, canWrite: true } }));
 vi.mock('@/hooks/useWorkspaceAccess', () => ({ useWorkspaceAccess: () => access.value }));
 
@@ -161,6 +167,34 @@ describe('OptimizationStudy', () => {
     setup('/workspaces/w1/projects/p1/optimization/s1');
     await userEvent.click(await screen.findByRole('button', { name: 'Run more' }));
     await waitFor(() => expect(hpoApi.resume).toHaveBeenCalledWith('s1', 14));
+  });
+
+  it('draws the parallel coordinates, learning curves and Pareto front when the study has them', async () => {
+    const multi = { ...study, objectives: [{ metric: 'AUC', direction: 'maximize' }, { metric: 'latency_ms', direction: 'minimize' }], best: null, pareto_size: 1 };
+    vi.mocked(hpoApi.get).mockResolvedValue(multi as never);
+    const rows = [
+      { id: 'a', study_id: 's1', number: 0, state: 'complete', params: { n_estimators: 50 }, values: [0.9, 12], metrics: {}, intermediate: {}, feasible: true, error: null },
+      { id: 'b', study_id: 's1', number: 1, state: 'complete', params: { n_estimators: 90 }, values: [0.8, 30], metrics: {}, intermediate: {}, feasible: true, error: null },
+    ];
+    vi.mocked(hpoApi.trials).mockResolvedValue(rows as never);
+    vi.mocked(hpoApi.analysis).mockResolvedValue({
+      history: [{ number: 0, value: 0.9, best_so_far: 0.9, state: 'complete' }],
+      importance: {},
+      parallel: {
+        params: ['n_estimators'],
+        rows: [
+          { number: 0, params: { n_estimators: 50 }, value: 0.9, state: 'complete' },
+          { number: 1, params: { n_estimators: 90 }, value: 0.8, state: 'complete' },
+        ],
+      },
+      curves: [{ number: 0, state: 'complete', steps: { '0': 0.8, '1': 0.9 } }],
+      best: [rows[0]],
+      counts,
+    } as never);
+    setup('/workspaces/w1/projects/p1/optimization/s1');
+    expect(await screen.findByTestId('parallel-plot')).toBeInTheDocument();
+    expect(screen.getByText('Learning curves')).toBeInTheDocument();
+    expect(screen.getByRole('figure', { name: 'Best trade-offs' })).toBeInTheDocument();
   });
 
   it('importance bars say when there is nothing to show', () => {

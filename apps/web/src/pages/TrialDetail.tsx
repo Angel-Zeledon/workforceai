@@ -844,6 +844,8 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         trialId={trialId}
         modelLabel={friendlyName || td.model_id}
         task={td.task}
+        workspaceId={run.data?.workspace_id}
+        projectId={run.data?.project_id}
       />
       <EnsembleDialog
         open={ensembleOpen}

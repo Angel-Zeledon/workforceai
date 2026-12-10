@@ -5,40 +5,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { hpoApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import type { HpoAnalysis, HpoTrial } from '@/api/types';
+import type { HpoTrial } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatNumber } from '@/i18n/format';
 import { StatusPill } from '@/pages/Optimization';
-
-/** Best-so-far line over the trials (an SVG with a text alternative). */
-export function HistoryChart({ history }: { history: HpoAnalysis['history'] }) {
-  const { t } = useTranslation('hpo');
-  const pts = history.filter((h) => h.value !== null);
-  if (pts.length === 0) return null;
-  const vals = pts.map((h) => h.value as number);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const span = hi - lo || 1;
-  const w = 480;
-  const h = 140;
-  const x = (n: number) => 8 + (n / Math.max(1, history.length - 1)) * (w - 16);
-  const y = (v: number) => h - 8 - ((v - lo) / span) * (h - 16);
-  const best = history.filter((e) => e.best_so_far !== null);
-  const line = best
-    .map((e, i) => `${i ? 'L' : 'M'}${x(e.number).toFixed(1)},${y(e.best_so_far as number).toFixed(1)}`)
-    .join(' ');
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t('detail.history')} className="w-full">
-      {pts.map((p) => (
-        <circle key={p.number} cx={x(p.number)} cy={y(p.value as number)} r={3} className="fill-ink-400" />
-      ))}
-      <path d={line} className="fill-none stroke-brand-600" strokeWidth={2} />
-    </svg>
-  );
-}
+import { CurvesPlot, HistoryPlot, ParallelPlot, ParetoPlot } from '@/pages/HpoCharts';
 
 export function ImportanceBars({ importance }: { importance: Record<string, number> }) {
   const { t } = useTranslation('hpo');
@@ -221,16 +196,34 @@ export function OptimizationStudy() {
             <p className="text-sm text-ink-500">{multi ? t('detail.pareto') : t('detail.noBest')}</p>
           )}
         </Card>
-        <Card header={t('detail.importance')}>
+        <Card header={<span className="inline-flex items-center gap-1">{t('detail.importance')} <HelpTip id="runs.hpoImportance" /></span>}>
           <ImportanceBars importance={analysis.data?.importance ?? {}} />
         </Card>
       </div>
-      <Card header={t('detail.history')}>
-        <HistoryChart history={analysis.data?.history ?? []} />
+      <Card header={<span className="inline-flex items-center gap-1">{t('detail.history')}</span>}>
+        <HistoryPlot history={analysis.data?.history ?? []} metric={s.objectives[0]?.metric} />
       </Card>
       {multi && analysis.data ? (
-        <Card header={t('detail.pareto')}>
-          <TrialsTable trials={analysis.data.best} />
+        <Card header={<span className="inline-flex items-center gap-1">{t('detail.pareto')} <HelpTip id="runs.hpoPareto" /></span>}>
+          <div className="space-y-3">
+            <ParetoPlot trials={trials.data ?? []} front={analysis.data.best} objectives={s.objectives} />
+            <TrialsTable trials={analysis.data.best} />
+          </div>
+        </Card>
+      ) : null}
+      {analysis.data && analysis.data.curves.length > 0 ? (
+        <Card header={<span className="inline-flex items-center gap-1">{t('detail.curves')} <HelpTip id="runs.hpoCurves" /></span>}>
+          <CurvesPlot curves={analysis.data.curves} metric={s.objectives[0]?.metric} />
+        </Card>
+      ) : null}
+      {analysis.data && analysis.data.parallel.rows.length > 0 ? (
+        <Card header={<span className="inline-flex items-center gap-1">{t('detail.parallel')} <HelpTip id="runs.hpoParallel" /></span>}>
+          <ParallelPlot
+            parallel={analysis.data.parallel}
+            maximize={(s.objectives[0]?.direction ?? 'maximize') === 'maximize'}
+            metric={s.objectives[0]?.metric ?? ''}
+            logParams={(s.spec?.space ?? []).filter((p) => p.log).map((p) => p.name)}
+          />
         </Card>
       ) : null}
       <Card header={t('detail.trialsTitle')}>

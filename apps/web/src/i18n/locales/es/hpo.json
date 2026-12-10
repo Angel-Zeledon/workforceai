@@ -108,5 +108,29 @@
     "error": "El estudio se detuvo: {{code}}",
     "usage": "Usa tu propio código",
     "usageBody": "Pide el siguiente candidato, ejecútalo donde quieras e informa del resultado. Varios procesos pueden pedir a la vez."
+  },
+  "plots": {
+    "trial": "Prueba",
+    "best": "Mejor hasta ahora",
+    "infeasible": "Incumple un límite",
+    "step": "Paso",
+    "front": "Frente de Pareto",
+    "others": "Otras pruebas",
+    "empty": "Necesita pruebas terminadas.",
+    "curvesEmpty": "Ninguna prueba informó resultados intermedios.",
+    "historySummary": "{{count}} pruebas terminadas; mejor resultado {{best}}.",
+    "curvesSummary": "{{count}} curvas de aprendizaje.",
+    "paretoSummary": "{{count}} pruebas en el frente de Pareto.",
+    "parallelSummary": "Coordenadas paralelas de {{count}} pruebas frente a {{metric}}. Mejor prueba: {{best}}."
+  },
+  "tune": {
+    "title": "Optimizar {{model}}",
+    "description": "Busca los parámetros de este modelo con el motor de optimización. El estudio se abre en su propia página, donde puedes seguir las pruebas, ver los gráficos y entrenar los mejores parámetros.",
+    "goal": "Objetivo",
+    "trials": "Número de pruebas",
+    "sampler": "Método de búsqueda",
+    "pruner": "Parada temprana",
+    "start": "Iniciar búsqueda",
+    "loading": "Cargando valores predeterminados"
   }
 }

@@ -108,5 +108,29 @@
     "error": "The study stopped: {{code}}",
     "usage": "Use your own code",
     "usageBody": "Ask for the next candidate, run it anywhere and report the result. Several workers can ask at the same time."
+  },
+  "plots": {
+    "trial": "Trial",
+    "best": "Best so far",
+    "infeasible": "Breaks a limit",
+    "step": "Step",
+    "front": "Pareto front",
+    "others": "Other trials",
+    "empty": "Needs finished trials.",
+    "curvesEmpty": "No trial reported intermediate results.",
+    "historySummary": "{{count}} finished trials; best result {{best}}.",
+    "curvesSummary": "{{count}} learning curves.",
+    "paretoSummary": "{{count}} trials on the Pareto front.",
+    "parallelSummary": "Parallel coordinates of {{count}} trials against {{metric}}. Best trial: {{best}}."
+  },
+  "tune": {
+    "title": "Optimize {{model}}",
+    "description": "Searches this model's settings with the optimization engine. The study opens on its own page, where you can follow the trials, see the charts and train the best settings.",
+    "goal": "Goal",
+    "trials": "Number of trials",
+    "sampler": "Search method",
+    "pruner": "Early stop",
+    "start": "Start search",
+    "loading": "Loading defaults"
   }
 }
