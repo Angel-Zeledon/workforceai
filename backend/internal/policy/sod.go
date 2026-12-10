@@ -1,0 +1,334 @@
+package policy
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Incompatible functions (audit 2026-12-09, «Segregación de funciones»). «The one who asks does not approve» only
+// looks at one request; two requests by the same person pass it. The matrix below works across requests: it
+// classifies what a person did (registered a supplier, changed its bank account, prepared an entry) and what
+// approving a later action means (approving a payment, reviewing an entry), and two duties on the same subject
+// (a supplier, an account, an entry, a period) are incompatible for the same person.
+
+// Duty is something a person did, or is doing by deciding an approval.
+type Duty string
+
+const (
+	DutySupplierMaster Duty = "supplier_master" // registered or changed a supplier
+	DutyBankData       Duty = "bank_data"       // registered or changed a bank account
+	DutyBankVerify     Duty = "bank_verification"
+	DutyPayment        Duty = "payment"         // asked for a payment
+	DutyPaymentApprove Duty = "payment_approval"
+	DutyBankApprove    Duty = "bank_approval"
+	DutyJournalPrepare Duty = "journal_prepare" // prepared or posted an entry
+	DutyJournalReview  Duty = "journal_review"
+	DutyPeriodClose    Duty = "period_close" // signed the close of a period
+)
+
+// incompatible[x] are the earlier duties that make a person unfit for the duty x on the same subject.
+var incompatible = map[Duty][]Duty{
+	DutyPaymentApprove: {DutySupplierMaster, DutyBankData},
+	DutyBankApprove:    {DutyBankData},
+	DutyBankVerify:     {DutyBankData},
+	DutyJournalReview:  {DutyJournalPrepare},
+	DutyPeriodClose:    {DutyJournalPrepare},
+}
+
+// ValidDuty reports whether d is a duty of the matrix.
+func ValidDuty(d Duty) bool {
+	switch d {
+	case DutySupplierMaster, DutyBankData, DutyBankVerify, DutyPayment, DutyPaymentApprove, DutyBankApprove,
+		DutyJournalPrepare, DutyJournalReview, DutyPeriodClose:
+		return true
+	}
+	return false
+}
+
+// Incompatible reports whether a person who earlier did `prior` cannot do `now` on the same subject.
+func Incompatible(prior, now Duty) bool {
+	for _, p := range incompatible[now] {
+		if p == prior {
+			return true
+		}
+	}
+	return false
+}
+
+// Classification is what a call means for the matrix.
+type Classification struct {
+	// Duty is what the person who asks for the action does; Approves is what the person who approves it does ("" =
+	// nothing the matrix cares about).
+	Duty     Duty
+	Approves Duty
+	// Subjects identify what the duty is about: «supplier:acme», «tax:abc123», «acct:0123», «entry:A-17»,
+	// «period:2026-11». Two duties are about the same thing when any subject is shared.
+	Subjects []string
+}
+
+// IsZero reports whether the call matters to the matrix.
+func (c Classification) IsZero() bool { return c.Duty == "" && c.Approves == "" }
+
+var (
+	writeVerbs   = []string{"create", "add", "register", "update", "edit", "change", "modify", "alta", "registrar", "crear", "modificar", "cambiar", "actualizar", "onboard", "set", "replace", "delete", "remove", "baja"}
+	supplierToks = []string{"supplier", "vendor", "proveedor", "provider", "beneficiary", "beneficiario", "payee"}
+	bankToks     = []string{"bank", "banco", "bancario", "bancaria", "iban", "clabe", "swift", "account", "cuenta"}
+	payToks      = []string{"payment", "pay", "pago", "pagar", "transfer", "transferencia", "wire", "disburse", "remit", "make_payment", "payout"}
+	journalToks  = []string{"journal", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro"}
+	journalVerbs = []string{"create", "post", "prepare", "draft", "add", "record", "registrar", "crear", "preparar", "contabilizar", "modify", "adjust", "ajustar", "financials"}
+)
+
+var bankFieldKeys = map[string]bool{
+	"iban": true, "clabe": true, "swift": true, "bic": true, "account_number": true, "bank_account": true,
+	"cuenta_bancaria": true, "numero_cuenta": true, "numero_de_cuenta": true, "routing_number": true, "aba": true, "cuenta": true,
+	"bank_details": true, "datos_bancarios": true,
+}
+
+var supplierNameKeys = map[string]bool{
+	"supplier": true, "supplier_name": true, "vendor": true, "vendor_name": true, "proveedor": true, "nombre_proveedor": true,
+	"payee": true, "beneficiary": true, "beneficiario": true, "supplier_id": true, "vendor_id": true, "proveedor_id": true, "payee_id": true,
+}
+
+var taxIDKeys = map[string]bool{
+	"tax_id": true, "rfc": true, "nit": true, "ruc": true, "cuit": true, "cnpj": true, "ein": true, "vat": true, "vat_id": true, "rut": true, "nif": true, "cif": true,
+}
+
+var entryKeys = map[string]bool{"entry_id": true, "journal_id": true, "journal_entry_id": true, "asiento": true, "asiento_id": true, "entry": true}
+
+var periodKeys = map[string]bool{
+	"period": true, "periodo": true, "month": true, "mes": true, "fiscal_period": true, "periodo_contable": true, "accounting_period": true,
+}
+
+var dateKeys = map[string]bool{"date": true, "fecha": true, "posting_date": true, "fecha_contable": true, "entry_date": true, "fecha_asiento": true}
+
+func hasTok(name string, toks []string) bool {
+	parts := strings.FieldsFunc(NormalizeName(name), func(r rune) bool { return r == '_' || r == '.' || r == '-' })
+	joined := "_" + strings.Join(parts, "_") + "_"
+	for _, t := range toks {
+		if slicesContain(parts, t) || strings.Contains(joined, "_"+t+"_") {
+			return true
+		}
+	}
+	return false
+}
+
+func slicesContain(ss []string, s string) bool {
+	for _, x := range ss {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// Classify says what a call means for the matrix of incompatible functions. A read never matters. The words of
+// the tool and action decide, with the fields of the call as a second witness (bank fields in a call that is not a
+// payment are a bank-data change whatever it is called).
+func Classify(tool, action string, args map[string]any) Classification {
+	if IsReadOnly(action) {
+		return Classification{}
+	}
+	name := NormalizeName(tool) + "_" + NormalizeName(action)
+	act := NormalizeName(action)
+	var c Classification
+	f := scanSubjects(args)
+	switch {
+	case hasTok(act, payToks) || hasTok(act, []string{"make_payment"}):
+		c.Duty, c.Approves = DutyPayment, DutyPaymentApprove
+	case hasTok(name, bankToks) && hasTok(act, writeVerbs) && !hasTok(act, journalToks):
+		c.Duty, c.Approves = DutyBankData, DutyBankApprove
+	case hasTok(name, supplierToks) && hasTok(act, writeVerbs):
+		c.Duty = DutySupplierMaster
+		if f.hasBank {
+			c.Duty, c.Approves = DutyBankData, DutyBankApprove
+		}
+	case hasTok(name, journalToks) && hasTok(act, journalVerbs):
+		c.Duty, c.Approves = DutyJournalPrepare, DutyJournalReview
+	case f.hasBank && hasTok(act, writeVerbs):
+		c.Duty, c.Approves = DutyBankData, DutyBankApprove
+	}
+	if c.IsZero() {
+		return c
+	}
+	if c.Duty == DutyJournalPrepare {
+		// an entry is identified by its id when it has one, by its period otherwise
+		if len(f.entries) > 0 {
+			c.Subjects = f.entries
+		} else {
+			c.Subjects = f.periods
+		}
+	} else {
+		c.Subjects = f.suppliers
+	}
+	return c
+}
+
+type subjects struct {
+	suppliers []string
+	entries   []string
+	periods   []string
+	hasBank   bool
+}
+
+func scanSubjects(args map[string]any) subjects {
+	var s subjects
+	seen := map[string]bool{}
+	add := func(dst *[]string, v string) {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			*dst = append(*dst, v)
+		}
+	}
+	var walkS func(v any, key string, depth int)
+	walkS = func(v any, key string, depth int) {
+		if depth > 6 {
+			return
+		}
+		k := strings.ToLower(strings.TrimSpace(key))
+		switch t := v.(type) {
+		case map[string]any:
+			for kk, vv := range t {
+				walkS(vv, kk, depth+1)
+			}
+		case []any:
+			for _, vv := range t {
+				walkS(vv, key, depth+1)
+			}
+		case string:
+			switch {
+			case bankFieldKeys[k]:
+				s.hasBank = true
+				if d := digitsKey(t); len(d) >= 6 {
+					add(&s.suppliers, "acct:"+d)
+				}
+			case supplierNameKeys[k]:
+				add(&s.suppliers, "supplier:"+supplierKey(t))
+			case taxIDKeys[k]:
+				add(&s.suppliers, "tax:"+strings.ToLower(digitsLetters(t)))
+			case entryKeys[k]:
+				add(&s.entries, "entry:"+NormalizeKey(t))
+			case periodKeys[k]:
+				add(&s.periods, "period:"+NormalizePeriod(t))
+			case dateKeys[k]:
+				if p := NormalizePeriod(t); p != "" {
+					add(&s.periods, "period:"+p)
+				}
+			}
+		case float64, int, int64:
+			if bankFieldKeys[k] {
+				s.hasBank = true
+			}
+		}
+	}
+	walkS(args, "", 0)
+	sort.Strings(s.suppliers)
+	return s
+}
+
+func digitsKey(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func digitsLetters(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+var legalSuffix = map[string]bool{
+	"sa": true, "de": true, "cv": true, "sas": true, "srl": true, "ltda": true, "inc": true, "llc": true, "ltd": true, "corp": true,
+	"co": true, "gmbh": true, "sl": true, "spa": true, "sac": true, "the": true, "y": true, "and": true,
+}
+
+// supplierKey is the form in which two spellings of one supplier are compared: without accents, punctuation, case
+// or legal suffixes («ACME, S.A. de C.V.» and «Acme» are the same).
+func supplierKey(s string) string {
+	var out []string
+	s = strings.ReplaceAll(s, ".", "") // S.A. and C.V. are single words
+	for _, w := range strings.Fields(NormalizeKey(s)) {
+		if !legalSuffix[w] {
+			out = append(out, w)
+		}
+	}
+	if len(out) == 0 {
+		return NormalizeKey(s)
+	}
+	return strings.Join(out, " ")
+}
+
+var months = map[string]int{
+	"enero": 1, "ene": 1, "january": 1, "jan": 1, "febrero": 2, "feb": 2, "february": 2, "marzo": 3, "mar": 3, "march": 3,
+	"abril": 4, "abr": 4, "april": 4, "apr": 4, "mayo": 5, "may": 5, "junio": 6, "jun": 6, "june": 6, "julio": 7, "jul": 7, "july": 7,
+	"agosto": 8, "ago": 8, "august": 8, "aug": 8, "septiembre": 9, "setiembre": 9, "sep": 9, "sept": 9, "september": 9,
+	"octubre": 10, "oct": 10, "october": 10, "noviembre": 11, "nov": 11, "november": 11, "diciembre": 12, "dic": 12, "december": 12, "dec": 12,
+}
+
+var (
+	isoPeriodRe = regexp.MustCompile(`\b(20\d{2})[-/.](0?[1-9]|1[0-2])\b`)
+	mYPeriodRe  = regexp.MustCompile(`\b(0?[1-9]|1[0-2])[-/.](20\d{2})\b`)
+	yearRe      = regexp.MustCompile(`\b(20\d{2})\b`)
+)
+
+// NormalizePeriod turns «noviembre 2026», «nov-2026», «2026-11», «11/2026» and a date «2026-11-30» into «2026-11».
+// What it cannot read is returned normalized as text, so two equal spellings still match.
+func NormalizePeriod(s string) string {
+	t := strings.ToLower(strings.TrimSpace(s))
+	if m := isoPeriodRe.FindStringSubmatch(t); m != nil {
+		return m[1] + "-" + pad2(m[2])
+	}
+	if m := mYPeriodRe.FindStringSubmatch(t); m != nil {
+		return m[2] + "-" + pad2(m[1])
+	}
+	words := strings.Fields(NormalizeKey(t))
+	for _, w := range words {
+		if mo, ok := months[w]; ok {
+			if y := yearRe.FindString(t); y != "" {
+				return fmt.Sprintf("%s-%02d", y, mo)
+			}
+		}
+	}
+	return NormalizeKey(t)
+}
+
+func pad2(s string) string {
+	if len(s) == 1 {
+		return "0" + s
+	}
+	return s
+}
+
+// SupplierKey is the form in which two spellings of one supplier are compared.
+func SupplierKey(s string) string { return supplierKey(s) }
+
+// OverlapSubjects reports whether two duties are about the same thing.
+func OverlapSubjects(a, b []string) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if x == y {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// PeriodOf extracts the period a call posts to, from its period or date fields ("" = none).
+func PeriodOf(args map[string]any) string {
+	s := scanSubjects(args)
+	if len(s.periods) > 0 {
+		return strings.TrimPrefix(s.periods[0], "period:")
+	}
+	return ""
+}

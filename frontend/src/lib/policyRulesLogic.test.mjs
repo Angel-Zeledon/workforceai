@@ -100,7 +100,7 @@ test("empty rules give an empty governance and the default sentences", () => {
   const d = toDraft(v);
   const b = toBody(d, v);
   assert.equal(b.approval_amount_usd, 0); assert.deepEqual(b.governance, {});
-  assert.deepEqual(preview(d, v).map((l) => l.key), ["adm.rules.pv.noThreshold", "doa.pv.noSelf", "doa.pv.escalation"]);
+  assert.deepEqual(preview(d, v).map((l) => l.key), ["adm.rules.pv.noThreshold", "pricing.pv.tier", "pricing.pv.tier", "pricing.pv.tier", "pricing.pv.margin", "pricing.pv.sod.block", "doa.pv.noSelf", "doa.pv.escalation"]);
   assert.equal(preview(d, v).at(-1).vars.hours, 24);
 });
 
@@ -108,7 +108,7 @@ test("preview lists threshold, sorted tiers with who approves, the switches and 
   const v = view(); const d = toDraft(v);
   d.tiers.unshift(tier({ amount: "200", kind: "budget_owner" })); d.newRecipient = true; d.selfOk = true;
   const p = preview(d, v);
-  assert.deepEqual(p.map((l) => l.key), ["adm.rules.pv.threshold", "doa.pv.tier", "doa.pv.tier", "adm.rules.pv.newRecipient", "doa.pv.selfOk", "doa.pv.escalation", "adm.rules.pv.extra"]);
+  assert.deepEqual(p.map((l) => l.key), ["adm.rules.pv.threshold", "doa.pv.tier", "doa.pv.tier", "pricing.pv.tier", "pricing.pv.tier", "pricing.pv.tier", "pricing.pv.margin", "pricing.pv.sod.block", "adm.rules.pv.newRecipient", "doa.pv.selfOk", "doa.pv.escalation", "adm.rules.pv.extra"]);
   assert.equal(p[1].vars.amount, "200"); assert.equal(p[1].vars.kind, "budget_owner"); assert.equal(p[1].vars.currency, "USD");
   assert.equal(p[1].vars.hours, 24);
   assert.equal(p.at(-1).vars.n, 4);
@@ -135,4 +135,33 @@ test("amounts read as the person writes numbers", () => {
   assert.equal(fmtAmount(5000, "es"), "5.000");
   assert.equal(fmtAmount(5000, "en"), "5,000");
   assert.equal(fmtAmount(20000.5, "pt"), "20.000,5");
+});
+
+test("discount tiers and margin: defaults are not stored, changes are, and the form validates them", () => {
+  const v = view();
+  const d = toDraft(v);
+  assert.deepEqual(d.discounts.map((x) => x.pct), ["10", "20", "30"]); assert.equal(d.minMargin, ""); assert.equal(d.sod, "block");
+  const same = toBody(d, v).governance;
+  assert.equal(same.pricing, undefined); assert.equal(same.segregation, undefined);
+  d.discounts[0].pct = "5"; d.minMargin = "25"; d.sod = "second_approver";
+  const g = toBody(d, v).governance;
+  assert.deepEqual(g.pricing.discount_tiers.map((t) => t.discount_above), [5, 20, 30]);
+  assert.equal(g.pricing.min_margin_pct, 25); assert.equal(g.segregation.mode, "second_approver");
+  const back = toDraft({ ...v, governance: g });
+  assert.equal(back.discounts[0].pct, "5"); assert.equal(back.minMargin, "25"); assert.equal(back.sod, "second_approver");
+  assert.deepEqual(validate(back, v), []);
+  back.discounts[1].pct = "4"; assert.ok(validate(back, v).some((i) => i.key === "pricing.err.order"));
+  back.discounts[1].pct = "150"; assert.ok(validate(back, v).some((i) => i.key === "pricing.err.pct"));
+  back.discounts[1].pct = "20"; back.minMargin = "abc"; assert.ok(validate(back, v).some((i) => i.key === "pricing.err.margin"));
+});
+
+test("pricing: the margin approver written by the server is carried over, and the preview tells the rules", () => {
+  const v = view({ pricing: { margin_approver: { kind: "direction" } } });
+  const d = toDraft(v); d.minMargin = "12,5";
+  assert.deepEqual(toBody(d, v).governance.pricing, { margin_approver: { kind: "direction" }, min_margin_pct: 12.5 });
+  const keys = preview(d, v).map((l) => l.key);
+  assert.ok(keys.includes("pricing.pv.tier") && keys.includes("pricing.pv.margin") && keys.includes("pricing.pv.sod.block"));
+  d.pricingOff = true;
+  assert.ok(preview(d, v).some((l) => l.key === "pricing.pv.off"));
+  assert.equal(toBody(d, v).governance.pricing.off, true);
 });

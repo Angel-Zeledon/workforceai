@@ -13,6 +13,7 @@ import (
 
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/legalhold"
+	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/roles"
 )
 
@@ -45,6 +46,7 @@ type Orchestrator struct {
 	budget *Budget        // hard caps: reserve before each runtime call, reconcile after
 	conn   connState      // optional: controls guard, Tool Gateway, plan review (connections_flow.go)
 	policy *PolicyService // optional: organization rules and the policy engine (policyflow.go)
+	sod    *SoD           // optional: incompatible functions across requests and closed periods (sod.go)
 	// standing (optional) remembers "always allow this internal, reversible action in this project" (standing.go).
 	standing *StandingService
 	code     CodeRunner // optional: approval-gated code sandbox (code_flow.go)
@@ -556,6 +558,7 @@ func (o *Orchestrator) createTasks(ctx context.Context, rs *run, plan PlanRespon
 		}
 		rs.touch(agent)
 		tasks = append(tasks, t)
+		o.sod.NotePlanned(ctx, rs.requestedBy, t, pt) // what the step means for the matrix of incompatible functions
 		if o.hooks.deleg != nil { // audit the decision of every task (a denial never gets here)
 			_, _ = o.enforceDelegation(ctx, rs.requestedBy, rs.agents, agent, "task", t.ID, true)
 		}
@@ -638,6 +641,11 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 	}
 	if out, handled := o.delegationApproval(ctx, rs, t); handled {
 		return out, false // the rule of the delegation asks a named approver first (delegation_hook.go)
+	}
+	if period, closed := o.sod.PlannedBlocked(ctx, t.ID); closed && !t.SignOff {
+		o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "period.entry_blocked", Entity: "task", EntityID: t.ID, Details: map[string]any{"period": period}})
+		o.blockTask(ctx, rs, t, "El periodo "+period+" ya está cerrado: no se preparan asientos en él. Una persona autorizada de finanzas debe reabrirlo primero.")
+		return OutcomeBlocked, false
 	}
 	if t.SignOff {
 		return o.signOffTask(ctx, rs, t), false // a person signs this step; no agent runs it (signoff.go)
@@ -956,6 +964,16 @@ func (o *Orchestrator) needsApproval(a domain.Agent, tr ToolRequest) bool {
 // organization rules). Without it the baseline rule decides, as before.
 func (o *Orchestrator) SetPolicy(p *PolicyService) { o.policy = p }
 
+// SetSoD installs the matrix of incompatible functions and the lock of closed periods (nil disables them).
+func (o *Orchestrator) SetSoD(s *SoD) {
+	o.sod = s
+	if s == nil {
+		o.approvals.SetDutyGuard(nil)
+		return
+	}
+	o.approvals.SetDutyGuard(s)
+}
+
 // SetStanding installs the standing per-project approvals (nil disables them).
 func (o *Orchestrator) SetStanding(s *StandingService) { o.standing = s }
 
@@ -998,6 +1016,20 @@ func (o *Orchestrator) policyInput(rs *run, agent domain.Agent, tr ToolRequest) 
 // decideTool asks the policy layer about a tool request and audits the
 // decision (metadata only: never the arguments).
 func (o *Orchestrator) decideTool(ctx context.Context, rs *run, t *domain.Task, agent domain.Agent, tr ToolRequest) PolicyVerdict {
+	if period, closed := o.sod.ToolBlocked(ctx, tr); closed { // a closed period takes no new entries until it is reopened
+		v := PolicyVerdict{Effect: string(policy.EffectDeny), RuleID: "period.closed", Reason: "el periodo " + period + " está cerrado", Source: "engine", RequiredApprovals: 1}
+		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "period.entry_blocked", Entity: "task", EntityID: t.ID,
+			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "period": period, "on_behalf_of": rs.requestedBy}})
+		return v
+	}
+	v := o.decideToolRules(ctx, rs, t, agent, tr)
+	if !v.Denied() {
+		o.sod.NoteTool(ctx, rs.requestedBy, tr, t.ID) // what this person does, for the approvals of other requests
+	}
+	return v
+}
+
+func (o *Orchestrator) decideToolRules(ctx context.Context, rs *run, t *domain.Task, agent domain.Agent, tr ToolRequest) PolicyVerdict {
 	if o.policy == nil {
 		v := PolicyVerdict{Effect: "allow", RequiredApprovals: 1, Source: "baseline", Autonomy: agent.Autonomy}
 		if o.needsApproval(agent, tr) {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { budgetOwnersApi, loadApproverChoices, policyRules, type BudgetOwnerRow } from "@/lib/policyRulesApi";
-import { APPROVER_KINDS, COMMITMENTS, DEFAULT_DEADLINE_HOURS, isDirty, nextTier, preview, toDraft, validate, type ApproverKind, type RulesDraft, type RulesView } from "@/lib/policyRulesLogic";
+import { APPROVER_KINDS, COMMITMENTS, DEFAULT_DEADLINE_HOURS, DEFAULT_MIN_MARGIN, SOD_MODES, isDirty, nextTier, preview, toDraft, validate, type ApproverKind, type RulesDraft, type RulesView, type SoDMode } from "@/lib/policyRulesLogic";
 import { Btn } from "../ui";
 import { inputCls, Notice, Panel, useErrText, useLoad } from "./AdminParts";
 
@@ -53,6 +53,7 @@ export function AdminPolicyRules() {
   const bad = (f: string) => issues.some((i) => i.field === f);
   const off = !canEdit || busy;
   const setTier = (i: number, p: Partial<RulesDraft["tiers"][number]>) => set({ tiers: draft.tiers.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  const setDisc = (i: number, p: Partial<RulesDraft["discounts"][number]>) => set({ discounts: draft.discounts.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const extras = base.governance;
   const kept = (extras.dual_approval?.actions?.length ?? 0) > 0;
   const extraN = (extras.deny_actions?.length ?? 0) + (extras.limits?.length ?? 0) + (extras.action_roles?.length ?? 0) + (extras.approval_categories?.length ?? 0)
@@ -152,6 +153,58 @@ export function AdminPolicyRules() {
           <span className="mb-1 block">{t("doa.deadline.hours")}</span>
           <input data-testid="rules-hours" inputMode="numeric" className={`${inputCls} w-28 ${bad("hours") ? "border-err" : ""}`} placeholder={String(DEFAULT_DEADLINE_HOURS)} value={draft.hours} disabled={off} onChange={(e) => set({ hours: e.target.value })} />
         </label>
+      </Rule>
+
+      <Rule title={t("pricing.title")} what={t("pricing.what")} example={t("pricing.example")}>
+        <Check id="rules-pricing-off" checked={draft.pricingOff} disabled={off} onChange={(v) => set({ pricingOff: v })} label={t("pricing.off")} />
+        {!draft.pricingOff && (
+          <>
+            {draft.discounts.map((d, i) => (
+              <div key={i} className="flex flex-wrap items-end gap-2 rounded-md border border-line p-3" data-testid={`rules-disc-${i}`}>
+                <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                  <span className="mb-1 block">{t("pricing.tier.pct")}</span>
+                  <input data-testid={`rules-disc-pct-${i}`} inputMode="decimal" className={`${inputCls} w-28 ${bad(`disc${i}`) ? "border-err" : ""}`} value={d.pct} disabled={off} onChange={(e) => setDisc(i, { pct: e.target.value })} />
+                </label>
+                <label className="min-w-0 text-[11.5px] font-medium text-mute">
+                  <span className="mb-1 block">{t("doa.tier.approver")}</span>
+                  <select data-testid={`rules-disc-approver-${i}`} className={`${inputCls} w-72 max-w-full`} value={d.kind} disabled={off} onChange={(e) => setDisc(i, { kind: e.target.value as ApproverKind | "", ref: "" })}>
+                    <option value="">{t("doa.tier.choose")}</option>
+                    {APPROVER_KINDS.map((k) => <option key={k} value={k}>{t(`doa.kind.${k}`)}</option>)}
+                  </select>
+                </label>
+                {d.kind === "person" && (
+                  <select aria-label={t("doa.tier.person")} data-testid={`rules-disc-person-${i}`} className={`${inputCls} w-52`} value={d.ref} disabled={off} onChange={(e) => setDisc(i, { ref: e.target.value })}>
+                    <option value="">{t("doa.tier.choose")}</option>
+                    {(choices?.people ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                )}
+                {d.kind === "position" && (
+                  <select aria-label={t("doa.tier.position")} data-testid={`rules-disc-position-${i}`} className={`${inputCls} w-60`} value={d.ref} disabled={off} onChange={(e) => setDisc(i, { ref: e.target.value })}>
+                    <option value="">{t("doa.tier.choose")}</option>
+                    {(choices?.positions ?? []).map((p) => <option key={p.id} value={p.id}>{p.office} · {p.name}</option>)}
+                  </select>
+                )}
+                <Btn disabled={off} onClick={() => set({ discounts: draft.discounts.filter((_, j) => j !== i) })}>{t("pricing.tier.remove", { n: i + 1 })}</Btn>
+              </div>
+            ))}
+            <div><Btn data-testid="rules-disc-add" disabled={off} onClick={() => set({ discounts: [...draft.discounts, { pct: "", kind: "direction", ref: "" }] })}>{t("pricing.tier.add")}</Btn></div>
+            <label className="block text-[11.5px] font-medium text-mute">
+              <span className="mb-1 block">{t("pricing.margin.label")}</span>
+              <input data-testid="rules-margin" inputMode="decimal" className={`${inputCls} w-28 ${bad("margin") ? "border-err" : ""}`} placeholder={String(DEFAULT_MIN_MARGIN)} value={draft.minMargin} disabled={off} onChange={(e) => set({ minMargin: e.target.value })} />
+            </label>
+            <p className="text-[12px] text-mute">{t("pricing.margin.help", { pct: DEFAULT_MIN_MARGIN })}</p>
+          </>
+        )}
+      </Rule>
+
+      <Rule title={t("sod.title")} what={t("sod.what")} example={t("sod.example")}>
+        <label className="block text-[11.5px] font-medium text-mute">
+          <span className="mb-1 block">{t("sod.mode.label")}</span>
+          <select data-testid="rules-sod" className={`${inputCls} w-80 max-w-full`} value={draft.sod} disabled={off} onChange={(e) => set({ sod: e.target.value as SoDMode })}>
+            {SOD_MODES.map((m) => <option key={m} value={m}>{t(`sod.mode.${m}`)}</option>)}
+          </select>
+        </label>
+        <p className="text-[12px] text-mute">{t("sod.closed.note")}</p>
       </Rule>
 
       <BudgetOwners />

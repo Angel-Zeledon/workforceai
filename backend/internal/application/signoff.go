@@ -39,6 +39,7 @@ func (o *Orchestrator) signOffTask(ctx context.Context, rs *run, t domain.Task) 
 	var err error
 	switch {
 	case found && prev.Status == domain.ApprovalApproved:
+		o.sod.SignedOff(ctx, t.ID, approverIDs(prev))
 		return o.completeGateTask(ctx, rs, t, signOffSummary(prev))
 	case found && prev.Status == domain.ApprovalRejected:
 		o.blockTask(ctx, rs, t, signOffRejected(prev))
@@ -81,6 +82,7 @@ func (o *Orchestrator) signOffTask(ctx context.Context, rs *run, t domain.Task) 
 	}
 	o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "task.signed_off", Entity: "task", EntityID: t.ID,
 		Details: map[string]any{"approval_id": res.ID, "by": approverIDs(res)}})
+	o.sod.SignedOff(ctx, t.ID, approverIDs(res)) // a signature that closes a period locks it (sod.go)
 	return o.completeGateTask(ctx, rs, t, signOffSummary(res))
 }
 

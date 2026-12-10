@@ -230,10 +230,13 @@ func run(log *slog.Logger) error {
 
 	// Approval rules and the policy engine (organization rules as data, applied
 	// to every tool request) and the tamper-evident audit trail.
+	var sodSvc *application.SoD
 	var policySvc *application.PolicyService // also told the project / batch of a request (wirePermissions)
 	if cs, ok := store.(application.ConfigStore); ok {
 		policySvc = &application.PolicyService{Store: cs, Cfg: cfg.App, Counters: counterStore(pg), Log: log}
 		orch.SetPolicy(policySvc)
+		sodSvc = &application.SoD{Store: cs, Counters: counterStore(pg), Rec: rec, OrgID: cfg.App.OrgID} // incompatible functions and closed periods
+		orch.SetSoD(sodSvc)
 	}
 	var auditSvc *application.AuditService
 	if as, ok := store.(application.AuditStore); ok {
@@ -388,7 +391,7 @@ func run(log *slog.Logger) error {
 	watchdog := wireWatchdog(orch, initiativeSvc, rec, cfg.App, orgCfg)
 	startWatchdog(ctx, log, watchdog, store, cfg.App.OrgID, watchdogInterval(log))
 
-	deps := api.Deps{Cfg: cfg.App, Audit: auditSvc, Outcomes: outcomesStore, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
+	deps := api.Deps{Cfg: cfg.App, SoD: sodSvc, Audit: auditSvc, Outcomes: outcomesStore, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
 		Standing: standingSvc, Initiative: initiativeSvc, InitiativeScanner: initiativeScan, Watchdog: watchdog, DevilsAdvocate: devilsSvc, Rehearsal: rehearsalSvc, Debates: debatesSvc,
 		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, TrustShadow: trustShadow, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, Contracts: orgContracts, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, AgentCatalog: agentCatalog, Tenure: tenureSvc, Intake: intakeSvc,
 		Store: store, Runtime: rt, Hub: hub, Log: log, OrgConfig: orgCfg, ModelPolicy: modelPolicy, LLM: llmSvc, DocIndex: ws.docIndex, Meetings: meetingsSvc,

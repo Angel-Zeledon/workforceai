@@ -172,6 +172,8 @@ type Deps struct {
 	// agent owners and visibility, office and personal memory. Optional.
 	Offices *offices.Service
 	// <<< corporate organization model
+	// SoD serves /periods (periods closed by a sign-off and their reopening, periods.go). Optional.
+	SoD *application.SoD
 	// Skills serves /skills/* and /agents/{id}/skills (skills.go). Optional.
 	Skills *skills.Service
 	// Positions serves /offices/{id}/positions/* and /agents/{id}/position (positions.go): the positions inside a

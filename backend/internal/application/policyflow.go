@@ -357,6 +357,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 		}
 	}
 	if !applies(rules, in.Agent.ID) {
+		applyPricing(&v, rules.Governance, in) // discount and margin rules apply to every company, with their defaults
 		v.NoSelfApproval = v.NeedsApproval() && rules.Governance.SelfApprovalForbidden()
 		return v
 	}
@@ -390,7 +391,33 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 		v.RequiredRole, v.RequiredApprovals, v.NoSelfApproval = req.RequiredRole, max(req.RequiredApprovals, 1), req.NoSelfApproval
 		v.ApproverKind, v.ApproverRef, v.DeadlineHours = string(req.Approver.Kind), req.Approver.Ref, req.DeadlineHours
 	}
+	applyPricing(&v, rules.Governance, in)
 	return v
+}
+
+// applyPricing adds what the discount and margin rules ask (policy/pricing.go): approval when the call states a
+// discount above a tier or a margin under the minimum, by the approver of that tier when it is more senior than the
+// one already named. It never lowers a decision.
+func applyPricing(v *PolicyVerdict, g *policy.Governance, in PolicyInput) {
+	if v.Denied() {
+		return
+	}
+	pc := g.PriceRequirement(in.Tool, in.Action, in.Args)
+	if !pc.Triggered {
+		return
+	}
+	if v.Allowed() {
+		v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), pc.Rule, pc.Reason
+		v.RequiredApprovals, v.NoSelfApproval = max(v.RequiredApprovals, 1), g.SelfApprovalForbidden()
+	}
+	v.Trace = append(v.Trace, pc.Rule)
+	have := policy.Approver{Kind: policy.ApproverKind(v.ApproverKind), Ref: v.ApproverRef}
+	if pc.Approver.Rank() > have.Rank() {
+		v.ApproverKind, v.ApproverRef = string(pc.Approver.Kind), pc.Approver.Ref
+		if pc.DeadlineHours > 0 {
+			v.DeadlineHours = pc.DeadlineHours
+		}
+	}
 }
 
 // Reserve records the usage of an action that is about to run without approval

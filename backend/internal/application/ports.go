@@ -190,6 +190,8 @@ type PlannedTask struct {
 	Decision bool `json:"decision,omitempty"`
 	// SignOff (catalog templates only, never read from the runtime) makes the step a person's signature (signoff.go).
 	SignOff bool `json:"-"`
+	// Duty, Approves and Subject (catalog templates only) feed the matrix of incompatible functions (sod.go).
+	Duty, Approves, Subject string `json:"-"`
 }
 
 type PlanResponse struct {

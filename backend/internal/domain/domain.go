@@ -357,6 +357,9 @@ type ApprovalDecision struct {
 	// SelfApprovedNoOther marks the decision of the requester who approved their own request because nobody else could
 	// (maker-checker exception): it carries a written justification in Note and is flagged for the direction.
 	SelfApprovedNoOther bool `json:"self_approved_no_other,omitempty"`
+	// Conflicted marks a decision of a person whose earlier work is incompatible with this approval (matrix of
+	// incompatible functions, mode «second approver»): it never completes the approval alone.
+	Conflicted bool `json:"conflicted,omitempty"`
 }
 
 // OnBehalf is an absent person someone decides for (substitute approver).
