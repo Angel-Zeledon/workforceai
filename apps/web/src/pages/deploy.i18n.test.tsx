@@ -177,6 +177,7 @@ vi.mock('@/api/endpoints', () => ({
   },
 }));
 // Owned by other page groups, or covered by their own tests below / in monitoring.i18n.test.tsx.
+vi.mock('@/components/modelmonitor/ModelMonitorPanel', () => ({ ModelMonitorPanel: () => null }));
 vi.mock('@/components/monitoring/DriftAlertsPanel', () => ({ DriftAlertsPanel: () => null }));
 vi.mock('@/components/monitoring/OutcomesPanel', () => ({ OutcomesPanel: () => null }));
 vi.mock('@/components/monitoring/RetrainingPanel', () => ({ RetrainingPanel: () => null }));
