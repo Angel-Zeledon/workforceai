@@ -179,8 +179,27 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/preflight"): "workspace.read",
-    ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/analyze"): "analysis.write",
-    ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/export"): "analysis.write",
+    # Computations that store nothing (or only the caller's own history): every
+    # member could run them before roles were enforced, viewers included.
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/analyze"): "workspace.read",
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/export"): "workspace.read",
+    ("POST", f"{_API}/analyses/run-once"): "workspace.read",
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/ask/run"): "workspace.read",
+    ("DELETE", f"{_API}/data-sources/{{data_source_id}}/ask/turns"): "workspace.read",
+    ("DELETE", f"{_API}/data-sources/{{data_source_id}}/ask/turns/{{turn_id}}"): "workspace.read",
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/drivers/analyze"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/data-prep/preview"): "workspace.read",
+    ("POST", f"{_API}/pipeline-specs/{{spec_id}}/preview-step"): "workspace.read",
+    ("POST", f"{_API}/pipeline-specs/{{spec_id}}/llm-vs/preview"): "workspace.read",
+    # Own objects only (the handler checks the owner); kept as before for a
+    # member whose role was lowered after starting the job.
+    ("POST", f"{_API}/llm/extract-jobs/{{job_id}}/cancel"): "workspace.read",
+    ("DELETE", f"{_API}/extract-jobs/{{job_id}}"): "workspace.read",
+    # Handler gaps kept as they were (owner decision pending, see the platform
+    # report): any member could make a synthetic copy and restore a dismissed
+    # data-doctor finding.
+    ("POST", f"{_API}/data-sources/{{data_source_id}}/synthetic"): "workspace.read",
+    ("DELETE", f"{_API}/data-sources/{{data_source_id}}/doctor/dismissals"): "workspace.read",
     ("POST", f"{_API}/data-sources/{{data_source_id}}/customers/build"): "data.write",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/customers/example"): "data.write",
     # Calling a model.
@@ -191,6 +210,11 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/deployments/{{deployment_ref}}/batch"): "model.predict",
     ("POST", f"{_API}/recommenders/{{recommender_id}}/recommend"): "model.predict",
     ("POST", f"{_API}/recommenders/{{recommender_id}}/similar"): "model.predict",
+    ("POST", f"{_API}/runs/{{run_id}}/trials/{{trial_id}}/predict"): "model.predict",
+    # The OpenAI-format gateway: API-key callers (service accounts included);
+    # the gateway refuses viewers and key-less service accounts itself.
+    ("POST", "/llm/v1/chat/completions"): "model.predict",
+    ("POST", "/llm/v1/embeddings"): "model.predict",
     # Registry: a move to production is re-checked in the handler (body-dependent).
     ("POST", f"{_API}/registered-models/{{model_id}}/versions/{{version_id}}/promote"): (
         "model.register"
@@ -236,7 +260,8 @@ OVERRIDES: dict[tuple[str, str], str] = {
         "model.register"
     ),
     ("POST", f"{_API}/llm/data-sources/{{data_source_id}}/drivers/narrate"): "llm.use",
-    ("POST", f"{_API}/llm/workspaces/{{workspace_id}}/knowledge/ask"): "llm.use",
+    # "Any workspace member may ask (viewers included)" (api/knowledge.py).
+    ("POST", f"{_API}/llm/workspaces/{{workspace_id}}/knowledge/ask"): "workspace.read",
     ("POST", f"{_API}/data-sources/{{source_id}}/text-train"): "experiment.write",
     ("POST", f"{_API}/image-sources/{{source_id}}/train"): "experiment.write",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/llm/test-connection"): "llm.manage",
@@ -255,6 +280,18 @@ PATH_RULES: tuple[tuple[frozenset[str] | None, re.Pattern[str], str], ...] = tup
     for m, rx, p in (
         # logging from code: never "monitoring" even for .../metrics
         (_W, r"^/api/v1/tracking/", "experiment.write"),
+        # Seams with parallel branches (routes not on this branch yet; the rules
+        # keep their behaviour once merged). LABELING: a labeling project role
+        # (annotator / reviewer) is the real gate, and workspace viewers may hold
+        # one, so answering / adjudicating needs only membership.
+        (_W, r"^/api/v1/labeling/projects/\{[a-z_]+\}/items/\{[a-z_]+\}/(answer|adjudicate)$", "workspace.read"),
+        # VALIDATOR: "validator" is a capability any member (viewers included)
+        # can hold; ``check_independent`` in the handler is the gate.
+        (_W, r"^/api/v1/validations/\{[a-z_]+\}/(findings|decision)$|^/api/v1/validation-findings/\{[a-z_]+\}/(recheck|respond)$", "workspace.read"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/validation-settings$", "settings.manage"),
+        # EVIDENCE (int21): admin roles only, reads included.
+        (_W, r"/evidence-packs(/|$)|/audit-chain/verify$", "audit.read"),
+        (frozenset({"GET"}), r"/evidence-packs(/|$)|/audit-chain/verify$", "audit.read"),
         # platform administration of the workspace (this branch)
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(roles|group-mappings|scim-tokens)(/|$)", "member.manage"),
         (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/(scim-tokens)(/|$)", "member.manage"),
@@ -367,6 +404,10 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "saml": "settings.manage",
         "scim": "member.manage",
         "mfa": "settings.manage",
+        # parallel branches (see the PATH_RULES seams)
+        "labeling": "label.write",
+        "model-validation": "experiment.write",
+        "evidence": "audit.read",
     }.items()
 }
 _FALLBACK_READ = "workspace.read"
