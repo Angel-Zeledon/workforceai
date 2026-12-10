@@ -1899,6 +1899,9 @@ export const adminApi = {
     api
       .patch<UserAdminRead>(`/admin/users/${user_id}`, body)
       .then((r) => r.data),
+  /** Remove every second factor of an account that lost its device (also signs it out everywhere). */
+  resetMfa: (user_id: string) =>
+    api.post<{ removed_factors: number }>(`/admin/users/${user_id}/mfa/reset`).then((r) => r.data),
 };
 
 // ───────────────────────────── data sources (listing + register; upload is separate)

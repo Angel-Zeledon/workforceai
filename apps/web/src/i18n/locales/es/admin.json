@@ -114,7 +114,14 @@
     "search": "Buscar usuarios",
     "searchPlaceholder": "Buscar por nombre o correo",
     "noMatches": "Ningún usuario coincide con \"{{q}}\".",
-    "empty": "Todavía no hay usuarios."
+    "empty": "Todavía no hay usuarios.",
+    "colMfa": "Verificación en dos pasos",
+    "mfaReset": "Restablecer dos pasos",
+    "mfaResetAria": "Restablecer la verificación en dos pasos de {{email}}",
+    "mfaResetTitle": "¿Restablecer la verificación en dos pasos de {{email}}?",
+    "mfaResetBody": "Quita sus apps de autenticación, llaves de seguridad y códigos de recuperación, y cierra todas sus sesiones. Hazlo solo después de comprobar quién lo pide, por ejemplo si perdió el teléfono.",
+    "mfaResetDone_one": "Verificación en dos pasos restablecida para {{email}} ({{count}} factor quitado).",
+    "mfaResetDone_other": "Verificación en dos pasos restablecida para {{email}} ({{count}} factores quitados)."
   },
   "backupRestore": {
     "title": "Copia de seguridad y restauración",
