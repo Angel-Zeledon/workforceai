@@ -249,6 +249,15 @@ func (o *Orchestrator) RecoverStalled(ctx context.Context, taskID string, p Stal
 		return StallRecoverResult{}, fmt.Errorf("%w: already_recovering: someone is recovering this task", domain.ErrConflict)
 	}
 	defer unlock()
+	// Check again under the lock: whoever held it may have recovered the task and seen it finish meanwhile, and a
+	// second "retry" must not run it once more.
+	if fresh, err := o.store.GetTask(ctx, org, taskID); err != nil {
+		return StallRecoverResult{}, err
+	} else if _, ok, err := o.stallOf(ctx, fresh, p); err != nil {
+		return StallRecoverResult{}, err
+	} else if !ok {
+		return StallRecoverResult{}, fmt.Errorf("%w: not_stalled: the task is moving again, waits for a person or is being recovered", domain.ErrConflict)
+	}
 	if !o.watch.claim(org, t.ID) {
 		return StallRecoverResult{}, fmt.Errorf("%w: already_recovering: someone is recovering this task", domain.ErrConflict)
 	}

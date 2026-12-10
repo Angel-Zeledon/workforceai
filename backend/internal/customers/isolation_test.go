@@ -1,6 +1,7 @@
 package customers_test
 
 import (
+	"regexp"
 	"context"
 	"errors"
 	"strings"
@@ -146,8 +147,11 @@ func ptr(s string) *string { return &s }
 
 func leaks(s string) bool {
 	s = strings.ToLower(s)
-	return strings.Contains(s, "panaderia") || strings.Contains(s, "222") || strings.Contains(s, "harina")
+	// "222" as its own number: a generated id (memory:note_…1796863351222037048) may contain those digits.
+	return strings.Contains(s, "panaderia") || standalone222.MatchString(s) || strings.Contains(s, "harina")
 }
+
+var standalone222 = regexp.MustCompile(`(^|[^0-9])222([^0-9]|$)`)
 
 func TestRecallNeverCrossesCustomers(t *testing.T) {
 	w := newWorld(t)

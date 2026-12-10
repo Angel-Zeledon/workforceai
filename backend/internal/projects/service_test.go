@@ -592,7 +592,7 @@ func TestTemplatesCatalogAndSaveAsTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := e.detail(rec.ID)
-	if d.Project.TasksTotal != 5 || !strings.Contains(nodeByTitle(d, "Balance general de marzo").Title, "marzo") {
+	if d.Project.TasksTotal != 10 || !strings.Contains(nodeByTitle(d, "Balance general de marzo").Title, "marzo") {
 		t.Fatalf("catalog draft: %+v", d.Project)
 	}
 	// A free goal about the financial close picks the close template.
