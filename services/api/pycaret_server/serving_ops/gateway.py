@@ -302,10 +302,26 @@ def safe_resolve(db: Session, d: Deployment) -> ServingTarget:
         return ServingTarget(mode="in_process")
 
 
+def _probe_vllm(rt: ServingRuntime) -> dict[str, Any]:
+    """A vLLM runtime answers ``/health`` with 200 once the weights are loaded (no token, no models list)."""
+    url = runtime_url(rt.id, rt.name)
+    if not url:
+        return {"status": "unknown", "ready": False, "models_loaded": None, "detail": "the runtime URL is not configured"}
+    base = url.rsplit(":", 1)[0] + ":8000" if url.count(":") >= 2 else url
+    try:
+        r = http_client().get(f"{base}/health", timeout=3.0)
+    except httpx.HTTPError as exc:
+        return {"status": "unreachable", "ready": False, "models_loaded": None, "detail": type(exc).__name__}
+    ready = r.status_code == 200
+    return {"status": "ready" if ready else "starting", "ready": ready, "models_loaded": 1 if ready else 0, "detail": None}
+
+
 def probe(rt: ServingRuntime) -> dict[str, Any]:
     """Live readiness of a runtime: ``{status, ready, models_loaded, detail}``."""
     from pycaret_server.serving_ops.launcher import get_launcher, launcher_kind
 
+    if getattr(rt, "engine", "standard") == "vllm":
+        return _probe_vllm(rt)
     if launcher_kind() == "process" and get_launcher().status(rt.id) != "running":
         return {"status": "stopped", "ready": False, "models_loaded": None, "detail": None}
     url = runtime_url(rt.id, rt.name)

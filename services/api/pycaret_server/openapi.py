@@ -340,6 +340,7 @@ TAGS: list[dict[str, str]] = [
         "LLM traces received over OpenTelemetry OTLP/HTTP and from the platform's own AI calls, "
         "human feedback, LLM judges on traces, exports and test sets built from traces.",
     },
+    {"name": "deploy-targets", "description": "Deploy where the customer runs: connect Kubernetes (plain or KServe), AWS SageMaker, Azure ML, Google Vertex AI or Cloud Run, apply the deployment kit or a vLLM model, sync status, move traffic between revisions (canary, blue/green), roll back, set autoscaling and GPU pools, and export quantized ONNX bundles for the edge."},
     {"name": "serving", "description": "Run deployments on dedicated serving runtimes with replicas and autoscaling, roll out new models by canary or blue/green with automatic rollback, set latency SLOs, load test, and predict asynchronously or from Redis Streams and Kafka."},
     {"name": "model-monitoring", "description": "Monitoring of a deployment by hour, day or week: prediction drift, input drift, data quality, performance once the real answers arrive, custom metrics, alert rules and retraining hooks."},
     {"name": "explanations", "description": "Why a deployed model gave an answer: per-input contributions on demand and for a sample of production rows."},

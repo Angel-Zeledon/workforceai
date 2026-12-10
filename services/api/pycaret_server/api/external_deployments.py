@@ -65,6 +65,8 @@ PLATFORMS = (
     "azure-containerapps",
     "gcp-cloudrun",
     "kubernetes",
+    "azure-ml",
+    "gcp-vertex",
     "other",
 )
 MAX_RECORDS = 1000
@@ -127,9 +129,28 @@ def reset_rate_limits() -> None:
 # --------------------------------------------------------------------- schemas
 
 
+class ModelColumn(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    dtype: str = Field(default="object", max_length=32)
+
+
+class ModelRef(BaseModel):
+    """A model that was never trained on this platform: where it came from and what it takes."""
+
+    name: str = Field(min_length=1, max_length=128)
+    version: str | None = Field(default=None, max_length=64)
+    uri: str | None = Field(default=None, max_length=512)
+    framework: str | None = Field(default=None, max_length=32)
+    task: str | None = Field(default=None, max_length=32)
+    target: str | None = Field(default=None, max_length=128)
+    columns: list[ModelColumn] = Field(default_factory=list, max_length=2000)
+
+
 class ExternalDeploymentCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
-    trial_id: str
+    # A platform trial, or a model reference (no trial needed): exactly one of the two.
+    trial_id: str | None = None
+    model_ref: ModelRef | None = None
     platform: str
     url: str | None = Field(default=None, max_length=1024)
 
@@ -151,6 +172,8 @@ def _serialise(
         "platform": ext.platform,
         "url": ext.url,
         "input_schema": ext.input_schema,
+        "model_ref": ext.model_ref,
+        "source": "reference" if ext.model_ref else "trial",
         "schema_validation": bool(ext.input_schema and ext.input_schema.get("columns")),
         "key_prefix": ext.key_prefix,
         "key_active": ext.key_hash is not None and ext.key_revoked_at is None,
@@ -213,31 +236,76 @@ def create_external_deployment(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Register an externally hosted model and issue its ingestion key (once)."""
+    """Register an externally hosted model and issue its ingestion key (once).
+
+    Give the platform ``trial_id`` of the model, or a ``model_ref`` (name, version, uri, framework,
+    input columns) for a model that was trained elsewhere; no platform trial is needed for the latter.
+    """
     require_workspace_writer(user, db, workspace_id)
-    if payload.platform not in PLATFORMS:
+    ext, plaintext = register(
+        db,
+        user=user,
+        workspace_id=workspace_id,
+        name=payload.name,
+        platform=payload.platform,
+        url=payload.url,
+        trial_id=payload.trial_id,
+        model_ref=payload.model_ref.model_dump() if payload.model_ref is not None else None,
+    )
+    dep = db.get(Deployment, ext.deployment_id)
+    return {**_serialise(ext, dep, request), "key": plaintext}
+
+
+def register(
+    db: Session,
+    *,
+    user: Any,
+    workspace_id: str,
+    name: str,
+    platform: str,
+    url: str | None,
+    trial_id: str | None,
+    model_ref: dict | None,
+) -> tuple[ExternalDeployment, str]:
+    """Create the registration, its hidden deployment and the key (shared with the deploy targets)."""
+    if platform not in PLATFORMS:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "platform_must_be_one_of_platforms",
             f"platform must be one of {', '.join(PLATFORMS)}",
             platforms=", ".join(PLATFORMS),
         )
-    trial = db.get(Trial, payload.trial_id)
-    if trial is None or trial.workspace_id != workspace_id:
+    if bool(trial_id) == bool(model_ref):
         raise ApiError(
-            status.HTTP_404_NOT_FOUND,
-            "trial_not_found_in_this_workspace",
-            "trial not found in this workspace",
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "external_deployment_model_required",
+            "give either a trial_id or a model_ref (not both)",
         )
-    # Registering a project's model for external serving is a write on that project.
-    require_trial_role(db, user, trial.id, "editor")
+    trial = None
+    schema = None
+    if trial_id:
+        trial = db.get(Trial, trial_id)
+        if trial is None or trial.workspace_id != workspace_id:
+            raise ApiError(
+                status.HTTP_404_NOT_FOUND,
+                "trial_not_found_in_this_workspace",
+                "trial not found in this workspace",
+            )
+        # Registering a project's model for external serving is a write on that project.
+        require_trial_role(db, user, trial.id, "editor")
+        schema = _trial_input_schema(db, trial)
+    elif model_ref and model_ref.get("columns"):
+        schema = {
+            "columns": [{"name": c["name"], "dtype": c.get("dtype") or "object"} for c in model_ref["columns"]],
+            "target": model_ref.get("target"),
+        }
 
     dep = Deployment(
         workspace_id=workspace_id,
         # No pipeline_id: the hidden row only stores monitoring data, and a
         # pipeline FK would block deleting the pipeline.
-        trial_id=trial.id,
-        run_id=trial.run_id,
+        trial_id=trial.id if trial is not None else None,
+        run_id=trial.run_id if trial is not None else None,
         endpoint_slug=f"ext-{uuid.uuid4().hex}",
         status="external",
         auth_mode="api-key",
@@ -250,11 +318,12 @@ def create_external_deployment(
     ext = ExternalDeployment(
         workspace_id=workspace_id,
         deployment_id=dep.id,
-        trial_id=trial.id,
-        name=payload.name,
-        platform=payload.platform,
-        url=payload.url,
-        input_schema=_trial_input_schema(db, trial),
+        trial_id=trial.id if trial is not None else None,
+        name=name,
+        platform=platform,
+        url=url,
+        input_schema=schema,
+        model_ref=model_ref,
         key_hash=key_hash,
         key_prefix=prefix,
         created_by=user.id,
@@ -262,7 +331,7 @@ def create_external_deployment(
     db.add(ext)
     db.commit()
     db.refresh(ext)
-    return {**_serialise(ext, dep, request), "key": plaintext}
+    return ext, plaintext
 
 
 @router.get("/workspaces/{workspace_id}/external-deployments")

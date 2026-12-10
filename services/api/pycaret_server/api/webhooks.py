@@ -53,6 +53,9 @@ VALID_EVENT_TYPES = {
     "deployment.rollout_rolled_back",
     "async_prediction.finished",
     "monitor.alert",
+    "deploy_target.deployed",
+    "deploy_target.failed",
+    "deploy_target.rolled_back",
 }
 
 

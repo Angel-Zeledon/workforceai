@@ -2989,6 +2989,9 @@ class ExternalDeployment(UUIDMixin, TimestampMixin, Base):
     url: Mapped[str | None] = mapped_column(String(1024))
     # Snapshot of the trial's input columns: {"columns": [{name, dtype}], "target": ...}.
     input_schema: Mapped[dict | None] = mapped_column(JSON)
+    # A model registered by reference (no platform trial): {name, version, uri, framework, task,
+    # target, columns}. ``None`` when ``trial_id`` identifies the model.
+    model_ref: Mapped[dict | None] = mapped_column(JSON)
     key_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     key_prefix: Mapped[str | None] = mapped_column(String(24))
     key_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
