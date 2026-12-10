@@ -93,6 +93,11 @@ func randToken(n int) string {
 	return b64.EncodeToString(b)
 }
 
+// SetClaimNames installs the lookup of the claims an organization maps (call it before serving).
+func (s *Service) SetClaimNames(fn func(ctx context.Context, orgID string) (department, manager string)) {
+	s.o.ClaimNames = fn
+}
+
 // ---- configuration (admin) ----
 
 // ConfigInput is what an administrator submits. An empty ClientSecret keeps the stored one.

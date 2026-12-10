@@ -61,6 +61,9 @@ func New(o Options) (*Service, error) {
 	return &Service{o: o}, nil
 }
 
+// SetDirectory installs the directory (call it before serving): the offices are built after the identity stack.
+func (s *Service) SetDirectory(d Directory) { s.o.Directory = d }
+
 // Error carries the SCIM status and scimType (RFC 7644 section 3.12).
 type Error struct {
 	Status  int
