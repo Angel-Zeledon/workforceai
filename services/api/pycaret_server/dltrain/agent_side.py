@@ -382,6 +382,8 @@ def heartbeat(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, A
             return {"cancel": True, "status": "cancelled"}
         if body.get("image"):
             buildsvc.record(db, tj, agent.id, body["image"])
+        if body.get("registry_deleted") or body.get("registry_delete_failed"):
+            buildsvc.record_registry_deletes(db, tj, body)
         last = job.heartbeat_at
         if last is not None and last.tzinfo is None:
             last = last.replace(tzinfo=UTC)
@@ -523,6 +525,8 @@ def finish(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, Any]
             if body.get("image"):
                 buildsvc.record(db, tj, agent.id, body["image"])
                 db.refresh(tj)
+            if body.get("registry_deleted") or body.get("registry_delete_failed"):
+                buildsvc.record_registry_deletes(db, tj, body)
             if tj.gpu_count and job.heartbeat_at is not None:
                 jobsvc.bump_gpu_seconds(db, tj, job, now)
                 db.commit()

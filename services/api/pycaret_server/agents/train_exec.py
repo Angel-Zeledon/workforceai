@@ -195,7 +195,9 @@ def prepare_environment(env: dict[str, Any] | None, log: Any, runner: Any = None
         if registry:
             log = env_image.scrubbing(log, [str(registry.get("password") or "")])
         info = env_image.build_environment_image(env, log, run, registry=registry)
-        return {"python": None, "image": info["ref"], "path_prefix": None, "image_info": info}
+        report = env_image.apply_retention(registry, log) if registry else {}
+        return {"python": None, "image": info["ref"], "path_prefix": None, "image_info": info,
+                "registry_report": report}
     prefix = env_cache_dir() / f"{kind}-{env.get('spec_hash') or 'x'}"
     ready = prefix / ".mymlflow-ready"
     if ready.exists():
@@ -368,6 +370,8 @@ class WorkBeat(threading.Thread):
         self.ready = False
         #: Image the job runs in; sent with every heartbeat (the server ignores repeats).
         self.image: dict[str, Any] | None = None
+        #: ``registry_deleted`` / ``registry_delete_failed`` of the retention pass, sent until the job ends.
+        self.registry_report: dict[str, Any] = {}
         self._halt = threading.Event()
 
     def beat(self) -> None:
@@ -377,6 +381,7 @@ class WorkBeat(threading.Thread):
             body: dict[str, Any] = {"ready": self.ready or None}
             if self.image:
                 body["image"] = self.image
+            body.update(self.registry_report)
             r = self.client.call("POST", f"{WORK}/{self.job_id}/heartbeat", json=body)
             if r.status_code == 200 and r.json().get("cancel"):
                 self.cancelled.set()
@@ -484,6 +489,7 @@ def run_training(client: Any, job: dict[str, Any], base_url: str, *, stop: threa
                 shipper.put(f"[agent] input {name}")
                 download(client, item["url"], dirs["inputs"] / f"{name}.{item.get('format') or 'csv'}")
             prepared = prepare_environment(job.get("environment"), shipper.put)
+            beat.registry_report = {k: v for k, v in (prepared.get("registry_report") or {}).items() if v}
             image_info = prepared.get("image_info")
             if image_info:
                 beat.image = image_info
@@ -570,6 +576,8 @@ def _stopped(beat: WorkBeat) -> str:
 def _finish(client: Any, job_id: str, body: dict[str, Any], beat: WorkBeat, shipper: LogShipper) -> str:
     if beat.image and "image" not in body:
         body = {**body, "image": beat.image}
+    if beat.registry_report:
+        body = {**beat.registry_report, **body}
     shipper.flush()
     beat.beat()
     if beat.cancelled.is_set():

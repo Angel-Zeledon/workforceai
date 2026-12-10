@@ -1,5 +1,5 @@
 ---
-sourceHash: "f0763709ad65"
+sourceHash: "a760d6ee46f7"
 title: "Entornos de entrenamiento"
 description: "Describe los paquetes de Python, el entorno conda o la imagen de contenedor que necesita tu código de entrenamiento, guarda versiones y deja que los agentes reutilicen lo que ya construyeron."
 status: complete
@@ -90,6 +90,10 @@ Un espacio de trabajo puede tener un registro de contenedores opcional. Cuando e
 Se configura en **Ajustes > Entornos > Registro de imágenes** (administradores del espacio de trabajo), con el SDK (`client.training_registry.set(ws, url=..., username=..., password=...)`) o con `PUT /api/v1/workspaces/{workspace_id}/training-registry`. La dirección va sin `https://`, por ejemplo `registry.example.com/equipo`. La contraseña se guarda cifrada como secreto del espacio de trabajo, la API nunca la devuelve (solo sus últimos cuatro caracteres) y solo llega a los agentes que ejecutan tus trabajos. El agente inicia sesión con `--password-stdin` en una carpeta temporal de configuración de Docker que borra después, así que la contraseña nunca queda en una línea de comandos ni en un registro.
 
 Si una subida falla es un aviso en el registro del trabajo; el trabajo se ejecuta igual. Para que un agente no suba ni descargue imágenes, define `MLFLOW_AGENT_PUSH_IMAGES=0` en él.
+
+#### Retención
+
+El registro crecería sin límite, así que mymlflow conserva las últimas **10** huellas subidas por entorno (`PYCARET_TRAINING_REGISTRY_KEEP_DIGESTS`, de 1 a 1000) y pide al agente que borre las más antiguas. Una huella nunca se borra mientras la use un trabajo de entrenamiento creado en los últimos **30 días** (`PYCARET_TRAINING_REGISTRY_PROTECT_DAYS`). El borrado es de mejor esfuerzo: al iniciar un trabajo, el agente llama a `DELETE /v2/<repo>/manifests/<huella>` con la credencial del espacio de trabajo, como máximo 5 por trabajo. Muchos registros lo rechazan (borrado desactivado o sin permiso); el intento queda en el registro del trabajo con un motivo corto, se muestra en la imagen construida (`registry_delete_error`), se reintenta una vez al día y nunca hace fallar el trabajo. Una copia borrada ya no se usa para descargas, así que el siguiente trabajo vuelve a construir la imagen.
 
 ### Seguridad
 

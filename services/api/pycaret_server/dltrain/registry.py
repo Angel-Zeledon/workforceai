@@ -147,6 +147,7 @@ def known_image(db: Session, reg: TrainingRegistry, env: TrainingEnvironment) ->
             TrainingEnvironmentBuild.spec_hash == env.spec_hash,
             TrainingEnvironmentBuild.registry_digest.is_not(None),
             TrainingEnvironmentBuild.registry_ref.is_not(None),
+            TrainingEnvironmentBuild.registry_deleted_at.is_(None),
         )
         .order_by(TrainingEnvironmentBuild.created_at.desc())
         .limit(1)
@@ -168,4 +169,13 @@ def claim_payload(db: Session, env: TrainingEnvironment | None) -> dict[str, Any
     password = decrypt_workspace_secret(db, reg.secret_id, env.workspace_id)
     if not password:
         return None
-    return {"url": reg.url, "username": reg.username, "password": password, "known": known_image(db, reg, env)}
+    from pycaret_server.dltrain import builds
+
+    prefix = reg.url + "/"
+    drop = [
+        {"ref": d["registry_ref"], "digest": d["registry_digest"]}
+        for d in builds.stale_registry_digests(db, env.id, limit=builds.MAX_DELETES_PER_CLAIM)
+        if d["registry_ref"].startswith(prefix)
+    ]
+    return {"url": reg.url, "username": reg.username, "password": password, "known": known_image(db, reg, env),
+            "delete": drop}

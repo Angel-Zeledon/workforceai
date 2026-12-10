@@ -307,3 +307,50 @@ def test_scrubbing_masks_the_password_in_log_lines() -> None:
     log = env_image.scrubbing(out.append, ["s3cret-pass"])
     log("login with s3cret-pass ok")
     assert out == ["login with *** ok"]
+
+
+# ----------------------------------------------------------------------------- registry retention
+
+
+def _del_registry(delete):
+    return {"url": "registry.example.com/team", "username": "bot", "password": "s3cret-token-wxyz", "delete": delete}
+
+
+def test_retention_deletes_by_digest_and_reports(monkeypatch) -> None:
+    monkeypatch.delenv("MLFLOW_AGENT_PUSH_IMAGES", raising=False)
+    d1, d2, d3 = ("sha256:" + c * 64 for c in "abc")
+    seen, lines = [], []
+
+    def fake(url, user, password):
+        seen.append((url, user))
+        return {d1: 202, d2: 405, d3: 404}[url.rsplit("/", 1)[1]]
+
+    items = [{"ref": f"registry.example.com/team/mymlflow-env:t{i}", "digest": d} for i, d in enumerate((d1, d2, d3))]
+    out = env_image.apply_retention(_del_registry(items), lines.append, fake)
+    assert seen[0] == (f"https://registry.example.com/v2/team/mymlflow-env/manifests/{d1}", "bot")
+    assert out["registry_deleted"] == [d1, d3]  # 404 = already gone
+    assert out["registry_delete_failed"] == [{"digest": d2, "reason": "delete_disabled"}]
+    assert not any("s3cret" in ln for ln in lines) and len(lines) == 3
+
+
+def test_retention_network_error_never_raises_and_respects_the_off_switch(monkeypatch) -> None:
+    d = "sha256:" + "a" * 64
+    item = [{"ref": "registry.example.com/team/mymlflow-env:t", "digest": d}]
+
+    def boom(url, user, password):
+        raise OSError("down")
+
+    out = env_image.apply_retention(_del_registry(item), lambda s: None, boom)
+    assert out == {"registry_deleted": [], "registry_delete_failed": [{"digest": d, "reason": "unreachable"}]}
+    monkeypatch.setenv("MLFLOW_AGENT_PUSH_IMAGES", "0")
+    assert env_image.apply_retention(_del_registry(item), lambda s: None, boom)["registry_delete_failed"] == []
+    assert env_image.apply_retention(None, lambda s: None)["registry_deleted"] == []
+
+
+def test_retention_ignores_foreign_refs_and_bad_digests(monkeypatch) -> None:
+    monkeypatch.delenv("MLFLOW_AGENT_PUSH_IMAGES", raising=False)
+    calls = []
+    items = [{"ref": "evil.example.com/x:1", "digest": "sha256:" + "a" * 64},
+             {"ref": "registry.example.com/team/x:1", "digest": "nope"}]
+    env_image.apply_retention(_del_registry(items), lambda s: None, lambda *a: calls.append(a) or 202)
+    assert calls == []

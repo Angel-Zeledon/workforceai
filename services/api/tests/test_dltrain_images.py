@@ -208,3 +208,86 @@ def test_garbage_registry_digest_is_dropped(world: World) -> None:
     a, j, d = _running(w, env["id"])
     _beat(w, a, d, _image(registry_ref="x/y:1", registry_digest="not-a-digest"))
     assert _job(w, j)["image"]["registry_digest"] is None
+
+
+# ----------------------------------------------------------------------------- registry retention
+
+
+def _push_rows(w: World, env: dict, n: int, base_age_days: int = 100) -> list[str]:
+    """``n`` registry copies of an environment, oldest first (``last_used_at`` ``base_age_days`` ago and newer)."""
+    from datetime import UTC, datetime, timedelta
+
+    from pycaret_server.db import TrainingEnvironmentBuild
+
+    out = []
+    now = datetime.now(UTC)
+    with _sess() as db:
+        for i in range(n):
+            dg = "sha256:" + f"{i + 1:064x}"
+            out.append(dg)
+            db.add(TrainingEnvironmentBuild(
+                workspace_id=w.ws, environment_id=env["id"], agent_id=None, spec_hash=env["spec_hash"],
+                image_ref=f"img:{i}", image_digest="sha256:" + f"{i + 500:064x}", source="built", use_count=1,
+                registry_ref=f"registry.example.com/team/mymlflow-env:t{i}", registry_digest=dg,
+                last_used_at=now - timedelta(days=base_age_days - i),
+            ))
+        db.commit()
+    return out
+
+
+def test_stale_digests_keep_the_newest_n(world: World, monkeypatch) -> None:
+    from pycaret_server.config import get_settings
+    from pycaret_server.dltrain import builds as buildsvc
+
+    env = _env(world)
+    digests = _push_rows(world, env, 14)
+    monkeypatch.setattr(get_settings(), "training_registry_keep_digests", 10)
+    with _sess() as db:
+        stale = buildsvc.stale_registry_digests(db, env["id"])
+    assert [s["registry_digest"] for s in stale] == digests[:4]  # the four oldest, oldest first
+    with _sess() as db:
+        assert len(buildsvc.stale_registry_digests(db, env["id"], limit=2)) == 2
+
+
+def test_digest_used_by_a_recent_job_is_never_stale(world: World, monkeypatch) -> None:
+    from pycaret_server.config import get_settings
+    from pycaret_server.db import TrainingJob
+    from pycaret_server.dltrain import builds as buildsvc
+
+    env = _env(world)
+    digests = _push_rows(world, env, 12)
+    monkeypatch.setattr(get_settings(), "training_registry_keep_digests", 10)
+    a, j, d = _running(world, env["id"])
+    with _sess() as db:
+        tj = db.get(TrainingJob, j["id"])
+        tj.image_registry_digest = digests[0]  # job created now: inside the 30 days
+        db.commit()
+        stale = buildsvc.stale_registry_digests(db, env["id"])
+    assert [s["registry_digest"] for s in stale] == [digests[1]]
+
+
+def test_claim_lists_deletions_and_the_agent_report_marks_them(world: World, monkeypatch) -> None:
+    from pycaret_server.config import get_settings
+    from pycaret_server.db import TrainingEnvironmentBuild
+
+    monkeypatch.setattr(get_settings(), "training_registry_keep_digests", 2)
+    world.client.put(_reg_url(world), json=REG_BODY, headers=world.h("admin"))
+    env = _env(world)
+    digests = _push_rows(world, env, 4)
+    a, j, d = _running(world, env["id"])
+    drop = d["environment"]["registry"]["delete"]
+    assert [x["digest"] for x in drop] == digests[:2]
+    assert all(x["ref"].startswith("registry.example.com/team/") for x in drop)
+    body = {"registry_deleted": [digests[0]], "registry_delete_failed": [{"digest": digests[1], "reason": "delete_disabled"}]}
+    r = world.client.post(f"{API}/agent/work/{d['job_id']}/heartbeat", json=body, headers=_bearer(a["token"]))
+    assert r.status_code == 200
+    with _sess() as db:
+        rows = {b.registry_digest: b for b in db.query(TrainingEnvironmentBuild).filter_by(environment_id=env["id"])}
+    assert rows[digests[0]].registry_deleted_at is not None
+    assert rows[digests[1]].registry_deleted_at is None and rows[digests[1]].registry_delete_error == "delete_disabled"
+    # The deleted copy is never offered again, the refused one waits a day, and pulls skip deleted copies.
+    a2 = _agent(world, name="agent-2")
+    _submit(world, _bundle(world), environment_id=env["id"])
+    d2 = _claim(world, a2["token"])
+    assert d2 is not None and d2["environment"]["registry"]["delete"] == []
+    assert d2["environment"]["registry"]["known"]["digest"] != digests[0]

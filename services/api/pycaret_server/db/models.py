@@ -4316,6 +4316,11 @@ class TrainingEnvironmentBuild(UUIDMixin, TimestampMixin, Base):
     # Where the agent pushed the image (workspace registry) and the digest the registry reported.
     registry_ref: Mapped[str | None] = mapped_column(String(255))
     registry_digest: Mapped[str | None] = mapped_column(String(160), index=True)
+    # Retention: set when an agent removed this digest from the registry; a refused delete keeps
+    # ``registry_delete_error`` (short reason) and ``registry_delete_tried_at`` (retried once a day).
+    registry_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    registry_delete_tried_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    registry_delete_error: Mapped[str | None] = mapped_column(String(120))
     use_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

@@ -400,3 +400,80 @@ def build_environment_image(
         "size_bytes": built["size_bytes"],
     }
     return _publish(info, tag, registry, log, runner, login_runner)
+
+
+# ----------------------------------------------------------------- retention
+
+MAX_DELETES = 5
+#: Answers that mean "this registry does not let us delete" (not an error of the job).
+_NOT_ALLOWED = {401: "unauthorized", 403: "forbidden", 405: "delete_disabled", 501: "not_supported"}
+
+
+def _repo_of(url: str, ref: str) -> str | None:
+    """Repository path of ``ref`` under the registry ``url`` (``host[:port][/path]``): ``path/name``."""
+    base = url.rstrip("/") + "/"
+    if not ref.startswith(base):
+        return None
+    rest = ref[len(base) :]
+    rest = rest.split("@", 1)[0]
+    name = rest.rsplit(":", 1)[0] if ":" in rest.rsplit("/", 1)[-1] else rest
+    path = url.split("/", 1)[1] if "/" in url else ""
+    full = "/".join(p for p in (path, name) if p)
+    return full if re.fullmatch(r"[a-z0-9]+(?:[._\-/][a-z0-9]+)*", full) else None
+
+
+def _http_delete(url: str, user: str, password: str, timeout: float = 20.0) -> int:
+    import base64
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(url, method="DELETE")  # noqa: S310 - https only, checked by the caller
+    token = base64.b64encode(f"{user}:{password}".encode()).decode("ascii")
+    req.add_header("Authorization", f"Basic {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
+            return int(r.status)
+    except urllib.error.HTTPError as exc:
+        return int(exc.code)
+
+
+def apply_retention(
+    registry: dict[str, Any] | None, log: Callable[[str], None],
+    http_delete: Callable[[str, str, str], int] = _http_delete,
+) -> dict[str, Any]:
+    """Delete the digests the server listed in ``registry["delete"]`` (best effort).
+
+    Uses the registry HTTP API (``DELETE /v2/<repo>/manifests/<digest>``) with the workspace
+    credentials; a registry that refuses is reported once per digest and never fails the job. Returns
+    ``{"registry_deleted": [digest], "registry_delete_failed": [{"digest", "reason"}]}`` (empty when
+    nothing was asked or pushing is switched off).
+    """
+    out: dict[str, Any] = {"registry_deleted": [], "registry_delete_failed": []}
+    if not push_enabled(registry) or registry is None:
+        return out
+    log = scrubbing(log, [str(registry.get("password") or "")])
+    url = str(registry.get("url") or "").rstrip("/")
+    host = url.split("/", 1)[0]
+    for item in list(registry.get("delete") or [])[:MAX_DELETES]:
+        if not isinstance(item, dict):
+            continue
+        digest = str(item.get("digest") or "").strip().lower()
+        ref = str(item.get("ref") or "")
+        repo = _repo_of(url, ref)
+        if not DIGEST_RE.match(digest) or not digest.startswith("sha256:") or repo is None or not host:
+            continue
+        target = f"https://{host}/v2/{repo}/manifests/{digest}"
+        try:
+            code = http_delete(target, str(registry.get("username") or ""), str(registry.get("password") or ""))
+        except Exception as exc:  # noqa: BLE001 - network trouble is not a job failure
+            out["registry_delete_failed"].append({"digest": digest, "reason": "unreachable"})
+            log(f"[agent] registry retention: could not reach the registry ({type(exc).__name__})")
+            continue
+        if code in (200, 202, 204, 404):
+            out["registry_deleted"].append(digest)
+            log(f"[agent] registry retention: removed {digest[:19]} from {repo}")
+        else:
+            reason = _NOT_ALLOWED.get(code, f"http_{code}")
+            out["registry_delete_failed"].append({"digest": digest, "reason": reason})
+            log(f"[agent] registry retention: the registry did not delete {digest[:19]} ({reason})")
+    return out

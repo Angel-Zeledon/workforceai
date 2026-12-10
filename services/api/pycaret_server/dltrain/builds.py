@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server.config import get_settings
 from pycaret_server.db import Run, TrainingEnvironment, TrainingEnvironmentBuild, TrainingJob
 from pycaret_server.dltrain.environments import _IMAGE_RE
 
@@ -146,6 +147,8 @@ def _prune(db: Session, environment_id: str) -> None:
         .order_by(_recent().desc(), TrainingEnvironmentBuild.created_at.desc())
     ).all()
     for old in rows[KEEP_BUILDS:]:
+        if old.registry_digest and old.registry_deleted_at is None:
+            continue  # retention owns rows whose image still sits in the registry
         db.delete(old)
 
 
@@ -187,6 +190,8 @@ def serialise_build(b: TrainingEnvironmentBuild) -> dict[str, Any]:
         "source": b.source,
         "registry_ref": b.registry_ref,
         "registry_digest": b.registry_digest,
+        "registry_deleted_at": b.registry_deleted_at.isoformat() if b.registry_deleted_at else None,
+        "registry_delete_error": b.registry_delete_error,
         "base_image": b.base_image,
         "build_seconds": b.build_seconds,
         "size_bytes": int(b.size_bytes) if b.size_bytes is not None else None,
@@ -205,6 +210,114 @@ def list_builds(db: Session, environment_id: str, limit: int = KEEP_BUILDS) -> l
             .limit(max(1, min(limit, KEEP_BUILDS)))
         ).all()
     )
+
+
+# ----------------------------------------------------------------- retention
+
+#: Deletions offered to an agent per job claim.
+MAX_DELETES_PER_CLAIM = 5
+#: A refused delete is offered again after this long.
+RETRY_AFTER = timedelta(days=1)
+
+
+def _aware(dt: datetime | None) -> datetime | None:
+    return dt.replace(tzinfo=UTC) if dt is not None and dt.tzinfo is None else dt
+
+
+def stale_registry_digests(
+    db: Session, environment_id: str, now: datetime | None = None, *, limit: int | None = None
+) -> list[dict[str, str]]:
+    """Registry copies to delete for one environment: ``[{registry_ref, registry_digest}]``, oldest first.
+
+    The newest ``training_registry_keep_digests`` pushed digests stay. A digest that a training job
+    created in the last ``training_registry_protect_days`` days refers to (as its image digest or its
+    registry digest; the job's tracking run goes with the job) is never offered. A delete the registry
+    refused is retried at most once a day. Pure: it only reads.
+    """
+    s = get_settings()
+    now = now or _now()
+    rows = db.scalars(
+        select(TrainingEnvironmentBuild).where(
+            TrainingEnvironmentBuild.environment_id == environment_id,
+            TrainingEnvironmentBuild.registry_digest.is_not(None),
+            TrainingEnvironmentBuild.registry_ref.is_not(None),
+            TrainingEnvironmentBuild.registry_deleted_at.is_(None),
+        )
+    ).all()
+    newest: dict[str, tuple[datetime, TrainingEnvironmentBuild]] = {}
+    for r in rows:
+        when = _aware(r.last_used_at or r.created_at) or datetime.min.replace(tzinfo=UTC)
+        cur = newest.get(r.registry_digest)
+        if cur is None or when > cur[0]:
+            newest[r.registry_digest] = (when, r)
+    ordered = sorted(newest.values(), key=lambda x: x[0], reverse=True)
+    older = ordered[s.training_registry_keep_digests :]
+    if not older:
+        return []
+    cutoff = now - timedelta(days=s.training_registry_protect_days)
+    digests = [r.registry_digest for _, r in older]
+    ws = older[0][1].workspace_id
+    protected: set[str] = set()
+    jobs = db.execute(
+        select(TrainingJob.image_digest, TrainingJob.image_registry_digest).where(
+            TrainingJob.workspace_id == ws,
+            TrainingJob.created_at >= cutoff,
+            (TrainingJob.image_registry_digest.in_(digests)) | (TrainingJob.image_digest.in_(digests)),
+        )
+    ).all()
+    for a, b in jobs:
+        protected.update(x for x in (a, b) if x)
+    out: list[dict[str, str]] = []
+    for _, r in reversed(older):
+        if r.registry_digest in protected:
+            continue
+        tried = _aware(r.registry_delete_tried_at)
+        if r.registry_delete_error and tried is not None and now - tried < RETRY_AFTER:
+            continue
+        out.append({"registry_ref": str(r.registry_ref), "registry_digest": str(r.registry_digest)})
+        if limit is not None and len(out) >= limit:
+            break
+    return out
+
+
+def record_registry_deletes(db: Session, tj: TrainingJob, body: dict[str, Any]) -> int:
+    """Apply an agent's ``registry_deleted`` / ``registry_delete_failed`` report; returns rows changed. Never raises."""
+    try:
+        deleted = [str(d).strip().lower() for d in (body.get("registry_deleted") or [])[:20]]
+        failed = [f for f in (body.get("registry_delete_failed") or [])[:20] if isinstance(f, dict)]
+        if not deleted and not failed:
+            return 0
+        now = _now()
+        changed = 0
+
+        def rows_of(digest: str) -> list[TrainingEnvironmentBuild]:
+            m = DIGEST_RE.match(digest)
+            if m is None:
+                return []
+            return list(db.scalars(
+                select(TrainingEnvironmentBuild).where(
+                    TrainingEnvironmentBuild.workspace_id == tj.workspace_id,
+                    TrainingEnvironmentBuild.registry_digest == f"sha256:{m.group(1)}",
+                )
+            ).all())
+
+        for d in deleted:
+            for row in rows_of(d):
+                if row.registry_deleted_at is None:
+                    row.registry_deleted_at, row.registry_delete_error = now, None
+                    changed += 1
+        for f in failed:
+            reason = "".join(c for c in str(f.get("reason") or "failed") if c.isprintable())[:120] or "failed"
+            for row in rows_of(str(f.get("digest") or "").strip().lower()):
+                if row.registry_deleted_at is None:
+                    row.registry_delete_tried_at, row.registry_delete_error = now, reason
+                    changed += 1
+        db.commit()
+        return changed
+    except Exception:  # noqa: BLE001 - never fail a heartbeat
+        db.rollback()
+        _log.warning("registry delete report of training job %s not recorded", getattr(tj, "id", "?"), exc_info=True)
+        return 0
 
 
 def job_image(job: TrainingJob) -> dict[str, Any] | None:

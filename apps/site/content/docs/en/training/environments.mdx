@@ -90,6 +90,10 @@ Set it in **Settings > Environments > Image registry** (workspace admins), with 
 
 A failed push is a warning in the job log; the job still runs. To stop an agent from pushing or pulling, set `MLFLOW_AGENT_PUSH_IMAGES=0` on it.
 
+#### Retention
+
+The registry would grow forever, so mymlflow keeps the last **10** pushed digests per environment (`PYCARET_TRAINING_REGISTRY_KEEP_DIGESTS`, 1 to 1000) and asks the agent to delete older ones. A digest is never deleted while a training job created in the last **30 days** refers to it (`PYCARET_TRAINING_REGISTRY_PROTECT_DAYS`). Deletion is best effort: the agent calls `DELETE /v2/<repo>/manifests/<digest>` with the workspace credential when it starts a job, at most 5 per job. Many registries refuse this (delete disabled, or no permission); the attempt is logged in the job log with a short reason, shown on the build (`registry_delete_error`), retried once a day, and never fails the job. A deleted copy is no longer used for pulls, so the next job builds the image again.
+
 ### Security
 
 - The build context holds only the generated Dockerfile and your spec file. Your code, your data and your secrets never enter it, and no build arguments are passed.
