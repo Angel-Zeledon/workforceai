@@ -12,6 +12,7 @@ from mlflow_es._http import HTTPTransport
 from mlflow_es._version import __version__
 from mlflow_es.errors import ConfigurationError
 from mlflow_es.models import Run
+from mlflow_es.reproducibility import Costs, Repro
 from mlflow_es.resources import (
     Auth,
     Datasets,
@@ -145,6 +146,8 @@ class Client:
         self.models = Models(self._http)
         self.deployments = Deployments(self._http)
         self.drift = Drift(self._http)
+        self.repro = Repro(self._http)
+        self.costs = Costs(self._http)
 
     # ------------------------------------------------------------ construction
 
