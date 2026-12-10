@@ -4020,7 +4020,6 @@ export interface HpoDefaults {
   folds: number;
   max_trials: number;
 }
-}
 
 // ─── Model serving: dedicated runtimes, rollouts, async, streams, load test ───
 
