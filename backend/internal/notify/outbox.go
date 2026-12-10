@@ -676,3 +676,50 @@ func (p *PG) Requeue(ctx context.Context, org, id string, now time.Time) (bool, 
 	})
 	return done, err
 }
+
+// NotifyPIIRequest e-mails the people that can change the personal-data mode of a department (Administración de la
+// plataforma and Cumplimiento) when its leader asks for a change. It reaches only those addresses, whatever the
+// organization's own channels are, and never blocks the request: without mail it does nothing. It returns how many
+// addresses it was handed to.
+func (s *Service) NotifyPIIRequest(ctx context.Context, org string, to []string, office, by, current, requested, note string) int {
+	if s.Mail == nil {
+		return 0
+	}
+	loc := ""
+	if s.Settings != nil {
+		if st, err := s.Settings.GetSettings(ctx, org); err == nil {
+			loc = st.Locale
+		}
+	}
+	office, by, note = oneLine(office), oneLine(by), oneLine(note)
+	n := ""
+	if note != "" {
+		n = fmt.Sprintf(tr(loc, "piiNote"), Clip(note, 300))
+	}
+	label := func(mode string) string {
+		switch mode {
+		case "mask":
+			return tr(loc, "piiMask")
+		case "strict":
+			return tr(loc, "piiStrict")
+		case "allow":
+			return tr(loc, "piiAllow")
+		}
+		return ""
+	}
+	m := Message{Locale: loc, Open: s.appURL(), NoticeSubject: fmt.Sprintf(tr(loc, "piiSubj"), Clip(office, 80)),
+		Notice: fmt.Sprintf(tr(loc, "piiBody"), Clip(by, 80), Clip(office, 80), label(current), label(requested), n)}
+	sent := map[string]bool{}
+	count := 0
+	for _, a := range to {
+		k := strings.ToLower(strings.TrimSpace(a))
+		if k == "" || sent[k] {
+			continue
+		}
+		sent[k] = true
+		s.sendEmail(ctx, org, a, mailer.Message{Subject: m.Subject(), Text: m.PlainText(), HTML: m.HTMLBody()})
+		count++
+	}
+	s.flush(ctx, org)
+	return count
+}

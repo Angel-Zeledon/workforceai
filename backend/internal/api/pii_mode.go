@@ -100,8 +100,31 @@ func (s *server) requestPIIMode(w http.ResponseWriter, r *http.Request) {
 	if r := []rune(note); len(r) > 500 {
 		note = string(r[:500])
 	}
-	s.auditPIIMode(r, "pii_mode.requested", office, map[string]any{"current": v.Mode, "requested": in.Mode, "note": note})
-	writeJSON(w, http.StatusAccepted, map[string]any{"requested": in.Mode, "current": v.Mode})
+	notified := s.notifyPIIRequest(r, v, in.Mode, note)
+	s.auditPIIMode(r, "pii_mode.requested", office, map[string]any{"current": v.Mode, "requested": in.Mode, "note": note, "notified": notified})
+	writeJSON(w, http.StatusAccepted, map[string]any{"requested": in.Mode, "current": v.Mode, "notified": notified})
+}
+
+// notifyPIIRequest e-mails whoever can decide the change (platform administration and compliance holders). It returns
+// how many people were told; the request itself never fails because of it.
+func (s *server) notifyPIIRequest(r *http.Request, v piimode.View, requested, note string) int {
+	if s.Auth == nil || s.Notify == nil {
+		return 0
+	}
+	org := s.org(r)
+	holders, err := s.Auth.FunctionHolders(r.Context(), org, auth.FuncPlatform, auth.FuncCompliance)
+	if err != nil {
+		return 0
+	}
+	var to []string
+	for _, m := range holders {
+		to = append(to, m.Email)
+	}
+	by := ""
+	if p, ok := auth.PrincipalFrom(r.Context()); ok {
+		by = s.Auth.MemberLabel(r.Context(), org, p.UserID)
+	}
+	return s.Notify.NotifyPIIRequest(r.Context(), org, to, v.OfficeName, by, v.Mode, requested, note)
 }
 
 func (s *server) auditPIIMode(r *http.Request, action, office string, details map[string]any) {

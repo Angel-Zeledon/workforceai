@@ -217,3 +217,40 @@ func (s *Service) SetMemberFunctions(ctx context.Context, actor Principal, targe
 	}
 	return Member{UserID: u.ID, Email: u.Email, Name: u.Name, Role: tm.Role, CreatedAt: tm.CreatedAt, Functions: norm}, nil
 }
+
+// FunctionHolders lists the members of the organization that hold any of the functions (the owner holds all of them).
+// It is for notices addressed by function (for instance, asking IT and compliance to review a request), so it needs no
+// permission of its own: the caller decides what to do with the list.
+func (s *Service) FunctionHolders(ctx context.Context, org string, fns ...Function) ([]Member, error) {
+	ms, err := s.store.ListMembers(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	var out []Member
+	for _, m := range ms {
+		for _, f := range fns {
+			if slices.Contains(m.Functions, f) {
+				out = append(out, m)
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// MemberLabel is how a member is named in a notice: their name, or their e-mail ("" when they are not a member).
+func (s *Service) MemberLabel(ctx context.Context, org, userID string) string {
+	ms, err := s.store.ListMembers(ctx, org)
+	if err != nil {
+		return ""
+	}
+	for _, m := range ms {
+		if m.UserID == userID {
+			if m.Name != "" {
+				return m.Name
+			}
+			return m.Email
+		}
+	}
+	return ""
+}
