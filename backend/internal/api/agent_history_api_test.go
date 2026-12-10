@@ -30,7 +30,7 @@ type histEnv struct {
 	orch   *application.Orchestrator
 }
 
-func newHistEnv(t *testing.T) *histEnv {
+func newHistEnv(t *testing.T, more ...func(d *api.Deps)) *histEnv {
 	t.Helper()
 	h := &histEnv{}
 	p := newOfficeApprovals(t, func(o *opts) {
@@ -55,6 +55,9 @@ func newHistEnv(t *testing.T) *histEnv {
 			obs.Bind(h.hist)
 			rec.Pub = obs
 			d.History = h.hist
+			for _, f := range more {
+				f(d)
+			}
 			h.cfg, h.rec, h.orch = cs, rec, d.Orch
 		}
 	})
