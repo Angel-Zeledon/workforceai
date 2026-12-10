@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type helpAutoml from '@/i18n/locales/en/help/automl.json';
 import type helpData from '@/i18n/locales/en/help/data.json';
 import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
 import type helpRuns from '@/i18n/locales/en/help/runs.json';
@@ -19,7 +20,8 @@ export type HelpId =
   | `deploy.${Extract<keyof typeof helpDeploy, string>}`
   | `workspace.${Extract<keyof typeof helpWorkspace, string>}`
   | `valreport.${Extract<keyof typeof helpValreport, string>}`
-  | `training.${Extract<keyof typeof helpTraining, string>}`;
+  | `training.${Extract<keyof typeof helpTraining, string>}`
+  | `automl.${Extract<keyof typeof helpAutoml, string>}`;
 
 export interface HelpTipProps {
   /** Entry with `title`, `body` and optionally `example`. */

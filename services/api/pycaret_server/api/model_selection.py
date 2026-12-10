@@ -615,6 +615,13 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
         _validate_forecast(task, selection["forecast"])
     if (selection or {}).get("validation") is not None:
         validate_validation_block(task, selection["validation"])
+    if (selection or {}).get("automl") is not None or (selection or {}).get("imbalance") is not None:
+        # AutoML mode / budgets and class balancing (``pycaret_server.automl``).
+        from pycaret_server.automl import imbalance as _imbalance
+        from pycaret_server.automl import modes as _modes
+
+        _modes.parse(selection.get("automl"))
+        _imbalance.parse(selection.get("imbalance"), task)
     models = (selection or {}).get("models")
     if not models:
         return

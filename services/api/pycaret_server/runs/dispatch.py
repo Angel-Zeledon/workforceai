@@ -78,6 +78,10 @@ _COMPARE_ONLY_KEYS = frozenset(
         "errors",
         "budget_time",
         "parallel",
+        # AutoML mode / budgets and class balancing: read from the Run snapshot
+        # (see ``pycaret_server.automl``), never passed to ``create_model``.
+        "automl",
+        "imbalance",
     }
 )
 BASELINE_NAME = "baseline"
@@ -266,6 +270,7 @@ def dispatch_run(
         setup_params={**(experiment.setup_params or {}), **(setup_overrides or {})},
         dispatch_keys=_COMPARE_ONLY_KEYS,
     )
+    automl_block, imbalance_block = _resolve_automl(db, experiment, payload)
     effective_target = payload.target or experiment.target
 
     snapshot: dict[str, Any] = {
@@ -288,6 +293,10 @@ def dispatch_run(
     }
     if scale_info is not None:
         snapshot["scale"] = scale_info
+    if automl_block is not None:
+        snapshot["automl"] = automl_block
+    if imbalance_block is not None:
+        snapshot["imbalance"] = imbalance_block
     if pipeline_spec is not None:
         snapshot["pipeline_spec_steps"] = list(pipeline_spec.steps_json or [])
         if variants:
@@ -327,6 +336,10 @@ def dispatch_run(
         )
         check_inline_data(db, project.workspace_id, payload.data_inline)
         admit_run(db, project.workspace_id, user_id)
+        if automl_block and automl_block.get("mode") not in (None, "manual"):
+            from pycaret_server.billing.account_limits import claim_automl_day
+
+            claim_automl_day(db, project.workspace_id, user_id, automl_block.get("max_minutes"))
         # Demo workspaces: one training at a time, a fixed budget (demo.py).
         # The claim is committed together with the Run row below.
         from pycaret_server import demo
@@ -457,6 +470,90 @@ def dispatch_run(
     return r
 
 
+def automl_caps(db: Session, workspace_id: str | None) -> tuple[int | None, int | None]:
+    """``(max_models, max_minutes)`` the workspace's account allows one AutoML run."""
+    from pycaret_server.config import get_settings
+
+    if db is None or not workspace_id or not get_settings().billing_enabled:
+        return None, None
+    from pycaret_server.billing.plans import effective_plan, limits_for
+    from pycaret_server.db import Workspace
+
+    ws = db.get(Workspace, workspace_id)
+    limits = limits_for(effective_plan(ws)) if ws is not None else None
+    if limits is None:
+        return None, None
+    return limits.max_automl_models, limits.max_automl_minutes
+
+
+def _resolve_automl(
+    db: Session, experiment: Experiment, payload: RunCreate
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Validate the ``automl`` / ``imbalance`` blocks and apply the mode's candidates.
+
+    A mode other than ``manual`` replaces the run's algorithm list (and any
+    per-recipe entries) with its own; ``max_models`` cuts either list. Only a
+    ``compare`` run has a search; ``imbalance`` applies to every plan.
+    Returns ``(snapshot automl block, imbalance block)``.
+    """
+    from pycaret_server.automl import imbalance as imbalance_mod
+    from pycaret_server.automl import modes
+
+    params = dict(payload.plan_params or {})
+    imbalance_block = imbalance_mod.parse(params.get("imbalance"), experiment.task)
+    settings = modes.parse(params.get("automl")) if payload.plan == "compare" else None
+    if settings is None:
+        return None, imbalance_block
+    project = db.get(Project, experiment.project_id)
+    off = disabled_models(db, project.workspace_id if project else None, experiment.task)
+    entries = params.get("trial_entries")
+    manual = (
+        [e["id"] for e in entries if isinstance(e, dict) and e.get("id")]
+        if settings.mode == "manual" and entries
+        else model_ids_for_compare(
+            experiment.task,
+            include=params.get("include_models") or params.get("include"),
+            exclude=params.get("exclude_models") or params.get("exclude"),
+        )
+    )
+    caps = automl_caps(db, project.workspace_id if project else None)
+    settings, capped = modes.apply_caps(settings, *caps)
+    kept, cut = modes.candidates(experiment.task, settings, manual=manual, disabled=off)
+    if not kept:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "automl_no_candidates",
+            "no algorithm is available for this AutoML mode on this server",
+        )
+    if settings.mode == "manual" and entries:
+        allowed = set(kept)
+        params["trial_entries"] = [e for e in entries if e.get("id") in allowed]
+    else:
+        params.pop("trial_entries", None)
+        params.pop("include", None)
+        params["include_models"] = list(kept)
+        if settings.mode != "manual":
+            params.pop("model_params", None)
+            params.pop("model_tuning", None)
+    if settings.mode == "quick" and experiment.task in modes.STAGED_TASKS:
+        params.setdefault("fold", modes.QUICK_FOLDS)
+    payload.plan_params = params
+    return modes.plan_block(experiment.task, settings, kept, cut, capped), imbalance_block
+
+
+def _automl_stage_two(plan_params: dict[str, Any], task: str) -> int:
+    """Trials the second AutoML stage will add (counted by the quota check)."""
+    from pycaret_server.automl import modes
+
+    try:
+        settings = modes.parse(plan_params.get("automl"))
+    except ApiError:
+        return 0
+    if settings is None or not modes.staged(task, settings):
+        return 0
+    return modes.stage_two_size(settings)
+
+
 def _trial_demand(
     experiment: Experiment, payload: RunCreate, *, disabled: frozenset[str] = frozenset()
 ) -> tuple[int, bool]:
@@ -480,6 +577,8 @@ def _trial_demand(
         entries = _trial_entries(plan_params, disabled)
         n_trials = len(entries) if entries is not None else len(ids)
         requested = n_trials + (1 if n_trials and experiment.task in _BASELINE_PARAMS else 0)
+        if n_trials:
+            requested += min(n_trials, _automl_stage_two(plan_params, experiment.task))
     elif payload.plan == "create":
         requested = 1
     elif payload.plan == "search":

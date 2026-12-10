@@ -52,6 +52,10 @@ class ExportContext:
     """One real feature row from the holdout dataset, JSON-safe."""
     frame: Any = None
     """Up to ``FRAME_ROWS`` real feature rows (a DataFrame) the ONNX export checks itself against."""
+    setup_params: dict[str, Any] = field(default_factory=dict)
+    """The run's setup (split, folds, seed, scaling) — read by the training notebook."""
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    """The run's data-preparation steps (Pipeline Studio), when it had any."""
 
 
 def uri_to_local_path(uri: str) -> str:
@@ -176,4 +180,10 @@ def build_export_context(run: Run, trial: Trial, db: Session) -> ExportContext:
         columns=columns,
         sample_row=sample_row,
         frame=frame,
+        setup_params=dict(snap.get("setup_params") or {}),
+        steps=[
+            dict(st)
+            for st in (snap.get("pipeline_spec_steps") or [])
+            if isinstance(st, dict) and st.get("enabled", True)
+        ],
     )

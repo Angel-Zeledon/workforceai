@@ -208,6 +208,7 @@ export function PipelineStudio() {
   }>();
   const { t } = useTranslation('studio');
   const { t: tExperiments } = useTranslation('experiments');
+  const { t: tAutoml } = useTranslation('automl');
   const { t: tData } = useTranslation('data');
   const nav = useNavigate();
   const { search } = useLocation();
@@ -1031,7 +1032,9 @@ export function PipelineStudio() {
   const blockerKey = task
     ? trainBlocker(task, modelSelection, profile.data?.shape.rows ?? null)
     : 'algorithms.step.reasonNone';
-  const modelNames = entriesFromSelection(modelSelection).map((e) => {
+  const autoMode = modelSelection.automl?.mode;
+  const modeLabel = autoMode && autoMode !== 'manual' ? tAutoml('review.mode', { mode: tAutoml(`mode.${autoMode}.name`) }) : null;
+  const listedNames = entriesFromSelection(modelSelection).map((e) => {
     const name = models.data?.find((m) => m.id === e.id)?.name ?? e.id;
     if (!task || !recipesAvailable(task)) return name;
     const r = e.recipe;
@@ -1043,6 +1046,8 @@ export function PipelineStudio() {
           : (variantsOf(modelSelection).find((v) => v.id === r.variant_id)?.name ?? t('recipes.missing'));
     return `${name} × ${recipe}`;
   });
+  // A mode other than Manual picks the algorithms itself; the list is not used.
+  const modelNames = modeLabel ? [modeLabel] : listedNames;
 
   if (spec.isLoading || restoring) {
     return <p className="text-sm text-ink-500 dark:text-ink-400">{t('editor.loading')}</p>;
@@ -1644,6 +1649,7 @@ export function PipelineStudio() {
                   datasetColumns={profileColumns}
                   steps={baseSteps}
                   target={target}
+                  workspaceId={wsId}
                   dateColumns={profileColumns.map((c) => c.name).filter((n) => n !== target)}
                   dateCandidates={likelyDateColumns(profileColumns, target)}
                   groupColumns={groupColumnCandidates(

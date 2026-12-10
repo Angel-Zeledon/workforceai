@@ -15,6 +15,7 @@ import enAccount from '@/i18n/locales/en/account.json';
 import enAdmin from '@/i18n/locales/en/admin.json';
 import enAuth from '@/i18n/locales/en/auth.json';
 import enAutomation from '@/i18n/locales/en/automation.json';
+import enAutoml from '@/i18n/locales/en/automl.json';
 import enCommon from '@/i18n/locales/en/common.json';
 import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
@@ -25,6 +26,7 @@ import enHpo from '@/i18n/locales/en/hpo.json';
 import enImages from '@/i18n/locales/en/images.json';
 import enText from '@/i18n/locales/en/text.json';
 import enTraining from '@/i18n/locales/en/training.json';
+import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
 import enHelpRuns from '@/i18n/locales/en/help/runs.json';
@@ -51,6 +53,7 @@ import esAccount from '@/i18n/locales/es/account.json';
 import esAdmin from '@/i18n/locales/es/admin.json';
 import esAuth from '@/i18n/locales/es/auth.json';
 import esAutomation from '@/i18n/locales/es/automation.json';
+import esAutoml from '@/i18n/locales/es/automl.json';
 import esCommon from '@/i18n/locales/es/common.json';
 import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
@@ -61,6 +64,7 @@ import esHpo from '@/i18n/locales/es/hpo.json';
 import esImages from '@/i18n/locales/es/images.json';
 import esText from '@/i18n/locales/es/text.json';
 import esTraining from '@/i18n/locales/es/training.json';
+import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
 import esHelpRuns from '@/i18n/locales/es/help/runs.json';
@@ -109,11 +113,13 @@ export const en = {
   modelmonitor: enModelmonitor,
   rai: enRai,
   automation: enAutomation,
+  automl: enAutoml,
   settings: enSettings,
   admin: enAdmin,
   valreport: enValreport,
   training: enTraining,
   help: {
+    automl: enHelpAutoml,
     data: enHelpData,
     deploy: enHelpDeploy,
     runs: enHelpRuns,
@@ -152,11 +158,13 @@ export const es: Record<Namespace, ResourceKey> = {
   modelmonitor: esModelmonitor,
   rai: esRai,
   automation: esAutomation,
+  automl: esAutoml,
   settings: esSettings,
   admin: esAdmin,
   valreport: esValreport,
   training: esTraining,
   help: {
+    automl: esHelpAutoml,
     data: esHelpData,
     deploy: esHelpDeploy,
     runs: esHelpRuns,

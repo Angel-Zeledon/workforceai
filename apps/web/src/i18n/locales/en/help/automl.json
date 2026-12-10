@@ -1,0 +1,90 @@
+{
+  "forecastLab": {
+    "title": "Backtest",
+    "body": "A test on the past. The model is retrained as if it were an earlier date, asked to forecast what came next, and judged against what really happened. Repeating it over several dates shows how steady it is."
+  },
+  "forecastLabWindows": {
+    "title": "Past windows",
+    "body": "How many earlier moments the model is tested at. Each window is one forecast of the same length as your horizon. More windows give a steadier verdict but take longer and need a longer history."
+  },
+  "forecastLabLevel": {
+    "title": "Band level",
+    "body": "How sure the shaded band should be. At 90 %, about 9 of 10 real values should land inside it. A higher level gives a wider band: safer for planning stock, less precise."
+  },
+  "forecastLabCoverage": {
+    "title": "Band held",
+    "body": "The share of real values that fell inside the band during the test. Close to the level you chose is good. Much lower means the band is too optimistic; much higher means it is wider than needed."
+  },
+  "forecastLabMape": {
+    "title": "Error %",
+    "body": "The typical error as a share of the real value. Periods where the real value was zero are left out, because a percentage of zero means nothing."
+  },
+  "forecastLabBias": {
+    "title": "Bias",
+    "body": "Whether the model tends to forecast too high or too low. Positive means it usually forecasts above what happens, negative below. Near zero means the errors cancel out."
+  },
+  "forecastLabBottomUp": {
+    "title": "Bottom-up total",
+    "body": "A total built by adding the forecasts of each product or store. It is simple and keeps the parts consistent, but small errors in each part can add up or cancel out in the total."
+  },
+  "mode": {
+    "title": "Search mode",
+    "body": "How many algorithms are tried. Quick tries a few fast ones. Autopilot screens many on part of the data, then retrains the best on all of it. Comprehensive tries everything and tunes the best. Manual trains only what you pick."
+  },
+  "budgetModels": {
+    "title": "Most models",
+    "body": "The most algorithms one run will train. When the list is longer, the most reliable ones are kept first. Your account may set a lower cap; the run then uses the cap and says so."
+  },
+  "budgetMinutes": {
+    "title": "Most minutes",
+    "body": "A time budget counted from the start of the run. Models that have not started when it runs out are skipped; those already training finish. Your account may set a lower cap."
+  },
+  "earlyStop": {
+    "title": "Early stopping",
+    "body": "Stops starting new models once several in a row did not beat the best score so far. It saves time when the leaderboard has stopped improving. The models already training finish."
+  },
+  "imbalance": {
+    "title": "Rare class",
+    "body": "When one outcome is much rarer (fraud, churn), models can ignore it. Weighting makes mistakes on it cost more. Oversampling and SMOTE add examples of it, undersampling removes common ones, only while training."
+  },
+  "recommend": {
+    "title": "Which model to use",
+    "body": "Three suggestions from the numbers: the most accurate, the fastest one that is nearly as accurate, and the steadiest one to deploy: trained on all rows, no overfitting warning, close to the best score."
+  },
+  "cvHoldout": {
+    "title": "Cross-validation and holdout",
+    "body": "Cross-validation is the average score over several splits of the training data. Holdout is the score on rows kept aside. If the holdout is much worse, the model may have memorised the training data."
+  },
+  "latency": {
+    "title": "Prediction time",
+    "body": "How long the model takes to score 1,000 rows, measured once after training on a sample of held-out rows. It depends on this server, so use it to compare models, not as a promise."
+  },
+  "frontier": {
+    "title": "Accuracy against speed",
+    "body": "Each dot is a model. The dotted line joins the ones that no other model beats on both score and speed. Pick from that line when answers must be quick."
+  },
+  "searchLog": {
+    "title": "Search log",
+    "body": "The record of what the search tried: each model's score and time, which ones moved to the second stage, and which were skipped because of the time budget, the model limit or early stopping."
+  },
+  "blueprint": {
+    "title": "Blueprint",
+    "body": "The steps the saved model applies to a row, in order: filling gaps, turning text into numbers, creating features, and the algorithm itself. It reads the model as it was trained, so it is exact."
+  },
+  "compare": {
+    "title": "Compare models",
+    "body": "Shows two to six models side by side. Green and red numbers are the difference to the first model; green means better for that metric. Time, prediction speed and size are shown too."
+  },
+  "challenger": {
+    "title": "Challenger",
+    "body": "A second model that runs next to the one in production. A silent copy scores every request without answering. A share of requests lets it answer for real. Compare them before replacing the live one."
+  },
+  "autodoc": {
+    "title": "Model documentation",
+    "body": "A document about one trained model written from stored data, with fixed sentences and no AI text: overview, data, features, blueprint, validation and limits. Download it as a web page, PDF or Word file."
+  },
+  "autodocTemplate": {
+    "title": "Documentation template",
+    "body": "Choose which sections the model documents include and in what order, add a title, header and footer text, and a PNG logo. It applies to every document made in this workspace. Only workspace admins can change it."
+  }
+}

@@ -1825,8 +1825,32 @@ export interface ModelSelectionEntry {
  *  as an open record so engine-side additions don't require a frontend
  *  type change (same "don't hardcode the contract" principle as
  *  `SetupParam`). */
+export type AutomlMode = 'quick' | 'autopilot' | 'comprehensive' | 'manual';
+
+/** `model_selection.automl`: how deep the algorithm search goes and its budgets. */
+export interface AutomlSettings {
+  mode: AutomlMode;
+  /** Whole minutes from the run's start, 1 to 1440. */
+  max_minutes?: number | null;
+  /** Algorithms kept, 1 to 100. */
+  max_models?: number | null;
+  early_stopping?: { patience: number; min_delta: number } | null;
+}
+
+export type ImbalanceMethod = 'none' | 'class_weight' | 'oversample' | 'smote' | 'undersample';
+
+/** `model_selection.imbalance` (classification only). */
+export interface ImbalanceSettings {
+  method: ImbalanceMethod;
+  /** Target share of the minority class for the resampling methods. */
+  ratio?: number | null;
+}
+
 export interface ModelSelection {
   mode: 'single' | 'compare';
+  /** AutoML mode and budgets; omitted = Manual (the algorithms listed below). */
+  automl?: AutomlSettings;
+  imbalance?: ImbalanceSettings;
   /** When non-empty, authoritative: runs as a compare over these ids. */
   models?: ModelSelectionEntry[];
   model_id?: string | null;
@@ -2244,7 +2268,9 @@ export interface UsageItem {
     | 'tracking_imports'
     | 'serving_runtimes'
     | 'stream_consumers'
-    | 'online_evals';
+    | 'online_evals'
+    | 'automl_runs_today'
+    | 'automl_minutes_today';
   label: string;
   current: number;
   /** `null` means unlimited. */

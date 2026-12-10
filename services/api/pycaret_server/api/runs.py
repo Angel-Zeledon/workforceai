@@ -1082,6 +1082,7 @@ def download_trial(
 _EXPORT_FORMATS = (
     "python_script",
     "notebook",
+    "training_notebook",
     "joblib",
     "pickle",
     "onnx",
@@ -1093,6 +1094,7 @@ _EXPORT_FORMATS = (
 _EXPORT_MEDIA_TYPES = {
     "python_script": "text/x-python",
     "notebook": "application/x-ipynb+json",
+    "training_notebook": "application/x-ipynb+json",
     "joblib": "application/octet-stream",
     "pickle": "application/octet-stream",
     "onnx": "application/octet-stream",
@@ -1107,6 +1109,7 @@ def _export_filename(export_format: str, safe_model_id: str) -> str:
     return {
         "python_script": f"{safe_model_id}_export.py",
         "notebook": f"{safe_model_id}_export.ipynb",
+        "training_notebook": f"{safe_model_id}_training.ipynb",
         "joblib": f"{safe_model_id}.joblib",
         "pickle": f"{safe_model_id}.pickle",
         "onnx": f"{safe_model_id}.onnx",
@@ -1254,6 +1257,15 @@ def export_trial(
 
         try:
             content = notebook.render(ctx)
+        except ExportDependencyError as exc:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)
+            ) from exc
+    elif export_format == "training_notebook":
+        from pycaret_server.exports import training_notebook
+
+        try:
+            content = training_notebook.render(ctx)
         except ExportDependencyError as exc:
             raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)

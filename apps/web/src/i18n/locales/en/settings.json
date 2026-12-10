@@ -360,6 +360,8 @@
       "deployments": "Deployments",
       "trainingMinutes": "Training minutes this month",
       "endpointPredictions": "Endpoint predictions this month",
+      "automlRunsToday": "AutoML runs today (whole workspace)",
+      "automlMinutesToday": "AutoML minutes today (whole workspace)",
       "agencyClients": "Agency clients",
       "finetuneJobs": "Fine-tuning jobs this month",
       "featureViews": "Feature views",

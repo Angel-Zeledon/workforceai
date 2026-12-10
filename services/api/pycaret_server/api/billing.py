@@ -74,6 +74,8 @@ class UsageItem(BaseModel):
         "deployments",
         "training_minutes",
         "endpoint_predictions",
+        "automl_runs_today",
+        "automl_minutes_today",
         "agency_clients",
         "feature_views",
         "online_feature_rows",
@@ -113,6 +115,11 @@ class PlanLimitsRead(BaseModel):
     max_run_seconds: int | None = None
     # Series one forecasting run trains (one per SKU / store).
     max_forecast_series: int | None = None
+    # AutoML: most algorithms and minutes of one run.
+    max_automl_models: int | None = None
+    max_automl_minutes: int | None = None
+    max_automl_runs_per_day: int | None = None
+    max_automl_minutes_per_day: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -491,6 +498,22 @@ def get_billing(
                 max=cap("max_finetune_jobs_per_month"),
                 unit="count",
                 period="month",
+            ),
+            UsageItem(
+                key="automl_runs_today",
+                label="AutoML runs today",
+                current=account_limits.automl_used_today(db, ws.id)[0],
+                max=cap("max_automl_runs_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
+                key="automl_minutes_today",
+                label="AutoML minutes today",
+                current=account_limits.automl_used_today(db, ws.id)[1],
+                max=cap("max_automl_minutes_per_day"),
+                unit="minutes",
+                period="day",
             ),
             UsageItem(
                 key="agency_clients",

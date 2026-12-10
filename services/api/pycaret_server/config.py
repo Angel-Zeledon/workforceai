@@ -213,6 +213,15 @@ class PlanLimits(BaseModel):
     # workspace may keep, and the most bytes one read / import from them may bring in.
     max_integration_connections: int | None = Field(default=None, ge=0)
     max_integration_import_bytes: int | None = Field(default=None, ge=1)
+    # AutoML run caps: most algorithms one run may try, and the longest wall-clock
+    # budget (minutes) of one run. A run that asks for more (or for no budget)
+    # is cut to these and the run says so. ``None`` = no plan cap.
+    max_automl_models: int | None = Field(default=None, ge=1)
+    max_automl_minutes: int | None = Field(default=None, ge=1)
+    # Evaluation accounts also get a daily budget of AutoML runs and of the minutes
+    # those runs may be allowed (counted per user, UTC day). ``None`` = no daily cap.
+    max_automl_runs_per_day: int | None = Field(default=None, ge=1)
+    max_automl_minutes_per_day: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -257,6 +266,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_trace_retention_days": 14,
         "max_online_evals_per_day": 200,
         "max_online_rules": 3,
+        "max_automl_models": 30,
+        "max_automl_minutes": 60,
+        "max_automl_runs_per_day": 5,
+        "max_automl_minutes_per_day": 120,
         "model_approvals": True,
         "agency": True,
         "max_deployments": 5,
@@ -333,6 +346,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_form_predictions_per_month": 300,
         "max_forecast_series": 20,
         "max_labeling_items": 2_000,
+        "max_automl_models": 30,
+        "max_automl_minutes": 60,
+        "max_automl_runs_per_day": 5,
+        "max_automl_minutes_per_day": 120,
         "agency": False,
         "max_feature_views": 10,
         "max_online_feature_rows": 100_000,
@@ -1823,6 +1840,22 @@ class Settings(BaseSettings):
     # install. A hosted plan's ``max_forecast_series`` can only lower it.
     # PYCARET_FORECAST_MAX_SERIES.
     forecast_max_series: int = Field(500, ge=1, le=100_000)
+    # AutoML search shape (Autopilot / Comprehensive). Autopilot screens every
+    # candidate on this share of the rows (never fewer than the row floor, or
+    # all rows when the data is smaller), then retrains the best
+    # ``automl_autopilot_top`` on all rows; Comprehensive tunes its best
+    # ``automl_comprehensive_top``. PYCARET_AUTOML_AUTOPILOT_SAMPLE,
+    # PYCARET_AUTOML_AUTOPILOT_TOP, PYCARET_AUTOML_COMPREHENSIVE_TOP,
+    # PYCARET_AUTOML_MIN_SAMPLE_ROWS.
+    automl_autopilot_sample: float = Field(0.32, gt=0.0, le=1.0)
+    automl_autopilot_top: int = Field(4, ge=1, le=20)
+    automl_comprehensive_top: int = Field(5, ge=1, le=20)
+    automl_min_sample_rows: int = Field(1000, ge=50, le=1_000_000)
+    # Below this many rows Autopilot skips its sampled first stage and trains every
+    # candidate on all rows. PYCARET_AUTOML_FULL_DATA_BELOW_ROWS (MLFLOW_ alias too).
+    automl_full_data_below_rows: int = Field(10_000, ge=0, le=100_000_000)
+    # A sampled class keeps at least this many rows (a class with fewer is kept whole).
+    automl_min_rows_per_class: int = Field(50, ge=1, le=100_000)
     # Upper bound on a Stripe webhook body, refused with 413 before parsing.
     billing_webhook_max_body_bytes: int = Field(1024 * 1024, ge=1024)
 

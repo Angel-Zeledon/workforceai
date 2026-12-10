@@ -710,3 +710,80 @@ def training_budget(db: Session, run_id: str | None, *, whole_run: bool = True) 
     if per_trial is not None and per_trial <= left:
         return TrainingBudget(per_trial, "trial", per_trial)
     return TrainingBudget(left, "run", per_run)
+
+
+# ------------------------------------------------------------ AutoML daily
+
+
+def _automl_keys(ws: Workspace) -> tuple[str, str, str]:
+    """``(ledger user, runs bucket, minutes bucket)`` of a workspace's daily AutoML budget.
+
+    The ledger is keyed by user, so the workspace's owner holds the rows and the
+    bucket names carry the workspace: every member shares one budget, and
+    inviting people never multiplies it.
+    """
+    tag = ws.id.replace("-", "")[:24]
+    return ws.created_by, f"ar:{tag}", f"am:{tag}"
+
+
+def claim_automl_day(
+    db: Session, workspace_id: str, user_id: str | None, minutes: int | None
+) -> None:
+    """Spend one AutoML run and its ``minutes`` of the workspace's budget for today (UTC), or 429.
+
+    ``minutes`` is the run's wall-clock budget (already cut to the per-run cap).
+    Superusers and uncapped accounts pass. The caller commits the claim together
+    with the run row.
+    """
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    user = db.get(User, user_id) if user_id else None
+    ws = db.get(Workspace, workspace_id)
+    if limits is None or ws is None or user is None or user.is_superuser:
+        return
+    owner, runs_bucket, minutes_bucket = _automl_keys(ws)
+    runs_cap, minutes_cap = limits.max_automl_runs_per_day, limits.max_automl_minutes_per_day
+    if minutes_cap is not None and minutes:
+        if not _claim_daily(db, owner, minutes_bucket, minutes, minutes_cap):
+            used = automl_used_today(db, workspace_id)[1]
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "automl_daily_minutes_reached",
+                f"This run needs {minutes} AutoML minutes and only {max(0, minutes_cap - used)} "
+                f"of the workspace's {minutes_cap} for today are left. "
+                "The counter starts again at 00:00 UTC.",
+                headers=_until_midnight(),
+                needed=minutes,
+                cap=minutes_cap,
+            )
+    if runs_cap is not None and not _claim_daily(db, owner, runs_bucket, 1, runs_cap):
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "automl_daily_runs_reached",
+            f"This workspace has started the {runs_cap} AutoML runs allowed per day. "
+            "The counter starts again at 00:00 UTC.",
+            headers=_until_midnight(),
+            cap=runs_cap,
+        )
+
+
+def automl_used_today(db: Session, workspace_id: str) -> tuple[int, int]:
+    """``(runs, minutes)`` of AutoML this workspace has claimed today (UTC)."""
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return 0, 0
+    owner, *buckets = _automl_keys(ws)
+    day = datetime.now(UTC).date().isoformat()
+
+    def used(bucket: str) -> int:
+        return int(
+            db.scalar(
+                select(UserDailyUsage.used).where(
+                    UserDailyUsage.user_id == owner,
+                    UserDailyUsage.day == day,
+                    UserDailyUsage.bucket == bucket,
+                )
+            )
+            or 0
+        )
+
+    return used(buckets[0]), used(buckets[1])

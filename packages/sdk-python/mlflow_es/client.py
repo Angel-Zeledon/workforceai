@@ -17,6 +17,7 @@ from mlflow_es.models import Run
 from mlflow_es.resources import (
     Auth,
     DataQuality,
+    Automl,
     Datasets,
     Deployments,
     Drift,
@@ -188,6 +189,7 @@ class Client:
         self.notebooks = Notebooks(self._http)
         self.scale = Scale(self._http)
         self.integrations = Integrations(self._http)
+        self.automl = Automl(self._http)
 
     # ------------------------------------------------------------ construction
 

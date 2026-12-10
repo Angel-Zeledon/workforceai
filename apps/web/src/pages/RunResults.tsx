@@ -5,6 +5,7 @@
  * Its data comes from `useRunResults()`, shared with the run header.
  */
 
+import { LeaderboardInsights } from '@/components/automl/LeaderboardInsights';
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -793,6 +794,13 @@ export function RunLeaderboard({
           />
         )}
       </div>
+      <LeaderboardInsights
+        runId={runId}
+        enabled={
+          (task === 'classification' || task === 'regression' || task === 'time_series') &&
+          items.filter((x) => x.status === 'succeeded' && !x.is_baseline).length >= 2
+        }
+      />
     </div>
   );
 }

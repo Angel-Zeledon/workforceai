@@ -65,6 +65,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/pipelines/orchestration',
       'guides/runs/read-a-run',
       'guides/runs/improve-a-model',
+      'guides/runs/automl-modes',
       'guides/runs/uplift',
       'guides/runs/import-runs',
       'guides/runs/reports',

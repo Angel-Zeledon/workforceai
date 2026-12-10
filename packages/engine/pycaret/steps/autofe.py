@@ -38,6 +38,10 @@ ONNX_SUPPORT: dict[str, str | None] = {
     "text_statistics": "word and character counts have no ONNX equivalent",
     "numeric_transform": None,
     "quantile_binning": None,
+    # Advanced steps (``autofe_plus``): fitted on the data or stateful, so never exportable.
+    "target_encoding_plus": "its encoding of the training rows is computed out of fold",
+    "lag_features": "it remembers the latest rows of each series, which a graph cannot hold",
+    "stability_selection": "it selects columns by a bootstrap that is fitted on the data",
 }
 #: A ``date_features`` step with this switched on cannot be exported either.
 DATE_ONNX_BLOCKER = "days_since_latest"

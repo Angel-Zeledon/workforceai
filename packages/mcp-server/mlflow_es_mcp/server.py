@@ -157,6 +157,10 @@ TOOL_SCOPES = {
     "get_dag_pipeline_run": "read",
     "run_dag_pipeline": "write",
     "get_online_evaluation": "read",
+    "get_automl_insights": "read",
+    "get_model_blueprint": "read",
+    "get_automl_search_log": "read",
+    "get_model_documentation": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -3482,6 +3486,73 @@ def build_server(
                 ],
                 **page(envs, MAX_ENVIRONMENTS),
             }
+
+    @tool(title="Get AutoML leaderboard insights", annotations=read_only)
+    def get_automl_insights(
+        ctx: Context,
+        run_id: RunId,
+        metric: Annotated[
+            str | None, Field(description="Metric to rank by; default the run's own.", max_length=64)
+        ] = None,
+        limit: Annotated[int, Field(description="Maximum models to return.", ge=1, le=100)] = 20,
+    ) -> dict[str, Any]:
+        """Read-only. Per model: cross-validation vs holdout score, training time, prediction
+        latency, size, whether it sits on the accuracy-vs-speed frontier, plus up to three
+        recommendations (most accurate, fast and accurate, best for deployment) with the reason
+        for each. Nothing is changed."""
+        with sdk(ctx) as c:
+            res = c.automl.insights(run_id, metric=metric)
+        rows = list(res.get("rows") or res.get("trials") or [])
+        out = {k: v for k, v in res.items() if k not in ("rows", "trials")}
+        out["run_id"] = run_id
+        out["rows"] = rows[:limit]
+        out["truncated"] = len(rows) > limit
+        return out
+
+    @tool(title="Get a model's blueprint", annotations=read_only)
+    def get_model_blueprint(
+        ctx: Context,
+        run_id: RunId,
+        trial_id: Annotated[
+            str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Read-only. The trained model as a graph of steps (imputing, encoding, scaling, feature
+        steps, the algorithm) with each step's parameters and the columns it works on."""
+        with sdk(ctx) as c:
+            res = c.automl.blueprint(run_id, trial_id)
+        return {"run_id": run_id, "trial_id": trial_id, **res}
+
+    @tool(title="Get the AutoML search log", annotations=read_only)
+    def get_automl_search_log(ctx: Context, run_id: RunId) -> dict[str, Any]:
+        """Read-only. What the AutoML search tried, stage by stage, with each candidate's score,
+        time and why it was kept, skipped (budget, early stop) or advanced to the next stage."""
+        with sdk(ctx) as c:
+            res = c.automl.log(run_id)
+        return {"run_id": run_id, **res}
+
+    @tool(title="Get a model's documentation", annotations=read_only)
+    def get_model_documentation(
+        ctx: Context,
+        run_id: RunId,
+        trial_id: Annotated[
+            str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ],
+        lang: Annotated[str, Field(description="Language: en or es.", pattern="^(en|es)$")] = "en",
+    ) -> dict[str, Any]:
+        """Read-only. The technical documentation of a trained model as an HTML page built from
+        stored data (overview, data, features and importance, blueprint, validation, limitations),
+        using the workspace's documentation template. Download PDF or Word in the app."""
+        with sdk(ctx) as c:
+            raw = c.automl.autodoc(run_id, trial_id, format="html", lang=lang)
+        html = raw.decode("utf-8", errors="replace")
+        return {
+            "run_id": run_id,
+            "trial_id": trial_id,
+            "lang": lang,
+            "truncated": len(html) > 200_000,
+            "html": html[:200_000],
+        }
 
     devpath.register(
         devpath.Helpers(
