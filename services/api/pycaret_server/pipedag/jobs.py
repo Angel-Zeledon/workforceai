@@ -21,6 +21,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import OperationalError
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Job, get_session
@@ -93,12 +94,18 @@ def _run_inprocess(job_id: str) -> None:
             _log.warning("pipeline step job %s failed: %s", job_id, type(exc).__name__)
             session.rollback()
             values = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"[:500]}
-        session.execute(
-            update(Job)
-            .where(Job.id == job_id, Job.status != "cancelled")
-            .values(finished_at=_now(), locked_by=None, **values)
-        )
-        session.commit()
+        for attempt in range(6):  # a busy database (SQLite) must not lose the outcome
+            try:
+                session.execute(
+                    update(Job)
+                    .where(Job.id == job_id, Job.status != "cancelled")
+                    .values(finished_at=_now(), locked_by=None, **values)
+                )
+                session.commit()
+                break
+            except OperationalError:
+                session.rollback()
+                time.sleep(0.2 * (attempt + 1))
 
 
 def dispatch_and_wait(run_id: str, key: str, cancel: threading.Event) -> None:
@@ -224,8 +231,8 @@ def handle_job(job: Job, session) -> None:
             if step_state is not None and _now() >= step_state + timedelta(seconds=TIMEOUT_GRACE):
                 timed_out_at = timed_out_at or now
         if timed_out_at is not None and worker.is_alive():
-            # The handler call is blocked past its deadline: fail the step from here.
-            cancel.set()
+            # The handler call is blocked past its deadline: fail the step from here
+            # (the run's shared cancel flag stays untouched: this is a step failure, not a cancel).
             worker.join(TIMEOUT_GRACE)
             if worker.is_alive():
                 _fail_timeout(run_id, key)
