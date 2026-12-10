@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyPilot, pilotProblem, progressPct, daysKey, needsDecision, decisionsFor, extendProblem, isPct, defaultDirection, targetText } from "./pilotsLogic.ts";
+import { emptyPilot, pilotProblem, progressPct, daysKey, needsDecision, decisionsFor, extendProblem, endKey, isPct, defaultDirection, targetText } from "./pilotsLogic.ts";
 
 const today = "2026-12-09";
 const ok = () => ({ ...emptyPilot(), name: "Piloto de cotizaciones", sponsor_id: "u1", start_date: "2026-12-10", decision_date: "2027-01-20", offices: ["ventas"], participants: ["u2"],
@@ -61,4 +61,13 @@ test("units and directions", () => {
   assert.equal(defaultDirection("exception_pct"), "lte");
   assert.equal(defaultDirection("cases"), "gte");
   assert.equal(targetText({ metric: "unattended_pct", direction: "gte", target: 70 }, "al menos", "como máximo"), "al menos 70%");
+});
+
+test("what was done with the data when the pilot ended", () => {
+  const base = { held: false, already_pending: false, scheduled: false };
+  assert.equal(endKey({ ...base, held: true }), "pilot.end.doneHeld");
+  assert.equal(endKey({ ...base, error: "x" }), "pilot.end.doneManual");
+  assert.equal(endKey({ ...base, already_pending: true }), "pilot.end.donePending");
+  assert.equal(endKey({ ...base, scheduled: true }), "pilot.end.doneScheduled");
+  assert.equal(endKey(base), "pilot.end.doneNone");
 });

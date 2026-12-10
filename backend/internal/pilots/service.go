@@ -60,6 +60,10 @@ type Service struct {
 	// Remind tells the people who decide that a decision date is near (nil: the reminder is only recorded, audited and shown
 	// in the list «Te necesitan» and the dashboard).
 	Remind func(ctx context.Context, org string, p Pilot, tier string, daysLeft int)
+	// Data (optional) carries out the data handling of the contract when a pilot ends (tenantdata lifecycle).
+	Data DataEnder
+	// Ended (optional) tells the people who decide, and the customer's administrators, what was decided and what happens to the data.
+	Ended func(ctx context.Context, org string, p Pilot, res DataResult)
 	// Audit writes an entry of the audit trail.
 	Audit func(ctx context.Context, org, actor, action, id string, details map[string]any)
 	Now   func() time.Time
@@ -511,6 +515,16 @@ func (s *Service) Decide(ctx context.Context, org, actor, id string, in DecideIn
 	s.forget(org)
 	s.audit(ctx, org, actor, "pilot.decided", p.ID, map[string]any{"outcome": in.Outcome, "note": note, "decision_date": p.DecisionDate,
 		"data_handling": p.DataHandling, "keep_days": p.KeepDays})
+	if in.Outcome == DecideEnd {
+		res := s.endData(ctx, org, actor, p)
+		p.Decisions[len(p.Decisions)-1].Data = &res
+		if err := s.Store.Put(ctx, org, p); err != nil && s.Logger != nil {
+			s.Logger.Warn("pilots: the data handling was done but could not be recorded", "err", err)
+		}
+		if s.Ended != nil {
+			s.Ended(ctx, org, p, res)
+		}
+	}
 	return p, nil
 }
 

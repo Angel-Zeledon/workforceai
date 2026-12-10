@@ -10109,5 +10109,18 @@
   "alm.err.running": "An evaluation is already running for this agent.",
   "alm.err.cost": "The evaluation would cost more than the allowed limit. Reduce the cases in the set.",
   "alm.err.forbidden": "You do not have permission to do this on this agent.",
-  "alm.err.generic": "It could not be completed. Try again; if it persists, tell whoever administers the platform."
+  "alm.err.generic": "It could not be completed. Try again; if it persists, tell whoever administers the platform.",
+  "pilot.tab": "Pilots",
+  "pilot.gateOff": "This environment has no sign-in: the restriction to named people is not applied here, only with accounts.",
+  "pilot.end.unavailable": "Deletions cannot be scheduled here: the contract is recorded and an administrator must apply it.",
+  "pilot.end.held": "A legal hold is open: no deletion will be scheduled until Compliance closes it.",
+  "pilot.end.pending": "A deletion is already scheduled for {date}; it stays.",
+  "pilot.end.willDelete": "All the company's data will be deleted on {date}.",
+  "pilot.end.export": "Until then the customer's administrators can download the full export (Data and privacy).",
+  "pilot.end.cancel": "The owner can cancel the deletion before that date. Nothing is deleted while a legal hold is open.",
+  "pilot.end.doneHeld": "deletion stopped by a legal hold",
+  "pilot.end.doneManual": "an administrator must schedule the deletion",
+  "pilot.end.donePending": "a deletion was already scheduled",
+  "pilot.end.doneScheduled": "deletion scheduled for {date}",
+  "pilot.end.doneNone": "no deletion scheduled"
 }

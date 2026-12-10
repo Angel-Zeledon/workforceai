@@ -9,7 +9,6 @@ import { showArea } from "@/lib/functionsLogic";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { AdminLegal } from "./AdminLegal";
 import { AdminDocRetention } from "./AdminDocRetention";
-import { AdminPilots } from "./AdminPilots";
 import { AdminUsageDetail } from "./AdminUsageDetail";
 
 /** Data retention policy (owner), preview and manual run, plus the full organization export. */
@@ -83,7 +82,6 @@ export function AdminRetention() {
       <AdminUsageDetail />
       {showArea(held, "legal") && <AdminDocRetention />}
       {showArea(held, "legal") && <AdminLegal />}
-      {showArea(held, "direction") && <AdminPilots />}
     </div>
   );
 }

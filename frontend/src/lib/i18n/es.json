@@ -10109,5 +10109,18 @@
   "alm.err.running": "Ya hay una evaluación en marcha para este agente.",
   "alm.err.cost": "La evaluación costaría más del límite permitido. Reduce los casos del conjunto.",
   "alm.err.forbidden": "No tienes permiso para hacerlo en este agente.",
-  "alm.err.generic": "No se pudo completar. Vuelve a intentarlo; si sigue igual, avisa a quien administra la plataforma."
+  "alm.err.generic": "No se pudo completar. Vuelve a intentarlo; si sigue igual, avisa a quien administra la plataforma.",
+  "pilot.tab": "Pilotos",
+  "pilot.gateOff": "Este entorno no tiene inicio de sesión: la restricción a las personas nombradas no se aplica aquí, solo con cuentas.",
+  "pilot.end.unavailable": "Aquí no se pueden programar borrados: el contrato queda registrado y un administrador debe aplicarlo.",
+  "pilot.end.held": "Hay una conservación legal abierta: no se programará ningún borrado hasta que Cumplimiento la cierre.",
+  "pilot.end.pending": "Ya hay un borrado programado para el {date}; se respeta.",
+  "pilot.end.willDelete": "Todos los datos de la empresa se borrarán el {date}.",
+  "pilot.end.export": "Hasta entonces los administradores del cliente pueden descargar la exportación completa (Datos y privacidad).",
+  "pilot.end.cancel": "El dueño puede cancelar el borrado antes de esa fecha. Nada se borra mientras haya una conservación legal.",
+  "pilot.end.doneHeld": "borrado detenido por una conservación legal",
+  "pilot.end.doneManual": "el borrado debe programarlo un administrador",
+  "pilot.end.donePending": "ya había un borrado programado",
+  "pilot.end.doneScheduled": "borrado programado para el {date}",
+  "pilot.end.doneNone": "sin borrado programado"
 }

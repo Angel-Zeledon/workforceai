@@ -21,6 +21,7 @@ import (
 //	GET  /pilots/{id}                         the pilot and its dashboard (sponsor and direction)
 //	PUT  /pilots/{id}                         {participants, offices, budget_usd, note, data_handling, keep_days} (sponsor, direction)
 //	PUT  /pilots/{id}/criteria/{cid}/value    {value, note} the value of a criterion a person judges (sponsor, direction)
+//	GET  /pilots/{id}/end-preview             what ending it would do with the data, per the contract (nothing is done)
 //	POST /pilots/{id}/decision                {outcome: extend|convert|end, note, new_decision_date} (convert: Finanzas)
 //
 // While a pilot is open and restricts access, a person who is not named (and is not the owner or an administrator) answers 403
@@ -36,10 +37,18 @@ func (s *server) mountPilots(r chi.Router) {
 	r.With(read).Get("/pilots/{id}", s.getPilot)
 	r.With(read).Put("/pilots/{id}", s.updatePilot)
 	r.With(read).Put("/pilots/{id}/criteria/{cid}/value", s.pilotManualValue)
+	r.With(read).Get("/pilots/{id}/end-preview", s.pilotEndPreview)
 	r.With(read).Post("/pilots/{id}/decision", s.decidePilot)
 }
 
 // pilotGate keeps everybody who is not named out of a company that is in a pilot (see pilots.Service.Allowed).
+//
+// It is NOT applied when authentication is disabled, and that is the safe choice rather than an omission: without accounts
+// nobody has an identity, so «named» has no meaning and the only possible rules are to lock everybody out (a pilot would brick
+// the demo or the development server, with nobody able to end it) or to let everybody in. The product already treats that mode
+// as one open workspace where every request is the owner's (see viewer() in offices.go: Admin=true), and the gate always lets
+// owners and administrators through, so applying it would change nothing. A real customer always signs in. Instead of
+// pretending, the API reports gate_enforced=false in GET /pilots and the screen warns that the restriction is not applied.
 func (s *server) pilotGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.Pilots == nil || !s.AuthEnabled {
@@ -79,7 +88,7 @@ func (s *server) nyPilot(r *http.Request, v nyViewer) needsyou.Source {
 				continue
 			}
 			left := p.DaysLeft(now)
-			out = append(out, needsyou.Item{ID: p.ID, Title: p.Name, Detail: pilotDueText(lang, left), CreatedAt: p.UpdatedAt, Target: "/direction?pilot=" + url.QueryEscape(p.ID),
+			out = append(out, needsyou.Item{ID: p.ID, Title: p.Name, Detail: pilotDueText(lang, left), CreatedAt: p.UpdatedAt, Target: "/direccion?tab=pilotos&pilot=" + url.QueryEscape(p.ID),
 				Urgency: pilotUrgency(left), Params: map[string]string{"days_left": strconv.Itoa(left), "decision_date": p.DecisionDate}})
 		}
 		return out, nil
@@ -171,7 +180,7 @@ func (s *server) listPilots(w http.ResponseWriter, r *http.Request) {
 			out = append(out, s.pilotOutOf(p))
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"pilots": out, "can_create": s.pilotBusiness(r)})
+	writeJSON(w, http.StatusOK, map[string]any{"pilots": out, "can_create": s.pilotBusiness(r), "gate_enforced": s.AuthEnabled})
 }
 
 type pilotBody struct {
@@ -300,6 +309,25 @@ func (s *server) pilotManualValue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.pilotOutOf(np))
+}
+
+// pilotEndPreview shows what ending the pilot would do with the data (the contract's data handling): who can still download the
+// export, when the deletion would happen, and whether a legal hold would stop it. Nothing is done.
+func (s *server) pilotEndPreview(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.pilotFor(w, r)
+	if !ok {
+		return
+	}
+	if !s.pilotBusiness(r) && !s.pilotSponsor(r, p) {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the sponsor and the business direction can see this")
+		return
+	}
+	pl, err := s.Pilots.EndPreview(r.Context(), s.org(r), p.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, pl)
 }
 
 func (s *server) decidePilot(w http.ResponseWriter, r *http.Request) {

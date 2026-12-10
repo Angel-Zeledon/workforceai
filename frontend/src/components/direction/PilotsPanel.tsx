@@ -2,26 +2,27 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
-import { pilotsApi, type Pilot, type PilotDetail } from "@/lib/pilotsApi";
-import { PILOT_METRICS, decisionsFor, defaultDirection, daysKey, emptyCriterion, emptyPilot, extendProblem, isPct, needsDecision, pilotProblem, progressPct, statusTone, targetText, type PilotDraft } from "@/lib/pilotsLogic";
+import { pilotsApi, type EndPlan, type Pilot, type PilotDetail } from "@/lib/pilotsApi";
+import { PILOT_METRICS, endKey, decisionsFor, defaultDirection, daysKey, emptyCriterion, emptyPilot, extendProblem, isPct, needsDecision, pilotProblem, progressPct, statusTone, targetText, type PilotDraft } from "@/lib/pilotsLogic";
 import { Btn } from "../ui";
-import { gov, type Member } from "./governanceApi";
-import { Field, inputCls, Notice, Panel, useErrText, useLoad, when } from "./AdminParts";
+import { gov, type Member } from "../admin/governanceApi";
+import { Field, inputCls, Notice, Panel, useErrText, useLoad, when } from "../admin/AdminParts";
 
 const today = () => new Date().toISOString().slice(0, 10);
 type Msg = { kind: "ok" | "err"; text: string } | null;
 
 /** Pilots of the company: the list, the dashboard against the success criteria, and the decision (extend, convert or end). */
-export function AdminPilots() {
+export function PilotsPanel({ focus = "" }: { focus?: string }) {
   const { t } = useT();
   const { data, err, reload } = useLoad(() => pilotsApi.list());
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(focus || null);
   const [creating, setCreating] = useState(false);
   if (!data && !err) return null;
   if (data && data.pilots.length === 0 && !data.can_create) return null;
   return (
-    <Panel title={t("pilot.title")} body={t("pilot.body")} testid="adm-pilots">
+    <Panel title={t("pilot.title")} body={t("pilot.body")} testid="dir-pilots">
       {err && <Notice kind="err">{err}</Notice>}
+      {data && !data.gate_enforced && <Notice kind="warn">{t("pilot.gateOff")}</Notice>}
       {data?.pilots.length === 0 && <p className="text-[12.5px] text-mute">{t("pilot.none")}</p>}
       <ul className="space-y-2">
         {(data?.pilots ?? []).map((p) => (
@@ -54,6 +55,8 @@ function PilotDetailView({ id, onChange }: { id: string; onChange: () => void })
   const [note, setNote] = useState("");
   const [nextDate, setNextDate] = useState("");
   const [vals, setVals] = useState<Record<string, string>>({});
+  const [plan, setPlan] = useState<EndPlan | null>(null);
+  const choose = (o: string) => { setDecision(o); setPlan(null); if (o === "end") void pilotsApi.endPreview(id).then(setPlan).catch(() => setPlan(null)); };
   if (err) return <Notice kind="err">{err}</Notice>;
   if (!data) return null;
   const { pilot: p, dashboard: d } = data;
@@ -102,20 +105,34 @@ function PilotDetailView({ id, onChange }: { id: string; onChange: () => void })
       {p.status === "open" && options.length > 0 && (
         <div className="space-y-2 rounded-lg border border-line p-3">
           <div className="flex flex-wrap gap-2">
-            {options.map((o) => <Btn key={o} kind={o === "end" ? "danger" : o === "convert" ? "primary" : "ghost"} onClick={() => setDecision(o)} data-testid={`pilot-decide-${o}`}>{t(`pilot.do.${o}`)}</Btn>)}
+            {options.map((o) => <Btn key={o} kind={o === "end" ? "danger" : o === "convert" ? "primary" : "ghost"} onClick={() => choose(o)} data-testid={`pilot-decide-${o}`}>{t(`pilot.do.${o}`)}</Btn>)}
           </div>
           {decision && (
             <div className="space-y-2">
               {decision === "extend" && <Field label={t("pilot.newDate")}><input className={inputCls} type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} /></Field>}
-              {decision === "end" && <p className="text-[12px] text-mute">{t(`pilot.data.${p.data_handling}`, { days: p.keep_days })}</p>}
+              {decision === "end" && <EndPlanView plan={plan} handling={p.data_handling} days={p.keep_days} />}
               <Field label={t("pilot.note")}><input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               <div className="flex gap-2"><Btn kind="primary" onClick={decide} data-testid="pilot-confirm">{t("pilot.confirmBtn")}</Btn><Btn onClick={() => setDecision(null)}>{t("pilot.cancel")}</Btn></div>
             </div>
           )}
         </div>
       )}
-      {p.decisions.length > 0 && <ul className="text-[12px] text-mute">{p.decisions.map((x, i) => <li key={i}>{t(`pilot.do.${x.outcome}`)} · {when(x.at, "es")}{x.note ? ` · ${x.note}` : ""}</li>)}</ul>}
+      {p.decisions.length > 0 && <ul className="space-y-0.5 text-[12px] text-mute">{p.decisions.map((x, i) => <li key={i}>{t(`pilot.do.${x.outcome}`)} · {when(x.at, "es")}{x.note ? ` · ${x.note}` : ""}{x.data ? ` · ${t(endKey(x.data), { date: when(x.data.delete_at, "es") })}` : ""}</li>)}</ul>}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </div>
+  );
+}
+
+/** What ending would do with the data, from the contract: the preview that nothing executes. */
+function EndPlanView({ plan, handling, days }: { plan: EndPlan | null; handling: string; days: number }) {
+  const { t } = useT();
+  return (
+    <div className="space-y-1 rounded-md border border-line bg-panel2/50 p-2 text-[12px] text-ink2" data-testid="pilot-end-plan">
+      <p>{t(`pilot.data.${handling}`, { days })}</p>
+      {plan === null ? null : !plan.available ? <p>{t("pilot.end.unavailable")}</p> : plan.held ? <p className="text-warn">{t("pilot.end.held")}</p>
+        : plan.already_pending ? <p>{t("pilot.end.pending", { date: when(plan.delete_at, "es") })}</p> : <p>{t("pilot.end.willDelete", { date: when(plan.delete_at, "es") })}</p>}
+      {plan?.available && plan.export && !plan.held && <p>{t("pilot.end.export")}</p>}
+      {plan?.available && <p className="text-mute">{t("pilot.end.cancel")}</p>}
     </div>
   );
 }

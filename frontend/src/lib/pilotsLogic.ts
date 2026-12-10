@@ -87,3 +87,11 @@ export function extendProblem(current: string, next: string, today: string): str
   if (daysBetween(current, next) > 120) return "pilot.err.tooLong";
   return "";
 }
+
+/** i18n key of what was done with the data when the pilot ended. */
+export function endKey(d: { held: boolean; error?: string; already_pending: boolean; scheduled: boolean }): string {
+  if (d.held) return "pilot.end.doneHeld";
+  if (d.error) return "pilot.end.doneManual";
+  if (d.already_pending) return "pilot.end.donePending";
+  return d.scheduled ? "pilot.end.doneScheduled" : "pilot.end.doneNone";
+}

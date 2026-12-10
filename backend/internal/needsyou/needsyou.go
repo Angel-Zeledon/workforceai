@@ -79,11 +79,11 @@ type Item struct {
 	OfficeName string    `json:"office_name,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	// Risk is the approval's risk (low|medium|high); Double a double approval (two people decide).
-	Risk    string `json:"risk,omitempty"`
-	Double  bool   `json:"double,omitempty"`
+	Risk   string `json:"risk,omitempty"`
+	Double bool   `json:"double,omitempty"`
 	// SelfOnly (approval): nobody else can decide it, so the requester may approve it leaving a written reason.
-	SelfOnly bool `json:"self_only,omitempty"`
-	Urgency string `json:"urgency"`
+	SelfOnly bool   `json:"self_only,omitempty"`
+	Urgency  string `json:"urgency"`
 	// Target is the route of the UI where the item is resolved.
 	Target string `json:"target"`
 	// Direct says the item may be resolved from the list in one step (low-risk approval, a suggestion); otherwise

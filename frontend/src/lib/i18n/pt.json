@@ -10110,5 +10110,18 @@
   "alm.err.running": "Já há uma avaliação em andamento para este agente.",
   "alm.err.cost": "A avaliação custaria mais que o limite permitido. Reduza os casos do conjunto.",
   "alm.err.forbidden": "Você não tem permissão para isso neste agente.",
-  "alm.err.generic": "Não foi possível concluir. Tente de novo; se persistir, avise quem administra a plataforma."
+  "alm.err.generic": "Não foi possível concluir. Tente de novo; se persistir, avise quem administra a plataforma.",
+  "pilot.tab": "Pilotos",
+  "pilot.gateOff": "Este ambiente não tem login: a restrição às pessoas nomeadas não se aplica aqui, só com contas.",
+  "pilot.end.unavailable": "Aqui não é possível agendar exclusões: o contrato fica registrado e um administrador deve aplicá-lo.",
+  "pilot.end.held": "Há uma retenção legal aberta: nenhuma exclusão será agendada até que a Conformidade a feche.",
+  "pilot.end.pending": "Já há uma exclusão agendada para {date}; ela se mantém.",
+  "pilot.end.willDelete": "Todos os dados da empresa serão apagados em {date}.",
+  "pilot.end.export": "Até lá os administradores do cliente podem baixar a exportação completa (Dados e privacidade).",
+  "pilot.end.cancel": "O dono pode cancelar a exclusão antes dessa data. Nada é apagado enquanto houver retenção legal.",
+  "pilot.end.doneHeld": "exclusão detida por uma retenção legal",
+  "pilot.end.doneManual": "a exclusão deve ser agendada por um administrador",
+  "pilot.end.donePending": "já havia uma exclusão agendada",
+  "pilot.end.doneScheduled": "exclusão agendada para {date}",
+  "pilot.end.doneNone": "sem exclusão agendada"
 }
