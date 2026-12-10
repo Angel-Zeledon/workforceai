@@ -89,6 +89,7 @@ READ_ONLY = {
     "list_notebook_runs",
     "get_notebook_run",
     "get_online_evaluation",
+    "describe_large_data",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -2059,3 +2060,24 @@ def test_get_online_evaluation_summarises_rules_and_open_alerts():
     assert out["rules"][0]["check"] == "judge" and out["rules"][0]["mean_score_24h"] == 0.55
     assert out["open_alerts"][0]["rule"] == "quality"
     assert alerts.calls.last.request.url.params["status"] == "open"
+
+
+@respx.mock
+def test_describe_large_data_summarises_the_copy_and_is_read_only():
+    respx.get(f"{API}/data-sources/d1/scale").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "kind": "postgres",
+                "can_prepare": True,
+                "supports_pushdown": True,
+                "max_rows": 2_000_000,
+                "memory_budget_bytes": 1 << 30,
+                "active": {"id": "s1", "status": "ready", "rows": 1_500_000, "partitions": 3, "secret": "x"},
+                "copies": [],
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "describe_large_data", {"dataset_id": "d1"}))
+    assert out["large_copy"]["rows"] == 1_500_000 and "secret" not in out["large_copy"]
+    assert out["max_rows"] == 2_000_000

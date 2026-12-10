@@ -134,6 +134,9 @@ def delete_workspace(
         )
     stored = collect_workspace_objects(db, [ws.id])
     from pycaret_server.drivers import digest as _digests
+    from pycaret_server.scale import service as _scale
+
+    _scale.purge_workspace(db, ws.id)  # Parquet parts of large datasets
 
     _digests.unschedule_where(db, DriverDigest.workspace_id == ws.id)
     db.delete(ws)

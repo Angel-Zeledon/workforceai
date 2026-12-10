@@ -698,6 +698,34 @@ def schedule_agent_sweep() -> None:
     )
 
 
+#: APScheduler id of the partition sweep (requeue partitions whose lease expired).
+SCALE_SWEEP_JOB_ID = "system:scale-sweep"
+
+
+def run_scale_sweep() -> None:
+    from pycaret_server.db import session as _sess
+    from pycaret_server.scale.batch import sweep
+
+    try:
+        with _sess.session_factory() as db:
+            sweep(db)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("scale sweep failed")
+
+
+def schedule_scale_sweep() -> None:
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_scale_sweep,
+        IntervalTrigger(seconds=get_settings().scale_sweep_interval_seconds),
+        id=SCALE_SWEEP_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the public-share clean-up (expired images, old revoked rows, stuck renders).
 SHARE_PURGE_JOB_ID = "system:share-purge"
 

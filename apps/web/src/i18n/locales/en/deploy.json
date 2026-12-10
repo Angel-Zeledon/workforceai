@@ -1516,6 +1516,16 @@
       }
     }
   },
+  "scaleBatch": {
+    "title": "Score a large dataset",
+    "lead": "Score a data source that was prepared for large data. It is split into partitions that run in parallel and can be resumed.",
+    "source": "Data source",
+    "choose": "Choose a data source",
+    "start": "Score in partitions",
+    "progress": "Partitions scored",
+    "status": "{{done}} of {{total}} partitions scored, {{rows}} rows, {{failed}} failed.",
+    "resume": "Resume"
+  },
   "crm": {
     "title": "Send to your CRM or store",
     "intro": "Write each person's score and yes/no decision into HubSpot, Klaviyo, Shopify or WooCommerce. People who opted out are never written, the control group is marked so nobody contacts it by mistake, and every push is saved here.",

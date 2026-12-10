@@ -72,6 +72,7 @@ def collect_info() -> dict[str, Any]:
         frameworks = {"torch": bool(av.torch_available()), "keras": bool(av.keras_available())}
     except Exception:  # noqa: BLE001
         pass
+    frameworks["scale_v1"] = True  # can score partitions of a large dataset (/agent/scale/*)
     return {
         "version": __version__,
         "os": f"{platform.system()} {platform.release()}"[:64],
@@ -216,6 +217,46 @@ def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool 
         beat.stop()
 
 
+def process_scale_task(client: AgentClient, task: dict[str, Any]) -> str:
+    """Score one leased partition: download rows and model, predict, upload Parquet."""
+    from pycaret_server.scale.batch import predict_bytes
+
+    task_id = task["task_id"]
+    base = f"/api/v1/agent/scale/tasks/{task_id}"
+    stop = threading.Event()
+
+    def beat() -> None:
+        interval = float(task.get("heartbeat_interval_seconds") or 15)
+        while not stop.wait(interval):
+            try:
+                client.call("POST", f"{base}/heartbeat")
+            except Exception:  # noqa: BLE001 - a missed beat is retried at the next tick
+                _log.warning("scale heartbeat failed", exc_info=True)
+
+    t = threading.Thread(target=beat, daemon=True, name="agent-scale-heartbeat")
+    t.start()
+    try:
+        try:
+            rows = _check(client.call("GET", f"{base}/input"), "download the partition").content
+            model = _check(client.call("GET", f"{base}/model"), "download the model").content
+            out = predict_bytes(model, rows)
+        except TokenRejected:
+            raise
+        except Exception as exc:  # noqa: BLE001 - report it, never leave the lease hanging
+            _log.exception("scoring crashed")
+            client.call("POST", f"{base}/fail", json={"message": f"{type(exc).__name__}: {exc}"[:900]})
+            return "failed"
+        r = client.call(
+            "PUT", f"{base}/output", content=out, headers={"Content-Type": "application/octet-stream"}
+        )
+        if r.status_code == 404:  # lease lost: the partition was requeued meanwhile
+            return "cancelled"
+        _check(r, "send the predictions")
+        return "succeeded"
+    finally:
+        stop.set()
+
+
 def _upload(client: AgentClient, url: str, blob: bytes) -> dict[str, Any]:
     r = _check(
         client.call("PUT", url, content=blob, headers={"Content-Type": "application/octet-stream"}),
@@ -270,6 +311,15 @@ def run_agent(
         _log.info("notebook servers and jobs enabled on this agent")
     while not stop.is_set():
         try:
+            sr = client.call("POST", "/api/v1/agent/scale/claim")
+            if sr.status_code == 200:
+                scale_task = sr.json()
+                _log.info("partition %s of batch %s", scale_task["index"], scale_task["batch_id"])
+                _log.info("partition %s", process_scale_task(client, scale_task))
+                backoff = 1.0
+                if once:
+                    return EXIT_OK
+                continue
             wait = wait_seconds if wait_seconds is not None else int(hello["long_poll_seconds"])
             r = client.call("POST", f"/api/v1/agent/claim?wait={wait}")
             if r.status_code == 204:

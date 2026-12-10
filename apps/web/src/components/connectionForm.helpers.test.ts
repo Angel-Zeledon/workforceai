@@ -113,3 +113,20 @@ describe('Klaviyo and Holded', () => {
     expect(buildConnectionConfig('holded', { since: '2026-01-01' })).toEqual({ since: '2026-01-01' });
   });
 });
+
+describe('Spark / Databricks connector', () => {
+  it('asks for the host, optionally a port and cluster, and builds a typed config', () => {
+    expect(kindLabel('spark')).toBe('Spark / Databricks');
+    expect(missingRequiredFields('spark', { host: '' })).toEqual(['host']);
+    expect(missingRequiredFields('spark', { host: 'spark.example.com' })).toEqual([]);
+    expect(
+      buildConnectionConfig('spark', { host: 'spark.example.com', port: '15002', cluster_id: 'abc-123' }),
+    ).toEqual({ host: 'spark.example.com', port: 15002, cluster_id: 'abc-123' });
+  });
+
+  it('labels the token and says the server cannot force a read-only session', () => {
+    expect(i18n.t(secretLabel('spark'), { ns: 'settings' })).toMatch(/token/i);
+    expect(hint('spark')).toMatch(/only read/);
+    expect(secretKindFor('spark')).toBe('db_password');
+  });
+});

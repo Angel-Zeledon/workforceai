@@ -113,6 +113,11 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'project_id', label: 'projectId', placeholder: 'my-project' },
     { key: 'dataset', label: 'dataset' },
   ],
+  spark: [
+    { key: 'host', label: 'host', placeholder: 'spark-connect.example.com' },
+    { key: 'port', label: 'port', placeholder: '15002', type: 'number' },
+    { key: 'cluster_id', label: 'clusterId', placeholder: '0123-456789-abcdefgh' },
+  ],
   shopify: [
     { key: 'shop', label: 'shop', placeholder: 'my-store.myshopify.com' },
     { key: 'auth', label: 'shopifyAuth', type: 'select' },
@@ -147,6 +152,7 @@ const KIND_LABELS: Record<string, string> = {
   redshift: 'Amazon Redshift',
   snowflake: 'Snowflake',
   bigquery: 'BigQuery',
+  spark: 'Spark / Databricks',
   shopify: 'Shopify',
   woocommerce: 'WooCommerce',
   hubspot: 'HubSpot',
@@ -197,6 +203,7 @@ export function secretLabel(kind: string) {
   if (kind === 'hubspot') return 'connectionForm.secretLabels.hubspot' as const;
   if (kind === 'klaviyo') return 'connectionForm.secretLabels.klaviyo' as const;
   if (kind === 'holded') return 'connectionForm.secretLabels.holded' as const;
+  if (kind === 'spark') return 'connectionForm.secretLabels.spark' as const;
   return kind === 'bigquery' ? ('connectionForm.serviceAccountKey' as const) : ('connectionForm.password' as const);
 }
 
@@ -212,6 +219,7 @@ const READ_ONLY_HINT_KEYS = {
   bigquery: 'connectionForm.readOnlyHint.bigquery',
   snowflake: 'connectionForm.readOnlyHint.snowflake',
   oracle: 'connectionForm.readOnlyHint.oracle',
+  spark: 'connectionForm.readOnlyHint.spark',
 } as const;
 
 /** Catalogue key (ns `settings`) of the hint, or undefined when the kind
@@ -247,6 +255,7 @@ const REQUIRED_KEYS: Record<string, string[]> = {
   oracle: ['host', 'service_name'],
   snowflake: ['account', 'database'],
   bigquery: ['project_id'],
+  spark: ['host'],
   shopify: ['shop'],
   woocommerce: ['site_url'],
   http: ['url'],

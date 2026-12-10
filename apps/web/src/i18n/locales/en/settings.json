@@ -118,6 +118,7 @@
       "siteUrl": "Shop address (https)",
       "since": "Start date (optional)",
       "shopifyAuth": "Whose store",
+      "clusterId": "Databricks cluster ID (optional)",
       "klaviyoMetric": "Metric to read as events (optional)",
       "holdedCancelled": "Cancelled status values (optional)"
     },
@@ -125,6 +126,7 @@
       "shopify": "App client ID:client secret (or an existing Admin API token)",
       "woocommerce": "REST API keys (consumer key:consumer secret)",
       "hubspot": "Private app token",
+      "spark": "Access token (optional)",
       "klaviyo": "Private API key (pk_...)",
       "holded": "Holded API key"
     },
@@ -139,7 +141,8 @@
       "sqlserver": "Use a login that can only read (for example db_datareader). SQL Server has no read-only session the server can enforce.",
       "bigquery": "Use a service account with read-only roles (BigQuery Data Viewer and Job User). BigQuery has no read-only session the server can enforce.",
       "snowflake": "Use a role that can only read. Snowflake has no read-only session the server can enforce.",
-      "oracle": "Use a user that can only read, with no EXECUTE on packages such as UTL_HTTP or HTTPURITYPE. A read-only transaction does not stop functions declared as autonomous transactions."
+      "oracle": "Use a user that can only read, with no EXECUTE on packages such as UTL_HTTP or HTTPURITYPE. A read-only transaction does not stop functions declared as autonomous transactions.",
+      "spark": "Use a token or user that can only read. Spark has no read-only session the server can enforce."
     },
     "sslModes": {
       "default": "Default",
@@ -149,7 +152,8 @@
     "shopifyAuthModes": {
       "app": "My own store (an app in my Dev Dashboard)",
       "oauth": "A client's store (my agency's app, authorized in Shopify)"
-    }
+    },
+    "sparkLead": "Connects over Spark Connect, so large tables are read in pieces."
   },
   "secrets": {
     "title": "Secrets",
@@ -652,6 +656,16 @@
     "retrievalKeyword": "Search by words",
     "retrievalHybrid": "Search by words and meaning",
     "viewerNote": "You can ask questions. Only editors and admins can add or delete documents."
+  },
+  "scaleLimits": {
+    "title": "Large data",
+    "maxRows": "Rows in one large dataset",
+    "maxBatchRows": "Rows in one partitioned batch",
+    "sampleRows": "Rows in a training sample",
+    "memory": "Memory for one in-memory load",
+    "engines": "Engines on this server",
+    "installed": "installed",
+    "notInstalled": "not installed"
   },
   "metrics": {
     "title": "Metric definitions",

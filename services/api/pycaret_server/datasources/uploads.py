@@ -97,6 +97,8 @@ SERVER_ONLY_CONFIG_KEYS = frozenset(
         "text_features",
         "_image_source_id",
         "refresh_url_secret",
+        # The partitioned (out-of-core) copy of a source, written by ``scale/``.
+        "scale_dataset_id",
         UPLOAD_WORKSPACE_KEY,
     }
 )

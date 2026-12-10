@@ -65,6 +65,7 @@ _REQUIRES: dict[str, tuple[str, str] | None] = {
     "oracle": ("oracledb", "oracledb"),
     "bigquery": ("google.cloud.bigquery", "google-cloud-bigquery"),
     "snowflake": ("snowflake.connector", "snowflake-connector-python"),
+    "spark": ("pyspark", "pyspark"),
 }
 
 
@@ -132,6 +133,12 @@ def _bootstrap() -> None:
     register("hubspot", HubSpotDriver())
     register("klaviyo", KlaviyoDriver())
     register("holded", HoldedDriver())
+    # Data at scale: partitioned Parquet datasets and Spark Connect (``scale/``).
+    from pycaret_server.scale.driver import ParquetDatasetDriver
+    from pycaret_server.scale.spark import SparkDriver
+
+    register("parquet_dataset", ParquetDatasetDriver())
+    register("spark", SparkDriver())
 
 
 _bootstrap()

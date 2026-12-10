@@ -1,0 +1,77 @@
+---
+title: "Datos grandes"
+description: "Trabaja con tablas que no caben en memoria: prepáralas para datos grandes, entrena con una muestra, reentrena con todas las filas y puntúa por particiones."
+status: complete
+updated: "2026-12-09"
+---
+
+La mayoría de los pasos cargan una tabla en memoria. Cuando una tabla es demasiado grande para eso, prepárala para **datos grandes**. mymlflow la guarda en **particiones** (archivos Parquet) y la lee un trozo cada vez, así que las estadísticas, las muestras, la preparación de datos y la puntuación por lotes nunca tienen toda la tabla a la vez.
+
+<Note>
+Las cuentas de evaluación tienen límites de volumen claros: un conjunto grande admite hasta 2.000.000 de filas y un lote por particiones puntúa hasta 1.000.000. Un servidor propio usa los límites que fije su administrador. **Uso y límites** muestra los topes que aplican a tu espacio de trabajo.
+</Note>
+
+## Preparar una fuente de datos
+
+<Steps>
+
+### Abre el perfil de datos
+
+Abre una fuente desde **Datos**. Las fuentes de base de datos, almacén y archivo muestran una tarjeta **Datos grandes**. Las de imágenes no.
+
+### Elige qué pasa al superar el límite
+
+En **Si tiene más filas que el límite**, elige **Parar con un error** o **Conservar las primeras filas**. Parar es lo más seguro: ves que los datos superan el límite en vez de recibir una copia parcial.
+
+### Selecciona Preparar para datos grandes
+
+La copia se construye en segundo plano. La tarjeta muestra las filas y particiones escritas hasta el momento. Al terminar ves las filas, las particiones, el tamaño en disco y la **memoria necesaria** junto a la disponible. Si la tabla no cupiera, la tarjeta indica que se procesa por trozos.
+
+</Steps>
+
+Los filtros y la lista de columnas se ejecutan **dentro de tu base de datos** cuando la fuente lo permite, así que solo viajan a mymlflow las filas que necesitas. La conexión sigue siendo de solo lectura y con tiempo limitado.
+
+## Entrenar con una muestra
+
+Cuando una fuente tiene copia grande, una ejecución entrena con una **muestra** y lo dice: "Entrenado con 200.000 de 48.000.000 filas (estratificada)". La muestra es repetible.
+
+- **Clasificación**: una muestra estratificada conserva todas las clases, con un mínimo por clase, para no perder una clase rara.
+- **Series temporales**: las filas más recientes, en orden.
+- **Con una columna de fecha**: un sorteo aleatorio mantenido en orden de fecha.
+- **En otro caso**: una muestra aleatoria.
+
+Usa **Ver la muestra de entrenamiento** en la tarjeta para ver el tamaño y la mezcla de clases antes de empezar.
+
+## Reentrenar con todas las filas
+
+La búsqueda se hace con la muestra. En la página de la ejecución, **Reentrenar con todas las filas** vuelve a entrenar el mejor algoritmo con todas las filas. Se conserva la preparación ajustada durante la búsqueda y se retiene cerca de una décima parte de las filas para medir el modelo nuevo. El resultado es un modelo nuevo en la misma clasificación.
+
+La compatibilidad depende del algoritmo. Clasificación: SVM, Naive Bayes, MLP, XGBoost y LightGBM en un clúster Dask. Regresión: passive aggressive, MLP, XGBoost y LightGBM en un clúster Dask. Los demás algoritmos aprenden solo de la muestra, y la página lo dice.
+
+## Puntuar por particiones
+
+En un despliegue, abre **Probar** y usa **Puntuar un conjunto grande**. Elige una fuente con copia grande y selecciona **Puntuar por particiones**. Los datos se dividen en particiones puntuadas en paralelo. La tarjeta muestra el progreso y **Reanudar** reintenta solo las particiones fallidas o detenidas. El resultado es un conjunto de salida por particiones, y un único archivo cuando tiene 1.000.000 de filas o menos.
+
+El ranking se calcula dentro de cada partición y el grupo de control no es compatible con los lotes por particiones.
+
+## Para administradores
+
+El almacenamiento Parquet, las estadísticas, el muestreo y la puntuación por particiones no necesitan nada más que el servidor. Los paquetes opcionales añaden motores. Sin uno, la función que lo necesita responde con un mensaje claro en vez de fallar.
+
+| Extra | Añade |
+|---|---|
+| `pycaret-server[scale]` | DuckDB, para ejecutar recetas de preparación sobre conjuntos grandes |
+| `pycaret-server[scale-distributed]` | Dask, para reentrenar LightGBM y XGBoost con todas las filas y puntuar particiones en un clúster |
+| `pycaret-server[scale-ray]` | Ray, para puntuar particiones en un clúster |
+| `pycaret-server[spark]` | Spark Connect y Databricks como fuente de datos y destino de lotes |
+
+Define `PYCARET_SCALE_DASK_SCHEDULER` o `PYCARET_SCALE_RAY_ADDRESS` para usar un clúster. `PYCARET_SCALE_MEMORY_BUDGET_BYTES` fija cuánta memoria puede usar una carga en memoria (por defecto, el 40 por ciento de la máquina). **Uso y límites** lista los motores instalados.
+
+Para la API, consulta el grupo `data-scale` de la referencia. El SDK de Python tiene `client.scale` y el servidor MCP tiene la herramienta de lectura `describe_large_data`.
+
+### Agentes de cómputo, Spark y la imagen del producto
+
+- Un agente de cómputo que anuncie puntuación de particiones (`scale_v1`) toma particiones de un lote iniciado con el backend `agents`. Cada partición se arrienda; un latido mantiene el arrendamiento, y un barrido cada `PYCARET_SCALE_SWEEP_INTERVAL_SECONDS` (por defecto 60) devuelve a la cola las particiones de un agente en silencio, o las marca como fallidas tras el máximo de intentos. **Reanudar** vuelve a encolar solo las fallidas.
+- Los conjuntos por encima de `PYCARET_SCALE_SYNC_SAMPLE_MAX_ROWS` (por defecto 5 millones de filas) obtienen la muestra de entrenamiento en un trabajo en segundo plano. Se inicia con `POST /scale-datasets/{id}/training-sample`; una ejecución iniciada antes de que esté lista responde `scale_sample_not_ready`.
+- **Spark / Databricks** es un tipo de conexión en **Añadir datos**: host, puerto opcional (15002), ID de clúster y un token de acceso opcional.
+- La imagen Docker del producto incluye el extra `scale` (DuckDB). Dask, Ray y Spark no vienen en la imagen; instálalos en una imagen derivada si los necesitas.

@@ -426,6 +426,39 @@
     "title": "Precios con impuestos",
     "body": "Actívalo si los importes de tu archivo incluyen el IVA, como en la mayoría de tiendas europeas, para que los ingresos cuadren con tu contabilidad. Con una columna de impuestos, se resta; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
   },
+  "scaleOutOfCore": {
+    "title": "Procesamiento fuera de memoria",
+    "body": "La tabla se guarda como archivos Parquet y se lee un trozo cada vez, así que las estadísticas, las muestras y la preparación funcionan con datos mayores que la memoria del servidor.",
+    "example": "Ejemplo: 50 millones de filas perfiladas sin cargarlas todas."
+  },
+  "scalePartition": {
+    "title": "Partición",
+    "body": "Un archivo Parquet con una parte de las filas. Las particiones se leen y puntúan una a una, en paralelo, y una fallida se reintenta sin repetir el resto."
+  },
+  "scaleMemory": {
+    "title": "Estimación de memoria",
+    "body": "Lo que haría falta para cargar toda la tabla en memoria, frente a la parte de la memoria del servidor permitida. Pasado el presupuesto, solo se ejecutan pasos por trozos."
+  },
+  "scaleStratified": {
+    "title": "Muestra estratificada",
+    "body": "Una muestra que conserva todas las clases del objetivo, con un mínimo por clase, para no perder una clase rara cuando se dejan fuera la mayoría de filas."
+  },
+  "scaleTimeSample": {
+    "title": "Muestra por tiempo",
+    "body": "Para datos ordenados en el tiempo: conserva las filas más recientes, o un sorteo mantenido en orden de fecha, para no entrenar con un pasado barajado."
+  },
+  "scalePushdown": {
+    "title": "Ejecución en la base de datos",
+    "body": "Los filtros, la elección de columnas y los totales se ejecutan dentro de tu base de datos, así que solo viajan al servidor las filas que necesitas."
+  },
+  "scaleFullRefit": {
+    "title": "Reentrenar con todas las filas",
+    "body": "La búsqueda se hace con una muestra. Reentrenar vuelve a entrenar el mejor algoritmo con todas las filas, con la misma preparación, y lo comprueba con una décima parte retenida."
+  },
+  "sparkConnect": {
+    "title": "Spark Connect",
+    "body": "Un clúster de Spark o Databricks al que se llega por Spark Connect (puerto 15002 por defecto). Las tablas se leen por trozos y las predicciones se pueden escribir en una tabla. Necesita el paquete de Spark en el servidor."
+  },
   "metricDefinition": {
     "title": "Definición de métrica",
     "body": "La forma acordada de calcular una cifra como las ventas netas: qué sumar, qué filas dejar fuera (pedidos cancelados) y qué fecha usar. Cuando un administrador la aprueba, las respuestas y los análisis la usan e indican la versión."

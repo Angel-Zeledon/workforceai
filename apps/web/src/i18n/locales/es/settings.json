@@ -118,6 +118,7 @@
       "siteUrl": "Dirección de la tienda (https)",
       "since": "Fecha de inicio (opcional)",
       "shopifyAuth": "De quién es la tienda",
+      "clusterId": "ID del clúster de Databricks (opcional)",
       "klaviyoMetric": "Métrica a leer como eventos (opcional)",
       "holdedCancelled": "Valores de estado anulado (opcional)"
     },
@@ -125,6 +126,7 @@
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
       "woocommerce": "Claves de la API REST (clave de cliente:secreto de cliente)",
       "hubspot": "Token de app privada",
+      "spark": "Token de acceso (opcional)",
       "klaviyo": "Clave privada de API (pk_...)",
       "holded": "Clave de API de Holded"
     },
@@ -139,7 +141,8 @@
       "sqlserver": "Usa un inicio de sesión que solo pueda leer (por ejemplo, db_datareader). SQL Server no tiene una sesión de solo lectura que el servidor pueda imponer.",
       "bigquery": "Usa una cuenta de servicio con roles de solo lectura (BigQuery Data Viewer y Job User). BigQuery no tiene una sesión de solo lectura que el servidor pueda imponer.",
       "snowflake": "Usa un rol que solo pueda leer. Snowflake no tiene una sesión de solo lectura que el servidor pueda imponer.",
-      "oracle": "Usa un usuario que solo pueda leer, sin EXECUTE sobre paquetes como UTL_HTTP o HTTPURITYPE. Una transacción de solo lectura no detiene las funciones declaradas como transacciones autónomas."
+      "oracle": "Usa un usuario que solo pueda leer, sin EXECUTE sobre paquetes como UTL_HTTP o HTTPURITYPE. Una transacción de solo lectura no detiene las funciones declaradas como transacciones autónomas.",
+      "spark": "Usa un token o usuario que solo pueda leer. Spark no tiene una sesión de solo lectura que el servidor pueda imponer."
     },
     "sslModes": {
       "default": "Predeterminada",
@@ -149,7 +152,8 @@
     "shopifyAuthModes": {
       "app": "Mi propia tienda (una app de mi Dev Dashboard)",
       "oauth": "La tienda de un cliente (la app de mi agencia, autorizada en Shopify)"
-    }
+    },
+    "sparkLead": "Se conecta por Spark Connect, así que las tablas grandes se leen por trozos."
   },
   "secrets": {
     "title": "Secretos",
@@ -652,6 +656,16 @@
     "retrievalKeyword": "Búsqueda por palabras",
     "retrievalHybrid": "Búsqueda por palabras y significado",
     "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos."
+  },
+  "scaleLimits": {
+    "title": "Datos grandes",
+    "maxRows": "Filas en un conjunto grande",
+    "maxBatchRows": "Filas en un lote por particiones",
+    "sampleRows": "Filas en una muestra de entrenamiento",
+    "memory": "Memoria para una carga en memoria",
+    "engines": "Motores de este servidor",
+    "installed": "instalado",
+    "notInstalled": "no instalado"
   },
   "metrics": {
     "title": "Definiciones de métricas",

@@ -107,6 +107,22 @@ connectors = [
 # job queue. Mirrors the `connectors` / `llm` self-referential bundling.
 prod = ["pycaret-server[postgres,s3,redis]"]
 
+# Data at scale (out-of-core). `duckdb` (MIT) runs data-prep recipes over
+# partitioned Parquet and spills to disk; without it those routes answer a coded
+# 501 (`scale_backend_unavailable`). Partitioned storage, profiling, sampling and
+# partitioned batch scoring need only pyarrow, which is a core dependency.
+scale = ["duckdb>=1.1"]
+
+# Dask scheduler for refitting XGBoost / LightGBM on all rows and scoring
+# partitions (set PYCARET_SCALE_DASK_SCHEDULER). dask + distributed are BSD-3-Clause.
+scale-distributed = ["dask[distributed]>=2024.8"]
+
+# Ray cluster for scoring partitions (set PYCARET_SCALE_RAY_ADDRESS). Apache-2.0.
+scale-ray = ["ray>=2.30"]
+
+# Spark Connect / Databricks data source and batch target. Apache-2.0.
+spark = ["pyspark[connect]>=3.5"]
+
 # ONNX pipeline export (GET .../trials/{id}/export/onnx). Not required for
 # any other export format — joblib (via `pycaret`), cloudpickle and pyyaml
 # are core deps above, and the notebook export needs the `notebook` extra.

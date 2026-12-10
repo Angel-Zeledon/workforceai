@@ -37,6 +37,7 @@ import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { CrmPushTab } from '@/components/deploy/CrmPushTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
+import { PartitionedBatchCard } from '@/components/scale/PartitionedBatchCard';
 import {
   authLabel,
   formatLatency,
@@ -350,6 +351,7 @@ export function DeploymentDetail() {
                 defaultControlPct={d.default_control_pct ?? 0}
               />
               <SavedBatchCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
+              <PartitionedBatchCard deploymentId={d.id} workspaceId={d.workspace_id} active={d.status === 'active'} canWrite={canWrite} />
               <HoldoutPanel deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
               <BacktestPanel
                 target={{ kind: 'deployment', deploymentId: d.id }}

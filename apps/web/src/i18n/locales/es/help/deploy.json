@@ -369,6 +369,10 @@
     "title": "Dejar fuera a los clientes sobre los que actuaste",
     "body": "Si contactaste o retuviste a un cliente porque una lista lo indicaba, lo que pasó después es fruto de tu acción, no de cómo es. Entrenar con esas filas empeora el modelo en cada reentrenamiento, así que se dejan fuera. El grupo de control se mantiene."
   },
+  "scaleBatch": {
+    "title": "Puntuación por particiones",
+    "body": "Para archivos demasiado grandes para una sola pasada. Los datos se dividen en particiones puntuadas en paralelo; si algunas fallan, Reanudar reintenta solo esas y conserva las terminadas."
+  },
   "backtestVerdict": {
     "title": "¿Sigue igual de bueno?",
     "body": "Compara las cifras del modelo con datos nuevos con las que tenía al aprobarse. Solo se considera peor si la caída supera el 5% y el ruido del azar de un archivo de ese tamaño, así un archivo pequeño nunca da una falsa alarma."

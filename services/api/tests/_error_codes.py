@@ -32,6 +32,7 @@ HELPERS = {
     "RagError",
     "UrlImportError",
     "DataPrepError",
+    "ScaleError",
     "SyntheticError",
     "OrdersError",
     "LabelingError",

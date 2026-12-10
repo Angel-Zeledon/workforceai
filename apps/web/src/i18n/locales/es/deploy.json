@@ -1516,6 +1516,16 @@
       }
     }
   },
+  "scaleBatch": {
+    "title": "Puntuar un conjunto grande",
+    "lead": "Puntúa una fuente de datos preparada para datos grandes. Se divide en particiones que se ejecutan en paralelo y se pueden reanudar.",
+    "source": "Fuente de datos",
+    "choose": "Elige una fuente de datos",
+    "start": "Puntuar por particiones",
+    "progress": "Particiones puntuadas",
+    "status": "{{done}} de {{total}} particiones puntuadas, {{rows}} filas, {{failed}} fallidas.",
+    "resume": "Reanudar"
+  },
   "crm": {
     "title": "Enviar a tu CRM o tienda",
     "intro": "Escribe la puntuación y la decisión sí/no de cada persona en HubSpot, Klaviyo, Shopify o WooCommerce. Quien se ha opuesto nunca se escribe, el grupo de control queda marcado para que nadie lo contacte por error y cada envío queda guardado aquí.",

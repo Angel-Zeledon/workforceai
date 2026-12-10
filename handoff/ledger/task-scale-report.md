@@ -158,3 +158,93 @@ Design note: `design-scale.md` (in this folder). It holds the full plan, the API
 | pyspark[connect] | Apache-2.0 | >=3.5 | extra `spark` |
 
 pyarrow (Apache-2.0) is already a core dependency. Polars is not used.
+
+## Session 2026-12-09 (Mac)
+
+Worktree `.worktrees/sv2-scale`, branch `feat/studio-v2-scale`, from `e0a369d7`. Small commits, nothing pushed. Only static checks were run (`ast.parse`, `json.load`, control bytes, conflict markers, alembic single head). No tests ran.
+
+### Built this session
+
+- **HTTP router** `api/scale.py` (tag `data-scale`, registered in `openapi.py`, mounted in `app.py`). Routes:
+  - `/workspaces/{ws}/scale/limits`
+  - `/data-sources/{id}/scale`, `.../scale/materialize`, `.../scale/pushdown-preview`
+  - `/scale-datasets/{id}` (GET, DELETE), `/profile`, `/sample-preview`, `/prepare`, `/register`
+  - `/runs/{id}/scale`, `/runs/{id}/trials/{tid}/full-fit` (reuses `_trial_access`, `_build_action_spec_from_trial`, `_check_action_quota`, `_submit_action`)
+  - `/deployments/{ref}/batch/partitioned`, `/batch-jobs/{id}/partitions`, `/batch-jobs/{id}/resume`
+- Reads need workspace membership; writes use `require_workspace_writer` (viewer and demo are refused). Expensive routes use `rate_limit_scale_user` / `rate_limit_scale_window_seconds`.
+- `ScaleError` is turned into an `ApiError` by an app-wide handler (`request_errors.py`). `"ScaleError"` is in `tests/_error_codes.py` HELPERS.
+- About 50 error codes have en and es strings in `errors.json`.
+- **Plans:** `LimitKey` and `LIMIT_LABELS` gain `scale_rows` and `scale_batch_rows`. Scale dataset bytes count in `_dataset_bytes` (so in storage and usage). `scale.service.purge_source` / `purge_workspace` delete Parquet parts when a data source or workspace is deleted.
+- **Worker:** handlers registered for `scale_materialize`, `scale_prepare` and `scale_batch_partition`.
+- **Migration:** revision renamed from `a7c3e9b1d5f2` to `9c358a07e5db` (file `20261209_1300_9c358a07e5db_scale_datasets.py`). It was grepped across all `feat/studio-v2-*` branches and found nowhere else. `down_revision` is still `f1a3c5e7b9d2`. One head on this branch. **The integrator must re-chain it.**
+- **Dependencies** (`services/api/pyproject.toml`, extras only, `uv.lock` updated with `uv lock`; the lock change is additions only):
+
+  | Package | License | Floor | Locked | Extra |
+  |---|---|---|---|---|
+  | duckdb | MIT | >=1.1 | 2.0.1 | `scale` |
+  | dask[distributed] | BSD-3-Clause | >=2024.8 | 2026.11.0 | `scale-distributed` |
+  | ray | Apache-2.0 | >=2.30 | 2.61.0 | `scale-ray` |
+  | pyspark[connect] | Apache-2.0 | >=3.5 | 4.3.0 | `spark` |
+
+  Licenses were checked on PyPI metadata for those versions. The transitive packages of dask, ray and pyspark (py4j, tblib, toolz, zict, ...) were NOT audited one by one; the integrator should check them. pyarrow was already a core dependency.
+  - Without duckdb, recipes answer a coded 501 `scale_backend_unavailable`. Ray and Dask import lazily and answer coded 501/422 errors when absent or not configured.
+  - Decision for the owner: duckdb is an extra here (the design said core). To make it core, move it into `dependencies`.
+- **UI** (en and es):
+  - `LargeDataCard` on the data profile page (rows, partitions, size, memory estimate, on-cap choice, prepare, delete, sample preview).
+  - `RunScaleBanner` on the run page ("Trained on N of M rows", "Refit on all rows").
+  - `PartitionedBatchCard` on the deployment Test tab (progress bar, Resume).
+  - `ScaleLimitsCard` on Usage & limits (caps and installed engines).
+  - Strings are in `data.json` (`scale.*`), `deploy.json` (`scaleBatch.*`), `settings.json` (`scaleLimits.*`). 8 help entries (7 in `help/data.json`, 1 in `help/deploy.json`), all <= 320 chars.
+  - There is no node_modules here, so typecheck and vitest were not run.
+- **SDK:** `client.scale` (`packages/sdk-python/mlflow_es/resources.py`). **MCP:** read tool `describe_large_data` (scope `read`).
+- **Docs:** `apps/site/content/docs/{en,es}/guides/data/large-data.mdx`, added to `lib/docs/nav.ts`. The es file has no `sourceHash`.
+- **Tests written, not run:**
+  - `services/api/tests/test_scale_core.py`: store, profile, sampling, push-down, spark dialect, memory guard, backends, missing duckdb, migration head and up/down.
+  - `services/api/tests/test_scale_api.py`: HTTP flow with a CSV source (materialize, profile, sample, cap fail and truncate, partitioned batch, resume).
+  - SDK and MCP tests (one each).
+  - `apps/web/src/components/scale/scale.test.tsx`.
+- Release notes: section `## scale` appended to `release-notes-int21.md`.
+
+### Seam for the HPO branch (`scale/backends.py`)
+
+`ExecutionBackend` protocol: `name`, `check()`, `describe()`, `map(fn, items) -> list` and `map_predict(model_blob, inputs) -> list`.
+- `map` returns an exception object in place of a failed item; it does not raise. `fn` must be importable on remote workers.
+- Implementations: `LocalBackend` (threads, `scale_local_parallelism`), `QueueBackend`, `RayBackend`, `DaskBackend`.
+- `get_backend(name)` and `register_backend(name, backend)` are the lookup and extension points.
+- HPO's `TrialLauncher` can wrap `get_backend(...).map(run_trial, trial_specs)`, or register its own backend with `register_backend`. HPO was not edited.
+
+### New env vars
+
+None new this session. The existing `PYCARET_SCALE_*` settings in `config.py` are documented in the guide. These are the ones to set: `SCALE_DASK_SCHEDULER`, `SCALE_RAY_ADDRESS`, `SCALE_MEMORY_BUDGET_BYTES`, `SCALE_EXTRACT_MAX_ROWS`, `RATE_LIMIT_SCALE_USER`, `RATE_LIMIT_SCALE_WINDOW_SECONDS`.
+
+### NOT done
+
+1. **Agent routes** `/agent/scale/*` (claim, input, model, output, finish), the agent client loop with `frameworks.scale_v1`, and a periodic `batch.requeue_expired` sweeper. Batch backend `agents` therefore has no consumer. Requeue only happens when `/batch-jobs/{id}/partitions` or resume is called.
+2. Spark UI connection kind in the Add data dialog (the backend kind `spark` exists).
+3. A DECISIONS.md ADR (docs/revamp is archive; recorded here instead). Dependency audit of transitive packages (see above).
+4. Known code gaps from the first session are unchanged:
+   - The training sample is drawn synchronously in `dispatch_run`.
+   - DuckDB `dedupe` does not guarantee which row is kept.
+   - As-of joins have no `nearest` or tolerance.
+   - `control_pct` is unsupported in partitioned batches.
+   - Dask full fit scatters from the server.
+5. Nothing has ever been run: expect first-run fixes in the backend and in the vitest files (typecheck included).
+
+## Session 2026-12-09 (Mac), follow-up
+
+Branch `feat/studio-v2-scale` (worktree `.worktrees/sv2-scale`), 3 more commits (736665efe, 038c6d140, ea66a83ef). Never pushed.
+
+Done:
+- Agent routes `/agent/scale/*` (claim with lease, heartbeat with cancel flag, input, model, streamed output, fail), reusing compute-agent bearer auth; agents advertise `frameworks.scale_v1` (409 `scale_agent_not_capable` otherwise). Agent client loop claims a partition before the normal long poll.
+- Sweeper: scheduler job `system:scale-sweep` (`PYCARET_SCALE_SWEEP_INTERVAL_SECONDS`, default 60) requeues expired partitions or fails them after max attempts, then finalizes the batch.
+- Spark connection kind in Add data / Connections (en+es, HelpTip `data.sparkConnect`, vitest).
+- Code gaps closed: dedupe now deterministic (QUALIFY row_number, order from preceding sort else all columns); as-of joins support `tolerance_days` and `nearest`; `control_pct` supported in partitioned batches; training sample for datasets over `PYCARET_SCALE_SYNC_SAMPLE_MAX_ROWS` is drawn in a job (`POST /scale-datasets/{id}/training-sample`, run answers 409 `scale_sample_not_ready` until ready).
+- `infra/docker/Dockerfile.api` syncs `--extra scale` (DuckDB, MIT); Dask/Ray/Spark stay out of the image.
+- Tests written, not run: `services/api/tests/test_scale_agents.py`, additions to `test_scale_core.py`, `connectionForm.helpers.test.ts`, `scale/SparkHelp.test.tsx`.
+- Checks, run inside Docker (`mymlflow-pytest` image, read-only mount): ast.parse of changed .py, json.load of locale JSON, no control bytes or conflict markers in the diff.
+
+NOT done / remaining:
+- No test suite, typecheck or lint was run (owner rule); the new tests and the nearest as-of SQL are unverified at runtime.
+- Dask full-fit still scatters transformed partitions from the server (bandwidth-limited); documented limitation.
+- `uv.lock` unchanged this round (no new deps); transitive licenses of dask/ray/pyspark not audited.
+- Earlier host-side python/uv runs happened before the Docker-only rule.

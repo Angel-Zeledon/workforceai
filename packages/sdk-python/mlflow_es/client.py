@@ -35,6 +35,7 @@ from mlflow_es.resources import (
     TrainingEnvironments,
     TrainingJobs,
     Serving,
+    Scale,
     Workspaces,
 )
 from mlflow_es.tracking._client import TrackingClient
@@ -184,6 +185,7 @@ class Client:
         self.pipelines = Pipelines(self._http)
         self.orchestration = self.pipelines
         self.notebooks = Notebooks(self._http)
+        self.scale = Scale(self._http)
 
     # ------------------------------------------------------------ construction
 

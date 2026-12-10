@@ -2751,6 +2751,85 @@ class BatchPrediction(UUIDMixin, TimestampMixin, Base):
     )
 
 
+class ScaleDataset(UUIDMixin, TimestampMixin, Base):
+    """A dataset stored as partitioned Parquet in the object store (``scale/``).
+
+    Written by a streamed extraction of a data source (``origin="extract"``),
+    an out-of-core recipe (``"recipe"``) or a partitioned batch prediction
+    (``"batch_output"``). ``partitions_json`` lists ``{uri, rows, bytes}`` per
+    part (every uri is checked to be this dataset's own key before it is read);
+    ``schema_json`` is ``{columns: [{name, type}], row_bytes}``; ``stats_json``
+    caches the out-of-core profile.
+    """
+
+    __tablename__ = "scale_datasets"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    # extract | recipe | batch_output
+    origin: Mapped[str] = mapped_column(String(16), nullable=False, default="extract")
+    # queued | running | ready | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
+    n_rows: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    n_columns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    n_partitions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    schema_json: Mapped[dict | None] = mapped_column(JSON)
+    partitions_json: Mapped[list | None] = mapped_column(JSON)
+    stats_json: Mapped[dict | None] = mapped_column(JSON)
+    # The push-down request (filters / columns / aggregations) and on-cap choice.
+    spec_json: Mapped[dict | None] = mapped_column(JSON)
+    truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    progress: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[dict | None] = mapped_column(JSON)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class ScaleTask(UUIDMixin, TimestampMixin, Base):
+    """One partition of a distributed batch prediction (``scale/batch.py``).
+
+    Claimed by a queue worker, a local thread or a compute agent; ``lease_until``
+    is pushed forward while it runs, and a task whose lease expired is queued
+    again (resume). ``output_uri`` is the scored partition (Parquet).
+    """
+
+    __tablename__ = "scale_tasks"
+    __table_args__ = (UniqueConstraint("batch_prediction_id", "index", name="uq_scale_task_part"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    batch_prediction_id: Mapped[str] = mapped_column(
+        ForeignKey("batch_predictions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    index: Mapped[int] = mapped_column(Integer, nullable=False)
+    # queued | running | succeeded | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rows: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    input_uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    output_uri: Mapped[str | None] = mapped_column(String(1024))
+    output_rows: Mapped[int | None] = mapped_column(BigInteger)
+    # Who ran it: "local", "worker:<id>" or "agent:<id>".
+    runner: Mapped[str | None] = mapped_column(String(128))
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[dict | None] = mapped_column(JSON)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class PredictionSchedule(UUIDMixin, TimestampMixin, Base):
     """A deployment's scheduled prediction: score a data source on a timetable.
 

@@ -48,6 +48,8 @@ from pycaret_server.api import (
     customers,
     data_import,
     data_prep,
+    scale as scale_api,
+    scale_agent as scale_agent_api,
     data_refresh,
     data_doctor,
     data_sources,
@@ -153,6 +155,7 @@ from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_agent_sweep,
     schedule_notebook_reaper,
+    schedule_scale_sweep,
     schedule_demo_purge,
     schedule_genai_maintenance,
     schedule_genai_online,
@@ -287,6 +290,7 @@ async def _lifespan(app: FastAPI):
         logging.getLogger(__name__).exception("notebook reaper scheduling failed")
     try:
         schedule_agent_sweep()
+        schedule_scale_sweep()
     except Exception:  # noqa: BLE001
         import logging
 
@@ -553,6 +557,9 @@ def create_app() -> FastAPI:
         tracking.router,
         # Prepare data: recipes that build a derived dataset.
         data_prep.router,
+        # Data at scale: partitioned Parquet, out-of-core stats, partitioned batch.
+        scale_api.router,
+        scale_agent_api.router,
         data_refresh.router,
         deployments.router,
         challengers_api.router,

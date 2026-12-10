@@ -167,8 +167,18 @@ async def _on_unexpected(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def _on_scale_error(request: Request, exc: Any) -> Any:
+    """A coded failure of the data-at-scale layer leaves as its ``ApiError`` twin."""
+    from pycaret_server.scale.errors import to_api_error
+
+    return await api_error_handler(request, to_api_error(exc))
+
+
 def install_error_handlers(app: FastAPI) -> None:
+    from pycaret_server.scale.errors import ScaleError
+
     app.add_exception_handler(ApiError, api_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(ScaleError, _on_scale_error)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, _on_http)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, _on_validation)  # type: ignore[arg-type]
     app.add_exception_handler(DataError, _on_data_error)  # type: ignore[arg-type]
