@@ -299,3 +299,25 @@ run = c.pipelines.run(pipe["id"], {"min_auc": 0.85}, wait=True)   # raises Pipel
 
 Shell: `python -m mlflow_es.pipelines validate|apply|run --wait|export` with `PYCARET_URL` and `PYCARET_TOKEN`
 (`run --wait` exits 1 on a failed run, 2 on timeout). Use it from CI (GitHub Actions / GitLab CI).
+
+## Reproducibility and cost
+
+```python
+# What a run trained on, and its environment as a lock file
+prov = client.repro.get(run.id)                  # data hash, commit, environment, seeds, warnings
+open("requirements.txt", "w").write(client.repro.environment(run.id))   # or format="conda"
+
+# Run it again with the same inputs and compare the metrics
+rep = client.repro.reproduce(run.id, rtol=1e-6)
+rep = client.repro.wait(rep["id"])               # "reproduced" or "diverged" (see report["explanations"])
+
+# Your own training code: log its provenance (git commit, packages, data hash) once per run
+client.repro.log_current(run_id, data_path="train.csv")   # key scope `track` is enough
+
+# Cost of your own compute (prices are yours; they start at zero)
+client.costs.set_price(ws.id, "default", cpu_hour=0.04)
+client.costs.run(run.id)["cost"]
+client.costs.summary(ws.id, group_by="project")["items"]
+client.costs.create_budget(ws.id, "Team", 500, block_new_jobs=True)
+```
+

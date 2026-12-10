@@ -86,6 +86,10 @@ client that can, or the `mcp-remote` bridge.
 | `list_prediction_explanations` | Sampled explanations of production rows | read-only | `read` |
 | `get_rai_overview` | What can be assessed for a model (explanations, error analysis, balance) | read-only | `read` |
 | `get_rai_scorecard` | Responsible AI scorecard of a model as data | read-only | `read` |
+| `get_run_reproducibility` | Data hash, code commit, environment, seeds and determinism warnings of a run, plus its reproductions | read-only | `read` |
+| `get_run_cost` | What a run cost, per trial | read-only | `read` |
+| `get_deployment_cost` | What serving a deployment costs (month, last 30 days, per day) | read-only | `read` |
+| `get_cost_summary` | Compute and LLM cost of a workspace over a period, grouped | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
 | `get_fairness_summary` | Stored fairness evidence of a model version (stable JSON: decision-level rates, four-fifths flags, monitoring history) | read-only | `read` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |

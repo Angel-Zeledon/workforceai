@@ -193,7 +193,12 @@ def notify_validation_monitoring(db: Session, payload: dict[str, Any]) -> dict[s
 
 # ------------------------------------------------------- per-user switches
 
-DEFAULT_PREFS: dict[str, bool] = {"run_finished": False, "run_failed": True, "drift_alert": False}
+DEFAULT_PREFS: dict[str, bool] = {
+    "run_finished": False,
+    "run_failed": True,
+    "drift_alert": False,
+    "cost_alert": True,
+}
 
 
 def get_prefs(db: Session, user_id: str) -> dict[str, bool]:
@@ -211,7 +216,8 @@ def set_prefs(db: Session, user_id: str, prefs: dict[str, bool]) -> dict[str, bo
         row = NotificationPreference(user_id=user_id)
         db.add(row)
     for key in DEFAULT_PREFS:
-        setattr(row, key, bool(prefs[key]))
+        if prefs.get(key) is not None:
+            setattr(row, key, bool(prefs[key]))
     db.commit()
     return get_prefs(db, user_id)
 

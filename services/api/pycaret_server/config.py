@@ -222,6 +222,10 @@ class PlanLimits(BaseModel):
     # those runs may be allowed (counted per user, UTC day). ``None`` = no daily cap.
     max_automl_runs_per_day: int | None = Field(default=None, ge=1)
     max_automl_minutes_per_day: int | None = Field(default=None, ge=1)
+    # Reproductions ("run it again and compare") a workspace may start per UTC day, and the
+    # cost budgets it may keep. ``None`` = unlimited.
+    max_reproductions_per_day: int | None = Field(default=None, ge=0)
+    max_cost_budgets: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -312,6 +316,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_scale_batch_rows": 1_000_000,
         "max_integration_connections": 10,
         "max_integration_import_bytes": 200 * _MB,
+        "max_reproductions_per_day": 10,
+        "max_cost_budgets": 5,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1275,6 +1281,9 @@ class Settings(BaseSettings):
     # CLI sign-in (device flow).
     device_code_ttl_seconds: int = Field(600, ge=60, le=3600)
     device_poll_interval_seconds: int = Field(5, ge=1, le=30)
+    # Cost management: stop a notebook session idle for this many hours, whatever its own
+    # ``idle_timeout_seconds`` says (0 = off). Checked every 15 minutes by the cost job.
+    cost_notebook_idle_stop_hours: float = Field(0.0, ge=0, le=720)
     # ``lite`` — notebooks run in the user's browser (JupyterLite + Pyodide)
     # served from a SEPARATE origin, ``notebook_origin`` (scheme://host[:port],
     # e.g. https://notebooks.mymlflow.com). Nothing executes on this server.

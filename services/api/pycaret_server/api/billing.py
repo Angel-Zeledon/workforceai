@@ -44,6 +44,7 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.billing import onvo as onvo_mod
 from pycaret_server.billing import onvo_api, payment_mode
 from pycaret_server.billing import account_limits
+from pycaret_server.costs import limits as cost_limits
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -88,6 +89,8 @@ class UsageItem(BaseModel):
         "serving_runtimes",
         "stream_consumers",
         "online_evals",
+        "reproductions",
+        "cost_budgets",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -120,6 +123,8 @@ class PlanLimitsRead(BaseModel):
     max_automl_minutes: int | None = None
     max_automl_runs_per_day: int | None = None
     max_automl_minutes_per_day: int | None = None
+    max_reproductions_per_day: int | None = None
+    max_cost_budgets: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -545,6 +550,14 @@ def get_billing(
                 period="day",
             ),
             UsageItem(
+                key="reproductions",
+                label="Reproductions today",
+                current=cost_limits.reproductions_today(db, ws.id),
+                max=cap("max_reproductions_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
                 key="training_jobs",
                 label="Training jobs running",
                 current=dltrain_jobs.active_jobs(db, ws.id),
@@ -607,6 +620,13 @@ def get_billing(
                 max=cap("max_online_evals_per_day"),
                 unit="count",
                 period="day",
+            ),
+            UsageItem(
+                key="cost_budgets",
+                label="Cost budgets",
+                current=cost_limits.budget_count(db, ws.id),
+                max=cap("max_cost_budgets"),
+                unit="count",
             ),
         ]
     options: list[PlanOption] = []

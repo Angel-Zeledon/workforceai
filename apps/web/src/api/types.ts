@@ -85,6 +85,8 @@ export interface NotificationPrefs {
   run_finished: boolean;
   run_failed: boolean;
   drift_alert: boolean;
+  /** Budget alert emails; absent from older servers (treated as on). */
+  cost_alert?: boolean;
 }
 
 export interface NotificationPrefsResponse extends NotificationPrefs {
@@ -2244,6 +2246,8 @@ export interface PlanLimits {
   max_explained_rows_per_day?: number | null;
   agency?: boolean | null;
   model_approvals?: boolean | null;
+  max_reproductions_per_day?: number | null;
+  max_cost_budgets?: number | null;
 }
 
 export interface UsageItem {
@@ -2270,7 +2274,9 @@ export interface UsageItem {
     | 'stream_consumers'
     | 'online_evals'
     | 'automl_runs_today'
-    | 'automl_minutes_today';
+    | 'automl_minutes_today'
+    | 'reproductions'
+    | 'cost_budgets';
   label: string;
   current: number;
   /** `null` means unlimited. */

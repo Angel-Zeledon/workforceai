@@ -172,7 +172,17 @@ def _clean_info(raw: dict[str, Any]) -> dict[str, Any]:
     addr = str(addr).strip()[:255] if isinstance(addr, str) and addr.strip() else None
     if addr is not None and not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,255}", addr):
         addr = None
+    # Reproducibility: the agent's own Python, pip freeze and image digest (what it trains with).
+    pkgs = [
+        str(x)[:120]
+        for x in (raw.get("packages") or [])[:5000]
+        if isinstance(x, str) and "==" in x and len(x) <= 120
+    ]
+    digest = str(raw.get("image_digest") or "").strip().lower()
     return {
+        "python": str(raw.get("python", ""))[:32],
+        "packages": pkgs,
+        "image_digest": digest if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) else "",
         "version": str(raw.get("version", ""))[:32],
         "os": str(raw.get("os", ""))[:64],
         "hostname": str(raw.get("hostname", ""))[:64],
@@ -188,6 +198,11 @@ def _clean_info(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 _CAPABILITIES = frozenset({"custom_train", "pkg_serve"})
+
+
+def _agent_info(db: Session, agent_id: str) -> dict[str, Any]:
+    row = db.get(ComputeAgent, agent_id)
+    return dict(row.info or {}) if row is not None else {}
 
 
 def hello(db: Session, agent: AgentPrincipal, raw_info: dict[str, Any]) -> dict[str, Any]:
@@ -308,6 +323,13 @@ def _start_and_describe(db: Session, agent: AgentPrincipal, job: Job) -> dict[st
           payload={"run_id": run.id, "trial_id": trial.id, "model_id": trial.model_id})
     db.commit()
     _fire_run_event(run.id, "trial.running")
+    try:
+        from pycaret_server.repro.service import record_trial_start
+
+        record_trial_start(db, trial, run, origin="agent", agent_info=_agent_info(db, agent.id))
+    except Exception:  # noqa: BLE001 - provenance never blocks training
+        db.rollback()
+        _log.warning("could not record the provenance of agent trial %s", trial.id, exc_info=True)
 
     data = None
     path = payload.get("data_source_path")

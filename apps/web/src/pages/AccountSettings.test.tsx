@@ -222,8 +222,32 @@ describe('<AccountSettings> notifications', () => {
     });
     render(wrap());
     expect(await screen.findByText(/email is not set up on this server/i)).toBeInTheDocument();
-    for (const name of ['Run finished', 'Run failed', 'Drift alert']) {
+    for (const name of ['Run finished', 'Run failed', 'Drift alert', 'Budget alert']) {
       expect(screen.getByRole('switch', { name })).toBeDisabled();
     }
+  });
+
+  it('budget alert emails are on unless switched off, and the switch is saved', async () => {
+    setNotificationPrefs.mockResolvedValue({
+      run_finished: false,
+      run_failed: true,
+      drift_alert: false,
+      cost_alert: false,
+      email_enabled: true,
+    });
+    const user = userEvent.setup();
+    render(wrap());
+    const sw = await screen.findByRole('switch', { name: 'Budget alert' });
+    expect(sw).toBeChecked(); // older servers send no value: on
+    await user.click(sw);
+    await waitFor(() =>
+      expect(setNotificationPrefs).toHaveBeenCalledWith({
+        run_finished: false,
+        run_failed: true,
+        drift_alert: false,
+        cost_alert: false,
+      }),
+    );
+    await waitFor(() => expect(sw).not.toBeChecked());
   });
 });

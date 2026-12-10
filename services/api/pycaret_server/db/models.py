@@ -266,6 +266,8 @@ class NotificationPreference(UUIDMixin, TimestampMixin, Base):
     run_finished: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     run_failed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     drift_alert: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Budget alerts (costs): on by default, sent to workspace admins.
+    cost_alert: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
 
 
 class ApiKey(UUIDMixin, TimestampMixin, Base):
@@ -4903,3 +4905,228 @@ class DeploymentReasonCodes(UUIDMixin, TimestampMixin, Base):
     last_check: Mapped[dict | None] = mapped_column(JSON)
     last_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+# -----------------------------------------------------------------------------
+# reproducibility (wave 13): what a run was trained on, with, and where
+# -----------------------------------------------------------------------------
+
+
+class ReproEnvironment(UUIDMixin, TimestampMixin, Base):
+    """One captured Python environment, stored once and shared by every record that matches.
+
+    ``env_hash`` is the sha256 of the sorted package list plus the Python version, so two
+    trials that ran on the same worker image point at the same row. Immutable.
+    """
+
+    __tablename__ = "repro_environments"
+
+    env_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    python_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    platform_name: Mapped[str | None] = mapped_column(String(160))
+    #: ``["name==version", ...]`` sorted, the full pip freeze of the process that trained.
+    packages: Mapped[list | None] = mapped_column(JSON)
+    #: The libraries that decide a model's numbers: ``{"pycaret": "4.0.0", "scikit-learn": ...}``.
+    engine_versions: Mapped[dict | None] = mapped_column(JSON)
+
+
+class ReproRecord(UUIDMixin, TimestampMixin, Base):
+    """Immutable provenance of a run (``scope='run'``) or one of its trials (``scope='trial'``).
+
+    The run record holds what was asked for (data, pipeline spec, code, seeds); the trial record
+    holds where it ran (worker environment, container image, hardware). Written once.
+    """
+
+    __tablename__ = "repro_records"
+    __table_args__ = (UniqueConstraint("run_id", "scope_key", name="uq_repro_record_scope"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    trial_id: Mapped[str | None] = mapped_column(
+        ForeignKey("trials.id", ondelete="CASCADE"), index=True
+    )
+    scope: Mapped[str] = mapped_column(String(8), nullable=False, default="run")
+    #: ``"run"`` or the trial id: the uniqueness key (NULLs are distinct in SQL).
+    scope_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    #: ``server`` (our worker), ``agent`` (a compute agent) or ``client`` (logged by user code).
+    origin: Mapped[str] = mapped_column(String(8), nullable=False, default="server")
+    # --- data
+    data_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    #: ``computed`` (hashed at run start) or ``dataset_version`` (a stored version's hash).
+    data_hash_source: Mapped[str | None] = mapped_column(String(20))
+    data_version: Mapped[int | None] = mapped_column(Integer)
+    dataset_id: Mapped[str | None] = mapped_column(String(36))
+    data_source_id: Mapped[str | None] = mapped_column(String(36))
+    #: Where the rows came from: kind, query / table / url, snapshot uri, row and byte counts.
+    data_ref: Mapped[dict | None] = mapped_column(JSON)
+    # --- pipeline spec
+    pipeline_spec_id: Mapped[str | None] = mapped_column(String(36))
+    pipeline_spec_version: Mapped[int | None] = mapped_column(Integer)
+    spec_hash: Mapped[str | None] = mapped_column(String(64))
+    # --- code
+    git_commit: Mapped[str | None] = mapped_column(String(64))
+    git_dirty: Mapped[bool | None] = mapped_column(Boolean)
+    git_repo: Mapped[str | None] = mapped_column(String(300))
+    # --- environment
+    environment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("repro_environments.id", ondelete="RESTRICT"), index=True
+    )
+    image_digest: Mapped[str | None] = mapped_column(String(100))
+    seeds: Mapped[dict | None] = mapped_column(JSON)
+    hardware: Mapped[dict | None] = mapped_column(JSON)
+    #: ``[{"code", "severity", "params"}]`` from ``repro.determinism``.
+    warnings: Mapped[list | None] = mapped_column(JSON)
+    captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class RunReproduction(UUIDMixin, TimestampMixin, Base):
+    """A request to run a run again with the same inputs, and the comparison once it ends."""
+
+    __tablename__ = "run_reproductions"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    new_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), index=True
+    )
+    #: ``running`` | ``reproduced`` | ``diverged`` | ``failed`` | ``cancelled``
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running", index=True)
+    rtol: Mapped[float] = mapped_column(Float, nullable=False, default=1e-6)
+    atol: Mapped[float] = mapped_column(Float, nullable=False, default=1e-9)
+    #: Notes taken when it was requested: data hash match, environment drift, forced overrides.
+    request_info: Mapped[dict | None] = mapped_column(JSON)
+    report: Mapped[dict | None] = mapped_column(JSON)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+# -----------------------------------------------------------------------------
+# cost management (wave 13): usage of the customer's own compute, priced by them
+# -----------------------------------------------------------------------------
+
+
+class CostPrice(UUIDMixin, TimestampMixin, Base):
+    """The customer's own unit prices for one compute target (micro-units of ``currency``)."""
+
+    __tablename__ = "cost_prices"
+    __table_args__ = (UniqueConstraint("workspace_id", "target", name="uq_cost_price_target"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: ``default`` | ``server`` | ``agent:<agent id>`` | ``notebook`` | ``deployment``
+    target: Mapped[str] = mapped_column(String(60), nullable=False)
+    cpu_hour_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    gpu_hour_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    mem_gb_hour_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    #: Size of an always-on resource (a deployment, a notebook) that reports none.
+    default_cpu_cores: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    default_mem_gb: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class CostUsage(UUIDMixin, Base):
+    """Compute used by one trial, notebook session or deployment slice, priced when recorded.
+
+    Plain id columns (no foreign keys, except the workspace): history outlives the project,
+    experiment or user it was attributed to.
+    """
+
+    __tablename__ = "cost_usage"
+    __table_args__ = (
+        UniqueConstraint("subject_kind", "subject_id", "bucket", name="uq_cost_usage_slice"),
+        Index("ix_cost_usage_ws_ended", "workspace_id", "ended_at"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    project_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    experiment_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    run_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    #: ``trial`` | ``notebook`` | ``deployment`` (| ``job`` for other queued work)
+    subject_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    subject_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    #: ``final`` for work that ends, ``YYYY-MM-DD`` for a day of an always-on resource.
+    bucket: Mapped[str] = mapped_column(String(16), nullable=False, default="final")
+    target: Mapped[str] = mapped_column(String(60), nullable=False, default="server")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cpu_cores: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    gpu_count: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    mem_gb: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cpu_hours: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    gpu_hours: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    mem_gb_hours: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cost_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
+    #: ``worker`` | ``agent`` | ``serving`` | ``estimated``
+    source: Mapped[str] = mapped_column(String(10), nullable=False, default="worker")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+
+class CostBudget(UUIDMixin, TimestampMixin, Base):
+    """A monthly spending limit on a workspace, project, experiment or user."""
+
+    __tablename__ = "cost_budgets"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: ``workspace`` | ``project`` | ``experiment`` | ``user``
+    scope_kind: Mapped[str] = mapped_column(String(12), nullable=False, default="workspace")
+    scope_id: Mapped[str | None] = mapped_column(String(36))
+    amount_micro: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
+    warn_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=80)
+    #: When spent reaches the amount, refuse new training runs of the scope (HTTP 402).
+    block_new_jobs: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    include_llm: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class CostBudgetAlert(UUIDMixin, Base):
+    """One alert of a budget in a month: ``warn`` once, ``exceeded`` once."""
+
+    __tablename__ = "cost_budget_alerts"
+    __table_args__ = (
+        UniqueConstraint("budget_id", "period_key", "level", name="uq_cost_budget_alert"),
+    )
+
+    budget_id: Mapped[str] = mapped_column(
+        ForeignKey("cost_budgets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    period_key: Mapped[str] = mapped_column(String(7), nullable=False)
+    level: Mapped[str] = mapped_column(String(10), nullable=False)
+    spent_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    amount_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )

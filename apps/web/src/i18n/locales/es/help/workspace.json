@@ -301,6 +301,31 @@
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
   },
+  "quotaReproductions": {
+    "title": "Reproducciones al día",
+    "body": "Cuántas veces al día puede este espacio volver a ejecutar una ejecución para comprobar que se reproduce. Se reinicia a las 00:00 UTC."
+  },
+  "quotaBudgets": {
+    "title": "Presupuestos de costes",
+    "body": "Cuántos presupuestos mensuales de costes puede tener este espacio en la evaluación. Elimina uno para añadir otro."
+  },
+  "costPrices": {
+    "title": "Precios unitarios",
+    "body": "Lo que cuesta tu propio cómputo por hora de CPU, hora de GPU y GB de memoria por hora. mymlflow los multiplica por el uso medido. Empiezan en cero y son tu estimación, no una factura.",
+    "example": "Ejemplo: 0,04 por hora de CPU en tu propio servidor."
+  },
+  "costBudgets": {
+    "title": "Presupuestos",
+    "body": "Un límite mensual para el espacio, un proyecto, un experimento o una persona. Recibes un aviso al llegar al porcentaje elegido y una alerta al agotarlo. Se reinicia el día 1 (UTC)."
+  },
+  "costBlock": {
+    "title": "Pausar nuevas ejecuciones",
+    "body": "Cuando se agota el presupuesto, se rechazan los nuevos entrenamientos hasta el mes siguiente o hasta que lo subas. Las ejecuciones en curso no se detienen."
+  },
+  "costIdle": {
+    "title": "Recursos sin uso",
+    "body": "Despliegues sin predicciones y notebooks que nadie usa desde hace tiempo, con lo que cuesta dejarlos encendidos cada mes. Páralos o archívalos para ahorrar cómputo."
+  },
   "startHolidays": {
     "title": "Festivos del país",
     "body": "Añade como columnas los festivos de tu país, los puentes y los grandes días de venta (Black Friday, Hot Sale, Buen Fin), para que la previsión espere los picos y bajadas que provocan."

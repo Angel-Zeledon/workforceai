@@ -163,6 +163,7 @@ from pycaret_server.scheduler import (
     schedule_demo_purge,
     schedule_genai_maintenance,
     schedule_genai_online,
+    schedule_cost_accrual,
     schedule_llm_maintenance,
     schedule_onvo_sync,
     schedule_record_retention,
@@ -253,6 +254,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("demo purge scheduling failed")
+    try:
+        schedule_cost_accrual()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("cost accrual scheduling failed")
     try:
         schedule_llm_maintenance()
     except Exception:  # noqa: BLE001
@@ -774,6 +781,13 @@ def create_app() -> FastAPI:
     from pycaret_server.api import hpo as hpo_api
 
     app.include_router(hpo_api.router, prefix="/api/v1")
+
+    # Reproducibility records, reproduce-a-run and environment locks; cost management.
+    from pycaret_server.api import costs as costs_api
+    from pycaret_server.api import repro as repro_api
+
+    app.include_router(repro_api.router, prefix="/api/v1")
+    app.include_router(costs_api.router, prefix="/api/v1")
     # Ask your documents: a workspace knowledge base answered with cited passages.
     from pycaret_server.api import knowledge as knowledge_api
 

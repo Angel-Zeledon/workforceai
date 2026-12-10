@@ -23,6 +23,7 @@ export const SETTINGS_SECTIONS = [
   'clients',
   'knowledge',
   'metrics',
+  'costs',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -42,6 +43,7 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   clients: 'clients',
   knowledge: 'knowledge',
   metrics: 'metrics',
+  costs: 'costs',
 };
 
 export function isSettingsSection(value: string | undefined): value is SettingsSection {

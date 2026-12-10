@@ -36,6 +36,7 @@ const SETTINGS_KEYWORDS: Record<string, string> = {
   usage: 'billing usage plan limits facturacion uso plan limites',
   members: 'people invite roles miembros personas invitar roles equipo',
   templates: 'templates plantillas',
+  costs: 'cost budget spend gpu cpu hours prices idle coste presupuesto gasto precios horas inactivo',
   knowledge: 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
   metrics: 'metric definition net sales kpi governance approve definicion de metrica ventas netas indicador gobierno aprobar',
 };

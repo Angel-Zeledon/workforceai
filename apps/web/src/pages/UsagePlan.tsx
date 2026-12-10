@@ -27,12 +27,14 @@ import {
   Layers,
   Mail,
   Radio,
+  RotateCcw,
   Rocket,
   Server,
   Sparkles,
   Table2,
   Timer,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -77,6 +79,8 @@ const USAGE_LABEL_KEYS = {
   serving_runtimes: 'usagePlan.usageLabels.servingRuntimes',
   stream_consumers: 'usagePlan.usageLabels.streamConsumers',
   online_evals: 'usagePlan.usageLabels.onlineEvals',
+  reproductions: 'usagePlan.usageLabels.reproductions',
+  cost_budgets: 'usagePlan.usageLabels.costBudgets',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -103,6 +107,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   serving_runtimes: Server,
   stream_consumers: Radio,
   online_evals: Activity,
+  reproductions: RotateCcw,
+  cost_budgets: Wallet,
 };
 
 const QUOTA_HELP = {
@@ -127,6 +133,8 @@ const QUOTA_HELP = {
   serving_runtimes: 'workspace.quotaServingRuntimes',
   stream_consumers: 'workspace.quotaStreamConsumers',
   online_evals: 'workspace.quotaOnlineEvals',
+  reproductions: 'workspace.quotaReproductions',
+  cost_budgets: 'workspace.quotaBudgets',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {
@@ -199,6 +207,9 @@ function UsageMeter({ item }: { item: UsageItem }) {
       ) : (
         <p className="mt-2 text-xs text-ink-500">{t('usagePlan.noLimit')}</p>
       )}
+      {item.period === 'day' ? (
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perDay')}</p>
+      ) : null}
       {item.period === 'month' ? (
         <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perMonth')}</p>
       ) : item.period === 'day' ? (

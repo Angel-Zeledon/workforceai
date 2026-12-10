@@ -113,6 +113,8 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # a training-set preview saves nothing.
     ("POST", "/api/v1/feature-views/{view_id}/online"): frozenset({"read", "predict"}),
     ("POST", "/api/v1/workspaces/{workspace_id}/training-sets/preview"): frozenset({"read"}),
+    # Provenance of a run of the user's own code (git commit, environment, data hash): a logging key may report it.
+    ("POST", "/api/v1/runs/{run_id}/repro"): frozenset({"track"}),
     # POST routes that change nothing.
     ("POST", "/api/v1/genai/prompts/{prompt_id}/render"): frozenset({"read"}),
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),

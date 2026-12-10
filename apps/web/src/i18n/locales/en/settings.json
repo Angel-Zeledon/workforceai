@@ -363,6 +363,8 @@
       "automlRunsToday": "AutoML runs today (whole workspace)",
       "automlMinutesToday": "AutoML minutes today (whole workspace)",
       "agencyClients": "Agency clients",
+      "reproductions": "Reproductions today",
+      "costBudgets": "Cost budgets",
       "finetuneJobs": "Fine-tuning jobs this month",
       "featureViews": "Feature views",
       "onlineFeatureRows": "Online feature rows",
@@ -702,6 +704,128 @@
     "retrievalKeyword": "Search by words",
     "retrievalHybrid": "Search by words and meaning",
     "viewerNote": "You can ask questions. Only editors and admins can add or delete documents."
+  },
+  "costs": {
+    "title": "Costs",
+    "subtitle": "What your own compute costs: training, notebooks, deployments and AI gateway tokens. Prices are yours; the license has no meter.",
+    "period": {
+      "label": "Period",
+      "month": "This month",
+      "days30": "Last 30 days",
+      "days90": "Last 90 days"
+    },
+    "groupBy": {
+      "label": "Group by",
+      "kind": "Type",
+      "project": "Project",
+      "experiment": "Experiment",
+      "user": "User",
+      "target": "Compute target",
+      "day": "Day",
+      "month": "Month"
+    },
+    "kinds": {
+      "trial": "Training",
+      "notebook": "Notebooks",
+      "deployment": "Deployments",
+      "llm": "AI gateway"
+    },
+    "summary": {
+      "total": "Total",
+      "compute": "Compute",
+      "llm": "AI tokens",
+      "cpuHours": "CPU-hours",
+      "gpuHours": "GPU-hours",
+      "memHours": "GB-hours",
+      "empty": "No usage recorded in this period.",
+      "name": "Name",
+      "cost": "Cost",
+      "llmCost": "AI cost",
+      "exportCsv": "Export CSV",
+      "unpriced": "Nothing is priced yet. Set your unit prices below to see money; hours are already counted.",
+      "none": "(none)"
+    },
+    "prices": {
+      "title": "Unit prices",
+      "hint": "Your own infrastructure cost. A target without prices uses the default; no default means zero.",
+      "target": "Target",
+      "cpuHour": "Per CPU-hour",
+      "gpuHour": "Per GPU-hour",
+      "memHour": "Per GB-hour",
+      "cores": "Cores (always-on)",
+      "memGb": "GB (always-on)",
+      "currency": "Currency",
+      "save": "Save prices",
+      "saved": "Prices saved",
+      "remove": "Remove",
+      "targets": {
+        "default": "Default",
+        "server": "This server",
+        "agent": "Any compute agent",
+        "notebook": "Notebook sessions",
+        "deployment": "Deployments"
+      },
+      "adminOnly": "Only workspace admins can change prices."
+    },
+    "budgets": {
+      "title": "Budgets",
+      "hint": "A monthly limit per workspace, project, experiment or user. You get an alert at the warning level and when it is used up; optionally new training runs are paused.",
+      "name": "Name",
+      "scope": "Scope",
+      "scopeId": "Id",
+      "amount": "Monthly amount",
+      "warnPct": "Warn at %",
+      "block": "Pause new runs when used up",
+      "includeLlm": "Include AI tokens",
+      "create": "Add budget",
+      "delete": "Delete",
+      "spent": "{{spent}} of {{amount}} {{currency}}",
+      "state": {
+        "ok": "On track",
+        "warn": "Near the limit",
+        "exceeded": "Used up",
+        "disabled": "Off"
+      },
+      "blocking": "New runs are paused",
+      "empty": "No budgets yet.",
+      "alerts": "Recent alerts",
+      "alertLine": "{{budget}}: {{level}} ({{spent}} of {{amount}})",
+      "levels": {
+        "warn": "warning",
+        "exceeded": "used up"
+      },
+      "scopes": {
+        "workspace": "Workspace",
+        "project": "Project",
+        "experiment": "Experiment",
+        "user": "User"
+      }
+    },
+    "idle": {
+      "title": "Idle resources",
+      "hint": "Deployments nobody calls and notebooks nobody uses still cost money.",
+      "deployments": "Deployments with no traffic",
+      "notebooks": "Idle notebooks",
+      "idleDays": "{{count}} days idle",
+      "idleHours": "{{count}} h idle",
+      "monthly": "{{value}} {{currency}} per month",
+      "empty": "Nothing idle. Good.",
+      "saving": "Up to {{value}} {{currency}} per month if you stop them."
+    },
+    "run": {
+      "title": "Cost of this run",
+      "total": "{{value}} {{currency}}",
+      "hours": "{{cpu}} CPU-h, {{gpu}} GPU-h",
+      "unpriced": "Not priced: set unit prices in Settings, Costs."
+    },
+    "deployment": {
+      "title": "Serving cost",
+      "month": "This month",
+      "days30": "Last 30 days",
+      "total": "Total",
+      "hours": "Hours up",
+      "unpriced": "Not priced: set a deployment price in Settings, Costs."
+    }
   },
   "scaleLimits": {
     "title": "Large data",

@@ -33,6 +33,7 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
+from sqlalchemy import select
 
 from pycaret_server.db import ScheduledJob, get_session
 
@@ -985,6 +986,41 @@ def schedule_notebook_reaper() -> None:
         run_notebook_reaper,
         IntervalTrigger(seconds=s.notebook_server_reap_interval_seconds),
         id=NOTEBOOK_REAPER_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
+#: APScheduler id of the periodic pricing of always-on resources and budget check.
+COST_ACCRUAL_JOB_ID = "system:cost-accrual"
+
+
+def run_cost_accrual() -> None:
+    """Price deployments and notebook sessions up to now and raise budget alerts (idempotent)."""
+    from pycaret_server.costs.budgets import evaluate_budgets
+    from pycaret_server.costs.usage import accrue_always_on
+    from pycaret_server.db import Workspace
+    from pycaret_server.db import session as sess_mod
+
+    try:
+        with sess_mod.session_factory() as db:
+            accrue_always_on(db)
+            for ws_id in db.scalars(select(Workspace.id)).all():
+                evaluate_budgets(db, ws_id)
+            from pycaret_server.costs.notebook_hook import stop_idle_sessions
+
+            stop_idle_sessions(db)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("cost accrual failed")
+
+
+def schedule_cost_accrual() -> None:
+    """Accrue serving and notebook cost every 15 minutes."""
+    get_scheduler().add_job(
+        run_cost_accrual,
+        IntervalTrigger(minutes=15),
+        id=COST_ACCRUAL_JOB_ID,
         replace_existing=True,
         max_instances=1,
         coalesce=True,

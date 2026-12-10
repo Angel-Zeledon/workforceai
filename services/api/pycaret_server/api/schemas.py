@@ -170,6 +170,8 @@ class NotificationPrefs(BaseModel):
     run_finished: bool
     run_failed: bool
     drift_alert: bool
+    # Budget alert emails (costs); omitted by older clients, which keeps the stored value.
+    cost_alert: bool | None = None
 
 
 class NotificationPrefsResponse(NotificationPrefs):

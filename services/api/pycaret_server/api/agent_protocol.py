@@ -62,6 +62,10 @@ class HelloBody(BaseModel):
     ram_gb: float | None = Field(default=None, ge=0, le=1_000_000)
     gpus: list[dict[str, Any]] = Field(default_factory=list, max_length=16)
     frameworks: dict[str, bool] = Field(default_factory=dict)
+    # Reproducibility (optional): the agent's Python, pip freeze and container image digest.
+    python: str | None = Field(default=None, max_length=32)
+    packages: list[str] = Field(default_factory=list, max_length=5000)
+    image_digest: str | None = Field(default=None, max_length=80)
 
 
 class HeartbeatBody(BaseModel):

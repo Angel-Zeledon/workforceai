@@ -14,6 +14,7 @@ from mlflow_es.credentials import read_credentials
 from mlflow_es.errors import ConfigurationError
 from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
+from mlflow_es.reproducibility import Costs, Repro
 from mlflow_es.resources import (
     Auth,
     DataQuality,
@@ -190,6 +191,8 @@ class Client:
         self.scale = Scale(self._http)
         self.integrations = Integrations(self._http)
         self.automl = Automl(self._http)
+        self.repro = Repro(self._http)
+        self.costs = Costs(self._http)
 
     # ------------------------------------------------------------ construction
 
