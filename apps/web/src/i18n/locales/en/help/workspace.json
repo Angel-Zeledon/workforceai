@@ -366,5 +366,41 @@
   "quotaTraces": {
     "title": "Traces per day",
     "body": "LLM traces stored today by this workspace. It starts again every day at 00:00 UTC."
+  },
+  "genaiAppProject": {
+    "title": "Limit to a project",
+    "body": "Traces of an app can hold customer text. Linking an app to a project makes its traces visible only to workspace admins and the members of that project. Other members do not see them at all."
+  },
+  "genaiMaskDetector": {
+    "title": "Detector",
+    "body": "What to look for. Email, phone, card (checked with the Luhn test), IBAN, ID number (SSN, DNI, NIE) and IP address find patterns for you. Own expression lets you write a regular expression for anything else."
+  },
+  "genaiMasking": {
+    "title": "Masking rules",
+    "body": "Replace personal data with a label before a trace is stored, so it never reaches the database or the people reading traces. Applies to new traces only; traces already stored are not changed."
+  },
+  "genaiOnline": {
+    "title": "Online evaluation",
+    "body": "A judge that scores a share of your live traces in the background, so you see quality drift without grading by hand. Verdicts are advice stored as feedback; nothing is blocked or changed in your app."
+  },
+  "genaiSampleRate": {
+    "title": "Share of traces",
+    "body": "Which part of the matching traces is scored. 10% scores about one in ten. The same trace is always in or out, so it is never scored twice. A lower share costs less."
+  },
+  "genaiOnlineBudget": {
+    "title": "Daily budget",
+    "body": "The most this rule may spend on its judge calls per day (UTC). When it is used up the rule pauses until 00:00 UTC and traces that arrive meanwhile are not scored."
+  },
+  "genaiOnlineAlert": {
+    "title": "Alert",
+    "body": "Opens an alert when the average score of the latest verdicts in 24 hours falls under this value, and notifies webhooks subscribed to genai.alert. It closes by itself when the average recovers."
+  },
+  "genaiHeuristic": {
+    "title": "Rule-based check",
+    "body": "A fixed check with no model call and no cost: the answer exists, nothing failed, it was fast or cheap enough, or it contains or matches some text. The score is 1 when it passes and 0 when it does not."
+  },
+  "genaiPassScore": {
+    "title": "Passing score",
+    "body": "Scores at or above this value count as passed in the pass rate. It does not change the verdicts themselves."
   }
 }

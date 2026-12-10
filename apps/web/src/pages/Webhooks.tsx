@@ -33,6 +33,7 @@ const EVENT_TYPES = [
   'deployment.rollback',
   'deployment.decision_rule_recalibrated',
   'drift.alert',
+  'genai.alert',
   'retrain.decision',
   'schedule.failed',
 ];

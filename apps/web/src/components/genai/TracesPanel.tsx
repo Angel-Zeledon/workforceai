@@ -22,6 +22,8 @@ import type { JudgeJob, TraceFilters, TraceSource } from '@/api/genai';
 import { formatDateTime, formatDuration, formatInteger } from '@/i18n/format';
 import { EvalSetDialog, JudgeDialog, JudgeProgress, JudgeRuns } from './TraceActions';
 import { StatusPill, TraceDetailView } from './TraceDetailView';
+import { OnlineEvalPanel } from './OnlineEvalPanel';
+import { TraceSettingsPanel } from './TraceSettingsPanel';
 import { exportFilename, otelEnv, score, usd } from './helpers';
 import { useDebounced } from './useDebounced';
 
@@ -257,6 +259,30 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
   );
 }
 
+const VIEWS = ['traces', 'online', 'settings'] as const;
+type View = (typeof VIEWS)[number];
+
+/** Traces | Online evaluation | Settings, kept in `?view=` so a reload stays on the same section. */
+function ViewTabs({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  const { t } = useTranslation('genai');
+  return (
+    <div role="tablist" aria-label={t('views.label')} className="flex gap-1 border-b border-ink-200 dark:border-ink-800">
+      {VIEWS.map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={view === v}
+          className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${view === v ? 'border-brand-500 font-medium' : 'border-transparent text-ink-500'}`}
+          onClick={() => onChange(v)}
+        >
+          {t(`views.${v}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export interface TracesPanelProps {
   wsId: string;
   canWrite: boolean;
@@ -300,6 +326,28 @@ export function TracesPanel({ wsId, canWrite, isAdmin }: TracesPanelProps) {
       { replace: true },
     );
 
+  const raw = params.get('view');
+  const view: View = VIEWS.find((v) => v === raw) ?? 'traces';
+  const setView = (v: View) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (v === 'traces') next.delete('view');
+        else next.set('view', v);
+        next.delete('trace');
+        return next;
+      },
+      { replace: true },
+    );
+  if (!traceId && view !== 'traces') {
+    return (
+      <div className="space-y-5">
+        <ViewTabs view={view} onChange={setView} />
+        {view === 'online' ? <OnlineEvalPanel wsId={wsId} canManage={isAdmin} /> : <TraceSettingsPanel wsId={wsId} />}
+      </div>
+    );
+  }
+
   if (traceId) {
     return <TraceDetailView key={traceId} traceId={traceId} canWrite={canWrite} isAdmin={isAdmin} onBack={() => open(null)} />;
   }
@@ -329,6 +377,7 @@ export function TracesPanel({ wsId, canWrite, isAdmin }: TracesPanelProps) {
 
   return (
     <div className="space-y-5">
+      <ViewTabs view={view} onChange={setView} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">
