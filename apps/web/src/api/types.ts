@@ -1285,6 +1285,8 @@ export type WorkspaceRole =
   | 'project_admin'
   | 'ml_engineer'
   | 'data_scientist'
+  | 'analyst'
+  | 'annotator'
   | 'viewer'
   | 'service_account'
   | 'member';

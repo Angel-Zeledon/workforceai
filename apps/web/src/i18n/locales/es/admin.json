@@ -7,7 +7,9 @@
     "data_scientist": "Científico de datos",
     "member": "Miembro",
     "viewer": "Lector",
-    "service_account": "Cuenta de servicio"
+    "service_account": "Cuenta de servicio",
+    "analyst": "Analista",
+    "annotator": "Anotador"
   },
   "adminIntegrations": {
     "title": "Integraciones",
@@ -84,7 +86,9 @@
     "removeTitle": "Quitar miembro",
     "demoteTitle": "¿Reducir tu propio rol?",
     "demoteConfirm": "Perderás los permisos de administrador en este espacio de trabajo y no podrás recuperarlos tú mismo.",
-    "demoteAction": "Reducir mi rol"
+    "demoteAction": "Reducir mi rol",
+    "builtinRoles": "Roles predefinidos",
+    "customRoles": "Roles personalizados"
   },
   "adminUsers": {
     "forbidden": "Se requiere acceso de superusuario.",
