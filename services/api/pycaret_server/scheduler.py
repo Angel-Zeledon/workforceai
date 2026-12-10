@@ -652,6 +652,34 @@ def schedule_genai_maintenance() -> None:
     )
 
 
+#: APScheduler id of the online evaluation job (judges on sampled live traces).
+GENAI_ONLINE_JOB_ID = "system:genai-online"
+
+
+def run_genai_online() -> None:
+    """Score newly settled, sampled traces for every enabled online rule (idempotent)."""
+    from pycaret_server.genai.online import run_tick
+
+    run_tick()
+
+
+def schedule_genai_online() -> None:
+    """Run :func:`run_genai_online` every ``genai_online_interval_seconds``."""
+    from pycaret_server.config import get_settings
+
+    s = get_settings()
+    if not (s.genai_enabled and s.genai_online_enabled):
+        return
+    get_scheduler().add_job(
+        run_genai_online,
+        IntervalTrigger(seconds=s.genai_online_interval_seconds),
+        id=GENAI_ONLINE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the daily deletion of prediction records past their retention.
 RECORD_RETENTION_JOB_ID = "system:record-retention"
 
