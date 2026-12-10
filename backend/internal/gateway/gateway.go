@@ -26,6 +26,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/controls"
+	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/sanitize"
 )
 
@@ -81,6 +82,12 @@ type Gateway struct {
 	// that reach the company's OWN systems (its MCP, its API): they can verify which agent calls and for which person.
 	// An error (the agent is paused, retired or revoked) denies the call with CodeAgentIdentity.
 	Identity func(ctx context.Context, org, agentID, onBehalfOf, audience string) (string, error)
+	// DLP (optional) holds the data-protection rules of departments, connections and agents (internal/dlp): what may not leave
+	// through a connection, or come in from it. Without it nothing is looked at.
+	DLP *dlp.Service
+	// OnConnectionWrite (optional) is told after a write through a connection succeeded (the echo guard of the event
+	// triggers: what an ERP announces right after an agent wrote to it is not news).
+	OnConnectionWrite func(org, connectionID string)
 
 	mu        sync.Mutex
 	seen      map[string]map[string]bool // org/task -> addresses seen in external content
@@ -448,6 +455,10 @@ func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) applic
 		return g.deny(ctx, c, t, cd, code) // no approval card for a tool nobody may call
 	}
 
+	if o := g.dlpCheckOut(ctx, c, t, cd); o != nil {
+		return *o // a data-protection rule forbids what this call would send: no approval card for it
+	}
+
 	side := t.spec.SideEffects
 	var rcpt []string
 	if side {
@@ -528,6 +539,9 @@ func (g *Gateway) approvalReasons(c application.GatewayCall, t target, cd candid
 			r = append(r, "cross_connection")
 			break
 		}
+	}
+	if erpSensitive(c, cd) {
+		r = append(r, "erp_sensitive_write") // posting an entry, a payment, supplier or bank data: a person, whatever the autonomy
 	}
 	switch effectiveAutonomy(c.Autonomy, cd.grant.AutonomyOverride) {
 	case "suggest", "approve_each":
@@ -717,6 +731,10 @@ func (g *Gateway) run(ctx context.Context, c application.GatewayCall, t target, 
 			args[k] = v
 		}
 	}
+	args, blockedOut := g.dlpOut(ctx, c, t, cd, args) // the last look before it leaves, also for an approved or held call
+	if blockedOut != nil {
+		return *blockedOut
+	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	if g.Identity != nil && c.AgentID != "" && (cd.conn.Provider == connections.MCPProvider || cd.conn.Provider == connections.SourceProvider) {
@@ -731,6 +749,13 @@ func (g *Gateway) run(ctx context.Context, c application.GatewayCall, t target, 
 	lat := int(time.Since(start).Milliseconds())
 	if err != nil {
 		return g.fail(ctx, c, t, cd, err, res.Status, lat)
+	}
+	if t.spec.SideEffects && g.OnConnectionWrite != nil {
+		g.OnConnectionWrite(c.Org, cd.conn.ID)
+	}
+	var inBlocked *application.GatewayOutcome
+	if res.Items, inBlocked = g.dlpIn(ctx, c, t, cd, res.Items); inBlocked != nil {
+		return *inBlocked
 	}
 
 	out := application.GatewayOutcome{Decision: "allowed", Status: "succeeded", Summary: res.Summary, ConnectionID: cd.conn.ID}

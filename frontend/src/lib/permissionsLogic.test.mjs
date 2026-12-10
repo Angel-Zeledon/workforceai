@@ -17,6 +17,7 @@ test("every approval says which rule asked and how to avoid it", () => {
 
 test("connection-backed approvals explain the gateway's reasons", () => {
   assert.equal(approvalReason("", ["always_approval"]).why, "perm.why.gatewayAlways");
+  assert.equal(approvalReason("", ["always_approval", "erp_sensitive_write"]).why, "perm.why.erpSensitive");
   assert.equal(approvalReason(undefined, ["autonomy"]).why, "perm.why.askAll");
   assert.equal(approvalReason("", ["tainted_task"]).why, "perm.why.tainted");
   assert.equal(approvalReason("", []), null);

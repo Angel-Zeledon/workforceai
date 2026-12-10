@@ -6,6 +6,8 @@ import { houseRulesApi } from "@/lib/houseRulesApi";
 import { RULES_TOPICS, charCount, restorable, rulesIssue, rulesLeft, versionKind, type RulesScope, type RulesVersion, type RulesView } from "@/lib/houseRulesLogic";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 import { PiiModeControl } from "./PiiModeControl";
+import { DlpPanel } from "./DlpPanel";
+import { TriggersPanel } from "./TriggersPanel";
 
 /** "Cómo trabajamos": the instructions every agent follows. Direction edits the company's and the responsible of a
  *  department edits theirs (the server says who: `can_write`); everybody else reads them. Each save is a version
@@ -80,6 +82,8 @@ export function HouseRulesPanel({ scope, refId = "", title }: { scope: RulesScop
       )}
 
       {!company && refId && <PiiModeControl officeId={refId} />}
+      {!company && refId && <DlpPanel officeId={refId} />}
+      {!company && refId && <TriggersPanel officeId={refId} />}
 
       {view.version > 0 && <p className="text-[11.5px] text-mute">{t("rules.last", { who: view.author_name || t("rules.someone"), when: view.updated_at ? fmtDateTime(view.updated_at) : "", n: view.version })}</p>}
       {error && <div role="alert" data-testid="rules-error" className="text-[12.5px] font-semibold text-red-600">{error}</div>}

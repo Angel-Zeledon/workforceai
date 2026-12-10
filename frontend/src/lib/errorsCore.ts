@@ -96,6 +96,8 @@ export const CODE_PHRASE: Record<string, string> = {
   web_page_not_data: "web_not_data", fetch_failed: "fetch_failed", http_status: "fetch_failed", too_many_redirects: "fetch_failed", redirect_invalid: "fetch_failed", network: "fetch_failed",
   encryption_unavailable: "vault_unavailable", vault_required: "vault_unavailable", header_unavailable: "vault_unavailable", slack_auth_failed: "slack_auth", oauth_failed: "oauth_failed", provider_error: "provider_error",
   secret_detected: "secret_detected", memory_unavailable: "memory_unavailable", execution_record_unavailable: "memory_unavailable",
+  // data protection, ERP profiles, triggers
+  dlp_blocked: "dlp_blocked", erp_tool_not_read: "erp_tool_not_read", no_erp_profile: "no_erp_profile",
   // code execution, documents, images
   code_execution_disabled: "code_disabled", sandbox_unavailable: "code_disabled", auto_run_not_allowed: "code_disabled", code_tool_not_granted: "code_disabled", code_invalid: "code_invalid", code_daily_limit: "code_limit",
   pdf_invalid: "pdf_unreadable", pdf_encrypted: "pdf_unreadable", pdf_pages_invalid: "pdf_unreadable", pdf_too_large: "too_large", pdf_busy: "pdf_busy", pdf_timeout: "pdf_busy", render_failed: "pdf_busy", render_unavailable: "pdf_busy", image_invalid: "image_invalid",

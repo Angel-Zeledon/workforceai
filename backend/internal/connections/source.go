@@ -25,6 +25,10 @@ type Source struct {
 	// see internal/connectors) and BaseURL is its INTERNAL address (provider mcp only). Empty: direct over the internet,
 	// behind the network guard.
 	ConnectorID string `json:"connector_id,omitempty"`
+	// Profile is the ERP profile of this MCP server (internal/erpprofiles: sap_s4hana, oracle_netsuite,
+	// microsoft_dynamics365, odoo; provider mcp only). With a profile a tool that writes can never be marked
+	// read-only, whatever the server or the admin call it. Empty: a generic MCP server (the admin decides, as before).
+	Profile string `json:"profile,omitempty"`
 	// OAuth is the login of an MCP server that asks for OAuth (auth style "oauth"). It holds what discovery learned
 	// and the scopes the admin accepted: no secret (tokens and the client secret live in the vault).
 	OAuth *MCPOAuth `json:"oauth,omitempty"`

@@ -86,11 +86,11 @@ type Classification struct {
 func (c Classification) IsZero() bool { return c.Duty == "" && c.Approves == "" }
 
 var (
-	writeVerbs   = []string{"create", "add", "register", "update", "edit", "change", "modify", "alta", "registrar", "crear", "modificar", "cambiar", "actualizar", "onboard", "set", "replace", "delete", "remove", "baja"}
-	supplierToks = []string{"supplier", "vendor", "proveedor", "provider", "beneficiary", "beneficiario", "payee"}
+	writeVerbs   = []string{"create", "add", "register", "update", "edit", "change", "modify", "alta", "registrar", "crear", "modificar", "cambiar", "actualizar", "onboard", "set", "replace", "delete", "remove", "baja", "write", "upsert", "insert", "patch"}
+	supplierToks = []string{"supplier", "vendor", "proveedor", "provider", "beneficiary", "beneficiario", "payee", "partner"}
 	bankToks     = []string{"bank", "banco", "bancario", "bancaria", "iban", "clabe", "swift", "account", "cuenta"}
-	payToks      = []string{"payment", "pay", "pago", "pagar", "transfer", "transferencia", "wire", "disburse", "remit", "make_payment", "payout"}
-	journalToks  = []string{"journal", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro"}
+	payToks      = []string{"payment", "pay", "pago", "pagar", "transfer", "transferencia", "wire", "disburse", "remit", "make_payment", "payout", "refund"}
+	journalToks  = []string{"journal", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro", "move"}
 	journalVerbs = []string{"create", "post", "prepare", "draft", "add", "record", "registrar", "crear", "preparar", "contabilizar", "modify", "adjust", "ajustar", "financials"}
 )
 
@@ -141,7 +141,19 @@ func slicesContain(ss []string, s string) bool {
 // the tool and action decide, with the fields of the call as a second witness (bank fields in a call that is not a
 // payment are a bank-data change whatever it is called).
 func Classify(tool, action string, args map[string]any) Classification {
-	if IsReadOnly(action) {
+	// An MCP action names the remote tool in its arguments (tool, arguments): the ERP tool "post_journal_entry" is what
+	// the matrix has to read, not the word "act". The remote name is not trusted to be a read by its prefix: it came
+	// through mcp.act, so a person already treats it as a write.
+	mcpAct := strings.EqualFold(tool, "mcp") && strings.EqualFold(action, "act")
+	if mcpAct {
+		if n, _ := args["tool"].(string); strings.TrimSpace(n) != "" {
+			action = erpWords(n)
+			if inner, ok := args["arguments"].(map[string]any); ok {
+				args = inner
+			}
+		}
+	}
+	if !mcpAct && IsReadOnly(action) {
 		return Classification{}
 	}
 	name := NormalizeName(tool) + "_" + NormalizeName(action)
@@ -345,4 +357,25 @@ func PeriodOf(args map[string]any) string {
 		return strings.TrimPrefix(s.periods[0], "period:")
 	}
 	return ""
+}
+
+// erpWords spells a remote tool name the way the token lists above expect: camelCase and dots become underscores
+// ("PostJournalEntry" -> "post_journal_entry").
+func erpWords(name string) string {
+	var b strings.Builder
+	rs := []rune(name)
+	for i, r := range rs {
+		switch {
+		case r == '.' || r == '-' || r == ' ':
+			b.WriteRune('_')
+		case i > 0 && r >= 'A' && r <= 'Z' && rs[i-1] >= 'a' && rs[i-1] <= 'z':
+			b.WriteRune('_')
+			b.WriteRune(r + 32)
+		case r >= 'A' && r <= 'Z':
+			b.WriteRune(r + 32)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

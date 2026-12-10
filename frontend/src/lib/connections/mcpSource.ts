@@ -26,13 +26,15 @@ export interface McpDraft {
   oauth_scopes: string[];
   /** Client id of an app registered by hand, when the server cannot register one by itself. */
   oauth_client_id: string;
+  /** Optional ERP profile id ("" = none). */
+  profile: string;
 }
 export type McpErrCode = "base_url_required" | "base_url_scheme" | "base_url_invalid" | "auth_name_required" | "auth_name_invalid" | "description_too_long" | "no_tools";
 /** connector_id while the person chose "through a connector" but has not picked one yet. */
 export const PENDING_CONNECTOR = "pending";
 export interface McpErrors { connector?: "connector_required"; base_url?: McpErrCode; auth_name?: McpErrCode; description?: McpErrCode; tools?: McpErrCode }
 
-export const emptyMcpDraft = (): McpDraft => ({ base_url: "", auth_style: "bearer", auth_name: "", description: "", no_key: false, connector_id: "", tools: [], login: "key", probe: null, oauth_scopes: [], oauth_client_id: "" });
+export const emptyMcpDraft = (): McpDraft => ({ base_url: "", auth_style: "bearer", auth_name: "", description: "", no_key: false, connector_id: "", tools: [], login: "key", probe: null, oauth_scopes: [], oauth_client_id: "", profile: "" });
 
 export function mcpUrlError(raw: string, viaConnector = false): McpErrCode | undefined {
   const v = raw.trim();
@@ -79,6 +81,11 @@ export function oauthSource(baseUrl: string, scopes: string[], description: stri
 
 /** The source sent to the server. Tool descriptions are kept (the admin sees them again later); the server trims them. */
 export function draftToMcpSource(d: McpDraft): ApiSource {
+  const src = draftToSource(d);
+  if (d.profile) src.profile = d.profile;
+  return src;
+}
+function draftToSource(d: McpDraft): ApiSource {
   if (d.login === "oauth") return oauthSource(d.base_url, d.oauth_scopes, d.description); // tools are listed after the login
   const auth = d.auth_style === "header" ? { style: d.auth_style, name: d.auth_name.trim() } : { style: "bearer" as const };
   const src: ApiSource = { base_url: d.base_url.trim(), auth, tools: d.tools.map((t) => ({ name: t.name, description: t.description ?? "", params: t.params ?? [], read_only: !!t.read_only, ...(t.hash ? { hash: t.hash } : {}) })) };
