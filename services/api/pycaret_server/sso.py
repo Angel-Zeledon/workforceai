@@ -175,6 +175,12 @@ def domain_claimed_elsewhere(db: Session, domains: list[str], workspace_id: str)
         for d in cfg.allowed_domains or []:
             if d in domains:
                 return d
+    from pycaret_server.db import WorkspaceSamlConfig
+
+    for scfg in db.scalars(select(WorkspaceSamlConfig).where(WorkspaceSamlConfig.enabled.is_(True))):
+        for d in scfg.allowed_domains or []:
+            if d in domains:
+                return d
     return None
 
 
@@ -517,7 +523,10 @@ def resolve_federated_user(
         # longer one this IdP may sign in as: the IdP could be a squatter's.
         other = db.scalar(
             select(UserIdentity.id).where(
-                UserIdentity.user_id == user.id, UserIdentity.provider != provider
+                UserIdentity.user_id == user.id,
+                UserIdentity.provider != provider,
+                # Provisioned by this workspace's SCIM: the same identity provider.
+                UserIdentity.provider != f"scim:{workspace_id}",
             )
         )
         if user.password_hash is not None or other is not None:
@@ -536,8 +545,29 @@ def resolve_federated_user(
         )
         return user
 
-    if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
-        raise SsoError("sso_account_exists", "an account with this email already exists")
+    existing = db.scalar(select(User).where(func.lower(User.email) == email))
+    if existing is not None:
+        scim_linked = _scim_provisioned(db, existing, workspace_id)
+        if not scim_linked:
+            raise SsoError("sso_account_exists", "an account with this email already exists")
+        # Created by this workspace's SCIM: its first SSO sign-in links the identity.
+        if not existing.is_active or existing.is_demo:
+            raise SsoError("sso_account_inactive", "user inactive")
+        member = db.scalar(
+            select(WorkspaceMember).where(
+                WorkspaceMember.workspace_id == workspace_id,
+                WorkspaceMember.user_id == existing.id,
+            )
+        )
+        if member is None:
+            raise SsoError("sso_member_removed", "no longer a member")
+        db.add(
+            UserIdentity(user_id=existing.id, provider=provider, subject=identity.subject, email=email)
+        )
+        group_roles.sync_member(
+            db, member, identity.groups, default_role, source=source, request=request
+        )
+        return existing
 
     settings = get_settings()
     now = datetime.now(UTC)
@@ -572,6 +602,14 @@ def resolve_federated_user(
     return user
 
 
+def _scim_provisioned(db: Session, user: User, workspace_id: str) -> bool:
+    """True for a password-less account this workspace's SCIM created and nothing else claims."""
+    if user.password_hash is not None:
+        return False
+    providers = set(db.scalars(select(UserIdentity.provider).where(UserIdentity.user_id == user.id)))
+    return providers == {f"scim:{workspace_id}"}
+
+
 def password_login_blocked(db: Session, user: User) -> bool:
     """True when ``user`` belongs to a workspace's SSO scope that enforces SSO and is not its owner.
 
@@ -602,6 +640,34 @@ def password_login_blocked(db: Session, user: User) -> bool:
         if db.scalar(
             select(UserIdentity.id).where(
                 UserIdentity.user_id == user.id, UserIdentity.provider == provider_key(ws_id)
+            )
+        ):
+            return True
+    return _saml_password_login_blocked(db, user, domain)
+
+
+def _saml_password_login_blocked(db: Session, user: User, domain: str | None) -> bool:
+    """The same rule for workspaces that sign in through SAML."""
+    from pycaret_server.db import WorkspaceSamlConfig
+
+    rows = db.execute(
+        select(WorkspaceMember.role, WorkspaceSamlConfig)
+        .join(WorkspaceSamlConfig, WorkspaceSamlConfig.workspace_id == WorkspaceMember.workspace_id)
+        .where(
+            WorkspaceMember.user_id == user.id,
+            WorkspaceSamlConfig.enabled.is_(True),
+            WorkspaceSamlConfig.enforce_sso.is_(True),
+        )
+    ).all()
+    ok = operator_domains()
+    for role, cfg in rows:
+        if role == "owner":
+            continue
+        if domain is not None and domain in (cfg.allowed_domains or []) and domain in ok:
+            return True
+        if db.scalar(
+            select(UserIdentity.id).where(
+                UserIdentity.user_id == user.id, UserIdentity.provider == f"saml:{cfg.workspace_id}"
             )
         ):
             return True

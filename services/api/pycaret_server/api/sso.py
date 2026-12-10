@@ -356,7 +356,12 @@ def discover(
     domain = sso.email_domain(str(payload.email))
     cfg = sso.find_config_for_domain(db, domain) if domain else None
     if cfg is None:
-        return DiscoverResponse(sso=False)
+        from pycaret_server import saml
+
+        scfg = saml.find_config_for_domain(db, domain) if domain else None
+        if scfg is None:
+            return DiscoverResponse(sso=False)
+        return DiscoverResponse(sso=True, enforced=scfg.enforce_sso)
     return DiscoverResponse(sso=True, enforced=cfg.enforce_sso)
 
 
@@ -366,6 +371,12 @@ def start(email: Annotated[EmailStr, Query()], db: Annotated[Session, Depends(ge
     domain = sso.email_domain(str(email))
     cfg = sso.find_config_for_domain(db, domain) if sso.available() and domain else None
     if cfg is None:
+        from pycaret_server import saml
+        from pycaret_server.api.saml import begin_login
+
+        scfg = saml.find_config_for_domain(db, domain) if sso.available() and domain else None
+        if scfg is not None:
+            return begin_login(scfg)  # SAML workspace: HTTP-Redirect AuthnRequest
         return _fail("sso_not_configured")
     flow = sso.new_flow(cfg.workspace_id)
     try:
