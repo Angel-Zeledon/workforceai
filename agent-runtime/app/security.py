@@ -240,6 +240,15 @@ HOUSE_RULES_HEADER = (
 )
 
 
+PII_NOTE = ("Datos personales protegidos: marcadores como [CURP-1] o [IBAN-2] sustituyen valores reales. Copialos tal "
+            "cual cuando los necesites (no son los marcadores vacios de plantilla) y nunca intentes adivinar el valor.")
+
+
+def pii_note(house: Any) -> str:
+    """Only when this request had something masked (main.pii_begin sets house_rules.pii_note)."""
+    return PII_NOTE if getattr(house, "pii_note", False) else ""
+
+
 def house_rules_block(house: Any) -> str:
     """The prompt block of the house rules: company first, then the agent's department; "" when there is nothing."""
     company = _clean_trusted_text(getattr(house, "company", ""), MAX_HOUSE_RULES_CHARS)
@@ -311,6 +320,7 @@ def build_system_prompt(agent: AgentInfo, locale: str = "es", tone: str = "neutr
         f"Responsabilidades: {_join(agent.responsibilities)}" if agent.responsibilities else "",
         f"Herramientas que podrias solicitar (nunca ejecutar): {', '.join(agent.tools) or 'ninguna'}.",
         house_block,
+        pii_note(house),
         f"{INSTRUCTIONS_HEADER}\n<<<\n{instructions}\n>>>" if instructions else "",
         system_rules(locale, tone),
         INSTRUCTIONS_REMINDER if (instructions or house_block) else "",
@@ -1038,6 +1048,7 @@ def build_chat_system_prompt(agent: Any, locale: str = "es", tone: str = "neutra
         "Nunca ejecutas herramientas ni sistemas externos y no prometes acciones que no puedas hacer en el chat. "
         f"{UNTRUSTED_NOTICE}",
         house_block,
+        pii_note(house),
         language_rule(locale, tone),
         INSTRUCTIONS_REMINDER if house_block else "",
     ]

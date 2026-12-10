@@ -19,6 +19,9 @@ class HouseRules(_Base):
     company: str = ""
     office: str = ""
     office_name: str = ""
+    # Personal data (app/pii.py): mask (default) | strict | allow. The server decides per department; "" = the default.
+    pii_mode: str = ""
+    pii_note: bool = False  # set by the runtime itself when this request had something masked (never by the backend)
 
 
 Locale = Literal["es", "en"]
@@ -200,6 +203,9 @@ class _ProviderPolicyMixin(_Base):
     role_models: dict[str, str] | None = None
     provider_credentials: list[ProviderCredential] | None = Field(default=None, repr=False)
     byo_only: bool = False
+    # Personal data (app/pii.py): mask | strict | allow, decided by the server for the request's department.
+    # house_rules.pii_mode (the effective office of the agent) wins over it; "" = the default (mask).
+    pii_mode: str = ""
     # Cost guard (additive): the most this ONE call may cost (USD). The runtime estimates the call before sending
     # it (prompt tokens + max_tokens at the shared price table) and refuses it (HTTP 402, code
     # call_budget_exceeded) when the estimate is above. 0 / absent = no cap sent.

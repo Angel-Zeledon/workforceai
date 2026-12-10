@@ -21,6 +21,9 @@ type Client struct {
 	// policy returns the organization model policy to merge into every call
 	// (allowed/preferred providers, per-role provider order and model). Optional.
 	policy func(ctx context.Context) application.RuntimePolicy
+	// piiMode returns what to do with national and bank identifiers for the request's office ("" = the default:
+	// hidden from the model). Sent as pii_mode on every call; the task and chat requests also carry it in house_rules.
+	piiMode func(ctx context.Context) string
 }
 
 // New creates a client. Per-call deadlines come from the caller's context.
@@ -38,22 +41,43 @@ func (c *Client) WithPolicy(fn func(ctx context.Context) application.RuntimePoli
 	return c
 }
 
-// body marshals a request and merges the organization model policy into it.
+// WithPIIMode installs the source of the personal-data mode of the request's office.
+func (c *Client) WithPIIMode(fn func(ctx context.Context) string) *Client {
+	c.piiMode = fn
+	return c
+}
+
+// body marshals a request and merges the organization model policy and the personal-data mode into it.
 func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) {
 	raw, err := json.Marshal(in)
-	if err != nil || c.policy == nil {
+	if err != nil || (c.policy == nil && c.piiMode == nil) {
 		return raw, err
 	}
-	p := c.policy(ctx)
+	var p application.RuntimePolicy
+	if c.policy != nil {
+		p = c.policy(ctx)
+	}
 	if path == "/v1/estimate" || path == "/v1/provider-test" { // no model call of the org's, or it carries its own key
 		p.ProviderCredentials, p.ByoOnly = nil, false
 	}
-	if p.Empty() {
+	mode := ""
+	if c.piiMode != nil {
+		mode = c.piiMode(ctx)
+	}
+	if p.Empty() && mode == "" {
 		return raw, nil
 	}
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return raw, nil // not an object: send as is
+	}
+	if mode != "" {
+		if mj, err := json.Marshal(mode); err == nil {
+			m["pii_mode"] = mj
+		}
+	}
+	if p.Empty() {
+		return json.Marshal(m)
 	}
 	extra, err := json.Marshal(p)
 	if err != nil {

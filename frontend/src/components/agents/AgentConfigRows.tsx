@@ -70,7 +70,7 @@ export function ConfigRows({ group, config, onChange, onReset }: { group: SheetT
         const c = s.value as { monthly_usd: number; spent_usd: number; department_limit_usd: number };
         return <p className="mt-1 text-[13px]">{c.monthly_usd > 0 ? t("agentcfg.val.spend", { cap: fmtUsd(c.monthly_usd), spent: fmtUsd(c.spent_usd) }) : t("agentcfg.val.spend.none")}{c.department_limit_usd > 0 && <span className="text-mute"> · {t("agentcfg.val.spend.dept", { limit: fmtUsd(c.department_limit_usd) })}</span>}</p>;
       }
-      case "house_rules": { const r = s.value as { approval_amount_usd: number }; return <p className="mt-1 text-[13px]">{r.approval_amount_usd > 0 ? t("agentcfg.val.rules.amount", { amount: fmtUsd(r.approval_amount_usd) }) : t("agentcfg.val.rules.plain")}</p>; }
+      case "house_rules": { const r = s.value as { approval_amount_usd: number }; return <><p className="mt-1 text-[13px]">{r.approval_amount_usd > 0 ? t("agentcfg.val.rules.amount", { amount: fmtUsd(r.approval_amount_usd) }) : t("agentcfg.val.rules.plain")}</p><p className="mt-1 text-[12px] text-slate-500">{t("agentcfg.val.rules.pii")}</p></>; }
       case "skills": case "folders": case "connections": return itemList(s.value as ConfigItem[], t, locale, k);
       case "position": { const p = s.value as { name: string } | null; return <p className="mt-1 text-[13px]">{p ? p.name : t("agentcfg.val.position.none")}</p>; }
       case "offices": { const o = s.value as { base_office: { name: string }; offices: unknown[] }; return <p className="mt-1 text-[13px]">{o.base_office.name || t("offices.general")}{o.offices.length > 0 && ` + ${t("agentcfg.val.offices.more", { n: o.offices.length })}`}</p>; }

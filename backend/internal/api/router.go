@@ -29,6 +29,9 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/exceptional"
+	"aiworkforce/backend/internal/houserules"
+	"aiworkforce/backend/internal/piimode"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/budgetcaps"
@@ -44,14 +47,12 @@ import (
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/events"
-	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/goals"
-	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/integrations"
@@ -61,11 +62,7 @@ import (
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
-	"aiworkforce/backend/internal/desk"
-	"aiworkforce/backend/internal/agentchange"
-	"aiworkforce/backend/internal/budgetcaps"
 	"aiworkforce/backend/internal/chargeback"
-	"aiworkforce/backend/internal/extdocs"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/xreq"
@@ -74,16 +71,12 @@ import (
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
-	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/peoplechat"
-	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/portal"
-	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/presence"
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
-	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
 	"aiworkforce/backend/internal/rituals"
@@ -94,7 +87,6 @@ import (
 	"aiworkforce/backend/internal/tenure"
 	"aiworkforce/backend/internal/trust"
 	"aiworkforce/backend/internal/webtool"
-	"aiworkforce/backend/internal/xreq"
 )
 
 // Deps are the collaborators of the HTTP layer.
@@ -236,6 +228,8 @@ type Deps struct {
 	Absences *absences.Service
 	// HouseRules serves /rules (house_rules.go): "Cómo trabajamos", the instructions every agent follows. Optional.
 	HouseRules *houserules.Service
+	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
+	PIIMode *piimode.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
@@ -482,6 +476,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAway(r)
 			s.mountAbsences(r)
 			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
+			s.mountPIIMode(r)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
