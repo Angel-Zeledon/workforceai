@@ -42,12 +42,6 @@ MAX_TE_CLASSES = 50
 _WOE_EPS = 1e-6
 
 
-def _te_error(code: str, message: str, **params: object) -> StepValidationError:
-    return StepValidationError(
-        "", message, code=code, step_type="target_encoding_plus", **params
-    )
-
-
 def _is_integer_valued(values: np.ndarray) -> bool:
     return bool(np.all(np.isfinite(values)) and np.all(values == np.round(values)))
 
@@ -127,17 +121,21 @@ class _TargetEncodingPlusTransformer(InputNamesMixin, BaseEstimator, Transformer
                 self.classes_: list[Any] = []
                 return s.astype("float64").fillna(0.0).to_numpy()[:, None], ok
             if len(classes) != 2:
-                raise _te_error(
-                    "te_plus_needs_numeric_target",
+                raise StepValidationError(
+                    "",
                     "this encoding needs a number or a two-class target",
+                    code="te_plus_needs_numeric_target",
+                    step_type="target_encoding_plus",
                     classes=len(classes),
                 )
         elif variant == "woe":
             if len(classes) != 2:
-                raise _te_error(
-                    "te_plus_needs_two_classes",
+                raise StepValidationError(
+                    "",
                     "weight of evidence needs a target with exactly two classes, "
                     f"this one has {len(classes)}",
+                    code="te_plus_needs_two_classes",
+                    step_type="target_encoding_plus",
                     classes=len(classes),
                 )
         elif variant == "per_class":
@@ -145,17 +143,21 @@ class _TargetEncodingPlusTransformer(InputNamesMixin, BaseEstimator, Transformer
                 present.to_numpy(dtype="float64", na_value=np.nan)
             )
             if continuous or not 2 <= len(classes) <= MAX_TE_CLASSES:
-                raise _te_error(
-                    "te_plus_needs_classes",
+                raise StepValidationError(
+                    "",
                     f"one column per class needs a target with 2 to {MAX_TE_CLASSES} classes, "
                     f"this one has {len(classes)}",
+                    code="te_plus_needs_classes",
+                    step_type="target_encoding_plus",
                     classes=len(classes),
                     maximum=MAX_TE_CLASSES,
                 )
         else:
-            raise _te_error(
-                "te_plus_needs_classes",
+            raise StepValidationError(
+                "",
                 f"unknown variant {variant!r}",
+                code="te_plus_needs_classes",
+                step_type="target_encoding_plus",
                 classes=len(classes),
                 maximum=MAX_TE_CLASSES,
             )
