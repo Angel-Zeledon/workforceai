@@ -7,8 +7,8 @@ import json
 import httpx
 import pytest
 
-from prefect_pycaret import PyCaretCredentials, PyCaretRunFailed
-from prefect_pycaret import tasks
+from prefect_mymlflow import PyCaretCredentials, PyCaretRunFailed
+from prefect_mymlflow import tasks
 
 
 def make(statuses, steps=None):

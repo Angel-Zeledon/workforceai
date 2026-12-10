@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from prefect_pycaret.client import PyCaretApi
+from prefect_mymlflow.client import PyCaretApi
 
 try:
     from prefect import flow, task

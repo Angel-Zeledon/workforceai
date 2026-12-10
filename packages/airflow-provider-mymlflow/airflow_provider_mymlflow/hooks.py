@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from airflow_provider_pycaret.client import PyCaretApi
+from airflow_provider_mymlflow.client import PyCaretApi
 
 try:  # Airflow is optional at import time (tests, packaging).
     from airflow.hooks.base import BaseHook

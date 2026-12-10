@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.db import get_session
 from pycaret_server.pipedag import expr as ex
+from pycaret_server.pipedag import jobs
 from pycaret_server.pipedag import steps as st
 from pycaret_server.pipedag.models import (
     PipedagCache,
@@ -272,7 +273,8 @@ def _drive(run_id: str, owner: str) -> str:  # noqa: C901, PLR0912, PLR0915
     wake = threading.Event()
 
     def submit(key: str) -> None:
-        fut = pool.submit(_run_unit, run_id, key, cancel)
+        # The step itself runs as a job on the worker queue, not in this (API) process.
+        fut = pool.submit(jobs.dispatch_and_wait, run_id, key, cancel)
         fut.add_done_callback(lambda _f: wake.set())
         inflight[key] = fut
 

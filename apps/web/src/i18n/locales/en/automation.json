@@ -31,13 +31,15 @@
       "datasetRefresh": "Refresh dataset",
       "datasetRefreshHint": "Re-introspect a DataSource; bump its version row.",
       "deploymentRetrain": "Guarded retrain",
+      "pipedagRun": "Pipeline run (schedule trigger)",
       "unknown": "Other task"
     },
     "targets": {
       "deployment": "Deployment",
       "experiment": "Experiment",
       "workspace": "Workspace",
-      "dataSource": "Data source"
+      "dataSource": "Data source",
+      "pipeline": "DAG pipeline"
     },
     "thisWorkspace": "this workspace",
     "newTitle": "New schedule",

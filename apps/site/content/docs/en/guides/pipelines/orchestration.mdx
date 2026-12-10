@@ -132,7 +132,7 @@ The **Export** tab generates a ready workflow for **GitHub Actions** and **GitLa
 
 If a team already orchestrates with another tool, that tool can start and watch the pipeline here:
 
-- **Export > Airflow** is a DAG file; **Export > Prefect** is a flow file. Both start the pipeline and wait for the result. The packages `airflow-provider-pycaret` and `prefect-pycaret` contain the operator, sensor and tasks they use. They are small HTTP clients.
+- **Export > Airflow** is a DAG file; **Export > Prefect** is a flow file. Both start the pipeline and wait for the result. The packages `airflow-provider-mymlflow` and `prefect-mymlflow` contain the operator, sensor and tasks they use. They are small HTTP clients.
 - **Export > Kubeflow** is a Kubeflow-compatible pipeline file with one task per step.
 
 The foreign tool triggers and waits; the steps still run here, so statuses, logs and lineage stay in one place.

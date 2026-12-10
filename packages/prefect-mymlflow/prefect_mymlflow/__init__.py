@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from prefect_pycaret.client import PyCaretApi, PyCaretRunFailed, PyCaretTimeout
-from prefect_pycaret.tasks import (
+from prefect_mymlflow.client import PyCaretApi, PyCaretRunFailed, PyCaretTimeout
+from prefect_mymlflow.tasks import (
     PyCaretCredentials,
     run_pipeline,
     trigger_pipeline,

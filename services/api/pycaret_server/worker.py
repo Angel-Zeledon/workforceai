@@ -438,6 +438,16 @@ def _handle_scheduled_prediction(job: Job, session) -> None:
 register_handler("scheduled_prediction", _handle_scheduled_prediction)
 
 
+def _handle_pipedag_step(job: Job, session) -> None:
+    """One step of a DAG pipeline run (``pycaret_server.pipedag``): heartbeats and enforces its timeout."""
+    from pycaret_server.pipedag.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("pipedag_step", _handle_pipedag_step)
+
+
 def _handle_dataset_refresh(job: Job, session) -> None:
     """Scheduled data refresh: copy the source's current data and react to a change.
 

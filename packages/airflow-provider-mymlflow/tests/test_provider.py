@@ -7,11 +7,11 @@ import json
 import httpx
 import pytest
 
-from airflow_provider_pycaret import get_provider_info
-from airflow_provider_pycaret.client import PyCaretApi, PyCaretRunFailed, PyCaretTimeout
-from airflow_provider_pycaret.hooks import PyCaretHook
-from airflow_provider_pycaret.operators import PyCaretRunPipelineOperator
-from airflow_provider_pycaret.sensors import PyCaretRunSensor
+from airflow_provider_mymlflow import get_provider_info
+from airflow_provider_mymlflow.client import PyCaretApi, PyCaretRunFailed, PyCaretTimeout
+from airflow_provider_mymlflow.hooks import PyCaretHook
+from airflow_provider_mymlflow.operators import PyCaretRunPipelineOperator
+from airflow_provider_mymlflow.sensors import PyCaretRunSensor
 
 
 class Fake:
@@ -49,7 +49,7 @@ def hook(fake) -> PyCaretHook:
 
 def test_provider_info():
     info = get_provider_info()
-    assert info["package-name"] == "airflow-provider-pycaret"
+    assert info["package-name"] == "airflow-provider-mymlflow"
     assert info["connection-types"][0]["connection-type"] == "pycaret"
 
 

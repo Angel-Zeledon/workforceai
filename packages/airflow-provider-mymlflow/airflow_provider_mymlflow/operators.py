@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from airflow_provider_pycaret.client import PyCaretRunFailed
-from airflow_provider_pycaret.hooks import PyCaretHook
+from airflow_provider_mymlflow.client import PyCaretRunFailed
+from airflow_provider_mymlflow.hooks import PyCaretHook
 
 try:
     from airflow.exceptions import AirflowException

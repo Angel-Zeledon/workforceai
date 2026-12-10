@@ -85,10 +85,13 @@ describe('automation pages render no raw literals', () => {
         { id: 's1', kind: 'retrain', target_id: 'abcdef1234', schedule: { interval_seconds: 3600 }, enabled: true, last_run_at: WHEN, last_status: 'ok' },
         { id: 's2', kind: 'drift_check', target_id: null, schedule: { cron: '0 * * * *' }, enabled: false, last_run_at: WHEN, last_status: 'error' },
         { id: 's3', kind: 'dataset_refresh', target_id: null, schedule: {}, enabled: true, last_run_at: null, last_status: null },
+        { id: 's4', kind: 'pipedag_run', target_id: 'pipe123456', schedule: { interval_seconds: 3600 }, enabled: true, last_run_at: null, last_status: null },
       ],
     });
     renderAt(<Schedules />, 'schedules');
     await screen.findByText(pseudo('Every hour'));
+    expect(screen.getAllByText(pseudo('Pipeline run (schedule trigger)')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(pseudo('Other task'))).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText(pseudo('Kind')), 'batch_predict');
     await screen.findByText(pseudo('Input data source'));
     expectNoRawLiterals(document.body, {

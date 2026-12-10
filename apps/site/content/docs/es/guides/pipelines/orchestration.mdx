@@ -133,7 +133,7 @@ La pestaña **Exportar** genera un flujo listo para **GitHub Actions** y **GitLa
 
 Si un equipo ya orquesta con otra herramienta, esa herramienta puede iniciar y vigilar el pipeline de aquí:
 
-- **Exportar > Airflow** es un archivo de DAG; **Exportar > Prefect** es un archivo de flujo. Ambos inician el pipeline y esperan el resultado. Los paquetes `airflow-provider-pycaret` y `prefect-pycaret` contienen el operador, el sensor y las tareas que usan. Son clientes HTTP pequeños.
+- **Exportar > Airflow** es un archivo de DAG; **Exportar > Prefect** es un archivo de flujo. Ambos inician el pipeline y esperan el resultado. Los paquetes `airflow-provider-mymlflow` y `prefect-mymlflow` contienen el operador, el sensor y las tareas que usan. Son clientes HTTP pequeños.
 - **Exportar > Kubeflow** es un archivo de pipeline compatible con Kubeflow con una tarea por paso.
 
 La herramienta externa dispara y espera; los pasos se siguen ejecutando aquí, así que los estados, los registros y el linaje quedan en un solo lugar.

@@ -1,18 +1,18 @@
-# airflow-provider-pycaret
+# airflow-provider-mymlflow
 
 Trigger and monitor DAG pipeline runs of a PyCaret / mymlflow.com control plane from Apache Airflow.
 A thin `httpx` client: the control plane executes the steps; Airflow starts the run, waits and
 reports the failing step.
 
 ```bash
-pip install airflow-provider-pycaret   # Airflow itself comes from your environment
+pip install airflow-provider-mymlflow   # Airflow itself comes from your environment
 ```
 
 Connection (type `pycaret`): Host = control plane URL, Password = bearer token (API key with
 the `write` scope), Extra = `{"api_prefix": "/api/v1"}` (optional).
 
 ```python
-from airflow_provider_pycaret.operators import PyCaretRunPipelineOperator
+from airflow_provider_mymlflow.operators import PyCaretRunPipelineOperator
 
 PyCaretRunPipelineOperator(
     task_id="churn",

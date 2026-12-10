@@ -52,6 +52,7 @@ const KIND_LABEL = {
   batch_predict: 'schedules.kinds.batchPredict',
   dataset_refresh: 'schedules.kinds.datasetRefresh',
   deployment_retrain: 'schedules.kinds.deploymentRetrain',
+  pipedag_run: 'schedules.kinds.pipedagRun',
 } as const satisfies Record<ScheduleKind, string>;
 
 /** The browser's time zone name ("Europe/Madrid"), for the UTC hint. */
@@ -439,6 +440,7 @@ const TARGET_LABEL = {
   batch_predict: 'schedules.targets.deployment',
   dataset_refresh: 'schedules.targets.dataSource',
   deployment_retrain: 'schedules.targets.deployment',
+  pipedag_run: 'schedules.targets.pipeline',
 } as const satisfies Record<ScheduleKind, string>;
 
 function NewScheduleForm({

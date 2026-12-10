@@ -1646,7 +1646,8 @@ export type ScheduleKind =
   | 'drift_check'
   | 'batch_predict'
   | 'dataset_refresh'
-  | 'deployment_retrain';
+  | 'deployment_retrain'
+  | 'pipedag_run';
 
 export interface Schedule {
   id: string;

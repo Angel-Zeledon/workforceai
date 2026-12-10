@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from airflow_provider_pycaret.hooks import PyCaretHook
+from airflow_provider_mymlflow.hooks import PyCaretHook
 
 try:
     from airflow.exceptions import AirflowException
@@ -40,7 +40,7 @@ class PyCaretRunSensor(BaseSensorOperator):
         if status == "succeeded":
             return True
         if status in ("failed", "cancelled"):
-            from airflow_provider_pycaret.client import PyCaretRunFailed
+            from airflow_provider_mymlflow.client import PyCaretRunFailed
 
             raise AirflowException(str(PyCaretRunFailed(run)))
         return False

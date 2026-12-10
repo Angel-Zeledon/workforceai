@@ -42,7 +42,7 @@ def _entry(name: str, cacheable: bool = False) -> dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def _fake_types(monkeypatch):
-    for n in ("t_ok", "t_fail", "t_flaky", "t_slow"):
+    for n in ("t_ok", "t_fail", "t_flaky", "t_slow", "t_block", "t_thread"):
         monkeypatch.setitem(catalog.STEP_TYPES, n, _entry(n))
     monkeypatch.setitem(catalog.STEP_TYPES, "t_count", _entry("t_count", True))
 
@@ -51,6 +51,7 @@ def _fake_types(monkeypatch):
 def world(client, monkeypatch):
     engine.set_inline(True)
     calls: dict[str, list[Any]] = {"order": [], "attempts": {}}
+    world_release: list[threading.Event] = []
     lock = threading.Lock()
 
     def _reg(name: str, fn, *, cacheable: bool = False) -> None:
@@ -87,9 +88,23 @@ def world(client, monkeypatch):
     _reg("t_flaky", t_flaky)
     _reg("t_count", t_count, cacheable=True)
     _reg("t_slow", t_slow)
+    release = threading.Event()
+
+    def t_block(ctx):  # a call that never looks at the deadline
+        release.wait(30)
+        return {}
+
+    def t_thread(ctx):
+        return {"thread": threading.current_thread().name}
+
+    _reg("t_block", t_block)
+    _reg("t_thread", t_thread)
+    world_release.append(release)
     w = make_world(client)
     w.calls = calls  # type: ignore[attr-defined]
     yield w
+    for ev in world_release:
+        ev.set()
     engine.set_inline(False)
 
 
@@ -580,6 +595,9 @@ def test_schedule_trigger_creates_job_and_tick_runs_pipeline(world):
     with get_session() as db:
         job = db.query(ScheduledJob).filter_by(kind="pipedag_run").one()
         job_id = job.id
+    listed = world.client.get(f"{API}/workspaces/{world.ws}/schedules", headers=world.h("admin")).json()
+    items = listed["items"] if isinstance(listed, dict) else listed
+    assert [i["kind"] for i in items if i["id"] == job_id] == ["pipedag_run"]  # the page labels this kind
     tg.run_schedule_tick(job_id)
     runs = world.client.get(f"{API}/orchestration/pipelines/{pid}/runs", headers=world.h("admin")).json()
     assert runs["total"] == 1 and runs["items"][0]["trigger_kind"] == "schedule"
@@ -734,3 +752,53 @@ def test_condition_step_result_gates_dependents(world):
     pid = make(world, spec)
     assert by_key(run(world, pid, {"go": False}).json())["go"]["status"] == "skipped"
     assert by_key(run(world, pid, {"go": True}).json())["go"]["status"] == "succeeded"
+
+
+# ------------------------------------------------------- steps run as worker jobs
+
+
+def test_each_step_runs_as_a_job_off_the_driver_thread(world):
+    from pycaret_server.db import Job, get_session
+
+    body = run(world, make(world, definition("jb", step("a", "t_thread"), step("b", "t_thread", needs=["a"])))).json()
+    assert body["status"] == "succeeded"
+    out = by_key(body)["a"]["output"]["thread"]
+    assert out.startswith("pipedag-")  # the worker thread of the step job, not the API request thread
+    with get_session() as db:
+        jobs_ = db.query(Job).filter_by(kind="pipedag_step").all()
+        assert len(jobs_) == 2 and {j.status for j in jobs_} == {"succeeded"}
+        assert all(j.payload["run_id"] == body["id"] for j in jobs_)
+        assert all(j.heartbeat_at is not None for j in jobs_)
+
+
+def test_blocked_call_is_failed_by_the_worker_watchdog(world, monkeypatch):
+    from pycaret_server.pipedag import jobs
+
+    monkeypatch.setattr(jobs, "TIMEOUT_GRACE", 0.5)
+    monkeypatch.setattr(jobs, "HEARTBEAT_EVERY", 0.2)
+    t0 = time.monotonic()
+    body = run(world, make(world, definition("to", step("slow", "t_block", timeout_seconds=1)))).json()
+    s = by_key(body)["slow"]
+    assert body["status"] == "failed" and s["status"] == "failed"
+    assert s["error_code"] == "pipeline_step_timeout"
+    assert time.monotonic() - t0 < 20  # did not wait for the 30 s call
+
+
+def test_lost_worker_marks_the_step_failed(world, monkeypatch):
+    from pycaret_server.db import Job, get_session
+    from pycaret_server.pipedag import jobs
+
+    monkeypatch.setattr(jobs, "submit", lambda job_id: None)  # nobody picks the job up
+    monkeypatch.setattr(jobs, "_stale_seconds", lambda: 1.0)
+
+    def claim_and_die():
+        time.sleep(0.5)
+        with get_session() as db:
+            for j in db.query(Job).filter_by(kind="pipedag_step"):
+                j.status, j.heartbeat_at = "running", datetime.now(UTC) - timedelta(hours=1)
+            db.commit()
+
+    threading.Thread(target=claim_and_die, daemon=True).start()
+    body = run(world, make(world, definition("lw", step("a")))).json()
+    assert by_key(body)["a"]["status"] == "failed"
+    assert by_key(body)["a"]["error_code"] == "pipeline_step_failed"

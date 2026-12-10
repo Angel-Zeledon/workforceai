@@ -1,16 +1,16 @@
-# prefect-pycaret
+# prefect-mymlflow
 
 Prefect tasks and a flow that trigger and monitor pipeline runs of a PyCaret / mymlflow.com
 control plane. A thin `httpx` client: the control plane runs the steps.
 
 ```bash
-pip install prefect-pycaret    # Prefect comes from your environment
+pip install prefect-mymlflow    # Prefect comes from your environment
 export PYCARET_URL=https://pycaret.example.com PYCARET_TOKEN=pck_...
 ```
 
 ```python
 from prefect import flow
-from prefect_pycaret import trigger_pipeline, wait_for_run, run_pipeline
+from prefect_mymlflow import trigger_pipeline, wait_for_run, run_pipeline
 
 @flow
 def nightly():
