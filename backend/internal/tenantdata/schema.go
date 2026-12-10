@@ -34,6 +34,11 @@ const (
 var GlobalTables = map[string]string{
 	"schema_migrations": "migration ledger",
 	"org_tombstones":    "non-personal record of purged organizations (survives the purge on purpose)",
+	// A holding groups several companies and belongs to none of them; what a company holds in it (its membership) is org data.
+	"holdings":           "group of companies: belongs to the group's direction, not to one company",
+	"holding_join_codes": "single-use hashed codes to join a group; hold no company data",
+	"holding_templates":  "templates the group's direction shares; received copies live in the company",
+	"holding_policy":     "minimum protection of the group; the company's own settings stay in the company",
 }
 
 // ExcludedFromExport are tenant tables that are purged but never exported
