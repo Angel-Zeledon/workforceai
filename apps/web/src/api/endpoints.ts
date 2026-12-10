@@ -110,6 +110,23 @@ import type {
   NotificationPrefsResponse,
   SignupRequest,
   MemberRead,
+  CustomRole,
+  CustomRoleWrite,
+  GroupMapping,
+  GroupMappings,
+  LoginMfaRequest,
+  MfaConfirmResult,
+  MfaStatus,
+  MyPermissions,
+  PermissionCatalogue,
+  SamlConfig,
+  SamlConfigWrite,
+  SamlMetadataResult,
+  ScimTokenCreated,
+  ScimTokenList,
+  SecurityPolicy,
+  TotpSetup,
+  WebauthnOptions,
   MetricCard,
   ModelCard,
   PatchRoleRequest,
@@ -1981,6 +1998,9 @@ export const membersApi = {
     api
       .delete<void>(`/workspaces/${workspace_id}/members/${user_id}`)
       .then((r) => r.data),
+  /** Custom roles a member can be given (any member may read them). */
+  customRoles: (workspace_id: string) =>
+    api.get<CustomRole[]>(`/workspaces/${workspace_id}/roles`).then((r) => r.data),
 };
 
 // ───────────────────────────── API keys (personal programmatic tokens)
@@ -3279,4 +3299,91 @@ export const recommendersApi = {
     api.post<RecommendResult>(`/recommenders/${id}/recommend`, { user, k }).then((r) => r.data),
   similar: (id: string, item: string, k: number) =>
     api.post<SimilarResult>(`/recommenders/${id}/similar`, { item, k }).then((r) => r.data),
+};
+
+// ───────────────────────────── two-factor authentication
+
+/** `password` re-confirms the account password (omitted for password-less SSO accounts). */
+const reauth = (password?: string) => (password ? { password } : {});
+
+export const mfaApi = {
+  status: () => api.get<MfaStatus>('/auth/mfa').then((r) => r.data),
+  totpSetup: (password?: string) =>
+    api.post<TotpSetup>('/auth/mfa/totp/setup', reauth(password)).then((r) => r.data),
+  totpConfirm: (code: string, name?: string) =>
+    api
+      .post<MfaConfirmResult>('/auth/mfa/totp/confirm', name ? { code, name } : { code })
+      .then((r) => r.data),
+  webauthnRegisterOptions: (password?: string) =>
+    api
+      .post<WebauthnOptions>('/auth/mfa/webauthn/register/options', reauth(password))
+      .then((r) => r.data),
+  webauthnRegisterVerify: (body: { state: string; name: string; credential: Record<string, unknown> }) =>
+    api.post<MfaConfirmResult>('/auth/mfa/webauthn/register/verify', body).then((r) => r.data),
+  removeFactor: (factor_id: string, password?: string) =>
+    api
+      .post<MfaStatus>(`/auth/mfa/factors/${encodeURIComponent(factor_id)}/remove`, reauth(password))
+      .then((r) => r.data),
+  regenerateRecoveryCodes: (password?: string) =>
+    api
+      .post<{ recovery_codes: string[] }>('/auth/mfa/recovery-codes', reauth(password))
+      .then((r) => r.data),
+  /** Second sign-in step after a 401 `mfa_required`; answers like /auth/login. */
+  loginMfa: (body: LoginMfaRequest) =>
+    api.post<TokenPair>('/auth/login/mfa', body).then((r) => r.data),
+  loginWebauthnOptions: (mfa_token: string) =>
+    api.post<WebauthnOptions>('/auth/login/mfa/webauthn/options', { mfa_token }).then((r) => r.data),
+};
+
+// ───────────────────────────── workspace roles, group mappings, security policy
+
+export const workspaceRolesApi = {
+  catalogue: (workspace_id: string) =>
+    api.get<PermissionCatalogue>(`/workspaces/${workspace_id}/permissions`).then((r) => r.data),
+  myPermissions: (workspace_id: string) =>
+    api.get<MyPermissions>(`/workspaces/${workspace_id}/my-permissions`).then((r) => r.data),
+  list: (workspace_id: string) =>
+    api.get<CustomRole[]>(`/workspaces/${workspace_id}/roles`).then((r) => r.data),
+  create: (workspace_id: string, body: CustomRoleWrite) =>
+    api.post<CustomRole>(`/workspaces/${workspace_id}/roles`, body).then((r) => r.data),
+  update: (workspace_id: string, role_id: string, body: Partial<CustomRoleWrite>) =>
+    api.patch<CustomRole>(`/workspaces/${workspace_id}/roles/${role_id}`, body).then((r) => r.data),
+  remove: (workspace_id: string, role_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/roles/${role_id}`).then((r) => r.data),
+  groupMappings: (workspace_id: string) =>
+    api.get<GroupMappings>(`/workspaces/${workspace_id}/group-mappings`).then((r) => r.data),
+  saveGroupMappings: (workspace_id: string, mappings: GroupMapping[]) =>
+    api
+      .put<GroupMappings>(`/workspaces/${workspace_id}/group-mappings`, { mappings })
+      .then((r) => r.data),
+  securityPolicy: (workspace_id: string) =>
+    api.get<SecurityPolicy>(`/workspaces/${workspace_id}/security-policy`).then((r) => r.data),
+  saveSecurityPolicy: (workspace_id: string, body: SecurityPolicy) =>
+    api.put<SecurityPolicy>(`/workspaces/${workspace_id}/security-policy`, body).then((r) => r.data),
+};
+
+// ───────────────────────────── SAML single sign-on + SCIM provisioning
+
+export const samlApi = {
+  /** `null` until the workspace has a SAML configuration. */
+  get: (workspace_id: string) =>
+    api.get<SamlConfig | null>(`/workspaces/${workspace_id}/saml`).then((r) => r.data ?? null),
+  save: (workspace_id: string, body: SamlConfigWrite) =>
+    api.put<SamlConfig>(`/workspaces/${workspace_id}/saml`, body).then((r) => r.data),
+  remove: (workspace_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/saml`).then((r) => r.data),
+  /** Parse identity-provider metadata (pasted XML or a URL); nothing is saved. */
+  parseMetadata: (workspace_id: string, body: { xml?: string; url?: string }) =>
+    api
+      .post<SamlMetadataResult>(`/workspaces/${workspace_id}/saml/metadata`, body)
+      .then((r) => r.data),
+};
+
+export const scimApi = {
+  list: (workspace_id: string) =>
+    api.get<ScimTokenList>(`/workspaces/${workspace_id}/scim-tokens`).then((r) => r.data),
+  create: (workspace_id: string, name: string) =>
+    api.post<ScimTokenCreated>(`/workspaces/${workspace_id}/scim-tokens`, { name }).then((r) => r.data),
+  revoke: (workspace_id: string, token_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/scim-tokens/${token_id}`).then((r) => r.data),
 };

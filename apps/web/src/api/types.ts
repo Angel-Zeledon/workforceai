@@ -1301,6 +1301,9 @@ export interface MemberRead {
   email: string;
   display_name: string | null;
   role: WorkspaceRole;
+  /** Custom role narrowing `role` (which is then its base role). */
+  custom_role_id?: string | null;
+  custom_role_name?: string | null;
   is_active: boolean;
   created_at: string;
 }
@@ -1311,7 +1314,9 @@ export interface InviteRequest {
 }
 
 export interface PatchRoleRequest {
-  role: WorkspaceRole;
+  role?: WorkspaceRole;
+  /** Give a custom role of the workspace instead; `role` becomes its base role. */
+  custom_role_id?: string | null;
 }
 
 // ──────────────────────────────────────────────────────────── drift reports
@@ -3533,4 +3538,192 @@ export interface DecisionRule {
   previous_threshold?: number | null;
   /** The model changed and the cut-off could not be recalculated: the rule is off until fixed. */
   needs_review?: string;
+}
+
+// ──────────────────────────────────────────────────────────── two-factor authentication
+
+export type MfaFactorKind = 'totp' | 'webauthn';
+/** What a sign-in may use as its second step. */
+export type MfaMethod = 'totp' | 'webauthn' | 'recovery';
+
+export interface MfaFactor {
+  id: string;
+  kind: MfaFactorKind;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+/** GET /auth/mfa */
+export interface MfaStatus {
+  enabled: boolean;
+  methods: string[];
+  factors: MfaFactor[];
+  recovery_codes_left: number;
+  webauthn_available: boolean;
+  /** Names of the workspaces that require two-factor sign-in. */
+  required_by: string[];
+}
+
+export interface TotpSetup {
+  factor_id: string;
+  /** Base32 secret, for typing into the app by hand. */
+  secret: string;
+  /** Render as a QR code. */
+  otpauth_uri: string;
+}
+
+export interface MfaConfirmResult {
+  factor: MfaFactor;
+  /** Only with the first factor; shown once. */
+  recovery_codes: string[];
+}
+
+export interface WebauthnOptions {
+  /** `publicKey` options, binary fields as base64url. */
+  options: Record<string, unknown>;
+  /** Signed state: send back unchanged. */
+  state: string;
+}
+
+/** POST /auth/login/mfa */
+export interface LoginMfaRequest {
+  mfa_token: string;
+  code?: string;
+  recovery_code?: string;
+  webauthn?: { state: string; credential: Record<string, unknown> };
+}
+
+// ──────────────────────────────────────────────────────────── roles and permissions
+
+export interface PermissionInfo {
+  /** Stable key, e.g. `deployment.manage`. */
+  key: string;
+  /** read, write, operate, admin or owner. */
+  tier: string;
+}
+
+export interface BuiltinRoleInfo {
+  role: string;
+  permissions: string[];
+  /** May be given to a member and used as a custom role's base. */
+  assignable: boolean;
+}
+
+export interface CustomRole {
+  id: string;
+  name: string;
+  description: string | null;
+  base_role: string;
+  /** Effective permissions (the stored list within the base role). */
+  permissions: string[];
+  member_count: number;
+}
+
+export interface PermissionCatalogue {
+  permissions: PermissionInfo[];
+  roles: BuiltinRoleInfo[];
+  custom_roles: CustomRole[];
+}
+
+export interface MyPermissions {
+  role: string | null;
+  custom_role_id: string | null;
+  permissions: string[];
+}
+
+export interface CustomRoleWrite {
+  name: string;
+  description?: string | null;
+  base_role: string;
+  permissions: string[];
+}
+
+export interface GroupMapping {
+  /** Group name or id exactly as the identity provider sends it. */
+  group: string;
+  role?: string | null;
+  custom_role_id?: string | null;
+}
+
+export interface GroupMappings {
+  mappings: GroupMapping[];
+  group_role_sync: boolean;
+}
+
+export interface SecurityPolicy {
+  require_mfa: boolean;
+  sso_satisfies_mfa: boolean;
+  group_role_sync: boolean;
+}
+
+// ──────────────────────────────────────────────────────────── SAML single sign-on
+
+export interface SamlCertInfo {
+  fingerprint_sha256: string;
+  subject: string | null;
+  not_after: string | null;
+}
+
+/** GET /workspaces/{ws}/saml (null until configured). */
+export interface SamlConfig {
+  enabled: boolean;
+  idp_entity_id: string;
+  idp_sso_url: string;
+  idp_certs: SamlCertInfo[];
+  allowed_domains: string[];
+  default_role: string;
+  enforce_sso: boolean;
+  allow_idp_initiated: boolean;
+  email_attribute: string | null;
+  name_attribute: string | null;
+  groups_attribute: string | null;
+  sp_entity_id: string;
+  acs_url: string;
+  metadata_url: string;
+  login_url: string;
+  sp_cert_pem: string | null;
+}
+
+export interface SamlConfigWrite {
+  enabled: boolean;
+  idp_entity_id: string;
+  idp_sso_url: string;
+  /** PEM certificates; omit to keep the stored ones. */
+  idp_certs?: string[];
+  allowed_domains: string[];
+  default_role: string;
+  enforce_sso: boolean;
+  allow_idp_initiated: boolean;
+  email_attribute?: string | null;
+  name_attribute?: string | null;
+  groups_attribute?: string | null;
+}
+
+/** POST /workspaces/{ws}/saml/metadata: the parsed IdP metadata (not saved). */
+export interface SamlMetadataResult {
+  idp_entity_id: string;
+  idp_sso_url: string;
+  idp_certs: string[];
+}
+
+// ──────────────────────────────────────────────────────────── SCIM provisioning
+
+export interface ScimToken {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface ScimTokenList {
+  base_url: string;
+  tokens: ScimToken[];
+}
+
+export interface ScimTokenCreated extends ScimToken {
+  /** Plaintext bearer token: shown once. */
+  token: string;
 }
