@@ -126,6 +126,9 @@ func (h *Handler) PublicRouter(b PublicBackend) http.Handler {
 		}
 		writeJSON(w, 200, v)
 	}
+	if h.PublicExtra != nil {
+		h.PublicExtra(r, need)
+	}
 	r.With(need(ScopeAgentsRead)).Get("/agents", func(w http.ResponseWriter, req *http.Request) {
 		v, err := b.Agents(req.Context())
 		reply(w, v, err)

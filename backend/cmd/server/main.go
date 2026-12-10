@@ -529,6 +529,7 @@ func run(log *slog.Logger) error {
 		log.Warn("ENABLE_DEMO_RESET=true: POST /api/v1/demo/reset is exposed")
 	}
 	deps.History = wireAgentHistory(pg, deps, histObs) // F4: configuration history of each agent (agent_history.go)
+	wireObservability(ctx, log, pg, store, rec, officesSvc, extAgentsSvc, cw.ctl, cw.gw, cw.vault, &deps) // identity of the agents, session trace, SLOs (migrations 1270, 1271)
 	srv := api.NewHTTPServer(":"+cfg.Port, api.NewRouter(deps), api.Timeouts{
 		ReadHeader: cfg.ReadHeaderTimeout, Read: cfg.ReadTimeout, Write: cfg.WriteTimeout, Idle: cfg.IdleTimeout})
 

@@ -74,6 +74,9 @@ const (
 	ReasonRevoked      = "revoked"
 	ReasonInputTooLong = "input_too_long"
 	ReasonSkillUnknown = "skill_unknown"
+	// ReasonIdentity: the calling agent could not get its identity credential (it is paused, retired or revoked), so the
+	// call was not sent.
+	ReasonIdentity = "agent_identity"
 )
 
 // Limits.

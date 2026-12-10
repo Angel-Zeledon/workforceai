@@ -82,6 +82,10 @@ type Handler struct {
 	// Approvals (optional) lets the company's own system decide an approval through the public API (scope
 	// approvals:decide). Without it the two routes are not mounted.
 	Approvals ExternalApprovals
+	// PublicExtra (optional) adds routes to the token-authenticated public API without the governance package knowing
+	// them (the introspection of agent credentials, the metrics). need(scope) is the scope guard of the API: the route
+	// runs only for a token that holds the scope, and the organization of the request is the one of the token.
+	PublicExtra func(r chi.Router, need func(scope string) func(http.Handler) http.Handler)
 }
 
 // reports is the ledger the console reads: by department it follows the real office of each agent.

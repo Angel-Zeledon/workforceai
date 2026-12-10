@@ -54,6 +54,11 @@ type Config struct {
 	Room func(ctx context.Context, org, officeID string, need float64) Room
 	// Audit writes an entry of the audit trail.
 	Audit func(ctx context.Context, org, actor, action, entityID string, details map[string]any)
+	// Identity (optional) gives the credential the calling agent carries to the external platform: its identity, the person
+	// it works for, the audience of this external agent. "" means none (a person called directly); an error stops the call.
+	Identity func(ctx context.Context, org string, a Agent, c Call) (string, error)
+	// OnStop (optional) is told when an external agent is paused or killed, so its credentials stop working at once.
+	OnStop func(ctx context.Context, org string, a Agent, why string)
 	// Charge is told about every answered call, to put it in the ledger of the department (nil: the calls table is the ledger).
 	Charge func(ctx context.Context, org string, a Agent, c Call)
 	Now    func() time.Time
@@ -79,6 +84,12 @@ func New(c Config) *Service {
 }
 
 func (s *Service) now() time.Time { return s.c.Now().UTC() }
+
+// BindIdentity connects the service to the identity of the agents (internal/agentid) after both exist: identity gives the
+// credential a calling agent carries, onStop hears that an agent was paused or killed. Call it before serving.
+func (s *Service) BindIdentity(identity func(ctx context.Context, org string, a Agent, c Call) (string, error), onStop func(ctx context.Context, org string, a Agent, why string)) {
+	s.c.Identity, s.c.OnStop = identity, onStop
+}
 
 func (s *Service) audit(ctx context.Context, org, actor, action, id string, d map[string]any) {
 	if s.c.Audit != nil {
@@ -579,6 +590,9 @@ func (s *Service) SetPaused(ctx context.Context, org, id, actor string, paused b
 		return Agent{}, err
 	}
 	s.audit(ctx, org, actor, action, a.ID, map[string]any{"name": a.Name})
+	if paused && s.c.OnStop != nil {
+		s.c.OnStop(ctx, org, a, "paused")
+	}
 	return a, nil
 }
 
@@ -603,6 +617,9 @@ func (s *Service) Kill(ctx context.Context, org, id, actor string) (Agent, error
 		_ = s.c.Store.PutCall(ctx, org, c)
 	}
 	s.audit(ctx, org, actor, "external_agent.killed", a.ID, map[string]any{"name": a.Name})
+	if s.c.OnStop != nil {
+		s.c.OnStop(ctx, org, a, "killed")
+	}
 	return a, nil
 }
 
@@ -764,6 +781,13 @@ func (s *Service) execute(ctx context.Context, org string, a Agent, call *Call, 
 			return fail(ReasonNoSecret)
 		}
 		inv.Secret = string(plain)
+	}
+	if s.c.Identity != nil {
+		tok, err := s.c.Identity(ctx, org, a, *call)
+		if err != nil {
+			return fail(ReasonIdentity)
+		}
+		inv.Identity = tok
 	}
 	start := time.Now()
 	out, err := s.c.Transport.Invoke(ctx, inv)

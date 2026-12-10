@@ -32,6 +32,9 @@ import (
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/piimode"
+	"aiworkforce/backend/internal/agentid"
+	"aiworkforce/backend/internal/sessiontrace"
+	"aiworkforce/backend/internal/slo"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/budgetcaps"
@@ -230,6 +233,15 @@ type Deps struct {
 	HouseRules *houserules.Service
 	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
 	PIIMode *piimode.Service
+	// AgentID serves the identity card of every agent, the revocation of its credentials, the key rotation, the public JWKS
+	// and the introspection of the public API (agent_identity.go). Optional.
+	AgentID *agentid.Service
+	// Sessions serves /requests/{id}/trace and /session-traces: the end-to-end trace of one conversation (session_trace.go). Optional.
+	Sessions *sessiontrace.Builder
+	// RequestedBy (optional) tells who asked for a request; nil = the orchestrator's run record. Used by the trace.
+	RequestedBy func(ctx context.Context, org, id string) string
+	// SLO serves /observability/slo and the Prometheus metrics of the public API (observability.go). Optional.
+	SLO *slo.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
@@ -477,6 +489,9 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAbsences(r)
 			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
 			s.mountPIIMode(r)
+			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)
+			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)
+			s.mountObservability(r) // SLOs, error budget and alerts for IT (observability.go)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
@@ -509,6 +524,7 @@ func NewRouter(d Deps) http.Handler {
 			}
 		})
 	})
+	s.mountAgentJWKS(r) // the public keys that verify the credentials of the agents (agent_identity.go)
 	s.mountPublicAPI(r) // governance (single line): token-authenticated API at /api/public/v1
 	return r
 }
