@@ -1,6 +1,6 @@
 /** Pure helpers of the Prompts and Traces tabs (no React). */
 
-import type { PromptMessage, TraceSpan } from '@/api/genai';
+import type { MaskDetector, MaskRuleBody, OnlineRule, OnlineRuleBody, PromptMessage, TraceSource, TraceSpan } from '@/api/genai';
 
 /** Same rule as the server: a name made of letters, digits, `_` and `.` between double braces. */
 const VAR_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_.]{0,63})\s*\}\}/g;
@@ -152,3 +152,111 @@ export function otelEnv(origin: string, wsId: string, boundKey: boolean): string
     'OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf',
   ].join('\n');
 }
+
+/** What the server writes in place of a match when a rule gives no replacement. */
+export const DEFAULT_REPLACEMENT: Record<MaskDetector, string> = {
+  email: '[EMAIL]',
+  phone: '[PHONE]',
+  card: '[CARD]',
+  iban: '[IBAN]',
+  id_number: '[ID]',
+  ip_address: '[IP]',
+  regex: '[MASKED]',
+};
+
+/** Body of a rule as typed in the form; blank fields left out. */
+export function maskRuleBody(f: {
+  name: string;
+  detector: MaskDetector;
+  pattern: string;
+  replacement: string;
+  service: string;
+  enabled: boolean;
+}): MaskRuleBody {
+  return {
+    name: f.name.trim(),
+    detector: f.detector,
+    ...(f.detector === 'regex' ? { pattern: f.pattern } : {}),
+    ...(f.replacement.trim() ? { replacement: f.replacement.trim() } : {}),
+    service: f.service.trim() || null,
+    enabled: f.enabled,
+  };
+}
+
+/** The online rule form as typed (strings, so half-typed numbers survive). */
+export interface OnlineRuleForm {
+  name: string;
+  endpoint: string;
+  rubric: string;
+  /** Percent of matching traces, 0-100. */
+  samplePct: string;
+  service: string;
+  source: '' | TraceSource;
+  passScore: string;
+  budget: string;
+  /** Blank: no alert. */
+  alertBelow: string;
+  minSamples: string;
+  enabled: boolean;
+}
+
+export type OnlineFormError = 'name' | 'endpoint' | 'rubric' | 'sample' | 'pass' | 'budget' | 'alert' | 'minSamples';
+
+const num = (s: string) => (s.trim() === '' ? Number.NaN : Number(s));
+
+/** Form of an existing rule, or the defaults of a new one. */
+export function onlineRuleForm(rule: OnlineRule | null, defaultBudget: number, firstEndpoint: string): OnlineRuleForm {
+  return {
+    name: rule?.name ?? '',
+    endpoint: rule?.endpoint ?? firstEndpoint,
+    rubric: rule?.rubric ?? '',
+    samplePct: String(rule ? Math.round(rule.sample_rate * 10000) / 100 : 10),
+    service: rule?.service ?? '',
+    source: rule?.source ?? '',
+    passScore: String(rule?.pass_score ?? 0.7),
+    budget: String(rule?.daily_budget_usd ?? defaultBudget),
+    alertBelow: rule?.alert_below == null ? '' : String(rule.alert_below),
+    minSamples: String(rule?.alert_min_samples ?? 10),
+    enabled: rule?.enabled ?? true,
+  };
+}
+
+/** Request body of the form, or the first field that is not valid. */
+export function onlineRuleBody(f: OnlineRuleForm, maxBudget: number): { body: OnlineRuleBody } | { error: OnlineFormError } {
+  const name = f.name.trim();
+  if (!name || name.length > 60) return { error: 'name' };
+  if (!f.endpoint) return { error: 'endpoint' };
+  const rubric = f.rubric.trim();
+  if (!rubric || rubric.length > 2000) return { error: 'rubric' };
+  const pct = num(f.samplePct);
+  if (!(pct > 0 && pct <= 100)) return { error: 'sample' };
+  const pass = num(f.passScore);
+  if (!(pass >= 0 && pass <= 1)) return { error: 'pass' };
+  const budget = num(f.budget);
+  if (!(budget > 0 && budget <= maxBudget)) return { error: 'budget' };
+  let alertBelow: number | null = null;
+  if (f.alertBelow.trim() !== '') {
+    alertBelow = num(f.alertBelow);
+    if (!(alertBelow >= 0 && alertBelow <= 1)) return { error: 'alert' };
+  }
+  const min = num(f.minSamples);
+  if (!(Number.isInteger(min) && min >= 1 && min <= 1000)) return { error: 'minSamples' };
+  return {
+    body: {
+      name,
+      endpoint: f.endpoint,
+      rubric,
+      sample_rate: Math.round(pct * 100) / 10000,
+      service: f.service.trim() || null,
+      source: f.source || null,
+      pass_score: pass,
+      daily_budget_usd: budget,
+      alert_below: alertBelow,
+      alert_min_samples: min,
+      enabled: f.enabled,
+    },
+  };
+}
+
+/** `0.25` as `25%`. */
+export const percent = (v: number | null | undefined) => (v == null ? '-' : `${Math.round(v * 1000) / 10}%`);

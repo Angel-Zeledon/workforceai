@@ -9,6 +9,8 @@ OpenInference names (``openinference.span.kind``, ``llm.*``, ``input.value``) an
 Caps: the evaluation account's ``max_traces_per_day`` refuses *new* traces past the cap
 (spans of a trace already stored still land); spans per trace, payload characters,
 attributes and events are capped by settings. Keys that look like credentials are dropped.
+The workspace's masking rules (:mod:`pycaret_server.genai.masking`) run on every span before
+it is stored, whatever its source.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.config import get_settings
 from pycaret_server.genai import service
+from pycaret_server.genai.masking import Masker
 from pycaret_server.genai.models import GenaiPrompt, GenaiPromptVersion, GenaiSpan, GenaiTrace
 from pycaret_server.genai.otlp import RawSpan
 
@@ -38,6 +41,22 @@ _SECRET_KEY = re.compile(
     r"(authorization|api[_.-]?key|apikey|password|secret|cookie|x-api-key)", re.I
 )
 
+#: Attributes masking leaves alone: they name things (app, model, prompt), they hold no payload.
+_STRUCTURAL = frozenset(
+    {
+        "resource.service.name",
+        "mymlflow.prompt",
+        "mymlflow.span.kind",
+        "openinference.span.kind",
+        "gen_ai.operation.name",
+        "gen_ai.system",
+        "gen_ai.request.model",
+        "gen_ai.response.model",
+        "llm.model_name",
+        "mymlflow.model",
+        "mymlflow.gateway.endpoint",
+    }
+)
 #: openinference.span.kind values -> our kinds.
 _OI_KINDS = {
     "LLM": "llm",
@@ -360,6 +379,7 @@ def _ingest(db: Session, workspace_id: str, spans: list[RawSpan], *, source: str
     retention = service.retention_days(db, workspace_id)
     pricer = _Pricer(db, workspace_id)
     prompts = _Prompts(db, workspace_id)
+    masker = Masker.for_workspace(db, workspace_id)
     for trace_id, items in groups.items():
         trace = existing.get(trace_id)
         if trace is None:
@@ -396,7 +416,7 @@ def _ingest(db: Session, workspace_id: str, spans: list[RawSpan], *, source: str
                 continue
             room_spans -= 1
             have.add(sp.span_id)
-            db.add(_to_row(trace.id, sp, pricer, prompts))
+            db.add(_to_row(trace.id, sp, pricer, prompts, masker))
             res.accepted += 1
         db.flush()
         refresh_trace(db, trace)
@@ -404,7 +424,9 @@ def _ingest(db: Session, workspace_id: str, spans: list[RawSpan], *, source: str
     return res
 
 
-def _to_row(trace_pk: str, sp: RawSpan, pricer: _Pricer, prompts: _Prompts) -> GenaiSpan:
+def _to_row(
+    trace_pk: str, sp: RawSpan, pricer: _Pricer, prompts: _Prompts, masker: Masker | None = None
+) -> GenaiSpan:
     cap = get_settings().genai_max_payload_chars
     a = sp.attributes or {}
     kind = span_kind(a, sp.name)
@@ -423,6 +445,27 @@ def _to_row(trace_pk: str, sp: RawSpan, pricer: _Pricer, prompts: _Prompts) -> G
     end = sp.end_ns if sp.end_ns >= sp.start_ns else sp.start_ns
     pv = prompts.resolve(a)
     parent = (sp.parent_span_id or "").lower()
+    attributes = _clean_attrs(a, sp.resource or {})
+    events = _events(sp.events or [])
+    message = _error_message(sp)
+    svc = (sp.resource or {}).get("service.name") or a.get("service.name")
+    rules = masker.rules_for(svc if isinstance(svc, str) else None) if masker else []
+    if rules and masker is not None:
+        counts: dict[str, int] = {}
+        inp = masker.text(inp, rules, counts)
+        out = masker.text(out, rules, counts)
+        message = masker.text(message, rules, counts)
+        attributes = {
+            k: v if k in _STRUCTURAL else masker.value(v, rules, counts)
+            for k, v in attributes.items()
+        }
+        if events:
+            events = [
+                {**e, "attributes": masker.value(e.get("attributes") or {}, rules, counts)}
+                for e in events
+            ]
+        if counts:
+            attributes["mymlflow.masked"] = sum(counts.values())
     return GenaiSpan(
         trace_pk=trace_pk,
         span_id=sp.span_id,
@@ -430,7 +473,7 @@ def _to_row(trace_pk: str, sp: RawSpan, pricer: _Pricer, prompts: _Prompts) -> G
         name=(sp.name or "")[:200],
         kind=kind,
         status="error" if _is_error(sp) else ("ok" if sp.status_code == 1 else "unset"),
-        status_message=_error_message(sp),
+        status_message=message,
         start_ns=int(sp.start_ns or 0),
         end_ns=int(end or 0),
         model=str(model)[:160] if model else None,
@@ -439,8 +482,8 @@ def _to_row(trace_pk: str, sp: RawSpan, pricer: _Pricer, prompts: _Prompts) -> G
         cost_micro=cost,
         input=_clip(inp, cap),
         output=_clip(out, cap),
-        attributes=_clean_attrs(a, sp.resource or {}),
-        events=_events(sp.events or []),
+        attributes=attributes,
+        events=events,
         prompt_version_id=pv[1] if pv else None,
     )
 
@@ -482,6 +525,8 @@ def refresh_trace(db: Session, trace: GenaiTrace) -> None:
         usr = a.get("user.id") or a.get("enduser.id") or a.get("mymlflow.user")
         if isinstance(usr, str) and usr and not trace.user_label:
             trace.user_label = usr[:120]
+    if trace.service:
+        trace.project_id = service.project_for_service(db, trace.workspace_id, trace.service)
     tags = dict(trace.tags or {})
     for a in attrs_all:
         for k, v in a.items():

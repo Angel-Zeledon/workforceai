@@ -151,6 +151,8 @@ export interface TraceSummary {
   thumbs_down: number;
   judge_score: number | null;
   expires_at: string | null;
+  /** Project whose readers may see this trace (set from the app's project mapping); null = whole workspace. */
+  project_id?: string | null;
 }
 
 export interface TraceSpan {
@@ -186,6 +188,8 @@ export interface TraceFeedback {
   reason: string | null;
   judge_name: string | null;
   judge_job_id: string | null;
+  /** Set on verdicts written by an online evaluation rule. */
+  online_rule_id?: string | null;
   created_by: string | null;
   created_by_name: string | null;
   created_at: string;
@@ -268,6 +272,116 @@ export interface ToEvalSetResult {
   skipped: number;
 }
 
+// ------------------------------------------------------------ settings
+
+export interface AppProject {
+  service: string;
+  project_id: string;
+  project_name: string | null;
+}
+
+export interface GenaiSettings {
+  /** Workspace override; null means the server default. */
+  retention_days: number | null;
+  effective_retention_days: number;
+  max_retention_days: number;
+  app_projects: AppProject[];
+  can_manage: boolean;
+}
+
+export const MASK_DETECTORS = ['email', 'phone', 'card', 'iban', 'id_number', 'ip_address', 'regex'] as const;
+export type MaskDetector = (typeof MASK_DETECTORS)[number];
+
+export interface MaskRule {
+  id: string;
+  name: string;
+  detector: MaskDetector;
+  pattern: string | null;
+  replacement: string | null;
+  service: string | null;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MaskRuleBody {
+  name: string;
+  detector: MaskDetector;
+  pattern?: string;
+  replacement?: string;
+  service?: string | null;
+  enabled?: boolean;
+}
+
+export interface MaskTestBody {
+  text: string;
+  service?: string | null;
+  rules?: MaskRuleBody[];
+}
+
+export interface MaskTestResult {
+  masked: string;
+  matches: { name: string; detector: MaskDetector | string; count: number }[];
+  total: number;
+}
+
+// ---------------------------------------------------- online evaluation
+
+export interface OnlineRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  service: string | null;
+  source: TraceSource | null;
+  sample_rate: number;
+  endpoint: string;
+  rubric: string;
+  pass_score: number;
+  daily_budget_usd: number;
+  spent_today_usd: number;
+  alert_below: number | null;
+  alert_min_samples: number;
+  last_run_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  stats_24h: { samples: number; mean_score: number | null; pass_rate: number | null };
+  open_alert: { id: string; opened_at: string; mean_score: number } | null;
+}
+
+export interface OnlineRuleBody {
+  name: string;
+  endpoint: string;
+  rubric: string;
+  sample_rate: number;
+  service?: string | null;
+  source?: TraceSource | null;
+  pass_score: number;
+  daily_budget_usd: number;
+  alert_below?: number | null;
+  alert_min_samples: number;
+  enabled: boolean;
+}
+
+export type SeriesBucket = 'hour' | 'day';
+
+export interface OnlineSeries {
+  bucket: SeriesBucket;
+  pass_score: number;
+  points: { t: string; samples: number; mean_score: number | null; pass_rate: number | null }[];
+}
+
+export interface OnlineAlert {
+  id: string;
+  rule_id: string;
+  rule_name: string;
+  status: 'open' | 'resolved';
+  mean_score: number;
+  threshold: number;
+  samples: number;
+  opened_at: string;
+  resolved_at: string | null;
+}
+
 /** Filters of the trace list and the export (all optional; empty values are left out). */
 export interface TraceFilters {
   q?: string;
@@ -280,6 +394,7 @@ export interface TraceFilters {
   /** Minimum duration in milliseconds, as typed. */
   min_ms?: string;
   prompt_id?: string;
+  project_id?: string;
 }
 
 /** Query parameters for a filter set: blank values dropped, search trimmed. */
@@ -296,6 +411,7 @@ export function traceParams(f: TraceFilters): Record<string, string> {
   const ms = (f.min_ms ?? '').trim();
   if (ms !== '' && Number.isFinite(Number(ms)) && Number(ms) >= 0) out.min_ms = String(Number(ms));
   if (f.prompt_id) out.prompt_id = f.prompt_id;
+  if (f.project_id) out.project_id = f.project_id;
   return out;
 }
 
@@ -366,4 +482,37 @@ export const genaiApi = {
     api.get<JudgeJob[]>(`/workspaces/${ws}/genai/judge-jobs`, { params: { limit: 10 } }).then((r) => r.data),
   judgeJob: (id: string) => api.get<JudgeJob>(`/genai/judge-jobs/${id}`).then((r) => r.data),
   cancelJudge: (id: string) => api.post<JudgeJob>(`/genai/judge-jobs/${id}/cancel`).then((r) => r.data),
+
+  // Settings: retention, app visibility, masking
+  settings: (ws: string) => api.get<GenaiSettings>(`/workspaces/${ws}/genai/settings`).then((r) => r.data),
+  putSettings: (ws: string, body: { retention_days: number | null }) =>
+    api.put<GenaiSettings>(`/workspaces/${ws}/genai/settings`, body).then((r) => r.data),
+  putAppProject: (ws: string, body: { service: string; project_id: string | null }) =>
+    api.put<{ app_projects: AppProject[] }>(`/workspaces/${ws}/genai/app-projects`, body).then((r) => r.data),
+  services: (ws: string) =>
+    api.get<{ services: string[] }>(`/workspaces/${ws}/genai/services`).then((r) => r.data.services),
+  maskRules: (ws: string) => api.get<MaskRule[]>(`/workspaces/${ws}/genai/masking-rules`).then((r) => r.data),
+  createMaskRule: (ws: string, body: MaskRuleBody) =>
+    api.post<MaskRule>(`/workspaces/${ws}/genai/masking-rules`, body).then((r) => r.data),
+  patchMaskRule: (id: string, body: Partial<MaskRuleBody>) =>
+    api.patch<MaskRule>(`/genai/masking-rules/${id}`, body).then((r) => r.data),
+  deleteMaskRule: (id: string) => api.delete(`/genai/masking-rules/${id}`).then(() => undefined),
+  testMask: (ws: string, body: MaskTestBody) =>
+    api.post<MaskTestResult>(`/workspaces/${ws}/genai/masking-rules/test`, body).then((r) => r.data),
+
+  // Online evaluation
+  onlineRules: (ws: string) => api.get<OnlineRule[]>(`/workspaces/${ws}/genai/online-rules`).then((r) => r.data),
+  createOnlineRule: (ws: string, body: OnlineRuleBody) =>
+    api.post<OnlineRule>(`/workspaces/${ws}/genai/online-rules`, body).then((r) => r.data),
+  patchOnlineRule: (id: string, body: Partial<OnlineRuleBody>) =>
+    api.patch<OnlineRule>(`/genai/online-rules/${id}`, body).then((r) => r.data),
+  deleteOnlineRule: (id: string) => api.delete(`/genai/online-rules/${id}`).then(() => undefined),
+  onlineSeries: (id: string, bucket: SeriesBucket, days = 7) =>
+    api
+      .get<OnlineSeries>(`/genai/online-rules/${id}/series`, { params: { days, bucket } })
+      .then((r) => r.data),
+  onlineAlerts: (ws: string, status: 'open' | 'resolved' | 'all' = 'open') =>
+    api.get<OnlineAlert[]>(`/workspaces/${ws}/genai/online-alerts`, { params: { status } }).then((r) => r.data),
+  resolveOnlineAlert: (id: string) =>
+    api.post<OnlineAlert>(`/genai/online-alerts/${id}/resolve`).then((r) => r.data),
 };

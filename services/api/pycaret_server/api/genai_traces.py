@@ -13,7 +13,9 @@
   GET    /genai/judge-jobs/{id}                     POST /genai/judge-jobs/{id}/cancel
 
 Viewers read; workspace writers send traces, give feedback and start judges. Traces hold the
-inputs and outputs the sending app put in them, visible to every member of the workspace.
+inputs and outputs the sending app put in them (after the workspace's masking rules), visible to
+every member of the workspace unless the app is mapped to a project: then only workspace admins
+and that project's members see them (every route here, and the MCP tools that call them).
 """
 
 from __future__ import annotations
@@ -193,7 +195,8 @@ def _trace(db: Session, trace_pk: str) -> GenaiTrace:
     return t
 
 
-def _trace_read(t: GenaiTrace) -> dict[str, Any]:
+def _trace_read(t: GenaiTrace, retention: int | None = None) -> dict[str, Any]:
+    created = t.created_at if t.created_at.tzinfo else t.created_at.replace(tzinfo=UTC)
     return {
         "id": t.id,
         "trace_id": t.trace_id,
@@ -218,7 +221,9 @@ def _trace_read(t: GenaiTrace) -> dict[str, Any]:
         "thumbs_up": t.thumbs_up,
         "thumbs_down": t.thumbs_down,
         "judge_score": t.judge_score,
-        "expires_at": t.expires_at,
+        "project_id": t.project_id,
+        # Retention is applied when maintenance runs, from the workspace's current setting.
+        "expires_at": created + timedelta(days=retention) if retention else t.expires_at,
     }
 
 
@@ -236,6 +241,7 @@ def _feedback_read(f: GenaiFeedback, names: dict[str, str]) -> dict[str, Any]:
         "reason": f.reason,
         "judge_name": f.judge_name,
         "judge_job_id": f.judge_job_id,
+        "online_rule_id": f.online_rule_id,
         "created_by": f.created_by,
         "created_by_name": names.get(f.created_by or ""),
         "created_at": f.created_at,
@@ -291,7 +297,11 @@ class Filters:
         date_from: Annotated[str | None, Query(alias="from", max_length=40)] = None,
         date_to: Annotated[str | None, Query(alias="to", max_length=40)] = None,
         min_ms: Annotated[float | None, Query(ge=0)] = None,
+        project_id: Annotated[
+            str | None, Query(max_length=36, description="Only traces restricted to this project.")
+        ] = None,
     ) -> None:
+        self.project_id = project_id
         self.q, self.status, self.source, self.service = q, status_, source, service_name
         self.kind, self.prompt_id, self.prompt_version = kind, prompt_id, prompt_version
         self.feedback, self.session, self.min_ms = feedback, session, min_ms
@@ -304,8 +314,10 @@ class Filters:
                 field="kind",
             )
 
-    def apply(self, stmt: Select[Any], workspace_id: str) -> Select[Any]:
-        stmt = stmt.where(GenaiTrace.workspace_id == workspace_id)
+    def apply(self, stmt: Select[Any], db: Session, user: Any, workspace_id: str) -> Select[Any]:
+        stmt = service.scoped(stmt.where(GenaiTrace.workspace_id == workspace_id), db, user, workspace_id)
+        if self.project_id:
+            stmt = stmt.where(GenaiTrace.project_id == self.project_id)
         if self.q and self.q.strip():
             needle = f"%{self.q.strip().lower()}%"
             stmt = stmt.where(
@@ -369,14 +381,9 @@ class Filters:
         return stmt
 
 
-def _own_traces(db: Session, workspace_id: str, ids: list[str]) -> list[GenaiTrace]:
-    rows = list(
-        db.scalars(
-            select(GenaiTrace).where(
-                GenaiTrace.workspace_id == workspace_id, GenaiTrace.id.in_(ids)
-            )
-        )
-    )
+def _own_traces(db: Session, user: Any, workspace_id: str, ids: list[str]) -> list[GenaiTrace]:
+    stmt = select(GenaiTrace).where(GenaiTrace.workspace_id == workspace_id, GenaiTrace.id.in_(ids))
+    rows = list(db.scalars(service.scoped(stmt, db, user, workspace_id)))
     if len(rows) != len(set(ids)):
         raise ApiError(status.HTTP_404_NOT_FOUND, "genai_trace_not_found", "trace not found")
     order = {i: n for n, i in enumerate(ids)}
@@ -406,11 +413,12 @@ def list_traces(
 ) -> dict[str, Any]:
     """Newest first. Filters combine (AND)."""
     service.reader(user, db, workspace_id)
-    base = filters.apply(select(GenaiTrace), workspace_id)
+    base = filters.apply(select(GenaiTrace), db, user, workspace_id)
     total = int(db.scalar(select(func.count()).select_from(base.subquery())) or 0)
     rows = db.scalars(base.order_by(GenaiTrace.started_at.desc()).offset(offset).limit(limit))
+    days = service.retention_days(db, workspace_id)
     return {
-        "items": [_trace_read(t) for t in rows],
+        "items": [_trace_read(t, days) for t in rows],
         "total": total,
         "offset": offset,
         "limit": limit,
@@ -427,13 +435,11 @@ def trace_stats(
     """Per UTC day: traces, errors, median and 95th percentile latency, tokens, cost, thumbs."""
     service.reader(user, db, workspace_id)
     since = service.day_start() - timedelta(days=days - 1)
-    rows = db.execute(
-        select(
-            GenaiTrace.started_at, GenaiTrace.status, GenaiTrace.duration_ms, GenaiTrace.tokens_in,
-            GenaiTrace.tokens_out, GenaiTrace.cost_micro, GenaiTrace.thumbs_up, GenaiTrace.thumbs_down,
-        ).where(GenaiTrace.workspace_id == workspace_id, GenaiTrace.started_at >= since)
-        .limit(200_000)
-    ).all()  # fmt: skip
+    stmt = select(
+        GenaiTrace.started_at, GenaiTrace.status, GenaiTrace.duration_ms, GenaiTrace.tokens_in,
+        GenaiTrace.tokens_out, GenaiTrace.cost_micro, GenaiTrace.thumbs_up, GenaiTrace.thumbs_down,
+    ).where(GenaiTrace.workspace_id == workspace_id, GenaiTrace.started_at >= since)  # fmt: skip
+    rows = db.execute(service.scoped(stmt, db, user, workspace_id).limit(200_000)).all()
     by_day: dict[str, list[Any]] = {}
     for r in rows:
         started = r[0] if r[0].tzinfo else r[0].replace(tzinfo=UTC)
@@ -475,6 +481,7 @@ def get_trace(
     service.require_enabled()
     t = _trace(db, trace_pk)
     service.reader(user, db, t.workspace_id)
+    service.require_visible(db, user, t)
     spans = list(
         db.scalars(
             select(GenaiSpan)
@@ -502,7 +509,7 @@ def get_trace(
         )
     )
     names = _names(db, {f.created_by for f in feedback})
-    out = _trace_read(t)
+    out = _trace_read(t, service.retention_days(db, t.workspace_id))
     out["spans"] = [
         {
             "span_id": s.span_id,
@@ -536,6 +543,7 @@ def delete_trace(trace_pk: str, user: CurrentUser, db: Annotated[Session, Depend
     service.require_enabled()
     t = _trace(db, trace_pk)
     service.writer(user, db, t.workspace_id)
+    service.require_visible(db, user, t)
     db.execute(delete(GenaiSpan).where(GenaiSpan.trace_pk == t.id))
     db.execute(delete(GenaiFeedback).where(GenaiFeedback.trace_pk == t.id))
     db.delete(t)
@@ -587,6 +595,7 @@ def add_feedback(
     service.require_enabled()
     t = _trace(db, trace_pk)
     service.writer(user, db, t.workspace_id)
+    service.require_visible(db, user, t)
     label = (payload.label or "").strip() or None
     comment = (payload.comment or "").strip() or None
     expected = (payload.expected or "").strip() or None
@@ -728,7 +737,7 @@ def export_traces(
     enforce_limit(request, "genai_export", user.id, s.genai_export_per_minute, 60)
     traces = list(
         db.scalars(
-            filters.apply(select(GenaiTrace), workspace_id)
+            filters.apply(select(GenaiTrace), db, user, workspace_id)
             .order_by(GenaiTrace.started_at.desc())
             .limit(s.genai_export_max_rows)
         )
@@ -794,7 +803,7 @@ def traces_to_eval_set(
             "genai_eval_set_target",
             "give either an existing test set or a name for a new one",
         )
-    traces = _own_traces(db, workspace_id, payload.trace_ids)
+    traces = _own_traces(db, user, workspace_id, payload.trace_ids)
     caps = eval_service.limits(db, workspace_id)
     if payload.set_id:
         target = db.get(LlmEvalSet, payload.set_id)
@@ -938,7 +947,7 @@ def start_judge_job(
             max=s.genai_judge_max_traces,
         )
     ids = list(dict.fromkeys(payload.trace_ids))
-    _own_traces(db, workspace_id, ids)
+    _own_traces(db, user, workspace_id, ids)
     enabled_endpoint(db, workspace_id, payload.endpoint)
     budget = (
         payload.budget_usd if payload.budget_usd is not None else s.genai_judge_default_budget_usd

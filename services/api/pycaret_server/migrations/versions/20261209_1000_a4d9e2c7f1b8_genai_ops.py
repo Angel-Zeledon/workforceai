@@ -1,5 +1,6 @@
 """GenAI ops: prompt registry (prompts, versions, aliases, lineage), LLM traces and spans,
-feedback and judge runs on traces.
+feedback and judge runs on traces, online evaluation rules and alerts, workspace trace
+settings, per-app project visibility and masking rules.
 
 Revision ID: a4d9e2c7f1b8
 Revises: f1a3c5e7b9d2
@@ -123,10 +124,12 @@ def upgrade() -> None:
         sa.Column("thumbs_up", sa.Integer(), nullable=False),
         sa.Column("thumbs_down", sa.Integer(), nullable=False),
         sa.Column("judge_score", sa.Float()),
+        _fk("project_id", "projects.id", ondelete="SET NULL", nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("workspace_id", "trace_id", name="uq_genai_trace"),
     )
+    op.create_index("ix_genai_traces_project_id", "genai_traces", ["project_id"])
     op.create_index("ix_genai_traces_ws_started", "genai_traces", ["workspace_id", "started_at"])
     op.create_index("ix_genai_traces_ws_created", "genai_traces", ["workspace_id", "created_at"])
     op.create_index("ix_genai_traces_expires", "genai_traces", ["expires_at"])
@@ -180,6 +183,86 @@ def upgrade() -> None:
     )
 
     op.create_table(
+        "genai_online_rules",
+        _id(),
+        *_ts(),
+        _fk("workspace_id", "workspaces.id", ondelete="CASCADE"),
+        sa.Column("name", sa.String(length=60), nullable=False),
+        sa.Column("enabled", sa.Boolean(), nullable=False),
+        sa.Column("service", sa.String(length=120)),
+        sa.Column("source", sa.String(length=12)),
+        sa.Column("sample_rate", sa.Float(), nullable=False),
+        sa.Column("endpoint", sa.String(length=64), nullable=False),
+        sa.Column("rubric", sa.Text(), nullable=False),
+        sa.Column("pass_score", sa.Float(), nullable=False),
+        sa.Column("daily_budget_micro", sa.BigInteger(), nullable=False),
+        sa.Column("spent_day", sa.String(length=10)),
+        sa.Column("spent_micro", sa.BigInteger(), nullable=False),
+        sa.Column("cursor_at", sa.DateTime(timezone=True)),
+        sa.Column("alert_below", sa.Float()),
+        sa.Column("alert_min_samples", sa.Integer(), nullable=False),
+        sa.Column("last_run_at", sa.DateTime(timezone=True)),
+        sa.Column("last_error", sa.String(length=64)),
+        _fk("created_by", "users.id", ondelete="SET NULL", nullable=True),
+        sa.UniqueConstraint("workspace_id", "name", name="uq_genai_online_rule_name"),
+    )
+
+    op.create_table(
+        "genai_online_alerts",
+        _id(),
+        _fk("workspace_id", "workspaces.id", ondelete="CASCADE"),
+        _fk("rule_id", "genai_online_rules.id", ondelete="CASCADE"),
+        sa.Column("rule_name", sa.String(length=60), nullable=False),
+        sa.Column("status", sa.String(length=10), nullable=False),
+        sa.Column("mean_score", sa.Float(), nullable=False),
+        sa.Column("threshold", sa.Float(), nullable=False),
+        sa.Column("samples", sa.Integer(), nullable=False),
+        sa.Column("opened_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("resolved_at", sa.DateTime(timezone=True)),
+        _fk("resolved_by", "users.id", ondelete="SET NULL", nullable=True),
+    )
+    op.create_index(
+        "ix_genai_online_alerts_ws_opened", "genai_online_alerts", ["workspace_id", "opened_at"]
+    )
+    op.create_index("ix_genai_online_alerts_rule", "genai_online_alerts", ["rule_id"])
+
+    op.create_table(
+        "genai_workspace_settings",
+        _id(),
+        *_ts(),
+        _fk("workspace_id", "workspaces.id", ondelete="CASCADE"),
+        sa.Column("retention_days", sa.Integer()),
+        _fk("updated_by", "users.id", ondelete="SET NULL", nullable=True),
+        sa.UniqueConstraint("workspace_id", name="uq_genai_workspace_settings_ws"),
+    )
+
+    op.create_table(
+        "genai_app_projects",
+        _id(),
+        _fk("workspace_id", "workspaces.id", ondelete="CASCADE"),
+        sa.Column("service", sa.String(length=120), nullable=False),
+        _fk("project_id", "projects.id", ondelete="CASCADE"),
+        _fk("created_by", "users.id", ondelete="SET NULL", nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.UniqueConstraint("workspace_id", "service", name="uq_genai_app_project"),
+    )
+
+    op.create_table(
+        "genai_mask_rules",
+        _id(),
+        *_ts(),
+        _fk("workspace_id", "workspaces.id", ondelete="CASCADE"),
+        sa.Column("name", sa.String(length=80), nullable=False),
+        sa.Column("detector", sa.String(length=12), nullable=False),
+        sa.Column("pattern", sa.String(length=300)),
+        sa.Column("replacement", sa.String(length=40), nullable=False),
+        sa.Column("service", sa.String(length=120)),
+        sa.Column("enabled", sa.Boolean(), nullable=False),
+        _fk("created_by", "users.id", ondelete="SET NULL", nullable=True),
+    )
+    op.create_index("ix_genai_mask_rules_ws", "genai_mask_rules", ["workspace_id"])
+
+    op.create_table(
         "genai_feedback",
         _id(),
         _fk("trace_pk", "genai_traces.id", ondelete="CASCADE"),
@@ -194,6 +277,7 @@ def upgrade() -> None:
         sa.Column("reason", sa.String(length=400)),
         sa.Column("judge_name", sa.String(length=60)),
         _fk("judge_job_id", "genai_judge_jobs.id", ondelete="SET NULL", nullable=True),
+        _fk("online_rule_id", "genai_online_rules.id", ondelete="SET NULL", nullable=True),
         _fk("created_by", "users.id", ondelete="SET NULL", nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
@@ -201,17 +285,30 @@ def upgrade() -> None:
     op.create_index(
         "ix_genai_feedback_ws_created", "genai_feedback", ["workspace_id", "created_at"]
     )
+    op.create_index(
+        "ix_genai_feedback_rule_created", "genai_feedback", ["online_rule_id", "created_at"]
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("ix_genai_feedback_rule_created", table_name="genai_feedback")
     op.drop_index("ix_genai_feedback_ws_created", table_name="genai_feedback")
     op.drop_index("ix_genai_feedback_trace", table_name="genai_feedback")
     op.drop_table("genai_feedback")
+    op.drop_index("ix_genai_mask_rules_ws", table_name="genai_mask_rules")
+    op.drop_table("genai_mask_rules")
+    op.drop_table("genai_app_projects")
+    op.drop_table("genai_workspace_settings")
+    op.drop_index("ix_genai_online_alerts_rule", table_name="genai_online_alerts")
+    op.drop_index("ix_genai_online_alerts_ws_opened", table_name="genai_online_alerts")
+    op.drop_table("genai_online_alerts")
+    op.drop_table("genai_online_rules")
     op.drop_index("ix_genai_judge_jobs_ws_created", table_name="genai_judge_jobs")
     op.drop_index("ix_genai_judge_jobs_status", table_name="genai_judge_jobs")
     op.drop_table("genai_judge_jobs")
     op.drop_index("ix_genai_spans_prompt_version", table_name="genai_spans")
     op.drop_table("genai_spans")
+    op.drop_index("ix_genai_traces_project_id", table_name="genai_traces")
     op.drop_index("ix_genai_traces_expires", table_name="genai_traces")
     op.drop_index("ix_genai_traces_ws_created", table_name="genai_traces")
     op.drop_index("ix_genai_traces_ws_started", table_name="genai_traces")

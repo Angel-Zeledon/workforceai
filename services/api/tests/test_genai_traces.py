@@ -615,7 +615,7 @@ def test_expired_traces_are_purged(ctx):
         db.execute(
             update(GenaiTrace)
             .where(GenaiTrace.trace_id != keep)
-            .values(expires_at=datetime.now(UTC) - timedelta(minutes=1))
+            .values(created_at=datetime.now(UTC) - timedelta(days=31))
         )
         db.commit()
     assert service.purge_expired() == 1

@@ -1146,6 +1146,8 @@ class Settings(BaseSettings):
     genai_trace_platform: bool = True
     #: Days a trace is kept (the evaluation account's ``max_trace_retention_days`` may lower it).
     genai_trace_retention_days: int = Field(30, ge=1, le=3650)
+    #: Longest retention a workspace admin may choose (the license may lower it further).
+    genai_trace_max_retention_days: int = Field(365, ge=1, le=3650)
     genai_max_request_bytes: int = Field(5 * _MB, ge=1024)
     genai_max_spans_per_request: int = Field(2000, ge=1)
     genai_max_spans_per_trace: int = Field(1000, ge=1)
@@ -1166,6 +1168,15 @@ class Settings(BaseSettings):
     genai_judge_max_budget_usd: float = Field(20.0, gt=0)
     genai_export_max_rows: int = Field(5000, ge=1)
     genai_export_per_minute: int = Field(20, ge=1)
+    # Online evaluation: judges scoring a sampled share of incoming traces (background job).
+    genai_online_enabled: bool = True
+    #: Seconds a trace must be quiet (no new spans) before an online rule scores it.
+    genai_online_settle_seconds: int = Field(60, ge=0, le=86_400)
+    #: Traces one rule scores per run of the job (every ``genai_online_interval_seconds``).
+    genai_online_max_per_tick: int = Field(20, ge=1, le=1000)
+    genai_online_interval_seconds: int = Field(120, ge=10)
+    genai_max_online_rules: int = Field(20, ge=1)
+    genai_max_mask_rules: int = Field(50, ge=1)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)
