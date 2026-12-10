@@ -48,6 +48,7 @@ from pycaret_server.api import (
     data_doctor,
     data_sources,
     challengers as challengers_api,
+    serving as serving_api,
     model_approvals as model_approvals_api,
     deployments,
     describe,
@@ -266,6 +267,23 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("status probe scheduling failed")
+    try:
+        # Model serving: rollouts, SLO alerts, async expiry, runtime status.
+        from pycaret_server.db import session as _serving_sess
+        from pycaret_server.scheduler import get_scheduler
+        from pycaret_server.serving_ops.tick import schedule as schedule_serving_tick
+
+        schedule_serving_tick(
+            get_scheduler(), _serving_sess.session_factory, settings.serving_tick_seconds
+        )
+        if settings.stream_consumers_in_api:
+            from pycaret_server.serving_ops.streams.supervisor import start_in_api
+
+            start_in_api(_serving_sess.session_factory)
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("serving tick scheduling failed")
 
     if settings.smtp_host and not settings.public_base_url:
         import logging
@@ -298,6 +316,18 @@ async def _lifespan(app: FastAPI):
         reset_registry()
         reset_llm_router()
         shutdown_scheduler()
+        try:
+            from pycaret_server.serving_ops import gateway as _serving_gateway
+            from pycaret_server.serving_ops import launcher as _serving_launcher
+            from pycaret_server.serving_ops.streams import supervisor as _stream_supervisor
+
+            _stream_supervisor.stop_in_api()
+            _serving_launcher.reset_launcher()
+            _serving_gateway.reset_client()
+        except Exception:  # noqa: BLE001
+            import logging
+
+            logging.getLogger(__name__).warning("serving shutdown failed", exc_info=True)
 
 
 def _split_csv(value: str) -> list[str]:
@@ -464,6 +494,8 @@ def create_app() -> FastAPI:
         data_refresh.router,
         deployments.router,
         challengers_api.router,
+        # Model serving: dedicated runtimes, rollouts, SLOs, async + streaming inference.
+        serving_api.router,
         compliance_api.router,
         model_approvals_api.router,
         integrations.router,

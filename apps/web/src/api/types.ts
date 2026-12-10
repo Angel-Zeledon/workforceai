@@ -2160,7 +2160,9 @@ export interface UsageItem {
     | 'deployments'
     | 'training_minutes'
     | 'endpoint_predictions'
-    | 'agency_clients';
+    | 'agency_clients'
+    | 'serving_runtimes'
+    | 'stream_consumers';
   label: string;
   current: number;
   /** `null` means unlimited. */
@@ -3533,4 +3535,288 @@ export interface DecisionRule {
   previous_threshold?: number | null;
   /** The model changed and the cut-off could not be recalculated: the rule is off until fixed. */
   needs_review?: string;
+}
+
+// ─── Model serving: dedicated runtimes, rollouts, async, streams, load test ───
+
+export type ServingMode = 'in_process' | 'dedicated';
+export type AutoscaleMetric = 'cpu' | 'rps' | 'latency';
+export type ServingRuntimeStatus = 'unknown' | 'ready' | 'starting' | 'unreachable' | 'stopped';
+export type ServingLauncher = 'external' | 'process';
+
+/** A separate serving process (or pool of replicas) that answers for one or more deployments. */
+export interface ServingRuntime {
+  id: string;
+  workspace_id: string;
+  name: string;
+  min_replicas: number;
+  max_replicas: number;
+  scale_to_zero: boolean;
+  autoscale_metric: AutoscaleMetric;
+  autoscale_target: number | null;
+  gpu: boolean;
+  gpu_count: number;
+  /** CPU cores per replica. */
+  cpu: number;
+  memory_mb: number;
+  max_models: number;
+  status: ServingRuntimeStatus;
+  status_detail: string | null;
+  checked_at: string | null;
+  created_at: string;
+  deployments: { id: string; endpoint_slug: string; status: string }[];
+}
+
+export interface ServingRuntimeList {
+  items: ServingRuntime[];
+  launcher: ServingLauncher;
+  limits: {
+    max_serving_runtimes: number | null;
+    max_runtime_replicas: number | null;
+    gpu_allowed: boolean;
+    runtimes: number;
+  };
+}
+
+export interface ServingRuntimeBody {
+  name?: string;
+  min_replicas?: number;
+  max_replicas?: number;
+  scale_to_zero?: boolean;
+  autoscale_metric?: AutoscaleMetric;
+  autoscale_target?: number | null;
+  gpu?: boolean;
+  gpu_count?: number;
+  cpu?: number;
+  memory_mb?: number;
+  max_models?: number;
+}
+
+export interface ServingRuntimeHealth {
+  status: ServingRuntimeStatus;
+  ready: boolean;
+  models_loaded: number | null;
+  detail: string | null;
+  checked_at: string | null;
+}
+
+export type ManifestFormat = 'kubernetes' | 'compose';
+
+export interface ServingBatching {
+  enabled: boolean;
+  max_rows: number;
+  window_ms: number;
+}
+
+export interface ServingSloTargets {
+  p95_ms: number | null;
+  /** Share of failed requests, 0..1. */
+  error_rate: number | null;
+  window_seconds: number;
+}
+
+export interface DeploymentServingConfig {
+  mode: ServingMode;
+  runtime_id: string | null;
+  fallback_in_process: boolean;
+  batching: ServingBatching;
+  slo: ServingSloTargets;
+}
+
+export interface DeploymentServingConfigUpdate {
+  mode?: ServingMode;
+  runtime_id?: string | null;
+  fallback_in_process?: boolean;
+  batching?: Partial<ServingBatching>;
+  slo?: Partial<ServingSloTargets>;
+}
+
+export type SloState = 'off' | 'no_data' | 'ok' | 'breach';
+
+export interface SloStatus {
+  state: SloState;
+  window_seconds: number;
+  requests: number;
+  error_rate: number | null;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  targets: { p95_ms: number | null; error_rate: number | null };
+  breached_at: string | null;
+}
+
+export type RolloutStrategy = 'canary' | 'blue_green';
+export type RolloutState =
+  | 'running'
+  | 'paused'
+  | 'verifying'
+  | 'completed'
+  | 'rolled_back'
+  | 'cancelled';
+export type RolloutReason =
+  | 'error_rate_above_guard'
+  | 'latency_above_guard'
+  | 'manual'
+  | 'challenger_removed'
+  | 'promotion_failed';
+export type RolloutEvent =
+  | 'started'
+  | 'step'
+  | 'promoted'
+  | 'completed'
+  | 'rolled_back'
+  | 'paused'
+  | 'resumed';
+
+export interface RolloutGuard {
+  max_error_rate: number | null;
+  max_p95_ms: number | null;
+  min_requests: number;
+}
+
+export interface Rollout {
+  id: string;
+  deployment_id: string;
+  challenger_id: string | null;
+  challenger_pipeline_id: string | null;
+  champion_pipeline_id: string | null;
+  strategy: RolloutStrategy;
+  steps: number[];
+  step_index: number;
+  current_percent: number;
+  step_seconds: number;
+  step_started_at: string | null;
+  state: RolloutState;
+  guard: RolloutGuard;
+  last_check: { requests: number; error_rate: number | null; p95_ms: number | null; at: string } | null;
+  reason: RolloutReason | null;
+  history: { at: string; event: RolloutEvent; percent?: number; detail?: string }[];
+  created_by: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface RolloutStartBody {
+  challenger_id: string;
+  strategy: RolloutStrategy;
+  steps?: number[];
+  step_seconds?: number;
+  guard?: Partial<RolloutGuard>;
+}
+
+export type RolloutAction = 'pause' | 'resume' | 'advance' | 'rollback';
+
+export interface LoadTestReport {
+  requests: number;
+  ok: number;
+  errors: number;
+  concurrency: number;
+  duration_ms: number;
+  rps: number;
+  latency_ms: {
+    min: number | null;
+    mean: number | null;
+    p50: number | null;
+    p95: number | null;
+    p99: number | null;
+    max: number | null;
+  };
+  backend: ServingMode;
+  error_samples: string[];
+  at: string;
+}
+
+export interface LoadTestBody {
+  requests: number;
+  concurrency: number;
+  rows?: Record<string, unknown>[];
+}
+
+export interface DeploymentServing {
+  deployment_id: string;
+  config: DeploymentServingConfig;
+  runtime: ServingRuntime | null;
+  slo: SloStatus;
+  /** The active rollout, else the latest one. */
+  rollout: Rollout | null;
+  last_load_test: LoadTestReport | null;
+  launcher: ServingLauncher;
+}
+
+export type AsyncPredictionStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'expired';
+
+export interface AsyncPrediction {
+  id: string;
+  deployment_id: string;
+  status: AsyncPredictionStatus;
+  n_rows: number;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  expires_at: string | null;
+  callback_url: string | null;
+  callback_status: null | 'delivered' | 'failed';
+  result?: {
+    predictions: unknown[];
+    model: unknown;
+    latency_ms: number | null;
+    request_id: string;
+  } | null;
+  error: { code: string; message: string } | null;
+}
+
+export type StreamKind = 'platform' | 'redis_streams' | 'kafka';
+export type StreamState = 'stopped' | 'running' | 'error';
+
+export interface StreamConsumer {
+  id: string;
+  deployment_id: string;
+  name: string;
+  kind: StreamKind;
+  input: string;
+  output: string | null;
+  group: string;
+  start: 'latest' | 'earliest';
+  max_batch: number;
+  max_per_second: number;
+  hosts: string | null;
+  has_secret: boolean;
+  enabled: boolean;
+  state: StreamState;
+  processed_messages: number;
+  processed_rows: number;
+  error_count: number;
+  last_error: string | null;
+  last_message_at: string | null;
+  created_at: string;
+}
+
+export interface StreamConsumerList {
+  items: StreamConsumer[];
+  limits: { max_stream_consumers: number | null; consumers: number };
+  platform_available: boolean;
+  kafka_available: boolean;
+}
+
+export interface StreamConsumerCreate {
+  name: string;
+  kind: StreamKind;
+  input: string;
+  output?: string;
+  group?: string;
+  start?: 'latest' | 'earliest';
+  max_batch?: number;
+  max_per_second?: number;
+  url?: string;
+  username?: string;
+  password?: string;
+  security_protocol?: string;
+}
+
+export interface StreamConsumerUpdate {
+  name?: string;
+  output?: string | null;
+  max_batch?: number;
+  max_per_second?: number;
+  enabled?: boolean;
 }

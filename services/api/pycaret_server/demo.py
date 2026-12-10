@@ -151,6 +151,7 @@ _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
 _BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
+_SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
@@ -261,6 +262,19 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PATCH", "/deployments/{deployment_id}/challengers/{challenger_id}"): _CHALLENGER,
     ("POST", "/deployments/{deployment_id}/challengers/{challenger_id}/promote"): _CHALLENGER,
     ("PUT", "/workspaces/{workspace_id}/approval-settings"): _NOTIFY,
+    ("POST", "/workspaces/{workspace_id}/serving-runtimes"): _SERVING,
+    ("PATCH", "/serving-runtimes/{runtime_id}"): _SERVING,
+    ("DELETE", "/serving-runtimes/{runtime_id}"): _SERVING,
+    ("POST", "/serving-runtimes/{runtime_id}/start"): _SERVING,
+    ("POST", "/serving-runtimes/{runtime_id}/stop"): _SERVING,
+    ("PUT", "/deployments/{deployment_id}/serving"): _SERVING,
+    ("POST", "/deployments/{deployment_id}/rollouts"): _SERVING,
+    ("POST", "/rollouts/{rollout_id}/{action}"): _SERVING,
+    ("POST", "/deployments/{endpoint_slug}/predict-async"): _SERVING,
+    ("POST", "/deployments/{deployment_id}/stream-consumers"): _SERVING,
+    ("PATCH", "/stream-consumers/{consumer_id}"): _SERVING,
+    ("DELETE", "/stream-consumers/{consumer_id}"): _SERVING,
+    ("POST", "/deployments/{deployment_id}/load-test"): _SERVING,
     ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
     ("POST", "/workspaces/{workspace_id}/compute-agents"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/compute-agents/{agent_id}/rotate-token"): _AGENT,

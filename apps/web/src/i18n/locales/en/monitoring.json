@@ -60,7 +60,8 @@
       "p50": "p50 latency",
       "rpm": "Requests / min",
       "errorRate": "Error rate",
-      "driftScore": "Drift score"
+      "driftScore": "Drift score",
+      "sloBreach": "SLO breach (1 = breached)"
     },
     "window": {
       "hours": "{{n}} h",

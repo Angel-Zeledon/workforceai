@@ -24,6 +24,7 @@ import {
   Infinity as InfinityIcon,
   KeyRound,
   Mail,
+  Radio,
   Rocket,
   Server,
   Timer,
@@ -56,6 +57,8 @@ const USAGE_LABEL_KEYS = {
   training_minutes: 'usagePlan.usageLabels.trainingMinutes',
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
+  serving_runtimes: 'usagePlan.usageLabels.servingRuntimes',
+  stream_consumers: 'usagePlan.usageLabels.streamConsumers',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -68,6 +71,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   training_minutes: Timer,
   endpoint_predictions: Activity,
   agency_clients: Building2,
+  serving_runtimes: Server,
+  stream_consumers: Radio,
 };
 
 const QUOTA_HELP = {
@@ -80,6 +85,8 @@ const QUOTA_HELP = {
   training_minutes: 'workspace.quotaTrainingMinutes',
   endpoint_predictions: 'workspace.quotaPredictions',
   agency_clients: 'workspace.quotaClients',
+  serving_runtimes: 'workspace.quotaServingRuntimes',
+  stream_consumers: 'workspace.quotaStreamConsumers',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

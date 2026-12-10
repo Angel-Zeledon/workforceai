@@ -1,0 +1,251 @@
+{{- /*
+Dedicated model-serving runtimes: one Deployment + Service per serving.groups entry,
+with a HorizontalPodAutoscaler (cpu / rps / latency) or a KEDA ScaledObject (scale to
+zero), and the stream-consumer runner. Off unless serving.enabled.
+*/ -}}
+{{- define "pycaret.serving.env" -}}
+- name: PYCARET_DATABASE_URL
+  value: {{ include "pycaret.databaseUrl" . | quote }}
+- name: PYCARET_REDIS_URL
+  value: {{ include "pycaret.redisUrl" . | quote }}
+- name: PYCARET_STORAGE_ENDPOINT_URL
+  value: {{ include "pycaret.s3Endpoint" . | quote }}
+- name: PYCARET_STORAGE_BUCKET
+  value: {{ include "pycaret.s3Bucket" . | quote }}
+- name: PYCARET_RUNS_BACKEND
+  value: "redis"
+- name: PYCARET_STORAGE_BACKEND
+  value: "s3"
+- name: PYCARET_SECRETS_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.api.encryptionKeyRef.name }}
+      key: {{ .Values.api.encryptionKeyRef.key }}
+- name: PYCARET_SERVING_RUNTIME_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.serving.tokenSecretRef.name }}
+      key: {{ .Values.serving.tokenSecretRef.key }}
+{{- if .Values.postgres.enabled }}
+- name: POSTGRES_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.postgres.passwordSecretRef.name }}
+      key: {{ .Values.postgres.passwordSecretRef.key }}
+{{- end }}
+{{- if .Values.minio.enabled }}
+- name: PYCARET_STORAGE_ACCESS_KEY
+  value: {{ .Values.minio.rootUser | quote }}
+- name: PYCARET_STORAGE_SECRET_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.minio.rootPasswordSecretRef.name }}
+      key: {{ .Values.minio.rootPasswordSecretRef.key }}
+{{- else if .Values.externalS3.credentialsSecretRef.name }}
+- name: PYCARET_STORAGE_ACCESS_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.externalS3.credentialsSecretRef.name }}
+      key: accessKey
+- name: PYCARET_STORAGE_SECRET_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.externalS3.credentialsSecretRef.name }}
+      key: secretKey
+{{- end }}
+{{- end -}}
+{{- if .Values.serving.enabled }}
+{{- $root := . }}
+{{- range $g := .Values.serving.groups }}
+{{- $name := printf "%s-serving-%s" $root.Release.Name $g.name | trunc 63 | trimSuffix "-" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pycaret.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: serving
+    mymlflow.io/serving-group: {{ $g.name | quote }}
+spec:
+  {{- if not (or $g.autoscaling.enabled $g.scaleToZero.enabled) }}
+  replicas: {{ $g.replicas | default 1 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" $root | nindent 6 }}
+      app.kubernetes.io/component: serving
+      mymlflow.io/serving-group: {{ $g.name | quote }}
+  template:
+    metadata:
+      labels:
+        {{- include "pycaret.selectorLabels" $root | nindent 8 }}
+        app.kubernetes.io/component: serving
+        mymlflow.io/serving-group: {{ $g.name | quote }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8040"
+        prometheus.io/path: /metrics
+    spec:
+      {{- if and $g.gpu $g.gpu.enabled }}
+      {{- with $g.gpu.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $g.gpu.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
+      containers:
+        - name: serving
+          image: {{ include "pycaret.image" (dict "Values" $root.Values "image" $root.Values.serving.image) }}
+          imagePullPolicy: {{ $root.Values.global.pullPolicy }}
+          command:
+            - pycaret-server
+            - serving-runtime
+            - --pool
+            - --name
+            - {{ $g.name | quote }}
+            - --port
+            - "8040"
+            - --max-models
+            - {{ $root.Values.serving.maxModels | quote }}
+          ports:
+            - containerPort: 8040
+              name: http
+          env:
+            {{- include "pycaret.serving.env" $root | nindent 12 }}
+            - name: PYCARET_SERVING_METRICS_OPEN
+              value: "true"
+          resources:
+            {{- $res := deepCopy ($g.resources | default dict) }}
+            {{- if and $g.gpu $g.gpu.enabled }}
+            {{- $limits := merge (dict "nvidia.com/gpu" ($g.gpu.count | default 1)) ($res.limits | default dict) }}
+            {{- $_ := set $res "limits" $limits }}
+            {{- end }}
+            {{- toYaml $res | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          # A pod takes traffic only once its models are loaded.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pycaret.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: serving
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pycaret.selectorLabels" $root | nindent 4 }}
+    app.kubernetes.io/component: serving
+    mymlflow.io/serving-group: {{ $g.name | quote }}
+  ports:
+    - name: http
+      port: 8040
+      targetPort: http
+{{- if $g.scaleToZero.enabled }}
+---
+# Scale to zero (KEDA). The first request after an idle period waits for a pod
+# to start and load its models (cold start); keep the in-process fallback on.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $name }}
+spec:
+  scaleTargetRef:
+    name: {{ $name }}
+  minReplicaCount: 0
+  maxReplicaCount: {{ $g.autoscaling.maxReplicas | default 4 }}
+  cooldownPeriod: 300
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: {{ $root.Values.serving.prometheusAddress | quote }}
+        query: {{ printf "sum(rate(mymlflow_serving_requests_total{service=\"%s\"}[1m]))" $name | quote }}
+        threshold: {{ (eq $g.autoscaling.metric "rps") | ternary ($g.autoscaling.target | toString) "1" | quote }}
+        activationThreshold: "0"
+{{- else if $g.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $g.autoscaling.minReplicas | default 1 }}
+  maxReplicas: {{ $g.autoscaling.maxReplicas | default 4 }}
+  metrics:
+    {{- if eq $g.autoscaling.metric "rps" }}
+    - type: Pods
+      pods:
+        metric:
+          name: mymlflow_serving_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: {{ $g.autoscaling.target | toString | quote }}
+    {{- else if eq $g.autoscaling.metric "latency" }}
+    - type: Pods
+      pods:
+        metric:
+          name: mymlflow_serving_p95_seconds
+        target:
+          type: AverageValue
+          averageValue: {{ $g.autoscaling.target | toString | quote }}
+    {{- else }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $g.autoscaling.target | default 70 }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.serving.streams.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ printf "%s-streams" .Release.Name | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+    app.kubernetes.io/component: streams
+spec:
+  replicas: {{ .Values.serving.streams.replicas | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: streams
+  template:
+    metadata:
+      labels:
+        {{- include "pycaret.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: streams
+    spec:
+      containers:
+        - name: streams
+          image: {{ include "pycaret.image" (dict "Values" .Values "image" .Values.serving.image) }}
+          imagePullPolicy: {{ .Values.global.pullPolicy }}
+          command: ["pycaret-server", "stream-consumers"]
+          env:
+            {{- include "pycaret.serving.env" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.serving.streams.resources | nindent 12 }}
+{{- end }}
+{{- end }}

@@ -300,5 +300,13 @@
   "quotaClients": {
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
+  },
+  "quotaServingRuntimes": {
+    "title": "Runtimes de servicio",
+    "body": "Cuántos runtimes de servicio dedicados puede tener este espacio de trabajo en la evaluación y cuántas réplicas puede ejecutar cada uno."
+  },
+  "quotaStreamConsumers": {
+    "title": "Consumidores de streams",
+    "body": "Cuántos consumidores de streams puede tener este espacio de trabajo en la evaluación, entre todos sus despliegues."
   }
 }

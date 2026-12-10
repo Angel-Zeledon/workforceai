@@ -82,6 +82,8 @@ from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.row_mapping import check_cells, count_cells, map_columnar
 from pycaret_server.serving import get_registry
+from pycaret_server.serving_ops import gateway as serving_gateway
+from pycaret_server.serving_ops.gateway import ServingTarget
 
 # Cap on input/output rows persisted per PredictionLog row. Total prediction
 # count remains exact via PredictionLog.n_rows; this just bounds storage of
@@ -1211,13 +1213,16 @@ def _try_challenger(
     request: Request,
     request_id: str,
     log_call: bool,
+    target: ServingTarget | None = None,
 ):
     """Answer from the A/B challenger this request falls on, if any.
 
     Returns ``(challenger, predictions, latency_ms, ignored_columns)``. A
     challenger that fails never fails the call: the failure is logged on it
-    and ``None`` sends the request to the champion.
+    and ``None`` sends the request to the champion. ``target`` is where the
+    deployment's models are computed (in-process or its serving runtime).
     """
+    target = target or ServingTarget(mode="in_process")
     try:
         c = challengers.pick_route(db, d, _routing_key(request, payload))
     except Exception:  # noqa: BLE001
@@ -1230,8 +1235,8 @@ def _try_challenger(
         return None
     key = challengers.challenger_key(d.endpoint_slug, c.id)
     try:
-        preds, latency = get_registry().predict(key, pipe.stored_path, rows)
-        return c, preds, latency, _ignored_columns(key, pipe.stored_path, rows)
+        preds, latency, ignored = target.predict(key, pipe.stored_path, rows)
+        return c, preds, latency, ignored
     except Exception as exc:  # noqa: BLE001
         if log_call:
             challengers.record_served(
@@ -1406,7 +1411,9 @@ def _execute_prediction(
         expected = None
         if d.pipeline_id and (pipe := db.get(Pipeline, d.pipeline_id)) is not None:
             try:
-                expected = get_registry().input_columns(d.endpoint_slug, pipe.stored_path)
+                expected = serving_gateway.resolve(db, d).input_columns(
+                    d.endpoint_slug, pipe.stored_path
+                )
             except Exception:  # noqa: BLE001 - no schema: headers are used as written
                 expected = None
         rows, column_mapping, dropped = map_columnar(
@@ -1481,17 +1488,38 @@ def _execute_prediction(
         )
 
     request_id = str(uuid.uuid4())
-    served = _try_challenger(db, d, rows, payload, request, request_id, log_call)
+    # In-process (default) or the deployment's dedicated serving runtime.
+    target = serving_gateway.resolve(db, d)
+    served = _try_challenger(db, d, rows, payload, request, request_id, log_call, target)
     try:
         if served is not None:
             _c, preds, latency, ignored = served
         else:
-            preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
-            ignored = _ignored_columns(d.endpoint_slug, pipe_row.stored_path, rows)
+            preds, latency, ignored = target.predict(d.endpoint_slug, pipe_row.stored_path, rows)
         ignored = [*ignored, *(c for c in dropped if c not in ignored)]
-    except HTTPException:
+    except HTTPException as exc:
         # A deliberate, coded refusal from the serving layer (for example
         # ``tracking_onnx_disabled``) keeps its own status and code.
+        if log_call and getattr(exc, "code", None) in (
+            "serving_runtime_unavailable",
+            "serving_runtime_timeout",
+        ):
+            # A dedicated runtime that is down or too slow is a failed request of
+            # this deployment: it counts in its error rate (SLOs, rollout guards).
+            from pycaret_server.serving_ops.records import log_prediction
+
+            log_prediction(
+                db,
+                d,
+                request_id=request_id,
+                rows=rows,
+                preds=None,
+                latency_ms=None,
+                error=f"{exc.code}: {exc.detail}",
+                source=None,
+                user_id=user.id if user else None,
+            )
+            db.commit()
         raise
     except Exception as exc:  # noqa: BLE001
         # Rows that do not fit the model's input schema are the caller's to
@@ -1599,7 +1627,7 @@ def _execute_prediction(
     if served is None:
         # Shadow challengers get a copy; it is queued, never awaited.
         try:
-            challengers.submit_shadows(db, d, request_id, rows)
+            challengers.submit_shadows(db, d, request_id, rows, target=target)
         except Exception:  # noqa: BLE001
             logging.getLogger(__name__).warning("shadow dispatch failed", exc_info=True)
 

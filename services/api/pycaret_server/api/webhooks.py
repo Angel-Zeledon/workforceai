@@ -57,6 +57,13 @@ VALID_EVENT_TYPES = {
     "prediction.failed",
     "data_source.changed",
     "data_source.refresh_failed",
+    # Model serving (serving_ops): SLOs, rollouts, async predictions.
+    "deployment.slo_breached",
+    "deployment.slo_recovered",
+    "deployment.rollout_started",
+    "deployment.rollout_completed",
+    "deployment.rollout_rolled_back",
+    "async_prediction.finished",
 }
 
 

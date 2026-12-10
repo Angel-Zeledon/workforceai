@@ -1,0 +1,149 @@
+---
+title: "Async and streaming predictions"
+description: "Send long predictions without waiting for the answer, and score messages from Redis Streams or Kafka."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+An endpoint normally answers while the caller waits. Two other ways fit cases where waiting is not practical:
+
+- **Async predictions**: you send the rows, get an id at once, and collect the answer later (or receive it on your own URL). For large requests or slow models.
+- **Stream consumers**: mymlflow reads messages from a queue you already use, scores them and writes the answers to another queue. For event-driven systems.
+
+Both use the endpoint's current model and are recorded like any other prediction (source `async` or `stream`), so monitoring, drift and the monthly prediction count work the same.
+
+## Async predictions
+
+<Endpoint method="POST" path="/api/v1/deployments/{endpoint_slug}/predict-async" />
+
+The body is the same as for a normal prediction, plus an optional `callback_url`:
+
+```bash
+curl -X POST "https://app.example.com/api/v1/deployments/churn-v3/predict-async" \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 3, "plan": "basic"}], "callback_url": "https://hooks.example.com/churn"}'
+```
+
+The answer comes at once, with status `202`:
+
+```json
+{
+  "id": "6f1c...",
+  "status": "queued",
+  "status_url": "/api/v1/async-predictions/6f1c...",
+  "callback_secret": "b3c9..."
+}
+```
+
+Async predictions need a credential (a session or an API key), also on public endpoints. The same size limits as a normal prediction apply.
+
+### Collect the answer
+
+Ask for it until `status` is `succeeded` or `failed`:
+
+<Endpoint method="GET" path="/api/v1/async-predictions/{id}" />
+
+| `status` | Meaning |
+|---|---|
+| `queued` | Waiting for a worker. |
+| `running` | Being scored. |
+| `succeeded` | `result` holds `predictions`, `model`, `latency_ms` and `request_id`, as in a normal answer. |
+| `failed` | `error` holds a `code` and a `message`. |
+| `expired` | The answer was kept for 24 hours and then deleted. |
+
+`GET /deployments/{id}/async-predictions` lists the recent requests of an endpoint (without their results).
+
+### Receive it on your URL
+
+With a `callback_url`, mymlflow sends the same JSON as the status call with a `POST` when the prediction finishes. The URL must be reachable from the internet (addresses inside private networks are refused). `callback_status` then says `delivered` or `failed`.
+
+Each callback is signed. The header `X-Mymlflow-Signature` is `sha256=` followed by the HMAC-SHA256 of the raw request body, keyed with the `callback_secret` you received when you sent the request (it is returned only when you give a `callback_url`). Check it before you trust the body:
+
+```python
+import hashlib
+import hmac
+
+
+def is_genuine(secret: str, raw_body: bytes, header: str) -> bool:
+    expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header or "")
+```
+
+Compute the signature over the bytes exactly as received, before parsing the JSON. Keep the secret like a password: it is shown only once.
+
+## Stream consumers
+
+A stream consumer belongs to one endpoint. It reads messages from an input stream or topic, scores them with the endpoint's model and writes one answer per message.
+
+### Where it reads from
+
+| Kind | What it connects to |
+|---|---|
+| **Platform** | The Redis that mymlflow itself uses. Stream names are kept inside your workspace (they get the prefix `mymlflow:ws:<workspace id>:`), so you only give the short name. Available when the installation runs with Redis. |
+| **Redis Streams** | Your own Redis, given as a URL (`redis://` or `rediss://`). It reads with a consumer group. |
+| **Kafka** | Your own Kafka cluster: bootstrap servers, and optionally a user, a password and the security protocol (for example `SASL_SSL`). Available when the installation includes the Kafka connector. |
+
+The host must be reachable from the internet, unless your operator lists it as an allowed internal host (`PYCARET_STREAM_ALLOWED_HOSTS`). Passwords and URLs with credentials are stored encrypted and never shown again.
+
+### Create one
+
+On the endpoint's **Serving** tab, under **Stream consumers**, select **Add consumer** and fill in:
+
+| Field | What it does |
+|---|---|
+| **Name** | For you. |
+| **Input** | Stream or topic to read. |
+| **Output** | Stream or topic to write the answers to. Leave it empty to only record them. |
+| **Group** | Consumer group (default: one per consumer). |
+| **Start from** | `latest` (only new messages) or `earliest` (everything still in the stream). |
+| **Max batch** | Messages read at once. |
+| **Max per second** | Upper limit of messages scored per second. |
+
+Then select **Start**. The consumer shows how many messages and rows it scored, its errors and the last message time.
+
+### Message formats
+
+An input message holds JSON in one of these shapes:
+
+```json
+{"rows": [{"tenure": 3, "plan": "basic"}, {"tenure": 40, "plan": "pro"}]}
+{"row": {"tenure": 3, "plan": "basic"}}
+{"tenure": 3, "plan": "basic"}
+[{"tenure": 3, "plan": "basic"}]
+```
+
+With Redis, the JSON goes in a field named `value` (or `data`); an entry without either is read as one row made of its fields. Each answer is one message (in the field `value` with Redis):
+
+```json
+{
+  "input_id": "1733740000000-0",
+  "request_id": "9a2e...",
+  "deployment": "churn-v3",
+  "predictions": [{"index": 0, "prediction": "yes", "probabilities": {"no": 0.3, "yes": 0.7}}],
+  "model": {"version": 4}
+}
+```
+
+A message that cannot be scored still gets an answer, with `"error": {"code": "...", "message": "..."}` and no predictions, so nothing disappears silently.
+
+### Delivery
+
+Messages are confirmed only after the answer is written, so a consumer that stops in the middle scores the unconfirmed messages again when it restarts (**at least once**). Use `input_id` to drop duplicates if that matters to you.
+
+When the workspace reaches its monthly prediction limit, the consumer stops with an error and leaves the remaining messages in the stream.
+
+### From the API
+
+| Call | What it does |
+|---|---|
+| `GET` / `POST /deployments/{id}/stream-consumers` | List or create consumers. |
+| `GET` / `PATCH` / `DELETE /stream-consumers/{id}` | Read, change (`name`, `output`, `max_batch`, `max_per_second`, `enabled`) or delete. |
+| `POST /stream-consumers/{id}/start`, `/stop` | Start or stop it. |
+
+The hosted evaluation account allows two consumers per workspace and up to 20 async predictions waiting at a time.
+
+<CardGrid>
+<Card title="Serving runtimes" href="/docs/guides/deployments/serving-runtimes/">Score heavy models outside the API.</Card>
+<Card title="Batch predictions" href="/docs/guides/deployments/batch-predictions/">Score a whole file at once.</Card>
+</CardGrid>

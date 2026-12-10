@@ -125,6 +125,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "recommenders", "description": "Product recommenders: suggest what to offer each customer, with an offline test against best sellers."},
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
+    {"name": "serving", "description": "Run deployments on dedicated serving runtimes with replicas and autoscaling, roll out new models by canary or blue/green with automatic rollback, set latency SLOs, load test, and predict asynchronously or from Redis Streams and Kafka."},
     {"name": "compliance", "description": "EU compliance pack: model card, AI risk self-assessment and prediction record keeping. Documentation support, not legal advice."},
     {"name": "actions", "description": "Rules that send a message (Slack, Telegram, Zapier, Make, n8n, a signed webhook or email) when a prediction finishes, drift is found, retraining ends or a deployment fails."},
     {"name": "model-approvals", "description": "Ask for a second person to approve a model before it goes live, and decide those requests."},

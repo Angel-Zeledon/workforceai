@@ -1,0 +1,82 @@
+---
+title: "SLOs and load tests"
+description: "Set latency and error targets for an endpoint, get alerted when they are missed, and measure an endpoint under load."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "mlops/monitoring"
+---
+
+A **service level objective (SLO)** is a promise about how an endpoint behaves: for example "95 % of requests answered within 300 ms, and fewer than 1 % failing". mymlflow measures every endpoint against its targets, tells you when it misses them, and uses the same targets to roll back a [rollout](/docs/guides/deployments/rollouts/) that makes things worse.
+
+## Set the targets
+
+Open the endpoint, select the **Serving** tab and fill in the **SLO** card:
+
+| Target | What it means |
+|---|---|
+| **p95 latency (ms)** | 95 % of requests must be answered within this time. |
+| **Max error rate** | Share of failed requests allowed, from 0 to 1 (0.01 is 1 %). |
+| **Window (seconds)** | How far back each measurement looks, for example 300 (the last 5 minutes). |
+
+Leave a target empty to not check it. Writers of the workspace can change the targets.
+
+## Read the state
+
+The card shows, for the window, the number of requests, the error rate and the latency at the 50th, 95th and 99th percentiles, next to the targets. The state is one of:
+
+| State | Meaning |
+|---|---|
+| **Off** | No target set. |
+| **No data** | No request in the window. |
+| **OK** | Every target is met. |
+| **Breach** | At least one target is missed; the card shows since when. |
+
+Latency is the time the model takes to score the request, measured on every call that goes through the endpoint URL. Requests that a caller sends with invalid rows count as errors too, because the caller did not get an answer.
+
+## Alerts
+
+The state is checked every 30 seconds. When an endpoint goes from **OK** to **Breach**, mymlflow:
+
+- sends the [webhook](/docs/api/webhooks/) `deployment.slo_breached` with the measured numbers and the targets, and `deployment.slo_recovered` when it is back to **OK**;
+- records the metric `slo_breach` (1 while in breach, 0 when not) for the endpoint.
+
+To get an email, a Slack message or a call to your own URL, create an [alert rule](/docs/monitoring/drift-and-alerts/) on the metric `slo_breach` with the condition "greater than or equal to 1". You are alerted once per breach, not on every check.
+
+## Load tests
+
+Before real traffic arrives, measure how the endpoint behaves under load. On the **Serving** tab, under **Load test**, choose:
+
+| Setting | What it does |
+|---|---|
+| **Requests** | How many requests to send. |
+| **Concurrency** | How many requests are in flight at the same time. |
+| **Rows** | The rows each request sends. The endpoint's example row is used when you leave it empty. |
+
+The result gives the number of successful and failed requests, the requests per second, and the latency (minimum, mean, p50, p95, p99, maximum), plus a few error messages when some requests failed. It says whether the requests were scored in-process or on a dedicated runtime, and the last result stays on the card.
+
+Load test requests are scored by the real model but are not recorded as predictions, so they do not change your monitoring or drift. The hosted evaluation account allows up to 200 requests per test, and a few tests per hour.
+
+<Endpoint method="POST" path="/api/v1/deployments/{id}/load-test" />
+
+```json
+{ "requests": 200, "concurrency": 8, "rows": [{ "tenure": 3, "plan": "basic" }] }
+```
+
+### From your own network
+
+The load test above measures the model from inside mymlflow. To include the network between your callers and the endpoint, run the same test from a machine of yours. On a self-hosted installation the server command line has it:
+
+```bash
+pycaret-server load-test "https://app.example.com/api/v1/deployments/churn-v3/predict" \
+  --requests 500 --concurrency 16 \
+  --header "X-API-Key: $API_KEY" \
+  --body '{"rows": [{"tenure": 3, "plan": "basic"}]}'
+```
+
+It prints the same numbers. These requests go through the real endpoint, so they are recorded and counted like any other prediction.
+
+<CardGrid>
+<Card title="Rollouts" href="/docs/guides/deployments/rollouts/">Roll back automatically when the targets are missed.</Card>
+<Card title="Serving runtimes" href="/docs/guides/deployments/serving-runtimes/">Scale the endpoint when the load test says it needs to.</Card>
+</CardGrid>

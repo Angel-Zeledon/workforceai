@@ -68,6 +68,52 @@ worker:
   # Set replicaCount > 0 + queues="gpu" on a GPU node pool for Phase 14
   # workload separation.
 
+# ─────────────────────── serving (dedicated model-serving runtimes)
+#
+# Off by default: deployments answer inside the API. When enabled, each group
+# below becomes a Deployment + Service named <release>-serving-<group>; the
+# group name must be the runtime name created in the app (Settings > Serving
+# runtimes). The pods serve whichever models the API sends them (--pool), so
+# promotions and challengers work without restarting them.
+serving:
+  enabled: false
+  image:
+    repository: ghcr.io/pycaret/pycaret-api
+    tag: ""
+  # kubectl create secret generic mlflow-serving --from-literal=token=$(openssl rand -hex 32)
+  tokenSecretRef:
+    name: mlflow-serving
+    key: token
+  maxModels: 20
+  # Prometheus endpoint KEDA queries for scale to zero.
+  prometheusAddress: http://prometheus-server.monitoring.svc:80
+  groups:
+    - name: default
+      replicas: 1
+      resources:
+        requests: { cpu: 500m, memory: 1Gi }
+        limits: { cpu: "2", memory: 4Gi }
+      autoscaling:
+        enabled: false
+        minReplicas: 1
+        maxReplicas: 4
+        metric: cpu        # cpu | rps | latency
+        target: 70         # % CPU, requests per second per pod, or p95 seconds
+      scaleToZero:
+        enabled: false     # KEDA ScaledObject (minReplicaCount 0); needs KEDA
+      gpu:
+        enabled: false
+        count: 1
+        nodeSelector: {}
+        tolerations: []
+  # Runner of the stream consumers (Redis Streams / Kafka -> predictions).
+  streams:
+    enabled: false
+    replicas: 1
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits: { cpu: "1", memory: 2Gi }
+
 # ─────────────────────── web (React UI)
 
 web:

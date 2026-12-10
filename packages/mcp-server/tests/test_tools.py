@@ -36,6 +36,9 @@ READ_ONLY = {
     "list_action_rules",
     "get_uplift_options",
     "analyze_customers",
+    "get_serving_status",
+    "list_stream_consumers",
+    "get_async_prediction",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -766,3 +769,162 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_get_serving_status_summarises_runtime_slo_and_rollout():
+    route = respx.get(f"{API}/deployments/d1/serving").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "deployment_id": "d1",
+                "config": {
+                    "mode": "dedicated",
+                    "runtime_id": "rt1",
+                    "fallback_in_process": True,
+                    "batching": {"enabled": False},
+                    "slo": {"p95_ms": 300, "error_rate": 0.01, "window_seconds": 300},
+                },
+                "runtime": {
+                    "id": "rt1",
+                    "name": "default",
+                    "status": "ready",
+                    "min_replicas": 1,
+                    "max_replicas": 3,
+                    "gpu": False,
+                },
+                "slo": {
+                    "state": "breach",
+                    "window_seconds": 300,
+                    "requests": 120,
+                    "error_rate": 0.05,
+                    "p95_ms": 410.0,
+                    "targets": {"p95_ms": 300, "error_rate": 0.01},
+                    "breached_at": "2026-12-09T10:00:00Z",
+                },
+                "rollout": {
+                    "id": "ro1",
+                    "strategy": "canary",
+                    "state": "running",
+                    "challenger_id": "ch1",
+                    "steps": [10, 25, 50],
+                    "current_percent": 25,
+                },
+                "last_load_test": None,
+                "launcher": "external",
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_serving_status", {"deployment_id": "d1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    assert out["mode"] == "dedicated" and out["runtime"]["status"] == "ready"
+    assert out["runtime"]["replicas"] == [1, 3]
+    assert out["slo"]["state"] == "breach" and out["slo"]["p95_ms"] == 410.0
+    assert out["rollout"]["current_percent"] == 25 and out["rollout"]["strategy"] == "canary"
+    assert out["last_load_test"] is None
+    assert call(build_server(CFG), "get_serving_status", {"deployment_id": "../x"}).is_error
+
+
+@respx.mock
+def test_get_serving_status_in_process_without_runtime_or_rollout():
+    respx.get(f"{API}/deployments/d2/serving").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "deployment_id": "d2",
+                "config": {"mode": "in_process"},
+                "runtime": None,
+                "slo": {"state": "off"},
+                "rollout": None,
+                "last_load_test": {"at": "t", "requests": 50, "ok": 50, "rps": 80.0},
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_serving_status", {"deployment_id": "d2"}))
+    assert out["mode"] == "in_process" and out["runtime"] is None and out["rollout"] is None
+    assert out["slo"]["state"] == "off" and out["last_load_test"]["requests"] == 50
+
+
+@respx.mock
+def test_list_stream_consumers_hides_secrets():
+    route = respx.get(f"{API}/deployments/d1/stream-consumers").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "sc1",
+                        "name": "orders",
+                        "kind": "kafka",
+                        "input": "orders-in",
+                        "output": "orders-out",
+                        "enabled": True,
+                        "state": "running",
+                        "processed_messages": 12,
+                        "processed_rows": 30,
+                        "error_count": 0,
+                        "has_secret": True,
+                        "hosts": ["broker.internal:9092"],
+                        "password": "must not leak",
+                    }
+                ],
+                "limits": {"max_stream_consumers": 2, "consumers": 1},
+                "platform_available": True,
+                "kafka_available": True,
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "list_stream_consumers", {"deployment_id": "d1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    (consumer,) = out["consumers"]
+    assert consumer["consumer_id"] == "sc1" and consumer["state"] == "running"
+    assert consumer["processed_messages"] == 12
+    assert out["limits"]["max_stream_consumers"] == 2 and out["kafka_available"] is True
+    assert "must not leak" not in json.dumps(out)
+
+
+@respx.mock
+def test_get_async_prediction_trims_large_results():
+    route = respx.get(f"{API}/async-predictions/a1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "a1",
+                "deployment_id": "d1",
+                "status": "succeeded",
+                "n_rows": 150,
+                "callback_url": "https://hooks.example.com/x",
+                "callback_status": "delivered",
+                "result": {
+                    "predictions": [{"index": i, "prediction": 1} for i in range(150)],
+                    "model": {"version": 2},
+                    "latency_ms": 42.0,
+                    "request_id": "req1",
+                },
+                "error": None,
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_async_prediction", {"prediction_id": "a1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    assert out["status"] == "succeeded" and out["callback_status"] == "delivered"
+    assert len(out["result"]["predictions"]) == 100 and out["result"]["truncated"] is True
+    assert out["result"]["request_id"] == "req1"
+
+
+@respx.mock
+def test_get_async_prediction_pending_and_failed():
+    respx.get(f"{API}/async-predictions/a2").mock(
+        return_value=httpx.Response(200, json={"id": "a2", "status": "queued", "result": None})
+    )
+    respx.get(f"{API}/async-predictions/a3").mock(
+        return_value=httpx.Response(
+            200,
+            json={"id": "a3", "status": "failed", "error": {"code": "bad_rows", "message": "x"}},
+        )
+    )
+    pending = payload(call(build_server(CFG), "get_async_prediction", {"prediction_id": "a2"}))
+    assert pending["status"] == "queued" and pending["result"] is None
+    failed = payload(call(build_server(CFG), "get_async_prediction", {"prediction_id": "a3"}))
+    assert failed["error"]["code"] == "bad_rows"
+    assert call(build_server(CFG), "get_async_prediction", {"prediction_id": "a/b"}).is_error

@@ -78,6 +78,15 @@ x-backend-env: &backend-env
   PYCARET_NOTEBOOK_BACKEND: ${PYCARET_NOTEBOOK_BACKEND:-local}
   PYCARET_NOTEBOOK_ORIGIN: ${PYCARET_NOTEBOOK_ORIGIN:-}
   PYCARET_REQUIRE_EMAIL_VERIFICATION: ${PYCARET_REQUIRE_EMAIL_VERIFICATION:-}
+  # Dedicated model-serving runtimes (service `serving`, profile `serving`). Empty token =
+  # every deployment answers inside the API. To turn them on set a token
+  # (`openssl rand -hex 32`) and PYCARET_SERVING_RUNTIME_URL_TEMPLATE=http://serving:8040
+  # (one pool for every runtime name), then `--profile serving up -d`.
+  PYCARET_SERVING_RUNTIME_LAUNCHER: ${PYCARET_SERVING_RUNTIME_LAUNCHER:-external}
+  PYCARET_SERVING_RUNTIME_URL_TEMPLATE: ${PYCARET_SERVING_RUNTIME_URL_TEMPLATE:-}
+  PYCARET_SERVING_RUNTIME_TOKEN: ${PYCARET_SERVING_RUNTIME_TOKEN:-}
+  # Internal Redis / Kafka hosts stream consumers may reach (JSON list); public hosts are always allowed.
+  PYCARET_STREAM_ALLOWED_HOSTS: ${PYCARET_STREAM_ALLOWED_HOSTS:-[]}
   # Payments and plan limits (OPERATIONS.md § Payments, § Opening public
   # sign-up). Plan limits are enforced only while a provider is configured.
   PYCARET_ONVO_MODE: ${MLFLOW_ONVO_MODE:-${PYCARET_ONVO_MODE:-test}}
@@ -293,6 +302,55 @@ services:
   # requests), so a sandbox that were compromised by a native-code bug could open connections
   # to api:8020. It has no secret but the token and no internet; the api's pre-auth routes are
   # the exposure. The child runs as the same uid as the service (no CAP_SETUID to do better).
+  # Dedicated model-serving runtimes: a pool serving whichever models the API sends
+  # (PYCARET_SERVING_RUNTIME_URL_TEMPLATE=http://serving:8040). Compose has no
+  # autoscaler: set PYCARET_SERVING_REPLICAS and `up -d` again to scale.
+  serving:
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    profiles: ["serving"]
+    command: ["pycaret-server", "serving-runtime", "--pool", "--name", "serving", "--port", "8040"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      PYCARET_SERVING_RUNTIME_TOKEN: ${PYCARET_SERVING_RUNTIME_TOKEN:?set PYCARET_SERVING_RUNTIME_TOKEN}
+      PYCARET_SERVING_METRICS_OPEN: "true"
+    deploy:
+      replicas: ${PYCARET_SERVING_REPLICAS:-1}
+    volumes:
+      - artifacts:/data/artifacts
+    mem_limit: ${PYCARET_SERVING_MEMORY:-2g}
+    cpus: ${PYCARET_SERVING_CPUS:-1}
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8040/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Stream consumers (Redis Streams / Kafka -> predictions). Several copies may run:
+  # each consumer is held by one runner at a time (database lease).
+  streams:
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    profiles: ["streams"]
+    command: ["pycaret-server", "stream-consumers"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+    volumes:
+      - artifacts:/data/artifacts
+    mem_limit: ${PYCARET_STREAMS_MEMORY:-2g}
+    cpus: ${PYCARET_STREAMS_CPUS:-1}
+    pids_limit: 256
+    restart: unless-stopped
+    logging: *default-logging
+
   onnx-sandbox:
     image: pycaret-api:${PYCARET_VERSION:-local}
     profiles: ["onnx-sandbox"]

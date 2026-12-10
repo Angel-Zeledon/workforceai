@@ -60,6 +60,7 @@ from mlflow_es.models import (
     User,
     Workspace,
 )
+from mlflow_es.resources import Serving, verify_callback_signature
 
 __all__ = [
     "APIConnectionError",
@@ -89,9 +90,11 @@ __all__ = [
     "Run",
     "RunFailedError",
     "ServerError",
+    "Serving",
     "Trial",
     "User",
     "WaitTimeoutError",
     "Workspace",
     "__version__",
+    "verify_callback_signature",
 ]

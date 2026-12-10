@@ -1,0 +1,93 @@
+---
+title: "Rollouts: canary and blue/green"
+description: "Move an endpoint to a new model step by step, with an automatic rollback when errors or latency go up."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+A **rollout** replaces the model behind an endpoint without a big switch. The new model starts as a **challenger** on the endpoint (its **Challengers** tab); the rollout gives it more and more of the traffic, watches errors and latency, and puts the old model back by itself if something goes wrong.
+
+The URL never changes, and callers never see an error caused by the rollout: if the new model fails a request, the current model answers it.
+
+## Three ways to try a new model
+
+| Way | What callers get | Use it to |
+|---|---|---|
+| **Shadow** | Always the current model. The new model scores a copy of each request; its answers are only recorded. | Compare answers on real traffic with no risk. This is the challenger's **Shadow** mode. |
+| **Canary** | The new model answers a growing share of requests: for example 10 %, then 25 %, then 50 %, then all. | Limit how many people a bad model can reach. |
+| **Blue/green** | All requests switch to the new model at once; the old one stays loaded and ready. | Switch fast with an instant way back. |
+
+## Start a rollout
+
+<Steps>
+
+### Add the new model as a challenger
+
+On the endpoint's **Challengers** tab, add the model. Shadow mode first is a good idea: it shows how often the two models agree before anyone gets an answer from the new one.
+
+### Start the rollout
+
+On the **Serving** tab, under **Rollout**, select **Start rollout**, pick the challenger and the strategy:
+
+- **Canary**: the steps (percentages, from low to high, for example `10, 25, 50`) and how long each step lasts.
+- **Blue/green**: how long to watch the new model after the switch.
+
+Only workspace admins start rollouts. With [model approvals](/docs/guides/deployments/model-approvals/) on, the model must be approved first.
+
+### Follow it
+
+The card shows the current step and share of traffic, the errors and latency measured on the new model, and a history of every step.
+
+</Steps>
+
+## How a canary moves
+
+1. The challenger answers the first step's share of requests (for example 10 %). The same caller keeps meeting the same model when requests carry a routing key (the `X-Routing-Key` header).
+2. When the step's time is over and the new model has answered enough requests, the next step starts.
+3. After the last step the new model becomes the endpoint's model (100 %). The old model stays as a paused **former champion**.
+4. The new model is watched for one more step duration (**verifying**). Then the rollout is **completed**.
+
+Blue/green does steps 3 and 4 directly, after checking that the new model loads.
+
+On the hosted evaluation account, a challenger can answer at most 50 % of the traffic, so canary steps go up to 50; the final switch to 100 % is a promotion and is always allowed.
+
+## Automatic rollback
+
+Every 30 seconds, mymlflow checks the requests the new model answered in the current step (or, while verifying, all requests since the switch) against the rollout's **guard**:
+
+| Guard | Rolls back when |
+|---|---|
+| **Max error rate** | The share of failed requests is above it, for example 0.02 (2 %). |
+| **Max p95 latency (ms)** | 95 % of requests are not answered within it. |
+| **Min requests** | Below this number of requests nothing is judged yet, so one slow request cannot trigger a rollback. |
+
+If you leave the guard empty, the endpoint's [SLO targets](/docs/monitoring/slos-and-load-tests/) are used.
+
+A rollback during a canary step sends all traffic back to the current model and pauses the challenger. A rollback while verifying makes the former champion the endpoint's model again. The rollout ends as **rolled back** with the reason (`error_rate_above_guard`, `latency_above_guard`) and the numbers that caused it.
+
+## Manual control
+
+| Action | What it does |
+|---|---|
+| **Pause** | Stops the steps. The current share of traffic stays as it is. |
+| **Resume** | Continues from where it stopped. |
+| **Next step** | Skips the rest of the wait (admins). |
+| **Roll back** | Goes back to the old model now. |
+
+Only one rollout can run on an endpoint at a time. Removing the challenger during a canary cancels the rollout.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `POST /deployments/{id}/rollouts` | Start: `{"challenger_id": "...", "strategy": "canary", "steps": [10, 25, 50], "step_seconds": 600, "guard": {"max_error_rate": 0.02, "max_p95_ms": 300, "min_requests": 50}}`. |
+| `GET /deployments/{id}/rollouts` | Every rollout of the endpoint, newest first. |
+| `POST /rollouts/{id}/pause`, `/resume`, `/advance`, `/rollback` | The manual actions. |
+
+[Webhooks](/docs/api/webhooks/) `deployment.rollout_started`, `deployment.rollout_completed` and `deployment.rollout_rolled_back` tell your other systems.
+
+<CardGrid>
+<Card title="Serving runtimes" href="/docs/guides/deployments/serving-runtimes/">Where the models run and how they scale.</Card>
+<Card title="SLOs and load tests" href="/docs/monitoring/slos-and-load-tests/">The targets a rollout checks against.</Card>
+</CardGrid>

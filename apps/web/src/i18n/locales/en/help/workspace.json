@@ -300,5 +300,13 @@
   "quotaClients": {
     "title": "Agency clients",
     "body": "How many clients an agency workspace can hold in the evaluation."
+  },
+  "quotaServingRuntimes": {
+    "title": "Serving runtimes",
+    "body": "How many dedicated serving runtimes this workspace can keep in the evaluation, and how many replicas each can run."
+  },
+  "quotaStreamConsumers": {
+    "title": "Stream consumers",
+    "body": "How many stream consumers this workspace can keep in the evaluation, across all its deployments."
   }
 }

@@ -26,6 +26,7 @@ import { HoldoutPanel } from '@/components/deploy/HoldoutPanel';
 import { SavedBatchCard } from '@/components/deploy/SavedBatchCard';
 import { ApprovalsPanel } from '@/components/deploy/ApprovalsPanel';
 import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
+import { ServingTab } from '@/components/serving/ServingTab';
 import { CompliancePanel } from '@/components/compliance/CompliancePanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { SheetsTab } from '@/components/deploy/SheetsTab';
@@ -65,6 +66,7 @@ type DepTab =
   | 'actions'
   | 'monitor'
   | 'challengers'
+  | 'serving'
   | 'compliance'
   | 'approvals'
   | 'versions';
@@ -83,6 +85,7 @@ export function DeploymentDetail() {
       { value: 'actions', label: t('detail.tabs.actions') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'challengers', label: t('detail.tabs.challengers') },
+      { value: 'serving', label: t('detail.tabs.serving') },
       { value: 'compliance', label: t('detail.tabs.compliance') },
       { value: 'approvals', label: t('detail.tabs.approvals') },
       { value: 'versions', label: t('detail.tabs.versions') },
@@ -361,6 +364,15 @@ export function DeploymentDetail() {
               deploymentId={d.id}
               workspaceId={d.workspace_id}
               championPipelineId={d.pipeline_id}
+              canWrite={canWrite}
+              isAdmin={isAdmin}
+            />
+          )}
+          {depTab === 'serving' && (
+            <ServingTab
+              deploymentId={d.id}
+              workspaceId={d.workspace_id}
+              slug={d.endpoint_slug}
               canWrite={canWrite}
               isAdmin={isAdmin}
             />

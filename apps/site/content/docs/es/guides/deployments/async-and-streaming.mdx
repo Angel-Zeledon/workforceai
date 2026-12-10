@@ -1,0 +1,150 @@
+---
+sourceHash: "ef8bcfb5720b"
+title: "Predicciones asíncronas y en streaming"
+description: "Envía predicciones largas sin esperar la respuesta y puntúa mensajes de Redis Streams o Kafka."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Normalmente un endpoint responde mientras quien llama espera. Hay otras dos formas para los casos en que esperar no es práctico:
+
+- **Predicciones asíncronas**: envías las filas, recibes un identificador al momento y recoges la respuesta más tarde (o la recibes en tu propia URL). Para peticiones grandes o modelos lentos.
+- **Consumidores de streams**: mymlflow lee mensajes de una cola que ya usas, los puntúa y escribe las respuestas en otra cola. Para sistemas basados en eventos.
+
+Las dos usan el modelo actual del endpoint y se registran como cualquier otra predicción (origen `async` o `stream`), así que la monitorización, la deriva y el recuento mensual de predicciones funcionan igual.
+
+## Predicciones asíncronas
+
+<Endpoint method="POST" path="/api/v1/deployments/{endpoint_slug}/predict-async" />
+
+El cuerpo es el mismo que el de una predicción normal, más un `callback_url` opcional:
+
+```bash
+curl -X POST "https://app.example.com/api/v1/deployments/churn-v3/predict-async" \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 3, "plan": "basic"}], "callback_url": "https://hooks.example.com/churn"}'
+```
+
+La respuesta llega al momento, con estado `202`:
+
+```json
+{
+  "id": "6f1c...",
+  "status": "queued",
+  "status_url": "/api/v1/async-predictions/6f1c...",
+  "callback_secret": "b3c9..."
+}
+```
+
+Las predicciones asíncronas necesitan una credencial (una sesión o una clave de API), también en endpoints públicos. Se aplican los mismos límites de tamaño que a una predicción normal.
+
+### Recoge la respuesta
+
+Pregunta hasta que `status` sea `succeeded` o `failed`:
+
+<Endpoint method="GET" path="/api/v1/async-predictions/{id}" />
+
+| `status` | Significado |
+|---|---|
+| `queued` | Esperando a un worker. |
+| `running` | Se está puntuando. |
+| `succeeded` | `result` contiene `predictions`, `model`, `latency_ms` y `request_id`, como en una respuesta normal. |
+| `failed` | `error` contiene un `code` y un `message`. |
+| `expired` | La respuesta se guardó 24 horas y después se borró. |
+
+`GET /deployments/{id}/async-predictions` lista las peticiones recientes de un endpoint (sin sus resultados).
+
+### Recíbela en tu URL
+
+Con un `callback_url`, mymlflow envía con un `POST` el mismo JSON que la consulta de estado cuando termina la predicción. La URL debe ser accesible desde internet (las direcciones de redes privadas se rechazan). Después, `callback_status` indica `delivered` o `failed`.
+
+Cada aviso va firmado. La cabecera `X-Mymlflow-Signature` es `sha256=` seguido del HMAC-SHA256 del cuerpo en bruto de la petición, con el `callback_secret` que recibiste al enviar la petición como clave (solo se devuelve cuando indicas un `callback_url`). Compruébala antes de fiarte del cuerpo:
+
+```python
+import hashlib
+import hmac
+
+
+def is_genuine(secret: str, raw_body: bytes, header: str) -> bool:
+    expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header or "")
+```
+
+Calcula la firma sobre los bytes tal como llegan, antes de leer el JSON. Guarda el secreto como una contraseña: solo se muestra una vez.
+
+## Consumidores de streams
+
+Un consumidor de streams pertenece a un endpoint. Lee mensajes de un stream o topic de entrada, los puntúa con el modelo del endpoint y escribe una respuesta por mensaje.
+
+### De dónde lee
+
+| Tipo | A qué se conecta |
+|---|---|
+| **Plataforma** | El Redis que usa el propio mymlflow. Los nombres de stream se quedan dentro de tu espacio (llevan el prefijo `mymlflow:ws:<id del espacio>:`), así que solo das el nombre corto. Disponible cuando la instalación funciona con Redis. |
+| **Redis Streams** | Tu propio Redis, indicado con una URL (`redis://` o `rediss://`). Lee con un grupo de consumidores. |
+| **Kafka** | Tu propio clúster de Kafka: los servidores de arranque y, opcionalmente, un usuario, una contraseña y el protocolo de seguridad (por ejemplo `SASL_SSL`). Disponible cuando la instalación incluye el conector de Kafka. |
+
+El host debe ser accesible desde internet, salvo que quien opera la instalación lo incluya como host interno permitido (`PYCARET_STREAM_ALLOWED_HOSTS`). Las contraseñas y las URL con credenciales se guardan cifradas y no se vuelven a mostrar.
+
+### Crea uno
+
+En la pestaña **Servicio** del endpoint, en **Consumidores de streams**, selecciona **Añadir consumidor** y rellena:
+
+| Campo | Qué hace |
+|---|---|
+| **Nombre** | Para ti. |
+| **Entrada** | Stream o topic que se lee. |
+| **Salida** | Stream o topic donde se escriben las respuestas. Déjalo vacío para solo registrarlas. |
+| **Grupo** | Grupo de consumidores (por defecto, uno por consumidor). |
+| **Empezar desde** | `latest` (solo mensajes nuevos) o `earliest` (todo lo que siga en el stream). |
+| **Lote máximo** | Mensajes que se leen a la vez. |
+| **Máximo por segundo** | Límite de mensajes puntuados por segundo. |
+
+Después selecciona **Iniciar**. El consumidor muestra cuántos mensajes y filas ha puntuado, sus errores y la hora del último mensaje.
+
+### Formato de los mensajes
+
+Un mensaje de entrada contiene JSON con una de estas formas:
+
+```json
+{"rows": [{"tenure": 3, "plan": "basic"}, {"tenure": 40, "plan": "pro"}]}
+{"row": {"tenure": 3, "plan": "basic"}}
+{"tenure": 3, "plan": "basic"}
+[{"tenure": 3, "plan": "basic"}]
+```
+
+Con Redis, el JSON va en un campo llamado `value` (o `data`); una entrada sin ninguno de los dos se lee como una fila formada por sus campos. Cada respuesta es un mensaje (en el campo `value` con Redis):
+
+```json
+{
+  "input_id": "1733740000000-0",
+  "request_id": "9a2e...",
+  "deployment": "churn-v3",
+  "predictions": [{"index": 0, "prediction": "yes", "probabilities": {"no": 0.3, "yes": 0.7}}],
+  "model": {"version": 4}
+}
+```
+
+Un mensaje que no se puede puntuar también recibe respuesta, con `"error": {"code": "...", "message": "..."}` y sin predicciones, así que nada desaparece sin aviso.
+
+### Entrega
+
+Los mensajes se confirman solo después de escribir la respuesta, así que un consumidor que se detiene a mitad vuelve a puntuar los mensajes sin confirmar cuando arranca de nuevo (**al menos una vez**). Usa `input_id` para descartar duplicados si te importa.
+
+Cuando el espacio llega a su límite mensual de predicciones, el consumidor se detiene con un error y deja los mensajes restantes en el stream.
+
+### Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET` / `POST /deployments/{id}/stream-consumers` | Lista o crea consumidores. |
+| `GET` / `PATCH` / `DELETE /stream-consumers/{id}` | Lee, cambia (`name`, `output`, `max_batch`, `max_per_second`, `enabled`) o borra. |
+| `POST /stream-consumers/{id}/start`, `/stop` | Lo inicia o lo detiene. |
+
+La cuenta de evaluación alojada permite dos consumidores por espacio y hasta 20 predicciones asíncronas en espera a la vez.
+
+<CardGrid>
+<Card title="Runtimes de servicio" href="/docs/guides/deployments/serving-runtimes/">Puntúa modelos pesados fuera de la API.</Card>
+<Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Puntúa un archivo entero de una vez.</Card>
+</CardGrid>

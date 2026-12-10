@@ -352,5 +352,81 @@
   "excludeActed": {
     "title": "Leave out customers you acted on",
     "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
+  },
+  "servingRuntime": {
+    "title": "Serving runtime",
+    "body": "A separate process that answers predictions for one or more deployments, with its own replicas, resources and scaling. Without one, the app answers predictions itself."
+  },
+  "servingMode": {
+    "title": "Serving mode",
+    "body": "Inside the app: the app answers predictions itself. Dedicated runtime: predictions go to a separate serving process that can scale on its own."
+  },
+  "servingFallback": {
+    "title": "Fallback inside the app",
+    "body": "If the dedicated runtime cannot be reached, the app answers the request itself so callers still get a prediction, only slower."
+  },
+  "replica": {
+    "title": "Replica",
+    "body": "One running copy of the serving runtime. More replicas answer more requests at the same time; the runtime spreads traffic across them."
+  },
+  "autoscaling": {
+    "title": "Autoscaling",
+    "body": "Adding or removing replicas on its own as load changes, based on CPU use, requests per second or latency compared with the target you set."
+  },
+  "scaleToZero": {
+    "title": "Scale to zero",
+    "body": "When no requests arrive for a while, all replicas stop so they use no resources. The next request starts one again."
+  },
+  "coldStart": {
+    "title": "Cold start",
+    "body": "The wait on the first request after the runtime scaled to zero: a replica has to start and load the model before it can answer."
+  },
+  "dynamicBatching": {
+    "title": "Dynamic batching",
+    "body": "Requests that arrive within a few milliseconds are scored together in one model call. Faster under heavy traffic; each request may wait up to the window."
+  },
+  "slo": {
+    "title": "SLO",
+    "body": "Service level objective: the latency and error rate this endpoint should stay within, measured over a recent window. Going out of target is recorded as an event."
+  },
+  "latencyP99": {
+    "title": "p99 latency",
+    "body": "The time within which 99% of requests were answered. Only 1 in 100 requests took longer. It shows the slowest cases callers notice."
+  },
+  "canary": {
+    "title": "Canary",
+    "body": "The challenger gets a small share of traffic first, then larger shares step by step. If it misbehaves, the rollout reverts before most callers see it."
+  },
+  "blueGreen": {
+    "title": "Blue/green",
+    "body": "The challenger takes all traffic at once while the current model stays ready. If the guard trips during the check, traffic goes straight back."
+  },
+  "rollout": {
+    "title": "Gradual rollout",
+    "body": "Replacing the current model with a challenger in steps, watching errors and latency at each step, instead of switching everyone at once."
+  },
+  "rolloutGuard": {
+    "title": "Rollback guard",
+    "body": "Limits checked at each step of a rollout. If the challenger's error rate or p95 latency goes above them, traffic returns to the current model on its own."
+  },
+  "asyncInference": {
+    "title": "Async inference",
+    "body": "Send rows and get an id back at once. The prediction runs in the background; ask for the result later or receive it at a callback address."
+  },
+  "asyncCallback": {
+    "title": "Callback",
+    "body": "An address of yours that receives the result when an async prediction finishes. The request is signed so you can check it came from here."
+  },
+  "streamConsumer": {
+    "title": "Stream consumer",
+    "body": "A worker that keeps reading messages from a queue, scores the rows with this endpoint and writes the predictions to another queue."
+  },
+  "consumerGroup": {
+    "title": "Consumer group",
+    "body": "A name shared by readers of the same queue so each message is handled once. Leave empty to use a name made for this consumer."
+  },
+  "loadTest": {
+    "title": "Load test",
+    "body": "Sends a burst of example requests, several at a time, through the real serving path and reports how fast they were answered and how many failed."
   }
 }

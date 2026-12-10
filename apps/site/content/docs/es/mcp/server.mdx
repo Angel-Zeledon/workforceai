@@ -40,6 +40,9 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_action_rules` | Lista las acciones (reglas de mensajes) de un despliegue | `read` |
 | `test_action_rule` | Envía un evento de prueba por una regla de acción (pide confirmación) | `write` |
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
+| `get_serving_status` | Muestra dónde se ejecuta un endpoint (en el proceso o en un [runtime de servicio](/docs/guides/deployments/serving-runtimes/)), la salud del runtime, el estado del SLO y el despliegue gradual activo | `read` |
+| `list_stream_consumers` | Lista los [consumidores de streams](/docs/guides/deployments/async-and-streaming/) de un endpoint con sus contadores | `read` |
+| `get_async_prediction` | Muestra el estado y, cuando termina, el resultado de una predicción asíncrona | `read` |
 
 No hay herramientas que eliminen nada.
 

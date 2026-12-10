@@ -136,6 +136,14 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # Model serving (``serving_ops``): dedicated serving runtimes a workspace may keep, the
+    # replicas one runtime may ask for, stream consumers, async predictions waiting at once and
+    # requests of one load test. ``None`` = unlimited.
+    max_serving_runtimes: int | None = Field(default=None, ge=0)
+    max_runtime_replicas: int | None = Field(default=None, ge=1)
+    max_stream_consumers: int | None = Field(default=None, ge=0)
+    max_async_pending: int | None = Field(default=None, ge=0)
+    max_load_test_requests: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +190,11 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_serving_runtimes": 1,
+        "max_runtime_replicas": 1,
+        "max_stream_consumers": 2,
+        "max_async_pending": 20,
+        "max_load_test_requests": 200,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -675,6 +688,50 @@ class Settings(BaseSettings):
     challenger_shadow_workers: int = Field(2, ge=1, le=16)
     # A request with more rows than this is not copied to shadow challengers.
     challenger_shadow_max_rows: int = Field(200, ge=1)
+    # --- Model serving (serving_ops / serving_runtime) ---
+    # Where dedicated serving runtimes come from: ``external`` (compose / Helm run them;
+    # the gateway reaches ``serving_runtime_url_template``) or ``process`` (the API starts
+    # one local child process per runtime: single-host installs and development).
+    serving_runtime_launcher: str = "external"
+    # ``{name}`` = the runtime's name, ``{id}`` = its id. Compose: ``http://serving:8040``
+    # (one shared pool); Helm: ``http://<release>-serving-{name}:8040``.
+    serving_runtime_url_template: str = "http://serving-{name}:8040"
+    # Shared bearer token between the gateway and the runtimes (same value in both).
+    # Empty with the ``external`` launcher = dedicated serving is off.
+    serving_runtime_token: SecretStr | None = None
+    serving_runtime_connect_timeout_seconds: float = Field(2.0, gt=0)
+    serving_runtime_timeout_seconds: float = Field(30.0, gt=0)
+    # Models one runtime keeps loaded (least recently used are unloaded first).
+    serving_runtime_max_models: int = Field(20, ge=1)
+    # Process launcher: first port tried for local runtimes (127.0.0.1 only).
+    serving_runtime_port_base: int = Field(8040, ge=1024, le=65000)
+    # Prometheus ``/metrics`` of a runtime without the token (Helm: ClusterIP only).
+    serving_metrics_open: bool = False
+    # How often rollouts advance, SLOs are evaluated and runtimes are probed.
+    serving_tick_seconds: int = Field(30, ge=5)
+    # Async predictions: rows per request, how long a result is kept, and the
+    # self-hosted ceiling of requests waiting per workspace.
+    async_predict_max_rows: int = Field(10_000, ge=1)
+    async_predict_ttl_hours: int = Field(24, ge=1)
+    async_predict_max_pending: int = Field(200, ge=1)
+    rate_limit_async_predict: int = Field(60, ge=0)
+    rate_limit_async_predict_window_seconds: int = Field(60, ge=1)
+    # Stream consumers: brokers on private addresses must be listed here
+    # (``host`` or ``host:port``); public hosts are always allowed.
+    stream_allowed_hosts: list[str] = Field(default_factory=list)
+    stream_max_rows_per_message: int = Field(1_000, ge=1)
+    stream_max_batch: int = Field(500, ge=1)
+    stream_max_per_second: int = Field(200, ge=1)
+    stream_max_consumers_self_hosted: int = Field(50, ge=1)
+    # Run the stream consumers inside the API process (development); production
+    # uses ``pycaret-server stream-consumers`` (compose profile ``streams``).
+    stream_consumers_in_api: bool = False
+    # Load tests: requests and threads of one test (self-hosted ceilings) and how many
+    # tests one person may start per hour.
+    load_test_max_requests: int = Field(2_000, ge=1)
+    load_test_max_concurrency: int = Field(16, ge=1, le=64)
+    rate_limit_load_test: int = Field(10, ge=0)
+    rate_limit_load_test_window_seconds: int = Field(3600, ge=1)
     rate_limit_public_predict_window_seconds: int = Field(60, ge=1)
     # Size caps on the predict routes (public deployments take anonymous bodies):
     # raw body bytes (checked on Content-Length and while streaming) and total

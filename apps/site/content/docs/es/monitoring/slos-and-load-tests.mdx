@@ -1,0 +1,83 @@
+---
+sourceHash: "3bd947e6095b"
+title: "SLO y pruebas de carga"
+description: "Fija objetivos de latencia y errores para un endpoint, recibe avisos cuando no se cumplen y mide el endpoint bajo carga."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "mlops/monitoring"
+---
+
+Un **objetivo de nivel de servicio (SLO)** es un compromiso sobre cómo se comporta un endpoint: por ejemplo "el 95 % de las peticiones respondidas en menos de 300 ms, y menos del 1 % fallidas". mymlflow mide cada endpoint frente a sus objetivos, te avisa cuando no se cumplen y usa los mismos objetivos para revertir un [despliegue gradual](/docs/guides/deployments/rollouts/) que empeora las cosas.
+
+## Fija los objetivos
+
+Abre el endpoint, selecciona la pestaña **Servicio** y rellena la tarjeta **SLO**:
+
+| Objetivo | Qué significa |
+|---|---|
+| **Latencia p95 (ms)** | El 95 % de las peticiones debe responderse dentro de este tiempo. |
+| **Tasa máxima de errores** | Parte de peticiones fallidas permitida, de 0 a 1 (0.01 es el 1 %). |
+| **Ventana (segundos)** | Cuánto tiempo hacia atrás mira cada medición, por ejemplo 300 (los últimos 5 minutos). |
+
+Deja un objetivo vacío para no comprobarlo. Quienes pueden editar en el espacio pueden cambiar los objetivos.
+
+## Lee el estado
+
+La tarjeta muestra, para la ventana, el número de peticiones, la tasa de errores y la latencia en los percentiles 50, 95 y 99, junto a los objetivos. El estado es uno de estos:
+
+| Estado | Significado |
+|---|---|
+| **Desactivado** | No hay ningún objetivo. |
+| **Sin datos** | Ninguna petición en la ventana. |
+| **Correcto** | Se cumplen todos los objetivos. |
+| **Incumplido** | Al menos un objetivo no se cumple; la tarjeta muestra desde cuándo. |
+
+La latencia es el tiempo que tarda el modelo en puntuar la petición, medido en cada llamada que pasa por la URL del endpoint. Las peticiones que alguien envía con filas no válidas también cuentan como errores, porque esa persona no recibió una respuesta.
+
+## Avisos
+
+El estado se comprueba cada 30 segundos. Cuando un endpoint pasa de **Correcto** a **Incumplido**, mymlflow:
+
+- envía el [webhook](/docs/api/webhooks/) `deployment.slo_breached` con las cifras medidas y los objetivos, y `deployment.slo_recovered` cuando vuelve a **Correcto**;
+- registra la métrica `slo_breach` (1 mientras se incumple, 0 si no) del endpoint.
+
+Para recibir un correo, un mensaje de Slack o una llamada a tu propia URL, crea una [regla de alerta](/docs/monitoring/drift-and-alerts/) sobre la métrica `slo_breach` con la condición "mayor o igual que 1". Recibes un aviso por incumplimiento, no uno en cada comprobación.
+
+## Pruebas de carga
+
+Antes de que llegue el tráfico real, mide cómo se comporta el endpoint bajo carga. En la pestaña **Servicio**, en **Prueba de carga**, elige:
+
+| Ajuste | Qué hace |
+|---|---|
+| **Peticiones** | Cuántas peticiones enviar. |
+| **Concurrencia** | Cuántas peticiones hay en curso a la vez. |
+| **Filas** | Las filas que envía cada petición. Si lo dejas vacío, se usa la fila de ejemplo del endpoint. |
+
+El resultado da el número de peticiones correctas y fallidas, las peticiones por segundo y la latencia (mínima, media, p50, p95, p99, máxima), más algunos mensajes de error si fallaron peticiones. Indica si las peticiones se puntuaron en el proceso o en un runtime dedicado, y el último resultado se queda en la tarjeta.
+
+Las peticiones de una prueba de carga las puntúa el modelo real, pero no se registran como predicciones, así que no cambian tu monitorización ni la deriva. La cuenta de evaluación alojada permite hasta 200 peticiones por prueba y unas pocas pruebas por hora.
+
+<Endpoint method="POST" path="/api/v1/deployments/{id}/load-test" />
+
+```json
+{ "requests": 200, "concurrency": 8, "rows": [{ "tenure": 3, "plan": "basic" }] }
+```
+
+### Desde tu propia red
+
+La prueba de carga de arriba mide el modelo desde dentro de mymlflow. Para incluir la red entre quienes llaman y el endpoint, ejecuta la misma prueba desde una máquina tuya. En una instalación propia, la línea de comandos del servidor la incluye:
+
+```bash
+pycaret-server load-test "https://app.example.com/api/v1/deployments/churn-v3/predict" \
+  --requests 500 --concurrency 16 \
+  --header "X-API-Key: $API_KEY" \
+  --body '{"rows": [{"tenure": 3, "plan": "basic"}]}'
+```
+
+Imprime las mismas cifras. Estas peticiones pasan por el endpoint real, así que se registran y cuentan como cualquier otra predicción.
+
+<CardGrid>
+<Card title="Despliegues graduales" href="/docs/guides/deployments/rollouts/">Vuelve atrás automáticamente cuando no se cumplen los objetivos.</Card>
+<Card title="Runtimes de servicio" href="/docs/guides/deployments/serving-runtimes/">Escala el endpoint cuando la prueba de carga lo pida.</Card>
+</CardGrid>

@@ -103,6 +103,9 @@ TOOL_SCOPES = {
     "explain_run": "read",
     "check_fairness": "write",
     "get_uplift_options": "read",
+    "get_serving_status": "read",
+    "list_stream_consumers": "read",
+    "get_async_prediction": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -142,7 +145,9 @@ describe_dataset (check the target and suggested task) -> start_training_run
 -> get_run_status until it is 'succeeded' -> get_leaderboard ->
 register_model (best trial) -> deploy_model -> predict. list_pipelines,
 list_runs and list_models show what is already there; get_drift_report reads
-monitoring for a deployment.
+monitoring for a deployment. get_serving_status shows where a deployment runs,
+its SLO state and any rollout; list_stream_consumers and get_async_prediction
+read streaming and async predictions.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -1296,6 +1301,154 @@ def build_server(
                 "error_code": d.get("error_code"),
                 "attempts": d.get("attempts"),
             }
+
+    @tool(title="Get serving status", annotations=read_only)
+    def get_serving_status(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """Where a deployment runs (in-process or a dedicated serving runtime) and how it
+        is doing: runtime health, SLO targets and state (off, no_data, ok, breach) with the
+        measured latency and error rate, the active rollout (canary or blue/green, current
+        share of traffic, state) and the last load test."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/deployments/{deployment_id}/serving") or {}
+            config = body.get("config") or {}
+            runtime = body.get("runtime")
+            slo = body.get("slo") or {}
+            rollout = body.get("rollout")
+            load_test = body.get("last_load_test")
+            return {
+                "deployment_id": body.get("deployment_id", deployment_id),
+                "mode": config.get("mode"),
+                "fallback_in_process": config.get("fallback_in_process"),
+                "batching": config.get("batching"),
+                "runtime": (
+                    {
+                        "runtime_id": runtime.get("id"),
+                        "name": runtime.get("name"),
+                        "status": runtime.get("status"),
+                        "status_detail": runtime.get("status_detail"),
+                        "checked_at": runtime.get("checked_at"),
+                        "replicas": [runtime.get("min_replicas"), runtime.get("max_replicas")],
+                        "gpu": runtime.get("gpu"),
+                    }
+                    if runtime
+                    else None
+                ),
+                "slo": {
+                    "state": slo.get("state"),
+                    "targets": slo.get("targets") or config.get("slo"),
+                    "window_seconds": slo.get("window_seconds"),
+                    "requests": slo.get("requests"),
+                    "error_rate": slo.get("error_rate"),
+                    "p50_ms": slo.get("p50_ms"),
+                    "p95_ms": slo.get("p95_ms"),
+                    "p99_ms": slo.get("p99_ms"),
+                    "breached_at": slo.get("breached_at"),
+                },
+                "rollout": (
+                    {
+                        "rollout_id": rollout.get("id"),
+                        "strategy": rollout.get("strategy"),
+                        "state": rollout.get("state"),
+                        "challenger_id": rollout.get("challenger_id"),
+                        "steps": rollout.get("steps"),
+                        "current_percent": rollout.get("current_percent"),
+                        "guard": rollout.get("guard"),
+                        "last_check": rollout.get("last_check"),
+                        "reason": rollout.get("reason"),
+                    }
+                    if rollout
+                    else None
+                ),
+                "last_load_test": (
+                    {
+                        k: load_test.get(k)
+                        for k in ("at", "requests", "ok", "errors", "rps", "latency_ms", "backend")
+                    }
+                    if load_test
+                    else None
+                ),
+            }
+
+    @tool(title="List stream consumers", annotations=read_only)
+    def list_stream_consumers(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """The stream consumers of a deployment: consumers that read messages from Redis
+        Streams or Kafka, score them with the deployment's model and write the answers to
+        an output stream. Each shows its kind, input and output, state and counters.
+        Connection secrets are never returned."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/deployments/{deployment_id}/stream-consumers") or {}
+            items = [
+                {
+                    "consumer_id": x["id"],
+                    "name": x.get("name"),
+                    "kind": x.get("kind"),
+                    "input": x.get("input"),
+                    "output": x.get("output"),
+                    "enabled": x.get("enabled"),
+                    "state": x.get("state"),
+                    "processed_messages": x.get("processed_messages"),
+                    "processed_rows": x.get("processed_rows"),
+                    "error_count": x.get("error_count"),
+                    "last_error": x.get("last_error"),
+                    "last_message_at": x.get("last_message_at"),
+                }
+                for x in body.get("items", [])
+            ]
+            return {
+                "consumers": items,
+                "limits": body.get("limits"),
+                "platform_available": body.get("platform_available"),
+                "kafka_available": body.get("kafka_available"),
+            }
+
+    @tool(title="Get async prediction", annotations=read_only)
+    def get_async_prediction(
+        ctx: Context,
+        prediction_id: Annotated[
+            str,
+            Field(description="Async prediction id, returned when it was sent.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """Status of an async prediction (queued, running, succeeded, failed, expired) and,
+        once it succeeded, its predictions (the first 100 rows; 'truncated' says when there
+        are more)."""
+        with sdk(ctx) as c:
+            p = c.request("GET", f"/async-predictions/{prediction_id}") or {}
+            result = p.get("result") or None
+            out: dict[str, Any] = {
+                "prediction_id": p.get("id", prediction_id),
+                "deployment_id": p.get("deployment_id"),
+                "status": p.get("status"),
+                "n_rows": p.get("n_rows"),
+                "created_at": p.get("created_at"),
+                "finished_at": p.get("finished_at"),
+                "expires_at": p.get("expires_at"),
+                "callback_status": p.get("callback_status"),
+                "error": p.get("error"),
+                "result": None,
+            }
+            if result:
+                predictions = list(result.get("predictions") or [])
+                out["result"] = {
+                    "predictions": predictions[:100],
+                    "truncated": len(predictions) > 100,
+                    "model": result.get("model"),
+                    "latency_ms": result.get("latency_ms"),
+                    "request_id": result.get("request_id"),
+                }
+            return out
 
     @tool(title="Describe deployment", annotations=read_only)
     def describe_deployment(ctx: Context, endpoint_slug: EndpointSlug) -> dict[str, Any]:

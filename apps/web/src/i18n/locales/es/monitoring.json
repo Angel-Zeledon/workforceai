@@ -60,7 +60,8 @@
       "p50": "Latencia p50",
       "rpm": "Solicitudes / min",
       "errorRate": "Tasa de errores",
-      "driftScore": "Puntuación de deriva"
+      "driftScore": "Puntuación de deriva",
+      "sloBreach": "Incumplimiento del SLO (1 = incumplido)"
     },
     "window": {
       "hours": "{{n}} h",

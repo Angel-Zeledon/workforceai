@@ -73,6 +73,8 @@ class UsageItem(BaseModel):
         "training_minutes",
         "endpoint_predictions",
         "agency_clients",
+        "serving_runtimes",
+        "stream_consumers",
     ]
     label: str
     current: int
@@ -104,6 +106,12 @@ class PlanLimitsRead(BaseModel):
     max_training_cpu_minutes_per_month: int | None = None
     max_agency_clients: int | None = None
     max_form_predictions_per_month: int | None = None
+    # Model serving (serving_ops).
+    max_serving_runtimes: int | None = None
+    max_runtime_replicas: int | None = None
+    max_stream_consumers: int | None = None
+    max_async_pending: int | None = None
+    max_load_test_requests: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -267,6 +275,18 @@ def _limits_read(plan: str) -> PlanLimitsRead | None:
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
 
 
+def _serving_count(db: Session, workspace_id: str, what: str) -> int:
+    """Serving runtimes or stream consumers of a workspace (usage page)."""
+    from sqlalchemy import func
+
+    from pycaret_server.serving_ops.models import ServingRuntime, StreamConsumer
+
+    model = ServingRuntime if what == "runtimes" else StreamConsumer
+    return int(
+        db.scalar(select(func.count()).select_from(model).where(model.workspace_id == workspace_id)) or 0
+    )
+
+
 def _price_label(plan: str) -> str | None:
     s = get_settings()
     return {"pro": s.plan_price_label_pro, "team": s.plan_price_label_team}.get(plan)
@@ -391,6 +411,20 @@ def get_billing(
                 label="Agency clients",
                 current=account_limits.client_count(db, ws.id),
                 max=cap("max_agency_clients"),
+                unit="count",
+            ),
+            UsageItem(
+                key="serving_runtimes",
+                label="Serving runtimes",
+                current=_serving_count(db, ws.id, "runtimes"),
+                max=cap("max_serving_runtimes"),
+                unit="count",
+            ),
+            UsageItem(
+                key="stream_consumers",
+                label="Stream consumers",
+                current=_serving_count(db, ws.id, "consumers"),
+                max=cap("max_stream_consumers"),
                 unit="count",
             ),
         ]
