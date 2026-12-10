@@ -172,6 +172,8 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'workspace.prepare', path: `${W}/prepare`, level: 'auto', section: 'data', title: 'app.pageTitles.prepareData', crumb: 'prepareData', parent: 'workspace.data' },
   { id: 'workspace.prepareEdit', path: `${W}/prepare/:dataSourceId`, level: 'auto', section: 'data', title: 'app.pageTitles.prepareData', crumb: 'prepareData', parent: 'workspace.dataset' },
   { id: 'workspace.customers', path: `${W}/customers`, level: 'auto', section: 'data', title: 'app.pageTitles.customers', crumb: 'customers', parent: 'workspace.data' },
+  { id: 'workspace.labeling', path: `${W}/labeling`, level: 'auto', section: 'data', title: 'app.pageTitles.labeling', crumb: 'labeling', parent: 'workspace.data' },
+  { id: 'workspace.labelingProject', path: `${W}/labeling/:projectId`, level: 'auto', section: 'data', title: 'app.pageTitles.labelingProject', crumb: 'labelingProject', parent: 'workspace.labeling' },
   { id: 'workspace.datasetProfile', path: `${W}/datasets/:dataSourceId/profile`, level: 'auto', section: 'data', title: 'app.pageTitles.dataProfile', crumb: 'profile', parent: 'workspace.dataset' },
 
   { id: 'workspace.imageSource', path: `${W}/image-sources/:sourceId`, level: 'auto', section: 'data', title: 'app.pageTitles.imageSource', crumb: 'imageSource', parent: 'workspace.data' },

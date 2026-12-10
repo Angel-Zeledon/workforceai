@@ -298,7 +298,9 @@
       "prepareData": "Prepare data",
       "status": "Service status",
       "customers": "My customers",
-      "start": "Start with a question"
+      "start": "Start with a question",
+      "labeling": "Data labeling",
+      "labelingProject": "Data labeling"
     }
   },
   "access": {

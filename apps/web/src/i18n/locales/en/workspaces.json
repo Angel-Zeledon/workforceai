@@ -494,6 +494,7 @@
       "data_scientist": "data scientist",
       "viewer": "viewer",
       "service_account": "service account",
+      "annotator": "annotator",
       "member": "member"
     }
   },

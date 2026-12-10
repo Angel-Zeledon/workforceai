@@ -44,6 +44,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server import demo
+from pycaret_server.auth import annotator_policy
 from pycaret_server.auth.scopes import apply_api_key_policy
 from pycaret_server.auth.tokens import TokenPayload, decode_token
 from pycaret_server.auth.workspace_binding import bind_session
@@ -175,6 +176,7 @@ def get_current_user_allow_unverified(
         # Demo accounts: expiry (401 demo_expired) and restricted routes.
         demo.enforce_request_policy(request, user)
         request.state.audit_user = user
+        annotator_policy.enforce(request, db, user)
         return user
 
     # 2) Fall back to the API key header.
@@ -188,6 +190,7 @@ def get_current_user_allow_unverified(
         apply_api_key_policy(request, user, key)
         request.state.audit_user = user
         request.state.audit_api_key_id = getattr(key, "id", None)
+        annotator_policy.enforce(request, db, user)
         return user
 
     raise _auth_error("missing_credentials", "missing Authorization or X-API-Key header")
@@ -247,6 +250,7 @@ def get_current_user_bearer_key(
         _require_verified(user)
         apply_api_key_policy(request, user, key)
         request.state.audit_user = user
+        annotator_policy.enforce(request, db, user)
         return user
     user = get_current_user_allow_unverified(request, creds, db, api_key, x_pycaret_key)
     _require_verified(user)

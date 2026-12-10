@@ -7,7 +7,8 @@
     "data_scientist": "Data scientist",
     "member": "Member",
     "viewer": "Viewer",
-    "service_account": "Service account"
+    "service_account": "Service account",
+    "annotator": "Annotator"
   },
   "adminIntegrations": {
     "title": "Integrations",

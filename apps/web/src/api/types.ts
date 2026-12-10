@@ -1289,6 +1289,7 @@ export type WorkspaceRole =
   | 'data_scientist'
   | 'viewer'
   | 'service_account'
+  | 'annotator'
   | 'member';
 
 /** Admin-class roles — match the backend's `ADMIN_ROLES` set. */

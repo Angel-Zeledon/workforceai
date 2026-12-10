@@ -452,5 +452,25 @@
   "extractReview": {
     "title": "Checking the answers",
     "body": "You confirm or correct all Low rows and a random sample of the others. From the rows you checked we show how often each level was right. The sample is random on purpose, so the figure holds for all rows of that level."
+  },
+  "labelingConsensus": {
+    "title": "People per item",
+    "body": "How many people label each item. With two or more, their answers are compared: equal answers settle the item, different ones go to a reviewer who decides."
+  },
+  "labelingKappa": {
+    "title": "Agreement (kappa)",
+    "body": "Kappa measures how much people agree beyond chance. 0 is chance level, 1 is perfect agreement. Above 0.6 is usually good enough to trust the labels; below 0.4 the instructions probably need work."
+  },
+  "labelingPrelabel": {
+    "title": "Suggestion",
+    "body": "A proposed label from a model or the AI. It is only a hint: it never counts as an answer until a person confirms it, and the export records that it was shown."
+  },
+  "labelingActive": {
+    "title": "Smart ordering",
+    "body": "Trains a quick model on the labels so far and puts first the items it is least sure about. Labeling those teaches the model most, so you need fewer labels overall."
+  },
+  "labelingAnnotators": {
+    "title": "Annotators and reviewers",
+    "body": "Annotators only see the items given to them and cannot see other answers. Reviewers see all answers and decide the items where people disagree."
   }
 }

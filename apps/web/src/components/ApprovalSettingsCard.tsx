@@ -16,7 +16,7 @@ import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-const READ_ONLY = new Set(['viewer', 'service_account']);
+const READ_ONLY = new Set(['viewer', 'service_account', 'annotator']);
 
 export function ApprovalSettingsCard() {
   const { wsId = '' } = useParams<{ wsId: string }>();

@@ -56,7 +56,7 @@ _RANK = {"viewer": 1, "editor": 2, "owner": 3}
 # Workspace roles that never get more than ``viewer`` on any project, explicit
 # grant or not (same read-only set as ``connections.SQL_RUN_ROLES`` and
 # ``use_case_templates._WRITE_ROLES`` exclude).
-READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account"})
+READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account", "annotator"})
 
 
 def require_workspace_writer(user: Any, db: Session, workspace_id: str) -> WorkspaceMember | None:
@@ -126,6 +126,8 @@ def cap_for_workspace_role(role: str | None, workspace_role: str) -> str | None:
 
 
 def _default_role(workspace_role: str) -> str | None:
+    if workspace_role == "annotator":
+        return None  # labeling only: no project is visible without an explicit grant
     setting = get_settings().project_default_role
     default = None if setting == "none" else setting
     if default is not None and workspace_role in READ_ONLY_WORKSPACE_ROLES:
@@ -155,8 +157,8 @@ def effective_role(db: Session, user: Any, project: Project) -> str | None:
     if user.is_superuser:
         return "owner"
     m = _membership(db, user, project.workspace_id)
-    if m is None:
-        return None
+    if m is None or m.role == "annotator":
+        return None  # an annotator has no project access, grant or not
     if m.role in ADMIN_ROLES:
         return "owner"
     explicit = db.scalar(
@@ -177,7 +179,7 @@ def effective_roles(
     if user.is_superuser:
         return {p.id: "owner" for p in projects}
     m = _membership(db, user, workspace_id)
-    if m is None:
+    if m is None or m.role == "annotator":
         return {p.id: None for p in projects}
     if m.role in ADMIN_ROLES:
         return {p.id: "owner" for p in projects}
@@ -208,7 +210,7 @@ def visible_project_ids(db: Session, user: Any, workspace_id: str) -> set[str] |
     if user.is_superuser:
         return None
     m = _membership(db, user, workspace_id)
-    if m is None:
+    if m is None or m.role == "annotator":
         return set()
     if m.role in ADMIN_ROLES or _default_role(m.role) is not None:
         return None
@@ -221,7 +223,21 @@ def visible_project_ids(db: Session, user: Any, workspace_id: str) -> set[str] |
     )
 
 
+def _refuse_annotator(db: Session, user: Any, workspace_id: str) -> None:
+    """403 when the caller is an annotator of the workspace (labeling only)."""
+    if user.is_superuser:
+        return
+    m = _membership(db, user, workspace_id)
+    if m is not None and m.role == "annotator":
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "annotator_access_only",
+            "Your role can only label the items assigned to you.",
+        )
+
+
 def _check(db: Session, user: Any, project: Project, min_role: str, not_found: str) -> str:
+    _refuse_annotator(db, user, project.workspace_id)
     role = effective_role(db, user, project)
     if role is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "not_found", not_found)
@@ -298,6 +314,7 @@ def require_trial_role(db: Session, user: Any, trial_id: str, min_role: ProjectR
     if p is not None:
         _check(db, user, p, min_role, "trial not found")
         return t
+    _refuse_annotator(db, user, t.workspace_id)
     m = None if user.is_superuser else _membership(db, user, t.workspace_id)
     if user.is_superuser or (m is not None and m.role in ADMIN_ROLES):
         return t

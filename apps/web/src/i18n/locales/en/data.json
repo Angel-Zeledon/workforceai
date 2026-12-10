@@ -1687,5 +1687,116 @@
     "fromWeight": "From its weight",
     "definition": "Defined metric",
     "noDefinition": "A column or rows (no definition)"
+  },
+  "labeling": {
+    "title": "Data labeling",
+    "subtitle": "Label rows, texts and images with your team and turn the result into a new dataset version.",
+    "new": "New labeling project",
+    "emptyTitle": "No labeling projects yet",
+    "emptyBody": "Pick a dataset, define the labels and invite people to label it.",
+    "itemsCount_one": "{{count}} item",
+    "itemsCount_other": "{{count}} items",
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "modality": {
+      "tabular": "Table rows",
+      "text": "Text",
+      "image": "Images"
+    },
+    "task": {
+      "classification": "One label",
+      "multilabel": "Several labels",
+      "spans": "Mark text parts",
+      "boxes": "Draw boxes"
+    },
+    "role": {
+      "manager": "Manager",
+      "reviewer": "Reviewer",
+      "annotator": "Annotator",
+      "viewer": "Viewer"
+    },
+    "source": {
+      "model": "a model",
+      "llm": "AI",
+      "import": "an import"
+    },
+    "band": {
+      "poor": "poor",
+      "slight": "slight",
+      "fair": "fair",
+      "moderate": "moderate",
+      "substantial": "substantial",
+      "almost_perfect": "almost perfect"
+    },
+    "itemStatus": {
+      "open": "Open",
+      "agreed": "Agreed",
+      "conflict": "Disagreement",
+      "adjudicated": "Decided"
+    },
+    "form": {
+      "name": "Name",
+      "source": "Dataset",
+      "modality": "Kind of data",
+      "task": "Task",
+      "textColumn": "Text column",
+      "labels": "Labels (one per line)",
+      "instructions": "Instructions for the people labeling",
+      "perItem": "People per item",
+      "limit_one": "Up to {{count}} item per project.",
+      "limit_other": "Up to {{count}} items per project.",
+      "create": "Create project",
+      "cancel": "Cancel"
+    },
+    "tabs": {
+      "work": "Label",
+      "review": "Review",
+      "progress": "Progress",
+      "setup": "Setup"
+    },
+    "work": {
+      "paused": "This project is not taking answers right now.",
+      "empty": "Nothing left for you to label.",
+      "left_one": "{{count}} left",
+      "left_other": "{{count}} left",
+      "done_one": "{{count}} done by you",
+      "done_other": "{{count}} done by you",
+      "suggested": "Suggested by {{source}}: {{label}}",
+      "submit": "Save and next",
+      "skip": "Skip",
+      "spanHint": "Pick a label, then select text to mark it. Click a mark below to remove it.",
+      "boxHint": "Pick a label, then drag on the image. Click a box to remove it.",
+      "removeBox": "Remove box {{label}}"
+    },
+    "review": {
+      "none": "Nothing here."
+    },
+    "progress": {
+      "overall": "Overall",
+      "summary": "{{labeled}} of {{total}} items have a final label ({{percent}}%).",
+      "agreement": "Agreement between people",
+      "percentAgreement": "Same answer",
+      "people": "People"
+    },
+    "setup": {
+      "team": "Team",
+      "remove": "Remove",
+      "person": "Person",
+      "role": "Role",
+      "add": "Add",
+      "active": "Smart ordering",
+      "activeBody": "Show first what the model is least sure about. {{labeled}} items labeled so far.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "rank": "Re-rank now",
+      "export": "Export",
+      "exportBody": "Saves the final labels, who set them, when, and any suggestion shown, as a new dataset version. The earlier version stays as it was.",
+      "column": "Label column",
+      "exportNow": "Export labels",
+      "exported": "{{rows}} rows saved as dataset version {{version}}."
+    }
   }
 }

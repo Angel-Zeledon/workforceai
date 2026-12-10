@@ -20,6 +20,7 @@ from mlflow_es.resources import (
     Experiments,
     FineTuning,
     FoundationModels,
+    Labeling,
     Models,
     Projects,
     Runs,
@@ -149,6 +150,7 @@ class Client:
         self.drift = Drift(self._http)
         self.foundation_models = FoundationModels(self._http)
         self.finetuning = FineTuning(self._http)
+        self.labeling = Labeling(self._http)
 
     # ------------------------------------------------------------ construction
 

@@ -291,6 +291,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},
     {"name": "admin-queues", "description": "Queues and workers (admin scope)."},
     {"name": "meta", "description": "Health and version."},
+    {
+        "name": "labeling",
+        "description": "Data labeling: projects over a dataset version, annotators and reviewers, queue, agreement metrics, pre-labels, active learning, export as a new dataset version.",
+    },
 ]
 
 _ERROR_SCHEMA: dict[str, Any] = {

@@ -48,6 +48,7 @@ Role = Literal[
     "data_scientist",
     "viewer",
     "service_account",
+    "annotator",
     "member",
 ]
 

@@ -1,0 +1,60 @@
+---
+title: "Data labeling"
+description: "Label rows, texts and images with a team, measure how much people agree, settle disagreements and save the result as a new dataset version."
+status: complete
+updated: "2026-12-09"
+---
+
+**Data labeling** is for when you have data but no answers yet. You pick a dataset, define the labels, invite people to label it and, when you are done, save the labels as a new version of the dataset that you can train on.
+
+## What you can label
+
+| Kind of data | Tasks |
+|---|---|
+| Table rows | One label, several labels |
+| Text | One label, several labels, mark parts of the text (names, places, products...) |
+| Images | One label, several labels, draw boxes around objects |
+
+## Start a project
+
+1. Open **Data** and choose **Data labeling**, then **New labeling project**.
+2. Pick the dataset (or the image source), the kind of data and the task.
+3. Write the labels, one per line, and short instructions for the people who will label. The first nine labels get the keys 1 to 9 as shortcuts.
+4. Choose how many people label each item. With more than one, their answers are compared.
+
+On evaluation accounts a project holds up to 2,000 items. If your dataset is bigger, set a smaller number of items when you create the project.
+
+## Who does what
+
+- **Manager**: sets the project up, adds people, runs exports. Workspace admins and the creator.
+- **Annotator**: sees only the items the queue gives them and never sees other people's answers. Give people the workspace role **Annotator** if they should do nothing else.
+- **Reviewer**: sees every answer, the progress and the agreement, and decides disagreements.
+
+## Labeling
+
+The **Label** tab shows one item at a time. Press the number of a label to pick it, **Enter** to save and go to the next, **s** to skip. For text spans, pick a label and select the words; for images, pick a label and drag a box. You can change your answer until the item is settled.
+
+## Agreement and review
+
+When several people label an item:
+
+- If they give the same answer, the item is **agreed**.
+- If not, it is a **disagreement** and a reviewer picks the final label. That decision is recorded as such.
+
+The **Progress** tab shows how many items are done, the percentage of items where people gave the same answer, and kappa (Cohen for pairs, Fleiss for groups). Kappa discounts the agreement you would get by chance: above 0.6 is usually good, below 0.4 means the instructions need work.
+
+## Suggestions
+
+You can add suggested labels from a deployed model, from a finished AI extraction job, or from your own file. Suggestions are shown to annotators with their source and confidence, but they are never an answer until a person confirms them. A manager can accept the confident ones in bulk; the export records that the label came from a suggestion.
+
+## Smart ordering (active learning)
+
+Turn it on in **Setup**. After enough labels, a quick model is trained on them and the items it is least sure about are shown first. It is retrained every few labels, so each new label helps pick the next. You can also re-rank on demand.
+
+## Save the result
+
+In **Setup**, choose **Export labels**. A **new version** of the dataset is created with the label column plus, for each row, the source (annotator, agreement or reviewer), who decided, when, any suggestion that was shown and how many people labeled it. The earlier version is untouched, so a training run keeps using what it used before.
+
+## From code
+
+The same steps are in the API (`/api/v1/workspaces/{id}/labeling/projects` and `/api/v1/labeling/projects/{id}/...`), in the Python client as `client.labeling`, and the [MCP server](/docs/mcp/server/) has the read-only tools `list_labeling_projects` and `get_labeling_progress`.

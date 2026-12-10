@@ -47,6 +47,8 @@ READ_ONLY = {
     "get_validation_report",
     "list_foundation_models",
     "list_finetune_jobs",
+    "list_labeling_projects",
+    "get_labeling_progress",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -898,6 +900,41 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_labeling_tools_are_read_only_gets():
+    lst = respx.get(f"{API}/workspaces/w1/labeling/projects").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "p1", "name": "mood", "modality": "text", "task": "classification", "status": "active",
+                 "item_count": 100, "labeled": 40, "annotators_per_item": 2, "my_role": "manager"}
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_labeling_projects", {"workspace_id": "w1"}))
+    assert lst.called and lst.calls.last.request.method == "GET"
+    assert out["projects"][0]["project_id"] == "p1" and out["projects"][0]["labeled"] == 40
+    prog = respx.get(f"{API}/labeling/projects/p1/progress").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "total": 100, "labeled": 40, "percent_done": 40.0,
+                "counts": {"open": 60, "agreed": 38, "conflict": 0, "adjudicated": 2},
+                "agreement": {"items_compared": 30, "percent_agreement": 0.9, "fleiss_kappa": 0.8,
+                              "cohen_kappa_mean": 0.81, "band": "substantial", "pairs": [{"a": "x"}]},
+                "annotators": [{"user_id": "u1", "name": "Ada", "answered": 20, "avg_seconds": 4.2,
+                                "agreement_with_final": 0.95}],
+                "label_distribution": {"pos": 20, "neg": 20},
+                "active_learning": {"enabled": True, "retrain_due": False, "labeled": 40, "info": {"x": 1}},
+            },
+        )
+    )
+    got = payload(call(build_server(CFG), "get_labeling_progress", {"project_id": "p1"}))
+    assert prog.called and got["agreement"]["band"] == "substantial" and "pairs" not in got["agreement"]
+    assert got["annotators"][0]["name"] == "Ada" and got["active_learning"]["enabled"] is True
+    assert call(build_server(CFG), "get_labeling_progress", {"project_id": "../x"}).is_error
 
 
 @respx.mock

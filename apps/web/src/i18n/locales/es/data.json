@@ -1687,5 +1687,116 @@
     "fromWeight": "Por su peso",
     "definition": "Métrica definida",
     "noDefinition": "Una columna o filas (sin definición)"
+  },
+  "labeling": {
+    "title": "Etiquetado de datos",
+    "subtitle": "Etiqueta filas, textos e imágenes con tu equipo y convierte el resultado en una nueva versión del dataset.",
+    "new": "Nuevo proyecto de etiquetado",
+    "emptyTitle": "Aún no hay proyectos de etiquetado",
+    "emptyBody": "Elige un dataset, define las etiquetas e invita a personas a etiquetarlo.",
+    "itemsCount_one": "{{count}} elemento",
+    "itemsCount_other": "{{count}} elementos",
+    "status": {
+      "active": "Activo",
+      "paused": "En pausa",
+      "closed": "Cerrado"
+    },
+    "modality": {
+      "tabular": "Filas de tabla",
+      "text": "Texto",
+      "image": "Imágenes"
+    },
+    "task": {
+      "classification": "Una etiqueta",
+      "multilabel": "Varias etiquetas",
+      "spans": "Marcar partes del texto",
+      "boxes": "Dibujar cajas"
+    },
+    "role": {
+      "manager": "Responsable",
+      "reviewer": "Revisor",
+      "annotator": "Anotador",
+      "viewer": "Lector"
+    },
+    "source": {
+      "model": "un modelo",
+      "llm": "la IA",
+      "import": "una importación"
+    },
+    "band": {
+      "poor": "pobre",
+      "slight": "leve",
+      "fair": "aceptable",
+      "moderate": "moderado",
+      "substantial": "sustancial",
+      "almost_perfect": "casi perfecto"
+    },
+    "itemStatus": {
+      "open": "Abierto",
+      "agreed": "De acuerdo",
+      "conflict": "Desacuerdo",
+      "adjudicated": "Decidido"
+    },
+    "form": {
+      "name": "Nombre",
+      "source": "Dataset",
+      "modality": "Tipo de datos",
+      "task": "Tarea",
+      "textColumn": "Columna de texto",
+      "labels": "Etiquetas (una por línea)",
+      "instructions": "Instrucciones para quien etiqueta",
+      "perItem": "Personas por elemento",
+      "limit_one": "Hasta {{count}} elemento por proyecto.",
+      "limit_other": "Hasta {{count}} elementos por proyecto.",
+      "create": "Crear proyecto",
+      "cancel": "Cancelar"
+    },
+    "tabs": {
+      "work": "Etiquetar",
+      "review": "Revisión",
+      "progress": "Progreso",
+      "setup": "Configuración"
+    },
+    "work": {
+      "paused": "Este proyecto no recibe respuestas ahora mismo.",
+      "empty": "No te queda nada por etiquetar.",
+      "left_one": "Queda {{count}}",
+      "left_other": "Quedan {{count}}",
+      "done_one": "{{count}} hecho por ti",
+      "done_other": "{{count}} hechos por ti",
+      "suggested": "Sugerido por {{source}}: {{label}}",
+      "submit": "Guardar y siguiente",
+      "skip": "Saltar",
+      "spanHint": "Elige una etiqueta y selecciona texto para marcarlo. Pulsa una marca de abajo para quitarla.",
+      "boxHint": "Elige una etiqueta y arrastra sobre la imagen. Pulsa una caja para quitarla.",
+      "removeBox": "Quitar caja {{label}}"
+    },
+    "review": {
+      "none": "No hay nada aquí."
+    },
+    "progress": {
+      "overall": "Global",
+      "summary": "{{labeled}} de {{total}} elementos tienen etiqueta final ({{percent}}%).",
+      "agreement": "Acuerdo entre personas",
+      "percentAgreement": "Misma respuesta",
+      "people": "Personas"
+    },
+    "setup": {
+      "team": "Equipo",
+      "remove": "Quitar",
+      "person": "Persona",
+      "role": "Rol",
+      "add": "Añadir",
+      "active": "Orden inteligente",
+      "activeBody": "Muestra primero lo que el modelo tiene menos claro. {{labeled}} elementos etiquetados hasta ahora.",
+      "turnOn": "Activar",
+      "turnOff": "Desactivar",
+      "rank": "Reordenar ahora",
+      "export": "Exportar",
+      "exportBody": "Guarda las etiquetas finales, quién las puso, cuándo y la sugerencia mostrada, como una nueva versión del dataset. La versión anterior queda como estaba.",
+      "column": "Columna de etiqueta",
+      "exportNow": "Exportar etiquetas",
+      "exported": "{{rows}} filas guardadas como versión {{version}} del dataset."
+    }
   }
 }

@@ -33,6 +33,7 @@ const ROLE_OPTIONS: WorkspaceRole[] = [
   'member',
   'viewer',
   'service_account',
+  'annotator',
 ];
 
 /** Catalogue key for each workspace role (the select value stays the API enum). */
@@ -45,6 +46,7 @@ const ROLE_LABEL = {
   member: 'roles.member',
   viewer: 'roles.viewer',
   service_account: 'roles.service_account',
+  annotator: 'roles.annotator',
 } as const satisfies Record<WorkspaceRole, string>;
 
 export function WorkspaceMembers() {

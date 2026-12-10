@@ -127,7 +127,9 @@
     "knowledge": "Knowledge",
     "customers": "My customers",
     "start": "Start with a question",
-    "metrics": "Metrics"
+    "metrics": "Metrics",
+    "labeling": "Data labeling",
+    "labelingProject": "Data labeling"
   },
   "serviceStatus": "Service status"
 }

@@ -15,7 +15,7 @@
  */
 
 import { useParams } from 'react-router-dom';
-import { Users } from 'lucide-react';
+import { Tags, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -29,7 +29,10 @@ export function AllDatasets() {
       <PageHeader
         title={t('allDatasets.title')}
         meta={<span>{t('allDatasets.subtitle')}</span>}
-        secondary={[{ label: t('customers.open'), icon: Users, to: `/workspaces/${wsId}/customers` }]}
+        secondary={[
+          { label: t('customers.open'), icon: Users, to: `/workspaces/${wsId}/customers` },
+          { label: t('labeling.title'), icon: Tags, to: `/workspaces/${wsId}/labeling` },
+        ]}
       />
 
       <DataSourcesSection workspaceId={wsId} />

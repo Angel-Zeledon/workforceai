@@ -127,7 +127,9 @@
     "knowledge": "Conocimiento",
     "customers": "Mis clientes",
     "start": "Empezar con una pregunta",
-    "metrics": "Métricas"
+    "metrics": "Métricas",
+    "labeling": "Etiquetado de datos",
+    "labelingProject": "Etiquetado de datos"
   },
   "serviceStatus": "Estado del servicio"
 }
