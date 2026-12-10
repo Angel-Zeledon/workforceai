@@ -8,6 +8,7 @@ import (
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/connections"
+	"aiworkforce/backend/internal/erpprofiles"
 )
 
 // mcpPrecheck refuses, before any approval is asked or request sent, an MCP call to a tool that is not in the admin's
@@ -27,6 +28,13 @@ func mcpPrecheck(c application.GatewayCall, t target, cd candidate) string {
 	}
 	if sub := cd.grant.ResourceScope.Tools; len(sub) > 0 && !slices.Contains(sub, mt.Name) {
 		return connections.CodeOutOfScope // the grant gives this agent only some of the server's tools
+	}
+	if strings.ToLower(c.Action) == "read" && cd.conn.Source.Profile != "" {
+		// An ERP profile re-reads the tool at call time: a row saved before the profile, or edited by hand, cannot make a
+		// write run as a read.
+		if ok, _ := erpprofiles.CanBeReadOnly(cd.conn.Source.Profile, mt.Name, mt.Description); !ok {
+			return connections.CodeOutOfScope
+		}
 	}
 	if mt.Changed && strings.ToLower(c.Action) == "read" {
 		return connections.CodeMCPToolChanged // the server changed it: an admin confirms the list again
@@ -112,4 +120,19 @@ func (g *Gateway) SourcesFor(ctx context.Context, org, agentID string) []applica
 		out = out[:MaxSources]
 	}
 	return out
+}
+
+// erpSensitive says whether the call is a sensitive write of an ERP profile (entries, payments, supplier or bank data).
+// Those need a person whatever the autonomy of the agent; they also reach the segregation-of-duties ledger through
+// policy.Classify.
+func erpSensitive(c application.GatewayCall, cd candidate) bool {
+	if cd.conn.Provider != connections.MCPProvider || cd.conn.Source == nil || cd.conn.Source.Profile == "" || strings.ToLower(c.Action) != "act" {
+		return false
+	}
+	name, _ := c.Args["tool"].(string)
+	desc := ""
+	if mt, ok := cd.conn.Source.Tool(strings.TrimSpace(name)); ok {
+		desc = mt.Description
+	}
+	return erpprofiles.Classify(cd.conn.Source.Profile, strings.TrimSpace(name), desc).Critical
 }

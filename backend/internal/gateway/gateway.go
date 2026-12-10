@@ -521,6 +521,9 @@ func (g *Gateway) approvalReasons(c application.GatewayCall, t target, cd candid
 			break
 		}
 	}
+	if erpSensitive(c, cd) {
+		r = append(r, "erp_sensitive_write") // posting an entry, a payment, supplier or bank data: a person, whatever the autonomy
+	}
 	switch effectiveAutonomy(c.Autonomy, cd.grant.AutonomyOverride) {
 	case "suggest", "approve_each":
 		r = append(r, "autonomy")
