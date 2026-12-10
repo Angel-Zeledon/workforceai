@@ -338,6 +338,7 @@
     "by": "{{name}}, {{when}}",
     "someone": "Alguien",
     "judgeBy": "Juez {{name}}, {{when}}",
+    "online": "En línea",
     "score": "Puntuación {{score}}",
     "noScore": "Sin puntuar",
     "shouldAnswer": "Debería haber respondido",
@@ -346,6 +347,10 @@
       "no_answer": "La traza no tiene respuesta que puntuar.",
       "judge_invalid": "No se pudo leer la respuesta del juez."
     }
+  },
+  "restricted": {
+    "label": "Solo proyecto",
+    "hint": "Las trazas de esta app solo las ven los administradores del espacio y los miembros de su proyecto."
   },
   "views": {
     "label": "Sección",

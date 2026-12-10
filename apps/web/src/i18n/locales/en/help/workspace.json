@@ -367,6 +367,10 @@
     "title": "Traces per day",
     "body": "LLM traces stored today by this workspace. It starts again every day at 00:00 UTC."
   },
+  "quotaOnlineEvals": {
+    "title": "Online evaluations per day",
+    "body": "Verdicts a language-model judge wrote today on live traces, across the workspace. At the limit the rules pause until 00:00 UTC. Rule-based checks cost nothing and do not count."
+  },
   "genaiAppProject": {
     "title": "Limit to a project",
     "body": "Traces of an app can hold customer text. Linking an app to a project makes its traces visible only to workspace admins and the members of that project. Other members do not see them at all."

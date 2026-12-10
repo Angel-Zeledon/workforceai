@@ -10,6 +10,7 @@ import {
   Bot,
   Database,
   Layers,
+  Lock,
   ScrollText,
   Sparkles,
   Square,
@@ -48,6 +49,18 @@ export function KindIcon({ kind, className = 'h-3.5 w-3.5' }: { kind: string; cl
 }
 
 type TT = (key: string, options?: Record<string, unknown>) => string;
+
+/** Lock shown on traces of an app that is limited to one project's members. */
+export function RestrictedBadge({ projectId }: { projectId?: string | null }) {
+  const { t } = useTranslation('genai');
+  if (!projectId) return null;
+  return (
+    <span className="pill-neutral inline-flex items-center gap-1 text-xs font-normal" title={t('restricted.hint')}>
+      <Lock className="h-3 w-3" aria-hidden />
+      {t('restricted.label')}
+    </span>
+  );
+}
 
 export function StatusPill({ status }: { status: string }) {
   const { t } = useTranslation('genai');
@@ -283,6 +296,7 @@ function FeedbackItem({
         {judge ? (
           <>
             <span className="pill-accent">{f.score != null ? t('feedback.score', { score: score(f.score) }) : t('feedback.noScore')}</span>
+            {f.online_rule_id && <span className="pill-neutral">{t('feedback.online')}</span>}
             <span className="text-xs text-ink-500">
               {t('feedback.judgeBy', { name: f.judge_name ?? '-', when })}
             </span>
@@ -531,6 +545,7 @@ export function TraceDetailView({ traceId, canWrite, isAdmin, onBack }: TraceDet
               {tr.name || tr.trace_id}
             </span>
             <StatusPill status={tr.status} />
+            <RestrictedBadge projectId={tr.project_id} />
           </h2>
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-600 dark:text-ink-300">
             <div className="flex gap-1">

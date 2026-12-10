@@ -367,6 +367,10 @@
     "title": "Trazas por día",
     "body": "Trazas LLM guardadas hoy por este espacio de trabajo. Vuelve a contar cada día a las 00:00 UTC."
   },
+  "quotaOnlineEvals": {
+    "title": "Evaluaciones en línea por día",
+    "body": "Veredictos que un juez con modelo de lenguaje escribió hoy sobre trazas reales, en todo el espacio. Al llegar al límite, las reglas se pausan hasta las 00:00 UTC. Las comprobaciones por reglas no cuestan y no cuentan."
+  },
   "genaiAppProject": {
     "title": "Limitar a un proyecto",
     "body": "Las trazas de una app pueden contener texto de clientes. Si vinculas una app a un proyecto, sus trazas solo las ven los administradores del espacio y los miembros de ese proyecto. El resto de miembros no las ve."

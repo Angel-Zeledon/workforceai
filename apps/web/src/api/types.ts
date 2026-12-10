@@ -2169,7 +2169,8 @@ export interface UsageItem {
     | 'training_minutes'
     | 'endpoint_predictions'
     | 'agency_clients'
-    | 'traces';
+    | 'traces'
+    | 'online_evals';
   label: string;
   current: number;
   /** `null` means unlimited. */

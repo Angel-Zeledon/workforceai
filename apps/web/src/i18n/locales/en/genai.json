@@ -338,6 +338,7 @@
     "by": "{{name}}, {{when}}",
     "someone": "Someone",
     "judgeBy": "Judge {{name}}, {{when}}",
+    "online": "Online",
     "score": "Score {{score}}",
     "noScore": "Not scored",
     "shouldAnswer": "Should have answered",
@@ -346,6 +347,10 @@
       "no_answer": "The trace has no answer to score.",
       "judge_invalid": "The judge's reply could not be read."
     }
+  },
+  "restricted": {
+    "label": "Project only",
+    "hint": "This app's traces are visible only to workspace admins and the members of its project."
   },
   "views": {
     "label": "Section",

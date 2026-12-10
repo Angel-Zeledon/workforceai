@@ -74,6 +74,7 @@ class UsageItem(BaseModel):
         "endpoint_predictions",
         "agency_clients",
         "traces",
+        "online_evals",
     ]
     label: str
     current: int
@@ -275,6 +276,12 @@ def _traces_today(db: Session, workspace_id: str) -> int:
     return traces_today(db, workspace_id)
 
 
+def _online_evals_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.genai.online import evals_today
+
+    return evals_today(db, workspace_id)
+
+
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
@@ -411,6 +418,14 @@ def get_billing(
                 label="LLM traces today",
                 current=_traces_today(db, ws.id),
                 max=cap("max_traces_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
+                key="online_evals",
+                label="Online evaluations today",
+                current=_online_evals_today(db, ws.id),
+                max=cap("max_online_evals_per_day"),
                 unit="count",
                 period="day",
             ),

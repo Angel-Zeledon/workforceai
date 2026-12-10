@@ -57,6 +57,7 @@ const USAGE_LABEL_KEYS = {
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
   traces: 'usagePlan.usageLabels.traces',
+  online_evals: 'usagePlan.usageLabels.onlineEvals',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -70,6 +71,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   endpoint_predictions: Activity,
   agency_clients: Building2,
   traces: Activity,
+  online_evals: Activity,
 };
 
 const QUOTA_HELP = {
@@ -83,6 +85,7 @@ const QUOTA_HELP = {
   endpoint_predictions: 'workspace.quotaPredictions',
   agency_clients: 'workspace.quotaClients',
   traces: 'workspace.quotaTraces',
+  online_evals: 'workspace.quotaOnlineEvals',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

@@ -21,7 +21,7 @@ import { SPAN_KINDS, genaiApi, traceExportPath, traceParams } from '@/api/genai'
 import type { JudgeJob, TraceFilters, TraceSource } from '@/api/genai';
 import { formatDateTime, formatDuration, formatInteger } from '@/i18n/format';
 import { EvalSetDialog, JudgeDialog, JudgeProgress, JudgeRuns } from './TraceActions';
-import { StatusPill, TraceDetailView } from './TraceDetailView';
+import { RestrictedBadge, StatusPill, TraceDetailView } from './TraceDetailView';
 import { OnlineEvalPanel } from './OnlineEvalPanel';
 import { TraceSettingsPanel } from './TraceSettingsPanel';
 import { exportFilename, otelEnv, score, usd } from './helpers';
@@ -508,6 +508,11 @@ export function TracesPanel({ wsId, canWrite, isAdmin }: TracesPanelProps) {
                             {tr.name || t('table.unnamed')}
                           </span>
                         </button>
+                        {tr.project_id && (
+                          <span className="ml-2 align-middle">
+                            <RestrictedBadge projectId={tr.project_id} />
+                          </span>
+                        )}
                         {tr.input_preview && (
                           <p className="truncate text-xs text-ink-500 dark:text-ink-400" data-i18n-ignore>
                             {tr.input_preview}

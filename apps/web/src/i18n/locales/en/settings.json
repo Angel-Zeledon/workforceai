@@ -305,7 +305,8 @@
       "trainingMinutes": "Training minutes this month",
       "endpointPredictions": "Endpoint predictions this month",
       "agencyClients": "Agency clients",
-      "traces": "Traces today"
+      "traces": "Traces today",
+      "onlineEvals": "Online evaluations today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

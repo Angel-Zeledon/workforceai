@@ -278,3 +278,10 @@ Branch `feat/studio-v2-genaiops`, worktree `.worktrees/sv2-genaiops`, on top of 
 1. Online rules are admin-managed (they spend budget and send trace text to a model); writers can only resolve alerts.
 2. A paused or over-cap rule skips traces instead of building a backlog.
 3. The evaluation cap counts model-judged verdicts only; rule-based checks are free and uncapped.
+
+### Follow-up 2026-12-09 (Mac): the three not-done items
+- **Usage page:** new usage item `online_evals` ("Online evaluations today", model-judged verdicts today vs `max_online_evals_per_day`, period day) in `api/billing.py`, `types.ts`, `UsagePlan.tsx` (label, icon, help `workspace.quotaOnlineEvals`), en+es. Pytest assertion added in `test_evaluation_limits.py`.
+- **Lock badge:** `RestrictedBadge` ("Project only", tooltip explains who sees it) on rows of the trace list and in the trace detail header, from `project_id`.
+- **Online marker:** verdicts written by an online rule show an "Online" pill in the trace detail (`online_rule_id`).
+- **Vitest:** two tests in `Genai.test.tsx` (lock in detail and list; "Online" pill only on the online verdict).
+- **Owner rule (Docker only):** after this order nothing ran on the host. Before it, in the main task, I ran on the host `python3` ast/json checks and `uvx ruff` (static, read-only, no servers or tests); none of it was run since. These edits were made with the file tools only, so they have no static check yet. Run `ast.parse`, `json.load` and the suites in the Docker campaign.
