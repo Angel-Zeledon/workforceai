@@ -50,6 +50,7 @@ export const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
         'Reports with charts, tables and parameter diffs, exported as self-contained HTML or PDF',
         'Compatible with clients that speak the MLflow REST protocol: point the tracking address at your server and use an API key',
         'Import runs and registry metadata from a server that speaks that protocol, or from a Weights & Biases export',
+        'Reproducibility record for every run (data fingerprint, code version, packages, seeds), an environment lock to download, and a Reproduce action that repeats the run and explains any difference',
       ],
       es: [
         'Cliente de Python y línea de comandos para registrar parámetros, métricas, archivos y modelos, con registro automático para las bibliotecas habituales',
@@ -58,6 +59,7 @@ export const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
         'Informes con gráficos, tablas y diferencias de parámetros, exportados como HTML autónomo o PDF',
         'Compatible con clientes que hablan el protocolo REST de MLflow: apunta la dirección de seguimiento a tu servidor y usa una clave de API',
         'Importa ejecuciones y metadatos del registro desde un servidor que habla ese protocolo, o desde una exportación de Weights & Biases',
+        'Registro de reproducibilidad de cada ejecución (huella de los datos, versión del código, paquetes, semillas), un bloqueo de entorno descargable y una acción Reproducir que repite la ejecución y explica cualquier diferencia',
       ],
     },
     docs: [
@@ -454,6 +456,7 @@ export const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
         'Roles from viewer to owner, annotator and analyst roles, and custom roles built from a permission list',
         'API keys with scopes, an audit log, and an outbound-connection guard on every integration',
         'Several API replicas with a shared scheduler lock',
+        'Cost showback per run, deployment and LLM usage from prices you set, with budgets that alert you or pause new runs, an idle-resource report and CSV export',
       ],
       es: [
         'Instalación con licencia en tus servidores con Docker Compose o Kubernetes (Helm), y Terraform para AWS; tus datos se quedan contigo',
@@ -462,6 +465,7 @@ export const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
         'Roles desde lector hasta propietario, roles de etiquetador y analista, y roles personalizados creados desde una lista de permisos',
         'Claves de API con alcances, un registro de auditoría y una protección de conexiones salientes en cada integración',
         'Varias réplicas de la API con un bloqueo compartido del programador',
+        'Reparto de costos por ejecución, despliegue y uso de LLM a partir de precios que tú fijas, con presupuestos que avisan o pausan las ejecuciones nuevas, un informe de recursos inactivos y exportación a CSV',
       ],
     },
     docs: [
