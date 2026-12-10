@@ -494,6 +494,18 @@
     "title": "Búsqueda inteligente",
     "body": "Prueba combinaciones una tras otra y aprende de los puntajes anteriores, de modo que las siguientes caen en zonas mejores que al azar. También puede detener pronto las pruebas flojas. Es el mismo motor que la página Optimización."
   },
+  "hpoLogScale": {
+    "title": "Escala logarítmica",
+    "body": "Prueba valores repartidos por órdenes de magnitud (0,001, 0,01, 0,1) en vez de repartidos por igual entre los extremos. Úsala en parámetros como la tasa de aprendizaje o la regularización, que importan en múltiplos; requiere un mínimo mayor que 0."
+  },
+  "hpoTrainBest": {
+    "title": "Entrenar al terminar",
+    "body": "Al terminar el estudio, los mejores parámetros se entrenan como un modelo nuevo de la misma ejecución, listo para registrar. Requiere un solo objetivo. Si el entrenamiento no puede empezar (por ejemplo, por un límite), el estudio termina igual y puedes entrenar desde su página."
+  },
+  "hpoRanges": {
+    "title": "Rangos de búsqueda",
+    "body": "Los valores que la búsqueda inteligente puede probar en cada parámetro. Un rango más estrecho encuentra antes un buen valor si ya sabes más o menos dónde está; uno más amplio explora más pero necesita más pruebas. Los parámetros que fijas a mano nunca se buscan."
+  },
   "raiBalance": {
     "title": "Equilibrio de los datos",
     "body": "Cómo se reparten las filas de prueba entre las clases de respuesta y entre grupos. Un grupo muy pequeño o una gran diferencia entre grupos se marca, porque el modelo puede rendir peor con ellos."

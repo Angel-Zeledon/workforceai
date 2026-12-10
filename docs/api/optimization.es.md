@@ -24,6 +24,12 @@ Sin `space` parte de los rangos por defecto del modelo (`c.optimization.defaults
 - **Optimizar ajustes** (mismo menú): el formulario completo, con rangos editables, parámetros condicionales, límites y varios objetivos.
 - **Paso Algoritmos** de un pipeline: elige **Búsqueda inteligente** en un algoritmo; guarda `tuning: {"method": "hpo", "sampler": "tpe", "pruner": "asha", "n_trials": 20, "timeout": 600, "folds": 5}` y se ejecuta en el mismo motor. Los pipelines guardados con `method: "optuna"` siguen funcionando y se muestran como bayesianos.
 
+### Rangos, agente de cómputo y entrenar los mejores parámetros
+
+- **Rangos de búsqueda**: en Ajustar, Optimizar ajustes y el paso Algoritmos (Búsqueda inteligente, "Rangos de búsqueda") cada parámetro muestra su Desde / Hasta, escala logarítmica y opciones. Puedes editarlos o dejar un parámetro fuera de la búsqueda. Los rangos no válidos (Desde no menor que Hasta, escala logarítmica con mínimo 0 o menor, menos de dos opciones, parámetros enteros con decimales) se marcan junto al parámetro e impiden empezar. En el paso Algoritmos se guardan como `tuning.space`; "Usar los rangos propios del modelo" lo quita. Los valores por defecto del modelo vienen de `GET /describe/models/{id}?task=...` como `hpo_space`.
+- **Agente de cómputo**: si el espacio de trabajo tiene agentes, Ajustar y Optimizar ajustes permiten ejecutar el estudio en uno (`agent_id` al crear el estudio).
+- **Entrenar al terminar**: `train_best: true` al crear un estudio de modelo con un solo objetivo entrena los mejores parámetros como un modelo nuevo de la ejecución cuando el estudio termina. Si no puede empezar (un límite, ninguna prueba válida), el estudio termina igual y puedes usar "Entrenar los mejores ajustes" en su página.
+
 ## Gráficos de la página de un estudio
 
 - **Progreso**: el resultado de cada ensayo y el mejor hasta ahora.

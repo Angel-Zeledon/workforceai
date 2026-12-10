@@ -895,6 +895,8 @@ export interface ModelCard {
   tuning_limits?: TuningLimits;
   /** Discrete option count per searchable parameter (grid size = their product); only sent by `GET /describe/models/{id}`. */
   tuning_grid?: { sizes: Record<string, number> };
+  /** The optimization engine's default search space for this model; only sent by `GET /describe/models/{id}`. */
+  hpo_space?: HpoParam[];
 }
 
 /** An integer tuning setting: its default and inclusive range. */
@@ -1784,6 +1786,8 @@ export interface TuningConfig {
   /** `hpo` only: search method and early stopping (names from the optimization options). */
   sampler?: string;
   pruner?: string | null;
+  /** `hpo` only: the edited search space (replaces the model's default ranges). */
+  space?: HpoParam[];
   /** Refuse an oversize grid instead of letting the server switch to random search. */
   strict_grid?: boolean;
   /** Written by the server when it replaced an oversize grid with random search. */

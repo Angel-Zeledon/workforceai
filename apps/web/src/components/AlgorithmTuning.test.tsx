@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ModelSelectionEntry, TuningLimits } from '@/api/types';
+import type { HpoParam, ModelSelectionEntry, TuningLimits } from '@/api/types';
 import { AlgorithmTuning } from './AlgorithmTuning';
 
 /** What `GET /describe/models/{id}` sends as `tuning_limits`. */
@@ -20,6 +20,7 @@ function setup(
   initial?: ModelSelectionEntry,
   /** `null`: the model card (and its limits) has not loaded yet. */
   limits: TuningLimits | null = LIMITS,
+  hpoSpace?: HpoParam[],
 ) {
   const onChange = vi.fn();
   function Harness() {
@@ -33,6 +34,7 @@ function setup(
         disabledReason={null}
         smartAvailable={smartAvailable}
         limits={limits ?? undefined}
+        hpoSpace={hpoSpace}
         onChange={(next) => {
           onChange(next);
           setEntry(next);
@@ -180,5 +182,48 @@ describe('AlgorithmTuning: smart search (optimization engine)', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  describe('search ranges', () => {
+    const SPACE: HpoParam[] = [
+      { name: 'n_estimators', type: 'int', low: 10, high: 300 },
+      { name: 'max_depth', type: 'int', low: 2, high: 20 },
+    ];
+    const HPO = { id: 'rf', mode: 'auto' as const, params: {}, tuning: { method: 'hpo' as const, folds: 5, n_trials: 20, timeout: 600, sampler: 'tpe' } };
+
+    it('offers the model ranges only for smart search', async () => {
+      const user = userEvent.setup();
+      setup(true, undefined, LIMITS, SPACE);
+      expect(screen.queryByTestId('hpo-ranges')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('radio', { name: 'Smart search' }));
+      expect(screen.getByText('Search ranges (2)')).toBeInTheDocument();
+    });
+
+    it('stores the edited ranges in the tuning block and can reset them', async () => {
+      const user = userEvent.setup();
+      const { onChange } = setup(true, HPO, LIMITS, SPACE);
+      await user.click(screen.getByText('Search ranges (2)'));
+      const [low] = screen.getAllByRole('spinbutton', { name: 'From' });
+      await user.clear(low!);
+      await user.type(low!, '50');
+      const stored = (onChange.mock.calls.at(-1)?.[0] as { tuning: { space: HpoParam[] } }).tuning;
+      expect(stored.space[0]).toMatchObject({ name: 'n_estimators', low: 50, high: 300 });
+      expect(screen.getByText('Search ranges (2) (edited)')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: "Use the model's own ranges" }));
+      expect((onChange.mock.calls.at(-1)?.[0] as { tuning: Record<string, unknown> }).tuning.space).toBeUndefined();
+    });
+
+    it('leaves out a setting the user fixed by hand', () => {
+      setup(true, { ...HPO, mode: 'manual', params: { max_depth: 5 } }, LIMITS, SPACE);
+      expect(screen.getByText('Search ranges (1)')).toBeInTheDocument();
+    });
+
+    it('can leave a setting out of the search', async () => {
+      const user = userEvent.setup();
+      const { onChange } = setup(true, HPO, LIMITS, SPACE);
+      await user.click(screen.getByText('Search ranges (2)'));
+      await user.click(screen.getByRole('button', { name: 'Leave max_depth out of the search' }));
+      expect((onChange.mock.calls.at(-1)?.[0] as { tuning: { space: HpoParam[] } }).tuning.space.map((p) => p.name)).toEqual(['n_estimators']);
+    });
   });
 });

@@ -494,6 +494,18 @@
     "title": "Smart search",
     "body": "Tries combinations one after another and learns from the scores so far, so later trials land in better regions than random picks. It can also stop weak trials early. The same engine as the Optimization page."
   },
+  "hpoLogScale": {
+    "title": "Log scale",
+    "body": "Tries values evenly across orders of magnitude (0.001, 0.01, 0.1) instead of evenly between the ends. Use it for settings such as learning rates or regularization that matter in multiples; it needs a lower bound above 0."
+  },
+  "hpoTrainBest": {
+    "title": "Train when finished",
+    "body": "When the study ends, the best settings it found are trained as a new model of the same run, ready to register. It needs one goal. If training cannot start (for example a plan limit), the study still finishes and you can train from its page."
+  },
+  "hpoRanges": {
+    "title": "Search ranges",
+    "body": "The values smart search may try for each setting. A narrower range finds a good value sooner when you already know roughly where it lies; a wider one explores more but needs more trials. Settings you fix by hand are never searched."
+  },
   "raiBalance": {
     "title": "Data balance",
     "body": "How the test rows split across the answer classes and across groups. A very small group or a big gap between groups is flagged, because the model may do worse for them."

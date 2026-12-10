@@ -61,6 +61,10 @@ class StudyCreate(BaseModel):
         description="objectives, constraints, space, sampler, pruner, budget, cv, resource.",
     )
     start: bool = True
+    train_best: bool = Field(
+        default=False,
+        description="Model study with one goal: train the best settings as a new model when the study completes.",
+    )
     agent_id: str | None = Field(
         default=None, max_length=64, description="Model study only: run the trials on this compute agent."
     )
@@ -402,6 +406,8 @@ def create_study(
         stored["launcher"] = {
             k: body.launcher[k] for k in ("kind", "config", "trial_timeout_s") if k in body.launcher
         }
+    if body.train_best and kind == "model" and len(spec.objectives) == 1:
+        stored["train_best"] = True
     if body.agent_id:
         if kind != "model":
             raise ApiError(_422, "hpo_agent_needs_model", "only a study that tunes a model can run on a compute agent")
@@ -601,16 +607,21 @@ def train_best(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     """Fit the model with the study's best parameters; it lands as a new trial of the source run, ready to register."""
-    from pycaret_server.api.runs import _build_action_spec_from_trial, _check_action_quota, _submit_action
-
     study = _study(db, user, study_id, "editor")
     _guard_write(request, user)
+    return train_best_of(db, study, user.id, body.trial_number)
+
+
+def train_best_of(db: Session, study: HpoStudy, user_id: str, trial_number: int | None = None) -> dict[str, Any]:
+    """Queue the fit of a study's best settings; shared by the endpoint and "train when finished"."""
+    from pycaret_server.api.runs import _build_action_spec_from_trial, _check_action_quota, _submit_action
+
     if study.kind != "model" or not study.source_trial_id or not study.source_run_id:
         raise ApiError(status.HTTP_409_CONFLICT, "hpo_study_not_trainable", "only a model study can train its best configuration")
     rows = {r.number: r for r in service.trial_rows(db, study.id)}
     best = service.best_json(db, study)
-    if body.trial_number is not None:
-        row = rows.get(body.trial_number)
+    if trial_number is not None:
+        row = rows.get(trial_number)
         if row is None or row.state != "complete" or not row.feasible:
             raise ApiError(status.HTTP_409_CONFLICT, "hpo_no_best_trial", "that trial cannot be trained")
         params = dict(row.params)
@@ -629,7 +640,7 @@ def train_best(
     if folds:
         action_params["fold"] = int(folds)
     spec = _build_action_spec_from_trial(run, trial, action="hpo_fit", action_params=action_params, db=db)
-    _check_action_quota(db, spec, user.id)
+    _check_action_quota(db, spec, user_id)
     _submit_action(spec)
     return {"action": "hpo_fit", "run_id": run.id, "source_trial_id": trial.id, "params": params, "status": "queued"}
 

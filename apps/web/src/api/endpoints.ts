@@ -3555,7 +3555,14 @@ export const hpoApi = {
     api.get<{ items: HpoStudy[] }>(`/projects/${project}/optimization-studies`).then((r) => r.data.items),
   create: (
     project: string,
-    body: { name?: string; source_trial_id?: string; spec: Partial<HpoSpec>; start?: boolean },
+    body: {
+      name?: string;
+      source_trial_id?: string;
+      spec: Partial<HpoSpec>;
+      start?: boolean;
+      agent_id?: string;
+      train_best?: boolean;
+    },
   ) => api.post<HpoStudy>(`/projects/${project}/optimization-studies`, body).then((r) => r.data),
   get: (id: string) => api.get<HpoStudy>(`/optimization-studies/${id}`).then((r) => r.data),
   trials: (id: string) =>

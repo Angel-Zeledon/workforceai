@@ -349,4 +349,19 @@ def _finish(session: Session, study_id: str, status_value: str, reason: str, cod
     study.error_detail = detail[:300] if final == "failed" and detail else None
     study.finished_at = datetime.now(UTC)
     session.commit()
+    if final == "completed" and (study.spec or {}).get("train_best"):
+        _train_when_finished(session, study)
     return final
+
+
+def _train_when_finished(session: Session, study: HpoStudy) -> None:
+    """"Train best when finished": queue the fit of the best settings. A refusal (quota, no feasible
+    trial, source model gone) never fails the study: the user can still press "Train best settings"."""
+    try:
+        from pycaret_server.api.hpo import train_best_of
+
+        if study.created_by:
+            train_best_of(session, study, study.created_by)
+    except Exception:  # noqa: BLE001 - best effort by design
+        _log.warning("hpo study %s: training the best settings after the study was not possible", study.id, exc_info=True)
+        session.rollback()
