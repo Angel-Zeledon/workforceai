@@ -55,6 +55,7 @@ VALID_EVENT_TYPES = {
     "drift.alert",
     "fairness.flag",
     "llm.alert",
+    "genai.alert",
     "retrain.decision",
     "schedule.failed",
     "prediction.completed",

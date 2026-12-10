@@ -315,7 +315,8 @@
       "agencyClients": "Agency clients",
       "finetuneJobs": "Fine-tuning jobs this month",
       "featureViews": "Feature views",
-      "onlineFeatureRows": "Online feature rows"
+      "onlineFeatureRows": "Online feature rows",
+      "traces": "Traces today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
@@ -335,7 +336,8 @@
       "buy": "Buy a license",
       "contact": "Contact sales",
       "page": "About the license"
-    }
+    },
+    "perDay": "Counts again every day at 00:00 UTC."
   },
   "planLimitNotice": {
     "viewUsage": "See your limits",

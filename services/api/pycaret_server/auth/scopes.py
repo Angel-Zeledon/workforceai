@@ -104,6 +104,7 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/feature-views/{view_id}/online"): frozenset({"read", "predict"}),
     ("POST", "/api/v1/workspaces/{workspace_id}/training-sets/preview"): frozenset({"read"}),
     # POST routes that change nothing.
+    ("POST", "/api/v1/genai/prompts/{prompt_id}/render"): frozenset({"read"}),
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),
     # A model version is a registry change: a logging-only key must not make one.

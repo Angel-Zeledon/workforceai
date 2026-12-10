@@ -315,7 +315,8 @@
       "agencyClients": "Clientes de agencia",
       "finetuneJobs": "Trabajos de ajuste fino este mes",
       "featureViews": "Vistas de variables",
-      "onlineFeatureRows": "Filas de variables en línea"
+      "onlineFeatureRows": "Filas de variables en línea",
+      "traces": "Trazas hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
@@ -335,7 +336,8 @@
       "buy": "Comprar una licencia",
       "contact": "Contactar con ventas",
       "page": "Sobre la licencia"
-    }
+    },
+    "perDay": "Vuelve a contar cada día a las 00:00 UTC."
   },
   "planLimitNotice": {
     "viewUsage": "Ver tus límites",

@@ -184,7 +184,35 @@ def ask(
         docs = [d for d in docs if d in own]
         if not docs:
             raise ApiError(status.HTTP_404_NOT_FOUND, "rag_document_not_found", "document not found")
-    got = service.retrieve(db, workspace_id, question, docs)
+    from pycaret_server.genai.tracer import platform_trace
+
+    # Traced (genai): a "chain" trace with the retrieval step and the model call as children.
+    # Like the audit row of this call, the trace keeps no question, passage or answer text
+    # (any member may ask, every member reads traces): only steps, timings, document names,
+    # scores and the outcome.
+    with platform_trace(workspace_id, "Ask your documents", "chain") as tr:
+        reply = _answer(request, db, user, workspace_id, question, docs, s)
+        if tr is not None:
+            tr.set("mymlflow.rag.status", reply["status"])
+            tr.set("mymlflow.rag.reason", reply.get("reason") or "")
+            tr.set("mymlflow.redacted", True)
+        return reply
+
+
+def _answer(
+    request: Request, db: Session, user: Any, workspace_id: str, question: str,
+    docs: list[str] | None, s: Any,
+) -> dict[str, Any]:  # fmt: skip
+    from pycaret_server.genai.tracer import span as trace_span
+
+    with trace_span("Retrieve passages", "retrieval") as sp:
+        got = service.retrieve(db, workspace_id, question, docs)
+        if sp is not None:
+            sp.set_output([
+                {"document": p["document"], "page": p["page"], "score": p["score"]} for p in got.passages
+            ])  # fmt: skip
+            sp.set("retrieval.mode", "hybrid" if got.dense else "keyword")
+            sp.set("retrieval.strong", bool(got.strong))
     retrieval = "hybrid" if got.dense else "keyword"
     if not got.passages:
         reason = "no_documents" if service.usage(db, workspace_id)["chunks"] == 0 else "weak_retrieval"

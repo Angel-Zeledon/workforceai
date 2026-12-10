@@ -135,7 +135,9 @@
     "approvals": "Aprobaciones",
     "lineage": "Linaje",
     "llms": "LLMs",
-    "finetune": "Ajuste fino"
+    "finetune": "Ajuste fino",
+    "prompts": "Prompts",
+    "traces": "Trazas"
   },
   "finetune": {
     "title": "Modelos base y ajuste fino",

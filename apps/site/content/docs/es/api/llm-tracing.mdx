@@ -1,0 +1,515 @@
+---
+sourceHash: "c1cbd080ece0"
+title: "Trazado de LLM"
+description: "Envía las trazas de tu aplicación de LLM con cualquier exportador de OpenTelemetry y después búscalas, valora las respuestas, puntúalas con jueces LLM a mano o de forma automática, oculta los datos personales y conviértelas en conjuntos de prueba."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Cuando una aplicación de LLM da una respuesta equivocada, la respuesta sola rara vez explica por qué. ¿Se recuperó el documento correcto? ¿Falló una herramienta? ¿Qué versión del prompt estaba activa, cuántos tokens consumió y cuánto costó? Una traza registra cada paso de una solicitud para que puedas responder a esas preguntas después.
+
+mymlflow recibe trazas por el protocolo estándar de OpenTelemetry, así que conservas la instrumentación que ya tienes y solo cambias adónde exporta. Las trazas forman parte de GenAI ops, junto con el [registro de prompts](/docs/api/prompts/). La función está activa por defecto; un administrador del servidor puede apagarla con `PYCARET_GENAI_ENABLED=false`. En la cuenta de evaluación alojada está disponible con todas sus opciones, con los límites de volumen que se indican en [Retención y límite diario](#retención-y-límite-diario).
+
+## Conceptos
+
+- Una **traza** es una solicitud que recorre tu aplicación, desde la pregunta del usuario hasta la respuesta final. Tiene un id de traza hexadecimal de 32 caracteres.
+- Un **span** es un paso dentro de la traza: una llamada a un modelo, una búsqueda en un almacén de vectores, una llamada a una herramienta. Los spans tienen un padre, así que una traza forma un árbol, y una hora de inicio y de fin, así que también forma una línea de tiempo.
+
+Cada span tiene un **tipo**:
+
+| Tipo | Paso |
+| --- | --- |
+| `llm` | una llamada a un modelo de lenguaje |
+| `retrieval` | una búsqueda de pasajes o documentos (incluida la reordenación) |
+| `tool` | una función o herramienta que pidió el modelo |
+| `chain` | un paso que agrupa otros pasos, como un pipeline o un filtro de seguridad |
+| `agent` | un agente que decide y actúa en varios pasos |
+| `embedding` | una llamada que convierte texto en vectores |
+| `other` | cualquier cosa que mymlflow no sabe clasificar |
+
+De cada traza mymlflow guarda un resumen: nombre (del span raíz), estado (`error` si falló algún span), duración, número de spans y de errores, tokens, coste, un avance de la entrada y de la salida, servicio, sesión y usuario.
+
+## Enviar trazas
+
+### Crea una clave
+
+Crea una [clave de API](/docs/api/api-keys/) con el alcance `track` para la aplicación. Una clave `track` solo puede enviar datos, que es justo el poder que necesita un código que corre en producción. Si la misma aplicación también [carga prompts](/docs/api/prompts/#cargar-un-prompt-en-tiempo-de-ejecución), dale además `read`. Una clave con acceso predeterminado también sirve, porque `write` incluye `track`.
+
+La persona dueña de la clave debe poder escribir en el espacio de trabajo que recibe las trazas. Las cuentas de demostración no pueden enviar trazas.
+
+### Apunta tu exportador a mymlflow
+
+Sirve cualquier exportador de OpenTelemetry que hable **OTLP sobre HTTP**, con cuerpos JSON o protobuf, sin comprimir o con gzip. OTLP sobre gRPC no se acepta. Con las variables de entorno estándar:
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT="https://app.mymlflow.com/api/v1/tracking/otlp"
+export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"   # o http/json
+export OTEL_EXPORTER_OTLP_HEADERS="X-API-Key=pck_...,X-Workspace-Id=<id de tu espacio de trabajo>"
+export OTEL_EXPORTER_OTLP_COMPRESSION="gzip"
+export OTEL_SERVICE_NAME="helpdesk-bot"
+```
+
+El exportador añade `/v1/traces` al endpoint base, así que la dirección completa es `/api/v1/tracking/otlp/v1/traces`. Si usas `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, dale esa dirección completa. En un servidor autoalojado, sustituye `https://app.mymlflow.com` por la dirección de tu servidor.
+
+La clave puede ir en `X-API-Key` o en `Authorization: Bearer pck_...`. Define `OTEL_SERVICE_NAME`: se convierte en el servicio de la traza, por el que puedes filtrar y que aparece en el linaje de los prompts que usa la aplicación.
+
+### Qué espacio de trabajo recibe las trazas
+
+- Una clave vinculada a un espacio de trabajo envía a ese espacio. Puedes omitir `X-Workspace-Id`; si lo envías, debe ser el mismo espacio o la solicitud se rechaza con `genai_workspace_mismatch`.
+- Cualquier otra clave debe enviar `X-Workspace-Id`, o la solicitud se rechaza con `genai_workspace_required`.
+
+### Qué responde el receptor
+
+Un lote que se pudo leer responde `200`. Si se guardaron todos los spans, el cuerpo va vacío (`{}` en JSON). Si un límite rechazó algunos spans, la respuesta sigue siendo `200` e informa de un **éxito parcial**, tal como lo define OTLP:
+
+```json
+{"partialSuccess": {"rejectedSpans": "12", "errorMessage": "daily_trace_cap"}}
+```
+
+`errorMessage` enumera los motivos: `daily_trace_cap` (el espacio de trabajo llegó a su límite diario de trazas), `trace_span_cap` (la traza ya tiene el número máximo de spans) o `invalid_id` (falta un id de traza o de span, está mal formado o es todo ceros). Los exportadores no reintentan un éxito parcial, y es lo que quieres: volver a enviar esos spans los rechazaría otra vez. Un span que ya estaba guardado se omite sin aviso, así que un exportador que reintenta tras un error de red no crea duplicados.
+
+Los spans de una traza pueden llegar en varios lotes. La traza se crea con su primer span y su resumen se recalcula tras cada lote.
+
+### Envía un span a mano
+
+Para comprobar la conexión sin ninguna instrumentación, envía un span en OTLP JSON:
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/tracking/otlp/v1/traces" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "X-Workspace-Id: $WS" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceSpans": [{
+      "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "helpdesk-bot"}}]},
+      "scopeSpans": [{
+        "spans": [{
+          "traceId": "5b8efff798038103d269b633813fc60c",
+          "spanId": "eee19b7ec3c1b174",
+          "name": "answer question",
+          "startTimeUnixNano": "1765267200000000000",
+          "endTimeUnixNano": "1765267201250000000",
+          "status": {"code": 1},
+          "attributes": [
+            {"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}},
+            {"key": "gen_ai.request.model", "value": {"stringValue": "gpt-4o-mini"}},
+            {"key": "gen_ai.usage.input_tokens", "value": {"intValue": "412"}},
+            {"key": "gen_ai.usage.output_tokens", "value": {"intValue": "87"}},
+            {"key": "input.value", "value": {"stringValue": "Where is my order 1042?"}},
+            {"key": "output.value", "value": {"stringValue": "It left the warehouse this morning."}},
+            {"key": "mymlflow.prompt", "value": {"stringValue": "support-reply:production"}},
+            {"key": "session.id", "value": {"stringValue": "chat-7731"}}
+          ]
+        }]
+      }]
+    }]
+  }'
+```
+
+Usa un `traceId` y un `spanId` aleatorios y nuevos en cada prueba, y una hora actual.
+
+## Atributos que mymlflow entiende
+
+mymlflow lee los nombres GenAI de OpenTelemetry (`gen_ai.*`), los nombres de OpenInference que usan muchas instrumentaciones de LLM y unos pocos nombres propios (`mymlflow.*`). Si un span tiene varios, gana el primero de cada fila.
+
+| Qué | Atributos que se leen, en orden |
+| --- | --- |
+| Tipo | `mymlflow.span.kind` (uno de los tipos anteriores), `openinference.span.kind`, `gen_ai.operation.name` |
+| Modelo | `gen_ai.response.model`, `gen_ai.request.model`, `llm.model_name`, `mymlflow.model` |
+| Tokens de entrada | `gen_ai.usage.input_tokens`, `gen_ai.usage.prompt_tokens`, `llm.token_count.prompt`, `mymlflow.tokens_in` |
+| Tokens de salida | `gen_ai.usage.output_tokens`, `gen_ai.usage.completion_tokens`, `llm.token_count.completion`, `mymlflow.tokens_out` |
+| Entrada | `mymlflow.input`, `input.value`, `gen_ai.input.messages`, `gen_ai.prompt`, `llm.prompts` y, después, los eventos de prompt (`gen_ai.content.prompt`, `gen_ai.*.message`) |
+| Salida | `mymlflow.output`, `output.value`, `gen_ai.output.messages`, `gen_ai.completion`, `llm.output_messages` y, después, los eventos de respuesta (`gen_ai.content.completion`, `gen_ai.choice`) |
+| Coste en USD | `mymlflow.cost_usd`, `gen_ai.usage.cost`, `llm.cost.total` |
+| Versión del prompt | `mymlflow.prompt`, o `mymlflow.prompt.name` con `mymlflow.prompt.version` |
+| Sesión | `session.id`, `mymlflow.session` |
+| Usuario | `user.id`, `enduser.id`, `mymlflow.user` |
+| Etiquetas | `mymlflow.tag.<nombre>` |
+| Servicio | el atributo de recurso `service.name` |
+
+Cualquier otro atributo se guarda tal cual y se muestra con el span, dentro de los límites que siguen. Los valores estructurados (listas, objetos) se guardan como JSON.
+
+### Tipo de un span
+
+`openinference.span.kind` convierte `LLM` en `llm`, `RETRIEVER` y `RERANKER` en `retrieval`, `TOOL` en `tool`, `CHAIN`, `GUARDRAIL` y `EVALUATOR` en `chain`, `AGENT` en `agent` y `EMBEDDING` en `embedding`. `gen_ai.operation.name` convierte `chat`, `text_completion`, `generate_content` y `completion` en `llm`, `embeddings` en `embedding`, `execute_tool` en `tool`, e `invoke_agent` y `create_agent` en `agent`. Sin ninguno de ellos, un span con conteos de tokens o con `gen_ai.system` es un span `llm`, un span con `db.vector.query.top_k` o `retrieval.documents` es un span `retrieval`, y cualquier otro es `other`. Define `mymlflow.span.kind` si quieres elegirlo tú.
+
+### Tokens y coste
+
+Los tokens y el coste de una traza son la suma de sus spans `llm` y `embedding` (de todos sus spans si no tiene ninguno de esos tipos), así que un span padre que repite los totales de sus hijos no se cuenta dos veces.
+
+Si un span trae un atributo de coste, se usa ese valor. Si no, mymlflow calcula el coste a partir del nombre del modelo y los tokens, con la tabla de precios de los [endpoints de LLM](/docs/api/llm-endpoints/): primero los precios que fijó tu espacio de trabajo y después los precios orientativos incluidos. Un modelo sin precio conocido cuesta 0. Los precios se leen al guardar el span; cambiar un precio después no modifica las trazas guardadas.
+
+### Vincular un span a una versión del prompt
+
+Pon en `mymlflow.prompt` el valor `nombre@versión` (por ejemplo `support-reply@4`) o `nombre:alias` (por ejemplo `support-reply:production`). Un alias se resuelve al guardar el span, así que los movimientos posteriores del alias no reescriben las trazas antiguas. Un nombre solo, sin versión ni alias, no se vincula. Una referencia a un prompt o versión que no existe se ignora; el span se guarda igualmente.
+
+Los spans vinculados muestran el prompt y la versión, puedes [filtrar](#explorar-trazas) las trazas por prompt y versión, y el linaje del prompt registra tu servicio como una aplicación que usa esa versión. Consulta [Registro de prompts](/docs/api/prompts/).
+
+### Sesiones, usuarios y etiquetas
+
+- `session.id` agrupa las trazas de una conversación. Filtra por él para leer un chat de principio a fin.
+- `user.id` guarda una etiqueta del usuario final. Usa un id interno en lugar de un nombre o un correo electrónico.
+- `mymlflow.tag.<nombre>` añade una etiqueta a la traza, por ejemplo `mymlflow.tag.channel = "whatsapp"`. Una traza guarda hasta 20 etiquetas.
+
+### Qué se descarta o se recorta
+
+- Los atributos cuyo nombre parece una credencial (contiene `authorization`, `password`, `secret`, `cookie`, `apikey` o `api_key`, también escrito `api-key` o `api.key`, en mayúsculas o minúsculas) se descartan, tanto en los spans como en sus eventos.
+- La entrada y la salida de un span se recortan a 16.000 caracteres cada una.
+- Un span guarda hasta 64 atributos más y 8.000 bytes de ellos, con cada valor de texto recortado a 2.000 caracteres, y hasta 20 eventos.
+- Una solicitud admite hasta 5 MB (después de descomprimir) y 2.000 spans, y una traza hasta 1.000 spans.
+- Cada usuario puede enviar 600 solicitudes por minuto.
+
+El operador de un servidor autoalojado puede cambiar estos valores (consulta [Límites](#límites)). Para sustituir en el texto guardado datos personales como correos electrónicos o números de tarjeta, añade [reglas de enmascaramiento](#reglas-de-enmascaramiento).
+
+## Trazas del propio mymlflow
+
+### Funciones de IA
+
+Las funciones de IA de mymlflow se trazan en el mismo espacio de trabajo sin configurar nada, con el origen `platform` y el servicio `mymlflow`. Cada llamada muestra su modelo, tokens, latencia y resultado.
+
+- Las consultas al **asesor de IA** guardan el mismo prompt y el mismo consejo que ya guarda el historial de consultas.
+- Las funciones que leen tus datos, como **Pregunta a tus documentos**, no guardan el texto de la pregunta, de los pasajes ni de la respuesta. Una traza de **Pregunta a tus documentos** tiene un span `chain` con un paso `retrieval` (nombres de documentos, páginas y puntuaciones) y la llamada al modelo como hijos, además de si se dio una respuesta.
+
+Estas trazas cuentan para el límite diario de trazas. Un administrador del servidor puede apagarlas con `PYCARET_GENAI_TRACE_PLATFORM=false`.
+
+### Llamadas a través de endpoints de LLM
+
+Cuando tu aplicación llama a un [endpoint de LLM](/docs/api/llm-endpoints/) dentro de una solicitud trazada, envía con la llamada la cabecera estándar W3C `traceparent`. La mayoría de las instrumentaciones HTTP de OpenTelemetry la añaden por ti. El gateway añade entonces un span `llm` (o `embedding`) a tu traza, como hijo del span de la cabecera, con:
+
+- el nombre del endpoint y el modelo que respondió,
+- los tokens de entrada y de salida, el coste de la llamada y su latencia,
+- si se usó el respaldo, y el id de la solicitud.
+
+El span del gateway nunca contiene los mensajes ni la respuesta: los guardan tus propios spans, si decides enviarlos. Una llamada sin `traceparent`, o con uno no válido, no se traza. Si el span del gateway llega antes que los tuyos, la traza muestra el origen `gateway` hasta que lleguen tus spans.
+
+## Explorar trazas
+
+La lista de trazas va de la más reciente a la más antigua, y cada filtro se puede combinar con los demás:
+
+| Parámetro | Deja las trazas |
+| --- | --- |
+| `q` | cuyo nombre, avance de entrada o salida, sesión o usuario contiene el texto, o cuyo id de traza es exactamente el texto |
+| `status` | `ok` o `error` |
+| `source` | `otlp` (enviadas por tu exportador), `platform` (funciones de IA del propio mymlflow) o `gateway` |
+| `service` | de este servicio |
+| `kind` | que tienen al menos un span de este tipo |
+| `prompt_id`, `prompt_version` | que usaron este prompt, o esta versión de él |
+| `feedback` | `up` o `down` (al menos un pulgar de ese tipo), `any` o `none` (valoraciones de personas), `judged` (con puntuación de un juez) |
+| `session` | de esta sesión |
+| `from`, `to` | que empezaron en este intervalo; una fecha sola en `to` incluye ese día completo (UTC) |
+| `min_ms` | que tardaron al menos estos milisegundos |
+
+Usa `offset` y `limit` (hasta 100, 50 por defecto) para paginar los resultados; la respuesta incluye `total`.
+
+Al abrir una traza recibes todos sus spans ordenados por hora de inicio. Cada span trae su `parent_span_id` (para dibujar el árbol), `offset_ms` desde el inicio de la traza y `duration_ms` (para dibujar la línea de tiempo), su tipo, estado y mensaje de error, modelo, tokens, coste, entrada, salida, atributos, eventos y la versión del prompt vinculada. La traza llega también con sus valoraciones.
+
+`GET .../genai/traces-stats?days=7` devuelve, por día UTC (de 1 a 90 días), el número de trazas y de errores, la latencia p50 y p95, los tokens, el coste y los pulgares.
+
+## Valoraciones
+
+Las personas que pueden escribir en el espacio de trabajo pueden valorar una traza, o uno de sus spans:
+
+| Campo | Significado |
+| --- | --- |
+| `thumb` | `1` (bien) o `-1` (mal). Un pulgar nuevo de la misma persona sustituye al anterior en esa traza |
+| `label` | una categoría corta, de hasta 60 caracteres, por ejemplo `wrong-order-status` |
+| `comment` | texto libre, de hasta 2.000 caracteres |
+| `expected` | la respuesta que debería haber dado, de hasta 20.000 caracteres. Pasa a ser la respuesta esperada cuando creas un conjunto de prueba o ejecutas un juez |
+| `span_id` | opcional: el span al que se refiere la valoración |
+
+Da al menos uno de `thumb`, `label`, `comment` o `expected`.
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/genai/traces/$TRACE_ID/feedback" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"thumb": -1, "label": "outdated-policy", "expected": "Returns are accepted for 30 days, not 14."}'
+```
+
+`$TRACE_ID` es el `id` de la traza en la lista, no el id de traza hexadecimal de OpenTelemetry. Puedes borrar tus propias valoraciones; los administradores del espacio de trabajo pueden borrar cualquier valoración o veredicto.
+
+## Jueces LLM sobre trazas
+
+Leer cientos de trazas a mano no escala. Una ejecución de juez pide a uno de tus [endpoints de LLM](/docs/api/llm-endpoints/) que califique la respuesta de cada traza seleccionada según tu rúbrica, con una puntuación de 0 a 1 y una razón breve. Usa el mismo juez que la [evaluación de LLM](/docs/api/llm-evaluation/).
+
+- **Selección:** hasta 50 trazas por ejecución (`trace_ids`). Elígelas con los filtros, por ejemplo las trazas con un pulgar abajo de la semana pasada.
+- **Qué ve el juez:** la entrada y la salida de la traza, y la respuesta corregida de las valoraciones de las personas cuando la hay. Antes se ocultan claves, tokens, credenciales en URL, correos electrónicos y secuencias largas de dígitos. Una traza sin salida no recibe veredicto.
+- **Endpoint y presupuesto:** las llamadas pasan por el endpoint que nombres, así que se aplican su presupuesto mensual, su límite de llamadas y sus registros de uso. La ejecución también se detiene en su propio `budget_usd` (1 por defecto, 20 como máximo) y conserva los veredictos que ya tiene.
+- **Rúbrica:** hasta 2.000 caracteres, por ejemplo "La respuesta debe citar la política de devoluciones vigente y no debe prometer reembolsos". Da al juez un `name` (se muestra junto a cada veredicto) y, si quieres, un `pass_score` (0,7 por defecto).
+- **Una ejecución a la vez** por espacio de trabajo, y hasta 10 inicios por minuto por usuario.
+
+Los veredictos son orientativos. Cada uno se guarda como una valoración con el origen `judge`, junto a las valoraciones de las personas, y no cambia nada más. La puntuación de juez de la traza es la media de la última puntuación de cada nombre de juez.
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/judge-jobs" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"trace_ids": ["'"$TRACE_ID"'"], "endpoint": "judge", "name": "policy", "rubric": "The answer must match the current return policy.", "budget_usd": 0.5}'
+```
+
+La ejecución empieza como `queued`, pasa a `running` y termina como `succeeded`, `partial` (algunas trazas no recibieron veredicto, o el presupuesto se agotó después de algunos veredictos), `failed` o `cancelled`. Si se detiene antes de tiempo, `error_code` indica por qué, por ejemplo `genai_judge_budget_reached` o `llm_budget_exceeded`. Los jueces necesitan que los endpoints de LLM estén activados en el servidor.
+
+## Evaluación en línea
+
+Una ejecución de juez puntúa las trazas que eliges. La evaluación en línea puntúa el tráfico nuevo por sí sola: describes un juez una vez, como una regla, y mymlflow califica una parte de las trazas que llegan. Así una caída de calidad aparece en un gráfico o en una alerta sin que nadie tenga que leer trazas.
+
+### Reglas
+
+Un espacio de trabajo puede tener hasta 20 reglas. Cada regla tiene:
+
+| Campo | Significado |
+| --- | --- |
+| `name` | único en el espacio de trabajo; se muestra junto a cada veredicto |
+| `endpoint` | el [endpoint de LLM](/docs/api/llm-endpoints/) que juzga |
+| `rubric` | cómo es una buena respuesta, igual que en una ejecución de juez |
+| `sample_rate` | la parte de las trazas que se puntúa: más de 0 y como máximo 1 (0,1 por defecto, una traza de cada diez) |
+| `pass_score` | la puntuación a partir de la cual un veredicto cuenta como aprobado (0,7 por defecto) |
+| `service`, `source` | opcionales: solo las trazas de esta aplicación, o solo las de este origen (`otlp`, `platform` o `gateway`) |
+| `daily_budget_usd` | lo máximo que la regla puede gastar por día UTC (1 por defecto, como máximo el presupuesto máximo de juez, 20 por defecto) |
+| `alert_below`, `alert_min_samples` | alerta opcional, consulta [Alertas](#alertas) |
+| `enabled` | apaga la regla sin borrarla |
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "policy-live", "endpoint": "judge", "rubric": "The answer must match the current return policy.", "service": "helpdesk-bot", "sample_rate": 0.05, "daily_budget_usd": 2, "alert_below": 0.6}'
+```
+
+### Cómo se puntúan las trazas
+
+- La decisión de muestreo es fija para cada par de regla y traza, y una regla puntúa cada traza como máximo una vez.
+- Una traza se puntúa más o menos un minuto después de que llegue su último span, así que los spans que llegan en lotes posteriores forman parte de lo que lee el juez.
+- Un trabajo en segundo plano se ejecuta cada 2 minutos y puntúa como máximo 20 trazas por regla en cada pasada.
+- Cada veredicto se guarda como una valoración de juez en la traza, con el nombre de la regla como nombre del juez y el id de la regla en `online_rule_id`, y actualiza la puntuación de juez de la traza. Como todo veredicto, es orientativo y no cambia nada más.
+
+### Gasto
+
+- Cada llamada pasa por el endpoint de LLM, así que también se aplican su presupuesto mensual, su límite de llamadas y sus registros de uso.
+- Cuando la regla agota su presupuesto diario, la puntuación se pausa hasta el siguiente día UTC. Las trazas que llegan mientras tanto no se puntúan después.
+- Cuando la puntuación falla, por ejemplo porque el endpoint rechaza la llamada, la regla muestra el motivo en `last_error`.
+
+Como las ejecuciones de juez, la evaluación en línea necesita que los endpoints de LLM estén activados en el servidor. Un administrador del servidor puede apagarla con `PYCARET_GENAI_ONLINE_ENABLED=false`.
+
+### Puntuaciones a lo largo del tiempo
+
+`GET /genai/online-rules/{id}/series?days=7&bucket=day` (o `bucket=hour`) devuelve, para cada intervalo, el número de veredictos, la puntuación media y la tasa de aprobados. Úsalo para ver si una nueva versión del prompt o un cambio de modelo movió la calidad de las respuestas reales.
+
+### Alertas
+
+Da a una regla un valor `alert_below` entre 0 y 1 para enterarte cuando baje la calidad. Una alerta se abre cuando la puntuación media de los últimos `alert_min_samples` veredictos (10 por defecto) de las últimas 24 horas queda por debajo de `alert_below`.
+
+- Una regla tiene como máximo una alerta abierta a la vez.
+- La alerta se resuelve sola cuando la media se recupera. Un miembro que puede escribir también puede resolverla con `POST /genai/online-alerts/{id}/resolve`.
+- Cuando se abre una alerta, se avisa a los [webhooks](/docs/api/webhooks/) suscritos al evento `genai.alert`.
+- `GET /workspaces/{id}/genai/online-alerts?status=open` lista las alertas abiertas (`resolved` y `all` también sirven).
+
+## Exportar
+
+`GET .../genai/traces-export?format=jsonl` (o `format=csv`) descarga las trazas que cumplen los mismos filtros que la lista, de la más reciente a la más antigua, hasta 5.000 filas. Cada fila trae el id de traza, nombre, hora de inicio, estado, duración, tokens, coste, servicio, sesión, la entrada y la salida completas, la respuesta corregida de las valoraciones (`expected`), pulgares, categorías, comentarios y puntuación de juez. En CSV, las listas se unen con ` | `. Cada usuario puede exportar 20 veces por minuto.
+
+## Crear un conjunto de prueba a partir de trazas
+
+El tráfico real da los mejores casos de prueba. `POST .../genai/traces-to-eval-set` añade las trazas seleccionadas (hasta 500) a un conjunto de prueba de [evaluación de LLM](/docs/api/llm-evaluation/):
+
+- da `set_id` para añadirlas a un conjunto existente, o `name` para crear uno nuevo (no ambos);
+- `expected` elige la respuesta esperada: `feedback` (la respuesta corregida que dieron las personas, por defecto), `output` (lo que respondió la traza, útil para detectar regresiones) o `none`.
+
+La entrada de cada traza se convierte en una fila. Las trazas sin entrada, o con una entrada más larga de lo que admite un conjunto de prueba, se omiten y se cuentan en `skipped`. Se aplican los límites de los conjuntos de prueba de la evaluación de LLM, y la evaluación de LLM debe estar activada en el servidor.
+
+## Retención y límite diario
+
+| | Cuenta de evaluación alojada | Valor por defecto autoalojado |
+| --- | --- | --- |
+| Días que se guarda una traza | 14 | 30 (`PYCARET_GENAI_TRACE_RETENTION_DAYS`, de 1 a 3650) |
+| Trazas nuevas por espacio de trabajo y día | 1.000 | sin límite |
+
+Cada traza se borra con sus spans y valoraciones cuando termina su retención; la fecha de caducidad se fija cuando la traza se guarda por primera vez (`expires_at`). El límite diario cuenta las trazas guardadas por primera vez desde las 00:00 UTC, incluidas las de las funciones de IA del propio mymlflow. Pasado el límite, las trazas nuevas se rechazan como éxito parcial, pero los spans de una traza ya aceptada siguen llegando. `GET .../genai/config` muestra la retención, el límite y cuántas trazas guardó hoy el espacio de trabajo. Un administrador del espacio de trabajo puede guardar las trazas menos tiempo, consulta [Ajustes del espacio de trabajo](#ajustes-del-espacio-de-trabajo).
+
+## Ajustes del espacio de trabajo
+
+Los administradores del espacio de trabajo cambian estos ajustes; todos los miembros pueden leerlos.
+
+### Retención por espacio de trabajo
+
+Define cuántos días guarda este espacio de trabajo sus trazas:
+
+```bash
+curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/settings" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"retention_days": 7}'
+```
+
+Se acepta cualquier valor desde 1 día hasta el límite del servidor; en la cuenta de evaluación alojada el límite es de 14 días. `null` vuelve al valor por defecto del servidor. Cuando reduces la retención, las trazas más antiguas que el nuevo valor se borran en la siguiente pasada de mantenimiento, en menos de 15 minutos.
+
+### Limitar las trazas de una aplicación a un proyecto
+
+Por defecto todos los miembros del espacio de trabajo ven todas las trazas. Cuando las trazas de una aplicación solo deben llegar a algunas personas, por ejemplo un asistente para el equipo de recursos humanos, asocia el nombre de servicio de la aplicación a un proyecto:
+
+```bash
+curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/app-projects" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"service": "hr-assistant", "project_id": "<id del proyecto>"}'
+```
+
+- Las trazas de una aplicación asociada solo las ven las personas que pueden leer ese proyecto: en la lista, el detalle, la exportación, las estadísticas, las ejecuciones de juez, los conjuntos de prueba creados a partir de trazas, las valoraciones y las herramientas MCP.
+- Los administradores del espacio de trabajo ven todas las trazas.
+- La asociación también se aplica a las trazas ya guardadas.
+- Las aplicaciones sin asociación siguen visibles para todos los miembros. Envía `"project_id": null` para quitar una asociación.
+
+La aplicación es el atributo de recurso `service.name` de las trazas. `GET /workspaces/{id}/genai/services` lista los nombres de aplicación vistos en el espacio de trabajo.
+
+## Reglas de enmascaramiento
+
+Las reglas de enmascaramiento sustituyen los datos personales por un marcador antes de guardar un span, así que el texto original nunca llega a la base de datos. Un espacio de trabajo puede tener hasta 50 reglas.
+
+### Detectores
+
+| Detector | Encuentra | Sustitución por defecto |
+| --- | --- | --- |
+| `email` | correos electrónicos | `[EMAIL]` |
+| `phone` | números de teléfono en formatos internacionales, de 8 a 15 dígitos | `[PHONE]` |
+| `card` | números de tarjeta de pago de 13 a 19 dígitos que superan la comprobación de Luhn | `[CARD]` |
+| `iban` | números de cuenta IBAN con dígitos de control válidos | `[IBAN]` |
+| `id_number` | números de la seguridad social de EE. UU., y DNI y NIE españoles con letra de control válida | `[ID]` |
+| `ip_address` | direcciones IPv4 | `[IP]` |
+| `regex` | tu propia expresión regular, de hasta 300 caracteres | `[MASKED]` |
+
+Cada regla tiene un nombre y un detector, y puede definir su propio texto de sustitución. Una regla se aplica a todas las aplicaciones o a una sola (`service`), y se puede desactivar sin borrarla.
+
+### Qué se enmascara
+
+- El enmascaramiento se hace al guardar los spans, para todos los orígenes: las trazas que envía tu exportador, las trazas de las funciones de IA del propio mymlflow y los spans que añade el gateway.
+- Cubre las entradas y salidas de los spans, los valores de texto de los atributos, los atributos de los eventos y los mensajes de error.
+- Las trazas guardadas antes de que existiera una regla no cambian.
+
+### Probar una regla
+
+Prueba tus reglas con un texto de ejemplo antes de que se encuentren con el tráfico real. La prueba no guarda nada:
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/masking-rules/test" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Call me on +34 612 345 678 or write to ana@example.com", "service": "helpdesk-bot"}'
+```
+
+La respuesta trae el texto enmascarado en `masked`, las coincidencias de cada regla en `matches` (`name`, `detector` y `count`) y el número total de sustituciones en `total`. Añade `rules` al cuerpo para probar reglas que aún no has guardado. Todos los miembros pueden listar y probar reglas; solo los administradores del espacio de trabajo las crean, cambian y borran.
+
+## Privacidad
+
+Una traza contiene lo que tu aplicación pone en ella. Si envías la pregunta del usuario, los documentos recuperados o la respuesta del modelo, mymlflow los guarda tal como llegan, salvo los atributos con aspecto de credencial que se descartan, tus reglas de enmascaramiento y los límites de longitud anteriores. **Todos los miembros del espacio de trabajo pueden leer todas las trazas**, incluidos los lectores, salvo que la aplicación esté asociada a un proyecto. Antes de enviar trazas:
+
+- añade [reglas de enmascaramiento](#reglas-de-enmascaramiento) para los datos personales que puedan aparecer, como correos electrónicos, teléfonos o números de tarjeta, y omite en el origen lo que no necesitas para depurar;
+- usa `user.id` con un id interno en lugar de un nombre o un correo electrónico;
+- asocia una aplicación a un proyecto cuando solo algunos miembros puedan ver sus trazas (consulta [Limitar las trazas de una aplicación a un proyecto](#limitar-las-trazas-de-una-aplicación-a-un-proyecto)), o guárdala en un espacio de trabajo aparte.
+
+En la cuenta de evaluación alojada las trazas se guardan en nuestro servidor: usa datos de ejemplo o de prueba. En una instalación autoalojada con licencia se quedan en tus propios servidores.
+
+## Límites
+
+| Elemento | Por defecto | Ajuste del servidor |
+| --- | --- | --- |
+| Tamaño de la solicitud, después de descomprimir | 5 MB | `PYCARET_GENAI_MAX_REQUEST_BYTES` |
+| Spans por solicitud | 2.000 | `PYCARET_GENAI_MAX_SPANS_PER_REQUEST` |
+| Spans por traza | 1.000 | `PYCARET_GENAI_MAX_SPANS_PER_TRACE` |
+| Caracteres que se guardan de la entrada y de la salida de un span | 16.000 | `PYCARET_GENAI_MAX_PAYLOAD_CHARS` |
+| Atributos por span | 64 | `PYCARET_GENAI_MAX_ATTRIBUTES` |
+| Bytes de atributos por span | 8.000 | `PYCARET_GENAI_MAX_ATTRIBUTE_BYTES` |
+| Eventos por span | 20 | `PYCARET_GENAI_MAX_EVENTS` |
+| Solicitudes al receptor por usuario y minuto | 600 | `PYCARET_GENAI_INGEST_PER_MINUTE` |
+| Trazas por ejecución de juez | 50 | `PYCARET_GENAI_JUDGE_MAX_TRACES` |
+| Presupuesto de juez por ejecución, por defecto y máximo (USD) | 1 y 20 | `PYCARET_GENAI_JUDGE_DEFAULT_BUDGET_USD`, `PYCARET_GENAI_JUDGE_MAX_BUDGET_USD` |
+| Filas por exportación | 5.000 | `PYCARET_GENAI_EXPORT_MAX_ROWS` |
+| Evaluación en línea | activada | `PYCARET_GENAI_ONLINE_ENABLED` |
+| Reglas de evaluación en línea por espacio de trabajo | 20 | `PYCARET_GENAI_MAX_ONLINE_RULES` |
+| Espera tras el último span de una traza antes de puntuarla en línea (segundos) | 60 | `PYCARET_GENAI_ONLINE_SETTLE_SECONDS` |
+| Trazas puntuadas por regla en línea en cada pasada | 20 | `PYCARET_GENAI_ONLINE_MAX_PER_TICK` |
+| Reglas de enmascaramiento por espacio de trabajo | 50 | `PYCARET_GENAI_MAX_MASK_RULES` |
+
+## Quién puede hacer qué
+
+- Todos los miembros del espacio de trabajo, incluidos los lectores, pueden listar, buscar, abrir y exportar las trazas que pueden ver, leer sus estadísticas, leer las ejecuciones de juez, las reglas en línea, las alertas y los ajustes del espacio de trabajo, y listar y probar las reglas de enmascaramiento.
+- Los miembros que pueden escribir en el espacio de trabajo envían trazas, dan valoraciones, inician y cancelan ejecuciones de juez, crean, cambian y borran reglas en línea, resuelven alertas, crean conjuntos de prueba y borran trazas.
+- Los administradores del espacio de trabajo cambian la retención, asocian aplicaciones a proyectos, gestionan las reglas de enmascaramiento y ven todas las trazas.
+- Las cuentas de demostración pueden leer, pero no cambiar nada.
+
+## Referencia de la API
+
+Todas las rutas están bajo `/api/v1`, con la etiqueta `genai` en el documento OpenAPI.
+
+| Ruta | Para qué |
+| --- | --- |
+| `POST /tracking/otlp/v1/traces` | recibir trazas OTLP/HTTP (JSON o protobuf, gzip); alcance de la clave `track` |
+| `GET /workspaces/{id}/genai/config` | retención, límite diario, trazas de hoy, límites de tamaño, ruta del receptor |
+| `GET /workspaces/{id}/genai/traces` | listar y buscar trazas: filtros, `offset`, `limit` |
+| `GET /workspaces/{id}/genai/traces-stats` | totales por día: `days` |
+| `GET /workspaces/{id}/genai/traces-export` | descargar como `format=jsonl` o `csv`, con los mismos filtros que la lista |
+| `POST /workspaces/{id}/genai/traces-to-eval-set` | añadir trazas a un conjunto de prueba: `trace_ids`, `set_id` o `name`, `expected` |
+| `GET /genai/traces/{id}` | una traza con sus spans y valoraciones |
+| `DELETE /genai/traces/{id}` | borrar una traza |
+| `POST /genai/traces/{id}/feedback` | dar una valoración: `thumb`, `label`, `comment`, `expected`, `span_id` |
+| `DELETE /genai/feedback/{id}` | borrar una valoración (la tuya, o cualquiera si eres administrador del espacio de trabajo) |
+| `GET/POST /workspaces/{id}/genai/judge-jobs` | listar ejecuciones de juez e iniciar una: `trace_ids`, `endpoint`, `rubric`, `name`, `pass_score`, `budget_usd` |
+| `GET /genai/judge-jobs/{id}` | una ejecución de juez con su avance y su gasto |
+| `POST /genai/judge-jobs/{id}/cancel` | detener una ejecución de juez |
+| `GET/POST /workspaces/{id}/genai/online-rules` | listar las reglas de evaluación en línea y crear una |
+| `PATCH/DELETE /genai/online-rules/{id}` | cambiar o borrar una regla en línea |
+| `GET /genai/online-rules/{id}/series` | puntuaciones a lo largo del tiempo: `days`, `bucket` (`hour` o `day`) |
+| `GET /workspaces/{id}/genai/online-alerts` | alertas: `status` (`open`, `resolved` o `all`) |
+| `POST /genai/online-alerts/{id}/resolve` | resolver una alerta |
+| `GET/PUT /workspaces/{id}/genai/settings` | leer o cambiar la retención del espacio de trabajo: `retention_days` (PUT: administrador) |
+| `GET /workspaces/{id}/genai/services` | nombres de aplicación vistos en el espacio de trabajo |
+| `PUT /workspaces/{id}/genai/app-projects` | asociar una aplicación a un proyecto: `service`, `project_id` (administrador) |
+| `GET/POST /workspaces/{id}/genai/masking-rules` | listar las reglas de enmascaramiento y crear una (POST: administrador) |
+| `PATCH/DELETE /genai/masking-rules/{id}` | cambiar o borrar una regla de enmascaramiento (administrador) |
+| `POST /workspaces/{id}/genai/masking-rules/test` | probar reglas de enmascaramiento con un texto: `text`, `service`, `rules`; no guarda nada |
+
+## Errores
+
+Los errores usan el cuerpo descrito en [Errores y límites de tasa](/docs/api/errors-and-rate-limits/), con un `code` estable.
+
+| Estado | `code` | Significado |
+| --- | --- | --- |
+| `404` | `genai_disabled` | los prompts y las trazas están apagados en este servidor |
+| `403` | `genai_demo_blocked` | las cuentas de demostración no pueden enviar trazas ni dar valoraciones |
+| `400` | `genai_otlp_invalid` | el cuerpo no es una exportación de trazas OTLP válida, o usa una codificación distinta de gzip o deflate; `reason` indica por qué |
+| `413` | `genai_otlp_too_large` | la solicitud supera el límite de tamaño; envía lotes más pequeños |
+| `413` | `genai_otlp_too_many_spans` | la solicitud tiene más spans de los permitidos; envía lotes más pequeños |
+| `415` | `genai_otlp_unsupported_media` | el tipo de contenido no es `application/json` ni `application/x-protobuf` |
+| `400` | `genai_workspace_required` | envía `X-Workspace-Id`, o usa una clave vinculada a un espacio de trabajo |
+| `403` | `genai_workspace_mismatch` | `X-Workspace-Id` no es el espacio de trabajo de la clave |
+| `404` | `genai_trace_not_found` | la traza no existe, caducó o se borró |
+| `422` | `genai_filter_invalid` | un valor de filtro no es válido (`field` indica cuál) |
+| `422` | `genai_feedback_invalid` | una valoración necesita un pulgar (`1` o `-1`), una categoría, un comentario o una respuesta esperada |
+| `404` | `genai_span_not_found` | la traza no tiene ningún span con ese id |
+| `404` | `genai_feedback_not_found` | la valoración no existe |
+| `403` | `genai_feedback_not_yours` | solo quien la escribió o un administrador del espacio de trabajo puede borrar esta valoración |
+| `422` | `genai_eval_set_target` | da `set_id` o `name`, no ambos |
+| `409` | `genai_judge_unavailable` | los jueces necesitan endpoints de LLM, que no están activados en este servidor |
+| `422` | `genai_judge_too_many_traces` | una ejecución de juez puntúa como máximo 50 trazas |
+| `422` | `genai_judge_budget_invalid` | el presupuesto supera el máximo |
+| `409` | `genai_judge_active` | ya hay una ejecución de juez en curso en este espacio de trabajo |
+| `404` | `genai_judge_job_not_found` | la ejecución de juez no existe |
+| `422` | `genai_online_rule_invalid` | un campo de la regla en línea no es válido, por ejemplo una tasa de muestreo fuera del rango permitido o un presupuesto por encima del máximo |
+| `409` | `genai_too_many_online_rules` | el espacio de trabajo ya tiene el número máximo de reglas en línea |
+| `409` | `genai_online_rule_name_taken` | el espacio de trabajo ya tiene una regla en línea con ese nombre |
+| `404` | `genai_online_rule_not_found` | la regla en línea no existe |
+| `404` | `genai_online_alert_not_found` | la alerta no existe |
+| `422` | `genai_retention_invalid` | la retención no está entre 1 día y el límite del servidor |
+| `404` | `genai_project_not_found` | el proyecto no existe en este espacio de trabajo |
+| `422` | `genai_mask_rule_invalid` | la regla de enmascaramiento no es válida, por ejemplo un detector desconocido o un patrón que falta, no es válido o es demasiado largo |
+| `409` | `genai_too_many_mask_rules` | el espacio de trabajo ya tiene el número máximo de reglas de enmascaramiento |
+| `404` | `genai_mask_rule_not_found` | la regla de enmascaramiento no existe |
+| `429` | | demasiadas solicitudes; espera el tiempo indicado en `Retry-After` |
+
+## Relacionado
+
+<CardGrid>
+<Card title="Registro de prompts" href="/docs/api/prompts/">Versiona tus prompts y mira qué versión produjo cada traza.</Card>
+<Card title="Endpoints LLM" href="/docs/api/llm-endpoints/">Una sola dirección para tus modelos, con presupuestos, respaldo y los precios que se usan para el coste de las trazas.</Card>
+<Card title="Evaluar y monitorizar endpoints de LLM" href="/docs/api/llm-evaluation/">Ejecuta los conjuntos de prueba que creas a partir de trazas.</Card>
+</CardGrid>

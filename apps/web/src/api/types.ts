@@ -2154,6 +2154,14 @@ export interface PlanLimits {
   max_finetune_jobs_per_month?: number | null;
   max_feature_views?: number | null;
   max_online_feature_rows?: number | null;
+  /** LLM traces stored per workspace per UTC day. */
+  max_traces_per_day?: number | null;
+  /** Days a trace is kept before it is deleted. */
+  max_trace_retention_days?: number | null;
+  /** Model-judged online evaluations per workspace per UTC day. */
+  max_online_evals_per_day?: number | null;
+  /** Online evaluation rules per workspace. */
+  max_online_rules?: number | null;
 }
 
 export interface UsageItem {
@@ -2169,14 +2177,15 @@ export interface UsageItem {
     | 'agency_clients'
     | 'finetune_jobs'
     | 'feature_views'
-    | 'online_feature_rows';
+    | 'online_feature_rows'
+    | 'traces';
   label: string;
   current: number;
   /** `null` means unlimited. */
   max: number | null;
   unit: 'count' | 'bytes' | 'minutes';
-  /** `month` when the counter starts again every UTC month. */
-  period?: 'month' | null;
+  /** `month` / `day` when the counter starts again every UTC month / day. */
+  period?: 'month' | 'day' | null;
 }
 
 export interface BillingOverview {

@@ -56,6 +56,10 @@ READ_ONLY = {
     "list_feature_views",
     "get_feature_view",
     "get_online_features",
+    "list_prompts",
+    "get_prompt",
+    "list_traces",
+    "get_trace",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -907,6 +911,72 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_prompt_and_trace_tools_are_read_only_gets():
+    respx.get(f"{API}/workspaces/w1/genai/prompts").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "p1",
+                    "name": "support-reply",
+                    "latest_version": 2,
+                    "aliases": {"production": 1},
+                }
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_prompts", {"workspace_id": "w1"}))
+    assert out["prompts"][0]["aliases"] == {"production": 1}
+    by_name = respx.get(f"{API}/workspaces/w1/genai/prompts/by-name/support-reply").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "prompt_name": "support-reply",
+                "version": 1,
+                "uri": "support-reply@1",
+                "kind": "text",
+                "template": "Hi {{ name }}",
+                "variables": ["name"],
+                "aliases": ["production"],
+            },
+        )
+    )
+    v = payload(
+        call(
+            build_server(CFG),
+            "get_prompt",
+            {"workspace_id": "w1", "name": "support-reply", "alias": "production"},
+        )
+    )
+    assert by_name.calls.last.request.url.params["alias"] == "production"
+    assert v["reference"] == "support-reply@1" and v["variables"] == ["name"]
+    assert call(build_server(CFG), "get_prompt", {"workspace_id": "w1", "name": "../x"}).is_error
+
+    lst = respx.get(f"{API}/workspaces/w1/genai/traces").mock(
+        return_value=httpx.Response(
+            200, json={"items": [{"id": "t1", "name": "answer", "status": "ok"}], "total": 1}
+        )
+    )
+    out = payload(call(build_server(CFG), "list_traces", {"workspace_id": "w1", "status": "ok"}))
+    assert out["total"] == 1 and out["traces"][0]["trace_id"] == "t1"
+    assert lst.calls.last.request.url.params["status"] == "ok"
+    respx.get(f"{API}/genai/traces/t1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "t1",
+                "name": "answer",
+                "spans": [{"span_id": "a", "kind": "llm", "input": "x" * 3000}],
+                "feedback": [{"source": "judge", "score": 0.9}],
+            },
+        )
+    )
+    t = payload(call(build_server(CFG), "get_trace", {"trace_id": "t1"}))
+    assert t["spans"][0]["input"].endswith("[truncated]") and len(t["spans"][0]["input"]) < 2100
+    assert t["feedback"][0]["score"] == 0.9
 
 
 @respx.mock

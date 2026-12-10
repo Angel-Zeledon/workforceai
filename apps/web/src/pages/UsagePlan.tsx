@@ -62,6 +62,7 @@ const USAGE_LABEL_KEYS = {
   finetune_jobs: 'usagePlan.usageLabels.finetuneJobs',
   feature_views: 'usagePlan.usageLabels.featureViews',
   online_feature_rows: 'usagePlan.usageLabels.onlineFeatureRows',
+  traces: 'usagePlan.usageLabels.traces',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -77,6 +78,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   finetune_jobs: Sparkles,
   feature_views: Layers,
   online_feature_rows: Table2,
+  traces: Activity,
 };
 
 const QUOTA_HELP = {
@@ -92,6 +94,7 @@ const QUOTA_HELP = {
   finetune_jobs: 'workspace.quotaFinetune',
   feature_views: 'workspace.quotaFeatureViews',
   online_feature_rows: 'workspace.quotaOnlineFeatureRows',
+  traces: 'workspace.quotaTraces',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {
@@ -166,6 +169,8 @@ function UsageMeter({ item }: { item: UsageItem }) {
       )}
       {item.period === 'month' ? (
         <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perMonth')}</p>
+      ) : item.period === 'day' ? (
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perDay')}</p>
       ) : null}
     </div>
   );

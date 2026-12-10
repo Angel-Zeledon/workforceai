@@ -87,6 +87,12 @@ class CandidateIn(BaseModel):
     system_prompt: str | None = Field(
         default=None, max_length=service.MAX_SYSTEM_PROMPT, description="A prompt version."
     )
+    prompt: str | None = Field(
+        default=None,
+        max_length=130,
+        description="A registered prompt instead of system_prompt: 'name' (latest), 'name@3' "
+        "(version 3) or 'name:production' (an alias). Recorded in the prompt's lineage.",
+    )
 
 
 class JudgeIn(BaseModel):

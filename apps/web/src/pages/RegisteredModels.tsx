@@ -4,7 +4,8 @@
  * One page, three URL tabs: Registry (this list), Approvals and Lineage
  * (the former sibling pages, now panels). At project level (`?project=`)
  * the registry is filtered to that project; "Show all projects" drops the
- * filter. Tab ids: `registry` (default, no param), `approvals`, `lineage`.
+ * filter. Tab ids: `registry` (default, no param), `approvals`, `lineage`,
+ * `llms`, `prompts` (prompt registry) and `traces` (LLM traces).
  */
 
 import { useState } from 'react';
@@ -30,9 +31,11 @@ import { ValidationInbox } from '@/components/deploy/ValidationPanel';
 import { LineagePanel } from '@/pages/Lineage';
 import { LlmPanel } from '@/components/llm/LlmPanel';
 import { FinetunePanel } from '@/components/finetune/FinetunePanel';
+import { PromptsPanel } from '@/components/genai/PromptsPanel';
+import { TracesPanel } from '@/components/genai/TracesPanel';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
-export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetune';
+export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetune' | 'prompts' | 'traces';
 
 export function RegisteredModels() {
   const { t } = useTranslation('models');
@@ -42,7 +45,7 @@ export function RegisteredModels() {
   const [, setParams] = useSearchParams();
   const projectId = nav.projectId ?? null;
   const [newOpen, setNewOpen] = useState(false);
-  const { canWrite } = useWorkspaceAccess(wsId);
+  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
   const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -62,6 +65,8 @@ export function RegisteredModels() {
       { value: 'lineage', label: t('tabs.lineage') },
       { value: 'llms', label: t('tabs.llms') },
       { value: 'finetune', label: t('tabs.finetune') },
+      { value: 'prompts', label: t('tabs.prompts') },
+      { value: 'traces', label: t('tabs.traces') },
     ],
     'aria-label': t('tabs.label'),
   });
@@ -123,6 +128,8 @@ export function RegisteredModels() {
         {tab.value === 'lineage' && <LineagePanel />}
         {tab.value === 'llms' && <LlmPanel wsId={wsId} />}
         {tab.value === 'finetune' && <FinetunePanel wsId={wsId} />}
+        {tab.value === 'prompts' && <PromptsPanel wsId={wsId} canWrite={canWrite} />}
+        {tab.value === 'traces' && <TracesPanel wsId={wsId} canWrite={canWrite} isAdmin={isAdmin} />}
         {tab.value === 'registry' && (
           <>
             {projectId && (

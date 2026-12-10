@@ -211,6 +211,7 @@ class LLMRouter:
             )
 
         provider = self.build_provider(setting)
+        started_ns = time.time_ns()
         started_at = time.perf_counter()
         raw: dict[str, Any] | None = None
         error: str | None = None
@@ -275,6 +276,7 @@ class LLMRouter:
         session.add(row)
         session.commit()
         session.refresh(row)
+        _trace_consult(ctx, setting, provider, started_ns, error, advice)
 
         if error:
             # Persist first, then surface to the caller.
@@ -328,6 +330,41 @@ def reset_router() -> None:
     global _router
     with _lock:
         _router = None
+
+
+def _trace_consult(
+    ctx: ConsultationContext,
+    setting: LLMProviderSetting,
+    provider: LLMProvider,
+    started_ns: int,
+    error: str | None,
+    advice: LLMAdvice,
+) -> None:
+    """Record the call as a platform trace (genai); never raises."""
+    try:
+        from pycaret_server.genai.tracer import record_llm_call
+
+        usage = getattr(provider, "last_usage", None)
+        tokens = usage if isinstance(usage, tuple) and len(usage) == 2 else None
+        record_llm_call(
+            ctx.workspace_id,
+            name=ctx.consultation_type,
+            provider=setting.provider,
+            model=setting.model_name,
+            started_ns=started_ns,
+            ended_ns=time.time_ns(),
+            error=error,
+            prompt=None
+            if ctx.redact
+            else _truncate(
+                ctx.stored_prompt if ctx.stored_prompt is not None else ctx.user, 20_000
+            ),
+            answer=None if ctx.redact else advice.model_dump(),
+            tokens=tokens,
+            redact=ctx.redact,
+        )
+    except Exception:  # noqa: BLE001 - tracing must never break a consultation
+        _log.debug("platform trace failed", exc_info=True)
 
 
 def _truncate(s: str, n: int) -> str:

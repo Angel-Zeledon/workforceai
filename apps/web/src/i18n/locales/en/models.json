@@ -135,7 +135,9 @@
     "approvals": "Approvals",
     "lineage": "Lineage",
     "llms": "LLMs",
-    "finetune": "Fine-tuning"
+    "finetune": "Fine-tuning",
+    "prompts": "Prompts",
+    "traces": "Traces"
   },
   "finetune": {
     "title": "Foundation models and fine-tuning",

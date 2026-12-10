@@ -43,6 +43,7 @@ from mlflow_es.errors import (
     ServerError,
     WaitTimeoutError,
 )
+from mlflow_es.genai import PromptVersion, Span, Tracer
 from mlflow_es.models import (
     ApiKey,
     BatchJob,
@@ -90,11 +91,14 @@ __all__ = [
     "PermissionDeniedError",
     "Prediction",
     "Project",
+    "PromptVersion",
     "RateLimitError",
     "RegisteredModel",
     "Run",
     "RunFailedError",
     "ServerError",
+    "Span",
+    "Tracer",
     "Trial",
     "User",
     "WaitTimeoutError",

@@ -148,6 +148,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/llm-endpoints',
       'api/llm-evaluation',
       'api/finetune',
+      'api/prompts',
+      'api/llm-tracing',
     ],
   },
   {
