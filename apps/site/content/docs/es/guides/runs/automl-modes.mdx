@@ -1,5 +1,5 @@
 ---
-sourceHash: "9f357d6efefb"
+sourceHash: "150ab9f5117b"
 title: "Modos de AutoML y clasificación de modelos"
 description: "Elige hasta dónde llega la búsqueda de algoritmos, fija presupuestos de modelos y tiempo, y luego compara, inspecciona y reta a los modelos que produce."
 status: complete
@@ -29,7 +29,7 @@ La parte de filas (32 %) y el número de modelos que se reentrenan (4 en Piloto 
 - **Máximo de minutos** es un presupuesto de tiempo contado desde el inicio de la ejecución (de 1 a 1440). Un modelo que no haya empezado cuando se agote se omite. Los que ya entrenan terminan.
 - **Parar antes** deja de empezar modelos nuevos cuando varios seguidos (de 2 a 20) no superaron la mejor puntuación hasta el momento.
 
-La evaluación alojada limita cada ejecución a 30 modelos y 30 minutos. Si pides más, o no pones límite, la tarjeta avisa de que la ejecución usará ese límite y el registro de la búsqueda lo anota. Una instalación con licencia no tiene ese tope salvo que el administrador lo fije.
+La evaluación alojada limita cada ejecución a 30 modelos y 60 minutos, y a cada persona a 5 ejecuciones de AutoML y 120 minutos de AutoML al día (el contador vuelve a empezar a las 00:00 UTC; la página de Uso muestra lo que queda). Si pides más, o no pones límite, la tarjeta avisa de que la ejecución usará ese límite y el registro de la búsqueda lo anota. Una ejecución que no cabe en los minutos de hoy se rechaza con un mensaje que lo explica. Una instalación con licencia no tiene estos topes salvo que el administrador los fije.
 
 ## Lee la clasificación
 
@@ -71,3 +71,26 @@ La misma información está en la API (etiqueta `automl`), en el cliente de Pyth
 | `GET /runs/{id}/trials/{trial}/blueprint` | El grafo de pasos. |
 | `POST /runs/{id}/trials/{trial}/challenger` | Guarda si hace falta y añade como retador. |
 | `GET /automl/limits` | Modos, topes de la cuenta y la forma de la búsqueda. |
+
+## Reglas de muestreo
+
+Piloto automático solo muestrea cuando los datos son grandes: con menos de 10 000 filas (`MLFLOW_AUTOML_FULL_DATA_BELOW_ROWS`) cada candidato se entrena con todas las filas. Cuando muestrea, un objetivo de clasificación se muestrea por clase: cada clase conserva su parte de las filas, nunca menos de 50 filas de una clase (`MLFLOW_AUTOML_MIN_ROWS_PER_CLASS`), y una clase con menos filas se conserva entera. El registro de la búsqueda muestra las filas que usó cada prueba.
+
+## Documentación del modelo (AutoDoc)
+
+En la página de un modelo, **Documentación del modelo** genera un documento técnico a partir de datos guardados: resumen, datos, variables y su importancia, plano del modelo, validación (todas las métricas guardadas y resultados por clase) y limitaciones. Descárgalo como página web, PDF o archivo Word, en tu idioma. Cada frase es una plantilla fija rellena con valores guardados; no la escribe ninguna IA. El documento se genera al pedirlo (unos segundos), así que no hay un trabajo en segundo plano que esperar.
+
+Los administradores del espacio de trabajo dan forma a todos los documentos en **Ajustes del espacio de trabajo, General, Plantilla de documentación del modelo**: activar o desactivar secciones, fijar título, texto de cabecera y de pie, y añadir un logotipo PNG de hasta 150 KB.
+
+El botón **Notebook de entrenamiento** descarga un `.ipynb` que reconstruye el modelo elegido con la API del motor: carga tus datos, recrea la configuración, entrena el mismo algoritmo con los mismos hiperparámetros y lista el plano guardado, para que puedas leer y repetir la receta.
+
+Los modelos que contienen los pasos avanzados del motor codificación del objetivo (avanzada), variables de retardo o selección por estabilidad no se pueden exportar a ONNX; la exportación indica qué paso lo impide.
+
+| Petición | Devuelve |
+|---|---|
+| `GET /runs/{id}/trials/{trial}/autodoc?format=html\|pdf\|docx&lang=en\|es` | El archivo de documentación. |
+| `GET /workspaces/{id}/autodoc-template` | La plantilla. |
+| `PUT /workspaces/{id}/autodoc-template` | Guarda la plantilla (administradores). |
+| `GET /runs/{id}/trials/{trial}/export/training_notebook` | El notebook de entrenamiento. |
+
+Desde Python: `client.automl.autodoc(run_id, trial_id, format="pdf")`, `client.automl.training_notebook(...)` y `client.automl.set_autodoc_template(...)`. La herramienta MCP `get_model_documentation` devuelve el HTML.

@@ -28,7 +28,7 @@ The share of rows (32%) and the number of models retrained (4 for Autopilot, 5 f
 - **Most minutes** is a time budget counted from the start of the run (1 to 1,440). A model that has not started when it runs out is skipped. Models already training finish.
 - **Stop early** stops starting new models after a number of them in a row (2 to 20) did not beat the best score so far.
 
-The hosted evaluation limits a run to 30 models and 30 minutes. If you ask for more, or for no limit, the card says that the run will use the limit, and the search log records it. A licensed installation has no such cap unless the administrator sets one.
+The hosted evaluation limits a run to 30 models and 60 minutes, and each person to 5 AutoML runs and 120 AutoML minutes per day (the counter starts again at 00:00 UTC; the Usage page shows what is left). If you ask for more, or for no limit, the card says that the run will use the limit, and the search log records it. A run that would not fit in today's minutes is refused with a message that says so. A licensed installation has no such caps unless the administrator sets them.
 
 ## Read the leaderboard
 
@@ -70,3 +70,26 @@ The same information is available from the API (tag `automl`), the Python client
 | `GET /runs/{id}/trials/{trial}/blueprint` | The step graph. |
 | `POST /runs/{id}/trials/{trial}/challenger` | Promote if needed and add as a challenger. |
 | `GET /automl/limits` | Modes, account caps and the search shape. |
+
+## Sampling rules
+
+Autopilot only samples when the data is large: with fewer than 10,000 rows (`MLFLOW_AUTOML_FULL_DATA_BELOW_ROWS`) every candidate trains on all rows. When it does sample, a classification target is sampled by class: each class keeps its share of the rows, never fewer than 50 rows of a class (`MLFLOW_AUTOML_MIN_ROWS_PER_CLASS`), and a class with fewer rows than that is kept whole. The search log shows the rows each trial used.
+
+## Model documentation (AutoDoc)
+
+On a model's page, **Model documentation** makes a technical document of that model from stored data: overview, data, features and their importance, blueprint, validation (every recorded metric, per-class results) and limitations. Download it as a web page, PDF or Word file, in your language. Every sentence is a fixed template filled with stored values; no AI writes it. The document is made on request (a few seconds), so there is no background job to wait for.
+
+Workspace admins shape every document in **Workspace settings, General, Model documentation template**: turn sections on or off, set the title, header and footer text, and add a PNG logo of up to 150 KB.
+
+The **Training notebook** button downloads a `.ipynb` that rebuilds the chosen model with the engine API: it loads your data, recreates the setup, fits the same algorithm with the same hyperparameters and lists the saved blueprint, so you can read and rerun the recipe.
+
+Models that contain the advanced engine steps target encoding (advanced), lag features or stability selection cannot be exported to ONNX; the export says which step blocks it.
+
+| Request | Returns |
+|---|---|
+| `GET /runs/{id}/trials/{trial}/autodoc?format=html\|pdf\|docx&lang=en\|es` | The documentation file. |
+| `GET /workspaces/{id}/autodoc-template` | The template. |
+| `PUT /workspaces/{id}/autodoc-template` | Save the template (workspace admins). |
+| `GET /runs/{id}/trials/{trial}/export/training_notebook` | The training notebook. |
+
+From Python: `client.automl.autodoc(run_id, trial_id, format="pdf")`, `client.automl.training_notebook(...)` and `client.automl.set_autodoc_template(...)`. The MCP tool `get_model_documentation` returns the HTML.

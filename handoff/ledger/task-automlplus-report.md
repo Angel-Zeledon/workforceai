@@ -103,3 +103,34 @@ Worktree `.worktrees/sv2-automlplus`, branch `feat/studio-v2-automlplus`, base `
 - Cap values 30 models / 30 minutes for evaluation accounts: adjust in `DEFAULT_PLAN_LIMITS` (or `PYCARET_PLAN_LIMITS`).
 - Autopilot 32 % / top 4 / Comprehensive top 5 are now settings with those defaults; confirm the defaults.
 - Spanish term for challenger follows the existing docs: "retador".
+
+## Session 2026-12-09 (Mac), part 2: AutoDoc, training notebook, ONNX, owner decisions
+
+Same branch `feat/studio-v2-automlplus` (worktree `.worktrees/sv2-automlplus`), commits `f11e9f341` and `fbc89313f` plus a docs commit. No history rewriting this time. All checks (ast.parse with warnings as errors, json.load, control bytes, conflict markers) ran inside Docker (`mymlflow-pytest:99b92c2e76c3`, `node:22` for the i18n stamp and locale edits). Nothing was run on the host except git and file editing. No tests were run (owner: one campaign at the end).
+
+### AutoDoc
+- Extends the existing report code instead of duplicating it: `model_report.facts.gather` supplies the facts, `model_report.text` supplies the task, validation and risk sentences, `pdfdoc.Document` writes the PDF (new `max_pages` parameter, default unchanged at 6; AutoDoc uses 40), `blueprint.describe` supplies the blueprint.
+- New `pycaret_server/autodoc/` (`template.py`, `content.py`, `render.py`) and router `api/autodoc.py` (OpenAPI tag `automl`):
+  - `GET /runs/{id}/trials/{tid}/autodoc?format=html|pdf|docx&lang=en|es` (viewer; same rate-limit bucket as the model report; bounded by `model_report_timeout_seconds`; 4 MB cap).
+  - `GET|PUT /workspaces/{id}/autodoc-template` (read: member; write: workspace admin). Stored in `Workspace.config["autodoc"]`: title, header text, footer text, ordered sections on/off (overview, data, features, blueprint, validation, limitations), PNG logo (base64, 150 KB cap).
+- Format decisions: HTML and PDF as asked. DOCX is written with the standard library only (`zipfile` + WordprocessingML). `python-docx` is NOT in `uv.lock`, so no dependency was added; the DOCX carries text, tables and header but not the logo or the bar charts (bars become label/value tables). No new dependencies in this part.
+- Background job: not needed. Generation is a few seconds and bounded by the existing timeout, so it is synchronous; stated in the docs.
+- Coded errors (en+es): `autodoc_template_invalid`, `autodoc_section_unknown`, `autodoc_logo_invalid`, `autodoc_logo_too_large`.
+- UI: `AutodocButtons` on the model page (HTML / PDF / Word + training notebook), `AutodocTemplateCard` in Workspace settings > General; HelpTips `automl.autodoc`, `automl.autodocTemplate` (<= 320 chars); en+es. Vitest `Autodoc.test.tsx`.
+- SDK: `client.automl.autodoc`, `training_notebook`, `autodoc_template`, `set_autodoc_template`. MCP read tool `get_model_documentation` (HTML, 200 KB cap). Docs en+es in `automl-modes.mdx`.
+- Tests: `services/api/tests/test_autodoc.py` (template rules, content en/es, HTML/PDF/DOCX, routes and access, template use, notebook, ONNX reasons), SDK test.
+
+### Glass-box training notebook
+New export format `training_notebook` (`exports/training_notebook.py`, wired in `api/runs.py`: formats tuple, media type, filename `*_training.ipynb`, dependency error -> 422). Reuses the existing nbformat guard. Reproduces the recipe with the engine API (`XExperiment(target, **setup).fit(df)`, `create_model(model_id, **params)`), narrates the saved blueprint, leaves out internal `_` keys, no mlflow import.
+
+### ONNX for the three new engine steps
+Marked non-exportable with a reason, following the existing pattern: `ONNX_SUPPORT` in `pycaret/steps/autofe.py` now holds `target_encoding_plus`, `lag_features`, `stability_selection` (so `onnx_blocker` answers), and `onnx_graph` shows a readable name and a specific reason in the existing coded error `onnx_step_unsupported` instead of the generic "no ONNX equivalent". Engine test added.
+
+### Owner decisions applied
+- Evaluation caps: `max_automl_models` 30, `max_automl_minutes` 60 per run (also on `free`), plus daily `max_automl_runs_per_day` 5 and `max_automl_minutes_per_day` 120 in `PlanLimits`. Counted per user and UTC day in the existing `UserDailyUsage` ledger (`claim_automl_day`, claimed at dispatch next to `admit_run`, for modes other than manual; the minutes claimed are the run's budget after the per-run cap). Coded 429 errors `automl_daily_runs_reached`, `automl_daily_minutes_reached` (en+es, with Retry-After until 00:00 UTC). Shown on the Usage page as "AutoML runs today" / "AutoML minutes today" (period `day`, new `perDay` string). Tests in `test_automl_daily.py`.
+- Autopilot defaults kept (32% sample, top 4, Comprehensive top 5). New settings `automl_full_data_below_rows` (10,000; `PYCARET_`/`MLFLOW_AUTOML_FULL_DATA_BELOW_ROWS`): below it nothing is sampled. Classification sampling is always stratified on the target, keeps at least `automl_min_rows_per_class` (50) rows per class, and keeps smaller classes whole. A trial record reports `sample: null` when all rows were used. Tests for both.
+- Docs en+es updated (caps, sampling rules, configuration reference rows; es stamped).
+
+### Open points
+- Not run: pytest, vitest, tsc (no campaign yet). The Usage page type `UsageItem.key` gained two literals; a typecheck should confirm exhaustive records.
+- Per-user (not per-workspace) daily counters, as for runs per day; say if the owner wants them per workspace.
