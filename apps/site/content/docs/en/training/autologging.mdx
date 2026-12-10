@@ -1,0 +1,67 @@
+---
+title: "Autologging"
+description: "Log parameters, metrics and models from scikit-learn, XGBoost, LightGBM, CatBoost, Lightning, Keras, Transformers, statsmodels, plain PyTorch loops and Spark ML with one line."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+`autolog()` patches the training libraries you already use so that every training call logs its parameters, metrics and model to a mymlflow run. You do not change your training code.
+
+```python
+from mlflow_es import tracking
+
+tracking.autolog()                           # every supported library that is installed
+tracking.autolog(["torch", "statsmodels"])   # only these
+tracking.autolog(disable=True)               # put every original function back
+```
+
+A library is imported only if it is installed, and a logging failure never interrupts training: it is reported once as a warning (or silently with `silent=True`) and training goes on. With no active run, a training call starts one and ends it afterwards; inside `tracking.start_run()` everything goes to your run.
+
+## What each library logs
+
+| Library | Name | What is logged |
+|---|---|---|
+| scikit-learn | `sklearn` | Estimator params, training scores, the model; a grid or random search also logs up to 50 candidate child runs |
+| XGBoost, LightGBM, CatBoost | `xgboost`, `lightgbm`, `catboost` | Params, the metric of every boosting round, best iteration, feature importance (`feature_importance.json`), the model |
+| Lightning | `lightning` | Hyperparameters, epoch metrics, the model |
+| Keras | `keras` | Optimizer and fit settings, epoch metrics (batch metrics with `log_every_n_steps`), the model |
+| Transformers | `transformers` | Training arguments, every `Trainer` log, the model |
+| statsmodels | `statsmodels` | Fit options, `aic`, `bic`, `llf`, `rsquared`, `nobs` and the other fit statistics, `coefficients.json` (params, standard errors, t and p values), the fitted results |
+| Plain PyTorch loop | `torch` | Optimizer class and hyperparameters, parameter counts, then `train_loss`, `lr` and `grad_norm` every N optimizer steps |
+| Spark ML | `pyspark` | Estimator params, pipeline stages, the fitted model (`spark-model/` artifacts) and `eval_<metric>` for each `Evaluator` call |
+
+statsmodels covers OLS, WLS, GLS, GLM, Logit, Probit, Poisson, ARIMA, SARIMAX, AutoReg, exponential smoothing and the other models built on the same `fit`.
+
+## Plain PyTorch loops
+
+A hand-written loop has no `fit` call to wrap, so autologging uses PyTorch's own optimizer-step hook and `autograd.backward`. Every `optimizer.step()` is counted. Every N steps (`log_every_n_steps`, 50 by default, and always step 1) it logs the last scalar loss, the learning rate and the global gradient norm. The loss is read only on those steps, so a GPU is not synchronised on every batch.
+
+```python
+tracking.autolog(["torch"], log_every_n_steps=20)
+
+with tracking.start_run("my-loop"):
+    for x, y in loader:
+        opt.zero_grad()
+        loss = loss_fn(model(x), y)
+        loss.backward()
+        opt.step()
+```
+
+If no run is active, a run named `torch-training` is opened at the first optimizer step and closed when the program ends. Inside Lightning, Keras or Transformers training the hook stays quiet so nothing is logged twice. A second optimizer is logged as `optimizer_1`. The model itself is not saved from a raw loop; log it yourself with `tracking.log_model(...)` when training ends.
+
+## Spark ML
+
+`Estimator.fit` is wrapped, so pipelines, `CrossValidator` and plain estimators create one run. Wrap your evaluation in the same run to keep its metric:
+
+```python
+with tracking.start_run("spark-lr"):
+    model = LogisticRegression(maxIter=20).fit(train)
+    auc = BinaryClassificationEvaluator().evaluate(model.transform(test))   # eval_areaUnderROC
+```
+
+## Options
+
+- `log_models=False` skips storing the model. `log_input_examples=True` also stores the first rows of the training data.
+- `silent=True` hides logging warnings.
+- Calling `autolog()` again changes the options without stacking patches.

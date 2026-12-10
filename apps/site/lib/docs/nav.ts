@@ -113,6 +113,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'training/distributed',
       'training/environments',
       'training/model-packages',
+      'training/autologging',
     ],
   },
   {
