@@ -201,6 +201,7 @@ def dispatch_run(
             data_source_path, scale_info = scale_training.prepare_training_sample(
                 db, ds, scale_copy, task=experiment.task,
                 target=payload.target or experiment.target, options=payload.sample,
+                allow_draw=scale_training.sync_draw_allowed(scale_copy),
             )
         elif ds.kind in CSV_KINDS:
             data_source_path = (ds.config or {}).get("path")

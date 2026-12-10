@@ -12,10 +12,13 @@ literals, formulas go through the recipe's own parser and are translated node
 by node. No user text reaches DuckDB as SQL.
 
 Differences from the in-memory engine, stated where a user sees them:
-``dedupe`` keeps one row per key but which one is not guaranteed on large data
-(``keep="none"`` is exact), as-of joins support ``backward`` / ``forward``
-without a tolerance, and ``pivot`` needs DuckDB's own pivot (the column
-values become columns, capped at 200).
+``dedupe`` keeps one row per key, chosen deterministically: by the order of a
+``sort`` step just before it, otherwise the row that sorts first (``keep="first"``)
+or last (``"last"``) by all its columns, since a partitioned table has no row
+order to follow; ``keep="none"`` is exact. As-of joins support ``backward``,
+``forward`` and ``nearest`` with an optional ``tolerance_days``; a match farther
+away than the tolerance counts as no match. ``pivot`` needs DuckDB's own pivot
+(the column values become columns, capped at 200).
 """
 
 from __future__ import annotations
@@ -215,16 +218,27 @@ def _condition(c: dict[str, Any]) -> str:
     raise _unsupported("filter", f"the operator {op}")
 
 
+def _order_sql(items: list[tuple[str, bool]]) -> str:
+    return ", ".join(f"{q(c)} {'ASC' if asc else 'DESC'} NULLS LAST" for c, asc in items)
+
+
 class _Builder:
     """Creates one temporary view per step and tracks each view's columns."""
 
     def __init__(self, con: Any) -> None:
         self.con = con
         self.cols: dict[str, list[str]] = {}
+        #: view -> ORDER BY of the last ``sort`` it inherits (what ``dedupe`` follows).
+        self.order: dict[str, list[tuple[str, bool]]] = {}
 
     def view(self, name: str, sql: str) -> None:
         self.con.execute(f"CREATE OR REPLACE TEMP VIEW {q(name)} AS {sql}")
         self.cols[name] = [str(r[0]) for r in self.con.execute(f"DESCRIBE {q(name)}").fetchall()]
+
+    def _inherit(self, sid: str, src: str) -> None:
+        """A view that keeps the rows of ``src`` (filter, compute, dedupe) keeps its sort order."""
+        if src in self.order:
+            self.order[sid] = self.order[src]
 
     def step(self, s: dict[str, Any]) -> None:
         op, src, sid = s["op"], s["source"], s["id"]
@@ -234,6 +248,7 @@ class _Builder:
             joiner = " AND " if s["mode"] == "all" else " OR "
             where = joiner.join(f"({_condition(c)})" for c in s["conditions"])
             self.view(sid, f"SELECT * FROM {S} WHERE {where}")
+            self._inherit(sid, src)
         elif op == "select":
             if s["mode"] == "keep":
                 self.view(sid, "SELECT " + ", ".join(q(c) for c in s["columns"]) + f" FROM {S}")
@@ -275,18 +290,32 @@ class _Builder:
             else:
                 sel = ", ".join([*(q(c) for c in cols), f"{sql} AS {q(name)}"])
             self.view(sid, f"SELECT {sel} FROM {S}")
+            if name not in cols:  # overwriting a column may change a sort key
+                self._inherit(sid, src)
         elif op == "sort":
-            order = ", ".join(
-                f"{q(b['column'])} {'ASC' if b['ascending'] else 'DESC'} NULLS LAST" for b in s["by"]
-            )
-            self.view(sid, f"SELECT * FROM {S} ORDER BY {order}")
+            items = [(b["column"], bool(b["ascending"])) for b in s["by"]]
+            self.view(sid, f"SELECT * FROM {S} ORDER BY {_order_sql(items)}")
+            self.order[sid] = items
         elif op == "dedupe":
             keys = s["columns"] or cols
             part = ", ".join(q(c) for c in keys)
             if s["keep"] == "none":
                 self.view(sid, f"SELECT * FROM {S} QUALIFY count(*) OVER (PARTITION BY {part}) = 1")
             else:
-                self.view(sid, f"SELECT DISTINCT ON ({part}) * FROM {S}")
+                # Deterministic: follow the sort just before, else all columns.
+                inherited = self.order.get(src)
+                if inherited:
+                    flip = s["keep"] == "last"
+                    items = [(c, asc != flip) for c, asc in inherited]
+                else:
+                    items = [(c, s["keep"] == "first") for c in cols]
+                order = _order_sql(items)
+                self.view(
+                    sid,
+                    f"SELECT * FROM {S} QUALIFY row_number() OVER "
+                    f"(PARTITION BY {part} ORDER BY {order}) = 1",
+                )
+                self._inherit(sid, src)
         elif op == "sample":
             seed = int(s.get("seed") or 0)
             if "n" in s:
@@ -339,15 +368,19 @@ class _Builder:
         as_of = s.get("as_of")
         join_kw = {"inner": "INNER JOIN", "left": "LEFT JOIN", "right": "RIGHT JOIN",
                    "outer": "FULL OUTER JOIN"}[how]
+        where = ""
+        within = None
         if as_of:
-            if as_of.get("tolerance_days") is not None:
-                raise _unsupported("join", "an as-of tolerance")
-            direction = as_of["direction"]
-            if direction == "nearest":
-                raise _unsupported("join", "a nearest as-of join")
-            cmp = ">=" if direction == "backward" else "<="
-            on.append(f"l.{q(as_of['left'])} {cmp} r.{q(as_of['right'])}")
+            if as_of["direction"] == "nearest":
+                self._asof_nearest(s)
+                return
+            backward = as_of["direction"] == "backward"
+            on.append(f"l.{q(as_of['left'])} {'>=' if backward else '<='} r.{q(as_of['right'])}")
             join_kw = "ASOF LEFT JOIN" if how == "left" else "ASOF JOIN"
+            if as_of.get("tolerance_days") is not None:
+                within = self._within(as_of, backward)
+                if how != "left":
+                    where = f" WHERE {within}"
         right_keys = {k["right"] for k in keys}
         left_key_for = {k["left"]: k["right"] for k in keys}
         sel = []
@@ -362,10 +395,70 @@ class _Builder:
                 continue  # the key lives on under the left name
             name = f"{c}{s['suffix']}" if c in taken else c
             taken.add(name)
-            sel.append(f"r.{q(c)} AS {q(name)}")
+            value = f"r.{q(c)}"
+            if within is not None and how == "left":
+                value = f"CASE WHEN {within} THEN {value} END"  # too far away: no match
+            sel.append(f"{value} AS {q(name)}")
         self.view(
             s["id"],
-            f"SELECT {', '.join(sel)} FROM {q(L)} AS l {join_kw} {q(R)} AS r ON {' AND '.join(on)}",
+            f"SELECT {', '.join(sel)} FROM {q(L)} AS l {join_kw} {q(R)} AS r "
+            f"ON {' AND '.join(on)}{where}",
+        )
+
+    @staticmethod
+    def _within(as_of: dict[str, Any], backward: bool) -> str:
+        """The match is no farther than ``tolerance_days`` from the left row's date."""
+        lt = f"CAST(l.{q(as_of['left'])} AS TIMESTAMP)"
+        rt = f"CAST(r.{q(as_of['right'])} AS TIMESTAMP)"
+        gap = f"({lt} - {rt})" if backward else f"({rt} - {lt})"
+        return f"{gap} <= to_seconds({float(as_of['tolerance_days']) * 86400.0})"
+
+    def _asof_nearest(self, s: dict[str, Any]) -> None:
+        """Nearest match: the backward and the forward match, then the closer one."""
+        L, R, sid, as_of = s["source"], s["with"], s["id"], s["as_of"]
+        lcols, rcols = self.cols[L], self.cols[R]
+        right_keys = {k["right"] for k in s["keys"]}
+        idc = f"_pc_{sid}_id"
+        lid = f"{sid}__lid"
+        self.view(lid, f"SELECT *, row_number() OVER () AS {q(idc)} FROM {q(L)}")
+        parts = {}
+        for direction in ("backward", "forward"):
+            vid = f"{sid}__{direction}"
+            self._join(
+                {
+                    **s,
+                    "id": vid,
+                    "source": lid,
+                    "how": "left",
+                    "as_of": {**as_of, "direction": direction},
+                }
+            )
+            parts[direction] = vid
+        taken = set(lcols)
+        names: list[tuple[str, str]] = []
+        for c in rcols:
+            if c in right_keys:
+                continue
+            name = f"{c}{s['suffix']}" if c in taken else c
+            taken.add(name)
+            names.append((c, name))
+        rt_out = dict(names)[as_of["right"]]
+        b, f = parts["backward"], parts["forward"]
+        lt = f"CAST(b.{q(as_of['left'])} AS TIMESTAMP)"
+        take_b = (
+            f"(f.{q(rt_out)} IS NULL OR (b.{q(rt_out)} IS NOT NULL AND "
+            f"({lt} - CAST(b.{q(rt_out)} AS TIMESTAMP)) <= "
+            f"(CAST(f.{q(rt_out)} AS TIMESTAMP) - {lt})))"
+        )
+        sel = [f"b.{q(c)}" for c in lcols]
+        sel += [f"CASE WHEN {take_b} THEN b.{q(n)} ELSE f.{q(n)} END AS {q(n)}" for _c, n in names]
+        where = ""
+        if s["how"] != "left":
+            where = f" WHERE b.{q(rt_out)} IS NOT NULL OR f.{q(rt_out)} IS NOT NULL"
+        self.view(
+            sid,
+            f"SELECT {', '.join(sel)} FROM {q(b)} AS b JOIN {q(f)} AS f "
+            f"ON b.{q(idc)} = f.{q(idc)}{where}",
         )
 
 

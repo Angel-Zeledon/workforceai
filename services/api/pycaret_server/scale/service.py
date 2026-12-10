@@ -476,6 +476,10 @@ def _runner(kind: str):  # noqa: ANN202
         from pycaret_server.scale.batch import run_task
 
         return run_task
+    if kind == "scale_sample":
+        from pycaret_server.scale.training import run_sample
+
+        return run_sample  # its target is the Job row (the request is in the payload)
     raise ValueError(f"unknown scale job kind {kind!r}")
 
 
@@ -524,6 +528,8 @@ def handle_job(job: Any, session: Session) -> None:
     p = job.payload or {}
     if job.kind == "scale_batch_partition":
         target = p.get("scale_task_id")
+    elif job.kind == "scale_sample":
+        target = job.id
     else:
         target = p.get("scale_dataset_id")
     if not target:

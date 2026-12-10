@@ -232,6 +232,7 @@ def start(
     id_column: str | None = None,
     target: dict[str, Any] | None = None,
     partition_rows: int | None = None,
+    control_pct: int = 0,
 ) -> Any:
     """Create the batch row and its partition tasks, then hand them to ``backend``."""
     from pycaret_server.db import BatchPrediction, ScaleTask
@@ -298,6 +299,7 @@ def start(
         options={
             "ignore_extra_columns": bool(ignore_extra_columns),
             "id_column": id_column,
+            **({"control_pct": int(control_pct)} if control_pct else {}),
             "scale": {
                 "dataset_id": row.id,
                 "output_dataset_id": str(uuid.uuid4()),
@@ -597,6 +599,8 @@ def fail(session: Session, task: Any, exc: BaseException) -> None:
 
 def finish(session: Session, task: Any, frame: Any, preds: Any) -> None:
     """Rule, opt-out and output part for one scored partition (server side)."""
+    import pandas as pd
+
     from pycaret_server.api.decision import apply_rule_frame
     from pycaret_server.compliance import suppression
     from pycaret_server.scale.store import dataset_key
@@ -610,7 +614,28 @@ def finish(session: Session, task: Any, frame: Any, preds: Any) -> None:
         )
     preds = preds.reset_index(drop=True)
     frame = frame.reset_index(drop=True)
-    apply_rule_frame(d, preds)
+    rule_cols = apply_rule_frame(d, preds)
+    control_pct = int((b.options or {}).get("control_pct") or 0)
+    if control_pct:
+        # Customers held out on purpose (same rule as a file batch): with an id column the
+        # choice is stable per customer, without one it is a draw seeded by batch and partition.
+        from pycaret_server import action_monitor
+
+        id_col = (b.options or {}).get("id_column")
+        ids = action_monitor.id_series(frame, [id_col]) if id_col and id_col in frame.columns else None
+        eligible = (
+            preds[rule_cols["decision"]] == "yes"
+            if rule_cols
+            else pd.Series(True, index=preds.index)
+        )
+        control = action_monitor.control_mask(
+            action_monitor.control_scope(session, d),
+            ids,
+            eligible,
+            control_pct,
+            f"{b.id}:{task.index}",
+        )
+        preds["control"] = control.astype(int)
     out = frame.copy()
     renamed: dict[str, str] = {}
     for col in preds.columns:
@@ -897,7 +922,9 @@ def _monitor(session: Session, b: Any, out_ds: Any, sc: dict[str, Any]) -> None:
                 "scored": scored,
                 "rule_cols": rule_cols,
                 "id_cols": id_cols,
-                "control": None,
+                "control": (
+                    scored["control"].astype(bool) if "control" in scored.columns else None
+                ),
             },
         )
     except Exception:  # noqa: BLE001 - monitoring never fails the batch
@@ -928,3 +955,34 @@ def partitions(session: Session, batch_id: str, *, limit: int = 500) -> list[dic
         }
         for t in tasks
     ]
+
+
+# ------------------------------------------------------------------ sweeper
+
+
+def sweep(session: Session) -> int:
+    """Requeue partitions whose lease expired, in every batch; returns how many batches changed.
+
+    Run by the scheduler (``scheduler.run_scale_sweep``). A partition that ran out of attempts
+    becomes ``failed`` (the batch is then finished or marked failed), the others go back to
+    the queue and are handed to their backend again. Idempotent: several API processes may
+    run it, a claim is a compare-and-set on ``attempts``.
+    """
+    from pycaret_server.db import ScaleTask
+
+    now = _now()
+    stale = session.scalars(
+        select(ScaleTask.batch_prediction_id)
+        .where(ScaleTask.status == "running", ScaleTask.lease_until < now)
+        .distinct()
+    ).all()
+    changed = 0
+    for batch_id in stale:
+        if requeue_expired(session, batch_id):
+            changed += 1
+            _maybe_finalize(session, batch_id)
+            try:
+                dispatch(batch_id)
+            except Exception:  # noqa: BLE001 - the next tick retries
+                _log.warning("could not re-dispatch partitions of %s", batch_id, exc_info=True)
+    return changed

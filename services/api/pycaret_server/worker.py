@@ -435,7 +435,7 @@ def _handle_scale(job: Job, session) -> None:
     handle_job(job, session)
 
 
-for _scale_kind in ("scale_materialize", "scale_prepare", "scale_batch_partition"):
+for _scale_kind in ("scale_materialize", "scale_prepare", "scale_batch_partition", "scale_sample"):
     register_handler(_scale_kind, _handle_scale)
 
 

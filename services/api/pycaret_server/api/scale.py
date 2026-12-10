@@ -115,6 +115,9 @@ class PartitionedBatchRequest(BaseModel):
     partition_rows: int | None = Field(default=None, ge=1_000, le=5_000_000)
     ignore_extra_columns: bool = True
     id_column: str | None = Field(default=None, max_length=200)
+    control_pct: int = Field(
+        default=0, ge=0, le=50, description="Percent of the rows the rule says yes to held out on purpose."
+    )
     target: dict[str, Any] | None = Field(
         default=None, description='{"kind": "dataset"} (default) or a Spark table target.'
     )
@@ -422,6 +425,41 @@ def sample_preview(
     return sampling.public_plan(p)
 
 
+@router.post("/scale-datasets/{dataset_id}/training-sample", status_code=status.HTTP_202_ACCEPTED)
+def training_sample(
+    dataset_id: str,
+    payload: SamplePreviewRequest,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Draw the training sample of a big dataset in a background job.
+
+    A run on a dataset over ``scale_sync_sample_max_rows`` rows needs its sample drawn first
+    (otherwise it answers 409 ``scale_sample_not_ready``). Send the same ``rows`` / ``strategy`` /
+    ``target`` / ``time_column`` / ``seed`` the run will use; ``ready: true`` means the run can
+    start now. Call again to poll.
+    """
+    from pycaret_server.scale import training
+
+    row = _dataset(db, dataset_id)
+    require_workspace_writer(user, db, row.workspace_id)
+    _limit(request, user)
+    options = {
+        k: v
+        for k, v in {
+            "rows": payload.rows,
+            "strategy": payload.strategy,
+            "time_column": payload.time_column,
+            "seed": payload.seed,
+        }.items()
+        if v is not None
+    }
+    return training.start_sample(
+        db, row, task=str(payload.task or ""), target=payload.target, options=options
+    )
+
+
 @router.post("/scale-datasets/{dataset_id}/prepare", status_code=status.HTTP_202_ACCEPTED)
 def prepare(
     dataset_id: str,
@@ -616,6 +654,7 @@ def create_partitioned_batch(
         id_column=payload.id_column,
         target=payload.target,
         partition_rows=payload.partition_rows,
+        control_pct=payload.control_pct,
     )
     db.refresh(b)
     return {**serialise_batch(b), "progress": batch.progress(db, b.id)}

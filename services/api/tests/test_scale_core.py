@@ -346,3 +346,89 @@ def test_migration_creates_and_drops_the_two_tables(tmp_path):
     command.downgrade(cfg, "-1")
     tables = set(inspect(create_engine(url)).get_table_names())
     assert not ({"scale_datasets", "scale_tasks"} & tables)
+
+
+# ------------------------------------------------------------------ DuckDB recipes (extra `scale`)
+
+
+@pytest.fixture
+def builder():
+    duckdb = pytest.importorskip("duckdb")
+    from pycaret_server.scale.recipes import _Builder
+
+    con = duckdb.connect(":memory:")
+    yield _Builder(con), con
+    con.close()
+
+
+def _rows(con, view):
+    return con.execute(f'SELECT * FROM "{view}" ORDER BY 1, 2').fetchall()
+
+
+def test_dedupe_is_deterministic_and_follows_a_sort_before_it(builder):
+    b, con = builder
+    con.execute("CREATE TABLE t AS SELECT * FROM (VALUES (1, 'b', 5), (1, 'a', 9), (2, 'z', 1), (1, 'c', 7)) v(k, name, score)")
+    b.view("src", "SELECT * FROM t")
+    # No sort: the row that sorts first (or last) by all columns wins, every time.
+    b.step({"id": "first", "op": "dedupe", "source": "src", "columns": ["k"], "keep": "first"})
+    b.step({"id": "last", "op": "dedupe", "source": "src", "columns": ["k"], "keep": "last"})
+    assert _rows(con, "first") == [(1, "a", 9), (2, "z", 1)]
+    assert _rows(con, "last") == [(1, "c", 7), (2, "z", 1)]
+    # A sort just before says which row is "first".
+    b.step({"id": "srt", "op": "sort", "source": "src", "by": [{"column": "score", "ascending": False}]})
+    b.step({"id": "top", "op": "dedupe", "source": "srt", "columns": ["k"], "keep": "first"})
+    b.step({"id": "bottom", "op": "dedupe", "source": "srt", "columns": ["k"], "keep": "last"})
+    assert _rows(con, "top") == [(1, "a", 9), (2, "z", 1)]
+    assert _rows(con, "bottom") == [(1, "b", 5), (2, "z", 1)]
+    b.step({"id": "none", "op": "dedupe", "source": "src", "columns": ["k"], "keep": "none"})
+    assert _rows(con, "none") == [(2, "z", 1)]
+
+
+def _asof_setup(b, con):
+    con.execute(
+        "CREATE TABLE ev AS SELECT * FROM (VALUES "
+        "(1, DATE '2024-01-10'), (1, DATE '2024-01-20'), (2, DATE '2024-03-01')) v(cid, d)"
+    )
+    con.execute(
+        "CREATE TABLE px AS SELECT * FROM (VALUES "
+        "(1, DATE '2024-01-08', 10), (1, DATE '2024-01-22', 20), (2, DATE '2023-01-01', 99)) v(cid, rd, price)"
+    )
+    b.view("ev", "SELECT * FROM ev")
+    b.view("px", "SELECT * FROM px")
+
+
+def _join_step(direction, tolerance=None, how="left"):
+    as_of = {"left": "d", "right": "rd", "direction": direction}
+    if tolerance is not None:
+        as_of["tolerance_days"] = tolerance
+    return {
+        "id": "j", "op": "join", "source": "ev", "with": "px", "how": how, "suffix": "_r",
+        "keys": [{"left": "cid", "right": "cid"}], "as_of": as_of,
+    }
+
+
+def test_asof_tolerance_turns_a_far_match_into_no_match(builder):
+    b, con = builder
+    _asof_setup(b, con)
+    b.step(_join_step("backward"))
+    got = {(r[0], str(r[1])): r[3] for r in con.execute('SELECT * FROM "j"').fetchall()}
+    assert got[(1, "2024-01-10")] == 10 and got[(2, "2024-03-01")] == 99
+    b.step({**_join_step("backward", tolerance=30), "id": "j30"})
+    got = {(r[0], str(r[1])): r[3] for r in con.execute('SELECT * FROM "j30"').fetchall()}
+    assert got[(1, "2024-01-10")] == 10 and got[(2, "2024-03-01")] is None
+    b.step({**_join_step("backward", tolerance=30, how="inner"), "id": "ji"})
+    assert len(con.execute('SELECT * FROM "ji"').fetchall()) == 2
+
+
+def test_asof_nearest_takes_the_closer_side(builder):
+    b, con = builder
+    _asof_setup(b, con)
+    b.step(_join_step("nearest"))
+    got = {(r[0], str(r[1])): r[3] for r in con.execute('SELECT * FROM "j"').fetchall()}
+    # 2024-01-10: 2 days after the 8th, 12 before the 22nd -> the 8th (price 10).
+    # 2024-01-20: 12 after the 8th, 2 before the 22nd -> the 22nd (price 20).
+    assert got[(1, "2024-01-10")] == 10 and got[(1, "2024-01-20")] == 20
+    assert len(got) == 3  # one row per left row, no duplicates from the two passes
+    b.step({**_join_step("nearest", tolerance=1), "id": "jt"})
+    tight = {(r[0], str(r[1])): r[3] for r in con.execute('SELECT * FROM "jt"').fetchall()}
+    assert all(v is None for v in tight.values())

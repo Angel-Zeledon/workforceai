@@ -1374,7 +1374,9 @@
     "scale_too_many_active_jobs": "{{cap}} large-data jobs are already running in this workspace. Wait for one to finish.",
     "scale_would_exceed_memory": "Loading {{rows}} rows for {{what}} needs about {{needed_mb}} MB, more than the {{budget_mb}} MB budget.",
     "spark_unavailable": "Spark connections need the Spark Connect client, which is not installed on this server.",
-    "spark_write_mode_invalid": "The write mode must be append or overwrite."
+    "spark_write_mode_invalid": "The write mode must be append or overwrite.",
+    "scale_agent_not_capable": "This agent does not support partition scoring. Update it to the latest version.",
+    "scale_sample_not_ready": "This dataset is large, so its training sample must be prepared first. Prepare the sample, then start the run."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

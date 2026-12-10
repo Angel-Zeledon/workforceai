@@ -1374,7 +1374,9 @@
     "scale_too_many_active_jobs": "Ya hay {{cap}} trabajos de datos grandes en curso en este espacio. Espera a que termine uno.",
     "scale_would_exceed_memory": "Cargar {{rows}} filas para {{what}} necesita unos {{needed_mb}} MB, más que el presupuesto de {{budget_mb}} MB.",
     "spark_unavailable": "Las conexiones Spark necesitan el cliente Spark Connect, que no está instalado en este servidor.",
-    "spark_write_mode_invalid": "El modo de escritura debe ser añadir o sobrescribir."
+    "spark_write_mode_invalid": "El modo de escritura debe ser añadir o sobrescribir.",
+    "scale_agent_not_capable": "Este agente no admite puntuar particiones. Actualízalo a la última versión.",
+    "scale_sample_not_ready": "Este conjunto es grande, así que primero hay que preparar su muestra de entrenamiento. Prepara la muestra y luego inicia la ejecución."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

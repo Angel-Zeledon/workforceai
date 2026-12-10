@@ -110,9 +110,9 @@ def training_copy(db: Any, ds: Any, options: dict[str, Any] | None) -> Any | Non
     return row
 
 
-def _sample_key(dataset_id: str, plan: dict[str, Any]) -> str:
+def _sample_key(dataset_id: str, request: dict[str, Any]) -> str:
     raw = json.dumps(
-        {k: plan.get(k) for k in ("strategy", "sample_rows", "target", "time_column", "seed")}
+        {k: request.get(k) for k in ("strategy", "sample_rows", "target", "time_column", "seed")}
         | {"dataset": dataset_id},
         sort_keys=True,
         default=str,
@@ -120,50 +120,99 @@ def _sample_key(dataset_id: str, plan: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
+def _request(row: Any, task: str, target: str | None, options: dict[str, Any] | None) -> dict[str, Any]:
+    """What the user asked for, resolved without reading any data (so a cache hit is cheap)."""
+    from pycaret_server.scale import sampling
+
+    opts = dict(options or {})
+    rows = int(opts.get("rows") or _settings().scale_automl_sample_rows)
+    strategy = str(opts.get("strategy") or "auto")
+    time_column = opts.get("time_column")
+    chosen = sampling.choose_strategy(str(task), target, time_column) if strategy == "auto" else strategy
+    return {
+        "rows": rows,
+        "strategy": strategy,
+        "sample_rows": min(rows, int(row.n_rows or 0)),
+        "resolved": chosen,
+        "target": target,
+        "time_column": time_column,
+        "seed": int(opts.get("seed") or 0),
+    }
+
+
+def _cached(row: Any, key: str) -> tuple[str, dict[str, Any]] | None:
+    from pycaret_server.storage import get_object_store
+
+    hit = ((row.stats_json or {}).get("samples") or {}).get(key)
+    if not (isinstance(hit, dict) and hit.get("uri") and isinstance(hit.get("info"), dict)):
+        return None
+    try:
+        if get_object_store().exists(str(hit["uri"])):
+            return str(hit["uri"]), dict(hit["info"])
+    except Exception:  # noqa: BLE001 - redraw
+        return None
+    return None
+
+
+def sample_ready(row: Any, *, task: str, target: str | None, options: dict[str, Any] | None) -> bool:
+    """Is the training sample for this request already drawn (no data is read)?"""
+    req = _request(row, task, target, options)
+    return _cached(row, _sample_key(row.id, req | {"strategy": req["resolved"]})) is not None
+
+
+def sync_draw_allowed(row: Any) -> bool:
+    """Small datasets are sampled inside the request; big ones need the sample job first."""
+    return int(row.n_rows or 0) <= int(_settings().scale_sync_sample_max_rows)
+
+
 def prepare_training_sample(
-    db: Any, ds: Any, row: Any, *, task: str, target: str | None, options: dict[str, Any] | None
+    db: Any,
+    ds: Any,
+    row: Any,
+    *,
+    task: str,
+    target: str | None,
+    options: dict[str, Any] | None,
+    allow_draw: bool = True,
 ) -> tuple[str, dict[str, Any]]:
-    """Draw (or reuse) the training sample; returns ``(csv_uri, snapshot_info)``."""
+    """Draw (or reuse) the training sample; returns ``(csv_uri, snapshot_info)``.
+
+    With ``allow_draw=False`` a missing sample is not drawn here: the caller gets a coded 409
+    and starts :func:`start_sample` (a job) first, so a request never blocks on a huge table.
+    """
     from pycaret_server.datasources.uploads import upload_key
     from pycaret_server.scale import sampling
     from pycaret_server.scale.service import partitioned
     from pycaret_server.storage import get_object_store
 
-    opts = dict(options or {})
-    s = _settings()
+    req = _request(row, task, target, options)
+    key = _sample_key(row.id, req | {"strategy": req["resolved"]})
+    hit = _cached(row, key)
+    if hit is not None:
+        return hit
+    if not allow_draw:
+        raise ScaleError(
+            "scale_sample_not_ready",
+            "This dataset is large: prepare the training sample first, then start the run.",
+            status=409,
+            rows=int(row.n_rows or 0),
+        )
     pds = partitioned(row)
-    rows = int(opts.get("rows") or s.scale_automl_sample_rows)
     plan = sampling.plan(
         pds,
-        rows=rows,
-        strategy=str(opts.get("strategy") or "auto"),
+        rows=req["rows"],
+        strategy=req["strategy"],
         task=str(task),
         target=target,
-        time_column=opts.get("time_column"),
-        seed=int(opts.get("seed") or 0),
+        time_column=req["time_column"],
+        seed=req["seed"],
     )
-    key = _sample_key(row.id, plan)
-    stats = dict(row.stats_json or {})
-    cache = dict(stats.get("samples") or {})
-    hit = cache.get(key)
-    store = get_object_store()
-    uri = None
-    if isinstance(hit, dict) and hit.get("uri"):
-        try:
-            if store.exists(str(hit["uri"])):
-                uri = str(hit["uri"])
-        except Exception:  # noqa: BLE001 - redraw
-            uri = None
-    if uri is None:
-        frame = sampling.draw(pds, plan)
-        buf = io.BytesIO()
-        frame.to_csv(buf, index=False)
-        uri = store.put_bytes(upload_key(row.workspace_id, str(uuid.uuid4()), ".csv"), buf.getvalue())
-        cache[key] = {"uri": uri, "rows": int(len(frame))}
-        # Keep the five most recent samples per dataset.
-        stats["samples"] = dict(list(cache.items())[-5:])
-        row.stats_json = stats
-        db.commit()
+    frame = sampling.draw(pds, plan)
+    buf = io.BytesIO()
+    frame.to_csv(buf, index=False)
+    uri = get_object_store().put_bytes(
+        upload_key(row.workspace_id, str(uuid.uuid4()), ".csv"), buf.getvalue()
+    )
     info = sampling.public_plan(plan)
     info.update(
         {
@@ -173,7 +222,79 @@ def prepare_training_sample(
             "full_data_models": support_table(str(task)),
         }
     )
+    stats = dict(row.stats_json or {})
+    cache = dict(stats.get("samples") or {})
+    cache[key] = {"uri": uri, "rows": int(len(frame)), "info": info}
+    # Keep the five most recent samples per dataset.
+    stats["samples"] = dict(list(cache.items())[-5:])
+    row.stats_json = stats
+    db.commit()
     return uri, info
+
+
+JOB_SAMPLE = "scale_sample"
+
+
+def start_sample(
+    db: Any, row: Any, *, task: str, target: str | None, options: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Queue the draw of a training sample as a job (or say it is ready); never blocks."""
+    from pycaret_server.db import Job
+    from pycaret_server.scale import service
+
+    if row.status != "ready":
+        raise ScaleError("scale_dataset_not_ready", "This large dataset is not ready yet.", status=409)
+    if sample_ready(row, task=task, target=target, options=options):
+        return {"ready": True, "job_id": None}
+    service.check_active_jobs(db, row.workspace_id)
+    job = Job(
+        kind=JOB_SAMPLE,
+        status="queued",
+        queue="cpu-heavy",
+        payload={
+            "scale_dataset_id": row.id,
+            "task": str(task),
+            "target": target,
+            "options": dict(options or {}),
+        },
+        max_attempts=1,
+    )
+    db.add(job)
+    db.commit()
+    service.submit(JOB_SAMPLE, job.id, job.id)
+    return {"ready": False, "job_id": job.id}
+
+
+def run_sample(job_id: str) -> str:
+    """Execute a sample job; never raises (the job row records a failure)."""
+    from pycaret_server.db import Job, ScaleDataset, get_session
+    from pycaret_server.scale.errors import as_dict
+
+    session = get_session()
+    try:
+        job = session.get(Job, job_id)
+        if job is None:
+            return "skipped"
+        p = dict(job.payload or {})
+        try:
+            row = session.get(ScaleDataset, str(p.get("scale_dataset_id") or ""))
+            if row is None:
+                raise ScaleError("scale_dataset_not_found", "Large dataset not found.", status=404)
+            prepare_training_sample(
+                session,
+                None,
+                row,
+                task=str(p.get("task") or ""),
+                target=p.get("target"),
+                options=p.get("options"),
+            )
+            return "succeeded"
+        except ScaleError as exc:
+            job.payload = {**p, "error": as_dict(exc)}
+            session.commit()
+            return f"failed: {exc.code}"
+    finally:
+        session.close()
 
 
 def sample_uris(row: Any) -> list[str]:
