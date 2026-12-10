@@ -46,6 +46,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
+	"aiworkforce/backend/internal/evalcenter"
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
@@ -75,6 +76,7 @@ import (
 	"aiworkforce/backend/internal/portal"
 	"aiworkforce/backend/internal/presence"
 	"aiworkforce/backend/internal/projects"
+	"aiworkforce/backend/internal/promotion"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
 	"aiworkforce/backend/internal/requestlib"
@@ -204,6 +206,10 @@ type Deps struct {
 	TrustShadow *trust.ShadowService
 	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
 	EmployeeTests *employeetest.Service
+	// EvalCenter serves /eval-sets, /agents/{id}/evals and /eval-runs (alm.go): batch evaluations in rehearsal. Optional.
+	EvalCenter *evalcenter.Service
+	// Promotion serves /agents/{id}/environments, /promotions and /promotion-requirements (alm.go): draft, test, production, with approvals and mandatory evaluations. Optional.
+	Promotion *promotion.Service
 	// Feedback keeps the thumbs of usefulness on the answers of the agents (feedback.go). Optional.
 	Feedback feedback.Store
 	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
@@ -471,6 +477,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r)    // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r)   // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
+			s.mountALM(r)            // evaluation center, environments and promotion (alm.go)
 			s.mountAgentBulk(r)      // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
 			s.mountRituals(r)
 			s.mountAway(r)
