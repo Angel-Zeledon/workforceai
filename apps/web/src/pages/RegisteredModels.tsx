@@ -29,9 +29,10 @@ import { ApprovalsPanel } from '@/pages/Approvals';
 import { ValidationInbox } from '@/components/deploy/ValidationPanel';
 import { LineagePanel } from '@/pages/Lineage';
 import { LlmPanel } from '@/components/llm/LlmPanel';
+import { FinetunePanel } from '@/components/finetune/FinetunePanel';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
-export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms';
+export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetune';
 
 export function RegisteredModels() {
   const { t } = useTranslation('models');
@@ -60,6 +61,7 @@ export function RegisteredModels() {
       { value: 'approvals', label: t('tabs.approvals'), badge: pendingCount > 0 ? pendingCount : undefined },
       { value: 'lineage', label: t('tabs.lineage') },
       { value: 'llms', label: t('tabs.llms') },
+      { value: 'finetune', label: t('tabs.finetune') },
     ],
     'aria-label': t('tabs.label'),
   });
@@ -120,6 +122,7 @@ export function RegisteredModels() {
         {tab.value === 'approvals' && <ValidationInbox workspaceId={wsId} />}
         {tab.value === 'lineage' && <LineagePanel />}
         {tab.value === 'llms' && <LlmPanel wsId={wsId} />}
+        {tab.value === 'finetune' && <FinetunePanel wsId={wsId} />}
         {tab.value === 'registry' && (
           <>
             {projectId && (

@@ -134,6 +134,96 @@
     "registry": "Registro",
     "approvals": "Aprobaciones",
     "lineage": "Linaje",
-    "llms": "LLMs"
+    "llms": "LLMs",
+    "finetune": "Ajuste fino"
+  },
+  "finetune": {
+    "title": "Modelos base y ajuste fino",
+    "intro": "Parte de un modelo abierto, adáptalo a tus datos y compáralo con el original sobre las mismas filas.",
+    "catalog": "Catálogo de modelos",
+    "jobs": "Trabajos de ajuste fino",
+    "new": "Nuevo trabajo de ajuste fino",
+    "search": "Buscar modelos",
+    "allKinds": "Todos los tipos",
+    "commercialOnly": "Solo uso comercial",
+    "finetunableOnly": "Se puede ajustar",
+    "kind": {
+      "classifier": "Clasificador de texto",
+      "ner": "Reconocimiento de entidades",
+      "embedding": "Embeddings",
+      "llm": "Modelo de lenguaje",
+      "vision": "Visión"
+    },
+    "commercial": {
+      "yes": "Licencia abierta",
+      "conditions": "Con condiciones",
+      "no": "No comercial"
+    },
+    "gated": "Requiere pedir acceso",
+    "size": "{{gb}} GB",
+    "params": "{{m}} M de parámetros",
+    "gpu": "{{gb}} GB de GPU para ejecutarlo",
+    "import": "Añadir al registro",
+    "importDone": "Añadido al registro.",
+    "licenseAck": "He leído la licencia y acepto sus condiciones ({{license}}).",
+    "nonCommercialWarn": "Esta licencia no permite uso comercial. Úsalo solo para investigación.",
+    "noModels": "Ningún modelo coincide.",
+    "noJobs": "Aún no hay trabajos de ajuste fino.",
+    "usage": "{{used}} de {{max}} trabajos usados este mes.",
+    "usageNoCap": "{{used}} trabajos este mes.",
+    "mode": {
+      "classification": "Clasificación de texto",
+      "ner": "Reconocimiento de entidades",
+      "llm_lora": "Modelo de lenguaje (LoRA)",
+      "llm_qlora": "Modelo de lenguaje (QLoRA, 4 bits)",
+      "hosted": "Alojado por el proveedor"
+    },
+    "status": {
+      "queued": "En cola",
+      "running": "En curso",
+      "succeeded": "Terminado",
+      "failed": "Fallido",
+      "cancelled": "Cancelado"
+    },
+    "f": {
+      "mode": "Método",
+      "base": "Modelo base",
+      "data": "Datos de entrenamiento",
+      "agent": "Agente con GPU",
+      "provider": "Proveedor",
+      "name": "Nombre en el registro",
+      "text": "Columna de texto",
+      "label": "Columna de etiqueta",
+      "tokens": "Columna de palabras",
+      "tags": "Columna de etiquetas",
+      "prompt": "Columna de pregunta",
+      "response": "Columna de respuesta",
+      "epochs": "Épocas",
+      "noAgent": "No hay un agente con GPU conectado.",
+      "pick": "Selecciona..."
+    },
+    "create": "Iniciar trabajo",
+    "cancel": "Cancelar",
+    "refresh": "Actualizar estado",
+    "delete": "Quitar",
+    "compare": "Comparar con el base",
+    "close": "Cerrar",
+    "cmp": {
+      "title": "Base frente a ajustado",
+      "metric": "Métrica",
+      "base": "Base",
+      "tuned": "Ajustado",
+      "delta": "Cambio",
+      "verdict": {
+        "better": "El modelo ajustado es mejor en todas las métricas.",
+        "mixed": "Resultado mixto: mejor en unas métricas y peor en otras.",
+        "worse": "El modelo ajustado no mejora al base.",
+        "none": "Aún no hay comparación disponible."
+      },
+      "samples": "Ejemplos",
+      "expected": "Esperado"
+    },
+    "error": "Falló: {{code}}",
+    "progress": "{{pct}}% completado"
   }
 }

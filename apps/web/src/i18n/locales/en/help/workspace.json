@@ -308,5 +308,9 @@
   "owner": {
     "title": "Owner",
     "body": "The person who holds the workspace: its limits are counted on them, and only they can hand it to someone else. Admins can do everything else. The owner can transfer the workspace when they leave or finish a client project."
+  },
+  "quotaFinetune": {
+    "title": "Fine-tuning jobs",
+    "body": "How many fine-tuning jobs this workspace can start per month in the evaluation. Failed and deleted jobs count. It starts again on the 1st (UTC)."
   }
 }

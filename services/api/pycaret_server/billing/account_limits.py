@@ -242,6 +242,39 @@ def check_training_minutes(db: Session, workspace_id: str, limits: PlanLimits) -
         )
 
 
+def finetune_jobs_this_month(db: Session, workspace_id: str) -> int:
+    """Fine-tuning jobs created this UTC month (deleted ones still count)."""
+    from pycaret_server.finetune.models import FinetuneJob
+
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(FinetuneJob)
+            .where(FinetuneJob.workspace_id == workspace_id, FinetuneJob.created_at >= _month_start())
+        )
+        or 0
+    )
+
+
+def check_finetune_job(db: Session, workspace_id: str) -> None:
+    """429 when the workspace already started as many fine-tuning jobs as the month allows."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_finetune_jobs_per_month
+    if cap is None:
+        return
+    used = finetune_jobs_this_month(db, workspace_id)
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "finetune_monthly_limit_reached",
+            f"This workspace started {used} of the {cap} fine-tuning jobs the evaluation allows per "
+            "month. The counter starts again on the 1st (UTC), or ask sales@mlflow.es for a license.",
+            headers=_until_next_month(),
+            used=used,
+            cap=cap,
+        )
+
+
 # --------------------------------------------------------------- datasets
 
 

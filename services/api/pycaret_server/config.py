@@ -129,6 +129,8 @@ class PlanLimits(BaseModel):
     max_training_cpu_minutes_per_month: int | None = Field(default=None, ge=0)
     # Agency clients per workspace.
     max_agency_clients: int | None = Field(default=None, ge=0)
+    # Fine-tuning jobs a workspace may start per UTC month (compute agent or provider-hosted).
+    max_finetune_jobs_per_month: int | None = Field(default=None, ge=0)
     # Longest time (days) a deployment may keep its prediction records.
     max_record_retention_days: int | None = Field(default=None, ge=1)
     # Whether the workspace may require an approval before a model goes live.
@@ -182,6 +184,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_finetune_jobs_per_month": 3,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1139,6 +1142,16 @@ class Settings(BaseSettings):
     llm_ep_free_max_budget_usd: float = Field(5.0, ge=0)
     llm_ep_free_max_output_tokens: int = Field(1024, ge=1)
     llm_ep_free_max_rate_per_min: int = Field(20, ge=1)
+    # --- Foundation models and fine-tuning (package ``finetune``) ---
+    finetune_enabled: bool = True
+    finetune_max_rows: int = Field(50_000, ge=10, le=2_000_000)
+    finetune_min_rows: int = Field(20, ge=2)
+    finetune_max_active_per_workspace: int = Field(1, ge=1, le=20)
+    finetune_max_history_points: int = Field(1000, ge=50, le=10_000)
+    finetune_max_result_bytes: int = Field(200_000, ge=10_000)
+    finetune_create_per_hour: int = Field(10, ge=0)
+    finetune_hosted_max_bytes: int = Field(50_000_000, ge=100_000)
+    finetune_hub_lookups_per_hour: int = Field(30, ge=0)
     # --- LLM evaluation and monitoring (package ``llm_eval``; needs the endpoints above) ---
     llm_eval_enabled: bool = True
     llm_eval_max_sets: int = Field(50, ge=1)

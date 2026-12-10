@@ -203,6 +203,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Label or extract fields from a text column with the workspace's AI provider: preview, approve, batch run, new dataset version.",
     },
     {
+        "name": "finetune",
+        "description": "Catalog of open foundation models (license, size, hardware), import into the registry, and fine-tuning jobs (classification, NER, LoRA/QLoRA, provider-hosted) with base-vs-tuned comparison.",
+    },
+    {
         "name": "knowledge",
         "description": "Workspace knowledge base: add documents, ask questions answered with cited passages.",
     },

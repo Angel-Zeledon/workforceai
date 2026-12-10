@@ -308,5 +308,9 @@
   "owner": {
     "title": "Propietario",
     "body": "La persona que tiene el espacio de trabajo: sus límites se cuentan sobre ella y solo ella puede traspasarlo a otra persona. Los administradores pueden hacer todo lo demás. El propietario puede traspasarlo cuando se va o termina un proyecto de cliente."
+  },
+  "quotaFinetune": {
+    "title": "Trabajos de ajuste fino",
+    "body": "Cuántos trabajos de ajuste fino puede iniciar este espacio al mes en la evaluación. Cuentan los fallidos y los borrados. Vuelve a empezar el día 1 (UTC)."
   }
 }

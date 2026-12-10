@@ -350,5 +350,41 @@
   "whatIfProtected": {
     "title": "Protected attribute",
     "body": "A personal trait that decisions should not depend on, such as age, sex, race or religion. It can still be an input of the model, but it is never suggested as a change."
+  },
+  "ftLicense": {
+    "title": "Model license",
+    "body": "The terms under which the model's weights may be used. Open means commercial use is allowed (Apache-2.0, MIT). Terms apply means read the license first. Non-commercial means research only: do not use it in a product."
+  },
+  "ftGated": {
+    "title": "Gated model",
+    "body": "The model's owner asks you to accept its terms on the model hub before downloading. The compute agent needs a hub access token that has been granted access."
+  },
+  "ftLora": {
+    "title": "LoRA and QLoRA",
+    "body": "Instead of changing every weight, LoRA trains a small add-on (an adapter) on top of the model. It needs much less GPU memory. QLoRA also shrinks the base model to 4 bits, so a 7B model fits on one 12 GB card."
+  },
+  "ftEvalSplit": {
+    "title": "Evaluation split",
+    "body": "A share of your rows is kept out of training and used only to score the model. The base and the tuned model are scored on exactly the same rows, so the comparison is fair."
+  },
+  "ftBase": {
+    "title": "Base model",
+    "body": "The pre-trained model you start from. Fine-tuning adapts it to your data. For text classification the 'before' score is a model that always answers the most common label."
+  },
+  "ftEpochs": {
+    "title": "Epochs",
+    "body": "How many times training goes over all your rows. More epochs learn more but can memorize the examples. Start with 2 or 3 and watch the evaluation loss: if it goes up, stop earlier."
+  },
+  "ftLoss": {
+    "title": "Loss",
+    "body": "A number that falls as the model fits your examples. The training loss should go down. If the evaluation loss starts to rise while the training loss keeps falling, the model is overfitting."
+  },
+  "ftHosted": {
+    "title": "Provider-hosted",
+    "body": "The AI provider trains the model on its own servers and keeps it. Your rows are uploaded to that provider, and you pay it. You get a model name you can use through your LLM endpoints."
+  },
+  "ftVram": {
+    "title": "GPU memory",
+    "body": "The graphics card memory the job needs. If your compute agent has less, the job is refused before it starts. QLoRA and smaller models need less."
   }
 }

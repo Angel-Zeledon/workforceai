@@ -611,6 +611,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import llm_extract as llm_extract_api
 
     app.include_router(llm_extract_api.router, prefix="/api/v1")
+    # Foundation model catalog and fine-tuning (compute agents, provider-hosted).
+    from pycaret_server.api import finetune as finetune_api
+
+    app.include_router(finetune_api.router, prefix="/api/v1")
     # Ask your documents: a workspace knowledge base answered with cited passages.
     from pycaret_server.api import knowledge as knowledge_api
 

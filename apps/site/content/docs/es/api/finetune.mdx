@@ -1,0 +1,51 @@
+---
+title: "Modelos base y ajuste fino"
+description: "Un catálogo de modelos abiertos con sus licencias, ajuste fino en tu propia GPU o en un proveedor de IA, y comparación lado a lado con el modelo original."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Parte de un modelo abierto, adáptalo a tus datos y comprueba que mejora. Todo está en la página **Modelos**, pestaña **Ajuste fino**.
+
+## Catálogo de modelos
+
+El catálogo lista modelos abiertos seleccionados: clasificadores de texto, reconocimiento de entidades, embeddings, modelos de lenguaje y de visión. Cada uno muestra su tamaño, la memoria de GPU que necesita y su licencia. La licencia tiene tres niveles: **Abierta** (uso comercial permitido), **Con condiciones** (lee la licencia antes) y **No comercial** (solo investigación). Algunos modelos además tienen **acceso restringido**: su autor pide aceptar condiciones antes de descargarlos.
+
+**Añadir al registro** guarda el modelo en tu registro con su licencia. Un modelo que no es totalmente abierto exige que confirmes que leíste la licencia (`acknowledge_license`); sin eso la API responde `409 finetune_license_ack_required`. También puedes consultar cualquier modelo del repositorio por su id con `GET /workspaces/{id}/foundation-models/lookup?hub_id=org/nombre`. Para servir un modelo usa `POST /workspaces/{id}/foundation-models/{slug}/deploy`, que registra un endpoint de la pasarela o devuelve el comando para un agente con GPU.
+
+## Trabajos de ajuste fino
+
+| Método | Qué entrena | Dónde se ejecuta |
+|---|---|---|
+| Clasificación de texto | Un transformer pequeño con una columna de texto y una de etiqueta | Tu agente con GPU |
+| Reconocimiento de entidades | Un transformer pequeño con una columna de palabras y una de etiquetas | Tu agente con GPU |
+| Modelo de lenguaje (LoRA) | Un pequeño adaptador sobre el modelo | Tu agente con GPU |
+| Modelo de lenguaje (QLoRA) | Lo mismo con el modelo base en 4 bits, para usar menos memoria de GPU | Tu agente con GPU |
+| Alojado por el proveedor | El proveedor entrena y guarda el modelo | El proveedor |
+
+En los cuatro primeros elige un agente con GPU conectado. El trabajo se rechaza antes de empezar si el agente tiene menos memoria de GPU de la que pide el método. Los pesos se quedan en el agente; el registro guarda una referencia. En los trabajos alojados por el proveedor, tus filas se suben a él y se lo pagas a él; usa **Actualizar estado** para seguir el trabajo.
+
+Una parte de tus filas se aparta y nunca se usa para entrenar. Mientras corre el trabajo se muestran la pérdida y la pérdida de evaluación.
+
+## Comparar con el modelo base
+
+Al terminar, **Comparar con el base** puntúa el original y el ajustado con exactamente las mismas filas apartadas y muestra el cambio de cada métrica, más algunos ejemplos. La clasificación usa exactitud y F1 macro, las entidades usan F1 de entidades y los modelos de lenguaje usan pérdida de evaluación y perplejidad. Los trabajos alojados se comparan con los conjuntos de [evaluación de LLM](/docs/api/llm-evaluation/).
+
+## Límites
+
+La cuenta de evaluación puede iniciar 3 trabajos de ajuste fino al mes. Cuentan los fallidos y los borrados. Solo corre un trabajo a la vez por espacio de trabajo y un espacio puede tener como máximo 50 000 filas de entrenamiento.
+
+## API
+
+| Ruta | Para qué |
+|---|---|
+| `GET /workspaces/{id}/foundation-models` | Catálogo, con filtros `kind`, `q`, `commercial_only`, `finetunable` |
+| `POST /workspaces/{id}/foundation-models/import` | Añadir un modelo al registro |
+| `GET /workspaces/{id}/finetune/config` | Límites, métodos, agentes conectados y proveedores |
+| `POST /workspaces/{id}/finetune/jobs` | Iniciar un trabajo |
+| `GET /finetune/jobs/{id}` | Estado, historial de pérdida, métricas |
+| `POST /finetune/jobs/{id}/cancel`, `/refresh`, `/register` | Cancelar, actualizar estado alojado, registrar el resultado |
+| `GET /finetune/jobs/{id}/compare` | Base frente a ajustado |
+
+El cliente de Python los expone como `client.foundation_models` y `client.finetuning` (`create`, `wait`, `compare`). Las herramientas del asistente `list_foundation_models` y `list_finetune_jobs` leen los mismos datos.

@@ -45,6 +45,8 @@ READ_ONLY = {
     "get_metric_definition",
     "list_validation_reports",
     "get_validation_report",
+    "list_foundation_models",
+    "list_finetune_jobs",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -898,6 +900,42 @@ def test_analyze_customers_is_a_read_only_summary():
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
 
 
+@respx.mock
+def test_foundation_models_and_finetune_jobs():
+    cat = respx.get(f"{API}/workspaces/w1/foundation-models").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {"slug": "qwen2.5-7b-instruct", "license": "apache-2.0", "commercial_use": "yes", "x": 1},
+                    {"slug": "command-r7b", "license": "cc-by-nc-4.0", "commercial_use": "no"},
+                ]
+            },
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/finetune/jobs").mock(
+        return_value=httpx.Response(
+            200, json={"items": [{"id": "j1", "name": "n", "status": "succeeded", "mode": "llm_lora"}]}
+        )
+    )
+    respx.get(f"{API}/finetune/jobs/j1/compare").mock(
+        return_value=httpx.Response(
+            200, json={"status": "succeeded", "verdict": "better", "metrics": [{"metric": "accuracy"}]}
+        )
+    )
+    server = build_server(CFG)
+    out = payload(
+        call(server, "list_foundation_models", {"workspace_id": "w1", "commercial_only": True})
+    )
+    assert [m["slug"] for m in out["models"]] == ["qwen2.5-7b-instruct", "command-r7b"]
+    assert "x" not in out["models"][0] and out["models"][1]["commercial_use"] == "no"
+    assert cat.calls.last.request.url.params["commercial_only"] == "true"
+    jobs = payload(call(server, "list_finetune_jobs", {"workspace_id": "w1"}))
+    assert jobs["jobs"][0]["id"] == "j1"
+    cmp = payload(call(server, "list_finetune_jobs", {"workspace_id": "w1", "job_id": "j1"}))
+    assert cmp["verdict"] == "better"
+
+
 _CHECK = {
     "id": "b1",
     "status": "succeeded",
@@ -959,6 +997,8 @@ def test_check_by_trial_and_get_new_data_check_are_plain_calls():
     assert start.called and out["status"] == "queued"
     again = payload(call(build_server(CFG), "get_new_data_check", {"check_id": "b1"}))
     assert again["status"] == "running" and "verdict" not in again
+
+
 @respx.mock
 def test_validation_report_tools_are_read_only_gets():
     listed = respx.get(f"{API}/runs/r1/trials/t1/validation-reports").mock(

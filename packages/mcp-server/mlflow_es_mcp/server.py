@@ -594,6 +594,64 @@ def build_server(
                 **page(versions, limit),
             }
 
+    @tool(title="List foundation models", annotations=read_only)
+    def list_foundation_models(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        kind: Annotated[
+            str | None,
+            Field(description="classifier, ner, embedding, llm or vision.", pattern=r"^[a-z]{2,16}$"),
+        ] = None,
+        commercial_only: Annotated[
+            bool, Field(description="Hide models whose license forbids commercial use.")
+        ] = False,
+        finetunable: Annotated[bool, Field(description="Only models that can be fine-tuned.")] = False,
+        limit: Limit = 50,
+    ) -> dict[str, Any]:
+        """Open models of the catalog with their license, size and GPU memory needs.
+
+        commercial_use is yes, conditions (read the license) or no (non-commercial: research only).
+        gated models need an access token on the machine that downloads them.
+        """
+        with sdk(ctx) as c:
+            rows = c.foundation_models.list(
+                workspace_id, kind=kind, commercial_only=commercial_only, finetunable=finetunable
+            )
+            keep = (
+                "slug", "hub_id", "name", "kind", "params_m", "size_gb", "license", "commercial_use",
+                "gated", "tasks", "vram_infer_gb", "vram_finetune_gb", "finetune_modes",
+            )
+            return {
+                "models": [{k: m.get(k) for k in keep} for m in rows[:limit]],
+                **page(rows, limit),
+            }
+
+    @tool(title="List fine-tuning jobs", annotations=read_only)
+    def list_finetune_jobs(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        job_id: Annotated[
+            str | None,
+            Field(description="Give a job id to get its base-vs-tuned comparison.", pattern=_ID),
+        ] = None,
+        limit: Limit = 50,
+    ) -> dict[str, Any]:
+        """Fine-tuning jobs of a workspace (status, base model, mode, metrics). With job_id, returns
+        the side-by-side comparison of the base and the fine-tuned model on the same eval rows."""
+        with sdk(ctx) as c:
+            if job_id:
+                cmp = c.finetuning.compare(job_id)
+                return {
+                    "job_id": job_id,
+                    "status": cmp.get("status"),
+                    "verdict": cmp.get("verdict"),
+                    "metrics": cmp.get("metrics", []),
+                    "samples": (cmp.get("samples") or [])[:5],
+                }
+            rows = c.finetuning.list(workspace_id)
+            keep = ("id", "name", "mode", "status", "base_model", "progress", "tuned_metrics", "error_code")
+            return {"jobs": [{k: j.get(k) for k in keep} for j in rows[:limit]], **page(rows, limit)}
+
     @tool(title="Describe dataset", annotations=read_only)
     def describe_dataset(
         ctx: Context,
