@@ -76,6 +76,12 @@ client that can, or the `mcp-remote` bridge.
 | `get_training_job` | One training job: nodes, error, last log lines, tracking run, package and registry version | read-only | `read` |
 | `list_model_packages` | Model packages (trained by a job or imported): flavor, origin, serving status, registry version | read-only | `read` |
 | `list_training_environments` | Environment versions for training jobs: kind, Python, GPU, spec, archived | read-only | `read` |
+| `get_model_monitor` | Model-monitoring settings, baseline, rules and last run of a deployment | read-only | `read` |
+| `list_monitor_windows` | Monitoring windows with their metrics (drift, quality, accuracy) | read-only | `read` |
+| `list_monitor_alerts` | Alerts opened by the monitoring rules | read-only | `read` |
+| `list_prediction_explanations` | Sampled explanations of production rows | read-only | `read` |
+| `get_rai_overview` | What can be assessed for a model (explanations, error analysis, balance) | read-only | `read` |
+| `get_rai_scorecard` | Responsible AI scorecard of a model as data | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
 | `get_fairness_summary` | Stored fairness evidence of a model version (stable JSON: decision-level rates, four-fifths flags, monitoring history) | read-only | `read` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |

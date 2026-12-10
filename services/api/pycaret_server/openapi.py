@@ -338,6 +338,9 @@ TAGS: list[dict[str, str]] = [
         "human feedback, LLM judges on traces, exports and test sets built from traces.",
     },
     {"name": "serving", "description": "Run deployments on dedicated serving runtimes with replicas and autoscaling, roll out new models by canary or blue/green with automatic rollback, set latency SLOs, load test, and predict asynchronously or from Redis Streams and Kafka."},
+    {"name": "model-monitoring", "description": "Monitoring of a deployment by hour, day or week: prediction drift, input drift, data quality, performance once the real answers arrive, custom metrics, alert rules and retraining hooks."},
+    {"name": "explanations", "description": "Why a deployed model gave an answer: per-input contributions on demand and for a sample of production rows."},
+    {"name": "responsible-ai", "description": "Responsible AI for a trained model: explanations, partial dependence, error analysis, counterfactual examples, data balance and a scorecard PDF."},
 ]
 
 _ERROR_SCHEMA: dict[str, Any] = {

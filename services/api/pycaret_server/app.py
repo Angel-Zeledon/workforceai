@@ -75,6 +75,7 @@ from pycaret_server.api import (
     decision,
     reason_codes,
     outcomes,
+    rai,
     gains,
     crm_push,
     impact,
@@ -83,6 +84,7 @@ from pycaret_server.api import (
     llm,
     members,
     model_library,
+    model_monitor,
     model_report,
     monitoring,
     notebooks,
@@ -597,6 +599,10 @@ def create_app() -> FastAPI:
         crm_push.router,
         # What-if explorer: move a row's values, find what would flip the outcome.
         whatif.router,
+        # Monitoring v2 (windows, alert rules, ground truth), explanations and Responsible AI.
+        model_monitor.router,
+        model_monitor.xrouter,
+        rai.router,
         # Automatic feature engineering: propose new columns, measure which help.
         autofe.router,
         # Check a model on new labelled data: metrics, verdict, business view, drift.

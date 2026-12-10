@@ -25,6 +25,10 @@ import { parseRows } from '@/components/deploy/rowsInput';
 import { isImageEndpoint } from '@/components/deploy/endpoint.helpers';
 import { ImagePredictTester } from '@/components/deploy/ImagePredictTester';
 import { TextPredictTester } from '@/components/deploy/TextPredictTester';
+import { ContributionBars } from '@/components/rai/ContributionBars';
+import { ExplanationErrorNote } from '@/components/rai/ExplanationErrorNote';
+import { Checkbox } from '@/components/ui/Checkbox';
+import type { ExplanationInfo, ExplanationItem } from '@/api/rai';
 
 const PROBLEM_KEY = {
   json: 'tester.jsonError',
@@ -75,6 +79,8 @@ export function PredictTester(props: PredictTesterProps) {
 
 function RowsPredictTester({ endpointSlug, pipelineId, active = true }: PredictTesterProps) {
   const { t } = useTranslation('deploy');
+  const { t: tr } = useTranslation('rai');
+  const [explain, setExplain] = useState(false);
   const schema = useQuery({
     queryKey: ['pipelines', pipelineId, 'input-schema'],
     queryFn: () => pipelinesApi.inputSchema(pipelineId!),
@@ -114,7 +120,7 @@ function RowsPredictTester({ endpointSlug, pipelineId, active = true }: PredictT
       const parsed = parseRows(text);
       // Never surface the browser's (English) SyntaxError text.
       if (!parsed.ok) throw new Error(t(PROBLEM_KEY[parsed.problem]));
-      return deploymentsApi.predict(endpointSlug, { rows: parsed.rows });
+      return deploymentsApi.predict(endpointSlug, explain ? { rows: parsed.rows, explain: true } : { rows: parsed.rows });
     },
   });
 
@@ -172,6 +178,13 @@ function RowsPredictTester({ endpointSlug, pipelineId, active = true }: PredictT
         </p>
       </div>
 
+      <div className="flex items-center gap-2">
+        <Checkbox checked={explain} onChange={setExplain} aria-label={tr('tester.explain')} />
+        <span className="text-[13px] text-ink-800 dark:text-ink-100">{tr('tester.explain')}</span>
+        <HelpTip id="deploy.explainPredictions" />
+      </div>
+      {explain && <p className="hint -mt-2">{tr('tester.explainHint')}</p>}
+
       {!active && (
         <p role="status" className="hint text-warn-700 dark:text-warn-400">
           {t('tester.inactive')}
@@ -207,8 +220,51 @@ function RowsPredictTester({ endpointSlug, pipelineId, active = true }: PredictT
             </span>
           </div>
           <PredictionResults predictions={predict.data.predictions} />
+          <ExplanationResults
+            predictions={predict.data.predictions}
+            info={predict.data.explanation_info}
+            error={predict.data.explanation_error}
+          />
         </section>
       )}
+    </div>
+  );
+}
+
+/** The reasons behind the first rows (only with the Explain box ticked). */
+function ExplanationResults({
+  predictions,
+  info,
+  error,
+}: {
+  predictions: Array<{ index: number; explanation?: ExplanationItem }>;
+  info?: ExplanationInfo;
+  error?: { code: string; detail?: string };
+}) {
+  const { t } = useTranslation('rai');
+  if (error) return <ExplanationErrorNote error={error} />;
+  const explained = predictions.filter((p) => p.explanation);
+  if (explained.length === 0) return null;
+  return (
+    <div className="space-y-2" data-testid="predict-explanations">
+      <h3 className="text-sm font-medium text-ink-900 dark:text-ink-100">{t('tester.reasonsTitle')}</h3>
+      {info && (
+        <p className="hint">
+          {info.truncated
+            ? t('tester.explainedSome', { done: info.rows_explained, total: info.rows })
+            : t('tester.explainedAll', { count: info.rows_explained })}
+        </p>
+      )}
+      {explained.map((p) => (
+        <details key={p.index} className="rounded-lg border border-ink-200 px-3 py-2 dark:border-ink-800" open={explained.length === 1}>
+          <summary className="cursor-pointer text-[13px] font-medium text-ink-800 dark:text-ink-100">
+            {t('tester.rowSummary', { n: p.index })}
+          </summary>
+          <div className="mt-2">
+            <ContributionBars item={p.explanation!} probability={p.explanation!.class !== null} />
+          </div>
+        </details>
+      ))}
     </div>
   );
 }

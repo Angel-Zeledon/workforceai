@@ -44,6 +44,7 @@ import {
   statusTone,
 } from '@/components/deploy/deploymentStatus';
 import { StatusChip } from '@/components/deploy/StatusChip';
+import { ModelMonitorPanel } from '@/components/modelmonitor/ModelMonitorPanel';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { OutcomesPanel } from '@/components/monitoring/OutcomesPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
@@ -388,6 +389,7 @@ export function DeploymentDetail() {
           {depTab === 'sheets' && <SheetsTab deploymentId={d.id} slug={d.endpoint_slug} />}
           {depTab === 'monitor' && (
             <div className="space-y-5">
+              <ModelMonitorPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />
               <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />
               <DriftReportsCard deploymentId={d.id} canWrite={canWrite} />
               <OutcomesPanel deploymentId={d.id} canWrite={canWrite} />

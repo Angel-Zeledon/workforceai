@@ -1,5 +1,5 @@
 ---
-sourceHash: "e4a0e021cbd8"
+sourceHash: "66c553075bc7"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -38,6 +38,12 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `get_drift_report` | Muestra el reporte de deriva más reciente y el historial de puntuaciones de un despliegue | `read` |
 | `get_model_validation` | Muestra si el modelo de un despliegue fue validado de forma independiente: quién, el resultado, los hallazgos abiertos y cualquier anulación de emergencia | `read` |
 | `get_reason_codes` | Lee la [tabla de códigos de motivo](/docs/model-validation/reason-codes/) de un despliegue: códigos, textos, método, avisos y la última comprobación | `read` |
+| `get_model_monitor` | Muestra los ajustes de monitoreo, la línea base, las reglas de alerta y la última ejecución de un despliegue | `read` |
+| `list_monitor_windows` | Lista las ventanas de monitoreo de un despliegue con sus métricas | `read` |
+| `list_monitor_alerts` | Lista las alertas abiertas por las reglas de monitoreo de un despliegue | `read` |
+| `list_prediction_explanations` | Lista explicaciones muestreadas de filas de producción | `read` |
+| `get_rai_overview` | Muestra qué se puede evaluar de un modelo entrenado (explicaciones, análisis de errores, equilibrio de datos) | `read` |
+| `get_rai_scorecard` | Devuelve la ficha de IA responsable de un modelo como datos | `read` |
 | `list_prediction_schedules` | Lista las [predicciones programadas](/docs/guides/deployments/scheduled-predictions/) de un despliegue con su último resultado | `read` |
 | `create_prediction_schedule` | Programa las predicciones de un conjunto de datos según un calendario (la vista previa no necesita confirmación) | `write` |
 | `run_prediction_schedule` | Ejecuta ahora una predicción programada | `write` |

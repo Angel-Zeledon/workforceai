@@ -500,5 +500,49 @@
   "loadTest": {
     "title": "Prueba de carga",
     "body": "Envía una ráfaga de solicitudes de ejemplo, varias a la vez, por la ruta de servicio real e informa de lo rápido que se respondieron y cuántas fallaron."
+  },
+  "explainPredictions": {
+    "title": "Explicar predicciones",
+    "body": "Añade, para las primeras filas de la llamada, cuánto empujó cada entrada la respuesta hacia arriba o hacia abajo respecto a la media. Cuesta tiempo extra y cuenta para un límite diario de filas explicadas."
+  },
+  "modelMonitor": {
+    "title": "Monitorización del modelo",
+    "body": "Revisa ventana a ventana las respuestas y entradas de este despliegue frente a una referencia, y los resultados cuando envías las respuestas reales. Las reglas convierten un cambio demasiado grande en una alerta."
+  },
+  "monitorWindow": {
+    "title": "Ventana",
+    "body": "El tramo de tiempo que cubre cada conjunto de cifras: una hora, un día o una semana. Las ventanas pequeñas reaccionan antes pero tienen menos filas, así que son más ruidosas."
+  },
+  "monitorBaseline": {
+    "title": "Referencia",
+    "body": "Con qué se compara el tráfico de hoy: los datos con los que se entrenó el modelo, o un periodo de tráfico real que elijas en el que el modelo iba bien."
+  },
+  "labelDelay": {
+    "title": "Retraso de respuestas",
+    "body": "Cuánto tiempo después de que termine una ventana suelen llegar las respuestas reales. Hasta entonces sus resultados son provisionales, para que una respuesta tardía no parezca una caída de calidad."
+  },
+  "monitorSegments": {
+    "title": "Grupos",
+    "body": "Los resultados y las proporciones se muestran también por cada valor de hasta tres entradas, para que un problema que solo afecta a un grupo (una región, un plan) no quede oculto por la media."
+  },
+  "explainSampling": {
+    "title": "Muestra explicada",
+    "body": "Una pequeña parte de las predicciones reales se explica y se guarda. Así la monitorización nota cuándo cambian las entradas en las que se apoya el modelo, aunque los datos parezcan iguales."
+  },
+  "monitorRule": {
+    "title": "Regla de alerta",
+    "body": "Vigila una métrica. Abre una alerta cuando la métrica se queda pasada del umbral durante el número de ventanas elegido, y la cierra cuando vuelve atrás durante el número elegido."
+  },
+  "monitorRecovery": {
+    "title": "Valor de recuperación",
+    "body": "La alerta solo se cierra cuando la métrica vuelve más allá de este valor, que debe estar del lado seguro del umbral. Evita que una alerta se abra y se cierre una y otra vez."
+  },
+  "customMetric": {
+    "title": "Métrica propia",
+    "body": "Un número que defines con una fórmula corta sobre las filas de una ventana, por ejemplo la proporción de una respuesta o la media de una entrada. Puedes graficarlo y alertar sobre él."
+  },
+  "groundTruth": {
+    "title": "Respuestas reales",
+    "body": "Lo que ocurrió de verdad con una predicción pasada, enviado con su id de predicción. Permiten medir el acierto y el error en lugar de solo vigilar los cambios."
   }
 }

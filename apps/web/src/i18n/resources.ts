@@ -36,8 +36,10 @@ import enHelpWorkspace from '@/i18n/locales/en/help/workspace.json';
 import enLlm from '@/i18n/locales/en/llm.json';
 import enModels from '@/i18n/locales/en/models.json';
 import enMonitoring from '@/i18n/locales/en/monitoring.json';
+import enModelmonitor from '@/i18n/locales/en/modelmonitor.json';
 import enNav from '@/i18n/locales/en/nav.json';
 import enReports from '@/i18n/locales/en/reports.json';
+import enRai from '@/i18n/locales/en/rai.json';
 import enRuns from '@/i18n/locales/en/runs.json';
 import enSettings from '@/i18n/locales/en/settings.json';
 import enStudio from '@/i18n/locales/en/studio.json';
@@ -69,8 +71,10 @@ import esHelpWorkspace from '@/i18n/locales/es/help/workspace.json';
 import esLlm from '@/i18n/locales/es/llm.json';
 import esModels from '@/i18n/locales/es/models.json';
 import esMonitoring from '@/i18n/locales/es/monitoring.json';
+import esModelmonitor from '@/i18n/locales/es/modelmonitor.json';
 import esNav from '@/i18n/locales/es/nav.json';
 import esReports from '@/i18n/locales/es/reports.json';
+import esRai from '@/i18n/locales/es/rai.json';
 import esRuns from '@/i18n/locales/es/runs.json';
 import esSettings from '@/i18n/locales/es/settings.json';
 import esStudio from '@/i18n/locales/es/studio.json';
@@ -99,6 +103,8 @@ export const en = {
   deploy: enDeploy,
   hpo: enHpo,
   monitoring: enMonitoring,
+  modelmonitor: enModelmonitor,
+  rai: enRai,
   automation: enAutomation,
   settings: enSettings,
   admin: enAdmin,
@@ -139,6 +145,8 @@ export const es: Record<Namespace, ResourceKey> = {
   deploy: esDeploy,
   hpo: esHpo,
   monitoring: esMonitoring,
+  modelmonitor: esModelmonitor,
+  rai: esRai,
   automation: esAutomation,
   settings: esSettings,
   admin: esAdmin,

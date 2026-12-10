@@ -1,22 +1,3 @@
-"""Webhook subscription CRUD.
-
-Routes (under ``/api/v1``):
-
-  GET    /workspaces/{ws_id}/webhooks
-  POST   /workspaces/{ws_id}/webhooks
-  GET    /webhooks/{id}
-  PATCH  /webhooks/{id}
-  DELETE /webhooks/{id}
-  POST   /webhooks/{id}/test
-
-Admin-only writes; member can read.
-
-Supported event types (v1):
-  - ``run.succeeded`` / ``run.failed`` / ``run.cancelled``
-  - ``deployment.created`` / ``deployment.deleted`` / ``deployment.rollback``
-  - ``drift.alert`` / ``retrain.decision``
-  - ``schedule.failed``
-"""
 
 from __future__ import annotations
 
@@ -71,6 +52,7 @@ VALID_EVENT_TYPES = {
     "deployment.rollout_completed",
     "deployment.rollout_rolled_back",
     "async_prediction.finished",
+    "monitor.alert",
 }
 
 
@@ -293,3 +275,23 @@ def test_webhook(
     db.commit()
     db.refresh(row)
     return _serialise(row).model_dump()
+"""Webhook subscription CRUD.
+
+Routes (under ``/api/v1``):
+
+  GET    /workspaces/{ws_id}/webhooks
+  POST   /workspaces/{ws_id}/webhooks
+  GET    /webhooks/{id}
+  PATCH  /webhooks/{id}
+  DELETE /webhooks/{id}
+  POST   /webhooks/{id}/test
+
+Admin-only writes; member can read.
+
+Supported event types (v1):
+  - ``run.succeeded`` / ``run.failed`` / ``run.cancelled``
+  - ``deployment.created`` / ``deployment.deleted`` / ``deployment.rollback``
+  - ``drift.alert`` / ``retrain.decision``
+  - ``monitor.alert`` (model monitoring v2 alert rules)
+  - ``schedule.failed``
+"""

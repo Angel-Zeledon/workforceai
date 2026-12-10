@@ -3922,6 +3922,148 @@ class RecommenderCatalogItem(UUIDMixin, Base):
 
 
 # -----------------------------------------------------------------------------
+# Model monitoring v2 + production explanations (WAVE12-MONITOR2)
+# -----------------------------------------------------------------------------
+
+
+class ModelMonitor(UUIDMixin, TimestampMixin, Base):
+    """Monitoring v2 settings of one deployment, its cached baseline and the alert-rule state.
+
+    ``config`` is validated by :mod:`pycaret_server.monitor2.config`; ``baseline`` is the
+    compact reference profile (buckets, levels, ranges, attributions) built from the model's
+    holdout or a reference window, rebuilt when the deployment's model changes;
+    ``state`` keeps, per alert rule, the breach / clean streaks and the last window seen.
+    """
+
+    __tablename__ = "model_monitors"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    baseline: Mapped[dict | None] = mapped_column(JSON)
+    state: Mapped[dict | None] = mapped_column(JSON)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class MonitorWindow(UUIDMixin, TimestampMixin, Base):
+    """Every monitoring signal of one deployment over one hour / day / week of online traffic."""
+
+    __tablename__ = "monitor_windows"
+    __table_args__ = (
+        UniqueConstraint(
+            "deployment_id", "granularity", "window_start", name="uq_monitor_windows_slot"
+        ),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    granularity: Mapped[str] = mapped_column(String(8), nullable=False)  # hour | day | week
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # closed: the window is over; open: still receiving traffic (shown, never alerted on).
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="closed")
+    # final | provisional (labels may still arrive) | insufficient | none
+    perf_status: Mapped[str] = mapped_column(String(16), nullable=False, default="none")
+    n_logs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    n_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    n_labelled: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    metrics: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    details: Mapped[dict | None] = mapped_column(JSON)
+
+
+class MonitorGroundTruth(UUIDMixin, Base):
+    """The real answer for one served prediction, sent later and joined by prediction id."""
+
+    __tablename__ = "monitor_ground_truth"
+    __table_args__ = (
+        UniqueConstraint("deployment_id", "prediction_id", name="uq_monitor_ground_truth_pred"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    prediction_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    value: Mapped[str] = mapped_column(String(200), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+
+class MonitorAlert(UUIDMixin, TimestampMixin, Base):
+    """One incident of a monitoring v2 alert rule (open until it clears, with hysteresis)."""
+
+    __tablename__ = "monitor_alerts"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    rule_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    metric: Mapped[str] = mapped_column(String(80), nullable=False)
+    comparator: Mapped[str] = mapped_column(String(8), nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    # open | acknowledged | resolved
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open", index=True)
+    last_value: Mapped[float | None] = mapped_column(Float)
+    occurrences: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    first_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    acknowledged_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Delivery per channel, e.g. {"slack": "sent", "email": "error: ..."}; retrain outcome.
+    notifications: Mapped[dict | None] = mapped_column(JSON)
+    retrain: Mapped[dict | None] = mapped_column(JSON)
+
+
+class PredictionExplanation(UUIDMixin, Base):
+    """Explanation (per-feature contributions) of one sampled production prediction."""
+
+    __tablename__ = "prediction_explanations"
+    __table_args__ = (
+        Index("ix_prediction_explanations_dep_created", "deployment_id", "created_at"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False
+    )
+    prediction_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    method: Mapped[str] = mapped_column(String(16), nullable=False)
+    explained_class: Mapped[str | None] = mapped_column(String(200))
+    base_value: Mapped[float | None] = mapped_column(Float)
+    value: Mapped[float | None] = mapped_column(Float)
+    contributions: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+
+# -----------------------------------------------------------------------------
 # code-first training (dltrain): environments, code bundles, jobs, model packages
 # -----------------------------------------------------------------------------
 

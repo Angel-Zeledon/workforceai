@@ -493,5 +493,29 @@
   "hpoSmart": {
     "title": "Smart search",
     "body": "Tries combinations one after another and learns from the scores so far, so later trials land in better regions than random picks. It can also stop weak trials early. The same engine as the Optimization page."
+  },
+  "raiBalance": {
+    "title": "Data balance",
+    "body": "How the test rows split across the answer classes and across groups. A very small group or a big gap between groups is flagged, because the model may do worse for them."
+  },
+  "raiExplain": {
+    "title": "Explanation of a row",
+    "body": "Shows how much each input pushed this row's answer up or down from the average answer. The pushes add up to the difference, so nothing is hidden."
+  },
+  "raiImportance": {
+    "title": "Global importance",
+    "body": "The average size of each input's push over many test rows. A high share means the model leans on that input a lot, whatever kind of model it is."
+  },
+  "raiPdp": {
+    "title": "Partial dependence",
+    "body": "The average answer as one input is set to each value while the others stay as they are. The faint lines show single rows, so you can see when the average hides different behaviours."
+  },
+  "raiErrors": {
+    "title": "Error analysis",
+    "body": "Splits the test rows into groups defined by simple conditions and ranks them by how often the model is wrong. It points at where to look, not at the cause."
+  },
+  "raiCounterfactual": {
+    "title": "Counterfactual",
+    "body": "The smallest change to a row's inputs that would make the model answer differently. Protected and identifier inputs never change. It describes the model, not what would happen in real life."
   }
 }

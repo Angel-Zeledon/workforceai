@@ -1,0 +1,184 @@
+---
+sourceHash: "cf9d763469c3"
+title: "IA responsable"
+description: "Entiende por qué un modelo responde lo que responde, dónde falla, qué cambiaría una respuesta y compártelo todo en una ficha."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un modelo con buenas métricas aún puede ser difícil de confiar. La IA responsable es el conjunto de herramientas que responde cuatro preguntas sencillas sobre cualquier modelo de clasificación o regresión entrenado:
+
+- **Por qué** dio esta respuesta (explicaciones).
+- **Qué entradas** pesan en general y cómo se mueve la respuesta cuando una cambia (importancia y dependencia parcial).
+- **Dónde** falla (análisis de errores).
+- **Qué tendría que cambiar** para obtener otra respuesta (ejemplos contrafactuales).
+
+Las mismas herramientas sirven para todos los modelos, sea cual sea el algoritmo, y también para los modelos desplegados. Conviven con la comprobación de equidad de la ejecución, y una **ficha** de una página reúne todo para compartirlo con quien revisa.
+
+Todas las cuentas las tienen, también la cuenta de evaluación alojada, con los topes que se listan al final de esta página.
+
+## Explicaciones
+
+Una explicación muestra cuánto empujó cada entrada una respuesta hacia arriba o hacia abajo. Los números son **valores de Shapley**, que cumplen una regla sencilla que puedes comprobar:
+
+> valor base + la suma de todas las contribuciones = el valor del modelo para esa fila
+
+El **valor base** es la respuesta media sobre una muestra de fondo de las propias filas de prueba del modelo. Una contribución positiva empujó la respuesta hacia arriba (en un clasificador, hacia la clase explicada), una negativa hacia abajo. Las contribuciones están siempre en las mismas unidades que la respuesta: probabilidad en un clasificador, las unidades del objetivo en una regresión.
+
+Hay tres métodos, y `auto` elige por ti:
+
+| Método | Cuándo | Resultado |
+|---|---|---|
+| `tree` | Modelos basados en árboles | Valores exactos, rápido. |
+| `kernel` | Cualquier modelo (el recurso de `auto`) | Exacto cuando el modelo tiene pocas entradas, una estimación con semilla en otro caso, así que la misma fila siempre da la misma respuesta. |
+| `permutation` | Cualquier modelo | Promedia sobre órdenes aleatorios de las entradas. La suma puede diferir un poco del valor; la respuesta informa la diferencia. |
+
+En clasificación, elige qué clase explicar con `class`; por defecto es la clase positiva.
+
+Explica filas que escribes, o filas de prueba por su posición, desde la página del modelo:
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/explain" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "class": "yes", "top": 5}'
+```
+
+### En un modelo desplegado
+
+La misma llamada existe para un despliegue y no registra nada:
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "method": "auto"}'
+```
+
+### Explicar mientras predices
+
+Añade `"explain": true` a una petición de predicción (o `?explain=true` en la dirección) y cada respuesta llega con su explicación:
+
+```bash
+curl -s https://app.mymlflow.com/api/v1/deployments/churn-prod/predict \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "explain": true, "explain_class": "yes"}'
+```
+
+Cada fila recibe una `explanation` (valor base, valor y una contribución por entrada), y la respuesta añade `explanation_info` con el método usado. La predicción nunca se retiene: si algo impide la explicación, la respuesta trae un `explanation_error` con un `code` y un `detail`.
+
+Las explicaciones tienen topes a propósito, para que una llamada siga siendo rápida y barata:
+
+- Solo se explican las **primeras 10 filas** de una llamada; el resto llega sin explicación.
+- Una solicitud evalúa el modelo como máximo 60.000 veces y dura como máximo 8 segundos.
+- Las cuentas de evaluación pueden explicar **2.000 filas al día** en total (bajo demanda, muestreadas de producción y con `explain=true`). Cuando se agotan, recibes `explain_daily_limit` y las predicciones siguen funcionando.
+- Las llamadas anónimas a un endpoint **público** nunca se explican (`explain_not_for_public`), para que extraños no sondeen tu modelo.
+- Las respuestas dadas por un modelo retador y los modelos de texto no se explican.
+
+Para seguir las explicaciones en el tiempo, consulta el [muestreo de explicaciones](/docs/guides/deployments/model-monitoring/#muestreo-de-explicaciones).
+
+## Importancia y dependencia parcial
+
+La **importancia global** es el tamaño medio de las contribuciones de cada entrada sobre una muestra de filas de prueba: en qué entradas se apoya más el modelo. Funciona con cualquier modelo, no solo con los que informan su propia importancia, y se guarda en caché 10 minutos (`GET .../rai/importance`).
+
+La **dependencia parcial (PDP)** muestra cómo se mueve la respuesta media cuando una entrada recorre su rango y las demás se dejan como están. Las curvas **ICE** dibujan lo mismo para filas individuales, de modo que ves si el promedio esconde comportamientos muy distintos. Pide una entrada (`feature`), o dos para una cuadrícula de hasta 12 x 12 (`feature2`); elige de 2 a 40 puntos de cuadrícula y hasta 50 filas ICE, y `centered` para que todas las curvas empiecen en cero y compares formas.
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/pdp" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"feature": "tenure", "grid_points": 20, "ice_rows": 10, "centered": true}'
+```
+
+Lee una curva como una descripción del modelo, no del mundo: muestra lo que hace el modelo, que no siempre es lo que pasaría en la realidad.
+
+## Análisis de errores
+
+El modelo puntúa sus filas de prueba y un árbol de decisión corto aprende **qué tipos de filas** falla. Una fila es un error cuando la clase predicha difiere de la real o, en una regresión, cuando el error absoluto supera un umbral (por defecto, el peor cuarto).
+
+Obtienes una lista de **cohortes**, cada una descrita con unas pocas condiciones legibles como `region in {north, east} and tenure < 12`, con su tamaño, su tasa de error y su parte de todos los errores, ordenadas de peor a mejor. Puedes fijar `max_depth` (de 1 a 4), la cohorte más pequeña (`min_leaf_rows`), las entradas a usar (`features`) y, en una regresión, el `error_threshold`. Un **mapa de calor** de la tasa de error sobre una o dos entradas (`heat_x`, `heat_y`) muestra dónde se concentra el problema.
+
+Usa las cohortes para decidir dónde reunir más datos, dónde añadir una regla o dónde debe revisar una persona.
+
+## Ejemplos contrafactuales
+
+Un contrafactual responde "¿cuál es el cambio más pequeño que da otra respuesta?". Envía una fila y un objetivo:
+
+- clasificación: `{"class": "no"}`
+- regresión: `{"op": "at_least", "value": 100}` (también `at_most` y `about`, con una `tolerance` opcional)
+
+```bash
+curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/counterfactuals" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+        "row": {"tenure": 14, "contract": "basic", "monthly_charges": 53.5, "sex": "F"},
+        "goal": {"class": "no"},
+        "immutable": ["contract"],
+        "ranges": {"monthly_charges": {"min": 30, "max": 60}, "contract": {"choices": ["basic", "annual"]}},
+        "max_changes": 3,
+        "count": 3
+      }'
+```
+
+Tú decides qué se puede mover:
+
+- **Entradas fijas** (`immutable`): conservan su valor.
+- **Entradas con rango** (`ranges`): un número solo puede cambiar dentro de `{"min", "max"}`, una categoría solo entre `{"choices": [...]}`. Los valores además se mantienen dentro de lo que el modelo vio en el entrenamiento.
+- **Las entradas protegidas y las parecidas a un identificador nunca cambian**, envíes lo que envíes: columnas que parecen sexo, edad, nacionalidad u otros atributos similares, e identificadores. No se puede desactivar.
+- `max_changes` (de 1 a 5) limita cuántas entradas pueden cambiar a la vez y `count` (de 1 a 5) cuántos ejemplos distintos recibes.
+
+Los ejemplos se ordenan por lo pequeño del cambio y priorizan conjuntos distintos de entradas antes de repetir uno. La búsqueda es determinista y está acotada en trabajo y tiempo, así que puede devolver menos ejemplos de los pedidos, o ninguno, cuando ningún cambio viable alcanza el objetivo.
+
+<Note>
+Un contrafactual describe el modelo, no el mundo. "Si el contrato fuera anual, el modelo diría que no" no significa que pasar al cliente a ese contrato lo haga quedarse. Úsalo para entender el modelo y para encontrar preguntas que valga la pena probar.
+</Note>
+
+En la página del modelo y en un despliegue, la vista **Qué pasaría si** usa las mismas herramientas con una fila que editas: su explicación y sus contrafactuales (`.../whatif/explain`, `.../whatif/counterfactuals`).
+
+## Equilibrio de los datos
+
+Los modelos aprenden de las filas que reciben. El **equilibrio de los datos** examina las filas de entrenamiento: la proporción de cada clase (o la dispersión del objetivo en una regresión) y, para cada entrada categórica, qué tan grande es cada grupo y cuál es la tasa de la clase positiva, o el objetivo medio, dentro de él.
+
+Una columna cuyo nombre parece un atributo protegido se marca cuando su grupo más pequeño tiene menos del 5 % de las filas o cuando las tasas entre grupos difieren en más de 20 puntos (clasificación). Una marca es una pista para ejecutar la comprobación de equidad, no un veredicto.
+
+## Efecto de una acción
+
+Cuando los datos de la ejecución tienen columnas que parecen una **acción que alguien recibió** (un descuento, una campaña, un contacto, una variante) con dos valores, la ficha lo indica y enlaza a [A quién le sirve](/docs/guides/runs/uplift/), la pestaña que estima cuánto cambia la acción el resultado. Si no hay una columna así, la ficha indica que no se evaluó.
+
+Las explicaciones y los contrafactuales de esta página no dicen que una entrada **cause** la respuesta: describen el modelo. Solo una prueba aleatorizada, leída en la pestaña de Uplift, respalda una afirmación sobre lo que hace una acción.
+
+## Ficha
+
+La **ficha** reúne el modelo en un documento corto: su rendimiento, la equidad, las entradas que más pesan, las cohortes más débiles, el equilibrio de los datos, el estado del monitoreo cuando el modelo está desplegado, la nota sobre el efecto de una acción y una lista de **lo que no se evaluó** (para que una pieza ausente nunca se omita en silencio). Cada número se calcula a partir de las filas de prueba del modelo y los análisis guardados; el texto sale de plantillas fijas, no de un modelo de lenguaje.
+
+```bash
+# Datos
+curl "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.json" \
+  -H "X-API-Key: $MLFLOW_API_KEY"
+
+# PDF, en español o en inglés
+curl "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.pdf?lang=es" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -o scorecard.pdf
+```
+
+<Note>
+La ficha documenta cómo se comporta un modelo; no es asesoría legal ni certifica el cumplimiento de ninguna norma.
+</Note>
+
+## Límites
+
+| Qué | Límite |
+|---|---|
+| Filas explicadas por llamada | 10 |
+| Trabajo por solicitud de explicación o análisis | 60.000 evaluaciones del modelo u 8 segundos |
+| Filas explicadas por día (todas las vías) | 2.000 en cuentas de evaluación |
+| Cuadrícula PDP | de 2 a 40 puntos, hasta 50 filas ICE, cuadrícula de 2 entradas hasta 12 x 12 |
+| Profundidad del árbol de errores | de 1 a 4 |
+| Contrafactuales | hasta 5 cambios y 5 ejemplos por solicitud |
+| Solicitudes a estas herramientas | con límite de frecuencia por persona y minuto; la cuenta de demostración tiene uno más bajo |
+
+Los asistentes conectados mediante el [servidor MCP](/docs/mcp/server/) pueden leer el resumen y la ficha de un modelo.
+
+<CardGrid>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Métricas y gráficos de un modelo candidato.</Card>
+<Card title="A quién le sirve" href="/docs/guides/runs/uplift/">Estima qué cambia de verdad una acción.</Card>
+<Card title="Monitoreo de modelos" href="/docs/guides/deployments/model-monitoring/">Sigue un modelo desplegado en el tiempo.</Card>
+</CardGrid>

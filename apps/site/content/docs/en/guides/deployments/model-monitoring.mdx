@@ -1,0 +1,219 @@
+---
+title: "Model monitoring"
+description: "Watch each deployed model hour by hour or day by day: drift, data quality and real accuracy, with custom metrics and alerts that do not flap."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "mlops/monitoring"
+---
+
+**Model monitoring** turns the traffic of a deployment into **windows**: one per hour, day or week. Each window holds a handful of numbers, and you can compare them over time, build your own metrics from them and be alerted when one goes wrong. It works for every deployed classification and regression model.
+
+It is separate from the older [drift reports](/docs/monitoring/drift-and-alerts/), which keep working as before. Use model monitoring when you want a time series of many metrics, real accuracy from the answers you collect later, or alert rules that wait for a few bad windows in a row before they speak up.
+
+Every account has it, including the hosted evaluation account. Evaluation accounts get every feature; the only differences are the caps listed at the end of this page.
+
+## What is monitored in each window
+
+Only live traffic counts: calls made to the endpoint, not test calls from the app. Within one window, up to 5,000 logged calls are read.
+
+| Family | Metrics | What it tells you |
+|---|---|---|
+| Volume | `predictions` | How many rows were scored. |
+| Quality | `error_rate`, `dq_missing_rate`, `dq_out_of_range_rate`, `dq_new_category_rate`, `dq_schema_violation_rate` | Failed calls, empty inputs, numbers outside the range seen in training, categories the model never saw, and rows with missing or wrongly typed columns. |
+| Prediction drift | `prediction_psi`, `prediction_js`, `score_psi`, `prediction_mean`, `positive_rate` | Whether the answers themselves moved: the share of each class (or the spread of numbers) against the baseline, and the score of the positive class. |
+| Input drift | `feature_psi_max` | The largest shift among all inputs. The window also keeps the shift of every input and the top five. |
+| Attribution drift | `attribution_ndcg`, `attribution_shift_max` | Whether the inputs that drive the answers changed (needs [explanation sampling](#explanation-sampling)). |
+| Performance | `label_coverage`, and for classification `accuracy`, `precision`, `recall`, `f1`, `auc`, `log_loss`; for regression `mae`, `rmse`, `mape`, `r2`, `bias` | How good the model really is, once you have sent the real answers. |
+
+A metric that cannot be computed (too few rows, no answers yet) is left empty rather than reported as zero. A window needs at least `min_rows` rows (100 by default) for the drift metrics and `min_labelled` answers (30 by default) for the performance ones.
+
+## Baselines
+
+Drift is always measured against a **baseline**, a compact profile saved when you enable monitoring.
+
+- **Training data** (default): the model's own test rows, scored by the model. It is ready on day one.
+- **Reference window**: a period of your own live traffic that you consider normal. Give it a start and an end date.
+
+The baseline is rebuilt on its own when the deployment's model changes (a retraining promotion or a rollback), so a new model is never compared with the old one's profile. You can also rebuild it by hand with **rebuild baseline** (see [From the API](#from-the-api)).
+
+## Turn it on
+
+Save the settings of the deployment (`PUT /deployments/{id}/model-monitor`). A minimal example:
+
+```bash
+curl -X PUT "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/model-monitor" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "granularity": "day",
+    "label_delay_hours": 72,
+    "segments": ["region"]
+  }'
+```
+
+You always send the whole settings object; anything you leave out goes back to its default. The answer repeats the settings with the metric catalogue for this model, the limits, the baseline and the schedule.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turns the scheduled checks on or off. |
+| `granularity` | `day` | Window size: `hour`, `day` or `week`. Windows start at the top of the hour, at midnight UTC, or on Monday. |
+| `lookback_windows` | 48 / 30 / 12 | How many past windows are computed (at most 90). |
+| `baseline` | training data | `{"kind": "training"}` or `{"kind": "reference_window", "start": "...", "end": "..."}`. |
+| `label_delay_hours` | 0 | How long real answers usually take to arrive (up to 2,160 hours). |
+| `min_rows`, `min_labelled` | 100, 30 | Fewest rows and answers before a window reports drift or performance. |
+| `segments` | none | Up to 3 input columns to break every window down by. |
+| `custom_metrics`, `rules` | none | See below. |
+| `explain_sample_rate`, `explain_max_per_day` | 0, 200 | Explanation sampling. |
+
+Scheduled checks run every hour for hourly windows, every 3 hours for daily ones and every 12 hours for weekly ones. You can also compute everything immediately with **Run now** (`POST /deployments/{id}/model-monitor/run`), which fills new windows, recomputes the open one and the ones still waiting for answers, and then checks the alert rules.
+
+## Real answers and label delay
+
+Accuracy needs the truth, and the truth usually arrives late: a customer churns weeks after the prediction. Set `label_delay_hours` to how long that usually takes.
+
+Until `label_delay_hours` after a window has closed, its performance is **provisional**: it is computed with the answers received so far and recomputed on every run. After that it becomes **final** (or `insufficient` or `none` when too few answers came). Alert rules on performance metrics wait for a window to be final, so a half-filled week never raises a false alarm.
+
+### Send the real answers
+
+Each answer is matched to a prediction by its **prediction id**:
+
+- By default a prediction id is `<request_id>:<row index>`, where `request_id` comes in the response of the predict call and the index is the row's position (starting at 0).
+- Or send your own id with each row, using `prediction_ids` (one per row, text or a number up to 200 characters, or `null`). Your order number, for example. The response echoes them.
+
+```bash
+# 1. Predict, with your own ids
+curl -X POST "https://app.mymlflow.com/api/v1/deployments/churn-prod/predict" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "prediction_ids": ["order-7731"]}'
+
+# 2. Weeks later, send what really happened
+curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/ground-truth" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"items": [
+        {"prediction_id": "order-7731", "value": "yes", "observed_at": "2026-12-20T10:00:00Z"}
+      ]}'
+```
+
+`value` is the real class or number. `observed_at` is optional. You can send up to 5,000 answers per call; a second answer for the same id replaces the first. The reply counts what was accepted (created and updated) and what was rejected, with the positions of the first rejected items. `GET /deployments/{id}/ground-truth/summary` shows how many answers arrived, when the last one came, and the answer coverage of recent windows.
+
+<Note>
+Only the first 50 rows of each predict call are logged, so only those can be matched to real answers. For large batches, send the rows you will want to evaluate in calls of 50 or fewer, or use ids of your own. This is different from the [outcomes by customer id](/docs/monitoring/real-results/) of batch files and scheduled lists, which have their own endpoint.
+</Note>
+
+## Segments
+
+With `segments` set, every window also reports its metrics for each level of those columns (the 8 most frequent levels of each column, plus an "other" group). A model that is fine overall can fail for one region or one contract type, and the difference shows up here first. You can name up to 3 columns, and each must be an input of the model.
+
+## Custom metrics
+
+A **custom metric** is a formula over a window. Name it (letters, digits and `_`, up to 40 characters, starting with a letter) and use it in alert rules as `custom:<name>`. You can have up to 10 per deployment, and each formula is at most 300 characters.
+
+Outside an aggregate, a name is a **window metric** from the table above, for example `accuracy` or `prediction_psi`. Inside an aggregate, a name is a **column of the rows** in the window: any input of the model, plus `prediction`, `score` (the probability of the positive class) and `label` (the real answer; rows without one are left out of the aggregates that use it).
+
+| Aggregate | Returns |
+|---|---|
+| `count()` | Number of rows. |
+| `mean(x)`, `sum(x)`, `min(x)`, `max(x)`, `median(x)`, `std(x)` | The statistic of column `x`. |
+| `quantile(x, q)` | The quantile `q` (a number from 0 to 1) of column `x`. |
+| `rate(condition)` | The share of rows where the condition is true. |
+| `missing(column)` | The share of rows where the column is empty. |
+
+You can combine them with `+ - * / %`, comparisons (`== != < <= > >=`), `and`, `or`, `not`, numbers, text in quotes and `True`, `False`, `None`. An aggregate cannot sit inside another one. Anything that cannot be computed (no rows, a division by zero, a metric that is missing) gives an empty value, and an empty value never opens an alert.
+
+| Formula | Meaning |
+|---|---|
+| `rate(prediction == "yes")` | Share of rows predicted `yes`. |
+| `mean(score) - 0.5` | How far the average positive score sits from 0.5. |
+| `accuracy - 0.9` | Gap to a target accuracy of 90%. |
+| `missing(income)` | Share of rows without `income`. |
+| `rate(label == "yes" and prediction == "no")` | Share of rows the model missed, among rows with real answers. |
+| `quantile(amount, 0.95)` | The 95th percentile of the input `amount`. |
+
+Check a formula before saving it with `POST /deployments/{id}/model-monitor/validate-formula` and `{"formula": "accuracy - 0.9"}`. The answer lists the metrics and columns it uses, whether it needs real answers and its value on the latest window. An invalid formula returns a coded error that says what is wrong.
+
+## Alert rules
+
+A **rule** watches one metric (from the catalogue, or `custom:<name>`) and says when it is bad: `comparator` (`gt`, `gte`, `lt` or `lte`) and `threshold`. You can have up to 20 rules per deployment.
+
+```json
+{
+  "name": "Accuracy below 85%",
+  "metric": "accuracy",
+  "comparator": "lt",
+  "threshold": 0.85,
+  "recovery_threshold": 0.88,
+  "breach_windows": 2,
+  "clear_windows": 3,
+  "channels": [{"kind": "slack", "config": {"webhook_url": "https://hooks.slack.com/..."}}],
+  "retrain": true
+}
+```
+
+### Hysteresis: no flapping
+
+Rules look at each closed window once, oldest first:
+
+- A window past the threshold adds one to the **breach streak**. After `breach_windows` bad windows in a row (default 2, from 1 to 10) the alert opens.
+- A window on the safe side of the **recovery value** (`recovery_threshold`, which defaults to the threshold) adds one to the **clean streak**. After `clear_windows` clean windows in a row (default 2, from 1 to 10) an open alert resolves itself.
+- A window between the threshold and the recovery value resets both streaks. That is what stops an alert from opening and closing around one number. The recovery value must be on the safe side of the threshold: above it for `lt` and `lte` rules, below it for `gt` and `gte` ones.
+- A window with no value (too few rows, no answers) changes nothing, and a rule on a performance metric stops at the first provisional window and continues when it is final.
+
+While an alert is open and the metric keeps breaching, the alert counts the new windows and keeps the latest value instead of opening a second one. Someone can **acknowledge** it (`POST /monitor-alerts/{id}/acknowledge`) to show that it is being handled; it still resolves by itself when the metric recovers.
+
+### Channels
+
+Each rule can notify up to 3 channels when the alert opens: `slack`, `email` or `webhook`, each with its own `config`. Opening an alert also sends the `monitor.alert` [webhook event](/docs/guides/settings/integrations-and-automation/) to your workspace webhooks, whatever the channels. The payload has the alert, the deployment and its endpoint, the rule, the metric, the comparison, the threshold, the value and the start of the window. A channel that fails is recorded on the alert and does not stop the others.
+
+### Retraining hook
+
+With `"retrain": true` the opened alert starts the deployment's [guarded retraining](/docs/monitoring/retraining/). Nothing changes unless the new model beats the current one, as always. If the deployment has no retraining schedule, the alert records that nothing could be started and stays open.
+
+## Explanation sampling
+
+Explanations show which inputs pushed an answer up or down (see [Responsible AI](/docs/guides/models/responsible-ai/)). To follow them in production, set `explain_sample_rate` (a share of rows from 0 to 0.2, that is up to 20%) and `explain_max_per_day` (up to 2,000). A sample of the logged rows is then explained in the background and stored.
+
+- `GET /deployments/{id}/explanations?limit=50` lists the newest stored explanations and the mean absolute contribution of each input over them.
+- Once at least 20 rows are explained in a window, the attribution drift metrics compare the importance of the inputs with the baseline: `attribution_ndcg` (1 means the same ranking) and `attribution_shift_max`.
+
+Sampled rows count against the daily explained-row cap.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `GET` / `PUT /deployments/{id}/model-monitor` | Read or save the settings. |
+| `POST /deployments/{id}/model-monitor/run?rebuild_baseline=true` | Compute windows now; `rebuild_baseline` rebuilds the baseline first. |
+| `GET /deployments/{id}/model-monitor/windows?granularity=&limit=&details=` | Windows, oldest first (up to 200); `details=false` leaves out per-input, segment and attribution details. |
+| `GET /deployments/{id}/model-monitor/alerts?status=&limit=` | Alerts: `open`, `acknowledged` or `resolved`. |
+| `POST /monitor-alerts/{id}/acknowledge` | Acknowledge an alert. |
+| `POST /deployments/{id}/model-monitor/validate-formula` | Check a custom metric. |
+| `POST /deployments/{id}/ground-truth` | Send up to 5,000 real answers. |
+| `GET /deployments/{id}/ground-truth/summary` | Answers received and coverage. |
+| `GET /deployments/{id}/explanations?limit=` | Sampled production explanations. |
+| `POST /deployments/{id}/explain` | Explain up to 10 rows on demand. |
+
+Everything except sending answers and changing settings is available to anyone who can read the deployment. Settings, running the check and sending answers need the Editor role. Assistants connected through the [MCP server](/docs/mcp/server/) can read the settings, windows, alerts and sampled explanations.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Alert rules per deployment | 20 |
+| Custom metrics per deployment | 10 (formula up to 300 characters) |
+| Segment columns | 3 |
+| Channels per rule | 3 |
+| Past windows computed | 90 |
+| Logged calls read per window | 5,000 |
+| Real answers per call | 5,000 |
+| Label delay | up to 2,160 hours (90 days) |
+| Explained rows per day (on demand and sampled) | 2,000 on evaluation accounts |
+| Rows explained per call | 10 |
+| Work per explanation request | 60,000 model evaluations or 8 seconds |
+| Runs of **Run now** | 6 per minute per person |
+
+<CardGrid>
+<Card title="Responsible AI" href="/docs/guides/models/responsible-ai/">Explanations, error analysis and a scorecard for the model.</Card>
+<Card title="Drift and alerts" href="/docs/monitoring/drift-and-alerts/">The drift reports that run alongside.</Card>
+<Card title="Retraining" href="/docs/monitoring/retraining/">What happens when an alert starts a retrain.</Card>
+</CardGrid>

@@ -3,6 +3,7 @@
  * a deployment. Nothing is stored by any of them.
  */
 import { api } from '@/api/client';
+import type { CounterfactualBody, CounterfactualResult, ExplanationItem } from '@/api/rai';
 
 export type WhatIfTarget =
   | { kind: 'trial'; runId: string; trialId: string }
@@ -85,4 +86,12 @@ export const whatifApi = {
       .then((r) => r.data),
   changes: (t: WhatIfTarget, row: WhatIfRow, features: string[], goal: WhatIfGoal) =>
     api.post<WhatIfChanges>(`${base(t)}/changes`, { row, features, goal }).then((r) => r.data),
+  /** Why the model gives this answer (Shapley values of the row). */
+  explain: (t: WhatIfTarget, row: WhatIfRow, cls?: string) =>
+    api
+      .post<ExplanationItem>(`${base(t)}/explain`, { row, ...(cls ? { class: cls } : {}) })
+      .then((r) => r.data),
+  /** Nearest feasible changes that reach the goal. */
+  counterfactuals: (t: WhatIfTarget, body: CounterfactualBody) =>
+    api.post<CounterfactualResult>(`${base(t)}/counterfactuals`, body).then((r) => r.data),
 };

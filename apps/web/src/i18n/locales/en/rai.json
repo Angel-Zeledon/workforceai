@@ -1,0 +1,191 @@
+{
+  "loading": "Loading Responsible AI checks…",
+  "title": "Responsible AI",
+  "lead": "Understand why this model answers as it does, where it fails and what would change an answer. All checks use the model's own test rows and nothing is saved.",
+  "sampleOption": "Test row {{n}} (real answer: {{actual}})",
+  "forClass": "For class",
+  "task": {
+    "classification": "Classification",
+    "regression": "Regression"
+  },
+  "overview": {
+    "title": "Overview and data balance",
+    "target": "Predicts",
+    "task": "Type",
+    "holdout": "Test rows"
+  },
+  "balance": {
+    "title": "What the model was checked on",
+    "classesAria": "Share of each class",
+    "numberSummary": "Typical range of the target: {{low}} to {{high}} (median {{median}}).",
+    "imbalance": "The largest class is {{ratio}} times the smallest, so accuracy alone can look better than it is.",
+    "noFlags": "No column looks unbalanced in a way that needs attention.",
+    "flagged_one": "{{count}} column to look at",
+    "flagged_other": "{{count}} columns to look at",
+    "smallest": "smallest group {{share}}",
+    "rateGap": "gap between groups {{gap}} (share of positives)",
+    "meanGap": "gap between groups {{gap}} (average of the target)"
+  },
+  "sample": {
+    "title": "Row to inspect",
+    "pick": "Test row",
+    "hint": "Used by the explanation and the counterfactual examples below."
+  },
+  "explain": {
+    "title": "Explain a row",
+    "lead": "See which inputs pushed the answer for one test row up or down from the average.",
+    "run": "Explain this row",
+    "working": "Explaining…",
+    "baseToValue": "Average answer {{base}}, answer for this row {{value}}.",
+    "exact": "Exact",
+    "estimated": "Estimated ({{method}})",
+    "listAria": "Contribution of each input",
+    "other": "All other inputs ({{count}})",
+    "otherShort": "all other inputs",
+    "pushesUp": "{{feature}} pushes the answer up",
+    "pushesDown": "{{feature}} pushes the answer down",
+    "axisDown": "Pushes down",
+    "axisUp": "Pushes up"
+  },
+  "importance": {
+    "title": "Global importance",
+    "lead": "Which inputs matter most overall, for any kind of model.",
+    "run": "Show importance",
+    "working": "Calculating…",
+    "listAria": "Share of each input in the answers",
+    "footnote": "Average over {{rows}} test rows."
+  },
+  "pdp": {
+    "title": "How one input moves the answer",
+    "lead": "The bold line is the average answer as one input changes. The faint lines are individual rows.",
+    "feature": "Input",
+    "centered": "Centered (show change)",
+    "run": "Draw chart",
+    "working": "Drawing…",
+    "chartAria": "Answer as {{feature}} changes, from {{from}} to {{to}}",
+    "axisChange": "Change in the answer",
+    "axisProbability": "Chance of {{class}}",
+    "axisValue": "Predicted value",
+    "legend": "Bold: average. Faint: {{rows}} rows."
+  },
+  "errors": {
+    "title": "Error analysis",
+    "lead": "Find the groups of rows where the model fails most, and see the error rate over one or two inputs.",
+    "heatX": "Heatmap input",
+    "heatY": "Second input",
+    "noHeat": "No heatmap",
+    "noSecond": "None",
+    "run": "Analyze errors",
+    "working": "Analyzing…",
+    "overall": "Overall error rate {{rate}} ({{errors}} of {{rows}} test rows).",
+    "defClass": "An error is a wrong class.",
+    "defRegression": "An error is a miss larger than {{threshold}}.",
+    "noCohorts": "No group stands out from the rest.",
+    "cohortsAria": "Groups with the most errors",
+    "cohortStats": "Error rate {{rate}} · {{n}} rows ({{share}} of the data) · {{lift}} times the average",
+    "allRows": "All rows",
+    "cond": {
+      "le": "{{feature}} is at most {{value}}",
+      "gt": "{{feature}} is above {{value}}",
+      "in": "{{feature}} is one of {{values}}",
+      "missing": "(or missing)",
+      "and": "and"
+    },
+    "heatCaption1": "Error rate by {{x}}",
+    "heatCaption2": "Error rate by {{x}} (columns) and {{y}} (rows)",
+    "cellTitle": "{{rate}} errors in {{n}} rows"
+  },
+  "cf": {
+    "title": "Counterfactual examples",
+    "lead": "The smallest changes to one test row that would give the answer you want. A hint about the model, not advice about a person.",
+    "fixedLegend": "Keep these inputs fixed",
+    "keepFixed": "Keep {{feature}} fixed",
+    "blocked": {
+      "protected": "Protected",
+      "id": "Identifier",
+      "other": "Not changeable"
+    },
+    "wantedClass": "Answer I want",
+    "wantedValue": "Value I want",
+    "atLeast": "At least",
+    "atMost": "At most",
+    "about": "About",
+    "number": "Target value",
+    "maxChanges": "Most inputs to change",
+    "find": "Find examples",
+    "searching": "Searching…",
+    "pickRow": "Pick a row to start from.",
+    "already": "The model already gives this answer for this row.",
+    "none": "No change found that reaches this answer with these limits.",
+    "noneTruncated": "The search stopped before it found one. Keep more inputs fixed or ask for fewer changes.",
+    "found_one": "{{count}} way to get there",
+    "found_other": "{{count}} ways to get there",
+    "empty": "(empty)",
+    "thenAnswer": "Then the model answers {{answer}}.",
+    "truncated": "The search stopped early, so better options may exist.",
+    "caveat": "These changes are what the model would respond to. They are not guaranteed to work in real life."
+  },
+  "uplift": {
+    "title": "Treatment effect",
+    "note": "Your data has an action column ({{columns}}). Explanations show what the model uses, not what an action causes. To measure that, use the treatment effect analysis.",
+    "open": "Open treatment effect"
+  },
+  "fairness": {
+    "title": "Fairness",
+    "status": {
+      "ok": "No gaps found",
+      "review": "Worth a review",
+      "flag": "Gaps found",
+      "insufficient": "Not enough data",
+      "not_assessed": "Not checked"
+    },
+    "notAssessed": "No group comparison has been run for this model yet.",
+    "open": "Open fairness"
+  },
+  "monitoring": {
+    "title": "In production",
+    "latest": "latest window {{date}}",
+    "none": "no windows yet",
+    "alerts_one": "{{count}} open alert",
+    "alerts_other": "{{count}} open alerts"
+  },
+  "scorecard": {
+    "title": "Scorecard",
+    "lead": "A short report with the model's results, fairness, explanations, error analysis and what was not checked.",
+    "language": "Language",
+    "en": "English",
+    "es": "Spanish",
+    "preparing": "Preparing…",
+    "download": "Download scorecard (PDF)"
+  },
+  "whatifExplain": {
+    "title": "Explain this prediction",
+    "lead": "See which inputs push the answer up or down from the average for the values above.",
+    "forClass": "For class",
+    "run": "Explain",
+    "working": "Explaining…"
+  },
+  "whatifCf": {
+    "title": "Counterfactual examples",
+    "lead": "Smallest changes to the values above that would give another answer."
+  },
+  "tester": {
+    "explain": "Explain",
+    "explainHint": "Adds the reasons behind the answer of the first rows. Explained rows count against the daily cap.",
+    "reasonsTitle": "Why these answers",
+    "explainedSome": "Explained the first {{done}} of {{total}} rows.",
+    "explainedAll_one": "Explained {{count}} row.",
+    "explainedAll_other": "Explained {{count}} rows.",
+    "rowSummary": "Row {{n}}"
+  },
+  "explainError": {
+    "explain_not_for_public": "Explanations are not available on a public endpoint. Use a key or a signed-in call.",
+    "explain_not_for_challenger": "This call was answered by a challenger model, which cannot be explained here.",
+    "explain_rows_unusable": "None of these rows could be explained. Check the columns and values.",
+    "explain_failed": "The answer is correct but its reasons could not be calculated this time.",
+    "explain_daily_limit": "The daily limit of explained rows has been reached. It resets tomorrow.",
+    "explain_not_available_for_task": "Explanations cover classification and regression models only.",
+    "explain_too_costly": "This model is too heavy to explain quickly. Try fewer rows.",
+    "explain_timeout": "Explaining took too long and was stopped. Try fewer rows."
+  }
+}

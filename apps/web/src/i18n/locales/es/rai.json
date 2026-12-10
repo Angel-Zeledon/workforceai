@@ -1,0 +1,191 @@
+{
+  "loading": "Cargando las comprobaciones de IA responsable…",
+  "title": "IA responsable",
+  "lead": "Entiende por qué este modelo responde como responde, dónde falla y qué cambiaría una respuesta. Todas las comprobaciones usan las filas de prueba del propio modelo y no se guarda nada.",
+  "sampleOption": "Fila de prueba {{n}} (respuesta real: {{actual}})",
+  "forClass": "Para la clase",
+  "task": {
+    "classification": "Clasificación",
+    "regression": "Regresión"
+  },
+  "overview": {
+    "title": "Resumen y equilibrio de los datos",
+    "target": "Predice",
+    "task": "Tipo",
+    "holdout": "Filas de prueba"
+  },
+  "balance": {
+    "title": "Con qué se ha comprobado el modelo",
+    "classesAria": "Peso de cada clase",
+    "numberSummary": "Rango habitual del objetivo: de {{low}} a {{high}} (mediana {{median}}).",
+    "imbalance": "La clase más grande es {{ratio}} veces la más pequeña, así que la exactitud sola puede parecer mejor de lo que es.",
+    "noFlags": "Ninguna columna parece desequilibrada de forma que requiera atención.",
+    "flagged_one": "{{count}} columna a revisar",
+    "flagged_other": "{{count}} columnas a revisar",
+    "smallest": "grupo más pequeño {{share}}",
+    "rateGap": "diferencia entre grupos {{gap}} (proporción de positivos)",
+    "meanGap": "diferencia entre grupos {{gap}} (media del objetivo)"
+  },
+  "sample": {
+    "title": "Fila a inspeccionar",
+    "pick": "Fila de prueba",
+    "hint": "Se usa en la explicación y en los ejemplos contrafactuales de más abajo."
+  },
+  "explain": {
+    "title": "Explicar una fila",
+    "lead": "Mira qué entradas empujaron hacia arriba o hacia abajo la respuesta de una fila de prueba respecto a la media.",
+    "run": "Explicar esta fila",
+    "working": "Explicando…",
+    "baseToValue": "Respuesta media {{base}}, respuesta de esta fila {{value}}.",
+    "exact": "Exacta",
+    "estimated": "Estimada ({{method}})",
+    "listAria": "Aportación de cada entrada",
+    "other": "Todas las demás entradas ({{count}})",
+    "otherShort": "todas las demás entradas",
+    "pushesUp": "{{feature}} empuja la respuesta hacia arriba",
+    "pushesDown": "{{feature}} empuja la respuesta hacia abajo",
+    "axisDown": "Empuja hacia abajo",
+    "axisUp": "Empuja hacia arriba"
+  },
+  "importance": {
+    "title": "Importancia global",
+    "lead": "Qué entradas pesan más en conjunto, para cualquier tipo de modelo.",
+    "run": "Mostrar importancia",
+    "working": "Calculando…",
+    "listAria": "Peso de cada entrada en las respuestas",
+    "footnote": "Media sobre {{rows}} filas de prueba."
+  },
+  "pdp": {
+    "title": "Cómo una entrada mueve la respuesta",
+    "lead": "La línea gruesa es la respuesta media al cambiar una entrada. Las líneas tenues son filas individuales.",
+    "feature": "Entrada",
+    "centered": "Centrado (mostrar el cambio)",
+    "run": "Dibujar gráfico",
+    "working": "Dibujando…",
+    "chartAria": "Respuesta al cambiar {{feature}}, de {{from}} a {{to}}",
+    "axisChange": "Cambio en la respuesta",
+    "axisProbability": "Probabilidad de {{class}}",
+    "axisValue": "Valor predicho",
+    "legend": "Gruesa: media. Tenues: {{rows}} filas."
+  },
+  "errors": {
+    "title": "Análisis de errores",
+    "lead": "Encuentra los grupos de filas donde el modelo falla más y mira la tasa de error según una o dos entradas.",
+    "heatX": "Entrada del mapa de calor",
+    "heatY": "Segunda entrada",
+    "noHeat": "Sin mapa de calor",
+    "noSecond": "Ninguna",
+    "run": "Analizar errores",
+    "working": "Analizando…",
+    "overall": "Tasa de error global {{rate}} ({{errors}} de {{rows}} filas de prueba).",
+    "defClass": "Un error es una clase equivocada.",
+    "defRegression": "Un error es una desviación mayor que {{threshold}}.",
+    "noCohorts": "Ningún grupo destaca sobre el resto.",
+    "cohortsAria": "Grupos con más errores",
+    "cohortStats": "Tasa de error {{rate}} · {{n}} filas ({{share}} de los datos) · {{lift}} veces la media",
+    "allRows": "Todas las filas",
+    "cond": {
+      "le": "{{feature}} es como máximo {{value}}",
+      "gt": "{{feature}} es mayor que {{value}}",
+      "in": "{{feature}} es uno de {{values}}",
+      "missing": "(o vacío)",
+      "and": "y"
+    },
+    "heatCaption1": "Tasa de error según {{x}}",
+    "heatCaption2": "Tasa de error según {{x}} (columnas) y {{y}} (filas)",
+    "cellTitle": "{{rate}} de errores en {{n}} filas"
+  },
+  "cf": {
+    "title": "Ejemplos contrafactuales",
+    "lead": "Los cambios más pequeños en una fila de prueba que darían la respuesta que quieres. Es una pista sobre el modelo, no un consejo sobre una persona.",
+    "fixedLegend": "Mantener fijas estas entradas",
+    "keepFixed": "Mantener {{feature}} fija",
+    "blocked": {
+      "protected": "Protegida",
+      "id": "Identificador",
+      "other": "No se puede cambiar"
+    },
+    "wantedClass": "Respuesta que quiero",
+    "wantedValue": "Valor que quiero",
+    "atLeast": "Al menos",
+    "atMost": "Como máximo",
+    "about": "Alrededor de",
+    "number": "Valor objetivo",
+    "maxChanges": "Máximo de entradas a cambiar",
+    "find": "Buscar ejemplos",
+    "searching": "Buscando…",
+    "pickRow": "Elige una fila de partida.",
+    "already": "El modelo ya da esta respuesta para esta fila.",
+    "none": "No se encontró ningún cambio que llegue a esta respuesta con estos límites.",
+    "noneTruncated": "La búsqueda se detuvo antes de encontrar uno. Mantén más entradas fijas o pide menos cambios.",
+    "found_one": "{{count}} forma de lograrlo",
+    "found_other": "{{count}} formas de lograrlo",
+    "empty": "(vacío)",
+    "thenAnswer": "Entonces el modelo responde {{answer}}.",
+    "truncated": "La búsqueda se detuvo antes de tiempo, así que puede haber mejores opciones.",
+    "caveat": "Son cambios a los que el modelo respondería. No se garantiza que funcionen en la vida real."
+  },
+  "uplift": {
+    "title": "Efecto del tratamiento",
+    "note": "Tus datos tienen una columna de acción ({{columns}}). Las explicaciones muestran lo que usa el modelo, no lo que causa una acción. Para medir eso, usa el análisis del efecto del tratamiento.",
+    "open": "Abrir efecto del tratamiento"
+  },
+  "fairness": {
+    "title": "Equidad",
+    "status": {
+      "ok": "Sin diferencias",
+      "review": "Conviene revisarlo",
+      "flag": "Hay diferencias",
+      "insufficient": "Datos insuficientes",
+      "not_assessed": "Sin comprobar"
+    },
+    "notAssessed": "Todavía no se ha hecho ninguna comparación entre grupos para este modelo.",
+    "open": "Abrir equidad"
+  },
+  "monitoring": {
+    "title": "En producción",
+    "latest": "última ventana {{date}}",
+    "none": "aún sin ventanas",
+    "alerts_one": "{{count}} alerta abierta",
+    "alerts_other": "{{count}} alertas abiertas"
+  },
+  "scorecard": {
+    "title": "Ficha de resultados",
+    "lead": "Un informe breve con los resultados del modelo, su equidad, las explicaciones, el análisis de errores y lo que no se comprobó.",
+    "language": "Idioma",
+    "en": "Inglés",
+    "es": "Español",
+    "preparing": "Preparando…",
+    "download": "Descargar ficha (PDF)"
+  },
+  "whatifExplain": {
+    "title": "Explicar esta predicción",
+    "lead": "Mira qué entradas empujan la respuesta hacia arriba o hacia abajo respecto a la media con los valores de arriba.",
+    "forClass": "Para la clase",
+    "run": "Explicar",
+    "working": "Explicando…"
+  },
+  "whatifCf": {
+    "title": "Ejemplos contrafactuales",
+    "lead": "Los cambios más pequeños en los valores de arriba que darían otra respuesta."
+  },
+  "tester": {
+    "explain": "Explicar",
+    "explainHint": "Añade los motivos de la respuesta de las primeras filas. Las filas explicadas cuentan para el límite diario.",
+    "reasonsTitle": "Por qué estas respuestas",
+    "explainedSome": "Se explicaron las primeras {{done}} de {{total}} filas.",
+    "explainedAll_one": "Se explicó {{count}} fila.",
+    "explainedAll_other": "Se explicaron {{count}} filas.",
+    "rowSummary": "Fila {{n}}"
+  },
+  "explainError": {
+    "explain_not_for_public": "Las explicaciones no están disponibles en un endpoint público. Usa una clave o una llamada con sesión.",
+    "explain_not_for_challenger": "Esta llamada la respondió un modelo aspirante, que aquí no se puede explicar.",
+    "explain_rows_unusable": "No se pudo explicar ninguna de estas filas. Revisa las columnas y los valores.",
+    "explain_failed": "La respuesta es correcta, pero esta vez no se pudieron calcular sus motivos.",
+    "explain_daily_limit": "Se alcanzó el límite diario de filas explicadas. Se restablece mañana.",
+    "explain_not_available_for_task": "Las explicaciones solo cubren modelos de clasificación y regresión.",
+    "explain_too_costly": "Este modelo es demasiado pesado para explicarlo rápido. Prueba con menos filas.",
+    "explain_timeout": "Explicar tardó demasiado y se detuvo. Prueba con menos filas."
+  }
+}

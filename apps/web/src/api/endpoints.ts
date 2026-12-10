@@ -4,6 +4,7 @@
  * Keep call sites small — TanStack Query wraps these.
  */
 
+import type { ExplanationError, ExplanationInfo, ExplanationItem } from '@/api/rai';
 import type { TrialImpact } from '@/components/impact/impactMath';
 import type { TrialGains } from '@/components/gains/gainsTypes';
 import type { AskSchema, AskTurn } from './askTypes';
@@ -1559,6 +1560,9 @@ export const pipelineSpecsApi = {
 
 export interface PredictRequest {
   rows: Record<string, unknown>[];
+  /** Ask for the reasons behind the answer of the first rows. */
+  explain?: boolean;
+  explain_class?: string;
 }
 export interface PredictResponse {
   deployment_id: string;
@@ -1569,11 +1573,15 @@ export interface PredictResponse {
     /** Per-class likelihood map. Present iff the underlying classifier
      *  supports predict_proba. Keys are class labels (string-coerced). */
     probabilities?: Record<string, number>;
+    /** Present with `explain: true`, on the first rows only. */
+    explanation?: ExplanationItem;
   }>;
   latency_ms: number;
   request_id: string;
   /** The model that answered (additive; absent on old servers). */
   model?: ModelIdentity | null;
+  explanation_info?: ExplanationInfo;
+  explanation_error?: ExplanationError;
 }
 
 export const externalDeploymentsApi = {

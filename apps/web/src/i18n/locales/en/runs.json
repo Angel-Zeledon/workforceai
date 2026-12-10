@@ -811,7 +811,8 @@
       "fairness": "Fairness",
       "uplift": "Who it helps",
       "whatif": "What if",
-      "backtest": "New data"
+      "backtest": "New data",
+      "rai": "Responsible AI"
     },
     "rankBest": "{{rank}} · Best",
     "builtFrom_one": "Built from {{count}} source trial",
