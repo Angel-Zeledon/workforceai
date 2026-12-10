@@ -65,6 +65,7 @@
     "runs": "Ejecuciones",
     "models": "Modelos guardados",
     "deployments": "Despliegues",
+    "reports": "Informes",
     "settings": "Ajustes"
   },
   "crumbs": {
@@ -94,6 +95,8 @@
     "approvals": "Aprobaciones",
     "lineage": "Linaje",
     "deployments": "Despliegues",
+    "reports": "Informes",
+    "report": "Informe",
     "deployment": "Despliegue",
     "health": "Salud",
     "drift": "Deriva",
@@ -119,6 +122,7 @@
     "evidenceVerify": "Verificar evidencia",
     "auditLog": "Registro de auditoría",
     "queues": "Colas y workers",
+    "tracking": "Seguimiento",
     "trackingCompare": "Comparar",
     "compute": "Cómputo",
     "clients": "Clientes",

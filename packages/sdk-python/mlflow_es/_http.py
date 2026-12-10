@@ -217,6 +217,7 @@ class HTTPTransport:
         content: bytes | Callable[[], Any] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float | httpx.Timeout | None = None,
+        content: bytes | None = None,
     ) -> httpx.Response:
         """Send a request with retries and return the successful response.
 
@@ -243,6 +244,7 @@ class HTTPTransport:
                     params=clean_params or None,
                     json=json,
                     data=data,
+                    content=content,
                     files=built,
                     content=body,
                     headers=merged_headers,
@@ -321,6 +323,7 @@ class HTTPTransport:
         *,
         params: Mapping[str, Any] | None = None,
         chunk_size: int = 1024 * 1024,
+        bare: bool = False,
     ) -> Path:
         """Stream a binary GET to ``target`` without holding it in memory.
 
@@ -334,7 +337,12 @@ class HTTPTransport:
         dest.parent.mkdir(parents=True, exist_ok=True)
         clean = {k: v for k, v in (params or {}).items() if v is not None}
         request = self._client.build_request(
-            "GET", self.url(path), params=clean or None, headers=self.headers, timeout=self.timeout
+            "GET",
+            self.url(path),
+            params=clean or None,
+            # ``bare``: a presigned URL on another origin must not get our credentials.
+            headers=None if bare else self.headers,
+            timeout=self.timeout,
         )
         try:
             response = self._client.send(request, stream=True, follow_redirects=False)

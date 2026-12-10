@@ -67,6 +67,9 @@ const USAGE_LABEL_KEYS = {
   traces: 'usagePlan.usageLabels.traces',
   training_jobs: 'usagePlan.usageLabels.trainingJobs',
   training_gpu_hours: 'usagePlan.usageLabels.trainingGpuHours',
+  tracking_runs: 'usagePlan.usageLabels.trackingRuns',
+  tracking_storage: 'usagePlan.usageLabels.trackingStorage',
+  tracking_imports: 'usagePlan.usageLabels.trackingImports',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -85,6 +88,9 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   traces: Activity,
   training_jobs: Cpu,
   training_gpu_hours: Gauge,
+  tracking_runs: Activity,
+  tracking_storage: HardDrive,
+  tracking_imports: Activity,
 };
 
 const QUOTA_HELP = {
@@ -103,6 +109,9 @@ const QUOTA_HELP = {
   traces: 'workspace.quotaTraces',
   training_jobs: 'training.quotaTrainingJobs',
   training_gpu_hours: 'training.quotaGpuHours',
+  tracking_runs: 'workspace.quotaTrackingRuns',
+  tracking_storage: 'workspace.quotaTrackingStorage',
+  tracking_imports: 'workspace.quotaTrackingImports',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

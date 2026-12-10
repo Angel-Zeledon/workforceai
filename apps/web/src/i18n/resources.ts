@@ -36,10 +36,12 @@ import enLlm from '@/i18n/locales/en/llm.json';
 import enModels from '@/i18n/locales/en/models.json';
 import enMonitoring from '@/i18n/locales/en/monitoring.json';
 import enNav from '@/i18n/locales/en/nav.json';
+import enReports from '@/i18n/locales/en/reports.json';
 import enRuns from '@/i18n/locales/en/runs.json';
 import enSettings from '@/i18n/locales/en/settings.json';
 import enStudio from '@/i18n/locales/en/studio.json';
 import enValreport from '@/i18n/locales/en/valreport.json';
+import enTracking from '@/i18n/locales/en/tracking.json';
 import enWorkspaces from '@/i18n/locales/en/workspaces.json';
 import esAccount from '@/i18n/locales/es/account.json';
 import esAdmin from '@/i18n/locales/es/admin.json';
@@ -66,10 +68,12 @@ import esLlm from '@/i18n/locales/es/llm.json';
 import esModels from '@/i18n/locales/es/models.json';
 import esMonitoring from '@/i18n/locales/es/monitoring.json';
 import esNav from '@/i18n/locales/es/nav.json';
+import esReports from '@/i18n/locales/es/reports.json';
 import esRuns from '@/i18n/locales/es/runs.json';
 import esSettings from '@/i18n/locales/es/settings.json';
 import esStudio from '@/i18n/locales/es/studio.json';
 import esValreport from '@/i18n/locales/es/valreport.json';
+import esTracking from '@/i18n/locales/es/tracking.json';
 import esWorkspaces from '@/i18n/locales/es/workspaces.json';
 
 export const en = {
@@ -83,8 +87,10 @@ export const en = {
   images: enImages,
   text: enText,
   studio: enStudio,
+  tracking: enTracking,
   experiments: enExperiments,
   runs: enRuns,
+  reports: enReports,
   models: enModels,
   llm: enLlm,
   genai: enGenai,
@@ -120,8 +126,10 @@ export const es: Record<Namespace, ResourceKey> = {
   images: esImages,
   text: esText,
   studio: esStudio,
+  tracking: esTracking,
   experiments: esExperiments,
   runs: esRuns,
+  reports: esReports,
   models: esModels,
   llm: esLlm,
   genai: esGenai,

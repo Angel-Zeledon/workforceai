@@ -261,10 +261,18 @@ def _artifact_bytes(db: Session, workspace_id: str) -> int:
         )
         or 0
     )
-    from pycaret_server.db import ModelPackage, TrainingCodeBundle
+    from pycaret_server.db import ModelPackage, TrackingLoggedModel, TrainingCodeBundle
 
     from sqlalchemy import case
 
+    tracked += int(
+        db.scalar(
+            select(func.coalesce(func.sum(TrackingLoggedModel.file_bytes), 0)).where(
+                TrackingLoggedModel.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
     packages = int(
         db.scalar(
             select(

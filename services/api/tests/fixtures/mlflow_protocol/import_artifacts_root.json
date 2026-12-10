@@ -1,0 +1,23 @@
+{
+  "root_uri": "mlflow-artifacts:/1/r-parent/artifacts",
+  "files": [
+    {
+      "path": "notes.txt",
+      "is_dir": false,
+      "file_size": 12
+    },
+    {
+      "path": "plots",
+      "is_dir": true
+    },
+    {
+      "path": "huge.bin",
+      "is_dir": false,
+      "file_size": 5000
+    },
+    {
+      "path": "unknown.bin",
+      "is_dir": false
+    }
+  ]
+}

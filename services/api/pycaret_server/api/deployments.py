@@ -721,6 +721,14 @@ def create_deployment_from_version(
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
+    if not v.deployable:
+        # Files logged from code are never loaded by the server (a pickle would run code).
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "registry_version_not_deployable",
+            "this version holds files logged from code, which this server does not load; "
+            "download them, or register an ONNX file of the run to deploy it",
+        )
     slug = payload.get("endpoint_slug")
     if not isinstance(slug, str) or not _SLUG_RE.match(slug):
         raise ApiError(

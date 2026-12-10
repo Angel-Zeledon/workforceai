@@ -1,0 +1,16 @@
+{
+  "experiments": [
+    {
+      "experiment_id": "1",
+      "name": "alpha",
+      "lifecycle_stage": "active",
+      "artifact_location": "mlflow-artifacts:/1"
+    },
+    {
+      "experiment_id": "2",
+      "name": "beta",
+      "lifecycle_stage": "active",
+      "artifact_location": "mlflow-artifacts:/2"
+    }
+  ]
+}

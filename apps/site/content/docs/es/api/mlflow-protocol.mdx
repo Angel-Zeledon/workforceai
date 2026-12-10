@@ -1,0 +1,81 @@
+---
+title: "Usa clientes que hablan el protocolo REST de MLflow"
+description: "mymlflow es compatible con clientes que hablan el protocolo REST de MLflow: apunta la dirección de seguimiento a tu servidor y usa una clave de API como token."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+mymlflow es compatible con clientes que hablan el protocolo REST de MLflow. Si una herramienta o un script tuyo ya registra ejecuciones por ese protocolo, puedes apuntarlo a mymlflow y las ejecuciones aparecen en tus proyectos, junto a los modelos que entrenas en la aplicación.
+
+<Note title="Sobre el nombre">
+MLflow es una marca de su titular. El nombre se usa en esta página solo para describir qué protocolo hablan los clientes. mymlflow tiene su propio servidor y su propio código; no es el servidor de ese proyecto.
+</Note>
+
+Si prefieres llamar a mymlflow directamente, consulta [Registra experimentos desde tu código](/docs/api/track-experiments/).
+
+## Conecta un cliente
+
+1. Crea una [clave de API](/docs/api/api-keys/) con el alcance `track` (para registrar) o `read` (para solo consultar). Usa una clave limitada a un espacio de trabajo si la cuenta pertenece a varios.
+2. Fija la dirección de seguimiento del cliente a la dirección de tu servidor, sin ruta: `https://app.mymlflow.com` (en un servidor autoalojado, tu propio dominio). Los endpoints del protocolo están bajo `/api/2.0/mlflow` y el servicio de archivos bajo `/api/2.0/mlflow-artifacts`.
+3. Entrega la clave como token de portador. La mayoría de los clientes leen la dirección y el token de variables de entorno:
+
+```bash
+export MLFLOW_TRACKING_URI=https://app.mymlflow.com
+export MLFLOW_TRACKING_TOKEN=pck_...
+```
+
+La clave se envía como `Authorization: Bearer pck_...`; `X-API-Key` también funciona.
+
+### Adónde van las ejecuciones
+
+El nombre de un experimento se asigna a un proyecto y un experimento:
+
+| Nombre del experimento | Va a |
+|---|---|
+| `churn/baseline` | proyecto `churn`, experimento `baseline` (el proyecto debe existir y debes ser editor en él) |
+| `baseline` | el proyecto "Code runs" del espacio de trabajo de la clave, que se crea la primera vez |
+
+Algunas etiquetas de ejecución tienen un significado: `mlflow.runName` es el nombre de la ejecución, `mlflow.parentRunId` convierte una ejecución en hija de otra y `mlflow.note.content` son las notas de la ejecución.
+
+## Qué cubre
+
+| Grupo | Endpoints |
+|---|---|
+| Experimentos | create, get, get-by-name, search, update (renombrar), delete, restore, set y delete de etiqueta de experimento |
+| Ejecuciones | create, get, update, search (filtro, orden, páginas), delete, restore, delete-tag, log-metric, log-parameter, set-tag, log-batch, log-inputs (datasets), log-model, outputs |
+| Historial de métricas | get-history (paginado), get-history-bulk-interval (puntos muestreados de muchas ejecuciones) |
+| Artefactos | artifacts/list de una ejecución, y el servicio de archivos `/api/2.0/mlflow-artifacts/artifacts/...` para listar, descargar, subir y eliminar archivos |
+| Modelos registrados desde código | create, get, finalize, delete, search, etiquetas, parámetros, listar y descargar archivos |
+| Registro de modelos | modelos registrados (create, get, rename, update, delete, search, últimas versiones, etiquetas, alias) y versiones de modelo (create, get, update, delete, search, cambio de etapa, etiquetas, dirección de descarga) |
+
+El filtro de búsqueda y `order_by` usan el lenguaje descrito en [Registra experimentos desde tu código](/docs/api/track-experiments/) (sección "El lenguaje de filtro"); se entienden los nombres de estado `FINISHED`, `FAILED`, `KILLED` y `RUNNING`. Los artefactos de una ejecución se direccionan como `mlflow-artifacts:/<experimento>/<ejecución>/artifacts`. Los errores usan el cuerpo `error_code` y `message` del protocolo, y una ejecución o un experimento eliminado responde `INVALID_STATE`.
+
+### Etapas del registro
+
+| Etapa que envía el cliente | Se convierte en |
+|---|---|
+| None, Staging | `staging` |
+| Production | `production` (solo un administrador del espacio de trabajo puede hacerlo, igual que promover en la aplicación) |
+| Archived | `archived` |
+
+## Lo que no se admite
+
+- Autenticación básica: usa el token de portador.
+- Subidas multiparte grandes de artefactos: envía cada archivo en una sola subida; el tamaño máximo de un archivo es 50 MB en un servidor con valores por defecto.
+- Funciones fuera del seguimiento y del registro, por ejemplo el servicio de modelos o la gestión de prompts del protocolo.
+- Cualquier cosa que obligue al servidor a ejecutar tus archivos: nunca carga archivos de modelo subidos.
+- La llamada `log-model` de un modelo se guarda como etiqueta de la ejecución (una descripción del modelo), no como archivo almacenado.
+
+<Warning title="Las versiones creadas desde código no se pueden desplegar">
+Una versión de modelo registrado creada por este protocolo apunta a archivos que subiste. mymlflow la anota para trazabilidad, revisión y gestión de etapas, pero nunca la carga, así que no se puede desplegar ni usar en predicciones por lotes. Para servir un modelo, entrénalo en la aplicación o registra un archivo ONNX y despliégalo desde el [registro](/docs/guides/models/registry/).
+</Warning>
+
+## Límites y errores
+
+Se aplican los mismos topes que a la API nativa (consulta la sección "Límites" de [Registra experimentos desde tu código](/docs/api/track-experiments/)). Una clave sin el alcance necesario recibe `403`; una ejecución o un experimento que no puedes ver parece uno que no existe.
+
+## Relacionado
+
+- [Importar ejecuciones](/docs/guides/runs/import-runs/): copia ejecuciones de otro servidor que hable el protocolo
+- [Claves de API y alcances](/docs/api/api-keys/)

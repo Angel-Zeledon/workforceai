@@ -567,6 +567,10 @@ export interface RegisteredModelVersion {
   promoted_at: string | null;
   notes: string | null;
   created_at: string | null;
+  /** False for a version made from files logged from code: downloadable, never deployed here. */
+  deployable?: boolean;
+  logged_model_id?: string | null;
+  source?: string | null;
 }
 
 // ─────────────────────────────────────────── Phase 10 monitoring
@@ -2165,6 +2169,9 @@ export interface PlanLimits {
   /** Training jobs (your own code on your machines) waiting or running at once. */
   max_concurrent_training_jobs?: number | null;
   max_training_gpu_hours_per_month?: number | null;
+  max_tracking_runs?: number | null;
+  max_tracking_bytes?: number | null;
+  max_tracking_imports_per_day?: number | null;
 }
 
 export interface UsageItem {
@@ -2183,7 +2190,10 @@ export interface UsageItem {
     | 'online_feature_rows'
     | 'traces'
     | 'training_jobs'
-    | 'training_gpu_hours';
+    | 'training_gpu_hours'
+    | 'tracking_runs'
+    | 'tracking_storage'
+    | 'tracking_imports';
   label: string;
   current: number;
   /** `null` means unlimited. */

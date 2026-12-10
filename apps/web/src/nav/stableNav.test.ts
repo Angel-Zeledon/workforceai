@@ -5,9 +5,9 @@ import { resolveNavTarget } from '@/nav/stableNav';
 const item = (s: string) => MAIN_NAV.find((i) => i.section === s)!;
 
 describe('stable nav', () => {
-  // 8 since WAVE8-ONBOARD (controller decision): "Start with a question" comes first.
-  it('is the same 8 items in the same order at every level', () => {
-    const order = ['start', 'projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments'];
+  // "Start with a question" first (WAVE8-ONBOARD) and "Reports" last (WAVE12-TRACKSRV): 9 items.
+  it('is the same 9 items in the same order at every level', () => {
+    const order = ['start', 'projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments', 'reports'];
     expect(MAIN_NAV.map((i) => i.section)).toEqual(order);
     expect(navItemsFor('project')).toBe(navItemsFor('workspace'));
     for (const i of MAIN_NAV) routeById(i.routeId);

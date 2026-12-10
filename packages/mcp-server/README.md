@@ -50,6 +50,12 @@ client that can, or the `mcp-remote` bridge.
 | `describe_dataset` | Profile: types, missing values, quality, leakage, suggested task | read-only | `read` |
 | `list_pipelines` | Training pipelines designed in a project | read-only | `read` |
 | `list_runs` | Training runs of a project with their best model | read-only | `read` |
+| `tracking_list_experiments` | Experiments that hold runs logged from code | read-only | `read` |
+| `tracking_search_runs` | Search tracked runs by filter and order (params, last metric values) | read-only | `read` |
+| `tracking_get_run` | One tracked run: params, tags, metrics, notes, datasets, models, files | read-only | `read` |
+| `tracking_metric_history` | A metric over steps for one tracked run | read-only | `read` |
+| `tracking_compare_runs` | Params and metrics of 2 to 20 tracked runs side by side | read-only | `read` |
+| `tracking_list_reports` | Saved experiment reports of a workspace | read-only | `read` |
 | `get_run_status` | Run status and per-trial progress | read-only | `read` |
 | `get_leaderboard` | Ranked trials with CV metrics; best trial id | read-only | `read` |
 | `list_models` | Registered model versions that can be deployed | read-only | `read` |

@@ -692,8 +692,8 @@ def test_compare_shows_param_differences_and_final_metrics(w: World) -> None:
     assert [x["name"] for x in body["runs"]] == ["a", "b"]
     one = w.c.get(f"{T}/compare", params=[("run_id", a)], headers=w.admin)
     assert one.status_code == 422 and _code(one) == "tracking_compare_needs_runs"
-    seven = w.c.get(f"{T}/compare", params=[("run_id", str(i)) for i in range(7)], headers=w.admin)
-    assert _code(seven) == "tracking_compare_needs_runs"
+    too_many = w.c.get(f"{T}/compare", params=[("run_id", str(i)) for i in range(21)], headers=w.admin)
+    assert _code(too_many) == "tracking_compare_needs_runs"
 
 
 # ------------------------------------------------------------------ cleanup

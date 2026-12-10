@@ -77,8 +77,9 @@ const sidebar = () => within(screen.getByRole('complementary', { name: 'Sidebar'
 const tabBar = () => within(screen.getByRole('navigation', { name: 'Main sections' }));
 // Every sidebar item (links, or buttons that open the project picker).
 const navLinkNames = () => sidebarNav().getAllByRole('listitem').map((li) => li.textContent);
-// "Start with a question" first since WAVE8-ONBOARD (controller decision, 8 items).
-const STABLE = ['Start with a question', 'Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments'];
+// "Start with a question" first since WAVE8-ONBOARD (controller decision); "Reports" last since
+// WAVE12-TRACKSRV. INT21b keeps both: 9 items.
+const STABLE = ['Start with a question', 'Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments', 'Reports'];
 
 describe('<Layout> sidebar', () => {
   beforeEach(() => localStorage.clear());

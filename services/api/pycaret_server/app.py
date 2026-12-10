@@ -628,10 +628,31 @@ def create_app() -> FastAPI:
     from pycaret_server.api import dataval as dataval_api
 
     app.include_router(dataval_api.router, prefix="/api/v1")
-    # The core logging calls of the open-source MLflow tracking REST protocol.
+
+    # Tracking at parity: experiments lifecycle, nested runs, search, inputs, artifacts, models.
+    from pycaret_server.api import tracking_v2
+
+    app.include_router(tracking_v2.router, prefix="/api/v1")
+    # Shareable reports of tracked runs (versions, HTML / PDF export).
+    from pycaret_server.api import tracking_reports
+
+    app.include_router(tracking_reports.router, prefix="/api/v1")
+    # Calls of the MLflow tracking REST protocol, for clients that speak it.
     from pycaret_server.api import tracking_compat
 
     app.include_router(tracking_compat.router)
+    # Logged models and the artifact service of the same protocol.
+    from pycaret_server.api import tracking_compat_artifacts, tracking_compat_models
+
+    app.include_router(tracking_compat_models.router)
+    app.include_router(tracking_compat_artifacts.router)
+    from pycaret_server.api import tracking_compat_registry
+
+    app.include_router(tracking_compat_registry.router)
+    # Import runs from a server that speaks the protocol, or from W&B export files.
+    from pycaret_server.api import tracking_import
+
+    app.include_router(tracking_import.router, prefix="/api/v1")
     # Ask your data: plain-language questions run as validated query plans.
     from pycaret_server.api import ask_data as ask_data_api
 

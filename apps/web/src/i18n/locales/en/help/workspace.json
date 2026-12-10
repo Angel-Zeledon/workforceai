@@ -386,5 +386,61 @@
   "quotaTraces": {
     "title": "Traces per day",
     "body": "LLM traces stored today by this workspace. It starts again every day at 00:00 UTC."
+  },
+  "quotaTrackingRuns": {
+    "title": "Runs logged from code",
+    "body": "Runs your own training code sent to this workspace (through the API or a compatible client). Delete old runs to make room."
+  },
+  "quotaTrackingImports": {
+    "title": "Imports of runs from other servers",
+    "body": "Imports you started in the last 24 hours (from another tracking server or W&B files). The count frees up as they age past a day."
+  },
+  "quotaTrackingStorage": {
+    "title": "Files logged from code",
+    "body": "Bytes of the files and models your runs logged from code keep in this workspace."
+  },
+  "trkParallel": {
+    "title": "Parallel coordinates",
+    "body": "Each vertical line is a param or metric, and each run is one line crossing all of them. Look for the lines that end high on a metric and see where they cross the params."
+  },
+  "trkScatter": {
+    "title": "Scatter",
+    "body": "One dot per run. Put any param or metric on each axis to see whether a setting moves a result, for example learning rate against accuracy."
+  },
+  "trkSmoothing": {
+    "title": "Smoothing",
+    "body": "Blends each point with the earlier ones so a noisy curve is easier to read. 0 shows the raw values; higher values give a smoother line. It only changes the chart."
+  },
+  "trkLogY": {
+    "title": "Log scale",
+    "body": "Spaces the vertical axis by powers of ten, which helps when values shrink fast, like a loss. Values of zero or less cannot be drawn on it."
+  },
+  "trkConfusion": {
+    "title": "Confusion matrix",
+    "body": "A grid of true classes (rows) against predicted classes (columns). The diagonal is what the model got right; the other cells show which classes it mixes up."
+  },
+  "trkSystem": {
+    "title": "System metrics",
+    "body": "CPU, memory, disk and GPU use sampled while a run was going. Compare them to see which run needed more resources."
+  },
+  "trkReport": {
+    "title": "Report",
+    "body": "A page of text, charts and tables built from your runs. Charts always show the current data of the runs. Every save is kept as a version you can read or restore, and you can export it."
+  },
+  "trkReportBlocks": {
+    "title": "Blocks",
+    "body": "A report is a stack of blocks: free text, a metric chart, a table, the params that differ, a scatter or parallel coordinates. Each data block uses the runs you choose for it."
+  },
+  "trkImportServer": {
+    "title": "Tracking server",
+    "body": "A server that speaks the MLflow REST protocol. We read its runs, params, metrics and, if you ask, files and models, and copy them into this project. Nothing is changed on that server."
+  },
+  "trkImportToken": {
+    "title": "Access token",
+    "body": "Only if the server asks for one. It is sent once to read the runs and is never saved in your browser or in this workspace."
+  },
+  "trkImportWandb": {
+    "title": "W&B export files",
+    "body": "Export the runs table as CSV and the history of each run as JSON from W&B, then upload them here. Runs and metrics are created in the project you pick."
   }
 }

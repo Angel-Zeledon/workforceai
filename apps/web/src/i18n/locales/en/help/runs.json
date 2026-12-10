@@ -386,5 +386,78 @@
   "ftVram": {
     "title": "GPU memory",
     "body": "The graphics card memory the job needs. If your compute agent has less, the job is refused before it starts. QLoRA and smaller models need less."
+  },
+  "trackingExperiment": {
+    "title": "Experiment",
+    "body": "A named group of runs, usually one per question you are trying to answer. Pick one to see only its runs, or all of them."
+  },
+  "trackingDeleted": {
+    "title": "Active and deleted runs",
+    "body": "Deleting a run hides it from the Active view but keeps it. Switch to Deleted to look at hidden runs and restore the ones you still need."
+  },
+  "trackingFilter": {
+    "title": "Filter syntax",
+    "body": "Write conditions joined by AND. Left side: metrics.name, params.name, tags.name or attributes.status. Operators: = != < <= > >=, LIKE, IN, IS NULL. Put text in quotes.",
+    "example": "metrics.loss < 0.3 AND params.optimizer = 'adam' AND attributes.status = 'succeeded'"
+  },
+  "trackingNested": {
+    "title": "Nested runs",
+    "body": "A run can start child runs, for example one per fold or per trial. Use the arrow on a run to see its children, or Only parent runs to hide them from the list."
+  },
+  "trackingGroupBy": {
+    "title": "Group by",
+    "body": "Puts runs that share the same value of a param or tag together. Each group shows how many runs it has and the mean of the metric you sort by."
+  },
+  "trackingColumnChooser": {
+    "title": "Columns",
+    "body": "Choose which attributes, metrics, params and tags the table shows. The choice is remembered in this browser for each experiment."
+  },
+  "trackingParent": {
+    "title": "Parent run",
+    "body": "The run that started this one. Open it to see the whole job, such as every fold of a cross validation."
+  },
+  "trackingSmoothing": {
+    "title": "Smoothing",
+    "body": "Averages each point with the ones before it, so the trend is easier to see in a noisy curve. 0 shows the raw values; the faint line behind is always the raw one."
+  },
+  "trackingLogScale": {
+    "title": "Log scale",
+    "body": "Spaces the y axis by powers of ten, which helps when values span several orders of magnitude, such as a loss. Zero and negative values cannot be drawn."
+  },
+  "trackingXAxis": {
+    "title": "X axis",
+    "body": "Step uses the step your code reported. Time uses the clock time each value was logged. Elapsed time counts from the first value of the run."
+  },
+  "trackingSystemMetrics": {
+    "title": "System metrics",
+    "body": "Measurements of the machine that ran your code, such as CPU, memory and disk. Their names start with system/ and they are kept apart from your own metrics."
+  },
+  "trackingInputs": {
+    "title": "Input datasets",
+    "body": "The datasets a run read, for example the training and test sets. Each has a context so you can tell how it was used."
+  },
+  "trackingDigest": {
+    "title": "Digest",
+    "body": "A short fingerprint of the dataset content. Two runs with the same digest used exactly the same data, even if the name is the same."
+  },
+  "trackingSignature": {
+    "title": "Signature",
+    "body": "Which columns and types a model takes in and gives back. Useful to check that you feed it the right data."
+  },
+  "trackingNotDeployable": {
+    "title": "Not deployable here",
+    "body": "Models built from uploaded files are kept and versioned in the registry, but this server never runs code from them. Only ONNX models can be deployed. Download the files to use the model elsewhere."
+  },
+  "trackingNotes": {
+    "title": "Notes",
+    "body": "Free text for the run, written in Markdown: what you tried, why, and what you concluded. Anyone who can see the run can read it."
+  },
+  "trackingArtifacts": {
+    "title": "Files",
+    "body": "Anything your code saved with the run: plots, tables, reports and models. Open a folder to look inside and select a file to preview it."
+  },
+  "trackingPreview": {
+    "title": "File preview",
+    "body": "Images, tables, JSON, text and HTML are shown here. HTML runs in a locked frame without scripts. Other files can only be downloaded."
   }
 }

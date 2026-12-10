@@ -11,6 +11,24 @@ const metrics = vi.fn();
 const registerModel = vi.fn();
 const access = vi.fn();
 const authConfig = vi.fn();
+const artifacts = vi.fn();
+const patchRun = vi.fn();
+const registerLogged = vi.fn();
+const modelArtifacts = vi.fn();
+vi.mock('@/api/tracking', () => ({
+  trackingV2Api: {
+    artifacts: (...a: unknown[]) => artifacts(...a),
+    patchRun: (...a: unknown[]) => patchRun(...a),
+    registerModel: (...a: unknown[]) => registerLogged(...a),
+    modelArtifacts: (...a: unknown[]) => modelArtifacts(...a),
+    modelFileBlob: vi.fn(),
+    preview: vi.fn(),
+    filesUrl: vi.fn(),
+    fileBlob: vi.fn(),
+    rawBlob: vi.fn(),
+    deleteFile: vi.fn(),
+  },
+}));
 vi.mock('@/api/endpoints', () => ({
   trackingApi: {
     get: (...a: unknown[]) => get(...a),
@@ -76,6 +94,16 @@ describe('TrackedRunPage', () => {
       ],
     });
     registerModel.mockReset();
+    artifacts.mockReset().mockResolvedValue({
+      path: '',
+      entries: [
+        { name: 'model.onnx', path: 'model.onnx', is_dir: false, size_bytes: 20 },
+        { name: 'model.pkl', path: 'model.pkl', is_dir: false, size_bytes: 10 },
+      ],
+    });
+    patchRun.mockReset().mockResolvedValue({});
+    registerLogged.mockReset();
+    modelArtifacts.mockReset().mockResolvedValue({ path: '', entries: [] });
     authConfig.mockReset().mockResolvedValue({ tracking_onnx_enabled: true });
     access.mockReset().mockResolvedValue({ can_edit: true, can_manage: false });
   });
@@ -163,5 +191,114 @@ describe('TrackedRunPage', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: /baseline/ })).toBeInTheDocument();
+  });
+
+  it('shows the parent and the nested runs in the header', async () => {
+    get.mockResolvedValue({ ...RUN, parent_run_id: 'parent-abcdef', children: 3 });
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Parent run parent-a' })).toHaveAttribute('href', '/runs/parent-abcdef');
+    expect(screen.getByRole('link', { name: '3 nested runs' })).toHaveAttribute(
+      'href',
+      '/workspaces/w1/projects/p1/tracking?parent=run-1234567890',
+    );
+  });
+
+  it('saves the notes of the run', async () => {
+    get.mockResolvedValue({ ...RUN, notes: 'first' });
+    renderPage('/runs/run-1234567890?tab=notes');
+    const box = await screen.findByRole('textbox', { name: 'Notes' });
+    expect(box).toHaveValue('first');
+    expect(screen.getByRole('button', { name: 'Save notes' })).toBeDisabled();
+    fireEvent.change(box, { target: { value: 'hello **there**' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save notes' }));
+    await waitFor(() => expect(patchRun).toHaveBeenCalledWith('run-1234567890', { notes: 'hello **there**' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Preview' }));
+    expect(screen.getByText('there')).toBeInTheDocument();
+  });
+
+  it('shows notes read-only to viewers', async () => {
+    access.mockResolvedValue({ can_edit: false, can_manage: false });
+    get.mockResolvedValue({ ...RUN, notes: 'readme text' });
+    renderPage('/runs/run-1234567890?tab=notes');
+    expect(await screen.findByText('readme text')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument();
+  });
+
+  it('lists the input datasets with a short digest and a link', async () => {
+    get.mockResolvedValue({
+      ...RUN,
+      inputs: [
+        { dataset_id: 'd1', data_source_id: 'ds1', name: 'train.csv', digest: 'abcdef1234567890', context: 'training', source_type: 'csv' },
+      ],
+    });
+    renderPage('/runs/run-1234567890?tab=inputs');
+    expect(await screen.findByRole('link', { name: 'train.csv' })).toHaveAttribute('href', '/workspaces/w1/datasets/ds1');
+    expect(screen.getByText('abcdef12')).toBeInTheDocument();
+    expect(screen.getByText('training')).toBeInTheDocument();
+  });
+
+  it('shows logged models with their signature and registers one', async () => {
+    get.mockResolvedValue({
+      ...RUN,
+      models: [
+        {
+          id: 'm1',
+          name: 'clf',
+          flavor: 'sklearn',
+          status: 'ready',
+          signature: { inputs: [{ name: 'age', type: 'double' }], outputs: [{ type: 'long' }] },
+          file_count: 2,
+          file_bytes: 1024,
+        },
+      ],
+    });
+    registerLogged.mockResolvedValue({ version: 1, registered_model_name: 'clf-prod', deployable: false });
+    renderPage('/runs/run-1234567890?tab=models');
+    expect(await screen.findByText('clf')).toBeInTheDocument();
+    expect(screen.getByText('Flavor: sklearn')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Signature/ }));
+    expect(screen.getByText('age: double')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Not deployable here/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Registered model name'), { target: { value: 'clf-prod' } });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Register' }));
+    await waitFor(() => expect(registerLogged).toHaveBeenCalledWith('m1', { registered_model_name: 'clf-prod' }));
+    expect(await screen.findByText('Registered clf-prod (version 1).')).toBeInTheDocument();
+  });
+
+  it('smooths the curves: the raw line stays as a faint trace', async () => {
+    const { container } = renderPage();
+    await screen.findAllByRole('img');
+    expect(container.querySelectorAll('svg[role="img"] path')).toHaveLength(2);
+    fireEvent.change(screen.getByRole('slider', { name: 'Smoothing' }), { target: { value: '0.6' } });
+    await waitFor(() => expect(container.querySelectorAll('svg[role="img"] path')).toHaveLength(4));
+  });
+
+  it('draws a log y axis and labels elapsed time on the x axis', async () => {
+    metrics.mockResolvedValue({
+      loss: [
+        { step: 0, value: 1000, timestamp: 1000 },
+        { step: 1, value: 0.001, timestamp: 61000 },
+      ],
+    });
+    renderPage();
+    await screen.findByRole('img');
+    await userEvent.click(screen.getByRole('switch', { name: 'Log scale (y)' }));
+    expect(screen.getAllByText('0.001').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('radio', { name: 'Elapsed time' }));
+    expect(screen.getAllByText('1m 00s').length).toBeGreaterThan(0);
+  });
+
+  it('keeps system metrics in their own section', async () => {
+    metrics.mockResolvedValue({
+      loss: [{ step: 0, value: 1, timestamp: 1 }],
+      'system/cpu': [{ step: 0, value: 40, timestamp: 1 }],
+    });
+    renderPage();
+    const heading = await screen.findByRole('heading', { name: /System metrics/ });
+    const section = heading.closest('section')!;
+    expect(within(section).getByRole('img', { name: 'system/cpu over steps, 1 points' })).toBeInTheDocument();
+    expect(within(section).queryByRole('img', { name: /^loss/ })).not.toBeInTheDocument();
   });
 });

@@ -268,10 +268,23 @@ TAGS: list[dict[str, str]] = [
         "ONNX models) with an API key of scope `track`; they show next to the AutoML runs.",
     },
     {
+        "name": "tracking-reports",
+        "description": "Shareable reports of tracked runs: text with live charts and tables, "
+        "saved as versions and exported as a self-contained HTML or PDF file.",
+    },
+    {
         "name": "tracking-compat",
-        "description": "Core logging calls of the open-source MLflow tracking REST protocol "
-        "under /api/2.0/mlflow, for clients that speak it (see the tracking guide for what is "
-        "not supported).",
+        "description": "Compatible with clients that speak the MLflow REST protocol. Covers "
+        "experiments (create, search, rename, delete, restore, tags), runs (log, search, nested, "
+        "delete, restore, inputs, notes), metric history (paged and sampled), the artifact "
+        "service (/api/2.0/mlflow-artifacts) and logged models, under /api/2.0/mlflow. "
+        "Compatibility is descriptive: this is not an MLflow server.",
+    },
+    {
+        "name": "tracking-import",
+        "description": "Bring runs in from a server that speaks the MLflow REST protocol, or from "
+        "W&B export files (runs CSV and history JSON). Imports run as background jobs; a token "
+        "is used for the job only and never stored.",
     },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},

@@ -1,0 +1,59 @@
+---
+title: "Reports"
+description: "Put charts, tables and notes about your runs in one page, keep every version and export it as HTML or PDF."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+A report is a page that puts charts, tables and notes about your runs together, so you can share what an experiment showed. It is made of blocks, it keeps a version every time you save, and it can be exported as a file. Reports are in the **Reports** page of a workspace.
+
+Viewers can read reports; editors can create, change and delete them. A report only shows runs the reader may see.
+
+## Create a report
+
+<Steps>
+
+### Select New report
+
+In **Reports**, select **New report**, type a **Title** and, if you want, choose a **Project (optional)**. Then select **Create**.
+
+### Add blocks
+
+Select **Add a block** and choose a type. For each block, select **Choose runs** to pick up to 20 runs of a project.
+
+### Save
+
+Select **Save**. You can add a **Note (optional)** that says what changed; select **Save version**.
+
+</Steps>
+
+## Block types
+
+| Block | Shows |
+|---|---|
+| Text | Notes in simple formatting |
+| Metric chart | One metric over steps or over time for the chosen runs, with smoothing and a log scale option |
+| Table | The chosen runs with the params and metrics you pick as columns |
+| Params that differ | Only the params whose value is not the same in every chosen run |
+| Scatter | One param or metric against another, one point per run |
+| Parallel coordinates | Several params and metrics as lines, one per run |
+
+A report holds up to 100 blocks and 256 KB of content. The charts and tables are **live**: they read the current data of the runs each time you open the report.
+
+## Versions
+
+Every save makes a new version and older ones stay available. Select **Versions** to read an earlier one (read only), and **Restore this version** to bring it back as the newest. A report keeps up to 200 versions.
+
+## Export
+
+Select **Export HTML** or **Export PDF** to download a file. Save your changes first: the file is made from the saved version. Unlike the page, an export is a **snapshot**: it holds the values at the moment you exported. The HTML file is self-contained (charts are drawn inside it and it has no scripts), so it can be attached to an email or opened offline.
+
+## From the API
+
+Reports have endpoints under `/api/v1/workspaces/{workspace_id}/tracking/reports` (list and create) and `/api/v1/tracking/reports/{id}` (read, save a new version with `PUT`, delete), plus `/versions`, `/versions/{n}` and `/export?format=html|pdf`. The content is `{"blocks": [...]}` with the block types above. See the interactive reference at `/api/docs`, tag `tracking-reports`.
+
+## Related
+
+- [Track experiments from your code](/docs/api/track-experiments/)
+- [Import runs](/docs/guides/runs/import-runs/)

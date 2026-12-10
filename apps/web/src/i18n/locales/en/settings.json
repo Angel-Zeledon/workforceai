@@ -318,7 +318,10 @@
       "onlineFeatureRows": "Online feature rows",
       "traces": "Traces today",
       "trainingJobs": "Training jobs running",
-      "trainingGpuHours": "GPU hours this month"
+      "trainingGpuHours": "GPU hours this month",
+      "trackingRuns": "Runs logged from code",
+      "trackingStorage": "Files logged from code",
+      "trackingImports": "Imports started today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

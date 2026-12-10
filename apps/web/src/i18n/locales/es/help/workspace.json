@@ -386,5 +386,61 @@
   "quotaTraces": {
     "title": "Trazas por día",
     "body": "Trazas LLM guardadas hoy por este espacio de trabajo. Vuelve a contar cada día a las 00:00 UTC."
+  },
+  "quotaTrackingRuns": {
+    "title": "Ejecuciones registradas desde código",
+    "body": "Ejecuciones que tu propio código de entrenamiento envió a este espacio (por la API o un cliente compatible). Borra las antiguas para hacer sitio."
+  },
+  "quotaTrackingImports": {
+    "title": "Importaciones de ejecuciones desde otros servidores",
+    "body": "Importaciones que iniciaste en las últimas 24 horas (desde otro servidor de seguimiento o archivos de W&B). El contador se libera al pasar un día."
+  },
+  "quotaTrackingStorage": {
+    "title": "Archivos registrados desde código",
+    "body": "Bytes de los archivos y modelos que guardan en este espacio tus ejecuciones registradas desde código."
+  },
+  "trkParallel": {
+    "title": "Coordenadas paralelas",
+    "body": "Cada línea vertical es un parámetro o una métrica y cada ejecución es una línea que las cruza todas. Busca las líneas que terminan altas en una métrica y mira por dónde cruzan los parámetros."
+  },
+  "trkScatter": {
+    "title": "Dispersión",
+    "body": "Un punto por ejecución. Pon cualquier parámetro o métrica en cada eje para ver si un ajuste mueve un resultado, por ejemplo la tasa de aprendizaje frente a la precisión."
+  },
+  "trkSmoothing": {
+    "title": "Suavizado",
+    "body": "Mezcla cada punto con los anteriores para que una curva ruidosa sea más fácil de leer. 0 muestra los valores reales; más alto da una línea más suave. Solo cambia el gráfico."
+  },
+  "trkLogY": {
+    "title": "Escala logarítmica",
+    "body": "Separa el eje vertical por potencias de diez, útil cuando los valores bajan rápido, como una pérdida. No se pueden dibujar valores de cero o menos."
+  },
+  "trkConfusion": {
+    "title": "Matriz de confusión",
+    "body": "Una cuadrícula de clases reales (filas) frente a clases predichas (columnas). La diagonal es lo que el modelo acertó; las demás celdas muestran qué clases confunde."
+  },
+  "trkSystem": {
+    "title": "Métricas del sistema",
+    "body": "Uso de CPU, memoria, disco y GPU medido mientras corría una ejecución. Compáralas para ver cuál necesitó más recursos."
+  },
+  "trkReport": {
+    "title": "Informe",
+    "body": "Una página de texto, gráficos y tablas hecha con tus ejecuciones. Los gráficos siempre muestran los datos actuales. Cada guardado se conserva como versión que puedes leer o restaurar, y puedes exportarlo."
+  },
+  "trkReportBlocks": {
+    "title": "Bloques",
+    "body": "Un informe es una pila de bloques: texto libre, un gráfico de métrica, una tabla, los parámetros que difieren, una dispersión o coordenadas paralelas. Cada bloque de datos usa las ejecuciones que elijas."
+  },
+  "trkImportServer": {
+    "title": "Servidor de seguimiento",
+    "body": "Un servidor que habla el protocolo REST de MLflow. Leemos sus ejecuciones, parámetros, métricas y, si lo pides, archivos y modelos, y los copiamos a este proyecto. No se cambia nada en ese servidor."
+  },
+  "trkImportToken": {
+    "title": "Token de acceso",
+    "body": "Solo si el servidor lo pide. Se envía una vez para leer las ejecuciones y nunca se guarda en tu navegador ni en este espacio de trabajo."
+  },
+  "trkImportWandb": {
+    "title": "Archivos exportados de W&B",
+    "body": "Exporta la tabla de ejecuciones como CSV y el historial de cada ejecución como JSON desde W&B, y súbelos aquí. Las ejecuciones y métricas se crean en el proyecto que elijas."
   }
 }

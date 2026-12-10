@@ -100,6 +100,10 @@ def _serialise_version(v: RegisteredModelVersion) -> dict:
         "promoted_at": v.promoted_at.isoformat() if v.promoted_at else None,
         "notes": v.notes,
         "created_at": v.created_at.isoformat() if v.created_at else None,
+        # False for versions made from files logged from code: never loaded or served here.
+        "deployable": bool(v.deployable) if v.deployable is not None else True,
+        "logged_model_id": v.logged_model_id,
+        "source": v.source,
     }
 
 

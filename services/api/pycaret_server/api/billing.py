@@ -51,6 +51,7 @@ from pycaret_server.config import get_settings
 from pycaret_server.db import BillingPayment, User, Workspace, get_db
 from pycaret_server.dltrain import jobs as dltrain_jobs
 from pycaret_server.errors import ApiError
+from pycaret_server.tracking import service as tracking_svc
 
 _log = logging.getLogger(__name__)
 
@@ -79,6 +80,9 @@ class UsageItem(BaseModel):
         "traces",
         "training_jobs",
         "training_gpu_hours",
+        "tracking_runs",
+        "tracking_storage",
+        "tracking_imports",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -123,6 +127,8 @@ class PlanLimitsRead(BaseModel):
     max_online_rules: int | None = None
     max_concurrent_training_jobs: int | None = None
     max_training_gpu_hours_per_month: int | None = None
+    max_tracking_runs: int | None = None
+    max_tracking_bytes: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -462,6 +468,33 @@ def get_billing(
                 max=cap("max_training_gpu_hours_per_month"),
                 unit="hours",
                 period="month",
+            ),
+            UsageItem(
+                key="tracking_runs",
+                label="Runs logged from code",
+                current=tracking_svc.workspace_run_count(db, ws.id),
+                max=tracking_svc.workspace_cap(
+                    db, ws.id, "max_tracking_runs", get_settings().tracking_max_runs_per_workspace
+                ),
+                unit="count",
+            ),
+            UsageItem(
+                key="tracking_storage",
+                label="Files logged from code",
+                current=tracking_svc.workspace_tracking_bytes(db, ws.id),
+                max=tracking_svc.workspace_cap(
+                    db, ws.id, "max_tracking_bytes", get_settings().tracking_max_bytes_per_workspace
+                ),
+                unit="bytes",
+            ),
+            UsageItem(
+                key="tracking_imports",
+                label="Imports started today",
+                current=tracking_svc.workspace_imports_today(db, ws.id),
+                max=tracking_svc.workspace_cap(
+                    db, ws.id, "max_tracking_imports_per_day", max(1, get_settings().tracking_max_imports_per_day)
+                ),
+                unit="count",
             ),
         ]
     options: list[PlanOption] = []

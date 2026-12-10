@@ -65,6 +65,7 @@
     "runs": "Runs",
     "models": "Saved models",
     "deployments": "Deployments",
+    "reports": "Reports",
     "settings": "Settings"
   },
   "crumbs": {
@@ -94,6 +95,8 @@
     "approvals": "Approvals",
     "lineage": "Lineage",
     "deployments": "Deployments",
+    "reports": "Reports",
+    "report": "Report",
     "deployment": "Deployment",
     "health": "Health",
     "drift": "Drift",
@@ -119,6 +122,7 @@
     "evidenceVerify": "Verify evidence",
     "auditLog": "Audit log",
     "queues": "Queues & workers",
+    "tracking": "Tracking",
     "trackingCompare": "Compare",
     "compute": "Compute",
     "clients": "Clients",

@@ -64,6 +64,12 @@ READ_ONLY = {
     "get_training_job",
     "list_model_packages",
     "list_training_environments",
+    "tracking_search_runs",
+    "tracking_get_run",
+    "tracking_metric_history",
+    "tracking_compare_runs",
+    "tracking_list_experiments",
+    "tracking_list_reports",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -915,6 +921,245 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+# ------------------------------------------------------------ tracked runs (read only)
+
+TRACK = f"{API}/tracking"
+
+
+@respx.mock
+def test_tracking_search_runs_by_project_shapes_the_answer():
+    route = respx.post(f"{TRACK}/runs/search").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "runs": [
+                    {
+                        "id": "r1",
+                        "name": "sweep",
+                        "experiment_id": "e1",
+                        "status": "succeeded",
+                        "started_at": "2025-01-01T00:00:00Z",
+                        "duration_ms": 1200,
+                        "parent_run_id": None,
+                        "params": {f"p{i}": str(i) for i in range(60)},
+                        "tags": {"team": "ml"},
+                        "metrics": {"rmse": 0.25, "loss": {"value": 0.1, "step": 3}},
+                    }
+                ],
+                "next_page_token": "abc",
+                "total": 9,
+            },
+        )
+    )
+    out = payload(
+        call(
+            build_server(CFG),
+            "tracking_search_runs",
+            {
+                "project_id": "p1",
+                "filter": "metrics.rmse < 0.3",
+                "order_by": ["metrics.rmse ASC"],
+                "max_results": 5,
+            },
+        )
+    )
+    sent = json.loads(route.calls.last.request.content)
+    assert sent == {
+        "filter": "metrics.rmse < 0.3",
+        "max_results": 5,
+        "include": ["params", "metrics"],
+        "order_by": ["metrics.rmse ASC"],
+        "project_id": "p1",
+    }
+    run = out["runs"][0]
+    assert run["run_id"] == "r1" and run["metrics"] == {"rmse": 0.25, "loss": 0.1}
+    assert run["params"]["_more"] == 20 and len(run["params"]) == 41
+    assert "tags" not in run
+    assert out["total"] == 9 and out["truncated"] is True
+    assert out["data_notice"] == DATA_NOTICE
+
+
+@respx.mock
+def test_tracking_search_runs_with_tags_and_experiment_ids():
+    route = respx.post(f"{TRACK}/runs/search").mock(
+        return_value=httpx.Response(
+            200, json={"runs": [{"id": "r1", "tags": {"team": "ml"}}], "next_page_token": None, "total": 1}
+        )
+    )
+    out = payload(
+        call(build_server(CFG), "tracking_search_runs", {"experiment_ids": ["e1", "e2"], "include_tags": True})
+    )
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["experiment_ids"] == ["e1", "e2"] and sent["include"] == ["params", "metrics", "tags"]
+    assert out["runs"][0]["tags"] == {"team": "ml"} and out["truncated"] is False
+
+
+@respx.mock
+def test_tracking_search_runs_by_workspace_uses_its_experiments():
+    respx.get(f"{TRACK}/experiments").mock(
+        return_value=httpx.Response(200, json=[{"id": "e1", "name": "a"}, {"id": "e2", "name": "b"}])
+    )
+    route = respx.post(f"{TRACK}/runs/search").mock(
+        return_value=httpx.Response(200, json={"runs": [], "next_page_token": None, "total": 0})
+    )
+    payload(call(build_server(CFG), "tracking_search_runs", {"workspace_id": "w1"}))
+    assert json.loads(route.calls.last.request.content)["experiment_ids"] == ["e1", "e2"]
+    assert respx.calls[0].request.url.params["workspace_id"] == "w1"
+
+
+@respx.mock
+def test_tracking_search_runs_needs_exactly_one_scope():
+    server = build_server(CFG)
+    for args in ({}, {"project_id": "p1", "workspace_id": "w1"}, {"experiment_ids": ["e1"], "project_id": "p1"}):
+        assert call(server, "tracking_search_runs", args).is_error
+    assert respx.calls.call_count == 0
+
+
+@respx.mock
+def test_tracking_search_filter_error_reaches_the_agent():
+    respx.post(f"{TRACK}/runs/search").mock(
+        return_value=httpx.Response(
+            422,
+            json={
+                "detail": "bad filter",
+                "code": "tracking_search_invalid",
+                "params": {"position": 3, "reason": "unknown field"},
+            },
+        )
+    )
+    res = call(build_server(CFG), "tracking_search_runs", {"project_id": "p1", "filter": "x ="})
+    assert res.is_error and "filter" in res.content[0].text.lower()
+
+
+@respx.mock
+def test_tracking_get_run():
+    respx.get(f"{TRACK}/runs/r1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "r1",
+                "name": "sweep",
+                "experiment_id": "e1",
+                "experiment_name": "alpha",
+                "status": "succeeded",
+                "parent_run_id": "r0",
+                "children": 2,
+                "notes": "best so far\x00",
+                "params": {"lr": "0.1"},
+                "tags": {"team": "ml"},
+                "metrics": {"rmse": {"value": 0.2, "step": 5, "timestamp": 1}},
+                "inputs": [{"name": "customers", "digest": "abc", "context": "training"}],
+                "models": [{"id": "m1", "name": "churn", "status": "ready"}],
+                "files": [{"name": f"f{i}.txt"} for i in range(60)],
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "tracking_get_run", {"run_id": "r1"}))
+    assert out["run_id"] == "r1" and out["metrics"] == {"rmse": 0.2} and out["children"] == 2
+    assert out["notes"] == "best so far"  # hidden characters removed
+    assert out["datasets"][0]["name"] == "customers" and out["models"][0]["model_id"] == "m1"
+    assert len(out["files"]) == 50 and out["files_total"] == 60
+
+
+def test_tracking_get_run_refuses_a_path_escape():
+    assert call(build_server(CFG), "tracking_get_run", {"run_id": "../x"}).is_error
+
+
+@respx.mock
+def test_tracking_metric_history():
+    route = respx.get(f"{TRACK}/runs/r1/metrics").mock(
+        return_value=httpx.Response(
+            200,
+            json={"metrics": {"loss": [{"step": i, "value": 1 / (i + 1), "timestamp": 100 + i} for i in range(10)]}},
+        )
+    )
+    out = payload(
+        call(build_server(CFG), "tracking_metric_history", {"run_id": "r1", "metric": "loss", "max_points": 4})
+    )
+    params = route.calls.last.request.url.params
+    assert params["key"] == "loss" and params["max_points"] == "4"
+    assert [p["step"] for p in out["metrics"]["loss"]] == [0, 1, 2, 3]
+
+
+@respx.mock
+def test_tracking_compare_runs():
+    route = respx.get(f"{TRACK}/compare").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "runs": [{"id": "a", "name": "A", "status": "succeeded"}, {"id": "b", "name": "B", "status": "failed"}],
+                "attributes": [{"key": "status", "values": ["succeeded", "failed"]}],
+                "params": [
+                    {"key": "lr", "values": ["0.1", "0.2"], "differs": True},
+                    {"key": "seed", "values": ["1", "1"], "differs": False},
+                ],
+                "metrics": [{"key": "rmse", "values": [0.2, None]}],
+                "series": {"rmse": [[], []]},
+            },
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "tracking_compare_runs", {"run_ids": ["a", "b"]}))
+    assert route.calls.last.request.url.params.get_list("run_id") == ["a", "b"]
+    assert [p["key"] for p in out["params"]] == ["lr"] and out["params_total"] == 1
+    assert out["metrics"] == [{"key": "rmse", "values": [0.2, None]}]
+    assert "series" not in out
+    all_params = payload(call(server, "tracking_compare_runs", {"run_ids": ["a", "b"], "only_differing_params": False}))
+    assert [p["key"] for p in all_params["params"]] == ["lr", "seed"]
+    assert call(server, "tracking_compare_runs", {"run_ids": ["a"]}).is_error
+
+
+@respx.mock
+def test_tracking_list_experiments_and_reports():
+    exp = respx.get(f"{TRACK}/experiments").mock(
+        return_value=httpx.Response(
+            200,
+            json=[{"id": "e1", "name": "alpha", "project_id": "p1", "runs": 4}, {"id": "e2", "name": "beta"}],
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/tracking/reports").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "rep1", "title": "Q1", "project_id": "p1", "current_version": 3, "updated_at": "2025-02-01"},
+                {"id": "rep2", "title": "Q2"},
+            ],
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "tracking_list_experiments", {"project_id": "p1", "limit": 1}))
+    assert exp.calls.last.request.url.params["project_id"] == "p1"
+    assert out["experiments"] == [
+        {"experiment_id": "e1", "name": "alpha", "project_id": "p1", "runs": 4, "created_at": None}
+    ]
+    assert out["total"] == 2 and out["truncated"] is True
+    assert call(server, "tracking_list_experiments", {}).is_error
+    assert call(server, "tracking_list_experiments", {"project_id": "p1", "workspace_id": "w1"}).is_error
+    reports = payload(call(server, "tracking_list_reports", {"workspace_id": "w1"}))
+    assert reports["reports"][0] == {
+        "report_id": "rep1",
+        "title": "Q1",
+        "project_id": "p1",
+        "version": 3,
+        "updated_at": "2025-02-01",
+    }
+    assert reports["total"] == 2
+
+
+@respx.mock
+def test_tracking_tools_are_read_only_calls():
+    respx.get(f"{TRACK}/runs/r1").mock(return_value=httpx.Response(200, json={"id": "r1"}))
+    respx.post(f"{TRACK}/runs/search").mock(
+        return_value=httpx.Response(200, json={"runs": [], "total": 0, "next_page_token": None})
+    )
+    server = build_server(CFG)
+    payload(call(server, "tracking_get_run", {"run_id": "r1"}))
+    payload(call(server, "tracking_search_runs", {"project_id": "p1"}))
+    # the only POST is the search, which reads
+    assert {c.request.method for c in respx.calls} == {"GET", "POST"}
+    assert [c.request.url.path for c in respx.calls if c.request.method == "POST"] == ["/api/v1/tracking/runs/search"]
 
 
 @respx.mock

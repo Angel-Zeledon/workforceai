@@ -1,0 +1,28 @@
+{
+  "model_versions": [
+    {
+      "name": "churn-model",
+      "version": "1",
+      "current_stage": "Production",
+      "run_id": "r-parent",
+      "status": "READY",
+      "source": "mlflow-artifacts:/1/r-parent/artifacts/model",
+      "description": "first cut",
+      "tags": [
+        {
+          "key": "owner",
+          "value": "ml"
+        }
+      ]
+    },
+    {
+      "name": "churn-model",
+      "version": "2",
+      "current_stage": "None",
+      "run_id": "r-elsewhere",
+      "status": "READY",
+      "source": "s3://bucket/path",
+      "tags": []
+    }
+  ]
+}

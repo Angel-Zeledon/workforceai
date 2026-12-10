@@ -164,6 +164,12 @@ class PlanLimits(BaseModel):
     max_concurrent_training_jobs: int | None = Field(default=None, ge=0)
     max_training_gpu_hours_per_month: int | None = Field(default=None, ge=0)
 
+    # Runs logged from code a workspace may keep, and bytes of their files and models.
+    max_tracking_runs: int | None = Field(default=None, ge=0)
+    max_tracking_bytes: int | None = Field(default=None, ge=0)
+    # Imports from other tracking servers / W&B exports a workspace may start per day.
+    max_tracking_imports_per_day: int | None = Field(default=None, ge=0)
+
 
 # Placeholder quotas for the hosted plans; operators override them through
 # PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
@@ -221,6 +227,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_online_feature_rows": 100_000,
         "max_concurrent_training_jobs": 2,
         "max_training_gpu_hours_per_month": 10,
+        "max_tracking_runs": 2_000,
+        "max_tracking_bytes": 1 * _GB,
+        "max_tracking_imports_per_day": 5,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1353,6 +1362,33 @@ class Settings(BaseSettings):
     rate_limit_tracking_reads: int = Field(600, ge=0)
     # Model registrations per workspace per hour.
     rate_limit_tracking_models: int = Field(10, ge=0)
+    # --- Tracking at parity (nested runs, notes, inputs, logged models, reports, imports) ---
+    tracking_max_notes_length: int = Field(50_000, ge=100)
+    tracking_max_inputs_per_run: int = Field(100, ge=1)
+    # Size of the JSON of one input's schema / profile, of a model's signature / input example.
+    tracking_max_input_json_bytes: int = Field(64 * 1024, ge=1024)
+    tracking_max_experiment_tags: int = Field(100, ge=1)
+    tracking_max_nesting_depth: int = Field(20, ge=1)
+    tracking_max_search_results: int = Field(1000, ge=1)
+    tracking_max_compare_runs: int = Field(20, ge=2)
+    tracking_max_logged_models_per_run: int = Field(100, ge=1)
+    tracking_max_files_per_model: int = Field(200, ge=1)
+    # Preview of a run file in the browser: what is read from the store at most.
+    tracking_preview_max_bytes: int = Field(2 * _MB, ge=1024)
+    tracking_preview_csv_rows: int = Field(200, ge=1)
+    tracking_presign_seconds: int = Field(900, ge=60, le=7 * 24 * 3600)
+    # Reports: per workspace (scaled like the other tracking caps), versions per report, size.
+    tracking_max_reports_per_workspace: int = Field(200, ge=1)
+    tracking_max_report_versions: int = Field(200, ge=1)
+    tracking_max_report_bytes: int = Field(256 * 1024, ge=1024)
+    tracking_max_report_blocks: int = Field(100, ge=1)
+    # Imports from another tracking server or from export files.
+    tracking_max_imports_per_day: int = Field(20, ge=0)
+    tracking_import_max_runs: int = Field(5000, ge=1)
+    tracking_import_upload_bytes: int = Field(50 * _MB, ge=1024)
+    tracking_import_timeout_seconds: float = Field(30.0, gt=0)
+    # Hosts an import may call: private addresses are refused unless this is on (self-hosted).
+    tracking_import_allow_private: bool = False
     # How long a completed ``Idempotency-Key`` is remembered (seconds), and how
     # long the in-flight marker lives: a crashed request blocks retries for at
     # most that long (long steps refresh it).

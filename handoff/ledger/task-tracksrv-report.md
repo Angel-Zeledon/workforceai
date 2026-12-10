@@ -204,3 +204,23 @@ There are no other new dependencies, Python or npm. The PDF export uses the in-h
 - `DEPS` — `psutil>=5.9` (BSD-3-Clause) as the optional `system` extra of the Python SDK only. No other new dependency.
 
 - `CHANGED` — Protocol `experiments/create` on a taken name answers RESOURCE_ALREADY_EXISTS (HTTP 400); clients look the name up with `experiments/get-by-name` first.
+
+## Session 2026-12-09 (Mac)
+
+Static checks only (ast.parse, JSON load, no control bytes); no test, typecheck or build run.
+
+### Done
+- **Evaluation cap on imports (5 a day per workspace).** New PlanLimits field `max_tracking_imports_per_day` (evaluation = 5, others unset). `api/tracking_import.py` now takes the lower of the install setting `tracking_max_imports_per_day` (20) and the plan limit through `tracking.service.workspace_cap`. Over the cap: HTTP 429, code `tracking_import_limit_per_day` (already had en + es text with `{{max}}`), `Retry-After` header. Non-evaluation workspaces (no plan limit) keep only the install setting.
+- **Usage page:** new UsageItem `tracking_imports` ("Imports started today", count in the last 24 h; `tracking.service.workspace_imports_today`), with label, icon and HelpTip (`workspace.quotaTrackingImports`) in en + es.
+- **Import UI:** the dialog already renders the localised server error in a `role="alert"` paragraph, so the message with the limit shows there.
+- **Tests (written, not run):** pytest `test_evaluation_cap_of_five_imports_a_day`, `test_evaluation_import_cap_default_is_five`, `test_without_an_evaluation_limit_the_install_setting_rules` in `services/api/tests/test_tracking_import.py`; vitest "shows the evaluation cap of imports with the limit in the message" in `ImportRunsDialog.test.tsx`.
+- **RESOURCE_ALREADY_EXISTS** was already done (`1cd06c8a`). No other small item left NOT DONE.
+
+### Seam: repro (integrator wires)
+`services/api/pycaret_server/tracking/repro_hook.py::record_run_repro(db, run, user_id, workspace_id, payload)` calls the repro branch's `repro.service.record_client` (the service behind `POST /runs/{id}/repro`), lazily imported, no-op if repro is absent, 409 (already recorded) swallowed. Integrator: call it right after run creation where a tracking-API run carries a `repro` payload (`tracking/service.create_run` callers, `api/tracking_compat.py` `runs/create`). SDK side: `mlflow_es.tracking.start_run` should POST the payload to `/runs/{id}/repro` best effort (never fail the run). Payload fields: git_commit, git_dirty, git_repo, data_hash, data_ref, packages, python_version, platform, image_digest, seeds, hardware. Not wired in this branch (repro is a separate branch).
+
+### New deps / env vars / migrations
+None. PlanLimits field is JSON-configured (`PYCARET_PLAN_LIMITS`), no migration.
+
+### Release-note text
+- `ADDED` Evaluation cap `max_tracking_imports_per_day` (5) on imports, shown on the usage page as `tracking_imports`.

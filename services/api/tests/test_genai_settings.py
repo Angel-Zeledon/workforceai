@@ -500,7 +500,7 @@ def test_online_migration_adds_the_judge_kind(tmp_path, monkeypatch):
     engine = sa.create_engine(url)
     mine = {n for n in Base.metadata.tables if n.startswith("genai_")}
     Base.metadata.create_all(engine, tables=[t for n, t in Base.metadata.tables.items() if n not in mine])
-    command.stamp(cfg, "f1a3c5e7b9d2")
+    command.stamp(cfg, script.get_revision("a4d9e2c7f1b8").down_revision)
     command.upgrade(cfg, "a4d9e2c7f1b8")
     old = {c["name"] for c in sa.inspect(engine).get_columns("genai_online_rules")}
     assert "kind" not in old

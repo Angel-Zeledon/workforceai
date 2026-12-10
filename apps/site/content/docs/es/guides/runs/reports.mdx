@@ -1,0 +1,59 @@
+---
+title: "Informes"
+description: "Reúne gráficos, tablas y notas de tus ejecuciones en una página, conserva cada versión y expórtala como HTML o PDF."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un informe es una página que reúne gráficos, tablas y notas de tus ejecuciones para compartir lo que mostró un experimento. Se compone de bloques, guarda una versión cada vez que lo guardas y se puede exportar como archivo. Los informes están en la página **Informes** de un espacio de trabajo.
+
+Los lectores pueden leer informes; los editores pueden crearlos, cambiarlos y eliminarlos. Un informe solo muestra las ejecuciones que el lector puede ver.
+
+## Crear un informe
+
+<Steps>
+
+### Selecciona Nuevo informe
+
+En **Informes**, selecciona **Nuevo informe**, escribe un **Título** y, si quieres, elige un **Proyecto (opcional)**. Luego selecciona **Crear**.
+
+### Añade bloques
+
+Selecciona **Añadir un bloque** y elige un tipo. En cada bloque, selecciona **Elegir ejecuciones** para escoger hasta 20 ejecuciones de un proyecto.
+
+### Guarda
+
+Selecciona **Guardar**. Puedes añadir una **Nota (opcional)** que diga qué cambió; selecciona **Guardar versión**.
+
+</Steps>
+
+## Tipos de bloque
+
+| Bloque | Muestra |
+|---|---|
+| Texto | Notas con formato sencillo |
+| Gráfico de métrica | Una métrica por paso o por tiempo para las ejecuciones elegidas, con suavizado y escala logarítmica opcional |
+| Tabla | Las ejecuciones elegidas con los parámetros y métricas que escojas como columnas |
+| Parámetros que difieren | Solo los parámetros cuyo valor no es igual en todas las ejecuciones elegidas |
+| Dispersión | Un parámetro o métrica frente a otro, un punto por ejecución |
+| Coordenadas paralelas | Varios parámetros y métricas como líneas, una por ejecución |
+
+Un informe admite hasta 100 bloques y 256 KB de contenido. Los gráficos y las tablas son **en vivo**: leen los datos actuales de las ejecuciones cada vez que abres el informe.
+
+## Versiones
+
+Cada guardado crea una versión nueva y las anteriores siguen disponibles. Selecciona **Versiones** para leer una anterior (solo lectura) y **Restaurar esta versión** para recuperarla como la más reciente. Un informe conserva hasta 200 versiones.
+
+## Exportar
+
+Selecciona **Exportar HTML** o **Exportar PDF** para descargar un archivo. Guarda primero tus cambios: el archivo se genera con la versión guardada. A diferencia de la página, una exportación es una **instantánea**: contiene los valores del momento en que exportaste. El archivo HTML es autónomo (los gráficos se dibujan dentro y no tiene scripts), así que se puede adjuntar a un correo o abrir sin conexión.
+
+## Desde la API
+
+Los informes tienen endpoints en `/api/v1/workspaces/{workspace_id}/tracking/reports` (listar y crear) y `/api/v1/tracking/reports/{id}` (leer, guardar una versión nueva con `PUT`, eliminar), además de `/versions`, `/versions/{n}` y `/export?format=html|pdf`. El contenido es `{"blocks": [...]}` con los tipos de bloque de arriba. Consulta la referencia interactiva en `/api/docs`, etiqueta `tracking-reports`.
+
+## Relacionado
+
+- [Registra experimentos desde tu código](/docs/api/track-experiments/)
+- [Importar ejecuciones](/docs/guides/runs/import-runs/)

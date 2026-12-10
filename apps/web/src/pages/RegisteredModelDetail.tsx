@@ -165,10 +165,12 @@ export function RegisteredModelDetail() {
   });
 
   const allVersions = versions.data ?? [];
+  // Versions made from files logged from code are kept for lineage and download, never served.
+  const deployable = allVersions.filter((v) => v.deployable !== false);
   const deployTarget =
-    allVersions.find((v) => v.id === model.data?.current_version_id) ??
-    allVersions.find((v) => v.status !== 'archived') ??
-    allVersions[0] ??
+    deployable.find((v) => v.id === model.data?.current_version_id) ??
+    deployable.find((v) => v.status !== 'archived') ??
+    deployable[0] ??
     null;
   const promoteTarget = allVersions.find((v) => v.status === 'staging') ?? null;
   const busy = setStatus.isPending || rollback.isPending || requestPromotion.isPending;
@@ -601,15 +603,17 @@ function VersionRow({
         />
         {canWrite && (
           <>
-            <button
-              type="button"
-              className="btn-secondary text-xs"
-              onClick={onDeploy}
-              disabled={disabled}
-              title={t('modelDetail.deployTitle')}
-            >
-              {t('modelDetail.deploy')}
-            </button>
+            {version.deployable !== false && (
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={onDeploy}
+                disabled={disabled}
+                title={t('modelDetail.deployTitle')}
+              >
+                {t('modelDetail.deploy')}
+              </button>
+            )}
             {rowMenu.length > 0 && <OverflowMenu items={rowMenu} />}
           </>
         )}

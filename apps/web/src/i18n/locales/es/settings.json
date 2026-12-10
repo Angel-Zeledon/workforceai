@@ -318,7 +318,10 @@
       "onlineFeatureRows": "Filas de variables en línea",
       "traces": "Trazas hoy",
       "trainingJobs": "Trabajos de entrenamiento en curso",
-      "trainingGpuHours": "Horas de GPU este mes"
+      "trainingGpuHours": "Horas de GPU este mes",
+      "trackingRuns": "Ejecuciones desde código",
+      "trackingStorage": "Archivos desde código",
+      "trackingImports": "Importaciones iniciadas hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
