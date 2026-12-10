@@ -499,3 +499,12 @@ def test_signature_for_numpy_tensor():
     sig = _models.infer_signature(np.zeros((10, 4), dtype="float32"), np.zeros(10, dtype="int64"))
     assert sig["inputs"] == [{"name": "input", "type": "tensor", "dtype": "float32", "shape": [-1, 4]}]
     assert sig["outputs"] == [{"name": "output", "type": "int64"}]
+
+
+@respx.mock
+def test_create_run_carries_provenance_when_given(tracking):
+    create = respx.post(f"{API}/runs").mock(return_value=httpx.Response(201, json={"id": "r1"}))
+    tracking.create_run("e1", repro={"git_commit": "a" * 40, "packages": ["x==1"]})
+    assert _body(create) == {"experiment_id": "e1", "repro": {"git_commit": "a" * 40, "packages": ["x==1"]}}
+    tracking.create_run("e1", repro={})
+    assert "repro" not in _body(create)

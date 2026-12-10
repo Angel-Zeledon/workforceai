@@ -320,3 +320,50 @@ def test_buffer_keeps_errors_and_continues():
     buf.add([{"i": 2}])
     errors = buf.close()
     assert len(calls) == 2 and len(errors) == 1 and isinstance(errors[0], OSError)
+
+
+# ---------------------------------------------------------------- provenance (INT21c repro seam)
+
+
+def test_start_run_sends_its_provenance(fake, monkeypatch, tmp_path) -> None:
+    monkeypatch.delenv(_fluent.ENV_LOG_REPRO, raising=False)
+    data = tmp_path / "train.csv"
+    data.write_text("a,b\n1,2\n")
+    with tracking.start_run("with-repro", data_path=data):
+        pass
+    repro = fake.runs[0]["repro"]
+    assert repro["python_version"].count(".") == 2 and isinstance(repro["packages"], list)
+    import hashlib
+
+    assert repro["data_hash"] == hashlib.sha256(data.read_bytes()).hexdigest()
+
+
+def test_start_run_provenance_can_be_turned_off(fake, monkeypatch) -> None:
+    with tracking.start_run("explicit-off", log_repro=False):
+        pass
+    monkeypatch.setenv(_fluent.ENV_LOG_REPRO, "0")
+    with tracking.start_run("env-off"):
+        pass
+    assert all("repro" not in r for r in fake.runs)
+
+
+def test_nested_runs_do_not_resend_provenance(fake, monkeypatch) -> None:
+    monkeypatch.delenv(_fluent.ENV_LOG_REPRO, raising=False)
+    with tracking.start_run("parent"):
+        with tracking.start_run("child", nested=True):
+            pass
+    parent, child = fake.runs
+    assert "repro" in parent and "repro" not in child
+
+
+def test_a_capture_failure_never_stops_the_run(fake, monkeypatch) -> None:
+    monkeypatch.delenv(_fluent.ENV_LOG_REPRO, raising=False)
+    import mlflow_es.reproducibility as repro_mod
+
+    def boom(**_kw):
+        raise OSError("no git")
+
+    monkeypatch.setattr(repro_mod, "capture_provenance", boom)
+    with tracking.start_run("still-runs") as run:
+        assert run.id == "run0"
+    assert "repro" not in fake.runs[0]

@@ -629,6 +629,11 @@ def runs_create(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = 
         db.delete(db.get(Run, run.id))
         db.commit()
         raise
+    if isinstance(body.get("repro"), dict) and body["repro"]:
+        # mymlflow extension: provenance recorded with the run, best effort (never fails it).
+        from pycaret_server.tracking.repro_hook import record_on_create
+
+        record_on_create(db, run, user.id, tr.workspace_id, body["repro"])
     db.refresh(tr)
     return {"run": _run_json(db, run, tr)}
 

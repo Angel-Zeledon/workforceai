@@ -177,8 +177,13 @@ class TrackingClient:
         tags: Mapping[str, Any] | None = None,
         parent_run_id: str | None = None,
         notes: str | None = None,
+        repro: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Start a run (status ``running``)."""
+        """Start a run (status ``running``).
+
+        ``repro`` is the run's provenance (see :func:`mlflow_es.reproducibility.capture_provenance`),
+        recorded once with the run; a refused value never fails the run.
+        """
         body: dict[str, Any] = {"experiment_id": experiment_id}
         if name is not None:
             body["name"] = name
@@ -192,6 +197,8 @@ class TrackingClient:
             body["parent_run_id"] = parent_run_id
         if notes is not None:
             body["notes"] = notes
+        if repro:
+            body["repro"] = dict(repro)
         return self._http.json("POST", "/tracking/runs", json=body)
 
     def get_run(self, run_id: str) -> dict[str, Any]:

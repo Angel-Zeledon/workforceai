@@ -30,6 +30,8 @@ logger = logging.getLogger("mlflow_es.tracking")
 
 ENV_PROJECT = "MLFLOW_ES_PROJECT_ID"
 ENV_EXPERIMENT = "MLFLOW_ES_EXPERIMENT"
+#: Set to ``0`` / ``false`` to stop ``start_run`` from sending the run's provenance.
+ENV_LOG_REPRO = "MLFLOW_ES_LOG_REPRO"
 DEFAULT_EXPERIMENT = "Default"
 
 
@@ -251,12 +253,20 @@ def start_run(
     params: Mapping[str, Any] | None = None,
     notes: str | None = None,
     log_system_metrics: bool | None = None,
+    log_repro: bool | None = None,
+    data_path: str | os.PathLike[str] | None = None,
 ) -> ActiveRun:
     """Start a run and make it the active one of this thread.
 
     ``nested=True`` makes the run a child of the current active run. Use the
     result in a ``with`` block to end it automatically: an exception ends it as
     ``failed``, ``KeyboardInterrupt`` as ``cancelled``.
+
+    Top-level runs send their provenance with the run (git commit and dirty flag,
+    Python, installed packages, and the sha256 of ``data_path`` when given), so the
+    run page can say what it was trained with. ``log_repro=False`` (or the
+    environment variable ``MLFLOW_ES_LOG_REPRO=0``) turns that off; capturing it
+    never fails the run.
     """
     stack = _stack()
     if stack and not nested:
@@ -266,6 +276,11 @@ def start_run(
     if nested and parent_run_id is None and stack:
         parent_run_id = stack[-1].id
     client = get_client()
+    extra: dict[str, Any] = {}
+    if _wants_repro(log_repro, nested=bool(parent_run_id)):
+        repro = _capture_repro(data_path)
+        if repro:
+            extra["repro"] = repro
     info = client.create_run(
         _experiment_id(),
         name=run_name,
@@ -274,6 +289,7 @@ def start_run(
         tags=tags,
         parent_run_id=parent_run_id,
         notes=notes,
+        **extra,
     )
     sysm = _state.system_metrics if log_system_metrics is None else log_system_metrics
     run = ActiveRun(
@@ -282,6 +298,26 @@ def start_run(
     run._stack = stack
     stack.append(run)
     return run
+
+
+def _wants_repro(flag: bool | None, *, nested: bool) -> bool:
+    """Explicit flag wins; otherwise top-level runs only, unless the environment says no."""
+    if flag is not None:
+        return flag
+    if nested:
+        return False
+    return os.environ.get(ENV_LOG_REPRO, "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+def _capture_repro(data_path: str | os.PathLike[str] | None) -> dict[str, Any] | None:
+    """Provenance of this process; ``None`` when it cannot be captured (never raises)."""
+    try:
+        from mlflow_es.reproducibility import capture_provenance
+
+        return capture_provenance(data_path=data_path)
+    except Exception:  # noqa: BLE001 - provenance is best effort
+        logger.debug("could not capture run provenance", exc_info=True)
+        return None
 
 
 def active_run() -> ActiveRun | None:

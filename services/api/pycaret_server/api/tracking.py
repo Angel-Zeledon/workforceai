@@ -87,6 +87,14 @@ class RunIn(BaseModel):
         default=None, max_length=64, description="Run this one is nested under (same workspace)."
     )
     notes: str | None = Field(default=None, description="Markdown notes about the run.")
+    repro: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "Provenance of the code that runs (git_commit, git_dirty, git_repo, data_hash, packages, "
+            "python_version, platform, image_digest, seeds, hardware), recorded once with the run. "
+            "A refused value never fails the run; the answer's `repro` says what happened."
+        ),
+    )
 
 
 class BatchIn(BaseModel):
@@ -271,8 +279,16 @@ def create_run(
             db.delete(db.get(Run, run.id))
             db.commit()
             raise
+    repro_state = None
+    if payload.repro:
+        from pycaret_server.tracking.repro_hook import record_on_create
+
+        repro_state = record_on_create(db, run, user.id, tr.workspace_id, payload.repro)
     db.refresh(tr)
-    return svc.run_view(db, run, tr)
+    view = svc.run_view(db, run, tr)
+    if repro_state is not None:
+        view["repro"] = repro_state
+    return view
 
 
 @router.get("/tracking/runs/{run_id}")
