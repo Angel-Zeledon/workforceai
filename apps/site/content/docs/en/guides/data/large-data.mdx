@@ -1,0 +1,70 @@
+---
+title: "Large data"
+description: "Work with tables that do not fit in memory: prepare them for large data, train on a sample, refit on all rows and score in partitions."
+status: complete
+updated: "2026-12-09"
+---
+
+Most steps load a table into memory. When a table is too big for that, prepare it for **large data**. mymlflow stores it as **partitions** (Parquet files) and reads it one piece at a time, so statistics, samples, data preparation and batch scoring never hold the whole table.
+
+<Note>
+Evaluation accounts have clear volume caps: one large dataset holds up to 2,000,000 rows and one partitioned batch scores up to 1,000,000 rows. A self-hosted server uses the limits its administrator sets. **Usage & limits** shows the caps that apply to your workspace.
+</Note>
+
+## Prepare a data source
+
+<Steps>
+
+### Open the data profile
+
+Open a data source from **Data**. Database, warehouse and file sources show a **Large data** card. Image sources do not.
+
+### Choose what happens past the limit
+
+Under **If it has more rows than the limit**, pick **Stop with an error** or **Keep the first rows**. Stopping is the safe default: you see that the data is bigger than the limit instead of getting a partial copy.
+
+### Select Prepare for large data
+
+The copy is built in the background. The card shows the rows and partitions written so far. When it is ready you see the rows, partitions, size on disk, and the **memory needed** next to what is available. If the table would not fit, the card says it is processed piece by piece.
+
+</Steps>
+
+Filters and a column list run **inside your database** where the source supports it, so only the rows you need travel to mymlflow. The database connection stays read-only and time-limited.
+
+## Train on a sample
+
+Once a source has a large copy, a run trains on a **sample** and says so: "Trained on 200,000 of 48,000,000 rows (stratified)". The sample is repeatable.
+
+- **Classification**: a stratified sample keeps every class, with a minimum per class, so a rare class is not lost.
+- **Time series**: the most recent rows, in order.
+- **A date column**: a random draw kept in date order.
+- **Otherwise**: a random sample.
+
+Use **Preview the training sample** on the card to see the size and class mix before you start.
+
+## Refit on all rows
+
+The search runs on the sample. On the run page, **Refit on all rows** trains the best algorithm again on every row. The preparation fitted during the search is kept, and about a tenth of the rows are held out to measure the new model. The result is a new model in the same leaderboard.
+
+Support depends on the algorithm. Classification: SVM, Naive Bayes, MLP, XGBoost, and LightGBM on a Dask cluster. Regression: passive aggressive, MLP, XGBoost, and LightGBM on a Dask cluster. Other algorithms learn from the sample only, and the page says so.
+
+## Score in partitions
+
+On a deployment, open **Test** and use **Score a large dataset**. Pick a data source with a large copy and select **Score in partitions**. The data is split into partitions scored in parallel. The card shows progress, and **Resume** retries only the failed or stalled partitions. The result is a partitioned output dataset, plus a single file when it has 1,000,000 rows or fewer.
+
+Rank is computed within each partition, and a control group is not supported in partitioned batches.
+
+## For administrators
+
+The Parquet storage, statistics, sampling and partitioned scoring need nothing beyond the server. Optional packages add engines. Without one, the feature that needs it answers a clear message instead of failing.
+
+| Extra | Adds |
+|---|---|
+| `pycaret-server[scale]` | DuckDB, to run data-preparation recipes over large datasets |
+| `pycaret-server[scale-distributed]` | Dask, to refit LightGBM and XGBoost on all rows and score partitions on a cluster |
+| `pycaret-server[scale-ray]` | Ray, to score partitions on a cluster |
+| `pycaret-server[spark]` | Spark Connect and Databricks as a data source and a batch target |
+
+Set `PYCARET_SCALE_DASK_SCHEDULER` or `PYCARET_SCALE_RAY_ADDRESS` to use a cluster. `PYCARET_SCALE_MEMORY_BUDGET_BYTES` sets how much memory one in-memory load may use (default: 40 percent of the machine). **Usage & limits** lists the engines installed.
+
+For the API, see the `data-scale` group in the API reference. The Python SDK has `client.scale`, and the MCP server has the read tool `describe_large_data`.

@@ -428,6 +428,17 @@ def _handle_share_render(job: Job, session) -> None:
 register_handler("share_render", _handle_share_render)
 
 
+def _handle_scale(job: Job, session) -> None:
+    """Data at scale: materialize a source, run an out-of-core recipe, score a partition."""
+    from pycaret_server.scale.service import handle_job
+
+    handle_job(job, session)
+
+
+for _scale_kind in ("scale_materialize", "scale_prepare", "scale_batch_partition"):
+    register_handler(_scale_kind, _handle_scale)
+
+
 def _handle_scheduled_prediction(job: Job, session) -> None:
     """One run of a scheduled prediction (``pycaret_server.pred_schedules``)."""
     from pycaret_server.pred_schedules.jobs import handle_job
