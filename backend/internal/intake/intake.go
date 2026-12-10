@@ -35,10 +35,13 @@ const (
 	DataFinancial         = "financial"
 	DataConfidential      = "confidential"
 	DataPublic            = "public"
+	// DataPeopleDecisions: the agent prepares decisions about specific people (employment or selection, credit,
+	// performance, discipline). Always high risk, and at run time the decision is a person's (application/peopledecision.go).
+	DataPeopleDecisions = "people_decisions"
 )
 
 // DataCategories lists the categories in the order screens show them.
-var DataCategories = []string{DataPersonalEmployees, DataPersonalCustomers, DataFinancial, DataConfidential, DataPublic}
+var DataCategories = []string{DataPersonalEmployees, DataPersonalCustomers, DataFinancial, DataConfidential, DataPeopleDecisions, DataPublic}
 
 // Outside actions (effects outside the platform), derived from the side effects of the connections.
 const (
@@ -86,6 +89,7 @@ const (
 	ReasonDataPersonal  = "data_personal"
 	ReasonDataFinancial = "data_financial"
 	ReasonDataSecret    = "data_confidential"
+	ReasonPeopleDecide  = "decides_about_people"
 	ReasonPersonalOut   = "personal_with_outside"
 	ReasonSensitiveOut  = "sensitive_with_send"
 	ReasonLowOnly       = "low_only_public"
@@ -226,6 +230,7 @@ func Assess(data, actions []string) (level string, reasons []string) {
 	personal := has(data, DataPersonalEmployees) || has(data, DataPersonalCustomers)
 	money := has(data, DataFinancial)
 	secret := has(data, DataConfidential)
+	decides := has(data, DataPeopleDecisions)
 	pay, sign, send, change := has(actions, ActionPay), has(actions, ActionSign), has(actions, ActionSend), has(actions, ActionChangeRecords)
 	outside := pay || sign || send || change
 
@@ -250,7 +255,12 @@ func Assess(data, actions []string) (level string, reasons []string) {
 	if secret {
 		reasons = append(reasons, ReasonDataSecret)
 	}
+	if decides {
+		reasons = append(reasons, ReasonPeopleDecide)
+	}
 	switch {
+	case decides:
+		return RiskHigh, reasons // AI Act annex III / RGPD art. 22: decisions about people are high risk whatever else it does
 	case pay || sign:
 		return RiskHigh, reasons
 	case personal && outside:
