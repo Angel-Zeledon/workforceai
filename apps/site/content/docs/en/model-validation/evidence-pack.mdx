@@ -27,6 +27,11 @@ Only workspace owners, admins and validators can create, list or download packs.
 | `documents/model_card.pdf` and `.json` | The model card of the deployment |
 | `validation/fairness.json` | The last fairness analysis of the holdout, if one was run |
 | `validation/holdout_evaluations.json` | Validation metrics and evaluations against real outcomes |
+| `validation/fairness_summary.json`, `operations/fairness_checks.json` | The fairness summary of the model (parity and decision level) and the scheduled fairness checks of its decisions |
+| `validation/backtests.json` | Backtests of the deployment and of its model on newer data |
+| `validation/reports/` | Finalized validation and monitoring reports (JSON with integrity hash, and PDF) |
+| `validation/independent_validation.json` | Independent validation: findings, responses, decisions, overrides and the chain check |
+| `documents/reason_codes.json` | The reason-code (adverse action) configuration of the deployment |
 | `governance/approvals.json` | Approval requests and decisions with names, timestamps and reasons |
 | `governance/decision_rules.json` | The decision rule and the changes made to it in the period |
 | `operations/deployments.json` | Model versions, challengers, retrain decisions and deployment events |

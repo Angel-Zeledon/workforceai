@@ -118,6 +118,9 @@ def test_pack_is_built_listed_and_signed(world: World):
     status = {p["provider"]: p["status"] for p in json.loads(z.read("providers.json"))["providers"]}
     assert status["identity"] == "ok" and status["audit"] == "ok"
     assert status["fairness"] == "empty"  # nothing stored: said so, not left out silently
+    # INT21b providers of the sibling features: registered, and empty when unused.
+    for key in ("valreport", "independent_validation", "fairness_decision", "reason_codes", "backtests"):
+        assert status[key] == "empty", (key, status[key])
 
     res = verify_zip(blob, signing.server_key_id())
     assert res["status"] == "intact" and res["signature"]["key_matches_server"] is True
@@ -373,3 +376,10 @@ def test_signing_roundtrip_and_key_sources(monkeypatch):
     assert signing.server_key_id() != base
     monkeypatch.setattr(s, "evidence_signing_key", "another-seed-material")
     assert signing.server_key_id() == signing.server_key_id()  # deterministic
+
+
+def test_integration_providers_are_registered():
+    from pycaret_server.evidence.providers import registered
+
+    keys = {p.key for p in registered()}
+    assert {"valreport", "independent_validation", "fairness_decision", "reason_codes", "backtests"} <= keys

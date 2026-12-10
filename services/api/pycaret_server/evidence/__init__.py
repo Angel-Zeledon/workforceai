@@ -10,7 +10,10 @@ from __future__ import annotations
 import importlib
 
 #: Modules that register evidence providers when imported. Wave-10 siblings add one line each.
-PROVIDER_MODULES: tuple[str, ...] = ("pycaret_server.evidence.builtin",)
+PROVIDER_MODULES: tuple[str, ...] = (
+    "pycaret_server.evidence.builtin",
+    "pycaret_server.evidence.integrations",  # valreport, validator, fairness2, reasoncodes, backtest
+)
 
 
 def load_providers() -> None:

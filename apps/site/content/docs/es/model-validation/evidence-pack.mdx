@@ -1,4 +1,5 @@
 ---
+sourceHash: "f28205b53074"
 title: "Paquete de evidencia para auditores"
 description: "Un ZIP firmado por despliegue y periodo con la identidad del modelo, documentos, aprobaciones, historial de despliegues y entradas de auditoría, y una forma de comprobar que nadie lo cambió."
 status: complete
@@ -27,6 +28,11 @@ Solo propietarios, administradores y validadores del espacio de trabajo pueden c
 | `documents/model_card.pdf` y `.json` | La ficha del modelo del despliegue |
 | `validation/fairness.json` | El último análisis de equidad del holdout, si se ejecutó |
 | `validation/holdout_evaluations.json` | Métricas de validación y evaluaciones contra resultados reales |
+| `validation/fairness_summary.json`, `operations/fairness_checks.json` | El resumen de equidad del modelo (paridad y nivel de decisión) y los controles programados de equidad de sus decisiones |
+| `validation/backtests.json` | Backtests del despliegue y de su modelo con datos más recientes |
+| `validation/reports/` | Informes de validación y monitoreo finalizados (JSON con hash de integridad, y PDF) |
+| `validation/independent_validation.json` | Validación independiente: hallazgos, respuestas, decisiones, anulaciones y la comprobación de la cadena |
+| `documents/reason_codes.json` | La configuración de códigos de motivo (decisión adversa) del despliegue |
 | `governance/approvals.json` | Solicitudes y decisiones de aprobación con nombres, fechas y motivos |
 | `governance/decision_rules.json` | La regla de decisión y los cambios hechos en el periodo |
 | `operations/deployments.json` | Versiones del modelo, retadores, decisiones de reentrenamiento y eventos de despliegue |
