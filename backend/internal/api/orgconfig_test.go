@@ -132,8 +132,9 @@ func TestInstantiateTemplateOverHTTP(t *testing.T) {
 			Tasks  []domain.Task        `json:"tasks"`
 		}
 		_ = json.Unmarshal(raw, &d)
-		if d.Status == domain.RequestDone {
-			if len(d.Tasks) != 5 {
+		// the onboarding of a client ends in a person's signature: the request waits for it with every task planned
+		if d.Status == domain.RequestDone || d.Status == domain.RequestAwaitingApproval {
+			if len(d.Tasks) != 9 {
 				t.Fatalf("tasks = %d", len(d.Tasks))
 			}
 			break
