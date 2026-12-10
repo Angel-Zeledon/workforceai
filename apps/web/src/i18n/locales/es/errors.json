@@ -1991,7 +1991,8 @@
     "vision_ft_oom": "La GPU se quedó sin memoria. Usa un lote o un tamaño de imagen más pequeño.",
     "vision_ft_param_invalid": "{{name}} debe ser un número entre {{min}} y {{max}}.",
     "vision_ft_task_invalid": "La tarea debe ser clasificación o detección.",
-    "vision_weights_terms_required": "Estos pesos preentrenados no traen licencia propia. Confirma que revisaste sus términos."
+    "vision_weights_terms_required": "Estos pesos preentrenados no traen licencia propia. Confirma que revisaste sus términos.",
+    "byo_estimator_environment_unsupported": "Los entornos de imagen no se pueden usar en pruebas de AutoML. Usa un entorno pip o conda."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

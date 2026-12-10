@@ -12,7 +12,7 @@ vi.mock('@/api/modelBreadth', () => ({
     estimators: async () => [],
     visionModels: async () => [
       { slug: 'a', task: 'classification', name: 'ResNet-50', license: 'apache-2.0', weights_license: 'apache-2.0', commercial_use: 'yes', requires_ack: false, license_url: '' },
-      { slug: 'b', task: 'detection', name: 'Faster R-CNN', license: 'BSD-3-Clause', weights_license: 'x', commercial_use: 'conditions', requires_ack: true, license_url: '' },
+      { slug: 'b', task: 'detection', name: 'Faster R-CNN (random)', license: 'BSD-3-Clause', weights_license: 'none', commercial_use: 'yes', requires_ack: false, license_url: '' },
     ],
     createMetric: vi.fn(),
     archiveMetric: vi.fn(),
@@ -28,7 +28,6 @@ describe('ModelBreadthPanel', () => {
     );
     expect(await screen.findByText('cost')).toBeTruthy();
     expect(await screen.findByText(/not installed on this server/i)).toBeTruthy();
-    expect(await screen.findByText('Check terms')).toBeTruthy();
-    expect(screen.getByText('Permissive')).toBeTruthy();
+    expect((await screen.findAllByText('Permissive')).length).toBe(2);
   });
 });

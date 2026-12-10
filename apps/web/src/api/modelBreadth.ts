@@ -50,7 +50,24 @@ export interface VisionFinetune {
   metrics: Record<string, number> | null;
 }
 
+export interface MitigationResult {
+  id: string;
+  method: string;
+  column: string;
+  criterion: string | null;
+  before: { groups: Record<string, unknown>[]; disparity: Record<string, number | null> };
+  after: { groups: Record<string, unknown>[]; disparity: Record<string, number | null> };
+  warnings: string[];
+  new_trial_id: string | null;
+}
+
 export const modelBreadthApi = {
+  startFinetune: (ws: string, body: Record<string, unknown>) =>
+    api.post<VisionFinetune>(`/workspaces/${ws}/vision-finetunes`, body).then((r) => r.data),
+  mitigate: (runId: string, trialId: string, body: Record<string, unknown>) =>
+    api.post<MitigationResult>(`/runs/${runId}/trials/${trialId}/fairness/mitigation`, body).then((r) => r.data),
+  mitigations: (runId: string, trialId: string) =>
+    api.get<{ items: MitigationResult[] }>(`/runs/${runId}/trials/${trialId}/fairness/mitigation`).then((r) => r.data),
   metrics: (ws: string) => api.get<{ items: ModelMetric[] }>(`/workspaces/${ws}/model-metrics`).then((r) => r.data.items),
   createMetric: (ws: string, body: Partial<ModelMetric>) =>
     api.post<ModelMetric>(`/workspaces/${ws}/model-metrics`, body).then((r) => r.data),

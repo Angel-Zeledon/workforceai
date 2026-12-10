@@ -780,6 +780,50 @@
       },
       "conditions": "Revisar términos",
       "permissive": "Permisiva"
+    },
+    "runOptions": {
+      "title": "Más modelos y métricas",
+      "metrics": "Métricas personalizadas",
+      "neural": "Incluir redes neuronales",
+      "estimators": "Tus propios estimadores",
+      "agent": "Agente de cómputo",
+      "agentNone": "Elige un agente",
+      "agentNeeded": "Tu propio código se ejecuta solo en un agente de cómputo. Elige uno.",
+      "rankBy": "Ordenar por"
+    },
+    "mitigation": {
+      "title": "Reducir el sesgo",
+      "column": "Columna de grupo",
+      "method": "Método",
+      "reweighing": "Reponderado",
+      "threshold": "Optimizador de umbrales",
+      "criterion": "Objetivo",
+      "parity": "Paridad demográfica",
+      "opportunity": "Igualdad de oportunidad",
+      "apply": "Aplicar",
+      "before": "Antes",
+      "after": "Después",
+      "gap": "Brecha en la tasa de selección",
+      "newModel": "Se guardó un modelo nuevo: {{id}}",
+      "history": "Intentos anteriores",
+      "warn": {
+        "mitigation_uses_protected_attribute": "Este método usa el atributo protegido al decidir. Revisa si está permitido para tu uso.",
+        "mitigation_small_holdout": "Los datos de validación son pocos, así que el resultado se mide sobre las filas con las que se ajustaron los umbrales.",
+        "mitigation_column_not_input": "La columna de grupo no es una entrada del modelo, así que no se pudo guardar el modelo nuevo."
+      }
+    },
+    "finetune": {
+      "title": "Ajustar un modelo de imagen",
+      "name": "Nombre",
+      "task": "Tarea",
+      "model": "Modelo base",
+      "dataset": "Archivo de imágenes",
+      "datasetHelp": "Un archivo subido: carpetas por clase para clasificación, o imágenes más annotations.json (COCO) para detección.",
+      "epochs": "Épocas",
+      "start": "Iniciar ajuste",
+      "status": "Estado",
+      "none": "Aún no hay ajustes.",
+      "project": "Proyecto"
     }
   }
 }

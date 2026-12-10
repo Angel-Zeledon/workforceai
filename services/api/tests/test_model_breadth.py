@@ -80,10 +80,8 @@ def test_vision_catalog_licences_are_checked():
         assert m.license and m.license_url
         if m.source == "hf":
             assert m.license == "apache-2.0" and not m.requires_ack
-        if m.source == "torchvision" and m.weights == "pretrained":
-            assert m.commercial_use == "conditions" and m.requires_ack
-        if m.weights == "scratch":
-            assert m.commercial_use == "yes"
+        if m.source == "torchvision":
+            assert m.weights == "scratch" and m.commercial_use == "yes"  # no pretrained torchvision weights
 
 
 def test_vision_config_bounds():
@@ -102,3 +100,39 @@ def test_neural_status_without_extras_is_hidden(monkeypatch):
     assert s["available"] is False and status.model_ids("classification") == []
     monkeypatch.setattr(status, "_flags", lambda: (True, False))
     assert status.status()["available"] is True and len(status.model_ids("regression")) == 1
+
+
+def test_breadth_prepare_splits_plan_params_and_rejects_unavailable_neural(monkeypatch):
+    from pycaret_server import breadth
+    from pycaret_server.errors import ApiError
+    from pycaret_server.neural import status
+
+    clean, opts = breadth.split_params({"neural": True, "sort": "AUC", "custom_metrics": ["x"]})
+    assert clean == {"sort": "AUC"} and set(opts) == {"neural", "custom_metrics"}
+    assert breadth.prepare(None, "ws", "classification", "compare", {"sort": "AUC"}, on_agent=False) == ({"sort": "AUC"}, [], {})
+
+    monkeypatch.setattr(status, "_flags", lambda: (False, False))
+    with pytest.raises(ApiError) as e:
+        breadth.prepare(None, "ws", "classification", "compare", {"neural": True}, on_agent=False)
+    assert e.value.code == "neural_unavailable"
+    with pytest.raises(ApiError) as e:
+        breadth.prepare(None, "ws", "clustering", "compare", {"neural": True}, on_agent=False)
+    assert e.value.code == "neural_task_unsupported"
+    monkeypatch.setattr(status, "_flags", lambda: (True, False))
+    _, extra, snap = breadth.prepare(None, "ws", "classification", "compare", {"neural": True}, on_agent=False)
+    assert extra and snap["neural"]["models"] == extra
+
+
+def test_threshold_pipeline_applies_group_cutoffs():
+    import pandas as pd
+
+    class Base:
+        classes_ = np.array([0, 1])
+
+        def predict_proba(self, X):  # noqa: N803
+            p = X["s"].to_numpy()
+            return np.column_stack([1 - p, p])
+
+    pipe = mit.ThresholdOptimizerPipeline(Base(), "g", None, {"a": 0.3, "b": 0.8}, 0.5, 1, [0, 1])
+    X = pd.DataFrame({"g": ["a", "b"], "s": [0.4, 0.4]})  # noqa: N806
+    assert np.asarray(pipe.predict(X)).tolist() == [1, 0]

@@ -196,8 +196,15 @@ def freeze_for_run(db: Session, ws_id: str, ids: Any, task: str, *, on_agent: bo
                 status.HTTP_409_CONFLICT,
                 name=row.name,
             )
+        env_spec = None
+        if row.environment_id:
+            from pycaret_server.dltrain.environments import get_env
+
+            env = get_env(db, row.environment_id, ws_id)
+            env_spec = {"kind": env.kind, "spec": env.spec, "spec_hash": env.spec_hash, "name": env.name, "version": env.version}
         out.append(
             {
+                "environment": env_spec,
                 "id": row.id,
                 "name": row.name,
                 "model_id": model_id(row),
@@ -217,9 +224,13 @@ def register_on_experiment(exp: Any, defs: list[dict[str, Any]] | None, *, on_ag
     import importlib
 
     added: list[str] = []
+    seen_env: set[str] = set()
     for d in defs or []:
         if not on_agent:
             raise _bad("byo_estimator_needs_agent", f"{d['name']} is your own code: train on a compute agent", status.HTTP_409_CONFLICT, name=d["name"])
+        if d.get("environment") and d["environment"].get("spec_hash") not in seen_env:
+            seen_env.add(d["environment"].get("spec_hash"))
+            add_environment_to_path(d["environment"])
         module, cls_name = str(d["entrypoint"]).split(":", 1)
         cls = getattr(importlib.import_module(module), cls_name)
         exp.add_estimator(
@@ -227,3 +238,24 @@ def register_on_experiment(exp: Any, defs: list[dict[str, Any]] | None, *, on_ag
         )
         added.append(d["model_id"])
     return added
+
+
+def add_environment_to_path(env: dict[str, Any]) -> str:
+    """Build (or reuse, cached by spec hash) the estimator's dltrain environment on this agent and put its
+    site-packages on ``sys.path`` so the class imports. Reuses the dltrain environment builder; the trial
+    itself keeps running in the agent process (the environment supplies the packages)."""
+    import subprocess
+    import sys
+
+    from pycaret_server.agents.train_exec import prepare_environment
+
+    if env.get("kind") == "image":
+        raise _bad("byo_estimator_environment_unsupported", "image environments cannot be used for AutoML trials")
+    info = prepare_environment(env, lambda line: None)
+    out = subprocess.run(
+        [info["python"], "-c", "import sysconfig;print(sysconfig.get_paths()['purelib'])"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    if out and out not in sys.path:
+        sys.path.append(out)  # after the agent's own packages: the engine's versions keep priority
+    return out

@@ -517,5 +517,25 @@
   "raiCounterfactual": {
     "title": "Counterfactual",
     "body": "The smallest change to a row's inputs that would make the model answer differently. Protected and identifier inputs never change. It describes the model, not what would happen in real life."
+  },
+  "customMetric": {
+    "title": "Custom metric",
+    "body": "A metric you defined once, such as a cost per error. It becomes a column in the leaderboard and can be the one used to rank. A Python metric runs only on a compute agent."
+  },
+  "neural": {
+    "title": "Neural networks",
+    "body": "Adds neural network models to the comparison. They take longer than the other models and shine with more rows. A GPU on a compute agent makes them much faster."
+  },
+  "ownEstimator": {
+    "title": "Your own estimator",
+    "body": "A scikit-learn compatible model from your own code. It trains on a compute agent, and the result joins the leaderboard with the others."
+  },
+  "mitigation": {
+    "title": "Bias mitigation",
+    "body": "Tries to reduce the gap between groups. Reweighing retrains the model with row weights. The threshold optimizer sets a cut-off per group, so it uses the protected attribute when deciding."
+  },
+  "visionLicense": {
+    "title": "Model licence",
+    "body": "Each base model shows its licence, checked from its model card. Only models you may use commercially are listed. Models marked random weights start from nothing and need more data."
   }
 }

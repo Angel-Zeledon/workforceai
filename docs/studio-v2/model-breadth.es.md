@@ -23,6 +23,8 @@ La ejecución congela la definición (versión) para que sea reproducible. Lími
 (una petición igualmente recibe `neural_unavailable`). Ruta con GPU: construye `infra/docker/Dockerfile.gpu-neural`
 sobre la imagen CUDA del agente (fija `PYCARET_NEURAL_GPU=1`).
 
+La imagen con GPU es opcional y la construye el operador (no la publicamos): `docker build -f infra/docker/Dockerfile.agent-cuda -t <registry>/agent-cuda .` y luego `docker build -f infra/docker/Dockerfile.gpu-neural --build-arg BASE=<registry>/agent-cuda -t <registry>/agent-cuda-neural .`
+
 ## Tus propios estimadores
 
 Una clase compatible con scikit-learn (`fit`, `predict`, `get_params`) de un entorno de entrenamiento, registrada con
@@ -37,8 +39,8 @@ de modelo, opcionalmente registrado.
 
 Licencias (revisadas el 2026-12-09): los modelos de Hugging Face ofrecidos son Apache-2.0 (ResNet-50, DINOv2 small,
 YOLOS tiny, DETR). El código de torchvision es BSD-3-Clause, pero indica que los pesos preentrenados pueden tener
-términos derivados de sus datos de entrenamiento; por eso aparecen como "revisar términos" y exigen
-`accept_weights_terms: true`. Las arquitecturas de torchvision con pesos aleatorios no tienen esos términos.
+términos derivados de sus datos de entrenamiento; por eso no los ofrecemos: solo hay arquitecturas de torchvision
+con pesos aleatorios.
 
 ## Mitigación de sesgo
 

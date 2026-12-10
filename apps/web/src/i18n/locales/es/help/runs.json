@@ -517,5 +517,25 @@
   "raiCounterfactual": {
     "title": "Contrafactual",
     "body": "El cambio más pequeño en las entradas de una fila que haría que el modelo respondiera distinto. Las entradas protegidas y los identificadores nunca cambian. Describe al modelo, no lo que pasaría en la vida real."
+  },
+  "customMetric": {
+    "title": "Métrica personalizada",
+    "body": "Una métrica que definiste una vez, como un costo por error. Aparece como columna de la clasificación y puede usarse para ordenar. Una métrica de Python se ejecuta solo en un agente de cómputo."
+  },
+  "neural": {
+    "title": "Redes neuronales",
+    "body": "Añade modelos de redes neuronales a la comparación. Tardan más que los demás y rinden mejor con más filas. Una GPU en un agente de cómputo las acelera mucho."
+  },
+  "ownEstimator": {
+    "title": "Tu propio estimador",
+    "body": "Un modelo compatible con scikit-learn de tu propio código. Se entrena en un agente de cómputo y el resultado entra en la clasificación junto con los demás."
+  },
+  "mitigation": {
+    "title": "Mitigación de sesgo",
+    "body": "Intenta reducir la brecha entre grupos. El reponderado reentrena el modelo con pesos por fila. El optimizador de umbrales fija un umbral por grupo, así que usa el atributo protegido al decidir."
+  },
+  "visionLicense": {
+    "title": "Licencia del modelo",
+    "body": "Cada modelo base muestra su licencia, revisada en su ficha. Solo se listan modelos que puedes usar comercialmente. Los de pesos aleatorios parten de cero y necesitan más datos."
   }
 }

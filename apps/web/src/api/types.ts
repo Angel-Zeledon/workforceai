@@ -1005,6 +1005,7 @@ export interface RunCreate {
   data_inline?: Record<string, unknown>[] | null;
   data_source_id?: string | null;
   target?: string | null;
+  compute_agent_id?: string | null;
 }
 
 // ─────────────────────────────────────────────────────────── pipelines + deployments

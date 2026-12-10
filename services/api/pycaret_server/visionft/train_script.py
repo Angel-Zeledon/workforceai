@@ -124,7 +124,7 @@ def _tv_classifier(spec: dict[str, Any], n: int) -> Any:
     import torchvision
 
     ref = spec["ref"]
-    weights = "DEFAULT" if spec["weights"] == "pretrained" else None
+    weights = None  # torchvision pretrained weights are never offered (licence)
     model = getattr(torchvision.models, ref)(weights=weights)
     if hasattr(model, "fc"):
         model.fc = nn.Linear(model.fc.in_features, n)
@@ -257,7 +257,7 @@ def run_detection(spec: dict[str, Any]) -> dict[str, Any]:
         from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
         from torchvision.transforms.functional import to_tensor
 
-        weights = "DEFAULT" if spec["weights"] == "pretrained" else None
+        weights = None  # never torchvision pretrained weights (licence)
         model = getattr(torchvision.models.detection, spec["ref"])(weights=weights, weights_backbone=None)
         model.roi_heads.box_predictor = FastRCNNPredictor(model.roi_heads.box_predictor.cls_score.in_features, len(classes) + 1)
 

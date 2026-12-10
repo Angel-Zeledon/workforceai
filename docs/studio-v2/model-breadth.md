@@ -23,6 +23,8 @@ A run freezes the definition (version) so results stay reproducible. Limits: 50 
 web app hides the option when not (a request anyway gets `neural_unavailable`). GPU path: build
 `infra/docker/Dockerfile.gpu-neural` on top of the CUDA agent image (sets `PYCARET_NEURAL_GPU=1`).
 
+The GPU image is optional and operator-built (not published by us): `docker build -f infra/docker/Dockerfile.agent-cuda -t <registry>/agent-cuda .` then `docker build -f infra/docker/Dockerfile.gpu-neural --build-arg BASE=<registry>/agent-cuda -t <registry>/agent-cuda-neural .`
+
 ## Your own estimators
 
 A scikit-learn compatible class (`fit`, `predict`, `get_params`) from a training environment, registered with
@@ -37,8 +39,7 @@ model package, optionally registered.
 
 Licences (checked 2026-12-09): Hugging Face models offered are Apache-2.0 (ResNet-50, DINOv2 small, YOLOS tiny,
 DETR). torchvision's code is BSD-3-Clause but it states that pre-trained weights may carry terms derived from their
-training data, so those entries are marked "check terms" and need `accept_weights_terms: true`; torchvision
-architectures with random weights have no such terms.
+training data, so we do not offer them; only torchvision architectures with random weights are listed.
 
 ## Bias mitigation
 

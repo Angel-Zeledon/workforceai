@@ -15,6 +15,7 @@
  *      a previous run used one.
  */
 
+import { RunBreadthOptions, type BreadthChoice } from '@/components/RunBreadthOptions';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -155,6 +156,7 @@ export function ExperimentDetail() {
 
   // ────────── new-run form state
   const [plan, setPlan] = useState<RunPlan>('compare');
+  const [breadth, setBreadth] = useState<BreadthChoice>({ planParams: {}, computeAgentId: null, blocked: false });
   const [modelId, setModelId] = useState('');
   const [source, setSource] = useState<string>('');
 
@@ -230,8 +232,13 @@ export function ExperimentDetail() {
       } else {
         body.data_source_id = source;
       }
+      if (plan === 'compare' || plan === 'search') {
+        if (Object.keys(breadth.planParams).length) body.plan_params = { ...breadth.planParams };
+        if (breadth.computeAgentId) body.compute_agent_id = breadth.computeAgentId;
+      }
       if (plan === 'search') {
         body.plan_params = {
+          ...(body.plan_params ?? {}),
           variants: [
             {},
             { normalize: true },
@@ -575,6 +582,10 @@ export function ExperimentDetail() {
             )}
           </div>
 
+          {(plan === 'compare' || plan === 'search') && wsId ? (
+            <RunBreadthOptions wsId={wsId} onChange={setBreadth} />
+          ) : null}
+
           {submitRun.error &&
             (planLimitFromError(submitRun.error) ? (
               <PlanLimitNotice error={submitRun.error} workspaceId={wsId} />
@@ -594,7 +605,7 @@ export function ExperimentDetail() {
             </button>
             <button
               className="btn-primary"
-              disabled={submitRun.isPending || !source || (plan === 'create' && !modelId)}
+              disabled={submitRun.isPending || !source || (plan === 'create' && !modelId) || breadth.blocked}
               onClick={() => submitRun.mutate()}
             >
               {submitRun.isPending

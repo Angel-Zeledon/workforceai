@@ -83,6 +83,7 @@ import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { FairnessDecisionPanel } from '@/components/fairness/FairnessDecisionPanel';
+import { MitigationPanel } from '@/components/fairness/MitigationPanel';
 import { FairnessPanel } from '@/components/fairness/FairnessPanel';
 import { UpliftPanel } from '@/components/uplift/UpliftPanel';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
@@ -749,6 +750,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         {tab.value === 'fairness' && (
           <>
             <FairnessPanel runId={runId} trialId={trialId} />
+            {task === 'classification' && <MitigationPanel runId={runId} trialId={trialId} />}
             {task === 'classification' && (
               <FairnessDecisionPanel
                 runId={runId}

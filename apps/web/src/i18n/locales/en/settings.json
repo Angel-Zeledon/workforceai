@@ -780,6 +780,50 @@
       },
       "conditions": "Check terms",
       "permissive": "Permissive"
+    },
+    "runOptions": {
+      "title": "More models and metrics",
+      "metrics": "Custom metrics",
+      "neural": "Include neural networks",
+      "estimators": "Your own estimators",
+      "agent": "Compute agent",
+      "agentNone": "Choose an agent",
+      "agentNeeded": "Your own code runs only on a compute agent. Choose one.",
+      "rankBy": "Rank by"
+    },
+    "mitigation": {
+      "title": "Reduce bias",
+      "column": "Group column",
+      "method": "Method",
+      "reweighing": "Reweighing",
+      "threshold": "Threshold optimizer",
+      "criterion": "Goal",
+      "parity": "Demographic parity",
+      "opportunity": "Equal opportunity",
+      "apply": "Apply",
+      "before": "Before",
+      "after": "After",
+      "gap": "Gap in selection rate",
+      "newModel": "A new model was saved: {{id}}",
+      "history": "Earlier attempts",
+      "warn": {
+        "mitigation_uses_protected_attribute": "This method uses the protected attribute when deciding. Review whether that is allowed for your use.",
+        "mitigation_small_holdout": "The held-out data is small, so the result is measured on the rows the cut-offs were fitted on.",
+        "mitigation_column_not_input": "The group column is not a model input, so the new model could not be saved."
+      }
+    },
+    "finetune": {
+      "title": "Fine-tune an image model",
+      "name": "Name",
+      "task": "Task",
+      "model": "Base model",
+      "dataset": "Image archive",
+      "datasetHelp": "An uploaded archive: folders per class for classification, or images plus annotations.json (COCO) for detection.",
+      "epochs": "Epochs",
+      "start": "Start fine-tuning",
+      "status": "Status",
+      "none": "No fine-tunings yet.",
+      "project": "Project"
     }
   }
 }

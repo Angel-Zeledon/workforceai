@@ -1991,7 +1991,8 @@
     "vision_ft_oom": "The GPU ran out of memory. Use a smaller batch or image size.",
     "vision_ft_param_invalid": "{{name}} must be a number between {{min}} and {{max}}.",
     "vision_ft_task_invalid": "The task must be classification or detection.",
-    "vision_weights_terms_required": "These pre-trained weights come with no licence of their own. Confirm that you checked their terms."
+    "vision_weights_terms_required": "These pre-trained weights come with no licence of their own. Confirm that you checked their terms.",
+    "byo_estimator_environment_unsupported": "Image environments cannot be used for AutoML trials. Use a pip or conda environment."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

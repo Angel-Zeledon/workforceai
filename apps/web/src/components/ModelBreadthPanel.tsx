@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/errors';
 import { modelBreadthApi } from '@/api/modelBreadth';
+import { VisionFinetuneForm } from '@/components/VisionFinetuneForm';
 import { Button } from '@/components/ui/Button';
 
 export function ModelBreadthPanel({ wsId }: { wsId: string }) {
@@ -118,6 +119,7 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
           ))}
         </ul>
       </div>
+      <VisionFinetuneForm wsId={wsId} />
     </section>
   );
 }
