@@ -15,7 +15,7 @@ Works with Terraform >= 1.5 and OpenTofu >= 1.6. All resources are plain `aws_*`
 | Access | IAM role for the app service account (IRSA), read/write on the one bucket only |
 | Secrets | Secrets Manager: `<name>/app` (`jwt-secret`, `secrets-key`), `<name>/database`, `<name>/redis` |
 | Firewall | RDS and Redis accept traffic only from the node security group |
-| Chart | Optional `helm_release` of `infra/helm/pycaret`, plus ingress-nginx and the NVIDIA device plugin |
+| Chart | Optional `helm_release` of `infra/helm/pycaret`, plus ingress-nginx, metrics-server and the NVIDIA device plugin |
 
 ## Usage
 
@@ -82,6 +82,11 @@ After the second apply: `kubectl -n ingress-nginx get svc` shows the load balanc
 | `image_tag` | string | `""` | Release tag (`global.imageTag`) |
 | `api_image_repository` / `web_image_repository` | string | `""` | Image repositories (private registry) |
 | `gpu_worker_enabled` | bool | `false` | Enable the chart GPU worker (needs GPU nodes) |
+| `scheduler_enabled` | bool | `true` | Dedicated scheduler Deployment (`PYCARET_SCHEDULER_ENABLED=false` on API pods) |
+| `migrations_enabled` | bool | `true` | Migration hook Job |
+| `api_autoscaling_enabled` / `api_min_replicas` / `api_max_replicas` | | `true` / `2` / `6` | API autoscaler |
+| `worker_autoscaling_enabled` / `worker_min_replicas` / `worker_max_replicas` | | `true` / `2` / `10` | Worker autoscaler |
+| `install_metrics_server` | bool | `true` | Install metrics-server (needed by the autoscalers; EKS lacks it) |
 | `extra_helm_values` | any | `{}` | Extra Helm values, deep-merged by Helm |
 
 ## Outputs
