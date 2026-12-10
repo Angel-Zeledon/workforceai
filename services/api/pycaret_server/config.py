@@ -136,6 +136,10 @@ class PlanLimits(BaseModel):
     # Series (SKU, store...) one forecasting run trains when the data has a
     # series column. ``None`` = the install's ``forecast_max_series``.
     max_forecast_series: int | None = Field(default=None, ge=1)
+    # Data at scale: rows one partitioned (out-of-core) dataset may hold, and
+    # rows one partitioned batch prediction may score.
+    max_scale_rows: int | None = Field(default=None, ge=1)
+    max_scale_batch_rows: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -182,6 +186,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_endpoint_predictions_per_month": 20_000,
         "max_training_cpu_minutes_per_month": 300,
         "max_agency_clients": 5,
+        "max_scale_rows": 2_000_000,
+        "max_scale_batch_rows": 1_000_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -769,6 +775,51 @@ class Settings(BaseSettings):
     sql_connect_timeout_seconds: int = 10
     # BigQuery ``maximum_bytes_billed`` for preview / snapshot query jobs (bytes).
     sql_bigquery_max_bytes_billed: int = 10 * 1024**3
+
+    # --- Data at scale (``scale/``): partitioned Parquet, out-of-core stats ---
+    # Rows per Parquet part written by an extraction or an out-of-core recipe.
+    scale_partition_rows: int = Field(default=500_000, ge=1_000)
+    # Rows fetched per round trip while streaming a database query to Parquet.
+    scale_extract_chunk_rows: int = Field(default=50_000, ge=100)
+    # Safety cap: rows one extraction may write (above it: fail, or stop and mark truncated).
+    scale_extract_max_rows: int = Field(default=200_000_000, ge=1_000)
+    # Per-statement timeout of a streamed extraction (longer than a preview).
+    scale_extract_timeout_seconds: int = Field(default=3600, ge=10)
+    # Memory one in-memory step may use; 0 = 40 % of the RAM this process sees.
+    scale_memory_budget_bytes: int = Field(default=0, ge=0)
+    # pandas needs this many times the Arrow bytes (object columns, copies).
+    scale_pandas_overhead: float = Field(default=2.5, ge=1.0, le=20.0)
+    # Local disk cache for Parquet parts read from S3 (DuckDB reads files).
+    scale_local_cache_dir: Path | None = None
+    scale_local_cache_max_bytes: int = Field(default=20 * 1024**3, ge=1024**2)
+    # DuckDB memory limit (it spills to ``scale_local_cache_dir`` beyond it); 0 = the budget.
+    scale_duckdb_memory_bytes: int = Field(default=0, ge=0)
+    scale_duckdb_threads: int = Field(default=0, ge=0)
+    # AutoML on large data: rows of the training sample (default and ceiling).
+    scale_automl_sample_rows: int = Field(default=200_000, ge=1_000)
+    scale_automl_sample_max_rows: int = Field(default=2_000_000, ge=1_000)
+    # Smallest number of rows kept per class in a stratified sample.
+    scale_stratified_min_per_class: int = Field(default=50, ge=1)
+    # Full-data refit: passes over the data for partial_fit models, validation slice.
+    scale_full_fit_max_epochs: int = Field(default=5, ge=1, le=50)
+    scale_full_fit_validation_rows: int = Field(default=200_000, ge=1_000)
+    # Dask scheduler (``tcp://host:8786``) for distributed XGBoost / LightGBM; empty = none.
+    scale_dask_scheduler: str = ""
+    # Ray cluster address for the optional Ray execution backend; empty = none.
+    scale_ray_address: str = ""
+    # Distributed batch scoring: rows per partition, parallel tasks, lease of a task.
+    scale_batch_partition_rows: int = Field(default=250_000, ge=1_000)
+    scale_batch_max_rows: int = Field(default=500_000_000, ge=1_000)
+    scale_local_parallelism: int = Field(default=2, ge=1, le=64)
+    scale_task_lease_seconds: int = Field(default=900, ge=30)
+    scale_task_max_attempts: int = Field(default=3, ge=1, le=20)
+    # Rows of a partitioned batch kept for monitoring (drift, scored ids).
+    scale_monitor_sample_rows: int = Field(default=50_000, ge=100)
+    # Concurrent materializations / out-of-core preparations per workspace.
+    scale_max_active_jobs_per_workspace: int = Field(default=2, ge=1)
+    # Rate limit of the expensive scale routes (per user per window).
+    rate_limit_scale_user: int = Field(default=30, ge=0)
+    rate_limit_scale_window_seconds: int = Field(default=600, ge=1)
 
     # --- Outbound connections to user-chosen destinations (egress guard) ---
     # Connectors (HTTP, SQL hosts) and the LLM base URL may only reach public

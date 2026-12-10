@@ -628,6 +628,8 @@ class RunOrchestrator:
         with ``kind`` + ``parent_trial_ids``.
         """
         run_id = spec.run_id
+        if spec.action == "full_fit":
+            return self._run_full_fit(spec)
         try:
             # Re-load data + re-fit experiment so the verbs have a live
             # ``self._fit_state`` to draw splits from.
@@ -764,6 +766,77 @@ class RunOrchestrator:
             )
             _tb.print_exc()
             _log.exception("trial action %s on run %s failed", spec.action, run_id)
+            _report_action_failure(spec, exc)
+            return False
+
+    def _run_full_fit(self, spec: TrialActionSpec) -> bool:
+        """Refit a trial's estimator on every row of the run's large dataset.
+
+        The searched pipeline keeps its fitted preprocessing; only the
+        estimator learns again, streamed partition by partition
+        (``scale/training.py``). The result is a new trial of kind
+        ``full_data`` with metrics on a held-out slice of the full data.
+        """
+        run_id = spec.run_id
+        try:
+            try:
+                import cloudpickle
+            except ImportError:  # noqa: BLE001
+                import pickle as cloudpickle  # type: ignore[no-redef]
+            from pycaret_server.agents.trust import refuse_quarantine
+            from pycaret_server.db import ScaleDataset
+            from pycaret_server.scale.store import PartitionedDataset
+            from pycaret_server.scale.training import full_fit
+            from pycaret_server.storage import get_object_store
+
+            params = dict(spec.action_params or {})
+            paths = spec.source_stored_paths or []
+            if not paths:
+                raise ValueError("no source trial pickles provided")
+            refuse_quarantine(paths[0])
+            if "://" not in paths[0]:
+                raise ValueError("the source trial has no stored model")
+            model = cloudpickle.loads(get_object_store().get_bytes(paths[0]))
+            session = get_session()
+            try:
+                row = session.get(ScaleDataset, str(params.get("scale_dataset_id") or ""))
+                if row is None or row.workspace_id != spec.workspace_id or row.status != "ready":
+                    raise ValueError("the large dataset of this run is no longer available")
+                ds = PartitionedDataset.from_row(row)
+            finally:
+                session.close()
+            result = full_fit(
+                model,
+                ds,
+                task=spec.task.value,
+                target=str(spec.target or ""),
+                model_id=spec.source_model_id,
+                epochs=params.get("epochs"),
+                seed=int(params.get("seed") or 0),
+            )
+            output_model_id = f"{spec.source_model_id or 'model'}_full_data"
+            artifact = self._save_trial_artifact(run_id, output_model_id, result.pipeline)
+            extra_params: dict[str, Any] = dict(artifact.get("params") or {})
+            inherited = _source_recipe(spec.source_trial_ids or [])
+            if inherited is not None:
+                extra_params["_recipe"] = inherited
+            extra_params["_full_data"] = _jsonable_dict(result.info)
+            self._insert_followon_trial(
+                run_id=run_id,
+                workspace_id=spec.workspace_id,
+                model_id=output_model_id,
+                kind="full_data",
+                parent_trial_ids=spec.source_trial_ids or [],
+                metrics=result.metrics,
+                stored_path=artifact["stored_path"],
+                sha256=artifact["sha256"],
+                size_bytes=artifact["size_bytes"],
+                params=extra_params,
+            )
+            _fire_run_event(run_id, "trial.full_fit.succeeded")
+            return True
+        except Exception as exc:  # noqa: BLE001
+            _log.exception("full-data refit on run %s failed", run_id)
             _report_action_failure(spec, exc)
             return False
 

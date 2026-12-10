@@ -277,6 +277,7 @@ SQL_SOURCE_KINDS = frozenset(
         "oracle",
         "snowflake",
         "bigquery",
+        "spark",
         # Store / CRM connectors read customer data with the workspace's own API keys and
         # spend its API quota, so they need the same role as running SQL.
         "shopify",
@@ -493,7 +494,10 @@ def create_connection(
     if not name or not name.strip() or not kind:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
     name = clean_source_name(name)
-    connector_kinds = [k for k in list_kinds() if k not in UPLOAD_KINDS]
+    # ``parquet_dataset`` rows are written by the server only (``scale/``).
+    connector_kinds = [
+        k for k in list_kinds() if k not in UPLOAD_KINDS and k != "parquet_dataset"
+    ]
     if kind not in connector_kinds:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1356,9 +1360,10 @@ def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any]
         config[UPLOAD_WORKSPACE_KEY] = ds.workspace_id
         config["_image_source_id"] = ds.id
         return config, None
-    if ds.kind in UPLOAD_KINDS:
+    if ds.kind in UPLOAD_KINDS or ds.kind == "parquet_dataset":
         # The upload drivers read for this row's workspace only (sdc2); the
         # stamp always comes from the row, never from the stored config.
+        # A partitioned dataset (``scale/``) is read the same way.
         config[UPLOAD_WORKSPACE_KEY] = ds.workspace_id
         return config, None
     connection_id = config.get("connection_id")

@@ -154,6 +154,7 @@ def dispatch_run(
         )
 
     data_source_path: str | None = None
+    scale_info: dict[str, Any] | None = None
     image_features: dict[str, Any] | None = None
     text_features: dict[str, Any] | None = None
     if payload.data_source_id:
@@ -191,7 +192,17 @@ def dispatch_run(
                 f"The prepared dataset {ds.name[:80]} is not ready yet.",
                 name=ds.name[:80],
             )
-        if ds.kind in CSV_KINDS:
+        from pycaret_server.scale import training as scale_training
+
+        scale_copy = scale_training.training_copy(db, ds, payload.sample)
+        if scale_copy is not None:
+            # A large source (partitioned Parquet copy) trains on a sample drawn
+            # out of core; the snapshot records how it was drawn (``scale/``).
+            data_source_path, scale_info = scale_training.prepare_training_sample(
+                db, ds, scale_copy, task=experiment.task,
+                target=payload.target or experiment.target, options=payload.sample,
+            )
+        elif ds.kind in CSV_KINDS:
             data_source_path = (ds.config or {}).get("path")
             # An image classifier remembers which embedding model its features came
             # from; serving needs it even after the feature table is deleted.
@@ -266,6 +277,8 @@ def dispatch_run(
         "triggered_by": triggered_by or "user",
         "triggered_by_id": triggered_by_id,
     }
+    if scale_info is not None:
+        snapshot["scale"] = scale_info
     if pipeline_spec is not None:
         snapshot["pipeline_spec_steps"] = list(pipeline_spec.steps_json or [])
         if variants:

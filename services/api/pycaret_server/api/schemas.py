@@ -746,6 +746,16 @@ class RunCreate(BaseModel):
             "(see GET /workspaces/{id}/compute-agents). 409 compute_agent_offline when it is not online."
         ),
     )
+    sample: dict | None = Field(
+        default=None,
+        description=(
+            "Training sample of a large data source (one with a partitioned copy, see "
+            "POST /data-sources/{id}/scale/materialize): {rows, strategy: auto | random | "
+            "stratified | time_recent | time_ordered, time_column, seed}. Model search runs on "
+            "the sample; algorithms that can learn from every row are refit on the whole data "
+            "with POST /runs/{id}/trials/{trial_id}/full-fit."
+        ),
+    )
 
 
 class RunResponse(BaseModel):
