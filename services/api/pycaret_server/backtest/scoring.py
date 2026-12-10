@@ -64,10 +64,13 @@ def classification_metrics(
     proba: np.ndarray | None,
     classes: list[str],
     positive: str | None,
+    pr_auc_positive: str | None = None,
 ) -> dict[str, float | None]:
     """Accuracy, AUC, PR-AUC, F1, Recall and Prec. of ``y_pred`` against ``y_true``.
 
-    Two classes: AUC, PR-AUC, F1, Recall and Prec. are those of ``positive``.
+    Two classes: AUC, F1, Recall and Prec. are those of ``positive``. PR-AUC is about the class
+    the engine scored it on (``runs.same_holdout.pr_auc_class``: the run's ``positive_class``,
+    else the rarer class), so it compares with the training value.
     More: AUC is one-vs-rest weighted; F1, Recall and Prec. are weighted.
     A value that cannot be computed on this file (one class only) is ``None``.
     """
@@ -100,7 +103,12 @@ def classification_metrics(
                 j = classes.index(kw["pos_label"])
                 is_pos = (t == kw["pos_label"]).astype(int)
                 out["AUC"] = _num(roc_auc_score(is_pos, proba[:, j]))
-                out["PR-AUC"] = _num(average_precision_score(is_pos, proba[:, j]))
+                from pycaret_server.runs.same_holdout import pr_auc_class
+
+                pr_cls = pr_auc_class(classes, t, pr_auc_positive)
+                out["PR-AUC"] = _num(
+                    average_precision_score((t == pr_cls).astype(int), proba[:, classes.index(pr_cls)])
+                )
             elif set(t.tolist()) <= set(classes):
                 out["AUC"] = _num(
                     roc_auc_score(

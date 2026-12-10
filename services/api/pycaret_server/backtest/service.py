@@ -509,9 +509,17 @@ def _tabular(
             except Exception:  # noqa: BLE001
                 proba = None
         rule, row = _decision_for(session, subject)
+        from pycaret_server.api.impact import default_positive
+
+        run_positive = ((subject.run.snapshot or {}).get("setup_params") or {}).get("positive_class") if (
+            subject.run is not None
+        ) else None
+        run_positive = str(run_positive) if run_positive is not None else None
         positive = p.get("positive_class") or (rule or {}).get("positive_class") or None
         if positive is None and len(classes) == 2:
-            positive = classes[-1]
+            # Same default as impact and gains (evalfix): the run's positive_class, else the
+            # rarer of two clearly uneven classes, else the second sorted label.
+            positive = default_positive(classes, pd.Series(y_true), run_positive)
         if positive is not None and positive not in classes:
             raise ConfigurationError(
                 f"{positive!r} is not a class of this model",
@@ -521,7 +529,9 @@ def _tabular(
         unseen = sorted(set(y_true) - set(classes))
         if unseen:
             warnings.append(_warning("unseen_classes", classes=unseen[:10], count=len(unseen)))
-        metrics = scoring.classification_metrics(y_true, labels_pred, proba, classes, positive)
+        metrics = scoring.classification_metrics(
+            y_true, labels_pred, proba, classes, positive, pr_auc_positive=run_positive
+        )
         counts = pd.Series(y_true).value_counts()
         if len(classes) == 2 and positive is not None:
             n_pos = int(counts.get(positive, 0))

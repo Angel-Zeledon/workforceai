@@ -88,6 +88,17 @@ def _classification(
     return float(score(y_true, pred, average="weighted", zero_division=0))
 
 
+def pr_auc_class(labels: list, y_true: Any, positive_class: str | None = None) -> str:
+    """The class PR-AUC is about, as the engine scores it: ``positive_class`` when it is
+    one of the two labels, else the rarer one (backtests and same-row retrains share it)."""
+    import numpy as np
+
+    if positive_class is not None and str(positive_class) in labels:
+        return str(positive_class)
+    t = np.asarray(y_true).astype(str)
+    return min(labels, key=lambda c: int((t == c).sum()))
+
+
 def _rare_class_average_precision(
     pipe: Any, X: Any, y: Any, y_true: Any, labels: list, positive_class: str | None = None
 ) -> float:
@@ -102,10 +113,7 @@ def _rare_class_average_precision(
         raise NotComparable("PR-AUC needs exactly two classes")
     if not hasattr(pipe, "predict_proba"):
         raise NotComparable("a model gives no probabilities, so PR-AUC can't be measured")
-    if positive_class is not None and str(positive_class) in labels:
-        rare = str(positive_class)
-    else:
-        rare = min(labels, key=lambda c: int((y_true == c).sum()))
+    rare = pr_auc_class(labels, y_true, positive_class)
     proba = np.asarray(pipe.predict_proba(X))
     classes = _classes(pipe, y)
     if proba.ndim != 2 or proba.shape[1] != len(classes) or rare not in classes:

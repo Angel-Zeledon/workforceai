@@ -150,3 +150,20 @@ def test_combine_appends_only_later_periods_for_a_forecast_and_sorts() -> None:
     out, n = combine_frames(old, new, "y", date_col="ds")
     assert out["ds"].tolist() == ["2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01"]
     assert n["rows_new"] == 2 and n["rows_combined"] == 4
+
+
+def test_pr_auc_follows_the_engine_class_acted_on() -> None:
+    """INT21b (evalfix): PR-AUC is about the run's positive_class, else the rarer class."""
+    from sklearn.metrics import average_precision_score
+
+    from pycaret_server.runs.same_holdout import pr_auc_class
+
+    t = ["no"] * 8 + ["yes"] * 2
+    p = ["no"] * 9 + ["yes"]
+    proba = np.c_[np.linspace(0.9, 0.1, 10), np.linspace(0.1, 0.9, 10)]
+    tt = np.asarray(t)
+    rare = scoring.classification_metrics(t, p, proba, ["no", "yes"], "no")
+    assert pr_auc_class(["no", "yes"], tt) == "yes"
+    assert rare["PR-AUC"] == pytest.approx(average_precision_score(tt == "yes", proba[:, 1]))
+    chosen = scoring.classification_metrics(t, p, proba, ["no", "yes"], "no", pr_auc_positive="no")
+    assert chosen["PR-AUC"] == pytest.approx(average_precision_score(tt == "no", proba[:, 0]))
