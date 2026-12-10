@@ -725,10 +725,12 @@ def test_export_endpoint_and_unknown_format(world):
 # ------------------------------------------------------------ real step types
 
 
-def test_unavailable_backends_fail_with_a_clear_code(world):
+def test_unavailable_backends_fail_with_a_clear_code(world, monkeypatch):
     from pycaret_server.pipedag import interfaces
 
-    assert interfaces is not None
+    # Since INT21b dltrain backs custom jobs; this covers a server without it.
+    monkeypatch.setattr(interfaces, "_custom_jobs", interfaces._NoCustomJobs())
+    monkeypatch.setattr(interfaces, "_explicit", {"custom_jobs"})
     spec = definition("cj", {"id": "j", "type": "python", "params": {"repo_id": "r", "entrypoint": "a.py"}})
     r = create(world, spec)
     if r.status_code != 201:

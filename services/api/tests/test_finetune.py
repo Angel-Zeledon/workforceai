@@ -20,6 +20,15 @@ from pycaret_server.finetune import catalog, hosted, metrics, spec, train_script
 from pycaret_server.finetune.split import split_indices
 
 client = _client_fixture
+
+
+@pytest.fixture(autouse=True)
+def _plain_job_rows(monkeypatch):
+    """These tests cover the plain ``jobs`` row submitter; the dltrain one is in test_seams.py."""
+    from pycaret_server.finetune import submit
+
+    monkeypatch.setattr(submit, "_submitter", submit.DbJobSubmitter())
+    monkeypatch.setattr(submit, "_explicit", True)
 API = "/api/v1"
 
 
