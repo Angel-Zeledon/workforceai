@@ -1,0 +1,43 @@
+---
+title: "Data checks, versions and impact"
+description: "Rules your data must pass, versions that never change, a comparison of two versions, and what depends on a data source."
+status: complete
+updated: "2026-12-09"
+---
+
+This page covers three tools that keep your models tied to good data: **checks**, **versions** and **impact**. All three are on a data source's profile page (open a data source and choose the **Checks** or **Versions** tab). Impact is on the **Lineage** page.
+
+## Checks
+
+A check suite is a named list of rules your data must follow. Each rule ends as pass, warning or fail.
+
+1. Open the data source and choose **Checks**.
+2. Select **Suggest checks from my data**. mymlflow looks at the current data and proposes rules for empty values, ranges, allowed values and duplicates. You can adjust them with **Edit rules**.
+3. Select **Run now** to see every rule's result, with the offending values.
+
+Rule types: column exists or has a type, share of empty values, unique, range, allowed values, text pattern, number of rows, freshness, distribution change against the earlier version (PSI or KS) and a comparison between two columns. A rule marked as a warning never fails the suite.
+
+### What happens at each step
+
+Under **What happens at each step** choose, for each step, **Skip**, **Warn only** or **Block**:
+
+- **New data** and **Refresh**: Block keeps the new copy on hold and leaves the earlier version in use. The first copy of a source is never held.
+- **Before training**: Block refuses to start the run and says which rule failed.
+- **Before scoring**: Block does not start the scoring run.
+- **Schedule**: runs the suite on a schedule (hourly, daily or weekly).
+
+When a suite fails or only warns, the webhook events `data_validation.failed` and `data_validation.warning` fire and the person who created the suite gets an email. You are told once per change of result, not on every run.
+
+Evaluation accounts include up to 10 suites and 50 runs a day. Past that, creating a suite or running one by hand is refused with a clear message; the automatic steps are skipped instead of stopping your work.
+
+## Versions
+
+Every refresh keeps a version that never changes: a fingerprint of the content, the rows and columns, the version it came from and where it came from. Choose **Versions** to see them. To compare two, pick them under **Compare two versions**. Add key columns (for example `id`) to also see how many rows were added, removed or changed. Without the stored files only columns and totals are compared.
+
+## Impact
+
+Choose a node on the **Lineage** page. The **Impact** card lists the runs, model versions and deployments that were built from it. Use it before changing or deleting a data source.
+
+## API
+
+The routes are tagged `data-validation`, `data-versions` and `lineage-graph`. In the Python client use `client.data_quality` (`suites`, `create_suite`, `suggest`, `run`, `versions`, `diff_versions`, `lineage`, `impact`). The MCP server offers read tools `list_validation_suites`, `get_validation_run`, `list_dataset_versions` and `get_lineage_impact`.

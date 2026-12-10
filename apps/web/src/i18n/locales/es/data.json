@@ -459,7 +459,9 @@
       "sample": "Muestra",
       "ask": "Preguntar",
       "extract": "Etiquetar y extraer",
-      "why": "Por qué cambió"
+      "why": "Por qué cambió",
+      "checks": "Comprobaciones",
+      "versions": "Versiones"
     },
     "kpi": {
       "quality": "Calidad",
@@ -1798,5 +1800,118 @@
       "exportNow": "Exportar etiquetas",
       "exported": "{{rows}} filas guardadas como versión {{version}} del dataset."
     }
+  },
+  "validation": {
+    "intro": "Comprobaciones que los datos deben pasar. Se ejecutan cuando llegan datos nuevos, antes de entrenar y de predecir, y según un horario.",
+    "loading": "Cargando…",
+    "suggest": "Sugerir comprobaciones con mis datos",
+    "suggesting": "Mirando los datos…",
+    "suggestedName": "Comprobaciones sugeridas",
+    "emptyTitle": "Aún no hay comprobaciones",
+    "emptyBody": "Pulsa el botón para obtener un conjunto inicial (valores vacíos, rangos, valores permitidos, duplicados) según los datos de hoy y ajústalo.",
+    "never": "sin ejecutar",
+    "disabled": "apagada",
+    "ruleCount_one": "{{count}} regla",
+    "ruleCount_other": "{{count}} reglas",
+    "runNow": "Ejecutar ahora",
+    "running": "Ejecutando…",
+    "show": "Detalle",
+    "hide": "Ocultar",
+    "runError": "Las comprobaciones no pudieron leer los datos. Inténtalo de nuevo o actualiza la fuente.",
+    "noRunYet": "Aún no se ha ejecutado.",
+    "stages": "Qué pasa en cada paso",
+    "scheduleLabel": "Ejecutar con horario",
+    "nextRun": "Próxima ejecución {{when}}",
+    "editRules": "Editar reglas",
+    "saveRules": "Guardar reglas",
+    "badJson": "Las reglas no son un JSON válido.",
+    "enable": "Encender",
+    "disable": "Apagar",
+    "delete": "Eliminar",
+    "confirmDelete": "¿Eliminar la suite {{name}} y su historial?",
+    "status": {
+      "pass": "Correcto",
+      "warn": "Aviso",
+      "fail": "Falla",
+      "error": "Error"
+    },
+    "policy": {
+      "off": "Omitir",
+      "warn": "Solo avisar",
+      "block": "Bloquear"
+    },
+    "stage": {
+      "ingest": "Datos nuevos",
+      "refresh": "Actualización",
+      "train": "Antes de entrenar",
+      "batch_score": "Antes de predecir",
+      "schedule": "Horario"
+    },
+    "freq": {
+      "off": "Apagado",
+      "hourly": "Cada hora",
+      "daily": "Cada día",
+      "weekly": "Cada semana"
+    },
+    "col": {
+      "rule": "Regla",
+      "result": "Resultado",
+      "detail": "Detalle"
+    },
+    "msg": {
+      "ok": "Dentro de los límites.",
+      "column_missing": "Falta la columna {{column}}.",
+      "type_mismatch": "{{violations}} de {{checked}} valores de {{column}} no son {{dtype}} ({{pct}}%).",
+      "null_pct": "{{column}} está vacía en el {{pct}}% de las filas (se permite hasta {{max_pct}}%).",
+      "duplicates": "{{violations}} filas duplicadas ({{pct}}%).",
+      "out_of_range": "{{violations}} de {{checked}} valores de {{column}} están fuera de rango ({{pct}}%).",
+      "not_allowed": "{{violations}} de {{checked}} valores de {{column}} no están en la lista permitida ({{pct}}%).",
+      "regex_mismatch": "{{violations}} de {{checked}} valores de {{column}} no cumplen el patrón ({{pct}}%).",
+      "compare_violation": "{{violations}} de {{checked}} filas incumplen {{left}} {{op}} {{right}} ({{pct}}%).",
+      "required_missing": "{{violations}} de {{checked}} filas necesitan {{column}} pero está vacía.",
+      "rows_out_of_range": "{{rows}} filas, fuera de {{min}} a {{max}}.",
+      "stale": "Los datos son más antiguos de lo permitido ({{max_age_hours}} h).",
+      "drift": "{{column}} se movió {{value}} ({{method}}) respecto a la versión anterior.",
+      "no_reference": "Aún no hay una versión anterior con la que comparar.",
+      "ks_needs_numbers": "La prueba KS necesita una columna numérica; usa PSI para texto.",
+      "rule_error": "Esta regla no se pudo ejecutar."
+    }
+  },
+  "versions": {
+    "intro": "Cada actualización guarda una versión que nunca cambia: su huella, filas, columnas y la versión de la que viene.",
+    "empty": "Aún no hay versiones. Aparecen cuando se actualizan los datos.",
+    "option": "Versión {{version}}",
+    "active": "en uso",
+    "held": "retenida",
+    "col": {
+      "version": "Versión",
+      "rows": "Filas",
+      "columns": "Columnas",
+      "hash": "Huella",
+      "parent": "Viene de",
+      "when": "Creada"
+    },
+    "compare": "Comparar dos versiones",
+    "from": "Desde",
+    "to": "Hasta",
+    "key": "Columnas clave (opcional)",
+    "keyPlaceholder": "id, o id,fecha",
+    "run": "Comparar",
+    "identical": "Las dos versiones tienen exactamente los mismos datos.",
+    "rowsChange": "Filas: de {{from}} a {{to}}.",
+    "change": {
+      "added": "Columna {{column}} añadida",
+      "removed": "Columna {{column}} eliminada",
+      "renamed": "Columna {{column}} renombrada a {{to}}",
+      "type_changed": "La columna {{column}} cambió de tipo"
+    },
+    "rowDiff": "Filas añadidas {{added}}, eliminadas {{removed}}, modificadas {{changed}}.",
+    "noRowDiff": {
+      "no_key": "Indica columnas clave para ver qué filas se añadieron, eliminaron o modificaron.",
+      "file_gone": "Los archivos de estas versiones se eliminaron para ahorrar espacio; solo se pueden comparar columnas y totales.",
+      "too_large": "Los datos son demasiado grandes para compararlos fila a fila.",
+      "key_missing": "Las columnas clave no están en las dos versiones."
+    },
+    "statsChanged": "Cambiaron las estadísticas de: {{columns}}."
   }
 }

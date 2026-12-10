@@ -459,7 +459,9 @@
       "sample": "Sample",
       "ask": "Ask",
       "extract": "Label & extract",
-      "why": "Why it changed"
+      "why": "Why it changed",
+      "checks": "Checks",
+      "versions": "Versions"
     },
     "kpi": {
       "quality": "Quality",
@@ -1798,5 +1800,118 @@
       "exportNow": "Export labels",
       "exported": "{{rows}} rows saved as dataset version {{version}}."
     }
+  },
+  "validation": {
+    "intro": "Checks the data must pass. They run when new data arrives, before training and scoring, and on a schedule.",
+    "loading": "Loading…",
+    "suggest": "Suggest checks from my data",
+    "suggesting": "Looking at the data…",
+    "suggestedName": "Suggested checks",
+    "emptyTitle": "No checks yet",
+    "emptyBody": "Press the button to get a starting set of checks (empty values, ranges, allowed values, duplicates) based on today's data, then adjust them.",
+    "never": "never run",
+    "disabled": "off",
+    "ruleCount_one": "{{count}} rule",
+    "ruleCount_other": "{{count}} rules",
+    "runNow": "Run now",
+    "running": "Running…",
+    "show": "Details",
+    "hide": "Hide",
+    "runError": "The checks could not read the data. Try again or refresh the data source.",
+    "noRunYet": "Not run yet.",
+    "stages": "What happens at each step",
+    "scheduleLabel": "Run on a schedule",
+    "nextRun": "Next run {{when}}",
+    "editRules": "Edit rules",
+    "saveRules": "Save rules",
+    "badJson": "The rules are not valid JSON.",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "delete": "Delete",
+    "confirmDelete": "Delete the suite {{name}} and its history?",
+    "status": {
+      "pass": "Pass",
+      "warn": "Warning",
+      "fail": "Fail",
+      "error": "Error"
+    },
+    "policy": {
+      "off": "Skip",
+      "warn": "Warn only",
+      "block": "Block"
+    },
+    "stage": {
+      "ingest": "New data",
+      "refresh": "Refresh",
+      "train": "Before training",
+      "batch_score": "Before scoring",
+      "schedule": "Schedule"
+    },
+    "freq": {
+      "off": "Off",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week"
+    },
+    "col": {
+      "rule": "Rule",
+      "result": "Result",
+      "detail": "Detail"
+    },
+    "msg": {
+      "ok": "Within the limits.",
+      "column_missing": "Column {{column}} is missing.",
+      "type_mismatch": "{{violations}} of {{checked}} values in {{column}} are not {{dtype}} ({{pct}}%).",
+      "null_pct": "{{column}} is empty in {{pct}}% of rows (up to {{max_pct}}% allowed).",
+      "duplicates": "{{violations}} duplicate rows ({{pct}}%).",
+      "out_of_range": "{{violations}} of {{checked}} values in {{column}} are out of range ({{pct}}%).",
+      "not_allowed": "{{violations}} of {{checked}} values in {{column}} are not in the allowed list ({{pct}}%).",
+      "regex_mismatch": "{{violations}} of {{checked}} values in {{column}} do not match the pattern ({{pct}}%).",
+      "compare_violation": "{{violations}} of {{checked}} rows break {{left}} {{op}} {{right}} ({{pct}}%).",
+      "required_missing": "{{violations}} of {{checked}} rows need {{column}} but it is empty.",
+      "rows_out_of_range": "{{rows}} rows, outside {{min}} to {{max}}.",
+      "stale": "The data is older than allowed ({{max_age_hours}} h).",
+      "drift": "{{column}} moved {{value}} ({{method}}) against the earlier version.",
+      "no_reference": "No earlier version to compare with yet.",
+      "ks_needs_numbers": "The KS test needs a numeric column; use PSI for text.",
+      "rule_error": "This rule could not run."
+    }
+  },
+  "versions": {
+    "intro": "Every refresh keeps a version that never changes: its fingerprint, rows, columns and the version it came from.",
+    "empty": "No versions yet. They appear when the data is refreshed.",
+    "option": "Version {{version}}",
+    "active": "in use",
+    "held": "on hold",
+    "col": {
+      "version": "Version",
+      "rows": "Rows",
+      "columns": "Columns",
+      "hash": "Fingerprint",
+      "parent": "Came from",
+      "when": "Created"
+    },
+    "compare": "Compare two versions",
+    "from": "From",
+    "to": "To",
+    "key": "Key columns (optional)",
+    "keyPlaceholder": "id, or id,date",
+    "run": "Compare",
+    "identical": "The two versions hold exactly the same data.",
+    "rowsChange": "Rows: {{from}} to {{to}}.",
+    "change": {
+      "added": "Column {{column}} added",
+      "removed": "Column {{column}} removed",
+      "renamed": "Column {{column}} renamed to {{to}}",
+      "type_changed": "Column {{column}} changed type"
+    },
+    "rowDiff": "Rows added {{added}}, removed {{removed}}, changed {{changed}}.",
+    "noRowDiff": {
+      "no_key": "Give key columns to see which rows were added, removed or changed.",
+      "file_gone": "The files of these versions were removed to save space; only the columns and counts can be compared.",
+      "too_large": "The data is too large to compare row by row.",
+      "key_missing": "The key columns are not in both versions."
+    },
+    "statsChanged": "Statistics changed in: {{columns}}."
   }
 }

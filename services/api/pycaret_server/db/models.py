@@ -2231,6 +2231,10 @@ class Dataset(UUIDMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(
         String(12), default="active", nullable=False, server_default="active"
     )
+    # Previous version of the same data source (set on insert, see ``dataval.versions``).
+    parent_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    # Kind of the data source when this version was made (csv_upload, postgres, ...).
+    source_kind: Mapped[str | None] = mapped_column(String(32))
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )

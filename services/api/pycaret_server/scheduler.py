@@ -462,6 +462,14 @@ def run_deployment_retrain(job_id: str) -> None:
 
 
 @_emits_schedule_failed
+def run_data_validation(job_id: str) -> None:
+    """Scheduled run of a data validation suite (target = the suite id)."""
+    from pycaret_server.dataval.service import run_scheduled
+
+    run_scheduled(job_id)
+
+
+@_emits_schedule_failed
 def run_fairness_check(job_id: str) -> None:
     """Check the fairness of a deployment's recent decisions (`fairness.monitor`)."""
     from pycaret_server.fairness.monitor import run_check
@@ -505,6 +513,7 @@ JOB_HANDLERS = {
     "deployment_retrain": run_deployment_retrain,
     "validation_monitor": run_validation_monitor,
     "fairness_check": run_fairness_check,
+    "data_validation": run_data_validation,
 }
 
 

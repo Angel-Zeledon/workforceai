@@ -1553,7 +1553,21 @@
     "finetune_out_of_memory": "La GPU se quedó sin memoria. Usa un modelo más pequeño, QLoRA, un lote menor o un agente con más memoria de GPU. {{detail}}",
     "finetune_data_invalid": "No se pudieron usar los datos de entrenamiento. Revisa las columnas elegidas y que no haya valores vacíos. {{detail}}",
     "finetune_model_download_failed": "No se pudo descargar el modelo base en el agente. Si es un modelo con acceso restringido, comprueba que el agente tenga un token con permiso. {{detail}}",
-    "finetune_training_failed": "El entrenamiento se detuvo con un error. {{detail}}"
+    "finetune_training_failed": "El entrenamiento se detuvo con un error. {{detail}}",
+    "validation_suite_not_found": "No se encontró esa suite de validación.",
+    "validation_run_not_found": "No se encontró esa ejecución de validación.",
+    "validation_suite_exists": "Esta fuente de datos ya tiene una suite con ese nombre.",
+    "validation_rule_invalid": "Una regla no es válida: {{reason}}",
+    "validation_policy_invalid": "La política por etapa no es válida: {{reason}}",
+    "validation_suite_limit": "Este espacio de trabajo ya tiene {{used}} de las {{cap}} suites de validación que permite la evaluación. Elimina una, o pide una licencia a sales@mlflow.es (sin límites).",
+    "validation_daily_run_limit": "Este espacio de trabajo hizo sus {{cap}} validaciones de hoy (límite de la evaluación). El contador vuelve a empezar a las 00:00 UTC, o pide una licencia a sales@mlflow.es.",
+    "validation_no_data": "La fuente de datos no tiene filas que revisar.",
+    "dataset_version_file_gone": "El archivo de esta versión se eliminó para ahorrar espacio, así que no se puede revisar.",
+    "version_diff_key_invalid": "La clave puede tener como máximo 5 columnas.",
+    "lineage_node_kind_invalid": "Tipo de elemento desconocido: {{kind}}.",
+    "lineage_node_not_found": "Ese elemento no está en el grafo de linaje.",
+    "data_validation_blocked": "Los datos de {{name}} no pasan la suite de validación {{suite}} (fallaron {{failed}} regla(s)), así que no se inició este paso ({{stage}}).",
+    "validation_suite_target_not_in_workspace": "La suite de validación «{{target_id}}» no está en el espacio de trabajo «{{workspace_id}}»."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

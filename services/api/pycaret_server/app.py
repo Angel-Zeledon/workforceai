@@ -595,6 +595,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import llm_eval as llm_eval_api
 
     app.include_router(llm_eval_api.router, prefix="/api/v1")
+    # Data validation suites, dataset versions and the lineage graph / impact analysis.
+    from pycaret_server.api import dataval as dataval_api
+
+    app.include_router(dataval_api.router, prefix="/api/v1")
     # The core logging calls of the open-source MLflow tracking REST protocol.
     from pycaret_server.api import tracking_compat
 

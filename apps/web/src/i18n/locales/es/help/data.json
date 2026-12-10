@@ -472,5 +472,21 @@
   "labelingAnnotators": {
     "title": "Anotadores y revisores",
     "body": "Los anotadores solo ven los elementos que se les asignan y no ven otras respuestas. Los revisores ven todas las respuestas y deciden donde hay desacuerdo."
+  },
+  "validationSuite": {
+    "title": "Comprobaciones de datos",
+    "body": "Una lista de reglas que tus datos deben cumplir, como \"sin importes vacíos\" o \"precio entre 0 y 1000\". Cada regla termina en correcto, aviso o falla. Tú eliges qué hace cada paso si una falla: omitir, solo avisar o bloquear."
+  },
+  "validationStage": {
+    "title": "Qué pasa en cada paso",
+    "body": "Omitir ignora las comprobaciones en ese paso. Solo avisar guarda el resultado y te avisa. Bloquear lo detiene: una copia actualizada queda retenida, un entrenamiento o una predicción no se inicia. La primera copia de una fuente nunca se retiene."
+  },
+  "datasetVersion": {
+    "title": "Versión de datos",
+    "body": "Una copia de los datos en un momento. Las versiones no cambian una vez guardadas, así que un modelo siempre se puede rastrear hasta los datos exactos con los que aprendió. La huella solo coincide si los datos son los mismos."
+  },
+  "lineageImpact": {
+    "title": "Impacto",
+    "body": "Todo lo construido a partir de este elemento: ejecuciones, modelos y despliegues. Úsalo antes de cambiar o borrar una fuente de datos para ver qué modelos se verían afectados."
   }
 }

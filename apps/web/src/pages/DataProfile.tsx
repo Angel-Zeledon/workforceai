@@ -26,6 +26,8 @@ import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { DataValidationPanel } from '@/components/DataValidationPanel';
+import { DataVersionsPanel } from '@/components/DataVersionsPanel';
 import { Tabs } from '@/components/ui/Tabs';
 import { useUrlState } from '@/nav/useUrlState';
 import { useUrlTab } from '@/nav/useUrlTab';
@@ -57,7 +59,18 @@ import type {
   DatasetProfile,
 } from '@/api/endpoints';
 
-type Tab = 'overview' | 'columns' | 'correlations' | 'missing' | 'quality' | 'sample' | 'ask' | 'extract' | 'why';
+type Tab =
+  | 'overview'
+  | 'columns'
+  | 'correlations'
+  | 'missing'
+  | 'quality'
+  | 'sample'
+  | 'ask'
+  | 'extract'
+  | 'why'
+  | 'checks'
+  | 'versions';
 
 // ─── Helpers ────────────────────────────────────────────────────
 
@@ -147,6 +160,8 @@ export function DataProfile() {
       { value: 'ask', label: t('profile.tabs.ask') },
       { value: 'extract', label: t('profile.tabs.extract') },
       { value: 'why', label: t('profile.tabs.why') },
+      { value: 'checks', label: t('profile.tabs.checks') },
+      { value: 'versions', label: t('profile.tabs.versions') },
     ],
     'aria-label': t('profile.sectionsAria'),
   });
@@ -195,6 +210,8 @@ export function DataProfile() {
             {tab === 'ask' && <AskDataPanel dataSourceId={dataSourceId} />}
             {tab === 'extract' && <LabelExtractPanel dataSourceId={dataSourceId} />}
             {tab === 'why' && <DriversPanel wsId={wsId} dataSourceId={dataSourceId} canWrite={access.canWrite} prefer={prefer} />}
+            {tab === 'checks' && <DataValidationPanel dataSourceId={dataSourceId} canWrite={access.canWrite} />}
+            {tab === 'versions' && <DataVersionsPanel dataSourceId={dataSourceId} />}
             </div>
           </section>
         </>

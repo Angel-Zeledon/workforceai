@@ -141,6 +141,10 @@ class PlanLimits(BaseModel):
     # Items (rows, texts, images) one data-labeling project may hold.
     max_labeling_items: int | None = Field(default=None, ge=1)
 
+    # Data validation: suites per workspace, and runs (any stage) per workspace per UTC day.
+    max_validation_suites: int | None = Field(default=None, ge=0)
+    max_validation_runs_per_day: int | None = Field(default=None, ge=0)
+
 
 # Placeholder quotas for the hosted plans; operators override them through
 # PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
@@ -188,6 +192,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_agency_clients": 5,
         "max_finetune_jobs_per_month": 3,
         "max_labeling_items": 2_000,
+        "max_validation_suites": 10,
+        "max_validation_runs_per_day": 50,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -590,6 +596,10 @@ class Settings(BaseSettings):
     pred_max_schedules_per_workspace: int = Field(100, ge=0)
     pred_max_runs_per_day_per_workspace: int = Field(500, ge=0)
     pred_max_emails_per_day_per_workspace: int = Field(200, ge=0)
+    #: Data validation: most rows one run reads (more are cut, the run says so) and
+    #: manual runs / suggestions per person per minute.
+    validation_max_rows: int = Field(500_000, ge=1000)
+    validation_runs_per_minute: int = Field(30, ge=0)
     #: Recipients of one schedule (members only, see ``pred_schedules.recipients``).
     pred_max_recipients: int = Field(10, ge=1, le=50)
     #: Largest CSV attached to a mail; bigger results get a link instead.

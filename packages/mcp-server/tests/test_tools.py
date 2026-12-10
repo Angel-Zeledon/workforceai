@@ -49,6 +49,10 @@ READ_ONLY = {
     "list_finetune_jobs",
     "list_labeling_projects",
     "get_labeling_progress",
+    "list_validation_suites",
+    "get_validation_run",
+    "list_dataset_versions",
+    "get_lineage_impact",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -900,6 +904,38 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_data_quality_read_tools():
+    respx.get(f"{API}/data-sources/d1/validation/suites").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "suites": [
+                    {
+                        "id": "s1",
+                        "name": "orders",
+                        "enabled": True,
+                        "rules": [{"type": "row_count"}],
+                        "policy": {"train": "block"},
+                        "schedule": {"frequency": "daily"},
+                        "last_run": {"status": "fail"},
+                    }
+                ]
+            },
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/lineage/impact").mock(
+        return_value=httpx.Response(200, json={"summary": {"models": 2}, "affected": {}})
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "list_validation_suites", {"data_source_id": "d1"}))
+    assert out["suites"][0]["rules"] == 1 and out["suites"][0]["schedule"] == "daily"
+    imp = payload(
+        call(server, "get_lineage_impact", {"workspace_id": "w1", "node_kind": "data_source", "node_id": "d1"})
+    )
+    assert imp["summary"]["models"] == 2
 
 
 @respx.mock

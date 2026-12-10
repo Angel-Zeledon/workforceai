@@ -247,6 +247,23 @@ def score_and_shape(
             rows=len(df),
             max=cap,
         )
+    if not preview:
+        from pycaret_server.dataval import service as dataval
+        from pycaret_server.errors import ApiError
+
+        try:
+            dataval.enforce(db, ds, stage="batch_score", df=df)
+        except ApiError as exc:
+            p = exc.params
+            raise RunError(
+                str(exc.detail),
+                code="data_validation_blocked",
+                name=p.get("name"),
+                suite=p.get("suite"),
+                failed=p.get("failed"),
+                stage=p.get("stage"),
+                run_id=p.get("run_id"),
+            ) from exc
     scored, warnings, extra = _predict(db, deployment, df)
     if not preview:
         deployment.inference_count += int(len(df))

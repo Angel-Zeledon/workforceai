@@ -19,6 +19,7 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { lineageApi } from '@/api/endpoints';
+import { datavalApi } from '@/api/dataval';
 import { Button } from '@/components/ui/Button';
 import type { LineageEdge } from '@/api/types';
 import { Pagination } from '@/components/ui/Pagination';
@@ -159,6 +160,13 @@ export function LineagePanel() {
     enabled: !!wsId,
   });
 
+  const impact = useQuery({
+    queryKey: ['lineage-impact', wsId, focusNode ? `${focusNode.kind}:${focusNode.id}` : 'none'],
+    queryFn: () => datavalApi.impact(wsId, focusNode!.kind, focusNode!.id),
+    enabled: !!wsId && !!focusNode,
+    retry: false,
+  });
+
   const { nodes, positions } = useMemo(
     () => layoutGraph(graph.data?.edges ?? []),
     [graph.data],
@@ -194,6 +202,34 @@ export function LineagePanel() {
           <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden />
           {t('lineage.clearFocus')}
         </button>
+      )}
+
+      {focusNode && impact.data && (
+        <section className="card space-y-2" aria-label={t('lineage.impact.title')}>
+          <h2 className="h-section">
+            <WithHelp id="data.lineageImpact">{t('lineage.impact.title')}</WithHelp>
+          </h2>
+          <p className="text-sm text-ink-600 dark:text-ink-300">
+            {t('lineage.impact.summary', {
+              runs: impact.data.summary.runs,
+              models: impact.data.summary.models,
+              deployments: impact.data.summary.deployments,
+              live: impact.data.summary.live_deployments,
+            })}
+          </p>
+          {Object.entries(impact.data.affected)
+            .filter(([k]) => k === 'registered_model_version' || k === 'deployment')
+            .map(([k, items]) => (
+              <div key={k} className="text-xs">
+                <span className="font-medium">{kindLabel(k)}: </span>
+                {items.slice(0, 12).map((n) => n.label).join(', ')}
+                {items.length > 12 ? ` +${items.length - 12}` : ''}
+              </div>
+            ))}
+          {impact.data.summary.runs + impact.data.summary.deployments === 0 && (
+            <p className="text-xs text-ink-500">{t('lineage.impact.none')}</p>
+          )}
+        </section>
       )}
 
       {graph.isError && (

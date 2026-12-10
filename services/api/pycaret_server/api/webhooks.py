@@ -62,6 +62,8 @@ VALID_EVENT_TYPES = {
     "data_source.changed",
     "data_source.refresh_failed",
     "validation.monitoring",
+    "data_validation.failed",
+    "data_validation.warning",
 }
 
 
