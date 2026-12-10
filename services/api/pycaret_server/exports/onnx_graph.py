@@ -161,6 +161,16 @@ _DISPLAY = {
     "SplineTransformer": "Spline features",
     "TargetEncoder": "Target Encoding",
     "_SentenceEmbeddingsTransformer": "Sentence embeddings",
+    "_TargetEncodingPlusTransformer": "Target encoding (advanced)",
+    "_LagFeaturesTransformer": "Lag features",
+    "_StabilitySelectionTransformer": "Stability selection",
+}
+
+#: Why a transformer has no ONNX equivalent, when it is a known one (shown as the error's ``detail``).
+_NO_ONNX_REASON = {
+    "_TargetEncodingPlusTransformer": "its encoding of the training rows is computed out of fold",
+    "_LagFeaturesTransformer": "it remembers the latest rows of each series, which a graph cannot hold",
+    "_StabilitySelectionTransformer": "it selects columns by a bootstrap that is fitted on the data",
 }
 
 
@@ -397,7 +407,10 @@ class Compiler:
             return self.run(list(trans.steps), cols)
         handler = self._handler(trans)
         if handler is None:
-            raise refuse_step(display_name(trans), "no ONNX equivalent")
+            raise refuse_step(
+                display_name(trans),
+                _NO_ONNX_REASON.get(type(trans).__name__, "no ONNX equivalent"),
+            )
         return handler(trans, cols)
 
     def _handler(self, trans: Any):  # noqa: C901 - one dispatch table

@@ -519,3 +519,10 @@ def test_stability_selection_inside_the_compiler():
     out = pipe.fit_transform(X, y)
     assert {"x0", "x1"} <= set(out.columns)
     assert out.shape[1] < X.shape[1]
+
+
+def test_new_steps_are_marked_not_exportable_to_onnx():
+    from pycaret.steps.autofe import onnx_blocker
+
+    for step in ("target_encoding_plus", "lag_features", "stability_selection"):
+        assert onnx_blocker(step), step
