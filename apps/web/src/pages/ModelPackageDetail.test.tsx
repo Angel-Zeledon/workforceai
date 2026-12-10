@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { modelPackage, trainingJob } from '@/pages/__fixtures__/training';
+import { modelPackage, trainingEnvironment, trainingJob } from '@/pages/__fixtures__/training';
 import { ModelPackageDetail } from './ModelPackageDetail';
 
 const getMock = vi.fn();

@@ -257,6 +257,41 @@ def test_import_single_file_needs_a_flavor(client, tmp_path):
 
 
 @respx.mock
+def test_environment_id_on_import_and_serve(client, tmp_path):
+    f = tmp_path / "model.joblib"
+    f.write_bytes(b"joblib")
+    imp = respx.post(f"{API}/workspaces/w1/model-packages/import").mock(
+        return_value=httpx.Response(201, json={"id": "m3", "flavor": "sklearn"})
+    )
+    serve = respx.post(f"{API}/model-packages/m3/serve").mock(
+        return_value=httpx.Response(200, json={"id": "m3", "serving": {"status": "starting"}})
+    )
+    client.model_packages.import_file("w1", f, name="x", flavor="sklearn", environment_id="e7")
+    assert imp.calls.last.request.url.params["environment_id"] == "e7"
+    client.model_packages.import_file("w1", f, name="x", flavor="sklearn")
+    assert "environment_id" not in imp.calls.last.request.url.params
+
+    client.model_packages.serve("m3", environment_id="e7", agent_id="a1")
+    assert json.loads(serve.calls.last.request.content) == {"environment_id": "e7", "agent_id": "a1"}
+    client.model_packages.serve("m3")
+    assert json.loads(serve.calls.last.request.content) == {}
+
+
+@respx.mock
+def test_package_delete_and_in_use_refusal(client):
+    route = respx.delete(f"{API}/model-packages/m1").mock(return_value=httpx.Response(204))
+    assert client.model_packages.delete("m1") is None and route.called
+    respx.delete(f"{API}/model-packages/m2").mock(
+        return_value=httpx.Response(
+            409, json={"detail": {"code": "model_package_in_use", "message": "in use", "reason": "serving"}}
+        )
+    )
+    with pytest.raises(Exception) as exc:
+        client.model_packages.delete("m2")
+    assert "409" in repr(exc.value) or "in use" in str(exc.value) or "model_package_in_use" in str(exc.value)
+
+
+@respx.mock
 def test_package_serving_predict_batch_and_server_model(client, tmp_path):
     respx.get(f"{API}/workspaces/w1/model-packages").mock(
         return_value=httpx.Response(200, json=[{"id": "m1", "flavor": "pytorch"}])
