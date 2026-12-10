@@ -140,7 +140,9 @@
     "trainingJob": "Trabajo de entrenamiento",
     "modelPackages": "Paquetes de modelo",
     "modelPackage": "Paquete de modelo",
-    "environments": "Entornos"
+    "environments": "Entornos",
+    "optimization": "Optimización",
+    "optimizationStudy": "Estudio"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {

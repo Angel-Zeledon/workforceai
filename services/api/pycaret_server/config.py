@@ -170,6 +170,13 @@ class PlanLimits(BaseModel):
     # Imports from other tracking servers / W&B exports a workspace may start per day.
     max_tracking_imports_per_day: int | None = Field(default=None, ge=0)
 
+    # Hyperparameter optimization studies (``hpo``): trials per study, trials that
+    # run at once in one study, studies running at once and studies kept per workspace.
+    max_hpo_trials_per_study: int | None = Field(default=None, ge=1)
+    max_hpo_parallelism: int | None = Field(default=None, ge=1)
+    max_hpo_active_studies: int | None = Field(default=None, ge=1)
+    max_hpo_studies: int | None = Field(default=None, ge=1)
+
 
 # Placeholder quotas for the hosted plans; operators override them through
 # PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
@@ -230,6 +237,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_tracking_runs": 2_000,
         "max_tracking_bytes": 1 * _GB,
         "max_tracking_imports_per_day": 5,
+        "max_hpo_trials_per_study": 50,
+        "max_hpo_parallelism": 2,
+        "max_hpo_active_studies": 2,
+        "max_hpo_studies": 20,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,

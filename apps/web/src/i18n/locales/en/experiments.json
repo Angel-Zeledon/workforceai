@@ -75,7 +75,7 @@
     "tuning": {
       "label": "Tuning",
       "aboutAria": "About tuning {{name}}",
-      "about": "Searches this algorithm's own hyperparameter ranges after training. Random search tries a set number of combinations; grid search tries every combination (at most {{max}}); Bayesian search (optuna, TPE) uses the scores so far to pick the next combination. Parameters you set manually stay fixed and are not searched.",
+      "about": "Searches this algorithm's own hyperparameter ranges after training. Random search tries a set number of combinations; grid search tries every combination (at most {{max}}); smart search uses the optimization engine: it learns from the scores so far to pick the next combination and can stop weak trials early. Parameters you set manually stay fixed and are not searched.",
       "methodAria": "{{name}} tuning",
       "none": "None",
       "random": "Random search",
@@ -85,14 +85,31 @@
       "iterations": "Iterations",
       "trials": "Trials",
       "trialsAboutAria": "About trials",
-      "trialsAbout": "How many hyperparameter combinations Bayesian search may try ({{min}} to {{max}}, default {{default}}). Each trial is one cross-validated fit, so more trials usually find better settings but take proportionally longer.",
+      "trialsAbout": "How many hyperparameter combinations smart search may try ({{min}} to {{max}}, default {{default}}). Each trial is one cross-validated fit, so more trials usually find better settings but take proportionally longer.",
       "timeout": "Timeout (s)",
       "timeoutAboutAria": "About the tuning timeout",
       "timeoutAbout": "Wall-clock limit for the search, in seconds ({{min}} to {{max}}, default {{default}}). When it runs out, no new trial starts; the one in progress finishes and the best result so far is kept. The trial page shows how many trials ran.",
       "folds": "CV folds",
       "gridSize": "Grid search will try {{count}} combinations.",
       "gridTooBig": "Grid search would try {{count}} combinations, more than the limit of {{max}}. If you keep it, the server will run a random search of {{trials}} trials instead.",
-      "useRandom": "Use random search ({{trials}} trials)"
+      "useRandom": "Use random search ({{trials}} trials)",
+      "smart": "Smart search",
+      "smartUnavailable": "Smart search is not available on this server.",
+      "sampler": "Method",
+      "pruner": "Early stop",
+      "samplers": {
+        "tpe": "Bayesian (TPE)",
+        "random": "Random",
+        "cmaes": "CMA-ES",
+        "nsga2": "NSGA-II"
+      },
+      "pruners": {
+        "none": "Off",
+        "median": "Median",
+        "percentile": "Percentile",
+        "asha": "ASHA",
+        "hyperband": "Hyperband"
+      }
     },
     "step": {
       "selected_one": "{{count}} algorithm selected",

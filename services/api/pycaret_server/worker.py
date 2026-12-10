@@ -423,6 +423,16 @@ def _handle_llm_extract(job: Job, session) -> None:
 register_handler("llm_extract", _handle_llm_extract)
 
 
+def _handle_hpo_study(job: Job, session) -> None:
+    """Hyperparameter optimization study (``pycaret_server.hpo.runner``)."""
+    from pycaret_server.hpo.runner import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("hpo_study", _handle_hpo_study)
+
+
 def _handle_evidence_pack(job: Job, session) -> None:
     """Build an evidence pack ZIP (``pycaret_server.evidence``)."""
     from pycaret_server.evidence.runner import handle_job

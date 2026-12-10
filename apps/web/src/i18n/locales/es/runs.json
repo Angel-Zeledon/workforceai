@@ -820,7 +820,7 @@
     "eventLogHint": "Registro de eventos del motor en vivo para esta ejecución",
     "compareHint": "Compara esta prueba con otro candidato",
     "compare": "Comparar",
-    "tuneHint": "Búsqueda aleatoria en el espacio de hiperparámetros del estimador",
+    "tuneHint": "Búsqueda rápida de mejores parámetros con el motor de optimización",
     "tune": "Ajustar",
     "ensembleHint": "Aplica bagging o boosting a este estimador",
     "ensemble": "Ensamblar",
@@ -923,7 +923,9 @@
       "showFewer": "Mostrar menos"
     },
     "calibrate": "Calibrar probabilidades",
-    "calibrateHint": "Que sus probabilidades coincidan con lo observado"
+    "calibrateHint": "Que sus probabilidades coincidan con lo observado",
+    "optimize": "Optimizar ajustes",
+    "optimizeHint": "Busca los mejores ajustes con búsqueda bayesiana y parada temprana"
   },
   "modelCardExport": {
     "title": "Ficha del modelo — {{model}}",

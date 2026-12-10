@@ -116,7 +116,7 @@ def test_optuna_without_the_extra_is_a_clear_422(monkeypatch):
         _validate({"method": "optuna"})
     assert exc.value.status_code == 422
     assert "pycaret-server[tuning]" in str(exc.value.detail)
-    assert model_selection.tuning_methods() == ["random", "grid"]
+    assert model_selection.tuning_methods() == ["random", "grid", "hpo"]
 
 
 def test_run_plan_fills_optuna_defaults_and_drops_foreign_keys():
@@ -147,10 +147,10 @@ def test_describe_model_lists_the_server_tuning_methods(client, monkeypatch):
     monkeypatch.setattr(model_selection, "optuna_available", lambda: False)
     r = client.get("/api/v1/describe/models/lr", params={"task": "classification"}, headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json()["tuning_methods"] == ["random", "grid"]
+    assert r.json()["tuning_methods"] == ["random", "grid", "hpo"]
     monkeypatch.setattr(model_selection, "optuna_available", lambda: True)
     r = client.get("/api/v1/describe/models/lr", params={"task": "classification"}, headers=headers)
-    assert r.json()["tuning_methods"] == ["random", "grid", "optuna"]
+    assert r.json()["tuning_methods"] == ["random", "grid", "optuna", "hpo"]
 
 
 def test_describe_model_sends_the_tuning_limits(client):

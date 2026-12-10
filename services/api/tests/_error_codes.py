@@ -62,7 +62,12 @@ EXTRA = {
     "training_package_invalid": "The training job finished, but its model package is not valid.",
     "training_job_unusable": "The training job could not start on the compute agent.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
-    "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
+    "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
+    "hpo_no_launcher": "This study has no way to start jobs here.",
+    "hpo_data_unavailable": "The data of this model could not be loaded.",
+    "hpo_failed": "The study stopped because of an unexpected error.",
+    "hpo_no_trial_succeeded": "No trial finished successfully.",
+    "hpo_worker_lost": "The compute agent running the study stopped answering.",
 }
 #: Errors raised with ``code=`` + params kwargs by the engine and the API domain
 #: layer; the API forwards them (``errors.from_exception``). ``StepValidationError``

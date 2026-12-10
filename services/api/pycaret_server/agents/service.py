@@ -96,10 +96,10 @@ def _trial_of(db: Session, job: Job) -> Trial | None:
     return db.get(Trial, tid) if isinstance(tid, str) else None
 
 
-def own_job(db: Session, agent: AgentPrincipal, job_id: str) -> Job:
+def own_job(db: Session, agent: AgentPrincipal, job_id: str, kinds: tuple[str, ...] = ("trial",)) -> Job:
     """The job if it is assigned to ``agent`` (and so to its workspace), else 404."""
     job = db.get(Job, job_id)
-    if job is None or job.agent_id != agent.id or job.kind != "trial":
+    if job is None or job.agent_id != agent.id or job.kind not in kinds:
         raise not_found()
     run = db.get(Run, job.run_id) if job.run_id else None
     if run is None or _run_workspace(db, run) != agent.workspace_id:
@@ -235,7 +235,8 @@ def try_claim(db: Session, agent: AgentPrincipal) -> dict[str, Any] | None:
 
     maybe_sweep(db)
     db.rollback()
-    kinds = ("trial", *agent_side.kinds_for(db, agent))
+    # "trial" and "hpo_worker" (hpo) are handled here; dltrain adds its own kinds.
+    kinds = ("trial", "hpo_worker", *agent_side.kinds_for(db, agent))
     candidates = db.scalars(
         select(Job)
         .where(Job.agent_id == agent.id, Job.status == "queued", Job.kind.in_(kinds))
@@ -263,7 +264,7 @@ def try_claim(db: Session, agent: AgentPrincipal) -> dict[str, Any] | None:
         db.expire_all()
         job = db.get(Job, job.id)
         assert job is not None
-        if job.kind != "trial":
+        if job.kind not in ("trial", "hpo_worker"):
             try:
                 return agent_side.describe(db, agent, job)
             except ApiError as exc:
@@ -273,6 +274,10 @@ def try_claim(db: Session, agent: AgentPrincipal) -> dict[str, Any] | None:
                     agent_side.unusable(db, job, str(exc.detail))
                 continue
         try:
+            if job.kind == "hpo_worker":
+                from pycaret_server.agents import hpo_service
+
+                return hpo_service.describe(db, agent, job)
             return _start_and_describe(db, agent, job)
         except ApiError as exc:
             fail_job(db, job, "agent_job_unusable", str(exc.detail))
@@ -358,7 +363,11 @@ def heartbeat(db: Session, agent: AgentPrincipal, job_id: str, progress: str | N
     progress line becomes an event at most every ``agent_progress_event_seconds``.
     """
     s = get_settings()
-    job = own_job(db, agent, job_id)
+    job = own_job(db, agent, job_id, ("trial", "hpo_worker"))
+    if job.kind == "hpo_worker":
+        from pycaret_server.agents import hpo_service
+
+        return hpo_service.heartbeat(db, agent, job, hpo_service.study_of(db, job))
     trial = _trial_of(db, job)
     stopped = (
         job.status != "running"
@@ -557,6 +566,9 @@ def sweep(db: Session) -> dict[str, int]:
     now = _now()
     out = {"requeued": 0, "failed": 0}
     db.rollback()
+    from pycaret_server.agents import hpo_service
+
+    out["failed"] += hpo_service.sweep(db)
     stale_before = now - timedelta(seconds=s.agent_heartbeat_timeout_seconds)
     max_run = now - timedelta(seconds=s.agent_job_max_seconds)
     running = db.scalars(

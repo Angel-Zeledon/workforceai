@@ -45,6 +45,7 @@ from mlflow_es.errors import (
     WaitTimeoutError,
 )
 from mlflow_es.genai import PromptVersion, Span, Tracer
+from mlflow_es.resources import TrialPruned
 from mlflow_es.models import (
     ApiKey,
     BatchJob,
@@ -53,6 +54,8 @@ from mlflow_es.models import (
     DatasetProfile,
     Deployment,
     DriftReport,
+    OptimizationStudy,
+    OptimizationTrial,
     Experiment,
     LabelingProgress,
     LabelingProject,
@@ -86,6 +89,9 @@ __all__ = [
     "DatasetProfile",
     "Deployment",
     "DriftReport",
+    "OptimizationStudy",
+    "OptimizationTrial",
+    "TrialPruned",
     "Experiment",
     "LabelingProgress",
     "LabelingProject",

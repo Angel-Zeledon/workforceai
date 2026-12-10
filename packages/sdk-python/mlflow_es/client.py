@@ -19,6 +19,7 @@ from mlflow_es.resources import (
     Datasets,
     Deployments,
     Drift,
+    Optimization,
     Experiments,
     FineTuning,
     FoundationModels,
@@ -168,6 +169,7 @@ class Client:
 
         #: Experiment tracking (runs, metrics, artifacts, logged models, search).
         self.tracking = TrackingClient(self._http)
+        self.optimization = Optimization(self._http)
 
     # ------------------------------------------------------------ construction
 

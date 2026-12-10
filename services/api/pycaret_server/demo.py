@@ -153,6 +153,7 @@ _BILLING = "Demo workspaces have no billing. Create a free evaluation account to
 _BACKTEST = "Checking a model on new data is not available in the demo."
 _METRICS = "Demo accounts cannot define or approve metrics."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
+_HPO = "Optimization studies run many trainings and are not available in the demo."
 _FEATURES = "The feature store is read-only in the demo."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
@@ -297,6 +298,10 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/billing/onvo/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/confirm"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/cancel"): _BILLING,
+    ("POST", "/projects/{project_id}/optimization-studies"): _HPO,
+    ("POST", "/optimization-studies/{study_id}/start"): _HPO,
+    ("POST", "/optimization-studies/{study_id}/resume"): _HPO,
+    ("POST", "/optimization-studies/{study_id}/train-best"): _HPO,
 }
 
 #: ``(method, path prefix) -> reason`` for whole route families.

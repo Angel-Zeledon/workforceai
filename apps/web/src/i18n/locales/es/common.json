@@ -309,7 +309,9 @@
       "newTrainingJob": "Nuevo trabajo de entrenamiento",
       "trainingJob": "Trabajo de entrenamiento",
       "modelPackages": "Paquetes de modelo",
-      "modelPackage": "Paquete de modelo"
+      "modelPackage": "Paquete de modelo",
+      "optimization": "Optimización",
+      "optimizationStudy": "Estudio de optimización"
     }
   },
   "access": {

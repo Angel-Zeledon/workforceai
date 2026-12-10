@@ -615,6 +615,63 @@ class RunOrchestrator:
         finally:
             _set_slot_job(spec.slot_job_id, "succeeded" if ok else "failed")
 
+    def prepare_experiment(self, spec: Any, *, log_to_run: bool = False) -> Any:
+        """The fitted experiment of an action spec (data loaded, preflighted, fitted).
+
+        ``spec`` needs ``run_id``, ``experiment_id``, ``task``, ``target``, ``setup_params``,
+        ``sklearn_dataset``, ``data_inline`` and ``data_source_path``; compute agents call this
+        with a loader that serves the downloaded frame.
+        """
+        data_spec = RunSpec(
+            run_id=spec.run_id,
+            experiment_id=spec.experiment_id,
+            task=spec.task,
+            target=spec.target,
+            setup_params=spec.setup_params,
+            sklearn_dataset=spec.sklearn_dataset,
+            data_inline=spec.data_inline,
+            data_source_path=spec.data_source_path,
+        )
+        df, resolved_target = self._load_data(data_spec)
+        pre = preflight_supervised(
+            df,
+            resolved_target or spec.target,
+            spec.task.value,
+            spec.setup_params,
+            (spec.setup_params or {}).get("_pipeline_spec_steps"),
+        )
+        exp = _build_experiment(spec.task, resolved_target or spec.target, pre.setup_params)
+        if log_to_run:
+            exp.logger = DBEventLogger(run_id=spec.run_id, experiment_id=spec.experiment_id)
+        exp.fit(pre.df)
+        return exp
+
+    def prepare_action(self, spec: TrialActionSpec, *, log_to_run: bool = False) -> tuple[Any, list[Any]]:
+        """``(fitted experiment, source models)`` of an action spec, as ``_run_action`` builds them.
+
+        Used by hyperparameter studies, which evaluate many candidates on the data and
+        split the source trial was trained on instead of running one engine verb.
+        """
+        exp = self.prepare_experiment(spec, log_to_run=log_to_run)
+        try:
+            import cloudpickle
+        except ImportError:  # noqa: BLE001
+            import pickle as cloudpickle  # type: ignore[no-redef]
+        from pycaret_server.agents.trust import refuse_quarantine
+        from pycaret_server.storage import get_object_store
+
+        store = get_object_store()
+        sources = []
+        for p in spec.source_stored_paths or []:
+            refuse_quarantine(p)
+            if "://" in p:
+                sources.append(cloudpickle.loads(store.get_bytes(p)))
+            else:
+                sources.append(cloudpickle.loads(Path(p).read_bytes()))
+        if not sources:
+            raise ValueError("no source trial pickles provided")
+        return exp, [without_labels(m) for m in sources]
+
     def _run_action(self, spec: TrialActionSpec) -> bool:
         """Run a follow-on tune / ensemble / calibrate action.
 
@@ -689,6 +746,12 @@ class RunOrchestrator:
                 result = exp.tune_model(sources[0], **params)
                 output_kind = "tuned"
                 output_model_id = spec.source_model_id or "tuned"
+            elif action == "hpo_fit":
+                # The best configuration of a hyperparameter study, trained as it is.
+                study_id = params.pop("study_id", None)
+                result = exp.hpo_fit(sources[0], **params)
+                output_kind = "tuned"
+                output_model_id = spec.source_model_id or "tuned"
             elif action == "ensemble":
                 result = exp.ensemble_model(sources[0], **params)
                 output_kind = "ensembled"
@@ -730,6 +793,9 @@ class RunOrchestrator:
             inherited = _source_recipe(spec.source_trial_ids or [])
             if inherited is not None:
                 extra_params["_recipe"] = inherited
+            if action == "hpo_fit":
+                extra_params["_best_params"] = _jsonable_dict(getattr(result, "best_params", None) or {})
+                extra_params["_hpo_study_id"] = study_id
             if action == "tune":
                 best_params = getattr(result, "best_params", None)
                 cv_results = getattr(result, "cv_results", None)
@@ -1378,7 +1444,7 @@ def _panel_trial_values(
     notes = [*panel.notes, *metric_notes, *absurd]
     if notes:
         params["_notes"] = notes
-    if (payload.get("tuning") or {}).get("method") in ("random", "grid", "optuna"):
+    if (payload.get("tuning") or {}).get("method") in ("random", "grid", "optuna", "hpo"):
         params["_tuning_skipped"] = "several series"
     return {
         "metrics": metrics_dict,
@@ -1546,7 +1612,17 @@ def _execute_trial_job(job_id: str) -> None:
                 tuning_skipped: str | None = None
                 cv_history: dict[str, list] | None = None
                 tuned_metrics: dict[str, Any] | None = None
-                if tuning.get("method") in ("random", "grid", "optuna") and not payload.get(
+                if tuning.get("method") == "hpo" and not payload.get("is_baseline"):
+                    from pycaret_server.hpo import inline as _hpo_inline
+
+                    model, tuned_info, tuned_metrics = _hpo_inline.apply(
+                        exp,
+                        model,
+                        {**tuning, "fixed_params": list(payload.get("fixed_params") or [])},
+                        optimize=_configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
+                        task=spec.task.value,
+                    )
+                elif tuning.get("method") in ("random", "grid", "optuna") and not payload.get(
                     "is_baseline"
                 ):
                     tune_kwargs: dict[str, Any] = {

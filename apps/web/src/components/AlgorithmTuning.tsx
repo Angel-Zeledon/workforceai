@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { ModelSelectionEntry, TuningConfig, TuningLimits, TuningMethod } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { formatInteger } from '@/i18n/format';
+import { DEFAULT_HPO_SAMPLER, HPO_PRUNERS, HPO_SAMPLERS, prunerValue } from './hpoChoices';
 
 const inputCls =
   'w-16 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -14,8 +16,8 @@ export interface AlgorithmTuningProps {
   onChange: (next: ModelSelectionEntry) => void;
   /** Why tuning is unavailable for this algorithm; null when it is available. */
   disabledReason: string | null;
-  /** Whether the server can run Bayesian (optuna) search. */
-  bayesianAvailable?: boolean;
+  /** Whether the server can run the optimization engine (`hpo`). */
+  smartAvailable?: boolean;
   /** Server limits and defaults (from the model card); controls stay disabled until known. */
   limits?: TuningLimits;
   /** Option counts per searchable parameter (model card `tuning_grid.sizes`). */
@@ -78,13 +80,13 @@ function IntBox({
   );
 }
 
-/** Compact "Tuning" row of an algorithm card: None / Random / Grid / Bayesian search. */
+/** Compact "Tuning" row of an algorithm card: None / Random / Grid / Smart (optimization engine) search. */
 export function AlgorithmTuning({
   name,
   entry,
   onChange,
   disabledReason,
-  bayesianAvailable = false,
+  smartAvailable = false,
   limits,
   gridSizes,
 }: AlgorithmTuningProps) {
@@ -98,7 +100,10 @@ export function AlgorithmTuning({
   // Until the model card (and its limits) has loaded, the row is shown but inert.
   const inert = disabled || !limits;
   const method: TuningMethod = disabled ? 'none' : (tuning?.method ?? 'none');
-  const bayesianDisabled = inert || !bayesianAvailable;
+  const smartDisabled = inert || !smartAvailable;
+  const hpoLike = method === 'hpo' || method === 'optuna';
+  const samplerId = useId();
+  const prunerId = useId();
   const fixedNames = entry.mode === 'manual' ? Object.keys(entry.params) : [];
   const combos = gridSizes ? gridCombinations(gridSizes, fixedNames) : null;
   const gridTooBig =
@@ -117,12 +122,13 @@ export function AlgorithmTuning({
       method: m,
       folds: tuning?.folds ?? limits.folds.default,
       ...(m === 'random' ? { n_iter: tuning?.n_iter ?? limits.n_iter.default } : {}),
-      ...(m === 'optuna'
+      ...(m === 'optuna' || m === 'hpo'
         ? {
             n_trials: tuning?.n_trials ?? limits.n_trials.default,
             timeout: tuning?.timeout ?? limits.timeout_s.default,
           }
         : {}),
+      ...(m === 'hpo' ? { sampler: tuning?.sampler ?? DEFAULT_HPO_SAMPLER } : {}),
     });
   };
 
@@ -151,12 +157,15 @@ export function AlgorithmTuning({
           { value: 'random', label: t('algorithms.tuning.random'), disabled: inert, title: disabledReason ?? undefined },
           { value: 'grid', label: t('algorithms.tuning.grid'), disabled: inert, title: disabledReason ?? undefined },
           {
-            value: 'optuna',
-            label: t('algorithms.tuning.bayesian'),
-            disabled: bayesianDisabled,
-            title:
-              disabledReason ?? (bayesianAvailable ? undefined : t('algorithms.tuning.bayesianUnavailable')),
+            value: 'hpo',
+            label: t('algorithms.tuning.smart'),
+            disabled: smartDisabled,
+            title: disabledReason ?? (smartAvailable ? undefined : t('algorithms.tuning.smartUnavailable')),
           },
+          // Stored pipelines from before the optimization engine keep showing their Bayesian search.
+          ...(method === 'optuna'
+            ? [{ value: 'optuna' as const, label: t('algorithms.tuning.bayesian'), disabled: false }]
+            : []),
         ]}
       />
       {limits && method === 'random' && (
@@ -171,7 +180,7 @@ export function AlgorithmTuning({
           />
         </label>
       )}
-      {limits && method === 'optuna' && (
+      {limits && hpoLike && (
         <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
           <label htmlFor={trialsId}>{t('algorithms.tuning.trials')}</label>
           <IntBox
@@ -190,7 +199,7 @@ export function AlgorithmTuning({
           </InfoTooltip>
         </span>
       )}
-      {limits && method === 'optuna' && (
+      {limits && hpoLike && (
         <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
           <label htmlFor={timeoutId}>{t('algorithms.tuning.timeout')}</label>
           <IntBox
@@ -209,6 +218,42 @@ export function AlgorithmTuning({
             })}
           </InfoTooltip>
         </span>
+      )}
+      {limits && method === 'hpo' && (
+        <>
+          <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
+            <label htmlFor={samplerId}>{t('algorithms.tuning.sampler')}</label>
+            <select
+              id={samplerId}
+              className={`${inputCls} !w-auto`}
+              value={tuning?.sampler ?? DEFAULT_HPO_SAMPLER}
+              onChange={(e) => update({ ...tuning, method, sampler: e.target.value })}
+            >
+              {HPO_SAMPLERS.map((name) => (
+                <option key={name} value={name}>
+                  {t(`algorithms.tuning.samplers.${name}`)}
+                </option>
+              ))}
+            </select>
+            <HelpTip id="runs.hpoSampler" />
+          </span>
+          <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
+            <label htmlFor={prunerId}>{t('algorithms.tuning.pruner')}</label>
+            <select
+              id={prunerId}
+              className={`${inputCls} !w-auto`}
+              value={tuning?.pruner ?? 'none'}
+              onChange={(e) => update({ ...tuning, method, pruner: prunerValue(e.target.value) })}
+            >
+              {HPO_PRUNERS.map((name) => (
+                <option key={name} value={name}>
+                  {t(`algorithms.tuning.pruners.${name}`)}
+                </option>
+              ))}
+            </select>
+            <HelpTip id="runs.hpoPruner" />
+          </span>
+        </>
       )}
       {limits && method !== 'none' && (
         <label htmlFor={foldsId} className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
@@ -254,9 +299,9 @@ export function AlgorithmTuning({
       )}
       {disabled && <span className="text-ink-500 dark:text-ink-400">{disabledReason}</span>}
       {/* Disabled options never expose their `title` to keyboard or touch users, so
-          the reason Bayesian search is unavailable is also shown as text. */}
-      {!inert && !bayesianAvailable && (
-        <span className="text-xs text-ink-500 dark:text-ink-400">{t('algorithms.tuning.bayesianUnavailable')}</span>
+          the reason smart search is unavailable is also shown as text. */}
+      {!inert && !smartAvailable && method !== 'optuna' && (
+        <span className="text-xs text-ink-500 dark:text-ink-400">{t('algorithms.tuning.smartUnavailable')}</span>
       )}
     </div>
   );

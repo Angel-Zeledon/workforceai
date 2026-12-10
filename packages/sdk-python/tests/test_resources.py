@@ -371,6 +371,85 @@ def test_prediction_values_flatten_row_objects():
     assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]
 
 
+# ------------------------------------------------------------ optimization
+
+
+def _trial(n, params=None, state="running"):
+    return {"id": f"t{n}", "study_id": "s1", "number": n, "state": state, "params": params or {"x": n}}
+
+
+@respx.mock
+def test_optimization_create_builds_the_spec(client):
+    route = respx.post(f"{API}/projects/p1/optimization-studies").mock(
+        return_value=httpx.Response(201, json={"id": "s1", "status": "queued", "counts": {"total": 0}})
+    )
+    s = client.optimization.create(
+        "p1", source_trial_id="tr", sampler="tpe", pruner={"name": "asha"}, max_trials=30, parallelism=3, folds=4,
+        space=[{"name": "C", "type": "float", "low": 0.01, "high": 10, "log": True}],
+    )
+    assert s.id == "s1" and not s.finished
+    body = json.loads(route.calls[0].request.content)
+    assert body["source_trial_id"] == "tr" and body["start"] is True
+    assert body["spec"]["budget"] == {"max_trials": 30, "parallelism": 3}
+    assert body["spec"]["cv"] == {"folds": 4} and body["spec"]["sampler"] == "tpe"
+    assert body["spec"]["space"][0]["log"] is True
+
+
+@respx.mock
+def test_optimization_optimize_loop_asks_runs_and_tells(client):
+    from mlflow_es import TrialPruned
+
+    respx.post(f"{API}/optimization-studies/s1/ask").mock(
+        side_effect=[
+            httpx.Response(200, json={"trial": _trial(0), "stop_reason": None}),
+            httpx.Response(200, json={"trial": _trial(1), "stop_reason": None}),
+            httpx.Response(200, json={"trial": _trial(2), "stop_reason": None}),
+            httpx.Response(200, json={"trial": None, "stop_reason": "max_trials"}),
+        ]
+    )
+    reports = respx.post(f"{API}/optimization-trials/t1/report").mock(
+        return_value=httpx.Response(200, json={"should_prune": True})
+    )
+    tells = {
+        i: respx.post(f"{API}/optimization-trials/t{i}/tell").mock(
+            return_value=httpx.Response(200, json=_trial(i, state="complete"))
+        )
+        for i in range(3)
+    }
+
+    def fn(params, report):
+        if params["x"] == 1:
+            if report(1, 0.1):
+                raise TrialPruned
+        if params["x"] == 2:
+            raise ValueError("boom")
+        return (0.5, {"latency_ms": 3.0})
+
+    assert client.optimization.optimize("s1", fn) == 3
+    assert json.loads(tells[0].calls[0].request.content) == {"state": "complete", "values": 0.5, "metrics": {"latency_ms": 3.0}}
+    assert json.loads(reports.calls[0].request.content) == {"step": 1, "value": 0.1}
+    assert json.loads(tells[1].calls[0].request.content) == {"state": "pruned"}
+    failed = json.loads(tells[2].calls[0].request.content)
+    assert failed["state"] == "fail" and "ValueError: boom" in failed["error"]
+
+
+@respx.mock
+def test_optimization_ask_none_and_trials_list(client):
+    respx.post(f"{API}/optimization-studies/s1/ask").mock(
+        return_value=httpx.Response(200, json={"trial": None, "stop_reason": "cancelled"})
+    )
+    assert client.optimization.ask("s1") is None
+    respx.get(f"{API}/optimization-studies/s1/trials").mock(
+        return_value=httpx.Response(200, json={"items": [_trial(0, state="complete")]})
+    )
+    (t,) = client.optimization.trials("s1")
+    assert t.number == 0 and t.state == "complete"
+    respx.post(f"{API}/optimization-studies/s1/train-best").mock(
+        return_value=httpx.Response(202, json={"action": "hpo_fit"})
+    )
+    assert client.optimization.train_best("s1")["action"] == "hpo_fit"
+
+
 @respx.mock
 def test_data_quality_endpoints(client):
     respx.post(f"{API}/data-sources/d1/validation/suites").mock(

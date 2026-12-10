@@ -129,6 +129,10 @@ class PlanLimitsRead(BaseModel):
     max_training_gpu_hours_per_month: int | None = None
     max_tracking_runs: int | None = None
     max_tracking_bytes: int | None = None
+    max_hpo_trials_per_study: int | None = None
+    max_hpo_parallelism: int | None = None
+    max_hpo_active_studies: int | None = None
+    max_hpo_studies: int | None = None
 
 
 class PlanOption(BaseModel):

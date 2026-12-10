@@ -83,8 +83,12 @@ DEFAULT_FOLD_STRATEGY = "expanding"
 MIN_FH, MAX_FH = 1, 500
 MIN_FORECAST_FOLDS, MAX_FORECAST_FOLDS = 2, 10
 FOLD_STRATEGIES = ("expanding", "sliding")
-_TUNING_METHODS = ("none", "random", "grid", "optuna")
-_TUNING_KEYS = {"method", "n_iter", "folds", "n_trials", "timeout", "strict_grid", "fallback"}
+_TUNING_METHODS = ("none", "random", "grid", "optuna", "hpo")
+_TUNING_KEYS = {
+    "method", "n_iter", "folds", "n_trials", "timeout", "strict_grid", "fallback",
+    # method "hpo": the hyperparameter study engine
+    "sampler", "pruner", "space", "seed",
+}
 _TUNING_TASKS = (TaskType.CLASSIFICATION, TaskType.REGRESSION)
 
 
@@ -162,7 +166,7 @@ def _int_in(value: Any, low: int, high: int) -> bool:
 
 def tuning_methods() -> list[str]:
     """Search methods this server can run (``none`` is implied)."""
-    return ["random", "grid"] + (["optuna"] if optuna_available() else [])
+    return ["random", "grid"] + (["optuna"] if optuna_available() else []) + ["hpo"]
 
 
 def normalise_tuning(tuning: Any) -> dict[str, Any]:
@@ -183,7 +187,37 @@ def normalise_tuning(tuning: Any) -> dict[str, Any]:
     if method == "optuna":
         out["n_trials"] = t.get("n_trials", DEFAULT_TUNING_TRIALS)
         out["timeout"] = t.get("timeout", DEFAULT_TUNING_TIMEOUT_S)
+    if method == "hpo":
+        out["n_trials"] = t.get("n_trials", DEFAULT_TUNING_TRIALS)
+        out["timeout"] = t.get("timeout", DEFAULT_TUNING_TIMEOUT_S)
+        for key in ("sampler", "pruner", "space", "seed"):
+            if t.get(key) is not None:
+                out[key] = t[key]
     return out
+
+
+def _validate_hpo(model_id: str, tuning: dict[str, Any]) -> None:
+    """Sampler, early stopping and the edited search space of a ``method: "hpo"`` block."""
+    from pycaret.core.hpo import pruners as hpo_pruners
+    from pycaret.core.hpo import study as hpo_study
+    from pycaret.core.hpo.space import HpoSpecError, parse_space
+
+    from pycaret_server.hpo.errors import api_error
+
+    try:
+        sampler = tuning.get("sampler") or "tpe"
+        name = sampler.get("name") if isinstance(sampler, dict) else sampler
+        if name not in hpo_study.SAMPLERS:
+            raise HpoSpecError("hpo_sampler_invalid", f"unknown sampler {str(name)[:30]!r}", sampler=str(name)[:30])
+        if name not in hpo_study.available_samplers():
+            raise HpoSpecError("hpo_sampler_unavailable", hpo_study.INSTALL_HINT, sampler=str(name))
+        pruner = tuning.get("pruner")
+        if pruner:
+            hpo_pruners.make_pruner({"name": pruner} if isinstance(pruner, str) else pruner, max_resource=27)
+        if tuning.get("space") is not None:
+            parse_space(tuning["space"])
+    except HpoSpecError as exc:
+        raise api_error(exc) from exc
 
 
 def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set[str]) -> None:
@@ -264,6 +298,10 @@ def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set
             f"model {model_id!r} tuning: tuning is only available for classification and regression",
             model_id=model_id,
         )
+    if method == "hpo":
+        _validate_hpo(model_id, tuning)
+        if tuning.get("space"):
+            return  # an edited space replaces the registry's
     space = tuning_space(task_type, model_id, fixed)
     if space is None or not space["params"]:
         if fixed:

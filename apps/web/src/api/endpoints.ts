@@ -247,6 +247,12 @@ import type {
   ActionTestResult,
   PredScheduleInput,
   AutoFeJob,
+  HpoAnalysis,
+  HpoDefaults,
+  HpoOptions,
+  HpoSpec,
+  HpoStudy,
+  HpoTrial,
   AutoFeKept,
   PipelineSpecStep,
   AutoFeLimitsRead,
@@ -3528,4 +3534,28 @@ export const featureStoreApi = {
     api
       .put<{ items: FeatureLookup[] }>(`/deployments/${deployment_id}/feature-lookups`, { lookups })
       .then((r) => r.data.items),
+};
+
+/** Hyperparameter optimization studies (search, early stopping, ask / report / tell). */
+export const hpoApi = {
+  options: (ws: string, task: 'classification' | 'regression') =>
+    api.get<HpoOptions>(`/workspaces/${ws}/optimization/options`, { params: { task } }).then((r) => r.data),
+  defaults: (run: string, trial: string) =>
+    api.get<HpoDefaults>(`/runs/${run}/trials/${trial}/optimization-defaults`).then((r) => r.data),
+  list: (project: string) =>
+    api.get<{ items: HpoStudy[] }>(`/projects/${project}/optimization-studies`).then((r) => r.data.items),
+  create: (
+    project: string,
+    body: { name?: string; source_trial_id?: string; spec: Partial<HpoSpec>; start?: boolean },
+  ) => api.post<HpoStudy>(`/projects/${project}/optimization-studies`, body).then((r) => r.data),
+  get: (id: string) => api.get<HpoStudy>(`/optimization-studies/${id}`).then((r) => r.data),
+  trials: (id: string) =>
+    api.get<{ items: HpoTrial[] }>(`/optimization-studies/${id}/trials`).then((r) => r.data.items),
+  analysis: (id: string) => api.get<HpoAnalysis>(`/optimization-studies/${id}/analysis`).then((r) => r.data),
+  cancel: (id: string) => api.post<HpoStudy>(`/optimization-studies/${id}/cancel`).then((r) => r.data),
+  resume: (id: string, max_trials?: number) =>
+    api.post<HpoStudy>(`/optimization-studies/${id}/resume`, { max_trials }).then((r) => r.data),
+  remove: (id: string) => api.delete(`/optimization-studies/${id}`).then(() => undefined),
+  trainBest: (id: string, trial_number?: number) =>
+    api.post(`/optimization-studies/${id}/train-best`, { trial_number }).then((r) => r.data),
 };

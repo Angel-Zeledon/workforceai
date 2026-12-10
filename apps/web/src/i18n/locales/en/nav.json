@@ -140,7 +140,9 @@
     "trainingJob": "Training job",
     "modelPackages": "Model packages",
     "modelPackage": "Model package",
-    "environments": "Environments"
+    "environments": "Environments",
+    "optimization": "Optimization",
+    "optimizationStudy": "Study"
   },
   "serviceStatus": "Service status",
   "subItems": {

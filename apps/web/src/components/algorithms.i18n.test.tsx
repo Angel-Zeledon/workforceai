@@ -176,13 +176,13 @@ describe('no raw literals', () => {
     expectNoRawLiterals(document.body, { allow: API_DATA });
   });
 
-  it('algorithms step: Bayesian trials and timeout help', async () => {
+  it('algorithms step: smart-search trials, timeout, method and early-stop help', async () => {
     modelMock.mockImplementation((task: TaskType, id: string) =>
-      Promise.resolve({ ...card(id, 'Random Forest', 'Trees & ensembles', task, RF_PARAMS), tuning_methods: ['random', 'grid', 'optuna'] }),
+      Promise.resolve({ ...card(id, 'Random Forest', 'Trees & ensembles', task, RF_PARAMS), tuning_methods: ['random', 'grid', 'hpo'] }),
     );
     renderStep('classification', { mode: 'compare', include: ['rf'] });
     const rf = screen.getByRole('region', { name: 'Random Forest' });
-    const bayes = within(rf).getByRole('radio', { name: pseudo('Bayesian') });
+    const bayes = within(rf).getByRole('radio', { name: pseudo('Smart search') });
     await vi.waitFor(() => expect(bayes).not.toHaveAttribute('aria-disabled', 'true'));
     await userEvent.click(bayes);
     await hoverTip('About trials');
@@ -190,6 +190,8 @@ describe('no raw literals', () => {
     await userEvent.unhover(screen.getByRole('button', { name: pseudo('About trials') }));
     await hoverTip('About the tuning timeout');
     expectNoRawLiterals(document.body, { allow: API_DATA });
+    expect(within(rf).getByRole('combobox', { name: pseudo('Method') })).toBeInTheDocument();
+    expect(within(rf).getByRole('combobox', { name: pseudo('Early stop') })).toBeInTheDocument();
   });
 
   it('algorithms step: tuning disabled for a parameterless algorithm', async () => {

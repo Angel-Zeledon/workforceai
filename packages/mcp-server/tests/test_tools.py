@@ -70,6 +70,8 @@ READ_ONLY = {
     "tracking_compare_runs",
     "tracking_list_experiments",
     "tracking_list_reports",
+    "list_optimization_studies",
+    "get_optimization_study",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -921,6 +923,45 @@ def test_analyze_customers_is_a_read_only_summary():
     assert out["value_warnings"] == []
     call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "vat_rate": 21})
     assert json.loads(route.calls.last.request.content) == {"prices_include_tax": True, "vat_rate": 21}
+
+
+@respx.mock
+def test_optimization_studies_are_readable():
+    respx.get(f"{API}/projects/p1/optimization-studies").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "s1", "name": "rf search", "kind": "model", "status": "completed",
+                        "counts": {"complete": 12, "total": 12}, "objectives": [{"metric": "AUC"}],
+                        "best": {"number": 4, "value": 0.93},
+                    }
+                ]
+            },
+        )
+    )
+    respx.get(f"{API}/optimization-studies/s1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "s1", "name": "rf search", "status": "completed", "counts": {"total": 12},
+                "spec": {"space": [{"name": "n_estimators"}], "sampler": {"name": "tpe"}, "budget": {"max_trials": 12}},
+                "best": {"number": 4, "value": 0.93},
+            },
+        )
+    )
+    respx.get(f"{API}/optimization-studies/s1/analysis").mock(
+        return_value=httpx.Response(
+            200, json={"best": [{"number": 4}, {"number": 2}], "importance": {"n_estimators": 0.8}}
+        )
+    )
+    server = build_server(CFG)
+    lst = payload(call(server, "list_optimization_studies", {"project_id": "p1"}))
+    assert lst["studies"][0]["best"]["value"] == 0.93 and lst["studies"][0]["status"] == "completed"
+    one = payload(call(server, "get_optimization_study", {"study_id": "s1", "trials": 1}))
+    assert one["importance"] == {"n_estimators": 0.8} and len(one["best_trials"]) == 1
+    assert one["sampler"] == {"name": "tpe"}
 
 
 # ------------------------------------------------------------ tracked runs (read only)

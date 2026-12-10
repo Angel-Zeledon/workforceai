@@ -1771,7 +1771,7 @@ export interface PipelineSpecStep {
   enabled: boolean;
 }
 
-export type TuningMethod = 'none' | 'random' | 'grid' | 'optuna';
+export type TuningMethod = 'none' | 'random' | 'grid' | 'optuna' | 'hpo';
 
 /** Per-algorithm tuning, run after training. `n_iter` applies to random search
  *  only; `n_trials` (trial budget) and `timeout` (seconds) to `optuna` only. */
@@ -1781,6 +1781,9 @@ export interface TuningConfig {
   folds?: number;
   n_trials?: number;
   timeout?: number;
+  /** `hpo` only: search method and early stopping (names from the optimization options). */
+  sampler?: string;
+  pruner?: string | null;
   /** Refuse an oversize grid instead of letting the server switch to random search. */
   strict_grid?: boolean;
   /** Written by the server when it replaced an oversize grid with random search. */
@@ -3806,4 +3809,113 @@ export interface EvidenceVerifyResult {
     file_count: number;
   } | null;
   files: { total: number; ok: number; modified: string[]; missing: string[]; extra: string[] };
+}
+
+// ---- Optimization (hyperparameter studies)
+
+export interface HpoParam {
+  name: string;
+  type: 'float' | 'int' | 'categorical' | 'bool';
+  low?: number;
+  high?: number;
+  log?: boolean;
+  step?: number | null;
+  choices?: (string | number | boolean)[];
+  when?: { param: string; in: (string | number | boolean)[] } | null;
+}
+
+export interface HpoObjective {
+  metric: string;
+  direction: 'maximize' | 'minimize';
+}
+
+export interface HpoConstraint {
+  metric: string;
+  op: '<=' | '>=';
+  value: number;
+}
+
+export interface HpoSpec {
+  objectives: HpoObjective[];
+  constraints?: HpoConstraint[];
+  space: HpoParam[];
+  sampler: { name: string; seed?: number | null };
+  pruner?: { name: string; [k: string]: unknown } | null;
+  budget: { max_trials: number; timeout_s?: number | null; parallelism: number };
+  cv?: { folds?: number };
+  resource?: string;
+}
+
+export interface HpoTrial {
+  id: string;
+  study_id: string;
+  number: number;
+  state: 'running' | 'complete' | 'pruned' | 'fail';
+  params: Record<string, string | number | boolean>;
+  values: number[] | null;
+  metrics: Record<string, number>;
+  intermediate: Record<string, number>;
+  feasible: boolean;
+  error: string | null;
+}
+
+export interface HpoStudy {
+  id: string;
+  project_id: string;
+  name: string;
+  kind: 'model' | 'external';
+  status: 'created' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  stop_reason: string | null;
+  error_code: string | null;
+  error_detail: string | null;
+  source_run_id: string | null;
+  source_trial_id: string | null;
+  model_id: string | null;
+  counts: { running: number; complete: number; pruned: number; fail: number; total: number };
+  objectives: HpoObjective[];
+  best: { number: number; value: number; params: Record<string, string | number | boolean> } | null;
+  pareto_size: number | null;
+  spec?: HpoSpec;
+  best_trials?: HpoTrial[];
+  final_trial?: { id: string; run_id: string; model_id: string } | null;
+  created_at: string;
+}
+
+export interface HpoParallelRow {
+  number: number;
+  params: Record<string, string | number | boolean | null | undefined>;
+  value: number | null;
+  state: string;
+}
+
+export interface HpoAnalysis {
+  history: { number: number; value: number | null; best_so_far: number | null; state: string; feasible?: boolean; values?: number[] | null }[];
+  importance: Record<string, number>;
+  parallel: { params: string[]; objective?: string; rows: HpoParallelRow[] };
+  /** Intermediate values per trial: step (as text) to value. */
+  curves: { number: number; state: string; steps: Record<string, number> }[];
+  /** True when the study has several goals (the `best` list is then the Pareto front). */
+  pareto?: boolean;
+  best: HpoTrial[];
+  counts: HpoStudy['counts'];
+}
+
+export interface HpoOptions {
+  samplers: { name: string; available: boolean; multi_objective: boolean }[];
+  pruners: string[];
+  metrics: { metric: string; direction: 'maximize' | 'minimize' }[];
+  measured_metrics: string[];
+  limits: { max_trials: number; parallelism: number; timeout_s: number; folds: { default: number; min: number; max: number } };
+  defaults: { max_trials: number; parallelism: number };
+}
+
+export interface HpoDefaults {
+  task: string | null;
+  model_id: string;
+  supported: boolean;
+  space: HpoParam[];
+  objectives: HpoObjective[];
+  sampler: string;
+  folds: number;
+  max_trials: number;
 }

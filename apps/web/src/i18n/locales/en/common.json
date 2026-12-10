@@ -309,7 +309,9 @@
       "newTrainingJob": "New training job",
       "trainingJob": "Training job",
       "modelPackages": "Model packages",
-      "modelPackage": "Model package"
+      "modelPackage": "Model package",
+      "optimization": "Optimization",
+      "optimizationStudy": "Optimization study"
     }
   },
   "access": {

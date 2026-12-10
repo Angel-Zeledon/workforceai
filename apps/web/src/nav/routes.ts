@@ -253,6 +253,8 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'project.runs',
   },
   { id: 'project.tracking', path: `${P}/tracking`, level: 'project', section: 'runs', title: 'app.pageTitles.tracking', crumb: 'tracking', parent: 'project.runs' },
+  { id: 'project.optimization', path: `${P}/optimization`, level: 'project', section: 'runs', title: 'app.pageTitles.optimization', crumb: 'optimization', parent: 'project.runs' },
+  { id: 'project.optimizationStudy', path: `${P}/optimization/:studyId`, level: 'project', section: 'runs', title: 'app.pageTitles.optimizationStudy', crumb: 'optimizationStudy', parent: 'project.optimization' },
   { id: 'project.trackingCompare', path: `${P}/tracking/compare`, level: 'project', section: 'runs', title: 'app.pageTitles.trackingCompare', crumb: 'trackingCompare', parent: 'project.runs' },
   // Training jobs: your own code on the workspace's machines.
   { id: 'project.trainingJobs', path: `${P}/training-jobs`, level: 'project', section: 'runs', title: 'app.pageTitles.trainingJobs', crumb: 'trainingJobs', parent: 'project.runs' },

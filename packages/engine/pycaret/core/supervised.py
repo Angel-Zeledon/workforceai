@@ -887,6 +887,125 @@ class SupervisedExperiment(Experiment):
             f"{self.task.value!r}. Phase 6 removed the legacy fallback."
         )
 
+    # ------------------------------------------------ hyperparameter studies
+    # ``pycaret.core.hpo`` owns the search (samplers, pruners, ask / tell); these two
+    # verbs only expose this experiment's data, folds, scorers and registry space.
+
+    def _hpo_resolve(self, estimator: Any) -> tuple[Any, Any, str, Any]:
+        """(recipe, bare model, model id, registry container) of a trial pipeline."""
+        from sklearn.pipeline import Pipeline as SkPipeline
+
+        recipe = self._recipe_of(estimator)
+        if isinstance(estimator, SkPipeline):
+            model_id, bare_model = estimator.steps[-1]
+        elif isinstance(estimator, str):
+            bare_model, model_id = self._resolve_supervised_estimator(estimator, {})
+        else:
+            bare_model, model_id = estimator, type(estimator).__name__
+        container = self._fit_state.get("model_registry", {}).get(model_id)
+        tunable = getattr(container, "tunable", None)
+        if (
+            tunable is not None
+            and type(bare_model) is getattr(container, "class_def", None)
+            and hasattr(tunable, "_hidden_layer_size_kwargs_to_hidden_layer_sizes")
+        ):
+            bare_model = tunable(**bare_model.get_params())
+        return recipe, bare_model, model_id, container
+
+    def hpo_default_space(self, estimator: Any) -> list[dict[str, Any]]:
+        """The registry's search space for this model as an editable JSON space."""
+        from pycaret.core.hpo.space import space_from_registry
+
+        self._require_fitted()
+        return space_from_registry(self._hpo_resolve(estimator)[3])
+
+    def hpo_prepare(
+        self,
+        estimator: Any,
+        *,
+        objectives: list[Any],
+        fold: Any | None = None,
+        groups: Any | None = None,
+        fit_kwargs: dict | None = None,
+        measure: Any = frozenset(),
+        resource: str = "cv_folds",
+    ) -> Any:
+        """A :class:`~pycaret.core.hpo.tabular.TabularObjective` over this experiment's training rows.
+
+        ``objectives`` are ``hpo.study.Objective`` items whose metric is a PyCaret
+        metric name (``"AUC"``, ``"MAE"``) or ``"auto"`` (the same default as
+        ``tune_model``) plus the measured ones (``latency_ms``, ``model_size_mb``,
+        ``fit_time_s``). The candidate is the recipe + model pipeline ``tune_model``
+        searches, so the recipe is refitted on each fold's training rows only.
+        """
+        from copy import deepcopy
+
+        from pycaret.core.hpo.tabular import TabularObjective
+        from pycaret.core.recipe_cv import MODEL_STEP
+        from pycaret.core.tasks import TaskType
+
+        self._require_fitted()
+        recipe, bare_model, _model_id, _container = self._hpo_resolve(estimator)
+        prefix = f"{MODEL_STEP}__"
+        candidate = recipe.member(deepcopy(bare_model), self._training_cache())
+
+        def resolve(name: str) -> tuple[Any, float]:
+            if self.task == TaskType.CLASSIFICATION:
+                scorer = self._classification_scoring(None if name in ("auto", "") else name)
+            else:
+                scorer = self._REG_OPTIMIZE_SKLEARN.get(name, "r2")
+            return scorer, (-1.0 if isinstance(scorer, str) and scorer.startswith("neg_") else 1.0)
+
+        return TabularObjective(
+            candidate,
+            self._fit_state["X_train"],
+            self._fit_state["y_train_transformed"],
+            self._resolve_cv(fold, groups),
+            objectives,
+            resolve,
+            prefix=prefix,
+            fit_kwargs={f"{prefix}{k}": v for k, v in (fit_kwargs or {}).items()},
+            resource=resource,
+            measure=set(measure),
+        )
+
+    def hpo_fit(
+        self,
+        estimator: Any,
+        params: dict[str, Any],
+        *,
+        fold: Any | None = None,
+        groups: Any | None = None,
+        fit_kwargs: dict | None = None,
+        round: int = 4,
+    ) -> TuneResult:
+        """Train the model with exactly ``params`` (a study's best config) and return its pipeline."""
+        from sklearn.base import clone
+
+        self._require_fitted()
+        recipe, bare_model, model_id, _container = self._hpo_resolve(estimator)
+        model = clone(bare_model).set_params(**params)
+        fitted = self._create_combined(
+            model,
+            fold=fold,
+            groups=groups,
+            fit_kwargs=fit_kwargs or {},
+            round=round,
+            recipe=recipe,
+            step_name=model_id,
+        )
+        self.logger.log(
+            EventKind.MODEL_TUNED,
+            payload={"estimator": model_id, "model_id": model_id, "best_params": dict(params), "search_algorithm": "hpo"},
+        )
+        return TuneResult(
+            pipeline=fitted.pipeline,
+            best_params=dict(params),
+            search=None,
+            cv_results=None,
+            metrics=fitted.metrics,
+        )
+
     # --------------------------------------------------------- ensembling
     # Sessions 27 (drain): ensemble_model / blend_models / stack_models /
     # calibrate_model / finalize_model are all native for supervised tasks.
