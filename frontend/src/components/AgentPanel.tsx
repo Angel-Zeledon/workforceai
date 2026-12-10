@@ -12,6 +12,7 @@ import type { AgentDetail } from "@/lib/types";
 import { ActivityFeed } from "./ActivityFeed";
 import { ConversationThread } from "./Conversation";
 import { ReportView } from "./ReportView";
+import { OutputSources } from "./evidence/OutputSources";
 import { AgentFilesTab } from "./workspace/AgentFilesTab";
 import { Card, Empty, Progress, ReasonChip, StateBadge, TaskBadge, readable, timeAgo } from "./ui";
 import { AgentChat } from "./chat/AgentChat";
@@ -251,6 +252,7 @@ export function AgentPanel({ id }: { id: string }) {
                     <div className="text-ink">{task.output.summary}</div>
                     {task.output.findings.map((f, i) => <div key={i}>• {f}</div>)}
                     <div className="text-mute">{t("common.confidence")} {Math.round(task.output.confidence * 100)}%</div>
+                    <OutputSources output={task.output} />
                   </div>
                 )}
                 <SaveAsSkillButton task={task} />

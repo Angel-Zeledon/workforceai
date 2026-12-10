@@ -43,6 +43,9 @@ func BuildDocument(org string, filters map[string]string, recs []Record, chain R
 const bundleReadme = `Audit export
 ============
 audit.csv          the entries (seq, ts, actor, action, entity, details, prev_hash, hash).
+sources.json       the sources of every deliverable in the export ("evidence.sources_recorded" entries): files with
+                   version and sha256, connector queries, memories and previous tasks; "no_sources": true marks a
+                   financial deliverable that read nothing. Each item names the audit entry (seq, hash) it comes from.
 verification.json  result of verifying the tamper-evident hash chain when the export was made:
                    "chain" is the whole stored chain, "export" the exported entries recomputed offline.
 
@@ -51,10 +54,68 @@ Any modified, removed or reordered entry breaks the chain from that point on. Ke
 this file outside the system to detect a complete rewrite later (GET /audit/verify?anchor_seq=&anchor_hash=).
 `
 
-// WriteZip writes a self-contained archive: the CSV export, the verification (document without records) and a
-// short README.
+// SourcesAction is the audit action under which the backend records what a deliverable was built from.
+const SourcesAction = "evidence.sources_recorded"
+
+// DeliverableSources is one deliverable of the sources file of a bundle.
+type DeliverableSources struct {
+	TaskID    string          `json:"task_id"`
+	RequestID string          `json:"request_id,omitempty"`
+	At        string          `json:"at"`
+	Agent     string          `json:"agent_id,omitempty"`
+	Title     string          `json:"title,omitempty"`
+	NoSources bool            `json:"no_sources"`
+	Sources   json.RawMessage `json:"sources"`
+	// Seq and Hash tie the item to the tamper-evident chain of audit.csv.
+	Seq  int64  `json:"audit_seq"`
+	Hash string `json:"audit_hash"`
+}
+
+// SourcesDocument is sources.json: the sources of the deliverables of the exported entries, taken only from them
+// (an export is already the entries of one organization), in the order of the chain.
+type SourcesDocument struct {
+	OrgID        string               `json:"org_id"`
+	Deliverables []DeliverableSources `json:"deliverables"`
+	WithoutSrc   int                  `json:"without_sources"`
+}
+
+// ExtractSources builds the sources file from the exported records. A record of another organization (it should
+// never be in the export) is left out.
+func ExtractSources(org string, recs []Record) SourcesDocument {
+	out := SourcesDocument{OrgID: org, Deliverables: []DeliverableSources{}}
+	for _, r := range recs {
+		if r.Action != SourcesAction || (org != "" && r.OrgID != org) {
+			continue
+		}
+		var d struct {
+			Agent     string          `json:"agent_id"`
+			Title     string          `json:"title"`
+			NoSources bool            `json:"no_sources"`
+			Sources   json.RawMessage `json:"sources"`
+		}
+		if json.Unmarshal(r.Details, &d) != nil {
+			continue
+		}
+		if len(d.Sources) == 0 || string(d.Sources) == "null" {
+			d.Sources = json.RawMessage("[]")
+		}
+		if d.NoSources {
+			out.WithoutSrc++
+		}
+		out.Deliverables = append(out.Deliverables, DeliverableSources{TaskID: r.EntityID, RequestID: r.RequestID, At: r.TS, Agent: d.Agent,
+			Title: d.Title, NoSources: d.NoSources, Sources: d.Sources, Seq: r.Seq, Hash: r.Hash})
+	}
+	return out
+}
+
+// WriteZip writes a self-contained archive: the CSV export, the sources of the deliverables, the verification
+// (document without records) and a short README.
 func WriteZip(w io.Writer, csvData []byte, doc Document) error {
 	zw := zip.NewWriter(w)
+	sb, err := json.MarshalIndent(ExtractSources(doc.OrgID, doc.Records), "", "  ")
+	if err != nil {
+		return err
+	}
 	doc.Records = nil
 	vb, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -63,7 +124,7 @@ func WriteZip(w io.Writer, csvData []byte, doc Document) error {
 	for _, f := range []struct {
 		name string
 		data []byte
-	}{{"audit.csv", csvData}, {"verification.json", vb}, {"README.txt", []byte(bundleReadme)}} {
+	}{{"audit.csv", csvData}, {"sources.json", sb}, {"verification.json", vb}, {"README.txt", []byte(bundleReadme)}} {
 		fw, err := zw.CreateHeader(&zip.FileHeader{Name: f.name, Method: zip.Deflate, Modified: time.Now().UTC()})
 		if err != nil {
 			return fmt.Errorf("zip %s: %w", f.name, err)

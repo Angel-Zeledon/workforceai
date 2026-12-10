@@ -3,6 +3,7 @@ package policy
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -20,17 +21,20 @@ const (
 	DutySupplierMaster Duty = "supplier_master" // registered or changed a supplier
 	DutyBankData       Duty = "bank_data"       // registered or changed a bank account
 	DutyBankVerify     Duty = "bank_verification"
-	DutyPayment        Duty = "payment"         // asked for a payment
+	DutyPayment        Duty = "payment" // asked for a payment
 	DutyPaymentApprove Duty = "payment_approval"
 	DutyBankApprove    Duty = "bank_approval"
-	DutyJournalPrepare Duty = "journal_prepare" // prepared or posted an entry
-	DutyJournalReview  Duty = "journal_review"
-	DutyPeriodClose    Duty = "period_close" // signed the close of a period
+	// DutySupplierApprove is approving the registration or change of a supplier: the approver of the master data
+	// is as close to it as the one who asked (audit 2026-12-09), so they do not approve its payments either.
+	DutySupplierApprove Duty = "supplier_approval"
+	DutyJournalPrepare  Duty = "journal_prepare" // prepared or posted an entry
+	DutyJournalReview   Duty = "journal_review"
+	DutyPeriodClose     Duty = "period_close" // signed the close of a period
 )
 
 // incompatible[x] are the earlier duties that make a person unfit for the duty x on the same subject.
 var incompatible = map[Duty][]Duty{
-	DutyPaymentApprove: {DutySupplierMaster, DutyBankData},
+	DutyPaymentApprove: {DutySupplierMaster, DutyBankData, DutySupplierApprove, DutyBankApprove},
 	DutyBankApprove:    {DutyBankData},
 	DutyBankVerify:     {DutyBankData},
 	DutyJournalReview:  {DutyJournalPrepare},
@@ -40,9 +44,19 @@ var incompatible = map[Duty][]Duty{
 // ValidDuty reports whether d is a duty of the matrix.
 func ValidDuty(d Duty) bool {
 	switch d {
-	case DutySupplierMaster, DutyBankData, DutyBankVerify, DutyPayment, DutyPaymentApprove, DutyBankApprove,
+	case DutySupplierMaster, DutySupplierApprove, DutyBankData, DutyBankVerify, DutyPayment, DutyPaymentApprove, DutyBankApprove,
 		DutyJournalPrepare, DutyJournalReview, DutyPeriodClose:
 		return true
+	}
+	return false
+}
+
+// IsPriorDuty reports whether having done d (by deciding an approval) makes a person unfit for some later duty.
+func IsPriorDuty(d Duty) bool {
+	for _, priors := range incompatible {
+		if slices.Contains(priors, d) {
+			return true
+		}
 	}
 	return false
 }
@@ -140,7 +154,7 @@ func Classify(tool, action string, args map[string]any) Classification {
 	case hasTok(name, bankToks) && hasTok(act, writeVerbs) && !hasTok(act, journalToks):
 		c.Duty, c.Approves = DutyBankData, DutyBankApprove
 	case hasTok(name, supplierToks) && hasTok(act, writeVerbs):
-		c.Duty = DutySupplierMaster
+		c.Duty, c.Approves = DutySupplierMaster, DutySupplierApprove
 		if f.hasBank {
 			c.Duty, c.Approves = DutyBankData, DutyBankApprove
 		}

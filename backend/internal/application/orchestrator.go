@@ -791,7 +791,7 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 	}
 	resp = o.connectionReads(ctx, rs, &t, agent, in, resp)
 	resp.Output.Normalize()
-	o.checkCitations(ctx, rs, t, in, &resp.Output) // B6: every cited source must be one the task really saw
+	o.checkEvidence(ctx, rs, t, in, &resp.Output) // B6: every cited source must be one the task really saw
 	o.visionNotices(ctx, rs, t, agent, &resp.Output, resp.Notices)
 	if agent.Role == AuditorRole {
 		enforceAuditEvidence(&resp.Output) // never "verified" without evidence references

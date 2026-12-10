@@ -218,6 +218,8 @@ type ReadSource struct {
 	FileID   string // file
 	Path     string // file
 	Version  int    // file
+	Hash     string // file: sha256 of the version read
+	Query    string // conn: what the agent asked for (bounded, never a secret)
 	Ref      string // recall: task:<id> | report:<id> | memory:<id> | file:/path
 	Title    string // recall: title of the memory
 }

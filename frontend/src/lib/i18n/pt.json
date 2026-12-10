@@ -9854,5 +9854,21 @@
   "offices.tree.create": "Criar subdepartamento",
   "offices.tree.moveTo": "Mover para…",
   "offices.tree.topLevel": "Primeiro nível (sob General)",
-  "offices.tree.move": "Mover"
+  "offices.tree.move": "Mover",
+  "sources.title": "Fontes",
+  "sources.none": "Sem fontes",
+  "sources.missing": "Sem fontes: este entregável é de natureza financeira e não leu nenhum arquivo, dado ou trabalho anterior. Confira os valores antes de usá-lo.",
+  "sources.kind.file": "Arquivos",
+  "sources.kind.conn": "Plataformas consultadas",
+  "sources.kind.memory": "Memória",
+  "sources.kind.report": "Relatórios anteriores",
+  "sources.kind.task": "Trabalho anterior",
+  "sources.kind.request": "Seu pedido",
+  "sources.version": "versão {version}",
+  "sources.hash": "impressão digital {hash}",
+  "sources.items_one": "{count} item",
+  "sources.items_other": "{count} itens",
+  "sources.query": "consulta: {query}",
+  "sources.reviewed": "Revisado e assinado por {count} pessoa(s)",
+  "sources.reviewedNote": "Nota: {note}"
 }

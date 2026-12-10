@@ -9853,5 +9853,21 @@
   "offices.tree.create": "Create sub-department",
   "offices.tree.moveTo": "Move to…",
   "offices.tree.topLevel": "Top level (under General)",
-  "offices.tree.move": "Move"
+  "offices.tree.move": "Move",
+  "sources.title": "Sources",
+  "sources.none": "No sources",
+  "sources.missing": "No sources: this is a financial deliverable and it read no file, data or earlier work. Check the figures before using it.",
+  "sources.kind.file": "Files",
+  "sources.kind.conn": "Platforms queried",
+  "sources.kind.memory": "Memory",
+  "sources.kind.report": "Earlier reports",
+  "sources.kind.task": "Earlier work",
+  "sources.kind.request": "Your request",
+  "sources.version": "version {version}",
+  "sources.hash": "fingerprint {hash}",
+  "sources.items_one": "{count} item",
+  "sources.items_other": "{count} items",
+  "sources.query": "query: {query}",
+  "sources.reviewed": "Reviewed and signed by {count} person(s)",
+  "sources.reviewedNote": "Note: {note}"
 }

@@ -61,6 +61,18 @@ var legalWords = []string{
 
 var financialWords = []string{"invoice", "factura", "payment", "pago", "wire", "transferencia", "payroll", "nomina", "nómina"}
 
+// FinancialText reports whether a text speaks of money in the sense the approval rules use (an invoice, a payment,
+// payroll...). The deliverables of such work must name their sources.
+func FinancialText(s string) bool {
+	low := strings.ToLower(s)
+	for _, w := range financialWords {
+		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	return false
+}
+
 func analyze(args map[string]any) facts {
 	f := facts{categories: map[string]bool{}}
 	walk(args, 0, &f, "")
