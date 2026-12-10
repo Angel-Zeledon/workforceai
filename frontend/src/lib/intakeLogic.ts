@@ -2,7 +2,7 @@
  *  intakeLogic.test.mjs). Contrato: backend/internal/api/agent_intake.go. El servidor calcula el nivel de riesgo y decide
  *  quién aprueba; aquí solo se presenta y se adelanta lo que se sabe antes de contratar. */
 
-export const DATA_CATEGORIES = ["personal_employees", "personal_customers", "financial", "confidential", "public"] as const;
+export const DATA_CATEGORIES = ["personal_employees", "personal_customers", "financial", "confidential", "people_decisions", "public"] as const;
 export type DataCategory = (typeof DATA_CATEGORIES)[number];
 export type OutsideAction = "pay" | "sign" | "send" | "change_records";
 export type RiskLevel = "low" | "medium" | "high";
@@ -61,9 +61,11 @@ export function ficheIssue(purpose: string, data: string[]): "purpose" | "data" 
 }
 
 /** Nivel de riesgo que ya se sabe al contratar: sin conexiones el agente no hace nada fuera de la plataforma, así que es
- *  bajo, lleve los datos que lleve; el servidor lo sube cuando una conexión envíe, pague, firme o cambie registros. */
-export function previewLevel(_data: string[]): RiskLevel {
-  return "low";
+ *  bajo, lleve los datos que lleve; el servidor lo sube cuando una conexión envíe, pague, firme o cambie registros. La
+ *  excepción es «decisiones sobre personas» (selección, crédito, desempeño, disciplina): siempre es alto, como en el
+ *  servidor (intake.Assess). */
+export function previewLevel(data: string[]): RiskLevel {
+  return data.includes("people_decisions") ? "high" : "low";
 }
 
 /** Quién aprueba un nivel: el líder del departamento (riesgo bajo) o la dirección. */

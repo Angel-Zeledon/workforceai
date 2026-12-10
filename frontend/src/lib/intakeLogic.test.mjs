@@ -13,16 +13,20 @@ test("data categories keep their order and toggle", () => {
   assert.deepEqual(toggleData([], "financial"), ["financial"]);
   assert.deepEqual(toggleData(["public"], "personal_employees"), ["personal_employees", "public"]);
   assert.deepEqual(toggleData(["financial", "public"], "financial"), ["public"]);
-  assert.equal(DATA_CATEGORIES.length, 5);
+  assert.equal(DATA_CATEGORIES.length, 6);
+  assert.deepEqual(toggleData(["public", "people_decisions"], "financial"), ["financial", "people_decisions", "public"]);
 });
 
 test("what is known before hiring: only public data is low, and who approves follows the level", () => {
   assert.equal(previewLevel(["public"]), "low");
   assert.equal(previewLevel(["public", "financial"]), "low");
   assert.equal(previewLevel(["personal_customers"]), "low");
+  assert.equal(previewLevel(["people_decisions"]), "high");
+  assert.equal(previewLevel(["public", "people_decisions"]), "high");
   assert.equal(approverOf("low"), "leader");
   assert.equal(approverOf("medium"), "direction");
   assert.equal(approverOf("high"), "direction");
+  assert.equal(approverOf(previewLevel(["people_decisions"])), "direction");
 });
 
 test("the status line says when the agent works only in test", () => {

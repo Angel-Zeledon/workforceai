@@ -32,6 +32,7 @@ func wireIntake(cfg config.Config, log *slog.Logger, pg *postgres.Store, rec *ap
 		}
 	}
 	svc := intake.New(c)
+	orch.SetPeopleDecisions(svc) // the ficha category «decisiones sobre personas» makes any decision verb need a person's signature
 	// Without the rehearsal service nothing could keep a new agent in test, so no ficha is opened for it (it would only lie).
 	if rehearsal != nil {
 		rehearsal.SetHold(func(ctx context.Context, org, agentID string) (bool, error) { return svc.Held(ctx, org, agentID) })
