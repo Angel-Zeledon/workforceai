@@ -36,3 +36,16 @@ NOT DONE:
 - Helm notes for notebooks (agent flag, origin, ingress for nb origin).
 - Not run: API tests (test_notebook_servers_api, test_notebook_management_api), SDK/MCP/web tests, existing Notebooks/NotebookEditor/NotebooksLite vitest, test_public_api.
 - Possible follow-up: CLI key scopes (write+track) vs routes needing session; confirm entrypoint health path `<base>/api/status`.
+
+## Session 2026-12-09 (Mac)
+Built (branch feat/studio-v2-notebooks):
+- Tunnel broker with a pluggable bus: `notebooks/tunnel_bus.py` (`MemoryBus` fake, `RedisBus` via redis.asyncio, late import) and `TunnelBroker` in `notebooks/tunnel.py`. Owner key `nbt:owner:{server_id}` (TTL, compare-and-refresh Lua), channels `nbt:in:{replica}` / `nbt:out:{replica}`. Another replica gets a relaying `TunnelConnection` (stream ids `<replica>.<n>`); the owner routes agent frames back over one ordered outbox. `broker.resolve()` (async) is used by `proxy.py`; the agent tunnel route uses `aregister/aunregister`. Default (`auto` + RUNS_BACKEND=inprocess) is the old in-process behaviour. `server_view.connected` uses status when distributed.
+- `stop_idle_notebooks(db, older_than, workspace_id=None)` in `notebooks/servers.py` (seam for repro/costs; reason `idle`, audit `notebook.server.idle_stop`, commits, returns ids). No HTTP endpoint added.
+- Tests (not run): `services/api/tests/test_notebook_tunnel_broker.py` (two/three replicas over MemoryBus: http, websocket, isolation, owner moves/clears, lost tunnel error, settings, idle stop). No fakeredis (not a dev dep); the bus fake is in-module.
+- Docs en+es (`docs/notebooks/README*.md`: multi-replica + idle seam), Helm `values.yaml` commented env lines (no sticky sessions needed).
+New env vars: `PYCARET_NOTEBOOK_TUNNEL_BROKER` (auto|memory|redis, default auto), `PYCARET_NOTEBOOK_TUNNEL_OWNER_TTL_SECONDS` (default 30, 6-600). No new deps (redis>=5 already in the `redis`/`prod` extra), no migration.
+NOT DONE / notes: real Redis path untested (no Redis in static session); if the owner replica dies mid-stream, in-flight relayed streams end by timeout (60 s); agent-lost does not publish a close. Streams opened before an owner move are not migrated. Ingress still needs WebSocket + long read timeout for the notebook origin.
+Seam: repro/costs should call `stop_idle_notebooks` from its scheduler tick.
+
+## Branch tests (Docker) 2026-12-09
+Branch runs cancelled; covered by campaign c1.
