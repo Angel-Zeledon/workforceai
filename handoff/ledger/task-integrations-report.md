@@ -118,3 +118,18 @@ None (frontend uses existing react-query and lucide-react icons). Backend extras
 ### Decisions for the owner
 1. Keep ambient credentials default OFF (unchanged).
 2. Hugging Face entry is a tab in Add data; W&B is a Runs page action. Say if you prefer both under Settings > Connections.
+
+### Follow-up (same session, coordinator request)
+Static checks only (JSON parse, ast.parse, no control bytes); nothing run.
+1. Connection form: object kinds now have `provider` (S3 only, plus `account_id` for R2), `format`, `allow_write` (Read only / Allow writing),
+   `write_prefix`; defaults ('' ) are left out of the saved config. Strings en+es, 3 HelpTips, helper tests in `connectionForm.helpers.test.ts`.
+2. UI: `PushToHubDialog` (model version menu "Push to Hugging Face"; disabled and warned when the version was imported under a non-permissive
+   license, server refuses it too; private by default; license id required) and `ExportRunDialog` (tracked run page "..." menu, W&B or Comet).
+   Backend export already existed (`/integrations/runs/{id}/export`, `/huggingface/models/push`); no backend change needed. vitest for both.
+3. Docs: `cloud-integrations` is now an overview + errors; new pages `connect-buckets`, `connect-databricks`, `connect-huggingface`,
+   `connect-wandb-comet`, `connect-snowflake-bigquery` in en+es, added to `lib/docs/nav.ts`.
+4. Databricks three-part name: CONFIRMED BUG. `_target_config` split `cat.schema.table` at the first dot (schema=cat, table="schema.table"), and the
+   driver `_parts` did not split when a schema was set, producing a single quoted identifier. Fixed: Databricks tables pass whole; `_parts` always
+   splits dotted names (1-3 parts, more is refused). Tests: `test_databricks_table_names_split_into_catalog_schema_table`,
+   `test_databricks_three_part_table_reaches_the_driver_whole` in `services/api/tests/test_integrations_units.py`.
+No new dependencies, env vars or migrations. Still not done: HF dataset row preview before import; Comet history import.
