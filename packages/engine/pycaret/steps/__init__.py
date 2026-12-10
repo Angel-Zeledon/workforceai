@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pycaret.steps import (  # noqa: F401
     autofe,
+    autofe_plus,
     datetime_features,
     dimensionality,
     encoding,
