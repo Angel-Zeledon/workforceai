@@ -585,7 +585,7 @@ func (s *Service) runCase(ctx context.Context, a domain.Agent, c Case, est Estim
 	}
 	// The request is a rehearsal by construction (the context flag the orchestrator persists and the gateway enforces
 	// again): nothing external can run, whatever the agent asks for.
-	rctx := application.WithRehearsal(application.WithBudgetCap(ctx, perReq), true)
+	rctx := application.WithEnv(application.WithRehearsal(application.WithBudgetCap(ctx, perReq), true), application.EnvDraft) // the draft as edited, with the test connections
 	title := clip(c.Title, 80)
 	plan := application.PlanResponse{Objectives: []string{title}, Tasks: []application.PlannedTask{{
 		Key: "t1", Title: title, AgentID: a.ID, Reason: "Evaluación",

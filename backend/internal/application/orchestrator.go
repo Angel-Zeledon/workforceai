@@ -75,6 +75,7 @@ type Orchestrator struct {
 
 	initiative InitiativeRaiser  // optional: failed tasks become suggestions (initiative.go)
 	onHire     func(ctx context.Context, a domain.Agent) // optional: runs when an agent is hired from a template (SetOnHire)
+	envPin     EnvPinner         // optional: the environments of the agents (envpin.go)
 	rehearsal  *RehearsalService // optional: per-agent rehearsal switch and the "would have done" log (rehearsal.go)
 	debates    DebateRunner      // optional: team debate before a flagged decision (orchestrator_debate.go)
 
@@ -230,6 +231,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	if req.OfficeID != "" {
 		received["office_id"] = req.OfficeID // the screens of that office show it at once
 	}
+	rs.ext.env = EnvFrom(ctx) // "" = live traffic (the production snapshot); "draft" = an evaluation of the draft (persisted in the run meta)
 	if RehearsalFrom(ctx) { // B9: the whole request is a rehearsal (persisted in the run meta)
 		rs.ext.rehearsal = true
 		o.rehearsal.MarkRequest(o.org(ctx), req.ID)
@@ -680,6 +682,20 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 			}
 		}
 	}
+	// Environments (envpin.go): the task runs ONE snapshot from start to end (a promotion that lands while it runs
+	// does not change it halfway), and its tools reach the connections of its environment. It fails closed: when the
+	// snapshot cannot be read, the draft is never the substitute.
+	env := rs.env()
+	pin, perr := o.pinOf(ctx, t.AgentID, env)
+	if perr != nil {
+		o.failTask(ctx, rs, t, perr)
+		return OutcomeFailed, false
+	}
+	agent = applyPin(agent, pin)
+	if env == "" {
+		env = EnvProduction
+	}
+	ctx = WithEnv(withPin(ctx, pin), env)
 	// Hold budget for the call first; a request/agent cap pauses here (visibly) until raised.
 	res, err := o.reserveOrPause(ctx, rs, t.AgentID, t.ID, domain.UsageRunTask)
 	if err != nil {
@@ -704,6 +720,7 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 
 	in := o.buildRunRequest(ctx, rs, t, agent)
 	o.decorateRun(ctx, &in)
+	pinRunProfile(ctx, &in, rs.style.Tone)
 	if o.peopleDecisionKind(ctx, rs, t, agent) != "" {
 		peopleDecisionNote(&in) // the agent only recommends
 	}

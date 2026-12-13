@@ -31,6 +31,7 @@ type connState struct {
 type runExt struct {
 	mu       sync.Mutex
 	readOnly bool                  // the human marked the request "no external actions"
+	env       string               // the environment the request runs in (envpin.go): "" = live traffic, "draft" = an evaluation of the draft
 	rehearsal bool                 // B9: the request runs as a rehearsal (rehearsal.go): no side effect is executed
 	tainted   bool                 // the request was started by third-party content (an inbox trigger): every task starts tainted
 	taint    map[string]*taskTaint // task id -> what it read

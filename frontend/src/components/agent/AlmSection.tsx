@@ -49,6 +49,7 @@ export function AlmSection({ id }: { id: string }) {
     <Card title={t("alm.title")}>
       <div data-testid="agent-alm" className="space-y-3">
         <p className="text-xs text-ink2">{t("alm.intro")}</p>
+        <p className="text-xs text-ink2">{t("alm.pinNote")}</p>
         {err && <p role="alert" className="text-xs text-err">{t(err)}</p>}
         <ol className="grid grid-cols-3 gap-2 text-xs">
           {(["draft", "test", "production"] as const).map((k) => (
@@ -85,6 +86,14 @@ export function AlmSection({ id }: { id: string }) {
           {a.reject && <Btn kind="danger" disabled={busy} onClick={() => void act(() => almApi.reject(env.pending!.id))}>{t("alm.reject")}</Btn>}
           {a.cancel && <Btn disabled={busy} onClick={() => void act(() => almApi.cancel(env.pending!.id))}>{t("alm.cancel")}</Btn>}
         </div>
+        {a.sole && (
+          <div className="space-y-1.5 rounded-md border border-line p-2.5" data-testid="alm-sole">
+            <p className="text-xs text-ink2">{t("alm.soleHelp")}</p>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="w-full rounded-md border border-line-strong px-2 py-1 text-xs" aria-label={t("alm.overrideReason")} />
+            <Btn kind="primary" disabled={busy || !overrideValid(reason)} onClick={() => void act(() => almApi.approve(env.pending!.id, { reason }))}>{t("alm.sole")}</Btn>
+          </div>
+        )}
+        {env.history.find((h) => h.sole) && <p className="text-xs text-warn" data-testid="alm-sole-mark">{t("alm.soleMark")}</p>}
         {a.override && (
           <div className="space-y-1.5 rounded-md border border-line p-2.5">
             <p className="text-xs text-ink2">{t("alm.overrideHelp")}</p>

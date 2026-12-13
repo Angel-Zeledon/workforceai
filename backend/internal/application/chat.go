@@ -400,9 +400,11 @@ func (o *Orchestrator) postChat(ctx context.Context, conversation, text string) 
 		// D3: the office chat only routes to the agents the person may use (a direct chat was checked by the API)
 		agents = slices.DeleteFunc(agents, func(a domain.Agent) bool { return !AgentUsable(ctx, a.ID) })
 	}
+	style := o.loadStyle(ctx)
+	agents = o.pinAgents(ctx, agents, &style) // live traffic talks to the production snapshot (envpin.go)
 	t := &chatTurn{conv: stored, pub: domain.PublicChatConv(stored), owner: domain.ChatConvOwner(stored),
 		author: PersonFrom(ctx), authorName: ActorNameFrom(ctx), id: newID(), text: text, said: text, userMsgID: newID(), agents: agents,
-		byID: map[string]domain.Agent{}, style: o.loadStyle(ctx), hidden: hidden}
+		byID: map[string]domain.Agent{}, style: style, hidden: hidden}
 	t.loc = chatLocale(t.style)
 	if helpersFreeFrom(ctx) {
 		id, err := o.helperCoordinator(ctx, t)

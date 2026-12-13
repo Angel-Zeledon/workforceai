@@ -90,7 +90,7 @@ export const CODE_PHRASE: Record<string, string> = {
   admin_required: "forbidden_admin", humans_only: "forbidden_admin", person_denied: "forbidden_admin", person_no_access: "forbidden_admin", no_access: "forbidden_admin",
   customer_isolation: "customer_isolation", customer_scope_unknown: "customer_isolation", customer_unavailable: "customer_isolation", resource_out_of_scope: "out_of_scope", outside_scope: "out_of_scope", moves_out_of_scope: "out_of_scope",
   // connections, data, web
-  credential_required: "credential_required", connection_unavailable: "connection_unavailable", reauth_required: "reauth", scope_not_granted: "scope_not_granted", tool_not_granted: "scope_not_granted", not_granted: "scope_not_granted",
+  credential_required: "credential_required", connection_unavailable: "connection_unavailable", reauth_required: "reauth", env_binding_missing: "env_binding_missing", scope_not_granted: "scope_not_granted", tool_not_granted: "scope_not_granted", not_granted: "scope_not_granted",
   not_configured: "not_configured", db_not_configured: "not_configured", vendor_integrations_disabled: "integration_off", tool_disabled: "integration_off",
   db_unreachable: "db_unreachable", db_host_not_found: "db_unreachable", db_tls_failed: "db_unreachable", unreachable: "db_unreachable",
   connector_oauth_unsupported: "connector_oauth_unsupported", connector_offline: "connector_offline", connector_not_allowed: "connector_not_allowed", connector_unreachable: "connector_unreachable", connector_timeout: "connector_timeout", connector_no_answer: "connector_timeout", connector_unknown: "connector_unknown", connector_limit: "connector_limit",

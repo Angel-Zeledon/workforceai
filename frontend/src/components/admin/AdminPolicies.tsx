@@ -6,6 +6,7 @@ import { Btn } from "../ui";
 import { gov, type RetentionPolicy } from "./governanceApi";
 import { Notice, Panel, useLoad } from "./AdminParts";
 import { AdminPolicyRules } from "./AdminPolicyRules";
+import { AdminEvals } from "./AdminEvals";
 
 /** Flat key/value rendering of a policy object: primitives and short lists only (nothing is edited here). */
 function Facts({ value }: { value: unknown }) {
@@ -38,6 +39,7 @@ export function AdminPolicies() {
         <div><Btn onClick={() => go("/settings?s=security")}>{t("adm.pol.security")}</Btn></div>
       </Panel>
       <AdminPolicyRules />
+      <AdminEvals />
       <Panel title={t("adm.pol.model")}><Facts value={data?.model_policy} /></Panel>
       <Panel title={t("adm.pol.retention")}>
         {ret ? (

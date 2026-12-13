@@ -50,6 +50,9 @@ const (
 	// CodeAgentIdentity: the agent has no valid identity right now (paused, retired, revoked), so its call to the
 	// company's own system is not made.
 	CodeAgentIdentity = "agent_identity_unavailable"
+	// CodeEnvBindingMissing: the call runs in the test environment of an agent that has environments and that
+	// environment has no connection bound for the connector. It never falls back to the production connection.
+	CodeEnvBindingMissing = "env_binding_missing"
 )
 
 // Gateway wires connections, controls and the sanitizer.
@@ -88,6 +91,14 @@ type Gateway struct {
 	// OnConnectionWrite (optional) is told after a write through a connection succeeded (the echo guard of the event
 	// triggers: what an ERP announces right after an agent wrote to it is not news).
 	OnConnectionWrite func(org, connectionID string)
+	// EnvBindings (optional) tells which connection each environment of the agent uses for each connector
+	// (environment -> connector -> connection id) and whether the agent has environments at all (managed). An agent that
+	// is not managed works as before. A managed agent's test and draft runs use ONLY the test bindings; its live traffic
+	// uses the production ones (promotion.Resolve).
+	EnvBindings func(ctx context.Context, org, agentID string) (bind map[string]map[string]string, managed bool, err error)
+	// RequestEnv (optional) tells the environment a request runs in; a call that reaches the gateway without it in its
+	// context (an approved action run later, a retry) gets it from its request. An error refuses the call.
+	RequestEnv func(ctx context.Context, org, requestID string) (string, error)
 
 	mu        sync.Mutex
 	seen      map[string]map[string]bool // org/task -> addresses seen in external content
@@ -271,6 +282,12 @@ func (g *Gateway) resolve(ctx context.Context, c application.GatewayCall, t targ
 		}
 		cands = append(cands, candidate{cn, gr})
 	}
+	if g.EnvBindings != nil {
+		var code string
+		if cands, code = g.envFilter(ctx, c, t, cands); code != "" {
+			return candidate{}, code
+		}
+	}
 	if len(cands) == 0 {
 		return candidate{}, connections.CodeScopeNotGranted
 	}
@@ -280,6 +297,44 @@ func (g *Gateway) resolve(ctx context.Context, c application.GatewayCall, t targ
 	}
 	sort.SliceStable(cands, func(i, j int) bool { return cands[i].grant.IsDefault && !cands[j].grant.IsDefault })
 	return cands[0], ""
+}
+
+// envFilter keeps the candidates of the environment the call runs in. Test and draft runs only reach the connection
+// bound in test: a missing binding is a refusal, never the production connection. Live traffic reaches the production
+// binding, and (without one) any grant that is not reserved for the test environment of this agent.
+func (g *Gateway) envFilter(ctx context.Context, c application.GatewayCall, t target, cands []candidate) ([]candidate, string) {
+	bind, managed, err := g.EnvBindings(ctx, c.Org, c.AgentID)
+	if err != nil {
+		return nil, controls.CodeUnavailable
+	}
+	if !managed {
+		return cands, ""
+	}
+	slot, other := "production", "test"
+	if env := application.EnvFrom(ctx); env == application.EnvTest || env == application.EnvDraft {
+		slot, other = "test", "production"
+	}
+	prov := t.provider.ID
+	if want := bind[slot][prov]; want != "" {
+		var out []candidate
+		for _, cd := range cands {
+			if cd.conn.ID == want {
+				out = append(out, cd)
+			}
+		}
+		return out, ""
+	}
+	if slot == "test" {
+		return nil, CodeEnvBindingMissing
+	}
+	var out []candidate
+	for _, cd := range cands {
+		if bind[other][prov] == cd.conn.ID { // reserved for the other environment of this agent
+			continue
+		}
+		out = append(out, cd)
+	}
+	return out, ""
 }
 
 // validate re-checks everything that can change between request time and
@@ -397,6 +452,13 @@ func (g *Gateway) wasSeen(org, task, addr string) bool {
 
 // Execute implements application.ToolGateway.
 func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) application.GatewayOutcome {
+	if g.RequestEnv != nil && c.RequestID != "" && application.EnvFrom(ctx) == "" {
+		env, err := g.RequestEnv(ctx, c.Org, c.RequestID)
+		if err != nil {
+			return application.GatewayOutcome{Decision: "denied", DenyReason: CodeEnvBindingMissing}
+		}
+		ctx = application.WithEnv(ctx, env)
+	}
 	if g.RequestOffice != nil && c.RequestID != "" && application.RequestOfficeFrom(ctx) == "" {
 		office, err := g.RequestOffice(ctx, c.Org, c.RequestID)
 		if err != nil {

@@ -60,6 +60,8 @@ type RunMeta struct {
 	ReadOnly       bool   `json:"read_only"`
 	// Rehearsal (B9): the request runs as a rehearsal; it stays one after a restart.
 	Rehearsal      bool     `json:"rehearsal,omitempty"`
+	// Env (envpin.go): the environment the request runs in ("" = live traffic); it stays the same after a restart.
+	Env string `json:"env,omitempty"`
 	// Tainted: the request was started by third-party content (an inbox trigger); it stays tainted after a restart.
 	Tainted        bool     `json:"tainted,omitempty"`
 	RemovedTaskIDs []string `json:"removed_task_ids"`
@@ -231,12 +233,12 @@ func (o *Orchestrator) saveRunMeta(ctx context.Context, rs *run) {
 		return
 	}
 	rs.ext.mu.Lock()
-	ro, rh, tn := rs.ext.readOnly, rs.ext.rehearsal, rs.ext.tainted
+	ro, rh, tn, env := rs.ext.readOnly, rs.ext.rehearsal, rs.ext.tainted, rs.ext.env
 	rs.ext.mu.Unlock()
 	rs.mu.Lock()
 	gate := rs.gate
 	rs.mu.Unlock()
-	m := RunMeta{RequestID: rs.req.ID, RequestedBy: rs.requestedBy, ConversationID: rs.convID, ReadOnly: ro, Rehearsal: rh, Tainted: tn, MaxParallel: rs.maxParallel,
+	m := RunMeta{RequestID: rs.req.ID, RequestedBy: rs.requestedBy, ConversationID: rs.convID, ReadOnly: ro, Rehearsal: rh, Tainted: tn, Env: env, MaxParallel: rs.maxParallel,
 		RemovedTaskIDs: append([]string{}, rs.removed...), Gate: gate, Chat: chatMeta(rs.chat), UpdatedAt: time.Now().UTC()}
 	if err := o.durable.runs.PutRunMeta(context.WithoutCancel(ctx), o.org(ctx), m); err != nil {
 		o.log.Warn("save run meta", "request", rs.req.ID, "err", err)
@@ -415,7 +417,7 @@ func (o *Orchestrator) recoverRequest(ctx context.Context, req domain.Request) b
 		if meta.ConversationID != "" {
 			rs.convID = meta.ConversationID
 		}
-		rs.ext.readOnly, rs.ext.rehearsal, rs.ext.tainted = meta.ReadOnly, meta.Rehearsal, meta.Tainted
+		rs.ext.readOnly, rs.ext.rehearsal, rs.ext.tainted, rs.ext.env = meta.ReadOnly, meta.Rehearsal, meta.Tainted, meta.Env
 		if meta.Rehearsal {
 			o.rehearsal.MarkRequest(org, req.ID)
 		}

@@ -615,3 +615,36 @@ func (f *fakeVersions) Last(context.Context, string, string) (VersionInfo, bool,
 	v, ok := f.vers[f.head]
 	return v, ok, nil
 }
+
+// When the direction has only one person, they approve their own request with a written reason and the record is marked.
+func TestSoleApproverApprovesOwnRequestWithReasonAndMark(t *testing.T) {
+	r := newRig()
+	p := r.toProduction(t) // ana asked and wrote it
+	sole := Decider{Actor: "ana", MayDecide: true, Direction: true, SoleApprover: true}
+	if _, err := r.svc.Approve(ctx, ApproveInput{ID: p.ID, Decider: sole}); CodeOf(err) != "sole_reason_required" {
+		t.Fatalf("without a reason: %v", err)
+	}
+	if _, err := r.svc.Approve(ctx, ApproveInput{ID: p.ID, Decider: sole, Reason: "corto"}); CodeOf(err) != "sole_reason_required" {
+		t.Fatalf("short reason: %v", err)
+	}
+	// a leader who is not the direction never gets the exception, even if flagged
+	if _, err := r.svc.Approve(ctx, ApproveInput{ID: p.ID, Decider: Decider{Actor: "ana", MayDecide: true, SoleApprover: true}, Reason: "no queda nadie mas para aprobar"}); CodeOf(err) != "own_request" {
+		t.Fatalf("not direction: %v", err)
+	}
+	got, err := r.svc.Approve(ctx, ApproveInput{ID: p.ID, Decider: sole, Reason: "soy la unica persona de la direccion"})
+	if err != nil || !got.Sole || got.Status != StatusApplied || got.DecisionNote != "soy la unica persona de la direccion" {
+		t.Fatalf("sole approval: %+v %v", got, err)
+	}
+	// with somebody else available the normal rule applies
+	r2 := newRig()
+	p2 := r2.toProduction(t)
+	if _, err := r2.svc.Approve(ctx, ApproveInput{ID: p2.ID, Decider: Decider{Actor: "ana", MayDecide: true, Direction: true}, Reason: "no deberia poder aprobar"}); CodeOf(err) != "own_request" {
+		t.Fatalf("%v", err)
+	}
+	// an ordinary approval by someone else is not marked
+	r3 := newRig()
+	p3 := r3.toProduction(t)
+	if got, err := approve(r3, p3, "beto"); err != nil || got.Sole {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
