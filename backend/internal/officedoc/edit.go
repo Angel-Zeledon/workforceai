@@ -132,9 +132,14 @@ func EditKind(name string) string {
 // the extension is an allowed text type (the drive decides; pass true for
 // text-like names). It returns the new bytes; the input is never modified.
 func Edit(name string, data []byte, ops []Op) ([]byte, *EditError) {
+	return EditWith(name, data, ops, EditOptions{})
+}
+
+// EditWith is Edit with the options of tracked changes (author, date, tracked by default).
+func EditWith(name string, data []byte, ops []Op, o EditOptions) ([]byte, *EditError) {
 	switch EditKind(name) {
 	case FormatDOCX:
-		return editDOCX(data, ops)
+		return editDOCX(data, ops, o)
 	case FormatXLSX:
 		return editXLSX(data, ops)
 	case FormatPPTX:
