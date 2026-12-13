@@ -362,6 +362,9 @@ func run(log *slog.Logger) error {
 	}
 	deptDefaultsSvc := wireDeptDefaults(pg, officesSvc, overridesStore, positionsSvc, store, orch, rec, cfg.App.OrgID) // P5: rules of each department
 	goalsSvc := wireGoals(pg, rec, orch, ws.projects, officesSvc, cw.sus)                                              // F1: before Recover, so resumed work keeps its goal
+	// Shared job queue (jobs.go): with Postgres, any instance adopts the requests an instance that died left running.
+	// Installed before Recover, so a restarted instance takes its own jobs back at once and leaves live ones alone.
+	jobsDone := wireJobQueue(ctx, log, pg, orch)
 	if n, err := orch.Recover(ctx, orgIDs); err != nil {
 		log.Warn("recover in-progress requests", "err", err)
 	} else if n > 0 {
@@ -575,6 +578,10 @@ func run(log *slog.Logger) error {
 		orch.Wait()
 		select { // the hold watcher stops with ctx
 		case <-holdsDone:
+		case <-sctx.Done():
+		}
+		select { // the job worker stops with ctx
+		case <-jobsDone:
 		case <-sctx.Done():
 		}
 	}
