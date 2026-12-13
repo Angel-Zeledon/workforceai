@@ -7,6 +7,7 @@ import { errCode } from "@/lib/connections/api";
 import { useConnections } from "@/lib/connections/store";
 import type { ConnStatus, Human, Risk } from "@/lib/connections/types";
 import { usePageMode } from "../nav/pageMode";
+import { classHelpKey, classLabelKey, classTone, readClass } from "@/lib/riskLogic";
 
 /** Translates an error thrown by the API layer into a localized, provider-agnostic message. */
 export function errText(e: unknown): string {
@@ -41,12 +42,13 @@ export function StatusBadge({ status, testId = "conn-status" }: { status: ConnSt
 }
 
 const RISK_COLOR: Record<Risk, string> = { low: "#2f7d55", medium: "#a86208", high: "#b4443c" };
-export function CapChip({ cap, risk, dim }: { cap: string; risk: Risk; dim?: boolean }) {
+export function CapChip({ cap, risk, dim, cls }: { cap: string; risk: Risk; dim?: boolean; cls?: string }) {
   const { t } = useT();
   const c = RISK_COLOR[risk];
   return (
     <span className={`inline-flex items-center whitespace-nowrap rounded-md border px-2 py-[1px] text-[10px] font-semibold ${dim ? "opacity-50" : ""}`} style={{ borderColor: `${c}66`, background: `${c}18`, color: c }}>
       {t(`conn.capShort.${cap}`)}
+      {cls && <span data-testid={`risk-class-${cls}`} title={t(classHelpKey(readClass(cls)))} className="ml-1.5 border-l pl-1.5 text-[9.5px] uppercase tracking-wide" style={{ borderColor: `${classTone(readClass(cls))}66`, color: classTone(readClass(cls)) }}>{t(classLabelKey(readClass(cls)))}</span>}
     </span>
   );
 }

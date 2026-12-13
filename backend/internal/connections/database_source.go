@@ -28,6 +28,10 @@ type Database struct {
 	Name    string `json:"database"`
 	User    string `json:"user"`
 	SSLMode string `json:"sslmode"`
+	// ReplicaHost / ReplicaPort (optional) point the queries of the agents at a read replica instead of the primary:
+	// same user, password, database and SSL mode, so no second secret is kept. Empty = the primary.
+	ReplicaHost string `json:"replica_host,omitempty"`
+	ReplicaPort int    `json:"replica_port,omitempty"`
 	// Description tells the agents what lives in this database (shown to them, admin-written).
 	Description string `json:"description,omitempty"`
 	// Schemas narrows what the agents see and may name (empty = every non-system schema). It is a
@@ -89,6 +93,21 @@ func (d Database) Normalize() (Database, error) {
 	}
 	if !sslModes[d.SSLMode] {
 		return Database{}, invalid("database.sslmode must be disable, require, verify-ca or verify-full")
+	}
+	d.ReplicaHost = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(d.ReplicaHost)), ".")
+	d.ReplicaHost = strings.TrimSuffix(strings.TrimPrefix(d.ReplicaHost, "["), "]")
+	if d.ReplicaHost == "" {
+		d.ReplicaPort = 0
+	} else {
+		if !dbHostRe.MatchString(d.ReplicaHost) {
+			return Database{}, invalid("database.replica_host must be a host name or an IP address")
+		}
+		if d.ReplicaPort == 0 {
+			d.ReplicaPort = d.Port
+		}
+		if d.ReplicaPort < 1 || d.ReplicaPort > 65535 {
+			return Database{}, invalid("database.replica_port must be between 1 and 65535")
+		}
 	}
 	d.Description = strings.TrimSpace(d.Description)
 	if len([]rune(d.Description)) > maxDBDescription {

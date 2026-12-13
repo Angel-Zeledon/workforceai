@@ -63,6 +63,9 @@ const (
 	// CodeMCPToolChanged: an MCP server no longer lists a tool, or its description or schema changed since the admin
 	// approved the list. The tool is refused until the admin looks at it and confirms again.
 	CodeMCPToolChanged = "mcp_tool_changed"
+	// CodeArgsSchema: the arguments do not fit the schema the tool declared; CodeOutputSchema: the result does not.
+	CodeArgsSchema   = "args_schema_invalid"
+	CodeOutputSchema = "output_schema_invalid"
 	// Connector codes: the company's network connector (internal/connectors) could not carry the call.
 	CodeConnectorOffline     = "connector_offline"     // not connected right now, or revoked
 	CodeConnectorNotAllowed  = "connector_not_allowed" // the address is not on the connector's own allow-list
@@ -71,10 +74,10 @@ const (
 )
 
 var (
-	ErrNotFound         = errors.New("connections: not found")
-	ErrInvalid          = errors.New("connections: invalid input")
-	ErrConflict         = errors.New("connections: conflict")
-	ErrNoKEK            = vault.ErrNoKEK
+	ErrNotFound = errors.New("connections: not found")
+	ErrInvalid  = errors.New("connections: invalid input")
+	ErrConflict = errors.New("connections: conflict")
+	ErrNoKEK    = vault.ErrNoKEK
 	// ErrDiscoverRateLimited: too many MCP discoveries for this organization in the last minute.
 	ErrDiscoverRateLimited = errors.New("connections: too many tool discoveries; wait a minute")
 	// ErrConnectorUnknown: the connector of a source is not one of the organization's (or is revoked).

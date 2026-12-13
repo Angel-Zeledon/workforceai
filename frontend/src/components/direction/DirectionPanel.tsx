@@ -21,6 +21,7 @@ import { AccessReviewPanel } from "./AccessReviewPanel";
 import { RolloutPanel } from "./RolloutPanel";
 import { AnnualBudgetPanel } from "./AnnualBudgetPanel";
 import { ApprovalSlaPanel } from "./ApprovalSlaPanel";
+import { WriteAllowances } from "../security/WriteAllowances";
 import { SloPanel } from "./SloPanel";
 import { TracesPanel } from "./TracesPanel";
 import { useMyFunctions } from "@/lib/useMyFunctions";
@@ -91,7 +92,7 @@ export function DirectionPanel() {
       {tab === "adoption" && <AdoptionTab />}
       {tab === "outcomes" && <OutcomesPanel />}
       {tab === "chargeback" && <ChargebackPanel />}
-      {tab === "reviews" && <AccessReviewPanel />}
+      {tab === "reviews" && <><AccessReviewPanel /><div className="mx-auto max-w-5xl px-4 py-4 sm:px-6"><WriteAllowances departments={(rows ?? []).map((r) => ({ id: r.id, name: r.general ? t("offices.general") : r.name }))} /></div></>}
       {tab === "service" && <SloPanel />}
       {tab === "traces" && <TracesPanel scopes={["all", "branch", "mine"]} />}
       {tab === "pilots" && <PilotsPanel focus={focusPilot} />}

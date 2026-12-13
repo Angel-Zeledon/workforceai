@@ -19,6 +19,7 @@
       "scopes": ["https://www.googleapis.com/auth/drive.readonly"],
       "tools": ["drive.search", "drive.list", "drive.read"],
       "risk": "low",
+      "risk_class": "READ",
       "side_effects": false,
       "default": true,
       "label_key": "conn.cap.drive.read",

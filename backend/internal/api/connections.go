@@ -240,6 +240,7 @@ func (s *server) createConnection(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.Database != nil { // what a connection string cannot say: description and allowed schemas
 			d.Description, d.Schemas = body.Database.Description, body.Database.Schemas
+			d.ReplicaHost, d.ReplicaPort = body.Database.ReplicaHost, body.Database.ReplicaPort
 		}
 		body.Database = &d
 		if body.Secret == "" {

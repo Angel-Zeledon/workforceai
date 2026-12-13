@@ -112,6 +112,8 @@ type GatewayPending struct {
 	Tainted        bool     `json:"tainted"`
 	HoldSeconds    int      `json:"hold_seconds"`
 	Flags          []string `json:"flags"`
+	// RiskClass is the class of the action (READ | DRAFT | WRITE | DESTRUCTIVE, connections/riskclass.go).
+	RiskClass string `json:"risk_class,omitempty"`
 	// OutboxID is the id of the outbox item that represents this action.
 	OutboxID string `json:"outbox_id,omitempty"`
 	// Path and Action (native drive changes only) are the normalized drive path and the fs action (write, move,
@@ -126,6 +128,10 @@ type GatewayOutcome struct {
 	DenyReason string // stable code
 	Status     string // succeeded | failed | scheduled
 	Summary    string
+	// RiskClass is the class of the call that ran; Notice (DRAFT only) is the sentence the person sees: something was
+	// prepared on their behalf and nobody received it.
+	RiskClass string
+	Notice    string
 	// Blocks are sanitized, delimited <untrusted_data> blocks for the runtime.
 	Blocks             []string
 	Tainted            bool

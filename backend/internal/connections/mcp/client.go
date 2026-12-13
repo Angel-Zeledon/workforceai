@@ -247,6 +247,8 @@ type toolInfo struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	InputSchema json.RawMessage `json:"inputSchema"`
+	// OutputSchema is the optional schema of the structured result (MCP 2025-06).
+	OutputSchema json.RawMessage `json:"outputSchema"`
 }
 
 // listTools pages through tools/list.

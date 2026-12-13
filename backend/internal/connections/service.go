@@ -242,6 +242,8 @@ type CapabilityInfo struct {
 	HoldSeconds    int      `json:"hold_seconds,omitempty"`
 	LabelKey       string   `json:"label_key"`
 	Tools          []string `json:"tools"`
+	// RiskClass is READ | DRAFT | WRITE | DESTRUCTIVE (riskclass.go); an MCP action is WRITE here and per tool when called.
+	RiskClass string `json:"risk_class"`
 }
 
 // Catalog lists the provider catalog.
@@ -278,7 +280,7 @@ func (s *Service) Catalog() []ProviderInfo {
 		for _, name := range m.CapabilityNames() {
 			c := m.Capabilities[name]
 			ci := CapabilityInfo{ID: name, Profile: c.Class, Risk: c.Risk, SideEffects: c.SideEffects, Reversibility: c.Reversibility,
-				Default: c.Default, AlwaysApproval: c.AlwaysApproval, HoldSeconds: c.HoldSecondsDefault, LabelKey: c.LabelKey, Tools: c.Tools}
+				Default: c.Default, AlwaysApproval: c.AlwaysApproval, HoldSeconds: c.HoldSecondsDefault, LabelKey: c.LabelKey, Tools: c.Tools, RiskClass: c.RiskClass()}
 			if ci.Tools == nil {
 				ci.Tools = []string{}
 			}

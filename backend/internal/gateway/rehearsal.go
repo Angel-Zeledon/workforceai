@@ -74,7 +74,7 @@ func (g *Gateway) rehearseConnection(ctx context.Context, c application.GatewayC
 	}
 	rcpt := recipientsOf(c.Args)
 	p.Recipients = rcpt
-	if reasons := g.approvalReasons(c, t, cd, rcpt); len(reasons) > 0 {
+	if reasons := g.approvalReasons(ctx, c, t, cd, rcpt); len(reasons) > 0 {
 		card := g.buildPending(c, t, cd, rcpt, reasons)
 		p.WouldDecision, p.Flags, p.Reversibility = domain.WouldApprove, card.Flags, card.Reversibility
 		return g.rehearsed(ctx, c, p, cd.conn.ID)

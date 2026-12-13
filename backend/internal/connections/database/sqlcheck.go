@@ -28,49 +28,6 @@ const (
 // MaxSQLChars bounds the text of one query.
 const MaxSQLChars = 20000
 
-// The first word of an accepted statement. A statement that starts with one of these and is a single statement
-// can only change data through the words refused below (or through a function: the READ ONLY transaction).
-var firstWords = map[string]bool{"select": true, "with": true, "explain": true, "values": true, "table": true}
-
-// forbiddenWords are refused anywhere outside literals, quoted identifiers and comments: data-modifying statements
-// (inside WITH or EXPLAIN), SELECT INTO, row locks (FOR UPDATE), EXPLAIN ANALYZE (it runs the statement) and every
-// other statement keyword the owner listed. A column really named like one of them must be written in quotes.
-var forbiddenWords = map[string]bool{
-	"insert": true, "update": true, "delete": true, "merge": true, "create": true, "alter": true, "drop": true,
-	"truncate": true, "grant": true, "revoke": true, "copy": true, "call": true, "do": true, "set": true, "reset": true,
-	"lock": true, "listen": true, "notify": true, "unlisten": true, "vacuum": true, "analyze": true, "analyse": true,
-	"into": true, "execute": true, "prepare": true, "deallocate": true, "declare": true, "begin": true, "commit": true,
-	"rollback": true, "savepoint": true,
-}
-
-// forbiddenFuncs are functions refused by name (any schema): sleeping, reaching another server or the server's
-// files, large objects, changing settings or sequences, signalling backends, running SQL given as text (which would
-// slip past this check), replication and backups. A user-defined function that writes still fails: the
-// transaction is READ ONLY.
-var forbiddenFuncs = map[string]bool{
-	"set_config": true, "nextval": true, "setval": true, "pg_terminate_backend": true, "pg_cancel_backend": true,
-	"pg_reload_conf": true, "pg_rotate_logfile": true, "pg_notify": true, "pg_stat_file": true, "pg_switch_wal": true,
-	"pg_switch_xlog": true, "pg_promote": true, "pg_start_backup": true, "pg_stop_backup": true, "loread": true,
-	"lowrite": true, "pg_log_backend_memory_contexts": true, "pg_import_system_collations": true, "txid_current": true,
-	"pg_current_xact_id": true,
-}
-
-var forbiddenFuncPrefixes = []string{"pg_sleep", "dblink", "lo_", "pg_read_", "pg_ls_", "pg_file_", "pg_advisory", "pg_try_advisory",
-	"query_to_xml", "table_to_xml", "cursor_to_xml", "database_to_xml", "schema_to_xml", "pg_logical_", "pg_create_", "pg_drop_",
-	"pg_replication_", "pg_backup_", "pg_wal_replay_", "pg_stat_reset"}
-
-func forbiddenFunc(name string) bool {
-	if forbiddenFuncs[name] {
-		return true
-	}
-	for _, p := range forbiddenFuncPrefixes {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return false
-}
-
 type tokKind int
 
 const (
@@ -221,8 +178,8 @@ func quoted(q string, start int, backslash bool) (int, error) {
 
 var errUnterminated = &connections.ProviderError{Code: CodeSQLInvalid}
 
-// CheckSQL accepts ONE read statement (SELECT, WITH, EXPLAIN without ANALYZE, VALUES, TABLE) and returns it without
-// its trailing semicolons. It is the first of three locks: the statement then runs through the extended protocol
+// CheckSQL accepts ONE read statement (SELECT, WITH ... SELECT, VALUES, TABLE; parsed with PostgreSQL's own parser) and
+// returns it without its trailing semicolons. It is the first of three locks: the statement then runs through the extended protocol
 // (the server refuses a second statement) inside a READ ONLY transaction that is always rolled back.
 func CheckSQL(q string) (string, error) {
 	_, clean, err := check(q)
@@ -256,38 +213,15 @@ func check(q string) ([]token, string, error) {
 		clean = q[:toks[end].pos]
 	}
 	toks = toks[:end]
-	first := ""
 	for _, t := range toks {
-		if t.kind == tPunct && t.text == "(" {
-			continue
+		if t.kind == tPunct && t.text == ";" {
+			return nil, "", &connections.ProviderError{Code: CodeSQLMultiple}
 		}
-		if t.kind == tWord {
-			first = t.text
-		}
-		break
 	}
-	if !firstWords[first] {
-		return nil, "", &connections.ProviderError{Code: CodeSQLNotReadOnly}
-	}
-	for i, t := range toks {
-		switch t.kind {
-		case tPunct:
-			if t.text == ";" {
-				return nil, "", &connections.ProviderError{Code: CodeSQLMultiple}
-			}
-		case tWord:
-			if forbiddenWords[t.text] {
-				return nil, "", &connections.ProviderError{Code: CodeSQLNotReadOnly}
-			}
-			// FOR SHARE / FOR KEY SHARE take row locks (FOR UPDATE is refused by "update")
-			if t.text == "share" && i > 0 && toks[i-1].kind == tWord && (toks[i-1].text == "for" || toks[i-1].text == "key") {
-				return nil, "", &connections.ProviderError{Code: CodeSQLNotReadOnly}
-			}
-		}
-		if (t.kind == tWord || t.kind == tQuoted) && i+1 < len(toks) && toks[i+1].kind == tPunct && toks[i+1].text == "(" &&
-			forbiddenFunc(strings.ToLower(t.text)) {
-			return nil, "", &connections.ProviderError{Code: CodeSQLForbiddenFunc}
-		}
+	// The authority is the server's own parser (sqlast.go): the statement must be one SELECT (WITH ... SELECT, UNION,
+	// VALUES and TABLE are SELECTs for it) with nothing that writes, locks or reaches outside, however it is spelled.
+	if err := checkAST(strings.TrimSpace(clean)); err != nil {
+		return nil, "", err
 	}
 	return toks, strings.TrimSpace(clean), nil
 }

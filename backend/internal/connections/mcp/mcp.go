@@ -11,6 +11,7 @@
 package mcp
 
 import (
+	"aiworkforce/backend/internal/jsonvalid"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -130,8 +131,15 @@ func discover(ctx context.Context, h connections.Handle) ([]connections.MCPTool,
 			continue
 		}
 		seen[ti.Name] = true
-		out = append(out, connections.MCPTool{Name: ti.Name, Hash: toolHash(ti),
-			Description: sanitize.SanitizeInline(ti.Description, 300, sanitize.Options{}), Params: paramNames(ti.InputSchema)})
+		mt := connections.MCPTool{Name: ti.Name, Hash: toolHash(ti),
+			Description: sanitize.SanitizeInline(ti.Description, 300, sanitize.Options{}), Params: paramNames(ti.InputSchema)}
+		if len(ti.InputSchema) <= connections.MaxToolSchemaBytes {
+			mt.InputSchema = ti.InputSchema
+		}
+		if len(ti.OutputSchema) <= connections.MaxToolSchemaBytes {
+			mt.OutputSchema = ti.OutputSchema
+		}
+		out = append(out, mt)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -260,6 +268,16 @@ func (x *executor) callTool(ctx context.Context, src connections.Source, c conne
 	res, err := s.callTool(cctx, name, args)
 	if err != nil {
 		return connections.ExecResult{Status: 0}, err
+	}
+	if len(t.OutputSchema) > 0 && len(res.StructuredContent) > 0 && !res.IsError {
+		// The server declared the shape of its result: a result that does not fit is not handed on (a tool that answers
+		// something else than it promised is broken or changed).
+		if sc, cerr := jsonvalid.Compile(t.OutputSchema); cerr == nil {
+			var v any
+			if json.Unmarshal(res.StructuredContent, &v) != nil || len(sc.Validate(v)) > 0 {
+				return connections.ExecResult{BytesIn: s.bytesIn}, &connections.ProviderError{Code: connections.CodeOutputSchema}
+			}
+		}
 	}
 	ref := "tool:" + name
 	if c.Action == "act" {

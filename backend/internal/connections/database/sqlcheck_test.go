@@ -19,7 +19,6 @@ func TestCheckSQL(t *testing.T) {
 		"  select * from t limit 5 ;;  ":                        "select * from t limit 5",
 		"SELECT 1; -- trailing comment":                         "SELECT 1",
 		"WITH x AS (SELECT 1) SELECT * FROM x":                  "WITH x AS (SELECT 1) SELECT * FROM x",
-		"EXPLAIN SELECT * FROM t":                               "EXPLAIN SELECT * FROM t",
 		"(SELECT 1) UNION (SELECT 2)":                           "(SELECT 1) UNION (SELECT 2)",
 		"VALUES (1), (2)":                                       "VALUES (1), (2)",
 		"TABLE customers":                                       "TABLE customers",

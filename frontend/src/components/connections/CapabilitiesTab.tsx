@@ -39,7 +39,7 @@ export function CapabilitiesTab() {
                         {mine.map(({ c, g }) => (
                           <li key={g.id} className="flex flex-wrap items-center justify-between gap-1 rounded-xl border border-line bg-panel2 px-2 py-1">
                             <span className="font-semibold">{c.label}</span>
-                            <span className="flex flex-wrap gap-1">{g.capabilities.map((cap) => <CapChip key={cap} cap={cap} risk={defOf(c.provider, cap)?.risk ?? "low"} />)}</span>
+                            <span className="flex flex-wrap gap-1">{g.capabilities.map((cap) => <CapChip key={cap} cap={cap} risk={defOf(c.provider, cap)?.risk ?? "low"} cls={defOf(c.provider, cap)?.risk_class} />)}</span>
                           </li>
                         ))}
                       </ul>
