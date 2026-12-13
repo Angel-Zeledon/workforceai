@@ -11741,5 +11741,8 @@
   "person.mine.body": "Download a file with everything the company keeps about you: your account, your conversations, your requests and the audit entries that name you.",
   "person.mine.button": "Download my data",
   "person.mine.limited": "You downloaded your data a moment ago. Wait a while and try again.",
-  "person.mine.failed": "The download could not be prepared. Try again in a few minutes."
+  "person.mine.failed": "The download could not be prepared. Try again in a few minutes.",
+  "e1.profession.it_support": "IT and service desk",
+  "e1.team.it_support": "IT and service desk",
+  "e1.agentsHint.it_support": "You start with IT and service desk and the assistant."
 }

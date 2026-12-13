@@ -11742,5 +11742,8 @@
   "person.mine.body": "Baixe um arquivo com tudo o que a empresa guarda sobre você: sua conta, suas conversas, seus pedidos e as entradas de auditoria que citam você.",
   "person.mine.button": "Baixar meus dados",
   "person.mine.limited": "Você baixou seus dados há pouco. Aguarde um pouco e tente de novo.",
-  "person.mine.failed": "Não foi possível preparar o download. Tente novamente em alguns minutos."
+  "person.mine.failed": "Não foi possível preparar o download. Tente novamente em alguns minutos.",
+  "e1.profession.it_support": "TI e service desk",
+  "e1.team.it_support": "TI e service desk",
+  "e1.agentsHint.it_support": "Você começa com TI e service desk e a assistente."
 }

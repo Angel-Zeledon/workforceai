@@ -11741,5 +11741,8 @@
   "person.mine.body": "Descarga un archivo con todo lo que la empresa guarda de ti: tu cuenta, tus conversaciones, tus solicitudes y las entradas de auditoría que te nombran.",
   "person.mine.button": "Descargar mis datos",
   "person.mine.limited": "Ya descargaste tus datos hace poco. Espera un rato y vuelve a intentarlo.",
-  "person.mine.failed": "No se pudo preparar la descarga. Inténtalo de nuevo en unos minutos."
+  "person.mine.failed": "No se pudo preparar la descarga. Inténtalo de nuevo en unos minutos.",
+  "e1.profession.it_support": "TI y mesa de ayuda",
+  "e1.team.it_support": "TI y mesa de ayuda",
+  "e1.agentsHint.it_support": "Empiezas con TI y mesa de ayuda y la asistente."
 }

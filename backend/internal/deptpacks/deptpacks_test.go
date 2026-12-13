@@ -9,14 +9,14 @@ import (
 	"aiworkforce/backend/internal/roles"
 )
 
-// The standard departments of a company each have a pack (marketing, direction and education do not).
-var standard = []string{"accounting", "hr", "legal", "operations", "procurement", "sales", "support"}
+// The standard departments of a company each have a pack (education and the generic department do not).
+var standard = []string{"accounting", "direction", "hr", "it_support", "legal", "marketing", "operations", "procurement", "sales", "support"}
 
 func TestEveryStandardDepartmentHasAPack(t *testing.T) {
 	if got := Keys(); !slices.Equal(got, standard) {
 		t.Fatalf("packs = %v, want %v", got, standard)
 	}
-	for _, k := range []string{"marketing", "direction", "education", "other", "nope"} {
+	for _, k := range []string{"education", "other", "nope"} {
 		if _, ok := For(k); ok {
 			t.Fatalf("%s must not have a pack", k)
 		}
@@ -66,6 +66,8 @@ func TestPackSkillsCoverWhatTheDepartmentNeeds(t *testing.T) {
 		"operations":  {"supplier-evaluation", "purchase-order-draft", "vendor-comparison"},
 		"procurement": {"vendor-comparison", "purchase-order-draft", "supplier-evaluation", "rfq-request"},
 		"support":     {"support-reply", "escalation-summary", "complaint-handling", "faq-builder"},
+		"marketing":   {"brand-voice-guide", "marketing-campaign-plan", "social-media-post"},
+		"it_support":  {"it-access-request-review", "change-request", "knowledge-base-article"},
 	}
 	for k, want := range must {
 		p, _ := For(k)

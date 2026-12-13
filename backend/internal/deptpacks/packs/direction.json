@@ -1,0 +1,216 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "direction",
+  "requests": [
+    {
+      "agent_role": "analyst",
+      "i18n": {
+        "es": {
+          "title": "Borrador del paquete para el consejo",
+          "text": "Con los documentos {{documentos}}, arma el borrador del paquete del consejo de {{periodo}}: orden del día, un resumen de media página por punto, la decisión que se pide en cada uno, los anexos y las cifras con su fuente. Lo que no tenga fuente se marca; la presentación final la prepara una persona."
+        },
+        "en": {
+          "title": "Draft board pack",
+          "text": "With the documents {{documentos}}, build the draft board pack for {{periodo}}: agenda, a half-page summary per item, the decision requested on each, the annexes and the figures with their source. Anything without a source is flagged; a person prepares the final presentation."
+        },
+        "pt": {
+          "title": "Rascunho do pacote para o conselho",
+          "text": "Com os documentos {{documentos}}, monte o rascunho do pacote do conselho de {{periodo}}: pauta, um resumo de meia página por ponto, a decisão pedida em cada um, os anexos e os números com sua fonte. O que não tiver fonte é marcado; a apresentação final é preparada por uma pessoa."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "i18n": {
+        "es": {
+          "title": "Resumen ejecutivo de una página con fuentes",
+          "text": "Resume el documento {{documento}} en una página para la dirección: conclusión, tres hechos clave, riesgo principal y decisión que se pide. Cada afirmación lleva su fuente (archivo y página o sección); lo que no puedas respaldar, no lo escribas."
+        },
+        "en": {
+          "title": "One-page executive summary with sources",
+          "text": "Summarize the document {{documento}} in one page for management: conclusion, three key facts, main risk and the decision requested. Every statement carries its source (file and page or section); what you cannot back up, do not write."
+        },
+        "pt": {
+          "title": "Resumo executivo de uma página com fontes",
+          "text": "Resuma o documento {{documento}} em uma página para a direção: conclusão, três fatos-chave, risco principal e decisão pedida. Cada afirmação leva sua fonte (arquivo e página ou seção); o que você não puder respaldar, não escreva."
+        }
+      }
+    },
+    {
+      "agent_role": "project_manager",
+      "i18n": {
+        "es": {
+          "title": "Acta con acciones, responsables y fechas",
+          "text": "Con la transcripción {{transcripcion}}, redacta el acta: asistentes, decisiones tomadas y una tabla de acciones con responsable y fecha. Si no se dijo quién o para cuándo, escribe «sin asignar» en vez de suponerlo; una persona confirma la tabla antes de enviarla."
+        },
+        "en": {
+          "title": "Minutes with actions, owners and dates",
+          "text": "With the transcript {{transcripcion}}, write the minutes: attendees, decisions taken and a table of actions with owner and date. If who or by when was not said, write «unassigned» instead of guessing; a person confirms the table before it is sent."
+        },
+        "pt": {
+          "title": "Ata com ações, responsáveis e datas",
+          "text": "Com a transcrição {{transcripcion}}, redija a ata: participantes, decisões tomadas e uma tabela de ações com responsável e data. Se não foi dito quem ou para quando, escreva «sem atribuição» em vez de supor; uma pessoa confirma a tabela antes de enviá-la."
+        }
+      }
+    },
+    {
+      "agent_role": "project_manager",
+      "i18n": {
+        "es": {
+          "title": "Compromisos vencidos por responsable",
+          "text": "Con las actas {{actas}}, lista los compromisos cuya fecha ya pasó y no figuran como cumplidos, agrupados por responsable, con la fecha original y cuántos días llevan de retraso. Es un seguimiento de compromisos, no una evaluación de personas."
+        },
+        "en": {
+          "title": "Overdue commitments per owner",
+          "text": "With the minutes {{actas}}, list the commitments whose date has passed and are not marked as done, grouped by owner, with the original date and how many days late they are. It is a follow-up of commitments, not an evaluation of people."
+        },
+        "pt": {
+          "title": "Compromissos vencidos por responsável",
+          "text": "Com as atas {{actas}}, liste os compromissos cuja data já passou e não constam como cumpridos, agrupados por responsável, com a data original e quantos dias de atraso. É um acompanhamento de compromissos, não uma avaliação de pessoas."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "i18n": {
+        "es": {
+          "title": "Estado de los OKR del trimestre",
+          "text": "Con los OKR {{okr}} del trimestre {{trimestre}}, resume el avance de cada resultado clave frente a su meta, marca los que van atrasados y explica en una línea la causa que se ve en los datos. Si falta la medición de alguno, dilo en vez de estimarla."
+        },
+        "en": {
+          "title": "OKR status of the quarter",
+          "text": "With the OKRs {{okr}} of the quarter {{trimestre}}, summarize the progress of each key result against its target, flag those that are behind and explain in one line the cause visible in the data. If a measurement is missing, say so instead of estimating it."
+        },
+        "pt": {
+          "title": "Status dos OKRs do trimestre",
+          "text": "Com os OKRs {{okr}} do trimestre {{trimestre}}, resuma o avanço de cada resultado-chave em relação à meta, marque os atrasados e explique em uma linha a causa visível nos dados. Se faltar a medição de algum, diga em vez de estimá-la."
+        }
+      }
+    },
+    {
+      "agent_role": "project_manager",
+      "i18n": {
+        "es": {
+          "title": "Estatus consolidado de proyectos",
+          "text": "Con el estado de los proyectos {{proyectos}}, arma un informe consolidado con semáforo (verde, amarillo, rojo) por proyecto: avance, hitos de las próximas semanas, riesgo principal y qué se necesita de la dirección. El semáforo lo justifica un dato, no una impresión."
+        },
+        "en": {
+          "title": "Consolidated project status",
+          "text": "With the status of the projects {{proyectos}}, build a consolidated report with a traffic light (green, yellow, red) per project: progress, milestones of the coming weeks, main risk and what is needed from management. The light is justified by a fact, not an impression."
+        },
+        "pt": {
+          "title": "Status consolidado de projetos",
+          "text": "Com o status dos projetos {{proyectos}}, monte um relatório consolidado com semáforo (verde, amarelo, vermelho) por projeto: avanço, marcos das próximas semanas, risco principal e o que se precisa da direção. O semáforo é justificado por um dado, não por uma impressão."
+        }
+      }
+    },
+    {
+      "agent_role": "project_manager",
+      "i18n": {
+        "es": {
+          "title": "Preparar el comité ejecutivo",
+          "text": "Prepara el comité ejecutivo del {{fecha}}: orden del día propuesto, qué hay que decidir, qué viene de las actas anteriores sin cerrar y qué documentos debe leer cada persona antes. Una página."
+        },
+        "en": {
+          "title": "Prepare the executive committee",
+          "text": "Prepare the executive committee of {{fecha}}: proposed agenda, what must be decided, what comes unresolved from earlier minutes and which documents each person should read beforehand. One page."
+        },
+        "pt": {
+          "title": "Preparar o comitê executivo",
+          "text": "Prepare o comitê executivo de {{fecha}}: pauta proposta, o que é preciso decidir, o que vem das atas anteriores sem fechar e quais documentos cada pessoa deve ler antes. Uma página."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "i18n": {
+        "es": {
+          "title": "Registro de una decisión",
+          "text": "Registra la decisión {{decision}}: contexto, opciones que se consideraron, qué se decidió y por qué, quién decidió, fecha, riesgos aceptados y cuándo se revisará. Cita los documentos en que se apoya."
+        },
+        "en": {
+          "title": "Record of a decision",
+          "text": "Record the decision {{decision}}: context, options considered, what was decided and why, who decided, date, accepted risks and when it will be reviewed. Cite the documents it relies on."
+        },
+        "pt": {
+          "title": "Registro de uma decisão",
+          "text": "Registre a decisão {{decision}}: contexto, opções consideradas, o que foi decidido e por quê, quem decidiu, data, riscos aceitos e quando será revisada. Cite os documentos em que se apoia."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "project_manager",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Compromisos vencidos",
+          "text": "Lista los compromisos de las actas cuya fecha ya pasó y no están cumplidos, por responsable."
+        },
+        "en": {
+          "title": "Overdue commitments",
+          "text": "List the commitments in the minutes whose date has passed and are not done, per owner."
+        },
+        "pt": {
+          "title": "Compromissos vencidos",
+          "text": "Liste os compromissos das atas cuja data já passou e não estão cumpridos, por responsável."
+        }
+      }
+    },
+    {
+      "agent_role": "project_manager",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Estatus consolidado de proyectos",
+          "text": "Arma el informe consolidado de estatus de los proyectos del mes con semáforo."
+        },
+        "en": {
+          "title": "Consolidated project status",
+          "text": "Build the month's consolidated project status report with traffic lights."
+        },
+        "pt": {
+          "title": "Status consolidado de projetos",
+          "text": "Monte o relatório consolidado de status dos projetos do mês com semáforo."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Estado de los OKR",
+          "text": "Resume el avance de los OKR del trimestre frente a sus metas y marca los atrasados."
+        },
+        "en": {
+          "title": "OKR status",
+          "text": "Summarize the quarter's OKR progress against its targets and flag those that are behind."
+        },
+        "pt": {
+          "title": "Status dos OKRs",
+          "text": "Resuma o avanço dos OKRs do trimestre em relação às metas e marque os atrasados."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Borrador del paquete del consejo",
+          "text": "Arma el borrador del paquete del consejo del trimestre con los documentos de la carpeta."
+        },
+        "en": {
+          "title": "Draft board pack",
+          "text": "Build the draft board pack of the quarter with the documents in the folder."
+        },
+        "pt": {
+          "title": "Rascunho do pacote do conselho",
+          "text": "Monte o rascunho do pacote do conselho do trimestre com os documentos da pasta."
+        }
+      }
+    }
+  ]
+}
