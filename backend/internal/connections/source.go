@@ -1,6 +1,7 @@
 package connections
 
 import (
+	"encoding/json"
 	"net/url"
 	"regexp"
 	"strings"
@@ -51,6 +52,9 @@ type MCPOAuth struct {
 	Scopes []string `json:"scopes,omitempty"`
 }
 
+// MaxToolSchemaBytes bounds each schema kept per tool (a larger one is not kept, and then not enforced).
+const MaxToolSchemaBytes = 16 << 10
+
 // MCPTool is one tool of an MCP server. Name, Params and ReadOnly are what the system relies on; Description is
 // third-party text kept only for the admin's screen (it never goes into an agent prompt).
 type MCPTool struct {
@@ -63,6 +67,11 @@ type MCPTool struct {
 	// Hash fingerprints the tool (name, description and input schema) as the admin saw it. A call whose live tool no
 	// longer matches is refused (mcp_tool_changed). Empty on tools saved before this existed: nothing to compare.
 	Hash string `json:"hash,omitempty"`
+	// InputSchema and OutputSchema are the JSON Schemas the server declared for the tool's arguments and result, as the
+	// admin saw them (kept up to MaxToolSchemaBytes each). The gateway refuses a call whose arguments do not fit
+	// InputSchema before anything leaves, and a result that does not fit OutputSchema is not handed to the agent.
+	InputSchema  json.RawMessage `json:"input_schema,omitempty"`
+	OutputSchema json.RawMessage `json:"output_schema,omitempty"`
 	// Changed is set by the gateway when a call found the tool gone or different; cleared when the admin confirms again.
 	Changed bool `json:"changed,omitempty"`
 }

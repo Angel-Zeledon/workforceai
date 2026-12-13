@@ -521,6 +521,9 @@ func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) applic
 	if code := mcpPrecheck(c, t, cd); code != "" {
 		return g.deny(ctx, c, t, cd, code) // no approval card for a tool nobody may call
 	}
+	if code, why := g.schemaCheck(c, t, cd); code != "" {
+		return g.denyWhy(ctx, c, t, cd, code, why) // no approval card for a call that could never work
+	}
 
 	if o := g.dlpCheckOut(ctx, c, t, cd); o != nil {
 		return *o // a data-protection rule forbids what this call would send: no approval card for it
@@ -887,6 +890,7 @@ func (g *Gateway) fail(ctx context.Context, c application.GatewayCall, t target,
 	case "rate_limited":
 		code = connections.CodeRateLimit
 	case "not_found", connections.CodeInvalidArgs, connections.CodeOutOfScope, connections.CodeConnectionUnavailable:
+	case connections.CodeOutputSchema:
 	case connections.CodeMCPToolChanged:
 		if tool, _ := c.Args["tool"].(string); tool != "" {
 			g.Conns.MarkMCPToolChanged(ctx, c.Org, cd.conn.ID, strings.TrimSpace(tool)) // stays refused until an admin confirms

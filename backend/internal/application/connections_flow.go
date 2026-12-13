@@ -406,7 +406,7 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 	case "denied":
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.denied", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "reason": res.DenyReason}})
-		noteTask(t, "Acción %s.%s denegada (%s)", tr.Tool, tr.Action, res.DenyReason)
+		noteTask(t, "Acción %s.%s denegada (%s) %s", tr.Tool, tr.Action, res.DenyReason, res.Summary)
 		return true, OutcomeDone
 	case "allowed":
 		if o.policy != nil {

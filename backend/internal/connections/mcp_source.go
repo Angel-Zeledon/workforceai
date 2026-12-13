@@ -136,6 +136,12 @@ func (s Source) NormalizeMCP() (Source, error) {
 				return Source{}, invalid("erp_tool_not_read: tool %q reads as %s for the %s profile (%s): it cannot be marked read-only", t.Name, r.Kind, s.Profile, r.Reason)
 			}
 		}
+		if len(t.InputSchema) > MaxToolSchemaBytes {
+			t.InputSchema = nil
+		}
+		if len(t.OutputSchema) > MaxToolSchemaBytes {
+			t.OutputSchema = nil
+		}
 		t.Params = dedupe(t.Params)
 		if len(t.Params) > maxMCPToolParams {
 			t.Params = t.Params[:maxMCPToolParams]
