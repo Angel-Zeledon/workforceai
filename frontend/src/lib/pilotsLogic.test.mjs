@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyPilot, pilotProblem, progressPct, daysKey, needsDecision, decisionsFor, extendProblem, endKey, isPct, defaultDirection, targetText } from "./pilotsLogic.ts";
+import { emptyPilot, pilotProblem, progressPct, daysKey, needsDecision, decisionsFor, extendProblem, endKey, endProblem, deletesData, DATA_HANDLINGS, isPct, defaultDirection, targetText } from "./pilotsLogic.ts";
 
 const today = "2026-12-09";
 const ok = () => ({ ...emptyPilot(), name: "Piloto de cotizaciones", sponsor_id: "u1", start_date: "2026-12-10", decision_date: "2027-01-20", offices: ["ventas"], participants: ["u2"],
@@ -70,4 +70,20 @@ test("what was done with the data when the pilot ended", () => {
   assert.equal(endKey({ ...base, already_pending: true }), "pilot.end.donePending");
   assert.equal(endKey({ ...base, scheduled: true }), "pilot.end.doneScheduled");
   assert.equal(endKey(base), "pilot.end.doneNone");
+});
+
+test("the default data handling keeps the data and only two options delete", () => {
+  assert.equal(emptyPilot().data_handling, "keep_per_contract");
+  assert.equal(DATA_HANDLINGS[0], "keep_per_contract");
+  assert.equal(deletesData("keep_per_contract"), false);
+  assert.equal(deletesData("delete"), true);
+  assert.equal(deletesData("export_then_delete"), true);
+});
+
+test("ending with deletion needs the name typed and no blockers", () => {
+  assert.equal(endProblem(null, ""), "");
+  assert.equal(endProblem({ deletes: false, blockers: [] }, ""), "");
+  assert.equal(endProblem({ deletes: true, blockers: ["paid_plan"] }, "Acme"), "pilot.end.blockedIntro");
+  assert.equal(endProblem({ deletes: true, blockers: [] }, "  "), "pilot.end.typeName");
+  assert.equal(endProblem({ deletes: true, blockers: [] }, "Acme"), "");
 });

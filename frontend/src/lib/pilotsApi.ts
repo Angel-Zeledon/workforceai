@@ -5,7 +5,7 @@ import { call } from "./api";
 const enc = encodeURIComponent;
 
 export interface PilotCriterion { id: string; name: string; metric: string; direction: string; target: number; manual_value?: number | null; manual_note?: string }
-export interface EndPlan { handling: string; keep_days: number; export: boolean; delete_at: string; held: boolean; already_pending: boolean; available: boolean }
+export interface EndPlan { handling: string; keep_days: number; export: boolean; delete_at: string; held: boolean; already_pending: boolean; available: boolean; deletes: boolean; blockers: string[] }
 export interface DataResult extends EndPlan { scheduled: boolean; error?: string }
 export interface PilotDecision { outcome: string; note: string; by: string; at: string; new_decision_date?: string; data?: DataResult }
 
@@ -32,5 +32,5 @@ export const pilotsApi = {
   create: (b: PilotInput): Promise<Pilot> => call("POST", "/pilots", b),
   update: (id: string, b: Partial<{ participants: string[]; offices: string[]; budget_usd: number; note: string; data_handling: string }>): Promise<Pilot> => call("PUT", `/pilots/${enc(id)}`, b),
   manual: (id: string, cid: string, value: number, note: string): Promise<Pilot> => call("PUT", `/pilots/${enc(id)}/criteria/${enc(cid)}/value`, { value, note }),
-  decide: (id: string, outcome: string, note: string, newDate = ""): Promise<Pilot> => call("POST", `/pilots/${enc(id)}/decision`, { outcome, note, ...(newDate ? { new_decision_date: newDate } : {}) }),
+  decide: (id: string, outcome: string, note: string, newDate = "", confirmName = ""): Promise<Pilot> => call("POST", `/pilots/${enc(id)}/decision`, { outcome, note, ...(newDate ? { new_decision_date: newDate } : {}), ...(confirmName ? { confirm_org_name: confirmName } : {}) }),
 };

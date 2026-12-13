@@ -9,6 +9,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/pilots"
+	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/tenantdata"
 )
@@ -26,6 +27,29 @@ func wirePilotNotices(log *slog.Logger, deps *api.Deps, nsvc *notify.Service, ps
 	}
 	if td != nil {
 		svc.Data = pilotData{td}
+	}
+	// Ending a pilot with deletion needs the name of the company (typed by its owner) and proof that the company is not used
+	// beyond the pilot: no paid plan and no department outside the pilot in use (the departments are checked in wirePilots).
+	if accounts != nil {
+		svc.OrgName = accounts.OrgName
+	}
+	depts := svc.OtherUse
+	svc.OtherUse = func(ctx context.Context, org string, p pilots.Pilot) ([]string, error) {
+		var out []string
+		if depts != nil {
+			r, err := depts(ctx, org, p)
+			if err != nil {
+				return nil, err
+			}
+			out = r
+		}
+		if nsvc == nil || nsvc.Plans == nil {
+			return append(out, pilots.BlockUnverified), nil
+		}
+		if nsvc.Plans.Resolve(ctx, org).Plan != policy.PlanFree {
+			out = append(out, pilots.BlockPaidPlan)
+		}
+		return out, nil
 	}
 	if nsvc == nil && psvc == nil {
 		return

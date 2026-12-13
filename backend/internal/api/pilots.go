@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -330,6 +332,69 @@ func (s *server) pilotEndPreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, pl)
 }
 
+// pilotOwner: only the owner of the company may end a pilot whose data is deleted. Without accounts the one workspace is the
+// owner's (as in viewer()).
+func (s *server) pilotOwner(r *http.Request) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	return ok && p.Role == auth.RoleOwner
+}
+
+// pilotDecideFail explains in plain words why a pilot could not be ended with deletion.
+func (s *server) pilotDecideFail(w http.ResponseWriter, r *http.Request, err error) {
+	var be *pilots.BlockedError
+	switch {
+	case errors.Is(err, pilots.ErrOwnerOnly):
+		codeMsg(w, http.StatusForbidden, "pilot_owner_only", pilotMsg(s.orgLang(r.Context()), "owner", nil))
+	case errors.Is(err, pilots.ErrNameMismatch):
+		codeMsg(w, http.StatusBadRequest, "pilot_confirm_name", pilotMsg(s.orgLang(r.Context()), "name", nil))
+	case errors.As(err, &be):
+		codeMsg(w, http.StatusConflict, "pilot_delete_blocked", pilotMsg(s.orgLang(r.Context()), "blocked", be.Reasons))
+	default:
+		s.fail(w, err)
+	}
+}
+
+func codeMsg(w http.ResponseWriter, status int, code, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg, "code": code, "message": msg})
+}
+
+var pilotBlockText = map[string]map[string]string{
+	"es": {pilots.BlockConverted: "un piloto ya se convirtió en contrato", pilots.BlockOtherPilot: "hay otro piloto abierto", pilots.BlockPaidPlan: "la empresa tiene un plan de pago",
+		pilots.BlockDepartments: "hay departamentos fuera del piloto que se usan", pilots.BlockUnverified: "no se pudo comprobar si la empresa se usa fuera del piloto"},
+	"en": {pilots.BlockConverted: "a pilot already became a contract", pilots.BlockOtherPilot: "another pilot is open", pilots.BlockPaidPlan: "the company has a paid plan",
+		pilots.BlockDepartments: "departments outside the pilot are in use", pilots.BlockUnverified: "it could not be checked whether the company is used outside the pilot"},
+}
+
+func pilotMsg(lang, kind string, reasons []string) string {
+	if lang != "en" {
+		lang = "es"
+	}
+	es := lang == "es"
+	switch kind {
+	case "owner":
+		if es {
+			return "Solo el dueño de la empresa puede terminar un piloto cuyos datos se borran. Pídele que lo haga."
+		}
+		return "Only the owner of the company can end a pilot whose data is deleted. Ask them to do it."
+	case "name":
+		if es {
+			return "Para terminar un piloto cuyos datos se borran, escribe el nombre exacto de la empresa."
+		}
+		return "To end a pilot whose data is deleted, type the exact name of the company."
+	}
+	var parts []string
+	for _, r := range reasons {
+		parts = append(parts, pilotBlockText[lang][r])
+	}
+	if es {
+		return "No se puede borrar la información de la empresa porque se usa fuera del piloto: " + strings.Join(parts, "; ") + ". Cambia el tratamiento de los datos a conservarlos o resuelve eso primero."
+	}
+	return "The company's data cannot be deleted because it is used outside the pilot: " + strings.Join(parts, "; ") + ". Change the data handling to keep it, or resolve that first."
+}
+
 func (s *server) decidePilot(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.pilotFor(w, r)
 	if !ok {
@@ -339,6 +404,7 @@ func (s *server) decidePilot(w http.ResponseWriter, r *http.Request) {
 		Outcome         string `json:"outcome"`
 		Note            string `json:"note"`
 		NewDecisionDate string `json:"new_decision_date"`
+		ConfirmOrgName  string `json:"confirm_org_name"`
 	}
 	if err := s.decode(w, r, &in); err != nil {
 		s.fail(w, err)
@@ -356,9 +422,10 @@ func (s *server) decidePilot(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	np, err := s.Pilots.Decide(r.Context(), s.org(r), s.actor(r), p.ID, pilots.DecideInput{Outcome: in.Outcome, Note: in.Note, NewDecisionDate: in.NewDecisionDate})
+	np, err := s.Pilots.Decide(r.Context(), s.org(r), s.actor(r), p.ID, pilots.DecideInput{Outcome: in.Outcome, Note: in.Note, NewDecisionDate: in.NewDecisionDate,
+		ByOwner: s.pilotOwner(r), ConfirmName: in.ConfirmOrgName})
 	if err != nil {
-		s.fail(w, err)
+		s.pilotDecideFail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.pilotOutOf(np))

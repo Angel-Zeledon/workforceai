@@ -169,6 +169,10 @@ type EndPlan struct {
 	AlreadyPending bool `json:"already_pending"`
 	// Available: the platform can schedule deletions (false in the demo without a database).
 	Available bool `json:"available"`
+	// Deletes: the contract's data handling deletes data (needs the owner, the typed name and a company with no other use).
+	Deletes bool `json:"deletes"`
+	// Blockers: why the deletion would be refused (see the Block constants); empty when it may go ahead.
+	Blockers []string `json:"blockers"`
 }
 
 // DataResult is the outcome recorded with the decision.

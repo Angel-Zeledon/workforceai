@@ -178,7 +178,7 @@ func TestCreateValidation(t *testing.T) {
 		}
 	}
 	p := e.create(t, func(i *Input) { i.Participants = []string{"ana", "ana", " luis "} })
-	if len(p.Participants) != 2 || p.Participants[0].Name != "Ana" || p.DataHandling != DataExportDelete || p.KeepDays != DefaultKeepDays || !p.RestrictAccess {
+	if len(p.Participants) != 2 || p.Participants[0].Name != "Ana" || p.DataHandling != DataKeep || p.KeepDays != DefaultKeepDays || !p.RestrictAccess {
 		t.Fatalf("defaults: %+v", p)
 	}
 	if e.au.has("pilot.created") != 1 {

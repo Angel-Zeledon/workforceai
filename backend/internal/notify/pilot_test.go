@@ -59,7 +59,7 @@ func TestPilotEndTextsSayWhatHappensToTheData(t *testing.T) {
 			t.Errorf("%q not in %q", want, body)
 		}
 	}
-	if _, body := PilotText("en", PilotNotice{End: true, Name: "P", Scheduled: true, Export: true, DeleteAt: at}); !strings.Contains(body, "download the export") {
+	if _, body := PilotText("en", PilotNotice{End: true, Name: "P", Scheduled: true, Export: true, DeleteAt: at}); !strings.Contains(body, "download the full export") {
 		t.Fatalf("export is mentioned: %q", body)
 	}
 	if _, body := PilotText("en", PilotNotice{End: true, Name: "P", Scheduled: true, DeleteAt: at}); strings.Contains(body, "download") {

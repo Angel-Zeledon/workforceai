@@ -30,6 +30,7 @@ func wirePilots(ctx context.Context, log *slog.Logger, pg *postgres.Store, store
 		Audit: func(c context.Context, org, actor, action, id string, d map[string]any) {
 			rec.Audit(application.WithOrg(c, org), domain.AuditLog{Actor: actor, Action: action, Entity: "pilot", EntityID: id, Details: d})
 		}}
+	svc.OtherUse = pilotDepartmentsInUse(store, svc.Tree)
 	if lister != nil {
 		svc.OrgIDs = lister.ListOrgIDs
 		svc.Start(ctx, 0)
@@ -152,4 +153,26 @@ func (p pilotMetrics) Usage(ctx context.Context, org string, scope map[string]bo
 		}
 	}
 	return u, nil
+}
+
+// pilotDepartmentsInUse says whether anything outside the departments of the pilot was used in the last 30 days (usage of the
+// AI): then the company is in use beyond the pilot and its data must not be deleted when the pilot ends.
+func pilotDepartmentsInUse(store application.Store, tree pilots.Tree) func(ctx context.Context, org string, p pilots.Pilot) ([]string, error) {
+	return func(ctx context.Context, org string, p pilots.Pilot) ([]string, error) {
+		scope, err := tree.Scope(ctx, org, p.Offices)
+		if err != nil {
+			return nil, err
+		}
+		entries, err := store.ListUsage(ctx, org)
+		if err != nil {
+			return nil, err
+		}
+		cutoff := time.Now().AddDate(0, 0, -30)
+		for _, e := range entries {
+			if e.TS.After(cutoff) && !inScope(scope, e.OfficeID) {
+				return []string{pilots.BlockDepartments}, nil
+			}
+		}
+		return nil, nil
+	}
 }

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
 import { pilotsApi, type EndPlan, type Pilot, type PilotDetail } from "@/lib/pilotsApi";
-import { PILOT_METRICS, endKey, decisionsFor, defaultDirection, daysKey, emptyCriterion, emptyPilot, extendProblem, isPct, needsDecision, pilotProblem, progressPct, statusTone, targetText, type PilotDraft } from "@/lib/pilotsLogic";
+import { DATA_HANDLINGS, PILOT_METRICS, endKey, endProblem, decisionsFor, defaultDirection, daysKey, emptyCriterion, emptyPilot, extendProblem, isPct, needsDecision, pilotProblem, progressPct, statusTone, targetText, type PilotDraft } from "@/lib/pilotsLogic";
 import { Btn } from "../ui";
 import { gov, type Member } from "../admin/governanceApi";
 import { Field, inputCls, Notice, Panel, useErrText, useLoad, when } from "../admin/AdminParts";
@@ -56,15 +56,17 @@ function PilotDetailView({ id, onChange }: { id: string; onChange: () => void })
   const [nextDate, setNextDate] = useState("");
   const [vals, setVals] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<EndPlan | null>(null);
-  const choose = (o: string) => { setDecision(o); setPlan(null); if (o === "end") void pilotsApi.endPreview(id).then(setPlan).catch(() => setPlan(null)); };
+  const [typed, setTyped] = useState("");
+  const choose = (o: string) => { setDecision(o); setPlan(null); setTyped(""); if (o === "end") void pilotsApi.endPreview(id).then(setPlan).catch(() => setPlan(null)); };
   if (err) return <Notice kind="err">{err}</Notice>;
   if (!data) return null;
   const { pilot: p, dashboard: d } = data;
   const guard = async (fn: () => Promise<void>) => { setMsg(null); try { await fn(); } catch (e) { setMsg({ kind: "err", text: errText(e) }); } };
   const decide = () => guard(async () => {
     if (decision === "extend") { const pr = extendProblem(p.decision_date, nextDate, today()); if (pr) { setMsg({ kind: "err", text: t(pr) }); return; } }
+    if (decision === "end") { const pr = endProblem(plan, typed); if (pr) { setMsg({ kind: "err", text: t(pr) }); return; } }
     if (!window.confirm(t(`pilot.confirm.${decision}`))) return;
-    await pilotsApi.decide(id, decision!, note, nextDate);
+    await pilotsApi.decide(id, decision!, note, nextDate, decision === "end" && plan?.deletes ? typed : "");
     setDecision(null); setNote(""); setMsg({ kind: "ok", text: t("pilot.decided") }); reload(); onChange();
   });
   const saveManual = (cid: string) => guard(async () => {
@@ -110,7 +112,7 @@ function PilotDetailView({ id, onChange }: { id: string; onChange: () => void })
           {decision && (
             <div className="space-y-2">
               {decision === "extend" && <Field label={t("pilot.newDate")}><input className={inputCls} type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} /></Field>}
-              {decision === "end" && <EndPlanView plan={plan} handling={p.data_handling} days={p.keep_days} />}
+              {decision === "end" && <EndPlanView plan={plan} handling={p.data_handling} days={p.keep_days} typed={typed} setTyped={setTyped} />}
               <Field label={t("pilot.note")}><input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               <div className="flex gap-2"><Btn kind="primary" onClick={decide} data-testid="pilot-confirm">{t("pilot.confirmBtn")}</Btn><Btn onClick={() => setDecision(null)}>{t("pilot.cancel")}</Btn></div>
             </div>
@@ -124,12 +126,18 @@ function PilotDetailView({ id, onChange }: { id: string; onChange: () => void })
 }
 
 /** What ending would do with the data, from the contract: the preview that nothing executes. */
-function EndPlanView({ plan, handling, days }: { plan: EndPlan | null; handling: string; days: number }) {
+function EndPlanView({ plan, handling, days, typed, setTyped }: { plan: EndPlan | null; handling: string; days: number; typed: string; setTyped: (v: string) => void }) {
   const { t } = useT();
   return (
     <div className="space-y-1 rounded-md border border-line bg-panel2/50 p-2 text-[12px] text-ink2" data-testid="pilot-end-plan">
       <p>{t(`pilot.data.${handling}`, { days })}</p>
-      {plan === null ? null : !plan.available ? <p>{t("pilot.end.unavailable")}</p> : plan.held ? <p className="text-warn">{t("pilot.end.held")}</p>
+      {plan?.deletes && plan.blockers.length > 0 && (
+        <div className="text-warn" data-testid="pilot-end-blockers"><p>{t("pilot.end.blockedIntro")}</p><ul className="list-disc pl-5">{plan.blockers.map((b) => <li key={b}>{t(`pilot.end.block.${b}`)}</li>)}</ul></div>
+      )}
+      {plan?.deletes && plan.blockers.length === 0 && (
+        <Field label={t("pilot.end.typeName")} hint={t("pilot.end.ownerOnly")}><input className={inputCls} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" data-testid="pilot-end-name" /></Field>
+      )}
+      {plan === null || (plan.deletes && plan.blockers.length > 0) ? null : !plan.available ? <p>{t("pilot.end.unavailable")}</p> : plan.held ? <p className="text-warn">{t("pilot.end.held")}</p>
         : plan.already_pending ? <p>{t("pilot.end.pending", { date: when(plan.delete_at, "es") })}</p> : <p>{t("pilot.end.willDelete", { date: when(plan.delete_at, "es") })}</p>}
       {plan?.available && plan.export && !plan.held && <p>{t("pilot.end.export")}</p>}
       {plan?.available && <p className="text-mute">{t("pilot.end.cancel")}</p>}
@@ -173,7 +181,7 @@ function PilotForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
         <Field label={t("pilot.f.start")}><input className={inputCls} type="date" value={d.start_date} onChange={(e) => setD({ ...d, start_date: e.target.value })} /></Field>
         <Field label={t("pilot.f.decision")}><input className={inputCls} type="date" value={d.decision_date} onChange={(e) => setD({ ...d, decision_date: e.target.value })} /></Field>
         <Field label={t("pilot.f.budget")}><input className={inputCls} type="number" min={0} value={d.budget_usd} onChange={(e) => setD({ ...d, budget_usd: e.target.value })} /></Field>
-        <Field label={t("pilot.f.data")}><select className={inputCls} value={d.data_handling} onChange={(e) => setD({ ...d, data_handling: e.target.value })}>{["export_then_delete", "delete", "keep_per_contract"].map((o) => <option key={o} value={o}>{t(`pilot.dh.${o}`)}</option>)}</select></Field>
+        <Field label={t("pilot.f.data")}><select className={inputCls} value={d.data_handling} onChange={(e) => setD({ ...d, data_handling: e.target.value })}>{DATA_HANDLINGS.map((o) => <option key={o} value={o}>{t(`pilot.dh.${o}`)}</option>)}</select></Field>
       </div>
       <Field label={t("pilot.f.offices")}><div className="flex flex-wrap gap-2">{depts.map((o) => <label key={o.id} className="flex items-center gap-1 text-[12.5px]"><input type="checkbox" checked={d.offices.includes(o.id)} onChange={() => toggle("offices", o.id)} />{o.name}</label>)}</div></Field>
       <Field label={t("pilot.f.people")} hint={t("pilot.f.peopleHint")}><div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">{people.map((m) => <label key={m.user_id} className="flex items-center gap-1 text-[12.5px]"><input type="checkbox" checked={d.participants.includes(m.user_id)} onChange={() => toggle("participants", m.user_id)} />{m.name || m.email}</label>)}</div></Field>
