@@ -235,6 +235,9 @@ func run(log *slog.Logger) error {
 	if cs, ok := store.(application.ConfigStore); ok {
 		policySvc = &application.PolicyService{Store: cs, Cfg: cfg.App, Counters: counterStore(pg), Log: log}
 		orch.SetPolicy(policySvc)
+		if orgCfg != nil {
+			orgCfg.Policy = policySvc
+		}
 		sodSvc = &application.SoD{Store: cs, Counters: counterStore(pg), Rec: rec, OrgID: cfg.App.OrgID} // incompatible functions and closed periods
 		orch.SetSoD(sodSvc)
 	}
@@ -456,7 +459,7 @@ func run(log *slog.Logger) error {
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
 	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
-	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
+	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps, policySvc) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
 	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
 	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {

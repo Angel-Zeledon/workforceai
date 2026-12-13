@@ -261,6 +261,16 @@ func (o *Orchestrator) connectionReads(ctx context.Context, rs *run, t *domain.T
 			if i >= maxReadsPerRound {
 				break
 			}
+			// RBAC + ABAC access rules also judge reads (access_flow.go); without access rules this is one cached lookup.
+			if o.policy != nil {
+				if pv := o.policy.DecideRead(ctx, o.policyInput(rs, agent, tr)); pv.Denied() {
+					o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.denied", Entity: "task", EntityID: t.ID,
+						Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "reason": "policy:" + pv.RuleID, "effect": pv.Effect,
+							"trace": pv.Trace, "on_behalf_of": rs.requestedBy}})
+					notes = append(notes, fmt.Sprintf("Lectura %s.%s no disponible: una regla de acceso de la empresa no lo permite", tr.Tool, tr.Action))
+					continue
+				}
+			}
 			out := gw.Execute(ctx, GatewayCall{Org: org, AgentID: agent.ID, TaskID: t.ID, RequestID: rs.req.ID, OnBehalfOf: rs.requestedBy,
 				Tool: tr.Tool, Action: tr.Action, Args: tr.Args, Autonomy: agent.Autonomy, Tainted: taint.tainted,
 				ReadOnlyRequest: rs.readOnlyRequest()})
