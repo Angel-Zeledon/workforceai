@@ -52,7 +52,29 @@ type Claims struct {
 	Email           string
 	EmailVerified   *bool // nil when the provider does not send the claim (Entra ID)
 	Name            string
+	// Raw is every claim of the token as sent, to read the ones an organization maps (department, manager).
+	Raw map[string]json.RawMessage
 }
+
+// StringClaim reads a claim as text: a string, or the first string of a list. "" = absent or not text.
+func (c Claims) StringClaim(name string) string {
+	raw, ok := c.Raw[name]
+	if !ok || name == "" {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	var l []string
+	if json.Unmarshal(raw, &l) == nil && len(l) > 0 {
+		return strings.TrimSpace(l[0])
+	}
+	return ""
+}
+
+// HasClaim reports whether the token carries the claim at all (an empty value is how an IdP says «none»).
+func (c Claims) HasClaim(name string) bool { _, ok := c.Raw[name]; return name != "" && ok }
 
 // ---- JWKS ----
 
@@ -210,6 +232,8 @@ func VerifyIDToken(raw string, ks KeySet, p VerifyParams) (Claims, error) {
 	if json.Unmarshal(pb, &c) != nil {
 		return Claims{}, ErrToken
 	}
+	var all map[string]json.RawMessage
+	_ = json.Unmarshal(pb, &all) // the other claims (department, manager) the organization maps; checked above to be an object
 	skew := p.Skew
 	if skew <= 0 {
 		skew = defaultSkew
@@ -232,7 +256,7 @@ func VerifyIDToken(raw string, ks KeySet, p VerifyParams) (Claims, error) {
 		return Claims{}, ErrTokenExpired
 	}
 	out := Claims{Issuer: c.Iss, Subject: c.Sub, Audience: aud, AuthorizedParty: c.Azp, Expires: exp,
-		Nonce: c.Nonce, Email: strings.TrimSpace(c.Email), Name: strings.TrimSpace(c.Name)}
+		Nonce: c.Nonce, Email: strings.TrimSpace(c.Email), Name: strings.TrimSpace(c.Name), Raw: all}
 	if c.Iat != nil {
 		out.IssuedAt = time.Unix(int64(*c.Iat), 0)
 		if out.IssuedAt.After(p.Now.Add(skew)) {

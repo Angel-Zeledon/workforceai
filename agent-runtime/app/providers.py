@@ -66,6 +66,12 @@ def _api_key(provider: str) -> str:
 # Stable machine-readable error codes (the backend and the screens switch on these; see
 # docs/superpowers/specs/2026-11-29-errores-entendibles-design.md). Never rename one.
 ERR_NO_ALLOWED_PROVIDER = "no_allowed_provider"
+# Zero retention is mandatory for this request and no allowed provider can promise it (no per-request control and no
+# contract attested by the organization). Nothing was sent.
+ERR_ZERO_RETENTION = "zero_retention_unavailable"
+# The organization's data may only be processed in some regions and no allowed provider/endpoint is in one of them
+# (or its region is not declared). Nothing was sent.
+ERR_REGION_BLOCKED = "region_blocked"
 # Every provider that was tried has no money left (DeepSeek "Insufficient Balance", OpenAI
 # "insufficient_quota", Anthropic "credit balance is too low"): retrying cannot help, a person
 # must top up or switch models.
@@ -86,6 +92,7 @@ ERR_INTERNAL = "internal"  # anything not classified
 # token was refused" (its own session/auth failure), 403 likewise.
 STATUS_BY_CODE = {
     ERR_AUTH: 424, ERR_NO_BALANCE: 402, ERR_MODEL_MISSING: 422, ERR_NO_ALLOWED_PROVIDER: 422,
+    ERR_ZERO_RETENTION: 422, ERR_REGION_BLOCKED: 422,
     ERR_CONTENT_BLOCKED: 422, ERR_RATE_LIMITED: 429, ERR_UNAVAILABLE: 502, ERR_TIMEOUT: 504, ERR_BAD_OUTPUT: 502,
     ERR_INTERNAL: 500,
 }
@@ -95,6 +102,8 @@ MESSAGES = {
     ERR_NO_BALANCE: "The model provider account has no balance left.",
     ERR_MODEL_MISSING: "The configured model is not available for this key.",
     ERR_NO_ALLOWED_PROVIDER: "No allowed model provider is configured for this request; nothing was sent.",
+    ERR_ZERO_RETENTION: "Zero retention is required for this data and no allowed model provider guarantees it; nothing was sent.",
+    ERR_REGION_BLOCKED: "No allowed model provider processes data in the regions this organization requires; nothing was sent.",
     ERR_CONTENT_BLOCKED: "The model provider refused to process this content.",
     ERR_RATE_LIMITED: "The model provider is rate limiting requests.",
     ERR_UNAVAILABLE: "The model provider is unavailable right now.",
@@ -168,6 +177,14 @@ class ProviderPolicy:
     credentials: tuple[ProviderConfig, ...] = ()  # the organization's own keys (provider_credentials)
     byo_only: bool = False  # only `credentials` may answer
     own_unusable: bool = False  # the organization's own key was required/sent but none is usable: fail closed
+    # Zero retention (docs/seguridad-datos-y-retencion.md §2): when mandatory, only providers whose request carries the
+    # provider's own no-store flag, or that the organization attested as covered by a ZDR contract, may answer.
+    zero_retention_required: bool = False
+    zdr_attested: tuple[str, ...] = ()
+    # Residency: regions where the data may be processed (empty = no restriction) and where each provider/endpoint
+    # runs, as declared by the organization (provider_regions) or by the operator (PROVIDER_REGION_<ID>).
+    data_regions: tuple[str, ...] = ()
+    provider_regions: tuple[tuple[str, str], ...] = ()
 
 
 def _norm_list(values: Iterable[str] | None) -> tuple[str, ...] | None:
@@ -206,7 +223,13 @@ def policy_from_request(req: object, role: str = "") -> ProviderPolicy:
     # Fail closed: the backend sends a credential with an empty key when it cannot open the organization's own key,
     # and byo_only means the platform key may never answer. Without a usable own key the call is refused
     # (provider_auth, key_source=own), never answered by the environment's key.
+    regions = tuple(_norm_list(getattr(req, "data_regions", None)) or ())
+    pregions = tuple(sorted((str(k).strip().lower(), str(v).strip().lower())
+                            for k, v in (getattr(req, "provider_regions", None) or {}).items() if str(v).strip()))
     return ProviderPolicy(allowed=_norm_list(getattr(req, "allowed_providers", None)),
+                          zero_retention_required=bool(getattr(req, "zero_retention_required", False)),
+                          zdr_attested=tuple(_norm_list(getattr(req, "zdr_attested", None)) or ()),
+                          data_regions=regions, provider_regions=pregions,
                           credentials=creds, byo_only=byo_only and bool(creds),
                           own_unusable=not creds and (byo_only or bool(sent)),
                           preferred=_norm_list(getattr(req, "preferred_providers", None)) or (),
@@ -394,7 +417,77 @@ def candidates(configs: list[ProviderConfig], policy: ProviderPolicy) -> list[Pr
             key_source=KEY_OWN if policy.byo_only else "",
             allowed=list(allowed) if allowed is not None else None,
             configured=[c.id for c in configs])
+    # Residency and zero retention are part of the data policy: applied to EVERY candidate, so a fallback provider
+    # can never be the way around them (the failover loop only walks this list).
+    if policy.data_regions:
+        order = [p for p in order if region_ok(by_id[p], policy)]
+        if not order:
+            raise ProviderError(ERR_REGION_BLOCKED, key_source=KEY_OWN if policy.byo_only else "",
+                                allowed=list(allowed) if allowed is not None else None, configured=[c.id for c in configs])
+    if policy.zero_retention_required:
+        order = [p for p in order if zdr_ok(by_id[p], policy)]
+        if not order:
+            raise ProviderError(ERR_ZERO_RETENTION, key_source=KEY_OWN if policy.byo_only else "",
+                                allowed=list(allowed) if allowed is not None else None, configured=[c.id for c in configs])
     return [by_id[p] for p in order]
+
+
+# ---- Zero retention per provider -------------------------------------------------------------------------------
+ZDR_REQUEST = "request"  # the request itself carries the provider's no-store control
+ZDR_CONTRACT = "contract"  # no per-request control: only a contract (attested by the organization) can promise it
+_AZURE_HOSTS = (".openai.azure.com", ".cognitiveservices.azure.com", ".services.ai.azure.com")
+
+
+def is_azure_endpoint(base_url: str | None) -> bool:
+    """Azure OpenAI (an OpenAI-compatible endpoint of the `custom` provider, or `openai` pointed at one)."""
+    host = re.sub(r"^[a-z]+://", "", (base_url or "").strip().lower()).split("/", 1)[0].split(":", 1)[0]
+    return any(host.endswith(h) for h in _AZURE_HOSTS)
+
+
+def zero_retention_flag_enabled() -> bool:
+    """LLM_ZERO_RETENTION (default on). Same switch as crewai_engine.zero_retention_enabled (kept here to stay pure)."""
+    return os.getenv("LLM_ZERO_RETENTION", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+def sends_store_false(cfg: ProviderConfig) -> bool:
+    """Whether the request to this provider carries `store: false`: OpenAI's official endpoint, and Azure OpenAI
+    (its Chat Completions accept `store`; the abuse-monitoring opt-out stays an account contract)."""
+    if not zero_retention_flag_enabled():
+        return False
+    if cfg.id == "openai" and not cfg.base_url:
+        return True
+    return is_azure_endpoint(cfg.base_url) and cfg.id in ("custom", "openai")
+
+
+def zdr_mode(cfg: ProviderConfig) -> str:
+    """What the flag can do for this provider. Only OpenAI's official endpoint is fully controlled by the request
+    (`store: false`). Azure OpenAI gets the same field, but its 30-day abuse log is switched off per ACCOUNT (modified
+    abuse monitoring), so it still needs the attestation. Anthropic, DeepSeek, Gemini, Kimi and custom endpoints have no
+    per-request control at all: contract only (Anthropic ZDR addendum, an enterprise agreement, a self-hosted endpoint)."""
+    if cfg.id == "openai" and not cfg.base_url and sends_store_false(cfg):
+        return ZDR_REQUEST
+    return ZDR_CONTRACT
+
+
+def zdr_ok(cfg: ProviderConfig, policy: ProviderPolicy) -> bool:
+    return zdr_mode(cfg) == ZDR_REQUEST or cfg.id in policy.zdr_attested
+
+
+# ---- Residency -------------------------------------------------------------------------------------------------
+def provider_region(cfg: ProviderConfig, policy: ProviderPolicy) -> str:
+    """Where this provider/endpoint processes data: the organization's declaration, else the operator's
+    PROVIDER_REGION_<ID>. "" = unknown, and an unknown region never satisfies a residency rule (fail closed)."""
+    declared = dict(policy.provider_regions).get(cfg.id, "")
+    if declared:
+        return declared
+    return (os.getenv(f"PROVIDER_REGION_{cfg.id.upper()}") or "").strip().lower()
+
+
+def region_ok(cfg: ProviderConfig, policy: ProviderPolicy) -> bool:
+    if not policy.data_regions:
+        return True
+    r = provider_region(cfg, policy)
+    return bool(r) and r in policy.data_regions
 
 
 _TRANSIENT = re.compile(r"timeout|timed out|rate.?limit|429|overload|high demand|502|503|504|529|connection|temporar|"

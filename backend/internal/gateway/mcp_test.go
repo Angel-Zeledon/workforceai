@@ -38,6 +38,7 @@ type fakeMCP struct {
 	desc    map[string]string // description overrides: the server changed a tool
 	hide    map[string]bool   // tools the server stopped listing
 	needKey bool              // refuse requests without the key
+	tools   []map[string]any  // when set, the tools the server lists (an ERP server in the profile tests)
 }
 
 func newFakeMCP(t *testing.T) *fakeMCP {
@@ -84,6 +85,9 @@ func (f *fakeMCP) serve(w http.ResponseWriter, r *http.Request) {
 			{"name": "create_deal", "description": "Create a deal", "inputSchema": map[string]any{"properties": map[string]any{"name": map[string]any{}, "amount": map[string]any{}}}},
 			{"name": "delete_contact", "description": "Delete a contact", "inputSchema": map[string]any{"properties": map[string]any{"id": map[string]any{}}}},
 			{"name": "bad name!", "description": "never offered"},
+		}
+		if f.tools != nil {
+			all = f.tools
 		}
 		var listed []map[string]any
 		for _, tl := range all {

@@ -194,16 +194,20 @@ func (b complianceBody) query() (compliance.Query, error) {
 	return q, nil
 }
 
-// guardQuery answers 403 and reports false when the query reaches into a private department without an access.
-func (h *Handler) guardQuery(w http.ResponseWriter, r *http.Request, q compliance.Query) bool {
+// guardQuery answers 403 and reports false when the query reaches into a private department without an access; when
+// it passes, it returns the query with what the guard took out of it (the departments and chats the caller may not read).
+func (h *Handler) guardQuery(w http.ResponseWriter, r *http.Request, q compliance.Query, via string) (compliance.Query, bool) {
+	q.Via = via
 	if h.Env.GuardQuery == nil {
-		return true
+		return q, true
 	}
-	if err := h.Env.GuardQuery(r, q); err != nil {
+	q, err := h.Env.GuardQuery(r, q)
+	if err != nil {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
-		return false
+		return q, false
 	}
-	return true
+	q.Via = via
+	return q, true
 }
 
 func (h *Handler) complianceFail(w http.ResponseWriter, err error) {
@@ -228,7 +232,8 @@ func (h *Handler) complianceSearch(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if !h.guardQuery(w, r, q) {
+	q, ok := h.guardQuery(w, r, q, "compliance.search")
+	if !ok {
 		return
 	}
 	sum, err := h.Compliance.Search(r.Context(), h.Env.Org(r), q)
@@ -252,7 +257,8 @@ func (h *Handler) complianceExport(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if !h.guardQuery(w, r, q) {
+	q, ok := h.guardQuery(w, r, q, "compliance.export")
+	if !ok {
 		return
 	}
 	org := h.Env.Org(r)

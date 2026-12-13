@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"aiworkforce/backend/internal/agentid"
 	"aiworkforce/backend/internal/connections"
 )
 
@@ -129,6 +130,7 @@ func (s *session) post(ctx context.Context, msg rpcRequest) (*http.Response, []b
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	s.headers(req)
+	agentid.Attach(ctx, req) // the company's own MCP learns which agent calls, for whom
 	resp, err := s.h.HTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {

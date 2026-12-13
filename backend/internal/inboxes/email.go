@@ -230,7 +230,9 @@ type inbound struct {
 	Text      string
 	HTML      string
 	// AuthFailed: the provider itself reported a failed SPF or DKIM check.
-	AuthFailed  bool
+	AuthFailed bool
+	// AuthPassed: the provider itself reported a PASSED SPF (or DKIM) check. Absent is not a pass.
+	AuthPassed  bool
 	Attachments []attachment
 	// mailgun signature fields (form payloads only)
 	mgTimestamp, mgToken, mgSignature string

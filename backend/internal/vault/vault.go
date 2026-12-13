@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -87,11 +88,26 @@ type Repo interface {
 // Registrar learns exact secret values so redactors can scrub them later.
 type Registrar interface{ Add(secret string) }
 
+// OrgKeys lets a company keep its data keys under a key of its own (bring your own key, internal/byok). A company without one is
+// served by the platform's KeyWrapper as always; a company with one NEVER falls back to the platform key, even when its own key
+// is revoked (the error propagates: fail closed).
+type OrgKeys interface {
+	// WrapForVault wraps dek under the company's key. wrapped == nil and err == nil: the company has no key of its own.
+	WrapForVault(ctx context.Context, org string, dek []byte) (wrapped []byte, kekID string, err error)
+	// UnwrapForVault opens a data key wrapped by WrapForVault.
+	UnwrapForVault(ctx context.Context, org string, wrapped []byte) ([]byte, error)
+}
+
+// OrgKEKPrefix marks the KEK id of a data key wrapped under a company's own key.
+const OrgKEKPrefix = "byok:"
+
 // Vault encrypts, stores and hands out credentials.
 type Vault struct {
 	repo Repo
 	kw   KeyWrapper // nil: fail closed
-	mu   sync.Mutex
+	// Org (optional) is the company's own key (BYOK).
+	Org OrgKeys
+	mu  sync.Mutex
 	// Suspects, when set, receives every secret stored or revealed.
 	Suspects Registrar
 	Now      func() time.Time
@@ -114,7 +130,32 @@ func (v *Vault) dek(ctx context.Context, org string, version int) ([]byte, error
 	if err != nil {
 		return nil, err
 	}
+	return v.unwrap(ctx, org, k)
+}
+
+// unwrap opens a stored data key: through the company's own key when that is what wrapped it (and only then), else the platform's.
+func (v *Vault) unwrap(ctx context.Context, org string, k DataKey) ([]byte, error) {
+	if strings.HasPrefix(k.KEKID, OrgKEKPrefix) {
+		if v.Org == nil {
+			return nil, fmt.Errorf("vault: the data key is under the company's own key and none is configured")
+		}
+		return v.Org.UnwrapForVault(ctx, org, k.Wrapped)
+	}
 	return v.kw.Unwrap(ctx, k.KEKID, k.Wrapped)
+}
+
+// wrap protects a data key with the company's own key when it has one, else with the platform's.
+func (v *Vault) wrap(ctx context.Context, org string, d []byte) ([]byte, string, error) {
+	if v.Org != nil {
+		w, id, err := v.Org.WrapForVault(ctx, org, d)
+		if err != nil {
+			return nil, "", err
+		}
+		if w != nil {
+			return w, id, nil
+		}
+	}
+	return v.kw.Wrap(ctx, d)
 }
 
 // activeDEK returns (creating on first use) the org's current data key.
@@ -126,7 +167,7 @@ func (v *Vault) activeDEK(ctx context.Context, org string) ([]byte, int, error) 
 	if !ok {
 		return v.newDEK(ctx, org, 1)
 	}
-	d, err := v.kw.Unwrap(ctx, k.KEKID, k.Wrapped)
+	d, err := v.unwrap(ctx, org, k)
 	return d, k.Version, err
 }
 
@@ -135,7 +176,7 @@ func (v *Vault) newDEK(ctx context.Context, org string, version int) ([]byte, in
 	if _, err := rand.Read(d); err != nil {
 		return nil, 0, err
 	}
-	w, id, err := v.kw.Wrap(ctx, d)
+	w, id, err := v.wrap(ctx, org, d)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -281,11 +322,11 @@ func (v *Vault) RewrapKeys(ctx context.Context, org string) error {
 		return err
 	}
 	for _, k := range keys {
-		d, err := v.kw.Unwrap(ctx, k.KEKID, k.Wrapped)
+		d, err := v.unwrap(ctx, org, k)
 		if err != nil {
 			return err
 		}
-		w, id, err := v.kw.Wrap(ctx, d)
+		w, id, err := v.wrap(ctx, org, d)
 		zero(d)
 		if err != nil {
 			return err

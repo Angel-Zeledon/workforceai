@@ -35,6 +35,7 @@ import { EmployeeTestCard } from "./employee-test/EmployeeTestCard";
 import { FeedbackCard } from "./feedback/FeedbackCard";
 import { PermissionsSection } from "./agent/PermissionsSection";
 import { HistorySection } from "./agent/HistorySection";
+import { AlmSection } from "./agent/AlmSection";
 import { PositionSection } from "./agent/PositionSection";
 import { SaveAsSkillButton } from "./skills/SaveAsSkillButton";
 import { useViewAll } from "@/lib/viewMode";
@@ -318,7 +319,7 @@ export function AgentPanel({ id }: { id: string }) {
             {part("employeeTest", null, <EmployeeTestCard id={id} />)}
             {part("feedback", null, <FeedbackCard id={id} />)}
             {part("quality", null, <QualityCard id={id} />)}
-            {part("history", null, <HistorySection id={id} />)}
+            {part("history", null, <><HistorySection id={id} /><AlmSection id={id} /></>)}
           </>
         )}
       </div>

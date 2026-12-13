@@ -34,7 +34,7 @@ type Env struct {
 	// of the functions of direction; nil falls back to Admin.
 	Platform, Finance, Legal func(http.Handler) http.Handler
 	// GuardQuery (optional) may refuse a compliance search or export (a private department needs an exceptional access).
-	GuardQuery func(r *http.Request, q compliance.Query) error
+	GuardQuery func(r *http.Request, q compliance.Query) (compliance.Query, error)
 	// AfterDelegates (optional) runs after the compliance delegates changed: the old delegation is now the function
 	// Cumplimiento, so the host mirrors it there.
 	AfterDelegates func(r *http.Request, userIDs []string)
@@ -47,6 +47,9 @@ type Env struct {
 	// SeesAllPeople (E0, optional) reports whether the caller may see the costs of every person
 	// (by=person); otherwise the report keeps the caller's own row only. nil = everybody may.
 	SeesAllPeople func(r *http.Request) bool
+	// PersonDetail (optional) reports whether the company recorded the legal basis for usage by name: without it the
+	// by=person report keeps each person's own row only, whoever asks. nil = allowed.
+	PersonDetail func(r *http.Request) bool
 	// Person (E0, optional) is the caller's person id (the key of their own by=person row).
 	Person func(r *http.Request) string
 }
@@ -66,6 +69,11 @@ type Handler struct {
 	Now      func() time.Time
 	// OnLimitChange (optional) is called after a department limit changed (wakes the calls paused on it).
 	OnLimitChange func()
+	// LimitGuard (optional) refuses a limit that breaks the allocation of the department tree (a department never gets
+	// more than the one above it allows, nor less than what is allocated under it); AfterLimit (optional) runs after it
+	// was written, to carry a change of a department that splits its budget down to its children.
+	LimitGuard func(ctx context.Context, org, dept string, usd float64) error
+	AfterLimit func(ctx context.Context, org, dept, actor string)
 	// PeriodStart (optional) is the start of the budget period of the organization (month or fiscal year) the spend of
 	// the departments counts from; nil = the calendar month.
 	PeriodStart func(ctx context.Context, org string) time.Time
@@ -82,6 +90,10 @@ type Handler struct {
 	// Approvals (optional) lets the company's own system decide an approval through the public API (scope
 	// approvals:decide). Without it the two routes are not mounted.
 	Approvals ExternalApprovals
+	// PublicExtra (optional) adds routes to the token-authenticated public API without the governance package knowing
+	// them (the introspection of agent credentials, the metrics). need(scope) is the scope guard of the API: the route
+	// runs only for a token that holds the scope, and the organization of the request is the one of the token.
+	PublicExtra func(r chi.Router, need func(scope string) func(http.Handler) http.Handler)
 }
 
 // reports is the ledger the console reads: by department it follows the real office of each agent.
@@ -334,9 +346,18 @@ func (h *Handler) putDepartmentLimit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, fmt.Errorf("%w: monthly_usd must be between 0 and 1e9", ErrInvalid))
 		return
 	}
+	if h.LimitGuard != nil {
+		if err := h.LimitGuard(r.Context(), h.Env.Org(r), d, body.MonthlyUSD); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	if err := h.Admin.SetDepartmentLimit(r.Context(), h.Env.Org(r), d, body.MonthlyUSD, h.Env.Actor(r)); err != nil {
 		h.fail(w, err)
 		return
+	}
+	if h.AfterLimit != nil {
+		h.AfterLimit(r.Context(), h.Env.Org(r), d, h.Env.Actor(r))
 	}
 	if h.OnLimitChange != nil {
 		h.OnLimitChange()
@@ -388,7 +409,7 @@ func (h *Handler) usageReport(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if rep.By == ByPerson && h.Env.SeesAllPeople != nil && !h.Env.SeesAllPeople(r) {
+	if rep.By == ByPerson && (h.Env.SeesAllPeople != nil && !h.Env.SeesAllPeople(r) || h.Env.PersonDetail != nil && !h.Env.PersonDetail(r)) {
 		me := ""
 		if h.Env.Person != nil {
 			me = h.Env.Person(r)

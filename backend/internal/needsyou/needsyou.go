@@ -50,6 +50,9 @@ const (
 	// KindPermissionExpiry: a permission exception that raises autonomy ends soon (the responsible renews it), ended, or waits
 	// for an independent reviewer to accept it (Params: state, category).
 	KindPermissionExpiry = "permission_expiry"
+	// KindPilot: a pilot of the company reaches its decision date (14 days or less, or overdue) and the sponsor and the direction
+	// decide: extend, convert or end (Params: days_left, decision_date).
+	KindPilot = "pilot"
 )
 
 // Urgency of an item: high first, then normal, then low.

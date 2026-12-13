@@ -14,6 +14,7 @@ import { Btn } from "../ui";
 import { Field, inputCls } from "./shared";
 import { connectorErrKey } from "@/lib/connectorsLogic";
 import { McpRoute, McpRouteLine } from "./McpRoute";
+import { ErpProfileSelect, ErpReportSection } from "./ErpProfile";
 
 /** Forms of the mcp provider ("Servidor MCP"). The key lives in the uncontrolled input given by the wizard (keyRef):
  *  it is read from the DOM when "Discover tools" or "Save" is pressed and is never kept in React state. */
@@ -179,6 +180,7 @@ export function McpFields({ draft, setDraft, errors, keyRef, office }: {
           placeholder={draft.connector_id ? "http://erp.interno:8080/mcp" : "https://mcp.example.com/mcp"} value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [], probe: null, login: "key" }))} />
         <FieldErr code={errors?.base_url} testId="conn-mcp-err-url" />
       </Field>
+      <ErpProfileSelect value={draft.profile} onChange={(profile) => setDraft((d) => ({ ...d, profile }))} />
       <StepTitle n={2} k="conn.mcp.step2" />
       {draft.connector_id ? (
         <p data-testid="conn-mcp-no-oauth" className="text-[11px] text-mute">{t("mcpnet.route.noOauth")}</p>
@@ -350,6 +352,7 @@ export function McpDrawerSection({ c, canEdit }: { c: Connection; canEdit: boole
       <McpRouteLine connectorId={c.source?.connector_id} />
       {!isOAuthMcp(c) && <p className="text-mute">{t(c.source?.no_key || !c.credential ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>}
       {c.source?.description && <p className="whitespace-pre-wrap">{c.source.description}</p>}
+      {c.source?.profile && <ErpReportSection connectionId={c.id} profile={c.source.profile} />}
       {hasChanged && <p data-testid="conn-mcp-changed-banner" className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">{t("conn.mcp.changedBanner")}</p>}
       {missing.length > 0 && <p data-testid="conn-mcp-missing" className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">{t("conn.mcp.missing", { list: missing.join(", ") })}</p>}
       {tools.length === 0 ? <p data-testid="conn-mcp-no-tools" className="text-mute">{t(isOAuthMcp(c) && c.status === "active" ? "mcpoauth.drawer.pickTools" : "conn.mcp.none")}</p> : (

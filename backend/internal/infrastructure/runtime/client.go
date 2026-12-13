@@ -24,6 +24,10 @@ type Client struct {
 	// piiMode returns what to do with national and bank identifiers for the request's office ("" = the default:
 	// hidden from the model). Sent as pii_mode on every call; the task and chat requests also carry it in house_rules.
 	piiMode func(ctx context.Context) string
+	// guard returns the data-protection fields of the request's company and office (mandatory zero retention, contract
+	// attestations, allowed regions, region of each provider), merged into every call. The runtime applies them to EVERY candidate
+	// provider, fallbacks included. Optional.
+	guard func(ctx context.Context) map[string]any
 }
 
 // New creates a client. Per-call deadlines come from the caller's context.
@@ -47,10 +51,16 @@ func (c *Client) WithPIIMode(fn func(ctx context.Context) string) *Client {
 	return c
 }
 
+// WithDataGuard installs the source of the data-protection fields (zero retention and regions) of the request's company and office.
+func (c *Client) WithDataGuard(fn func(ctx context.Context) map[string]any) *Client {
+	c.guard = fn
+	return c
+}
+
 // body marshals a request and merges the organization model policy and the personal-data mode into it.
 func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) {
 	raw, err := json.Marshal(in)
-	if err != nil || (c.policy == nil && c.piiMode == nil) {
+	if err != nil || (c.policy == nil && c.piiMode == nil && c.guard == nil) {
 		return raw, err
 	}
 	var p application.RuntimePolicy
@@ -64,12 +74,21 @@ func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) 
 	if c.piiMode != nil {
 		mode = c.piiMode(ctx)
 	}
-	if p.Empty() && mode == "" {
+	var guard map[string]any
+	if c.guard != nil && path != "/v1/estimate" {
+		guard = c.guard(ctx)
+	}
+	if p.Empty() && mode == "" && len(guard) == 0 {
 		return raw, nil
 	}
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return raw, nil // not an object: send as is
+	}
+	for k, v := range guard { // after the request's own fields: the company's rule is never overridden by the caller's body
+		if vj, err := json.Marshal(v); err == nil {
+			m[k] = vj
+		}
 	}
 	if mode != "" {
 		if mj, err := json.Marshal(mode); err == nil {

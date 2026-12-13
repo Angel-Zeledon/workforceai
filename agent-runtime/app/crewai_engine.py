@@ -65,6 +65,7 @@ from .models import (
     Usage,
 )
 from .providers import (
+    sends_store_false,
     _api_key,
     DEFAULT_MODELS,
     ERR_BAD_OUTPUT,
@@ -381,7 +382,7 @@ class CrewAIEngine(AgentEngine):
                 kw["organization"] = cfg.org_id
             if cfg.project_id:
                 kw["project"] = cfg.project_id
-            if zero_retention_enabled() and not cfg.base_url:
+            if zero_retention_enabled() and not cfg.base_url:  # (Azure behind `openai` is handled below)
                 # Zero data retention (docs/seguridad-datos-y-retencion.md): OpenAI is asked not to store the
                 # request/response. Only the official endpoint: OpenAI-compatible third parties may reject the field.
                 # (CrewAI's own `store` option only reaches the Responses API; Chat Completions gets it as an extra
@@ -391,6 +392,10 @@ class CrewAIEngine(AgentEngine):
                 # Live finding (production, gpt-5-mini, 2026-11-03): OpenAI's reasoning models (gpt-5, o-series)
                 # reject max_tokens with a 400 and cap the answer with max_completion_tokens instead.
                 kw["max_completion_tokens"] = kw.pop("max_tokens")
+        if sends_store_false(cfg):
+            # Azure OpenAI (behind `custom`, or `openai` with an Azure base URL): the same `store: false`
+            # (providers.sends_store_false; the abuse-monitoring opt-out itself is an account contract).
+            kw["additional_params"] = {"store": False}
         return kw
 
     def test_provider(self, cfg: ProviderConfig) -> dict[str, Any]:

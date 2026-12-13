@@ -55,6 +55,15 @@ type Query struct {
 	To         *time.Time `json:"to"` // exclusive
 	Text       string     `json:"text"`
 	Kinds      []string   `json:"kinds"` // empty = all
+
+	// The three fields below are never read from a client: the server sets them (the guard of the search).
+	//
+	// Reader is who asks (the log of reads of personal chats names them) and Via what they read through.
+	Reader string `json:"-"`
+	Via    string `json:"-"`
+	// ExcludeIDs are the departments and agents the reader has no access to (private departments without an active
+	// exceptional access): nothing of them comes out, whatever else the query names.
+	ExcludeIDs []string `json:"-"`
 }
 
 // Filter is a Query with the people, agents and departments resolved to ids. nil slices mean "no filter".
@@ -63,6 +72,11 @@ type Filter struct {
 	DeptIDs   []string
 	From, To  *time.Time
 	Text      string
+	// ExcludeIDs: departments and agents left out of every kind (see Query.ExcludeIDs).
+	ExcludeIDs []string
+	// ChatOwners are the people whose PERSONAL chats (private threads) may be read; a personal chat of anybody else
+	// never comes out. nil = nobody's: the default is that a personal chat is its owner's alone (chatread).
+	ChatOwners []string
 }
 
 // Table is one kind of result, readable as it is: the columns and the rows of text.
@@ -79,11 +93,27 @@ type Source interface {
 	Rows(ctx context.Context, org string, f Filter, kind string, limit int) (Table, error)
 }
 
+// PrivateOwnerLister is implemented by a Source that keeps personal chats: it names the owners of the personal chats
+// the filter matches (the filter's own ChatOwners ignored), so the policy can decide on each of them.
+type PrivateOwnerLister interface {
+	PrivateOwners(ctx context.Context, org string, f Filter) ([]string, error)
+}
+
+// ChatPolicy is the company's rule on reading the personal chats of the people (internal/chatread).
+type ChatPolicy interface {
+	// Allow returns the owners, of those given, whose personal chats the reader may read.
+	Allow(ctx context.Context, org, reader string, owners []string) ([]string, error)
+	// Read records that a query of reader included the personal chats of owners (before the result leaves).
+	Read(ctx context.Context, org, reader, via string, owners []string) error
+}
+
 // Service runs the searches and the exports.
 type Service struct {
 	Source Source
 	Expand legalhold.Expander // turns a department or a person into the ids their work carries (optional)
-	Now    func() time.Time
+	// ChatPolicy decides whose personal chats come out. nil: nobody's (a personal chat is its owner's alone).
+	ChatPolicy ChatPolicy
+	Now        func() time.Time
 	// MaxRows and MaxBytes override the limits (tests).
 	MaxRows  int
 	MaxBytes int
@@ -154,6 +184,7 @@ func (s *Service) Resolve(ctx context.Context, org string, q Query) (Filter, []s
 		return f, nil, invalid("the end date must be after the start date")
 	}
 	f.From, f.To, f.Text = q.From, q.To, q.Text
+	f.ExcludeIDs = q.ExcludeIDs
 	if p := strings.TrimSpace(q.Person); p != "" {
 		f.PersonIDs = []string{p}
 	}
@@ -168,6 +199,48 @@ func (s *Service) Resolve(ctx context.Context, org string, q Query) (Filter, []s
 		}
 	}
 	return f, kinds, nil
+}
+
+// scopeChats limits the personal chats of the filter to the owners the policy lets the reader read and returns them
+// (what has to be recorded as read when the result carries conversations).
+func (s *Service) scopeChats(ctx context.Context, org string, q Query, f *Filter) ([]string, error) {
+	f.ChatOwners = nil
+	l, ok := s.Source.(PrivateOwnerLister)
+	if !ok || s.ChatPolicy == nil {
+		return nil, nil
+	}
+	owners, err := l.PrivateOwners(ctx, org, *f)
+	if err != nil || len(owners) == 0 {
+		return nil, err
+	}
+	allowed, err := s.ChatPolicy.Allow(ctx, org, q.Reader, owners)
+	if err != nil {
+		return nil, err
+	}
+	f.ChatOwners = allowed
+	return allowed, nil
+}
+
+// convCount is how many conversation rows the result will carry (0 when the kind was not asked for).
+func convCount(kinds []string, counts map[string]int) int {
+	for _, k := range kinds {
+		if k == KindConversations {
+			return counts[KindConversations]
+		}
+	}
+	return 0
+}
+
+// recordReads writes the log of the reads of personal chats when the result has conversations.
+func (s *Service) recordReads(ctx context.Context, org string, q Query, owners []string, conversations int) error {
+	if s.ChatPolicy == nil || len(owners) == 0 || conversations == 0 {
+		return nil
+	}
+	via := q.Via
+	if via == "" {
+		via = "compliance"
+	}
+	return s.ChatPolicy.Read(ctx, org, q.Reader, via, owners)
 }
 
 // Summary is the answer of a search: the number of rows of each kind and a first look.
@@ -202,8 +275,15 @@ func (s *Service) Search(ctx context.Context, org string, q Query) (Summary, err
 	if err != nil {
 		return Summary{}, err
 	}
+	owners, err := s.scopeChats(ctx, org, q, &f)
+	if err != nil {
+		return Summary{}, err
+	}
 	counts, err := s.Source.Count(ctx, org, f)
 	if err != nil {
+		return Summary{}, err
+	}
+	if err := s.recordReads(ctx, org, q, owners, convCount(kinds, counts)); err != nil {
 		return Summary{}, err
 	}
 	sum := Summary{Counts: map[string]int{}, Preview: map[string][]Record{}, TooLarge: []string{}, Limit: s.maxRows()}
@@ -223,14 +303,14 @@ func (s *Service) Search(ctx context.Context, org string, q Query) (Summary, err
 
 // Manifest is what an export contains: it is the index of the ZIP and the entry of the audit trail.
 type Manifest struct {
-	Org         string              `json:"organization"`
-	GeneratedAt time.Time           `json:"generated_at"`
-	GeneratedBy string              `json:"generated_by"`
-	Filters     map[string]string   `json:"filters"`
-	Counts      map[string]int      `json:"counts"`
-	Files       []ManifestFile      `json:"files"`
-	Bytes       int                 `json:"bytes"`
-	Note        string              `json:"note"`
+	Org         string            `json:"organization"`
+	GeneratedAt time.Time         `json:"generated_at"`
+	GeneratedBy string            `json:"generated_by"`
+	Filters     map[string]string `json:"filters"`
+	Counts      map[string]int    `json:"counts"`
+	Files       []ManifestFile    `json:"files"`
+	Bytes       int               `json:"bytes"`
+	Note        string            `json:"note"`
 }
 
 // ManifestFile is one file of the ZIP.
@@ -302,8 +382,15 @@ func (s *Service) Export(ctx context.Context, org, by string, q Query, w io.Writ
 	if err != nil {
 		return Manifest{}, err
 	}
+	owners, err := s.scopeChats(ctx, org, q, &f)
+	if err != nil {
+		return Manifest{}, err
+	}
 	counts, err := s.Source.Count(ctx, org, f)
 	if err != nil {
+		return Manifest{}, err
+	}
+	if err := s.recordReads(ctx, org, q, owners, convCount(kinds, counts)); err != nil {
 		return Manifest{}, err
 	}
 	for _, k := range kinds {

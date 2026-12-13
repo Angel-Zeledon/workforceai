@@ -1,6 +1,7 @@
 package application
 
 import (
+	"aiworkforce/backend/internal/byok"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -19,10 +20,16 @@ import (
 
 // Failure codes (the runtime's codes plus the ones the backend decides itself).
 const (
-	FailAuth           = "provider_auth"
-	FailNoBalance      = "provider_no_balance"
-	FailModelNotFound  = "provider_model_not_found"
-	FailNoAllowed      = "no_allowed_provider"
+	FailAuth          = "provider_auth"
+	FailNoBalance     = "provider_no_balance"
+	FailModelNotFound = "provider_model_not_found"
+	FailNoAllowed     = "no_allowed_provider"
+	// FailZeroRetention: zero retention is mandatory for this data and no allowed provider can promise it.
+	FailZeroRetention = "zero_retention_unavailable"
+	// FailRegionBlocked: the organization's data may only be processed in some regions and no allowed provider is in one.
+	FailRegionBlocked = "region_blocked"
+	// FailDataKeyRevoked: the organization revoked the key that protects its data (BYOK): nothing can be read.
+	FailDataKeyRevoked = "data_key_revoked"
 	FailRateLimited    = "provider_rate_limited"
 	FailUnavailable    = "provider_unavailable"
 	FailContentBlocked = "provider_content_blocked"
@@ -98,6 +105,8 @@ func Classify(err error) Failure {
 		f.Code = FailCallBudget
 	case errors.Is(err, ErrProviderNoBalance):
 		f.Code = FailNoBalance
+	case errors.Is(err, byok.ErrKeyRevoked) || errors.Is(err, byok.ErrKeyUnavailable):
+		f.Code = FailDataKeyRevoked
 	case hasRT && runtimeFailCode(re) != "":
 		f.Code = runtimeFailCode(re)
 	case errors.Is(err, context.DeadlineExceeded):
@@ -108,7 +117,8 @@ func Classify(err error) Failure {
 		f.Code = FailRuntimeDown
 	}
 	switch f.Code {
-	case FailAuth, FailNoBalance, FailModelNotFound, FailNoAllowed, FailCallBudget, FailOrgBudget:
+	case FailAuth, FailNoBalance, FailModelNotFound, FailNoAllowed, FailCallBudget, FailOrgBudget,
+		FailZeroRetention, FailRegionBlocked, FailDataKeyRevoked:
 		f.Stops = true
 	}
 	f.Retryable = !f.Stops && f.Code != FailCanceled && retryableTaskErr(err)
@@ -122,7 +132,7 @@ func Classify(err error) Failure {
 func runtimeFailCode(re *RuntimeError) string {
 	switch re.Code {
 	case FailAuth, FailNoBalance, FailModelNotFound, FailNoAllowed, FailRateLimited, FailUnavailable,
-		FailContentBlocked, FailTimeout, FailBadOutput, FailCallBudget:
+		FailContentBlocked, FailTimeout, FailBadOutput, FailCallBudget, FailZeroRetention, FailRegionBlocked:
 		return re.Code
 	case "all_providers_failed", "provider_error": // older runtimes
 		return FailUnavailable
@@ -261,6 +271,15 @@ func Phrase(f Failure, lang string) string {
 	case FailNoAllowed:
 		return pick("La política de tu organización no permite ningún proveedor de IA configurado: revisa los proveedores permitidos en Ajustes → Modelo de IA; las tareas pendientes quedan en espera.",
 			"Your organization's policy allows none of the configured AI providers: review the allowed providers in Settings → AI model; pending tasks are on hold.")
+	case FailZeroRetention:
+		return pick("Estos datos exigen retención cero y ningún proveedor de IA permitido puede garantizarla: no se envió nada. Pide a cumplimiento que confirme el contrato de retención cero del proveedor en Ajustes → Protección de datos, o que permita un proveedor que lo cumpla.",
+			"This data requires zero retention and no allowed AI provider can guarantee it: nothing was sent. Ask compliance to confirm the provider's zero-retention contract in Settings → Data protection, or to allow a provider that meets it.")
+	case FailRegionBlocked:
+		return pick("Los datos de tu empresa solo pueden procesarse en las regiones que eligió, y ningún proveedor de IA permitido trabaja en ellas: no se envió nada. Pide a quien administra que declare la región del proveedor o permita uno de esas regiones en Ajustes → Protección de datos.",
+			"Your company's data may only be processed in the regions it chose, and no allowed AI provider works in them: nothing was sent. Ask your administrator to declare the provider's region or to allow one in those regions in Settings → Data protection.")
+	case FailDataKeyRevoked:
+		return pick("La empresa revocó la clave que protege sus datos, así que no se pueden leer ni procesar por ahora. Para recuperarlos, quien administra debe restaurar la clave en su sistema de claves y volver a conectarla en Ajustes → Protección de datos.",
+			"The company revoked the key that protects its data, so it cannot be read or processed for now. To get it back, your administrator must restore the key in their key system and reconnect it in Settings → Data protection.")
 	case FailRateLimited:
 		return pick("El proveedor de IA recibió demasiadas peticiones en poco tiempo. Espera un momento y vuelve a intentarlo.",
 			"The AI provider received too many requests in a short time. Wait a moment and try again.")

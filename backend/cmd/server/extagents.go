@@ -21,7 +21,8 @@ func wireExtAgents(log *slog.Logger, pg *postgres.Store, rec *application.Record
 	if pg != nil {
 		st = &postgres.ExtAgentStore{S: pg}
 	}
-	cfg := extagents.Config{Store: st, Sealer: sealer, Transport: &extagents.HTTPTransport{},
+	tr := &extagents.HTTPTransport{}
+	cfg := extagents.Config{Store: st, Sealer: sealer, Transport: tr,
 		Audit: func(ctx context.Context, org, actor, action, id string, d map[string]any) {
 			rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: "external_agent", EntityID: id, Details: d})
 		}}
@@ -77,6 +78,7 @@ func wireExtAgents(log *slog.Logger, pg *postgres.Store, rec *application.Record
 		}
 	}
 	svc := extagents.New(cfg)
+	tr.Internal = svc.Internal // the private network an organization allowed (off unless the platform administration turned it on)
 	if orch != nil && officesSvc != nil {
 		orch.SetExtAgentRunner(extRunner{svc: svc, offices: officesSvc})
 	}

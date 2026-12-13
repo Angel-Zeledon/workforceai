@@ -278,7 +278,8 @@ func run(log *slog.Logger) error {
 	orgChartSvc := wireOrgChart(pg, store, authStore, rec, orch, ws.projects, cfg.App.OrgID)
 	// <<< corporate organization model
 	// Passage index (capability 6): embeddings provider, data policy, budget and locale, then the worker.
-	bindDocIndex(ctx, log, ws.docIndex, store, rec, orch, modelPolicy, llmSvc, orgCfg)
+	var dataProt *dataProtect // built below, once the departments exist (dataprotect.go); the embeddings check reads it lazily
+	bindDocIndex(ctx, log, ws.docIndex, store, rec, orch, modelPolicy, llmSvc, orgCfg, func(c context.Context, org, provider string) bool { return dataProt.embeddingsBlocked(c, org, provider) })
 	meetingsSvc := wireMeetings(log, pg, store, rec, orch, cw, ws.drive) // meetings
 
 	// Standing per-project approvals: "always allow this internal, reversible action in this project".
@@ -348,6 +349,7 @@ func run(log *slog.Logger) error {
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
 	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch) // agents of other platforms, governed here
 	houseRulesSvc, piiModeSvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID) // "Cómo trabajamos": before Recover, so resumed work already follows it
+	dataProt = wireDataProtect(log, pg, store, authStore, officesSvc, extAgentsSvc, rt, cw.vault, cfg.App.OrgID) // zero retention, regions, own key, holdings, entry channels (dataprotect.go)
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
 	overridesStore := wireOverrides(pg) // own values of the agents: a position or a department that changes a value leaves them alone
 	if orgCfg != nil {
@@ -411,12 +413,16 @@ func run(log *slog.Logger) error {
 	// Client portal (B13): read-only share links of a project with the firm's branding.
 	deps.Portal, deps.PortalLimiter, deps.TrustedProxies = wirePortal(cfg, pg, rec, ws.projects, ws.artifacts, authStore), limiter, cfg.TrustedProxies
 	// Data inboxes: a URL + secret token any software can push JSON, CSV or files to; each push is a tainted drive file.
+	deps.DataGuard, deps.BYOK, deps.Holding, deps.Channels = dataProt.guard, dataProt.byok, dataProt.holding, dataProt.channels
 	deps.Inboxes, deps.InboxLimiter, deps.InboxBaseURL = wireInboxes(cfg, pg, rec, cw.ctl, custSvc, ws.drive), limiter, inboxBaseURL(cfg.UIBaseURL)
 	if deps.Inboxes != nil { // inbox triggers: an arrival may start a (tainted) request through the orchestrator
 		ir := inboxRequests{orch: orch, agents: store}
 		deps.Inboxes.SetRequests(ir, ir)
 		deps.Inboxes.SetSealer(cw.vault) // Mailgun signing keys of email inboxes are stored encrypted
 	}
+	// Data protection (rules per department, connection and agent) and event triggers (signed webhooks, ERP events, new files).
+	deps.DLP = wireDLP(pg, cw, officesSvc)
+	deps.Triggers = wireTriggers(pg, rec, cw, orch, store, officesSvc, ws.drive)
 	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
 	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {
 		return err
@@ -437,9 +443,10 @@ func run(log *slog.Logger) error {
 	deps.ExtAgents = extAgentsSvc
 	deps.Positions = positionsSvc
 	deps.Reorg = wireReorg(pg, officesSvc, orgChartSvc, positionsSvc, ws.drive, houseRulesSvc, orch, rec, cfg.App.OrgID) // P9: move an agent, merge departments
+	deps.Branch = wireBranch(pg, officesSvc, orgChartSvc, store, trustSvc, orgCfg, houseRulesSvc, rec, cfg.App.OrgID) // tree: preview of a move, close/restore, ceilings, budget split
 	deps.DeptDefaults, deps.Overrides = deptDefaultsSvc, overridesStore
 	bindResponsible(officesSvc, trustSvc, deps.Permissions) // a promotion or an exception that raises autonomy is never accepted by the agent's responsible
-	bindPositionLimits(positionsSvc, deptDefaultsSvc, overridesStore, policySvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
+	bindPositionLimits(positionsSvc, deptDefaultsSvc, overridesStore, policySvc, orch, trustSvc, deps.Permissions, store, orgCfg, deps.Branch) // the limits of positions reach the budget, the ladder and the permissions
 	startMemoryBackfill(ctx, log, memorySvc, store, orgIDs, cfg.App.OrgID) // after the office scope: see startMemoryBackfill
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
@@ -471,12 +478,17 @@ func run(log *slog.Logger) error {
 		} else {
 			log.Warn("no SMTP configured: new accounts are not verified and passwords cannot be reset by e-mail")
 		}
+		deps.ChannelMailer = authMailer // the answer to an e-mail received by a department address goes out the same way (nil: no reply)
 		idw, err := wireIdentity(pg, authStore, cw.vault, rec, cfg.UIBaseURL)
 		if err != nil {
 			return err
 		}
 		idw.startJanitor(ctx, log)
+		onFederated := wireDirectory(ctx, log, &deps, pg, store, rec, officesSvc, authStore, cw.conns, idw) // directory from the IdP + access reviews (migrations 1230, 1231)
+		branchOrgs, _ := store.(application.OrgLister)
+		startBranchJanitor(ctx, log, deps.Branch, branchOrgs)
 		svc, err := auth.NewService(auth.Config{
+			OnFederated:         onFederated, // the department and manager an OIDC sign-in carries
 			Policy:              idw.sso, // per-organization sign-in policy (require MFA, enforce SSO)
 			AutoJoin:            idw.sso, // join the organization that verified your e-mail domain, once the address is proven
 			RequireVerification: cfg.EmailVerification, Mailer: authMailer, AppURL: cfg.UIBaseURL,
@@ -529,6 +541,8 @@ func run(log *slog.Logger) error {
 		log.Warn("ENABLE_DEMO_RESET=true: POST /api/v1/demo/reset is exposed")
 	}
 	deps.History = wireAgentHistory(pg, deps, histObs) // F4: configuration history of each agent (agent_history.go)
+	deps.EvalCenter, deps.Promotion = wireALM(ctx, cfg, log, pg, store, rt, orch, rec, queries, rehearsalSvc, orgCfg, deps) // evaluation center, environments and promotion (alm.go)
+	wireObservability(ctx, log, pg, store, rec, officesSvc, extAgentsSvc, cw.ctl, cw.gw, cw.vault, &deps) // identity of the agents, session trace, SLOs (migrations 1270, 1271)
 	srv := api.NewHTTPServer(":"+cfg.Port, api.NewRouter(deps), api.Timeouts{
 		ReadHeader: cfg.ReadHeaderTimeout, Read: cfg.ReadTimeout, Write: cfg.WriteTimeout, Idle: cfg.IdleTimeout})
 

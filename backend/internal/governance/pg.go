@@ -201,6 +201,13 @@ func (p *PgStore) PurgeAudit(ctx context.Context, org string, cutoff time.Time, 
 }
 
 // keepArg is never nil: ANY(NULL) would make NOT(...) null and the row would be skipped for the wrong reason.
+// HeldFileSQL is the SQL condition «this file is under a legal hold» (f is the alias of drive_files, k the placeholder of the
+// held ids). The retention of documents by type (internal/docretention) uses the same condition as the general retention.
+func HeldFileSQL(f, k string) string { return heldFile(f, k) }
+
+// KeepArg is the held ids as an argument that is never NULL.
+func KeepArg(keep []string) []string { return keepArg(keep) }
+
 func keepArg(keep []string) []string {
 	if keep == nil {
 		return []string{}

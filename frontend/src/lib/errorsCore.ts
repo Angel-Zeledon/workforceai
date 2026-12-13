@@ -66,6 +66,10 @@ export const CODE_PHRASE: Record<string, string> = {
   provider_auth: "provider_auth", provider_model_not_found: "provider_model_not_found", no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited",
   provider_unavailable: "provider_unavailable", all_providers_failed: "provider_unavailable", provider_content_blocked: "provider_content_blocked", model_timeout: "model_timeout", model_bad_output: "model_bad_output",
  
+  // data protection, holdings, entry channels
+  zero_retention_unavailable: "zero_retention", region_blocked: "region_blocked", data_key_revoked: "data_key_revoked", key_service_unavailable: "data_key_revoked",
+  byok_not_enabled: "byok_state", byok_conflict: "byok_state", unknown_key_service: "byok_state", holding_code_invalid: "holding_code", holding_already_member: "holding_member",
+  holding_not_director: "holding_director", channel_sponsor_gone: "channel_sponsor", channel_limit_reached: "channel_limit", origin_not_allowed: "origin_blocked",
   insufficient_coins: "no_coins", already_owned: "owned", not_owned: "not_owned", layout_conflict: "layout_conflict",
   // goals, watchdog, projects
   cascade_changed: "cascade_changed", cascade_hidden: "cascade_changed", skip_blocks_result: "skip_blocked", skip_needs_confirm: "skip_confirm",
@@ -82,7 +86,7 @@ export const CODE_PHRASE: Record<string, string> = {
   // evidence for raising autonomy
   not_independent: "not_independent", rubber_stamp: "rubber_stamp", not_decided: "not_decided", system_decision: "not_decided", already_a_case: "already_a_case",
   // offices and people
-  agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
+  pilot_access: "pilot_access",   agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
   admin_required: "forbidden_admin", humans_only: "forbidden_admin", person_denied: "forbidden_admin", person_no_access: "forbidden_admin", no_access: "forbidden_admin",
   customer_isolation: "customer_isolation", customer_scope_unknown: "customer_isolation", customer_unavailable: "customer_isolation", resource_out_of_scope: "out_of_scope", outside_scope: "out_of_scope", moves_out_of_scope: "out_of_scope",
   // connections, data, web
@@ -96,6 +100,8 @@ export const CODE_PHRASE: Record<string, string> = {
   web_page_not_data: "web_not_data", fetch_failed: "fetch_failed", http_status: "fetch_failed", too_many_redirects: "fetch_failed", redirect_invalid: "fetch_failed", network: "fetch_failed",
   encryption_unavailable: "vault_unavailable", vault_required: "vault_unavailable", header_unavailable: "vault_unavailable", slack_auth_failed: "slack_auth", oauth_failed: "oauth_failed", provider_error: "provider_error",
   secret_detected: "secret_detected", memory_unavailable: "memory_unavailable", execution_record_unavailable: "memory_unavailable",
+  // data protection, ERP profiles, triggers
+  dlp_blocked: "dlp_blocked", erp_tool_not_read: "erp_tool_not_read", no_erp_profile: "no_erp_profile",
   // code execution, documents, images
   code_execution_disabled: "code_disabled", sandbox_unavailable: "code_disabled", auto_run_not_allowed: "code_disabled", code_tool_not_granted: "code_disabled", code_invalid: "code_invalid", code_daily_limit: "code_limit",
   pdf_invalid: "pdf_unreadable", pdf_encrypted: "pdf_unreadable", pdf_pages_invalid: "pdf_unreadable", pdf_too_large: "too_large", pdf_busy: "pdf_busy", pdf_timeout: "pdf_busy", render_failed: "pdf_busy", render_unavailable: "pdf_busy", image_invalid: "image_invalid",

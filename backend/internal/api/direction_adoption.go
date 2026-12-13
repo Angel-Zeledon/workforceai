@@ -64,7 +64,11 @@ type adoptionDept struct {
 	General    bool   `json:"general"`
 	Visibility string `json:"visibility"`
 	// CountsOnly: the viewer is not part of this private office, so names (people, agents) are left out.
-	CountsOnly      bool            `json:"counts_only"`
+	CountsOnly bool `json:"counts_only"`
+	// Suppressed: the department has fewer people than the smallest group the company shows (MinGroup), so none of its
+	// usage figures is given: with two or three people an aggregate says who did what.
+	Suppressed      bool            `json:"suppressed"`
+	MinGroup        int             `json:"min_group,omitempty"`
 	People          int             `json:"people"`
 	ActiveInRange   int             `json:"active_people_range"` // different people active at some point of the range
 	NotStartedCount int             `json:"not_started_count"`
@@ -318,7 +322,8 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	byName := s.usageDetail(r).Enabled // per-person detail only when the company declared its legal basis (outcomes.go)
+	ud := s.usageDetail(r)
+	byName := ud.Enabled // per-person detail only when the company declared its legal basis (outcomes.go)
 	starts := make([]string, weeks)
 	for i := range starts {
 		starts[i] = first.AddDate(0, 0, 7*i).Format("2006-01-02")
@@ -382,7 +387,20 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 				d.TopAgents = d.TopAgents[:adoptionTopAgents]
 			}
 		}
+		if ud.SmallGroup(len(o.Members)) {
+			// too few people to be anonymous: no figure of use, not even the count of who has not started
+			d.Suppressed, d.MinGroup = true, ud.EffectiveMinGroup()
+			for i := range d.Weeks {
+				d.Weeks[i] = adoptionWeek{Start: starts[i]}
+			}
+			d.Totals, d.ActiveInRange, d.NotStartedCount, d.AgentsUsed = adoptionTotals{}, 0, 0, 0
+			d.NotStarted, d.TopAgents, d.Certified, d.Trained = []personRef{}, []adoptionAgent{}, nil, nil
+		}
 		out = append(out, d)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"weeks": starts, "departments": out, "person_detail": byName})
+	if byName {
+		s.auditOutcome(ctx, domain.AuditLog{Actor: s.actor(r), Action: "usage_detail.viewed", Entity: "report", EntityID: "adoption",
+			Details: map[string]any{"departments": len(out)}})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"weeks": starts, "departments": out, "person_detail": byName, "min_group": ud.EffectiveMinGroup()})
 }

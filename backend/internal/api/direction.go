@@ -40,9 +40,56 @@ type directionRow struct {
 	Certified       *int        `json:"certified"` // leaders and direction with an exam certificate; nil when the training centre is not there
 	Trained         *int        `json:"trained"`   // people whose employee training is up to date; nil when the training centre is not there
 	FolderPath      string      `json:"folder_path"`
-	NeedsAttention  bool        `json:"needs_attention"`
+	// The tree: the department above ("" = top level or General itself), its level under General, its readable path
+	// and the totals of the whole branch (itself and everything under it; for General, the whole company).
+	ParentID       string          `json:"parent_id"`
+	Depth          int             `json:"depth"`
+	Path           string          `json:"path"`
+	Children       []string        `json:"children"`
+	Branch         directionBranch `json:"branch"`
+	NeedsAttention bool            `json:"needs_attention"`
 	// Utility is the thumbs of the last 30 days (nil when feedback is not there); without votes useful_pct is null.
 	Utility *feedback.Utility `json:"utility,omitempty"`
+}
+
+// directionBranch is the total of a department and everything under it. People are counted once (somebody who is in
+// two offices of the branch is one person).
+type directionBranch struct {
+	Departments     int     `json:"departments"`
+	People          int     `json:"people"`
+	Agents          int     `json:"agents"`
+	WorkInProgress  int     `json:"work_in_progress"`
+	PendingApproval int     `json:"pending_approvals"`
+	SpentMonthUSD   float64 `json:"spent_month_usd"`
+}
+
+// rollUp fills the totals of every branch from the numbers of each office.
+func rollUp(m *offices.Model, rows map[string]*directionRow) {
+	for id, row := range rows {
+		ids := append([]string{id}, m.Descendants(id)...)
+		people := map[string]bool{}
+		b := directionBranch{Departments: len(ids)}
+		for _, d := range ids {
+			r, ok := rows[d]
+			if !ok {
+				continue
+			}
+			if o, ok := m.Office(d); ok {
+				for _, u := range o.Members {
+					people[u] = true
+				}
+			}
+			b.Agents += r.Agents
+			b.WorkInProgress += r.WorkInProgress
+			b.PendingApproval += r.PendingApproval
+			b.SpentMonthUSD += r.SpentMonthUSD
+		}
+		if id == offices.GeneralID { // General is its own office and the root of the others: its totals are its own plus theirs
+			b.Departments = len(rows)
+		}
+		b.People = len(people)
+		row.Branch = b
+	}
 }
 
 func (s *server) directionDepartments(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +103,8 @@ func (s *server) directionDepartments(w http.ResponseWriter, r *http.Request) {
 	out := make([]*directionRow, 0, len(m.Offices()))
 	for _, o := range m.Offices() {
 		row := &directionRow{ID: o.ID, Name: o.Name, General: o.General, Visibility: o.Visibility,
-			Leads: s.people(m, o.Leads), People: len(o.Members), FolderPath: s.officeFolderPath(ctx, o.ID)}
+			Leads: s.people(m, o.Leads), People: len(o.Members), FolderPath: s.officeFolderPath(ctx, o.ID),
+			ParentID: o.ParentID, Depth: o.Depth, Path: o.Path, Children: m.Children(o.ID)}
 		rows[o.ID] = row
 		out = append(out, row)
 	}
@@ -165,6 +213,12 @@ func (s *server) directionDepartments(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, row := range out {
 		row.NeedsAttention = row.PendingApproval > 0
+	}
+	rollUp(m, rows)
+	for _, row := range out {
+		if row.Children == nil {
+			row.Children = []string{}
+		}
 	}
 	// the ones that need attention first (oldest waiting first), then the rest as the offices are ordered
 	sort.SliceStable(out, func(i, j int) bool {

@@ -98,3 +98,9 @@ test("a grant can keep a subset of the tools; all of them (or none picked) means
   assert.deepEqual(togglePicked(null, reads, "a"), ["b"]); // from "all", unticking one leaves the rest
   assert.deepEqual(togglePicked(["b"], reads, "a"), ["b", "a"]);
 });
+
+test("an ERP profile travels in the source only when chosen", () => {
+  assert.equal("profile" in draftToMcpSource(draft()), false);
+  assert.equal(draftToMcpSource(draft({ profile: "odoo" })).profile, "odoo");
+  assert.equal(draftToMcpSource(draft({ profile: "sap_s4hana", login: "oauth", oauth_scopes: ["a"] })).profile, "sap_s4hana");
+});

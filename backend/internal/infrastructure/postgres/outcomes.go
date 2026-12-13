@@ -41,9 +41,9 @@ func (s *Store) DeleteBaseline(ctx context.Context, orgID, office, kind string) 
 func (s *Store) GetUsageDetail(ctx context.Context, orgID string) (outcomes.UsageDetail, error) {
 	d, err := one(ctx, s, orgID, func(r scanner) (outcomes.UsageDetail, error) {
 		var d outcomes.UsageDetail
-		err := r.Scan(&d.Enabled, &d.LegalBasis, &d.UpdatedBy, &d.UpdatedAt)
+		err := r.Scan(&d.Enabled, &d.LegalBasis, &d.MinGroup, &d.UpdatedBy, &d.UpdatedAt)
 		return d, err
-	}, `SELECT enabled, legal_basis, updated_by, updated_at FROM org_usage_detail WHERE org_id=$1`, orgID)
+	}, `SELECT enabled, legal_basis, min_group, updated_by, updated_at FROM org_usage_detail WHERE org_id=$1`, orgID)
 	if err = mapErr(err); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return outcomes.UsageDetail{}, nil
@@ -58,7 +58,8 @@ func (s *Store) PutUsageDetail(ctx context.Context, orgID string, d outcomes.Usa
 	if d.UpdatedAt.IsZero() {
 		d.UpdatedAt = time.Now().UTC()
 	}
-	return s.exec(ctx, orgID, `INSERT INTO org_usage_detail (org_id, enabled, legal_basis, updated_by, updated_at) VALUES ($1,$2,$3,$4,$5)
-		ON CONFLICT (org_id) DO UPDATE SET enabled=EXCLUDED.enabled, legal_basis=EXCLUDED.legal_basis, updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
-		orgID, d.Enabled, d.LegalBasis, d.UpdatedBy, d.UpdatedAt)
+	return s.exec(ctx, orgID, `INSERT INTO org_usage_detail (org_id, enabled, legal_basis, min_group, updated_by, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+		ON CONFLICT (org_id) DO UPDATE SET enabled=EXCLUDED.enabled, legal_basis=EXCLUDED.legal_basis, min_group=EXCLUDED.min_group,
+			updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
+		orgID, d.Enabled, d.LegalBasis, d.MinGroup, d.UpdatedBy, d.UpdatedAt)
 }

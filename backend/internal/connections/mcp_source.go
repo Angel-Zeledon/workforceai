@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/connections/mcpoauth"
+	"aiworkforce/backend/internal/erpprofiles"
 	"aiworkforce/backend/internal/vault"
 )
 
@@ -100,6 +101,10 @@ func (s Source) NormalizeMCP() (Source, error) {
 	if len([]rune(s.Description)) > maxSourceDescription {
 		return Source{}, invalid("source.description is too long (max %d)", maxSourceDescription)
 	}
+	s.Profile = strings.ToLower(strings.TrimSpace(s.Profile))
+	if s.Profile != "" && !erpprofiles.Valid(s.Profile) {
+		return Source{}, invalid("source.profile is not a known ERP profile")
+	}
 	if len(s.Endpoints) > 0 {
 		return Source{}, invalid("an MCP source has no endpoints")
 	}
@@ -120,6 +125,13 @@ func (s Source) NormalizeMCP() (Source, error) {
 		t.Description = Truncate(strings.Join(strings.Fields(t.Description), " "), maxMCPDescription)
 		if !mcpHashRe.MatchString(t.Hash) {
 			t.Hash = ""
+		}
+		if t.ReadOnly && s.Profile != "" {
+			// An ERP profile never lets a tool that writes (or that it cannot tell is a read) pass as read-only: the
+			// name, the profile and the first word of the description are read, the strictest reading wins.
+			if ok, r := erpprofiles.CanBeReadOnly(s.Profile, t.Name, t.Description); !ok {
+				return Source{}, invalid("erp_tool_not_read: tool %q reads as %s for the %s profile (%s): it cannot be marked read-only", t.Name, r.Kind, s.Profile, r.Reason)
+			}
 		}
 		t.Params = dedupe(t.Params)
 		if len(t.Params) > maxMCPToolParams {

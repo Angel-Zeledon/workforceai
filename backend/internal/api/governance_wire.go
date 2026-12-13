@@ -31,6 +31,9 @@ type GovernanceDeps struct {
 	Audit     governance.AuditSource // nil when the audit trail is not configured
 	// OnLimitChange (optional) runs after a department limit changed.
 	OnLimitChange func()
+	// LimitGuard and AfterLimit (optional) keep the budget split of the department tree (internal/branch).
+	LimitGuard func(ctx context.Context, org, dept string, usd float64) error
+	AfterLimit func(ctx context.Context, org, dept, actor string)
 	// PeriodStart (optional) is the start of the budget period (month or fiscal year); nil = the calendar month.
 	PeriodStart func(ctx context.Context, org string) time.Time
 	// Holds, Compliance and Delegates (optional, Postgres only): legal holds, the compliance search and export, and
@@ -49,8 +52,8 @@ type GovernanceDeps struct {
 func (s *server) governanceHandler() *governance.Handler {
 	g := s.Governance
 	h := &governance.Handler{
-		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange, PeriodStart: g.PeriodStart, Directory: g.Directory,
-		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates, Approvals: g.ExternalApprovals,
+		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange, LimitGuard: g.LimitGuard, AfterLimit: g.AfterLimit, PeriodStart: g.PeriodStart, Directory: g.Directory,
+		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates, Approvals: g.ExternalApprovals, PublicExtra: s.publicObservability,
 		Env: governance.Env{
 			Org:    s.org,
 			Actor:  func(r *http.Request) string { return application.ActorFrom(r.Context(), "user") },
@@ -61,15 +64,15 @@ func (s *server) governanceHandler() *governance.Handler {
 					s.Rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: entity, EntityID: id, Details: details})
 				}
 			},
-			Admin:      s.requireRole(auth.RoleAdmin),
-			Owner:      s.requireRole(auth.RoleOwner),
-			Platform:   s.requireFunction(auth.FuncPlatform),
-			Finance:    s.requireFunction(auth.FuncFinance),
-			Legal:      s.requireFunction(auth.FuncCompliance, auth.FuncBusiness), // what an administrator could do before
+			Admin:          s.requireRole(auth.RoleAdmin),
+			Owner:          s.requireRole(auth.RoleOwner),
+			Platform:       s.requireFunction(auth.FuncPlatform),
+			Finance:        s.requireFunction(auth.FuncFinance),
+			Legal:          s.requireFunction(auth.FuncCompliance, auth.FuncBusiness), // what an administrator could do before
 			AfterDelegates: s.mirrorDelegates,
-			GuardQuery: s.guardPrivateSearch,
-			Metrics:    s.can(auth.PermMetricsRead),
-			AuditRead:  s.can(auth.PermAuditRead),
+			GuardQuery:     s.guardPrivateSearch,
+			Metrics:        s.can(auth.PermMetricsRead),
+			AuditRead:      s.can(auth.PermAuditRead),
 			// The compliance search and export: the owner (compliance:export) and the administrators the owner allowed.
 			Compliance:    s.complianceGuard(),
 			CanCompliance: s.canCompliance,
@@ -83,7 +86,9 @@ func (s *server) governanceHandler() *governance.Handler {
 				p, ok := auth.PrincipalFrom(r.Context())
 				return ok && p.Role.Rank() >= auth.RoleAdmin.Rank() && p.HasAnyFunction(auth.FuncBusiness, auth.FuncFinance)
 			},
-			Person: func(r *http.Request) string { return application.PersonFrom(r.Context()) },
+			// usage by name only when the company recorded its legal basis (compliance function; usage-detail)
+			PersonDetail: func(r *http.Request) bool { return s.Outcomes == nil || s.usageDetail(r).Enabled },
+			Person:       func(r *http.Request) string { return application.PersonFrom(r.Context()) },
 		},
 		Leads: func(r *http.Request) []string {
 			if g.Directory == nil {

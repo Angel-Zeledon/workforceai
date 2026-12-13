@@ -16,6 +16,9 @@ export interface AdoptionDept {
   visibility: "open" | "private";
   /** a private office the viewer is not part of: numbers only, no names */
   counts_only: boolean;
+  /** fewer people than the smallest group the company shows: no figures of use at all (min_group is that size) */
+  suppressed?: boolean;
+  min_group?: number;
   people: number;
   active_people_range: number;
   not_started_count: number;

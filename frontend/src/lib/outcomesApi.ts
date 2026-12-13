@@ -4,7 +4,7 @@ import { ALL_KIND, type OutcomeBaseline, type OutcomeDept, type OutcomeGroup, ty
 
 /** Contract: backend/internal/api/outcomes.go. */
 export interface BaselineInput { office: string; kind: string; baseline_hours: number; target_hours: number | null; note: string }
-export interface UsageDetail { enabled: boolean; legal_basis?: string; updated_by?: string; updated_at?: string }
+export interface UsageDetail { enabled: boolean; legal_basis?: string; min_group?: number; updated_by?: string; updated_at?: string }
 
 // Demo state: the baselines the leader enters and the per-person detail switch live in memory.
 const demoBaselines = new Map<string, OutcomeBaseline>();
@@ -26,9 +26,9 @@ export const outcomesApi = {
     await call("DELETE", `/direction/outcomes/baselines?${new URLSearchParams({ office, kind })}`);
   },
   usageDetail: (): Promise<UsageDetail> => (MOCK ? Promise.resolve({ ...demoDetail }) : call<UsageDetail>("GET", "/settings/usage-detail")),
-  saveUsageDetail: async (enabled: boolean, legalBasis: string): Promise<UsageDetail> => {
-    if (MOCK) { demoDetail = { enabled, legal_basis: enabled ? legalBasis : "" }; return { ...demoDetail }; }
-    return call<UsageDetail>("PUT", "/settings/usage-detail", { enabled, legal_basis: legalBasis });
+  saveUsageDetail: async (enabled: boolean, legalBasis: string, minGroup = 0): Promise<UsageDetail> => {
+    if (MOCK) { demoDetail = { enabled, legal_basis: enabled ? legalBasis : "", min_group: minGroup || 5 }; return { ...demoDetail }; }
+    return call<UsageDetail>("PUT", "/settings/usage-detail", { enabled, legal_basis: legalBasis, min_group: minGroup });
   },
 };
 

@@ -107,3 +107,15 @@ func (c reorgChart) SubDepartments(ctx context.Context, dept string) (int, error
 func (c reorgChart) DeleteDepartment(ctx context.Context, dept string) error {
 	return c.svc.DeleteDepartment(ctx, dept)
 }
+
+// Reparent and CloseMerged make the chart a reorg.TreeChart: a department with sub-departments can be merged (they go
+// under the destination) and the merged one is closed, not deleted (it can be restored for a period).
+func (c reorgChart) Reparent(ctx context.Context, dept, newParent string) error {
+	_, err := c.svc.MoveDepartment(ctx, dept, newParent)
+	return err
+}
+
+func (c reorgChart) CloseMerged(ctx context.Context, dept, into string) error {
+	_, err := c.svc.ArchiveBranch(ctx, dept, orgchart.ReasonMerged, into)
+	return err
+}

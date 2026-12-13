@@ -10,6 +10,7 @@ import (
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/budgetcaps"
+	"aiworkforce/backend/internal/chatread"
 	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/desk"
@@ -29,6 +30,7 @@ import (
 // edited, previewed and run by hand, but nothing runs on its own).
 func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder,
 	auditSvc *application.AuditService, orch *application.Orchestrator, sealer webhooks.Sealer, wh *webhooks.Service, officesSvc *offices.Service, deps *api.Deps) {
+	wirePilots(ctx, log, pg, store, rec, officesSvc, func() application.OrgLister { l, _ := store.(application.OrgLister); return l }(), deps) // bounded pilots (migration 1242)
 	if pg == nil {
 		deps.PersonQuota = &personquota.Service{Store: personquota.NewMemStore()} // demo: quotas live in memory
 		wireBudgetCaps(deps, orch, rec, budgetcaps.NewMemStore(), nil, nil)       // demo: modes and extras live in memory
@@ -76,10 +78,27 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 	if officesSvc != nil {
 		officesSvc.SetLegalHolds(holds)
 	}
+	if deps.Reorg != nil {
+		deps.Reorg.SetLegalHolds(holds) // a department under a hold is not merged away
+	}
+	if deps.Branch != nil {
+		deps.Branch.SetLegalHolds(holds) // nor closed
+	}
 
+	wireDocRetention(ctx, log, pg, rec, officesSvc, holds, lister, deps) // retention of documents by type (migration 1241)
 	deps.Exceptional = &exceptional.Service{Store: &exceptional.PgStore{DB: pg}}
+	// Reading the personal chats of the people: nobody but the owner unless the company recorded a legal basis for the
+	// country of that person (migration 1301); every read is logged and audited.
+	cr := &chatread.Service{Store: &chatread.PgStore{DB: pg}}
+	cr.OnRead = func(c context.Context, org string, rs []chatread.Read) {
+		for _, r := range rs {
+			rec.Audit(application.WithOrg(c, org), domain.AuditLog{Actor: r.ReaderID, Action: "chat_read.read", Entity: "person", EntityID: r.OwnerID,
+				Details: map[string]any{"via": r.Via, "legal_basis": r.Basis, "shown_to_employee": r.Notify}})
+		}
+	}
+	deps.ChatRead = cr
 	g := &api.GovernanceDeps{Tokens: &governance.TokenService{Store: gs}, Admin: gs, Reports: gs, Retention: gs, Purger: purger, Webhooks: wh,
-		Holds: holds, Delegates: lh, Compliance: &compliance.Service{Source: &compliance.PgSource{DB: pg}, Expand: lh}}
+		Holds: holds, Delegates: lh, Compliance: &compliance.Service{Source: &compliance.PgSource{DB: pg}, Expand: lh, ChatPolicy: cr}}
 	if auditSvc != nil { // avoid a non-nil interface holding a nil pointer
 		g.Audit = auditSvc
 	}
@@ -135,6 +154,11 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 			}
 		}
 		g.OnLimitChange = b.Wake
+	}
+	if deps.Branch != nil { // a limit keeps the allocation of the tree: a department never gets more than the one above it allows
+		g.LimitGuard = deps.Branch.CheckLimit
+		g.AfterLimit = deps.Branch.Rebalance
+		deps.Branch.SetOnLimitChange(g.OnLimitChange)
 	}
 	wireBudgetCaps(deps, orch, rec, &budgetcaps.PgStore{DB: pg}, dir, g) // mode and period of the caps (migrations 1060, 1061)
 	deps.Governance = g

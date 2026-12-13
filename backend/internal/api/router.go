@@ -2,6 +2,11 @@
 package api
 
 import (
+	"aiworkforce/backend/internal/byok"
+	"aiworkforce/backend/internal/channels"
+	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/holding"
+	"aiworkforce/backend/internal/mailer"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -29,9 +34,15 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/branch"
+	"aiworkforce/backend/internal/chatread"
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/piimode"
+	"aiworkforce/backend/internal/agentid"
+	"aiworkforce/backend/internal/sessiontrace"
+	"aiworkforce/backend/internal/slo"
+	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/budgetcaps"
@@ -43,9 +54,12 @@ import (
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/docindex"
+	"aiworkforce/backend/internal/docretention"
+	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
+	"aiworkforce/backend/internal/evalcenter"
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
@@ -62,7 +76,9 @@ import (
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/accessreview"
 	"aiworkforce/backend/internal/chargeback"
+	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/xreq"
@@ -71,10 +87,12 @@ import (
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
+	"aiworkforce/backend/internal/pilots"
 	"aiworkforce/backend/internal/peoplechat"
 	"aiworkforce/backend/internal/portal"
 	"aiworkforce/backend/internal/presence"
 	"aiworkforce/backend/internal/projects"
+	"aiworkforce/backend/internal/promotion"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
 	"aiworkforce/backend/internal/requestlib"
@@ -183,6 +201,9 @@ type Deps struct {
 	Positions *positions.Service
 	// Reorg serves /agents/{id}/move and /offices/{id}/merge (reorg.go): move an agent, merge departments. Optional.
 	Reorg *reorg.Service
+	// Branch serves the branch operations of the department tree (office_branch.go): the preview and the confirmed move,
+	// closing and restoring a branch, autonomy ceilings and the split of a budget. Optional.
+	Branch *branch.Service
 	// DeptDefaults serves /offices/{id}/defaults (dept_defaults.go): the rules of a department (starting level, monthly
 	// cap per agent, "nothing leaves without approval") that its positions and agents inherit. Optional.
 	DeptDefaults *deptdefaults.Service
@@ -204,6 +225,10 @@ type Deps struct {
 	TrustShadow *trust.ShadowService
 	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
 	EmployeeTests *employeetest.Service
+	// EvalCenter serves /eval-sets, /agents/{id}/evals and /eval-runs (alm.go): batch evaluations in rehearsal. Optional.
+	EvalCenter *evalcenter.Service
+	// Promotion serves /agents/{id}/environments, /promotions and /promotion-requirements (alm.go): draft, test, production, with approvals and mandatory evaluations. Optional.
+	Promotion *promotion.Service
 	// Feedback keeps the thumbs of usefulness on the answers of the agents (feedback.go). Optional.
 	Feedback feedback.Store
 	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
@@ -214,6 +239,10 @@ type Deps struct {
 	Intake *intake.Service
 	// ExtAgents is the registry of external agents (agents built on other platforms) with governed calls (external_agents.go). Optional.
 	ExtAgents *extagents.Service
+	// DocRetention is the retention of documents by type with a janitor and a preview (document_retention.go). Optional.
+	DocRetention *docretention.Service
+	// Pilots is the bounded pilot of a corporation: sponsor, named people, criteria, dashboard, decision (pilots.go). Optional.
+	Pilots *pilots.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
@@ -228,8 +257,29 @@ type Deps struct {
 	Absences *absences.Service
 	// HouseRules serves /rules (house_rules.go): "Cómo trabajamos", the instructions every agent follows. Optional.
 	HouseRules *houserules.Service
+	// DataGuard (zero retention, regions), BYOK (the company's own key), Holding (several companies) and Channels (API, department
+	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
+	DataGuard *dataguard.Service
+	BYOK      *byok.Manager
+	Holding   *holding.Service
+	Channels  *channels.Service
+	// ChannelMailer answers e-mails received by a department address (nil = no reply by e-mail).
+	ChannelMailer mailer.Mailer
 	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
 	PIIMode *piimode.Service
+	// AgentID serves the identity card of every agent, the revocation of its credentials, the key rotation, the public JWKS
+	// and the introspection of the public API (agent_identity.go). Optional.
+	AgentID *agentid.Service
+	// Sessions serves /requests/{id}/trace and /session-traces: the end-to-end trace of one conversation (session_trace.go). Optional.
+	Sessions *sessiontrace.Builder
+	// RequestedBy (optional) tells who asked for a request; nil = the orchestrator's run record. Used by the trace.
+	RequestedBy func(ctx context.Context, org, id string) string
+	// SLO serves /observability/slo and the Prometheus metrics of the public API (observability.go). Optional.
+	SLO *slo.Service
+	// Triggers serves the event triggers of a department (triggers.go) and the public POST /triggers/{id}/events. Optional.
+	Triggers *triggers.Service
+	// DLP serves the data-protection rules (dlp.go); the gateway reads the same service. Optional.
+	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
@@ -285,6 +335,9 @@ type Deps struct {
 	Contracts contract.Store
 	// Exceptional (optional) is the exceptional access to a private department (functions.go); nil leaves the routes off.
 	Exceptional *exceptional.Service
+	// ChatRead (optional) is the company's rule on reading the personal chats of the people (chat_read.go); nil: the
+	// settings and the employee's notice are off, and nobody's personal chat is readable by compliance.
+	ChatRead *chatread.Service
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
 	// BudgetCaps (optional) is the mode and period of the spending caps and the requests for an extra amount
@@ -293,6 +346,11 @@ type Deps struct {
 	// Chargeback (optional) is «Imputación»: the monthly allocation to cost centres, its close and export (chargeback.go); nil
 	// leaves the routes off.
 	Chargeback *chargeback.Service
+	// Directory (optional) is the company's directory from its identity provider: department and manager, the mapping to
+	// offices and its review queue (directory.go); nil leaves the routes off. AccessReviews (optional) is the periodic
+	// certification of access (access_reviews.go); nil leaves the routes off.
+	Directory     *directory.Service
+	AccessReviews *accessreview.Service
 	// ExtDocs (optional) reads the company's Microsoft 365 and Google Drive where they live, with each person's permissions
 	// (extdocs.go); nil leaves the routes off.
 	ExtDocs *extdocs.Service
@@ -393,10 +451,12 @@ func NewRouter(d Deps) http.Handler {
 		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
+		s.mountTriggersPublic(r)  // event triggers: POST /triggers/{id}/events, authenticated by its HMAC signature
+		s.mountChannelsPublic(r)  // entry points: API token, department e-mail webhook, intranet widget (channels.go)
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
 		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
-			r.Use(s.authenticate, s.tenant, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
+			r.Use(s.authenticate, s.tenant, s.pilotGate, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents", s.listAgents)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}", s.getAgent)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}/detail", s.agentDetail)
@@ -465,22 +525,33 @@ func NewRouter(d Deps) http.Handler {
 			s.mountFeedback(r)       // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
+			s.mountDocRetention(r)   // retention of documents by type: policies down the tree, janitor, preview (document_retention.go)
+			s.mountPilots(r)         // bounded pilot: named people, criteria, dashboard, decision (pilots.go)
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
 			s.mountAgentTenure(r)    // temporary helpers: end date, extend, let it end (agent_tenure.go)
 			s.mountAcademy(r)        // training centre: progress, exams and Mi equipo (academy.go)
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r)    // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r)   // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
+			s.mountALM(r)            // evaluation center, environments and promotion (alm.go)
 			s.mountAgentBulk(r)      // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
 			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
 			s.mountPIIMode(r)
+			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)
+			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)
+			s.mountObservability(r) // SLOs, error budget and alerts for IT (observability.go)
+			s.mountTriggers(r) // event triggers per department, ERP profiles and report (triggers.go)
+			s.mountDLP(r)      // data-protection rules per department, connection and agent (dlp.go)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
 			s.mountInboxes(r)    // data inboxes: admin routes
+			s.mountDataGuard(r)  // zero retention per provider, regions and the company's own key (dataguard.go)
+			s.mountHolding(r)    // several companies under one direction (holding.go)
+			s.mountChannels(r)   // entry points: admin routes (channels.go)
 			s.mountConnectors(r) // network connectors: create, list, rotate, revoke
 			s.mountPush(r)
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
@@ -491,6 +562,8 @@ func NewRouter(d Deps) http.Handler {
 			s.mountExtDocs(r)     // Microsoft 365 and Google Drive read where they live (extdocs.go)
 			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
 			s.mountChargeback(r)  // «Imputación»: allocation by cost centre, close, export (chargeback.go)
+			s.mountDirectory(r)     // directory from the IdP: claims, department mapping, review queue (directory.go)
+			s.mountAccessReviews(r) // periodic certification of access (access_reviews.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)        // requests to another department (xreq.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
@@ -509,6 +582,7 @@ func NewRouter(d Deps) http.Handler {
 			}
 		})
 	})
+	s.mountAgentJWKS(r) // the public keys that verify the credentials of the agents (agent_identity.go)
 	s.mountPublicAPI(r) // governance (single line): token-authenticated API at /api/public/v1
 	return r
 }

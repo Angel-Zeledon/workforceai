@@ -12,8 +12,21 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/directory"
 	"github.com/google/uuid"
 )
+
+// Directory is what SCIM tells about the people of the company's directory: their department and manager, and when
+// they join or leave (internal/directory implements it).
+type Directory interface {
+	Apply(ctx context.Context, org, actor string, a directory.Attrs) (directory.Outcome, error)
+	Joined(ctx context.Context, org, actor, userID string) error
+	Purge(ctx context.Context, org, actor, userID string) error
+	Leave(ctx context.Context, org, actor, userID string) (directory.LeaveResult, error)
+	// Refresh drops what the offices cached about the organization (a person joined or left).
+	Refresh(org string)
+	Person(ctx context.Context, org, userID string) (directory.Person, bool)
+}
 
 // Options configures a Service.
 type Options struct {
@@ -24,6 +37,8 @@ type Options struct {
 	DomainVerified func(ctx context.Context, orgID, email string) bool
 	Audit          func(ctx context.Context, orgID, actor, action string, details map[string]any)
 	Now            func() time.Time
+	// Directory (optional) receives the department and manager of each person and the joiners and leavers.
+	Directory Directory
 }
 
 // Service holds the provisioning logic.
@@ -45,6 +60,9 @@ func New(o Options) (*Service, error) {
 	}
 	return &Service{o: o}, nil
 }
+
+// SetDirectory installs the directory (call it before serving): the offices are built after the identity stack.
+func (s *Service) SetDirectory(d Directory) { s.o.Directory = d }
 
 // Error carries the SCIM status and scimType (RFC 7644 section 3.12).
 type Error struct {
@@ -129,12 +147,18 @@ type UserInput struct {
 	DisplayName string
 	Active      *bool
 	Role        auth.Role // "" = member
+	// Department and Manager come from the SCIM enterprise extension; nil = not sent. Manager is the reference the
+	// IdP uses (our id, its own externalId, or an e-mail address).
+	Department *string
+	Manager    *string
 }
 
 // View is a provisioned user joined with the account's name.
 type View struct {
 	User
-	Name string
+	Name       string
+	Department string // from the directory ("" = none)
+	ManagerID  string // account id of the manager ("" = none known)
 }
 
 func validRole(r auth.Role) bool {
@@ -145,6 +169,11 @@ func (s *Service) view(ctx context.Context, u User) View {
 	v := View{User: u, Name: u.UserName}
 	if acc, err := s.o.Auth.UserByID(ctx, u.UserID); err == nil {
 		v.Name = acc.Name
+	}
+	if s.o.Directory != nil {
+		if p, ok := s.o.Directory.Person(ctx, u.OrgID, u.UserID); ok {
+			v.Department, v.ManagerID = p.Department, p.ManagerUserID
+		}
 	}
 	return v
 }
@@ -229,7 +258,59 @@ func (s *Service) Create(ctx context.Context, orgID, actor string, in UserInput)
 		return View{}, err
 	}
 	s.o.Audit(ctx, orgID, actor, "scim.user_created", map[string]any{"user_id": userID, "role": string(role), "active": active})
+	s.directoryJoin(ctx, orgID, actor, userID, active, in.Department, in.Manager)
 	return s.view(ctx, u), nil
+}
+
+// directoryJoin tells the directory a person was provisioned: first what the IdP says about them, then (when they are
+// active) the joining itself, so they get exactly what their department maps to today and nothing a previous stay left.
+// A failure here never undoes the provisioning; it is audited and the next message of the IdP repeats it.
+func (s *Service) directoryJoin(ctx context.Context, org, actor, userID string, active bool, dept, mgr *string) {
+	d := s.o.Directory
+	if d == nil {
+		return
+	}
+	if active { // what an earlier stay left goes BEFORE the new department is applied
+		if err := d.Purge(ctx, org, actor, userID); err != nil {
+			s.o.Audit(ctx, org, actor, "directory.sync_failed", map[string]any{"user_id": userID, "step": "purge"})
+		}
+	}
+	if _, err := d.Apply(ctx, org, actor, directory.Attrs{UserID: userID, Source: directory.SourceSCIM, Department: dept, Manager: mgr}); err != nil {
+		s.o.Audit(ctx, org, actor, "directory.sync_failed", map[string]any{"user_id": userID, "step": "apply"})
+	}
+	d.Refresh(org)
+}
+
+// Attributes applies the department and the manager the IdP sent for an existing user.
+func (s *Service) Attributes(ctx context.Context, orgID, actor, id string, dept, mgr *string) error {
+	if s.o.Directory == nil || dept == nil && mgr == nil {
+		return nil
+	}
+	if _, err := s.o.Store.GetUser(ctx, orgID, id); err != nil {
+		return errNotFound
+	}
+	if _, err := s.o.Directory.Apply(ctx, orgID, actor, directory.Attrs{UserID: id, Source: directory.SourceSCIM, Department: dept, Manager: mgr}); err != nil {
+		s.o.Audit(ctx, orgID, actor, "directory.sync_failed", map[string]any{"user_id": id, "step": "apply"})
+		return errf(500, "", "the department could not be applied; the identity provider will retry")
+	}
+	s.o.Directory.Refresh(orgID)
+	return nil
+}
+
+// ExternalIDs maps the IdP's own ids of the organization's provisioned users to their account ids (the directory
+// resolves the manager reference with it). It only ever reads the organization it is asked about.
+func (s *Service) ExternalIDs(ctx context.Context, orgID string) (map[string]string, error) {
+	us, err := s.o.Store.ListUsers(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, u := range us {
+		if u.ExternalID != "" {
+			out[u.ExternalID] = u.UserID
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) addMember(ctx context.Context, u User) error {
@@ -289,6 +370,13 @@ func (s *Service) SetActive(ctx context.Context, orgID, actor, id string, active
 		if merr == nil && m.Role == auth.RoleOwner {
 			return View{}, errMutability
 		}
+		// The directory takes the access of the office side first (it needs to see them as a member). Whatever happens
+		// there the account is cut below: a failure is audited, never a reason to leave the person with access.
+		if s.o.Directory != nil {
+			if _, lerr := s.o.Directory.Leave(ctx, orgID, actor, id); lerr != nil {
+				s.o.Audit(ctx, orgID, actor, "directory.sync_failed", map[string]any{"user_id": id, "step": "leave"})
+			}
+		}
 		if rerr := s.o.Auth.RemoveMember(ctx, orgID, id); rerr != nil && !errors.Is(rerr, auth.ErrNotFound) {
 			return View{}, rerr
 		}
@@ -304,6 +392,14 @@ func (s *Service) SetActive(ctx context.Context, orgID, actor, id string, active
 		act = "scim.user_activated"
 	}
 	s.o.Audit(ctx, orgID, actor, act, map[string]any{"user_id": id})
+	if s.o.Directory != nil {
+		if active {
+			if err := s.o.Directory.Joined(ctx, orgID, actor, id); err != nil {
+				s.o.Audit(ctx, orgID, actor, "directory.sync_failed", map[string]any{"user_id": id, "step": "joined"})
+			}
+		}
+		s.o.Directory.Refresh(orgID)
+	}
 	return s.view(ctx, u), nil
 }
 
@@ -328,10 +424,38 @@ func (s *Service) Replace(ctx context.Context, orgID, actor, id string, in UserI
 			return View{}, err
 		}
 	}
-	if in.Active != nil {
-		return s.SetActive(ctx, orgID, actor, id, *in.Active)
+	return s.applyAndSetActive(ctx, orgID, actor, id, in.Active, in.Department, in.Manager)
+}
+
+// applyAndSetActive applies the department and manager the IdP sent together with an (in)activation, in the order that
+// never gives the wrong access: the new department first when the person is being (re)activated, so they join with it,
+// and after the departure when they are leaving.
+func (s *Service) applyAndSetActive(ctx context.Context, orgID, actor, id string, active *bool, dept, mgr *string) (View, error) {
+	if active != nil && *active {
+		if err := s.Attributes(ctx, orgID, actor, id, dept, mgr); err != nil {
+			return View{}, err
+		}
+		return s.SetActive(ctx, orgID, actor, id, true)
+	}
+	if active != nil {
+		if _, err := s.SetActive(ctx, orgID, actor, id, false); err != nil {
+			return View{}, err
+		}
+	}
+	if err := s.Attributes(ctx, orgID, actor, id, dept, mgr); err != nil {
+		return View{}, err
 	}
 	return s.Get(ctx, orgID, id)
+}
+
+// Apply is the PATCH entry point: the role (if any), then the attributes and the activation in the safe order.
+func (s *Service) Apply(ctx context.Context, orgID, actor, id string, role auth.Role, active *bool, dept, mgr *string) (View, error) {
+	if role != "" {
+		if _, err := s.SetRole(ctx, orgID, actor, id, role); err != nil {
+			return View{}, err
+		}
+	}
+	return s.applyAndSetActive(ctx, orgID, actor, id, active, dept, mgr)
 }
 
 // SetRole maps a user to one of the existing roles. The owner role is never reachable through SCIM.

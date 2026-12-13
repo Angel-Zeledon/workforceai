@@ -79,7 +79,7 @@ func TestClassifyEveryCode(t *testing.T) {
 func TestPhraseNeverContainsTheRawTextAndCoversEveryCode(t *testing.T) {
 	codes := []string{"provider_auth", "provider_no_balance", "provider_model_not_found", "no_allowed_provider", "provider_rate_limited",
 		"provider_unavailable", "provider_content_blocked", "model_timeout", "model_bad_output", "call_budget_exceeded", "org_budget",
-		"runtime_unavailable", "canceled", "internal", "unheard_of"}
+		"runtime_unavailable", "canceled", "internal", "unheard_of", "zero_retention_unavailable", "region_blocked", "data_key_revoked"}
 	leaks := []string{"runtime /v1", "status 5", `{"detail"`, "AuthenticationError", "agent-runtime", "sk-LEAK123", "expired_secret_key", "Traceback"}
 	for _, code := range codes {
 		for _, ks := range []string{"", application.KeyOwn, application.KeyPlatform} {
