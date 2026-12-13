@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Union
 
+from pydantic.json_schema import SkipJsonSchema
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 Risk = Literal["low", "medium", "high"]
@@ -130,6 +131,29 @@ def clean_citations(value: Any) -> list[dict[str, Any]]:
     return out
 
 
+MAX_METHOD_STEPS = 12
+MAX_METHOD_TEXT = 240
+
+
+def clean_method(value: Any) -> list[str]:
+    """The steps of a spreadsheet analysis in plain words (competitive review 2026-12, item 13). Keeps the steps that
+    say something; a malformed step is dropped, never a reason to lose the work."""
+    if not isinstance(value, (list, tuple)):
+        return []
+    out: list[str] = []
+    for item in value:
+        if isinstance(item, dict):
+            item = item.get("text")
+        if not isinstance(item, str):
+            continue
+        text = _one_line(item, MAX_METHOD_TEXT)
+        if text:
+            out.append(text)
+        if len(out) >= MAX_METHOD_STEPS:
+            break
+    return out
+
+
 class StructuredOutput(_Base):
     summary: str
     findings: list[str] = Field(default_factory=list)
@@ -143,11 +167,19 @@ class StructuredOutput(_Base):
     memory_notes: list[str] = Field(default_factory=list)
     # B6: where the key figures came from ({value, label, ref}); optional, verified by the backend.
     citations: list[Citation] = Field(default_factory=list)
+    # Visible method: the steps of a spreadsheet analysis in plain words (declared by the agent, shown as such).
+    # Hidden from the JSON schema on purpose (it costs prompt tokens on every call): METHOD_RULE names it when it applies.
+    method: SkipJsonSchema[list[str]] = Field(default_factory=list)
 
     @field_validator("citations", mode="before")
     @classmethod
     def _citations(cls, v: Any) -> list[dict[str, Any]]:
         return clean_citations(v)
+
+    @field_validator("method", mode="before")
+    @classmethod
+    def _method(cls, v: Any) -> list[str]:
+        return clean_method(v)
 
 
 class Usage(_Base):
@@ -1020,6 +1052,81 @@ class SummarizeRequest(_ProviderPolicyMixin):
 
 class SummarizeResponse(_Base):
     text: str
+    usage: Usage
+    provider: str | None = None
+    model: str | None = None
+
+
+# ---- structured OCR (competitive review 2026-12, item 21) ----
+MAX_OCR_IMAGES = 8
+
+
+class OCRBox(_Base):
+    """A rectangle on the page in fractions of the page (0..1), origin at the top left."""
+    x: float = 0.0
+    y: float = 0.0
+    w: float = 0.0
+    h: float = 0.0
+
+    @field_validator("x", "y", "w", "h", mode="before")
+    @classmethod
+    def _num(cls, v: Any) -> float:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return 0.0
+        return min(max(f, 0.0), 1.0) if f == f else 0.0
+
+    def valid(self) -> bool:
+        return self.w > 0 and self.h > 0 and self.x + self.w <= 1.0001 and self.y + self.h <= 1.0001
+
+
+class OCRLine(_Base):
+    text: str = ""
+    box: OCRBox = Field(default_factory=OCRBox)
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _text(cls, v: Any) -> str:
+        return _one_line(v, 600)
+
+
+class OCRTable(_Base):
+    box: OCRBox = Field(default_factory=OCRBox)
+    rows: list[list[str]] = Field(default_factory=list)
+
+    @field_validator("rows", mode="before")
+    @classmethod
+    def _rows(cls, v: Any) -> list[list[str]]:
+        if not isinstance(v, (list, tuple)):
+            return []
+        out: list[list[str]] = []
+        for r in v[:200]:
+            if isinstance(r, (list, tuple)):
+                out.append([_one_line(c, 200) for c in r[:30]])
+        return out
+
+
+class OCRPage(_Base):
+    page: int = 0
+    lines: list[OCRLine] = Field(default_factory=list)
+    tables: list[OCRTable] = Field(default_factory=list)
+    blank: bool = False
+
+
+class OCRRequest(_ProviderPolicyMixin):
+    """POST /v1/ocr: page images of a scan, read into lines with their position and tables. The same data policy,
+    regions, zero retention and own keys as any call that looks at an image: a provider that cannot see images, or is
+    not allowed, never receives the pages."""
+
+    images: list[ImagePart] = Field(default_factory=list, repr=False)
+    locale: Locale = "es"
+
+    _norm = field_validator("locale", mode="before")(normalize_locale)
+
+
+class OCRResponse(_Base):
+    pages: list[OCRPage] = Field(default_factory=list)
     usage: Usage
     provider: str | None = None
     model: str | None = None
