@@ -131,3 +131,17 @@ by the application role.
 ```
 TEST_DATABASE_URL=postgres://postgres:pw@127.0.0.1:55433/postgres?sslmode=disable go test ./internal/tenantdata/ -run PG -v -timeout 30m
 ```
+
+## One person (GDPR art. 15 and 17)
+
+- `ExportPerson` / `ErasePerson` (person.go, person_export.go): discovered from the schema like the organization purge. A column that
+  looks like a reference to a person must be classified in `person_schema.go` (`PersonOwned`: the row is hers and is deleted;
+  `PersonAttribs`: the record stays and she is replaced by the pseudonym; `NotPersonColumns`: with the reason). `TestMigrationsGuardPerson`
+  (no database) and `TestPGGuardPersonColumns` fail until a new column is classified.
+- Audit rows are never deleted: personal fields are rewritten to `erased-<hmac>` through a per-erasure key; `audit_redactions` keeps a
+  digest of each rewritten row so `audit.Verify` still proves the chain and notices a later edit. The key is sealed for `ShredGrace`, then
+  destroyed (`ShredDue`, run by the janitor): after that nobody can say who the pseudonym was.
+- A legal hold (person, department or company) stops the erasure with a plain sentence; the export is never blocked.
+- Only free text that contains her full name (6+ characters with a space), e-mail or id is scrubbed. A surname or first name alone is not.
+- Tables without row-level security (`NoRLSTables`, with the reason of each) are always bound to the organization in the erasure, so a
+  person who belongs to two companies keeps her account, memberships and sessions in the other.
