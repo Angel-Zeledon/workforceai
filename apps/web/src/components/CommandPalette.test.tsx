@@ -111,7 +111,7 @@ describe('buildCommands (from the route registry)', () => {
 
   it('starts with the nav of the level, then Settings', () => {
     const cmds = buildCommands(base, t);
-    expect(cmds.slice(0, 9).map((c) => c.label)).toEqual([
+    expect(cmds.slice(0, 10).map((c) => c.label)).toEqual([
       'Start with a question',
       'Projects',
       'Overview',
@@ -120,6 +120,7 @@ describe('buildCommands (from the route registry)', () => {
       'Runs',
       'Saved models',
       'Deployments',
+      'Reports',
       'Settings',
     ]);
     expect(byLabel(cmds, 'Data')?.to).toBe('/workspaces/w1/datasets?project=p1');
