@@ -1,6 +1,10 @@
 // Pure logic of the one sidebar everybody has (owner redesign 2026-12-13): what each profile sees in it. The server still
 // decides access on every route; this only decides what is drawn. No React, no network.
-import { showArea, type FunctionArea } from "./functionsLogic";
+import type { FunctionArea } from "./functionsLogic"; // type only: a logic module needs no other at run time (node --test)
+
+/** The two areas the menu asks about, as AREA_FUNCTIONS in functionsLogic.ts says (navLogic.test.mjs checks they agree). */
+export const NAV_AREA_FUNCTIONS: Partial<Record<FunctionArea, readonly string[]>> = { direction: ["business"], platform: ["platform"] };
+const showArea = (held: string[] | null, a: FunctionArea) => held === null || (NAV_AREA_FUNCTIONS[a] ?? []).some((f) => held.includes(f));
 
 /** The old sections that stay reachable by URL; only some of them are listed under «Más herramientas». */
 export type MoreId = "office" | "chats" | "projects" | "xreq" | "meetings" | "goals" | "people" | "offices" | "agents" | "skills" | "customers" | "connections";

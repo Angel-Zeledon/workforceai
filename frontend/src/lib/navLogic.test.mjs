@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { navPlan, moreTools, convGroup, groupConversations, greetingPart, departmentPath, firstName, isDirection, isLeader } from "./navLogic.ts";
+import { showArea } from "./functionsLogic.ts";
+import { NAV_AREA_FUNCTIONS, navPlan, moreTools, convGroup, groupConversations, greetingPart, departmentPath, firstName, isDirection, isLeader } from "./navLogic.ts";
 
 const base = { level: "person", leadsOffice: false, held: [], isAdmin: false, preferFull: false, pending: 0 };
 
@@ -80,4 +81,12 @@ test("first name", () => {
   assert.equal(firstName("Ana María Pérez"), "Ana");
   assert.equal(firstName("ana@acme.com"), "ana");
   assert.equal(firstName(null), "");
+});
+
+test("the menu's copy of the areas agrees with functionsLogic", () => {
+  for (const area of Object.keys(NAV_AREA_FUNCTIONS)) {
+    for (const f of ["business", "platform", "compliance", "finance"]) {
+      assert.equal(NAV_AREA_FUNCTIONS[area].includes(f), showArea([f], area), `${area} / ${f}`);
+    }
+  }
 });
