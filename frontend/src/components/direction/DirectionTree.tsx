@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { fmtUsd } from "@/lib/i18n-core";
-import { branchIds, buildTree, nodeTotals, visibleNodes, type DirectionRow, type TreeNode } from "@/lib/directionLogic";
+import { branchIds, buildTree, leadsLine, nodeTotals, visibleNodes, type DirectionRow, type TreeNode } from "@/lib/directionLogic";
 import { destinations } from "@/lib/branchLogic";
 import { Btn } from "../ui";
 import { MoveBranchDialog } from "./MoveBranchDialog";
@@ -15,7 +15,7 @@ import { ClosedBranches } from "./ClosedBranches";
  * The departments as a tree (department › subdepartment › …). Each line shows the totals of its whole branch; a branch
  * folds and unfolds. «Mover» opens the preview of what the move changes and asks for confirmation.
  */
-export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow[]; onEnter: (r: DirectionRow) => void; onChanged: () => void }) {
+export function DirectionTree({ rows, onEnter, onChanged, onTrace }: { rows: DirectionRow[]; onEnter: (r: DirectionRow) => void; onChanged: () => void; onTrace?: (r: DirectionRow) => void }) {
   const { t } = useT();
   const roots = useMemo(() => buildTree(rows), [rows]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -36,7 +36,7 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
       </div>
       <ul role="tree" className="divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-panel">
         {nodes.map((n) => (
-          <Line key={n.row.id} n={n} open={!collapsed.has(n.row.id)} onToggle={() => toggle(n.row.id)} onEnter={() => onEnter(n.row)} onMove={n.row.general ? undefined : () => setMoving(n.row)}
+          <Line key={n.row.id} n={n} open={!collapsed.has(n.row.id)} onToggle={() => toggle(n.row.id)} onEnter={() => onEnter(n.row)} onTrace={onTrace ? () => onTrace(n.row) : undefined} onMove={n.row.general ? undefined : () => setMoving(n.row)}
             onArchive={n.row.general ? undefined : () => setDlg({ kind: "archive", row: n.row })} onCeiling={n.row.general ? undefined : () => setDlg({ kind: "ceiling", row: n.row })}
             onSplit={n.row.children?.length ? () => setDlg({ kind: "split", row: n.row }) : undefined} />
         ))}
@@ -54,8 +54,8 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
   );
 }
 
-function Line({ n, open, onToggle, onEnter, onMove, onArchive, onCeiling, onSplit }: {
-  n: TreeNode; open: boolean; onToggle: () => void; onEnter: () => void; onMove?: () => void; onArchive?: () => void; onCeiling?: () => void; onSplit?: () => void;
+function Line({ n, open, onToggle, onEnter, onTrace, onMove, onArchive, onCeiling, onSplit }: {
+  n: TreeNode; open: boolean; onToggle: () => void; onEnter: () => void; onTrace?: () => void; onMove?: () => void; onArchive?: () => void; onCeiling?: () => void; onSplit?: () => void;
 }) {
   const { t } = useT();
   const r = n.row;
@@ -70,11 +70,13 @@ function Line({ n, open, onToggle, onEnter, onMove, onArchive, onCeiling, onSpli
       <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{name}
         {r.needs_attention && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">{t("branch.tree.waiting", { n: total.pending_approvals })}</span>}
       </span>
+      {leadsLine(r) && <span className="hidden text-[12px] text-mute md:inline">{t(r.leads.length > 1 ? "dir.leads.many" : "dir.leads.one", { names: leadsLine(r) })}</span>}
       <span data-testid={`direction-node-totals-${r.id}`} className="text-[12.5px] text-mute">
         {t("branch.tree.totals", { departments: total.departments, people: total.people, agents: total.agents, spent: fmtUsd(total.spent_month_usd) })}
       </span>
       <span className="flex gap-2">
         <Btn data-testid={`direction-node-enter-${r.id}`} onClick={onEnter}>{t("dir.enter")}</Btn>
+        {onTrace && <Btn data-testid={`direction-node-trace-${r.id}`} onClick={onTrace}>{t("co.row.trace")}</Btn>}
         {onMove && <Btn data-testid={`direction-node-move-${r.id}`} onClick={onMove}>{t("branch.move.button")}</Btn>}
         {onCeiling && <Btn data-testid={`direction-node-ceiling-${r.id}`} onClick={onCeiling}>{t("branch.ce.button")}</Btn>}
         {onSplit && <Btn data-testid={`direction-node-split-${r.id}`} onClick={onSplit}>{t("branch.sp.button")}</Btn>}

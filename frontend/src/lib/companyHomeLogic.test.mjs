@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { visibleTabs, resolveTab, resolveSection, legacyTarget, decisionItems, heldFunctions, companyHref, filterByDept, traceHref, COMPANY_TABS, TAB_SECTIONS } from "./companyHomeLogic.ts";
+
+test("each function sees only its tabs", () => {
+  assert.deepEqual(visibleTabs(["business"]), ["departments", "results", "rollout", "pilots"]);
+  assert.deepEqual(visibleTabs(["finance"]), ["budget"]);
+  assert.deepEqual(visibleTabs(["compliance"]), ["traces", "reviews"]);
+  assert.deepEqual(visibleTabs(["platform"]), ["platform"]);
+  assert.deepEqual(visibleTabs([]), []);
+  assert.deepEqual(visibleTabs(["nonsense"]), []);
+});
+
+test("the owner (all functions) and an unknown state see every tab", () => {
+  assert.deepEqual(visibleTabs(["business", "platform", "compliance", "finance"]), [...COMPANY_TABS]);
+  assert.deepEqual(visibleTabs(null), [...COMPANY_TABS]);
+});
+
+test("two functions add their tabs", () => {
+  assert.deepEqual(visibleTabs(["finance", "compliance"]), ["budget", "traces", "reviews"]);
+});
+
+test("resolveTab: asked tab, else the first one the person sees, else none", () => {
+  assert.equal(resolveTab("trazabilidad", ["compliance"]), "traces");
+  assert.equal(resolveTab("trazabilidad", ["finance"]), "budget");
+  assert.equal(resolveTab(null, ["platform"]), "platform");
+  assert.equal(resolveTab("xx", null), "departments");
+  assert.equal(resolveTab("departamentos", []), null);
+});
+
+test("resolveSection", () => {
+  assert.equal(resolveSection("departments", "audit"), null);
+  assert.equal(resolveSection("traces", "audit"), "audit");
+  assert.equal(resolveSection("traces", "bogus"), "sessions");
+  assert.equal(resolveSection("platform", null), "identity");
+  for (const t of COMPANY_TABS) for (const s of TAB_SECTIONS[t]) assert.equal(resolveSection(t, s), s);
+});
+
+test("old addresses land on the matching tab and keep other parameters", () => {
+  assert.equal(legacyTarget("direccion", ""), "/empresa?tab=departamentos");
+  assert.equal(legacyTarget("direccion", "tab=pilotos&pilot=p1"), "/empresa?tab=pilotos&pilot=p1");
+  assert.equal(legacyTarget("direccion", "tab=trazas"), "/empresa?tab=trazabilidad&s=sessions");
+  assert.equal(legacyTarget("direccion", "tab=servicio"), "/empresa?tab=seguridad&s=slo");
+  assert.equal(legacyTarget("direccion", "tab=imputacion"), "/empresa?tab=presupuesto&s=chargeback");
+  assert.equal(legacyTarget("admin", "tab=audit"), "/empresa?tab=trazabilidad&s=audit");
+  assert.equal(legacyTarget("admin", "tab=members"), "/empresa?tab=seguridad&s=members");
+  assert.equal(legacyTarget("admin", ""), "/empresa?tab=presupuesto&s=spend");
+});
+
+test("«Para decidir» keeps what is for the direction", () => {
+  const items = [
+    { kind: "approval", id: "1", target: "/approvals" },
+    { kind: "overage", id: "2", target: "/needs-you", office_name: "Ventas" },
+    { kind: "pilot", id: "3", target: "/direccion?tab=pilotos" },
+    { kind: "question", id: "4", target: "/chats" },
+    { kind: "x", id: "5", target: "/empresa?tab=despliegue" },
+  ];
+  assert.deepEqual(decisionItems(items).map((i) => i.id), ["2", "3", "5"]);
+  assert.equal(decisionItems(items, 1).length, 1);
+});
+
+test("trace links and filters", () => {
+  assert.equal(traceHref("Ventas"), "/empresa?tab=trazabilidad&s=sessions&dept=Ventas");
+  assert.equal(traceHref(), "/empresa?tab=trazabilidad&s=sessions");
+  assert.deepEqual(filterByDept([{ office_name: "A" }, { office_name: "B" }], "B"), [{ office_name: "B" }]);
+  assert.equal(filterByDept([{ office_name: "A" }], null).length, 1);
+  assert.equal(companyHref("pilots"), "/empresa?tab=pilotos");
+});
+
+test("heldFunctions orders and drops unknowns", () => {
+  assert.deepEqual(heldFunctions(["finance", "x", "business"]), ["business", "finance"]);
+  assert.deepEqual(heldFunctions(null), ["business", "platform", "compliance", "finance"]);
+});

@@ -12,7 +12,7 @@ type Scope = "mine" | "branch" | "all";
 
 /** Session traces: the list of conversations a person may read and, for one, everything that happened from the question
  *  to the deliverable. Free text arrives already redacted. Contract: backend/internal/api/session_trace.go. */
-export function TracesPanel({ scopes = ["mine"] }: { scopes?: Scope[] }) {
+export function TracesPanel({ scopes = ["mine"], dept }: { scopes?: Scope[]; dept?: string | null }) {
   const { t } = useT();
   const [scope, setScope] = useState<Scope>(scopes[0]);
   const [rows, setRows] = useState<SessionRow[] | null>(null);
@@ -25,6 +25,8 @@ export function TracesPanel({ scopes = ["mine"] }: { scopes?: Scope[] }) {
     try { setRows((await observabilityApi.traces(scope)).sessions); setErr(null); } catch (e) { setErr(e); }
   }, [scope]);
   useEffect(() => { void load(); }, [load]);
+
+  const shown = rows ? (dept ? rows.filter((r) => r.office_name === dept) : rows) : [];
 
   const open = async (id: string) => {
     setSelErr(null);
@@ -52,12 +54,13 @@ export function TracesPanel({ scopes = ["mine"] }: { scopes?: Scope[] }) {
           ))}
         </div>
       )}
+      {dept && <p className="text-[12.5px] font-medium text-ink" data-testid="traces-dept">{t("co.trace.dept", { name: dept })}</p>}
       {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "trace.err.load" }} />}
       {!rows && err == null && <Loading rows={3} />}
-      {rows && rows.length === 0 && <p className="text-[13px] text-mute" data-testid="traces-empty">{t("trace.empty")}</p>}
-      {rows && rows.length > 0 && (
+      {rows && shown.length === 0 && <p className="text-[13px] text-mute" data-testid="traces-empty">{t("trace.empty")}</p>}
+      {rows && shown.length > 0 && (
         <ul className="divide-y divide-line rounded-xl border border-line bg-panel" data-testid="traces-list">
-          {rows.map((r) => (
+          {shown.map((r) => (
             <li key={r.request_id}>
               <button type="button" onClick={() => void open(r.request_id)} className="flex min-h-12 w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-left hover:bg-panel2">
                 <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{r.title}</span>
