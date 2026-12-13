@@ -54,6 +54,10 @@ func (h *Handler) PublicRoutes() http.Handler {
 	r.With(h.lim("sso-discover", 30, 15*time.Minute)).Post("/discover", h.discover)
 	r.With(h.lim("sso-start", 20, 15*time.Minute)).Post("/start", h.start)
 	r.With(h.lim("sso-callback", 60, 15*time.Minute)).Get("/callback", h.callback)
+	// SAML: the assertion consumer endpoint of one organization (the identity provider posts the signed response here)
+	// and the service provider metadata the administrator registers at the identity provider.
+	r.With(h.lim("sso-saml-acs", 60, 15*time.Minute)).Post("/saml/{org}/acs", h.samlACS)
+	r.With(h.lim("sso-saml-meta", 60, 15*time.Minute)).Get("/saml/{org}/metadata", h.samlMetadata)
 	return r
 }
 
@@ -65,6 +69,11 @@ func (h *Handler) AdminRoutes() http.Handler {
 	r.Put("/sso", h.putConfig)
 	r.Delete("/sso", h.deleteConfig)
 	r.Post("/sso/test", h.testConfig)
+	r.Get("/saml", h.getSAML)
+	r.Put("/saml", h.putSAML)
+	r.Delete("/saml", h.deleteSAML)
+	r.Post("/saml/refresh", h.refreshSAML)
+	r.Get("/saml/sp-metadata", h.samlOwnMetadata)
 	r.Get("/domains", h.listDomains)
 	r.Post("/domains", h.addDomain)
 	r.Post("/domains/{domain}/verify", h.verifyDomain)
@@ -146,19 +155,7 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	back := func(k, v string) {
-		u, err := url.Parse(strings.TrimRight(h.svc.o.AppURL, "/") + "/login")
-		if err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
-		qq := u.Query()
-		qq.Set(k, v)
-		u.RawQuery = qq.Encode()
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		http.Redirect(w, r, u.String(), http.StatusFound)
-	}
+	back := func(k, v string) { h.backToLogin(w, r, k, v) }
 	if q.Get("error") != "" { // the user cancelled or the provider refused: nothing to redeem
 		_, _ = h.svc.o.Store.ConsumePending(r.Context(), KindState, hashOf(q.Get("state")), h.svc.o.Now())
 		back("sso_error", "provider")
@@ -345,6 +342,114 @@ func (h *Handler) putAutoJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	org, user := h.actor(r)
 	v, err := h.svc.SetAutoJoin(r.Context(), org, user, in.Enabled, in.Role)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (h *Handler) backToLogin(w http.ResponseWriter, r *http.Request, k, v string) {
+	u, err := url.Parse(strings.TrimRight(h.svc.o.AppURL, "/") + "/login")
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	qq := u.Query()
+	qq.Set(k, v)
+	u.RawQuery = qq.Encode()
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	http.Redirect(w, r, u.String(), http.StatusFound)
+}
+
+// samlACS receives the identity provider's POST. Whatever the outcome the browser lands on the login page with a short
+// code: nothing of the response (and no error detail) is ever put in the page.
+func (h *Handler) samlACS(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 3<<20)
+	if err := r.ParseForm(); err != nil {
+		h.backToLogin(w, r, "sso_error", "token")
+		return
+	}
+	code, err := h.svc.CompleteSAML(r.Context(), chi.URLParam(r, "org"), r.PostForm.Get("SAMLResponse"), r.PostForm.Get("RelayState"))
+	if err != nil {
+		h.backToLogin(w, r, "sso_error", ErrorCode(err))
+		return
+	}
+	h.backToLogin(w, r, "sso_code", code)
+}
+
+func (h *Handler) writeXML(w http.ResponseWriter, b []byte) {
+	w.Header().Set("Content-Type", "application/samlmetadata+xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(b)
+}
+
+func (h *Handler) samlMetadata(w http.ResponseWriter, r *http.Request) {
+	org := chi.URLParam(r, "org")
+	if !h.svc.SAMLConfigured(r.Context(), org) {
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	b, err := h.svc.SAMLServiceProviderMetadata(org)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal", "internal error")
+		return
+	}
+	h.writeXML(w, b)
+}
+
+func (h *Handler) samlOwnMetadata(w http.ResponseWriter, r *http.Request) {
+	org, _ := h.actor(r)
+	b, err := h.svc.SAMLServiceProviderMetadata(org)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="sp-metadata.xml"`)
+	h.writeXML(w, b)
+}
+
+func (h *Handler) getSAML(w http.ResponseWriter, r *http.Request) {
+	org, _ := h.actor(r)
+	v, err := h.svc.GetSAMLConfig(r.Context(), org)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (h *Handler) putSAML(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	var in SAMLInput
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		return
+	}
+	org, user := h.actor(r)
+	v, err := h.svc.SaveSAMLConfig(r.Context(), org, user, in)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (h *Handler) deleteSAML(w http.ResponseWriter, r *http.Request) {
+	org, user := h.actor(r)
+	if err := h.svc.DeleteSAMLConfig(r.Context(), org, user); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) refreshSAML(w http.ResponseWriter, r *http.Request) {
+	org, user := h.actor(r)
+	v, err := h.svc.RefreshSAMLMetadata(r.Context(), org, user)
 	if err != nil {
 		h.fail(w, err)
 		return

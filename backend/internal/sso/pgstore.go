@@ -280,3 +280,52 @@ func (s *PGStore) PutAutoJoin(ctx context.Context, a AutoJoin) error {
 		return err
 	})
 }
+
+func (s *PGStore) GetSAML(ctx context.Context, org string) (SAMLConfig, error) {
+	c := SAMLConfig{OrgID: org}
+	var role string
+	err := s.tx(ctx, org, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT enabled, idp_entity_id, idp_metadata, metadata_url, email_attr, name_attr, department_attr, manager_attr,
+			default_role, jit, allow_idp_initiated, updated_by, created_at, updated_at FROM org_saml_configs WHERE org_id = $1`, org).
+			Scan(&c.Enabled, &c.IdPEntityID, &c.IdPMetadata, &c.MetadataURL, &c.EmailAttr, &c.NameAttr, &c.DepartmentAttr, &c.ManagerAttr,
+				&role, &c.JIT, &c.AllowIDPInitiated, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return SAMLConfig{}, ErrNotFound
+	}
+	c.DefaultRole = auth.Role(role)
+	return c, err
+}
+
+func (s *PGStore) PutSAML(ctx context.Context, c SAMLConfig) error {
+	return s.tx(ctx, c.OrgID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO org_saml_configs (org_id, enabled, idp_entity_id, idp_metadata, metadata_url, email_attr, name_attr,
+			department_attr, manager_attr, default_role, jit, allow_idp_initiated, updated_by, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+			ON CONFLICT (org_id) DO UPDATE SET enabled=EXCLUDED.enabled, idp_entity_id=EXCLUDED.idp_entity_id, idp_metadata=EXCLUDED.idp_metadata,
+			  metadata_url=EXCLUDED.metadata_url, email_attr=EXCLUDED.email_attr, name_attr=EXCLUDED.name_attr, department_attr=EXCLUDED.department_attr,
+			  manager_attr=EXCLUDED.manager_attr, default_role=EXCLUDED.default_role, jit=EXCLUDED.jit, allow_idp_initiated=EXCLUDED.allow_idp_initiated,
+			  updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
+			c.OrgID, c.Enabled, c.IdPEntityID, c.IdPMetadata, c.MetadataURL, c.EmailAttr, c.NameAttr, c.DepartmentAttr, c.ManagerAttr,
+			string(c.DefaultRole), c.JIT, c.AllowIDPInitiated, c.UpdatedBy, c.UpdatedAt)
+		return err
+	})
+}
+
+func (s *PGStore) DeleteSAML(ctx context.Context, org string) error {
+	return s.tx(ctx, org, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM org_saml_configs WHERE org_id = $1`, org)
+		return err
+	})
+}
+
+func (s *PGStore) ClaimOnce(ctx context.Context, kind, hash, org string, now, expiresAt time.Time) (bool, error) {
+	// A record whose time has passed no longer protects anything: it is replaced (still atomic, one statement).
+	tag, err := s.db.Exec(ctx, `INSERT INTO sso_pending (kind, hash, org_id, expires_at) VALUES ($1,$2,$3,$4)
+		ON CONFLICT (kind, hash) DO UPDATE SET expires_at = EXCLUDED.expires_at WHERE sso_pending.expires_at <= $5`,
+		kind, hash, org, expiresAt, now)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
