@@ -157,6 +157,8 @@ def scan() -> dict[str, dict]:
                 continue
             if isinstance(code_node, ast.Name) and code_node.id == "code":
                 continue  # a helper's own pass-through
+            if isinstance(code_node, ast.Attribute) and code_node.attr == "code":
+                continue  # re-raising another coded error (``exc.code``): its own site is scanned
             if isinstance(code_node, ast.Constant) and isinstance(code_node.value, str):
                 code = code_node.value
             elif isinstance(code_node, ast.Name) and code_node.id in NON_LITERAL:

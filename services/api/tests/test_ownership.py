@@ -277,7 +277,11 @@ def test_owner_cannot_be_removed_or_demoted_by_members_api(client, world):
     from pycaret_server.db import WorkspaceMember
 
     with _db() as db:
-        m = db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == w["bob"]["id"]))
+        m = db.scalar(
+            select(WorkspaceMember).where(
+                WorkspaceMember.user_id == w["bob"]["id"], WorkspaceMember.workspace_id == w["wid"]
+            )
+        )  # sign-up also gave Bob a personal workspace: pick the shared one
         m.role = "admin"
         db.commit()
     base = f"{API}/workspaces/{w['wid']}/members/{w['ada']['id']}"
@@ -335,7 +339,11 @@ def test_owner_deleting_account_must_transfer_first(client, world):
 
     w = world
     with _db() as db:  # a second admin, so only the ownership rule can refuse
-        db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == w["bob"]["id"])).role = "admin"
+        db.scalar(
+            select(WorkspaceMember).where(
+                WorkspaceMember.user_id == w["bob"]["id"], WorkspaceMember.workspace_id == w["wid"]
+            )
+        ).role = "admin"
         db.commit()
     r = client.request("DELETE", f"{API}/auth/me", json={"confirm_email": "ada@example.com"}, headers=w["ada"]["h"])
     assert r.status_code == 409
