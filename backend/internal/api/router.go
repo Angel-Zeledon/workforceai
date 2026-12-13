@@ -53,6 +53,7 @@ import (
 	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/docretention"
+	"aiworkforce/backend/internal/status"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
@@ -245,6 +246,10 @@ type Deps struct {
 	ExtAgents *extagents.Service
 	// DocRetention is the retention of documents by type with a janitor and a preview (document_retention.go). Optional.
 	DocRetention *docretention.Service
+	// Evidence builds the signed audit-evidence package for SOC 2 / ISO 27001 reviews (evidence_status.go). Optional.
+	Evidence EvidenceBuilder
+	// Status serves the public status page data (evidence_status.go). Optional.
+	Status *status.Service
 	// Pilots is the bounded pilot of a corporation: sponsor, named people, criteria, dashboard, decision (pilots.go). Optional.
 	Pilots *pilots.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
@@ -459,6 +464,7 @@ func NewRouter(d Deps) http.Handler {
 		// The OAuth callback is public (the browser comes back from the provider
 		// without a bearer token); it is verified by its single-use state.
 		s.mountOAuthCallback(r)
+		s.mountStatusPublic(r) // public status page: health of the components and the published incidents
 		s.mountNotifyPublic(r)    // approvals-notify: the public landing page of the signed links
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
@@ -539,6 +545,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountFeedback(r)       // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
+			s.mountEvidence(r)       // signed evidence package for the auditor: compliance or platform function (evidence_status.go)
 			s.mountDocRetention(r)   // retention of documents by type: policies down the tree, janitor, preview (document_retention.go)
 			s.mountPilots(r)         // bounded pilot: named people, criteria, dashboard, decision (pilots.go)
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
