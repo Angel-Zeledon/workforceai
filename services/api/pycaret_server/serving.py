@@ -146,7 +146,7 @@ class DeploymentRegistry:
         ``s3://`` URIs through the ObjectStore and falls back to a bare
         filesystem path for pre-Phase-2 DB rows."""
         from pycaret_server.agents.trust import refuse_quarantine
-        from pycaret_server.artifacts import integrity
+        from pycaret_server.artifact_integrity import integrity
 
         refuse_quarantine(path)
         try:

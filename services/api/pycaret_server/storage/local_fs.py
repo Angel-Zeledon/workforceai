@@ -61,7 +61,7 @@ class LocalFsObjectStore(ObjectStore):
         p = self._path_for(key)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(blob)
-        from pycaret_server.artifacts import integrity
+        from pycaret_server.artifact_integrity import integrity
 
         if integrity.is_serialized(key):
             Path(str(p) + integrity.SIG_SUFFIX).write_bytes(integrity.sign(blob))

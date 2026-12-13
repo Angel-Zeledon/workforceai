@@ -109,7 +109,7 @@ class S3ObjectStore(ObjectStore):
 
     def put_bytes(self, key: str, blob: bytes) -> str:
         self._client.put_object(Bucket=self._bucket, Key=key.lstrip("/"), Body=blob)
-        from pycaret_server.artifacts import integrity
+        from pycaret_server.artifact_integrity import integrity
 
         if integrity.is_serialized(key):
             self._client.put_object(

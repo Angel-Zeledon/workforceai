@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from pycaret_server.artifacts import integrity
+from pycaret_server.artifact_integrity import integrity
 
 
 def test_sign_verify_roundtrip():
