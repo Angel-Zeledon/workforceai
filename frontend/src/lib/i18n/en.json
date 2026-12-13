@@ -11335,5 +11335,6 @@
   "err.c.struct_team_ended": "The team has ended. Extend its end date if it has to go on.",
   "err.c.struct_team_full": "The team already has the maximum of people or agents.",
   "err.c.struct_user": "That person is not part of the company.",
-  "err.c.struct_agent_owner": "Only whoever manages the agent's department can lend it to a team."
+  "err.c.struct_agent_owner": "Only whoever manages the agent's department can lend it to a team.",
+  "err.c.data_policy_blocked": "Your request contains data that your department's protection rules don't allow to be sent to the assistant. Remove that data (for example, account numbers or IDs) and try again, or ask your lead."
 }

@@ -11335,5 +11335,6 @@
   "err.c.struct_team_ended": "El equipo ya terminó. Amplía su fecha de fin si hay que seguir.",
   "err.c.struct_team_full": "El equipo ya tiene el máximo de personas o de agentes.",
   "err.c.struct_user": "Esa persona no es parte de la empresa.",
-  "err.c.struct_agent_owner": "Solo quien administra el departamento del agente puede prestarlo a un equipo."
+  "err.c.struct_agent_owner": "Solo quien administra el departamento del agente puede prestarlo a un equipo.",
+  "err.c.data_policy_blocked": "Tu pedido contiene datos que las reglas de protección de tu departamento no permiten enviar al asistente. Quita esos datos (por ejemplo, números de cuenta o identificaciones) e inténtalo de nuevo, o pregunta a tu responsable."
 }
