@@ -15,6 +15,7 @@ import (
 	"aiworkforce/backend/internal/governance"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/scim"
 )
 
 // wireDirectory connects the directory from the identity provider (internal/directory, migration 1230) and the access
@@ -65,6 +66,7 @@ func wireDirectory(ctx context.Context, log *slog.Logger, deps *api.Deps, pg *po
 		}
 	}
 	idw.scim.SetDirectory(dir)
+	idw.scim.SetAccess(scim.OfficeAccess{Offices: officesSvc, Auth: authStore}) // what the custom SCIM groups grant
 	idw.sso.SetClaimNames(func(c context.Context, org string) (string, string) {
 		s, err := dir.GetSettings(c, org)
 		if err != nil {
