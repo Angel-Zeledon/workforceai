@@ -60,9 +60,9 @@ type Config struct {
 	// plan limit) and the plan's name: an invitation past it is refused with a domain.PlanLimitError.
 	SeatLimit func(ctx context.Context, org string) (limit int, plan string)
 	// Trial accounts ("try it without signing up"): TrialEnabled turns on POST /auth/trial.
-	TrialEnabled      bool
+	TrialEnabled bool
 	// HelpersEnabled (HELPERS_ENABLED) is only told to the frontend through GET /auth/config.
-	HelpersEnabled bool
+	HelpersEnabled    bool
 	TrialTTL          time.Duration // default 24h
 	TrialGlobalPerDay int           // accounts minted per day, all addresses together (default 300)
 	TrialEmailDomain  string        // domain of the generated addresses (default "prueba.invalid")
@@ -97,6 +97,7 @@ type Service struct {
 	signer    *TokenSigner
 	hasher    PasswordHasher
 	dummyHash string
+	gate      AccessGate
 }
 
 // NewService validates cfg and builds a Service.
@@ -411,6 +412,13 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, meta ClientM
 		_ = s.store.RevokeFamilyOf(ctx, hash, now)
 		return nil, ErrInvalidToken
 	}
+	if err := s.checkGate(ctx, old.OrgID, old.UserID); err != nil {
+		_ = s.store.RevokeFamilyOf(ctx, hash, now) // the access ended: the whole login family dies with it
+		if errors.Is(err, ErrAccessEnded) {
+			return nil, ErrAccessEnded
+		}
+		return nil, err
+	}
 	access, exp, err := s.accessFor(u, m)
 	if err != nil {
 		return nil, err
@@ -441,6 +449,9 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 		if !c.Role.Valid() {
 			return Principal{}, ErrInvalidToken
 		}
+		if err := s.checkGate(ctx, c.OrgID, c.Subject); err != nil {
+			return Principal{}, gateAuthErr(err)
+		}
 		return Principal{UserID: c.Subject, OrgID: c.OrgID, Role: c.Role}, nil
 	}
 	m, err := s.store.GetMembership(ctx, c.OrgID, c.Subject)
@@ -449,6 +460,9 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 	}
 	if err != nil {
 		return Principal{}, err
+	}
+	if err := s.checkGate(ctx, c.OrgID, c.Subject); err != nil {
+		return Principal{}, gateAuthErr(err)
 	}
 	return Principal{UserID: c.Subject, OrgID: c.OrgID, Role: m.Role, Functions: m.Functions}, nil
 }

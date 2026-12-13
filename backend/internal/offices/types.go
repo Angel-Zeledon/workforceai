@@ -132,6 +132,9 @@ type Person struct {
 	UserID string
 	Name   string
 	Admin  bool // owner or admin
+	// Kind is employee, contractor, external or auditor ( = employee; internal/membership). An external and an
+	// auditor are guests: see guests.go.
+	Kind string
 }
 
 // AgentRef is an agent of the organization.

@@ -18,16 +18,28 @@ func (o officePeople) OfficeAccess(ctx context.Context, org, userID, officeID st
 		return drive.AccessNone, err
 	}
 	if m.IsMember(userID, officeID) {
+		if m.KindOf(userID) == offices.KindAuditor {
+			return drive.AccessRead, nil // an auditor reads what they were put in, never writes
+		}
 		return drive.AccessEdit, nil
 	}
 	off, ok := m.Office(officeID)
-	if !ok {
+	if !ok || m.Guest(userID) { // a guest reads no office they were not put in, open or not
 		return drive.AccessNone, nil
 	}
 	if off.Visibility == offices.Open {
 		return drive.AccessRead, nil
 	}
 	return drive.AccessNone, nil
+}
+
+// IsGuest reports whether the person is an external or an auditor (drive.guestCheck).
+func (o officePeople) IsGuest(ctx context.Context, org, userID string) (bool, error) {
+	m, err := o.svc.Model(ctx, org)
+	if err != nil {
+		return true, err
+	}
+	return m.Guest(userID), nil
 }
 
 // OfficeMembers implements drive.OfficeMembers: the members of an office (none for an unknown one).

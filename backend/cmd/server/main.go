@@ -29,8 +29,8 @@ import (
 	"aiworkforce/backend/internal/infrastructure/runtime"
 	"aiworkforce/backend/internal/mailer"
 	"aiworkforce/backend/internal/notify"
-	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/orgchart"
+	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/rewards"
@@ -347,7 +347,7 @@ func run(log *slog.Logger) error {
 	officesSvc := wireDepartments(departmentWiring{AuthOn: cfg.AuthEnabled, MultiOffice: cfg.MultiOfficeAgents, PG: pg, Store: store, AuthStore: authStore, Chart: orgChartSvc,
 		Absences: absencesSvc, Rec: rec, Memory: memorySvc, Orch: orch, Notify: notifySvc, Slack: slackSvc, Conns: cw.conns, Drive: ws.drive, Skills: skillsSvc, Log: log})
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
-	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch) // agents of other platforms, governed here
+	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch)              // agents of other platforms, governed here
 	houseRulesSvc, piiModeSvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID) // "Cómo trabajamos": before Recover, so resumed work already follows it
 	dataProt = wireDataProtect(log, pg, store, authStore, officesSvc, extAgentsSvc, rt, cw.vault, cfg.App.OrgID) // zero retention, regions, own key, holdings, entry channels (dataprotect.go)
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
@@ -356,7 +356,7 @@ func run(log *slog.Logger) error {
 		orgCfg.Overrides = overridesStore
 	}
 	deptDefaultsSvc := wireDeptDefaults(pg, officesSvc, overridesStore, positionsSvc, store, orch, rec, cfg.App.OrgID) // P5: rules of each department
-	goalsSvc := wireGoals(pg, rec, orch, ws.projects, officesSvc, cw.sus) // F1: before Recover, so resumed work keeps its goal
+	goalsSvc := wireGoals(pg, rec, orch, ws.projects, officesSvc, cw.sus)                                              // F1: before Recover, so resumed work keeps its goal
 	if n, err := orch.Recover(ctx, orgIDs); err != nil {
 		log.Warn("recover in-progress requests", "err", err)
 	} else if n > 0 {
@@ -402,14 +402,14 @@ func run(log *slog.Logger) error {
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
 	deps.Slack = slackSvc
 	deps.Goals = goalsSvc
-	deps.Academy = wireAcademy(log, pg, authStore) // training centre and certifications (internal/academy)
-	deps.RequestLibrary = wireRequestLibrary(pg) // library of requests with blanks (internal/requestlib)
-	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID) // F7: comments anchored to a passage of a file
-	deps.OfficeTemplates = wireOfficeTemplates(pg) // F3: a department saved as a template and installed elsewhere
-	deps.AgentFolders = agentFolders(ws) // folder access per agent (folder_access.go)
-	orch.SetHelperFileCheck(helperFileCheck(deps.AgentFolders)) // temporary helpers never read what their responsible cannot
+	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
+	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
+	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID)                              // F7: comments anchored to a passage of a file
+	deps.OfficeTemplates = wireOfficeTemplates(pg)                                                      // F3: a department saved as a template and installed elsewhere
+	deps.AgentFolders = agentFolders(ws)                                                                // folder access per agent (folder_access.go)
+	orch.SetHelperFileCheck(helperFileCheck(deps.AgentFolders))                                         // temporary helpers never read what their responsible cannot
 	deps.LinkImports = wireLinkImports(ctx, cfg, log, pg, rec, cw, ws.drive, custSvc, orgLister(store)) // import from a link (single line)
-	deps.VendorIntegrations = &cfg.VendorIntegrations // v1: vendor-specific integrations (VENDOR_INTEGRATIONS, default off)
+	deps.VendorIntegrations = &cfg.VendorIntegrations                                                   // v1: vendor-specific integrations (VENDOR_INTEGRATIONS, default off)
 	// Client portal (B13): read-only share links of a project with the firm's branding.
 	deps.Portal, deps.PortalLimiter, deps.TrustedProxies = wirePortal(cfg, pg, rec, ws.projects, ws.artifacts, authStore), limiter, cfg.TrustedProxies
 	// Data inboxes: a URL + secret token any software can push JSON, CSV or files to; each push is a tainted drive file.
@@ -435,7 +435,7 @@ func run(log *slog.Logger) error {
 		meetingsSvc.People = meetingPeople{dir: deps.PeopleChat.Store} // attendee picker: the same directory as the people chat
 	}
 	// GDPR export / deletion of the organization and the purge janitor (internal/tenantdata).
-	deps.OrgChart = orgChartSvc // corporate organization model
+	deps.OrgChart = orgChartSvc                                                                                              // corporate organization model
 	deps.Permissions = wirePermissions(cfg, log, store, rec, trustSvc, cw.ctl, orgChartSvc, permObs, policySvc, ws.projects) // approval permissions per agent
 	// E2 offices (offices.go): offices, agent owners and visibility; their notes reach the tasks. Sealed by D3 in
 	// wireDepartments, before orch.Recover above.
@@ -451,8 +451,9 @@ func run(log *slog.Logger) error {
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
-	wireChargeback(&deps, pg, store, rec, officesSvc) // «Imputación»: allocation by cost centre (migration 1140)
-	wireXreq(ctx, log, pg, store, orch, &deps) // requests to another department (internal/xreq, migration 978)
+	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
+	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
+	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
 	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
@@ -522,6 +523,9 @@ func run(log *slog.Logger) error {
 			return err
 		}
 		deps.Auth = svc
+		if deps.Membership != nil {
+			svc.SetAccessGate(deps.Membership.Check) // the end date of a contractor, guest or auditor closes the access by itself
+		}
 		ah := auth.NewHandler(svc, auth.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true,
 			CookieName: cfg.AuthCookieName, CookieSecure: cfg.AuthCookieSecure, AllowedOrigins: cfg.AllowedOrigins,
 			SSO:        idw.sso,

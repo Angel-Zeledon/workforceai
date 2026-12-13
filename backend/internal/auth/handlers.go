@@ -741,6 +741,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "mfa_not_pending", "start the setup first")
 	case errors.Is(err, ErrTrialExpired):
 		writeError(w, http.StatusForbidden, "trial_expired", "this trial account has expired")
+	case errors.Is(err, ErrAccessEnded):
+		writeError(w, http.StatusForbidden, "access_ended", "your access to this company has ended; ask the person who sponsored it")
 	case errors.Is(err, ErrTrialDisabled):
 		writeError(w, http.StatusNotFound, "not_found", "not found")
 	case errors.Is(err, ErrEmailNotVerified):

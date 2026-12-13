@@ -13,15 +13,20 @@ import (
 
 // Config wires the service. The functions read the rest of the organization (org chart, members, agents).
 type Config struct {
-	Store       Store
+	Store Store
 	// BudgetOwners (optional) stores who answers for the budget of each department (budgetowner.go).
 	BudgetOwners BudgetOwnerStore
-	Departments func(ctx context.Context, org string) ([]Dept, error)
+	Departments  func(ctx context.Context, org string) ([]Dept, error)
 	// Placements: user id -> department id (the org chart); AgentDepts: agent id -> department id.
 	Placements func(ctx context.Context, org string) (map[string]string, error)
 	AgentDepts func(ctx context.Context, org string) (map[string]string, error)
 	People     func(ctx context.Context, org string) ([]Person, error)
-	Agents     func(ctx context.Context, org string) ([]AgentRef, error)
+	// Profiles (optional) returns the kind and end date of the people that are not plain employees (internal/membership):
+	// a person whose access ended is dropped from the model, a guest (external, auditor) sees only what was shared.
+	Profiles func(ctx context.Context, org string) (map[string]ProfileInfo, error)
+	// TeamUse (optional) lists who may use which agent through an active project team (internal/projectteams).
+	TeamUse func(ctx context.Context, org string) ([]TeamUse, error)
+	Agents  func(ctx context.Context, org string) ([]AgentRef, error)
 	// CleanNote cleans the text of a note (the /recordar cleaner): "" refuses it. nil = trim and cap.
 	CleanNote func(text string) string
 	Audit     func(ctx context.Context, org, actor, action, id string, details map[string]any)
@@ -50,7 +55,9 @@ type Service struct {
 func (s *Service) SetLegalHolds(h *legalhold.Service) { s.holds = h }
 
 // SetOnOfficeRemoved installs the hook run after RemoveOffice. Call it before serving.
-func (s *Service) SetOnOfficeRemoved(fn func(ctx context.Context, org, agentID, officeID string)) { s.onRemoved = fn }
+func (s *Service) SetOnOfficeRemoved(fn func(ctx context.Context, org, agentID, officeID string)) {
+	s.onRemoved = fn
+}
 
 type cached struct {
 	at time.Time
@@ -146,6 +153,9 @@ func (s *Service) build(ctx context.Context, org string) (*Model, error) {
 			return nil, err
 		}
 	}
+	if people, err = s.loadProfiles(ctx, org, people); err != nil {
+		return nil, err
+	}
 	if s.cfg.Agents != nil {
 		if agents, err = s.cfg.Agents(ctx, org); err != nil {
 			return nil, err
@@ -174,6 +184,13 @@ func (s *Service) build(ctx context.Context, org string) (*Model, error) {
 		return nil, err
 	}
 	m.setResponsible(resp)
+	if s.cfg.TeamUse != nil {
+		grants, err := s.cfg.TeamUse(ctx, org)
+		if err != nil {
+			return nil, err
+		}
+		m.setTeamUse(grants)
+	}
 	return m, nil
 }
 

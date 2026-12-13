@@ -31,6 +31,9 @@ func (m *Model) WorkOffice(agentID, requested string) string {
 // and of an open office; a private one only its members. An office the model does not know counts as General.
 func (m *Model) CanSeeOfficeWork(v Viewer, office string) bool {
 	o, ok := m.byID[office]
+	if m.guest[v.UserID] {
+		return ok && m.IsMember(v.UserID, office)
+	}
 	if !ok || o.General || o.Visibility != Private {
 		return true
 	}

@@ -58,6 +58,9 @@ func (s *Service) policyOf(ctx context.Context, orgID string) (OrgPolicy, error)
 
 // enforcePolicy applies the organization policy to a password login, or to an organization switch (passwordLogin false).
 func (s *Service) enforcePolicy(ctx context.Context, u User, m Membership, passwordLogin bool) error {
+	if err := s.checkGate(ctx, m.OrgID, u.ID); err != nil {
+		return err // access ended (or the gate cannot tell: fail closed)
+	}
 	pol, err := s.policyOf(ctx, m.OrgID)
 	if err != nil {
 		return err // fail closed: an unreadable policy must not become "no policy"
@@ -220,6 +223,9 @@ func (s *Service) SignInFederated(ctx context.Context, id FederatedIdentity, met
 		}
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := s.checkGate(ctx, id.OrgID, u.ID); err != nil {
 		return nil, err
 	}
 	if s.cfg.OnFederated != nil {

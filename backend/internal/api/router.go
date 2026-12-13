@@ -28,24 +28,20 @@ import (
 
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/academy"
+	"aiworkforce/backend/internal/accessreview"
 	"aiworkforce/backend/internal/agentcatalog"
 	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/agenthistory"
+	"aiworkforce/backend/internal/agentid"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
-	"aiworkforce/backend/internal/branch"
-	"aiworkforce/backend/internal/chatread"
-	"aiworkforce/backend/internal/exceptional"
-	"aiworkforce/backend/internal/houserules"
-	"aiworkforce/backend/internal/piimode"
-	"aiworkforce/backend/internal/agentid"
-	"aiworkforce/backend/internal/sessiontrace"
-	"aiworkforce/backend/internal/slo"
-	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
+	"aiworkforce/backend/internal/branch"
 	"aiworkforce/backend/internal/budgetcaps"
+	"aiworkforce/backend/internal/chargeback"
+	"aiworkforce/backend/internal/chatread"
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/connectors"
 	"aiworkforce/backend/internal/contract"
@@ -53,58 +49,65 @@ import (
 	"aiworkforce/backend/internal/customers"
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/desk"
+	"aiworkforce/backend/internal/directory"
+	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/docretention"
-	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/evalcenter"
 	"aiworkforce/backend/internal/events"
+	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/goals"
+	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/integrations"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/linkimports"
 	"aiworkforce/backend/internal/meetings" // meetings-block
+	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
-	"aiworkforce/backend/internal/accessreview"
-	"aiworkforce/backend/internal/chargeback"
-	"aiworkforce/backend/internal/directory"
-	"aiworkforce/backend/internal/personquota"
-	"aiworkforce/backend/internal/overrides"
-	"aiworkforce/backend/internal/xreq"
-	"aiworkforce/backend/internal/positions"
-	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
-	"aiworkforce/backend/internal/pilots"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/peoplechat"
+	"aiworkforce/backend/internal/personquota"
+	"aiworkforce/backend/internal/piimode"
+	"aiworkforce/backend/internal/pilots"
 	"aiworkforce/backend/internal/portal"
+	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/presence"
 	"aiworkforce/backend/internal/projects"
+	"aiworkforce/backend/internal/projectteams"
 	"aiworkforce/backend/internal/promotion"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
+	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
 	"aiworkforce/backend/internal/rituals"
 	"aiworkforce/backend/internal/sandbox"
+	"aiworkforce/backend/internal/sessiontrace"
+	"aiworkforce/backend/internal/sharedsvc"
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
+	"aiworkforce/backend/internal/slo"
 	"aiworkforce/backend/internal/tenantdata"
 	"aiworkforce/backend/internal/tenure"
+	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/trust"
 	"aiworkforce/backend/internal/webtool"
+	"aiworkforce/backend/internal/xreq"
 )
 
 // Deps are the collaborators of the HTTP layer.
@@ -360,6 +363,13 @@ type Deps struct {
 	DeskLibrary desk.Library
 	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
 	Xreq *xreq.Service
+	// Membership (kinds of person, sponsors, end dates, secondary departments), Teams (cross-department project teams) and
+	// Shared (departments marked as shared services) are structure.go; nil leaves their routes off. PrimaryOffice (optional)
+	// is the department of a person in the org chart.
+	Membership    *membership.Service
+	Teams         *projectteams.Service
+	Shared        *sharedsvc.Registry
+	PrimaryOffice func(ctx context.Context, org, user string) string
 	// AgentChange (optional) is "Pedir un cambio a mi agente" (agent_change.go); nil leaves the routes off. Needs Offices.
 	AgentChange *agentchange.Service
 	// --- governance (END) ---
@@ -543,8 +553,8 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)
 			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)
 			s.mountObservability(r) // SLOs, error budget and alerts for IT (observability.go)
-			s.mountTriggers(r) // event triggers per department, ERP profiles and report (triggers.go)
-			s.mountDLP(r)      // data-protection rules per department, connection and agent (dlp.go)
+			s.mountTriggers(r)      // event triggers per department, ERP profiles and report (triggers.go)
+			s.mountDLP(r)           // data-protection rules per department, connection and agent (dlp.go)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
@@ -557,17 +567,18 @@ func NewRouter(d Deps) http.Handler {
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
 			s.mountSlack(r)  // Slack channel: settings card and account link
 			s.mountV2(r)
-			s.mountQuestions(r)   // needs your help: the questions agents ask people (questions.go)
-			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
-			s.mountExtDocs(r)     // Microsoft 365 and Google Drive read where they live (extdocs.go)
-			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
-			s.mountChargeback(r)  // «Imputación»: allocation by cost centre, close, export (chargeback.go)
+			s.mountQuestions(r)     // needs your help: the questions agents ask people (questions.go)
+			s.mountPersonQuota(r)   // monthly quota per person (person_quota.go)
+			s.mountExtDocs(r)       // Microsoft 365 and Google Drive read where they live (extdocs.go)
+			s.mountBudgetCaps(r)    // mode and period of the caps, extra amounts (budget_caps.go)
+			s.mountChargeback(r)    // «Imputación»: allocation by cost centre, close, export (chargeback.go)
 			s.mountDirectory(r)     // directory from the IdP: claims, department mapping, review queue (directory.go)
 			s.mountAccessReviews(r) // periodic certification of access (access_reviews.go)
-			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
-			s.mountXreq(r)        // requests to another department (xreq.go)
-			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
-			s.mountNeedsYou(r)    // "Te necesitan": one list of what waits for the person (needs_you.go)
+			s.mountDesk(r)          // department help desk, «Ventanilla» (desk.go)
+			s.mountXreq(r)          // requests to another department (xreq.go)
+			s.mountStructure(r)     // kinds of person, matrix, project teams, shared services (structure.go)
+			s.mountAgentChange(r)   // "Pedir un cambio a mi agente" (agent_change.go)
+			s.mountNeedsYou(r)      // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)
 			s.mountGovernance(r)      // governance (single line)

@@ -17,6 +17,21 @@ type PeopleAccess interface {
 // SetPeople plugs the adapter after construction (offices are built after the drive). Call it before serving.
 func (s *Service) SetPeople(p PeopleAccess) { s.cfg.People = p }
 
+// guestCheck is the optional part of a PeopleAccess that knows the guests (external, auditor: internal/membership).
+type guestCheck interface {
+	IsGuest(ctx context.Context, org, userID string) (bool, error)
+}
+
+// isGuest fails closed: a guest check that errors counts as a guest.
+func (s *Service) isGuest(ctx context.Context, userID string) bool {
+	g, ok := s.cfg.People.(guestCheck)
+	if !ok || userID == "" {
+		return false
+	}
+	guest, err := g.IsGuest(ctx, s.org(ctx), userID)
+	return err != nil || guest
+}
+
 // PersonAccess is what a person may do at path. Only /Offices/<office>/... is restricted: /Offices itself is
 // readable, and everything else (and a drive without an adapter) is edit, as before.
 func (s *Service) PersonAccess(ctx context.Context, userID, path string) string {
@@ -42,6 +57,9 @@ func (s *Service) personAccess(ctx context.Context, userID, path string, memo *a
 	}
 	segs, err := Segments(path)
 	if err != nil || len(segs) == 0 || !s.isOfficesRoot(ctx, s.org(ctx), segs[0]) {
+		if s.isGuest(ctx, userID) {
+			return AccessNone // the company's loose files are not a guest's: they see only the offices they were put in
+		}
 		return AccessEdit
 	}
 	if len(segs) == 1 {

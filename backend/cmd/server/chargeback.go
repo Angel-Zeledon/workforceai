@@ -20,7 +20,7 @@ func wireChargeback(deps *api.Deps, pg *postgres.Store, store application.Store,
 		return
 	}
 	svc := &chargeback.Service{Contracts: deps.Contracts}
-	src := &chargebackSource{offices: officesSvc}
+	src := &chargebackSource{offices: officesSvc, rebill: sharedServiceRebill(deps)}
 	if pg != nil {
 		svc.Store = &chargeback.PG{DB: pg}
 		src.usage = func(ctx context.Context, org string, from, to time.Time) ([]chargeback.Use, error) {
@@ -36,7 +36,7 @@ func wireChargeback(deps *api.Deps, pg *postgres.Store, store application.Store,
 			var out []chargeback.Use
 			for _, u := range all {
 				if !u.TS.Before(from) && u.TS.Before(to) && u.CostUSD > 0 {
-					out = append(out, chargeback.Use{AgentID: u.AgentID, OfficeID: u.OfficeID, Class: chargeback.KindAgents, CostUSD: u.CostUSD})
+					out = append(out, chargeback.Use{AgentID: u.AgentID, OfficeID: u.OfficeID, Class: chargeback.KindAgents, CostUSD: u.CostUSD, RequestID: u.RequestID})
 				}
 			}
 			return out, nil
@@ -71,6 +71,9 @@ func wireChargeback(deps *api.Deps, pg *postgres.Store, store application.Store,
 type chargebackSource struct {
 	offices *offices.Service
 	usage   func(ctx context.Context, org string, from, to time.Time) ([]chargeback.Use, error)
+	// rebill (optional) maps the work request of a shared service to the department that asked for it: what it cost is
+	// charged to that department, not to the service (shared_service.go).
+	rebill func(ctx context.Context, org string) map[string]string
 }
 
 func (c *chargebackSource) Departments(ctx context.Context, org string) ([]chargeback.Dept, error) {
@@ -90,7 +93,17 @@ func (c *chargebackSource) Departments(ctx context.Context, org string) ([]charg
 }
 
 func (c *chargebackSource) Usage(ctx context.Context, org string, from, to time.Time) ([]chargeback.Use, error) {
-	return c.usage(ctx, org, from, to)
+	uses, err := c.usage(ctx, org, from, to)
+	if err != nil || c.rebill == nil {
+		return uses, err
+	}
+	asked := c.rebill(ctx, org)
+	for i := range uses {
+		if office, ok := asked[uses[i].RequestID]; ok && uses[i].RequestID != "" {
+			uses[i].OfficeID = office
+		}
+	}
+	return uses, nil
 }
 
 func (c *chargebackSource) AgentOffice(ctx context.Context, org, agentID string) string {
