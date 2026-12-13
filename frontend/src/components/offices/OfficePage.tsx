@@ -152,7 +152,7 @@ function Page({ id }: { id: string }) {
   );
 }
 
-function OfficeAgents({ id, canHire, onHire }: { id: string; canHire: boolean; onHire: () => void }) {
+export function OfficeAgents({ id, canHire, onHire }: { id: string; canHire: boolean; onHire: () => void }) {
   const { t } = useT();
   const [entries, setEntries] = useState<DirectoryEntry[] | null>(null);
   const [error, setError] = useState(false);
