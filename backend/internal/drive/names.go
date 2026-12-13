@@ -185,7 +185,7 @@ var allowed = map[string]fileType{
 
 	".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", kindBinary, false, "table"},
 	".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", kindBinary, false, "docx"},
-	".pptx": {"application/vnd.openxmlformats-officedocument.presentationml.presentation", kindBinary, false, "none"},
+	".pptx": {"application/vnd.openxmlformats-officedocument.presentationml.presentation", kindBinary, false, "pptx"},
 	".pdf":  {"application/pdf", kindBinary, true, "none"},
 	".png":  {"image/png", kindBinary, true, "none"}, ".jpg": {"image/jpeg", kindBinary, true, "none"},
 	".jpeg": {"image/jpeg", kindBinary, true, "none"}, ".gif": {"image/gif", kindBinary, true, "none"},
