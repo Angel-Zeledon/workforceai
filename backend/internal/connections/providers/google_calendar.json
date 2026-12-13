@@ -19,6 +19,7 @@
       "scopes": ["https://www.googleapis.com/auth/calendar.events.readonly"],
       "tools": ["calendar.list_events", "calendar.read_event"],
       "risk": "low",
+      "risk_class": "READ",
       "side_effects": false,
       "default": true,
       "label_key": "conn.cap.calendar.read"
@@ -28,6 +29,7 @@
       "scopes": ["https://www.googleapis.com/auth/calendar.events"],
       "tools": ["calendar.create_event"],
       "risk": "medium",
+      "risk_class": "WRITE",
       "side_effects": true,
       "reversibility": "compensating",
       "always_approval": true,

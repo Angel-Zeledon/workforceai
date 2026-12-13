@@ -412,7 +412,7 @@ func (g *Gateway) OutboxEdit(ctx context.Context, org, id string, p OutboxPatch)
 	var np *application.GatewayPending
 	if t, ok := g.lookup(call.Tool, call.Action); ok {
 		if cd, code := g.resolve(ctx, call, t); code == "" {
-			np = g.buildPending(call, t, cd, rcpt, g.approvalReasons(call, t, cd, rcpt))
+			np = g.buildPending(call, t, cd, rcpt, g.approvalReasons(ctx, call, t, cd, rcpt))
 			np.OutboxID = e.id
 		}
 	}

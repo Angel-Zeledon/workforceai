@@ -126,6 +126,9 @@ func (s Source) NormalizeMCP() (Source, error) {
 		if !mcpHashRe.MatchString(t.Hash) {
 			t.Hash = ""
 		}
+		if t.ReadOnly && MCPToolWritesDespiteLabel(s.Profile, t.Name, t.Description) {
+			return Source{}, invalid("mcp_tool_not_read: tool %q reads as an action by its name or description (%s): it cannot be marked read-only", t.Name, ClassifyMCPTool(s.Profile, t.Name, t.Description, true))
+		}
 		if t.ReadOnly && s.Profile != "" {
 			// An ERP profile never lets a tool that writes (or that it cannot tell is a read) pass as read-only: the
 			// name, the profile and the first word of the description are read, the strictest reading wins.

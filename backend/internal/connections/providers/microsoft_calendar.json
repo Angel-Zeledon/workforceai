@@ -18,6 +18,7 @@
       "scopes": ["Calendars.Read"],
       "tools": [],
       "risk": "low",
+      "risk_class": "READ",
       "side_effects": false,
       "default": true,
       "label_key": "conn.cap.calendar.freebusy"
@@ -27,6 +28,7 @@
       "scopes": ["Calendars.ReadWrite"],
       "tools": [],
       "risk": "medium",
+      "risk_class": "WRITE",
       "side_effects": true,
       "reversibility": "compensating",
       "default": false,

@@ -19,6 +19,7 @@
       "scopes": ["https://www.googleapis.com/auth/calendar.freebusy"],
       "tools": [],
       "risk": "low",
+      "risk_class": "READ",
       "side_effects": false,
       "default": true,
       "label_key": "conn.cap.calendar.freebusy"
@@ -28,6 +29,7 @@
       "scopes": ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.freebusy"],
       "tools": [],
       "risk": "medium",
+      "risk_class": "WRITE",
       "side_effects": true,
       "reversibility": "compensating",
       "default": false,

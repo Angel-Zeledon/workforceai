@@ -36,6 +36,11 @@ func mcpPrecheck(c application.GatewayCall, t target, cd candidate) string {
 			return connections.CodeOutOfScope
 		}
 	}
+	if strings.ToLower(c.Action) == "read" && connections.MCPToolWritesDespiteLabel(cd.conn.Source.Profile, mt.Name, mt.Description) {
+		// Whatever label the server or the admin gave it, a tool whose name or description says it writes or destroys never
+		// runs as a read: it is an action (mcp.act), and its class (WRITE or DESTRUCTIVE) decides who approves it.
+		return connections.CodeOutOfScope
+	}
 	if mt.Changed && strings.ToLower(c.Action) == "read" {
 		return connections.CodeMCPToolChanged // the server changed it: an admin confirms the list again
 	}
@@ -86,6 +91,9 @@ func (g *Gateway) SourcesFor(ctx context.Context, org, agentID string) []applica
 				for _, mt := range cn.Source.Tools {
 					if sub := gr.ResourceScope.Tools; len(sub) > 0 && !slices.Contains(sub, mt.Name) {
 						continue
+					}
+					if mt.ReadOnly && !spec.SideEffects && connections.MCPToolWritesDespiteLabel(cn.Source.Profile, mt.Name, mt.Description) {
+						continue // labelled read-only but it writes by its own name: it is not offered as a source
 					}
 					if mt.ReadOnly == !spec.SideEffects && !(mt.Changed && mt.ReadOnly) {
 						mode := "read"

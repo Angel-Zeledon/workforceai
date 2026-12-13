@@ -99,6 +99,11 @@ type Gateway struct {
 	// RequestEnv (optional) tells the environment a request runs in; a call that reaches the gateway without it in its
 	// context (an approved action run later, a retry) gets it from its request. An error refuses the call.
 	RequestEnv func(ctx context.Context, org, requestID string) (string, error)
+	// WriteAllowed (optional) tells whether the compliance function allowed a capability of class WRITE ("provider/capability")
+	// to run without a person approving each call, in the department of the agent (internal/riskallow: it inherits down
+	// the tree and the strictest wins). Without it, or on any doubt, every WRITE call waits for a person. It never applies
+	// to DESTRUCTIVE calls.
+	WriteAllowed func(ctx context.Context, org, agentID, capability string) bool
 
 	mu        sync.Mutex
 	seen      map[string]map[string]bool // org/task -> addresses seen in external content
@@ -533,7 +538,7 @@ func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) applic
 	}
 
 	if !approved {
-		if reasons := g.approvalReasons(c, t, cd, rcpt); len(reasons) > 0 {
+		if reasons := g.approvalReasons(ctx, c, t, cd, rcpt); len(reasons) > 0 {
 			return g.pending(ctx, c, t, cd, rcpt, reasons)
 		}
 	}
@@ -576,13 +581,26 @@ func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) applic
 }
 
 // approvalReasons lists why this call needs a human (empty = may run).
-func (g *Gateway) approvalReasons(c application.GatewayCall, t target, cd candidate, rcpt []string) []string {
+func (g *Gateway) approvalReasons(ctx context.Context, c application.GatewayCall, t target, cd candidate, rcpt []string) []string {
 	if !t.spec.SideEffects {
 		return nil
 	}
 	var r []string
-	if t.spec.AlwaysApproval {
-		r = append(r, "always_approval") // invariant: external, irreversible effects
+	// The risk class decides, never the autonomy or the trust of the agent (riskclass.go): a DESTRUCTIVE call always waits
+	// for a person; a WRITE call too, unless the compliance function allowed that capability in the agent's department.
+	// READ and DRAFT keep what they had (autonomy and the rules below).
+	class := g.riskClassOf(c, t, cd)
+	writeAllowed := false
+	switch class {
+	case connections.ClassDestructive:
+		r = append(r, "destructive_action")
+	case connections.ClassWrite:
+		if writeAllowed = g.writeAllowed(ctx, c, t); !writeAllowed {
+			r = append(r, "write_requires_approval")
+		}
+	}
+	if t.spec.AlwaysApproval && !writeAllowed {
+		r = append(r, "always_approval") // invariant: external, irreversible effects (an allowance of compliance lifts it for a WRITE)
 	}
 	if c.Tainted {
 		r = append(r, "tainted_task")
@@ -658,6 +676,8 @@ func (g *Gateway) buildPending(c application.GatewayCall, t target, cd candidate
 			return sanitize.SanitizeInline(s, 300, sanitize.Options{Suspects: g.Suspects})
 		})
 	}
+	p.RiskClass = g.riskClassOf(c, t, cd)
+	p.Details += "\nTipo de acción: " + classLabel(p.RiskClass)
 	return p
 }
 
@@ -820,7 +840,11 @@ func (g *Gateway) run(ctx context.Context, c application.GatewayCall, t target, 
 		return *inBlocked
 	}
 
-	out := application.GatewayOutcome{Decision: "allowed", Status: "succeeded", Summary: res.Summary, ConnectionID: cd.conn.ID}
+	out := application.GatewayOutcome{Decision: "allowed", Status: "succeeded", Summary: res.Summary, ConnectionID: cd.conn.ID,
+		RiskClass: g.riskClassOf(c, t, cd)}
+	if out.RiskClass == connections.ClassDraft {
+		out.Notice = draftNotice // runs directly, and the person is told
+	}
 	if !t.spec.SideEffects {
 		blocks, suspected, seenTexts := g.sanitizeItems(c, t, cd, res.Items)
 		g.remember(c.Org, c.TaskID, seenTexts)

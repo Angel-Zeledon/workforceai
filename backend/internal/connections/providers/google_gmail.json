@@ -19,6 +19,7 @@
       "scopes": ["https://www.googleapis.com/auth/gmail.readonly"],
       "tools": ["email.search", "email.list", "email.read"],
       "risk": "low",
+      "risk_class": "READ",
       "side_effects": false,
       "default": true,
       "label_key": "conn.cap.mail.read"
@@ -28,6 +29,7 @@
       "scopes": ["https://www.googleapis.com/auth/gmail.compose"],
       "tools": ["email.draft"],
       "risk": "low",
+      "risk_class": "DRAFT",
       "side_effects": true,
       "reversibility": "full",
       "default": false,
@@ -39,6 +41,7 @@
       "scopes": ["https://www.googleapis.com/auth/gmail.send"],
       "tools": ["email.send"],
       "risk": "high",
+      "risk_class": "DESTRUCTIVE",
       "side_effects": true,
       "reversibility": "none",
       "always_approval": true,

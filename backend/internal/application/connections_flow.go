@@ -415,6 +415,11 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.executed", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "status": res.Status, "hold_id": res.HoldID}})
 		noteTask(t, "%s.%s: %s", tr.Tool, tr.Action, res.Summary)
+		if res.Notice != "" { // a draft ran without asking: the person is told what was prepared (class DRAFT)
+			noteTask(t, "%s", res.Notice)
+			o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.draft_prepared", Entity: "task", EntityID: t.ID,
+				Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "risk_class": res.RiskClass}})
+		}
 		if res.Status == "failed" && isFileWrite(tr) {
 			rs.noteFailedWrite(t.ID, tr, res.Summary)
 		}

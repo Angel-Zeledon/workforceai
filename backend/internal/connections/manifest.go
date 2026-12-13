@@ -24,17 +24,22 @@ type AuthMethod struct {
 
 // CapabilitySpec translates a business capability to scopes, tools and risk.
 type CapabilitySpec struct {
-	Class              string   `json:"class"` // read | write
-	Scopes             []string `json:"scopes"`
-	Tools              []string `json:"tools"` // "tool.action"
-	Risk               string   `json:"risk"`
-	SideEffects        bool     `json:"side_effects"`
-	Reversibility      string   `json:"reversibility,omitempty"` // full | compensating | none
-	Default            bool     `json:"default"`
-	AlwaysApproval     bool     `json:"always_approval,omitempty"`
-	HoldSecondsDefault int      `json:"hold_seconds_default,omitempty"`
-	LabelKey           string   `json:"label_key"`
-	ScopeOverreach     string   `json:"scope_overreach,omitempty"`
+	Class  string   `json:"class"` // read | write
+	Scopes []string `json:"scopes"`
+	Tools  []string `json:"tools"` // "tool.action"
+	Risk   string   `json:"risk"`
+	// RiskClassName is the class of the capability: READ | DRAFT | WRITE | DESTRUCTIVE (see riskclass.go).
+	RiskClassName string `json:"risk_class,omitempty"`
+	// PerToolClass: the capability holds tools of different classes (an MCP server's actions); the class of each call is
+	// read from the tool itself (ClassifyMCPTool) and RiskClassName is only the floor shown for the capability.
+	PerToolClass       bool   `json:"per_tool_class,omitempty"`
+	SideEffects        bool   `json:"side_effects"`
+	Reversibility      string `json:"reversibility,omitempty"` // full | compensating | none
+	Default            bool   `json:"default"`
+	AlwaysApproval     bool   `json:"always_approval,omitempty"`
+	HoldSecondsDefault int    `json:"hold_seconds_default,omitempty"`
+	LabelKey           string `json:"label_key"`
+	ScopeOverreach     string `json:"scope_overreach,omitempty"`
 }
 
 // Manifest is the data describing a provider (embedded JSON, not code).
