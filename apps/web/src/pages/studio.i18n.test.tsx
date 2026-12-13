@@ -225,6 +225,9 @@ function list() {
 }
 
 /** API data shown verbatim (names, ids, column kinds, dates). */
+// Side panels that ask APIs this test does not serve show the client's "no connection" sentence,
+// which errorMessage() takes from the global i18n (not the pseudo-locale). It is not a literal of this page.
+const NO_SERVER = /We could not reach the server/;
 const DATA = [
   // A run: when, how long, what it predicts and its raw request.
   /(?:· )?[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M(?: ·)?/,
@@ -311,7 +314,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
     expect(screen.getByText(pseudo('succeeded'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: pseudo('Check without running') }));
     expect(await screen.findByText(pseudo('All good: 1 column reaches the models.'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: DATA });
+    expectNoRawLiterals(document.body, { allow: [...DATA, NO_SERVER] });
   });
 
   it('models', async () => {
@@ -331,7 +334,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
     await screen.findByText('iris.csv');
     await user.click(screen.getByRole('button', { name: pseudo('Check without running') }));
     expect(await screen.findByText(pseudo('1 step needs a fix:'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: [...DATA, 'bad'] });
+    expectNoRawLiterals(document.body, { allow: [...DATA, NO_SERVER, 'bad'] });
   });
 
   it('a time-series pipeline shows the forecast steps note', async () => {

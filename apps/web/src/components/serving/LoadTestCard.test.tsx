@@ -39,7 +39,10 @@ function mount(last: LoadTestReport | null, canWrite = true, onDone = vi.fn()) {
   return onDone;
 }
 
-beforeEach(() => loadTestMock.mockReset());
+// Braces: returning the mock from beforeEach would make vitest call it as a cleanup after each test.
+beforeEach(() => {
+  loadTestMock.mockReset();
+});
 
 describe('LoadTestCard', () => {
   it('runs a load test with requests and concurrency and shows the report', async () => {
@@ -79,11 +82,7 @@ describe('LoadTestCard', () => {
   });
 
   it('shows the server refusal (evaluation cap)', async () => {
-    loadTestMock.mockImplementation(() => {
-      const p = Promise.reject(new Error('At most 200 requests per load test in the evaluation.'));
-      p.catch(() => {}); // the mutation handles it; keep the spy's bookkeeping from reporting it as unhandled
-      return p;
-    });
+    loadTestMock.mockRejectedValue(new Error('At most 200 requests per load test in the evaluation.'));
     const user = userEvent.setup();
     mount(null);
     await user.click(screen.getByRole('button', { name: 'Run load test' }));

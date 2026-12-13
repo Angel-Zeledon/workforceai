@@ -18,7 +18,10 @@ function renderPage(url = '/device') {
   );
 }
 
-beforeEach(() => approve.mockReset());
+// Braces: returning the mock from beforeEach would make vitest call it as a cleanup after each test.
+beforeEach(() => {
+  approve.mockReset();
+});
 
 describe('DeviceApprove', () => {
   it('approves the typed code', async () => {
@@ -41,12 +44,7 @@ describe('DeviceApprove', () => {
   });
 
   it('shows the server error for a bad code', async () => {
-    const err = { response: { status: 404, data: { detail: 'x', code: 'device_code_not_found', params: {} } } };
-    approve.mockImplementation(() => {
-      const p = Promise.reject(err);
-      p.catch(() => {}); // the mutation handles it; keep the spy's bookkeeping from reporting it as unhandled
-      return p;
-    });
+    approve.mockRejectedValue({ response: { status: 404, data: { detail: 'x', code: 'device_code_not_found', params: {} } } });
     renderPage('/device?user_code=nope');
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
