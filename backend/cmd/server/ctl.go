@@ -48,6 +48,9 @@ func runCtl(log *slog.Logger, args []string) error {
 	if cmd == "contract-set" || cmd == "contract-show" {
 		return runCtlContract(log, cmd, args[1:])
 	}
+	if cmd == "invoice-add" || cmd == "invoice-paid" || cmd == "invoice-void" || cmd == "invoice-list" {
+		return runCtlInvoice(log, cmd, args[1:])
+	}
 	fs := flag.NewFlagSet("ctl", flag.ContinueOnError)
 	cfg := config.Load()
 	org := fs.String("org", cfg.App.OrgID, "organization id")

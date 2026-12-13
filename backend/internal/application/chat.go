@@ -368,6 +368,9 @@ func (o *Orchestrator) postChat(ctx context.Context, conversation, text string) 
 	if n := len(attachmentsFrom(ctx)); n > maxAttachments {
 		return ChatTurn{}, fmt.Errorf("%w: too many attachments (%d, max %d per message)", domain.ErrInvalid, n, maxAttachments)
 	}
+	if err := o.checkUse(ctx); err != nil { // the department is not in a started wave (use_gate.go)
+		return ChatTurn{}, err
+	}
 	org := o.org(ctx)
 	// B12: a message sent "for a customer" (the chat's customer picker, /cliente) scopes any request the turn
 	// creates. The customer is checked now, so a bad one is refused before anything is stored.

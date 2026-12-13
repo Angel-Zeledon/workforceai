@@ -67,6 +67,8 @@ type Orchestrator struct {
 	memSrc   MemorySource     // optional: long-term memory (memory_flow.go)
 	// officeScope (optional) says where an agent works for the office a request was asked from (office_scope.go).
 	officeScope OfficeScope
+	// useGate (optional) is the deployment by waves (use_gate.go).
+	useGate UseGate
 	// customers (optional) scopes requests to one customer of the organization (customer.go, B12).
 	customers CustomerScope
 	// goals (optional) validates the company goal a request points to and hands it to the agents (goal.go, F1).
@@ -181,6 +183,9 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return "", fmt.Errorf("%w: text is required", domain.ErrInvalid)
+	}
+	if err := o.checkUse(ctx); err != nil { // the department is not in a started wave (use_gate.go)
+		return "", err
 	}
 	agents, err := o.store.ListAgents(ctx, o.org(ctx))
 	if err != nil {
@@ -1634,6 +1639,9 @@ func (o *Orchestrator) PostUserMessage(ctx context.Context, convID, text string)
 	}
 	if len([]rune(text)) > maxChatTextRunes {
 		return domain.Message{}, fmt.Errorf("%w: text is too long (max %d characters)", domain.ErrInvalid, maxChatTextRunes)
+	}
+	if err := o.checkUse(ctx); err != nil { // the department is not in a started wave (use_gate.go)
+		return domain.Message{}, err
 	}
 	conv, err := o.store.GetConversation(ctx, o.org(ctx), convID)
 	if err != nil {

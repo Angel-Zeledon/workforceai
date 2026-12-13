@@ -37,6 +37,8 @@ type Approvals struct {
 	kinds atomic.Pointer[kindBox]
 	// now is the clock of the escalation (tests inject one with SetClock); time.Now when nil.
 	now func() time.Time
+	// sla (optional) is the plazo the organization configured for the department of an approval (sla.go).
+	sla SLAFunc
 }
 
 // SetClock replaces the clock the escalation reads (before serving; tests).
@@ -236,6 +238,9 @@ func (a *Approvals) Request(ctx context.Context, ap domain.Approval) (domain.App
 	ap.RequiredApprovals = max(ap.RequiredApprovals, 1)
 	ap.Decisions = []domain.ApprovalDecision{}
 	ap.EscalationLevel = 0
+	if levelHours, _ := a.slaOf(ctx, ap); levelHours > 0 && (ap.DeadlineHours <= 0 || levelHours < ap.DeadlineHours) {
+		ap.DeadlineHours = levelHours // the strictest plazo wins: the rule's own or the one of the organization / department
+	}
 	if lp, ok := a.Policy().(LevelsPolicy); ok {
 		ap.Levels = lp.Levels(ctx, a.org(ctx), ap)
 	}
@@ -359,11 +364,18 @@ func (a *Approvals) WaitUntil(ctx context.Context, ch <-chan domain.Approval, id
 			a.escalate(ctx, id, l)
 		}
 	}
+	_, remindEvery := a.slaOf(ctx, cur)
 	for {
 		next, at := 0, deadline
 		if gerr == nil && reached+1 < max(cur.Levels, 1) {
 			if t := a.levelStart(cur, reached+1); t.Before(deadline) {
 				next, at = reached+1, t
+			}
+		}
+		remindN := 0
+		if gerr == nil && remindEvery > 0 {
+			if t, n := a.nextReminder(cur, remindEvery, time.Now()); n > 0 && t.Before(at) {
+				next, at, remindN = 0, t, n
 			}
 		}
 		timer := time.NewTimer(max(time.Until(at), 0))
@@ -372,6 +384,10 @@ func (a *Approvals) WaitUntil(ctx context.Context, ch <-chan domain.Approval, id
 			timer.Stop()
 			return ap, nil
 		case <-timer.C:
+			if remindN > 0 { // the level in course gets a reminder before the approval goes up
+				a.remind(ctx, cur, remindN, time.Since(cur.CreatedAt))
+				continue
+			}
 			if next > 0 {
 				a.escalate(ctx, id, next)
 				reached = next

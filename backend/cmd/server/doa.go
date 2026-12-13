@@ -44,7 +44,7 @@ func positionHolders(pg *postgres.Store, svc *offices.Service) func(ctx context.
 }
 
 // externalApprovals is the decision of approvals by the company's own system (public API, scope approvals:decide).
-func externalApprovals(appr *application.Approvals, store application.Store, authStore auth.Store, sc *scim.Service) governance.ExternalApprovals {
+func externalApprovals(appr *application.Approvals, store application.Store, authStore auth.Store, sc *scim.Service, pg *postgres.Store, sealer extapproval.Sealer) governance.ExternalApprovals {
 	if appr == nil || store == nil || authStore == nil {
 		return nil
 	}
@@ -58,6 +58,11 @@ func externalApprovals(appr *application.Approvals, store application.Store, aut
 			}
 			return out, err
 		}}
+	if pg != nil { // idempotent, signed callbacks (migration 1323); the demo keeps them in memory
+		svc.Ledger, svc.Signing = &extapproval.PG{DB: pg}, &extapproval.Signing{Store: &extapproval.PG{DB: pg}, Sealer: sealer}
+	} else {
+		svc.Ledger, svc.Signing = extapproval.NewMemLedger(), &extapproval.Signing{Store: extapproval.NewMemSigning(), Sealer: sealer}
+	}
 	if sc != nil {
 		svc.Scim = func(ctx context.Context, org, id string) (string, error) {
 			v, err := sc.Get(ctx, org, id)

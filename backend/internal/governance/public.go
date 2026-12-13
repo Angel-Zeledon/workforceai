@@ -1,7 +1,9 @@
 package governance
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -29,7 +31,22 @@ type ExternalDecision struct {
 	ExternalRef string `json:"external_ref"` // the system's own reference (document or ticket number)
 	Email       string `json:"email"`
 	ScimID      string `json:"scim_id"`
+	// ApprovalID names the approval the call was signed for; when the organization requires the signature it must equal
+	// the one in the URL (a signed call cannot be replayed against another approval).
+	ApprovalID string `json:"approval_id"`
+	// IdempotencyKey comes from the Idempotency-Key header (never from the body): the same key decides once.
+	IdempotencyKey string `json:"-"`
 }
+
+// ExternalSigner is the optional part of ExternalApprovals that verifies the signature of the callbacks of the company's
+// system (extapproval.Service implements it).
+type ExternalSigner interface {
+	RequiresSignature(ctx context.Context) bool
+	CheckSignature(ctx context.Context, header string, body []byte) error
+}
+
+// ExternalReplay marks the answer of a call that was already applied: nothing was decided a second time.
+type ExternalReplay interface{ IsReplay() bool }
 
 // ExternalApprovals is what the public API reads and writes about approvals; the host implements it.
 type ExternalApprovals interface {
@@ -178,17 +195,39 @@ func (h *Handler) PublicRouter(b PublicBackend) http.Handler {
 		})
 		r.With(need(ScopeApprovalsDecide)).Post("/approvals/{id}/decision", func(w http.ResponseWriter, req *http.Request) {
 			var body ExternalDecision
+			id := chi.URLParam(req, "id")
+			t, _ := TokenFrom(req.Context())
+			signed := false
+			if sg, ok := h.Approvals.(ExternalSigner); ok && sg.RequiresSignature(req.Context()) {
+				// the signature covers the exact bytes of the body: read them once, check them, then decode the same bytes
+				raw, rerr := io.ReadAll(http.MaxBytesReader(w, req.Body, 1<<20))
+				if rerr != nil {
+					h.fail(w, rerr)
+					return
+				}
+				if err := sg.CheckSignature(req.Context(), req.Header.Get("X-AIWOS-Signature"), raw); err != nil {
+					h.audit(req, "api.approval_signature_refused", "approval", id, map[string]any{"token_id": t.ID})
+					h.fail(w, err)
+					return
+				}
+				signed = true
+				req.Body = io.NopCloser(bytes.NewReader(raw))
+			}
 			if err := h.Env.Decode(w, req, &body); err != nil {
 				h.fail(w, err)
 				return
 			}
-			id := chi.URLParam(req, "id")
-			t, _ := TokenFrom(req.Context())
+			body.IdempotencyKey = strings.TrimSpace(req.Header.Get("Idempotency-Key"))
 			v, err := h.Approvals.Decide(req.Context(), id, body)
-			details := map[string]any{"token_id": t.ID, "decided_from": "sistema externo", "decision": body.Decision, "external_ref": body.ExternalRef}
+			details := map[string]any{"token_id": t.ID, "decided_from": "sistema externo", "decision": body.Decision, "external_ref": body.ExternalRef, "signed": signed}
 			if err != nil {
 				h.audit(req, "api.approval_decision_refused", "approval", id, details)
 				h.fail(w, err)
+				return
+			}
+			if rp, ok := v.(ExternalReplay); ok && rp.IsReplay() {
+				h.audit(req, "api.approval_decision_replayed", "approval", id, details) // answered again, decided once
+				writeJSON(w, http.StatusOK, v)
 				return
 			}
 			h.audit(req, "api.approval_decided", "approval", id, details)
