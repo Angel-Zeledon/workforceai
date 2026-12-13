@@ -1,24 +1,27 @@
 // «Empresa» (/empresa): the one place of the direction. Pure rules of its tabs: which function opens which tab, how old
 // addresses (/direccion, /admin) land here, and which waiting items are for the direction to decide. The server still
 // decides what each person may read or change; this only presents. Tests: companyHomeLogic.test.mjs.
-import type { DirectionFunction } from "./functionsLogic"; // type only: no import at run time (node --test)
+import type { DirectionFunction, FunctionArea } from "./functionsLogic"; // type only: no import at run time (node --test)
 
 const FUNCTIONS: readonly DirectionFunction[] = ["business", "platform", "compliance", "finance"];
 
 export const COMPANY_TABS = ["departments", "results", "rollout", "pilots", "budget", "traces", "reviews", "platform"] as const;
 export type CompanyTab = (typeof COMPANY_TABS)[number];
 
-/** The functions that own each tab (a person who holds one of them sees it; the owner holds all four). */
-export const TAB_OWNERS: Record<CompanyTab, readonly DirectionFunction[]> = {
-  departments: ["business"],
-  results: ["business"],
-  rollout: ["business"],
-  pilots: ["business"],
-  budget: ["finance"],
-  traces: ["compliance"],
-  reviews: ["compliance"],
-  platform: ["platform"],
+/** The area of functionsLogic.AREA_FUNCTIONS that opens each tab: who sees what is decided there, not in a second list. */
+export const TAB_AREA: Record<CompanyTab, FunctionArea> = {
+  departments: "direction",
+  results: "direction",
+  rollout: "direction",
+  pilots: "billing", // as in the old direction panel: finance and the business direction
+  budget: "billing",
+  traces: "audit",
+  reviews: "audit",
+  platform: "platform",
 };
+
+/** `showArea` of functionsLogic (injected so this file needs no import at run time). */
+export type AreaCheck = (held: string[] | null, area: FunctionArea) => boolean;
 
 /** Address word of each tab (?tab=). */
 export const TAB_SLUG: Record<CompanyTab, string> = {
@@ -39,16 +42,15 @@ export const TAB_SECTIONS: Record<CompanyTab, readonly string[]> = {
 };
 
 /** Tabs a person sees. `held` null (unknown, or the open demo): all of them, the server answers for what is theirs. */
-export function visibleTabs(held: string[] | null): CompanyTab[] {
-  if (held === null) return [...COMPANY_TABS];
-  return COMPANY_TABS.filter((tab) => TAB_OWNERS[tab].some((f) => held.includes(f)));
+export function visibleTabs(held: string[] | null, show: AreaCheck): CompanyTab[] {
+  return COMPANY_TABS.filter((tab) => show(held, TAB_AREA[tab]));
 }
 
 const SLUG_TO_TAB = new Map<string, CompanyTab>(COMPANY_TABS.map((t) => [TAB_SLUG[t], t]));
 
 /** The tab an address asks for, or the first one the person sees (null when they see none). */
-export function resolveTab(raw: string | null | undefined, held: string[] | null): CompanyTab | null {
-  const tabs = visibleTabs(held);
+export function resolveTab(raw: string | null | undefined, held: string[] | null, show: AreaCheck): CompanyTab | null {
+  const tabs = visibleTabs(held, show);
   const asked = SLUG_TO_TAB.get(raw ?? "");
   if (asked && tabs.includes(asked)) return asked;
   return tabs[0] ?? null;

@@ -2,6 +2,7 @@
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/lib/i18n";
+import { showArea } from "@/lib/functionsLogic";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { companyHref, heldFunctions, resolveTab, traceHref, visibleTabs, COMPANY_TABS } from "@/lib/companyHomeLogic";
 import { PageHeader, PageSkeleton, EmptyState } from "../nav/ui2";
@@ -14,8 +15,8 @@ function Inner() {
   const router = useRouter();
   const params = useSearchParams();
   const held = useMyFunctions();
-  const tabs = visibleTabs(held);
-  const tab = resolveTab(params.get("tab"), held);
+  const tabs = visibleTabs(held, showArea);
+  const tab = resolveTab(params.get("tab"), held, showArea);
   const canTrace = tabs.includes("traces");
   const { rows, err, reload } = useCompanyRows(tabs.includes("departments"));
 

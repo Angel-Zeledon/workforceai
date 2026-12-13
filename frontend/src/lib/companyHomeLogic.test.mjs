@@ -1,31 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { visibleTabs, resolveTab, resolveSection, legacyTarget, decisionItems, heldFunctions, companyHref, filterByDept, traceHref, COMPANY_TABS, TAB_SECTIONS } from "./companyHomeLogic.ts";
+import { showArea } from "./functionsLogic.ts";
+import { visibleTabs, resolveTab, resolveSection, legacyTarget, decisionItems, heldFunctions, companyHref, filterByDept, traceHref, COMPANY_TABS, TAB_SECTIONS, TAB_AREA } from "./companyHomeLogic.ts";
 
-test("each function sees only its tabs", () => {
-  assert.deepEqual(visibleTabs(["business"]), ["departments", "results", "rollout", "pilots"]);
-  assert.deepEqual(visibleTabs(["finance"]), ["budget"]);
-  assert.deepEqual(visibleTabs(["compliance"]), ["traces", "reviews"]);
-  assert.deepEqual(visibleTabs(["platform"]), ["platform"]);
-  assert.deepEqual(visibleTabs([]), []);
-  assert.deepEqual(visibleTabs(["nonsense"]), []);
+const vis = (h) => visibleTabs(h, showArea);
+
+test("each function sees the tabs of its areas (same rules as showArea)", () => {
+  assert.deepEqual(vis(["business"]), ["departments", "results", "rollout", "pilots", "budget", "traces", "reviews"]);
+  assert.deepEqual(vis(["finance"]), ["pilots", "budget"]);
+  assert.deepEqual(vis(["compliance"]), ["traces", "reviews"]);
+  assert.deepEqual(vis(["platform"]), ["platform"]);
+  assert.deepEqual(vis([]), []);
+  assert.deepEqual(vis(["nonsense"]), []);
 });
 
 test("the owner (all functions) and an unknown state see every tab", () => {
-  assert.deepEqual(visibleTabs(["business", "platform", "compliance", "finance"]), [...COMPANY_TABS]);
-  assert.deepEqual(visibleTabs(null), [...COMPANY_TABS]);
+  assert.deepEqual(vis(["business", "platform", "compliance", "finance"]), [...COMPANY_TABS]);
+  assert.deepEqual(vis(null), [...COMPANY_TABS]);
 });
 
 test("two functions add their tabs", () => {
-  assert.deepEqual(visibleTabs(["finance", "compliance"]), ["budget", "traces", "reviews"]);
+  assert.deepEqual(vis(["finance", "compliance"]), ["pilots", "budget", "traces", "reviews"]);
+});
+
+test("every tab follows showArea of its area", () => {
+  for (const held of [["business"], ["finance"], ["compliance"], ["platform"], []]) {
+    for (const t of COMPANY_TABS) assert.equal(vis(held).includes(t), showArea(held, TAB_AREA[t]));
+  }
 });
 
 test("resolveTab: asked tab, else the first one the person sees, else none", () => {
-  assert.equal(resolveTab("trazabilidad", ["compliance"]), "traces");
-  assert.equal(resolveTab("trazabilidad", ["finance"]), "budget");
-  assert.equal(resolveTab(null, ["platform"]), "platform");
-  assert.equal(resolveTab("xx", null), "departments");
-  assert.equal(resolveTab("departamentos", []), null);
+  assert.equal(resolveTab("trazabilidad", ["compliance"], showArea), "traces");
+  assert.equal(resolveTab("trazabilidad", ["business"], showArea), "traces");
+  assert.equal(resolveTab("trazabilidad", ["finance"], showArea), "pilots");
+  assert.equal(resolveTab(null, ["platform"], showArea), "platform");
+  assert.equal(resolveTab("xx", null, showArea), "departments");
+  assert.equal(resolveTab("departamentos", [], showArea), null);
 });
 
 test("resolveSection", () => {
