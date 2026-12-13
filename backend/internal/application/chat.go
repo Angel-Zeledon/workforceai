@@ -872,6 +872,7 @@ func (o *Orchestrator) chatSpeak(ctx context.Context, t *chatTurn, agent domain.
 		o.chatRecordUsage(ctx, agent.ID, resp.Usage, res)
 	}
 	resp.Text = strings.TrimSpace(resp.Text)
+	resp.Text = o.chatHiringGuard(ctx, t, agent, req, resp.Text)
 	m := domain.Message{ID: newID(), ConversationID: t.conv, From: agent.ID, To: to, Kind: kind, Text: resp.Text,
 		TS: t.replyTS(), TurnID: t.id}
 	if kind != domain.MsgAnswer { // an answer replies to a colleague, not to the user

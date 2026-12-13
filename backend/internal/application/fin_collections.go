@@ -126,6 +126,7 @@ func (s *SoD) OpenDispute(ctx context.Context, invoiceID, customer, reason, by s
 	}
 	var st receivables
 	var out FinInvoice
+	fresh := false
 	err := s.finUpdate(ctx, scopeReceivables, &st, func() error {
 		st.ensure()
 		cur := st.Invoices[invKey(invoiceID)]
@@ -143,10 +144,12 @@ func (s *SoD) OpenDispute(ctx context.Context, invoiceID, customer, reason, by s
 		}
 		cur.Dispute = &FinDispute{Reason: reason, Status: "open", OpenedBy: by, OpenedAt: s.now(), RoutedTo: "facturación", Emails: uniqueStrings(emails)}
 		out = *cur
+		fresh = true
 		return nil
 	})
-	if err == nil {
+	if err == nil && fresh {
 		s.audit(ctx, by, "collections.dispute_opened", "invoice", invKey(invoiceID), map[string]any{"customer": out.Customer, "routed_to": "facturación"})
+		s.notifyBilling(ctx, out)
 	}
 	return out, err
 }
@@ -427,4 +430,20 @@ func outboundText(outbound bool, text string) string {
 		return text
 	}
 	return ""
+}
+
+// notifyBilling tells billing (the people the help notices reach: the push of the owners and administrators and the
+// channels of the notification service) that an invoice is in dispute and collection on it is paused. It uses the
+// notice that already exists for «needs your help», so no channel is added.
+func (s *SoD) notifyBilling(ctx context.Context, inv FinInvoice) {
+	if s == nil || s.Rec == nil || inv.Dispute == nil {
+		return
+	}
+	who := inv.Customer
+	if who == "" {
+		who = "un cliente"
+	}
+	need := fmt.Sprintf("Facturación: la factura %s de %s está en disputa (%s). El cobro de esa factura queda en pausa hasta que la corrijan o la aclaren.", inv.ID, who, inv.Dispute.Reason)
+	s.Rec.Emit(ctx, Action{Type: domain.EvHelpNotice, AgentID: "system", Entity: "invoice", EntityID: invKey(inv.ID), SkipAudit: true,
+		Payload: map[string]any{"asked_for": "", "count": 1, "need": need, "reminder": false, "invoice": inv.ID}})
 }

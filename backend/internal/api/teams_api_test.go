@@ -212,11 +212,11 @@ func TestSoloSignupHasNoTeamSteps(t *testing.T) {
 	}
 }
 
-func TestClassicSignupKeepsTheSevenAgents(t *testing.T) {
+func TestClassicSignupKeepsTheDemoAgents(t *testing.T) {
 	e := newTeamsEnv(t)
 	s := e.signup(auth.RegisterInput{Email: "old@example.com", Name: "Old", OrgName: "Old Inc"})
-	if got := e.roles(s.AccessToken); len(got) != 7 {
-		t.Fatalf("a classic sign-up keeps the 7 agents, got %v", got)
+	if got := e.roles(s.AccessToken); len(got) != 8 {
+		t.Fatalf("a classic sign-up keeps the 8 agents (the seven and the internal auditor), got %v", got)
 	}
 	if w := e.welcome(s.AccessToken); w.Kind != "classic" {
 		t.Fatalf("welcome = %+v", w)

@@ -49,8 +49,13 @@ func TestSeedAgentsMatchTheLegacySeed(t *testing.T) {
 	for i := range want {
 		want[i].Tools = append([]string{"fs"}, want[i].Tools...)
 	}
-	if got := SeedAgents(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("seed agents changed:\n got %+v\nwant %+v", got, want)
+	got := SeedAgents()
+	// the eighth seed is the internal auditor: expense audits need someone who did not record the expenses
+	if len(got) != len(want)+1 || got[len(want)].ID != "internal_auditor" || got[len(want)].Role != "internal_auditor" {
+		t.Fatalf("the seed is the legacy seven plus the internal auditor, got %d", len(got))
+	}
+	if !reflect.DeepEqual(got[:len(want)], want) {
+		t.Fatalf("seed agents changed:\n got %+v\nwant %+v", got[:len(want)], want)
 	}
 }
 
@@ -62,7 +67,7 @@ func TestBuiltinTemplatesPassTheLint(t *testing.T) {
 		}
 		ids[tp.ID] = true
 	}
-	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "internal_auditor", "support", "procurement"} {
+	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "support", "procurement"} {
 		tp, ok := Get(id)
 		if !ok || tp.Seed != nil {
 			t.Fatalf("%s must be a hireable template outside the demo org", id)
@@ -147,7 +152,7 @@ func TestFinanceTreasuryIsAnalysisOnly(t *testing.T) {
 	}
 	for _, a := range SeedAgents() {
 		if a.Role == "finance_treasury" {
-			t.Fatal("the demo seed must stay at 7 agents")
+			t.Fatal("the demo seed must stay at 8 agents")
 		}
 	}
 }
