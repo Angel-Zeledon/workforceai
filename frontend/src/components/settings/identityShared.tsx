@@ -55,6 +55,7 @@ export function idErrorKey(e: unknown): string {
     case "conflict": return "idn.err.conflict";
     case "validation_failed": return e.fields?.issuer ? "idn.err.issuer" : e.fields?.client_id ? "idn.err.clientId" : "idn.err.validation";
     case "forbidden": return "idn.err.forbidden";
+    case "bad_target": return "idn.groups.err.target";
   }
   return "idn.err.generic";
 }
