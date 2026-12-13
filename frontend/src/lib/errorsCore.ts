@@ -56,6 +56,14 @@ export const CODE_PHRASE: Record<string, string> = {
   edit_not_found: "edit_missing", edit_ambiguous: "edit_ambiguous", edit_count_mismatch: "edit_failed", edit_invalid_result: "edit_failed",
   anchor_not_in_text: "anchor_lost", anchor_lost: "anchor_lost", change_already_requested: "change_requested", already_resolved: "already_resolved",
   not_anchorable: "no_anchor", no_anchor: "no_anchor", invalid_comment: "comment_invalid", too_many_comments: "too_many_comments",
+  // company structure: kinds of person, secondary departments, project teams, shared services
+  sponsor_required: "struct_sponsor", sponsor_self: "struct_sponsor", sponsor_unknown: "struct_sponsor", sponsor_internal: "struct_sponsor",
+  end_required: "struct_end", end_past: "struct_end", end_far: "struct_end", end_invalid: "struct_end", invalid_date: "struct_end",
+  kind_invalid: "struct_form", company_long: "struct_form", user_required: "struct_form", role_invalid: "struct_form", title_long: "struct_form", name_required: "struct_form",
+  note_empty: "struct_form", affiliation_required: "struct_form", office_invalid: "struct_form",
+  admin_not_guest: "struct_admin_guest", guest_cannot_lead: "struct_guest", affiliation_general: "struct_affiliation", affiliation_primary: "struct_affiliation",
+  last_lead: "struct_last_lead", team_ended: "struct_team_ended", too_many_agents: "struct_team_full", too_many_members: "struct_team_full",
+  user_unknown: "struct_user", not_agent_owner: "struct_agent_owner",
   // approvals
   approval_mismatch: "approval_changed", approval_required: "approval_required", decision_invalid: "bad_state", invalid_decision: "bad_state", not_pending: "already_resolved",
   not_decider: "not_decider", expired: "expired", superseded: "superseded", inputs_changed: "inputs_changed", risk_exceeds_grant: "risk_exceeds",

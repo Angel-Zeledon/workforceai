@@ -10,6 +10,9 @@ import { orgChartApi, type Department } from "@/lib/orgChartApi";
 import { PROFESSIONS } from "@/lib/teamsLogic";
 import { MemberFunctions } from "./MemberFunctions";
 import { readFunctions } from "@/lib/functionsLogic";
+import { structureApi } from "@/lib/structureApi";
+import type { Profile } from "@/lib/structureLogic";
+import { MemberStructure } from "../structure/MemberStructure";
 
 interface Member { user_id: string; email: string; name: string; role: string; created_at: string; functions?: string[] }
 interface Invitation { id: string; email: string; role: string; status: string; expires_at: string; department_id?: string; profession?: string; lead?: boolean }
@@ -30,6 +33,7 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
   const canManage = useCan("members:manage");
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invitation[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, Profile>>({}); // kind, sponsor and end date of who is not a plain employee
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("member");
   // E1: invite to a team (department) with a profession (their suggested agents) and, optionally, as its responsible.
@@ -49,8 +53,12 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
       ]);
       setMembers(m.members ?? []);
       setInvites(i.invitations ?? []);
+      if (canManage) {
+        const ps = await structureApi.profiles().catch(() => [] as Profile[]);
+        setProfiles(Object.fromEntries(ps.map((p) => [p.user_id, p])));
+      }
     } catch { setErr(t("members.err.load")); }
-  }, [t]);
+  }, [t, canManage]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { orgChartApi.departments().then(setDepts).catch(() => setDepts([])); }, []);
   const deptName = (id?: string) => depts.find((d) => d.id === id)?.name ?? "";
@@ -104,6 +112,7 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
                 {m.user_id === me?.id ? t("members.leave") : t("members.remove")}
               </Btn>
             )}
+            <MemberStructure person={{ user_id: m.user_id, name: m.name }} profile={profiles[m.user_id]} people={members.map((x) => ({ user_id: x.user_id, name: x.name, role: x.role }))} canManage={canManage} onChanged={load} />
             <MemberFunctions userId={m.user_id} role={m.role} functions={readFunctions(m.functions)} canEdit={editable(m)} onSaved={load} />
           </li>
         ))}
@@ -137,6 +146,7 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
             )}
           </div>
           <p className="mt-1.5 text-[11px] text-mute">{t("e1.invite.hint")}</p>
+          <p className="mt-1 text-[11px] text-mute" data-testid="invite-kind-hint">{t("struct.invite.hint")}</p>
           {link && (
             <div className="mt-2 space-y-1" data-testid="invite-link-box">
               <p className="text-[11px] text-mute">{t("members.invite.linkOnce")}</p>

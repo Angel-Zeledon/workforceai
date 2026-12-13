@@ -13,8 +13,9 @@ import { PageHeader } from "../nav/ui2";
 import { ErrorNote } from "../ui/ErrorNote";
 import { reasonText } from "@/lib/errors";
 import { Btn, Empty, Loading, timeAgo } from "../ui";
+import { SharedServicesPanel } from "../structure/SharedServicesPanel";
 
-type Tab = "mine" | "queue" | "types";
+type Tab = "mine" | "queue" | "types" | "shared";
 const field = "w-full rounded-lg border border-line-strong bg-panel px-3 py-2 text-[13px] text-ink";
 
 /**
@@ -30,6 +31,7 @@ export function XreqView() {
   const [err, setErr] = useState<unknown>(null);
   const [tab, setTab] = useState<Tab>("mine");
   const [asking, setAsking] = useState(false);
+  const [askTo, setAskTo] = useState(""); // a shared service chosen on «Servicios compartidos»: the dialog opens already pointing at it
 
   const load = useCallback(async () => {
     try {
@@ -56,6 +58,7 @@ export function XreqView() {
     { id: "mine", label: t("xreq.tab.mine"), n: mine.filter((i) => isOpen(i.status)).length },
     ...(queue.length > 0 || managed.length > 0 ? [{ id: "queue" as Tab, label: t("xreq.tab.queue"), n: queue.filter((i) => i.can_decide).length }] : []),
     ...(managed.length > 0 ? [{ id: "types" as Tab, label: t("xreq.tab.types") }] : []),
+    { id: "shared" as Tab, label: t("shared.tab") },
   ];
 
   return (
@@ -78,8 +81,9 @@ export function XreqView() {
         {items !== null && tab === "queue" && (queue.length === 0 ? <Empty>{t("xreq.empty.queue")}</Empty>
           : <ul className="space-y-2">{queue.map((i) => <Row key={i.id} it={i} focus={focus === i.id} onChanged={load} />)}</ul>)}
         {tab === "types" && <TypesManager offices={managed} />}
+        {tab === "shared" && <SharedServicesPanel onAsk={(o) => { setAskTo(o); setAsking(true); }} />}
       </div>
-      {asking && <AskDialog offices={offices} onClose={() => setAsking(false)} onSent={() => { setAsking(false); setTab("mine"); void load(); }} />}
+      {asking && <AskDialog offices={offices} presetTo={askTo} onClose={() => { setAsking(false); setAskTo(""); }} onSent={() => { setAsking(false); setTab("mine"); void load(); }} />}
     </div>
   );
 }
@@ -168,12 +172,12 @@ function Attachments({ it }: { it: XreqItem }) {
   );
 }
 
-function AskDialog({ offices, onClose, onSent }: { offices: OfficeView[]; onClose: () => void; onSent: () => void }) {
+function AskDialog({ offices, presetTo = "", onClose, onSent }: { offices: OfficeView[]; presetTo?: string; onClose: () => void; onSent: () => void }) {
   const { t } = useT();
   const mine = offices.filter((o) => o.is_member);
   const [from, setFrom] = useState(() => (mine.find((o) => !o.general) ?? mine[0])?.id ?? "general");
   const [dir, setDir] = useState<XreqDirectoryEntry[] | null>(null);
-  const [toId, setToId] = useState("");
+  const [toId, setToId] = useState(presetTo);
   const [typeId, setTypeId] = useState("");
   const [title, setTitle] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
