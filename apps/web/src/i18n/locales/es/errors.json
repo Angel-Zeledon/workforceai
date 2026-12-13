@@ -1205,7 +1205,7 @@
     "registry_version_in_production": "La versión {{version}} está en producción. Muévela a otra etapa antes de eliminarla.",
     "registry_alias_invalid": "Un alias debe tener entre 1 y {{max}} caracteres, sin caracteres de control, y no puede ser 'latest' ni la letra v seguida de un número.",
     "registry_alias_not_found": "Ese alias no existe en este modelo.",
-    "registry_source_invalid": "El origen {{source}} no se admite. Usa models:/<id>, runs:/<id_de_ejecución>/<ruta> o mlflow-artifacts:/<experimento>/<ejecución>/artifacts/<ruta>.",
+    "registry_source_invalid": "El origen {{source}} no se admite. Usa models:/<id>, runs:/<run_id>/<path> o mlflow-artifacts:/<experiment>/<run>/artifacts/<path>.",
     "tracking_workspace_bytes_limit": "Este espacio de trabajo alcanzó el límite de {{max_mb}} MB para archivos registrados desde código.",
     "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento.",
     "agent_failed": "El agente de cómputo informó un fallo al entrenar este modelo.",

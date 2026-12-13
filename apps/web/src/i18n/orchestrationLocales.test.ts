@@ -26,7 +26,7 @@ const ph = (s: string) => [...s.matchAll(/{{\s*(\w+)\s*}}/g)].map((m) => m[1]).s
 const CODES = [
   'pipeline_not_found', 'pipeline_name_taken', 'pipeline_invalid_spec', 'pipeline_cycle', 'pipeline_unknown_step_type',
   'pipeline_unknown_need', 'pipeline_duplicate_step', 'pipeline_bad_expression', 'pipeline_bad_param',
-  'pipeline_cache_not_allowed', 'pipeline_run_not_found', 'pipeline_run_not_active', 'pipeline_step_not_found',
+  'pipeline_cache_not_allowed', 'pipeline_run_not_found', 'pipeline_run_finished', 'pipeline_step_not_found',
   'pipeline_rerun_nothing', 'pipeline_trigger_not_found', 'pipeline_trigger_invalid', 'pipeline_hook_unauthorized',
   'pipeline_limit_reached', 'pipeline_too_many_steps', 'pipeline_runs_per_day_reached', 'pipeline_trigger_limit_reached',
   'pipeline_validation_unavailable', 'pipeline_custom_jobs_unavailable', 'pipeline_approval_required',
