@@ -108,7 +108,7 @@ def test_context_only_detectors():
     "SKU ABCD-123456-XYZ y ABCD123456XYZ",  # product code: month 34 is no date
     "ES00 1234 5678 9012 3456 7890",  # IBAN shape, wrong mod 97
     "12345678A",  # DNI with the wrong letter
-    "tel 55 1234 5678 y 5512345678",
+    "folio 55 1234 5678 y 5512345678",
     "uuid 550e8400-e29b-41d4-a716-446655440000",
     "total 1234567890123456789012",  # long number: never carve an 18-digit piece out of it
 ])

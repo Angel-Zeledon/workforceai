@@ -25,6 +25,7 @@ from .cost_control import (
     crew_max_iter,
     crew_max_retry_limit,
     direct_call_enabled,
+    estimate_tokens,
     call_deadline_s,
     max_retry_wait_s,
     max_tokens_for,
@@ -35,7 +36,9 @@ from .cost_control import (
 )
 from .engine import AgentEngine, estimate_cost
 from . import rate_limit
-from .usage_tokens import tokens_from_metrics, tokens_from_raw_list
+from .usage_tokens import cache_write_from_raw_list, tokens_from_metrics, tokens_from_raw_list
+from . import gateway as gw_mod
+from . import semantic_cache as sem
 from .fast_path import try_fast_plan
 from .hier_plan import normalize_phase_tasks, normalize_phases
 from .models import (
@@ -70,6 +73,7 @@ from .providers import (
     DEFAULT_MODELS,
     ERR_BAD_OUTPUT,
     ERR_INTERNAL,
+    ERR_MODEL_MISSING,
     ERR_NO_BALANCE,
     ERR_RATE_LIMITED,
     ERR_TIMEOUT,
@@ -142,6 +146,10 @@ MIN_CALL_S = 3.0  # no request is started with less time than this left before t
 # A JSON answer whose output used at least this share of its cap was cut by the cap: retrying with the same cap
 # repeats the cut, so the one JSON retry doubles it instead.
 TRUNCATION_SHARE = 0.97
+ANTHROPIC_CACHE_WRITE_PREMIUM = 0.25  # cache writes cost 1.25x the input price (reads ~0.1x: model_prices.json)
+# Whether this call may carry Anthropic cache_control breakpoints (the organization's gateway setting): a contextvar so
+# the single-call functions keep their signature (set in the worker thread by _kickoff).
+_PROMPT_CACHE: contextvars.ContextVar[bool] = contextvars.ContextVar("prompt_cache", default=True)
 
 
 class _UsageTap:
@@ -170,6 +178,10 @@ class _UsageTap:
                 self.ok = True
             except Exception:  # pragma: no cover - a frozen/slotted object: metrics fallback
                 self.ok = False
+
+    def cache_writes(self) -> int:
+        """Prompt tokens this call wrote to the provider's cache (Anthropic breakpoints); 0 when unknown."""
+        return cache_write_from_raw_list(self.raw) if self.ok else 0
 
     def tokens(self, cfg: ProviderConfig, metrics: Any = None) -> tuple[int, int, int]:
         if self.ok and self.raw:
@@ -420,7 +432,12 @@ class CrewAIEngine(AgentEngine):
     @staticmethod
     def _usage(cfg: ProviderConfig, tokens: tuple[int, int, int], t0: float, **extra: Any) -> Usage:
         i, c, o = tokens
-        return Usage(model=cfg.model, input_tokens=i, output_tokens=o, cost_usd=estimate_cost(i, o, cfg.model, cfg.id, c),
+        cost = estimate_cost(i, o, cfg.model, cfg.id, c)
+        writes = int(extra.get("cache_write_tokens") or 0)
+        if writes > 0 and cfg.id == "anthropic":  # a cache write is billed 25% above the normal input price
+            cost = round(cost + estimate_cost(writes, 0, cfg.model, cfg.id) * ANTHROPIC_CACHE_WRITE_PREMIUM, 5)
+        extra["cache_write_tokens"] = writes or None
+        return Usage(model=cfg.model, input_tokens=i, output_tokens=o, cost_usd=cost,
                      duration_ms=int((time.monotonic() - t0) * 1000), provider=cfg.id, cached_tokens=c or None, **extra)
 
     @classmethod
@@ -504,7 +521,23 @@ class CrewAIEngine(AgentEngine):
         except Exception as exc:
             self._spent(exc, cfg, burned(), t0)
             raise
-        return parsed, self._usage(cfg, burned(), t0)
+        return parsed, self._usage(cfg, burned(), t0, cache_write_tokens=tap.cache_writes())
+
+    @staticmethod
+    def _direct_messages(cfg: ProviderConfig, backstory: str, description: str, expected: str,
+                         schema: type[BaseModel]) -> list[dict[str, Any]]:
+        """The messages of the plain chat completion. For Anthropic (when the organization's gateway allows prompt
+        caching) the STABLE part of the prompt, the system prompt plus the answer contract and its JSON schema, goes in
+        the system message with a cache breakpoint, so every call of the same agent and kind re-reads it from the
+        provider's cache at ~10% of the price; the volatile task stays after the breakpoint. Other providers get the
+        classic layout (OpenAI, Gemini and DeepSeek cache a stable prefix by themselves)."""
+        if cfg.id == "anthropic" and _PROMPT_CACHE.get():
+            from crewai.llms.cache import mark_cache_breakpoint
+
+            return [mark_cache_breakpoint({"role": "system", "content": f"{backstory}\n\n{expected}{json_instructions(schema)}"}),
+                    {"role": "user", "content": description}]
+        return [{"role": "system", "content": backstory},
+                {"role": "user", "content": f"{description}\n\n{expected}{json_instructions(schema)}"}]
 
     def _direct_once(self, cfg: ProviderConfig, *, role: str, goal: str, backstory: str, description: str,
                      expected: str, schema: type[BaseModel], max_tokens: int | None = None,
@@ -512,8 +545,7 @@ class CrewAIEngine(AgentEngine):
         """LLM_DIRECT_CALL=true: ONE plain chat completion (system + user), JSON parsed and validated here.
         No Agent/Task/Crew, no ReAct wrapper, no iterations. Same contract as _kickoff_once (and the same
         truncation-aware JSON retry)."""
-        messages = [{"role": "system", "content": backstory},
-                    {"role": "user", "content": f"{description}\n\n{expected}{json_instructions(schema)}"}]
+        messages = self._direct_messages(cfg, backstory, description, expected, schema)
         t0 = time.monotonic()
         state: dict[str, Any] = {"done": (0, 0, 0)}
 
@@ -570,7 +602,7 @@ class CrewAIEngine(AgentEngine):
             i, c = (len(backstory) + len(description) + len(expected)) // 4, 0
         if o <= 0:
             o = max(1, len(text) // 4)
-        return parsed, self._usage(cfg, (i, c, o), t0)
+        return parsed, self._usage(cfg, (i, c, o), t0, cache_write_tokens=state["tap"].cache_writes())
 
     @staticmethod
     def _prompt_texts(cfg: ProviderConfig, kw: dict[str, Any]) -> list[str]:
@@ -584,10 +616,51 @@ class CrewAIEngine(AgentEngine):
 
     def _kickoff(self, *, policy: ProviderPolicy | None = None, order: list[ProviderConfig] | None = None,
                  once: Any = None, **kw) -> tuple[Any, Usage]:
-        """Failover wrapper: data policy first (before anything is sent), then providers in order.
+        """AI gateway in front of the failover: the data policy first (candidates() raises before anything else, so a
+        cached answer can never get around region / zero retention / allowed providers), then the optional semantic
+        cache, then the providers (model tiers and failover in _kickoff_core)."""
+        pol = policy or ProviderPolicy()
+        order = order if order is not None else candidates(self.providers, pol)
+        gw = pol.gateway
+        token = _PROMPT_CACHE.set(gw.prompt_cache if gw is not None else True)
+        key = None
+        try:
+            kind = kw.get("kind") or "default"
+            volatile = str(kw.get("description") or "")
+            if once is None and gw is not None and kw.get("schema") is not None and sem.SemanticCache.eligible(
+                    kind, gw, pol.cache_scope, volatile, tainted=pol.no_cache, tools=False):
+                schema = kw["schema"]
+                ctx = sem.SemanticCache.context_key(
+                    pol.cache_scope, kind, pol, kw.get("backstory"), kw.get("system"), kw.get("expected"), kw.get("role"),
+                    kw.get("goal"), kw.get("creativity"), kw.get("locale"), schema.__name__,
+                    json.dumps(schema.model_json_schema(), sort_keys=True, default=str))
+                key = (pol.cache_scope, ctx, volatile)
+                hit = sem.CACHE.lookup(pol.cache_scope, ctx, volatile, gw)
+                if hit is not None:
+                    sem.count("hit", kind)
+                    parsed = schema.model_validate(hit["parsed"])
+                    return parsed, Usage(model=hit["model"], provider=hit["provider"], input_tokens=0, output_tokens=0,
+                                         cost_usd=0.0, duration_ms=0, semantic_cache="hit")
+                sem.count("miss", kind)
+            parsed, usage = self._kickoff_core(policy=pol, order=order, once=once, **kw)
+            if key is not None:
+                usage.semantic_cache = "miss"
+                try:
+                    sem.CACHE.store(key[0], key[1], key[2], {"parsed": parsed.model_dump(mode="json"), "model": usage.model,
+                                                             "provider": usage.provider}, gw)
+                    sem.count("store", kind)
+                except Exception:  # a cache problem never fails the call
+                    log.warning("semantic cache: could not store", exc_info=True)
+            return parsed, usage
+        finally:
+            _PROMPT_CACHE.reset(token)
+
+    def _kickoff_core(self, *, policy: ProviderPolicy, order: list[ProviderConfig], once: Any = None, **kw) -> tuple[Any, Usage]:
+        """Failover wrapper: providers in order (already data-policy filtered), each with the model its tier asks for.
         Transient errors are retried on the same provider; any failure then moves to the next one.
-        order (already policy-filtered, e.g. vision_candidates) and once (the single call) are optional."""
-        order = order if order is not None else candidates(self.providers, policy or ProviderPolicy())
+        once (the single call) is optional; a call that brings its own (vision) keeps the models it chose."""
+        gw = policy.gateway
+        vision = once is not None
         once = once or (self._direct_once if direct_call_enabled() else self._kickoff_once)
         kind = kw.pop("kind", "") or "default"
         allowance = kw.pop("max_cost_usd", 0.0) or 0.0
@@ -617,7 +690,28 @@ class CrewAIEngine(AgentEngine):
             if wait is not None and (retry_hint is None or wait < retry_hint):
                 retry_hint = wait
 
-        for cfg in order:
+        # Model tier of this call (routing by complexity and cost). The tier only swaps the MODEL of a provider that already
+        # passed the data policy; right behind each swapped provider comes its normal model, used only when the tier's
+        # model is not available to the key (provider_model_not_found), never after any other failure.
+        tier = gw_mod.STANDARD
+        if gw is not None and not vision and order:
+            tier = gw_mod.tier_for(kind, estimate_tokens(*self._prompt_texts(order[0], kw)), gw)
+        plan_: list[tuple[ProviderConfig, str, bool]] = []  # (provider config, tier served, is the normal-model twin)
+        for base in order:
+            swapped = gw_mod.apply_tier(base, tier, gw, policy.role_model) if tier != gw_mod.STANDARD else base
+            if swapped is not base:
+                plan_.append((swapped, tier, False))
+                plan_.append((base, "", True))
+            else:
+                plan_.append((base, "", False))
+        for cfg, served_tier, twin in plan_:
+            if twin:
+                if codes.get(cfg.id) != ERR_MODEL_MISSING:
+                    continue
+                if cfg.id in failed:
+                    failed.remove(cfg.id)
+                codes.pop(cfg.id, None)
+                gw_mod.METRICS.inc("tier.model_unavailable")
             attempt = 0  # transient (timeout / 5xx) retries on this provider
             limit_attempt = 0  # rate-limit retries on this provider
             busy_attempt = 0  # overload (503 high demand / 529) retries on this provider
@@ -669,6 +763,9 @@ class CrewAIEngine(AgentEngine):
                         log.warning("provider failover: %s failed, answered by %s (%s)",
                                     ",".join(failed), cfg.id, cfg.model)
                         usage.failed_providers = list(failed)
+                    if served_tier:
+                        usage.tier = served_tier
+                        gw_mod.METRICS.inc(f"tier.{served_tier}.{kind}")
                     return parsed, usage
                 except Exception as exc:
                     last = exc

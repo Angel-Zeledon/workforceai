@@ -22,7 +22,7 @@ import os
 import re
 import uuid
 from dataclasses import dataclass, field
-from typing import Iterable
+from typing import Any, Iterable
 
 KNOWN_PROVIDERS: tuple[str, ...] = ("deepseek", "anthropic", "openai", "kimi", "gemini", "custom")
 # Gemini first: it is the platform model when GEMINI_API_KEY is set. Only configured providers take part, so an
@@ -185,6 +185,12 @@ class ProviderPolicy:
     # runs, as declared by the organization (provider_regions) or by the operator (PROVIDER_REGION_<ID>).
     data_regions: tuple[str, ...] = ()
     provider_regions: tuple[tuple[str, str], ...] = ()
+    # AI gateway (app/gateway.py): the organization's model tiers, prompt cache and semantic cache switches, and the scope
+    # string (organization + department + agent + permission scope) the semantic cache is keyed by. ``no_cache`` is set
+    # when the request carries tainted/untrusted data: such a call is never cached.
+    gateway: Any = None
+    cache_scope: str = ""
+    no_cache: bool = False
 
 
 def _norm_list(values: Iterable[str] | None) -> tuple[str, ...] | None:
@@ -226,7 +232,13 @@ def policy_from_request(req: object, role: str = "") -> ProviderPolicy:
     regions = tuple(_norm_list(getattr(req, "data_regions", None)) or ())
     pregions = tuple(sorted((str(k).strip().lower(), str(v).strip().lower())
                             for k, v in (getattr(req, "provider_regions", None) or {}).items() if str(v).strip()))
+    from .gateway import gateway_from_request  # late: gateway imports this module
+
+    gw = gateway_from_request(req)
+    scope = str(getattr(req, "cache_scope", "") or "").strip()[:200]
+    no_cache = bool(getattr(req, "tainted", False) or getattr(req, "untrusted", None) or getattr(req, "recalled", None))
     return ProviderPolicy(allowed=_norm_list(getattr(req, "allowed_providers", None)),
+                          gateway=gw, cache_scope=scope, no_cache=no_cache,
                           zero_retention_required=bool(getattr(req, "zero_retention_required", False)),
                           zdr_attested=tuple(_norm_list(getattr(req, "zdr_attested", None)) or ()),
                           data_regions=regions, provider_regions=pregions,

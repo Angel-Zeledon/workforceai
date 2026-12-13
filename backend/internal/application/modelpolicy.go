@@ -35,7 +35,15 @@ type ModelPolicy struct {
 	RoleProviders map[string][]string `json:"role_providers"`
 	// RoleModels is the model per agent role, "provider/model".
 	RoleModels map[string]string `json:"role_models"`
-	UpdatedAt  *time.Time        `json:"updated_at,omitempty"`
+	// ModelTiers is the model per tier and provider ("small" for routing, classification and summaries, "large" for planning
+	// and complex reasoning): {"small": {"openai": "gpt-4.1-mini"}}. The providers' order, fallbacks, regions and zero
+	// retention stay as they are: a tier only swaps the model of a provider that already passed them. nil = keep what is
+	// stored; an empty map clears it.
+	ModelTiers map[string]map[string]string `json:"model_tiers,omitempty"`
+	// Gateway is the AI gateway's switches (agent-runtime/app/gateway.py): tier_by_kind, adaptive, prompt_cache and
+	// semantic_cache (off by default). nil = keep what is stored.
+	Gateway   *GatewaySettings `json:"gateway,omitempty"`
+	UpdatedAt *time.Time       `json:"updated_at,omitempty"`
 	UpdatedBy  string            `json:"updated_by,omitempty"`
 }
 
@@ -49,12 +57,67 @@ type RuntimePolicy struct {
 	// backend -> runtime hop only. ByoOnly forbids falling back to the platform's keys.
 	ProviderCredentials []RuntimeCredential `json:"provider_credentials,omitempty"`
 	ByoOnly             bool                `json:"byo_only,omitempty"`
+	// AI gateway: model tiers and switches of the organization. CacheScope is NOT stored: the runtime client builds it per
+	// call (organization + department + agent + person) and only when the semantic cache is on.
+	ModelTiers map[string]map[string]string `json:"model_tiers,omitempty"`
+	Gateway    map[string]any               `json:"gateway,omitempty"`
+}
+
+// GatewaySettings are the switches of the AI gateway of one organization.
+type GatewaySettings struct {
+	TierByKind    map[string]string `json:"tier_by_kind,omitempty"`   // kind of call -> small | standard | large
+	Adaptive      bool              `json:"adaptive,omitempty"`       // short chat/consult/review calls may use the small tier
+	AdaptiveSmall int               `json:"adaptive_small,omitempty"` // prompt tokens up to which a call counts as short
+	NoPromptCache bool              `json:"no_prompt_cache,omitempty"`
+	SemanticCache *SemanticSettings `json:"semantic_cache,omitempty"`
+}
+
+// SemanticSettings: the optional semantic cache of idempotent read-only calls (off unless enabled).
+type SemanticSettings struct {
+	Enabled   bool     `json:"enabled"`
+	Threshold float64  `json:"threshold,omitempty"` // 0.90..1.00, default 0.95
+	TTLSecs   int      `json:"ttl_s,omitempty"`     // 10..86400, default 3600
+	Kinds     []string `json:"kinds,omitempty"`     // subset of summarize, route, review, split
+}
+
+// runtimeMap is the gateway as the runtime reads it.
+func (g *GatewaySettings) runtimeMap() map[string]any {
+	if g == nil {
+		return nil
+	}
+	m := map[string]any{}
+	if len(g.TierByKind) > 0 {
+		m["tier_by_kind"] = g.TierByKind
+	}
+	if g.Adaptive {
+		m["adaptive"] = map[string]any{"enabled": true, "small_max_tokens": g.AdaptiveSmall}
+	}
+	if g.NoPromptCache {
+		m["prompt_cache"] = false
+	}
+	if s := g.SemanticCache; s != nil && s.Enabled {
+		sc := map[string]any{"enabled": true}
+		if s.Threshold > 0 {
+			sc["threshold"] = s.Threshold
+		}
+		if s.TTLSecs > 0 {
+			sc["ttl_s"] = s.TTLSecs
+		}
+		if len(s.Kinds) > 0 {
+			sc["kinds"] = s.Kinds
+		}
+		m["semantic_cache"] = sc
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	return m
 }
 
 // Empty reports whether there is nothing to send.
 func (p RuntimePolicy) Empty() bool {
 	return len(p.AllowedProviders) == 0 && len(p.PreferredProviders) == 0 && len(p.RoleProviders) == 0 && len(p.RoleModels) == 0 &&
-		len(p.ProviderCredentials) == 0 && !p.ByoOnly
+		len(p.ProviderCredentials) == 0 && !p.ByoOnly && len(p.ModelTiers) == 0 && len(p.Gateway) == 0
 }
 
 // ModelPolicyStore persists the policy (memory and Postgres stores implement it).
@@ -169,6 +232,12 @@ func (s *ModelPolicyService) Put(ctx context.Context, in ModelPolicy) (ModelPoli
 	if err != nil {
 		return ModelPolicyView{}, err
 	}
+	if in.ModelTiers == nil { // a screen that does not know the gateway must not wipe it
+		p.ModelTiers = before.ModelTiers
+	}
+	if in.Gateway == nil {
+		p.Gateway = before.Gateway
+	}
 	now := time.Now().UTC()
 	p.UpdatedAt, p.UpdatedBy = &now, ActorFrom(ctx, "user")
 	if err := s.Store.PutModelPolicy(ctx, org, p); err != nil {
@@ -192,7 +261,22 @@ func policyDetails(p ModelPolicy) map[string]any {
 // normalizePolicy lowercases and dedupes provider lists and role keys.
 func normalizePolicy(p ModelPolicy) ModelPolicy {
 	out := ModelPolicy{AllowedProviders: normList(p.AllowedProviders), PreferredProviders: normList(p.PreferredProviders),
-		RoleProviders: map[string][]string{}, RoleModels: map[string]string{}, UpdatedAt: p.UpdatedAt, UpdatedBy: p.UpdatedBy}
+		RoleProviders: map[string][]string{}, RoleModels: map[string]string{}, UpdatedAt: p.UpdatedAt, UpdatedBy: p.UpdatedBy,
+		Gateway: p.Gateway}
+	if p.ModelTiers != nil {
+		out.ModelTiers = map[string]map[string]string{}
+		for t, models := range p.ModelTiers {
+			m := map[string]string{}
+			for prov, name := range models {
+				if name = strings.TrimSpace(name); name != "" {
+					m[strings.ToLower(strings.TrimSpace(prov))] = name
+				}
+			}
+			if len(m) > 0 {
+				out.ModelTiers[strings.ToLower(strings.TrimSpace(t))] = m
+			}
+		}
+	}
 	for k, v := range p.RoleProviders {
 		if l := normList(v); len(l) > 0 {
 			out.RoleProviders[strings.ToLower(strings.TrimSpace(k))] = l
@@ -242,6 +326,9 @@ func (s *ModelPolicyService) validate(p ModelPolicy) error {
 	if err := inEffective("preferred_providers", p.PreferredProviders); err != nil {
 		return err
 	}
+	if err := validateGateway(p); err != nil {
+		return err
+	}
 	if len(p.RoleProviders) > 50 || len(p.RoleModels) > 50 {
 		return fmt.Errorf("%w: at most 50 roles", domain.ErrInvalid)
 	}
@@ -267,6 +354,54 @@ func (s *ModelPolicyService) validate(p ModelPolicy) error {
 		}
 		if known := providerOfModel(name); known != "" && known != prov {
 			return fmt.Errorf("%w: role_models.%s: %s is a %s model, not %s", domain.ErrInvalid, role, name, known, prov)
+		}
+	}
+	return nil
+}
+
+// semanticKinds are the only calls the semantic cache can ever serve (read-only, no tools: the runtime enforces it too).
+var semanticKinds = []string{"summarize", "route", "review", "split"}
+
+func validateGateway(p ModelPolicy) error {
+	for tier, models := range p.ModelTiers {
+		if tier != "small" && tier != "large" {
+			return fmt.Errorf("%w: model_tiers: the tier %q does not exist (small or large)", domain.ErrInvalid, tier)
+		}
+		for prov, name := range models {
+			if !slices.Contains(KnownProviders, prov) {
+				return fmt.Errorf("%w: model_tiers.%s: unknown provider %q", domain.ErrInvalid, tier, prov)
+			}
+			if !modelNameRe.MatchString(name) {
+				return fmt.Errorf("%w: model_tiers.%s.%s: invalid model name", domain.ErrInvalid, tier, prov)
+			}
+			if known := providerOfModel(name); known != "" && known != prov {
+				return fmt.Errorf("%w: model_tiers.%s.%s: %s is a %s model, not %s", domain.ErrInvalid, tier, prov, name, known, prov)
+			}
+		}
+	}
+	g := p.Gateway
+	if g == nil {
+		return nil
+	}
+	for kind, tier := range g.TierByKind {
+		if !roleKeyRe.MatchString(kind) || (tier != "small" && tier != "standard" && tier != "large") {
+			return fmt.Errorf("%w: gateway.tier_by_kind.%s: use small, standard or large", domain.ErrInvalid, kind)
+		}
+	}
+	if g.AdaptiveSmall < 0 || g.AdaptiveSmall > 8000 {
+		return fmt.Errorf("%w: gateway.adaptive_small: between 0 and 8000", domain.ErrInvalid)
+	}
+	if s := g.SemanticCache; s != nil {
+		if s.Threshold != 0 && (s.Threshold < 0.90 || s.Threshold > 1.0) {
+			return fmt.Errorf("%w: gateway.semantic_cache.threshold: between 0.90 and 1.00", domain.ErrInvalid)
+		}
+		if s.TTLSecs != 0 && (s.TTLSecs < 10 || s.TTLSecs > 86400) {
+			return fmt.Errorf("%w: gateway.semantic_cache.ttl_s: between 10 and 86400", domain.ErrInvalid)
+		}
+		for _, k := range s.Kinds {
+			if !slices.Contains(semanticKinds, k) {
+				return fmt.Errorf("%w: gateway.semantic_cache.kinds: only %s", domain.ErrInvalid, strings.Join(semanticKinds, ", "))
+			}
 		}
 	}
 	return nil
@@ -302,7 +437,8 @@ func (s *ModelPolicyService) Runtime(ctx context.Context) RuntimePolicy {
 }
 
 func (s *ModelPolicyService) runtimeOf(p ModelPolicy) RuntimePolicy {
-	rp := RuntimePolicy{PreferredProviders: p.PreferredProviders, RoleProviders: p.RoleProviders, RoleModels: p.RoleModels}
+	rp := RuntimePolicy{PreferredProviders: p.PreferredProviders, RoleProviders: p.RoleProviders, RoleModels: p.RoleModels,
+		ModelTiers: p.ModelTiers, Gateway: p.Gateway.runtimeMap()}
 	// Allowed = organization list within the server ceiling. It is only sent
 	// when something restricts it; an empty intersection becomes "none".
 	switch {

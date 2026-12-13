@@ -22,11 +22,16 @@ import os
 import re
 from typing import Any, Callable
 
+from .pii_detect import (DlpPolicy, PolicyBlocked, find_card, find_email, find_phone,  # noqa: F401
+                         find_salary)
+
 MODES = ("mask", "strict", "allow")
 # Never touched: credentials and image payloads (base64 can contain any digit run).
-_SKIP_KEYS = frozenset({"images", "provider_credentials", "credential"})
+_SKIP_KEYS = frozenset({"images", "provider_credentials", "credential", "dlp_rules",
+                        "gateway", "model_tiers", "cache_scope"})
 
-_KINDS = ("CURP", "RFC", "NSS", "DNI", "NIE", "IBAN", "CLABE", "PASAPORTE", "CIE10")
+_KINDS = ("CURP", "RFC", "NSS", "DNI", "NIE", "IBAN", "CLABE", "PASAPORTE", "CIE10",
+          "SALARIO", "EMAIL", "TEL", "TARJETA", "RESERVADO")
 _KIND_ALT = "|".join(_KINDS)
 # A marker typed (or planted in a file) by someone else: it is defused so it can never be "restored".
 _LOOKALIKE = re.compile(rf"\[((?:{_KIND_ALT})-\d+)\]")
@@ -204,25 +209,35 @@ _FINDERS: tuple[Finder, ...] = (
     _simple("NSS", _NSS_RE, _nss_ok, _digits),
     _simple("PASAPORTE", _PASSPORT_RE, _passport_ok),
     _cie,
+    find_salary,
+    find_email,
+    find_phone,
 )
+# Detector of the data-protection rules (internal/dlp) -> (marker kind, the finder the runtime has for it).
+_POLICY_FINDERS: dict[str, tuple[str, Finder]] = {
+    "iban": ("IBAN", _find_iban), "clabe": ("CLABE", _FINDERS[1]), "curp": ("CURP", _FINDERS[2]),
+    "rfc": ("RFC", _FINDERS[3]), "dni": ("DNI", _FINDERS[5]), "nss": ("NSS", _FINDERS[6]),
+    "email": ("EMAIL", find_email), "card": ("TARJETA", find_card),
+}
 
 
 class PiiMasker:
     """The masking state of ONE request. Never share an instance between requests."""
 
-    def __init__(self, mode: str = "mask") -> None:
+    def __init__(self, mode: str = "mask", policy: Any = None) -> None:
         self.mode = normalize_mode(mode)
+        self.policy = policy if isinstance(policy, DlpPolicy) else DlpPolicy(policy, _POLICY_FINDERS)
         self._ids: dict[tuple[str, str], str] = {}  # (kind, normalized value) -> marker
         self._values: dict[str, str] = {}  # marker -> the value as first written
         self._count: dict[str, int] = {}
 
     @property
     def active(self) -> bool:
-        return self.mode != "allow"
+        return self.mode != "allow" or not self.policy.empty
 
     @property
     def restores(self) -> bool:
-        return self.mode == "mask"
+        return self.mode in ("mask", "allow")  # allow: only the department's own rules acted; the answer gets values back
 
     def _marker(self, kind: str, key: str, original: str) -> str:
         mk = self._ids.get((kind, key))
@@ -239,10 +254,20 @@ class PiiMasker:
         # A marker that was already in the text is not ours: defuse it so restore() can never act on it.
         text = _LOOKALIKE.sub(r"(\1)", text)
         found: list[tuple[int, int, str, str]] = []
-        for find in _FINDERS:
-            for s, e, kind, key in find(text):
-                if not any(s < fe and fs < e for fs, fe, _k, _n in found):
+        if not self.policy.empty:  # the department's rules go first: they win an overlap
+            blocked: list[str] = []
+            for s, e, kind, key, act in self.policy.find(text):
+                if act == "block":
+                    blocked.append(self.policy.label(kind))
+                elif not any(s < fe and fs < e for fs, fe, _k, _n in found):
                     found.append((s, e, kind, key))
+            if blocked:
+                raise PolicyBlocked(sorted(set(blocked)))
+        if self.mode != "allow":
+            for find in _FINDERS:
+                for s, e, kind, key in find(text):
+                    if not any(s < fe and fs < e for fs, fe, _k, _n in found):
+                        found.append((s, e, kind, key))
         if not found:
             return text
         found.sort()

@@ -161,6 +161,12 @@ class Usage(_Base):
     failed_providers: list[str] | None = None
     # Prompt-cache hits, INCLUDED in input_tokens (additive; None = unknown/none). Same JSON name the backend reads.
     cached_tokens: int | None = None
+    # AI gateway (additive): the model tier that answered (small | large; absent = the normal model), prompt tokens
+    # written to the provider's cache (INCLUDED in input_tokens, billed at a premium) and whether the semantic cache
+    # answered ("hit": nothing was sent to any provider) or looked and found nothing ("miss").
+    tier: str | None = None
+    cache_write_tokens: int | None = None
+    semantic_cache: str | None = None
     # Vision (additive): images sent with the call and their approximate tokens (included in input_tokens).
     image_count: int | None = None
     image_tokens: int | None = None
@@ -211,6 +217,16 @@ class _ProviderPolicyMixin(_Base):
     # Personal data (app/pii.py): mask | strict | allow, decided by the server for the request's department.
     # house_rules.pii_mode (the effective office of the agent) wins over it; "" = the default (mask).
     pii_mode: str = ""
+    # The department's data-protection rules (internal/dlp, strictest per detector already compiled by the server):
+    # {"detectors": {"email": "mask"|"block"}, "keywords": [...], "keyword_action": "mask"|"block"}. They also apply to
+    # what goes to the model, not only to connector calls (app/pii.py DlpPolicy). Absent = none.
+    dlp_rules: dict[str, Any] | None = None
+    # Model tiers (app/providers.py): which model answers each kind of call, set per organization by the server.
+    model_tiers: dict[str, dict[str, str]] | None = None
+    # Gateway options decided by the server per organization: prompt cache and the semantic cache (off by default).
+    gateway: dict[str, Any] | None = None
+    # Scope of this caller for the semantic cache: org + department + agent + permission scope. Without it, no cache.
+    cache_scope: str = ""
     # Cost guard (additive): the most this ONE call may cost (USD). The runtime estimates the call before sending
     # it (prompt tokens + max_tokens at the shared price table) and refuses it (HTTP 402, code
     # call_budget_exceeded) when the estimate is above. 0 / absent = no cap sent.
