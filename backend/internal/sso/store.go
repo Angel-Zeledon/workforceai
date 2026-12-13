@@ -48,9 +48,16 @@ type SAMLConfig struct {
 	JIT                                              bool
 	// AllowIDPInitiated accepts a login that starts at the identity provider's portal (no request of ours). Off by
 	// default: a response nobody asked for is the weaker flow.
-	AllowIDPInitiated    bool
-	UpdatedBy            string
-	CreatedAt, UpdatedAt time.Time
+	AllowIDPInitiated bool
+	// SPKeyEnc / SPKeyPrevEnc are the service provider's RSA decryption keys, sealed (see saml_crypto.go); SPCertPEM is the
+	// public certificate of the current one. MetadataCertPEM is the certificate the administrator pinned to verify the
+	// metadata signature; MetadataSigned says the stored metadata passed a signature check when it was loaded.
+	SPKeyEnc, SPKeyPrevEnc []byte
+	SPCertPEM              string
+	MetadataCertPEM        string
+	MetadataSigned         bool
+	UpdatedBy              string
+	CreatedAt, UpdatedAt   time.Time
 }
 
 // Policy is the per-organization sign-in policy (auth.OrgPolicy plus its audit fields).

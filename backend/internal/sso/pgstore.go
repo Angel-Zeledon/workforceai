@@ -286,9 +286,11 @@ func (s *PGStore) GetSAML(ctx context.Context, org string) (SAMLConfig, error) {
 	var role string
 	err := s.tx(ctx, org, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT enabled, idp_entity_id, idp_metadata, metadata_url, email_attr, name_attr, department_attr, manager_attr,
-			default_role, jit, allow_idp_initiated, updated_by, created_at, updated_at FROM org_saml_configs WHERE org_id = $1`, org).
+			default_role, jit, allow_idp_initiated, sp_key_enc, sp_key_prev_enc, sp_cert_pem, metadata_cert, metadata_signed,
+			updated_by, created_at, updated_at FROM org_saml_configs WHERE org_id = $1`, org).
 			Scan(&c.Enabled, &c.IdPEntityID, &c.IdPMetadata, &c.MetadataURL, &c.EmailAttr, &c.NameAttr, &c.DepartmentAttr, &c.ManagerAttr,
-				&role, &c.JIT, &c.AllowIDPInitiated, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt)
+				&role, &c.JIT, &c.AllowIDPInitiated, &c.SPKeyEnc, &c.SPKeyPrevEnc, &c.SPCertPEM, &c.MetadataCertPEM, &c.MetadataSigned,
+				&c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SAMLConfig{}, ErrNotFound
@@ -300,14 +302,18 @@ func (s *PGStore) GetSAML(ctx context.Context, org string) (SAMLConfig, error) {
 func (s *PGStore) PutSAML(ctx context.Context, c SAMLConfig) error {
 	return s.tx(ctx, c.OrgID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO org_saml_configs (org_id, enabled, idp_entity_id, idp_metadata, metadata_url, email_attr, name_attr,
-			department_attr, manager_attr, default_role, jit, allow_idp_initiated, updated_by, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+			department_attr, manager_attr, default_role, jit, allow_idp_initiated, sp_key_enc, sp_key_prev_enc, sp_cert_pem,
+			metadata_cert, metadata_signed, updated_by, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
 			ON CONFLICT (org_id) DO UPDATE SET enabled=EXCLUDED.enabled, idp_entity_id=EXCLUDED.idp_entity_id, idp_metadata=EXCLUDED.idp_metadata,
 			  metadata_url=EXCLUDED.metadata_url, email_attr=EXCLUDED.email_attr, name_attr=EXCLUDED.name_attr, department_attr=EXCLUDED.department_attr,
 			  manager_attr=EXCLUDED.manager_attr, default_role=EXCLUDED.default_role, jit=EXCLUDED.jit, allow_idp_initiated=EXCLUDED.allow_idp_initiated,
+			  sp_key_enc=EXCLUDED.sp_key_enc, sp_key_prev_enc=EXCLUDED.sp_key_prev_enc, sp_cert_pem=EXCLUDED.sp_cert_pem,
+			  metadata_cert=EXCLUDED.metadata_cert, metadata_signed=EXCLUDED.metadata_signed,
 			  updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
 			c.OrgID, c.Enabled, c.IdPEntityID, c.IdPMetadata, c.MetadataURL, c.EmailAttr, c.NameAttr, c.DepartmentAttr, c.ManagerAttr,
-			string(c.DefaultRole), c.JIT, c.AllowIDPInitiated, c.UpdatedBy, c.UpdatedAt)
+			string(c.DefaultRole), c.JIT, c.AllowIDPInitiated, c.SPKeyEnc, c.SPKeyPrevEnc, c.SPCertPEM, c.MetadataCertPEM, c.MetadataSigned,
+			c.UpdatedBy, c.UpdatedAt)
 		return err
 	})
 }

@@ -73,6 +73,7 @@ func (h *Handler) AdminRoutes() http.Handler {
 	r.Put("/saml", h.putSAML)
 	r.Delete("/saml", h.deleteSAML)
 	r.Post("/saml/refresh", h.refreshSAML)
+	r.Post("/saml/encryption-key", h.rotateSAMLKey)
 	r.Get("/saml/sp-metadata", h.samlOwnMetadata)
 	r.Get("/domains", h.listDomains)
 	r.Post("/domains", h.addDomain)
@@ -391,7 +392,7 @@ func (h *Handler) samlMetadata(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	b, err := h.svc.SAMLServiceProviderMetadata(org)
+	b, err := h.svc.SAMLServiceProviderMetadata(r.Context(), org)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error")
 		return
@@ -401,7 +402,7 @@ func (h *Handler) samlMetadata(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) samlOwnMetadata(w http.ResponseWriter, r *http.Request) {
 	org, _ := h.actor(r)
-	b, err := h.svc.SAMLServiceProviderMetadata(org)
+	b, err := h.svc.SAMLServiceProviderMetadata(r.Context(), org)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -445,6 +446,16 @@ func (h *Handler) deleteSAML(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) rotateSAMLKey(w http.ResponseWriter, r *http.Request) {
+	org, user := h.actor(r)
+	v, err := h.svc.RotateSAMLEncryptionKey(r.Context(), org, user)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
 }
 
 func (h *Handler) refreshSAML(w http.ResponseWriter, r *http.Request) {

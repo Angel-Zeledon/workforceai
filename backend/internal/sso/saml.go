@@ -51,6 +51,9 @@ type SAMLInput struct {
 	DefaultRole       auth.Role `json:"default_role"`
 	JIT               bool      `json:"jit"`
 	AllowIDPInitiated bool      `json:"allow_idp_initiated"`
+	// MetadataCert (PEM) is the certificate that signs the identity provider's metadata. Given, the metadata must be signed
+	// by it, now and on every refresh. Empty keeps the one saved.
+	MetadataCert string `json:"metadata_cert"`
 }
 
 // SAMLServiceProvider is what the administrator registers at the identity provider.
@@ -78,6 +81,14 @@ type SAMLView struct {
 	AllowIDPInitiated bool                `json:"allow_idp_initiated"`
 	UpdatedAt         time.Time           `json:"updated_at,omitempty"`
 	SP                SAMLServiceProvider `json:"sp"`
+	// MetadataSigned: the stored metadata carried a valid signature. MetadataPinned: it was checked against a certificate the
+	// administrator pinned (otherwise only against the certificates it declares itself: integrity, not origin).
+	MetadataSigned bool `json:"metadata_signed"`
+	MetadataPinned bool `json:"metadata_pinned"`
+	// EncryptionReady: encrypted assertions can be decrypted (the service provider has a key and publishes its certificate).
+	EncryptionReady bool      `json:"encryption_ready"`
+	EncryptionCert  string    `json:"encryption_cert,omitempty"`
+	EncryptionUntil time.Time `json:"encryption_expires_at,omitempty"`
 }
 
 func (s *Service) samlBase(orgID string) string {
@@ -98,6 +109,12 @@ func (s *Service) samlView(orgID string, c SAMLConfig, found bool) SAMLView {
 	v.Configured, v.Enabled, v.IdPEntityID, v.MetadataURL = true, c.Enabled, c.IdPEntityID, c.MetadataURL
 	v.EmailAttr, v.NameAttr, v.DepartmentAttr, v.ManagerAttr = c.EmailAttr, c.NameAttr, c.DepartmentAttr, c.ManagerAttr
 	v.DefaultRole, v.JIT, v.AllowIDPInitiated, v.UpdatedAt = c.DefaultRole, c.JIT, c.AllowIDPInitiated, c.UpdatedAt
+	v.MetadataSigned, v.MetadataPinned = c.MetadataSigned, strings.TrimSpace(c.MetadataCertPEM) != ""
+	if len(c.SPKeyEnc) > 0 {
+		if certs, err := parseCertsPEM(c.SPCertPEM); err == nil {
+			v.EncryptionReady, v.EncryptionCert, v.EncryptionUntil = true, c.SPCertPEM, certs[0].NotAfter
+		}
+	}
 	if ent, err := samlsp.ParseMetadata(c.IdPMetadata); err == nil {
 		v.SSOURL = redirectLocation(ent)
 		certs := idpCerts(ent)
@@ -236,8 +253,38 @@ func (s *Service) SaveSAMLConfig(ctx context.Context, orgID, actor string, in SA
 	case strings.TrimSpace(in.MetadataXML) != "":
 		meta, mURL = []byte(strings.TrimSpace(in.MetadataXML)), ""
 	}
+	pinnedPEM, signed := old.MetadataCertPEM, old.MetadataSigned
+	if p := strings.TrimSpace(in.MetadataCert); p != "" {
+		if _, err := parseCertsPEM(p); err != nil {
+			ve.Fields["metadata_cert"] = "this is not a certificate in PEM format"
+		}
+		pinnedPEM = p
+	}
+	fresh := strings.TrimSpace(in.MetadataURL) != "" || strings.TrimSpace(in.MetadataXML) != ""
+	if ve.Fields["metadata_url"] == "" && ve.Fields["metadata_cert"] == "" && (fresh || pinnedPEM != old.MetadataCertPEM) && len(meta) > 0 {
+		pinned, _ := parseCertsPEM(pinnedPEM)
+		if !fresh { // only the pinned certificate changed: check what is stored against it (stored metadata has no signature left)
+			if len(pinned) > 0 {
+				ve.Fields["metadata_cert"] = "load the metadata again to check it against this certificate"
+			}
+		} else {
+			clean, sg, msg := s.verifyMetadata(meta, pinned)
+			if msg != "" {
+				f := "metadata_xml"
+				if strings.TrimSpace(in.MetadataURL) != "" {
+					f = "metadata_url"
+				}
+				ve.Fields[f] = msg
+			} else {
+				if old.MetadataSigned && !sg {
+					ve.Fields["metadata_xml"] = "the metadata used to be signed and now is not: refused"
+				}
+				meta, signed = clean, sg
+			}
+		}
+	}
 	var ent *saml.EntityDescriptor
-	if ve.Fields["metadata_url"] == "" {
+	if ve.Fields["metadata_url"] == "" && len(ve.Fields) == 0 {
 		var msg string
 		if ent, msg = s.checkIdPMetadata(meta); msg != "" {
 			f := "metadata_xml"
@@ -253,7 +300,11 @@ func (s *Service) SaveSAMLConfig(ctx context.Context, orgID, actor string, in SA
 	c := SAMLConfig{OrgID: orgID, Enabled: in.Enabled, IdPEntityID: ent.EntityID, IdPMetadata: meta, MetadataURL: mURL,
 		EmailAttr: strings.TrimSpace(in.EmailAttr), NameAttr: strings.TrimSpace(in.NameAttr), DepartmentAttr: strings.TrimSpace(in.DepartmentAttr),
 		ManagerAttr: strings.TrimSpace(in.ManagerAttr), DefaultRole: in.DefaultRole, JIT: in.JIT, AllowIDPInitiated: in.AllowIDPInitiated,
+		SPKeyEnc: old.SPKeyEnc, SPKeyPrevEnc: old.SPKeyPrevEnc, SPCertPEM: old.SPCertPEM, MetadataCertPEM: pinnedPEM, MetadataSigned: signed,
 		UpdatedBy: actor, UpdatedAt: s.o.Now().UTC()}
+	if err := s.ensureSPKey(ctx, &c, false); err != nil {
+		return SAMLView{}, err
+	}
 	if err := s.o.Store.PutSAML(ctx, c); err != nil {
 		return SAMLView{}, err
 	}
@@ -345,14 +396,18 @@ func (s *Service) samlSP(ctx context.Context, c SAMLConfig) (*saml.ServiceProvid
 	sp.IDPMetadata = idp
 	sp.AllowIDPInitiated = c.AllowIDPInitiated
 	sp.ReplayCache = samlReplay{ctx: ctx, s: s, org: c.OrgID}
+	s.attachKeys(ctx, sp, c)
 	return sp, nil
 }
 
 // SAMLServiceProviderMetadata is the service provider metadata XML of an organization (no secret in it).
-func (s *Service) SAMLServiceProviderMetadata(orgID string) ([]byte, error) {
+func (s *Service) SAMLServiceProviderMetadata(ctx context.Context, orgID string) ([]byte, error) {
 	sp, err := s.newSP(orgID)
 	if err != nil {
 		return nil, err
+	}
+	if c, err := s.o.Store.GetSAML(ctx, orgID); err == nil {
+		s.attachKeys(ctx, sp, c) // publishes the encryption certificate (never the key)
 	}
 	return xml.MarshalIndent(sp.Metadata(), "", "  ")
 }

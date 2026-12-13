@@ -190,7 +190,7 @@ func newSAMLEnv(t *testing.T) *samlEnv {
 	t.Helper()
 	e := &samlEnv{st: NewMemStore(), now: time.Now()}
 	e.idp = newTestIdP(t, e.now.Add(-time.Hour), e.now.Add(24*time.Hour))
-	svc, err := New(Options{Store: e.st, SAMLBase: samlBase, AppURL: "https://app.example.com",
+	svc, err := New(Options{Store: e.st, Sealer: fakeSealer{on: true}, SAMLBase: samlBase, AppURL: "https://app.example.com",
 		Gate: func(ctx context.Context, org, email string) error {
 			if e.gate != nil {
 				return e.gate(ctx, org, email)
@@ -539,7 +539,7 @@ func TestSAMLConfigValidationAndMetadata(t *testing.T) {
 	if err != nil || !v.Configured || v.IdPEntityID != testIdPName || v.SSOURL != testSSOURL || v.CertCount != 1 || v.SP.AcsURL != samlBase+"/org-a/acs" {
 		t.Fatalf("view %+v %v", v, err)
 	}
-	md, err := e.svc.SAMLServiceProviderMetadata("org-a")
+	md, err := e.svc.SAMLServiceProviderMetadata(context.Background(), "org-a")
 	if err != nil || !strings.Contains(string(md), samlBase+"/org-a/acs") || !strings.Contains(string(md), `entityID="`+samlBase+`/org-a/metadata"`) {
 		t.Fatalf("sp metadata %s %v", md, err)
 	}
