@@ -11,7 +11,7 @@ import { errorMessage } from '@/api/client';
 import { projectsApi } from '@/api/endpoints';
 import { isImportActive, trackingReportsApi, type ImportJob } from '@/api/trackingReports';
 import { Dialog } from '@/components/Dialog';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';

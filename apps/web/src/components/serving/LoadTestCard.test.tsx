@@ -79,7 +79,9 @@ describe('LoadTestCard', () => {
   });
 
   it('shows the server refusal (evaluation cap)', async () => {
-    loadTestMock.mockRejectedValue(new Error('At most 200 requests per load test in the evaluation.'));
+    loadTestMock.mockImplementation(async () => {
+      throw new Error('At most 200 requests per load test in the evaluation.');
+    });
     const user = userEvent.setup();
     mount(null);
     await user.click(screen.getByRole('button', { name: 'Run load test' }));

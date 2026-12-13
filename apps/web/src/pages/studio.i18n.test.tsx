@@ -85,6 +85,7 @@ vi.mock('@/components/TrainingChip', () => ({ TrainingChip: () => null }));
 vi.mock('@/components/CommentsPanel', () => ({ CommentsPanel: () => null }));
 vi.mock('@/components/WorkerLoadCard', () => ({ WorkerLoadCard: () => null }));
 vi.mock('@/components/AlgorithmsStep', () => ({ AlgorithmsStep: () => null }));
+vi.mock('@/components/preflight/PreflightPanel', () => ({ PreflightPanel: () => null })); // asks its own API
 
 const SPEC: PipelineSpecRead = {
   id: 'spec-1',

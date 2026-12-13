@@ -152,7 +152,8 @@ describe('TrackingRuns', () => {
     const adam = screen.getByRole('button', { name: /adam/ });
     expect(adam).toHaveTextContent('2 runs');
     expect(adam).toHaveTextContent('mean loss: 0.2');
-    expect(screen.getByRole('button', { name: /sgd/ })).toHaveTextContent('1 run');
+    // The run row (sgd-run) is a button too: the group header is the one that expands.
+    expect(screen.getAllByRole('button', { name: /sgd/ }).find((b) => b.hasAttribute('aria-expanded'))).toHaveTextContent('1 run');
     await userEvent.click(adam);
     expect(screen.queryByText('baseline')).not.toBeInTheDocument();
     expect(screen.getByText('sgd-run')).toBeInTheDocument();

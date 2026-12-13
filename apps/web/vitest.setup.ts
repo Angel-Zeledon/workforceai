@@ -18,10 +18,3 @@ vi.mock('@/api/dataprep', async (importOriginal) => {
     },
   };
 });
-
-// DIAGNOSTIC (temporary): name the requests nobody mocked.
-import { api as __api } from '@/api/client';
-__api.interceptors.request.use((c) => {
-  console.error('UNMOCKED-REQ', c.method, c.url);
-  return c;
-});

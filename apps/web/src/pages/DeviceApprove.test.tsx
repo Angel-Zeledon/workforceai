@@ -41,7 +41,9 @@ describe('DeviceApprove', () => {
   });
 
   it('shows the server error for a bad code', async () => {
-    approve.mockRejectedValue({ response: { status: 404, data: { detail: 'x', code: 'device_code_not_found', params: {} } } });
+    approve.mockImplementation(async () => {
+      throw { response: { status: 404, data: { detail: 'x', code: 'device_code_not_found', params: {} } } };
+    });
     renderPage('/device?user_code=nope');
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
