@@ -41,6 +41,8 @@ Nombre en pantalla: la oficina de toda la empresa se llama «General» en la app
   y qué hacer (`frontend/src/lib/errors.ts`; la prueba `errors.test.mjs` lo vigila).
 - Integraciones (decisión 2026-12-07, reemplaza la regla v1): SharePoint/OneDrive y Google Drive sí, respetando los
   permisos de cada persona (el agente solo lee lo que esa persona puede leer); Slack, Gmail y similares siguen fuera.
+  Microsoft 365 sí (decisión 2026-12-13): `@agente` en Teams (con aprobar desde el mensaje) y complementos de Word,
+  Excel, PowerPoint y Outlook, con los permisos de cada persona y las mismas reglas, presupuestos y auditoría.
   Además: API propia, base de datos y el MCP propio de la empresa.
 - Presupuestos: al llegar a un tope no se corta el servicio por defecto; cada tope elige avisar, pedir aprobación del
   excedente (por defecto) o detener.
