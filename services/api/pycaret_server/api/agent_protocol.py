@@ -62,15 +62,12 @@ class HelloBody(BaseModel):
     ram_gb: float | None = Field(default=None, ge=0, le=1_000_000)
     gpus: list[dict[str, Any]] = Field(default_factory=list, max_length=16)
     frameworks: dict[str, bool] = Field(default_factory=dict)
-<<<<<<< HEAD
     # Reproducibility (optional): the agent's Python, pip freeze and container image digest.
     python: str | None = Field(default=None, max_length=32)
     packages: list[str] = Field(default_factory=list, max_length=5000)
     image_digest: str | None = Field(default=None, max_length=80)
-=======
     capabilities: list[str] = Field(default_factory=list, max_length=16)
     advertise_addr: str | None = Field(default=None, max_length=255)
->>>>>>> 1c18ab3cf (dltrain: accept capabilities and advertise_addr in the agent hello body)
 
 
 class HeartbeatBody(BaseModel):
