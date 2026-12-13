@@ -77,6 +77,34 @@ func TestClientSendsPIIMode(t *testing.T) {
 	}
 }
 
+// The department's data-protection rules travel as dlp_rules on every model call; unreadable rules stop the call.
+func TestClientSendsDLPRulesAndFailsClosed(t *testing.T) {
+	var body map[string]any
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"objectives":[],"tasks":[]}`))
+	}))
+	defer srv.Close()
+	ok := true
+	c := New(srv.URL).WithDLPRules(func(context.Context) (map[string]any, bool) {
+		return map[string]any{"keywords": []string{"fenix"}, "keyword_action": "mask"}, ok
+	})
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := body["dlp_rules"].(map[string]any); r["keyword_action"] != "mask" || body["request_text"] != "hola" {
+		t.Fatalf("dlp_rules: %v", body)
+	}
+	ok = false
+	before := calls
+	if _, err := c.Plan(context.Background(), application.PlanRequest{RequestText: "hola"}); err == nil || calls != before {
+		t.Fatalf("unreadable rules must not send the call: err=%v calls=%d", err, calls-before)
+	}
+}
+
 // The company's data-protection rules (zero retention, regions) travel on every runtime call, next to the policy, and the
 // caller's own body can never override them; an empty rule adds nothing.
 func TestClientSendsDataGuard(t *testing.T) {

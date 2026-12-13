@@ -424,6 +424,7 @@ func run(log *slog.Logger) error {
 	}
 	// Data protection (rules per department, connection and agent) and event triggers (signed webhooks, ERP events, new files).
 	deps.DLP = wireDLP(pg, cw, officesSvc)
+	wireDLPToRuntime(rt, deps.DLP, cfg.App.OrgID) // the same rules also apply to what goes to the model
 	deps.Triggers = wireTriggers(ctx, cfg, pg, rec, cw, orch, store, officesSvc, ws.drive)
 	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
 	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {

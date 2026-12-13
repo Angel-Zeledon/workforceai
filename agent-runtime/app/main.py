@@ -19,7 +19,7 @@ from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from
 from .replan import ReplanRequest, ReplanResponse
 from .devils_advocate import CounterargumentRequest, CounterargumentResponse
 from .debate import DebateRequest, DebateResponse
-from .pii import PiiMasker
+from .pii import PiiMasker, PolicyBlocked
 from .redact import redact_any, redact_secrets
 from .security import build_trace
 from .cost_control import CallBudgetError
@@ -73,10 +73,16 @@ def pii_begin(req):
     """Personal identifiers (RFC, CURP, IBAN, CLABE...) never reach the model: they become [CURP-1]-style markers for
     THIS request only. The mode comes from the department's house rules (server decides); default: mask."""
     mode = getattr(getattr(req, "house_rules", None), "pii_mode", "") or getattr(req, "pii_mode", "")
-    m = PiiMasker(mode)
+    m = PiiMasker(mode, getattr(req, "dlp_rules", None))  # the department's own data-protection rules ride along
     if not m.active:
         return req, m
-    data = m.mask_any(req.model_dump())
+    try:
+        data = m.mask_any(req.model_dump())
+    except PolicyBlocked as exc:  # a rule of the department forbids this data from reaching the model: nothing is sent
+        raise HTTPException(status_code=422, detail={
+            "code": "data_policy_blocked", "kinds": exc.kinds, "retryable": False,
+            "message": "Una regla de protección de datos de tu departamento impide enviar al modelo: "
+                       + ", ".join(exc.kinds) + ". Quita ese dato de la solicitud o pide a tu responsable que ajuste la regla."}) from exc
     if m.stats() and "house_rules" in type(req).model_fields:  # tell the model what the markers are
         data["house_rules"] = {**(data.get("house_rules") or {}), "pii_note": True}
     return type(req).model_validate(data), m

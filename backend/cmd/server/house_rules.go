@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/infrastructure/runtime"
@@ -29,6 +30,18 @@ func wireHouseRules(pg *postgres.Store, officesSvc *offices.Service, orch *appli
 		return pii.ModeFor(ctx, application.OrgFrom(ctx, orgID), application.RequestOfficeFrom(ctx))
 	})
 	return svc, pii
+}
+
+// wireDLPToRuntime makes the department's data-protection rules (internal/dlp) also apply to what goes to the model:
+// every runtime call carries the compiled rules of the request's office (its own and the ones it inherits), and a call
+// whose rules cannot be read is not made.
+func wireDLPToRuntime(rt *runtime.Client, svc *dlp.Service, orgID string) {
+	if rt == nil || svc == nil {
+		return
+	}
+	rt.WithDLPRules(func(ctx context.Context) (map[string]any, bool) {
+		return svc.RuntimeRulesFor(ctx, application.OrgFrom(ctx, orgID), application.RequestOfficeFrom(ctx))
+	})
 }
 
 type houseRulesSource struct {

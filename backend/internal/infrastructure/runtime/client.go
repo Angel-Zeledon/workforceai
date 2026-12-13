@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -28,6 +29,15 @@ type Client struct {
 	// attestations, allowed regions, region of each provider), merged into every call. The runtime applies them to EVERY candidate
 	// provider, fallbacks included. Optional.
 	guard func(ctx context.Context) map[string]any
+	// dlpRules returns the data-protection rules of the request's department compiled for the model path (nil = none;
+	// ok=false = the rules could not be read: the call is not made, fail closed). Sent as dlp_rules.
+	dlpRules func(ctx context.Context) (map[string]any, bool)
+}
+
+// WithDLPRules installs the source of the department's data-protection rules, applied by the runtime to what goes to the model.
+func (c *Client) WithDLPRules(fn func(ctx context.Context) (map[string]any, bool)) *Client {
+	c.dlpRules = fn
+	return c
 }
 
 // New creates a client. Per-call deadlines come from the caller's context.
@@ -60,7 +70,7 @@ func (c *Client) WithDataGuard(fn func(ctx context.Context) map[string]any) *Cli
 // body marshals a request and merges the organization model policy and the personal-data mode into it.
 func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) {
 	raw, err := json.Marshal(in)
-	if err != nil || (c.policy == nil && c.piiMode == nil && c.guard == nil) {
+	if err != nil || (c.policy == nil && c.piiMode == nil && c.guard == nil && c.dlpRules == nil) {
 		return raw, err
 	}
 	var p application.RuntimePolicy
@@ -78,7 +88,15 @@ func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) 
 	if c.guard != nil && path != "/v1/estimate" {
 		guard = c.guard(ctx)
 	}
-	if p.Empty() && mode == "" && len(guard) == 0 {
+	var rules map[string]any
+	if c.dlpRules != nil && path != "/v1/estimate" && path != "/v1/provider-test" {
+		r, ok := c.dlpRules(ctx)
+		if !ok {
+			return nil, errors.New("las reglas de protección de datos no se pudieron leer: la solicitud no se envió al modelo")
+		}
+		rules = r
+	}
+	if p.Empty() && mode == "" && len(guard) == 0 && len(rules) == 0 {
 		return raw, nil
 	}
 	var m map[string]json.RawMessage
@@ -88,6 +106,11 @@ func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) 
 	for k, v := range guard { // after the request's own fields: the company's rule is never overridden by the caller's body
 		if vj, err := json.Marshal(v); err == nil {
 			m[k] = vj
+		}
+	}
+	if len(rules) > 0 {
+		if rj, err := json.Marshal(rules); err == nil {
+			m["dlp_rules"] = rj
 		}
 	}
 	if mode != "" {
