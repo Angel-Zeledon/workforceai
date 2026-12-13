@@ -227,7 +227,7 @@ function list() {
 /** API data shown verbatim (names, ids, column kinds, dates). */
 // Side panels that ask APIs this test does not serve show the client's "no connection" sentence,
 // which errorMessage() takes from the global i18n (not the pseudo-locale). It is not a literal of this page.
-const NO_SERVER = /We could not reach the server/;
+const NO_SERVER = /We could not reach the server\..*/;
 const DATA = [
   // A run: when, how long, what it predicts and its raw request.
   /(?:· )?[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M(?: ·)?/,
