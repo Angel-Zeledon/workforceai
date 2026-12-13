@@ -14,10 +14,13 @@ type MemStore struct {
 	modes   map[string]map[string]domain.CapMode
 	periods map[string]domain.BudgetPeriod
 	reqs    map[string][]Overage
+	alerts  map[string]map[string][]int
+	sent    map[string]bool
 }
 
 func NewMemStore() *MemStore {
-	return &MemStore{modes: map[string]map[string]domain.CapMode{}, periods: map[string]domain.BudgetPeriod{}, reqs: map[string][]Overage{}}
+	return &MemStore{modes: map[string]map[string]domain.CapMode{}, periods: map[string]domain.BudgetPeriod{}, reqs: map[string][]Overage{},
+		alerts: map[string]map[string][]int{}, sent: map[string]bool{}}
 }
 
 var _ Store = (*MemStore)(nil)
@@ -25,7 +28,10 @@ var _ Store = (*MemStore)(nil)
 func (m *MemStore) Load(_ context.Context, org string) (Snapshot, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	sn := Snapshot{Modes: map[string]domain.CapMode{}, Extras: map[string]float64{}, Period: m.periods[org].Normal()}
+	sn := Snapshot{Modes: map[string]domain.CapMode{}, Extras: map[string]float64{}, Alerts: map[string][]int{}, Period: m.periods[org].Normal()}
+	for k, v := range m.alerts[org] {
+		sn.Alerts[k] = append([]int(nil), v...)
+	}
 	for k, v := range m.modes[org] {
 		sn.Modes[k] = v
 	}
@@ -45,6 +51,32 @@ func (m *MemStore) SetMode(_ context.Context, org string, scope domain.BudgetSco
 	}
 	m.modes[org][modeKey(scope, id)] = mode
 	return nil
+}
+
+func (m *MemStore) SetAlerts(_ context.Context, org string, scope domain.BudgetScope, id string, pcts []int, _ string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.alerts[org] == nil {
+		m.alerts[org] = map[string][]int{}
+	}
+	if len(pcts) == 0 {
+		delete(m.alerts[org], modeKey(scope, id))
+		return nil
+	}
+	m.alerts[org][modeKey(scope, id)] = append([]int(nil), pcts...)
+	return nil
+}
+
+// ClaimAlert is first-come first-served, like the unique key of the Postgres ledger.
+func (m *MemStore) ClaimAlert(_ context.Context, org, key string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := org + "|" + key
+	if m.sent[k] {
+		return false, nil
+	}
+	m.sent[k] = true
+	return true, nil
 }
 
 func (m *MemStore) SetPeriod(_ context.Context, org string, p domain.BudgetPeriod, _ string) error {

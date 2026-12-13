@@ -40,6 +40,7 @@ var GlobalTables = map[string]string{
 	"holding_templates":  "templates the group's direction shares; received copies live in the company",
 	"holding_policy":     "minimum protection of the group; the company's own settings stay in the company",
 	"scheduler_leases":   "which server instance scans the schedules (platform coordination, no company data)",
+	"durable_jobs":       "which server instance runs each request (lease queue; ids only, no company data)",
 }
 
 // ExcludedFromExport are tenant tables that are purged but never exported

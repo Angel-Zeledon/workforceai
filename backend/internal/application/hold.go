@@ -216,7 +216,7 @@ func (o *Orchestrator) WakeDueHolds(ctx context.Context, orgs []string) int {
 				_ = st.DeleteHold(octx, org, h.TaskID)
 				continue
 			}
-			if !o.track(req.ID) {
+			if !o.claimRun(octx, org, req.ID) {
 				continue // a goroutine of this process runs it and will wake on its own timer
 			}
 			if o.recoverRequest(octx, req) {

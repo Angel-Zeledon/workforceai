@@ -106,6 +106,56 @@ func (b *Budget) askOverage(ctx context.Context, org string, ex *Exceeded) {
 		PeriodStart: ex.PeriodStart, CapUSD: ex.CapUSD, SpentUSD: ex.SpentUSD, NeededUSD: ex.NeededUSD, SuggestedUSD: ex.ExtraUSD})
 }
 
+// AlertPolicy (optional, implemented by the same CapPolicy) gives the alert thresholds of a cap: the percentages at which
+// the people who answer for it are told. ok=false = nobody configured the cap (the legacy notice applies).
+type AlertPolicy interface {
+	Alerts(ctx context.Context, org string, scope domain.BudgetScope, id string) (pcts []int, ok bool)
+}
+
+// AlertLedger (optional, implemented by the same CapPolicy) is the shared record of the notices already sent. ClaimAlert
+// is atomic across instances: of all the callers with the same key exactly one gets true.
+type AlertLedger interface {
+	ClaimAlert(ctx context.Context, org, key string) (bool, error)
+}
+
+// alertLevel is the notice level a spend has reached for one cap: 0 = none. A cap with a configured list tells exactly
+// at the highest of its thresholds that the spend reached (a jump from 40 % to 100 % is one notice, not three); a cap
+// nobody configured keeps the legacy levels (warnLevel).
+func (b *Budget) alertLevel(ctx context.Context, org string, scope domain.BudgetScope, id string, mode domain.CapMode, pct float64) int {
+	if ap, ok := b.Caps.(AlertPolicy); ok && b.Caps != nil {
+		if pcts, custom := ap.Alerts(ctx, org, scope, id); custom {
+			return domain.HighestReached(pcts, pct)
+		}
+	}
+	level := warnLevel(pct)
+	if mode != domain.CapModeWarn && level > 80 {
+		level = 80 // only a cap in «avisar» mode keeps telling at 100 % and every +10 %
+	}
+	return level
+}
+
+// claimAlert is true when this process must send the notice: not sent before by it and not by another instance either.
+// The in-memory set is the fast path; the shared ledger (when there is one) makes it once for the whole deployment. A
+// ledger that cannot be read does not silence the notice: it is sent once per process, like before.
+func (b *Budget) claimAlert(ctx context.Context, org, key string) bool {
+	b.mu.Lock()
+	seen := b.warned[key]
+	b.warned[key] = true
+	b.mu.Unlock()
+	if seen {
+		return false
+	}
+	if l, ok := b.Caps.(AlertLedger); ok && b.Caps != nil {
+		first, err := l.ClaimAlert(context.WithoutCancel(ctx), org, key)
+		if err != nil {
+			b.log.Warn("alert ledger", "err", err)
+			return true
+		}
+		return first
+	}
+	return true
+}
+
 // warnLevel is the notice level of a spend: 0 below 80 %, 80, 100, 110, 120... (every +10 % above the cap).
 func warnLevel(pct float64) int {
 	switch {

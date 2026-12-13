@@ -205,6 +205,8 @@ type durableState struct {
 	stopSeq int
 	// cancelled are the requests a person cancelled (a late write of a run never moves them out of that state).
 	cancelled map[string]bool
+	// job is the shared lease queue (jobs.go); zero = single process, as before.
+	job jobState
 }
 
 // track registers a request as being processed; false if it already was.
@@ -223,6 +225,12 @@ func (o *Orchestrator) track(id string) bool {
 }
 
 func (o *Orchestrator) untrack(id string) {
+	o.untrackQuiet(id)
+	o.finishJob(id)
+}
+
+// untrackQuiet forgets the request in this process without touching its shared job.
+func (o *Orchestrator) untrackQuiet(id string) {
 	o.durable.mu.Lock()
 	delete(o.durable.active, id)
 	o.durable.mu.Unlock()
@@ -384,8 +392,8 @@ func (o *Orchestrator) Recover(ctx context.Context, orgs []string) (int, error) 
 			if !resumableStatus(req.Status) && !beforeStartStatus(req.Status) {
 				continue
 			}
-			if !o.track(req.ID) {
-				continue // already being processed (a concurrent Recover or a live run)
+			if !o.claimRun(octx, org, req.ID) {
+				continue // already being processed (a concurrent Recover, a live run, or another live instance)
 			}
 			if o.recoverRequest(octx, req) {
 				resumed++

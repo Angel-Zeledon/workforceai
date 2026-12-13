@@ -24,6 +24,9 @@ const ALLOW = {
   "teams/OfficeTemplatePreviewPanel.tsx :: i.detail": "a schedule description in a template preview",
   "chat/attachments.tsx :: a.error": "screen-reader copy of the code already mapped with trOrKey on the same card",
   "chat/commands/useSlashComposer.tsx :: pending.message": "the confirmation text of a command, localized by the registry",
+  "direction/OfficeStopControl.tsx :: hit.stop.reason": "the reason a person typed when stopping the department, not a failure",
+  "direction/RolloutPanel.tsx :: d.reason": "the reason a person typed for a go/no-go decision of a wave, not a failure",
+  "security/WriteAllowances.tsx :: a.reason": "the reason compliance typed for a write allowance, not a failure",
 };
 
 const root = path.resolve("src/components");

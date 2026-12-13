@@ -28,6 +28,20 @@ export const policyRules = {
   },
 };
 
+/** POST /policy/explain: why a call would be allowed, sent to approval or denied (Cumplimiento and the business direction). */
+export interface ExplainResult {
+  verdict: { Effect?: string; effect?: string; Reason?: string; reason?: string; RuleID?: string; rule_id?: string; Trace?: string[]; trace?: string[] };
+  access: { effect: string; rule_id?: string; reason?: string; matched?: string[]; evals?: { id: string; description?: string; effect: string; matched: boolean; why?: string[] }[] };
+  requester?: { ID?: string; Kind?: string; Roles?: string[]; Functions?: string[]; DeptPath?: string[] };
+  class?: string;
+}
+export const policyExplain = {
+  run: async (b: { user_id: string; agent_id: string; tool: string; action: string; read: boolean; args?: Record<string, unknown> }): Promise<ExplainResult> => {
+    if (MOCK) return { verdict: { effect: "allow" }, access: { effect: "allow", evals: [] }, class: b.read ? "READ" : "WRITE" };
+    return call<ExplainResult>("POST", "/policy/explain", b);
+  },
+};
+
 /** One department with who answers for its budget (GET /policy/budget-owners). `owner_id` "" = nobody was named: its leader. */
 export interface BudgetOwnerRow {
   department_id: string; department_name: string; parent_id?: string;

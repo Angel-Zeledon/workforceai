@@ -4,6 +4,7 @@
  * Who approves is a BUSINESS approver (a delegation-of-authority matrix), never a platform role: the budget owner of the
  * agent's department, its leader, the leader of the department above, one person, one position, or the direction. */
 
+
 export type ApproverKind = "budget_owner" | "dept_lead" | "parent_lead" | "person" | "position" | "direction";
 export const APPROVER_KINDS: ApproverKind[] = ["budget_owner", "dept_lead", "parent_lead", "person", "position", "direction"];
 /** Commitments the policy already tells apart in an action (payment, contract, external send, personal data). "" = any. */
@@ -30,6 +31,8 @@ export interface Governance {
   /** The direction turned «el que pide no aprueba» off. Absent = it is on (the default for every company). */
   allow_self_approval?: boolean;
   currency?: string; deadline_hours?: number;
+  /** RBAC + ABAC rules (accessRulesLogic.ts): who asks, where, about what; deny overrides. */
+  access_rules?: AccessRule[];
 }
 export interface RulesView { approval_amount_usd: number; always_approve: string[]; governance: Governance; enforced: boolean; baseline: string[] }
 
@@ -66,6 +69,8 @@ export interface RulesDraft {
   selfOk: boolean;
   currency: string;
   hours: string;
+  /** Access rules (RBAC + ABAC). */
+  access: AccessDraft[];
 }
 
 const str = (n: number) => (n ? String(n) : "");
@@ -91,6 +96,7 @@ export function toDraft(v: RulesView): RulesDraft {
     newRecipient: !!g.new_recipient_requires_approval,
     selfOk: !!g.allow_self_approval,
     currency: g.currency ?? "", hours: str(g.deadline_hours ?? 0),
+    access: (g.access_rules ?? []).map(toAccessDraft),
   };
 }
 
@@ -161,6 +167,7 @@ export function validate(d: RulesDraft, base?: RulesView): RuleIssue[] {
     if (Number.isNaN(amt)) out.push({ key: "adm.rules.err.dualAmount", field: "dual" });
     else if (amt === 0 && !d.dualHighRisk && !hasActions) out.push({ key: "adm.rules.err.dualEmpty", field: "dual" });
   }
+  out.push(...validateAccess(d.access ?? []));
   return out;
 }
 
@@ -199,6 +206,7 @@ export function toBody(d: RulesDraft, base: RulesView): { approval_amount_usd: n
   if (d.currency.trim()) g.currency = d.currency.trim().toUpperCase(); else delete g.currency;
   const h = parseHours(d.hours);
   if (h > 0) g.deadline_hours = h; else delete g.deadline_hours;
+  if (d.access.length) g.access_rules = d.access.map(toAccessRule); else delete g.access_rules;
   return { approval_amount_usd: optAmount(d.threshold), governance: g };
 }
 
@@ -257,4 +265,111 @@ export const isDirty = (a: RulesDraft, b: RulesDraft) => JSON.stringify(a) !== J
 export function nextTier(d: RulesDraft): TierDraft {
   const last = Math.max(0, ...d.tiers.map((t) => parseAmount(t.amount) || 0), parseAmount(d.threshold) || 0);
   return { amount: String(last > 0 ? last * 2 : 1000), kind: d.tiers.length ? "direction" : "budget_owner", ref: "", currency: "", commitment: "", hours: "", role: "" };
+}
+
+export type AccessEffect = "deny" | "require_approval";
+export type CapClass = "READ" | "DRAFT" | "WRITE" | "DESTRUCTIVE";
+export const CAP_CLASSES: CapClass[] = ["READ", "DRAFT", "WRITE", "DESTRUCTIVE"];
+export const PERSON_KINDS = ["employee", "contractor", "external", "auditor"] as const;
+export const ROLES = ["owner", "admin", "member", "viewer", "lead"] as const;
+export const FUNCTIONS = ["business", "platform", "compliance", "finance"] as const;
+export const MAX_ACCESS_RULES = 100;
+
+export interface AccessWhen {
+  roles?: string[]; not_roles?: string[]; functions?: string[]; not_functions?: string[]; kinds?: string[]; not_kinds?: string[];
+  departments?: string[]; branch?: boolean; dept_of?: "requester" | "agent";
+  connectors?: string[]; classes?: CapClass[]; labels?: string[];
+  amount_above?: number; amount_at_most?: number;
+  recipient_domains?: string[]; recipient_not_in?: string[];
+}
+export interface AccessRule {
+  id: string; description?: string; effect: AccessEffect; agent?: string; tool?: string; action?: string; when?: AccessWhen; disabled?: boolean;
+}
+
+/** What the form edits (strings for the free fields). */
+export interface AccessDraft {
+  id: string; description: string; effect: AccessEffect; disabled: boolean;
+  tool: string; action: string;
+  kinds: string[]; roles: string[]; functions: string[];
+  dept: string; branch: boolean; deptOf: "requester" | "agent";
+  classes: CapClass[]; labels: string; amountAbove: string;
+  externalOf: string; // own domains: a recipient outside them is external
+  /** Whatever the form does not edit is carried over untouched. */
+  rest: AccessRule;
+}
+
+const csv = (s: string) => s.split(/[,;\n]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+const uniq = (a: string[]) => [...new Set(a)];
+
+export function toAccessDraft(r: AccessRule): AccessDraft {
+  const w = r.when ?? {};
+  return {
+    id: r.id, description: r.description ?? "", effect: r.effect, disabled: !!r.disabled,
+    tool: r.tool ?? "", action: r.action ?? "",
+    kinds: w.kinds ?? [], roles: w.roles ?? [], functions: w.functions ?? [],
+    dept: w.departments?.[0] ?? "", branch: !!w.branch, deptOf: w.dept_of ?? "requester",
+    classes: w.classes ?? [], labels: (w.labels ?? []).join(", "), amountAbove: w.amount_above !== undefined ? String(w.amount_above) : "",
+    externalOf: (w.recipient_not_in ?? []).join(", "),
+    rest: r,
+  };
+}
+
+/** The rule as the server stores it: the edited fields over what the form does not touch. */
+export function toAccessRule(d: AccessDraft): AccessRule {
+  const w: AccessWhen = { ...(d.rest.when ?? {}) };
+  const set = <K extends keyof AccessWhen>(k: K, v: AccessWhen[K] | undefined, on: boolean) => { if (on) w[k] = v as AccessWhen[K]; else delete w[k]; };
+  set("kinds", d.kinds, d.kinds.length > 0);
+  set("roles", d.roles, d.roles.length > 0);
+  set("functions", d.functions, d.functions.length > 0);
+  set("departments", d.dept ? [d.dept] : undefined, !!d.dept);
+  set("branch", true, !!d.dept && d.branch);
+  set("dept_of", "agent", !!d.dept && d.deptOf === "agent");
+  set("classes", d.classes, d.classes.length > 0);
+  set("labels", uniq(csv(d.labels)), csv(d.labels).length > 0);
+  set("amount_above", Number(d.amountAbove.replace(",", ".")), d.amountAbove.trim() !== "");
+  set("recipient_not_in", uniq(csv(d.externalOf)), csv(d.externalOf).length > 0);
+  const r: AccessRule = { ...d.rest, id: d.id, effect: d.effect };
+  if (d.description.trim()) r.description = d.description.trim(); else delete r.description;
+  if (d.tool.trim() && d.tool.trim() !== "*") r.tool = d.tool.trim().toLowerCase(); else delete r.tool;
+  if (d.action.trim() && d.action.trim() !== "*") r.action = d.action.trim().toLowerCase(); else delete r.action;
+  if (d.disabled) r.disabled = true; else delete r.disabled;
+  if (Object.keys(w).length) r.when = w; else delete r.when;
+  return r;
+}
+
+export function newAccessDraft(existing: AccessDraft[]): AccessDraft {
+  let n = existing.length + 1;
+  while (existing.some((x) => x.id === `regla-${n}`)) n++;
+  return toAccessDraft({ id: `regla-${n}`, effect: "require_approval" });
+}
+
+export type AccessIssue = { key: string; vars?: Record<string, string | number>; field: string };
+
+/** The same checks as the server (the server decides; this only saves a round trip). */
+export function validateAccess(ds: AccessDraft[]): AccessIssue[] {
+  const out: AccessIssue[] = [];
+  if (ds.length > MAX_ACCESS_RULES) out.push({ key: "acc.err.many", vars: { max: MAX_ACCESS_RULES }, field: "access" });
+  const seen = new Set<string>();
+  ds.forEach((d, i) => {
+    const f = `access${i}`;
+    if (!d.id.trim() || seen.has(d.id)) { out.push({ key: "acc.err.id", vars: { n: i + 1 }, field: f }); return; }
+    seen.add(d.id);
+    if (d.amountAbove.trim() !== "" && !(/^\d+([.,]\d{1,2})?$/.test(d.amountAbove.trim()))) { out.push({ key: "acc.err.amount", vars: { n: i + 1 }, field: f }); return; }
+    const r = toAccessRule(d);
+    const star = (p?: string) => !p || p === "*";
+    if (!r.when && star(r.tool) && star(r.action) && star(r.agent)) out.push({ key: "acc.err.broad", vars: { n: i + 1 }, field: f });
+  });
+  return out;
+}
+
+/** One sentence per rule as keys + variables (the screen translates). */
+export function describeAccess(d: AccessDraft, names: { dept: (id: string) => string }): { key: string; vars: Record<string, string> } {
+  const who = d.kinds.length ? d.kinds.join(" / ") : d.roles.length ? d.roles.join(" / ") : d.functions.length ? d.functions.join(" / ") : "";
+  return {
+    key: d.effect === "deny" ? "acc.sentence.deny" : "acc.sentence.ask",
+    vars: {
+      who: who || "—", what: [d.tool || "*", d.action || "*"].join("."), where: d.dept ? names.dept(d.dept) + (d.branch ? " +" : "") : "—",
+      classes: d.classes.join(" / ") || "—",
+    },
+  };
 }

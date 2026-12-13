@@ -269,6 +269,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	rctx = WithWorkPriority(rctx, WorkPriorityFrom(ctx))             // queue priority (orgqueue.go)
 	rctx = WithWorkPeople(WithWorkAgents(rctx, addressed...), asker) // D3: who receives its live events
 	o.track(req.ID)
+	o.acquireJob(ctx, o.org(ctx), req.ID) // shared lease (jobs.go): a new request has no other owner
 	rctx, stopDone := o.withRunStop(rctx, req.ID) // CancelRequest stops it
 	o.wg.Add(1)
 	go func() {

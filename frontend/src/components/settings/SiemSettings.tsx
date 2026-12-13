@@ -102,12 +102,12 @@ export function SiemSettings() {
           </label>
           {form.kind !== "syslog" && (
             <label className="grid gap-1 text-[12.5px] text-ink2">{t("siem.form.token")}
-              <input className={inputCls} type="password" autoComplete="off" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} />
+              <input className={inputCls} type="password" autoComplete="new-password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} />
             </label>
           )}
           {form.kind === "webhook" && (
             <label className="grid gap-1 text-[12.5px] text-ink2">{t("siem.form.signing")}
-              <input className={inputCls} type="password" autoComplete="off" value={form.signing_secret} onChange={(e) => setForm({ ...form, signing_secret: e.target.value })} />
+              <input className={inputCls} type="password" autoComplete="new-password" value={form.signing_secret} onChange={(e) => setForm({ ...form, signing_secret: e.target.value })} />
               <span className="text-[11.5px] text-mute">{t("siem.form.signingHelp")}</span>
             </label>
           )}

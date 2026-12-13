@@ -20,9 +20,13 @@ var _ Store = (*PgStore)(nil)
 func (p *PgStore) Config(ctx context.Context, org string) (Config, error) {
 	var c Config
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		e := tx.QueryRow(ctx, `SELECT default_usd, leader_max_usd FROM person_quota_config WHERE org_id=$1`, org).Scan(&c.DefaultUSD, &c.LeaderMaxUSD)
+		var pcts []int32
+		e := tx.QueryRow(ctx, `SELECT default_usd, leader_max_usd, alert_pcts FROM person_quota_config WHERE org_id=$1`, org).Scan(&c.DefaultUSD, &c.LeaderMaxUSD, &pcts)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return nil
+		}
+		for _, v := range pcts {
+			c.AlertPcts = append(c.AlertPcts, int(v))
 		}
 		return e
 	})
@@ -31,9 +35,13 @@ func (p *PgStore) Config(ctx context.Context, org string) (Config, error) {
 
 func (p *PgStore) SetConfig(ctx context.Context, org string, c Config) error {
 	return p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO person_quota_config (org_id, default_usd, leader_max_usd) VALUES ($1,$2,$3)
-			ON CONFLICT (org_id) DO UPDATE SET default_usd=EXCLUDED.default_usd, leader_max_usd=EXCLUDED.leader_max_usd`,
-			org, c.DefaultUSD, c.LeaderMaxUSD)
+		pcts := make([]int32, len(c.AlertPcts))
+		for i, v := range c.AlertPcts {
+			pcts[i] = int32(v)
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO person_quota_config (org_id, default_usd, leader_max_usd, alert_pcts) VALUES ($1,$2,$3,$4)
+			ON CONFLICT (org_id) DO UPDATE SET default_usd=EXCLUDED.default_usd, leader_max_usd=EXCLUDED.leader_max_usd, alert_pcts=EXCLUDED.alert_pcts`,
+			org, c.DefaultUSD, c.LeaderMaxUSD, pcts)
 		return err
 	})
 }

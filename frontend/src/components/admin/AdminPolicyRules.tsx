@@ -6,6 +6,7 @@ import { budgetOwnersApi, loadApproverChoices, policyRules, type BudgetOwnerRow 
 import { APPROVER_KINDS, COMMITMENTS, DEFAULT_DEADLINE_HOURS, DEFAULT_MIN_MARGIN, SOD_MODES, isDirty, nextTier, preview, toDraft, validate, type ApproverKind, type RulesDraft, type RulesView, type SoDMode } from "@/lib/policyRulesLogic";
 import { Btn } from "../ui";
 import { inputCls, Notice, Panel, useErrText, useLoad } from "./AdminParts";
+import { AdminAccessRules, AdminPolicyExplain } from "./AdminAccessRules";
 
 function Rule({ title, what, example, children }: { title: string; what: string; example: string; children: ReactNode }) {
   return (
@@ -231,6 +232,13 @@ export function AdminPolicyRules() {
         <p className="rounded-md border border-ok/30 bg-ok/5 px-3 py-2 text-[12.5px] text-ink" data-testid="rules-self-state">{draft.selfOk ? t("doa.self.stateOff") : t("doa.self.stateOn")}</p>
         <Check id="rules-self" checked={draft.selfOk} disabled={off} onChange={(v) => set({ selfOk: v })} label={t("doa.self.allow")} />
         <p className="text-[12px] text-mute">{t("doa.self.direction")}</p>
+      </Rule>
+
+      <Rule title={t("acc.title")} what={t("acc.what")} example={t("acc.example")}>
+        <AdminAccessRules rules={draft.access} onChange={(access) => set({ access })} off={off} bad={bad} />
+      </Rule>
+      <Rule title={t("acc.x.title")} what={t("acc.x.what")} example="">
+        <AdminPolicyExplain />
       </Rule>
 
       {extraN > 0 && <p className="text-[12px] text-mute">{t("adm.rules.extras", { n: extraN })}</p>}
