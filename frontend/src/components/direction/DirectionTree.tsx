@@ -10,6 +10,8 @@ import { ArchiveBranchDialog } from "./ArchiveBranchDialog";
 import { CeilingDialog } from "./CeilingDialog";
 import { SplitDialog } from "./SplitDialog";
 import { ClosedBranches } from "./ClosedBranches";
+import { OfficeStopButton, useOfficeStops } from "./OfficeStopControl";
+import type { OfficeStopList } from "@/lib/officeStopLogic";
 
 /**
  * The departments as a tree (department › subdepartment › …). Each line shows the totals of its whole branch; a branch
@@ -24,6 +26,7 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
   const [closedVersion, setClosedVersion] = useState(0);
   const nodes = useMemo(() => visibleNodes(roots, collapsed), [roots, collapsed]);
   const general = rows.find((r) => r.general);
+  const [stops, setStops] = useOfficeStops();
 
   const toggle = (id: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const setAll = (fold: boolean) => setCollapsed(fold ? new Set(rows.filter((r) => (r.children?.length ?? 0) > 0).map((r) => r.id)) : new Set());
@@ -36,7 +39,7 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
       </div>
       <ul role="tree" className="divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-panel">
         {nodes.map((n) => (
-          <Line key={n.row.id} n={n} open={!collapsed.has(n.row.id)} onToggle={() => toggle(n.row.id)} onEnter={() => onEnter(n.row)} onMove={n.row.general ? undefined : () => setMoving(n.row)}
+          <Line key={n.row.id} n={n} open={!collapsed.has(n.row.id)} onToggle={() => toggle(n.row.id)} onEnter={() => onEnter(n.row)} stop={<OfficeStopButton officeId={n.row.id} name={n.row.general ? t("offices.general") : n.row.name} general={n.row.general} rows={rows} list={stops} onList={setStops} />} onMove={n.row.general ? undefined : () => setMoving(n.row)}
             onArchive={n.row.general ? undefined : () => setDlg({ kind: "archive", row: n.row })} onCeiling={n.row.general ? undefined : () => setDlg({ kind: "ceiling", row: n.row })}
             onSplit={n.row.children?.length ? () => setDlg({ kind: "split", row: n.row }) : undefined} />
         ))}
@@ -54,8 +57,8 @@ export function DirectionTree({ rows, onEnter, onChanged }: { rows: DirectionRow
   );
 }
 
-function Line({ n, open, onToggle, onEnter, onMove, onArchive, onCeiling, onSplit }: {
-  n: TreeNode; open: boolean; onToggle: () => void; onEnter: () => void; onMove?: () => void; onArchive?: () => void; onCeiling?: () => void; onSplit?: () => void;
+function Line({ n, open, onToggle, onEnter, stop, onMove, onArchive, onCeiling, onSplit }: {
+  n: TreeNode; open: boolean; onToggle: () => void; onEnter: () => void; stop?: React.ReactNode; onMove?: () => void; onArchive?: () => void; onCeiling?: () => void; onSplit?: () => void;
 }) {
   const { t } = useT();
   const r = n.row;
@@ -75,6 +78,7 @@ function Line({ n, open, onToggle, onEnter, onMove, onArchive, onCeiling, onSpli
       </span>
       <span className="flex gap-2">
         <Btn data-testid={`direction-node-enter-${r.id}`} onClick={onEnter}>{t("dir.enter")}</Btn>
+        {stop}
         {onMove && <Btn data-testid={`direction-node-move-${r.id}`} onClick={onMove}>{t("branch.move.button")}</Btn>}
         {onCeiling && <Btn data-testid={`direction-node-ceiling-${r.id}`} onClick={onCeiling}>{t("branch.ce.button")}</Btn>}
         {onSplit && <Btn data-testid={`direction-node-split-${r.id}`} onClick={onSplit}>{t("branch.sp.button")}</Btn>}

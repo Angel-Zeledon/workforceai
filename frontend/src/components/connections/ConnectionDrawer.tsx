@@ -119,7 +119,7 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
           <section>
             <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.drawer.capabilities")}</h3>
             <div className="flex flex-wrap gap-1">
-              {c.granted_capabilities.map((cap) => <CapChip key={cap} cap={cap} risk={defs.find((d) => d.id === cap)?.risk ?? "low"} />)}
+              {c.granted_capabilities.map((cap) => <CapChip key={cap} cap={cap} risk={defs.find((d) => d.id === cap)?.risk ?? "low"} cls={defs.find((d) => d.id === cap)?.risk_class} />)}
               {c.requested_capabilities.filter((x) => !c.granted_capabilities.includes(x)).map((cap) => <CapChip key={cap} cap={cap} risk="low" dim />)}
             </div>
             {Object.keys(c.resource_scope).length > 0 && (
@@ -171,7 +171,7 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
                       {office && !agentFitsConn(office, agentOffice[g.agent_id]) && <span data-testid="conn-grant-other-office" className="block text-[10.5px] font-medium text-amber-700">{t("conn.office.grantUnused")}</span>}
                     </span>
                     <span className="flex flex-wrap items-center justify-end gap-1">
-                      {g.capabilities.map((cap) => <CapChip key={cap} cap={cap} risk={defs.find((d) => d.id === cap)?.risk ?? "low"} />)}
+                      {g.capabilities.map((cap) => <CapChip key={cap} cap={cap} risk={defs.find((d) => d.id === cap)?.risk ?? "low"} cls={defs.find((d) => d.id === cap)?.risk_class} />)}
                       {g.status === "pending_second_approval" && <span className="rounded-full bg-amber-500/20 px-2 text-[10px] font-semibold text-amber-700">{t("conn.grant.pending")}</span>}
                     </span>
                   </li>

@@ -60,7 +60,7 @@ export const CODE_PHRASE: Record<string, string> = {
   approval_mismatch: "approval_changed", approval_required: "approval_required", decision_invalid: "bad_state", invalid_decision: "bad_state", not_pending: "already_resolved",
   not_decider: "not_decider", expired: "expired", superseded: "superseded", inputs_changed: "inputs_changed", risk_exceeds_grant: "risk_exceeds",
   // budget, kill switch, controls
-  budget_exceeded: "budget", call_budget_exceeded: "budget", budget_above_ceiling: "budget_ceiling", kill_switch_active: "kill_switch", agent_paused: "agent_paused",
+  budget_exceeded: "budget", call_budget_exceeded: "budget", budget_above_ceiling: "budget_ceiling", kill_switch_active: "kill_switch", agent_paused: "agent_paused", office_stopped: "office_stopped", args_schema_invalid: "args_schema", output_schema_invalid: "output_schema", mcp_tool_not_read: "mcp_tool_not_read",
   outside_operating_hours: "off_hours", controls_unavailable: "controls_unavailable", rehearsal_mode: "rehearsal", provider_no_balance: "no_balance",
   // the model call (contract of 2026-11-29)
   provider_auth: "provider_auth", provider_model_not_found: "provider_model_not_found", no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited",

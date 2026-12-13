@@ -8,6 +8,7 @@ export type ConnKind = "oauth2" | "api_key";
 export type AuthMethod = "oauth2_byo_app" | "api_key";
 export type Role = "owner" | "admin" | "member";
 
+export type RiskClass = "READ" | "DRAFT" | "WRITE" | "DESTRUCTIVE";
 export interface CapabilityDef {
   id: string;
   risk: Risk;
@@ -15,6 +16,8 @@ export interface CapabilityDef {
   reversibility?: Reversibility;
   default: boolean;
   always_approval?: boolean;
+  /** What the action is for the person who approves it: READ | DRAFT | WRITE | DESTRUCTIVE (decided by the server). */
+  risk_class?: RiskClass;
   hold_seconds_default?: number;
   /** Gmail: capabilities belong to the read or to the write connection profile (owner decision: separate). */
   profile?: "read" | "write";
