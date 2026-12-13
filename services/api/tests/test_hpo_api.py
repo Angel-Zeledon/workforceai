@@ -279,7 +279,7 @@ def test_two_goals_give_a_pareto_front(world: World) -> None:
         t = _ask(world, sid).json()["trial"]
         assert _tell(world, t["id"], values=vals).status_code == 200
     s = _get(world, sid)
-    assert s["best"] is None and s["pareto_size"] == 3
+    assert s["best"] is None and s["pareto_size"] == 2  # (0.9, 50) is dominated by (0.95, 40)
     assert sorted(b["number"] for b in s["best_trials"]) == [1, 3, 0] or sorted(b["number"] for b in s["best_trials"]) == [0, 1, 3]
 
 
@@ -579,6 +579,11 @@ def test_model_study_can_be_cancelled_while_running(world: World, monkeypatch) -
     world.client.post(f"/api/v1/optimization-studies/{s['id']}/cancel", headers=world.h("admin"))
     done = _wait(world, s["id"], states=("cancelled",))
     assert done["stop_reason"] == "cancelled" and done["counts"]["total"] < 40
+    # The route flips the status at once; the worker settles the trial it was running a moment later.
+    deadline = time.time() + scaled(30)
+    while done["counts"]["running"] and time.time() < deadline:
+        time.sleep(0.15)
+        done = _get(world, s["id"])
     assert done["counts"]["running"] == 0
 
 
