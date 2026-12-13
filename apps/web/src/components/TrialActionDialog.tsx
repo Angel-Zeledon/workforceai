@@ -205,9 +205,12 @@ function HpoTuneDialog({
             />
           </div>
           <div>
-            <label htmlFor={`${uid}-sampler`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
-              {t('tune.sampler')} <HelpTip id="runs.hpoSampler" />
-            </label>
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${uid}-sampler`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+                {t('tune.sampler')} 
+              </label>
+              <HelpTip id="runs.hpoSampler" />
+            </div>
             <select id={`${uid}-sampler`} className="input" value={sampler} onChange={(e) => setSampler(e.target.value)}>
               {(options.data?.samplers ?? [{ name: sampler, available: true }]).map((sm) => (
                 <option key={sm.name} value={sm.name} disabled={!sm.available}>
@@ -218,9 +221,12 @@ function HpoTuneDialog({
             </select>
           </div>
           <div>
-            <label htmlFor={`${uid}-pruner`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
-              {t('tune.pruner')} <HelpTip id="runs.hpoPruner" />
-            </label>
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${uid}-pruner`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+                {t('tune.pruner')} 
+              </label>
+              <HelpTip id="runs.hpoPruner" />
+            </div>
             <select id={`${uid}-pruner`} className="input" value={pruner} onChange={(e) => setPruner(e.target.value)}>
               <option value="none">{t('dialog.pruner_none')}</option>
               {(options.data?.pruners ?? []).map((p) => (

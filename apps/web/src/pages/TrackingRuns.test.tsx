@@ -120,7 +120,7 @@ describe('TrackingRuns', () => {
   it('adds a metric column from the chooser, remembers it per experiment and sorts by it', async () => {
     renderPage();
     await screen.findByText('baseline');
-    await userEvent.click(screen.getByRole('button', { name: /Columns/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Columns/ }));
     const chooser = screen.getByRole('group', { name: 'Choose columns' });
     await userEvent.click(within(chooser).getByRole('checkbox', { name: 'val loss' }));
     expect(JSON.parse(localStorage.getItem('mymlflow.tracking.columns.project:p1')!)).toContain('metrics.val loss');

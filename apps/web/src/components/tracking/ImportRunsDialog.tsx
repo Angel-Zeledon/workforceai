@@ -15,6 +15,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 export interface ImportRunsDialogProps {
   open: boolean;
@@ -160,11 +161,7 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   onChange={(e) => setUrl(e.target.value)}
                 />
               </label>
-              <label className="block text-sm">
-                <span className="inline-flex items-center gap-1">
-                  {t('import.token')}
-                  <HelpTip id="workspace.trkImportToken" />
-                </span>
+              <HelpLabel help="workspace.trkImportToken" label={<span className="inline-flex items-center gap-1">{t('import.token')}</span>} className="block text-sm">
                 <input
                   className="input mt-1 w-full"
                   type="password"
@@ -172,7 +169,7 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                 />
-              </label>
+              </HelpLabel>
               <label className="block text-sm">
                 {t('import.experiments')}
                 <input

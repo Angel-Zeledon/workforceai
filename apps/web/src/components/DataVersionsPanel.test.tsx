@@ -46,7 +46,8 @@ describe('DataVersionsPanel', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('v2')).toBeInTheDocument();
-    expect(screen.getByText('v1')).toBeInTheDocument();
+    // v1 is both a row and the parent shown on the v2 row.
+    expect(screen.getAllByText('v1').length).toBeGreaterThan(0);
     await userEvent.type(screen.getByPlaceholderText(/id/), 'id');
     await userEvent.click(screen.getByRole('button', { name: /compare/i }));
     expect(await screen.findByText(/Rows added 10, removed 0, changed 2/)).toBeInTheDocument();

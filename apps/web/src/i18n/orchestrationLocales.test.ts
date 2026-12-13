@@ -30,9 +30,9 @@ const CODES = [
   'pipeline_rerun_nothing', 'pipeline_trigger_not_found', 'pipeline_trigger_invalid', 'pipeline_hook_unauthorized',
   'pipeline_limit_reached', 'pipeline_too_many_steps', 'pipeline_runs_per_day_reached', 'pipeline_trigger_limit_reached',
   'pipeline_validation_unavailable', 'pipeline_custom_jobs_unavailable', 'pipeline_approval_required',
-  'pipeline_approval_rejected', 'pipeline_gate_failed', 'pipeline_step_timeout', 'pipeline_export_format',
+  'pipeline_approval_rejected', 'pipeline_gate_failed', 'pipeline_step_timeout', 'pipeline_export_format_unknown',
   'pipeline_yaml_invalid', 'pipeline_spec_too_large', 'pipeline_disabled', 'pipeline_param_missing',
-  'pipeline_step_failed', 'pipeline_lock_disabled',
+  'pipeline_step_failed',
 ];
 const ALLOWED = new Set(['step_id', 'name', 'limit', 'used', 'metric', 'value', 'threshold', 'format', 'detail', 'type', 'param']);
 

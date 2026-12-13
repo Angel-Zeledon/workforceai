@@ -295,10 +295,10 @@ function RunStatus({
 function Field({ label, help, htmlFor, children }: { label: string; help?: ReactNode; htmlFor?: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
-        {label}
+      <div className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+        <label htmlFor={htmlFor}>{label}</label>
         {help}
-      </label>
+      </div>
       {children}
     </div>
   );
