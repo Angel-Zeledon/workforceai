@@ -53,6 +53,7 @@ func pgConn(t *testing.T) *pgx.Conn {
 		"../infrastructure/postgres/migrations/630_mfa_and_reset.sql",
 		"../infrastructure/postgres/migrations/809_team_signup.sql",
 		"../infrastructure/postgres/migrations/1050_member_functions.sql",
+		"../infrastructure/postgres/migrations/1390_invitation_kind.sql",
 	} {
 		b, err := os.ReadFile(f)
 		if err != nil {

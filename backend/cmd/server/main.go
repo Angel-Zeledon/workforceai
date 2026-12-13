@@ -19,6 +19,7 @@ import (
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/counters"
 	"aiworkforce/backend/internal/domain"
@@ -457,6 +458,7 @@ func run(log *slog.Logger) error {
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
 	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
 	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
+	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                   // the sponsor is told by e-mail and push, not only in «Te necesitan»
 	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
 	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
@@ -529,6 +531,12 @@ func run(log *slog.Logger) error {
 		deps.Auth = svc
 		if deps.Membership != nil {
 			svc.SetAccessGate(deps.Membership.Check) // the end date of a contractor, guest or auditor closes the access by itself
+			// an invitation carries the kind: it is recorded before the membership exists (no window as an employee)
+			mem := deps.Membership
+			svc.SetKindHooks(mem.CheckSponsorFor, func(ctx context.Context, org, user string, role auth.Role, inv auth.Invitation) error {
+				_, err := mem.Provision(ctx, org, inv.InvitedBy, membership.Input{UserID: user, Kind: inv.Kind, SponsorID: inv.SponsorID, Company: inv.Company, EndsAt: inv.EndsAt}, string(role))
+				return err
+			})
 		}
 		ah := auth.NewHandler(svc, auth.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true,
 			CookieName: cfg.AuthCookieName, CookieSecure: cfg.AuthCookieSecure, AllowedOrigins: cfg.AllowedOrigins,

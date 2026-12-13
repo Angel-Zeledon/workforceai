@@ -98,6 +98,9 @@ type Service struct {
 	hasher    PasswordHasher
 	dummyHash string
 	gate      AccessGate
+
+	kindCheck     KindChecker
+	kindProvision KindProvisioner
 }
 
 // NewService validates cfg and builds a Service.

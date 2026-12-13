@@ -156,6 +156,9 @@ type Hooks struct {
 	// Notify tells a person something (the sponsor): kind "ending" (n = days left) or "ended" (n = approvals that changed
 	// hands), about the subject.
 	Notify func(ctx context.Context, org, to, subject, kind string, n int)
+	// LeadersOf lists who can answer for a person when their sponsor leaves, best first: the leader of the person's
+	// department, then the leaders above, then the leader of the leaving sponsor's own department. nil = no reassignment.
+	LeadersOf func(ctx context.Context, org, person, leaver string) []string
 	// Audit records an event (metadata only).
 	Audit func(ctx context.Context, org, actor, action, id string, details map[string]any)
 }
@@ -262,6 +265,29 @@ type Input struct {
 // employee; a guest loses every lead role at once. Setting a new end date on an ended person gives the access back (their
 // offices and teams are given again on purpose: the sweep took them out).
 func (s *Service) Set(ctx context.Context, org, by string, in Input) (Profile, error) {
+	return s.set(ctx, org, by, in, "", false)
+}
+
+// Provision records the kind of a person who is ABOUT to join (an accepted invitation), before their membership exists, with the
+// role they will have: the same rules as Set, and the gate already knows them on their first request. It does not touch the
+// roles or the offices (the person has none yet; an auditor is born read-only in the membership itself).
+func (s *Service) Provision(ctx context.Context, org, by string, in Input, role string) (Profile, error) {
+	return s.set(ctx, org, by, in, role, true)
+}
+
+// CheckSponsorFor says in a sentence why somebody cannot be a sponsor ("" = they can): the invitation asks it before it is created.
+func (s *Service) CheckSponsorFor(ctx context.Context, org, sponsor string) string {
+	if err := s.checkSponsor(ctx, org, sponsor); err != nil {
+		var e *Error
+		if errors.As(err, &e) {
+			return e.Msg
+		}
+		return "No se pudo comprobar a esa persona."
+	}
+	return ""
+}
+
+func (s *Service) set(ctx context.Context, org, by string, in Input, knownRole string, provisioning bool) (Profile, error) {
 	in.UserID, in.SponsorID, in.Company = strings.TrimSpace(in.UserID), strings.TrimSpace(in.SponsorID), strings.TrimSpace(in.Company)
 	if in.Kind == "" {
 		in.Kind = KindEmployee
@@ -275,8 +301,8 @@ func (s *Service) Set(ctx context.Context, org, by string, in Input) (Profile, e
 	if in.UserID == "" {
 		return Profile{}, invalid("user_required", "Falta indicar la persona.")
 	}
-	role := ""
-	if s.Hooks.Role != nil {
+	role := knownRole
+	if s.Hooks.Role != nil && !provisioning {
 		r, err := s.Hooks.Role(ctx, org, in.UserID)
 		if err != nil {
 			return Profile{}, err
@@ -327,6 +353,14 @@ func (s *Service) Set(ctx context.Context, org, by string, in Input) (Profile, e
 		return Profile{}, err
 	}
 	s.forget(org, in.UserID)
+	if provisioning {
+		d := map[string]any{"user": in.UserID, "kind": in.Kind, "sponsor": p.SponsorID, "via": "invitation"}
+		if p.EndsAt != nil {
+			d["ends_at"] = p.EndsAt.Format(time.RFC3339)
+		}
+		s.audit(ctx, org, by, "member.kind_set", in.UserID, d)
+		return p, nil
+	}
 	if Guest(in.Kind) && s.Hooks.DemoteLeads != nil {
 		if err := s.Hooks.DemoteLeads(ctx, org, in.UserID); err != nil {
 			return p, err
@@ -507,6 +541,8 @@ func (s *Service) Affiliations(ctx context.Context, org, user string) ([]Affilia
 // SweepResult counts what a sweep did.
 type SweepResult struct {
 	Ended, Warned, Secondaries, Reassigned int
+	// SponsorsMoved counts the people whose sponsor left and now answer to the leader of their department.
+	SponsorsMoved int
 }
 
 // Sweep closes what end dates left open: it tells the sponsor of an access that ends within NoticeDays, cleans up behind
@@ -516,11 +552,18 @@ type SweepResult struct {
 func (s *Service) Sweep(ctx context.Context, org string) (SweepResult, error) {
 	var res SweepResult
 	now := s.now()
+	var firstErr error
+	// first, whoever answers for someone and left: the sponsorship goes to the leader of the department, so the notices
+	// below reach a person who is still here
+	moved, err := s.reassignSponsors(ctx, org)
+	res.SponsorsMoved = moved
+	if err != nil {
+		firstErr = err
+	}
 	all, err := s.Store.ListProfiles(ctx, org)
 	if err != nil {
 		return res, err
 	}
-	var firstErr error
 	for _, p := range all {
 		if p.EndsAt == nil {
 			continue
@@ -566,6 +609,72 @@ func (s *Service) Sweep(ctx context.Context, org string) (SweepResult, error) {
 		res.Secondaries++
 	}
 	return res, firstErr
+}
+
+// reassignSponsors moves every sponsored person whose sponsor is no longer in the company (or whose own access ended)
+// to the leader of their department, with an audit event. A person with no one to take it stays as is and is retried on
+// the next sweep. It never touches a person whose own access already ended.
+func (s *Service) reassignSponsors(ctx context.Context, org string) (int, error) {
+	if s.Hooks.Role == nil || s.Hooks.LeadersOf == nil {
+		return 0, nil
+	}
+	all, err := s.Store.ListProfiles(ctx, org)
+	if err != nil {
+		return 0, err
+	}
+	now := s.now()
+	gone := map[string]bool{} // sponsor -> has left
+	n := 0
+	var firstErr error
+	for _, p := range all {
+		if p.SponsorID == "" || p.Ended(now) {
+			continue
+		}
+		left, seen := gone[p.SponsorID]
+		if !seen {
+			r, err := s.Hooks.Role(ctx, org, p.SponsorID)
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
+			sp, err := s.Profile(ctx, org, p.SponsorID)
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
+			left = r == "" || sp.Ended(now)
+			gone[p.SponsorID] = left
+		}
+		if !left {
+			continue
+		}
+		for _, cand := range s.Hooks.LeadersOf(ctx, org, p.UserID, p.SponsorID) {
+			if cand == "" || cand == p.UserID || cand == p.SponsorID || s.checkSponsor(ctx, org, cand) != nil {
+				continue
+			}
+			old := p.SponsorID
+			np := p
+			np.SponsorID, np.UpdatedBy, np.UpdatedAt = cand, "system", now
+			if err := s.Store.PutProfile(ctx, org, np); err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				break
+			}
+			s.forget(org, p.UserID)
+			s.audit(ctx, org, "system", "member.sponsor_reassigned", p.UserID, map[string]any{"user": p.UserID, "from": old, "to": cand})
+			if s.Hooks.Notify != nil {
+				s.Hooks.Notify(ctx, org, cand, p.UserID, "sponsor_assigned", 0)
+			}
+			n++
+			break
+		}
+	}
+	return n, firstErr
 }
 
 // offboard cleans up behind one ended access and tells the sponsor. Returns how many approvals changed hands.
