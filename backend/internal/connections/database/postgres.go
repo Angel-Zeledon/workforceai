@@ -88,7 +88,11 @@ var errHostNotFound = errors.New(CodeHostNotFound)
 // config builds the driver configuration WITHOUT reading a connection string written by anyone: every field is
 // set from the validated Database. The password is set by the caller, inside the vault callback.
 func config(d connections.Database, lim Limits, allowPrivate bool) (*pgx.ConnConfig, error) {
-	u := url.URL{Scheme: "postgres", User: url.User(d.User), Host: net.JoinHostPort(d.Host, strconv.Itoa(d.Port)), Path: "/" + d.Name}
+	host, port := d.Host, d.Port
+	if d.ReplicaHost != "" {
+		host, port = d.ReplicaHost, d.ReplicaPort // the agents read from the replica: the primary is left alone
+	}
+	u := url.URL{Scheme: "postgres", User: url.User(d.User), Host: net.JoinHostPort(host, strconv.Itoa(port)), Path: "/" + d.Name}
 	q := url.Values{}
 	q.Set("sslmode", d.SSLMode)
 	q.Set("connect_timeout", strconv.Itoa(int(lim.ConnectTimeout/time.Second)))
