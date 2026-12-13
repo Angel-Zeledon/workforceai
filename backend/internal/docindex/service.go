@@ -101,6 +101,9 @@ type Service struct {
 	mu         sync.Mutex
 	reconciled map[string]time.Time
 	started    bool
+	// reserved are the chunks of files being indexed right now, per organization: the per-org cap counts them too, or
+	// two files indexed at the same time would both fit under it and together go over.
+	reserved map[string]int
 }
 
 type note struct{ org, fileID string }
@@ -389,10 +392,11 @@ func (s *Service) index(ctx context.Context, org string, j Job) {
 		finish(nil, Outcome{Status: StatusSkipped, Reason: ReasonTooLarge})
 		return
 	}
-	if n, err := s.cfg.Store.ChunkCount(ctx, org); err == nil && n+len(chunks) > lim.MaxChunksPerOrg {
+	if !s.reserve(ctx, org, len(chunks)) {
 		finish(nil, Outcome{Status: StatusSkipped, Reason: ReasonOrgLimit})
 		return
 	}
+	defer s.release(org, len(chunks))
 	loc := ""
 	if s.cfg.Locale != nil {
 		loc = s.cfg.Locale(ctx, org)
@@ -564,4 +568,27 @@ func (s *Service) Status(ctx context.Context, under string) (StatusCounts, error
 		u = []string{c}
 	}
 	return s.cfg.Store.Status(ctx, s.org(ctx), u)
+}
+
+// reserve counts n chunks against the organization's cap (stored ones plus those other files are indexing right now)
+// and holds them until release. An unreadable count does not block indexing (as before).
+func (s *Service) reserve(ctx context.Context, org string, n int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.reserved == nil {
+		s.reserved = map[string]int{}
+	}
+	if stored, err := s.cfg.Store.ChunkCount(ctx, org); err == nil && stored+s.reserved[org]+n > s.cfg.Limits.MaxChunksPerOrg {
+		return false
+	}
+	s.reserved[org] += n
+	return true
+}
+
+func (s *Service) release(org string, n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.reserved[org] -= n; s.reserved[org] <= 0 {
+		delete(s.reserved, org)
+	}
 }
