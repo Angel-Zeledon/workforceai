@@ -133,3 +133,41 @@ func TestERPSensitiveWriteWaitsForAPersonAndSaysWhy(t *testing.T) {
 		t.Fatal("nothing may reach the ERP before the approval")
 	}
 }
+
+func TestChangingTheERPProfileReclassifiesWhatWasMarkedReadOnly(t *testing.T) {
+	c := newMCPEnv(t)
+	f := newFakeMCP(t)
+	f.tools = erpTools()
+	// a generic connection where the admin marked a posting as read-only (allowed without a profile)
+	src := connections.Source{BaseURL: f.srv.URL, Tools: []connections.MCPTool{
+		{Name: "get_business_partner", Params: []string{"id"}, ReadOnly: true},
+		{Name: "post_journal_entry", Params: []string{"period", "amount"}, ReadOnly: true},
+	}}
+	conn := c.mcpConn("SAP", "mcp.read", src)
+	if o := c.exec(call("mcp", "read", map[string]any{"tool": "post_journal_entry", "arguments": map[string]any{"period": "2026-11", "amount": 1}})); o.Decision != "allowed" {
+		t.Fatalf("without a profile the admin's decision stands: %+v", o)
+	}
+	got, demoted, err := c.cs.MCPSetProfile(context.Background(), org, conn.ID, "u1", "SAP_S4HANA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Source.Profile != "sap_s4hana" || len(demoted) != 1 || demoted[0] != "post_journal_entry" {
+		t.Fatalf("profile %q demoted %v", got.Source.Profile, demoted)
+	}
+	if tl, _ := got.Source.Tool("get_business_partner"); !tl.ReadOnly {
+		t.Error("a real read must stay read-only")
+	}
+	before := len(f.toolCalls())
+	if o := c.exec(call("mcp", "read", map[string]any{"tool": "post_journal_entry", "arguments": map[string]any{"period": "2026-11", "amount": 1}})); o.Decision != "denied" || len(f.toolCalls()) != before {
+		t.Fatalf("the posting can no longer run as a read: %+v", o)
+	}
+	if !strings.Contains(c.sink.text(), `"action":"connection.erp_profile_changed"`) || !strings.Contains(c.sink.text(), "post_journal_entry") {
+		t.Error("the change is not audited")
+	}
+	if _, _, err := c.cs.MCPSetProfile(context.Background(), org, conn.ID, "u1", "nope"); err == nil {
+		t.Error("an unknown profile")
+	}
+	if got, _, err := c.cs.MCPSetProfile(context.Background(), org, conn.ID, "u1", ""); err != nil || got.Source.Profile != "" {
+		t.Errorf("removing the profile: %v", err)
+	}
+}

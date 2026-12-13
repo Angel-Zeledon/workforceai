@@ -28,10 +28,11 @@ const (
 	KindWebhook   = "webhook"         // a signed POST from any company system
 	KindConnector = "connector_event" // a signed POST that names a connection (an ERP) and the event types it subscribes to
 	KindFolder    = "folder"          // a new file (or version) under a folder of the department
+	KindSchedule  = "schedule"        // a cron-like schedule, read in the time zone of the trigger
 )
 
 // Kinds is the list a screen offers.
-var Kinds = []string{KindWebhook, KindConnector, KindFolder}
+var Kinds = []string{KindWebhook, KindConnector, KindFolder, KindSchedule}
 
 // Limits.
 const (
@@ -57,6 +58,9 @@ const (
 	BreakerWindow     = 10 * time.Minute
 	BreakerLoops      = 3
 	SecretGrace       = 10 * time.Minute
+	SchedulerTick     = 30 * time.Second
+	SchedulerLease    = 90 * time.Second
+	ScheduleCatchUp   = 10 * time.Minute // a schedule that was missed (server down) fires only what is at most this old
 	maxExcerptRunes   = 3000
 	MaxRunsListed     = 100
 	DefaultRunsListed = 30
@@ -123,6 +127,11 @@ type Trigger struct {
 	EventTypes []string `json:"event_types"`
 	// AllowAgentEvents lets the trigger react to files an agent wrote (never on by default: it is how loops start).
 	AllowAgentEvents bool `json:"allow_agent_events"`
+	// Cron and Timezone (kind schedule): "0 9 * * mon-fri" read in an IANA zone ("America/Mexico_City").
+	Cron     string `json:"cron,omitempty"`
+	Timezone string `json:"timezone,omitempty"`
+	// NextAt is when the schedule fires next (computed for the screen, never stored).
+	NextAt *time.Time `json:"next_at,omitempty"`
 
 	SecretSealed     []byte     `json:"-"`
 	SecretHint       string     `json:"secret_hint,omitempty"`
@@ -162,6 +171,8 @@ type Input struct {
 	ConnectionID     string   `json:"connection_id"`
 	EventTypes       []string `json:"event_types"`
 	AllowAgentEvents *bool    `json:"allow_agent_events"`
+	Cron             string   `json:"cron"`
+	Timezone         string   `json:"timezone"`
 }
 
 // Origin says who caused an event.
@@ -181,7 +192,11 @@ type Event struct {
 	FileID  string
 	Version int
 	// ConnectionID is the connection an event of a connector trigger came through (from the signed body or header).
-	Echo bool // set by the service: an agent wrote to the connection a moment ago
+	// Scheduled is the wall-clock occurrence of a schedule ("2026-03-08T02:30").
+	Scheduled string
+	// Quiet: a duplicate of this event is not worth a record (the scheduler of another instance fired it).
+	Quiet bool
+	Echo  bool // set by the service: an agent wrote to the connection a moment ago
 }
 
 // Run is the record of one event meeting one trigger.

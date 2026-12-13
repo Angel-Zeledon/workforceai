@@ -3,8 +3,8 @@ import { MOCK } from "./config";
 
 /** Event triggers of a department. Contract: backend/internal/api/triggers.go. The server decides who sees them
  *  (the leader of the department and direction; everyone else gets "not found"). */
-export type TriggerKind = "webhook" | "connector_event" | "folder";
-export const TRIGGER_KINDS: TriggerKind[] = ["webhook", "connector_event", "folder"];
+export type TriggerKind = "webhook" | "connector_event" | "folder" | "schedule";
+export const TRIGGER_KINDS: TriggerKind[] = ["webhook", "connector_event", "folder", "schedule"];
 
 export interface Trigger {
   id: string;
@@ -26,6 +26,10 @@ export interface Trigger {
   requested_by?: string;
   created_at: string;
   last_fired_at?: string;
+  /** schedule only: 5-field cron, IANA zone and the next run (ISO instant). A schedule has no key and no event address. */
+  cron?: string;
+  timezone?: string;
+  next_at?: string;
   /** Only in the answer of create and rotate: shown once. */
   secret?: string;
 }
@@ -34,8 +38,9 @@ export interface TriggerList { office_id: string; triggers: Trigger[]; kinds: Tr
 export interface TriggerBody {
   name: string; kind: TriggerKind; instruction: string; agent_id?: string; folder_path?: string; connection_id?: string;
   event_types?: string[]; max_per_hour?: number; cooldown_seconds?: number; allow_agent_events?: boolean; enabled?: boolean;
+  cron?: string; timezone?: string;
 }
-export type TriggerPatch = Partial<Pick<Trigger, "name" | "instruction" | "agent_id" | "enabled" | "max_per_hour" | "cooldown_seconds" | "event_types" | "folder_path" | "allow_agent_events">>;
+export type TriggerPatch = Partial<Pick<Trigger, "name" | "instruction" | "agent_id" | "enabled" | "max_per_hour" | "cooldown_seconds" | "event_types" | "folder_path" | "allow_agent_events" | "cron" | "timezone">>;
 
 const office = (id: string) => `/offices/${encodeURIComponent(id)}/triggers`;
 const one = (id: string) => `/triggers/${encodeURIComponent(id)}`;

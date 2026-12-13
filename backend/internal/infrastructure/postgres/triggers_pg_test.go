@@ -65,6 +65,35 @@ func TestTriggersPostgres(t *testing.T) {
 	if got, _ = st.GetTrigger(ctx, "org-a", tr.ID); got.LastFiredAt == nil {
 		t.Fatal("touch")
 	}
+	// schedule triggers and the scheduler lease
+	sch := tr
+	sch.ID, sch.Kind, sch.Cron, sch.Timezone, sch.EventTypes, sch.SecretSealed = "trg_eeeeeeeeeeee", triggers.KindSchedule, "0 9 * * *", "America/Mexico_City", []string{}, nil
+	if err := st.CreateTrigger(ctx, "org-a", sch); err != nil {
+		t.Fatalf("schedule: %v", err)
+	}
+	if g, _ := st.GetTrigger(ctx, "org-a", sch.ID); g.Cron != "0 9 * * *" || g.Timezone != "America/Mexico_City" {
+		t.Errorf("schedule stored as %+v", g)
+	}
+	noZone := sch
+	noZone.ID, noZone.Timezone = "trg_ffffffffffff", ""
+	if err := st.CreateTrigger(ctx, "org-a", noZone); err == nil {
+		t.Error("a schedule without a time zone accepted")
+	}
+	if ok, err := st.TryLease(ctx, "sched-test", "a", time.Minute, now); err != nil || !ok {
+		t.Fatalf("first lease: %v %v", ok, err)
+	}
+	if ok, _ := st.TryLease(ctx, "sched-test", "b", time.Minute, now.Add(time.Second)); ok {
+		t.Error("two holders of one lease")
+	}
+	if ok, _ := st.TryLease(ctx, "sched-test", "a", time.Minute, now.Add(30*time.Second)); !ok {
+		t.Error("the holder must renew")
+	}
+	if ok, _ := st.TryLease(ctx, "sched-test", "b", time.Minute, now.Add(5*time.Minute)); !ok {
+		t.Error("an expired lease must be taken over")
+	}
+	if err := st.DeleteTrigger(ctx, "org-a", sch.ID); err != nil {
+		t.Fatal(err)
+	}
 	// a folder trigger without a folder, an agent-event webhook and a bad kind are refused by the database
 	bad := tr
 	bad.ID, bad.Kind, bad.FolderPath = "trg_bbbbbbbbbbbb", triggers.KindFolder, ""

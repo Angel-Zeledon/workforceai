@@ -10,6 +10,9 @@ import { Btn } from "../ui";
 import { ApiSourceSection } from "./ApiSourceForm";
 import { DatabaseSection } from "./DatabaseForm";
 import { McpDrawerSection, McpLoginSection } from "./McpForm";
+import { ErpProfileChange } from "./ErpProfile";
+import { DlpScopePanel } from "../rules/DlpScopePanel";
+import { connectionOfficeId } from "@/lib/dlpLogic";
 import { MCP } from "@/lib/connections/mcpSource";
 import { isOAuthMcp } from "@/lib/connections/mcpOauth";
 import { DATABASE } from "@/lib/connections/dbSource";
@@ -137,6 +140,8 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
               <McpDrawerSection key={`${c.id}:${JSON.stringify(c.source?.tools?.map((x) => [x.name, x.read_only, x.changed]))}`} c={c} canEdit={isAdmin && live} />
             </section>
           )}
+          {c.provider === MCP && live && <ErpProfileChange c={c} canEdit={isAdmin} />}
+          <DlpScopePanel scope="connection" targetId={c.id} officeId={connectionOfficeId(c.office_id)} />
           <section>
             <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.drawer.credential")}</h3>
             {c.credential ? (

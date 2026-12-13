@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
 import { erpProfilesApi, type ErpProfile, type ErpReport } from "@/lib/erpProfilesApi";
-import { conflictLines, profileName } from "@/lib/erpLogic";
+import { changeTargets, conflictLines, demotedList, isProfileChange, profileName } from "@/lib/erpLogic";
+import { useConnections } from "@/lib/connections/store";
+import type { Connection } from "@/lib/connections/types";
+import { Btn } from "../ui";
 import { Field, inputCls } from "./shared";
 
 /** Optional "ERP profile" of an MCP connection (SAP, NetSuite, Dynamics, Odoo). With one, the server knows which tools
@@ -20,6 +23,59 @@ export function ErpProfileSelect({ value, onChange }: { value: string; onChange:
         {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
     </Field>
+  );
+}
+
+/** «Cambiar perfil» of a saved connection: pick another profile (or none), confirm, and the server reviews the read-only
+ *  tools (those that write now ask for approval). Shown only to people who may manage the connection. */
+export function ErpProfileChange({ c, canEdit }: { c: Connection; canEdit: boolean }) {
+  const { t } = useT();
+  const current = c.source?.profile ?? "";
+  const [profiles, setProfiles] = useState<ErpProfile[]>([]);
+  const [pick, setPick] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string[] | null>(null);
+  useEffect(() => { erpProfilesApi.list().then(setProfiles).catch(() => setProfiles([])); }, []);
+  if (!canEdit || (profiles.length === 0 && !current)) return null;
+
+  const apply = async () => {
+    if (pick === null) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await erpProfilesApi.setProfile(c.id, pick);
+      setResult(demotedList(r.demoted)); setPick(null);
+      // The connection (and its tools) come back changed: the drawer redraws and the report is read again.
+      await useConnections.getState().loadConnections();
+    } catch (e) { setError(errorText(e, { fallbackKey: "erp.err.change" })); } finally { setBusy(false); }
+  };
+
+  return (
+    <section data-testid="conn-erp-change" className="space-y-2">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-mute">{t("erp.change.label")}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <select data-testid="conn-erp-change-select" className={`${inputCls} w-auto min-w-40`} aria-label={t("erp.change.label")} value={pick ?? "__"} disabled={busy}
+          onChange={(e) => { setPick(e.target.value === "__" ? null : e.target.value); setResult(null); setError(null); }}>
+          <option value="__">{t("erp.change.pick")}</option>
+          {changeTargets(profiles, current).map((p) => <option key={p.id || "none"} value={p.id}>{p.id ? p.name : t("erp.profile.none")}</option>)}
+        </select>
+      </div>
+      {isProfileChange(current, pick) && (
+        <div role="alertdialog" aria-label={t("erp.change.go")} data-testid="conn-erp-change-ask" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-900">
+          <p>{t("erp.change.ask")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Btn data-testid="conn-erp-change-yes" kind="primary" disabled={busy} onClick={() => void apply()}>{busy ? t("rules.saving") : t("erp.change.yes")}</Btn>
+            <Btn disabled={busy} onClick={() => setPick(null)}>{t("trg.cancel")}</Btn>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="text-[11px] font-medium text-err">{error}</p>}
+      {result && (
+        <p role="status" data-testid="conn-erp-change-done" className={`rounded-lg border px-2.5 py-2 font-medium ${result.length ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+          {result.length ? t("erp.change.demoted", { list: result.join(", ") }) : t("erp.change.done")}
+        </p>
+      )}
+    </section>
   );
 }
 

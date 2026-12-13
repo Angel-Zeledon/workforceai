@@ -84,7 +84,7 @@ export function DlpPanel({ officeId }: { officeId: string }) {
   );
 }
 
-function RuleRow({ rule, detectors, inherited, children }: { rule: DlpRule; detectors: DlpDetector[]; inherited?: boolean; children?: React.ReactNode }) {
+export function RuleRow({ rule, detectors, inherited, children }: { rule: DlpRule; detectors: DlpDetector[]; inherited?: boolean; children?: React.ReactNode }) {
   const { t } = useT();
   const labels = detectorLabels(rule.detectors, detectors);
   return (
@@ -101,7 +101,7 @@ function RuleRow({ rule, detectors, inherited, children }: { rule: DlpRule; dete
   );
 }
 
-function RuleForm({ detectors, initial, editing, busy, onSave, onCancel }: {
+export function RuleForm({ detectors, initial, editing, busy, onSave, onCancel }: {
   detectors: DlpDetector[]; initial: DlpDraft; editing: boolean; busy: boolean; onSave: (d: DlpDraft) => void; onCancel: () => void;
 }) {
   const { t } = useT();

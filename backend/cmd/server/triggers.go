@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
+	"time"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/domain"
@@ -125,7 +128,7 @@ func (b triggerBudget) Blocked(ctx context.Context, org, office string) (bool, e
 
 // wireTriggers builds the event triggers: signed webhooks, ERP events and new files in a department's folder. The
 // drive's version hook and the gateway's write hook feed it.
-func wireTriggers(pg *postgres.Store, rec *application.Recorder, cw connWiring, orch *application.Orchestrator, agents inboxAgents,
+func wireTriggers(ctx context.Context, cfg config.Config, pg *postgres.Store, rec *application.Recorder, cw connWiring, orch *application.Orchestrator, agents inboxAgents,
 	of *offices.Service, dr *drive.Service) *triggers.Service {
 	if of == nil || cw.conns == nil {
 		return nil
@@ -135,7 +138,7 @@ func wireTriggers(pg *postgres.Store, rec *application.Recorder, cw connWiring, 
 		st = pg.Triggers()
 	}
 	rq := triggerRequests{inboxRequests{orch: orch, agents: agents}}
-	cfg := triggers.Config{Store: st, Requests: rq, Team: rq, Directory: triggerDirectory{of: of, dr: dr}, Budget: triggerBudget{orch: orch, of: of},
+	tcfg := triggers.Config{Store: st, Requests: rq, Team: rq, Directory: triggerDirectory{of: of, dr: dr}, Budget: triggerBudget{orch: orch, of: of},
 		Sealer: cw.vault,
 		Gate: func(ctx context.Context, org string) error {
 			if cw.ctl == nil {
@@ -180,7 +183,20 @@ func wireTriggers(pg *postgres.Store, rec *application.Recorder, cw connWiring, 
 		Emit: func(ctx context.Context, org, typ string, payload map[string]any) {
 			rec.Emit(application.WithOrg(ctx, org), application.Action{Type: typ, Entity: "trigger", Payload: payload, SkipAudit: true})
 		}}
-	svc := triggers.New(cfg)
+	// the first signature scheme ("v1=", event headers unsigned) keeps working, with the headers ignored, until this date
+	tcfg.LegacyV1Until = time.Date(2027, 6, 30, 23, 59, 59, 0, time.UTC)
+	svc := triggers.New(tcfg)
+	// schedules: every instance runs the scheduler; the lease in the database lets one of them scan, and each occurrence is
+	// claimed once anyway
+	orgs := func(context.Context) []string { return []string{cfg.App.OrgID} }
+	if pg != nil {
+		orgs = func(c context.Context) []string {
+			ids, _ := pg.ListOrgIDs(c)
+			return append(ids, cfg.App.OrgID)
+		}
+	}
+	host, _ := os.Hostname()
+	go svc.RunScheduler(ctx, orgs, fmt.Sprintf("%s-%d", host, os.Getpid()), triggers.SchedulerTick)
 	if cw.gw != nil {
 		cw.gw.OnConnectionWrite = svc.NoteWrite
 	}

@@ -1,5 +1,6 @@
 import { call } from "./api";
 import { MOCK } from "./config";
+import type { Connection } from "./connections/types";
 
 /** The ready-made ERP profiles (SAP, NetSuite, Dynamics, Odoo) and the report of one connection against its profile.
  *  Contract: backend/internal/erpprofiles (GET /erp-profiles, GET /connections/{id}/erp-report). */
@@ -19,7 +20,14 @@ export interface ErpReportLine {
 }
 export interface ErpReport { profile: string; lines: ErpReportLine[]; missing: string[] }
 
+export interface ErpProfileChangeResult { connection: Connection; demoted: string[] }
+
 export const erpProfilesApi = {
+  /** Changes the profile of a saved connection ("" removes it). Read-only tools the new profile says write become actions. */
+  setProfile: async (connectionId: string, profile: string): Promise<ErpProfileChangeResult> => {
+    const r = await call<Partial<ErpProfileChangeResult>>("PUT", `/connections/${encodeURIComponent(connectionId)}/erp-profile`, { profile });
+    return { connection: r.connection as Connection, demoted: r.demoted ?? [] };
+  },
   list: async (): Promise<ErpProfile[]> => {
     if (MOCK) return [];
     const r = await call<{ profiles?: ErpProfile[] }>("GET", "/erp-profiles");

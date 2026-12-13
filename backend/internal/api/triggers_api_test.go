@@ -93,9 +93,9 @@ func TestTriggersAndDLPEndToEnd(t *testing.T) {
 		return nil
 	}
 	send("v1=deadbeef", 401)
-	send(triggers.Sign("whsec_forged", ts, payload), 401)
-	send(triggers.Sign(secret, ts, payload), 200)
-	send(triggers.Sign(secret, ts, payload), 200) // the replay: answered, nothing starts
+	send(triggers.SignV2("whsec_forged", ts, "evt-1", "", payload), 401)
+	send(triggers.SignV2(secret, ts, "evt-1", "", payload), 200)
+	send(triggers.SignV2(secret, ts, "evt-1", "", payload), 200) // the replay: answered, nothing starts
 	if len(reqs.sent) != 1 || reqs.sent[0].OfficeID != legal {
 		t.Fatalf("requests started: %+v", reqs.sent)
 	}
