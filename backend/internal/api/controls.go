@@ -18,6 +18,10 @@ func (s *server) mountControls(r chi.Router) {
 	if s.Controls == nil {
 		return
 	}
+	s.mountOfficeStops(r) // the switch of a department (office_stop.go)
+	if s.Conns != nil {
+		r.With(s.can(auth.PermConnectionsRead)).Get("/connections/risk-classes", s.riskClasses) // class of every capability (write_allowances.go)
+	}
 	r.With(s.can(auth.PermConnectionsRead)).Get("/org/controls", s.getControls)
 	r.With(s.can(auth.PermControlsPause)).Put("/org/controls", s.putControls)
 	r.With(s.can(auth.PermControlsKillSwitch)).Post("/org/controls/kill-switch", s.killSwitch)

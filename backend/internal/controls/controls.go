@@ -140,7 +140,12 @@ type Service struct {
 	// Counters (optional) persists the anomaly detection windows so that a
 	// restart keeps the baseline (internal/counters). Nil keeps them in memory.
 	Counters counters.Store
+	// Offices (optional) is the department tree, and with a Store that keeps office stops it turns on the switch of a
+	// department (officestop.go). ContextOffice (optional) tells the department a request is asked from.
+	Offices       OfficeTree
+	ContextOffice func(ctx context.Context) string
 
+	stops    stopCache
 	envLevel atomic.Value // string: KILL_SWITCH from the environment (process-wide)
 	mu       sync.Mutex
 	detMu    sync.Mutex
@@ -246,6 +251,12 @@ func (s *Service) Check(ctx context.Context, org, agentID string, sideEffects bo
 		if ac.Control == AgentPaused && ac.Drain != DrainGraceful {
 			return Verdict{Code: CodeAgentPaused}
 		}
+	}
+	// The department of the agent (or the one the request is asked from), or one above it, is stopped.
+	if _, stopped, err := s.OfficeStopped(ctx, org, agentID); err != nil {
+		return Verdict{Code: CodeUnavailable}
+	} else if stopped {
+		return Verdict{Code: CodeOfficeStopped}
 	}
 	if sideEffects && (st.Mode == ModeReadOnly || ac.ReadOnly) {
 		return Verdict{Code: CodeReadOnly}
@@ -551,6 +562,8 @@ type MemStore struct {
 	mu     sync.Mutex
 	orgs   map[string]OrgState
 	agents map[string]AgentControl
+	// officeStops are the stopped departments (officestop.go), keyed org + NUL + office.
+	officeStops map[string]OfficeStop
 	// Fail makes every call fail (tests: fail-closed behaviour).
 	Fail error
 }
