@@ -10915,5 +10915,11 @@
   "acc.x.verdict.deny": "Se negaría.",
   "acc.x.noRules": "No hay reglas de acceso que revisar.",
   "acc.x.matched": "aplica",
-  "acc.x.notMatched": "no aplica"
+  "acc.x.notMatched": "no aplica",
+  "capalerts.label": "Avisar al llegar a (% del tope)",
+  "capalerts.hint": "Ejemplo: 50, 80, 100. Se avisa una vez por cada porcentaje y periodo. Vacío = 80 y 100.",
+  "capalerts.err": "Escribe porcentajes entre 1 y 300 separados por comas (máximo {max}).",
+  "capalerts.save": "Guardar avisos",
+  "capalerts.read": "Avisos al llegar a: {list}",
+  "quota.alerts": "Avisar a la persona al llegar a (%)"
 }

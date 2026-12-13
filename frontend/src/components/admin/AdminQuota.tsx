@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import { personQuotaApi } from "@/lib/personQuotaApi";
 import { fieldOf, isDirty, money, parseAmount, quotaBar, toneOf, type QuotaPerson } from "@/lib/personQuotaLogic";
 import { useNeedsYou } from "@/lib/needsYou";
+import { alertsText, parseAlerts } from "@/lib/budgetCapsLogic";
 import { Btn } from "../ui";
 import { inputCls, Notice, Panel, tdCls, thCls, useErrText, useLoad } from "./AdminParts";
 
@@ -53,6 +54,7 @@ export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [def, setDef] = useState<string | null>(null);
   const [max, setMax] = useState<string | null>(null);
+  const [al, setAl] = useState<string | null>(null);
   if (!data) return err ? <Notice kind="err">{err}</Notice> : null;
   const fail = (e: unknown) => { setMsg(null); setBad(errText(e)); };
   const done = () => { setBad(null); setMsg(t("adm.saved")); reload(); };
@@ -60,9 +62,12 @@ export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
   const dv = def ?? (data.config.default_usd > 0 ? String(data.config.default_usd) : "");
   const mv = max ?? (data.config.leader_max_usd > 0 ? String(data.config.leader_max_usd) : "");
   const dp = parseAmount(dv), mp = parseAmount(mv);
+  const av = al ?? alertsText(data.config.alert_pcts);
+  const ap = parseAlerts(av);
   const saveCfg = async () => {
     if (!dp.ok || !mp.ok) return;
-    try { await personQuotaApi.setConfig({ default_usd: dp.value ?? 0, leader_max_usd: mp.value ?? 0 }); setDef(null); setMax(null); done(); } catch (e) { fail(e); }
+    if (ap === null) return;
+    try { await personQuotaApi.setConfig({ default_usd: dp.value ?? 0, leader_max_usd: mp.value ?? 0, alert_pcts: ap }); setDef(null); setMax(null); setAl(null); done(); } catch (e) { fail(e); }
   };
   const refreshNeeds = () => { void useNeedsYou.getState().loadCount(); };
   return (
@@ -75,7 +80,9 @@ export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
             <input className={`${inputCls} mt-1 block w-36`} type="number" min={0} step="1" placeholder={t("quota.none")} value={dv} onChange={(e) => setDef(e.target.value)} /></label>
           <label className="text-[12px] text-ink2">{t("quota.leaderMax")}
             <input className={`${inputCls} mt-1 block w-36`} type="number" min={0} step="1" placeholder={t("quota.sameAsDefault")} value={mv} onChange={(e) => setMax(e.target.value)} /></label>
-          <Btn kind="primary" disabled={!dp.ok || !mp.ok || (def === null && max === null)} onClick={saveCfg}>{t("adm.spend.save")}</Btn>
+          <label className="text-[12px] text-ink2">{t("quota.alerts")}
+            <input data-testid="quota-alerts" aria-invalid={ap === null} className={`${inputCls} mt-1 block w-36 ${ap === null ? "border-err" : ""}`} placeholder="80, 100" value={av} onChange={(e) => setAl(e.target.value)} /></label>
+          <Btn kind="primary" disabled={!dp.ok || !mp.ok || ap === null || (def === null && max === null && al === null)} onClick={saveCfg}>{t("adm.spend.save")}</Btn>
         </div>
       )}
       {people.length === 0 ? <p className="text-[12.5px] text-mute">{t("quota.noPeople")}</p> : (

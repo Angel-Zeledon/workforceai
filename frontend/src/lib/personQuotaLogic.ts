@@ -29,7 +29,7 @@ export interface QuotaPerson extends QuotaStatus {
   editable: boolean;
 }
 
-export interface QuotaConfig { default_usd: number; leader_max_usd: number }
+export interface QuotaConfig { default_usd: number; leader_max_usd: number; /** Percentages of the quota at which the person is told; absent = 80 and 100. */ alert_pcts?: number[] }
 
 export interface QuotaPeople {
   month_start: string;

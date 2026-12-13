@@ -10915,5 +10915,11 @@
   "acc.x.verdict.deny": "It would be denied.",
   "acc.x.noRules": "There are no access rules to review.",
   "acc.x.matched": "applies",
-  "acc.x.notMatched": "does not apply"
+  "acc.x.notMatched": "does not apply",
+  "capalerts.label": "Alert at (% of the cap)",
+  "capalerts.hint": "Example: 50, 80, 100. Each percentage is told once per period. Empty = 80 and 100.",
+  "capalerts.err": "Write percentages between 1 and 300 separated by commas (at most {max}).",
+  "capalerts.save": "Save alerts",
+  "capalerts.read": "Alerts at: {list}",
+  "quota.alerts": "Tell the person at (%)"
 }

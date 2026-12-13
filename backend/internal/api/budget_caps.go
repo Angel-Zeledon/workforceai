@@ -37,6 +37,7 @@ func (s *server) mountBudgetCaps(r chi.Router) {
 	r.With(read).Get("/budget/caps", s.capsGet)
 	r.With(read).Put("/budget/caps/period", s.capsSetPeriod)
 	r.With(read).Put("/budget/caps/mode", s.capsSetMode)
+	r.With(read).Put("/budget/caps/alerts", s.capsSetAlerts)
 	r.With(read).Get("/budget/overages", s.capsOverages)
 	r.With(read).Post("/budget/overages/{id}/approve", s.capsDecide(true))
 	r.With(read).Post("/budget/overages/{id}/deny", s.capsDecide(false))
@@ -72,7 +73,7 @@ func (s *server) capsGet(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"period": map[string]any{"kind": sn.Period.Kind, "start_month": sn.Period.StartMonth, "start": sn.Period.Start(now), "end": sn.Period.End(now)},
-		"modes":  modes, "default_mode": domain.DefaultCapMode,
+		"modes":  modes, "default_mode": domain.DefaultCapMode, "alerts": sn.Alerts, "default_alerts": domain.DefaultAlertPcts,
 		"can_edit_period": s.viewer(r).Admin, "can_edit_all": s.viewer(r).Admin, "managed_offices": leads,
 	})
 }
@@ -142,6 +143,40 @@ func (s *server) capsSetMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"scope": body.Scope, "id": body.ID, "mode": body.Mode})
+}
+
+// capsSetAlerts sets the alert thresholds of a cap: {scope: department|agent, id, pcts: [50, 80, 100]}; an empty list
+// goes back to the default notice. The direction may set any cap; a leader the caps of their department (and of its
+// agents), like the mode.
+func (s *server) capsSetAlerts(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Scope domain.BudgetScope `json:"scope"`
+		ID    string             `json:"id"`
+		Pcts  []int              `json:"pcts"`
+	}
+	if err := s.decode(w, r, &body); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if (body.Scope != domain.ScopeDepartment && body.Scope != domain.ScopeAgent) || body.ID == "" {
+		codeErr(w, http.StatusBadRequest, "invalid", "invalid")
+		return
+	}
+	ctx, org := r.Context(), s.org(r)
+	if v := s.viewer(r); !v.Admin {
+		m := s.quotaModel(r)
+		office := s.capOffice(m, body.Scope, body.ID)
+		if office == "" || m == nil || !m.CanManage(v, office) {
+			codeErr(w, http.StatusNotFound, "not_found", "not found")
+			return
+		}
+	}
+	pcts, err := s.BudgetCaps.SetAlerts(ctx, org, body.Scope, body.ID, body.Pcts, application.ActorFrom(ctx, "user"))
+	if err != nil {
+		s.capsFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"scope": body.Scope, "id": body.ID, "pcts": pcts})
 }
 
 // capsMayDecide: the direction and whoever holds Finanzas answer every request; a leader those of the departments they lead.
