@@ -189,6 +189,12 @@ type InviteInput struct {
 	DepartmentID string `json:"department_id,omitempty"`
 	Profession   string `json:"profession,omitempty"`
 	Lead         bool   `json:"lead,omitempty"`
+	// Kind of person: employee (default), contractor, external or auditor. A non-employee needs the sponsor (who answers
+	// for them) and the end date ("2027-03-31", through the end of that day, or an RFC 3339 instant); the access closes then.
+	Kind      string `json:"kind,omitempty"`
+	SponsorID string `json:"sponsor_id,omitempty"`
+	Company   string `json:"company,omitempty"`
+	EndsAt    string `json:"ends_at,omitempty"`
 }
 
 func (s *Service) validateInviteTeam(ctx context.Context, org string, in *InviteInput, ve *ValidationError) {

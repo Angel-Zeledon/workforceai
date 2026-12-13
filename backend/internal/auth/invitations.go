@@ -31,6 +31,106 @@ type Invitation struct {
 	DepartmentID string `json:"department_id"`
 	Profession   string `json:"profession"`
 	Lead         bool   `json:"lead"`
+	// The kind of person the invitation creates (empty = employee: invitations from before carry none), with the sponsor,
+	// company and end date of a non-employee. Accepting it gives the member this kind from the first instant.
+	Kind      string     `json:"kind"`
+	SponsorID string     `json:"sponsor_id,omitempty"`
+	Company   string     `json:"company,omitempty"`
+	EndsAt    *time.Time `json:"ends_at,omitempty"`
+}
+
+// Kinds of person an invitation can carry (the same words as internal/membership).
+const (
+	KindEmployee   = "employee"
+	KindContractor = "contractor"
+	KindExternal   = "external"
+	KindAuditor    = "auditor"
+	// maxKindDays is the longest access of a non-employee in one go (membership.MaxDays).
+	maxKindDays = 365
+)
+
+func kindOrEmployee(k string) string {
+	if k == "" {
+		return KindEmployee
+	}
+	return k
+}
+
+// NonEmployee reports whether the invitation creates a contractor, an external person or an auditor.
+func (i Invitation) NonEmployee() bool { return i.Kind != "" && i.Kind != KindEmployee }
+
+// KindProvisioner gives a new member their kind (sponsor, company, end date) BEFORE their membership exists, so no request
+// of theirs is ever served as an employee. KindChecker validates a sponsor at invitation time ("" = fine, else a sentence).
+type KindProvisioner func(ctx context.Context, org, user string, role Role, in Invitation) error
+type KindChecker func(ctx context.Context, org, sponsor string) string
+
+// SetKindHooks installs the kind rules of internal/membership (call it before serving).
+func (s *Service) SetKindHooks(check KindChecker, provision KindProvisioner) {
+	s.kindCheck, s.kindProvision = check, provision
+}
+
+// parseInviteEnd reads a date ("2027-03-31": through the end of that day) or an RFC 3339 instant.
+func parseInviteEnd(raw string) (time.Time, bool) {
+	raw = strings.TrimSpace(raw)
+	if t, err := time.Parse("2006-01-02", raw); err == nil {
+		return t.AddDate(0, 0, 1).UTC(), true
+	}
+	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return t.UTC(), true
+	}
+	return time.Time{}, false
+}
+
+// validateInviteKind checks the kind of person of an invitation (server side: the screen only helps) and parses the end.
+func (s *Service) validateInviteKind(ctx context.Context, org string, role Role, in *InviteInput, end **time.Time, ve *ValidationError) {
+	in.Kind, in.SponsorID, in.Company = strings.TrimSpace(in.Kind), strings.TrimSpace(in.SponsorID), strings.TrimSpace(in.Company)
+	if in.Kind == "" {
+		in.Kind = KindEmployee
+	}
+	switch in.Kind {
+	case KindEmployee, KindContractor, KindExternal, KindAuditor:
+	default:
+		ve.add("kind", "unknown kind")
+		return
+	}
+	if len([]rune(in.Company)) > 160 {
+		ve.add("company", "too long")
+	}
+	now := s.now()
+	if strings.TrimSpace(in.EndsAt) != "" {
+		t, ok := parseInviteEnd(in.EndsAt)
+		switch {
+		case !ok:
+			ve.add("ends_at", "write the date as year-month-day")
+		case !t.After(now):
+			ve.add("ends_at", "the end date must be in the future")
+		case in.Kind != KindEmployee && t.After(now.AddDate(0, 0, maxKindDays)):
+			ve.add("ends_at", "the access can last one year at most")
+		default:
+			*end = &t
+		}
+	}
+	if in.Kind == KindEmployee {
+		in.SponsorID, in.Company = "", ""
+		return
+	}
+	if role == RoleOwner || role == RoleAdmin {
+		ve.add("role", "an owner or administrator cannot be a contractor, external person or auditor")
+	}
+	if in.Lead && (in.Kind == KindExternal || in.Kind == KindAuditor) {
+		ve.add("lead", "an external person or auditor cannot lead a team")
+	}
+	if strings.TrimSpace(in.EndsAt) == "" {
+		ve.add("ends_at", "say until when the access lasts")
+	}
+	switch {
+	case in.SponsorID == "":
+		ve.add("sponsor_id", "say who answers for this person")
+	case s.kindCheck != nil:
+		if m := s.kindCheck(ctx, org, in.SponsorID); m != "" {
+			ve.add("sponsor_id", m)
+		}
+	}
 }
 
 // Invitation states (derived, never stored).
@@ -119,6 +219,8 @@ func (s *Service) Invite(ctx context.Context, actor Principal, in InviteInput) (
 		ve.add("role", "unknown role")
 	}
 	s.validateInviteTeam(ctx, actor.OrgID, &in, ve)
+	var endsAt *time.Time
+	s.validateInviteKind(ctx, actor.OrgID, role, &in, &endsAt, ve)
 	if err := ve.orNil(); err != nil {
 		return nil, err
 	}
@@ -157,13 +259,14 @@ func (s *Service) Invite(ctx context.Context, actor Principal, in InviteInput) (
 	now := s.now()
 	inv := Invitation{ID: uuid.NewString(), OrgID: actor.OrgID, Email: email, Role: role, TokenHash: hash,
 		InvitedBy: actor.UserID, CreatedAt: now, ExpiresAt: now.Add(s.invitationTTL()),
-		DepartmentID: in.DepartmentID, Profession: in.Profession, Lead: in.Lead}
+		DepartmentID: in.DepartmentID, Profession: in.Profession, Lead: in.Lead,
+		Kind: in.Kind, SponsorID: in.SponsorID, Company: in.Company, EndsAt: endsAt}
 	if err := s.store.CreateInvitation(ctx, inv, now); err != nil {
 		return nil, err
 	}
 	// The e-mail is personal data: the audit keeps its domain only.
 	s.audit(ctx, actor.OrgID, actor.UserID, "invitation.created", inv.ID, map[string]any{"role": role, "email_domain": emailDomain(email), "expires_at": inv.ExpiresAt,
-		"department_id": inv.DepartmentID, "profession": inv.Profession, "lead": inv.Lead, "delegated": delegated})
+		"department_id": inv.DepartmentID, "profession": inv.Profession, "lead": inv.Lead, "delegated": delegated, "kind": inv.Kind, "sponsor": inv.SponsorID})
 	return &CreatedInvitation{InvitationView: s.view(inv), Token: plain}, nil
 }
 
@@ -320,6 +423,23 @@ func (s *Service) AcceptInvitation(ctx context.Context, in AcceptInput, meta Cli
 		}
 	}
 	m := Membership{OrgID: inv.OrgID, UserID: u.ID, Role: inv.Role, CreatedAt: now}
+	if inv.Kind == KindAuditor {
+		m.Role = RoleViewer // an auditor only reads: the membership is born read-only
+	}
+	// The kind (sponsor, end date) is recorded BEFORE the membership exists: the access gate reads it on the very first
+	// request, so there is no instant in which the person is served as a plain employee. If it cannot be recorded, nobody joins.
+	if inv.NonEmployee() || inv.EndsAt != nil {
+		if s.kindProvision == nil {
+			s.audit(ctx, inv.OrgID, "anonymous", "invitation.accept_refused", inv.ID, map[string]any{"reason": "kind_unavailable"})
+			return nil, ErrInvalidToken
+		}
+		if err := s.kindProvision(ctx, inv.OrgID, u.ID, m.Role, inv); err != nil {
+			s.audit(ctx, inv.OrgID, "anonymous", "invitation.accept_refused", inv.ID, map[string]any{"reason": "kind_refused"})
+			ve := &ValidationError{}
+			ve.add("invitation", err.Error())
+			return nil, ve
+		}
+	}
 	if err := s.store.AcceptInvitation(ctx, hash, newUser, m, now); err != nil {
 		return nil, err
 	}

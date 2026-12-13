@@ -10886,7 +10886,7 @@
   "struct.reset": "Voltar a funcionário",
   "struct.close": "Fechar",
   "struct.cancel": "Cancelar",
-  "struct.invite.hint": "O tipo de pessoa (prestador, externa, auditora) e a data de término são definidos em «Tipo e departamentos», na linha da pessoa, quando aceitar o convite.",
+  "struct.invite.hint": "Quem não é funcionário já entra com seu tipo, quem responde por ele e a data de término: o acesso nasce limitado e se fecha sozinho nesse dia.",
   "struct.dept.title": "Departamentos secundários",
   "struct.dept.body": "Além do seu departamento, a pessoa pode trabalhar para outros, cada um com seu cargo e, se quiser, uma data de término. Só abre esse departamento, nada mais.",
   "struct.dept.none": "Ainda não tem departamentos secundários.",

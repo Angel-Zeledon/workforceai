@@ -10885,7 +10885,7 @@
   "struct.reset": "Back to employee",
   "struct.close": "Close",
   "struct.cancel": "Cancel",
-  "struct.invite.hint": "The kind of person (contractor, external, auditor) and the end date are set in «Kind and departments», on the person's row, once they accept the invitation.",
+  "struct.invite.hint": "Whoever is not an employee joins already with their kind, who answers for them and the end date: the access is born limited and closes by itself that day.",
   "struct.dept.title": "Secondary departments",
   "struct.dept.body": "Besides their own department, the person can work for others, each with its role and, if you want, an end date. It opens that department and nothing else.",
   "struct.dept.none": "No secondary departments yet.",

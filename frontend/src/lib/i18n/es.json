@@ -10885,7 +10885,7 @@
   "struct.reset": "Volver a empleado",
   "struct.close": "Cerrar",
   "struct.cancel": "Cancelar",
-  "struct.invite.hint": "El tipo de persona (contratista, externa, auditora) y su fecha de fin se definen en «Tipo y departamentos», en la fila de la persona, cuando acepte la invitación.",
+  "struct.invite.hint": "Quien no es empleado entra ya con su tipo, quién responde por él y la fecha de fin: el acceso nace limitado y se cierra solo ese día.",
   "struct.dept.title": "Departamentos secundarios",
   "struct.dept.body": "Además de su departamento, la persona puede trabajar para otros, cada uno con su cargo y, si quieres, una fecha de fin. Solo abre ese departamento, nada más.",
   "struct.dept.none": "Todavía no tiene departamentos secundarios.",

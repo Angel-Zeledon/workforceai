@@ -11,7 +11,7 @@ import { PROFESSIONS } from "@/lib/teamsLogic";
 import { MemberFunctions } from "./MemberFunctions";
 import { readFunctions } from "@/lib/functionsLogic";
 import { structureApi } from "@/lib/structureApi";
-import type { Profile } from "@/lib/structureLogic";
+import { emptyProfileDraft, KINDS, kindKey, needsSponsor, profileBody, profileProblem, ymd, type Profile } from "@/lib/structureLogic";
 import { MemberStructure } from "../structure/MemberStructure";
 
 interface Member { user_id: string; email: string; name: string; role: string; created_at: string; functions?: string[] }
@@ -41,6 +41,8 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
   const [dept, setDept] = useState("");
   const [profession, setProfession] = useState("");
   const [lead, setLead] = useState(false);
+  const [kind, setKind] = useState(emptyProfileDraft()); // kind of person of the invitation: sponsor, company and end date for a non-employee
+  const [kindProblem, setKindProblem] = useState("");
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -74,9 +76,14 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
     try { await fn(); await load(); } catch { setErr(t("members.err.action")); }
   };
   const invite = () => act(async () => {
+    const pr = profileProblem(kind, "", ymd(new Date()));
+    setKindProblem(pr);
+    if (pr) return;
     const r = await call<{ token: string }>("POST", "/invitations", {
       email, role, ...(dept ? { department_id: dept, lead } : {}), ...(profession ? { profession } : {}),
+      ...(kind.kind !== "employee" || kind.ends_at ? profileBody(kind) : {}),
     });
+    setKind(emptyProfileDraft());
     setLink(`${window.location.origin}/invite?token=${encodeURIComponent(r.token)}`);
     setCopied(false);
     setEmail("");
@@ -145,6 +152,22 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
               </label>
             )}
           </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="invite-kind-box">
+            <select data-testid="invite-kind" aria-label={t("struct.kind.label")} className={`${inputCls} !w-auto`} value={kind.kind} onChange={(e) => setKind({ ...kind, kind: e.target.value })}>
+              {KINDS.map((k) => <option key={k} value={k}>{t(kindKey(k))}</option>)}
+            </select>
+            {needsSponsor(kind.kind) && (
+              <>
+                <select data-testid="invite-sponsor" aria-label={t("struct.sponsor")} className={`${inputCls} !w-auto`} value={kind.sponsor_id} onChange={(e) => setKind({ ...kind, sponsor_id: e.target.value })}>
+                  <option value="">{t("struct.sponsorPick")}</option>
+                  {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
+                </select>
+                <input data-testid="invite-company" aria-label={t("struct.company")} placeholder={t("struct.company")} maxLength={160} className={`${inputCls} !w-auto`} value={kind.company} onChange={(e) => setKind({ ...kind, company: e.target.value })} />
+                <input data-testid="invite-ends" type="date" aria-label={t("struct.endsRequired")} className={`${inputCls} !w-auto`} value={kind.ends_at} onChange={(e) => setKind({ ...kind, ends_at: e.target.value })} />
+              </>
+            )}
+          </div>
+          {kindProblem && <p role="alert" data-testid="invite-kind-problem" className="mt-1 text-[12px] font-medium text-err">{t(kindProblem)}</p>}
           <p className="mt-1.5 text-[11px] text-mute">{t("e1.invite.hint")}</p>
           <p className="mt-1 text-[11px] text-mute" data-testid="invite-kind-hint">{t("struct.invite.hint")}</p>
           {link && (

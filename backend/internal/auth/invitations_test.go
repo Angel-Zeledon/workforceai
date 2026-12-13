@@ -241,6 +241,20 @@ func invitationContract(t *testing.T, st Store) {
 	if l, _ := st.ListInvitations(bg, o.ID); len(l) != 2 {
 		t.Fatalf("list: %d", len(l))
 	}
+	// the kind round-trips; an invitation without one reads as employee (or empty) and has no end
+	end := now.Add(48 * time.Hour)
+	kd := inv
+	kd.ID, kd.Email, kd.TokenHash, kd.ExpiresAt = "i-"+randomHex(4), "kd-"+randomHex(3)+"@example.com", randomHex(32), now.Add(time.Hour)
+	kd.Kind, kd.SponsorID, kd.Company, kd.EndsAt = KindContractor, u.ID, "Acme SA", &end
+	if err := st.CreateInvitation(bg, kd, now); err != nil {
+		t.Fatalf("create kind: %v", err)
+	}
+	if g, err := st.InvitationByTokenHash(bg, kd.TokenHash); err != nil || g.Kind != KindContractor || g.SponsorID != u.ID || g.Company != "Acme SA" || g.EndsAt == nil || !g.EndsAt.Equal(end) {
+		t.Fatalf("kind round trip: %+v %v", g, err)
+	}
+	if g, _ := st.GetInvitation(bg, o.ID, inv.ID); g.NonEmployee() || g.EndsAt != nil {
+		t.Fatalf("a plain invitation stays an employee: %+v", g)
+	}
 }
 
 func TestMemoryInvitationContract(t *testing.T) { invitationContract(t, NewMemoryStore()) }

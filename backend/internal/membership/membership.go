@@ -265,6 +265,29 @@ type Input struct {
 // employee; a guest loses every lead role at once. Setting a new end date on an ended person gives the access back (their
 // offices and teams are given again on purpose: the sweep took them out).
 func (s *Service) Set(ctx context.Context, org, by string, in Input) (Profile, error) {
+	return s.set(ctx, org, by, in, "", false)
+}
+
+// Provision records the kind of a person who is ABOUT to join (an accepted invitation), before their membership exists, with the
+// role they will have: the same rules as Set, and the gate already knows them on their first request. It does not touch the
+// roles or the offices (the person has none yet; an auditor is born read-only in the membership itself).
+func (s *Service) Provision(ctx context.Context, org, by string, in Input, role string) (Profile, error) {
+	return s.set(ctx, org, by, in, role, true)
+}
+
+// CheckSponsorFor says in a sentence why somebody cannot be a sponsor ("" = they can): the invitation asks it before it is created.
+func (s *Service) CheckSponsorFor(ctx context.Context, org, sponsor string) string {
+	if err := s.checkSponsor(ctx, org, sponsor); err != nil {
+		var e *Error
+		if errors.As(err, &e) {
+			return e.Msg
+		}
+		return "No se pudo comprobar a esa persona."
+	}
+	return ""
+}
+
+func (s *Service) set(ctx context.Context, org, by string, in Input, knownRole string, provisioning bool) (Profile, error) {
 	in.UserID, in.SponsorID, in.Company = strings.TrimSpace(in.UserID), strings.TrimSpace(in.SponsorID), strings.TrimSpace(in.Company)
 	if in.Kind == "" {
 		in.Kind = KindEmployee
@@ -278,8 +301,8 @@ func (s *Service) Set(ctx context.Context, org, by string, in Input) (Profile, e
 	if in.UserID == "" {
 		return Profile{}, invalid("user_required", "Falta indicar la persona.")
 	}
-	role := ""
-	if s.Hooks.Role != nil {
+	role := knownRole
+	if s.Hooks.Role != nil && !provisioning {
 		r, err := s.Hooks.Role(ctx, org, in.UserID)
 		if err != nil {
 			return Profile{}, err
@@ -330,6 +353,14 @@ func (s *Service) Set(ctx context.Context, org, by string, in Input) (Profile, e
 		return Profile{}, err
 	}
 	s.forget(org, in.UserID)
+	if provisioning {
+		d := map[string]any{"user": in.UserID, "kind": in.Kind, "sponsor": p.SponsorID, "via": "invitation"}
+		if p.EndsAt != nil {
+			d["ends_at"] = p.EndsAt.Format(time.RFC3339)
+		}
+		s.audit(ctx, org, by, "member.kind_set", in.UserID, d)
+		return p, nil
+	}
 	if Guest(in.Kind) && s.Hooks.DemoteLeads != nil {
 		if err := s.Hooks.DemoteLeads(ctx, org, in.UserID); err != nil {
 			return p, err
