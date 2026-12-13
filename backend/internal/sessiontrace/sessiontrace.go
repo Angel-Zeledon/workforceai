@@ -12,6 +12,7 @@ package sessiontrace
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -20,8 +21,10 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/audit"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/sanitize"
+	"aiworkforce/backend/internal/tracectx"
 )
 
 // Kinds of step of the timeline.
@@ -82,6 +85,41 @@ type Step struct {
 	WaitedMS  int64    `json:"waited_ms,omitempty"`
 }
 
+// ToolCall is a tool call of an execution record.
+type ToolCall struct {
+	Name     string `json:"name"`
+	Class    string `json:"class"`
+	Decision string `json:"decision"`
+}
+
+// Execution is the audit record of one execution (one task): what the chain says about it. It is read from the entry
+// "execution.recorded" of the tamper-evident audit trail, so Seq and Hash let anybody check it against the chain.
+type Execution struct {
+	TaskID           string     `json:"task_id"`
+	At               time.Time  `json:"at"`
+	Seq              int64      `json:"audit_seq"`
+	Hash             string     `json:"audit_hash"`
+	Status           string     `json:"status"`
+	Env              string     `json:"env,omitempty"`
+	TraceID          string     `json:"trace_id"`
+	SpanID           string     `json:"span_id,omitempty"`
+	Traceparent      string     `json:"traceparent,omitempty"`
+	AgentID          string     `json:"agent_id"`
+	AgentVersion     int        `json:"agent_version"`
+	AgentFingerprint string     `json:"agent_fingerprint,omitempty"`
+	OfficeID         string     `json:"office_id,omitempty"`
+	OnBehalfOf       string     `json:"on_behalf_of,omitempty"`
+	InputHash        string     `json:"input_hash,omitempty"`
+	RetrievedDocIDs  []string   `json:"retrieved_doc_ids"`
+	ToolCalls        []ToolCall `json:"tool_calls"`
+	ApproverIDs      []string   `json:"approver_ids"`
+	OutputHash       string     `json:"output_hash,omitempty"`
+	OutputHeadline   string     `json:"output_headline,omitempty"`
+	CostUSD          float64    `json:"cost_usd"`
+	InputTokens      int        `json:"input_tokens,omitempty"`
+	OutputTokens     int        `json:"output_tokens,omitempty"`
+}
+
 // Totals of the whole session.
 type Totals struct {
 	ModelCalls   int     `json:"model_calls"`
@@ -119,6 +157,10 @@ type Session struct {
 	Steps       []Step       `json:"steps"`
 	Totals      Totals       `json:"totals"`
 	Deliverable *Deliverable `json:"deliverable,omitempty"`
+	// TraceID is the W3C trace id of the request: the one the runtime and the connectors received, and the one of every execution record.
+	TraceID string `json:"trace_id"`
+	// Executions are the audit records of the tasks that ran, from the tamper-evident chain (empty when the store keeps no chain).
+	Executions []Execution `json:"executions"`
 	// Redacted says that personal data and secrets were masked in the free texts of this trace.
 	Redacted bool `json:"redacted"`
 	// Partial: the thought audit of some calls was already purged by the retention of the company.
@@ -231,6 +273,8 @@ func (b *Builder) Build(ctx context.Context, org, requestID string) (Session, er
 	}
 	s := Session{RequestID: req.ID, Title: Redact(req.Text), Status: string(req.Status), OfficeID: req.OfficeID, OfficeName: b.name(ctx, b.OfficeName, org, req.OfficeID),
 		AskedBy: Person{ID: asker, Name: b.name(ctx, b.PersonName, org, asker)}, CreatedAt: req.CreatedAt, Redacted: true, Steps: []Step{}}
+	s.TraceID = tracectx.ForRequest(req.ID, "").TraceID
+	s.Executions = b.executions(ctx, org, requestID)
 	s.Steps = append(s.Steps, Step{At: req.CreatedAt, Kind: StepRequest, Text: Redact(req.Text)})
 
 	byTask := map[string]domain.Task{}
@@ -328,6 +372,31 @@ func (b *Builder) Build(ctx context.Context, org, requestID string) (Session, er
 	}
 	sort.SliceStable(s.Steps, func(i, j int) bool { return s.Steps[i].At.Before(s.Steps[j].At) })
 	return s, nil
+}
+
+// executions reads the execution records of a request from the audit chain, in the order of the chain.
+func (b *Builder) executions(ctx context.Context, org, requestID string) []Execution {
+	out := []Execution{}
+	as, ok := b.Store.(application.AuditStore)
+	if !ok {
+		return out
+	}
+	page, err := as.QueryAudit(ctx, org, domain.AuditQuery{RequestID: requestID, Action: audit.ExecutionAction, Limit: domain.MaxAuditPage})
+	if err != nil {
+		return out
+	}
+	for _, e := range page.Items {
+		raw, _ := json.Marshal(e.Details)
+		x := Execution{RetrievedDocIDs: []string{}, ToolCalls: []ToolCall{}, ApproverIDs: []string{}}
+		if json.Unmarshal(raw, &x) != nil {
+			continue
+		}
+		x.TaskID, x.At, x.Seq, x.Hash = e.EntityID, e.TS, e.Seq, e.Hash
+		x.OutputHeadline = Redact(x.OutputHeadline)
+		out = append(out, x)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
+	return out
 }
 
 func (b *Builder) reportTitle(ctx context.Context, org, id string) (string, error) {
