@@ -872,3 +872,19 @@ func TestScheduleConfigurationIsValidated(t *testing.T) {
 		t.Error("an edit must validate the schedule too")
 	}
 }
+
+func TestScheduleGapAcrossTheHour(t *testing.T) {
+	for expr, ok := range map[string]bool{
+		"*/7 * * * *":     false, // :56 then :00 of the next hour: 4 minutes
+		"*/7 9 * * *":     true,  // one hour only: :56 is the last of the day
+		"58 * * * *":      true,  // once an hour
+		"0,58 * * * *":    false, // :58 then :00: 2 minutes
+		"0,58 9,11 * * *": true,  // the hours are not consecutive
+		"*/5 * * * *":     true,
+	} {
+		_, err := ParseCron(expr)
+		if (err == nil) != ok {
+			t.Errorf("%q: err=%v, want ok=%v", expr, err, ok)
+		}
+	}
+}

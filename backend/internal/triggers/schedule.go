@@ -130,15 +130,28 @@ func ParseCron(expr string) (Cron, error) {
 	}
 	// not more often than every MinScheduleGapMinutes: the smallest gap between two minutes of the set (within the hour)
 	// and, when a single minute is set, the hours are at least an hour apart anyway
-	prev, gap := -1, 60
+	prev, first, gap := -1, -1, 60
 	for m := 0; m < 60; m++ {
 		if c.min&(1<<uint(m)) == 0 {
 			continue
+		}
+		if first < 0 {
+			first = m
 		}
 		if prev >= 0 && m-prev < gap {
 			gap = m - prev
 		}
 		prev = m
+	}
+	// across the hour: "*/7" fires at :56 and then at :00 of the next hour, 4 minutes later, when two consecutive hours
+	// are allowed (23 -> 0 included: the next day may be allowed too)
+	if first >= 0 && 60-prev+first < gap {
+		for h := 0; h < 24; h++ {
+			if c.hour&(1<<uint(h)) != 0 && c.hour&(1<<uint((h+1)%24)) != 0 {
+				gap = 60 - prev + first
+				break
+			}
+		}
 	}
 	if gap < MinScheduleGapMinutes {
 		return Cron{}, fmt.Errorf("a schedule cannot fire more often than every %d minutes", MinScheduleGapMinutes)
