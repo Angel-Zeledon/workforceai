@@ -1,7 +1,7 @@
 {
   "schema": "aiw.workflow_template/1",
   "key": "expense_audit",
-  "version": 2,
+  "version": 3,
   "category": "finance",
   "name_key": "tpl.name",
   "description_key": "tpl.description",
@@ -18,8 +18,10 @@
       "key": "gather",
       "title_key": "step.gather.title",
       "description_key": "step.gather.desc",
-      "agent_role": "accounting",
-      "depends_on": []
+      "agent_role": "analyst",
+      "depends_on": [],
+      "duty": "expense_audit",
+      "subject": "period:{{period}}"
     },
     {
       "key": "policy_check",
@@ -28,7 +30,9 @@
       "agent_role": "analyst",
       "depends_on": [
         "gather"
-      ]
+      ],
+      "duty": "expense_audit",
+      "subject": "period:{{period}}"
     },
     {
       "key": "anomalies",
@@ -37,16 +41,20 @@
       "agent_role": "analyst",
       "depends_on": [
         "gather"
-      ]
+      ],
+      "duty": "expense_audit",
+      "subject": "period:{{period}}"
     },
     {
       "key": "receipts",
       "title_key": "step.receipts.title",
       "description_key": "step.receipts.desc",
-      "agent_role": "assistant",
+      "agent_role": "analyst",
       "depends_on": [
         "gather"
-      ]
+      ],
+      "duty": "expense_audit",
+      "subject": "period:{{period}}"
     },
     {
       "key": "findings",
@@ -57,7 +65,9 @@
         "policy_check",
         "anomalies",
         "receipts"
-      ]
+      ],
+      "duty": "expense_audit",
+      "subject": "period:{{period}}"
     },
     {
       "key": "approve_findings",
@@ -67,7 +77,9 @@
       "depends_on": [
         "findings"
       ],
-      "signoff": true
+      "signoff": true,
+      "approves": "expense_audit_review",
+      "subject": "period:{{period}}"
     },
     {
       "key": "adjustments",
@@ -86,7 +98,7 @@
       "tpl.request": "Auditar los gastos de {{period}}",
       "param.period": "Período a auditar",
       "step.gather.title": "Reunir gastos del período",
-      "step.gather.desc": "Reunir los gastos registrados en {{period}} y agruparlos por categoría, área y responsable, indicando la fuente (reporte o consulta y fecha) y si está completa.",
+      "step.gather.desc": "Reunir los gastos registrados en {{period}} y agruparlos por categoría, área y responsable, indicando la fuente (reporte o consulta y fecha) y si está completa. El sistema no deja que esta revisión la haga el agente que registró los gastos, ni otro agente de su departamento ni de contabilidad: si le tocara a uno, la pasa a auditoría interna u otra área, y si no hay quien la haga, se detiene.",
       "step.policy_check.title": "Revisar gastos contra la política",
       "step.policy_check.desc": "Comparar cada gasto de {{period}} con la política de gastos vigente y marcar los incumplimientos, incluida la división de un gasto para no superar un límite y quien aprueba sus propios gastos.",
       "step.anomalies.title": "Detectar anomalías",
@@ -94,7 +106,7 @@
       "step.receipts.title": "Validar comprobantes",
       "step.receipts.desc": "Verificar que cada gasto de {{period}} tenga un comprobante completo y coherente con el monto registrado.",
       "step.findings.title": "Informe de hallazgos",
-      "step.findings.desc": "Consolidar incumplimientos, anomalías y comprobantes faltantes de {{period}} en un informe con montos, impacto y la evidencia de cada hallazgo. Lo prepara un agente independiente de contabilidad, que es quien registró los gastos.",
+      "step.findings.desc": "Consolidar incumplimientos, anomalías y comprobantes faltantes de {{period}} en un informe con montos, impacto y la evidencia de cada hallazgo. Lo prepara un agente independiente de quien registró los gastos (el sistema lo comprueba).",
       "step.approve_findings.title": "Revisión de los hallazgos",
       "step.approve_findings.desc": "Una persona independiente del área que registró los gastos (control interno o auditoría interna, si existe) revisa los hallazgos de {{period}} y aprueba qué ajustes se comunican.",
       "step.adjustments.title": "Preparar comunicación de ajustes",
@@ -106,7 +118,7 @@
       "tpl.request": "Audit the expenses for {{period}}",
       "param.period": "Period to audit",
       "step.gather.title": "Gather the period's expenses",
-      "step.gather.desc": "Gather the expenses recorded in {{period}} and group them by category, area and owner, stating the source (report or query and date) and whether it is complete.",
+      "step.gather.desc": "Gather the expenses recorded in {{period}} and group them by category, area and owner, stating the source (report or query and date) and whether it is complete. The system does not let this review be done by the agent that recorded the expenses, nor another agent of its department or of accounting: if one of them were assigned, it moves the review to internal audit or another area, and if nobody can do it, it stops.",
       "step.policy_check.title": "Check expenses against policy",
       "step.policy_check.desc": "Compare each {{period}} expense with the current expense policy and flag breaches, including splitting an expense to stay under a limit and people approving their own expenses.",
       "step.anomalies.title": "Detect anomalies",
@@ -114,7 +126,7 @@
       "step.receipts.title": "Validate receipts",
       "step.receipts.desc": "Check that each {{period}} expense has a complete receipt consistent with the recorded amount.",
       "step.findings.title": "Findings report",
-      "step.findings.desc": "Consolidate breaches, anomalies and missing receipts of {{period}} into a report with amounts, impact and the evidence of each finding. An agent independent of accounting, which recorded the expenses, prepares it.",
+      "step.findings.desc": "Consolidate breaches, anomalies and missing receipts of {{period}} into a report with amounts, impact and the evidence of each finding. It is prepared by an agent independent of whoever recorded the expenses (the system checks it).",
       "step.approve_findings.title": "Review of the findings",
       "step.approve_findings.desc": "A person independent of the area that recorded the expenses (internal control or internal audit, if there is one) reviews the {{period}} findings and approves which adjustments are communicated.",
       "step.adjustments.title": "Prepare adjustment messages",

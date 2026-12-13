@@ -98,6 +98,10 @@ func (o *Orchestrator) extReads(ctx context.Context, rs *run, t *domain.Task, ag
 				continue
 			}
 		}
+		if fd := o.sod.FinGuard(ctx, agent, ToolRequest{Tool: ExtAgentToolName, Action: "call", Args: map[string]any{"input": extArg(tr.Args, "input"), "skill": extArg(tr.Args, "skill")}}); fd.denied() {
+			deny("control:"+fd.RuleID, "external_agent.call was not executed: "+fd.Reason) // an outside agent is not a way around the controls
+			continue
+		}
 		out := o.ext.Run(ctx, ExtCall{Org: org, AgentID: agent.ID, TaskID: t.ID, OnBehalfOf: PersonID(rs.requestedBy), Target: extArg(tr.Args, "agent"),
 			Skill: extArg(tr.Args, "skill"), Input: extArg(tr.Args, "input")})
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.executed", Entity: "task", EntityID: t.ID,
