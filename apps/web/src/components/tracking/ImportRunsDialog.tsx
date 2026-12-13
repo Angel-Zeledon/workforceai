@@ -146,6 +146,7 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                 if (serverReady && !fromServer.isPending) fromServer.mutate();
               }}
               autoComplete="off"
+              noValidate // an over-large run count is capped on send, not refused by the browser
             >
               <p className="flex items-center gap-1 text-sm text-ink-600 dark:text-ink-300">
                 <WithHelp id="workspace.trkImportServer">{t('import.serverLead')}</WithHelp>

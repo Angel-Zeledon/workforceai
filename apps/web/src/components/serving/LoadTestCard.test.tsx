@@ -79,8 +79,10 @@ describe('LoadTestCard', () => {
   });
 
   it('shows the server refusal (evaluation cap)', async () => {
-    loadTestMock.mockImplementation(async () => {
-      throw new Error('At most 200 requests per load test in the evaluation.');
+    loadTestMock.mockImplementation(() => {
+      const p = Promise.reject(new Error('At most 200 requests per load test in the evaluation.'));
+      p.catch(() => {}); // the mutation handles it; keep the spy's bookkeeping from reporting it as unhandled
+      return p;
     });
     const user = userEvent.setup();
     mount(null);
