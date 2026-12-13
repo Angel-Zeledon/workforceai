@@ -159,7 +159,7 @@ func (e *env) send(c Created, body, eventID, typ string) (Outcome, error) {
 
 func (e *env) sendAt(c Created, secret string, at time.Time, body, eventID, typ string) (Outcome, error) {
 	ts := at.Unix()
-	return e.svc.Receive(context.Background(), c.ID, Headers{Timestamp: strconv.FormatInt(ts, 10), Signature: Sign(secret, ts, []byte(body)), EventID: eventID, EventType: typ}, []byte(body))
+	return e.svc.Receive(context.Background(), c.ID, Headers{Timestamp: strconv.FormatInt(ts, 10), Signature: SignV2(secret, ts, eventID, typ, []byte(body)), EventID: eventID, EventType: typ}, []byte(body))
 }
 
 func TestAValidSignedEventStartsATaintedRequestInTheDepartment(t *testing.T) {
@@ -189,18 +189,22 @@ func TestForgedAndStaleSignaturesNeverStartAnything(t *testing.T) {
 	c := e.create("ap", Input{})
 	body := `{"type":"x"}`
 	ts := e.now.Unix()
-	good := Sign(c.Secret, ts, []byte(body))
+	good := SignV2(c.Secret, ts, "", "", []byte(body))
 	cases := map[string]Headers{
-		"wrong secret":        {Timestamp: strconv.FormatInt(ts, 10), Signature: Sign("whsec_forged", ts, []byte(body))},
-		"signed another body": {Timestamp: strconv.FormatInt(ts, 10), Signature: Sign(c.Secret, ts, []byte(`{"type":"y"}`))},
+		"wrong secret":        {Timestamp: strconv.FormatInt(ts, 10), Signature: SignV2("whsec_forged", ts, "", "", []byte(body))},
+		"signed another body": {Timestamp: strconv.FormatInt(ts, 10), Signature: SignV2(c.Secret, ts, "", "", []byte(`{"type":"y"}`))},
 		"timestamp moved":     {Timestamp: strconv.FormatInt(ts+1, 10), Signature: good},
 		"no signature":        {Timestamp: strconv.FormatInt(ts, 10)},
 		"no timestamp":        {Signature: good},
 		"garbage timestamp":   {Timestamp: "yesterday", Signature: good},
-		"stale":               {Timestamp: strconv.FormatInt(ts-int64(10*time.Minute/time.Second), 10), Signature: Sign(c.Secret, ts-600, []byte(body))},
-		"future":              {Timestamp: strconv.FormatInt(ts+600, 10), Signature: Sign(c.Secret, ts+600, []byte(body))},
-		"empty v1":            {Timestamp: strconv.FormatInt(ts, 10), Signature: "v1="},
-		"no scheme":           {Timestamp: strconv.FormatInt(ts, 10), Signature: strings.TrimPrefix(good, "v1=")},
+		"stale":               {Timestamp: strconv.FormatInt(ts-int64(10*time.Minute/time.Second), 10), Signature: SignV2(c.Secret, ts-600, "", "", []byte(body))},
+		"future":              {Timestamp: strconv.FormatInt(ts+600, 10), Signature: SignV2(c.Secret, ts+600, "", "", []byte(body))},
+		"empty v2":            {Timestamp: strconv.FormatInt(ts, 10), Signature: "v2="},
+		"no scheme":           {Timestamp: strconv.FormatInt(ts, 10), Signature: strings.TrimPrefix(good, "v2=")},
+		"event id swapped":    {Timestamp: strconv.FormatInt(ts, 10), Signature: good, EventID: "evt-forged"},
+		"event type swapped":  {Timestamp: strconv.FormatInt(ts, 10), Signature: good, EventType: "payment.cleared"},
+		"legacy v1 refused":   {Timestamp: strconv.FormatInt(ts, 10), Signature: Sign(c.Secret, ts, []byte(body))},
+		"id with newline":     {Timestamp: strconv.FormatInt(ts, 10), Signature: SignV2(c.Secret, ts, "a\nb", "", []byte(body)), EventID: "a\nb"},
 		"prefix only":         {Timestamp: strconv.FormatInt(ts, 10), Signature: good[:20]},
 	}
 	for name, h := range cases {
@@ -244,17 +248,23 @@ func TestReplayedWebhooksStartOnce(t *testing.T) {
 	c := e.create("ap", Input{})
 	body := `{"type":"invoice.created","id":"F-1"}`
 	ts := e.now.Unix()
-	sig := Sign(c.Secret, ts, []byte(body))
+	sig := SignV2(c.Secret, ts, "evt-1", "", []byte(body))
 	send := func(eventID string) (Outcome, error) {
 		return e.svc.Receive(context.Background(), c.ID, Headers{Timestamp: strconv.FormatInt(ts, 10), Signature: sig, EventID: eventID}, []byte(body))
 	}
 	if o, err := send("evt-1"); err != nil || !o.Started {
 		t.Fatalf("first: %+v %v", o, err)
 	}
-	// the very same signed message, again and again, also with other event-id headers (the header is not signed)
-	for _, id := range []string{"evt-1", "evt-2", "", "evt-3"} {
-		if o, err := send(id); err != nil || o.Started || !o.Duplicate {
-			t.Errorf("replay with %q: %+v %v", id, o, err)
+	// the very same signed message again and again is a duplicate; with another event id in the header the signature no longer
+	// matches (the id is signed): nobody can dodge the replay cache by changing it
+	for i := 0; i < 3; i++ {
+		if o, err := send("evt-1"); err != nil || o.Started || !o.Duplicate {
+			t.Errorf("replay: %+v %v", o, err)
+		}
+	}
+	for _, id := range []string{"evt-2", "", "evt-3"} {
+		if _, err := send(id); !errors.Is(err, ErrUnauthorized) {
+			t.Errorf("replay with a changed event id %q: %v", id, err)
 		}
 	}
 	// a new signature of the same event id (the sender retries): still one
@@ -601,5 +611,264 @@ func TestConnectorTriggersStayWithTheirOwnConnectionAndProfileEvents(t *testing.
 	v, err := e.svc.Update(context.Background(), org, "u-ana", c.ID, Input{ConnectionID: "erp1", Name: "otro"})
 	if err != nil || v.ConnectionID != "erp-ventas" {
 		t.Errorf("connection after edit: %+v %v", v, err)
+	}
+}
+
+func TestLegacySignatureIsIgnoredForHeadersAndClosesOnTime(t *testing.T) {
+	e := newEnv(t)
+	e.svc.cfg.LegacyV1Until = e.now.Add(24 * time.Hour)
+	c := e.create("ap", Input{EventTypes: []string{"invoice.created"}})
+	body := `{"type":"invoice.created","id":"F-1"}`
+	ts := e.now.Unix()
+	h := Headers{Timestamp: strconv.FormatInt(ts, 10), Signature: Sign(c.Secret, ts, []byte(body)), EventType: "payment.cleared", EventID: "evt-x"}
+	// the headers of a v1 message carry no authority: the type is the one of the signed body
+	o, err := e.svc.Receive(context.Background(), c.ID, h, []byte(body))
+	if err != nil || !o.Started {
+		t.Fatalf("legacy signature inside the window: %+v %v", o, err)
+	}
+	if !e.aud.has("trigger.legacy_signature") {
+		t.Error("the legacy use must be audited")
+	}
+	// a body that says one type while the (unsigned) header claims the trigger's: refused by the event filter
+	body2 := `{"type":"payment.cleared"}`
+	ts2 := ts + 1
+	h2 := Headers{Timestamp: strconv.FormatInt(ts2, 10), Signature: Sign(c.Secret, ts2, []byte(body2)), EventType: "invoice.created"}
+	e.now = e.now.Add(time.Second)
+	if o, _ := e.svc.Receive(context.Background(), c.ID, h2, []byte(body2)); o.Started || o.Reason != SkipEventType {
+		t.Errorf("an unsigned header must not choose the event type: %+v", o)
+	}
+	e.now = e.now.Add(25 * time.Hour)
+	ts3 := e.now.Unix()
+	h3 := Headers{Timestamp: strconv.FormatInt(ts3, 10), Signature: Sign(c.Secret, ts3, []byte(body))}
+	if _, err := e.svc.Receive(context.Background(), c.ID, h3, []byte(body)); !errors.Is(err, ErrUnauthorized) {
+		t.Errorf("after the window: %v", err)
+	}
+}
+
+func TestCronParsingAndOccurrences(t *testing.T) {
+	for _, bad := range []string{"", "* * * *", "61 * * * *", "* 25 * * *", "*/2 * * * *", "0 0 32 * *", "0 0 * 13 *", "0 0 * * 8", "a b c d e", "5-1 * * * *"} {
+		if _, err := ParseCron(bad); err == nil {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+	mx, _ := time.LoadLocation("America/Mexico_City")
+	c, err := ParseCron("30 9 * * mon-fri")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Friday 2026-12-04 09:30 in Mexico City, then Monday
+	from := time.Date(2026, 12, 4, 0, 0, 0, 0, mx)
+	occ := c.Between(mx, from, from.AddDate(0, 0, 4), 10)
+	if len(occ) != 2 || occ[0].Key != "2026-12-04T09:30" || occ[1].Key != "2026-12-07T09:30" {
+		t.Fatalf("occurrences: %+v", occ)
+	}
+	if !occ[0].At.Equal(time.Date(2026, 12, 4, 9, 30, 0, 0, mx)) {
+		t.Errorf("instant: %v", occ[0].At)
+	}
+	// the same wall clock is a different instant in another zone
+	tokyo, _ := time.LoadLocation("Asia/Tokyo")
+	o2 := c.Between(tokyo, from, from.AddDate(0, 0, 4), 5)
+	if len(o2) == 0 || o2[0].At.Equal(occ[0].At) {
+		t.Errorf("zone ignored: %+v", o2)
+	}
+	// day-of-month OR day-of-week when both are set
+	c2, _ := ParseCron("0 8 1,15 * fri")
+	n := c2.Between(mx, time.Date(2026, 12, 1, 0, 0, 0, 0, mx).Add(-time.Second), time.Date(2026, 12, 31, 23, 59, 0, 0, mx), 50)
+	if len(n) != 6 { // 1st, 15th and the Fridays 4, 11, 18, 25
+		t.Errorf("dom or dow: %d %+v", len(n), n)
+	}
+	if nx, ok := c.Next(mx, from); !ok || nx.Key != "2026-12-04T09:30" {
+		t.Errorf("next: %+v", nx)
+	}
+}
+
+func TestDaylightSavingNeverFiresTwiceOrSkipsAnOccurrence(t *testing.T) {
+	ny, _ := time.LoadLocation("America/New_York")
+	// spring forward 2026-03-08: 02:30 does not exist; it fires once, at the first instant after the gap
+	c, _ := ParseCron("30 2 * * *")
+	occ := c.Between(ny, time.Date(2026, 3, 6, 12, 0, 0, 0, ny), time.Date(2026, 3, 9, 12, 0, 0, 0, ny), 10)
+	if len(occ) != 3 || occ[0].Key != "2026-03-07T02:30" || occ[1].Key != "2026-03-08T02:30" {
+		t.Fatalf("spring: %+v", occ)
+	}
+	if got := occ[1].At.In(ny); got.Hour() != 3 || got.Minute() != 30 || got.Day() != 8 {
+		t.Errorf("the skipped time must fire right after the gap, got %v", got)
+	}
+	// fall back 2026-11-01: 01:30 happens twice; it fires once
+	c2, _ := ParseCron("30 1 * * *")
+	occ = c2.Between(ny, time.Date(2026, 10, 30, 12, 0, 0, 0, ny), time.Date(2026, 11, 2, 12, 0, 0, 0, ny), 10)
+	keys := []string{}
+	for _, o := range occ {
+		keys = append(keys, o.Key)
+	}
+	if len(occ) != 3 || keys[1] != "2026-11-01T01:30" {
+		t.Errorf("fall: %v", keys)
+	}
+	// every day exactly one occurrence over a whole year, whatever the shifts
+	days := c2.Between(ny, time.Date(2026, 1, 1, 0, 0, 0, 0, ny).Add(-time.Second), time.Date(2026, 12, 31, 23, 59, 0, 0, ny), 400)
+	if len(days) != 365 {
+		t.Errorf("a year of daily occurrences: %d", len(days))
+	}
+}
+
+func (e *env) schedule(office string, in Input) Created {
+	e.t.Helper()
+	in.Kind = KindSchedule
+	if in.Cron == "" {
+		in.Cron = "0 9 * * *"
+	}
+	if in.Timezone == "" {
+		in.Timezone = "America/Mexico_City"
+	}
+	return e.create(office, in)
+}
+
+func TestScheduleFiresEachOccurrenceOnceAcrossInstances(t *testing.T) {
+	e := newEnv(t)
+	c := e.schedule("ap", Input{AgentID: "ag-ap"})
+	if c.Secret != "" || c.EventPath != "" || c.NextAt == nil {
+		t.Fatalf("a schedule has no secret or address and shows when it fires next: %+v", c)
+	}
+	mx, _ := time.LoadLocation("America/Mexico_City")
+	e.now = time.Date(2026, 12, 9, 15, 0, 20, 0, time.UTC) // 09:00:20 in Mexico City
+	// two instances of the server share the store and tick together
+	other := New(Config{Store: e.svc.cfg.Store, Requests: e.req, Team: e.team, Directory: fakeDir{}, Budget: e.budget, Sealer: fakeSealer{}, Now: func() time.Time { return e.now }})
+	var wg sync.WaitGroup
+	for _, s := range []*Service{e.svc, other, e.svc, other} {
+		wg.Add(1)
+		go func(s *Service) { defer wg.Done(); s.FireDue(context.Background(), org) }(s)
+	}
+	wg.Wait()
+	if e.req.count() != 1 {
+		t.Fatalf("one occurrence must start one request, got %d", e.req.count())
+	}
+	if !strings.Contains(e.req.sent[0].Text, "2026-12-09T09:00") || e.req.sent[0].OfficeID != "ap" {
+		t.Errorf("request: %+v", e.req.sent[0])
+	}
+	// later passes of the same minute and the following minutes add nothing
+	e.now = e.now.Add(40 * time.Second)
+	e.svc.FireDue(context.Background(), org)
+	other.FireDue(context.Background(), org)
+	if e.req.count() != 1 {
+		t.Fatalf("the same occurrence again: %d", e.req.count())
+	}
+	// the next day fires again; a server that was down for hours fires only what is recent
+	e.now = e.now.Add(24 * time.Hour)
+	e.svc.FireDue(context.Background(), org)
+	if e.req.count() != 2 {
+		t.Fatalf("next day: %d", e.req.count())
+	}
+	e.now = time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC) // nine days later, nothing ran since 12-10
+	e.svc.FireDue(context.Background(), org)
+	if e.req.count() != 2 {
+		t.Fatalf("missed occurrences must not be fired late: %d", e.req.count())
+	}
+	_ = mx
+}
+
+func TestSchedulerLeaseLetsOneInstanceScan(t *testing.T) {
+	e := newEnv(t)
+	st := e.svc.cfg.Store
+	now := e.now
+	if ok, _ := st.TryLease(context.Background(), schedulerLease, "a", SchedulerLease, now); !ok {
+		t.Fatal("first holder")
+	}
+	if ok, _ := st.TryLease(context.Background(), schedulerLease, "b", SchedulerLease, now.Add(time.Second)); ok {
+		t.Fatal("a second holder while the lease is alive")
+	}
+	if ok, _ := st.TryLease(context.Background(), schedulerLease, "a", SchedulerLease, now.Add(time.Minute)); !ok {
+		t.Fatal("the holder renews")
+	}
+	if ok, _ := st.TryLease(context.Background(), schedulerLease, "b", SchedulerLease, now.Add(10*time.Minute)); !ok {
+		t.Fatal("a dead holder's lease expires")
+	}
+}
+
+func TestScheduleHonoursEveryProtection(t *testing.T) {
+	e := newEnv(t)
+	c := e.schedule("ap", Input{AgentID: "ag-ap", Cron: "0 9 * * *"})
+	at := func(day int) { e.now = time.Date(2026, 12, day, 15, 0, 10, 0, time.UTC) }
+	run := func() { e.svc.FireDue(context.Background(), org) }
+	last := func() string {
+		rs, _ := e.svc.Runs(context.Background(), org, c.ID, 1)
+		if len(rs) == 0 {
+			return ""
+		}
+		return rs[0].Reason
+	}
+	e.now = e.now.Add(-48 * time.Hour) // the trigger was created before the days below
+	// budget hard stop, kill switch, unreadable budget
+	at(10)
+	e.budget.blocked["ap"] = true
+	run()
+	if e.req.count() != 0 || last() != SkipBudget {
+		t.Fatalf("budget: %d %q", e.req.count(), last())
+	}
+	e.budget.blocked["ap"] = false
+	at(11)
+	e.gate = errors.New("kill switch")
+	run()
+	if e.req.count() != 0 || last() != SkipOrgBlocked {
+		t.Fatalf("kill switch: %d %q", e.req.count(), last())
+	}
+	e.gate = nil
+	// an agent that left the department: the schedule of office A never starts an agent of office B
+	at(12)
+	e.team.works["ag-ap"] = "ventas"
+	run()
+	if e.req.count() != 0 || last() != SkipOtherOffice {
+		t.Fatalf("other office: %d %q", e.req.count(), last())
+	}
+	e.team.works["ag-ap"] = "ap"
+	// a department that was closed (it is no longer in the tree)
+	at(13)
+	e.svc.cfg.Directory = closedDir{}
+	run()
+	if e.req.count() != 0 || last() != SkipOfficeGone {
+		t.Fatalf("closed department: %d %q", e.req.count(), last())
+	}
+	e.svc.cfg.Directory = fakeDir{}
+	// finally an ordinary day works
+	at(14)
+	run()
+	if e.req.count() != 1 {
+		t.Fatalf("an ordinary day: %d", e.req.count())
+	}
+	// a person switches it off: silent, nothing recorded, nothing started
+	if _, err := e.svc.Update(context.Background(), org, "u-ana", c.ID, Input{Enabled: new(bool)}); err != nil {
+		t.Fatal(err)
+	}
+	e.now = time.Date(2026, 12, 15, 15, 0, 10, 0, time.UTC)
+	run()
+	if e.req.count() != 1 {
+		t.Fatalf("a switched-off schedule fired: %d", e.req.count())
+	}
+}
+
+type closedDir struct{ fakeDir }
+
+func (closedDir) OfficeName(context.Context, string, string) (string, bool, error) {
+	return "", false, nil
+}
+
+func TestScheduleConfigurationIsValidated(t *testing.T) {
+	e := newEnv(t)
+	mk := func(cron, tz string) error {
+		_, err := e.svc.Create(context.Background(), org, "u", "ap", Input{Name: "n", Kind: KindSchedule, Instruction: "haz", Cron: cron, Timezone: tz})
+		return err
+	}
+	for _, bad := range [][2]string{{"", "UTC"}, {"0 9 * * *", ""}, {"0 9 * * *", "Local"}, {"0 9 * * *", "Mars/Olympus"}, {"* * * * *", "UTC"}, {"*/3 * * * *", "UTC"}} {
+		if err := mk(bad[0], bad[1]); err == nil {
+			t.Errorf("%q in %q must be refused", bad[0], bad[1])
+		}
+	}
+	if err := mk("*/15 8-18 * * mon-fri", "Europe/Madrid"); err != nil {
+		t.Errorf("a valid schedule: %v", err)
+	}
+	c := e.schedule("ap", Input{})
+	if _, err := e.svc.Rotate(context.Background(), org, "u", c.ID); err == nil {
+		t.Error("a schedule has no secret to rotate")
+	}
+	if _, err := e.svc.Update(context.Background(), org, "u", c.ID, Input{Cron: "nonsense"}); err == nil {
+		t.Error("an edit must validate the schedule too")
 	}
 }

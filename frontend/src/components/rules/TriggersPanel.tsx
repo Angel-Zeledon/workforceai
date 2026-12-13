@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { fmtDateTime, trOr, useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
 import { connApi } from "@/lib/connections/api";
@@ -7,8 +7,11 @@ import type { Connection } from "@/lib/connections/types";
 import { erpProfilesApi, type ErpProfile } from "@/lib/erpProfilesApi";
 import { erpConnections, eventsOfProfile, profileName } from "@/lib/erpLogic";
 import { TRIGGER_KINDS, triggersApi, type Trigger, type TriggerKind, type TriggerRun } from "@/lib/triggersApi";
+import { officesApi } from "@/lib/officesApi";
+import { useStore } from "@/lib/store";
 import {
-  draftOf, emptyTriggerDraft, hasSecret, kindKey, runReasonKey, toggleIn, triggerBody, triggerIssue, triggerPatch, triggerState, TRIGGER_LIMITS, type TriggerDraft,
+  agentOutsideOffice, buildCron, draftOf, emptyTriggerDraft, fmtInZone, hasSecret, kindKey, officeAgentChoices, runReasonKey, scheduleOfCron, scheduleSummary, SCHEDULE_MODES,
+  toggleIn, triggerBody, triggerIssue, triggerPatch, triggerState, TRIGGER_LIMITS, zoneOptions, type AgentChoice, type ScheduleDraft, type TriggerDraft,
 } from "@/lib/triggersLogic";
 import { btnDanger, btnGhost, btnPrimary, inputCls } from "../org/shared";
 
@@ -25,6 +28,12 @@ export function TriggersPanel({ officeId }: { officeId: string }) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [secret, setSecret] = useState<Trigger | null>(null);
+  const [offices, setOffices] = useState<{ id: string; agents?: string[] }[]>([]);
+  const names = useStore((s) => s.agents);
+  const choices = useMemo(
+    () => officeAgentChoices(offices, officeId, Object.fromEntries(Object.entries(names).map(([id, a]) => [id, a?.name])), t("trg.f.agent.unnamed")),
+    [offices, officeId, names, t],
+  );
 
   const load = useCallback(() => {
     triggersApi.list(officeId).then((r) => { setItems(r.triggers); setError(null); })
@@ -34,6 +43,7 @@ export function TriggersPanel({ officeId }: { officeId: string }) {
   useEffect(() => {
     connApi.list().then((l) => setConns(erpConnections(l))).catch(() => setConns([]));
     erpProfilesApi.list().then(setProfiles).catch(() => setProfiles([]));
+    officesApi.list().then((r) => setOffices(r.offices)).catch(() => setOffices([]));
   }, []);
 
   if (hidden) return null;
@@ -50,7 +60,7 @@ export function TriggersPanel({ officeId }: { officeId: string }) {
       </div>
       {error && <div role="alert" className="text-[12.5px] font-semibold text-red-600">{error}</div>}
       {creating && (
-        <TriggerForm conns={conns} profiles={profiles} onCancel={() => setCreating(false)}
+        <TriggerForm conns={conns} profiles={profiles} choices={choices} onCancel={() => setCreating(false)}
           onSave={async (d) => {
             const made = await triggersApi.create(officeId, triggerBody(d));
             setCreating(false); load();
@@ -60,7 +70,7 @@ export function TriggersPanel({ officeId }: { officeId: string }) {
       {items.length === 0 && !creating && <p data-testid="trg-empty" className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-[12.5px] text-mute">{t("trg.empty")}</p>}
       <ul className="grid gap-2">
         {items.map((tr) => (
-          <TriggerCard key={tr.id} tr={tr} conns={conns} profiles={profiles} editing={editing === tr.id}
+          <TriggerCard key={tr.id} tr={tr} conns={conns} profiles={profiles} choices={choices} editing={editing === tr.id}
             onEdit={(on) => { setEditing(on ? tr.id : null); if (on) setCreating(false); }} onChanged={load} onSecret={setSecret} />
         ))}
       </ul>
@@ -69,10 +79,10 @@ export function TriggersPanel({ officeId }: { officeId: string }) {
   );
 }
 
-function TriggerCard({ tr, conns, profiles, editing, onEdit, onChanged, onSecret }: {
-  tr: Trigger; conns: Connection[]; profiles: ErpProfile[]; editing: boolean; onEdit: (on: boolean) => void; onChanged: () => void; onSecret: (t: Trigger) => void;
+function TriggerCard({ tr, conns, profiles, choices, editing, onEdit, onChanged, onSecret }: {
+  tr: Trigger; conns: Connection[]; profiles: ErpProfile[]; choices: AgentChoice[]; editing: boolean; onEdit: (on: boolean) => void; onChanged: () => void; onSecret: (t: Trigger) => void;
 }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -101,6 +111,7 @@ function TriggerCard({ tr, conns, profiles, editing, onEdit, onChanged, onSecret
             {t(kindKey(tr.kind))}
             {tr.kind === "connector_event" && conn ? ` · ${conn.label}${conn.source?.profile ? ` (${profileName(profiles, conn.source.profile) || ""})` : ""}` : ""}
             {tr.kind === "folder" && tr.folder_path ? ` · ${tr.folder_path}` : ""}
+            {tr.kind === "schedule" && tr.cron ? ` · ${summaryText(t, scheduleOfCron(tr.cron))}` : ""}
             {" · "}{tr.last_fired_at ? t("trg.lastFired", { when: fmtDateTime(tr.last_fired_at) }) : t("trg.neverFired")}
           </div>
         </div>
@@ -117,8 +128,14 @@ function TriggerCard({ tr, conns, profiles, editing, onEdit, onChanged, onSecret
         </div>
       )}
       {!editing && <p className="whitespace-pre-wrap text-[12.5px] leading-snug text-ink2">{tr.instruction}</p>}
+      {!editing && tr.kind === "schedule" && state === "on" && tr.next_at && (
+        <p data-testid={`trg-next-${tr.id}`} className="text-[12px] text-mute">{t("trg.sched.next", { when: fmtInZone(tr.next_at, tr.timezone, locale) })}</p>
+      )}
+      {!editing && agentOutsideOffice(tr.agent_id ?? "", choices) && choices.length > 0 && (
+        <p role="alert" data-testid={`trg-agent-out-${tr.id}`} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">{t("trg.f.agent.outside")}</p>
+      )}
       {editing && (
-        <TriggerForm initial={tr} conns={conns} profiles={profiles} onCancel={() => onEdit(false)}
+        <TriggerForm initial={tr} conns={conns} profiles={profiles} choices={choices} onCancel={() => onEdit(false)}
           onSave={async (d) => { const p = triggerPatch(tr, d); if (Object.keys(p).length) await triggersApi.update(tr.id, p); onEdit(false); onChanged(); }} />
       )}
       <div className="flex flex-wrap gap-2">
@@ -154,8 +171,82 @@ function TriggerCard({ tr, conns, profiles, editing, onEdit, onChanged, onSecret
   );
 }
 
-function TriggerForm({ initial, conns, profiles, onSave, onCancel }: {
-  initial?: Trigger; conns: Connection[]; profiles: ErpProfile[]; onSave: (d: TriggerDraft) => Promise<void>; onCancel: () => void;
+/** The plain-language sentence of a schedule ("Cada día laborable a las 9:00"). */
+function summaryText(t: ReturnType<typeof useT>["t"], s: ScheduleDraft): string {
+  const { key, vars } = scheduleSummary(s);
+  const v = { ...vars };
+  if (typeof v.dow === "number") v.dow = t(`trg.sched.dow.${v.dow}`);
+  return t(key, v);
+}
+
+/** The friendly builder of a schedule (presets, a free cron under "Avanzado"), the zone, the sentence and the next run. */
+function ScheduleFields({ d, set, nextAt }: { d: TriggerDraft; set: (p: Partial<TriggerDraft>) => void; nextAt?: string }) {
+  const { t, locale } = useT();
+  const s = d.sched;
+  const up = (p: Partial<ScheduleDraft>) => set({ sched: { ...s, ...p } });
+  const cron = buildCron(s);
+  const showTime = s.mode === "weekdays" || s.mode === "daily" || s.mode === "weekly" || s.mode === "monthly";
+  return (
+    <div className="grid gap-2 rounded-lg border border-line bg-panel px-3 py-2.5" data-testid="trg-schedule">
+      <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.sched.when")}
+        <select className={inputCls} value={s.mode} data-testid="trg-sched-mode" onChange={(e) => {
+          const mode = e.target.value as ScheduleDraft["mode"];
+          // Moving to "Avanzado" keeps what the preset stood for, so the person edits from there.
+          up(mode === "advanced" ? { mode, advanced: cron || s.advanced } : { mode });
+        }}>
+          {SCHEDULE_MODES.map((m) => <option key={m} value={m}>{t(`trg.sched.mode.${m}`)}</option>)}
+        </select>
+      </label>
+      {showTime && (
+        <div className="flex flex-wrap items-end gap-2">
+          {s.mode === "weekly" && (
+            <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.sched.weekday")}
+              <select className={inputCls} value={s.weekday} data-testid="trg-sched-weekday" onChange={(e) => up({ weekday: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 5, 6, 0].map((n) => <option key={n} value={n}>{t(`trg.sched.dow.${n}`)}</option>)}
+              </select>
+            </label>
+          )}
+          {s.mode === "monthly" && (
+            <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.sched.day")}
+              <input type="number" className={`${inputCls} w-24`} min={1} max={31} value={s.day} data-testid="trg-sched-day" onChange={(e) => up({ day: Number(e.target.value) })} />
+            </label>
+          )}
+          <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.sched.time")}
+            <input type="time" className={`${inputCls} w-32`} value={s.time} data-testid="trg-sched-time" onChange={(e) => up({ time: e.target.value })} />
+          </label>
+        </div>
+      )}
+      {s.mode === "every" && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.sched.every")}
+            <input type="number" className={`${inputCls} w-24`} min={s.unit === "minutes" ? 5 : 1} max={s.unit === "minutes" ? 59 : 23} value={s.every} data-testid="trg-sched-every" onChange={(e) => up({ every: Number(e.target.value) })} />
+          </label>
+          <select className={`${inputCls} w-32`} aria-label={t("trg.sched.unit")} value={s.unit} data-testid="trg-sched-unit" onChange={(e) => up({ unit: e.target.value as ScheduleDraft["unit"], every: e.target.value === "hours" ? 1 : 30 })}>
+            <option value="minutes">{t("trg.sched.unit.minutes")}</option>
+            <option value="hours">{t("trg.sched.unit.hours")}</option>
+          </select>
+          <span className="pb-2 text-[11.5px] text-mute">{t("trg.sched.every.min")}</span>
+        </div>
+      )}
+      {s.mode === "advanced" && (
+        <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.sched.advanced")}
+          <input className={`${inputCls} font-mono`} value={s.advanced} data-testid="trg-sched-cron" placeholder="0 9 * * mon-fri" onChange={(e) => up({ advanced: e.target.value })} />
+          <span className="text-[11.5px] font-normal text-mute">{t("trg.sched.advanced.help")}</span>
+        </label>
+      )}
+      <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.sched.zone")}
+        <select className={inputCls} value={d.timezone} data-testid="trg-sched-zone" onChange={(e) => set({ timezone: e.target.value })}>
+          {zoneOptions(d.timezone).map((z) => <option key={z} value={z}>{z}</option>)}
+        </select>
+      </label>
+      {cron && <p data-testid="trg-sched-summary" className="text-[12.5px] text-ink2">{summaryText(t, s)} · {d.timezone}</p>}
+      {nextAt && <p className="text-[12px] text-mute">{t("trg.sched.next", { when: fmtInZone(nextAt, d.timezone, locale) })}</p>}
+    </div>
+  );
+}
+
+function TriggerForm({ initial, conns, profiles, choices, onSave, onCancel }: {
+  initial?: Trigger; conns: Connection[]; profiles: ErpProfile[]; choices: AgentChoice[]; onSave: (d: TriggerDraft) => Promise<void>; onCancel: () => void;
 }) {
   const { t } = useT();
   const [d, setD] = useState<TriggerDraft>(initial ? draftOf(initial) : emptyTriggerDraft());
@@ -167,6 +258,7 @@ function TriggerForm({ initial, conns, profiles, onSave, onCancel }: {
   const conn = conns.find((c) => c.id === d.connection_id);
   const events = eventsOfProfile(profiles, conn?.source?.profile);
   const editing = !!initial;
+  const outside = agentOutsideOffice(d.agent_id, choices) && choices.length > 0;
   const kinds: TriggerKind[] = TRIGGER_KINDS;
 
   const submit = async () => {
@@ -191,6 +283,16 @@ function TriggerForm({ initial, conns, profiles, onSave, onCancel }: {
       <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.f.instruction")}
         <textarea className={`${inputCls} resize-y`} rows={3} value={d.instruction} data-testid="trg-instruction" placeholder={t("trg.f.instruction.ph")} onChange={(e) => set({ instruction: e.target.value })} />
       </label>
+      <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.f.agent")}
+        <select className={inputCls} value={d.agent_id} data-testid="trg-agent" onChange={(e) => set({ agent_id: e.target.value })}>
+          <option value="">{t("trg.f.agent.auto")}</option>
+          {outside && <option value={d.agent_id}>{t("trg.f.agent.gone")}</option>}
+          {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <span className="text-[11.5px] font-normal text-mute">{t("trg.f.agent.help")}</span>
+        {outside && <span role="alert" data-testid="trg-agent-warn" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] font-normal text-amber-900">{t("trg.f.agent.outside")}</span>}
+      </label>
+      {d.kind === "schedule" && <ScheduleFields d={d} set={set} nextAt={initial?.next_at} />}
       {d.kind === "folder" && (
         <>
           <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t("trg.f.folder")}
@@ -281,6 +383,7 @@ function SecretDialog({ tr, onClose }: { tr: Trigger; onClose: () => void }) {
           <p>{t("trg.secret.step1")}</p>
           <p>{t("trg.secret.step2")}</p>
           <p>{t("trg.secret.step3")}</p>
+          <p className="text-mute">{t("trg.secret.legacy")}</p>
           <p className="text-mute">{t("trg.secret.rotate")}</p>
         </div>
         <label className="flex items-center gap-2 text-[12.5px] text-ink">

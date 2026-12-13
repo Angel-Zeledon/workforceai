@@ -50,5 +50,26 @@ export function detectorLabels(ids: string[], all: DlpDetector[]): string[] {
   return ids.map((i) => label.get(i) ?? i);
 }
 
+/** The id the offices API uses for the whole company's office. */
+export const GENERAL_OFFICE_ID = "general";
+/** The department whose rules come down to a connection ("" or missing = the whole company, i.e. General). */
+export const connectionOfficeId = (officeId: string | undefined | null): string => officeId || GENERAL_OFFICE_ID;
+
+/** The rules of one connection or one agent out of the whole list (only people who may change rules get the whole list). */
+export const rulesOfTarget = (all: DlpRule[], scope: DlpScope, targetId: string): DlpRule[] => all.filter((r) => r.scope === scope && r.target_id === targetId);
+
+/** The department an agent works in: its base office when the directory says it, else the first office that lists it. */
+export function agentDepartment(baseOfficeId: string | undefined, offices: { id: string; agents?: string[] }[], agentId: string): string {
+  if (baseOfficeId) return baseOfficeId;
+  return offices.find((o) => (o.agents ?? []).includes(agentId))?.id ?? "";
+}
+
+/** The department rules that come down to a target: its own office's rules and the inherited ones, no repeats. */
+export function departmentRules(view: { own: DlpRule[]; inherited: DlpRule[] } | null): DlpRule[] {
+  if (!view) return [];
+  const seen = new Set<string>();
+  return [...view.inherited, ...view.own].filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
+}
+
 /** Own rules, newest first. */
 export const newestFirst = (rules: DlpRule[]): DlpRule[] => [...rules].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));

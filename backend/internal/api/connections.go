@@ -113,6 +113,7 @@ func (s *server) mountConnections(r chi.Router) {
 	r.With(read).Post("/connections/mcp/oauth/detect", s.mcpOAuthDetect)
 	r.With(read, manage).Post("/connections/{id}/mcp/tools", s.mcpTools)
 	r.With(read, manage).Put("/connections/{id}/mcp/tools", s.mcpSaveTools)
+	r.With(read, manage).Put("/connections/{id}/erp-profile", s.mcpSetProfile)
 	r.With(read, one(auth.PermConnectionsRead)).Get("/connections/{id}", s.getConnection)
 	r.With(read, manage).Patch("/connections/{id}", s.patchConnection)
 	r.With(read, manage).Post("/connections/{id}/oauth/start", s.oauthStart)
@@ -887,4 +888,31 @@ func (s *server) mcpSaveTools(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, s.connOut(r, sc, c))
+}
+
+// mcpSetProfile changes the ERP profile of a saved MCP connection: the tools marked read-only are classified again and the
+// ones that write are demoted to actions (named in "demoted"). Audited.
+func (s *server) mcpSetProfile(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Profile string `json:"profile"`
+	}
+	if err := s.decode(w, r, &body); err != nil {
+		s.connErr(w, err)
+		return
+	}
+	sc, err := s.connScope(r)
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	c, demoted, err := s.Conns.MCPSetProfile(r.Context(), s.org(r), chi.URLParam(r, "id"), s.actor(r), body.Profile)
+	if err != nil {
+		s.dbErr(w, err)
+		return
+	}
+	if demoted == nil {
+		demoted = []string{}
+	}
+	out := s.connOut(r, sc, c)
+	writeJSON(w, 200, map[string]any{"connection": out, "demoted": demoted})
 }

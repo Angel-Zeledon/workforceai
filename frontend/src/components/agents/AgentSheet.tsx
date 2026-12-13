@@ -31,6 +31,7 @@ import { IdentitySection } from "../agent/IdentitySection";
 import { AgentPauseToggle } from "../agent/AgentPauseToggle";
 import { ConfigRows, SpendCapEditor } from "./AgentConfigRows";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
+import { AgentDlpPanel } from "../rules/DlpScopePanel";
 
 /** "Configurar agente" (`/agents/<id>`): one sheet in eight groups, each one a question: Quién es, Dónde trabaja, Qué sabe hacer,
  *  Hasta dónde decide, Responsable, Historial and Ciclo de vida. Every setting says where it comes from («Heredado de la
@@ -144,6 +145,7 @@ function Sheet({ id }: { id: string }) {
             {rows("decides")}
             <div id="agentcfg-edit" tabIndex={-1} className="grid gap-4 outline-none"><PermissionsSection id={id} /></div>
             {config && <SpendCapEditor id={id} config={config} onSaved={loadConfig} />}
+            <AgentDlpPanel id={id} />
           </div>
         )}
         {tab === "intake" && <IntakeSection id={id} />}

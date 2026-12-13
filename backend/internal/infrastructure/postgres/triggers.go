@@ -22,14 +22,14 @@ func (s *Store) Triggers() *TriggerStore { return &TriggerStore{S: s} }
 
 const triggerCols = `id, office_id, name, kind, instruction, agent_id, enabled, paused_reason, max_per_hour, cooldown_seconds,
 	folder_path, connection_id, event_types, allow_agent_events, secret_sealed, secret_hint, prev_secret_sealed, prev_until,
-	requested_by, created_by, created_at, updated_at, last_fired_at`
+	requested_by, created_by, created_at, updated_at, last_fired_at, cron, timezone`
 
 func scanTrigger(r scanner) (triggers.Trigger, error) {
 	var t triggers.Trigger
 	var types []byte
 	if err := r.Scan(&t.ID, &t.OfficeID, &t.Name, &t.Kind, &t.Instruction, &t.AgentID, &t.Enabled, &t.PausedReason, &t.MaxPerHour,
 		&t.CooldownSeconds, &t.FolderPath, &t.ConnectionID, &types, &t.AllowAgentEvents, &t.SecretSealed, &t.SecretHint,
-		&t.PrevSecretSealed, &t.PrevUntil, &t.RequestedBy, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt, &t.LastFiredAt); err != nil {
+		&t.PrevSecretSealed, &t.PrevUntil, &t.RequestedBy, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt, &t.LastFiredAt, &t.Cron, &t.Timezone); err != nil {
 		return t, err
 	}
 	unmarshal(types, &t.EventTypes)
@@ -40,10 +40,10 @@ func scanTrigger(r scanner) (triggers.Trigger, error) {
 
 func (p *TriggerStore) CreateTrigger(ctx context.Context, org string, t triggers.Trigger) error {
 	err := p.S.exec(ctx, org, `INSERT INTO event_triggers (org_id, `+triggerCols+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
 		org, t.ID, t.OfficeID, t.Name, t.Kind, t.Instruction, t.AgentID, t.Enabled, t.PausedReason, t.MaxPerHour, t.CooldownSeconds,
 		t.FolderPath, t.ConnectionID, jb(strs(t.EventTypes)), t.AllowAgentEvents, t.SecretSealed, t.SecretHint, t.PrevSecretSealed,
-		t.PrevUntil, t.RequestedBy, t.CreatedBy, t.CreatedAt, t.UpdatedAt, t.LastFiredAt)
+		t.PrevUntil, t.RequestedBy, t.CreatedBy, t.CreatedAt, t.UpdatedAt, t.LastFiredAt, t.Cron, t.Timezone)
 	if isUniqueViolation(err) {
 		return domain.ErrConflict
 	}
@@ -54,10 +54,10 @@ func (p *TriggerStore) CreateTrigger(ctx context.Context, org string, t triggers
 func (p *TriggerStore) UpdateTrigger(ctx context.Context, org string, t triggers.Trigger) error {
 	tag, err := p.S.execTag(ctx, org, `UPDATE event_triggers SET name=$3, instruction=$4, agent_id=$5, enabled=$6, paused_reason=$7,
 		max_per_hour=$8, cooldown_seconds=$9, folder_path=$10, event_types=$11, allow_agent_events=$12, secret_sealed=$13,
-		secret_hint=$14, prev_secret_sealed=$15, prev_until=$16, requested_by=$17, updated_at=$18
+		secret_hint=$14, prev_secret_sealed=$15, prev_until=$16, requested_by=$17, updated_at=$18, cron=$19, timezone=$20
 		WHERE org_id=$1 AND id=$2`,
 		org, t.ID, t.Name, t.Instruction, t.AgentID, t.Enabled, t.PausedReason, t.MaxPerHour, t.CooldownSeconds, t.FolderPath,
-		jb(strs(t.EventTypes)), t.AllowAgentEvents, t.SecretSealed, t.SecretHint, t.PrevSecretSealed, t.PrevUntil, t.RequestedBy, t.UpdatedAt)
+		jb(strs(t.EventTypes)), t.AllowAgentEvents, t.SecretSealed, t.SecretHint, t.PrevSecretSealed, t.PrevUntil, t.RequestedBy, t.UpdatedAt, t.Cron, t.Timezone)
 	if err == nil && tag.RowsAffected() == 0 {
 		return domain.ErrNotFound
 	}
@@ -191,4 +191,19 @@ func (p *TriggerStore) Prune(ctx context.Context, org string, seenBefore, runsBe
 		_, err := tx.Exec(ctx, `DELETE FROM trigger_runs WHERE org_id=$1 AND at < $2`, org, runsBefore)
 		return err
 	})
+}
+
+// TryLease is one statement: take the lease when it is free, expired or already ours.
+func (p *TriggerStore) TryLease(ctx context.Context, name, holder string, ttl time.Duration, now time.Time) (bool, error) {
+	var got string
+	err := pgx.BeginFunc(ctx, p.S.pool, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO scheduler_leases (name, holder, until) VALUES ($1,$2,$3)
+		 ON CONFLICT (name) DO UPDATE SET holder=EXCLUDED.holder, until=EXCLUDED.until
+		 WHERE scheduler_leases.holder = EXCLUDED.holder OR scheduler_leases.until <= $4
+		 RETURNING holder`, name, holder, now.Add(ttl), now).Scan(&got)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && got == holder, err
 }

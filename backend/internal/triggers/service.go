@@ -44,6 +44,9 @@ type Store interface {
 	// RecentStarted lists the runs that started work since, newest first (for the chain of an agent's event).
 	RecentStarted(ctx context.Context, org string, since time.Time) ([]Run, error)
 	CountSkipped(ctx context.Context, org, triggerID string, reasons []string, since time.Time) (int, error)
+	// TryLease takes (or renews) the named lease for holder until now+ttl; false = another holder has it. Only the instance
+	// that holds the scheduler lease scans the schedules (the replay cache still makes every occurrence fire once).
+	TryLease(ctx context.Context, name, holder string, ttl time.Duration, now time.Time) (bool, error)
 	// Prune drops the replay cache and the runs of one organization older than the given times.
 	Prune(ctx context.Context, org string, seenBefore, runsBefore time.Time) error
 }
@@ -106,6 +109,9 @@ type Config struct {
 	Audit        func(ctx context.Context, org, actor, action, id string, details map[string]any)
 	Emit         func(ctx context.Context, org, typ string, payload map[string]any)
 	Now          func() time.Time
+	// LegacyV1Until closes the compatibility window of the first signature scheme ("v1=", HMAC over "<timestamp>.<body>",
+	// the event headers unsigned and therefore ignored). Zero = v1 is refused.
+	LegacyV1Until time.Time
 }
 
 // Service is the triggers.
@@ -205,9 +211,9 @@ func (s *Service) build(ctx context.Context, org, office, actor string, cur *Tri
 	} else {
 		t = Trigger{OfficeID: office, Kind: strings.TrimSpace(in.Kind), MaxPerHour: DefaultPerHour, CooldownSeconds: DefaultCooldown, EventTypes: []string{}}
 		switch t.Kind {
-		case KindWebhook, KindConnector, KindFolder:
+		case KindWebhook, KindConnector, KindFolder, KindSchedule:
 		default:
-			return Trigger{}, invalid("kind must be webhook, connector_event or folder")
+			return Trigger{}, invalid("kind must be webhook, connector_event, folder or schedule")
 		}
 	}
 	var err error
@@ -261,6 +267,20 @@ func (s *Service) build(ctx context.Context, org, office, actor string, cur *Tri
 	}
 	t.EventTypes = types
 	switch t.Kind {
+	case KindSchedule:
+		t.EventTypes = []string{}
+		if cur == nil || in.Cron != "" {
+			t.Cron = strings.TrimSpace(in.Cron)
+		}
+		if cur == nil || in.Timezone != "" {
+			t.Timezone = strings.TrimSpace(in.Timezone)
+		}
+		if _, err := ParseCron(t.Cron); err != nil {
+			return Trigger{}, invalid("cron: %v", err)
+		}
+		if _, err := LoadZone(t.Timezone); err != nil {
+			return Trigger{}, invalid("timezone: %q is not a known time zone", t.Timezone)
+		}
 	case KindFolder:
 		t.EventTypes = []string{}
 		if cur == nil || in.FolderPath != "" {
@@ -355,8 +375,18 @@ func (s *Service) checkFolder(ctx context.Context, org string, t Trigger) error 
 
 func (s *Service) view(t Trigger) View {
 	v := View{Trigger: t}
-	if t.Kind != KindFolder {
+	if hasEndpoint(t.Kind) {
 		v.EventPath = "/api/v1/triggers/" + t.ID + "/events"
+	}
+	if t.Kind == KindSchedule && t.Enabled {
+		if c, err := ParseCron(t.Cron); err == nil {
+			if loc, err := LoadZone(t.Timezone); err == nil {
+				if o, ok := c.Next(loc, s.now()); ok {
+					at := o.At
+					v.NextAt = &at
+				}
+			}
+		}
 	}
 	if v.EventTypes == nil {
 		v.EventTypes = []string{}
@@ -411,7 +441,7 @@ func (s *Service) Create(ctx context.Context, org, actor, office string, in Inpu
 	t.CreatedBy, t.CreatedAt, t.UpdatedAt = actor, s.now(), s.now()
 	t.Enabled = in.Enabled == nil || *in.Enabled
 	out := Created{}
-	if t.Kind != KindFolder {
+	if hasEndpoint(t.Kind) {
 		plain, sealed, hint, err := s.newSecret(ctx, org, t.ID)
 		if err != nil {
 			return Created{}, err
@@ -466,8 +496,8 @@ func (s *Service) Rotate(ctx context.Context, org, actor, id string) (Created, e
 	if err != nil {
 		return Created{}, err
 	}
-	if cur.Kind == KindFolder {
-		return Created{}, invalid("a folder trigger has no secret")
+	if !hasEndpoint(cur.Kind) {
+		return Created{}, invalid("only a webhook or connector trigger has a secret")
 	}
 	plain, sealed, hint, err := s.newSecret(ctx, org, id)
 	if err != nil {
@@ -535,16 +565,49 @@ func Sign(secret string, ts int64, body []byte) string {
 	return "v1=" + hex.EncodeToString(m.Sum(nil))
 }
 
-func signatureOK(secret string, ts int64, body []byte, header string) bool {
-	want := Sign(secret, ts, body)
-	ok := false
-	for _, part := range strings.Split(header, ",") {
+// SignV2 makes the signature of the current scheme: HMAC-SHA256 over "v2.<timestamp>\n<event id>\n<event type>\n<body>",
+// sent as "v2=<hex>". The event id and the event type are signed, so nobody on the way can change them.
+func SignV2(secret string, ts int64, eventID, eventType string, body []byte) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte("v2." + strconv.FormatInt(ts, 10) + "\n" + eventID + "\n" + eventType + "\n"))
+	m.Write(body)
+	return "v2=" + hex.EncodeToString(m.Sum(nil))
+}
+
+// verify returns "v2", "v1" (only while the legacy window is open) or "" for a header that matches nothing. Every candidate
+// is compared: no early exit.
+func verify(secret string, ts int64, h Headers, body []byte, legacy bool) string {
+	want2 := SignV2(secret, ts, h.EventID, h.EventType, body)
+	want1 := Sign(secret, ts, body)
+	out := ""
+	for _, part := range strings.Split(h.Signature, ",") {
 		part = strings.TrimSpace(part)
-		if len(part) == len(want) && hmac.Equal([]byte(part), []byte(want)) { // every candidate is compared: no early exit
-			ok = true
+		if len(part) == len(want2) && hmac.Equal([]byte(part), []byte(want2)) {
+			out = "v2"
+		}
+		if legacy && len(part) == len(want1) && hmac.Equal([]byte(part), []byte(want1)) && out == "" {
+			out = "v1"
 		}
 	}
-	return ok
+	return out
+}
+
+func (s *Service) legacyAllowed() bool {
+	return !s.cfg.LegacyV1Until.IsZero() && s.now().Before(s.cfg.LegacyV1Until)
+}
+
+// noteLegacy audits (at most once a day per trigger) that a sender still signs with the old scheme.
+func (s *Service) noteLegacy(ctx context.Context, org string, t Trigger) {
+	s.rmu.Lock()
+	last := s.rej["legacy:"+t.ID]
+	quiet := s.now().Sub(last) < 24*time.Hour
+	if !quiet {
+		s.rej["legacy:"+t.ID] = s.now()
+	}
+	s.rmu.Unlock()
+	if !quiet {
+		s.audit(ctx, org, "trigger:"+t.ID, "trigger.legacy_signature", t.ID, map[string]any{"office_id": t.OfficeID, "until": s.cfg.LegacyV1Until})
+	}
 }
 
 func (s *Service) secretsOf(ctx context.Context, org string, t Trigger) []string {
@@ -591,7 +654,7 @@ func (s *Service) Receive(ctx context.Context, id string, h Headers, body []byte
 		}
 		return Outcome{}, ErrUnauthorized
 	}
-	if t.Kind == KindFolder {
+	if !hasEndpoint(t.Kind) {
 		return reject("not_a_webhook")
 	}
 	ts, err := strconv.ParseInt(strings.TrimSpace(h.Timestamp), 10, 64)
@@ -602,13 +665,17 @@ func (s *Service) Receive(ctx context.Context, id string, h Headers, body []byte
 	if skew > TimestampSkew || skew < -TimestampSkew {
 		return reject("stale_timestamp")
 	}
-	valid := false
+	if utf8.RuneCountInString(h.EventID) > MaxIdemKey || strings.ContainsAny(h.EventID, "\r\n\x00") ||
+		utf8.RuneCountInString(h.EventType) > 80 || strings.ContainsAny(h.EventType, " \t\r\n\x00") {
+		return reject("bad_headers")
+	}
+	version := ""
 	for _, secret := range s.secretsOf(ctx, org, t) {
-		if signatureOK(secret, ts, body, h.Signature) {
-			valid = true
+		if v := verify(secret, ts, h, body, s.legacyAllowed()); v != "" && (version == "" || v == "v2") {
+			version = v
 		}
 	}
-	if !valid {
+	if version == "" {
 		return reject("bad_signature")
 	}
 	// From here the sender is who it says. The replay cache first: the very same signed message never starts anything twice,
@@ -622,15 +689,20 @@ func (s *Service) Receive(ctx context.Context, id string, h Headers, body []byte
 		s.record(ctx, org, t, Run{Status: RunSkipped, Reason: SkipDuplicate, EventType: h.EventType, Origin: "external"})
 		return Outcome{Duplicate: true, Reason: SkipDuplicate}, nil
 	}
-	ev := Event{Type: strings.TrimSpace(h.EventType), Payload: body, Origin: Origin{Kind: "external"}}
+	ev := Event{Payload: body, Origin: Origin{Kind: "external"}}
+	if version == "v2" {
+		// the event type and the event id are part of what was signed: they can be trusted
+		ev.Type = h.EventType
+		if h.EventID != "" {
+			ev.IdemKey = "evt:" + h.EventID
+		}
+	} else {
+		// legacy signature: the headers were not signed, so they carry no authority. The type is read from the (signed) body
+		// and there is no sender-chosen event id: the replay cache and the payload window do the dedupe.
+		s.noteLegacy(ctx, org, t)
+	}
 	if ev.Type == "" {
 		ev.Type = typeOf(body)
-	}
-	if id := strings.TrimSpace(h.EventID); id != "" {
-		if utf8.RuneCountInString(id) > MaxIdemKey || strings.ContainsAny(id, "\r\n\x00") {
-			return Outcome{}, ErrUnauthorized
-		}
-		ev.IdemKey = "evt:" + id
 	}
 	return s.Fire(ctx, org, t, ev), nil
 }
@@ -766,6 +838,9 @@ func (s *Service) Fire(ctx context.Context, org string, t Trigger, ev Event) Out
 	}
 	s.maybePrune(ctx, org)
 	skip := func(reason string, depth int, lineage []string, hash string, extra map[string]any) Outcome {
+		if reason == SkipDuplicate && ev.Quiet {
+			return Outcome{Reason: reason, Duplicate: true} // another instance fired this occurrence: nothing to record
+		}
 		s.record(ctx, org, t, Run{Status: RunSkipped, Reason: reason, EventType: ev.Type, PayloadHash: hash, Depth: depth, Lineage: lineage, Origin: ev.Origin.Kind})
 		d := map[string]any{"office_id": t.OfficeID, "reason": reason, "kind": t.Kind, "origin": ev.Origin.Kind, "event_type": ev.Type}
 		for k, v := range extra {
@@ -789,7 +864,7 @@ func (s *Service) Fire(ctx context.Context, org string, t Trigger, ev Event) Out
 			return skip(SkipOrgBlocked, 0, nil, "", nil)
 		}
 	}
-	if t.Kind != KindFolder && len(t.EventTypes) > 0 && !containsStr(t.EventTypes, ev.Type) {
+	if hasEndpoint(t.Kind) && len(t.EventTypes) > 0 && !containsStr(t.EventTypes, ev.Type) {
 		return skip(SkipEventType, 0, nil, "", nil)
 	}
 	if t.Kind == KindFolder {
@@ -929,6 +1004,9 @@ func requestText(t Trigger, ev Event) string {
 	if ev.Path != "" {
 		fmt.Fprintf(&b, "\nArchivo nuevo: %s (versión %d)", ev.Path, ev.Version)
 	}
+	if ev.Scheduled != "" {
+		fmt.Fprintf(&b, "\nProgramado para %s (%s)", ev.Scheduled, t.Timezone)
+	}
 	if len(ev.Payload) > 0 {
 		o := sanitize.Sanitize(string(ev.Payload), sanitize.Options{Profile: sanitize.DefaultProfile, MaxChars: maxExcerptRunes})
 		b.WriteString("\n\n")
@@ -1010,4 +1088,79 @@ func (s *Service) maybePrune(ctx context.Context, org string) {
 	if due {
 		_ = s.cfg.Store.Prune(ctx, org, s.now().Add(-SeenRetention), s.now().Add(-RunsRetention))
 	}
+}
+
+// hasEndpoint: webhook and connector triggers receive signed POSTs; folder and schedule triggers start from inside.
+func hasEndpoint(kind string) bool { return kind == KindWebhook || kind == KindConnector }
+
+// ---- schedules ----
+
+const schedulerLease = "triggers-scheduler"
+
+// RunScheduler fires the schedules that are due, until ctx ends. Every instance of the server may run it: only the holder
+// of the lease scans, and an occurrence is claimed in the replay cache, so it fires once even if two instances meet.
+func (s *Service) RunScheduler(ctx context.Context, orgs func(context.Context) []string, holder string, every time.Duration) {
+	if every <= 0 {
+		every = SchedulerTick
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.Tick(ctx, orgs(ctx), holder)
+		}
+	}
+}
+
+// Tick is one pass of the scheduler; it returns how many requests it started.
+func (s *Service) Tick(ctx context.Context, orgs []string, holder string) int {
+	ok, err := s.cfg.Store.TryLease(ctx, schedulerLease, holder, SchedulerLease, s.now())
+	if err != nil || !ok {
+		return 0
+	}
+	n := 0
+	for _, org := range orgs {
+		n += s.FireDue(ctx, org)
+	}
+	return n
+}
+
+// FireDue fires the occurrences of the organization's schedules that came due since the last pass. What was missed more than
+// ScheduleCatchUp ago (the server was down) is not fired late, and nothing before the trigger was last edited or switched
+// on is fired at all.
+func (s *Service) FireDue(ctx context.Context, org string) int {
+	all, err := s.cfg.Store.ListTriggers(ctx, org, "")
+	if err != nil {
+		return 0
+	}
+	now := s.now()
+	started := 0
+	for _, t := range all {
+		if t.Kind != KindSchedule || (!t.Enabled && t.PausedReason == "") {
+			continue // a switched-off schedule is silent; a paused one reports each skipped occurrence
+		}
+		c, err := ParseCron(t.Cron)
+		if err != nil {
+			continue
+		}
+		loc, err := LoadZone(t.Timezone)
+		if err != nil {
+			continue
+		}
+		lo := now.Add(-ScheduleCatchUp)
+		if t.UpdatedAt.After(lo) {
+			lo = t.UpdatedAt
+		}
+		for _, o := range c.Between(loc, lo, now, 12) {
+			out := s.Fire(ctx, org, t, Event{Type: "schedule.tick", IdemKey: "sched:" + o.Key, FileID: "sched:" + o.Key,
+				Scheduled: o.Key, Quiet: true, Origin: Origin{Kind: "external"}})
+			if out.Started {
+				started++
+			}
+		}
+	}
+	return started
 }

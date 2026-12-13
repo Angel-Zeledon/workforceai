@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"sort"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -393,6 +393,53 @@ func (s *Service) MCPSaveTools(ctx context.Context, org, id, actor string, readO
 		"added": added, "removed": removed, "reconfirmed": changed, "tools": len(tools)})
 	s.Emit(ctx, org, "connection.updated", map[string]any{"connection": s.brief(c)})
 	return s.view(ctx, c), nil
+}
+
+// MCPSetProfile changes (or removes, with "") the ERP profile of an existing MCP connection. Every tool that is marked
+// read-only is classified again under the new profile: one that the profile says writes is demoted to an action (it needs a
+// person from then on) and named in the answer and in the audit. Nothing already granted is widened.
+func (s *Service) MCPSetProfile(ctx context.Context, org, id, actor, profile string) (Connection, []string, error) {
+	defer s.writeLock(id)()
+	c, err := s.Store.GetConnection(ctx, org, id)
+	if err != nil {
+		return Connection{}, nil, err
+	}
+	if c.Status == StatusRevoked {
+		return Connection{}, nil, fmt.Errorf("%w: connection is revoked", ErrConflict)
+	}
+	if c.Source == nil || c.Provider != MCPProvider {
+		return Connection{}, nil, invalid("only an MCP connection has an ERP profile")
+	}
+	profile = strings.ToLower(strings.TrimSpace(profile))
+	if profile != "" && !erpprofiles.Valid(profile) {
+		return Connection{}, nil, invalid("unknown ERP profile")
+	}
+	src := *c.Source
+	was := src.Profile
+	src.Profile = profile
+	src.Tools = append([]MCPTool(nil), src.Tools...)
+	var demoted []string
+	for i, t := range src.Tools {
+		if t.ReadOnly && profile != "" {
+			if ok, _ := erpprofiles.CanBeReadOnly(profile, t.Name, t.Description); !ok {
+				src.Tools[i].ReadOnly = false
+				demoted = append(demoted, t.Name)
+			}
+		}
+	}
+	n, err := src.NormalizeMCP()
+	if err != nil {
+		return Connection{}, nil, err
+	}
+	c.Source = &n
+	c.UpdatedAt = s.Now().UTC()
+	if err := s.Store.UpdateConnection(ctx, c); err != nil {
+		return Connection{}, nil, err
+	}
+	sort.Strings(demoted)
+	s.Audit(ctx, org, actor, "connection.erp_profile_changed", "connection", id, map[string]any{"was": was, "now": profile, "demoted_to_action": demoted})
+	s.Emit(ctx, org, "connection.updated", map[string]any{"connection": s.brief(c)})
+	return s.view(ctx, c), demoted, nil
 }
 
 // MarkMCPToolChanged is called by the gateway when a call found a tool gone or different on the server: the tool stays

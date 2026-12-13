@@ -31,6 +31,12 @@ export const dlpApi = {
     const r = await call<Partial<DlpOfficeView>>("GET", `/offices/${encodeURIComponent(officeId)}/dlp`);
     return { office_id: r.office_id ?? officeId, office_name: r.office_name ?? "", own: r.own ?? [], inherited: r.inherited ?? [], can_change: !!r.can_change };
   },
+  /** Every rule of the company: only platform administration and compliance may ask (the others get "not found"). */
+  rules: async (): Promise<DlpRule[]> => {
+    if (MOCK) return [];
+    const r = await call<{ rules?: DlpRule[] }>("GET", "/dlp/rules");
+    return r.rules ?? [];
+  },
   create: (b: DlpRuleBody) => call<DlpRule>("POST", "/dlp/rules", b),
   update: (id: string, b: DlpRuleBody) => call<DlpRule>("PATCH", `/dlp/rules/${encodeURIComponent(id)}`, b),
   remove: async (id: string): Promise<void> => { await call("DELETE", `/dlp/rules/${encodeURIComponent(id)}`); },

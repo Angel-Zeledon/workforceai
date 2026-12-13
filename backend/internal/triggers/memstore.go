@@ -17,11 +17,27 @@ type MemStore struct {
 	trigs map[string]map[string]Trigger // org -> id
 	seen  map[string]time.Time          // org|trigger|key
 	runs  map[string][]Run              // org
+	lease map[string]memLease
+}
+
+type memLease struct {
+	holder string
+	until  time.Time
+}
+
+func (m *MemStore) TryLease(_ context.Context, name, holder string, ttl time.Duration, now time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if l, ok := m.lease[name]; ok && l.holder != holder && now.Before(l.until) {
+		return false, nil
+	}
+	m.lease[name] = memLease{holder, now.Add(ttl)}
+	return true, nil
 }
 
 // NewMemStore builds an empty MemStore.
 func NewMemStore() *MemStore {
-	return &MemStore{trigs: map[string]map[string]Trigger{}, seen: map[string]time.Time{}, runs: map[string][]Run{}}
+	return &MemStore{trigs: map[string]map[string]Trigger{}, seen: map[string]time.Time{}, runs: map[string][]Run{}, lease: map[string]memLease{}}
 }
 
 func (m *MemStore) CreateTrigger(_ context.Context, org string, t Trigger) error {
