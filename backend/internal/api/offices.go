@@ -67,7 +67,7 @@ type officeView struct {
 	Leads       []personRef `json:"leads"`
 	Members     []personRef `json:"members"` // empty when the viewer cannot look inside
 	MemberCount int         `json:"member_count"`
-	Agents      []string    `json:"agents"` // the agents of the office the viewer sees
+	Agents      []string    `json:"agents"`      // the agents of the office the viewer sees
 	FolderPath  string      `json:"folder_path"` // "" when the office has no drive folder
 	CanEnter    bool        `json:"can_enter"`
 	CanManage   bool        `json:"can_manage"`

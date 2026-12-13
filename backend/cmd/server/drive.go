@@ -144,7 +144,7 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 		dstore = &postgres.DriveStore{S: pg}
 	}
 	svc := drive.New(drive.Config{Store: dstore, Objects: sealedObjects(objects), OrgID: cfg.App.OrgID, Limits: driveLimits(objects), Log: log, PlanLimits: planLimits,
-		SpoolDir: os.Getenv("DRIVE_SPOOL_DIR"),
+		SpoolDir:  os.Getenv("DRIVE_SPOOL_DIR"),
 		WriteGate: driveReadOnlyGate(cw.ctl),
 		Audit: func(actx context.Context, org string, e drive.AuditEntry) {
 			d := map[string]any{"actor_kind": e.Actor.Kind}

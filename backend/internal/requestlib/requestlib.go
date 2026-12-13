@@ -34,23 +34,27 @@ const (
 
 // Item is a saved request. OfficeID is "" for a private one, the office id otherwise ("general" = the whole company).
 type Item struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	Text      string    `json:"text"`
-	OfficeID  string    `json:"office_id"`
-	AgentID   string    `json:"agent_id"` // optional: the agent that does it best
-	Status    string    `json:"status"`
-	Author    string    `json:"author"`
-	Uses      int       `json:"uses"`
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Text     string `json:"text"`
+	OfficeID string `json:"office_id"`
+	AgentID  string `json:"agent_id"` // optional: the agent that does it best
+	Status   string `json:"status"`
+	Author   string `json:"author"`
+	Uses     int    `json:"uses"`
+	// Schema types the blanks (guided form); Version counts the changes of text, schema or agent (forms.go).
+	Schema    []Field   `json:"schema"`
+	Version   int       `json:"version"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Input is what a person writes.
 type Input struct {
-	Title   string `json:"title"`
-	Text    string `json:"text"`
-	AgentID string `json:"agent_id"`
+	Title   string  `json:"title"`
+	Text    string  `json:"text"`
+	AgentID string  `json:"agent_id"`
+	Schema  []Field `json:"schema"`
 }
 
 // Store keeps the items of an organization.
@@ -101,6 +105,11 @@ func Clean(in Input) (Input, error) {
 	case utf8.RuneCountInString(in.AgentID) > 80:
 		return in, fmt.Errorf("%w: invalid agent", domain.ErrInvalid)
 	}
+	sc, err := CleanSchema(in.Text, in.Schema)
+	if err != nil {
+		return in, err
+	}
+	in.Schema = sc
 	return in, nil
 }
 
@@ -108,16 +117,43 @@ func Clean(in Input) (Input, error) {
 func NewItem(author string, in Input, now time.Time) Item {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
-	return Item{ID: "rl_" + hex.EncodeToString(b), Title: in.Title, Text: in.Text, AgentID: in.AgentID, Author: author, CreatedAt: now, UpdatedAt: now}
+	return Item{ID: "rl_" + hex.EncodeToString(b), Title: in.Title, Text: in.Text, AgentID: in.AgentID, Schema: in.Schema, Version: 1, Author: author, CreatedAt: now, UpdatedAt: now}
 }
 
 // MemStore is the in-memory store.
 type MemStore struct {
 	mu    sync.Mutex
 	items map[string]map[string]Item
+	vers  map[string][]VersionEntry
 }
 
-func NewMemStore() *MemStore { return &MemStore{items: map[string]map[string]Item{}} }
+func NewMemStore() *MemStore {
+	return &MemStore{items: map[string]map[string]Item{}, vers: map[string][]VersionEntry{}}
+}
+
+var _ Versioned = (*MemStore)(nil)
+
+func (m *MemStore) AddVersion(_ context.Context, org string, v VersionEntry) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := org + "|" + v.ItemID
+	for _, old := range m.vers[k] {
+		if old.Version == v.Version {
+			return nil // the same version is kept once (an edit that changed nothing)
+		}
+	}
+	if len(m.vers[k]) >= MaxVersions {
+		m.vers[k] = m.vers[k][1:]
+	}
+	m.vers[k] = append(m.vers[k], v)
+	return nil
+}
+
+func (m *MemStore) Versions(_ context.Context, org, id string) ([]VersionEntry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]VersionEntry{}, m.vers[org+"|"+id]...), nil
+}
 
 func (m *MemStore) List(_ context.Context, org string) ([]Item, error) {
 	m.mu.Lock()

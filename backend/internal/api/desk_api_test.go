@@ -113,7 +113,7 @@ func TestDeskFlow(t *testing.T) {
 		t.Fatalf("a desk that is off is not listed: %v", got)
 	}
 	e.json("POST", api1+"/desk/questions", emp, map[string]any{"office_id": p.dep, "text": "¿puedo firmar un NDA?"}, 404)
-	e.json("GET", dep, emp, nil, 404)  // a private department answers like a missing one
+	e.json("GET", dep, emp, nil, 404) // a private department answers like a missing one
 	e.json("PUT", dep, emp, map[string]any{"enabled": true, "agent_id": "legal"}, 404)
 	e.json("GET", api1+"/offices/"+p.dep+"/desk/questions", emp, nil, 404)
 

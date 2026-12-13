@@ -33,8 +33,8 @@ type workScope struct {
 	m      *offices.Model // nil: everything visible (no offices, no auth, nothing restricted)
 	v      offices.Viewer
 	err    error
-	agents map[string][]string // request -> the agents of its tasks (filled by index or on demand)
-	seen   map[string]bool     // request -> visible
+	agents map[string][]string     // request -> the agents of its tasks (filled by index or on demand)
+	seen   map[string]bool         // request -> visible
 	tasks  map[string]*domain.Task // task id -> task (nil: missing), filled on demand or all at once (preloadTasks)
 	all    bool                    // tasks holds every task of the organization
 	r      *http.Request
@@ -278,7 +278,9 @@ func (w *workScope) agentMemory(m domain.Memory) bool {
 }
 
 // memoryItem reports whether the person sees a long-term memory document: one of an office is that office's.
-func (w *workScope) memoryItem(it memory.Item) bool { return it.OfficeID == "" || w.office(it.OfficeID) }
+func (w *workScope) memoryItem(it memory.Item) bool {
+	return it.OfficeID == "" || w.office(it.OfficeID)
+}
 
 // filter is the rule for the application's reads (the chat history, the office chat's routing).
 func (w *workScope) filter() application.WorkFilter {

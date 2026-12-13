@@ -68,26 +68,27 @@ const (
 
 // Why an event did not start work (the "reason" of a run and of the audit entry).
 const (
-	SkipDisabled    = "disabled"
-	SkipPaused      = "paused"
-	SkipOrgBlocked  = "org_blocked" // kill switch or read-only mode
-	SkipEventType   = "event_type"  // the trigger does not subscribe to it
-	SkipFolder      = "folder_out_of_office"
-	SkipAgentOrigin = "agent_origin"    // an agent caused it and the trigger does not react to agents
-	SkipLoop        = "loop"            // the chain of triggers came back to this one
-	SkipTooDeep     = "too_deep"        // a chain longer than MaxDepth
-	SkipDuplicate   = "duplicate_event" // the same event id or signed message
-	SkipSamePayload = "duplicate_payload"
-	SkipCooldown    = "cooldown"
-	SkipRate        = "rate_limited"
-	SkipOrgRate     = "org_rate_limited"
-	SkipOtherOffice = "agent_other_office"
-	SkipOfficeGone  = "office_unavailable"
-	SkipBudget      = "budget_exceeded"
-	SkipBudgetUnk   = "budget_unavailable"
-	SkipRefused     = "request_refused"
-	SkipNoRequester = "no_requester"
-	SkipUnavailable = "activity_unavailable"
+	SkipDisabled      = "disabled"
+	SkipPaused        = "paused"
+	SkipOrgBlocked    = "org_blocked" // kill switch or read-only mode
+	SkipEventType     = "event_type"  // the trigger does not subscribe to it
+	SkipFolder        = "folder_out_of_office"
+	SkipAgentOrigin   = "agent_origin"    // an agent caused it and the trigger does not react to agents
+	SkipLoop          = "loop"            // the chain of triggers came back to this one
+	SkipTooDeep       = "too_deep"        // a chain longer than MaxDepth
+	SkipDuplicate     = "duplicate_event" // the same event id or signed message
+	SkipSamePayload   = "duplicate_payload"
+	SkipCooldown      = "cooldown"
+	SkipRate          = "rate_limited"
+	SkipOrgRate       = "org_rate_limited"
+	SkipOtherOffice   = "agent_other_office"
+	SkipOfficeGone    = "office_unavailable"
+	SkipBudget        = "budget_exceeded"
+	SkipBudgetUnk     = "budget_unavailable"
+	SkipRefused       = "request_refused"
+	SkipNoRequester   = "no_requester"
+	SkipRequesterLeft = "requester_left" // the person the work is for no longer belongs to the department
+	SkipUnavailable   = "activity_unavailable"
 )
 
 // Run statuses.

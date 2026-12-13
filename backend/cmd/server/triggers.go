@@ -138,7 +138,7 @@ func wireTriggers(ctx context.Context, cfg config.Config, pg *postgres.Store, re
 		st = pg.Triggers()
 	}
 	rq := triggerRequests{inboxRequests{orch: orch, agents: agents}}
-	tcfg := triggers.Config{Store: st, Requests: rq, Team: rq, Directory: triggerDirectory{of: of, dr: dr}, Budget: triggerBudget{orch: orch, of: of},
+	tcfg := triggers.Config{Store: st, Requests: rq, RequesterActive: officeStillBelongs(cfg.AuthEnabled, of), Team: rq, Directory: triggerDirectory{of: of, dr: dr}, Budget: triggerBudget{orch: orch, of: of},
 		Sealer: cw.vault,
 		Gate: func(ctx context.Context, org string) error {
 			if cw.ctl == nil {

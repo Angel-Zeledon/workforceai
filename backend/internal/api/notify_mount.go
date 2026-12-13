@@ -37,11 +37,11 @@ func (s *server) mountNotifyPublic(r chi.Router) {
 
 func (s *server) notifyAPI() notify.API {
 	return notify.API{
-		Svc:   s.Notify,
-		Org:   s.org,
-		Actor: s.actor,
-		Fail:  s.fail,
-		Write: writeJSON,
+		Svc:      s.Notify,
+		Org:      s.org,
+		Actor:    s.actor,
+		Fail:     s.fail,
+		Write:    writeJSON,
 		URLParam: func(r *http.Request, name string) string { return chi.URLParam(r, name) },
 		Audit: func(r *http.Request, action, entity, id string, details map[string]any) {
 			if s.Rec == nil {

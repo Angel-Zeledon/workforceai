@@ -81,7 +81,7 @@ func TestIsolation_Files(t *testing.T) {
 		{"d-ven", "/Offices/Legal/s.md", false}, // a malicious instruction asking for the base office's file
 		{"d-legal", "/Offices/Legal/s.md", true},
 		{"d-legal", "/Offices/Ventas/s.md", false},
-		{"", "/Offices/Legal/s.md", true},  // unknown office: the base
+		{"", "/Offices/Legal/s.md", true},   // unknown office: the base
 		{"", "/Offices/Ventas/s.md", false}, // and never another
 	}
 	for _, c := range cases {

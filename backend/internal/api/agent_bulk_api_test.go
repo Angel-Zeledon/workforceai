@@ -10,9 +10,9 @@ import (
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/connections"
+	longmem "aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/vault"
-	longmem "aiworkforce/backend/internal/memory"
 )
 
 // P7: change several agents at once (POST /agents/bulk) and clone an agent (POST /agents/{id}/clone).
@@ -195,12 +195,12 @@ func TestBulkPreviewThenApply(t *testing.T) {
 
 	// what is invalid is a 400 for the whole call
 	for name, body := range map[string]map[string]any{
-		"no agents":   {"agent_ids": []string{}, "changes": map[string]any{"tone": "mx"}},
-		"no changes":  {"agent_ids": []string{"legal"}, "changes": map[string]any{}},
-		"bad tone":    {"agent_ids": []string{"legal"}, "changes": map[string]any{"tone": "klingon"}},
-		"bad level":   {"agent_ids": []string{"legal"}, "changes": map[string]any{"level": "yolo"}},
-		"negative":    {"agent_ids": []string{"legal"}, "changes": map[string]any{"monthly_budget_usd": -1}},
-		"no conn id":  {"agent_ids": []string{"legal"}, "changes": map[string]any{"connections_add": []map[string]any{{"capabilities": []string{"db.read"}}}}},
+		"no agents":  {"agent_ids": []string{}, "changes": map[string]any{"tone": "mx"}},
+		"no changes": {"agent_ids": []string{"legal"}, "changes": map[string]any{}},
+		"bad tone":   {"agent_ids": []string{"legal"}, "changes": map[string]any{"tone": "klingon"}},
+		"bad level":  {"agent_ids": []string{"legal"}, "changes": map[string]any{"level": "yolo"}},
+		"negative":   {"agent_ids": []string{"legal"}, "changes": map[string]any{"monthly_budget_usd": -1}},
+		"no conn id": {"agent_ids": []string{"legal"}, "changes": map[string]any{"connections_add": []map[string]any{{"capabilities": []string{"db.read"}}}}},
 	} {
 		if c := b.e.status("POST", api1+"/agents/bulk", owner, body); c != 400 {
 			t.Fatalf("%s = %d, want 400", name, c)

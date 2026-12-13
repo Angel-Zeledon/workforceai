@@ -61,6 +61,7 @@ import (
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
+	"aiworkforce/backend/internal/extractions"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
@@ -74,6 +75,7 @@ import (
 	"aiworkforce/backend/internal/meetings" // meetings-block
 	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/memory"
+	"aiworkforce/backend/internal/mytasks"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/officetemplates"
@@ -282,6 +284,11 @@ type Deps struct {
 	SLO *slo.Service
 	// Triggers serves the event triggers of a department (triggers.go) and the public POST /triggers/{id}/events. Optional.
 	Triggers *triggers.Service
+	// MyTasks serves the scheduled tasks of a person (my_tasks.go), Extractions the extraction of a watched folder to a table
+	// (extractions.go) and Voice the dictation of the composer (voice.go). All optional: nil leaves its routes off.
+	MyTasks     *mytasks.Service
+	Extractions *extractions.Service
+	Voice       *VoiceDeps
 	// DLP serves the data-protection rules (dlp.go); the gateway reads the same service. Optional.
 	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
@@ -557,6 +564,9 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)
 			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)
 			s.mountObservability(r) // SLOs, error budget and alerts for IT (observability.go)
+			s.mountMyTasks(r)       // scheduled tasks of a person (my_tasks.go)
+			s.mountExtractions(r)   // watched folder -> table (extractions.go)
+			s.mountVoice(r)         // dictation in the composer (voice.go)
 			s.mountTriggers(r)      // event triggers per department, ERP profiles and report (triggers.go)
 			s.mountDLP(r)           // data-protection rules per department, connection and agent (dlp.go)
 			s.mountCustomers(r)

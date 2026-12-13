@@ -46,7 +46,9 @@ func NewAgentHistory(d Deps, store agenthistory.Store) *agenthistory.Service {
 			return ids, err
 		}}
 	if d.Rec != nil {
-		h.Audit = func(ctx context.Context, org string, a domain.AuditLog) { d.Rec.Audit(application.WithOrg(ctx, org), a) }
+		h.Audit = func(ctx context.Context, org string, a domain.AuditLog) {
+			d.Rec.Audit(application.WithOrg(ctx, org), a)
+		}
 	}
 	return h
 }

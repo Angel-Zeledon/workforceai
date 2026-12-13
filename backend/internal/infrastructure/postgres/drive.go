@@ -305,7 +305,7 @@ func (d *DriveStore) searchTerms(ctx context.Context, org string, q drive.Search
 		       ts_rank_cd(f.search_mem, qq.q, 32)::float8 AS score, left(f.search_text, 6000)
 		FROM drive_files f JOIN drive_folders fo ON fo.org_id=f.org_id AND fo.id=f.folder_id, qq
 		WHERE f.org_id=$1 AND f.deleted_at IS NULL AND fo.deleted_at IS NULL AND f.search_mem @@ qq.q
-		  AND (cardinality($3::text[]) = 0 OR `+scopeMatch("$3", false)+`)
+		  AND (cardinality($3::text[]) = 0 OR ` + scopeMatch("$3", false) + `)
 		ORDER BY score DESC, fo.path, f.name LIMIT $4`
 	return many(ctx, d.S, org, func(r scanner) (drive.Hit, error) {
 		var h drive.Hit
@@ -339,7 +339,7 @@ func (d *DriveStore) Search(ctx context.Context, org string, q drive.SearchQuery
 		FROM drive_files f JOIN drive_folders fo ON fo.org_id=f.org_id AND fo.id=f.folder_id, qq
 		WHERE f.org_id=$1 AND f.deleted_at IS NULL AND fo.deleted_at IS NULL
 		  AND (` + vec + ` @@ qq.q OR lower(f.name) LIKE '%' || lower($5) || '%')
-		  AND (cardinality($3::text[]) = 0 OR `+scopeMatch("$3", false)+`)
+		  AND (cardinality($3::text[]) = 0 OR ` + scopeMatch("$3", false) + `)
 		ORDER BY score DESC, fo.path, f.name LIMIT $4`
 	likeEsc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q.Query)
 	// An explicit but empty scope means "nothing readable": return no rows.

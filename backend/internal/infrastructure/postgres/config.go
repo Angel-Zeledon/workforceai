@@ -13,8 +13,8 @@ import (
 // Every call runs through WithOrgTx, so Row-Level Security applies.
 
 var (
-	_ application.ConfigStore = (*Store)(nil)
-	_ application.OrgLister   = (*Store)(nil)
+	_ application.ConfigStore       = (*Store)(nil)
+	_ application.OrgLister         = (*Store)(nil)
 	_ application.OrgCreatedAtStore = (*Store)(nil)
 )
 
