@@ -1504,6 +1504,11 @@ class PredictionLog(UUIDMixin, Base):
         index=True,
     )
     request_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # End-to-end audit: which trace (W3C ``traceparent`` trace-id, else the request id)
+    # produced this row, with which registered model version, from which input.
+    trace_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    model_version_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    input_hash: Mapped[str | None] = mapped_column(String(64))
     n_rows: Mapped[int] = mapped_column(Integer, nullable=False)
     latency_ms: Mapped[float | None] = mapped_column(Float)
     status: Mapped[str] = mapped_column(String(16), default="ok", nullable=False, index=True)

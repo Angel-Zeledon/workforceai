@@ -1464,6 +1464,31 @@ def _explain_flag(payload: dict, request: Request) -> bool:
     return v is True
 
 
+def _trace_fields(request: Request, request_id: str, d: Deployment, rows: list) -> dict[str, Any]:
+    """``trace_id`` / ``model_version_id`` / ``input_hash`` for the audit columns of a log row.
+
+    The trace id is the trace-id of a valid W3C ``traceparent`` header, else the request id.
+    The hash is over the canonical JSON of the rows, so two identical inputs hash the same.
+    """
+    trace_id = request_id
+    try:
+        parts = (request.headers.get("traceparent") or "").split("-")
+        if len(parts) == 4 and len(parts[1]) == 32 and int(parts[1], 16):
+            trace_id = parts[1]
+    except ValueError:
+        pass
+    try:
+        blob = json.dumps(rows, sort_keys=True, default=str, separators=(",", ":")).encode()
+        input_hash: str | None = hashlib.sha256(blob).hexdigest()
+    except (TypeError, ValueError):
+        input_hash = None
+    return {
+        "trace_id": trace_id,
+        "model_version_id": d.registered_model_version_id,
+        "input_hash": input_hash,
+    }
+
+
 def _log_meta(served: Any, prediction_ids: list[str | None] | None) -> dict | None:
     meta: dict[str, Any] = {}
     if served is not None:
@@ -1694,6 +1719,7 @@ def _execute_prediction(
                 deployment_id=d.id,
                 workspace_id=d.workspace_id,
                 request_id=request_id,
+                **_trace_fields(request, request_id, d, rows),
                 n_rows=len(rows),
                 latency_ms=None,
                 status="error",
@@ -1768,6 +1794,7 @@ def _execute_prediction(
             deployment_id=d.id,
             workspace_id=d.workspace_id,
             request_id=request_id,
+            **_trace_fields(request, request_id, d, rows),
             n_rows=len(rows),
             latency_ms=latency,
             status="ok",
@@ -1818,6 +1845,7 @@ def _execute_prediction(
         "predictions": explained.pop("predictions", out_preds),
         "latency_ms": latency,
         "request_id": request_id,
+        "trace_id": _trace_fields(request, request_id, d, rows)["trace_id"],
         "ignored_columns": ignored,
         "column_mapping": column_mapping,
         "model": _answering_model(db, d, served),
