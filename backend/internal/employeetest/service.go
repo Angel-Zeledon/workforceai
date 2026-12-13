@@ -587,7 +587,7 @@ func (s *Service) runCase(ctx context.Context, a domain.Agent, c Case, est Estim
 	if s.cfg.Budget != nil {
 		perReq = max(0.05, s.taskEstimate(a, c, locale))
 	}
-	rctx := application.WithRehearsal(application.WithBudgetCap(ctx, perReq), true)
+	rctx := application.WithEnv(application.WithRehearsal(application.WithBudgetCap(ctx, perReq), true), application.EnvDraft) // the draft as edited, with the test connections
 	title := clip(c.Title, 80)
 	plan := application.PlanResponse{Objectives: []string{title}, Tasks: []application.PlannedTask{{
 		Key: "t1", Title: title, AgentID: a.ID, Reason: "Prueba de empleado",

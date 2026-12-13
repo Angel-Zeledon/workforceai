@@ -302,7 +302,7 @@ func (o *Orchestrator) applyMeta(ctx context.Context, rs *run) {
 	if meta.ConversationID != "" {
 		rs.convID = meta.ConversationID
 	}
-	rs.ext.readOnly, rs.ext.rehearsal, rs.ext.tainted = meta.ReadOnly, meta.Rehearsal, meta.Tainted
+	rs.ext.readOnly, rs.ext.rehearsal, rs.ext.tainted, rs.ext.env = meta.ReadOnly, meta.Rehearsal, meta.Tainted, meta.Env
 	if meta.Rehearsal {
 		o.rehearsal.MarkRequest(o.org(ctx), rs.req.ID)
 	}

@@ -55,13 +55,13 @@ func (p *PgStore) PutPointer(ctx context.Context, org string, x Pointer) error {
 }
 
 const promoCols = `id, agent_id, office_id, kind, from_env, to_env, version, config_hash, base_version, applied_version, applied_hash, partial, author, status,
-	note, requested_by, requested_at, decided_by, decided_at, decision_note, override, override_reason, gate, diff, bindings`
+	note, requested_by, requested_at, decided_by, decided_at, decision_note, override, override_reason, sole, gate, diff, bindings`
 
 func scanPromo(row pgx.Row) (Promotion, error) {
 	var x Promotion
 	var gate, diff, binds []byte
 	if err := row.Scan(&x.ID, &x.AgentID, &x.OfficeID, &x.Kind, &x.FromEnv, &x.ToEnv, &x.Version, &x.ConfigHash, &x.BaseVersion, &x.AppliedVersion, &x.AppliedHash,
-		&x.Partial, &x.Author, &x.Status, &x.Note, &x.RequestedBy, &x.RequestedAt, &x.DecidedBy, &x.DecidedAt, &x.DecisionNote, &x.Override, &x.OverrideReason,
+		&x.Partial, &x.Author, &x.Status, &x.Note, &x.RequestedBy, &x.RequestedAt, &x.DecidedBy, &x.DecidedAt, &x.DecisionNote, &x.Override, &x.OverrideReason, &x.Sole,
 		&gate, &diff, &binds); err != nil {
 		return x, err
 	}
@@ -91,10 +91,10 @@ func (p *PgStore) AddPromotion(ctx context.Context, org string, x Promotion) err
 	binds, _ := json.Marshal(x.Bindings)
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO agent_promotions (org_id, id, agent_id, office_id, kind, from_env, to_env, version, config_hash, base_version, applied_version,
-				applied_hash, partial, author, status, note, requested_by, requested_at, decided_by, decided_at, decision_note, override, override_reason, gate, diff, bindings)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
+				applied_hash, partial, author, status, note, requested_by, requested_at, decided_by, decided_at, decision_note, override, override_reason, sole, gate, diff, bindings)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)`,
 			org, x.ID, x.AgentID, x.OfficeID, x.Kind, x.FromEnv, x.ToEnv, x.Version, x.ConfigHash, x.BaseVersion, x.AppliedVersion, x.AppliedHash, x.Partial, x.Author,
-			x.Status, x.Note, x.RequestedBy, x.RequestedAt, x.DecidedBy, x.DecidedAt, x.DecisionNote, x.Override, x.OverrideReason, gate, diff, binds)
+			x.Status, x.Note, x.RequestedBy, x.RequestedAt, x.DecidedBy, x.DecidedAt, x.DecisionNote, x.Override, x.OverrideReason, x.Sole, gate, diff, binds)
 		return err
 	})
 	var pe *pgconn.PgError
@@ -125,9 +125,9 @@ func (p *PgStore) UpdatePromotion(ctx context.Context, org string, x Promotion, 
 	binds, _ := json.Marshal(x.Bindings)
 	return p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE agent_promotions SET status=$3, applied_version=$4, applied_hash=$5, partial=$6, decided_by=$7, decided_at=$8,
-				decision_note=$9, override=$10, override_reason=$11, gate=$12, bindings=$13
-			WHERE org_id=$1 AND id=$2 AND status=$14`,
-			org, x.ID, x.Status, x.AppliedVersion, x.AppliedHash, x.Partial, x.DecidedBy, x.DecidedAt, x.DecisionNote, x.Override, x.OverrideReason, gate, binds, from)
+				decision_note=$9, override=$10, override_reason=$11, sole=$12, gate=$13, bindings=$14
+			WHERE org_id=$1 AND id=$2 AND status=$15`,
+			org, x.ID, x.Status, x.AppliedVersion, x.AppliedHash, x.Partial, x.DecidedBy, x.DecidedAt, x.DecisionNote, x.Override, x.OverrideReason, x.Sole, gate, binds, from)
 		if err == nil && tag.RowsAffected() == 0 {
 			return fmt.Errorf("%w: the request was already decided", domain.ErrConflict)
 		}

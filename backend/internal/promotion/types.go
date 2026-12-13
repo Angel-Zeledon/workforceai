@@ -116,7 +116,9 @@ type Promotion struct {
 	// Override: approved with a failing gate by the direction, with Reason; Gate is what was checked when it was decided.
 	Override       bool   `json:"override"`
 	OverrideReason string `json:"override_reason,omitempty"`
-	Gate           *Gate  `json:"gate,omitempty"`
+	// Sole: approved by the one person of the direction (their own request or change); the reason is the decision note.
+	Sole bool  `json:"sole,omitempty"`
+	Gate *Gate `json:"gate,omitempty"`
 	// Diff is what changes in production against the version production holds now.
 	Diff []Change `json:"diff"`
 	// Bindings: the connectors of the target environment when it was decided.

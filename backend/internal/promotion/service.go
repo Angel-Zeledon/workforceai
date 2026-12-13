@@ -644,6 +644,10 @@ type Decider struct {
 	Direction bool
 	// Solo: the installation has no people to tell apart (the open demo without authentication): the separation of duties cannot apply.
 	Solo bool
+	// SoleApprover: the direction has only one person and nobody else could decide this (the API worked it out: no other
+	// holder of the direction and no other leader of the agent's branch). That person may approve their own request, or
+	// their own change, with a written reason; the promotion then carries a visible mark. Same pattern as offices/sole.go.
+	SoleApprover bool
 }
 
 // ApproveInput approves a pending promotion.
@@ -692,11 +696,23 @@ func (s *Service) Approve(ctx context.Context, in ApproveInput) (Promotion, erro
 	if err != nil {
 		return Promotion{}, err
 	}
+	self := ""
 	if !in.Solo && in.Actor == p.RequestedBy {
-		return Promotion{}, forbidden("own_request", "you asked for this: someone else has to approve it")
+		self = "own_request"
+	} else if !in.Solo && p.Kind == KindPromote && p.Author != "" && in.Actor == p.Author {
+		self = "own_change"
 	}
-	if !in.Solo && p.Kind == KindPromote && p.Author != "" && in.Actor == p.Author {
-		return Promotion{}, forbidden("own_change", "you wrote this version: someone else has to approve it")
+	if self != "" {
+		if !(in.SoleApprover && in.Direction) {
+			if self == "own_request" {
+				return Promotion{}, forbidden(self, "you asked for this: someone else has to approve it")
+			}
+			return Promotion{}, forbidden(self, "you wrote this version: someone else has to approve it")
+		}
+		if utf8.RuneCountInString(strings.TrimSpace(in.Reason)) < MinOverride {
+			return Promotion{}, invalid("sole_reason_required", "nobody else can approve this, so you may; write why (at least %d characters): it stays marked in the record", MinOverride)
+		}
+		p.Sole = true
 	}
 	_, chain, err := s.cfg.Scope(ctx, org, p.AgentID)
 	if err != nil {
@@ -730,6 +746,9 @@ func (s *Service) Approve(ctx context.Context, in ApproveInput) (Promotion, erro
 	}
 	now := s.now()
 	p.Status, p.DecidedBy, p.DecidedAt, p.DecisionNote = StatusApplied, in.Actor, &now, clipNote(in.Note)
+	if p.Sole {
+		p.DecisionNote = clipNote(strings.TrimSpace(in.Reason))
+	}
 	ptr := Pointer{AgentID: p.AgentID, Env: EnvProduction, Version: p.Version, ConfigHash: p.ConfigHash, PromotionID: p.ID, SetBy: in.Actor, SetAt: now}
 	if p.Kind == KindRollback {
 		if in.Restore == nil {
@@ -759,7 +778,7 @@ func (s *Service) Approve(ctx context.Context, in ApproveInput) (Promotion, erro
 		act = "promotion.override"
 	}
 	s.audit(ctx, org, in.Actor, act, p.AgentID, map[string]any{"promotion": p.ID, "kind": p.Kind, "version": p.Version, "applied_version": p.AppliedVersion,
-		"requested_by": p.RequestedBy, "override": p.Override, "override_reason": p.OverrideReason, "gate_passed": g.Passed, "partial": p.Partial})
+		"requested_by": p.RequestedBy, "override": p.Override, "override_reason": p.OverrideReason, "gate_passed": g.Passed, "partial": p.Partial, "sole_approver": p.Sole})
 	return p, nil
 }
 

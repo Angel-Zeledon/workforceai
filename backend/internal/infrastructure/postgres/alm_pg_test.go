@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/evalcenter"
 	"aiworkforce/backend/internal/promotion"
@@ -29,7 +30,7 @@ func TestEvalCenterAndPromotionStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer admin.Close(ctx)
-	for _, f := range []string{"migrations/1260_eval_center.sql", "migrations/1261_agent_environments.sql"} {
+	for _, f := range []string{"migrations/1260_eval_center.sql", "migrations/1261_agent_environments.sql", "migrations/1262_environments_pin.sql"} {
 		sql, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
@@ -132,13 +133,14 @@ func TestEvalCenterAndPromotionStores(t *testing.T) {
 	done := got2
 	d := now.Add(time.Minute)
 	done.Status, done.DecidedBy, done.DecidedAt, done.Override, done.OverrideReason = promotion.StatusApplied, "lider", &d, true, "incidente en producción con un cliente"
+	done.Sole = true
 	if err := ps.UpdatePromotion(ctx, "org-a", done, promotion.StatusPending); err != nil {
 		t.Fatal(err)
 	}
 	if err := ps.UpdatePromotion(ctx, "org-a", done, promotion.StatusPending); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("a request is decided once: %v", err)
 	}
-	if l, _ := ps.ListPromotions(ctx, "org-a", "bot", promotion.StatusApplied, 10); len(l) != 1 || !l[0].Override {
+	if l, _ := ps.ListPromotions(ctx, "org-a", "bot", promotion.StatusApplied, 10); len(l) != 1 || !l[0].Override || !l[0].Sole {
 		t.Fatalf("%+v", l)
 	}
 	if err := ps.AddPromotion(ctx, "org-a", second); err != nil { // nothing pending any more
@@ -195,7 +197,21 @@ func TestEvalCenterAndPromotionStores(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, f := range []string{"../../../migrations/down/1261_agent_environments_down.sql", "../../../migrations/down/1260_eval_center_down.sql"} {
+	// the environment a request runs in survives a restart (migration 1262)
+	if err := env.Store.PutRunMeta(ctx, "org-a", application.RunMeta{RequestID: "req-env", Env: "draft", RemovedTaskIDs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := env.Store.GetRunMeta(ctx, "org-a", "req-env"); err != nil || m.Env != "draft" {
+		t.Fatalf("run meta env: %+v %v", m, err)
+	}
+	if err := env.Store.PutRunMeta(ctx, "org-a", application.RunMeta{RequestID: "req-live", RemovedTaskIDs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := env.Store.GetRunMeta(ctx, "org-a", "req-live"); m.Env != "" {
+		t.Fatalf("live traffic has no environment mark: %+v", m)
+	}
+
+	for _, f := range []string{"../../../migrations/down/1262_environments_pin_down.sql", "../../../migrations/down/1261_agent_environments_down.sql", "../../../migrations/down/1260_eval_center_down.sql"} {
 		down, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

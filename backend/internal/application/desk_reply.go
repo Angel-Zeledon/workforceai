@@ -74,6 +74,7 @@ func (o *Orchestrator) DeskReply(ctx context.Context, q DeskQuestion) (DeskAnswe
 		return DeskAnswer{}, ErrDeskUnavailable
 	}
 	style := o.loadStyle(ctx)
+	agent = o.pinAgents(ctx, []domain.Agent{agent}, &style)[0]
 	req := ChatReplyRequest{
 		Agent: chatAgent(agent, style.Locale), Text: truncate(strings.TrimSpace(q.Question), 800),
 		Conversation: "desk", Intent: domain.IntentQuestion, Topic: "general", ResponderRole: domain.RolePrimary,

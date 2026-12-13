@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { errorKey, stage, actions, lastRunBySet, overrideValid } from "./almLogic.ts";
+import { errorKey, stage, actions, lastRunBySet, overrideValid, setProblem, splitLines, chainOf, requirementsFor, emptyCase } from "./almLogic.ts";
 
 const env = (o = {}) => ({ draft: { config_hash: "b" }, test: null, production: null, pending: null, can_request: true, can_decide: true, can_override: false, ...o });
 
@@ -34,4 +34,41 @@ test("last run per set takes the newest and override needs a real reason", () =>
   assert.equal(m.s.id, "2");
   assert.equal(overrideValid("corto"), false);
   assert.equal(overrideValid("es urgente por el cliente"), true);
+});
+
+test("a set needs a name, cases, a question and a way to grade", () => {
+  const ok = { ...emptyCase(), prompt: "¿Plazo?", facts: ["30 días"] };
+  assert.equal(setProblem("", [ok]), "name");
+  assert.equal(setProblem("Plazos", []), "cases");
+  assert.equal(setProblem("Plazos", [{ ...ok, prompt: " " }]), "prompt");
+  assert.equal(setProblem("Plazos", [{ ...ok, facts: [] }]), "criteria");
+  assert.equal(setProblem("Plazos", [{ ...ok, facts: [], must_cite: true }]), "");
+  assert.equal(setProblem("Plazos", [ok]), "");
+  assert.deepEqual(splitLines(" a \n\n b "), ["a", "b"]);
+});
+
+const tree = [{ id: "fin", name: "Finanzas" }, { id: "ap", name: "Cuentas por pagar", parent_id: "fin" }, { id: "prov", name: "Proveedores nacionales", parent_id: "ap" }, { id: "rh", name: "RR. HH." }];
+
+test("requirements come down the tree and the strictest wins", () => {
+  assert.deepEqual(chainOf("prov", tree), ["prov", "ap", "fin", "general"]);
+  const reqs = [
+    { id: "1", office_id: "general", set_id: "s1", min_score: 60 },
+    { id: "2", office_id: "fin", set_id: "s1", min_score: 80 },
+    { id: "3", office_id: "ap", set_id: "s2", min_score: 50 },
+    { id: "4", office_id: "rh", set_id: "s3", min_score: 90 },
+  ];
+  const rows = requirementsFor("prov", tree, reqs);
+  assert.equal(rows.length, 2);
+  const s1 = rows.find((r) => r.req.set_id === "s1");
+  assert.equal(s1.req.min_score, 80); assert.equal(s1.inherited, true); assert.equal(s1.fromName, "Finanzas");
+  assert.equal(rows.some((r) => r.req.set_id === "s3"), false); // another branch never applies
+  assert.equal(requirementsFor("ap", tree, reqs).find((r) => r.req.set_id === "s2").inherited, false);
+});
+
+test("the sole approver sees the exception only with a pending request", () => {
+  const p = { requested_by: "ana", gate: { passed: true, items: [] } };
+  assert.equal(actions(env({ pending: p, sole_approver: true }), "ana").sole, true);
+  assert.equal(actions(env({ sole_approver: true }), "ana").sole, false);
+  assert.equal(actions(env({ pending: p }), "ana").sole, false);
+  assert.equal(errorKey("sole_reason_required"), "alm.err.soleReason");
 });

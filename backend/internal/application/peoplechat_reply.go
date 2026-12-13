@@ -38,6 +38,7 @@ func (o *Orchestrator) PeopleChatReply(ctx context.Context, agentID, text string
 		return "", ErrNoReply
 	}
 	style := o.loadStyle(ctx)
+	agent = o.pinAgents(ctx, []domain.Agent{agent}, &style)[0]
 	loc := chatLocale(style)
 	req := ChatReplyRequest{
 		Agent: chatAgent(agent, style.Locale), Text: truncate(strings.TrimSpace(text), 800), Conversation: domain.ChatAgentPrefix + agent.ID,

@@ -110,7 +110,40 @@ func almAgentOffice(m *offices.Model, agentID string) string {
 
 // almDecider is who decides promotions of an agent: its department's leader (or above), or the direction for General.
 func (s *server) almDecider(r *http.Request, m *offices.Model, v offices.Viewer, agentID string) promotion.Decider {
-	return promotion.Decider{Actor: s.actor(r), MayDecide: almManages(m, v, almAgentOffice(m, agentID)), Direction: v.Admin, Solo: !s.AuthEnabled}
+	return promotion.Decider{Actor: s.actor(r), MayDecide: almManages(m, v, almAgentOffice(m, agentID)), Direction: v.Admin, Solo: !s.AuthEnabled,
+		SoleApprover: s.almSole(r, m, agentID)}
+}
+
+// almSole reports whether nobody but the caller could decide a promotion of the agent: they hold the direction of the
+// business and no other person holds it or leads the agent's branch (same idea as offices.NoOtherApprover). It fails
+// closed: when the members cannot be read the exception does not apply.
+func (s *server) almSole(r *http.Request, m *offices.Model, agentID string) bool {
+	if !s.AuthEnabled || s.Auth == nil {
+		return false
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	if !ok || !p.HasAnyFunction(auth.FuncBusiness) {
+		return false
+	}
+	members, err := s.Auth.ListMembers(r.Context(), p)
+	if err != nil {
+		return false
+	}
+	office := almAgentOffice(m, agentID)
+	for _, mb := range members {
+		if mb.UserID == p.UserID {
+			continue
+		}
+		for _, f := range mb.Functions {
+			if f == auth.FuncBusiness {
+				return false
+			}
+		}
+		if m != nil && almManages(m, offices.Viewer{UserID: mb.UserID}, office) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *server) almFail(w http.ResponseWriter, err error) {
@@ -449,9 +482,11 @@ func (s *server) compareEvalRuns(w http.ResponseWriter, r *http.Request) {
 
 type envOut struct {
 	promotion.State
-	CanRequest      bool                  `json:"can_request"`
-	CanDecide       bool                  `json:"can_decide"`
-	CanOverride     bool                  `json:"can_override"`
+	CanRequest  bool `json:"can_request"`
+	CanDecide   bool `json:"can_decide"`
+	CanOverride bool `json:"can_override"`
+	// SoleApprover: the viewer is the only person who could decide (they may approve their own request with a written reason).
+	SoleApprover    bool                  `json:"sole_approver"`
 	RollbackTargets []int                 `json:"rollback_targets"`
 	History         []promotion.Promotion `json:"history"`
 }
@@ -472,6 +507,7 @@ func (s *server) agentEnvironments(w http.ResponseWriter, r *http.Request) {
 	out.CanRequest = s.mayManageStay(m, v, id)
 	d := s.almDecider(r, m, v, id)
 	out.CanDecide, out.CanOverride = d.MayDecide, d.MayDecide && d.Direction
+	out.SoleApprover = d.MayDecide && d.Direction && d.SoleApprover
 	if out.RollbackTargets, err = s.Promotion.RollbackTargets(r.Context(), id); err != nil {
 		s.almFail(w, err)
 		return

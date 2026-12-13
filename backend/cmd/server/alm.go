@@ -37,6 +37,7 @@ func wireALM(ctx context.Context, cfg config.Config, log *slog.Logger, pg *postg
 	scope := api.ALMScope(deps)
 	prom := promotion.New(promotion.Config{Store: ps, Evals: es, Versions: versions, Scope: scope, OfficeChain: api.ALMOfficeChain(deps),
 		ConnectionOffice: api.ALMConnectionOffice(deps), Audit: audit, OrgID: cfg.App.OrgID})
+	wireEnvironments(log, orch, deps, ps)
 	log.Info("environments and promotion ready")
 	if rehearsal == nil {
 		return nil, prom
