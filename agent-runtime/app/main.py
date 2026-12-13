@@ -195,6 +195,14 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
                               configured_providers=[c.id for c in configured_providers()],
                               default_provider=default_provider())
 
+    @app.get("/v1/gateway-stats")
+    async def gateway_stats():
+        """AI gateway counters (semantic cache hit/miss/store, calls per model tier). Counts only, never content."""
+        from .gateway import METRICS
+        from .semantic_cache import CACHE
+
+        return {"counters": METRICS.snapshot(), "semantic_cache": CACHE.stats()}
+
     @app.post("/v1/plan", response_model=PlanResponse, response_model_exclude_none=True)
     async def plan(req: PlanRequest):
         req = _with_marker_lang(req, req.request_text)

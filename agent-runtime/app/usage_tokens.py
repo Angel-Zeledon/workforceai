@@ -56,6 +56,15 @@ def tokens_from_raw_usage(usage: Any) -> tuple[int, int, int]:
     return inp, min(_int(hit), inp), out
 
 
+def cache_write_from_raw_list(usages: list[Any]) -> int:
+    """Prompt tokens WRITTEN to the provider's cache (Anthropic cache_control breakpoints), summed over the requests of one
+    call. They are part of input_tokens (billed at a premium: engine adds it), never counted as a hit."""
+    total = 0
+    for u in usages:
+        total += _int(_get(u, "cache_creation_input_tokens") or _get(u, "cache_creation_tokens"))
+    return total
+
+
 def tokens_from_raw_list(usages: list[Any]) -> tuple[int, int, int]:
     """Sum of tokens_from_raw_usage over every provider request of one call (a JSON retry is a second request)."""
     i = c = o = 0

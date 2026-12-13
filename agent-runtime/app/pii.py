@@ -27,7 +27,8 @@ from .pii_detect import (DlpPolicy, PolicyBlocked, find_card, find_email, find_p
 
 MODES = ("mask", "strict", "allow")
 # Never touched: credentials and image payloads (base64 can contain any digit run).
-_SKIP_KEYS = frozenset({"images", "provider_credentials", "credential", "dlp_rules"})
+_SKIP_KEYS = frozenset({"images", "provider_credentials", "credential", "dlp_rules",
+                        "gateway", "model_tiers", "cache_scope"})
 
 _KINDS = ("CURP", "RFC", "NSS", "DNI", "NIE", "IBAN", "CLABE", "PASAPORTE", "CIE10",
           "SALARIO", "EMAIL", "TEL", "TARJETA", "RESERVADO")

@@ -77,6 +77,49 @@ func TestClientSendsPIIMode(t *testing.T) {
 	}
 }
 
+// The semantic cache's scope is built by the server per organization, department, agent and person, only when the
+// organization turned the cache on, and never taken from a caller's body.
+func TestClientBuildsTheCacheScopeOnlyWhenOnAndNeverFromTheCaller(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"objectives":[],"tasks":[]}`))
+	}))
+	defer srv.Close()
+	on := true
+	c := New(srv.URL).WithPolicy(func(context.Context) application.RuntimePolicy {
+		g := map[string]any{"prompt_cache": false}
+		if on {
+			g["semantic_cache"] = map[string]any{"enabled": true}
+		}
+		return application.RuntimePolicy{Gateway: g, ModelTiers: map[string]map[string]string{"small": {"openai": "gpt-4.1-mini"}}}
+	})
+	scope := func(org, office, actor string) any {
+		ctx := application.WithActor(application.WithRequestOffice(application.WithOrg(context.Background(), org), office), actor)
+		if _, err := c.Plan(ctx, application.PlanRequest{RequestText: "hola"}); err != nil {
+			t.Fatal(err)
+		}
+		return body["cache_scope"]
+	}
+	a := scope("o1", "fin", "ana")
+	if a == nil || a == "" || body["model_tiers"] == nil || body["gateway"] == nil {
+		t.Fatalf("scope or gateway missing: %v", body)
+	}
+	for _, other := range []any{scope("o2", "fin", "ana"), scope("o1", "rrhh", "ana"), scope("o1", "fin", "beto")} {
+		if other == a || other == nil {
+			t.Fatalf("scopes must differ across organization, department and person: %v vs %v", a, other)
+		}
+	}
+	if scope("o1", "", "ana") != nil || scope("o1", "fin", "") != nil {
+		t.Fatal("an unknown department or person must mean no scope (no cache)")
+	}
+	on = false
+	if scope("o1", "fin", "ana") != nil {
+		t.Fatal("the cache is off: no scope may be sent")
+	}
+}
+
 // The department's data-protection rules travel as dlp_rules on every model call; unreadable rules stop the call.
 func TestClientSendsDLPRulesAndFailsClosed(t *testing.T) {
 	var body map[string]any

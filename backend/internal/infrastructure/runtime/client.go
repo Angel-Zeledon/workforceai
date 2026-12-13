@@ -4,6 +4,8 @@ package runtime
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -132,7 +134,35 @@ func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) 
 	for k, v := range add {
 		m[k] = v
 	}
+	delete(m, "cache_scope") // never taken from a caller's body
+	if scope := cacheScope(ctx, p, m); scope != "" {
+		if sj, err := json.Marshal(scope); err == nil {
+			m["cache_scope"] = sj
+		}
+	}
 	return json.Marshal(m)
+}
+
+// cacheScope is the key the runtime's semantic cache is sealed by: organization + department + agent + the person who
+// asks (the files and memory an agent may read depend on that person, so two people never share an entry). Built only
+// when the organization turned the cache on; when any part is unknown there is no scope and so no cache (fail closed).
+func cacheScope(ctx context.Context, p application.RuntimePolicy, body map[string]json.RawMessage) string {
+	sc, _ := p.Gateway["semantic_cache"].(map[string]any)
+	if sc == nil || sc["enabled"] != true {
+		return ""
+	}
+	org, office, actor := application.OrgFrom(ctx, ""), application.RequestOfficeFrom(ctx), application.ActorFrom(ctx, "")
+	if org == "" || actor == "" || office == "" {
+		return ""
+	}
+	var agent struct {
+		ID string `json:"id"`
+	}
+	if raw, ok := body["agent"]; ok {
+		_ = json.Unmarshal(raw, &agent)
+	}
+	sum := sha256.Sum256([]byte(strings.Join([]string{org, office, agent.ID, actor}, "\x1f")))
+	return hex.EncodeToString(sum[:])
 }
 
 var (
