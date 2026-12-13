@@ -32,6 +32,7 @@ import { ApprovalSettings } from "./ApprovalSettings";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { LeadDelegation } from "./LeadDelegation";
 import { DataProtectionSettings } from "./DataProtectionSettings";
+import { SiemSettings } from "./SiemSettings";
 import { HoldingSettings } from "./HoldingSettings";
 import { ChannelsSettings } from "./ChannelsSettings";
 import { ExceptionalAccess } from "../admin/ExceptionalAccess";
@@ -41,10 +42,10 @@ import { useOffice3d } from "@/lib/preferences";
 
 /** Sub-pages of Settings. The URL (/settings?s=...) says which one is open, so the browser's Back button and the
  *  sidebar both just work: nothing needs a "Close" button. */
-const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels"] as const;
+const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels", "siem"] as const;
 type Sub = (typeof SUBS)[number];
 const SUB_TITLE: Record<Sub, string> = {
-  dataprotect: "dp.title", holding: "hold.title", channels: "chn.title",
+  dataprotect: "dp.title", holding: "hold.title", channels: "chn.title", siem: "siem.title",
   exceptional: "func.xa.title", officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
   office: "settings.title", hire: "hire.open", templates: "tpl.open", members: "members.title",
   kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title",
@@ -156,6 +157,7 @@ export function SettingsView() {
             {sub === "dataprotect" && <DataProtectionSettings />}
             {sub === "holding" && <HoldingSettings />}
             {sub === "channels" && <ChannelsSettings />}
+            {sub === "siem" && <SiemSettings />}
             {sub === "kill" && <KillSwitchDialog onClose={() => open(null)} />}
           </PageModeCtx.Provider>
         </div>
@@ -181,6 +183,7 @@ export function SettingsView() {
     { id: "dataprotect", group: "safety", testid: "settings-dataprotect", icon: "shield", title: t("dp.title"), body: t("dp.rowBody"), hidden: !signedIn || !(held === null || held.includes("platform") || held.includes("compliance")), run: () => open("dataprotect") },
     { id: "holding", group: "workspace", testid: "settings-holding", icon: "layers", title: t("hold.title"), body: t("hold.rowBody"), hidden: !signedIn || !isAdmin, run: () => open("holding") },
     { id: "channels", group: "workspace", testid: "settings-channels", icon: "plug", title: t("chn.title"), body: t("chn.rowBody"), hidden: !signedIn || !(held === null || held.includes("platform")), run: () => open("channels") },
+    { id: "siem", group: "safety", testid: "settings-siem", icon: "shield", title: t("siem.title"), body: t("siem.rowBody"), hidden: !signedIn || !(held === null || held.includes("platform")), run: () => open("siem") },
     { id: "approvals", group: "safety", tour: "settings.approvals", testid: "settings-approvals", icon: "shield", title: t("perm.settings.title"), body: t("perm.settings.rowBody"), run: () => open("approvals") },
     { id: "security", group: "safety", tour: "settings.security", testid: "settings-security", icon: "shield", title: t("nav.security"), body: t("settings.page.security"), run: () => open("security") },
     { id: "identity", group: "safety", testid: "settings-identity", icon: "users", title: t("idn.title"), body: t("idn.rowBody"), disabled: !isAdmin, hidden: noSession, run: () => open("identity") },

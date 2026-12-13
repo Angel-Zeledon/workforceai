@@ -447,6 +447,7 @@ func (o *Orchestrator) recordUsage(ctx context.Context, rs *run, taskID, agentID
 		o.log.Warn("record usage", "err", err)
 	}
 	u.CostUSD = cost
+	rs.execAcc(taskID).addUsage(u)
 	o.rec.Audit(ctx, domain.AuditLog{Actor: agentID, Action: "runtime.usage", Entity: "request", EntityID: rs.req.ID, Details: u})
 	o.emitMetrics(ctx)
 }

@@ -29,13 +29,13 @@ type connState struct {
 
 // runExt is the per-request state added by this feature.
 type runExt struct {
-	mu       sync.Mutex
-	readOnly bool                  // the human marked the request "no external actions"
-	env       string               // the environment the request runs in (envpin.go): "" = live traffic, "draft" = an evaluation of the draft
-	rehearsal bool                 // B9: the request runs as a rehearsal (rehearsal.go): no side effect is executed
-	tainted   bool                 // the request was started by third-party content (an inbox trigger): every task starts tainted
-	taint    map[string]*taskTaint // task id -> what it read
-	seen     map[string]*taskSeen  // task id -> ids of what its reads returned (evidence.go)
+	mu        sync.Mutex
+	readOnly  bool                  // the human marked the request "no external actions"
+	env       string                // the environment the request runs in (envpin.go): "" = live traffic, "draft" = an evaluation of the draft
+	rehearsal bool                  // B9: the request runs as a rehearsal (rehearsal.go): no side effect is executed
+	tainted   bool                  // the request was started by third-party content (an inbox trigger): every task starts tainted
+	taint     map[string]*taskTaint // task id -> what it read
+	seen      map[string]*taskSeen  // task id -> ids of what its reads returned (evidence.go)
 }
 
 type taskTaint struct {
@@ -386,6 +386,7 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 		// A read that survived connectionReads (budget of rounds): not executed.
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.read_skipped", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action}})
+		execFrom(ctx).decide(tr.Tool, tr.Action, "allow")
 		return true, OutcomeDone
 	}
 	if !o.admitTask(ctx, rs, *t) {
@@ -402,10 +403,12 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 	switch res.Decision {
 	case DecisionRehearsed: // B9: the gateway found a rehearsal the orchestrator did not (switch turned on just now)
 		o.rehearsedByGateway(ctx, rs, t, agent, tr, res)
+		execFrom(ctx).decide(tr.Tool, tr.Action, "rehearsed")
 		return true, OutcomeDone
 	case "denied":
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.denied", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "reason": res.DenyReason}})
+		execFrom(ctx).decide(tr.Tool, tr.Action, "deny")
 		noteTask(t, "Acción %s.%s denegada (%s)", tr.Tool, tr.Action, res.DenyReason)
 		return true, OutcomeDone
 	case "allowed":
@@ -414,6 +417,7 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 		}
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.executed", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "status": res.Status, "hold_id": res.HoldID}})
+		execFrom(ctx).decide(tr.Tool, tr.Action, "allow")
 		noteTask(t, "%s.%s: %s", tr.Tool, tr.Action, res.Summary)
 		if res.Status == "failed" && isFileWrite(tr) {
 			rs.noteFailedWrite(t.ID, tr, res.Summary)
@@ -425,6 +429,7 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 	if p == nil {
 		return true, OutcomeDone
 	}
+	execFrom(ctx).decide(tr.Tool, tr.Action, "require_approval")
 	risk := strings.ToLower(p.Risk)
 	if risk != "low" && risk != "medium" && risk != "high" {
 		risk = "high"

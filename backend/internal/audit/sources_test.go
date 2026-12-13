@@ -39,7 +39,9 @@ func TestExtractSourcesKeepsOnlyThisOrganizationsDeliverables(t *testing.T) {
 }
 
 func TestWriteZipCarriesTheSourcesFile(t *testing.T) {
-	recs := []Record{rec(1, "acme", SourcesAction, "t1", `{"agent_id":"a","title":"x","no_sources":true,"sources":[]}`)}
+	recs := []Record{rec(1, "acme", SourcesAction, "t1", `{"agent_id":"a","title":"x","no_sources":true,"sources":[]}`),
+		rec(2, "acme", ExecutionAction, "t1", `{"trace_id":"abc","agent_id":"a","agent_version":3}`),
+		rec(3, "otra", ExecutionAction, "t9", `{"trace_id":"zzz"}`)}
 	doc := BuildDocument("acme", map[string]string{}, recs, Report{}, false, time.Now())
 	var buf bytes.Buffer
 	if err := WriteZip(&buf, []byte("seq\n"), doc); err != nil {
@@ -56,7 +58,7 @@ func TestWriteZipCarriesTheSourcesFile(t *testing.T) {
 		rc.Close()
 		names[f.Name] = string(b)
 	}
-	for _, n := range []string{"audit.csv", "sources.json", "verification.json", "README.txt"} {
+	for _, n := range []string{"audit.csv", "sources.json", "executions.json", "verification.json", "README.txt"} {
 		if _, ok := names[n]; !ok {
 			t.Fatalf("missing %s in %v", n, names)
 		}
@@ -64,6 +66,14 @@ func TestWriteZipCarriesTheSourcesFile(t *testing.T) {
 	var sd SourcesDocument
 	if err := json.Unmarshal([]byte(names["sources.json"]), &sd); err != nil || len(sd.Deliverables) != 1 || !sd.Deliverables[0].NoSources || sd.WithoutSrc != 1 {
 		t.Fatalf("sources.json: %v %+v", err, sd)
+	}
+	var ed ExecutionsDocument
+	if err := json.Unmarshal([]byte(names["executions.json"]), &ed); err != nil || len(ed.Executions) != 1 || ed.Executions[0].TaskID != "t1" || ed.Executions[0].Seq != 2 ||
+		!strings.Contains(string(ed.Executions[0].Record), `"agent_version": 3`) || strings.Contains(names["executions.json"], "zzz") {
+		t.Fatalf("executions.json: %v %+v", err, ed)
+	}
+	if !strings.Contains(names["README.txt"], "executions.json") {
+		t.Fatal("the README explains the executions file")
 	}
 	if !strings.Contains(names["README.txt"], "sources.json") {
 		t.Fatal("the README explains the sources file")
