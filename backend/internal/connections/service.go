@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"aiworkforce/backend/internal/sanitize"
+	"aiworkforce/backend/internal/tracectx"
 	"aiworkforce/backend/internal/vault"
 )
 
@@ -1103,6 +1104,7 @@ func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	r2 := r.Clone(r.Context())
+	tracectx.Inject(r2) // W3C traceparent of the request the call serves (audit record of the execution)
 	switch {
 	case tok == "": // a source without a key (MCP, no_key): there is nothing to inject
 	case t.auth.Style == AuthHeader:
@@ -1139,6 +1141,7 @@ func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 				r3.Body = b
 			}
 			r3.Header.Set("Authorization", "Bearer "+tok2)
+			tracectx.Inject(r3)
 			_ = resp.Body.Close()
 			resp2, err := base.RoundTrip(r3)
 			if err != nil {
