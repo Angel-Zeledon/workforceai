@@ -65,6 +65,21 @@ func wireDirectory(ctx context.Context, log *slog.Logger, deps *api.Deps, pg *po
 			return n, nil
 		}
 	}
+	if ex := deps.ExtDocs; ex != nil {
+		// a leaver's personal accounts (Microsoft 365, Google Drive) are closed at the source and deleted
+		prev := dir.RevokeCredentials
+		dir.RevokeCredentials = func(c context.Context, org, user string) (int, error) {
+			n := 0
+			if prev != nil {
+				var err error
+				if n, err = prev(c, org, user); err != nil {
+					return n, err
+				}
+			}
+			k, err := ex.RevokeUser(c, org, user)
+			return n + k, err
+		}
+	}
 	idw.scim.SetDirectory(dir)
 	idw.scim.SetAccess(scim.OfficeAccess{Offices: officesSvc, Auth: authStore}) // what the custom SCIM groups grant
 	idw.sso.SetClaimNames(func(c context.Context, org string) (string, string) {

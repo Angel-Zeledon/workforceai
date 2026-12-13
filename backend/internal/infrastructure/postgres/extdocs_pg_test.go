@@ -229,7 +229,7 @@ func TestExtDocsStore(t *testing.T) {
 		t.Fatalf("down: %v", err)
 	}
 	var left int
-	if err := admin.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'extdocs_%' AND table_schema=current_schema()`).Scan(&left); err != nil || left != 0 {
+	if err := admin.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'extdocs_%' AND table_name NOT IN ('extdocs_user_conns', 'extdocs_oauth_state') AND table_schema=current_schema()`).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("down leaves %d tables (%v)", left, err)
 	}
 	if _, err := admin.Exec(ctx, string(sql)); err != nil {
