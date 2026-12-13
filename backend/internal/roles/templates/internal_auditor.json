@@ -3,6 +3,11 @@
   "id": "internal_auditor",
   "version": 1,
   "category": "business",
+  "seed": {
+    "agent_id": "internal_auditor",
+    "name": "Rafael Montes",
+    "position": 7
+  },
   "risk_tier": "green",
   "sensitive_data": [],
   "i18n": {
