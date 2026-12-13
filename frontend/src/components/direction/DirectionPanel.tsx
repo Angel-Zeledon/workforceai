@@ -18,6 +18,9 @@ import { DirectionTree } from "./DirectionTree";
 import { OutcomesPanel } from "./OutcomesPanel";
 import { ChargebackPanel } from "./ChargebackPanel";
 import { AccessReviewPanel } from "./AccessReviewPanel";
+import { RolloutPanel } from "./RolloutPanel";
+import { AnnualBudgetPanel } from "./AnnualBudgetPanel";
+import { ApprovalSlaPanel } from "./ApprovalSlaPanel";
 import { SloPanel } from "./SloPanel";
 import { TracesPanel } from "./TracesPanel";
 import { useMyFunctions } from "@/lib/useMyFunctions";
@@ -40,12 +43,13 @@ export function DirectionPanel() {
   // «Imputación» is for Finanzas and the business direction (the server decides; null while loading shows it)
   const adminTabs: DirTab[] = [
     "today", "outcomes", "adoption",
-    ...(showArea(held, "billing") ? (["chargeback", "pilots"] as DirTab[]) : []), // «Pilotos»: the business direction and finance
+    ...(showArea(held, "billing") ? (["chargeback", "pilots", "budget"] as DirTab[]) : []), // «Pilotos» and «Presupuesto anual»: the business direction and finance
+    ...(showArea(held, "direction") ? (["rollout", "sla"] as DirTab[]) : []), // «Despliegue por oleadas» and «Plazos de aprobación»: the business direction
     ...(showArea(held, "platform") ? (["service"] as DirTab[]) : []), // the objectives and the error budget: administration of the platform
     ...(showArea(held, "audit") ? (["traces", "reviews"] as DirTab[]) : []), // traces of any conversation and «Revisiones de acceso»: compliance and the business direction
   ];
   const [tab, setTab] = useState<DirTab>("today");
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); if (q === "servicio") setTab("service"); if (q === "trazas") setTab("traces"); if (q === "revisiones") setTab("reviews"); if (q === "pilotos") setTab("pilots"); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); if (q === "servicio") setTab("service"); if (q === "trazas") setTab("traces"); if (q === "revisiones") setTab("reviews"); if (q === "pilotos") setTab("pilots"); if (q === "despliegue") setTab("rollout"); if (q === "presupuesto") setTab("budget"); if (q === "plazos") setTab("sla"); }, []);
   const focusPilot = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("pilot") ?? "";
 
   const load = useCallback(async () => {
@@ -66,8 +70,8 @@ export function DirectionPanel() {
     return (
       <div data-testid="direction-panel" className="h-full overflow-y-auto bg-bg">
         <PageHeader testid="direction-header" title={t("adop.title.lead")} description={t("adop.description.lead")} />
-        <Tabs tab={tab === "outcomes" || tab === "chargeback" || tab === "reviews" ? tab : "adoption"} setTab={setTab} kinds={["outcomes", "adoption", "chargeback", "reviews"]} />
-        {tab === "outcomes" ? <OutcomesPanel /> : tab === "chargeback" ? <ChargebackPanel /> : tab === "reviews" ? <AccessReviewPanel /> : <AdoptionTab />}
+        <Tabs tab={tab === "outcomes" || tab === "chargeback" || tab === "reviews" || tab === "rollout" || tab === "sla" ? tab : "adoption"} setTab={setTab} kinds={["outcomes", "adoption", "chargeback", "reviews", "rollout", "sla"]} />
+        {tab === "outcomes" ? <OutcomesPanel /> : tab === "chargeback" ? <ChargebackPanel /> : tab === "reviews" ? <AccessReviewPanel /> : tab === "rollout" ? <RolloutPanel /> : tab === "sla" ? <ApprovalSlaPanel /> : <AdoptionTab />}
       </div>
     );
   }
@@ -91,6 +95,9 @@ export function DirectionPanel() {
       {tab === "service" && <SloPanel />}
       {tab === "traces" && <TracesPanel scopes={["all", "branch", "mine"]} />}
       {tab === "pilots" && <PilotsPanel focus={focusPilot} />}
+      {tab === "rollout" && <RolloutPanel />}
+      {tab === "budget" && <AnnualBudgetPanel />}
+      {tab === "sla" && <ApprovalSlaPanel />}
       {tab === "today" && <div className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
         {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "dir.err.load" }} />}
         {!rows && err == null && <Loading rows={4} />}
@@ -117,7 +124,7 @@ export function DirectionPanel() {
   );
 }
 
-type DirTab = "today" | "adoption" | "outcomes" | "chargeback" | "reviews" | "service" | "traces" | "pilots";
+type DirTab = "today" | "adoption" | "outcomes" | "chargeback" | "reviews" | "service" | "traces" | "pilots" | "rollout" | "budget" | "sla";
 
 function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void; kinds: DirTab[] }) {
   const { t } = useT();
@@ -125,7 +132,7 @@ function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void
     <div role="tablist" aria-label={t("dir.tabs.label")} className="flex gap-1 border-b border-line bg-panel px-4 sm:px-6">
       {kinds.map((k) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`direction-tab-${k}`} onClick={() => setTab(k)}
-          className={`min-h-11 border-b-2 px-3 text-[13.5px] font-medium transition ${tab === k ? "border-accent text-accent" : "border-transparent text-ink2 hover:text-ink"}`}>{k === "chargeback" ? t("chargeback.tab") : k === "pilots" ? t("pilot.tab") : t(`dir.tab.${k}`)}</button>
+          className={`min-h-11 border-b-2 px-3 text-[13.5px] font-medium transition ${tab === k ? "border-accent text-accent" : "border-transparent text-ink2 hover:text-ink"}`}>{k === "chargeback" ? t("chargeback.tab") : k === "pilots" ? t("pilot.tab") : k === "rollout" ? t("ro.tab") : k === "budget" ? t("ab.tab") : k === "sla" ? t("sla.tab") : t(`dir.tab.${k}`)}</button>
       ))}
     </div>
   );

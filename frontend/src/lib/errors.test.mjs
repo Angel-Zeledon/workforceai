@@ -62,6 +62,13 @@ test("known codes read as a sentence, in the three languages, never the raw code
   assert.match(render(classifyError(new Api("", 409, "version_conflict"))), /Recarga/);
 });
 
+test("an employee of a department outside the rollout reads a plain sentence, not a 403", () => {
+  const p = classifyError(new Api("GET /chats -> 403", 403, "dept_not_in_wave"));
+  assert.equal(p.kind, "code");
+  assert.match(render(p), /Tu departamento aún no está en el despliegue/);
+  for (const l of ["es", "en", "pt"]) assert.ok(!/dept_not_in_wave|403/.test(render(p, l)));
+});
+
 test("plan_limit offers the upgrade", () => {
   const p = classifyError(new Api("", 409, "plan_limit"));
   assert.equal(p.kind, "limit"); assert.match(render(p), /Mejora tu plan/);

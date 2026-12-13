@@ -86,7 +86,7 @@ export const CODE_PHRASE: Record<string, string> = {
   // evidence for raising autonomy
   not_independent: "not_independent", rubber_stamp: "rubber_stamp", not_decided: "not_decided", system_decision: "not_decided", already_a_case: "already_a_case",
   // offices and people
-  pilot_access: "pilot_access", pilot_owner_only: "pilot_owner_only", pilot_confirm_name: "pilot_confirm_name", pilot_delete_blocked: "pilot_delete_blocked",   agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
+  dept_not_in_wave: "dept_not_in_wave", pilot_access: "pilot_access", pilot_owner_only: "pilot_owner_only", pilot_confirm_name: "pilot_confirm_name", pilot_delete_blocked: "pilot_delete_blocked",   agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
   admin_required: "forbidden_admin", humans_only: "forbidden_admin", person_denied: "forbidden_admin", person_no_access: "forbidden_admin", no_access: "forbidden_admin",
   customer_isolation: "customer_isolation", customer_scope_unknown: "customer_isolation", customer_unavailable: "customer_isolation", resource_out_of_scope: "out_of_scope", outside_scope: "out_of_scope", moves_out_of_scope: "out_of_scope",
   // connections, data, web
