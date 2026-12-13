@@ -16,12 +16,12 @@ import (
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/connections/calendar"
 	"aiworkforce/backend/internal/connections/customapi"
-	"aiworkforce/backend/internal/connections/mcp"
 	"aiworkforce/backend/internal/connections/database"
 	"aiworkforce/backend/internal/connections/drive"
 	"aiworkforce/backend/internal/connections/github"
 	"aiworkforce/backend/internal/connections/gmail"
 	"aiworkforce/backend/internal/connections/linkedin"
+	"aiworkforce/backend/internal/connections/mcp"
 	"aiworkforce/backend/internal/connections/slack"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/domain"
@@ -179,7 +179,14 @@ func wireConnections(ctx context.Context, cfg config.Config, log *slog.Logger, p
 	}
 	cs, err := connections.NewService(connections.Config{Store: cstore, Vault: v, Apps: apps, Suspects: sus,
 		Providers: providers, Audit: audit, Emit: emit, AdminCount: adminCount, UIBase: cfg.UIBaseURL, RedirectURL: cfg.OAuthRedirectURL,
-		SourceTransport: customapi.Transport(allowPrivate), ProviderEnabled: cfg.VendorIntegrations.Enabled})
+		SourceTransport: customapi.Transport(allowPrivate), ProviderEnabled: cfg.VendorIntegrations.Enabled,
+		IsMember: func(c context.Context, org, userID string) bool { // a person who left never has their own login used
+			if authStore == nil {
+				return true
+			}
+			_, err := authStore.GetMembership(c, org, userID)
+			return err == nil
+		}})
 	if err != nil {
 		return connWiring{}, err
 	}

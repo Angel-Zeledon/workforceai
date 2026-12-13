@@ -16,6 +16,7 @@ import { GrantMatrix } from "./GrantMatrix";
 import { LimitsTab } from "./LimitsTab";
 import { LinkImportsSection } from "./LinkImportsSection";
 import { ExtDocsSection } from "./ExtDocsSection";
+import { MyConnectionsSection } from "./MyConnectionsSection";
 import { CapChip, StatusBadge, useViewer } from "./shared";
 import { OfficeTag } from "./OfficeField";
 import { useConnOffices } from "./useConnOffices";
@@ -191,6 +192,9 @@ export function ConnectionsView() {
             </section>
             <section data-section="documents" data-testid="conn-section-documents" className="scroll-mt-2">
               <ExtDocsSection />
+            </section>
+            <section data-section="mine" data-testid="conn-section-mine" className="scroll-mt-2 empty:hidden">
+              <MyConnectionsSection />
             </section>
             <section data-section="databases" data-testid="conn-section-databases" className="scroll-mt-2">
               <SectionHead title={t("conn.section.databases")} help={t("conn.section.databasesHelp")}

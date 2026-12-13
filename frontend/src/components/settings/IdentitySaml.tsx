@@ -13,6 +13,7 @@ export function IdentitySaml({ onChanged }: { onChanged: () => void }) {
   const { t } = useT();
   const [view, setView] = useState<SamlView | null>(null);
   const [xml, setXml] = useState("");
+  const [mcert, setMcert] = useState("");
   const [url, setUrl] = useState("");
   const [attrs, setAttrs] = useState({ email: "", name: "", department: "", manager: "" });
   const [role, setRole] = useState<IdentityRole>("member");
@@ -32,10 +33,11 @@ export function IdentitySaml({ onChanged }: { onChanged: () => void }) {
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(null); setNote(null); try { await fn(); } catch (x) { setErr(t(idErrorKey(x))); } setBusy(false); };
   const save = (e: FormEvent) => { e.preventDefault(); return run(async () => {
-    load(await identityApi.saveSaml({ enabled, metadata_xml: xml.trim(), metadata_url: url.trim(), email_attr: attrs.email.trim(), name_attr: attrs.name.trim(),
+    load(await identityApi.saveSaml({ enabled, metadata_xml: xml.trim(), metadata_url: url.trim(), metadata_cert: mcert.trim(), email_attr: attrs.email.trim(), name_attr: attrs.name.trim(),
       department_attr: attrs.department.trim(), manager_attr: attrs.manager.trim(), default_role: role, jit, allow_idp_initiated: idp }));
     setNote(t("idn.saved")); onChanged();
   }); };
+  const rotateKey = () => { if (!window.confirm(t("idn.saml.rotateConfirm"))) return; return run(async () => { load(await identityApi.rotateSamlKey()); setNote(t("idn.saml.rotated")); }); };
   const refresh = () => run(async () => { load(await identityApi.refreshSaml()); setNote(t("idn.saml.refreshed")); });
   const remove = () => { if (!window.confirm(t("idn.saml.removeConfirm"))) return; return run(async () => { await identityApi.removeSaml(); load(await identityApi.saml()); onChanged(); }); };
   const attr = (k: keyof typeof attrs, label: string) => (
@@ -59,6 +61,18 @@ export function IdentitySaml({ onChanged }: { onChanged: () => void }) {
           {view.cert_expires_at ? ` ${t("idn.saml.expires", { when: new Date(view.cert_expires_at).toLocaleDateString() })}` : ""}
         </p>
       )}
+      {view?.configured && (
+        <p className="text-[12.5px] text-ink2" data-testid="idn-saml-signed">
+          {view.metadata_signed ? t(view.metadata_pinned ? "idn.saml.signedPinned" : "idn.saml.signed") : t("idn.saml.unsigned")}
+        </p>
+      )}
+      {view?.encryption_ready && (
+        <div className="space-y-2" data-testid="idn-saml-enc">
+          <CopyField testid="idn-saml-enccert" label={t("idn.saml.encCert")} value={view.encryption_cert ?? ""} />
+          <p className="text-[11.5px] text-mute">{t("idn.saml.encHelp")}</p>
+          <Btn onClick={rotateKey} disabled={busy} data-testid="idn-saml-rotate">{t("idn.saml.rotate")}</Btn>
+        </div>
+      )}
       <form onSubmit={save} className="space-y-3">
         <label className="block text-xs font-medium text-ink2"><span className="mb-1 block">{t("idn.saml.metaUrl")}</span>
           <input data-testid="idn-saml-url" inputMode="url" spellCheck={false} placeholder="https://" className={inputCls} value={url} onChange={(e) => setUrl(e.target.value)} />
@@ -66,6 +80,11 @@ export function IdentitySaml({ onChanged }: { onChanged: () => void }) {
         <label className="block text-xs font-medium text-ink2"><span className="mb-1 block">{t("idn.saml.metaXml")}</span>
           <textarea data-testid="idn-saml-xml" rows={4} spellCheck={false} className={`${inputCls} font-mono`} value={xml} onChange={(e) => setXml(e.target.value)}
             placeholder={view?.configured ? t("idn.saml.metaKept") : ""} />
+        </label>
+        <label className="block text-xs font-medium text-ink2"><span className="mb-1 block">{t("idn.saml.metaCert")}</span>
+          <textarea data-testid="idn-saml-metacert" rows={3} spellCheck={false} className={`${inputCls} font-mono`} value={mcert} onChange={(e) => setMcert(e.target.value)}
+            placeholder={view?.metadata_pinned ? t("idn.saml.metaKept") : "-----BEGIN CERTIFICATE-----"} />
+          <span className="mt-1 block text-[11.5px] text-mute">{t("idn.saml.metaCertHelp")}</span>
         </label>
         <p className="text-[11.5px] text-mute">{t("idn.saml.attrsHelp")}</p>
         <div className="grid gap-3 sm:grid-cols-2">

@@ -65,6 +65,21 @@ func wireDirectory(ctx context.Context, log *slog.Logger, deps *api.Deps, pg *po
 			return n, nil
 		}
 	}
+	if conns != nil {
+		// a leaver's own logins to MCP servers and custom APIs are closed at the server and deleted
+		prevC := dir.RevokeCredentials
+		dir.RevokeCredentials = func(c context.Context, org, user string) (int, error) {
+			n := 0
+			if prevC != nil {
+				var err error
+				if n, err = prevC(c, org, user); err != nil {
+					return n, err
+				}
+			}
+			k, err := conns.RevokeUser(c, org, user)
+			return n + k, err
+		}
+	}
 	if ex := deps.ExtDocs; ex != nil {
 		// a leaver's personal accounts (Microsoft 365, Google Drive) are closed at the source and deleted
 		prev := dir.RevokeCredentials

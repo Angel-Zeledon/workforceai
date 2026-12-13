@@ -683,8 +683,8 @@ func TestMCPOAuthDisconnectRevokesAtTheServer(t *testing.T) {
 func TestMCPOAuthRefusesUnsafeDiscoveredAddresses(t *testing.T) {
 	cases := map[string]func(f *fakeIdP){
 		"authorization endpoint over plain http to the metadata address": func(f *fakeIdP) { f.authzURL = "http://169.254.169.254/authorize" },
-		"token endpoint on a private literal":                           func(f *fakeIdP) { f.tokenURL = "https://10.0.0.5/token" },
-		"resource of another server":                                    func(f *fakeIdP) { f.prmResource = "https://other.example.test/mcp" },
+		"token endpoint on a private literal":                            func(f *fakeIdP) { f.tokenURL = "https://10.0.0.5/token" },
+		"resource of another server":                                     func(f *fakeIdP) { f.prmResource = "https://other.example.test/mcp" },
 	}
 	for name, mod := range cases {
 		t.Run(name, func(t *testing.T) {

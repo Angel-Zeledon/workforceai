@@ -117,6 +117,11 @@ func (s *server) mountConnections(r chi.Router) {
 	r.With(read, one(auth.PermConnectionsRead)).Get("/connections/{id}", s.getConnection)
 	r.With(read, manage).Patch("/connections/{id}", s.patchConnection)
 	r.With(read, manage).Post("/connections/{id}/oauth/start", s.oauthStart)
+	r.With(read, manage).Put("/connections/{id}/cred-mode", s.credMode)
+	// «Mis conexiones»: every signed-in person connects or disconnects their OWN account of a connection that takes one
+	r.Get("/connections/me", s.myConnections)
+	r.Post("/connections/{id}/me/start", s.myConnectionStart)
+	r.Delete("/connections/{id}/me", s.myConnectionOff)
 	r.With(read, manage).Post("/connections/{id}/scopes", s.addScopes)
 	r.With(read, manage).Put("/connections/{id}/credential", s.putCredential)
 	r.With(read, manage).Post("/connections/{id}/test", s.testConnection)
@@ -915,4 +920,65 @@ func (s *server) mcpSetProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	out := s.connOut(r, sc, c)
 	writeJSON(w, 200, map[string]any{"connection": out, "demoted": demoted})
+}
+
+// credMode: PUT /connections/{id}/cred-mode {mode: company|person|person_required}.
+func (s *server) credMode(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Mode string `json:"mode"`
+	}
+	if err := s.decode(w, r, &b); err != nil {
+		s.connErr(w, err)
+		return
+	}
+	c, err := s.Conns.SetCredMode(r.Context(), s.org(r), chi.URLParam(r, "id"), s.actor(r), b.Mode)
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	sc, _ := s.connScope(r)
+	writeJSON(w, 200, s.connOut(r, sc, c))
+}
+
+func (s *server) myConnections(w http.ResponseWriter, r *http.Request) {
+	sc, err := s.connScope(r)
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	out, err := s.Conns.PersonalList(r.Context(), s.org(r), s.me(r), sc.sees)
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"connections": out})
+}
+
+func (s *server) myConnectionOff(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if err := s.Conns.PersonalDisconnect(r.Context(), s.org(r), id, s.me(r)); err != nil && !errors.Is(err, connections.ErrNotFound) {
+		s.connErr(w, err)
+		return
+	}
+	s.myConnections(w, r)
+}
+
+func (s *server) myConnectionStart(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	sc, err := s.connScope(r)
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	c, err := s.Conns.Get(r.Context(), s.org(r), id)
+	if err != nil || !sc.sees(c) || s.me(r) == "" {
+		codeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	u, err := s.Conns.PersonalStart(r.Context(), s.org(r), id, s.me(r))
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"auth_url": u})
 }

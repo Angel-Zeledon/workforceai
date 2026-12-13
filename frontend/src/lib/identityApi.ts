@@ -21,10 +21,13 @@ export interface SamlView {
   email_attr: string; name_attr: string; department_attr: string; manager_attr: string;
   default_role: IdentityRole; jit: boolean; allow_idp_initiated: boolean; updated_at?: string;
   sp: { entity_id: string; acs_url: string; metadata_url: string };
+  metadata_signed?: boolean; metadata_pinned?: boolean; encryption_ready?: boolean; encryption_cert?: string; encryption_expires_at?: string;
 }
 export interface SamlInput {
   enabled: boolean; metadata_xml: string; metadata_url: string; email_attr: string; name_attr: string; department_attr: string; manager_attr: string;
   default_role: IdentityRole; jit: boolean; allow_idp_initiated: boolean;
+  /** Certificate (PEM) that signs the identity provider's metadata; given, the metadata must be signed by it. */
+  metadata_cert?: string;
 }
 /** A group the identity provider pushed by SCIM and what it grants: a department's membership or a direction function. */
 export type GroupKind = "" | "none" | "office" | "function";
@@ -74,6 +77,7 @@ export const identityApi = {
   saml: () => admin<SamlView>("GET", "/saml"),
   saveSaml: (b: SamlInput) => admin<SamlView>("PUT", "/saml", b),
   refreshSaml: () => admin<SamlView>("POST", "/saml/refresh"),
+  rotateSamlKey: () => admin<SamlView>("POST", "/saml/encryption-key"),
   removeSaml: () => admin<void>("DELETE", "/saml"),
   groups: () => admin<{ groups: ScimGroup[]; functions: string[] }>("GET", "/scim/groups"),
   mapGroup: (id: string, kind: GroupKind, target: string) => admin<ScimGroup>("PUT", `/scim/groups/${encodeURIComponent(id)}/mapping`, { kind, target }),

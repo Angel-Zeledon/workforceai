@@ -806,6 +806,7 @@ func (g *Gateway) run(ctx context.Context, c application.GatewayCall, t target, 
 		}
 		cctx = agentid.WithCredential(cctx, tok)
 	}
+	cctx = connections.WithCaller(cctx, c.OnBehalfOf) // a connection with personal accounts uses this person's own login
 	start := time.Now()
 	res, err := ex.Execute(cctx, connections.ExecCall{Tool: c.Tool, Action: c.Action, Args: args, MaxItems: maxItems})
 	lat := int(time.Since(start).Milliseconds())

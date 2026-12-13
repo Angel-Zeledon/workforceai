@@ -169,6 +169,11 @@ func normMCPOAuth(o *MCPOAuth) (MCPOAuth, error) {
 	if n.Registered != "" && n.Registered != "dynamic" && n.Registered != "manual" {
 		return MCPOAuth{}, invalid("source.oauth.registered is not valid")
 	}
+	switch n.CredMode {
+	case "", CredCompany, CredPerson, CredPersonRequired:
+	default:
+		return MCPOAuth{}, invalid("source.oauth.cred_mode is not valid")
+	}
 	n.Scopes = dedupe(n.Scopes)
 	if len(n.Scopes) > maxOAuthScopes {
 		return MCPOAuth{}, invalid("source.oauth.scopes has too many scopes")
@@ -293,10 +298,10 @@ func (s *Service) MCPDiscoverConnection(ctx context.Context, org, id, actor stri
 	if err != nil {
 		return MCPDiscovery{}, err
 	}
-	live, err := s.liveMCP(ctx, c)
+	live, err := s.liveMCP(WithCaller(ctx, actor), c)
 	s.Audit(ctx, org, actor, "connection.mcp_discovered", "connection", id, map[string]any{"tools": len(live), "code": errCode(err)})
 	if err != nil {
-		if needsReauthCode(err) && c.IsMCPOAuth() {
+		if needsReauthCode(err) && c.IsMCPOAuth() && CredModeOf(c) == CredCompany {
 			s.MarkNeedsReauth(ctx, org, id) // the login is gone: say so on the connection, not only in this answer
 		}
 		return MCPDiscovery{}, err
@@ -336,7 +341,7 @@ func (s *Service) MCPSaveTools(ctx context.Context, org, id, actor string, readO
 	}
 	live, err := s.liveMCP(ctx, c)
 	if err != nil {
-		if needsReauthCode(err) && c.IsMCPOAuth() {
+		if needsReauthCode(err) && c.IsMCPOAuth() && CredModeOf(c) == CredCompany {
 			s.markNeedsReauthLocked(ctx, org, id)
 		}
 		return Connection{}, err

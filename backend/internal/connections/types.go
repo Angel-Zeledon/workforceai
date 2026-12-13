@@ -71,10 +71,10 @@ const (
 )
 
 var (
-	ErrNotFound         = errors.New("connections: not found")
-	ErrInvalid          = errors.New("connections: invalid input")
-	ErrConflict         = errors.New("connections: conflict")
-	ErrNoKEK            = vault.ErrNoKEK
+	ErrNotFound = errors.New("connections: not found")
+	ErrInvalid  = errors.New("connections: invalid input")
+	ErrConflict = errors.New("connections: conflict")
+	ErrNoKEK    = vault.ErrNoKEK
 	// ErrDiscoverRateLimited: too many MCP discoveries for this organization in the last minute.
 	ErrDiscoverRateLimited = errors.New("connections: too many tool discoveries; wait a minute")
 	// ErrConnectorUnknown: the connector of a source is not one of the organization's (or is revoked).
@@ -336,4 +336,6 @@ type OAuthState struct {
 	RedirectURI  string
 	Capabilities []string
 	ExpiresAt    time.Time
+	// Personal: the login of a person for their own account (personal.go), not the company's.
+	Personal bool
 }

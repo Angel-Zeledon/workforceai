@@ -97,8 +97,8 @@ func (c *ConnStore) ListConnections(ctx context.Context, org, provider, status s
 // ---- OAuth state ----
 
 func (c *ConnStore) PutOAuthState(ctx context.Context, s connections.OAuthState) error {
-	return c.S.exec(ctx, s.OrgID, `INSERT INTO oauth_states (state_hash, org_id, connection_id, user_id, pkce_verifier_enc, redirect_uri, requested_capabilities, expires_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, s.StateHash, s.OrgID, s.ConnectionID, s.UserID, s.VerifierEnc, s.RedirectURI, strs(s.Capabilities), s.ExpiresAt)
+	return c.S.exec(ctx, s.OrgID, `INSERT INTO oauth_states (state_hash, org_id, connection_id, user_id, pkce_verifier_enc, redirect_uri, requested_capabilities, expires_at, personal)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, s.StateHash, s.OrgID, s.ConnectionID, s.UserID, s.VerifierEnc, s.RedirectURI, strs(s.Capabilities), s.ExpiresAt, s.Personal)
 }
 
 // ConsumeOAuthState atomically marks a state used. The callback has no
@@ -111,8 +111,8 @@ func (c *ConnStore) ConsumeOAuthState(ctx context.Context, hash string, now time
 			return err
 		}
 		return tx.QueryRow(ctx, `UPDATE oauth_states SET used_at=$2 WHERE state_hash=$1 AND used_at IS NULL AND expires_at > $2
-			RETURNING state_hash, org_id, connection_id, user_id, pkce_verifier_enc, redirect_uri, requested_capabilities, expires_at`, hash, now).
-			Scan(&s.StateHash, &s.OrgID, &s.ConnectionID, &s.UserID, &s.VerifierEnc, &s.RedirectURI, &s.Capabilities, &s.ExpiresAt)
+			RETURNING state_hash, org_id, connection_id, user_id, pkce_verifier_enc, redirect_uri, requested_capabilities, expires_at, personal`, hash, now).
+			Scan(&s.StateHash, &s.OrgID, &s.ConnectionID, &s.UserID, &s.VerifierEnc, &s.RedirectURI, &s.Capabilities, &s.ExpiresAt, &s.Personal)
 	})
 	return s, nf(err)
 }
@@ -340,4 +340,70 @@ func (c *ConnStore) PutAgent(ctx context.Context, org string, a controls.AgentCo
 
 func (c *ConnStore) ListAgents(ctx context.Context, org string) ([]controls.AgentControl, error) {
 	return many(ctx, c.S, org, scanAgentControl, `SELECT agent_id, control, drain, read_only, paused_by, paused_at, pause_reason FROM agent_controls WHERE org_id=$1 ORDER BY agent_id`, org)
+}
+
+// ---- personal OAuth credentials (migration 1354) ----
+
+var _ connections.UserTokenStore = (*ConnStore)(nil)
+
+func (c *ConnStore) GetUserToken(ctx context.Context, org, connID, userID string) (connections.UserToken, error) {
+	t := connections.UserToken{OrgID: org, ConnectionID: connID, UserID: userID}
+	err := c.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT sealed, created_at, updated_at FROM connection_user_tokens WHERE org_id=$1 AND connection_id=$2 AND user_id=$3`,
+			org, connID, userID).Scan(&t.Sealed, &t.CreatedAt, &t.UpdatedAt)
+	})
+	if err != nil {
+		return connections.UserToken{}, nf(err)
+	}
+	return t, nil
+}
+
+func (c *ConnStore) PutUserToken(ctx context.Context, t connections.UserToken) error {
+	return c.S.exec(ctx, t.OrgID, `INSERT INTO connection_user_tokens (org_id, connection_id, user_id, sealed, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+		ON CONFLICT (org_id, connection_id, user_id) DO UPDATE SET sealed=EXCLUDED.sealed, updated_at=EXCLUDED.updated_at`,
+		t.OrgID, t.ConnectionID, t.UserID, t.Sealed, t.CreatedAt, t.UpdatedAt)
+}
+
+func (c *ConnStore) DeleteUserToken(ctx context.Context, org, connID, userID string) error {
+	return c.S.exec(ctx, org, `DELETE FROM connection_user_tokens WHERE org_id=$1 AND connection_id=$2 AND user_id=$3`, org, connID, userID)
+}
+
+func (c *ConnStore) queryTokens(ctx context.Context, org, q string, args ...any) ([]connections.UserToken, error) {
+	var out []connections.UserToken
+	err := c.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, q, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			t := connections.UserToken{OrgID: org}
+			if err := rows.Scan(&t.ConnectionID, &t.UserID, &t.Sealed, &t.CreatedAt, &t.UpdatedAt); err != nil {
+				return err
+			}
+			out = append(out, t)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+func (c *ConnStore) TakeUserTokens(ctx context.Context, org, userID string) ([]connections.UserToken, error) {
+	return c.queryTokens(ctx, org, `DELETE FROM connection_user_tokens WHERE org_id=$1 AND user_id=$2 RETURNING connection_id, user_id, sealed, created_at, updated_at`, org, userID)
+}
+
+func (c *ConnStore) TakeConnectionTokens(ctx context.Context, org, connID string) ([]connections.UserToken, error) {
+	return c.queryTokens(ctx, org, `DELETE FROM connection_user_tokens WHERE org_id=$1 AND connection_id=$2 RETURNING connection_id, user_id, sealed, created_at, updated_at`, org, connID)
+}
+
+func (c *ConnStore) ListUserTokens(ctx context.Context, org, userID string) ([]connections.UserToken, error) {
+	return c.queryTokens(ctx, org, `SELECT connection_id, user_id, sealed, created_at, updated_at FROM connection_user_tokens WHERE org_id=$1 AND user_id=$2`, org, userID)
+}
+
+func (c *ConnStore) CountConnectionTokens(ctx context.Context, org, connID string) (int, error) {
+	n := 0
+	err := c.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM connection_user_tokens WHERE org_id=$1 AND connection_id=$2`, org, connID).Scan(&n)
+	})
+	return n, err
 }
