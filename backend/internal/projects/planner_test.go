@@ -13,7 +13,6 @@ import (
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/catalog"
-	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/infrastructure/memory"
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/roles"
@@ -94,14 +93,7 @@ func newPlannerEnv(t *testing.T, rt application.Runtime, lim projects.Limits) (*
 	cfg := application.DefaultConfig()
 	cfg.IdleDelay, cfg.RetryBase = 0, time.Millisecond
 	store := memory.New()
-	// these tests are about a plan with and without an internal auditor: they start without the seeded one
-	var seed []domain.Agent
-	for _, a := range roles.SeedAgents() {
-		if a.Role != "internal_auditor" {
-			seed = append(seed, a)
-		}
-	}
-	if err := store.Seed(context.Background(), domainSeedOrg(cfg.BudgetUSD), seed); err != nil {
+	if err := store.Seed(context.Background(), domainSeedOrg(cfg.BudgetUSD), roles.SeedAgents()); err != nil {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

@@ -45,11 +45,18 @@ export function promiseProblem(invoice: string, date: string, amount: string, to
 
 // ---- clients ----
 
+/** missing are codes of the server (screening_none, screening_match, screening_blocked, screening_unverified, screening_overdue, fiscal_none, fiscal_errors, credit_none). */
 export interface Readiness { ready: boolean; missing?: string[] }
+
+/** The i18n keys that say the codes of the server in the language of the person. */
+export const missingKey = (code: string): string => `fin.missing.${code}`;
+export const problemKey = (code: string): string => `fin.fiscal.problem.${code}`;
+export const warningKey = (code: string): string => `fin.fiscal.warning.${code}`;
+export const disclaimerKey = (code?: string): string => `fin.disc.${code === "id_presence_only" ? "id_presence_only" : "mx_format_only"}`;
 export interface ScreeningInfo { status: string; next_review?: string; resolution?: { decision: string } }
 export interface FinCustomer {
   key: string; name: string; country?: string; tax_id?: string; high_risk?: boolean;
-  fiscal?: { valid: boolean; level: string; problems?: string[]; warnings?: string[]; disclaimer: string };
+  fiscal?: { valid: boolean; level: string; problem_codes?: string[]; warning_codes?: string[]; disclaimer_code?: string };
   screening?: ScreeningInfo; credit?: { amount: number; currency: string; approved_by: string }; readiness: Readiness;
 }
 

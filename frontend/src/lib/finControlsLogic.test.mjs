@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   invoiceState, sortInvoices, disputeProblem, resolveProblem, promiseProblem, screeningLabel, needsCompliance, customerProblem,
-  creditProblem, fiscalProblem, emptyFiscal, sortCustomers, rangeBeforeInterview, parseCountries, isDay,
+  creditProblem, fiscalProblem, missingKey, problemKey, warningKey, disclaimerKey, emptyFiscal, sortCustomers, rangeBeforeInterview, parseCountries, isDay,
 } from "./finControlsLogic.ts";
 
 const today = "2026-12-13";
@@ -82,4 +82,13 @@ test("the interview range rule is on unless turned off; countries are read as tw
   assert.deepEqual(parseCountries("es, mx;ES co"), { codes: ["CO", "ES", "MX"], bad: [] });
   assert.deepEqual(parseCountries("ESP, mx"), { codes: ["MX"], bad: ["ESP"] });
   assert.deepEqual(parseCountries(""), { codes: [], bad: [] });
+});
+
+test("the codes of the server become i18n keys the screens translate", () => {
+  assert.equal(missingKey("screening_unverified"), "fin.missing.screening_unverified");
+  assert.equal(problemKey("rfc_format"), "fin.fiscal.problem.rfc_format");
+  assert.equal(warningKey("name_society"), "fin.fiscal.warning.name_society");
+  assert.equal(disclaimerKey("mx_format_only"), "fin.disc.mx_format_only");
+  assert.equal(disclaimerKey("id_presence_only"), "fin.disc.id_presence_only");
+  assert.equal(disclaimerKey(undefined), "fin.disc.mx_format_only");
 });

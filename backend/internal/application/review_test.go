@@ -109,7 +109,7 @@ func TestReviewPassKeepsOutputAndAccountsCost(t *testing.T) {
 		t.Fatalf("task = %+v", task)
 	}
 	r := task.Output.Review
-	if r.Verdict != domain.VerdictPass || r.Reworks != 0 || r.Exhausted || r.Reviewer != "internal_auditor" {
+	if r.Verdict != domain.VerdictPass || r.Reworks != 0 || r.Exhausted || r.Reviewer != "assistant" {
 		t.Fatalf("review = %+v", r)
 	}
 	if len(rt.runs) != 1 || len(rt.reviews) != 1 {
@@ -118,7 +118,7 @@ func TestReviewPassKeepsOutputAndAccountsCost(t *testing.T) {
 	if got := rt.runs[0].Task.Acceptance; len(got) != 2 {
 		t.Fatalf("worker did not receive the criteria: %v", got)
 	}
-	if rt.reviews[0].Reviewer.Role != "internal_auditor" || len(rt.reviews[0].Acceptance) != 2 {
+	if rt.reviews[0].Reviewer.Role != "reviewer" || len(rt.reviews[0].Acceptance) != 2 {
 		t.Fatalf("review request = %+v", rt.reviews[0])
 	}
 	// run 0.02 + review 0.01 (+ synthesis usage is zero in this runtime)
@@ -251,13 +251,6 @@ func TestRuntimeWithoutReviewerNeverBlocksWork(t *testing.T) {
 
 func hireAuditor(t *testing.T, h *harness) string {
 	t.Helper()
-	if ags, err := h.store.ListAgents(context.Background(), domain.DemoOrgID); err == nil {
-		for _, ag := range ags { // the demo org seeds one
-			if ag.Role == "internal_auditor" {
-				return ag.ID
-			}
-		}
-	}
 	a, err := h.orch.HireFromTemplate(context.Background(), application.HireInput{TemplateID: "internal_auditor"})
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +275,7 @@ func TestAuditorIsTheReviewerWhenPresent(t *testing.T) {
 	}
 	// the auditor can only read (drive read-only) and has no way to approve anything
 	tp, _ := roles.Get("internal_auditor")
-	if !readOnlyTools(tp.Tools) || tp.RiskTier != "green" {
+	if !readOnlyTools(tp.Tools) || tp.RiskTier != "green" || tp.Seed != nil {
 		t.Fatalf("template = %+v", tp)
 	}
 }

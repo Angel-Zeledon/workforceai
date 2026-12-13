@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { finControlsApi, type FiscalAnswer } from "@/lib/finControlsApi";
 import {
-  creditProblem, customerProblem, disputeProblem, emptyFiscal, fiscalProblem, invoiceState, needsCompliance, parseCountries, promiseProblem,
+  creditProblem, customerProblem, disclaimerKey, disputeProblem, emptyFiscal, missingKey, problemKey, warningKey, fiscalProblem, invoiceState, needsCompliance, parseCountries, promiseProblem,
   rangeBeforeInterview, resolveProblem, screeningLabel, sortCustomers, sortInvoices, type FinConfig, type FinCustomer, type FinInvoice, type Tone,
 } from "@/lib/finControlsLogic";
 import { Btn } from "../ui";
@@ -203,7 +203,7 @@ function ClientDetail({ c, onChange }: { c: FinCustomer; onChange: () => void })
       {c.readiness.missing && c.readiness.missing.length > 0 && (
         <div>
           <b className="text-[12px] text-ink">{t("fin.cus.missing")}</b>
-          <ul className="mt-1 list-disc pl-5 text-[12.5px] text-warn">{c.readiness.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+          <ul className="mt-1 list-disc pl-5 text-[12.5px] text-warn">{c.readiness.missing.map((m) => <li key={m}>{t(missingKey(m))}</li>)}</ul>
         </div>
       )}
       <section className="space-y-2">
@@ -218,9 +218,9 @@ function ClientDetail({ c, onChange }: { c: FinCustomer; onChange: () => void })
         {answer && (
           <div className="rounded-md border border-line bg-panel p-2 text-[12.5px]">
             <p className={answer.valid ? "text-ok" : "text-err"}>{t(answer.valid ? "fin.cus.fiscalOk" : "fin.cus.fiscalBad")}</p>
-            {(answer.problems ?? []).map((p) => <p key={p} className="text-err">{p}</p>)}
-            {(answer.warnings ?? []).map((p) => <p key={p} className="text-warn">{p}</p>)}
-            <p className="mt-1 text-[11.5px] text-mute">{t("fin.cus.formatOnly")}</p>
+            {(answer.problem_codes ?? []).map((p) => <p key={p} className="text-err">{t(problemKey(p))}</p>)}
+            {(answer.warning_codes ?? []).map((p) => <p key={p} className="text-warn">{t(warningKey(p))}</p>)}
+            <p className="mt-1 text-[11.5px] text-mute">{t(disclaimerKey(answer.disclaimer_code))}</p>
           </div>
         )}
       </section>

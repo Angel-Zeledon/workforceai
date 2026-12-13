@@ -486,7 +486,7 @@ func TestResetClearsExecutionData(t *testing.T) {
 	}
 	reqs, _ := h.store.ListRequests(context.Background(), domain.DemoOrgID)
 	agents, _ := h.store.ListAgents(context.Background(), domain.DemoOrgID)
-	if len(reqs) != 0 || len(agents) != 8 {
+	if len(reqs) != 0 || len(agents) != 7 {
 		t.Fatalf("requests=%d agents=%d", len(reqs), len(agents))
 	}
 	m, _ := h.q.Metrics(context.Background())

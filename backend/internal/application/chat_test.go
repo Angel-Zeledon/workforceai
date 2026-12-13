@@ -621,7 +621,7 @@ func TestLocaleAndToneReachTheRuntime(t *testing.T) {
 	if rt.routes[0].Locale != "en" || rt.routes[0].Tone != "mx" || rt.replies[0].Locale != "en" || rt.replies[0].Tone != "ar" {
 		t.Fatalf("locale/tone: %+v %+v", rt.routes[0], rt.replies[0])
 	}
-	if len(rt.routes[0].Agents) != 8 || rt.routes[0].Conversation != "office" {
+	if len(rt.routes[0].Agents) != 7 || rt.routes[0].Conversation != "office" {
 		t.Fatalf("route request: %+v", rt.routes[0])
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/finrules"
+	"aiworkforce/backend/internal/roles"
 )
 
 // finHarness runs plans whose agents ask for the tool requests registered by task title.
@@ -318,7 +320,7 @@ func TestFirstInvoiceWaitsForScreeningFiscalDataAndAnApprovedCreditLimit(t *test
 	}
 	// fiscal data at format level: a bad regime for a company is refused with words
 	rec, err := f.sod.CheckFiscal(bg, "Acme", finrules.MXFiscal{RFC: "ACM010203AB1", Name: "Acme", Regime: "605", PostalCode: "06600"}, "MX", "vera")
-	if err != nil || rec.Valid || rec.Level != "format_only" || !strings.Contains(rec.Disclaimer, "no consulta al SAT") {
+	if err != nil || rec.Valid || rec.Level != "format_only" || rec.DisclaimerCode != "mx_format_only" {
 		t.Fatalf("fiscal: %+v %v", rec, err)
 	}
 	if _, err := f.sod.CheckFiscal(bg, "Acme", finrules.MXFiscal{RFC: "ACM010203AB1", Name: "Acme", Regime: "601", PostalCode: "06600"}, "MX", "vera"); err != nil {
@@ -420,7 +422,7 @@ func TestPeriodicRescreeningExpiresTheReview(t *testing.T) {
 	}
 	now = now.AddDate(0, 0, 400) // a year and a bit later
 	c, _ = f.sod.CustomerByName(bg, "Omega")
-	if r := f.sod.Readiness(bg, c); r.Ready || !strings.Contains(strings.Join(r.Missing, " "), "periódica") {
+	if r := f.sod.Readiness(bg, c); r.Ready || !slices.Contains(r.Missing, "screening_overdue") {
 		t.Fatalf("the periodic review is overdue: %+v", r)
 	}
 	if n := f.sod.RescreenDue(bg, "system"); n != 1 {
@@ -782,5 +784,25 @@ func TestOpeningADisputeNotifiesBillingOnce(t *testing.T) {
 	}
 	if !strings.Contains(need, "F-3003") || !strings.Contains(need, "Acme") {
 		t.Fatalf("the notice names the invoice and the client: %q", need)
+	}
+}
+
+// A company that hired the internal auditor gets the audit done by it, even when the step was planned for an
+// independent analyst; a company without one keeps the independent agent (and the audit stops when there is none).
+func TestExpenseAuditGoesToTheInternalAuditorWhenTheCompanyHasOne(t *testing.T) {
+	f := newFin(t)
+	tp, _ := roles.Get("internal_auditor")
+	a := roles.Instantiate(tp, "es", "internal_auditor", "Rafael Montes")
+	if err := f.store.CreateAgent(bg, domain.DemoOrgID, a); err != nil {
+		t.Fatal(err)
+	}
+	f.sod.NoteExpenseTool(bg, f.agent("accounting"), tool("erp", "create_expense", map[string]any{"amount": 9, "period": "2026-09"}))
+	id, err := f.orch.SubmitPlan(application.WithActor(bg, "pedro"), "auditar septiembre", auditPlan("2026-09"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := f.settle(id, "Reunir gastos")
+	if g.AgentID != "internal_auditor" {
+		t.Fatalf("the audit goes to the internal auditor the company hired: %s %s", g.AgentID, g.Status)
 	}
 }

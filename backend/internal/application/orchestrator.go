@@ -31,7 +31,7 @@ const EvProviderAuthFailed = "provider.auth_failed"
 // Orchestrator turns a user request into a plan, executes it with the
 // scheduler, handles consults and approvals, and produces a report.
 type Orchestrator struct {
-	company companyNames // the organization name agents sign with (company_name.go)
+	company   companyNames // the organization name agents sign with (company_name.go)
 	cfg       Config
 	store     Store
 	rt        Runtime
@@ -42,41 +42,41 @@ type Orchestrator struct {
 	log       *slog.Logger
 	holds     *legalhold.Service // legal hold: nothing held is deleted (SetLegalHolds); nil = nothing is held
 
-	style  StyleProvider // optional: locale/regional tone per organization and agent
+	style  StyleProvider  // optional: locale/regional tone per organization and agent
 	budget *Budget        // hard caps: reserve before each runtime call, reconcile after
 	conn   connState      // optional: controls guard, Tool Gateway, plan review (connections_flow.go)
 	policy *PolicyService // optional: organization rules and the policy engine (policyflow.go)
 	sod    *SoD           // optional: incompatible functions across requests and closed periods (sod.go)
 	// standing (optional) remembers "always allow this internal, reversible action in this project" (standing.go).
 	standing *StandingService
-	code     CodeRunner // optional: approval-gated code sandbox (code_flow.go)
-	web      WebRunner  // optional: web search and fetch, served as reads between turns (web_flow.go)
+	code     CodeRunner     // optional: approval-gated code sandbox (code_flow.go)
+	web      WebRunner      // optional: web search and fetch, served as reads between turns (web_flow.go)
 	ext      ExtAgentRunner // optional: calls to external agents registered here, served between turns (ext_flow.go)
 
 	chatIdem idemCache        // Idempotency-Key of POST /messages (chat.go)
 	chatQ    chatQueue        // per-conversation FIFO of chat turns (chat.go)
 	convCtx  ConvContextStore // /clear and /compact: what the model still sees of a conversation (commands_support.go)
 
-	ctxSrc   ContextSource    // optional: artifact text for project tasks (context_flow.go)
-	citeRes  CitationResolver // optional: artifact cells for the evidence chain (evidence.go)
+	ctxSrc  ContextSource    // optional: artifact text for project tasks (context_flow.go)
+	citeRes CitationResolver // optional: artifact cells for the evidence chain (evidence.go)
 	// peopleScope (optional) reads the ficha category «decisiones sobre personas» (peopledecision.go).
 	peopleScope PeopleDecisionScope
-	wsSrc    WorkspaceSource  // optional: the agent's drive folders (workspace_flow.go)
-	files    chatFiles        // files agents wrote per task and the resolver of paths (chat_files.go)
-	skillSrc SkillSource      // optional: the agent's active skills (skills_flow.go)
-	memSrc   MemorySource     // optional: long-term memory (memory_flow.go)
+	wsSrc       WorkspaceSource // optional: the agent's drive folders (workspace_flow.go)
+	files       chatFiles       // files agents wrote per task and the resolver of paths (chat_files.go)
+	skillSrc    SkillSource     // optional: the agent's active skills (skills_flow.go)
+	memSrc      MemorySource    // optional: long-term memory (memory_flow.go)
 	// officeScope (optional) says where an agent works for the office a request was asked from (office_scope.go).
 	officeScope OfficeScope
 	// customers (optional) scopes requests to one customer of the organization (customer.go, B12).
 	customers CustomerScope
 	// goals (optional) validates the company goal a request points to and hands it to the agents (goal.go, F1).
-	goals GoalSource
+	goals      GoalSource
 	houseRules HouseRulesSource // "Cómo trabajamos": the instructions of the company and of the office (house_rules.go)
 
-	initiative InitiativeRaiser  // optional: failed tasks become suggestions (initiative.go)
+	initiative InitiativeRaiser                          // optional: failed tasks become suggestions (initiative.go)
 	onHire     func(ctx context.Context, a domain.Agent) // optional: runs when an agent is hired from a template (SetOnHire)
-	rehearsal  *RehearsalService // optional: per-agent rehearsal switch and the "would have done" log (rehearsal.go)
-	debates    DebateRunner      // optional: team debate before a flagged decision (orchestrator_debate.go)
+	rehearsal  *RehearsalService                         // optional: per-agent rehearsal switch and the "would have done" log (rehearsal.go)
+	debates    DebateRunner                              // optional: team debate before a flagged decision (orchestrator_debate.go)
 
 	v2 v2State // work profiles, thought audit and intervention (intervene.go); zero value = off
 
@@ -125,8 +125,8 @@ type run struct {
 	// failedWrites: drive writes of a task that failed (write_fix.go): the agent gets one round to correct them.
 	failedWrites sync.Map // task id -> []failedWrite
 	req          domain.Request
-	convID string
-	agents map[string]domain.Agent
+	convID       string
+	agents       map[string]domain.Agent
 
 	mu       sync.Mutex
 	done     map[string]domain.Task // finished tasks by id
@@ -187,7 +187,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	}
 	office := RequestOfficeFrom(ctx)
 	agents = o.officeAgents(ctx, office, agents) // only the agents that work for the office the request is asked from
-	if preset != nil && o.hooks.deleg != nil { // delegation rules: a preset plan (/assign, projects, meetings) is refused up front
+	if preset != nil && o.hooks.deleg != nil {   // delegation rules: a preset plan (/assign, projects, meetings) is refused up front
 		known := make(map[string]domain.Agent, len(agents))
 		for _, a := range agents {
 			known[a.ID] = a
@@ -562,7 +562,7 @@ func (o *Orchestrator) createTasks(ctx context.Context, rs *run, plan PlanRespon
 		rs.touch(agent)
 		tasks = append(tasks, t)
 		o.sod.NotePlanned(ctx, rs.requestedBy, t, pt) // what the step means for the matrix of incompatible functions
-		if o.hooks.deleg != nil { // audit the decision of every task (a denial never gets here)
+		if o.hooks.deleg != nil {                     // audit the decision of every task (a denial never gets here)
 			_, _ = o.enforceDelegation(ctx, rs.requestedBy, rs.agents, agent, "task", t.ID, true)
 		}
 	}
@@ -664,10 +664,23 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 		agent, _ = o.store.GetAgent(ctx, o.org(ctx), t.AgentID)
 	}
 	if o.sod.IsExpenseAuditStep(ctx, t.ID) { // the audit of expenses is not done by whoever recorded them (fin_independence.go)
-		if ok, why := o.sod.Independent(ctx, t.ID, agent); !ok {
-			alt := o.sod.PickIndependent(ctx, t.ID, rs.agents)
-			o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "audit.independence_refused", Entity: "task", EntityID: t.ID,
-				Details: map[string]any{"agent": agent.ID, "reassigned_to": alt, "on_behalf_of": rs.requestedBy}})
+		// the company's internal auditor, when it has one, takes the audit; otherwise the agent of the step stays if it
+		// is independent, else an independent agent of another area; else the step stops and says what to do
+		alt, why, refused := "", "", false
+		if agent.Role != AuditorRole {
+			alt = o.sod.PickAuditor(ctx, t.ID, rs.agents)
+		}
+		if alt == "" {
+			if ok, w := o.sod.Independent(ctx, t.ID, agent); !ok {
+				refused, why = true, w
+				alt = o.sod.PickIndependent(ctx, t.ID, rs.agents)
+			}
+		}
+		if alt != "" || refused {
+			if refused {
+				o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "audit.independence_refused", Entity: "task", EntityID: t.ID,
+					Details: map[string]any{"agent": agent.ID, "reassigned_to": alt, "on_behalf_of": rs.requestedBy}})
+			}
 			if alt == "" {
 				o.blockTask(ctx, rs, t, why+" Asigna la revisión a auditoría interna o a un agente de otro departamento.")
 				return OutcomeBlocked, false

@@ -5,7 +5,7 @@ import type { FinConfig, FinCustomer, FinInvoice } from "./finControlsLogic";
 /** Financial controls. Contract: backend/internal/api/fincontrols.go. */
 const enc = encodeURIComponent;
 
-export interface FiscalAnswer { valid: boolean; level: string; problems?: string[]; warnings?: string[]; disclaimer: string }
+export interface FiscalAnswer { valid: boolean; level: string; problem_codes?: string[]; warning_codes?: string[]; disclaimer_code?: string }
 export interface ListInfo { name: string; kind: string; version: string; test?: boolean; entries?: unknown[] }
 
 export const finControlsApi = {
