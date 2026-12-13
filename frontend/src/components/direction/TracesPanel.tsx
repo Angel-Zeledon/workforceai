@@ -30,6 +30,11 @@ export function TracesPanel({ scopes = ["mine"] }: { scopes?: Scope[] }) {
     setSelErr(null);
     try { setSel(await observabilityApi.trace(id)); } catch (e) { setSel(null); setSelErr(e); }
   };
+  // «Ver traza» under an answer of the chat arrives as /trazas?id=<request>: that trace opens at once
+  useEffect(() => {
+    const id = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("id") ?? "";
+    if (id) void open(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const download = async (id: string, format: "json" | "csv") => {
     try {
       const res = await authFetch(`${API_URL}/requests/${encodeURIComponent(id)}/trace/export?format=${format}`, { cache: "no-store" });

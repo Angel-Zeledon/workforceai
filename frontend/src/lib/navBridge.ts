@@ -9,6 +9,9 @@ export function go(href: string) {
   else if (typeof window !== "undefined") window.location.assign(href);
 }
 
+/** «Nueva conversación» in the sidebar tells the chat on screen to start a clean one (from another screen it goes to /asistente?new=1). */
+export const NEW_CHAT_EVENT = "wf:new-chat";
+
 /** Focus an agent and navigate to the office ("/"); the selection lives in the global store and survives the route change. */
 export function openInOffice(agentId: string, select: (id: string) => void) {
   select(agentId);
@@ -37,7 +40,8 @@ export const SECTIONS = [
   { id: "department", href: "/d", label: "nav.department", icon: "folder" }, // "Archivos de la oficina"
 ] as const;
 export type Section = (typeof SECTIONS)[number];
-export type SectionId = Section["id"] | "dashboard";
+/** The sections of the table plus the ones of the new sidebar: the chat, «Mi departamento» (/departamento) and «Empresa» (/empresa). */
+export type SectionId = Section["id"] | "dashboard" | "assistant" | "mydept" | "company";
 
 /** The grouped menu (proposal 5.2): what you do every day, your company, what agents know and use; extras at the bottom. */
 export const NAV_GROUPS: { id: "day" | "company" | "teach" | "bottom"; label: string | null; items: Section["id"][] }[] = [
@@ -65,6 +69,9 @@ export function navGroups({ shopAvailable, company = false }: { shopAvailable: b
 
 export function sectionOf(pathname: string): SectionId {
   if (pathname.startsWith("/dashboard")) return "dashboard";
+  if (pathname === "/asistente" || pathname.startsWith("/asistente/")) return "assistant";
+  if (pathname === "/departamento" || pathname.startsWith("/departamento/")) return "mydept";
+  if (pathname === "/empresa" || pathname.startsWith("/empresa/")) return "company";
   if (pathname === "/d" || pathname.startsWith("/d/")) return "department";
   if (pathname.startsWith("/approvals") || pathname.startsWith("/needs-you")) return "pending";
   if (pathname.startsWith("/pedidos")) return "xreq";

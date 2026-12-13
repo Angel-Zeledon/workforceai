@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { tr, useT } from "@/lib/i18n";
+import { useHome } from "@/lib/home";
 import { useOfficeLayout } from "@/lib/officeLayout";
 import { useConnections } from "@/lib/connections/store";
 import { showArea } from "@/lib/functionsLogic";
@@ -74,6 +75,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-mute">{title}</h2>
       <div className="grid gap-3 md:grid-cols-2">{children}</div>
     </section>
+  );
+}
+
+/** «Ver la app completa»: hidden from employees until they turn it on here; even then they only see what their permissions allow. */
+function FullAppRow() {
+  const { t } = useT();
+  const level = useHome((h) => h.home?.level);
+  const view = useHome((h) => h.home?.view);
+  const preferFull = useHome((h) => h.preferFull);
+  const setPreferFull = useHome((h) => h.setPreferFull);
+  useEffect(() => { void useHome.getState().load(); }, []);
+  if (level !== "person" && view !== "simple") return null; // leaders and direction already have their tools
+  return (
+    <div data-testid="settings-full-app" className="flex items-start gap-3 rounded-xl border border-line bg-panel p-4">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13.5px] font-semibold text-ink">{t("simple.fullApp")}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-mute">{t("nav.fullApp.hint")}</span>
+      </span>
+      <button type="button" role="switch" aria-checked={preferFull} aria-label={t("simple.fullApp")} data-testid="settings-full-app-switch" onClick={() => setPreferFull(!preferFull)}
+        className={`relative mt-0.5 inline-flex h-[22px] w-10 shrink-0 items-center rounded-full transition-colors ${preferFull ? "bg-accent" : "bg-line-strong"}`}>
+        <span className={`absolute h-[18px] w-[18px] rounded-full bg-white shadow transition-transform ${preferFull ? "translate-x-[20px]" : "translate-x-[2px]"}`} />
+      </button>
+    </div>
   );
 }
 
@@ -236,6 +260,7 @@ export function SettingsView() {
                   <b className="block truncate text-[13.5px] text-ink">{session.user?.name}</b>
                   <span className="block truncate">{session.user?.email} · {t(`members.roles.${session.role}`)}</span>
                 </div>
+                <FullAppRow />
                 {group("account")}
               </Section>
             )}
