@@ -71,7 +71,10 @@ type Customer struct {
 
 // Readiness says what is missing before the first invoice, in plain words.
 type Readiness struct {
-	Ready   bool     `json:"ready"`
+	Ready bool `json:"ready"`
+	// Missing are codes (screening_none, screening_match, screening_blocked, screening_unverified, screening_overdue,
+	// fiscal_none, fiscal_errors, credit_none): the screens translate them; MissingText says them in plain Spanish
+	// for agents, approvals and the audit.
 	Missing []string `json:"missing,omitempty"`
 }
 
@@ -223,7 +226,7 @@ func (s *SoD) CheckFiscal(ctx context.Context, name string, in finrules.MXFiscal
 		if country == "MX" {
 			rec = FiscalRecord{FiscalResult: finrules.ValidateMX(in), Country: country}
 		} else {
-			r := finrules.FiscalResult{Level: finrules.FiscalLevel, Valid: strings.TrimSpace(in.RFC) != "", Disclaimer: "Solo se comprobó que hay un identificador fiscal; no se validó su formato ni se consultó a la autoridad fiscal de " + country + "."}
+			r := finrules.FiscalResult{Level: finrules.FiscalLevel, Valid: strings.TrimSpace(in.RFC) != "", Disclaimer: "Solo se comprobó que hay un identificador fiscal; no se validó su formato ni se consultó a la autoridad fiscal de " + country + ".", DisclaimerCode: "id_presence_only"}
 			if !r.Valid {
 				r.Problems = []string{"Falta la identificación fiscal del cliente."}
 			}
@@ -469,31 +472,31 @@ func (s *SoD) Readiness(ctx context.Context, c Customer) Readiness {
 	now := s.now()
 	switch {
 	case c.Screening == nil:
-		miss = append(miss, "Falta la revisión contra listas de sanciones y de personas expuestas políticamente.")
+		miss = append(miss, "screening_none")
 	default:
 		sc := c.Screening
 		resolved := sc.Resolution
 		switch {
 		case sc.Status == finrules.ScreenMatch && (resolved == nil || resolved.Decision != finrules.ScreenCleared):
 			if resolved != nil && resolved.Decision == finrules.ScreenBlocked {
-				miss = append(miss, "Cumplimiento confirmó una coincidencia en una lista de sanciones: no se factura a este cliente.")
+				miss = append(miss, "screening_blocked")
 			} else {
-				miss = append(miss, "Hay una coincidencia en una lista de sanciones o de personas expuestas políticamente: cumplimiento debe revisarla.")
+				miss = append(miss, "screening_match")
 			}
 		case sc.Status == finrules.ScreenUnverified && (resolved == nil || resolved.Decision != finrules.ScreenAccepted):
-			miss = append(miss, "La revisión de sanciones quedó sin verificar (no hay una lista cargada): cumplimiento debe cargar una lista o aceptar por escrito trabajar sin ella.")
+			miss = append(miss, "screening_unverified")
 		}
 		if now.After(sc.NextReview) {
-			miss = append(miss, "La revisión periódica de sanciones está vencida: hay que repetirla.")
+			miss = append(miss, "screening_overdue")
 		}
 	}
 	if c.Fiscal == nil {
-		miss = append(miss, "Faltan los datos fiscales validados.")
+		miss = append(miss, "fiscal_none")
 	} else if !c.Fiscal.Valid {
-		miss = append(miss, "Los datos fiscales tienen errores: "+strings.Join(c.Fiscal.Problems, " "))
+		miss = append(miss, "fiscal_errors")
 	}
 	if c.Credit == nil || c.Credit.Amount <= 0 {
-		miss = append(miss, "Falta el límite de crédito aprobado por una persona de finanzas.")
+		miss = append(miss, "credit_none")
 	}
 	return Readiness{Ready: len(miss) == 0, Missing: miss}
 }
@@ -547,7 +550,7 @@ func (s *SoD) invoiceGuard(ctx context.Context, agent domain.Agent, tr ToolReque
 	d := FinDecision{}
 	for _, c := range found {
 		if r := s.Readiness(ctx, *c); !r.Ready {
-			d = d.merge(finDeny("onboarding.not_ready", fmt.Sprintf("No se puede facturar a %s todavía. %s", c.Name, strings.Join(r.Missing, " "))))
+			d = d.merge(finDeny("onboarding.not_ready", fmt.Sprintf("No se puede facturar a %s todavía. %s", c.Name, MissingText(r.Missing, *c))))
 		} else if amt, ok := numArg(tr.Args, "amount", "total", "importe", "monto", "valor", "grand_total"); ok && amt > c.Credit.Amount {
 			d = d.merge(finAsk("onboarding.over_limit", fmt.Sprintf("La factura (%.2f) supera el límite de crédito aprobado de %s (%.2f %s): una persona de finanzas decide.", amt, c.Name, c.Credit.Amount, c.Credit.Currency)))
 		}
@@ -562,3 +565,46 @@ var customerFieldKeys = map[string]bool{"customer": true, "customer_name": true,
 	"razon_social": true, "receptor": true, "receptor_nombre": true, "nombre_receptor": true, "bill_to": true, "nome_cliente": true, "cliente_nome": true, "receptor_name": true}
 
 var taxFieldKeys = map[string]bool{"rfc": true, "tax_id": true, "receptor_rfc": true, "rfc_receptor": true, "nit": true, "ruc": true, "cuit": true, "cnpj": true, "vat": true, "vat_id": true, "ein": true}
+
+var missingText = map[string]string{
+	"screening_none":       "Falta la revisión contra listas de sanciones y de personas expuestas políticamente.",
+	"screening_blocked":    "Cumplimiento confirmó una coincidencia en una lista de sanciones: no se factura a este cliente.",
+	"screening_match":      "Hay una coincidencia en una lista de sanciones o de personas expuestas políticamente: cumplimiento debe revisarla.",
+	"screening_unverified": "La revisión de sanciones quedó sin verificar (no hay una lista cargada): cumplimiento debe cargar una lista o aceptar por escrito trabajar sin ella.",
+	"screening_overdue":    "La revisión periódica de sanciones está vencida: hay que repetirla.",
+	"fiscal_none":          "Faltan los datos fiscales validados.",
+	"fiscal_errors":        "Los datos fiscales tienen errores.",
+	"credit_none":          "Falta el límite de crédito aprobado por una persona de finanzas.",
+}
+
+// MissingText says the readiness codes in plain Spanish (for an agent, an approval or the audit); the screens use the
+// codes instead and write them in the language of the person.
+func MissingText(codes []string, c Customer) string {
+	var out []string
+	for _, code := range codes {
+		t := missingText[code]
+		if code == "fiscal_errors" && c.Fiscal != nil {
+			t = "Los datos fiscales tienen errores: " + strings.Join(c.Fiscal.Problems, " ")
+		}
+		if t != "" {
+			out = append(out, t)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// Public is the client as the screens receive it: the fiscal result carries codes, not Spanish sentences.
+func (c Customer) Public() Customer {
+	if c.Fiscal != nil {
+		f := *c.Fiscal
+		f.FiscalResult = f.FiscalResult.Public()
+		c.Fiscal = &f
+	}
+	return c
+}
+
+// Public is the fiscal record as the screens receive it.
+func (f FiscalRecord) Public() FiscalRecord {
+	f.FiscalResult = f.FiscalResult.Public()
+	return f
+}

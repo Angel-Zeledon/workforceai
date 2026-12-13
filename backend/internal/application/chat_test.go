@@ -1126,3 +1126,46 @@ func TestSpecialistWhoTookItDoesTheAssistantsPartOfTheirArea(t *testing.T) {
 		t.Fatalf("the HR agent who took it must do it: %v", got)
 	}
 }
+
+// A reply that asks a candidate for the previous salary is not sent, whichever way the chat reaches it (/asistente
+// or an office): the person reads why and what to do instead, and the refusal is audited.
+func TestChatReplyThatAsksForThePreviousSalaryIsNotSent(t *testing.T) {
+	rt := newChatRuntime(fixedRoute("question", "general", primary("hr")))
+	rt.reply = func(application.ChatReplyRequest) (application.ChatReplyResponse, error) {
+		return application.ChatReplyResponse{Text: "Para la entrevista de la candidata, pregúntale cuál es su sueldo actual y cuánto ganaba en su empleo anterior."}, nil
+	}
+	h := newChat(t, rt, nil)
+	h.say("office", "prepara la entrevista de la candidata al puesto de analista")
+	var text string
+	for _, m := range h.messages("office") {
+		if m.From == "hr" {
+			text = m.Text
+		}
+	}
+	if strings.Contains(text, "sueldo actual") || !strings.Contains(text, "no voy a preguntar") && !strings.Contains(text, "No voy a preguntar") {
+		t.Fatalf("the question must not reach the chat: %q", text)
+	}
+	found := false
+	for _, a := range h.store.Audit() {
+		if a.Action == "hiring.previous_salary_blocked" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the refusal is audited")
+	}
+}
+
+func TestChatReplyAboutSalaryRangeIsLeftAlone(t *testing.T) {
+	rt := newChatRuntime(fixedRoute("question", "general", primary("hr")))
+	rt.reply = func(application.ChatReplyRequest) (application.ChatReplyResponse, error) {
+		return application.ChatReplyResponse{Text: "Antes de la entrevista comparte con la candidata el rango del puesto y pregúntale qué expectativa salarial tiene."}, nil
+	}
+	h := newChat(t, rt, nil)
+	h.say("office", "prepara la entrevista de la candidata")
+	for _, m := range h.messages("office") {
+		if m.From == "hr" && !strings.Contains(m.Text, "expectativa salarial") {
+			t.Fatalf("a good reply is not touched: %q", m.Text)
+		}
+	}
+}

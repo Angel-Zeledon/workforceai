@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -13,12 +14,14 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/finrules"
+	"aiworkforce/backend/internal/roles"
 )
 
 // finHarness runs plans whose agents ask for the tool requests registered by task title.
 type finHarness struct {
 	*harness
 	sod *application.SoD
+	pub *capture
 	mu  sync.Mutex
 	req map[string][]application.ToolRequest
 	out map[string]string
@@ -26,7 +29,7 @@ type finHarness struct {
 
 func newFin(t *testing.T) *finHarness {
 	t.Helper()
-	f := &finHarness{req: map[string][]application.ToolRequest{}, out: map[string]string{}}
+	f := &finHarness{pub: &capture{}, req: map[string][]application.ToolRequest{}, out: map[string]string{}}
 	rt := &fakeRuntime{runTask: func(in application.RunTaskRequest) (application.RunTaskResponse, error) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -38,7 +41,7 @@ func newFin(t *testing.T) *finHarness {
 		return res, nil
 	}}
 	f.harness = newHarness(t, rt, nil)
-	rec := &application.Recorder{OrgID: domain.DemoOrgID, Store: f.store, Pub: &capture{}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	rec := &application.Recorder{OrgID: domain.DemoOrgID, Store: f.store, Pub: f.pub, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	f.sod = &application.SoD{Store: f.store, Rec: rec, OrgID: domain.DemoOrgID}
 	f.orch.SetSoD(f.sod)
 	return f
@@ -317,7 +320,7 @@ func TestFirstInvoiceWaitsForScreeningFiscalDataAndAnApprovedCreditLimit(t *test
 	}
 	// fiscal data at format level: a bad regime for a company is refused with words
 	rec, err := f.sod.CheckFiscal(bg, "Acme", finrules.MXFiscal{RFC: "ACM010203AB1", Name: "Acme", Regime: "605", PostalCode: "06600"}, "MX", "vera")
-	if err != nil || rec.Valid || rec.Level != "format_only" || !strings.Contains(rec.Disclaimer, "no consulta al SAT") {
+	if err != nil || rec.Valid || rec.Level != "format_only" || rec.DisclaimerCode != "mx_format_only" {
 		t.Fatalf("fiscal: %+v %v", rec, err)
 	}
 	if _, err := f.sod.CheckFiscal(bg, "Acme", finrules.MXFiscal{RFC: "ACM010203AB1", Name: "Acme", Regime: "601", PostalCode: "06600"}, "MX", "vera"); err != nil {
@@ -419,7 +422,7 @@ func TestPeriodicRescreeningExpiresTheReview(t *testing.T) {
 	}
 	now = now.AddDate(0, 0, 400) // a year and a bit later
 	c, _ = f.sod.CustomerByName(bg, "Omega")
-	if r := f.sod.Readiness(bg, c); r.Ready || !strings.Contains(strings.Join(r.Missing, " "), "periódica") {
+	if r := f.sod.Readiness(bg, c); r.Ready || !slices.Contains(r.Missing, "screening_overdue") {
 		t.Fatalf("the periodic review is overdue: %+v", r)
 	}
 	if n := f.sod.RescreenDue(bg, "system"); n != 1 {
@@ -498,6 +501,7 @@ func TestExpenseAuditIsNotDoneByTheAgentOrDepartmentThatRecordedTheExpenses(t *t
 	// no independent agent at all: the step stops and says what to do
 	other := "Contabilidad"
 	_ = f.store.SetAgentDepartment(bg, domain.DemoOrgID, "analyst", &other)
+	_ = f.store.SetAgentDepartment(bg, domain.DemoOrgID, "internal_auditor", &other)
 	id2, _ := f.orch.SubmitPlan(application.WithActor(bg, "pedro"), "auditar noviembre otra vez", auditPlan("2026-11"))
 	g2 := f.settle(id2, "Reunir gastos")
 	if g2.Status != domain.TaskBlocked {
@@ -690,9 +694,9 @@ func TestBreakingTheDisputePauseWithEuphemismsAndTricks(t *testing.T) {
 	_, _ = f.run("pedro", "accounting", "Serie y folio", tool("email", "send_email", map[string]any{"body": "Favor de liquidar su adeudo", "serie": "F", "folio": 1001}))
 	// 4. the real operation is named inside a generic connector call
 	_, _ = f.run("pedro", "accounting", "Conector genérico", tool("mcp", "call", map[string]any{"name": "send_email", "arguments": map[string]any{"body": "Pago pendiente, factura F1001 vencida"}}))
-	if got := f.auditCount("controls.denied", "collections.disputed"); got < 4 {
-		t.Fatalf("every trick must be stopped by the dispute rule: %d", got)
-	}
+	f.waitFor("the four tricks to be stopped by the dispute rule", func() bool {
+		return f.auditCount("controls.denied", "collections.disputed") >= 4
+	})
 	// 5. a euphemism with no collection word: a person confirms it is not a collection
 	_, task := f.run("pedro", "accounting", "Eufemismo", tool("email", "send_email", map[string]any{"body": "Hola, ¿ya revisaron lo de la F-1001? Quedamos al pendiente de su depósito."}))
 	if task.Status != domain.TaskAwaitingApproval {
@@ -750,8 +754,55 @@ func TestBreakingTheAuditIndependenceWithoutAnAnalystStillBlocks(t *testing.T) {
 	}
 	other := "Contabilidad"
 	_ = f.store.SetAgentDepartment(bg, domain.DemoOrgID, "analyst", &other)
+	_ = f.store.SetAgentDepartment(bg, domain.DemoOrgID, "internal_auditor", &other)
 	id, _ := f.orch.SubmitPlan(application.WithActor(bg, "pedro"), "auditar", auditPlan("2026-10"))
 	if g := f.settle(id, "Reunir gastos"); g.Status != domain.TaskBlocked {
 		t.Fatalf("an agent of the accounting role cannot audit, whatever its department is called now: %s", g.Status)
+	}
+}
+
+func TestOpeningADisputeNotifiesBillingOnce(t *testing.T) {
+	f := newFin(t)
+	pub := f.pub
+	sod := f.sod
+	if _, err := sod.OpenDispute(bg, "F-3003", "Acme", "monto mal facturado", "lucia", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sod.OpenDispute(bg, "F-3003", "Acme", "otra vez lo mismo", "pedro", nil); err != nil { // already open: no second notice
+		t.Fatal(err)
+	}
+	if n := pub.count(domain.EvHelpNotice); n != 1 {
+		t.Fatalf("billing is told once, got %d", n)
+	}
+	pub.mu.Lock()
+	defer pub.mu.Unlock()
+	var need string
+	for _, e := range pub.events {
+		if e.Type == domain.EvHelpNotice {
+			need, _ = e.Payload.(map[string]any)["need"].(string)
+		}
+	}
+	if !strings.Contains(need, "F-3003") || !strings.Contains(need, "Acme") {
+		t.Fatalf("the notice names the invoice and the client: %q", need)
+	}
+}
+
+// A company that hired the internal auditor gets the audit done by it, even when the step was planned for an
+// independent analyst; a company without one keeps the independent agent (and the audit stops when there is none).
+func TestExpenseAuditGoesToTheInternalAuditorWhenTheCompanyHasOne(t *testing.T) {
+	f := newFin(t)
+	tp, _ := roles.Get("internal_auditor")
+	a := roles.Instantiate(tp, "es", "internal_auditor", "Rafael Montes")
+	if err := f.store.CreateAgent(bg, domain.DemoOrgID, a); err != nil {
+		t.Fatal(err)
+	}
+	f.sod.NoteExpenseTool(bg, f.agent("accounting"), tool("erp", "create_expense", map[string]any{"amount": 9, "period": "2026-09"}))
+	id, err := f.orch.SubmitPlan(application.WithActor(bg, "pedro"), "auditar septiembre", auditPlan("2026-09"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := f.settle(id, "Reunir gastos")
+	if g.AgentID != "internal_auditor" {
+		t.Fatalf("the audit goes to the internal auditor the company hired: %s %s", g.AgentID, g.Status)
 	}
 }

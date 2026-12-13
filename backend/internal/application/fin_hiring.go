@@ -131,3 +131,19 @@ func finOutputText(o *domain.StructuredOutput) string {
 	}
 	return strings.Join(parts, "\n")
 }
+
+// chatHiringGuard looks at what an agent says in the chat (/asistente and the offices): when the conversation is
+// about hiring and the reply asks for the previous or current salary of a candidate, the question is not sent. The
+// reply says why and what to do instead. Nothing else in the reply is changed.
+func (o *Orchestrator) chatHiringGuard(ctx context.Context, t *chatTurn, agent domain.Agent, req ChatReplyRequest, text string) string {
+	asks := finrules.AsksPreviousSalary(text)
+	if len(asks) == 0 {
+		return text
+	}
+	if !finrules.IsHiringContext(req.Text+" "+req.Topic+" "+text) && !finrules.IsHiringContext(agent.Role+" "+agent.Title) {
+		return text
+	}
+	o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "hiring.previous_salary_blocked", Entity: "conversation", EntityID: t.conv,
+		Details: map[string]any{"turn_id": t.id, "surface": "chat", "excerpt": truncate(asks[0], 120)}})
+	return "No voy a preguntar a los candidatos por su salario anterior o actual: no se pide y la oferta se basa en el rango del puesto. Si quieres, preparo la pregunta sobre qué esperan ganar en este puesto o comparto el rango con ellos antes de la entrevista."
+}

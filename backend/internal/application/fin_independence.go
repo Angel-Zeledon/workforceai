@@ -193,3 +193,18 @@ func (s *SoD) PickIndependent(ctx context.Context, taskID string, agents map[str
 	}
 	return best
 }
+
+// PickAuditor is the internal auditor of the company, when it has one that is independent of the expenses ("" when
+// it has none: the audit then goes to PickIndependent). A company hires the role from the catalog; it is not seeded.
+func (s *SoD) PickAuditor(ctx context.Context, taskID string, agents map[string]domain.Agent) string {
+	best := ""
+	for id, a := range agents {
+		if a.Role != AuditorRole {
+			continue
+		}
+		if ok, _ := s.Independent(ctx, taskID, a); ok && (best == "" || id < best) {
+			best = id
+		}
+	}
+	return best
+}

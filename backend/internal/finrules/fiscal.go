@@ -31,12 +31,18 @@ type MXFiscal struct {
 
 // FiscalResult is the answer of a format validation: Problems stop the invoice, Warnings do not.
 type FiscalResult struct {
-	Level      string   `json:"level"`
-	Valid      bool     `json:"valid"`
-	PersonType string   `json:"person_type,omitempty"` // moral | fisica | generico
-	Problems   []string `json:"problems,omitempty"`
-	Warnings   []string `json:"warnings,omitempty"`
-	Disclaimer string   `json:"disclaimer"`
+	Level      string `json:"level"`
+	Valid      bool   `json:"valid"`
+	PersonType string `json:"person_type,omitempty"` // moral | fisica | generico
+	// Problems, Warnings and Disclaimer are the plain Spanish sentences (kept for agents, approvals and the audit);
+	// the screens get Public(), which carries only the codes (ProblemCodes, WarningCodes, DisclaimerCode) so they can
+	// write them in the language of the person.
+	Problems       []string `json:"problems,omitempty"`
+	Warnings       []string `json:"warnings,omitempty"`
+	Disclaimer     string   `json:"disclaimer,omitempty"`
+	ProblemCodes   []string `json:"problem_codes,omitempty"`
+	WarningCodes   []string `json:"warning_codes,omitempty"`
+	DisclaimerCode string   `json:"disclaimer_code,omitempty"`
 }
 
 var (
@@ -83,8 +89,11 @@ func atoi(s string) int {
 // date, name present, regime in the catalog and compatible with the kind of person, postal code of five digits and
 // the use of the CFDI compatible with the regime. Whoever uses it must show MXDisclaimer.
 func ValidateMX(in MXFiscal) FiscalResult {
-	res := FiscalResult{Level: FiscalLevel, Disclaimer: MXDisclaimer}
-	bad := func(s string) { res.Problems = append(res.Problems, s) }
+	res := FiscalResult{Level: FiscalLevel, Disclaimer: MXDisclaimer, DisclaimerCode: "mx_format_only"}
+	bad := func(code, s string) {
+		res.Problems = append(res.Problems, s)
+		res.ProblemCodes = append(res.ProblemCodes, code)
+	}
 	rfc := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(in.RFC), " ", ""))
 	name := strings.TrimSpace(in.Name)
 	regime := strings.TrimSpace(in.Regime)
@@ -92,7 +101,7 @@ func ValidateMX(in MXFiscal) FiscalResult {
 
 	switch {
 	case rfc == "":
-		bad("Falta el RFC.")
+		bad("rfc_missing", "Falta el RFC.")
 	case rfc == "XAXX010101000" || rfc == "XEXX010101000":
 		res.PersonType = "generico"
 	default:
@@ -100,56 +109,57 @@ func ValidateMX(in MXFiscal) FiscalResult {
 		if m := rfcMoral.FindStringSubmatch(rfc); m != nil && len(rfc) == 12 {
 			res.PersonType = "moral"
 			if !validDate(m[1], m[2], m[3]) {
-				bad(dateMsg)
+				bad("rfc_date", dateMsg)
 			}
 		} else if m := rfcFisica.FindStringSubmatch(rfc); m != nil && len(rfc) == 13 {
 			res.PersonType = "fisica"
 			if !validDate(m[1], m[2], m[3]) {
-				bad(dateMsg)
+				bad("rfc_date", dateMsg)
 			}
 		} else {
-			bad("El RFC no tiene el formato correcto: 12 caracteres para una empresa y 13 para una persona.")
+			bad("rfc_format", "El RFC no tiene el formato correcto: 12 caracteres para una empresa y 13 para una persona.")
 		}
 	}
 
 	if len([]rune(name)) < 2 {
-		bad("Falta el nombre o razón social tal como aparece en la constancia de situación fiscal.")
+		bad("name_missing", "Falta el nombre o razón social tal como aparece en la constancia de situación fiscal.")
 	} else if societySuffix.MatchString(name) {
+		res.WarningCodes = append(res.WarningCodes, "name_society")
 		res.Warnings = append(res.Warnings, "En CFDI 4.0 el nombre del receptor va sin el régimen societario (S.A. de C.V., S. de R.L., S.A.S.…): usa el nombre exacto de la constancia.")
 	}
 
 	switch {
 	case regime == "":
-		bad("Falta el régimen fiscal del cliente.")
+		bad("regime_missing", "Falta el régimen fiscal del cliente.")
 	case !regimeMoral[regime] && !regimeFis[regime] && !regimeBoth[regime]:
-		bad("El régimen fiscal no es una clave válida del catálogo del SAT.")
+		bad("regime_unknown", "El régimen fiscal no es una clave válida del catálogo del SAT.")
 	default:
 		switch {
 		case res.PersonType == "moral" && regimeFis[regime]:
-			bad("El régimen fiscal corresponde a una persona física, pero el RFC es de una empresa.")
+			bad("regime_not_moral", "El régimen fiscal corresponde a una persona física, pero el RFC es de una empresa.")
 		case res.PersonType == "fisica" && regimeMoral[regime]:
-			bad("El régimen fiscal corresponde a una empresa, pero el RFC es de una persona física.")
+			bad("regime_not_fisica", "El régimen fiscal corresponde a una empresa, pero el RFC es de una persona física.")
 		case res.PersonType == "generico" && regime != "616":
-			bad("Un RFC genérico (público en general o extranjero) lleva el régimen 616, sin obligaciones fiscales.")
+			bad("regime_generic", "Un RFC genérico (público en general o extranjero) lleva el régimen 616, sin obligaciones fiscales.")
 		}
 	}
 
 	if cp == "" {
-		bad("Falta el código postal del domicilio fiscal.")
+		bad("postal_missing", "Falta el código postal del domicilio fiscal.")
 	} else if !cpRe.MatchString(cp) || cp == "00000" {
-		bad("El código postal del domicilio fiscal debe tener cinco números.")
+		bad("postal_format", "El código postal del domicilio fiscal debe tener cinco números.")
 	}
 
 	if rfc == "XAXX010101000" && Fold(name) != "publico en general" {
-		bad("Con el RFC genérico nacional el nombre es «PUBLICO EN GENERAL».")
+		bad("name_generic", "Con el RFC genérico nacional el nombre es «PUBLICO EN GENERAL».")
 	}
 
 	if use := strings.ToUpper(strings.TrimSpace(in.CFDIUse)); use != "" {
 		switch {
 		case !useRe.MatchString(use):
-			bad("El uso del CFDI no es una clave válida del catálogo del SAT.")
+			bad("use_unknown", "El uso del CFDI no es una clave válida del catálogo del SAT.")
 		case regime == "616" && use != "S01":
-			bad("Con el régimen 616 el único uso del CFDI posible es S01, sin efectos fiscales.")
+			bad("use_616", "Con el régimen 616 el único uso del CFDI posible es S01, sin efectos fiscales.")
 		}
 	}
 	res.Valid = len(res.Problems) == 0
@@ -174,4 +184,10 @@ func Fold(s string) string {
 		}
 	}
 	return strings.TrimSpace(b.String())
+}
+
+// Public is the result as the screens receive it: codes only, no Spanish sentences.
+func (r FiscalResult) Public() FiscalResult {
+	r.Problems, r.Warnings, r.Disclaimer = nil, nil, ""
+	return r
 }

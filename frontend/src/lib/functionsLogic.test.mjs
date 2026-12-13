@@ -32,3 +32,10 @@ test("showArea: unknown functions (not loaded yet, open demo) show everything; n
   assert.equal(showArea(null, "direction"), true);
   assert.equal(showArea([], "platform"), false);
 });
+
+test("showArea: the financial controls open to finance, compliance and business, not to platform alone", () => {
+  assert.equal(showArea(["finance"], "controls"), true);
+  assert.equal(showArea(["compliance"], "controls"), true);
+  assert.equal(showArea(["business"], "controls"), true);
+  assert.equal(showArea(["platform"], "controls"), false);
+});

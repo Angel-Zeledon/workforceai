@@ -199,7 +199,7 @@ func (s *server) listCustomers(w http.ResponseWriter, r *http.Request) {
 	ctx := application.WithOrg(r.Context(), s.org(r))
 	out := []customerView{}
 	for _, c := range s.SoD.Customers(ctx) {
-		out = append(out, customerView{Customer: c, Readiness: s.SoD.Readiness(ctx, c)})
+		out = append(out, customerView{Customer: c.Public(), Readiness: s.SoD.Readiness(ctx, c)})
 	}
 	writeJSON(w, 200, map[string]any{"customers": out})
 }
@@ -220,7 +220,7 @@ func (s *server) postCustomer(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, 200, customerView{Customer: c, Readiness: s.SoD.Readiness(ctx, c)})
+	writeJSON(w, 200, customerView{Customer: c.Public(), Readiness: s.SoD.Readiness(ctx, c)})
 }
 
 func (s *server) postFiscal(w http.ResponseWriter, r *http.Request) {
@@ -245,7 +245,7 @@ func (s *server) postFiscal(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, 200, rec)
+	writeJSON(w, 200, rec.Public())
 }
 
 func (s *server) postScreen(w http.ResponseWriter, r *http.Request) {

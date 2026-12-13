@@ -23,7 +23,7 @@ export function adminLanding(level: string): "direction" | "administration" | "o
 }
 
 /** The parts of the menus that depend on a function of direction (the server answers 403 or an empty list otherwise). */
-export type FunctionArea = "direction" | "billing" | "audit" | "legal" | "platform";
+export type FunctionArea = "direction" | "billing" | "audit" | "legal" | "platform" | "controls";
 
 /** Which functions open each area; it mirrors backend/internal/auth/functions.go and governance_wire.go. */
 const AREA_FUNCTIONS: Record<FunctionArea, readonly DirectionFunction[]> = {
@@ -32,6 +32,7 @@ const AREA_FUNCTIONS: Record<FunctionArea, readonly DirectionFunction[]> = {
   audit: ["compliance", "business"], // the audit log
   legal: ["compliance", "business"], // legal holds
   platform: ["platform"], // people, API tokens and webhooks
+  controls: ["finance", "compliance", "business"], // collections, client onboarding and hiring pay rules
 };
 
 /**
