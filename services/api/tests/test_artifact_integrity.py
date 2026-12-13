@@ -35,9 +35,9 @@ def test_missing_sidecar_allowed_unless_required(monkeypatch):
 
 
 def test_local_store_writes_sidecar_and_loader_refuses_tamper(tmp_path):
-    from pycaret_server.storage.local_fs import LocalFSStore
+    from pycaret_server.storage.local_fs import LocalFsObjectStore
 
-    store = LocalFSStore(tmp_path)
+    store = LocalFsObjectStore(tmp_path)
     uri = store.put_bytes("a/model.pkl", b"payload")
     side = store.get_bytes(uri + integrity.SIG_SUFFIX)
     integrity.verify(b"payload", side)
