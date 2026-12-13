@@ -189,6 +189,7 @@ func (p ApprovalPolicy) resolve(ctx context.Context, org string, m *Model, a dom
 	for i := 0; i <= level; i++ {
 		base = append(base, groups[i]...)
 	}
+	base = m.onlyWhoMayDecide(base, a) // a contractor does not decide money, a guest decides nothing
 	var roles map[string]string
 	if p.Roles != nil && (a.RequiredRole != "" || p.Substitutes != nil) {
 		r, err := p.roles(ctx, org)

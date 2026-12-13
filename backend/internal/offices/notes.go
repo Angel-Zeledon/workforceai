@@ -390,6 +390,11 @@ func (s *Service) RecallNotesFor(ctx context.Context, org, agentID, requested, p
 	if o, ok := m.Office(office); ok && !o.General && o.Visibility == Private && personID != "" && !m.IsMember(personID, office) {
 		officeNotes = false
 	}
+	// a guest (external, auditor) gets no company knowledge and only the notes of an office they were put in
+	guest := personID != "" && m.guest[personID]
+	if guest && !m.IsMember(personID, office) {
+		officeNotes = false
+	}
 	all, err := s.cfg.Store.ListNotes(ctx, org, "", "")
 	if err != nil {
 		return nil
@@ -405,7 +410,7 @@ func (s *Service) RecallNotesFor(ctx context.Context, org, agentID, requested, p
 		switch {
 		case n.Scope == ScopePerson && personID != "" && n.OwnerRef == personID:
 			base = 0.5 // a preference of the person applies even without shared words
-		case n.Scope == ScopeOffice && n.OwnerRef == office && officeNotes, n.Scope == ScopeCompany && n.OwnerRef == "":
+		case n.Scope == ScopeOffice && n.OwnerRef == office && officeNotes, n.Scope == ScopeCompany && n.OwnerRef == "" && !guest:
 		default:
 			continue
 		}

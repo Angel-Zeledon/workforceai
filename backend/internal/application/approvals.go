@@ -32,6 +32,9 @@ type Approvals struct {
 	policy atomic.Pointer[approverBox]
 	// duty (optional) knows the earlier work of people (incompatible functions across requests, sod.go).
 	duty atomic.Pointer[dutyBox]
+	// kinds (optional) says what kind of person each decider is: a guest (external, auditor) decides nothing and a
+	// contractor decides nothing financial (approvals_kinds.go).
+	kinds atomic.Pointer[kindBox]
 	// now is the clock of the escalation (tests inject one with SetClock); time.Now when nil.
 	now func() time.Time
 }
@@ -570,6 +573,9 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 	if isAgentPrincipal(actor, ap.AgentID) {
 		a.deny(ctx, ap, actor, "agents_cannot_decide")
 		return ap, fmt.Errorf("%w: agents and system principals can never decide approvals", domain.ErrForbidden)
+	}
+	if err := a.kindRule(ctx, ap, actor); err != nil {
+		return ap, err
 	}
 	if check != nil {
 		if err := check(ap); err != nil {

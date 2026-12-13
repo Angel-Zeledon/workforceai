@@ -94,7 +94,7 @@ type xrWorld struct {
 	typeContract, typeQuick string
 }
 
-func newXrWorld(t *testing.T) *xrWorld {
+func newXrWorld(t *testing.T, extra ...func(*api.Deps)) *xrWorld {
 	t.Helper()
 	rt := &xrRuntime{}
 	w := &xrWorld{rt: rt}
@@ -107,6 +107,9 @@ func newXrWorld(t *testing.T) *xrWorld {
 		d.Orch.SetOfficeScope(xrScope{svc: d.Offices}) // as cmd/server does: the office a request is asked from scopes its agents
 		w.svc = &xreq.Service{Store: xreq.NewMemStore(), Runner: &xreq.OrchRunner{Orch: d.Orch, Store: d.Store}, Filer: &xreq.DriveFiler{Drive: d.Drive}}
 		d.Xreq = w.svc
+		for _, f := range extra {
+			f(d)
+		}
 	}})
 	owner := e.register("owner-xr@example.com", "OwnerXR")
 	ownerP = auth.Principal{UserID: owner.User.ID, OrgID: owner.OrgID, Role: auth.RoleOwner}

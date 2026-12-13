@@ -29,12 +29,10 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
-	"aiworkforce/backend/internal/exceptional"
-	"aiworkforce/backend/internal/houserules"
-	"aiworkforce/backend/internal/piimode"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/budgetcaps"
+	"aiworkforce/backend/internal/chargeback"
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/connectors"
 	"aiworkforce/backend/internal/contract"
@@ -47,46 +45,51 @@ import (
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/events"
+	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/goals"
+	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/integrations"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/linkimports"
 	"aiworkforce/backend/internal/meetings" // meetings-block
+	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
-	"aiworkforce/backend/internal/chargeback"
-	"aiworkforce/backend/internal/personquota"
-	"aiworkforce/backend/internal/overrides"
-	"aiworkforce/backend/internal/xreq"
-	"aiworkforce/backend/internal/positions"
-	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/peoplechat"
+	"aiworkforce/backend/internal/personquota"
+	"aiworkforce/backend/internal/piimode"
 	"aiworkforce/backend/internal/portal"
+	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/presence"
 	"aiworkforce/backend/internal/projects"
+	"aiworkforce/backend/internal/projectteams"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
+	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
 	"aiworkforce/backend/internal/rituals"
 	"aiworkforce/backend/internal/sandbox"
+	"aiworkforce/backend/internal/sharedsvc"
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
 	"aiworkforce/backend/internal/tenantdata"
 	"aiworkforce/backend/internal/tenure"
 	"aiworkforce/backend/internal/trust"
 	"aiworkforce/backend/internal/webtool"
+	"aiworkforce/backend/internal/xreq"
 )
 
 // Deps are the collaborators of the HTTP layer.
@@ -302,6 +305,13 @@ type Deps struct {
 	DeskLibrary desk.Library
 	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
 	Xreq *xreq.Service
+	// Membership (kinds of person, sponsors, end dates, secondary departments), Teams (cross-department project teams) and
+	// Shared (departments marked as shared services) are structure.go; nil leaves their routes off. PrimaryOffice (optional)
+	// is the department of a person in the org chart.
+	Membership    *membership.Service
+	Teams         *projectteams.Service
+	Shared        *sharedsvc.Registry
+	PrimaryOffice func(ctx context.Context, org, user string) string
 	// AgentChange (optional) is "Pedir un cambio a mi agente" (agent_change.go); nil leaves the routes off. Needs Offices.
 	AgentChange *agentchange.Service
 	// --- governance (END) ---
@@ -493,6 +503,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountChargeback(r)  // «Imputación»: allocation by cost centre, close, export (chargeback.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)        // requests to another department (xreq.go)
+			s.mountStructure(r)   // kinds of person, matrix, project teams, shared services (structure.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
 			s.mountNeedsYou(r)    // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)

@@ -182,14 +182,14 @@ func (p *PG) Log(ctx context.Context, org string) ([]LogEntry, error) {
 func UsageSQL(ctx context.Context, db OrgTx, org string, from, to time.Time) ([]Use, error) {
 	out := []Use{}
 	err := db.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT agent_id, COALESCE(office_id,''), cost_usd FROM usage_entries WHERE org_id=$1 AND ts >= $2 AND ts < $3 AND cost_usd > 0`, org, from, to)
+		rows, err := tx.Query(ctx, `SELECT agent_id, COALESCE(office_id,''), cost_usd, COALESCE(request_id,'') FROM usage_entries WHERE org_id=$1 AND ts >= $2 AND ts < $3 AND cost_usd > 0`, org, from, to)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			u := Use{Class: KindAgents}
-			if err := rows.Scan(&u.AgentID, &u.OfficeID, &u.CostUSD); err != nil {
+			if err := rows.Scan(&u.AgentID, &u.OfficeID, &u.CostUSD, &u.RequestID); err != nil {
 				return err
 			}
 			out = append(out, u)

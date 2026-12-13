@@ -3,6 +3,7 @@ package offices
 import (
 	"slices"
 	"sort"
+	"time"
 )
 
 // Model is the computed picture of one organization: its offices (General first), who is in each one and the
@@ -19,17 +20,19 @@ type Model struct {
 	rows       map[string]AgentAccess
 	restricted bool
 	depts      []Dept
-	multi      bool                     // MULTI_OFFICE_AGENTS (agent_offices.go)
-	extras     map[string][]AgentOffice // agent -> the other offices it works for
-	resp       map[string]Responsible   // agent -> who answers for it (responsible.go)
+	multi      bool                            // MULTI_OFFICE_AGENTS (agent_offices.go)
+	extras     map[string][]AgentOffice        // agent -> the other offices it works for
+	resp       map[string]Responsible          // agent -> who answers for it (responsible.go)
+	teamUse    map[string]map[string]time.Time // agent -> user -> until: use through a project team (guests.go)
+	guest      map[string]bool                 // external and auditor people: they see only what was explicitly shared (guests.go)
 
 	// the department tree (tree.go)
-	dparent map[string]string   // department -> its parent department ("" = top level)
-	ddepth  map[string]int      // department -> level under General (1 = top level)
-	ownVis  map[string]string   // office -> the visibility it was given itself
+	dparent map[string]string // department -> its parent department ("" = top level)
+	ddepth  map[string]int    // department -> level under General (1 = top level)
+	ownVis  map[string]string // office -> the visibility it was given itself
 	// leadsFromAbove: office -> its Leads are the ones of an office above (it has none of its own)
 	leadsFromAbove map[string]bool
-	kids    map[string][]string // office ("" = General) -> the offices directly under it
+	kids           map[string][]string // office ("" = General) -> the offices directly under it
 }
 
 func buildModel(depts []Dept, agentDept map[string]string, people []Person, agents []AgentRef,
@@ -37,9 +40,16 @@ func buildModel(depts []Dept, agentDept map[string]string, people []Person, agen
 	m := &Model{byID: map[string]*Office{}, people: map[string]Person{}, member: map[string]map[string]bool{},
 		lead: map[string]map[string]bool{}, access: map[string]EffectiveAccess{}, agents: agents, rows: map[string]AgentAccess{}, depts: depts}
 	ids := make([]string, 0, len(people))
+	m.guest = map[string]bool{}
 	for _, p := range people {
+		if isGuestKind(p.Kind) { // a guest is in no department by default, leads nothing and administers nothing
+			m.guest[p.UserID] = true
+			p.Admin = false
+		}
 		m.people[p.UserID] = p
-		ids = append(ids, p.UserID)
+		if !m.guest[p.UserID] {
+			ids = append(ids, p.UserID)
+		}
 		if p.Admin {
 			m.admins = append(m.admins, p.UserID)
 		}
@@ -68,7 +78,7 @@ func buildModel(depts []Dept, agentDept map[string]string, people []Person, agen
 			continue // they left the organization
 		}
 		m.member[r.OfficeID][r.UserID] = true
-		if r.Role == RoleLead {
+		if r.Role == RoleLead && !m.guest[r.UserID] {
 			m.lead[r.OfficeID][r.UserID] = true
 		}
 	}
@@ -169,7 +179,7 @@ func (m *Model) Person(id string) (Person, bool) {
 func (m *Model) IsMember(user, office string) bool {
 	if office == GeneralID {
 		_, ok := m.people[user]
-		return ok
+		return ok && !m.guest[user] // a guest is not in the company-wide office: only what was shared with them
 	}
 	return m.member[office][user]
 }
@@ -197,6 +207,9 @@ func (m *Model) CanEnter(v Viewer, office string) bool {
 	o, ok := m.byID[office]
 	if !ok {
 		return false
+	}
+	if m.guest[v.UserID] {
+		return m.IsMember(v.UserID, office) // a guest enters only where they were put
 	}
 	return o.Visibility == Open || v.Admin || m.IsMember(v.UserID, office)
 }
@@ -261,6 +274,12 @@ func (m *Model) Rights(v Viewer, agentID string) Rights {
 	officeWide := ea.Visibility == VisOffice || ea.Visibility == VisDirectory || ea.Visibility == VisPeople && !personal
 	inOffice := m.IsMember(v.UserID, ea.OfficeID)
 	use := owner || shared || officeWide && inOffice || ea.Visibility == VisDirectory || m.usesViaExtra(v, agentID)
+	if m.guest[v.UserID] {
+		// a guest uses what was shared with them or what the office they were put in offers: the company directory and
+		// the open offices are not theirs
+		use = owner || shared || officeWide && inOffice
+	}
+	use = use || m.usesViaTeam(v.UserID, agentID) // a project team the person is in lends them the agent until it ends
 	if v.Admin && (!personal || officeWide) && m.CanSeeWork(v, agentID) {
 		// admins may use everything but the agents a person keeps for themself (and whom they share it with) and,
 		// D3, the agents of a private office they are not in (unless shared with them or in the directory: above)
@@ -268,6 +287,9 @@ func (m *Model) Rights(v Viewer, agentID string) Rights {
 	}
 	open := m.byID[ea.OfficeID] != nil && m.byID[ea.OfficeID].Visibility == Open
 	see := use || v.Admin || officeWide && open || above
+	if m.guest[v.UserID] {
+		see = use
+	}
 	edit := owner || shareEdit || v.Admin || above
 	return Rights{See: see, Use: use, Edit: edit}
 }
@@ -278,6 +300,9 @@ func (m *Model) Rights(v Viewer, agentID string) Rights {
 func (m *Model) CanSeeWork(v Viewer, agentID string) bool {
 	office := m.Agent(agentID).OfficeID
 	o, ok := m.byID[office]
+	if m.guest[v.UserID] { // a guest sees the work of the offices they were put in, never the open ones' by default
+		return ok && m.IsMember(v.UserID, office) || m.sharedWith(v.UserID, agentID)
+	}
 	if !ok || o.General || o.Visibility != Private {
 		return true
 	}

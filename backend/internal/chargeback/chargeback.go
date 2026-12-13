@@ -86,6 +86,9 @@ type Use struct {
 	OfficeID string  // the office whose request caused it ("" = unknown: the agent's own office)
 	Class    string  // KindAgents (default), KindExternal or KindConnections
 	CostUSD  float64 // our cost; it never leaves the package
+	// RequestID is the request that caused it (the Source may re-attribute the work of a shared service to the department
+	// that asked: cmd/server/chargeback.go).
+	RequestID string
 }
 
 // Source is what the allocation reads from the rest of the product.
