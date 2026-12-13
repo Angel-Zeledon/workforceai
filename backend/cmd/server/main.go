@@ -445,6 +445,7 @@ func run(log *slog.Logger) error {
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
 	wireChargeback(&deps, pg, store, rec, officesSvc) // «Imputación»: allocation by cost centre (migration 1140)
+	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc) // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
 	wireXreq(ctx, log, pg, store, orch, &deps) // requests to another department (internal/xreq, migration 978)
 	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
@@ -519,7 +520,7 @@ func run(log *slog.Logger) error {
 			sso.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true},
 			scim.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true})
 		if deps.Governance != nil { // the company's own system (ERP, purchasing) may decide approvals with a token of scope approvals:decide
-			deps.Governance.ExternalApprovals = externalApprovals(approvals, store, authStore, idw.scim)
+			deps.Governance.ExternalApprovals = externalApprovals(approvals, store, authStore, idw.scim, pg, cw.vault)
 		}
 		deps.WSMaxAge = 15 * time.Minute // = default access token lifetime
 	} else {

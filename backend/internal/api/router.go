@@ -63,6 +63,7 @@ import (
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/chargeback"
+	"aiworkforce/backend/internal/rollout"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/xreq"
@@ -293,6 +294,9 @@ type Deps struct {
 	// Chargeback (optional) is «Imputación»: the monthly allocation to cost centres, its close and export (chargeback.go); nil
 	// leaves the routes off.
 	Chargeback *chargeback.Service
+	// Corporate (optional) groups the corporate-purchase features: deployment by waves, invoices and annual budgets,
+	// approval SLAs and the signed external approval (corporate.go); nil leaves their routes off.
+	Corporate *CorporateDeps
 	// ExtDocs (optional) reads the company's Microsoft 365 and Google Drive where they live, with each person's permissions
 	// (extdocs.go); nil leaves the routes off.
 	ExtDocs *extdocs.Service
@@ -491,6 +495,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountExtDocs(r)     // Microsoft 365 and Google Drive read where they live (extdocs.go)
 			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
 			s.mountChargeback(r)  // «Imputación»: allocation by cost centre, close, export (chargeback.go)
+			s.mountCorporate(r)   // rollout by waves, invoices, annual budgets, approval SLAs (corporate.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)        // requests to another department (xreq.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
@@ -541,6 +546,11 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 	}
 	if status == http.StatusInternalServerError {
 		s.internalFail(w, err)
+		return
+	}
+	var notInWave *rollout.NotInWaveError
+	if errors.As(err, &notInWave) { // the department is not in a started wave: a clear phrase, never a bare 403
+		writeJSON(w, status, map[string]string{"error": err.Error(), "code": "dept_not_in_wave", "message": err.Error()})
 		return
 	}
 	var bad *badRequestError

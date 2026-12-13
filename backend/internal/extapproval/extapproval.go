@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
@@ -41,6 +42,10 @@ type Service struct {
 	// Scim resolves a SCIM id (the id the identity provider gave the person, or their user id) to a person of the
 	// organization; nil when SCIM is not configured.
 	Scim func(ctx context.Context, org, scimID string) (userID string, err error)
+	// Ledger (optional) makes the decisions idempotent: a repeated call with the same reference gets the first answer back.
+	Ledger Ledger
+	// Signing (optional) is the signing secret of the callbacks (signed.go).
+	Signing *Signing
 }
 
 var _ governance.ExternalApprovals = (*Service)(nil)
@@ -102,7 +107,7 @@ func (s *Service) Person(ctx context.Context, org string, in governance.External
 
 // Decide decides approval id in the name of the person the system names. They must be a valid approver (one of those
 // the delegation chain allows right now, with a role that may decide); otherwise nothing is decided (ErrForbidden).
-func (s *Service) Decide(ctx context.Context, id string, in governance.ExternalDecision) (any, error) {
+func (s *Service) Decide(ctx context.Context, id string, in governance.ExternalDecision) (res any, err error) {
 	org := s.org(ctx)
 	decision := strings.ToLower(strings.TrimSpace(in.Decision))
 	if decision != "approve" && decision != "reject" {
@@ -116,6 +121,40 @@ func (s *Service) Decide(ctx context.Context, id string, in governance.ExternalD
 	if err != nil {
 		return nil, err
 	}
+	// With the signature on, the call must name the approval it was signed for (the URL alone is not signed) and carry the
+	// system's own reference: that is what makes a retry or a replay harmless.
+	key := strings.TrimSpace(in.IdempotencyKey)
+	if key == "" {
+		key = strings.TrimSpace(in.ExternalRef)
+	}
+	if s.SigningOn(ctx, org) {
+		if strings.TrimSpace(in.ApprovalID) != id {
+			return nil, fmt.Errorf("%w: a signed call names the approval it decides (approval_id)", domain.ErrInvalid)
+		}
+		if key == "" {
+			return nil, fmt.Errorf("%w: a signed call carries the reference of the system (external_ref) or an Idempotency-Key", domain.ErrInvalid)
+		}
+	}
+	if len(key) > 200 {
+		return nil, fmt.Errorf("%w: the reference is too long", domain.ErrInvalid)
+	}
+	if s.Ledger != nil && key != "" {
+		prev, claimed, cerr := s.Ledger.Claim(ctx, org, id, key, decision, person.UserID)
+		if cerr != nil {
+			return nil, cerr
+		}
+		if !claimed {
+			if prev.Decision != decision || prev.Person != person.UserID {
+				return nil, ErrReplayConflict
+			}
+			return Replay{Approval: ap, Replayed: true}, nil
+		}
+		defer func() {
+			if err != nil { // it was not decided: the system may try again with the same reference
+				_ = s.Ledger.Release(ctx, org, id, key)
+			}
+		}()
+	}
 	if !application.DecidesApproval(ctx, s.Approvals.Policy(), org, ap, person.UserID, string(person.Role), person.Role.Has(auth.PermApprovalsDecide)) {
 		return nil, fmt.Errorf("%w: that person is not a valid approver of this approval (or already decided it)", domain.ErrForbidden)
 	}
@@ -124,4 +163,15 @@ func (s *Service) Decide(ctx context.Context, id string, in governance.ExternalD
 	ctx = application.WithChannel(ctx, application.ChannelExternalSystem)
 	ctx = application.WithExternalRef(ctx, strings.TrimSpace(in.ExternalRef))
 	return s.Approvals.Decide(ctx, id, decision, in.Note)
+}
+
+var _ governance.ExternalSigner = (*Service)(nil)
+
+// RequiresSignature says whether the organization turned the signature of the callbacks on.
+func (s *Service) RequiresSignature(ctx context.Context) bool { return s.SigningOn(ctx, s.org(ctx)) }
+
+// CheckSignature verifies the signature header of a call over its raw body.
+func (s *Service) CheckSignature(ctx context.Context, header string, body []byte) error {
+	_, err := s.Verify(ctx, s.org(ctx), header, body, time.Now())
+	return err
 }
