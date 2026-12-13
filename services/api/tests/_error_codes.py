@@ -66,6 +66,15 @@ EXTRA = {
     "training_job_timeout": "The training job ran longer than its time limit.",
     "training_package_invalid": "The training job finished, but its model package is not valid.",
     "training_job_unusable": "The training job could not start on the compute agent.",
+    # Stored as a rule's ``last_error`` / a trace verdict reason (``genai/online.py``), never raised.
+    "genai_online_budget_reached": "The daily budget of this rule is used up. It resumes at 00:00 UTC.",
+    "genai_online_cap_reached": "The daily limit of model-judged evaluations of this workspace is reached. It resumes at 00:00 UTC.",
+    "genai_online_judge_failed": "The judge could not score the latest traces. Check the endpoint and its budget.",
+    "genai_online_rule_stopped": "This rule was switched off.",
+    # Stored on a batch / task row (``scale/batch.py``, ``scale/core.py``), never raised as an ApiError.
+    "scale_batch_partitions_failed": "Some partitions failed. Resume the batch to retry them.",
+    "scale_dataset_too_large_for_memory": "This dataset is too large to load into memory. Use a sample or out-of-core steps.",
+    "scale_task_lease_expired": "A partition stopped reporting progress too many times.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     "hpo_no_launcher": "This study has no way to start jobs here.",
