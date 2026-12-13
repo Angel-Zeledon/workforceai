@@ -142,6 +142,19 @@ func (c chainSource) Checkpoint(ctx context.Context) (domain.AuditHead, error) {
 	return c.st.AuditCheckpoint(ctx, c.org)
 }
 
+// auditRedactions is implemented by stores that keep the ledger of entries pseudonymized by a person's erasure.
+type auditRedactions interface {
+	AuditRedactions(ctx context.Context, orgID string) (map[int64]string, error)
+}
+
+// Redactions makes chainSource an audit.RedactionSource when the store keeps the ledger (Postgres does).
+func (c chainSource) Redactions(ctx context.Context) (map[int64]string, error) {
+	if r, ok := c.st.(auditRedactions); ok {
+		return r.AuditRedactions(ctx, c.org)
+	}
+	return nil, nil
+}
+
 // VerifyChain verifies one organization's chain straight from a store (used by
 // the "ctl audit-verify" command, without an API or a Recorder).
 func VerifyChain(ctx context.Context, st AuditStore, orgID string, anchor *domain.AuditHead) (audit.Report, error) {
