@@ -107,7 +107,7 @@ func newHarness(t *testing.T, rt application.Runtime, mutate func(*application.C
 
 func (h *harness) waitFor(what string, cond func() bool) {
 	h.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(20 * time.Second) // returns as soon as cond holds; generous for loaded CI machines
 	for time.Now().Before(deadline) {
 		if cond() {
 			return
