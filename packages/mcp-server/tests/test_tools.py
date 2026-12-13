@@ -368,6 +368,7 @@ def test_get_model_validation_summarises_status_findings_and_override():
     assert out["emergency_override"]["reason"] == "fraud spike" and out["evidence_chain_ok"] is True
 
 
+@respx.mock
 def test_get_reason_codes_is_a_read_only_lookup():
     respx.get(f"{API}/deployments/dep1/reason-codes").mock(
         return_value=httpx.Response(
@@ -790,6 +791,7 @@ def test_metric_definition_tools_are_read_only_and_trimmed():
     assert one["spec"]["filters"][0]["column"] == "counts_as_sale" and len(one["versions"]) == 2
 
 
+@respx.mock
 def test_list_evidence_packs_summarises_without_leaking_paths():
     listing = respx.get(f"{API}/deployments/d1/evidence-packs").mock(
         return_value=httpx.Response(
