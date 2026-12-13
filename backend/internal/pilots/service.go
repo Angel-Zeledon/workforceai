@@ -60,6 +60,15 @@ type Service struct {
 	// Remind tells the people who decide that a decision date is near (nil: the reminder is only recorded, audited and shown
 	// in the list «Te necesitan» and the dashboard).
 	Remind func(ctx context.Context, org string, p Pilot, tier string, daysLeft int)
+	// OrgName (optional) gives the name of the company the owner must type to end a pilot with deletion.
+	OrgName func(ctx context.Context, org string) (string, error)
+	// OtherUse (optional) lists the reasons (Block constants) the company is used beyond the pilot: a paid plan, departments
+	// outside the pilot in use. Without it a deletion is refused as unverified.
+	OtherUse func(ctx context.Context, org string, p Pilot) ([]string, error)
+	// Data (optional) carries out the data handling of the contract when a pilot ends (tenantdata lifecycle).
+	Data DataEnder
+	// Ended (optional) tells the people who decide, and the customer's administrators, what was decided and what happens to the data.
+	Ended func(ctx context.Context, org string, p Pilot, res DataResult)
 	// Audit writes an entry of the audit trail.
 	Audit func(ctx context.Context, org, actor, action, id string, details map[string]any)
 	Now   func() time.Time
@@ -269,7 +278,7 @@ func (s *Service) Create(ctx context.Context, org, actor string, in Input) (Pilo
 
 func cleanData(handling string, keep int) (string, int, error) {
 	if handling == "" {
-		handling = DataExportDelete
+		handling = DataKeep // deleting is never the default
 	}
 	if !slices.Contains(DataHandlings, handling) {
 		return "", 0, invalid("choose what happens to the data when the pilot ends")
@@ -455,6 +464,10 @@ type DecideInput struct {
 	Note    string
 	// NewDecisionDate for an extension.
 	NewDecisionDate string
+	// ByOwner is true when the person deciding is the owner of the company (the API checks the role).
+	ByOwner bool
+	// ConfirmName is the name of the company typed by the owner, required to end a pilot whose data is deleted.
+	ConfirmName string
 }
 
 // Decide closes (convert, end) or extends an open pilot. The report of that moment is frozen into the decision.
@@ -490,6 +503,11 @@ func (s *Service) Decide(ctx context.Context, org, actor, id string, in DecideIn
 		p.DecisionDate = dayOf(nd)
 		p.Extensions++
 	case DecideConvert, DecideEnd:
+		if in.Outcome == DecideEnd {
+			if err := s.guardDelete(ctx, org, p, in); err != nil {
+				return Pilot{}, err
+			}
+		}
 		rep, err := s.dashboard(ctx, org, p, now)
 		if err != nil {
 			rep = nil // the decision is the committee's even when the figures cannot be read right now
@@ -511,6 +529,16 @@ func (s *Service) Decide(ctx context.Context, org, actor, id string, in DecideIn
 	s.forget(org)
 	s.audit(ctx, org, actor, "pilot.decided", p.ID, map[string]any{"outcome": in.Outcome, "note": note, "decision_date": p.DecisionDate,
 		"data_handling": p.DataHandling, "keep_days": p.KeepDays})
+	if in.Outcome == DecideEnd {
+		res := s.endData(ctx, org, actor, p)
+		p.Decisions[len(p.Decisions)-1].Data = &res
+		if err := s.Store.Put(ctx, org, p); err != nil && s.Logger != nil {
+			s.Logger.Warn("pilots: the data handling was done but could not be recorded", "err", err)
+		}
+		if s.Ended != nil {
+			s.Ended(ctx, org, p, res)
+		}
+	}
 	return p, nil
 }
 

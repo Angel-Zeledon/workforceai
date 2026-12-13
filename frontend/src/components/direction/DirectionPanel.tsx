@@ -13,6 +13,7 @@ import { Btn, Loading } from "../ui";
 import { ErrorNote } from "../ui/ErrorNote";
 import { useViewer } from "../connections/shared";
 import { AdoptionTab } from "./AdoptionTab";
+import { PilotsPanel } from "./PilotsPanel";
 import { DirectionTree } from "./DirectionTree";
 import { OutcomesPanel } from "./OutcomesPanel";
 import { ChargebackPanel } from "./ChargebackPanel";
@@ -39,12 +40,13 @@ export function DirectionPanel() {
   // «Imputación» is for Finanzas and the business direction (the server decides; null while loading shows it)
   const adminTabs: DirTab[] = [
     "today", "outcomes", "adoption",
-    ...(showArea(held, "billing") ? (["chargeback"] as DirTab[]) : []),
+    ...(showArea(held, "billing") ? (["chargeback", "pilots"] as DirTab[]) : []), // «Pilotos»: the business direction and finance
     ...(showArea(held, "platform") ? (["service"] as DirTab[]) : []), // the objectives and the error budget: administration of the platform
     ...(showArea(held, "audit") ? (["traces", "reviews"] as DirTab[]) : []), // traces of any conversation and «Revisiones de acceso»: compliance and the business direction
   ];
   const [tab, setTab] = useState<DirTab>("today");
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); if (q === "servicio") setTab("service"); if (q === "trazas") setTab("traces"); if (q === "revisiones") setTab("reviews"); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get("tab"); if (q === "adopcion") setTab("adoption"); if (q === "resultados") setTab("outcomes"); if (q === "imputacion") setTab("chargeback"); if (q === "servicio") setTab("service"); if (q === "trazas") setTab("traces"); if (q === "revisiones") setTab("reviews"); if (q === "pilotos") setTab("pilots"); }, []);
+  const focusPilot = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("pilot") ?? "";
 
   const load = useCallback(async () => {
     if (!isAdmin) return; // a department lead only has the adoption of their departments (the server decides what is theirs)
@@ -88,6 +90,7 @@ export function DirectionPanel() {
       {tab === "reviews" && <AccessReviewPanel />}
       {tab === "service" && <SloPanel />}
       {tab === "traces" && <TracesPanel scopes={["all", "branch", "mine"]} />}
+      {tab === "pilots" && <PilotsPanel focus={focusPilot} />}
       {tab === "today" && <div className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
         {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "dir.err.load" }} />}
         {!rows && err == null && <Loading rows={4} />}
@@ -114,7 +117,7 @@ export function DirectionPanel() {
   );
 }
 
-type DirTab = "today" | "adoption" | "outcomes" | "chargeback" | "reviews" | "service" | "traces";
+type DirTab = "today" | "adoption" | "outcomes" | "chargeback" | "reviews" | "service" | "traces" | "pilots";
 
 function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void; kinds: DirTab[] }) {
   const { t } = useT();
@@ -122,7 +125,7 @@ function Tabs({ tab, setTab, kinds }: { tab: DirTab; setTab: (k: DirTab) => void
     <div role="tablist" aria-label={t("dir.tabs.label")} className="flex gap-1 border-b border-line bg-panel px-4 sm:px-6">
       {kinds.map((k) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`direction-tab-${k}`} onClick={() => setTab(k)}
-          className={`min-h-11 border-b-2 px-3 text-[13.5px] font-medium transition ${tab === k ? "border-accent text-accent" : "border-transparent text-ink2 hover:text-ink"}`}>{k === "chargeback" ? t("chargeback.tab") : t(`dir.tab.${k}`)}</button>
+          className={`min-h-11 border-b-2 px-3 text-[13.5px] font-medium transition ${tab === k ? "border-accent text-accent" : "border-transparent text-ink2 hover:text-ink"}`}>{k === "chargeback" ? t("chargeback.tab") : k === "pilots" ? t("pilot.tab") : t(`dir.tab.${k}`)}</button>
       ))}
     </div>
   );

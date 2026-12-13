@@ -12,7 +12,7 @@ export interface PilotDraft {
 }
 
 export const emptyCriterion = (): CriterionDraft => ({ name: "", metric: "cases", direction: "gte", target: "" });
-export const emptyPilot = (): PilotDraft => ({ name: "", sponsor_id: "", start_date: "", decision_date: "", budget_usd: "", offices: [], participants: [], criteria: [emptyCriterion()], data_handling: "export_then_delete" });
+export const emptyPilot = (): PilotDraft => ({ name: "", sponsor_id: "", start_date: "", decision_date: "", budget_usd: "", offices: [], participants: [], criteria: [emptyCriterion()], data_handling: "keep_per_contract" });
 
 /** The measure that is read as a percentage. */
 export const isPct = (m: string): boolean => PCT.includes(m as PilotMetric);
@@ -85,5 +85,25 @@ export function extendProblem(current: string, next: string, today: string): str
   if (!next) return "pilot.err.dates";
   if (next <= current || next <= today) return "pilot.err.extendDate";
   if (daysBetween(current, next) > 120) return "pilot.err.tooLong";
+  return "";
+}
+
+/** i18n key of what was done with the data when the pilot ended. */
+export function endKey(d: { held: boolean; error?: string; already_pending: boolean; scheduled: boolean }): string {
+  if (d.held) return "pilot.end.doneHeld";
+  if (d.error) return "pilot.end.doneManual";
+  if (d.already_pending) return "pilot.end.donePending";
+  return d.scheduled ? "pilot.end.doneScheduled" : "pilot.end.doneNone";
+}
+
+/** The data handlings in the order of the screen: keeping is first and the default; the other two delete. */
+export const DATA_HANDLINGS = ["keep_per_contract", "export_then_delete", "delete"] as const;
+export const deletesData = (h: string): boolean => h === "delete" || h === "export_then_delete";
+
+/** Ending a pilot with deletion: the owner types the name of the company, and nothing may block it (the server checks both). */
+export function endProblem(plan: { deletes: boolean; blockers: string[] } | null, typed: string): string {
+  if (!plan || !plan.deletes) return "";
+  if (plan.blockers.length > 0) return "pilot.end.blockedIntro";
+  if (typed.trim() === "") return "pilot.end.typeName";
   return "";
 }

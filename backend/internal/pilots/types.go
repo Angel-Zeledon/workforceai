@@ -151,6 +151,35 @@ type Decision struct {
 	Note    string    `json:"note"`
 	// Report is the dashboard frozen at that moment (convert and end).
 	Report *Dashboard `json:"report,omitempty"`
+	// Data is what the contract says about the data, done at the moment of ending the pilot (end only).
+	Data *DataResult `json:"data,omitempty"`
+}
+
+// EndPlan is what ending the pilot would do with the data (the preview) and, after it, what was done.
+type EndPlan struct {
+	Handling string `json:"handling"` // delete | export_then_delete | keep_per_contract
+	KeepDays int    `json:"keep_days"`
+	// Export: the customer's administrators can download the export package (GET /org/export) until the deletion.
+	Export bool `json:"export"`
+	// DeleteAt is when the organization's data is erased by the purge janitor, never before the cancellation window.
+	DeleteAt time.Time `json:"delete_at"`
+	// Held: a legal hold is open, so nothing is scheduled and nothing is erased until Compliance closes it.
+	Held bool `json:"held"`
+	// AlreadyPending: a deletion was already scheduled (by the owner); it is left as it is.
+	AlreadyPending bool `json:"already_pending"`
+	// Available: the platform can schedule deletions (false in the demo without a database).
+	Available bool `json:"available"`
+	// Deletes: the contract's data handling deletes data (needs the owner, the typed name and a company with no other use).
+	Deletes bool `json:"deletes"`
+	// Blockers: why the deletion would be refused (see the Block constants); empty when it may go ahead.
+	Blockers []string `json:"blockers"`
+}
+
+// DataResult is the outcome recorded with the decision.
+type DataResult struct {
+	EndPlan
+	Scheduled bool   `json:"scheduled"`
+	Error     string `json:"error,omitempty"`
 }
 
 // Pilot is a bounded pilot.

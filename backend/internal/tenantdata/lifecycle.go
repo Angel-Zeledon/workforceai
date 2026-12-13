@@ -199,3 +199,82 @@ func (s *Service) allow(ctx context.Context, key string, l, def auth.Limit, deny
 	}
 	return nil
 }
+
+// Inspection is what a decision to erase the organization needs to know first (used by the pilots, see internal/pilots/data.go).
+type Inspection struct {
+	Held    bool      // a legal hold is open
+	Pending bool      // a deletion is already scheduled
+	At      time.Time // when the pending deletion happens, or the earliest date a new one asked now with this delay would happen
+}
+
+// Inspect reads the lifecycle of the organization. after is the delay the caller wants; the platform never goes below its
+// cancellation window (the grace period).
+func (s *Service) Inspect(ctx context.Context, orgID string, after time.Duration) (Inspection, error) {
+	var in Inspection
+	if orgID == domain.DemoOrgID {
+		return in, ErrProtected
+	}
+	err := auth.WithOrgTx(ctx, s.App, orgID, func(tx pgx.Tx) error {
+		st, _, err := s.status(ctx, tx, orgID)
+		if err != nil {
+			return err
+		}
+		if in.Held, err = orgHeld(ctx, tx, orgID); err != nil {
+			return err
+		}
+		in.Pending = st.Pending
+		if st.Pending && st.DeletionAt != nil {
+			in.At = *st.DeletionAt
+		} else {
+			in.At = st.Now.Add(s.delay(after))
+		}
+		return nil
+	})
+	return in, err
+}
+
+func (s *Service) delay(after time.Duration) time.Duration {
+	if after < s.grace() {
+		return s.grace()
+	}
+	return after
+}
+
+// ScheduleAfter schedules the purge of the organization for a decision taken by a person with the right to take it (the
+// caller checks it; no password is asked, unlike ScheduleDeletion, which is the owner's own request). It waits at least the
+// grace period, never touches an organization under a legal hold (legalhold.ErrHeld) and keeps a deletion that is already
+// pending. Returns the date of the purge.
+func (s *Service) ScheduleAfter(ctx context.Context, orgID, by string, after time.Duration) (time.Time, error) {
+	if orgID == domain.DemoOrgID {
+		return time.Time{}, ErrProtected
+	}
+	var at time.Time
+	err := auth.WithOrgTx(ctx, s.App, orgID, func(tx pgx.Tx) error {
+		cur, _, err := s.status(ctx, tx, orgID)
+		if err != nil {
+			return err
+		}
+		if cur.Pending && cur.DeletionAt != nil {
+			at = *cur.DeletionAt
+			return nil
+		}
+		if held, err := orgHeld(ctx, tx, orgID); err != nil {
+			return err
+		} else if held {
+			return legalhold.ErrHeld
+		}
+		if _, err := tx.Exec(ctx, `UPDATE organizations SET pending_deletion_at = now(), deletion_at = now() + make_interval(secs => $2),
+			deletion_requested_by = $3 WHERE id = $1 AND deletion_at IS NULL`, orgID, s.delay(after).Seconds(), by); err != nil {
+			return err
+		}
+		st, _, err := s.status(ctx, tx, orgID)
+		if err != nil {
+			return err
+		}
+		if st.DeletionAt != nil {
+			at = *st.DeletionAt
+		}
+		return nil
+	})
+	return at, err
+}
