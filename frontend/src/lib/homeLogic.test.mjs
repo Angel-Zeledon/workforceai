@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fs from "node:fs";
-import { normalizeHome, pickAgent, leadOffice, suggestionKeys, SUGGESTION_ROLES } from "./homeLogic.ts";
+import { normalizeHome, pickAgent, leadOffice, suggestionKeys, chatSuggestionKeys, SUGGESTION_ROLES } from "./homeLogic.ts";
 
 test("normalizeHome: an employee with several agents", () => {
   const h = normalizeHome({ view: "simple", level: "person", agent_id: "a", agent_ids: ["a", "b"], office_ids: [] });
@@ -52,6 +52,17 @@ test("suggestionKeys: every key exists in Spanish, English and Portuguese", () =
   for (const loc of ["es", "en", "pt"]) {
     const dict = JSON.parse(fs.readFileSync(new URL(`./i18n/${loc}.json`, import.meta.url), "utf8"));
     for (const r of roles) for (const k of suggestionKeys(r)) assert.ok(typeof dict[k] === "string" && dict[k].trim(), `${loc}: ${k}`);
+  }
+});
+
+test("chatSuggestionKeys: four suggestions per role, all translated", () => {
+  for (const loc of ["es", "en", "pt"]) {
+    const dict = JSON.parse(fs.readFileSync(new URL(`./i18n/${loc}.json`, import.meta.url), "utf8"));
+    for (const r of ["sales", "operations", ""]) {
+      const keys = chatSuggestionKeys(r);
+      assert.equal(keys.length, 4);
+      for (const k of keys) assert.ok(typeof dict[k] === "string" && dict[k].trim(), `${loc}: ${k}`);
+    }
   }
 });
 
