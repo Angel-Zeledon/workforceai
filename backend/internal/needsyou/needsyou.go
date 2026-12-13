@@ -53,6 +53,9 @@ const (
 	// KindPilot: a pilot of the company reaches its decision date (14 days or less, or overdue) and the sponsor and the direction
 	// decide: extend, convert or end (Params: days_left, decision_date).
 	KindPilot = "pilot"
+	// KindMemberEnding: the access of a person the viewer answers for (a contractor, an external, an auditor) ends in
+	// NoticeDays or less, or ended a few days ago, and their sponsor extends it or lets it end (Params: days_left, kind).
+	KindMemberEnding = "member_ending"
 )
 
 // Urgency of an item: high first, then normal, then low.

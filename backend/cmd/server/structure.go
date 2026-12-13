@@ -141,7 +141,7 @@ func wireStructure(ctx context.Context, log *slog.Logger, pg *postgres.Store, st
 
 	deps.Membership, deps.Teams, deps.Shared = mem, teams, shared
 	if chart != nil {
-		deps.PrimaryOffice = func(c context.Context, org, user string) string {
+		primaryOf := func(c context.Context, org, user string) string {
 			ps, err := chart.Store.ListPlacements(c, org)
 			if err != nil {
 				return ""
@@ -152,6 +152,21 @@ func wireStructure(ctx context.Context, log *slog.Logger, pg *postgres.Store, st
 				}
 			}
 			return ""
+		}
+		deps.PrimaryOffice = primaryOf
+		// when a sponsor leaves, the people they answered for go to the leader of their department (then the ones above)
+		mem.Hooks.LeadersOf = func(c context.Context, org, person, leaver string) []string {
+			m, err := osvc.Model(c, org)
+			if err != nil {
+				return nil
+			}
+			var out []string
+			for _, dept := range []string{primaryOf(c, org, person), primaryOf(c, org, leaver)} {
+				for d, depth := dept, 0; d != "" && depth < 32; d, depth = m.ParentOf(d), depth+1 {
+					out = append(out, m.NamedLeaders(d)...)
+				}
+			}
+			return out
 		}
 	}
 
