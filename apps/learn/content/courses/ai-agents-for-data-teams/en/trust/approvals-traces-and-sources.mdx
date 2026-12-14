@@ -12,6 +12,8 @@ In this step you will learn how to trust what an agent hands you, and how to pro
 
 ## The idea
 
+<Screenshot src="/courses/ai-agents-for-data-teams/approvals-traces-and-sources-en.webp" alt="Conversation history with one execution opened: request, assigned agent, model call, tool use and deliverable." />
+
 **Risk classes.** Every tool an agent can use has a class: **Only reads**, **Prepares drafts**, **Changes data** (needs approval) or **Deletes or moves money** (needs approval). In the product these correspond to read, draft, write and destructive. Reading and drafting run without interrupting anyone. Changing something, or anything that leaves the company, waits for a person. The agent's autonomy setting never lowers that rule.
 
 **Approvals.** Pending actions arrive in **Pending**, with **Who** asked, **What** it wants to do, the **Task AI cost** and the **Project**. A person with the right role decides with **Approve** or **Reject**. A decision is held for a few seconds so you can **Undo** it; once it is sent it is final. A high-risk action is never approved by a swipe or a key without an extra confirmation. Some approvals need two different people, and the person who asked cannot approve their own request.

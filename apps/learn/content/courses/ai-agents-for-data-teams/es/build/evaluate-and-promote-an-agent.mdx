@@ -1,5 +1,5 @@
 ---
-sourceHash: "6232ecd6c540"
+sourceHash: "bce3bc789b56"
 title: "Evalúa un agente antes de que llegue a producción"
 description: "Ejecuta conjuntos de evaluación y pruebas de seguridad, pasa un agente de borrador a prueba y a producción, y conoce dónde están los botones de parada."
 kind: concept
@@ -12,6 +12,8 @@ checkpoint: "Deberías ver un agente con tres entornos (Borrador, Prueba, Produc
 En este paso verás cómo un agente se gana el derecho a trabajar de verdad. Importa porque es la misma disciplina que ya aplicas a un modelo o a un pipeline: no se publica un cambio que nadie probó, y quieres poder detenerlo rápido.
 
 ## La idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/evaluate-and-promote-an-agent-es.webp" alt="Entornos y evaluaciones de un agente: borrador, prueba y producción, y las versiones anteriores con el botón «Volver a esta versión»." />
 
 Un agente pasa por tres **entornos**: **Borrador** (la versión que se edita), **Prueba** (se ensaya sin enviar nada real) y **Producción** (la versión que la gente usa de verdad). Las personas siempre usan la versión de producción; lo que editas es el borrador y no les afecta hasta que se publique. Cada entorno muestra la **Versión** que contiene, y aparece un aviso cuando producción no tiene la última versión del borrador.
 
