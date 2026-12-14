@@ -27,20 +27,34 @@ const KEYWORDS: Record<string, string> = {
   'project.pipelines': 'pipeline studio train transformaciones entrenar',
   'project.quickTrain': 'wizard experiment new train quick asistente experimento nuevo entrenamiento rapido',
   'project.runs': 'runs experiments leaderboard results ejecuciones experimentos clasificacion resultados',
+  // nav-personas: places that left Settings / Models, and the areas arriving soon.
+  'workspace.home': 'home start dashboard overview inicio portada resumen',
+  'workspace.knowledge': 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
+  'workspace.metrics': 'metric definition net sales kpi governance approve definicion de metrica ventas netas indicador gobierno aprobar',
+  'workspace.costs': 'cost budget spend gpu cpu hours prices idle coste presupuesto gasto precios horas inactivo',
+  'workspace.schedules': 'schedules cron retrain automation programaciones automatizacion reentrenar',
+  'workspace.templates': 'templates experiment config plantillas configuracion',
+  'workspace.modelExtensions': 'custom metric estimator neural network byo vision metrica propia estimador red neuronal',
+  'workspace.llmEndpoints': 'llm gateway provider openai anthropic budget rate limit pasarela proveedor presupuesto',
+  'workspace.prompts': 'prompt registry versions alias plantilla registro versiones',
+  'workspace.traces': 'traces spans otlp observability trazas observabilidad',
+  'workspace.finetune': 'finetune lora qlora fine-tuning ajuste fino',
+  'workspace.orchestration': 'workflow dag orchestration pipeline flujo orquestacion',
+  'workspace.queries': 'sql query editor consulta',
+  'workspace.explore': 'pivot explore tabla dinamica explorar',
+  'workspace.dashboards': 'dashboards charts bi paneles graficos',
+  'workspace.agents': 'agents tools agentes herramientas',
+  'workspace.runCharts': 'run charts boards metric alerts graficas ejecuciones tableros alertas',
 };
 
 const SETTINGS_KEYWORDS: Record<string, string> = {
   connections: 'postgres s3 database backend credentials secrets password base de datos credenciales secretos contrasena claves',
   integrations: 'llm ai provider keys assistant webhooks git github gitlab yaml repository proveedor claves asistente repositorio integraciones',
-  automation: 'schedules cron retrain programaciones automatizacion reentrenar',
   usage: 'billing usage plan limits facturacion uso plan limites',
   members: 'people invite roles miembros personas invitar roles equipo',
   roles: 'roles permissions custom role rbac matrix roles permisos rol personalizado matriz',
   identity: 'saml sso single sign-on scim okta entra azure ad provisioning groups 2fa mfa two-factor policy inicio de sesion unico aprovisionamiento grupos dos pasos politica',
-  templates: 'templates plantillas',
-  costs: 'cost budget spend gpu cpu hours prices idle coste presupuesto gasto precios horas inactivo',
-  knowledge: 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
-  metrics: 'metric definition net sales kpi governance approve definicion de metrica ventas netas indicador gobierno aprobar',
+  compute: 'workers agents gpu pools serving runtimes equipos computo agentes',
 };
 
 /** Pages that only redirect or are a parametrised duplicate: never listed. */
@@ -186,7 +200,7 @@ export function buildActionCommands(a: PaletteActions, t: TFunction<'nav'>): Com
       id: 'action.newProject',
       label: t('palette.newProject'),
       hint: t('palette.actions'),
-      to: `/workspaces/${a.wsId}?new=project`,
+      to: `/workspaces/${a.wsId}/projects?new=project`,
       keywords: 'create add nuevo proyecto crear anadir',
     });
   }

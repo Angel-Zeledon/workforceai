@@ -3,8 +3,8 @@
  * (export + account deletion).
  */
 
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 import { ConnectEditorPanel } from '@/components/account/ConnectEditorPanel';
 import { TwoFactorPanel } from '@/components/account/TwoFactorPanel';
+import { PersonaPicker } from '@/components/personas/PersonaPicker';
 
 const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +
@@ -330,6 +331,12 @@ export function AccountSettings() {
     ],
     'aria-label': t('tabs.label'),
   });
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== '#persona') return;
+    const frame = requestAnimationFrame(() => document.getElementById('persona')?.scrollIntoView?.({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
   return (
     <div className="space-y-5">
       <PageHeader title={t('title')} meta={t('subtitle')} tabs={<Tabs {...tab.tabsProps} />} />
@@ -340,7 +347,13 @@ export function AccountSettings() {
         ) : tab.value === 'editor' ? (
           <ConnectEditorPanel />
         ) : (
-          <ProfilePanel />
+          <div className="space-y-5">
+            <ProfilePanel />
+            {/* nav-personas: the persona preset (menu order, home page, phone tabs). */}
+            <div id="persona" className="card scroll-mt-20">
+              <PersonaPicker variant="form" />
+            </div>
+          </div>
         )}</div>
     </div>
   );

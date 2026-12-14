@@ -38,11 +38,12 @@ describe('route registry', () => {
     }
   });
 
-  it('nav items point at registered routes and are the same 9 at every level', () => {
-    // "start" first since WAVE8-ONBOARD (controller decision).
-    const sections = ['start', 'projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments', 'reports'];
+  it('nav items point at registered routes and are the same at every level', () => {
+    // nav-personas: seven groups (Home, Data, Analyze, Build, AI, Ship, Automate); the preset only reorders them.
+    const sections = navItemsFor('workspace').map((i) => i.section);
     expect(navItemsFor('project').map((i) => i.section)).toEqual(sections);
-    expect(navItemsFor('workspace').map((i) => i.section)).toEqual(sections);
+    expect(sections.slice(0, 3)).toEqual(['home', 'inbox', 'requests']);
+    expect(new Set(sections).size).toBe(sections.length);
     expect(navItemsFor('account')).toHaveLength(0);
     for (const i of navItemsFor('project')) routeById(i.routeId);
   });
@@ -51,7 +52,12 @@ describe('route registry', () => {
 describe('matchRoute', () => {
   it.each([
     ['/', 'global.workspaces'],
-    ['/workspaces/w1', 'workspace.projects'],
+    ['/workspaces/w1', 'workspace.home'],
+    ['/workspaces/w1/projects', 'workspace.projects'],
+    ['/workspaces/w1/runs/charts', 'workspace.runCharts'],
+    ['/workspaces/w1/dashboards', 'workspace.dashboards'],
+    ['/workspaces/w1/llm-endpoints', 'workspace.llmEndpoints'],
+    ['/workspaces/w1/knowledge', 'workspace.knowledge'],
     ['/workspaces/w1/projects/p1', 'project.overview'],
     ['/workspaces/w1/projects/p1/experiments/new', 'project.quickTrain'],
     ['/workspaces/w1/projects/p1/experiments/e1', 'project.experiment'],
@@ -163,7 +169,7 @@ describe('buildBreadcrumbs', () => {
 
   it('uses generic labels while entities load', () => {
     const crumbs = crumbsFor('/workspaces/w1/projects/p1/pipeline-studio/s1');
-    expect(crumbs.map((c) => c.label)).toEqual(['Workspace', 'Project', 'Pipelines', 'Pipeline']);
+    expect(crumbs.map((c) => c.label)).toEqual(['Workspace', 'Project', 'Recipes', 'Recipe']);
   });
 
   it('hides the pipeline-studio: prefix of experiment names', () => {
@@ -194,7 +200,7 @@ describe('buildBreadcrumbs', () => {
   it('project-level deployment list links carry ?project=', () => {
     const deployment = { id: 'd1', workspace_id: 'w1', run_id: 'a1b2c3d4', endpoint_slug: 'juice-api' } as Deployment;
     const crumbs = crumbsFor('/deployments/d1', { workspace: ws, project, run, deployment });
-    expect(crumbs.map((c) => c.label)).toEqual(['Studio demo', 'Juice demo', 'Deployments', 'juice-api']);
+    expect(crumbs.map((c) => c.label)).toEqual(['Studio demo', 'Juice demo', 'Endpoints', 'juice-api']);
     expect(crumbs[2]!.to).toBe('/workspaces/w1/deployments?project=p1');
   });
 

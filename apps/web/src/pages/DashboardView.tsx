@@ -1,5 +1,5 @@
 /**
- * /workspaces/:wsId/dashboards/:dashId: one dashboard. Panels draw live numbers (refreshed every 15 s); an editor
+ * /workspaces/:wsId/runs/charts/:dashId: one run-chart board. Panels draw live numbers (refreshed every 15 s); an editor
  * adds, edits, reorders and removes panels and saves the layout.
  */
 import { useEffect, useState } from 'react';
@@ -68,7 +68,7 @@ export function DashboardView() {
         meta={
           <span className="inline-flex flex-wrap items-center gap-x-3">
             {d.description && <span>{d.description}</span>}
-            <Link to={`/workspaces/${wsId}/dashboards`} className="text-accent-600 hover:underline dark:text-accent-400">
+            <Link to={`/workspaces/${wsId}/runs/charts`} className="text-accent-600 hover:underline dark:text-accent-400">
               {t('view.all')}
             </Link>
           </span>

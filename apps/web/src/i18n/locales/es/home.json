@@ -1,0 +1,139 @@
+{
+  "title": "Inicio",
+  "subtitle": "Qué hacer ahora en {{workspace}}",
+  "viewAs": "Ver como",
+  "personaHome": "Inicio de {{persona}}",
+  "continue": {
+    "title": "Continúa donde lo dejaste",
+    "empty": "Aquí aparecen las páginas que abres (conjuntos de datos, modelos, endpoints, ejecuciones, proyectos).",
+    "pin": "Fijar {{name}}",
+    "unpin": "Quitar {{name}} de fijados",
+    "pinned": "Fijados"
+  },
+  "attention": {
+    "title": "Necesita tu atención",
+    "empty": "Nada te espera ahora mismo.",
+    "approvals_one": "{{count}} solicitud de aprobación pendiente",
+    "approvals_other": "{{count}} solicitudes de aprobación pendientes",
+    "failedRuns_one": "{{count}} ejecución reciente ha fallado",
+    "failedRuns_other": "{{count}} ejecuciones recientes han fallado",
+    "failedWorkflows_one": "{{count}} flujo falló en su última ejecución",
+    "failedWorkflows_other": "{{count}} flujos fallaron en su última ejecución",
+    "pausedEndpoints_one": "{{count}} endpoint en pausa o pendiente de aprobación",
+    "pausedEndpoints_other": "{{count}} endpoints en pausa o pendientes de aprobación"
+  },
+  "quick": {
+    "title": "Acciones rápidas"
+  },
+  "projects": {
+    "title": "Proyectos",
+    "all": "Todos los proyectos",
+    "new": "Nuevo proyecto",
+    "empty": "Aún no hay proyectos."
+  },
+  "tiles": {
+    "loading": "…",
+    "unavailable": "—"
+  },
+  "kinds": {
+    "dataset": "Conjunto de datos",
+    "model": "Modelo",
+    "endpoint": "Endpoint",
+    "run": "Ejecución",
+    "project": "Proyecto",
+    "experiment": "Experimento",
+    "recipe": "Receta"
+  },
+  "de": {
+    "title": "Ingeniería de datos",
+    "sources": "Fuentes de datos",
+    "workflows": "Flujos",
+    "failing": "Flujos con fallos",
+    "schedules": "Programaciones",
+    "recentSources": "Fuentes más recientes",
+    "workflowList": "Flujos por última ejecución",
+    "noSources": "Aún no hay fuentes de datos.",
+    "noWorkflows": "Aún no hay flujos.",
+    "addData": "Añadir datos",
+    "prepare": "Preparar datos",
+    "newWorkflow": "Nuevo flujo",
+    "transforms": "Transformaciones",
+    "featureStore": "Almacén de variables",
+    "quality": "Revisar la calidad de los datos"
+  },
+  "ds": {
+    "title": "Ciencia de datos",
+    "running": "En curso",
+    "recentRuns": "Ejecuciones recientes",
+    "models": "Modelos registrados",
+    "projects": "Proyectos",
+    "runList": "Últimas ejecuciones",
+    "noRuns": "Aún no hay ejecuciones. Lanza una desde un proyecto.",
+    "newProject": "Nuevo proyecto",
+    "notebooks": "Servidores de notebooks",
+    "useCases": "Empezar desde un caso de uso",
+    "runs": "Todas las ejecuciones",
+    "optimization": "Optimización",
+    "templates": "Plantillas"
+  },
+  "da": {
+    "title": "Análisis de datos",
+    "metrics": "Métricas gobernadas",
+    "approvedMetrics": "Métricas aprobadas",
+    "reports": "Informes",
+    "datasets": "Conjuntos de datos",
+    "metricList": "Métricas",
+    "noMetrics": "Aún no hay métricas definidas.",
+    "ask": "Hacer una pregunta",
+    "sql": "Escribir SQL",
+    "explore": "Explorar datos",
+    "dashboards": "Paneles",
+    "customers": "Mis clientes",
+    "newReport": "Informes"
+  },
+  "mle": {
+    "title": "Ingeniería de ML",
+    "active": "Endpoints activos",
+    "attention": "En pausa o pendientes",
+    "approvals": "Aprobaciones pendientes",
+    "models": "Modelos registrados",
+    "endpointList": "Endpoints",
+    "noEndpoints": "Aún no hay endpoints. Despliega un modelo desde su página.",
+    "review": "Revisar aprobaciones",
+    "health": "Salud de los endpoints",
+    "costs": "Costes",
+    "workflows": "Flujos de reentrenamiento",
+    "packages": "Paquetes de modelo",
+    "lastCall": "última llamada {{when}}",
+    "neverCalled": "sin llamadas"
+  },
+  "ae": {
+    "title": "IA y agentes",
+    "gateways": "Endpoints de la pasarela LLM",
+    "prompts": "Prompts",
+    "rag": "Pipelines RAG",
+    "providers": "Proveedores LLM",
+    "endpointList": "Endpoints de la pasarela",
+    "noEndpoints": "Aún no hay endpoints LLM. Añade un proveedor y después un endpoint.",
+    "gateway": "Pasarela LLM",
+    "promptsAction": "Prompts",
+    "traces": "Trazas",
+    "ragAction": "RAG",
+    "agents": "Agentes",
+    "finetune": "Ajuste fino"
+  },
+  "statusLabels": {
+    "queued": "En cola",
+    "running": "En curso",
+    "waiting": "Esperando",
+    "succeeded": "Correcta",
+    "failed": "Fallida",
+    "cancelled": "Cancelada",
+    "active": "Activo",
+    "paused": "En pausa",
+    "archived": "Archivado",
+    "pending_approval": "Pendiente de aprobación",
+    "rejected": "Rechazado",
+    "never": "Sin ejecutar"
+  }
+}

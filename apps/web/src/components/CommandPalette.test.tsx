@@ -111,20 +111,15 @@ describe('buildCommands (from the route registry)', () => {
 
   it('starts with the nav of the level, then Settings', () => {
     const cmds = buildCommands(base, t);
-    expect(cmds.slice(0, 10).map((c) => c.label)).toEqual([
-      'Start with a question',
-      'Projects',
-      'Overview',
-      'Data',
-      'Pipelines',
-      'Runs',
-      'Saved models',
-      'Deployments',
-      'Reports',
-      'Settings',
-    ]);
-    expect(byLabel(cmds, 'Data')?.to).toBe('/workspaces/w1/datasets?project=p1');
-    expect(byLabel(cmds, 'Data')?.hint).toBe('Juice demo');
+    // nav-personas: every sidebar item in the default group order, then Settings.
+    const labels = cmds.map((c) => c.label);
+    expect(labels.slice(0, 4)).toEqual(['Home', 'Inbox', 'Requests', 'Datasets']);
+    for (const name of ['Ask a question', 'SQL', 'Dashboards', 'Recipes', 'Runs', 'LLM gateway', 'Agents', 'Models', 'Endpoints', 'Workflows', 'Settings']) {
+      expect(labels, name).toContain(name);
+    }
+    expect(labels.indexOf('Settings')).toBeGreaterThan(labels.indexOf('Workflows'));
+    expect(byLabel(cmds, 'Datasets')?.to).toBe('/workspaces/w1/datasets?project=p1');
+    expect(byLabel(cmds, 'Datasets')?.hint).toBe('Juice demo');
     expect(byLabel(cmds, 'Settings')?.hint).toBe('Studio demo');
   });
 
@@ -132,10 +127,10 @@ describe('buildCommands (from the route registry)', () => {
     const cmds = buildCommands(base, t);
     expect(byLabel(cmds, 'Quick train wizard')).toMatchObject({
       to: '/workspaces/w1/projects/p1/experiments/new',
-      hint: 'Pipelines',
+      hint: 'Recipes',
     });
     expect(byLabel(cmds, 'Members')).toMatchObject({ to: '/workspaces/w1/settings/members', hint: 'Settings' });
-    expect(byLabel(cmds, 'Health')).toMatchObject({ to: '/workspaces/w1/deployments?project=p1&tab=health', hint: 'Deployments' });
+    expect(byLabel(cmds, 'Health')).toMatchObject({ to: '/workspaces/w1/deployments?project=p1&tab=health', hint: 'Endpoints' });
     expect(byLabel(cmds, 'Churn 2026')).toMatchObject({ to: '/workspaces/w1/projects/p2', hint: 'Project' });
     expect(byLabel(cmds, 'API keys')?.to).toBe('/account?tab=api-keys');
     // Entity pages (a run, a model) and the current project are not listed.

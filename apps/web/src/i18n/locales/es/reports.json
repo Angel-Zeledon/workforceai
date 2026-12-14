@@ -144,7 +144,7 @@
     "noProject": "Sin proyecto",
     "deleteTitle": "¿Eliminar este informe?",
     "deleteBody": "Se eliminarán \"{{name}}\" y todas sus versiones. Las ejecuciones que muestra no se tocan.",
-    "dashboards": "Paneles y alertas"
+    "dashboards": "Gráficas de ejecuciones y alertas"
   },
   "import": {
     "open": "Importar ejecuciones",

@@ -1,5 +1,5 @@
 /**
- * /workspaces/:wsId/dashboards: saved dashboards of panels over a project's runs, and the threshold alerts on
+ * /workspaces/:wsId/runs/charts ("Run charts", nav-personas; formerly /dashboards): saved dashboards of panels over a project's runs, and the threshold alerts on
  * run metrics (tab `?tab=alerts`). Writers create and delete; viewers open.
  */
 import { useState } from 'react';
@@ -52,7 +52,7 @@ export function Dashboards() {
       void qc.invalidateQueries({ queryKey: ['tracking-dashboards', wsId] });
       setCreating(false);
       setName('');
-      navigate(`/workspaces/${wsId}/dashboards/${d.id}`);
+      navigate(`/workspaces/${wsId}/runs/charts/${d.id}`);
     },
   });
   const remove = useMutation({
@@ -109,7 +109,7 @@ export function Dashboards() {
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b border-ink-100 last:border-0 dark:border-ink-800">
                     <td className="px-4 py-2">
-                      <Link to={`/workspaces/${wsId}/dashboards/${r.id}`} className="font-medium text-accent-700 hover:underline dark:text-accent-400">
+                      <Link to={`/workspaces/${wsId}/runs/charts/${r.id}`} className="font-medium text-accent-700 hover:underline dark:text-accent-400">
                         {r.name}
                       </Link>
                     </td>

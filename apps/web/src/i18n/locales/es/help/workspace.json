@@ -646,5 +646,38 @@
   "quotaQuarantinedRows": {
     "title": "Filas en cuarentena",
     "body": "Cuántas filas que no pasaron la validación puede guardar el espacio de trabajo para revisarlas a la vez durante la evaluación. Libera o descarta filas para hacer sitio."
+  },
+  "home": {
+    "title": "Inicio",
+    "body": "Tu página de partida en este espacio de trabajo: qué hacer ahora según el tipo de trabajo que elegiste, lo último que abriste y lo que te espera. Solo lee; aquí nada cambia nada."
+  },
+  "persona": {
+    "title": "A qué te dedicas sobre todo",
+    "body": "Un perfil que ordena el menú, abre los grupos que más usas y elige tu página de inicio y tus pestañas del móvil. No oculta nada ni cambia tus permisos: esos vienen de tu rol en el espacio. Elige varios si haces varias cosas.",
+    "example": "Ejemplo: Análisis de datos + Ciencia de datos."
+  },
+  "recents": {
+    "title": "Continúa donde lo dejaste",
+    "body": "Los últimos conjuntos de datos, modelos, endpoints, ejecuciones y proyectos que abriste, del más reciente al más antiguo, en cualquier dispositivo. Fija los que reabres a menudo. Solo tú ves esta lista."
+  },
+  "attention": {
+    "title": "Necesita tu atención",
+    "body": "Lo que en este espacio espera o falla: solicitudes de aprobación, ejecuciones fallidas, flujos cuya última ejecución falló y endpoints en pausa o pendientes de aprobación."
+  },
+  "quickActions": {
+    "title": "Acciones rápidas",
+    "body": "Atajos a lo que más suele empezar quien hace este trabajo. Lo marcado como Pronto abre una página que explica lo que llega."
+  },
+  "navGroups": {
+    "title": "Grupos del menú",
+    "body": "El menú se divide en Inicio, Datos, Analizar, Construir, IA, Desplegar y Automatizar. Pulsa el nombre de un grupo para abrirlo o cerrarlo; el menú recuerda tu elección."
+  },
+  "comingArea": {
+    "title": "Llega pronto",
+    "body": "Esta parte del producto ya tiene su sitio en el menú y su página llega con la próxima actualización de esta instalación. Mientras tanto, los enlaces de abajo hacen lo más parecido."
+  },
+  "runCharts": {
+    "title": "Gráficas de ejecuciones",
+    "body": "Gráficas de métricas registradas por ejecuciones desde tu código, guardadas como tableros con alertas por umbral. Los paneles de negocio sobre tus datos están en Analizar > Paneles."
   }
 }

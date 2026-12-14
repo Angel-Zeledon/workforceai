@@ -646,5 +646,38 @@
   "quotaQuarantinedRows": {
     "title": "Quarantined rows",
     "body": "How many rows that failed validation the workspace can hold for review at once in the evaluation. Release or discard rows to make room."
+  },
+  "home": {
+    "title": "Home",
+    "body": "Your starting page in this workspace: what to do next for the kind of work you picked, what you opened last and what is waiting for you. It only reads; nothing here changes anything."
+  },
+  "persona": {
+    "title": "What you mostly do",
+    "body": "A preset that orders the menu, opens the groups you use most, picks your home page and your phone tabs. It hides nothing and does not change your permissions: those come from your workspace role. Pick several if you wear several hats.",
+    "example": "Example: Data analyst + Data scientist."
+  },
+  "recents": {
+    "title": "Continue where you left off",
+    "body": "The last datasets, models, endpoints, runs and projects you opened, newest first, on any device. Pin the ones you come back to. Only you see this list."
+  },
+  "attention": {
+    "title": "Needs your attention",
+    "body": "Things in this workspace that are waiting or broken: approval requests, failed runs, workflows whose last run failed and endpoints that are paused or waiting for approval."
+  },
+  "quickActions": {
+    "title": "Quick actions",
+    "body": "Shortcuts to what people in this role start most often. Items marked Soon open a page that explains what is arriving."
+  },
+  "navGroups": {
+    "title": "Menu groups",
+    "body": "The menu is split into Home, Data, Analyze, Build, AI, Ship and Automate. Click a group name to open or close it; the menu remembers your choice."
+  },
+  "comingArea": {
+    "title": "Arriving soon",
+    "body": "This part of the product is already planned in the menu and its page comes with the next update of this installation. Until then the links below do the closest job."
+  },
+  "runCharts": {
+    "title": "Run charts",
+    "body": "Charts of metrics logged by runs from your code, saved as boards with threshold alerts. Business dashboards over your data live under Analyze > Dashboards."
   }
 }

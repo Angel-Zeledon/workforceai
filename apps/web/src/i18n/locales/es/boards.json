@@ -7,15 +7,15 @@
     "apply": "Aplicar"
   },
   "tabs": {
-    "dashboards": "Paneles",
+    "dashboards": "Gráficas de ejecuciones",
     "alerts": "Alertas",
-    "aria": "Paneles y alertas"
+    "aria": "Gráficas de ejecuciones y alertas"
   },
   "list": {
-    "title": "Paneles",
+    "title": "Gráficas de ejecuciones",
     "subtitle": "Tableros de gráficos sobre las ejecuciones y métricas de un proyecto. Cada panel lee datos en vivo.",
-    "new": "Nuevo panel",
-    "newTitle": "Nuevo panel",
+    "new": "Nueva gráfica de ejecuciones",
+    "newTitle": "Nueva gráfica de ejecuciones",
     "nameField": "Nombre",
     "projectField": "Proyecto",
     "pickProject": "Elige un proyecto",

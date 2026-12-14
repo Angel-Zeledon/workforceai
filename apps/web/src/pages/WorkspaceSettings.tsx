@@ -5,15 +5,21 @@
  * which now render as sections without their own header or breadcrumb.
  * Sub-nav: a vertical list from `md`, a select below (375px friendly).
  * Sub-areas inside a section are addressed by hash (`#llm`).
+ *
+ * Admin configuration only (nav-personas): Knowledge, Metrics, Costs,
+ * Automation and Templates are workspace pages in the sidebar now; their old
+ * URLs redirect there (`MOVED_SETTINGS_SECTIONS`).
  */
 import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { WorkspaceDangerZone } from '@/components/WorkspaceDangerZone';
 import { WorkspaceOwnership } from '@/components/WorkspaceOwnership';
 import {
-  SETTINGS_SECTIONS,
+  MOVED_SETTINGS_SECTIONS,
+  SETTINGS_GROUPS,
   SETTINGS_SECTION_LABELS,
   isSettingsSection,
   settingsPath,
@@ -39,18 +45,12 @@ const TrustedInstallationsCard = lazy(() => import('@/components/govern2/Trusted
 const AuditStreamsCard = lazy(() => import('@/components/govern2/AuditStreamsCard').then((m) => ({ default: m.AuditStreamsCard })));
 const CatalogConnectionsCard = lazy(() => import('@/components/govern2/CatalogConnectionsCard').then((m) => ({ default: m.CatalogConnectionsCard })));
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
-const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
 const ComputePools = lazy(() => import('@/pages/ComputePools').then((m) => ({ default: m.ComputePools })));
 const TrainingEnvironments = lazy(() =>
   import('@/pages/TrainingEnvironments').then((m) => ({ default: m.TrainingEnvironments })),
 );
 const ServingRuntimes = lazy(() => import('@/pages/ServingRuntimes').then((m) => ({ default: m.ServingRuntimes })));
-const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
-const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
-const MetricDefinitions = lazy(() => import('@/pages/MetricDefinitions').then((m) => ({ default: m.MetricDefinitions })));
-const Costs = lazy(() => import('@/pages/Costs').then((m) => ({ default: m.Costs })));
-const ModelBreadthPanel = lazy(() => import('@/components/ModelBreadthPanel').then((m) => ({ default: m.ModelBreadthPanel })));
 const Clients = lazy(() => import('@/pages/Clients').then((m) => ({ default: m.Clients })));
 
 /** A sub-area of a section, addressable by `#id`. */
@@ -135,8 +135,6 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
           </Area>
         </div>
       );
-    case 'automation':
-      return <Schedules />;
     case 'compute':
       return (
         <div className="space-y-10">
@@ -153,23 +151,8 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       );
     case 'environments':
       return <TrainingEnvironments />;
-    case 'templates':
-      return <ExperimentTemplates />;
     case 'clients':
       return <Clients />;
-    case 'knowledge':
-      return <Knowledge />;
-    case 'metrics':
-      return (
-        <div className="space-y-10">
-          <MetricDefinitions />
-          <Area id="model-breadth">
-            <ModelBreadthPanel wsId={wsId} />
-          </Area>
-        </div>
-      );
-    case 'costs':
-      return <Costs />;
   }
 }
 
@@ -215,32 +198,44 @@ export function WorkspaceSettings() {
             value={section}
             onChange={(e) => navigate(settingsPath(wsId, e.target.value as SettingsSection))}
           >
-            {SETTINGS_SECTIONS.map((s) => (
-              <option key={s} value={s}>
-                {label(s)}
-              </option>
+            {SETTINGS_GROUPS.map((g) => (
+              <optgroup key={g.id} label={tn(`settingsGroups.${g.id}`)}>
+                {g.sections.map((s) => (
+                  <option key={s} value={s}>
+                    {label(s)}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>
 
         <nav aria-label={t('hub.sectionsLabel')} className="hidden w-52 shrink-0 md:block">
-          <ul className="space-y-0.5">
-            {SETTINGS_SECTIONS.map((s) => (
-              <li key={s}>
-                <Link
-                  to={settingsPath(wsId, s)}
-                  aria-current={s === section ? 'page' : undefined}
-                  className={
-                    s === section
-                      ? 'block rounded-md bg-accent-50 px-3 py-2 text-sm font-medium text-accent-700 dark:bg-accent-950/40 dark:text-accent-300'
-                      : 'block rounded-md px-3 py-2 text-sm text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800'
-                  }
-                >
-                  {label(s)}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {SETTINGS_GROUPS.map((g) => (
+            <div key={g.id} className="mb-4">
+              <h2 className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+                {tn(`settingsGroups.${g.id}`)}
+              </h2>
+              <ul className="space-y-0.5">
+                {g.sections.map((s) => (
+                  <li key={s}>
+                    <Link
+                      to={settingsPath(wsId, s)}
+                      aria-current={s === section ? 'page' : undefined}
+                      className={
+                        s === section
+                          ? 'block rounded-md bg-accent-50 px-3 py-2 text-sm font-medium text-accent-700 dark:bg-accent-950/40 dark:text-accent-300'
+                          : 'block rounded-md px-3 py-2 text-sm text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800'
+                      }
+                    >
+                      {label(s)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <MovedOut wsId={wsId} />
         </nav>
 
         <div className="min-w-0 flex-1">
@@ -249,6 +244,40 @@ export function WorkspaceSettings() {
           </Suspense>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Links to the places that left Settings, so old habits still find them. */
+const MOVED_LINKS: readonly { slug: keyof typeof MOVED_SETTINGS_SECTIONS; section: string }[] = [
+  { slug: 'knowledge', section: 'knowledge' },
+  { slug: 'metrics', section: 'metrics' },
+  { slug: 'costs', section: 'costs' },
+  { slug: 'automation', section: 'schedules' },
+  { slug: 'templates', section: 'templates' },
+];
+
+function MovedOut({ wsId }: { wsId: string }) {
+  const { t } = useTranslation('nav');
+  return (
+    <div className="mt-2 border-t border-ink-100 px-3 pt-3 dark:border-ink-800">
+      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+        {t('settingsGroups.movedTitle')}
+      </h2>
+      <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{t('settingsGroups.movedBody')}</p>
+      <ul className="mt-1.5 space-y-0.5">
+        {MOVED_LINKS.map((m) => (
+          <li key={m.slug}>
+            <Link
+              to={`/workspaces/${wsId}${MOVED_SETTINGS_SECTIONS[m.slug]!.to}`}
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent-700 hover:underline dark:text-accent-400"
+            >
+              <ArrowRight size={12} aria-hidden />
+              {t(`sections.${m.section}` as 'sections.home')}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
