@@ -7,7 +7,7 @@
  */
 
 // Filled in by mymlflow for the deployment you copied this from.
-var MLFLOW_DEFAULTS = {"baseUrl": "https://app.mymlflow.com", "endpoint": "", "columns": []};
+var MLFLOW_DEFAULTS = {"baseUrl": "https://labs.mymlflow.com", "endpoint": "", "columns": []};
 
 // Custom functions may run 30 s at most and share UrlFetch quotas, so work
 // is cut in chunks and stops early (the finished rows stay cached).
@@ -101,7 +101,7 @@ function mlflowOrigin_(url) {
 // a key is never sent anywhere else, whatever a formula says.
 function mlflowProps_() {
   var user = PropertiesService.getUserProperties();
-  var base = mlflowOrigin_(user.getProperty(MLFLOW_PROP_BASE)) || mlflowOrigin_(MLFLOW_DEFAULTS.baseUrl) || 'https://app.mymlflow.com';
+  var base = mlflowOrigin_(user.getProperty(MLFLOW_PROP_BASE)) || mlflowOrigin_(MLFLOW_DEFAULTS.baseUrl) || 'https://labs.mymlflow.com';
   return {key: user.getProperty(MLFLOW_PROP_KEY + base) || '', base: base};
 }
 
@@ -457,7 +457,7 @@ var MLFLOW_SIDEBAR_HTML = '<!doctype html><html><head><base target="_top"><style
   '</style></head><body>' +
   '<div id="t"></div>' +
   '<label id="lk"></label><input id="k" type="password" autocomplete="off" placeholder="pck_...">' +
-  '<label id="lb"></label><input id="b" type="text" placeholder="https://app.mymlflow.com">' +
+  '<label id="lb"></label><input id="b" type="text" placeholder="https://labs.mymlflow.com">' +
   '<button class="p" id="save"></button><button id="clear"></button>' +
   '<p id="s"></p><p><small id="n"></small></p>' +
   '<script>' +

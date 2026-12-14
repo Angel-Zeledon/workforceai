@@ -1,6 +1,6 @@
 # mlflow-es — Python SDK for the mymlflow.com platform
 
-Drive [mymlflow.com](https://app.mymlflow.com) (hosted or self-hosted) from code:
+Drive [mymlflow.com](https://labs.mymlflow.com) (hosted or self-hosted) from code:
 upload data, train and compare models, register and deploy the winner,
 predict, and read drift, without opening the web app.
 
@@ -32,7 +32,7 @@ The REST reference is served by your server at `/api/docs` (OpenAPI at
 ```python
 from mlflow_es import Client
 
-client = Client(api_key="pck_...")                          # https://app.mymlflow.com
+client = Client(api_key="pck_...")                          # https://labs.mymlflow.com
 client = Client("https://mlflow.example.com", api_key="pck_...")  # self-hosted
 client = Client.from_env()       # MLFLOW_ES_URL, MLFLOW_ES_API_KEY (or MLFLOW_ES_TOKEN)
 client = Client.login("me@example.com", "password")         # short-lived session token
@@ -40,7 +40,7 @@ client = Client.login("me@example.com", "password")         # short-lived sessio
 
 | Setting | Argument | Environment | Default |
 |---|---|---|---|
-| Server | `base_url` | `MLFLOW_ES_URL` | `https://app.mymlflow.com` |
+| Server | `base_url` | `MLFLOW_ES_URL` | `https://labs.mymlflow.com` |
 | API key | `api_key` | `MLFLOW_ES_API_KEY` | none |
 | Session token (JWT) | `token` | `MLFLOW_ES_TOKEN` | none |
 | API prefix | `api_prefix` | `MLFLOW_ES_API_PREFIX` | `/api/v1` |

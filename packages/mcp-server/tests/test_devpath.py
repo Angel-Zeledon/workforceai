@@ -349,8 +349,8 @@ def test_getting_started_prompt_and_tool_descriptions():
 
 
 def test_predict_url_has_no_double_slash():
-    assert quick.predict_url("https://app.mymlflow.com/", "/api/v1", "m") == (
-        "https://app.mymlflow.com/api/v1/deployments/m/predict"
+    assert quick.predict_url("https://labs.mymlflow.com/", "/api/v1", "m") == (
+        "https://labs.mymlflow.com/api/v1/deployments/m/predict"
     )
 
 

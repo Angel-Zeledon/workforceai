@@ -55,7 +55,7 @@ from mlflow_es.resources import (
 )
 from mlflow_es.tracking._client import TrackingClient
 
-DEFAULT_BASE_URL = "https://app.mymlflow.com"
+DEFAULT_BASE_URL = "https://labs.mymlflow.com"
 DEFAULT_API_PREFIX = "/api/v1"
 #: Header the API reads programmatic keys from. ``X-PyCaret-Key`` is the
 #: legacy name, still accepted by the API and selectable via ``api_key_header``.
@@ -93,7 +93,7 @@ class Client:
     Parameters
     ----------
     base_url
-        Server origin. Defaults to ``$MLFLOW_ES_URL`` or ``https://app.mymlflow.com``.
+        Server origin. Defaults to ``$MLFLOW_ES_URL`` or ``https://labs.mymlflow.com``.
     api_key
         Personal API key (``pck_...``), created under *Settings -> API keys*.
         Defaults to ``$MLFLOW_ES_API_KEY``.

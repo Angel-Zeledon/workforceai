@@ -9,7 +9,7 @@
 #   docker build -f infra/docker/Dockerfile.notebooks -t pycaret-notebooks .
 # Run (APP_ORIGIN is required: the one origin allowed to frame this site and
 # to send it messages):
-#   docker run --rm -p 8080:8080 -e APP_ORIGIN=https://app.mymlflow.com pycaret-notebooks
+#   docker run --rm -p 8080:8080 -e APP_ORIGIN=https://labs.mymlflow.com pycaret-notebooks
 #
 # Everything is self-hosted: Pyodide and its packages are copied into the image
 # (pruned to NOTEBOOK_PYODIDE_PACKAGES + their dependencies), so the runtime

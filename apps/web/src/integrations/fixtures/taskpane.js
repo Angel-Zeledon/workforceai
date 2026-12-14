@@ -2,7 +2,7 @@
 // Settings panel: the API key and server address go to OfficeRuntime.storage
 // (read by functions.js), never into the workbook. The key is write-only here.
 // Filled in by the server with its own address when the file is served.
-var MLFLOW_DEFAULT_BASE = "https://app.mymlflow.com";
+var MLFLOW_DEFAULT_BASE = "https://labs.mymlflow.com";
 (function () {
   var KEY = 'mlflow.apiKey@';
   var BASE = 'mlflow.baseUrl';

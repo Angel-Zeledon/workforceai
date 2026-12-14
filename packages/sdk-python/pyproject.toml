@@ -33,7 +33,7 @@ test = ["pytest>=8.3", "respx>=0.21"]
 system = ["psutil>=5.9"]
 
 [project.urls]
-Homepage = "https://app.mymlflow.com"
+Homepage = "https://labs.mymlflow.com"
 Repository = "https://github.com/pycaret/pycaret"
 
 [build-system]

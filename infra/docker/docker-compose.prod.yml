@@ -31,7 +31,8 @@
 # surface and does NOT work here.
 #
 # Two hosts. PYCARET_SITE_DOMAIN (apex, e.g. mymlflow.com) serves the landing;
-# PYCARET_APP_DOMAIN (e.g. app.mymlflow.com) serves the app. CORS and
+# PYCARET_APP_DOMAIN (e.g. labs.mymlflow.com, mymlflow Labs) serves the ML app;
+# the optional PYCARET_PORTAL_DOMAIN (app.mymlflow.com) serves the transition portal. CORS and
 # PYCARET_PUBLIC_BASE_URL point at the app URL. Legacy single-domain setups
 # keep working: with only PYCARET_DOMAIN set, the app is served there.
 #
@@ -62,6 +63,11 @@ x-backend-env: &backend-env
   PYCARET_ARTIFACT_DIR: /data/artifacts
   # Absolute URL of the app, used in emails / links. Also the CORS origin.
   PYCARET_PUBLIC_BASE_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
+  # Host-bound security settings (see infra/README.md, "Domains"). Empty = defaults:
+  # passkeys bind to the host of PYCARET_PUBLIC_BASE_URL; SSO has no domain allowed.
+  PYCARET_WEBAUTHN_RP_ID: ${PYCARET_WEBAUTHN_RP_ID:-}
+  PYCARET_WEBAUTHN_ORIGINS: ${PYCARET_WEBAUTHN_ORIGINS:-}
+  PYCARET_SSO_ALLOWED_DOMAINS: ${PYCARET_SSO_ALLOWED_DOMAINS:-}
   # Account email (OPERATIONS.md § Email). Empty SMTP_HOST = email off.
   # Public sign-up turns email verification on, which then needs SMTP.
   PYCARET_SMTP_HOST: ${PYCARET_SMTP_HOST:-}
@@ -426,7 +432,7 @@ services:
       dockerfile: infra/docker/Dockerfile.site
       args:
         NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
-        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mymlflow.com}}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-labs.mymlflow.com}}
         NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
     image: pycaret-site:${PYCARET_VERSION:-local}
     healthcheck:
@@ -447,8 +453,30 @@ services:
       args:
         NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
         NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
-        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mymlflow.com}}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-labs.mymlflow.com}}
     image: pycaret-learn:${PYCARET_VERSION:-local}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Transition portal (apps/portal export), e.g. app.mymlflow.com: lets people
+  # choose mymlflow Office or mymlflow Labs. Static, same recipe as `learn`.
+  portal:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.portal
+      args:
+        NEXT_PUBLIC_PORTAL_URL: https://${PYCARET_PORTAL_DOMAIN:-app.mymlflow.com}
+        NEXT_PUBLIC_OFFICE_URL: ${PYCARET_OFFICE_URL:-https://office.mymlflow.com}
+        NEXT_PUBLIC_LABS_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-labs.mymlflow.com}}
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
+    image: pycaret-portal:${PYCARET_VERSION:-local}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -495,6 +523,8 @@ services:
       PYCARET_APP_DOMAIN: ${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
       PYCARET_SITE_DOMAIN: ${PYCARET_SITE_DOMAIN:-http://site.invalid}
       PYCARET_LEARN_DOMAIN: ${PYCARET_LEARN_DOMAIN:-http://learn.invalid}
+      PYCARET_PORTAL_DOMAIN: ${PYCARET_PORTAL_DOMAIN:-http://portal.invalid}
+      PYCARET_APP_ORIGIN: ${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
       PYCARET_NOTEBOOK_DOMAIN: ${PYCARET_NOTEBOOK_DOMAIN:-http://notebooks.invalid}
       PYCARET_ACME_EMAIL: ${PYCARET_ACME_EMAIL:-admin@example.com}
     volumes:
@@ -509,6 +539,8 @@ services:
       site:
         condition: service_healthy
       learn:
+        condition: service_healthy
+      portal:
         condition: service_healthy
       # service_started, not service_healthy: the ingress also serves the app,
       # so a broken or disabled notebooks container must not keep it from starting.

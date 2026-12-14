@@ -606,7 +606,7 @@ def build_server(
         title="mymlflow.com",
         instructions=INSTRUCTIONS,
         version=__version__,
-        website_url=cfg.website_url or "https://app.mymlflow.com",
+        website_url=cfg.website_url or "https://labs.mymlflow.com",
     )
     download_slots = threading.BoundedSemaphore(MAX_CONCURRENT_DOWNLOADS)
 
@@ -4787,7 +4787,7 @@ def build_server(
             max_columns=MAX_COLUMNS,
             max_inline_csv_chars=MAX_INLINE_CSV_CHARS,
             # Behind the embedded API the client base URL is internal: answer with the public one.
-            public_base=(cfg.website_url or "https://app.mymlflow.com")
+            public_base=(cfg.website_url or "https://labs.mymlflow.com")
             if cfg.transport_factory is not None
             else cfg.base_url,
             api_prefix=cfg.api_prefix,

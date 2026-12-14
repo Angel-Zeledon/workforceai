@@ -157,7 +157,7 @@ Account email (password reset, email verification, security notices,
 run / drift notifications) is on when **both** `PYCARET_SMTP_HOST` and
 `PYCARET_PUBLIC_BASE_URL` are set. Links in emails are built from
 `PYCARET_PUBLIC_BASE_URL` (the web app's absolute URL, e.g.
-`https://app.mymlflow.com`), never from the request. Tokens and links are
+`https://labs.mymlflow.com`), never from the request. Tokens and links are
 never logged; a failed send logs the exception type only.
 
 | Variable | Default | Notes |
@@ -224,7 +224,7 @@ so the mails are not junked.
 ## Demo accounts
 
 "Try the demo" (`POST /api/v1/auth/demo`, linked from the landing site as
-`https://app.mymlflow.com/login?demo=1`) signs a visitor straight into a
+`https://labs.mymlflow.com/login?demo=1`) signs a visitor straight into a
 temporary account on the reserved `demo.invalid` domain, in its own
 workspace seeded with the `PYCARET_DEMO_TEMPLATE` use-case template. Nothing
 is trained on creation. Policy lives in `services/api/pycaret_server/demo.py`.
@@ -303,7 +303,7 @@ How it works:
   `active` / `trialing` / `past_due` keep the paid plan; `canceled`,
   `unpaid`, `incomplete_expired` return to `free`; `incomplete` changes
   nothing.
-- **Webhook.** Register `https://app.mymlflow.com/api/v1/billing/onvo/webhook`
+- **Webhook.** Register `https://labs.mymlflow.com/api/v1/billing/onvo/webhook`
   in ONVO with the events `subscription.renewal.succeeded`,
   `subscription.renewal.failed`, `payment-intent.succeeded` and
   `payment-intent.failed`. Wrong or missing `X-Webhook-Secret` answers 401;
@@ -426,7 +426,7 @@ users and get no access to the app.
 Email codes, starting an exam and the certificate mail need SMTP (503 `email_unavailable` without `PYCARET_SMTP_HOST`).
 Behind the proxy keep `PYCARET_TRUST_FORWARDED_FOR=true` so the per-IP limits
 see the client address. Deploy: run migrations (`d5a8e3c1f7b2`, then `e7c3b9a1d4f6`), then rebuild
-the `learn` image (it calls `https://app.mymlflow.com/api/v1/academy` unless
+the `learn` image (it calls `https://labs.mymlflow.com/api/v1/academy` unless
 `NEXT_PUBLIC_ACADEMY_API` is set at build time). The learn image's nginx config
 (`infra/docker/nginx.site.conf`) serves one static page for every certificate ID
 (`/training/certificate/<ID>`, `/capacitacion/certificado/<ID>`), so rebuild it
@@ -457,8 +457,8 @@ these are set: `MLFLOW_GOOGLE_CLIENT_ID`, `MLFLOW_GOOGLE_CLIENT_SECRET` (the
    production"); while in "Testing" only listed test users can sign in.
 3. **Clients -> Create client** (Credentials -> Create credentials -> OAuth
    client ID), type **Web application**:
-   - Authorized JavaScript origins: `https://app.mymlflow.com`
-   - Authorized redirect URIs: `https://app.mymlflow.com/api/v1/auth/google/callback`
+   - Authorized JavaScript origins: `https://labs.mymlflow.com`
+   - Authorized redirect URIs: `https://labs.mymlflow.com/api/v1/auth/google/callback`
 4. Copy the client ID and the client secret.
 
 The redirect URI is always `<PYCARET_PUBLIC_BASE_URL>/api/v1/auth/google/callback`
@@ -537,7 +537,7 @@ stateless: several API processes or replicas need no sticky sessions.
 
 ```bash
 KEY=pck_...   # a throwaway key with scope read, limited to one workspace
-URL=https://app.mymlflow.com/mcp
+URL=https://labs.mymlflow.com/mcp
 H='-H content-type:application/json -H accept:application/json,text/event-stream'
 
 # 1. No key: 401 with WWW-Authenticate, at once. GET: 405.
@@ -551,7 +551,7 @@ curl -sS $H -H "Authorization: Bearer $KEY" -H 'MCP-Protocol-Version: 2025-06-18
 curl -sS $H -H "Authorization: Bearer $KEY" -H 'MCP-Protocol-Version: 2025-06-18' $URL -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_workspaces","arguments":{}}}'
 # 5. A foreign Origin: 403. OAuth probes: 404 (not the web app).
 curl -sS -o /dev/null -w '%{http_code}\n' $H -H "Authorization: Bearer $KEY" -H 'Origin: https://evil.example' -d '{"jsonrpc":"2.0","id":4,"method":"tools/list"}' $URL
-curl -sS -o /dev/null -w '%{http_code}\n' https://app.mymlflow.com/.well-known/oauth-protected-resource
+curl -sS -o /dev/null -w '%{http_code}\n' https://labs.mymlflow.com/.well-known/oauth-protected-resource
 ```
 
 Revoke the key afterwards. To turn the endpoint off, unset

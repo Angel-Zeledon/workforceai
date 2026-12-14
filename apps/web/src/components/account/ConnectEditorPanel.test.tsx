@@ -24,12 +24,12 @@ function wrap(ui: React.ReactNode) {
 
 describe('editor config helpers', () => {
   it('builds the hosted URL and the three client setups', () => {
-    const url = mcpUrl('https://app.mymlflow.com/');
-    expect(url).toBe('https://app.mymlflow.com/mcp');
+    const url = mcpUrl('https://labs.mymlflow.com/');
+    expect(url).toBe('https://labs.mymlflow.com/mcp');
     const claude = editorConfig('claude', url, null);
     expect(claude.file).toBeNull();
     expect(claude.text).toBe(
-      `claude mcp add --transport http mlflow-es https://app.mymlflow.com/mcp --header "Authorization: Bearer ${PLACEHOLDER_KEY}"`,
+      `claude mcp add --transport http mlflow-es https://labs.mymlflow.com/mcp --header "Authorization: Bearer ${PLACEHOLDER_KEY}"`,
     );
     const cursor = editorConfig('cursor', url, 'pck_x');
     expect(cursor.file).toBe('.cursor/mcp.json');

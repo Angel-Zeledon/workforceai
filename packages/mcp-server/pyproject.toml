@@ -44,7 +44,7 @@ mlflow-es = { workspace = true }
 mlflow-es-mcp = "mlflow_es_mcp.cli:main"
 
 [project.urls]
-Homepage = "https://app.mymlflow.com"
+Homepage = "https://labs.mymlflow.com"
 Repository = "https://github.com/pycaret/pycaret"
 
 [build-system]

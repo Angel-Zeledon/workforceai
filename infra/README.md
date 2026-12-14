@@ -57,10 +57,32 @@ completing successfully, so an empty database cannot serve traffic. The
 `worker` has its own healthcheck (Redis `PING` and DB `SELECT 1`).
 
 **Two hosts.** `PYCARET_SITE_DOMAIN` (apex, e.g. `mymlflow.com`) serves the
-landing; `PYCARET_APP_DOMAIN` (e.g. `app.mymlflow.com`) serves the app; the
+landing; `PYCARET_APP_DOMAIN` (e.g. `labs.mymlflow.com`, mymlflow Labs) serves the app; the
 optional `PYCARET_LEARN_DOMAIN` (e.g. `learning.mymlflow.com`) serves the lessons. CORS and
 `PYCARET_PUBLIC_BASE_URL` are set to the app URL. With only the legacy
 `PYCARET_DOMAIN` set, the app is served there as before.
+
+**Domains (brand unification, 2026-12).** One brand, two independent products:
+mymlflow Office (`office.mymlflow.com`, other repo) and mymlflow Labs (this repo's ML
+platform, `labs.mymlflow.com`). `app.mymlflow.com` is now a static transition portal
+(`apps/portal`, service `portal`, `PYCARET_PORTAL_DOMAIN`) that sends people to one of the two.
+In Caddy the portal host serves only its own pages (`/`, `/es`, `/_next/*`, `/brand/*`, ...);
+any other path (`/go/*`, `/login`, `/api/*`, `/w/*`, `/mcp`...) gets a 308 to the same path
+and query on `PYCARET_APP_DOMAIN`, which keeps method and body, so old links, API
+clients, SDKs and the Excel/Sheets add-ins keep working. Variables: `PYCARET_APP_DOMAIN`
+(= Labs host), `PYCARET_PORTAL_DOMAIN`, `PYCARET_OFFICE_URL`; the portal build args are
+`NEXT_PUBLIC_OFFICE_URL`, `NEXT_PUBLIC_LABS_URL`, `NEXT_PUBLIC_LEARN_URL`, `NEXT_PUBLIC_SITE_URL`.
+The landing and learning builds keep `NEXT_PUBLIC_APP_URL`, now pointing at the Labs host.
+
+Host-dependent settings to review when moving the app host from `app.` to `labs.`:
+
+| Setting | Effect of the move |
+|---|---|
+| `PYCARET_CORS_ORIGINS`, `PYCARET_PUBLIC_BASE_URL` | Derived from `PYCARET_APP_DOMAIN` by the compose file; emailed links (verification, reset, invitations, reports) use the new host. Links already sent to `app.` are redirected by the portal (308). |
+| `PYCARET_SSO_ALLOWED_DOMAINS` | These are e-mail domains of the users, not hosts: no change. Identity-provider callbacks (SAML ACS, Google OAuth redirect `/api/v1/auth/google/callback`) must be re-registered with the `labs.` host. |
+| `PYCARET_WEBAUTHN_RP_ID` / `_ORIGINS` | Default RP ID is the host of `PYCARET_PUBLIC_BASE_URL`, so today it is `app.mymlflow.com`. A passkey is bound to its RP ID: after the move to `labs.` **passkeys and security keys already registered stop working** (users sign in with password/MFA code and register them again). A `labs.` origin cannot use `app.mymlflow.com` as RP ID. To avoid repeating this in any future move, set `PYCARET_WEBAUTHN_RP_ID=mymlflow.com` now (valid for any `*.mymlflow.com` origin) and `PYCARET_WEBAUTHN_ORIGINS=https://labs.mymlflow.com`; keys registered afterwards survive host changes under `mymlflow.com`. On-premise installs under their own domain are unaffected. |
+| PWA manifest (`apps/web/public/site.webmanifest`) | `scope` and `start_url` are relative (`/`), so nothing to edit; but a PWA is bound to its origin: installs made from `app.` must be reinstalled from `labs.`. |
+| Google/Microsoft OAuth, Stripe/Onvo webhooks, Excel/Sheets add-ins | Re-register callback and webhook URLs with `labs.` (the 308 covers browsers and most HTTP clients, but webhook senders often do not follow redirects, so do not rely on it for them). |
 
 **Artifact storage.** Local by default: `PYCARET_STORAGE_BACKEND=local` with
 `PYCARET_ARTIFACT_DIR=/data/artifacts` on the `artifacts` volume shared by api

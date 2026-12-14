@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ink-50: 250 250 250;
+    --ink-100: 244 244 245;
+    --ink-200: 228 228 231;
+    --ink-300: 212 212 216;
+    --ink-400: 161 161 170;
+    --ink-500: 113 113 122;
+    --ink-600: 82 82 91;
+    --ink-700: 63 63 70;
+    --ink-800: 39 39 42;
+    --ink-900: 24 24 27;
+    --ink-950: 9 9 11;
+    --surface: 255 255 255;
+    --canvas: 247 247 248;
+    --line: 236 236 239;
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: rgb(var(--surface));
+    color: rgb(var(--ink-800));
+    font-family: 'Geist Variable', system-ui, sans-serif;
+  }
+}

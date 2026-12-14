@@ -3,7 +3,11 @@
 #   {$PYCARET_SITE_DOMAIN}  → site:8080  static landing (apex, e.g. mymlflow.com)
 #   {$PYCARET_LEARN_DOMAIN} → learn:8080 static lessons (e.g. learning.mymlflow.com)
 #   {$PYCARET_NOTEBOOK_DOMAIN} → notebooks:8080 in-browser notebooks (e.g. notebooks.mymlflow.com)
-#   {$PYCARET_APP_DOMAIN}   → web:8080   the app (e.g. app.mymlflow.com)
+#   {$PYCARET_APP_DOMAIN}   → web:8080   mymlflow Labs, the ML app (e.g. labs.mymlflow.com)
+#   {$PYCARET_PORTAL_DOMAIN} → portal:8080 transition portal (e.g. app.mymlflow.com); every
+#                             path that is not a portal page is redirected (308) to the same
+#                             path and query on {$PYCARET_APP_ORIGIN}, so old /go/*, /login,
+#                             /api/* and /w/* links and API clients keep working
 #
 # docker-compose.prod.yml resolves both before Caddy sees them:
 #   - PYCARET_APP_DOMAIN falls back to the legacy PYCARET_DOMAIN, then
@@ -35,6 +39,20 @@
 {$PYCARET_LEARN_DOMAIN:http://learn.invalid} {
 	encode zstd gzip
 	reverse_proxy learn:8080
+}
+
+# Portal: only its own pages are served; anything else is an old Labs link.
+{$PYCARET_PORTAL_DOMAIN:http://portal.invalid} {
+	encode zstd gzip
+	@portal {
+		path / /es /es/ /_next/* /brand/* /es/opengraph-image* /opengraph-image* /favicon.ico /favicon.svg /site.webmanifest /robots.txt /sitemap.xml /healthz /__next* /index.txt /404.html /es/__next* /es/index.txt
+	}
+	handle @portal {
+		reverse_proxy portal:8080
+	}
+	handle {
+		redir https://{$PYCARET_APP_ORIGIN:localhost}{uri} 308
+	}
 }
 
 # JupyterLite notebooks: a different ORIGIN from the app on purpose (a shared

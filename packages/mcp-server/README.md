@@ -1,7 +1,7 @@
 # mlflow-es-mcp: the MCP server behind `/mcp`
 
 > **Internal package. Not published on any package index.** Users never install
-> it: they connect to the hosted server at `https://app.mymlflow.com/mcp`
+> it: they connect to the hosted server at `https://labs.mymlflow.com/mcp`
 > (self-hosted: `https://<your-domain>/mcp`) with an API key. Do not publish it
 > and do not tell anyone to `pip install` or `uvx` it: the names `mlflow-es` and
 > `mlflow-es-mcp` are not registered, so whoever registers them would be
@@ -20,7 +20,7 @@ narrowest scopes that do the job. An agent that only uses models needs just
 `predict`. A key can also be limited to one workspace.
 
 ```bash
-claude mcp add --transport http mlflow https://app.mymlflow.com/mcp \
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp \
   --header "Authorization: Bearer pck_..."
 ```
 
@@ -29,7 +29,7 @@ claude mcp add --transport http mlflow https://app.mymlflow.com/mcp \
   "mcpServers": {
     "mlflow": {
       "type": "http",
-      "url": "https://app.mymlflow.com/mcp",
+      "url": "https://labs.mymlflow.com/mcp",
       "headers": { "Authorization": "Bearer ${MLFLOW_API_KEY}" }
     }
   }
@@ -165,7 +165,7 @@ The standalone server has no admission control of its own: do not expose it.
 
 | Variable | Used by | Default |
 |---|---|---|
-| `MLFLOW_ES_URL` | both | `https://app.mymlflow.com` |
+| `MLFLOW_ES_URL` | both | `https://labs.mymlflow.com` |
 | `MLFLOW_ES_API_KEY` | stdio | required |
 | `MLFLOW_ES_API_PREFIX` | both | `/api/v1` |
 | `MLFLOW_ES_API_KEY_HEADER` | both | `X-API-Key` |
