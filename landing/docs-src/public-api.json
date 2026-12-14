@@ -1,0 +1,270 @@
+{
+  "id": "public-api",
+  "slug": {
+    "es": "api-publica",
+    "en": "public-api"
+  },
+  "related": [
+    "api-reference",
+    "integrations",
+    "auth-and-tenancy"
+  ],
+  "es": {
+    "title": "API pública, SDK y webhooks",
+    "metaTitle": "API pública: aplicaciones, OAuth, SDK y webhooks",
+    "description": "Cómo una aplicación de tu empresa llama a la API pública: claves de aplicación, OAuth con PKCE, alcances, claves de prueba, SDK y webhooks.",
+    "intro": "Para las empresas que usan una aplicación propia: la API pública permite pedir trabajo, leer entregables y trazas y decidir aprobaciones desde tus sistemas, con los mismos permisos, reglas, presupuestos y auditoría que la web. La especificación completa es OpenAPI 3.1.",
+    "sections": [
+      {
+        "h": "Dónde está todo",
+        "list": [
+          "Especificación OpenAPI 3.1, con los webhooks: `/api/public/openapi.json`.",
+          "Portal para desarrolladores: `/desarrolladores`.",
+          "SDK de TypeScript (`sdk/ts`) y de Python (`sdk/python`): clientes delgados y tipados.",
+          "Base de las rutas: `/api/public/v1`."
+        ]
+      },
+      {
+        "h": "Aplicaciones y claves",
+        "paras": [
+          "Las aplicaciones propias se administran en Ajustes › API › «Aplicaciones propias»: se crean (la clave se muestra una sola vez), se les fijan permisos, un límite de departamentos y una velocidad por minuto, y se pueden revocar; allí también se ve su consumo de 30 días. Una clave de producción empieza por `aiwk_live_` y una de prueba por `aiwk_test_`; las de prueba solo tocan datos de ejemplo. Se envían como `Authorization: Bearer`."
+        ],
+        "code": {
+          "lang": "bash",
+          "title": "Una llamada con una clave de aplicación",
+          "text": "curl https://TU-PLATAFORMA/api/public/v1/agents \\\n  -H \"Authorization: Bearer aiwk_test_...\""
+        }
+      },
+      {
+        "h": "Actuar por una persona",
+        "list": [
+          "Clave de servicio y cabecera `X-On-Behalf-Of: correo`: la aplicación debe tener permitido actuar por personas, nunca por administradores, y cada uso queda auditado.",
+          "OAuth 2.0 con código de autorización y PKCE (S256, obligatorio; no hay secretos de cliente): la persona consiente en `/oauth/consent` y el intercambio es `/api/public/oauth/token`, con renovación por `refresh`."
+        ],
+        "note": "Lo que la aplicación puede hacer es la intersección de sus alcances, sus departamentos y los permisos de la persona."
+      },
+      {
+        "h": "Alcances",
+        "table": {
+          "head": [
+            "Alcance",
+            "Permite"
+          ],
+          "rows": [
+            [
+              "`requests:read` / `requests:write`",
+              "Leer y enviar pedidos."
+            ],
+            [
+              "`chat:write`",
+              "Preguntar al asistente."
+            ],
+            [
+              "`deliverables:read`",
+              "Leer entregables."
+            ],
+            [
+              "`files:read` / `files:write`",
+              "Leer y subir archivos."
+            ],
+            [
+              "`approvals:decide`",
+              "Decidir aprobaciones, siempre por un aprobador válido."
+            ],
+            [
+              "`traces:read`",
+              "Leer la traza de un pedido."
+            ],
+            [
+              "`agents:read`",
+              "Listar agentes."
+            ],
+            [
+              "`usage:read`",
+              "Leer el consumo."
+            ]
+          ]
+        },
+        "warning": "Ningún alcance llega a la administración."
+      },
+      {
+        "h": "Rutas principales",
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET`/`POST /requests`, `GET /requests/{id}`",
+              "Lista, crea y consulta pedidos."
+            ],
+            [
+              "`GET /requests/{id}/trace`",
+              "La traza del pedido."
+            ],
+            [
+              "`POST /chat`",
+              "Pregunta al asistente."
+            ],
+            [
+              "`GET /deliverables`, `GET /reports`",
+              "Entregables e informes."
+            ],
+            [
+              "`GET`/`POST /files`, `GET /files/{id}/content`",
+              "Archivos."
+            ],
+            [
+              "`GET /approvals`, `POST /approvals/{id}/decision`",
+              "Aprobaciones y su decisión."
+            ],
+            [
+              "`GET /agents`, `GET /usage`, `GET /metrics`",
+              "Agentes, consumo y métricas."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Webhooks firmados",
+        "paras": [
+          "Los webhooks entregan eventos de la organización: `request.done`, `approval.requested`, `approval.decided`, `report.created` y `deliverable.ready`. Cada entrega lleva `X-AIWOS-Signature: t=<ts>,v1=<hmac>` y un `X-AIWOS-Delivery`: el receptor debe rechazar firmas de más de 5 minutos y entregas repetidas. Si tu endpoint falla, se reintenta con espera creciente."
+        ]
+      },
+      {
+        "h": "Lo que no está verificado",
+        "warning": "La API, el flujo OAuth y los SDK se probaron con servidores y clientes simulados. Antes de abrirlos a una aplicación real, haz las pruebas del runbook con una cuenta de prueba."
+      }
+    ]
+  },
+  "en": {
+    "title": "Public API, SDKs and webhooks",
+    "metaTitle": "Public API: apps, OAuth, SDKs and webhooks",
+    "description": "How your company's application calls the public API: app keys, OAuth with PKCE, scopes, test keys, SDKs and webhooks.",
+    "intro": "For companies that use an application of their own: the public API lets your systems ask for work, read deliverables and traces and decide approvals, with the same permissions, rules, budgets and audit as the web. The full specification is OpenAPI 3.1.",
+    "sections": [
+      {
+        "h": "Where everything is",
+        "list": [
+          "OpenAPI 3.1 specification, with the webhooks: `/api/public/openapi.json`.",
+          "Developer portal: `/desarrolladores`.",
+          "TypeScript (`sdk/ts`) and Python (`sdk/python`) SDKs: thin, typed clients.",
+          "Route base: `/api/public/v1`."
+        ]
+      },
+      {
+        "h": "Apps and keys",
+        "paras": [
+          "Custom apps are administered in Settings › API › «Own apps»: they are created (the key is shown only once), given permissions, a department limit and a per-minute rate, and can be revoked; their 30-day consumption is also shown there. A production key starts with `aiwk_live_` and a test key with `aiwk_test_`; test keys only touch sample data. They are sent as `Authorization: Bearer`."
+        ],
+        "code": {
+          "lang": "bash",
+          "title": "A call with an app key",
+          "text": "curl https://YOUR-PLATFORM/api/public/v1/agents \\\n  -H \"Authorization: Bearer aiwk_test_...\""
+        }
+      },
+      {
+        "h": "Acting for a person",
+        "list": [
+          "A service key and the `X-On-Behalf-Of: e-mail` header: the app must be allowed to act for people, never for administrators, and every use is audited.",
+          "OAuth 2.0 authorization code with PKCE (S256, mandatory; there are no client secrets): the person consents at `/oauth/consent` and the exchange is `/api/public/oauth/token`, with renewal by `refresh`."
+        ],
+        "note": "What the app can do is the intersection of its scopes, its departments and the person's permissions."
+      },
+      {
+        "h": "Scopes",
+        "table": {
+          "head": [
+            "Scope",
+            "Allows"
+          ],
+          "rows": [
+            [
+              "`requests:read` / `requests:write`",
+              "Read and submit requests."
+            ],
+            [
+              "`chat:write`",
+              "Ask the assistant."
+            ],
+            [
+              "`deliverables:read`",
+              "Read deliverables."
+            ],
+            [
+              "`files:read` / `files:write`",
+              "Read and upload files."
+            ],
+            [
+              "`approvals:decide`",
+              "Decide approvals, always through a valid approver."
+            ],
+            [
+              "`traces:read`",
+              "Read a request's trace."
+            ],
+            [
+              "`agents:read`",
+              "List agents."
+            ],
+            [
+              "`usage:read`",
+              "Read consumption."
+            ]
+          ]
+        },
+        "warning": "No scope reaches administration."
+      },
+      {
+        "h": "Main routes",
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET`/`POST /requests`, `GET /requests/{id}`",
+              "List, create and read requests."
+            ],
+            [
+              "`GET /requests/{id}/trace`",
+              "The request's trace."
+            ],
+            [
+              "`POST /chat`",
+              "Ask the assistant."
+            ],
+            [
+              "`GET /deliverables`, `GET /reports`",
+              "Deliverables and reports."
+            ],
+            [
+              "`GET`/`POST /files`, `GET /files/{id}/content`",
+              "Files."
+            ],
+            [
+              "`GET /approvals`, `POST /approvals/{id}/decision`",
+              "Approvals and their decision."
+            ],
+            [
+              "`GET /agents`, `GET /usage`, `GET /metrics`",
+              "Agents, consumption and metrics."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Signed webhooks",
+        "paras": [
+          "Webhooks deliver the organization's events: `request.done`, `approval.requested`, `approval.decided`, `report.created` and `deliverable.ready`. Each delivery carries `X-AIWOS-Signature: t=<ts>,v1=<hmac>` and an `X-AIWOS-Delivery`: the receiver must reject signatures older than 5 minutes and repeated deliveries. If your endpoint fails, it is retried with growing back-off."
+        ]
+      },
+      {
+        "h": "What is not verified",
+        "warning": "The API, the OAuth flow and the SDKs were tested with simulated servers and clients. Before opening them to a real application, run the runbook's tests with a trial account."
+      }
+    ]
+  }
+}

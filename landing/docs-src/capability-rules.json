@@ -1,0 +1,211 @@
+{
+  "id": "capability-rules",
+  "slug": {
+    "es": "reglas-de-capacidades",
+    "en": "capability-rules"
+  },
+  "related": [
+    "governance-and-approvals",
+    "skills-format",
+    "mcp-server",
+    "integrations"
+  ],
+  "es": {
+    "title": "Capacidades: kits, catálogo y reglas",
+    "metaTitle": "Kits de capacidades, catálogo y reglas por nivel",
+    "description": "Qué trae cada profesión, el catálogo de perfiles de conexión y cómo la empresa, un departamento y un agente apagan o bloquean capacidades.",
+    "intro": "Un agente nuevo no empieza vacío: trae el kit de su profesión. Esta página explica qué contiene un kit y el catálogo de conexiones, cómo se aplican las reglas empresa › departamento › agente y qué rutas de la API las gestionan.",
+    "sections": [
+      {
+        "h": "Qué contiene un kit",
+        "paras": [
+          "Hay un kit por profesión (13: contabilidad, tesorería, compras, RR. HH., legal, cumplimiento y auditoría, ventas, atención, marketing, operaciones, calidad y EHS, TI y dirección). Cada kit reúne los flujos obligatorios del departamento, las habilidades que los cubren, las herramientas y los sistemas con los que ese departamento suele trabajar, con la razón de cada recomendación. Una profesión nueva se añade con un archivo; la prueba de completitud de departamentos falla hasta que lo tiene."
+        ]
+      },
+      {
+        "h": "El catálogo de perfiles de conexión",
+        "paras": [
+          "El catálogo trae 32 perfiles: el MCP propio de la empresa, su base de datos y sistemas conocidos (ERP, CRM, RR. HH., ITSM, firma electrónica…). Cada uno indica qué hace, qué datos toca, una clase de riesgo por herramienta (`READ`, `WRITE`, `DESTRUCTIVE`) y qué profesiones se benefician."
+        ],
+        "list": [
+          "Un perfil no es una integración activa: configura el endpoint y la cuenta propios de la empresa por el mecanismo de conexiones (credenciales en la bóveda, lista de herramientas aprobada, departamento, aprobación de un administrador).",
+          "«Añadir a mi empresa» lo crea, y hasta que una persona lo conecta y lo activa por departamento no hace nada.",
+          "Los perfiles se probaron con servidores simulados; ninguno está verificado contra el sistema real del proveedor."
+        ]
+      },
+      {
+        "h": "Reglas: empresa, departamento y agente",
+        "paras": [
+          "Cada capacidad (habilidad, herramienta o conexión) puede estar en uno de estos estados en cada nivel: encendida, apagada o bloqueada (`forbid`). Las elecciones se heredan hacia abajo y gana la más estricta; nada de abajo levanta un bloqueo de arriba."
+        ],
+        "table": {
+          "head": [
+            "Nivel",
+            "Quién lo cambia",
+            "Efecto"
+          ],
+          "rows": [
+            [
+              "Empresa",
+              "Quien tiene el permiso de gestionar políticas",
+              "Apagar o bloquear para toda la empresa."
+            ],
+            [
+              "Departamento",
+              "El responsable de la oficina; nunca contra un bloqueo de arriba",
+              "Apagar o bloquear para su rama del árbol."
+            ],
+            [
+              "Agente",
+              "Quien puede editar al agente",
+              "Solo apagar o encender en ese agente; queda como borrador hasta promoverlo, con las evaluaciones que pida el departamento."
+            ]
+          ]
+        },
+        "note": "Un bloqueo de la empresa o de un departamento se aplica al instante: un control más estricto no espera. Cada elección queda en el historial de configuración del agente."
+      },
+      {
+        "h": "Las habilidades son instrucciones, no poderes",
+        "list": [
+          "Un texto de habilidad que le diga a un agente que se salte una aprobación se rechaza.",
+          "Una herramienta del catálogo nunca puede ser más débil que su clase de riesgo según los hechos.",
+          "Una elección solo puede quitarle capacidades a un agente, nunca darle una: las aprobaciones, el motor de políticas y el interruptor de parada siguen decidiendo."
+        ]
+      },
+      {
+        "h": "Rutas de la API",
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /capabilities/catalog`",
+              "Perfiles del catálogo (`?q`, `?profession`, `?kind`), con textos en cada idioma."
+            ],
+            [
+              "`POST /capabilities/catalog/{id}/add`",
+              "Crea la conexión de la empresa (permiso de conexiones o responsable de la oficina)."
+            ],
+            [
+              "`GET`/`PUT /capabilities/company`",
+              "Reglas de la empresa: `{kind, id, mode: forbid|off|on|default, reason}`."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/capabilities`",
+              "Reglas del departamento y lo que hereda."
+            ],
+            [
+              "`GET /offices/{id}/capabilities/agents`",
+              "Vista masiva: qué tiene encendido y apagado cada agente de la oficina."
+            ],
+            [
+              "`GET`/`PUT /agents/{id}/capabilities`",
+              "El kit del agente con su estado; `{kind, id, mode: on|off|default}`."
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "en": {
+    "title": "Capabilities: kits, catalog and rules",
+    "metaTitle": "Capability kits, catalog and rules per level",
+    "description": "What each profession ships with, the catalog of connection profiles and how the company, a department and an agent turn off or lock capabilities.",
+    "intro": "A new agent does not start empty: it brings its profession's kit. This page explains what a kit contains and the connection catalog, how the company › department › agent rules apply and which API routes manage them.",
+    "sections": [
+      {
+        "h": "What a kit contains",
+        "paras": [
+          "There is one kit per profession (13: accounting, treasury, procurement, HR, legal, compliance and audit, sales, customer service, marketing, operations, quality and EHS, IT and management). Each kit gathers the department's mandatory workflows, the skills that cover them, the tools and the systems that department usually works with, with the reason for each recommendation. A new profession is added with one file; the department completeness test fails until it has one."
+        ]
+      },
+      {
+        "h": "The catalog of connection profiles",
+        "paras": [
+          "The catalog ships 32 profiles: the company's own MCP, its database and well-known systems (ERP, CRM, HR, ITSM, e-signature…). Each one states what it does, which data it touches, a risk class per tool (`READ`, `WRITE`, `DESTRUCTIVE`) and which professions benefit."
+        ],
+        "list": [
+          "A profile is not an active integration: it configures the company's own endpoint and account through the connections mechanism (credentials in the vault, approved tool list, department, an administrator's approval).",
+          "«Add to my company» creates it, and until a person connects it and turns it on per department it does nothing.",
+          "The profiles were tested with simulated servers; none is verified against the vendor's real system."
+        ]
+      },
+      {
+        "h": "Rules: company, department and agent",
+        "paras": [
+          "Each capability (skill, tool or connection) can be in one of these states at each level: on, off or locked (`forbid`). Choices are inherited downwards and the strictest wins; nothing below lifts a lock from above."
+        ],
+        "table": {
+          "head": [
+            "Level",
+            "Who changes it",
+            "Effect"
+          ],
+          "rows": [
+            [
+              "Company",
+              "Whoever holds the permission to manage policies",
+              "Turn off or lock for the whole company."
+            ],
+            [
+              "Department",
+              "The office's lead; never against a lock above",
+              "Turn off or lock for its branch of the tree."
+            ],
+            [
+              "Agent",
+              "Whoever can edit the agent",
+              "Only turn off or on in that agent; it stays a draft until promoted, with the evaluations the department requires."
+            ]
+          ]
+        },
+        "note": "A lock by the company or a department applies at once: a stricter control does not wait. Each choice is kept in the agent's configuration history."
+      },
+      {
+        "h": "Skills are instructions, not powers",
+        "list": [
+          "Skill text that tells an agent to skip an approval is refused.",
+          "A catalog tool can never be weaker than its risk class according to the facts.",
+          "A choice can only take capabilities away from an agent, never give it one: approvals, the policy engine and the kill switch keep deciding."
+        ]
+      },
+      {
+        "h": "API routes",
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /capabilities/catalog`",
+              "Catalog profiles (`?q`, `?profession`, `?kind`), with texts in every language."
+            ],
+            [
+              "`POST /capabilities/catalog/{id}/add`",
+              "Creates the company's connection (connections permission or the office's lead)."
+            ],
+            [
+              "`GET`/`PUT /capabilities/company`",
+              "The company's rules: `{kind, id, mode: forbid|off|on|default, reason}`."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/capabilities`",
+              "The department's rules and what it inherits."
+            ],
+            [
+              "`GET /offices/{id}/capabilities/agents`",
+              "Bulk view: what each agent of the office has on and off."
+            ],
+            [
+              "`GET`/`PUT /agents/{id}/capabilities`",
+              "The agent's kit with its state; `{kind, id, mode: on|off|default}`."
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

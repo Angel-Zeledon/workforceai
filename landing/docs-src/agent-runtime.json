@@ -84,7 +84,7 @@
       {
         "h": "Proveedores de modelo",
         "paras": [
-          "Hay cinco proveedores. Uno queda configurado cuando su clave está en el entorno (para `custom` basta la URL base) o cuando la solicitud trae la clave propia de la organización. Un modelo `custom` se pasa como `openai/<nombre>`, y un modelo local sin costo puede tarificarse en 0 con `CUSTOM_PRICE_IN_PER_M` y `CUSTOM_PRICE_OUT_PER_M`.",
+          "Hay seis proveedores. Uno queda configurado cuando su clave está en el entorno (para `custom` basta la URL base) o cuando la solicitud trae la clave propia de la organización. Un modelo `custom` se pasa como `openai/<nombre>`, y un modelo local sin costo puede tarificarse en 0 con `CUSTOM_PRICE_IN_PER_M` y `CUSTOM_PRICE_OUT_PER_M`.",
           "Las organizaciones pueden traer su propia clave. Se sella con AES-256-GCM bajo una clave envuelta por `CONNECTIONS_KEK`, ninguna respuesta de la API la devuelve salvo sus últimos cuatro caracteres (`key_last4`) y solo viaja en claro por el salto interno del backend al runtime."
         ],
         "table": {
@@ -94,6 +94,11 @@
             "Modelo por defecto"
           ],
           "rows": [
+            [
+              "`gemini`",
+              "`GEMINI_API_KEY`, `GEMINI_MODEL`",
+              "`openai/gemini-3.6-flash` (endpoint compatible con OpenAI de Google)"
+            ],
             [
               "`deepseek`",
               "`DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`",
@@ -131,7 +136,7 @@
           "`MODEL_PROVIDER_ORDER_<ROL>`: el `role` del agente en mayúsculas (por ejemplo `MODEL_PROVIDER_ORDER_LEGAL`) o el tipo de llamada: `PLAN`, `REVIEW`, `CONSULT`, `SYNTHESIZE`, `SUMMARIZE`, `ROUTE`, `COUNTERARGUMENT`.",
           "`role_providers` de la política de modelos de la organización.",
           "`preferred_providers` de la solicitud.",
-          "El orden global `MODEL_PROVIDER_ORDER` (por defecto `deepseek,anthropic,openai,kimi,custom`)."
+          "El orden global `MODEL_PROVIDER_ORDER` (por defecto `gemini,deepseek,anthropic,openai,kimi,custom`)."
         ],
         "code": {
           "lang": "bash",
@@ -340,7 +345,7 @@
       {
         "h": "Model providers",
         "paras": [
-          "There are five providers. One counts as configured when its key is in the environment (for `custom`, the base URL is enough) or when the request carries the organization's own key. A `custom` model is passed as `openai/<name>`, and a free local model can be priced at 0 with `CUSTOM_PRICE_IN_PER_M` and `CUSTOM_PRICE_OUT_PER_M`.",
+          "There are six providers. One counts as configured when its key is in the environment (for `custom`, the base URL is enough) or when the request carries the organization's own key. A `custom` model is passed as `openai/<name>`, and a free local model can be priced at 0 with `CUSTOM_PRICE_IN_PER_M` and `CUSTOM_PRICE_OUT_PER_M`.",
           "Organizations can bring their own key. It is sealed with AES-256-GCM under a key wrapped by `CONNECTIONS_KEK`, no API response returns it beyond its last four characters (`key_last4`), and it travels in clear only on the internal hop from the backend to the runtime."
         ],
         "table": {
@@ -350,6 +355,11 @@
             "Default model"
           ],
           "rows": [
+            [
+              "`gemini`",
+              "`GEMINI_API_KEY`, `GEMINI_MODEL`",
+              "`openai/gemini-3.6-flash` (Google's OpenAI-compatible endpoint)"
+            ],
             [
               "`deepseek`",
               "`DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`",
@@ -387,7 +397,7 @@
           "`MODEL_PROVIDER_ORDER_<ROLE>`: the agent `role` in capitals (for example `MODEL_PROVIDER_ORDER_LEGAL`) or the call kind: `PLAN`, `REVIEW`, `CONSULT`, `SYNTHESIZE`, `SUMMARIZE`, `ROUTE`, `COUNTERARGUMENT`.",
           "`role_providers` from the organization's model policy.",
           "The request's `preferred_providers`.",
-          "The global `MODEL_PROVIDER_ORDER` (default `deepseek,anthropic,openai,kimi,custom`)."
+          "The global `MODEL_PROVIDER_ORDER` (default `gemini,deepseek,anthropic,openai,kimi,custom`)."
         ],
         "code": {
           "lang": "bash",

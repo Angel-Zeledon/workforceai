@@ -127,7 +127,7 @@
       },
       {
         "h": "Lo que no hay",
-        "warning": "No hay certificaciones (SOC 2, ISO 27001): están en preparación. No hay SAML. El registro de auditoría se verifica y se exporta pero no se firma ni se ancla fuera de la plataforma."
+        "warning": "No hay certificaciones (SOC 2, ISO 27001): están en preparación. El registro de auditoría se verifica y se exporta pero no se firma ni se ancla fuera de la plataforma."
       }
     ]
   },
@@ -249,7 +249,7 @@
       },
       {
         "h": "What does not exist",
-        "warning": "There are no certifications (SOC 2, ISO 27001): they are in preparation. There is no SAML. The audit log is verified and exported but is not signed or anchored outside the platform."
+        "warning": "There are no certifications (SOC 2, ISO 27001): they are in preparation. The audit log is verified and exported but is not signed or anchored outside the platform."
       }
     ]
   }

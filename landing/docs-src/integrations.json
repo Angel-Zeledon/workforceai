@@ -7,7 +7,9 @@
   "related": [
     "api-reference",
     "auth-and-tenancy",
-    "mcp-connector"
+    "mcp-connector",
+    "public-api",
+    "capability-rules"
   ],
   "es": {
     "title": "Integraciones y canales",
@@ -50,7 +52,7 @@
       {
         "h": "Slack",
         "paras": [
-          "Hay dos piezas distintas que no comparten credenciales. El canal de Slack para personas: la organización instala su propia app de Slack (con su secreto de firma y su token de bot, guardados cifrados), las solicitudes de aprobación llegan como mensajes con botones Aprobar y Rechazar, y las personas consultan la oficina con el comando `/oficina estado`, `/oficina pendientes` y `/oficina vincular <código>` para enlazar su cuenta. Aparte, el conector de Slack de los agentes es una herramienta que usan a través del Tool Gateway con su propia credencial.",
+          "Hay dos piezas distintas que no comparten credenciales. El canal de Slack para personas: la organización instala su propia app de Slack (con su secreto de firma y su token de bot, guardados cifrados), las solicitudes de aprobación llegan como mensajes con botones Aprobar y Rechazar, y las personas escriben a la app con una mención o un mensaje directo, o con el comando `/workforce`, y enlazan su cuenta con un código de un solo uso o por correo verificado. Aparte, el conector de Slack de los agentes es una herramienta que usan a través del Tool Gateway con su propia credencial.",
           "Ambos se encienden con `VENDOR_INTEGRATIONS` (`slack`); `SLACK_CHANNEL=off` apaga solo el canal de personas."
         ],
         "table": {
@@ -82,10 +84,26 @@
         ]
       },
       {
+        "h": "Microsoft Teams y complementos de Office",
+        "paras": [
+          "`@Workforce` en Teams y complementos de Word, Excel, PowerPoint y Outlook. Cada persona actúa con sus propios permisos y valen las mismas reglas, presupuestos, DLP y auditoría que en la web. Las aprobaciones llegan a Teams como mensaje y se deciden desde él; la separación de funciones se aplica igual (nadie aprueba lo suyo). Nada se envía solo: los borradores de Outlook los envía la persona.",
+          "Lo registra una sola vez quien opera la plataforma (un Azure Bot multiinquilino para Teams y una app de Entra con el alcance `access_as_user` para los complementos); cada empresa solo enlaza su directorio. El procedimiento paso a paso está en el runbook `docs/runbooks/microsoft-365.md` del repositorio."
+        ],
+        "warning": "Probado con servicios simulados; no verificado contra un tenant real de Microsoft 365."
+      },
+      {
+        "h": "Complemento de Gmail",
+        "paras": [
+          "Un complemento de Google Workspace que, desde un correo abierto, crea el pedido y deja un borrador de respuesta con ayuda del agente del departamento. No tiene ninguna ruta de envío ni permiso de envío: los borradores los envía la persona. El complemento manda el token de identidad de Google de la persona; el servidor lo verifica (firma, audiencia, dominio y correo verificado) y lo liga a un miembro de la empresa. El texto del correo se trata como dato no confiable."
+        ],
+        "warning": "Las tarjetas del complemento y su publicación no se han probado contra Google real."
+      },
+      {
         "h": "API pública, tokens y webhooks",
         "paras": [
           "Los sistemas de la empresa llaman a la API pública (`/api/public/v1`) con un token de organización y alcances concretos: `requests:read`, `requests:write`, `reports:read`, `agents:read`, `usage:read` y `approvals:decide`. Ningún alcance llega a la administración. Los tokens y los webhooks los gestiona la función de administración de la plataforma.",
-          "Los webhooks entregan eventos de la organización (`request.done`, `approval.requested`, `report.created`, `webhook.ping`) como JSON firmado con HMAC, con una cola de salida con reintentos y espera exponencial, entrega protegida contra SSRF y un secreto de firma que se muestra una sola vez."
+          "Los webhooks entregan eventos de la organización (`request.done`, `approval.requested`, `report.created`, `webhook.ping`) como JSON firmado con HMAC, con una cola de salida con reintentos y espera exponencial, entrega protegida contra SSRF y un secreto de firma que se muestra una sola vez.",
+          "Además de los tokens de organización, hay aplicaciones propias con clave (`aiwk_live_…` y claves de prueba `aiwk_test_…`), OAuth 2.0 con PKCE, la especificación OpenAPI 3.1 y los SDK de TypeScript y Python. Todo está en «API pública, SDK y webhooks»."
         ],
         "table": {
           "head": [
@@ -118,7 +136,7 @@
       },
       {
         "h": "Lo que todavía no existe",
-        "warning": "No hay aplicación de Teams ni complementos de Office, ni un SDK oficial (la API es REST), ni WhatsApp (descartado por ahora), ni SAML. El conector de Gmail no está verificado con una cuenta real. Los canales de Slack y de Gmail están apagados salvo que el operador los encienda."
+        "warning": "No hay conector de WhatsApp (descartado por ahora). Los canales de Teams, Office, Slack y Gmail, la API pública y los SDK se probaron con servicios simulados, no con cuentas reales de clientes. Los canales de Slack y Gmail se encienden por empresa."
       }
     ]
   },
@@ -163,7 +181,7 @@
       {
         "h": "Slack",
         "paras": [
-          "There are two separate pieces that share no credentials. The Slack channel for people: the organization installs its own Slack app (with its signing secret and bot token, stored encrypted), approval requests arrive as messages with Approve and Reject buttons, and people query the office with the commands `/oficina estado`, `/oficina pendientes` and `/oficina vincular <code>` to link their account. Separately, the agents' Slack connector is a tool they use through the Tool Gateway with its own credential.",
+          "There are two separate pieces that share no credentials. The Slack channel for people: the organization installs its own Slack app (with its signing secret and bot token, stored encrypted), approval requests arrive as messages with Approve and Reject buttons, and people write to the app with a mention or a direct message, or with the `/workforce` command, and link their account with a single-use code or by verified e-mail. Separately, the agents' Slack connector is a tool they use through the Tool Gateway with its own credential.",
           "Both are turned on with `VENDOR_INTEGRATIONS` (`slack`); `SLACK_CHANNEL=off` turns off only the people channel."
         ],
         "table": {
@@ -195,10 +213,26 @@
         ]
       },
       {
+        "h": "Microsoft Teams and Office add-ins",
+        "paras": [
+          "`@Workforce` in Teams and add-ins for Word, Excel, PowerPoint and Outlook. Each person acts with their own permissions and the same rules, budgets, DLP and audit as on the web apply. Approvals arrive in Teams as a message and are decided from it; separation of duties applies the same (nobody approves their own). Nothing is sent by itself: Outlook drafts are sent by the person.",
+          "It is registered once by whoever operates the platform (a multi-tenant Azure Bot for Teams and an Entra app with the `access_as_user` scope for the add-ins); each company only links its directory. The step-by-step procedure is in the repository's `docs/runbooks/microsoft-365.md` runbook."
+        ],
+        "warning": "Tested with simulated services; not verified against a real Microsoft 365 tenant."
+      },
+      {
+        "h": "Gmail add-on",
+        "paras": [
+          "A Google Workspace add-on that, from an open e-mail, creates the request and leaves a reply draft with the help of the department's agent. It has no send route or send permission: drafts are sent by the person. The add-on sends the person's Google identity token; the server verifies it (signature, audience, domain and verified e-mail) and links it to a member of the company. The e-mail text is treated as untrusted data."
+        ],
+        "warning": "The add-on's cards and its publication have not been tested against real Google."
+      },
+      {
         "h": "Public API, tokens and webhooks",
         "paras": [
           "The company's systems call the public API (`/api/public/v1`) with an organization token and specific scopes: `requests:read`, `requests:write`, `reports:read`, `agents:read`, `usage:read` and `approvals:decide`. No scope reaches administration. Tokens and webhooks are managed by the platform administration function.",
-          "Webhooks deliver organization events (`request.done`, `approval.requested`, `report.created`, `webhook.ping`) as HMAC-signed JSON, with an outbox with retries and exponential backoff, SSRF-safe delivery and a signing secret shown only once."
+          "Webhooks deliver organization events (`request.done`, `approval.requested`, `report.created`, `webhook.ping`) as HMAC-signed JSON, with an outbox with retries and exponential backoff, SSRF-safe delivery and a signing secret shown only once.",
+          "Besides organization tokens, there are custom apps with a key (`aiwk_live_…` and test keys `aiwk_test_…`), OAuth 2.0 with PKCE, the OpenAPI 3.1 specification and the TypeScript and Python SDKs. All of it is in «Public API, SDKs and webhooks»."
         ],
         "table": {
           "head": [
@@ -231,7 +265,7 @@
       },
       {
         "h": "What does not exist yet",
-        "warning": "There is no Teams app or Office add-ins, no official SDK (the API is REST), no WhatsApp (ruled out for now) and no SAML. The Gmail connector is not verified with a real account. The Slack and Gmail channels are off unless the operator turns them on."
+        "warning": "There is no WhatsApp connector (ruled out for now). The Teams, Office, Slack and Gmail channels, the public API and the SDKs were tested with simulated services, not with customers' real accounts. The Slack and Gmail channels are turned on per company."
       }
     ]
   }

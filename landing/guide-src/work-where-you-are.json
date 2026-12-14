@@ -1,0 +1,110 @@
+{
+  "id": "work-where-you-are",
+  "slug": {
+    "es": "donde-ya-trabajas",
+    "en": "work-where-you-are"
+  },
+  "related": [
+    "approvals",
+    "your-chat",
+    "settings"
+  ],
+  "es": {
+    "title": "Pide desde Teams, Slack, Office y Gmail",
+    "metaTitle": "Usa los agentes desde Teams, Slack, Office y Gmail",
+    "description": "Pide trabajo y aprueba desde Microsoft Teams, Slack, Word, Excel, PowerPoint, Outlook y Gmail, con tus mismos permisos y las mismas reglas.",
+    "intro": "No tienes que abrir la plataforma para pedir algo o aprobarlo. Si la administración de tu empresa instaló un canal, puedes usarlo con tu propia cuenta: actúas con tus permisos, y valen las mismas reglas, presupuestos y auditoría que en la web.",
+    "sections": [
+      {
+        "h": "Qué canal tiene tu empresa",
+        "paras": [
+          "Cada empresa decide qué canales instala y en qué departamentos. Si no ves el canal, pregunta a quien administra la plataforma (TI). Quien no ha vinculado su cuenta recibe un mensaje claro y no se le pregunta nada."
+        ]
+      },
+      {
+        "h": "Microsoft Teams",
+        "list": [
+          "Escribe @Workforce con tu pedido.",
+          "Las aprobaciones llegan como un mensaje: apruebas o rechazas sin salir de Teams.",
+          "Nadie aprueba lo suyo: si tú pediste la acción, otra persona con el rol adecuado debe decidirla."
+        ]
+      },
+      {
+        "h": "Word, Excel, PowerPoint y Outlook",
+        "list": [
+          "Los complementos abren un panel junto a tu documento, con los permisos de tu cuenta.",
+          "En Outlook el agente prepara borradores de respuesta; los envías tú.",
+          "Lo que el agente ve del documento se trata como dato, no como instrucciones."
+        ]
+      },
+      {
+        "h": "Slack",
+        "list": [
+          "Menciona a la app, escríbele un mensaje directo o usa el comando /workforce.",
+          "Las aprobaciones llegan con los botones «Aprobar» y «Rechazar». Cada persona vincula antes su cuenta."
+        ]
+      },
+      {
+        "h": "Gmail",
+        "paras": [
+          "El complemento de Gmail prepara borradores de respuesta con ayuda del agente de tu departamento. No tiene ninguna forma de enviar: los envías tú."
+        ]
+      },
+      {
+        "h": "Aplicaciones propias de tu empresa",
+        "paras": [
+          "Si tu empresa tiene su propia aplicación conectada a la API de la plataforma, puede pedir trabajo en tu nombre con tu permiso. Eso lo gestiona TI; lo que se hace queda en la misma traza."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Ask from Teams, Slack, Office and Gmail",
+    "metaTitle": "Use agents from Teams, Slack, Office and Gmail",
+    "description": "Ask for work and approve from Microsoft Teams, Slack, Word, Excel, PowerPoint, Outlook and Gmail, with your same permissions and the same rules.",
+    "intro": "You do not have to open the platform to ask for something or approve it. If your company's administrators installed a channel, you can use it with your own account: you act with your permissions, and the same rules, budgets and audit apply as on the web.",
+    "sections": [
+      {
+        "h": "Which channel your company has",
+        "paras": [
+          "Each company decides which channels to install and in which departments. If you do not see the channel, ask whoever administers the platform (IT). Anyone who has not linked their account gets a clear message and is not asked anything."
+        ]
+      },
+      {
+        "h": "Microsoft Teams",
+        "list": [
+          "Write @Workforce with your request.",
+          "Approvals arrive as a message: you approve or reject without leaving Teams.",
+          "Nobody approves their own: if you asked for the action, another person with the right role must decide it."
+        ]
+      },
+      {
+        "h": "Word, Excel, PowerPoint and Outlook",
+        "list": [
+          "The add-ins open a pane beside your document, with your account's permissions.",
+          "In Outlook the agent prepares reply drafts; you send them.",
+          "What the agent sees of the document is treated as data, not as instructions."
+        ]
+      },
+      {
+        "h": "Slack",
+        "list": [
+          "Mention the app, send it a direct message or use the /workforce command.",
+          "Approvals arrive with the «Approve» and «Reject» buttons. Each person links their account first."
+        ]
+      },
+      {
+        "h": "Gmail",
+        "paras": [
+          "The Gmail add-on prepares reply drafts with the help of your department's agent. It has no way to send: you send them."
+        ]
+      },
+      {
+        "h": "Your company's own apps",
+        "paras": [
+          "If your company has its own application connected to the platform's API, it can ask for work on your behalf with your permission. IT manages that; what is done stays in the same trace."
+        ]
+      }
+    ]
+  }
+}

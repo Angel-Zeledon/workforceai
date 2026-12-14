@@ -270,6 +270,42 @@
         }
       },
       {
+        "h": "Inicio de sesión único con SAML 2.0",
+        "paras": [
+          "Cada organización puede configurar su proveedor SAML (Okta, Microsoft Entra ID u otro) con los metadatos que da su administración. La plataforma actúa como proveedor de servicio de esa organización y aplica las mismas reglas de dominios verificados y de política de SSO que el flujo OIDC.",
+          "No hay ningún ajuste que acepte aserciones sin firmar: la aserción (o la respuesta completa) debe venir firmada con una clave de los metadatos. Una aserción se acepta una sola vez, solo por la organización para la que se emitió (audiencia, destinatario y destino) y dentro de su ventana de tiempo; una respuesta que nadie pidió solo se acepta si la organización activó el inicio de sesión iniciado por el proveedor de identidad."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET`/`PUT`/`DELETE /sso/saml`",
+              "Ver, guardar y quitar la configuración SAML de la organización."
+            ],
+            [
+              "`POST /sso/saml/refresh`",
+              "Vuelve a leer los metadatos del proveedor de identidad."
+            ],
+            [
+              "`POST /sso/saml/encryption-key`",
+              "Rota la llave de cifrado del proveedor de servicio."
+            ],
+            [
+              "`GET /sso/saml/sp-metadata`",
+              "Metadatos del proveedor de servicio para dárselos al proveedor de identidad."
+            ],
+            [
+              "`POST /sso/saml/{org}/acs`",
+              "Punto donde el proveedor de identidad entrega la respuesta firmada."
+            ]
+          ]
+        },
+        "warning": "SAML está construido y probado con un proveedor de identidad simulado. Todavía no se validó con el directorio de un cliente."
+      },
+      {
         "h": "SCIM 2.0: usuarios, grupos y directorio",
         "paras": [
           "El punto de entrada SCIM está en `/scim/v2` con un token propio de la organización (`POST`/`DELETE /scim/token` lo crea o revoca). Soporta `Users` (con alta, cambio y baja) y `Groups`, y los grupos son los tres grupos de roles de la plataforma: pertenecer a uno asigna ese rol, sin crear administradores por error.",
@@ -595,6 +631,42 @@
             ]
           ]
         }
+      },
+      {
+        "h": "Single sign-on with SAML 2.0",
+        "paras": [
+          "Each organization can configure its SAML provider (Okta, Microsoft Entra ID or another) with the metadata its administration provides. The platform acts as that organization's service provider and applies the same verified-domain and SSO-policy rules as the OIDC flow.",
+          "No setting accepts unsigned assertions: the assertion (or the whole response) must be signed by a key in the metadata. An assertion is accepted once, only by the organization it was issued for (audience, recipient and destination) and within its time window; a response nobody asked for is accepted only if the organization turned on identity-provider-initiated login."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET`/`PUT`/`DELETE /sso/saml`",
+              "View, save and remove the organization's SAML configuration."
+            ],
+            [
+              "`POST /sso/saml/refresh`",
+              "Re-reads the identity provider's metadata."
+            ],
+            [
+              "`POST /sso/saml/encryption-key`",
+              "Rotates the service provider's encryption key."
+            ],
+            [
+              "`GET /sso/saml/sp-metadata`",
+              "The service provider's metadata to give to the identity provider."
+            ],
+            [
+              "`POST /sso/saml/{org}/acs`",
+              "Where the identity provider delivers the signed response."
+            ]
+          ]
+        },
+        "warning": "SAML is built and tested with a simulated identity provider. It has not yet been validated with a customer's directory."
       },
       {
         "h": "SCIM 2.0: users, groups and directory",

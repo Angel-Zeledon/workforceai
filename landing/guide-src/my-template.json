@@ -1,0 +1,140 @@
+{
+  "id": "my-template",
+  "slug": {
+    "es": "mi-plantilla",
+    "en": "my-template"
+  },
+  "related": [
+    "my-department",
+    "files-and-chats",
+    "first-week"
+  ],
+  "es": {
+    "title": "Mi plantilla, glosario y calendario",
+    "metaTitle": "Mi plantilla, glosario y calendario del departamento",
+    "description": "Haz que los agentes entreguen en tus propios formatos de Excel y Word, hablen con el vocabulario de tu departamento y sigan su calendario.",
+    "intro": "Cada departamento tiene sus formatos, sus palabras y sus fechas. Estas tres piezas de «Mi departamento» hacen que los agentes se adapten a ellos y no al revés. Las gestiona el responsable del departamento.",
+    "sections": [
+      {
+        "h": "Sube tu propio archivo modelo",
+        "paras": [
+          "En «Plantillas del departamento» subes un Excel o un Word que ya usas, y los agentes del departamento entregan en ese mismo archivo, con tus fórmulas, estilos y encabezados."
+        ],
+        "steps": [
+          "Abre «Mi departamento» y entra en la sección «Carpetas».",
+          "En «Plantillas del departamento», escribe el nombre de la plantilla y para qué pedidos sirve, separados por coma (por ejemplo, conciliación, cuadre).",
+          "Pulsa «Subir archivo» y elige un archivo .xlsx o .docx. Los archivos con macros no se aceptan.",
+          "Revisa las columnas que entendimos: en cada una, elige el «Dato que se escribe», o «no se llena», y marca las obligatorias.",
+          "Pulsa «Probar con datos vacíos». Si falta algo, la plantilla te dice cuántos datos faltan.",
+          "Pulsa «Confirmar columnas». Hasta entonces los agentes no usan la plantilla."
+        ],
+        "note": "Una plantilla nueva queda «por confirmar». Cuando la confirmas pasa a «en uso»."
+      },
+      {
+        "h": "Cambia o retira una plantilla",
+        "list": [
+          "«Subir nueva versión» guarda otra versión del mismo archivo sin perder las anteriores.",
+          "«Retirar» deja de usarla; «Volver a usar» la reactiva.",
+          "«Descargar» te da el archivo tal como está guardado."
+        ],
+        "tip": "Cada plantilla indica para qué pedidos sirve: si un pedido no encaja con ninguna, el agente entrega en su formato normal."
+      },
+      {
+        "h": "Enseña el vocabulario de tu departamento",
+        "paras": [
+          "El «Glosario del departamento» reúne las palabras de tu oficio: qué significa cada término, con qué otros nombres se pide y qué palabras no deben usar los agentes. Se aplica en las respuestas y en los entregables."
+        ],
+        "steps": [
+          "En «Carpetas», baja hasta «Glosario del departamento».",
+          "Pulsa «Agregar término» y escribe el término, lo que significa en tu departamento y, si quieres, otros nombres y palabras que no deben usarse.",
+          "Si tu departamento opera en un país concreto, elige el país; «Aplica en cualquier país» sirve para todos.",
+          "O pulsa «Importar de Excel» para cargar muchos términos a la vez, o «Cargar» un glosario de arranque por departamento y país."
+        ],
+        "note": "Los glosarios de arranque son un punto de partida: puedes editar o borrar cualquier término. Un término heredado de un nivel superior se marca como tal."
+      },
+      {
+        "h": "Sigue el calendario del departamento",
+        "paras": [
+          "La sección «Calendario» muestra los ciclos de trabajo del departamento (cierre, conteos, revisiones de acceso y otros, según su tipo) con fechas en días hábiles y festivos del país. Cada tarea del agente indica cuándo se ejecuta y si es solo para el responsable."
+        ],
+        "steps": [
+          "Abre «Mi departamento» y entra en «Calendario».",
+          "Si ves «Falta elegir el país», elígelo en «País y días propios».",
+          "Revisa las fechas marcadas «Confirma con tu asesor»: son propuestas que debes ajustar si no coinciden con tu calendario real.",
+          "Activa las tareas del agente que quieras que se ejecuten solas en cada ciclo."
+        ],
+        "warning": "Un calendario preliminar o un festivo que no tenemos puede mover una fecha. Las fechas legales siempre se confirman con tu asesor."
+      },
+      {
+        "h": "Pide con un formulario guiado",
+        "paras": [
+          "Cada solicitud típica de un paquete de departamento tiene su formulario guiado: te pide los datos necesarios en campos concretos, sin que tengas que saber cómo escribirle a una IA. Un campo obligatorio vacío se marca antes de enviar."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "My template, glossary and calendar",
+    "metaTitle": "My template, glossary and calendar of the department",
+    "description": "Have agents deliver in your own Excel and Word formats, speak your department's vocabulary and follow its calendar.",
+    "intro": "Every department has its own formats, words and dates. These three pieces of «My department» make the agents adapt to them, not the other way round. The department's lead manages them.",
+    "sections": [
+      {
+        "h": "Upload your own model file",
+        "paras": [
+          "In «Department templates» you upload an Excel or Word file you already use, and the department's agents deliver in that same file, with your formulas, styles and headers."
+        ],
+        "steps": [
+          "Open «My department» and go to the «Folders» section.",
+          "In «Department templates», type the template's name and which requests it is for, separated by commas (for example, reconciliation, balancing).",
+          "Press «Upload file» and choose a .xlsx or .docx file. Files with macros are not accepted.",
+          "Check the columns we understood: for each one, choose the «Data written», or «not filled», and mark the required ones.",
+          "Press «Try with empty data». If something is missing, the template tells you how many data points are missing.",
+          "Press «Confirm columns». Until then the agents do not use the template."
+        ],
+        "note": "A new template is «to confirm». When you confirm it, it becomes «in use»."
+      },
+      {
+        "h": "Change or retire a template",
+        "list": [
+          "«Upload a new version» saves another version of the same file without losing the earlier ones.",
+          "«Retire» stops using it; «Use again» reactivates it.",
+          "«Download» gives you the file as it is stored."
+        ],
+        "tip": "Each template states which requests it is for: if a request fits none, the agent delivers in its normal format."
+      },
+      {
+        "h": "Teach your department's vocabulary",
+        "paras": [
+          "The «Department glossary» gathers the words of your trade: what each term means, what other names it is requested under and which words agents must not use. It is applied in answers and deliverables."
+        ],
+        "steps": [
+          "In «Folders», scroll down to «Department glossary».",
+          "Press «Add term» and write the term, what it means in your department and, if you wish, other names and words that must not be used.",
+          "If your department works in a specific country, choose the country; «Applies in any country» works for all.",
+          "Or press «Import from Excel» to load many terms at once, or «Load» a starter glossary by department and country."
+        ],
+        "note": "Starter glossaries are a starting point: you can edit or delete any term. A term inherited from a higher level is marked as such."
+      },
+      {
+        "h": "Follow the department's calendar",
+        "paras": [
+          "The «Calendar» section shows the department's work cycles (close, counts, access reviews and others, depending on its type) with dates in business days and the country's holidays. Each agent task says when it runs and whether it is for the lead only."
+        ],
+        "steps": [
+          "Open «My department» and go to «Calendar».",
+          "If you see «Country not chosen yet», choose it in «Country and own days».",
+          "Review the dates marked «Confirm with your advisor»: they are proposals you must adjust if they do not match your real calendar.",
+          "Turn on the agent tasks you want to run by themselves in each cycle."
+        ],
+        "warning": "A preliminary calendar or a holiday we do not have can move a date. Legal dates are always confirmed with your advisor."
+      },
+      {
+        "h": "Ask with a guided form",
+        "paras": [
+          "Each typical request in a department pack has its guided form: it asks for the necessary data in specific fields, so you do not need to know how to write to an AI. An empty required field is flagged before sending."
+        ]
+      }
+    ]
+  }
+}
