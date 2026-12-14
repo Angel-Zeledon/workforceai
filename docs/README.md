@@ -13,7 +13,7 @@ Punto de entrada a lo que hay en `docs/`. El sitio público (`landing/`: guía d
 
 ## Por tema
 
-- **Arquitectura**: [architecture/](architecture/) (identidad, gobierno, memoria, canales, capacidades de los agentes…). Algunas páginas son anteriores a lo último en `main`: `architecture/identity.md` aún dice que SAML no existe.
+- **Arquitectura**: [architecture/](architecture/) (identidad, gobierno, memoria, canales, capacidades de los agentes…). Algunas páginas son anteriores a lo último en `main`: revisa la fecha de cada una antes de fiarte.
 - **Negocio y departamentos**: [auditoria-negocio/](auditoria-negocio/) (completitud de los 13 departamentos, aprobaciones, datos, adopción).
 - **Competencia y estrategia**: `competitive-review-2026-12-*.md` (la más reciente: [on-premise y lo que sigue](competitive-review-2026-12-onprem-y-siguientes.md)).
 - **Seguridad y cumplimiento**: [compliance/](compliance/) (borradores de SOC 2, ISO 27001 e ISO 42001; ninguna certificación existe) y [seguridad-datos-y-retencion.md](seguridad-datos-y-retencion.md).

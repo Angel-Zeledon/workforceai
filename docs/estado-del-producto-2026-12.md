@@ -21,12 +21,11 @@ Dos avisos que valen para todo:
 | Módulo | Dónde está | Estado |
 |---|---|---|
 | Modelo de negocio: licencia, no suscripción | `CLAUDE.md`, `docs/competitive-review-2026-12-onprem-y-siguientes.md`, `landing/` | Decidido y reflejado en el sitio. |
-| Edición on-premise: instalador, actualización sin conexión, licencia firmada, alta disponibilidad, copias PITR | No está en `main` | **Falta**. Hoy se despliega con Docker Compose en un nodo (`docker-compose.prod.yml`, `deploy/vps/`, `docs/DEPLOY.md`). |
+| Edición on-premise: instalador, actualización sin conexión, licencia firmada, alta disponibilidad, copias PITR | En construcción; no está en `main` | **Falta** («en preparación» en el sitio). Hoy se despliega con Docker Compose en un nodo (`docker-compose.prod.yml`, `deploy/vps/`, `docs/DEPLOY.md`). |
 | Gestión de la licencia (archivo firmado que funcione sin conexión) | No está en `main` | **Falta**. |
 | Cobros del sitio alojado (demo) | `backend/internal/billing`, `docs/architecture/billing-onvo.md` | Hecho en modo de prueba; es de la demo, no del producto on-premise. |
 | Modelo local (vLLM, Ollama) | `agent-runtime/app/providers.py` (`custom`) | **Parcial**: el camino existe y se prueba sin red; no se ha medido con un modelo real ni hay guía de GPU. |
 | Azure OpenAI | Mismo camino `custom` | **Solo simulado**: ni se ha probado contra Azure. |
-| Constructor sin código de agentes, importador de GPTs/agentes ajenos, suite de red-teaming | No están en `main` | **Faltan**. |
 | Certificaciones (SOC 2, ISO 27001, ISO 42001) | `docs/compliance/` (borrador) | **Ninguna existe**. Hay matriz de controles, brechas, políticas en borrador y exportación de evidencia firmada. |
 
 ## Núcleo: oficinas, agentes y modelos
@@ -61,7 +60,7 @@ Dos avisos que valen para todo:
 | Módulo | Dónde está | Estado |
 |---|---|---|
 | SSO por OIDC y dominios verificados | `backend/internal/sso` | **Solo simulado** (sin un proveedor de identidad real de un cliente). |
-| SSO por SAML 2.0 | `backend/internal/sso/saml*.go` | **Solo simulado**. La documentación de arquitectura (`docs/architecture/identity.md`) todavía dice «no implementado»: está desactualizada. |
+| SSO por SAML 2.0 | `backend/internal/sso/saml*.go` | **Solo simulado**.  |
 | SCIM de usuarios y grupos, directorio | `backend/internal/{scim,directory}` | **Solo simulado** |
 | Revisiones de acceso, externos con fecha de fin | `backend/internal/{accessreview,tenure}` | Hecho |
 
@@ -80,6 +79,14 @@ Dos avisos que valen para todo:
 | WhatsApp | No existe | **Falta** (fuera por decisión del dueño). |
 
 ## Capacidades
+
+| Módulo | Dónde está | Estado |
+|---|---|---|
+| Constructor sin código «Crear un agente» (propuesta del empleado, aprobación del líder, prueba con datos de práctica) | `backend/internal/agentbuilder`, `backend/internal/api/agent_builder.go`, `frontend/src/components` (pantalla `builder`) | Hecho; probado con archivos y datos de ejemplo, no con los agentes reales de una empresa. |
+| Importador de GPTs personalizados, Copilot Studio, manifiestos de M365, Gems y bibliotecas de prompts (nada se activa al importar) | `backend/internal/agentimport` | Hecho; **solo simulado** frente a archivos reales de cada plataforma. |
+| Pruebas de seguridad automáticas (red-team): 36 ataques es/en/pt, umbral para promover, repetición al cambiar, exportación PDF/CSV | `backend/internal/redteam`, `backend/internal/api/redteam.go`, `frontend/src/lib/redteamLogic.ts` | Hecho; el juez opcional con el modelo de la empresa **no se ha medido con un modelo real**. No sustituye una prueba de penetración externa. |
+
+Resto de capacidades:
 
 | Módulo | Dónde está | Estado |
 |---|---|---|
@@ -126,5 +133,4 @@ Todos son **parciales en un sentido**: están probados con pruebas automáticas 
 
 1. Probar con cuentas reales, una por una, lo marcado **Solo simulado** (empezando por Microsoft 365, Slack, SAML/OIDC y un KMS). Los runbooks están en `docs/runbooks/`.
 2. Decidir el diseño de la licencia on-premise y de la edición instalable (ver `docs/competitive-review-2026-12-onprem-y-siguientes.md`).
-3. Actualizar `docs/architecture/identity.md` (todavía dice que SAML no existe).
-4. Cuando entren a `main` la edición on-premise, el constructor sin código, el importador y la suite de red-teaming, añadirlos aquí y al sitio (`landing/`).
+3. Cuando entre a `main` la edición on-premise, añadirla aquí y al sitio (`landing/`); hoy el sitio dice «en preparación».

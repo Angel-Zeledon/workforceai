@@ -71,6 +71,20 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/gobierno-y-aprobaciones/"/>
   </url>
   <url>
+    <loc>https://workforceai.es/docs/pruebas-de-seguridad/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/pruebas-de-seguridad/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/red-team/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/pruebas-de-seguridad/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/docs/red-team/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/pruebas-de-seguridad/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/red-team/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/pruebas-de-seguridad/"/>
+  </url>
+  <url>
     <loc>https://workforceai.es/docs/trazabilidad-y-auditoria/</loc>
     <lastmod>2026-12-14</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/trazabilidad-y-auditoria/"/>
@@ -545,6 +559,20 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/capacidades/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/capabilities/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/capacidades/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/guia/crear-un-agente/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/crear-un-agente/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/create-an-agent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/crear-un-agente/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/guide/create-an-agent/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/crear-un-agente/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/create-an-agent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/crear-un-agente/"/>
   </url>
   <url>
     <loc>https://workforceai.es/guia/tienda-y-monedas/</loc>

@@ -15,14 +15,14 @@ export const COLLECTIONS = {
   guide: {
     src: "guide-src",
     root: { es: "/guia/", en: "/en/guide/" },
-    order: ["getting-started", "first-week", "practice-mode", "your-chat", "field-view", "work-where-you-are", "my-department", "my-template", "company-view", "approvals", "agent-traces", "the-office", "projects", "files-and-chats", "departments", "approvals-and-security", "skills", "capabilities", "shop-and-coins", "settings"],
-    groups: { start: ["getting-started", "first-week", "practice-mode", "the-office"], profiles: ["your-chat", "field-view", "work-where-you-are", "my-department", "my-template", "company-view"], work: ["approvals", "agent-traces", "projects", "files-and-chats", "departments", "approvals-and-security"], tune: ["skills", "capabilities", "shop-and-coins", "settings"] },
+    order: ["getting-started", "first-week", "practice-mode", "your-chat", "field-view", "work-where-you-are", "my-department", "my-template", "company-view", "approvals", "agent-traces", "the-office", "projects", "files-and-chats", "departments", "approvals-and-security", "skills", "capabilities", "agent-builder", "shop-and-coins", "settings"],
+    groups: { start: ["getting-started", "first-week", "practice-mode", "the-office"], profiles: ["your-chat", "field-view", "work-where-you-are", "my-department", "my-template", "company-view"], work: ["approvals", "agent-traces", "projects", "files-and-chats", "departments", "approvals-and-security"], tune: ["skills", "capabilities", "agent-builder", "shop-and-coins", "settings"] },
   },
   docs: {
     src: "docs-src",
     root: { es: "/docs/", en: "/en/docs/" },
-    order: ["architecture", "agent-runtime", "governance-and-approvals", "traceability-and-audit", "data-controls", "models-and-providers", "capability-rules", "api-reference", "public-api", "integrations", "auth-and-tenancy", "skills-format", "deployment", "configuration", "security-model"],
-    groups: { concepts: ["architecture", "agent-runtime"], govern: ["governance-and-approvals", "traceability-and-audit", "data-controls"], integrate: ["models-and-providers", "capability-rules", "api-reference", "public-api", "integrations", "auth-and-tenancy", "skills-format"], operate: ["deployment", "configuration", "security-model"] },
+    order: ["architecture", "agent-runtime", "governance-and-approvals", "red-team", "traceability-and-audit", "data-controls", "models-and-providers", "capability-rules", "api-reference", "public-api", "integrations", "auth-and-tenancy", "skills-format", "deployment", "configuration", "security-model"],
+    groups: { concepts: ["architecture", "agent-runtime"], govern: ["governance-and-approvals", "red-team", "traceability-and-audit", "data-controls"], integrate: ["models-and-providers", "capability-rules", "api-reference", "public-api", "integrations", "auth-and-tenancy", "skills-format"], operate: ["deployment", "configuration", "security-model"] },
   },
   trust: {
     src: "trust-src",
