@@ -89,7 +89,7 @@ None added.
 - Two failures already exist on the base, not from this package:
   - `test_authz_routes::test_reads_need_read_permissions` (enterprise `evidence-packs` GET needs `audit.read`);
   - `test_llm_endpoints::test_every_llm_write_route_is_restricted_for_demo` (ragops guardrails PUT routes).
-- Three MCP failures came from a base bug. `get_notebook_server_connect` had no `TOOL_SCOPES` entry, so no MCP server could be built. I made a minimal fix (commit 36db40da9) and reran in `w1-agents-ship-3`; see the result line below.
+- Three MCP failures came from a base bug. `get_notebook_server_connect` had no `TOOL_SCOPES` entry, so no MCP server could be built. I made a minimal fix (commit 36db40da9). Reruns: `w1-agents-ship-3` (catalogue test passes; 1 MCP test failed on the data notice, a test bug, fixed) and `w1-agents-ship-4` (MCP agent tools 3/3 pass).
 
 **Node, `w1-agents-ship-2`:** tsc 0, eslint 0, vitest 304 of 306.
 
