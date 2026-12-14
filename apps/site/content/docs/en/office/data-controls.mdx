@@ -36,6 +36,8 @@ A department can add data-loss-prevention rules (detectors and what to do when f
 | `GET`/`POST /dlp/rules`, `PATCH`/`DELETE /dlp/rules/{id}` | Company rules. |
 | `GET /offices/{id}/dlp` | The rules that apply to a department. |
 
+<Screenshot src="/docs/img/office/office-dlp-en.webp" alt="Department rules with the data protection (DLP) panel for outgoing and incoming connector data." />
+
 ## Zero retention per provider
 
 With the rule on, only a provider that guarantees zero retention answers. With the official OpenAI endpoint it is met per request (`store: false`); with Azure OpenAI the company also confirms its contract; with Anthropic, Gemini, DeepSeek, Kimi or its own endpoint the company attests that its contract includes it, and that attestation is recorded in the audit. Without attestation the provider is blocked with a clear reason: it is never sent "another way". A department's requirement goes down the tree and the strictest wins.
@@ -50,6 +52,8 @@ With the rule on, only a provider that guarantees zero retention answers. With t
 `LLM_ZERO_RETENTION` (on by default) controls `store: false` toward OpenAI; setting it to `0` is only for debugging.
 
 </Note>
+
+<Screenshot src="/docs/img/office/office-models-en.webp" alt="Data protection: which model providers may receive the company's data, zero retention and where data is processed." />
 
 ## Data region
 

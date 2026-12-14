@@ -1,5 +1,5 @@
 ---
-sourceHash: "f60e9584c1db"
+sourceHash: "6a90706f4175"
 title: "Gobierno y aprobaciones"
 description: "Árbol de departamentos, motor de políticas, clases de riesgo de herramientas, matriz de autoridad, presupuestos, interruptor de parada y entornos."
 status: complete
@@ -22,11 +22,15 @@ Las ramas se pueden mover (con vista previa del efecto), archivar y restaurar, y
 | `GET`/`PUT /offices/{id}/autonomy-ceiling` | Techo de autonomía de los agentes del departamento. |
 | `GET`/`PUT /offices/{id}/budget-split` | Porcentaje del presupuesto que recibe cada subdepartamento. |
 
+<Screenshot src="/docs/img/office/office-company-es.webp" alt="Vista de dirección de «Empresa»: árbol de departamentos y subdepartamentos con sus acciones, la oficina 3D de toda la empresa y lo pendiente de decidir." />
+
 ## Motor de políticas: el más estricto gana
 
 Cada llamada de un agente pasa por el motor de políticas. El principio es denegar por defecto: solo corre lo que una concesión permite. Los veredictos se combinan y gana el más estricto (denegar sobre pedir aprobación, y pedir aprobación sobre permitir). Nada que venga del runtime (argumentos, riesgo declarado, contenido externo) puede subir un permiso.
 
 Además de los roles (RBAC), hay reglas de acceso por atributos (ABAC) con la regla «denegar gana». `POST /policy/explain` dice por qué una regla se aplicó o no, y el editor de «Reglas de aprobación» lo muestra en lenguaje llano.
+
+<Screenshot src="/docs/img/office/office-department-es.webp" alt="Pantalla «Mi departamento» con la oficina 3D animada, las cifras clave del mes y las próximas fechas del ciclo." />
 
 ## Clases de riesgo de las herramientas
 
@@ -45,6 +49,8 @@ Las autorizaciones de escritura se gestionan con `GET`/`PUT`/`DELETE /compliance
 
 </Note>
 
+<Screenshot src="/docs/img/office/office-approvals-es.webp" alt="Bandeja de aprobaciones con una acción de riesgo alto pendiente (el envío de un correo) y los botones Aprobar y Rechazar." />
+
 ## Matriz de autoridad y separación de funciones
 
 La dirección define quién aprueba según el monto y el tipo de compromiso (pago, contrato, envío externo, datos personales): tramos con su moneda, aprobador (responsable del presupuesto, líder del departamento, líder del superior, una persona, un puesto o la dirección) y plazo en horas hábiles. Si nadie responde a tiempo, la aprobación sube un nivel por el organigrama.
@@ -57,6 +63,8 @@ Los topes se fijan por departamento y por agente, con un periodo mensual o de a�
 
 Los avisos son configurables por tope (por ejemplo 50, 80 y 100 %) y se emiten una sola vez por umbral y periodo, aunque haya varias instancias del servidor.
 
+<Screenshot src="/docs/img/office/office-budgets-es.webp" alt="Gasto y presupuesto por departamento, con el periodo y el comportamiento al llegar al tope." />
+
 ## Interruptor de parada
 
 El interruptor global («Detener todo») congela a los agentes y cierra el acceso a las conexiones; no borra nada. Cualquier administrador puede detener y solo el dueño levanta el bloqueo. Además cada departamento tiene su propio interruptor, que se hereda hacia abajo por el árbol: parar Finanzas detiene también a sus subdepartamentos. También existen la pausa de un agente y el modo de solo lectura.
@@ -67,12 +75,16 @@ Un agente (instrucciones, herramientas, conectores y políticas) pasa por tres e
 
 El Centro de evaluaciones ejecuta conjuntos de casos contra un agente en modo ensayo (solo lectura y razonamiento, sin efectos), con puntaje por ejecución, comparación entre versiones y estimación de costo. Publicar un agente puede exigir evaluaciones aprobadas, y subir su autonomía requiere evidencia (casos de trabajo real y modo sombra) aceptada por alguien que no responda por el agente.
 
+<Screenshot src="/docs/img/office/office-agent-versions-es.webp" alt="Entornos y evaluaciones de un agente: borrador, prueba y producción, y las versiones anteriores con el botón «Volver a esta versión»." />
+
 ## Plazos, excepciones y externos
 
 - Plazos de aprobación: la dirección fija cuánto espera cada nivel antes de subir.
 - Aprobaciones desde el sistema de la empresa: un token con el alcance `approvals:decide` puede decidir una aprobación a nombre de un aprobador válido (correo o id SCIM); se aplican las mismas reglas y queda como decidido desde un sistema externo.
 - Acceso excepcional: nadie lee un departamento privado por ser administrador. Se pide con motivo y duración y lo decide el líder de ese departamento; una investigación (solo cumplimiento) la aprueban dos personas de cumplimiento.
 - Servicios compartidos, equipos de proyecto y externos con fecha de fin: un departamento puede ofrecerse como servicio a los demás; las personas pueden tener membresías secundarias; un contratista o externo pierde el acceso el día que termina, y su patrocinador recibe un aviso antes.
+
+<Screenshot src="/docs/img/office/office-calendar-es.webp" alt="Calendario del departamento con las fechas del ciclo y las tareas del agente que se activan con un clic." />
 
 ## Lo que no hay
 

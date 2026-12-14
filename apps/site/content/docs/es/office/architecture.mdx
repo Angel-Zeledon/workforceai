@@ -1,5 +1,5 @@
 ---
-sourceHash: "7f726b626ffb"
+sourceHash: "7b4612e128ba"
 title: "Arquitectura de mymlflow Oficinas"
 description: "Componentes, flujo de una petición, canal WebSocket, modelo de datos, multi-tenencia con RLS y diferencia entre simulación y modo real."
 status: complete
@@ -67,6 +67,8 @@ POST /api/v1/requests {"text": "..."}      -> 202 {"request_id": "..."}
   POST /api/v1/approvals/{id}/decision           -> approval.resolved, task resumes
   runtime POST /v1/synthesize                    -> report.created, request.completed
 ```
+
+<Screenshot src="/docs/img/office/office-chat-es.webp" alt="Chat del empleado: una sola entrada que dirige el pedido al agente adecuado y muestra qué agente respondió, con el enlace «Ver traza»." />
 
 ## Canal en tiempo real
 

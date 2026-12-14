@@ -1,5 +1,5 @@
 ---
-sourceHash: "db63214156ff"
+sourceHash: "da6bc23d9888"
 title: "Formato de habilidades"
 description: "Cómo se escribe una habilidad: carpeta con SKILL.md, frontmatter, límites, ciclo de revisión, importación, exportación y cómo llega al modelo."
 status: complete
@@ -174,6 +174,8 @@ Content-Type: application/json
 Una asignación vincula una habilidad con un agente mediante `PUT` y `DELETE` sobre `/api/v1/agents/{id}/skills/{skillId}`, con el permiso `agents:write`. Además están los valores por defecto de rol: los nombres de `default_skills` en la plantilla de rol llegan a todos los agentes de ese rol sin asignación explícita.
 
 Un agente solo recibe una habilidad si está asignada (o es predeterminada de su rol), no está borrada ni desactivada y tiene una versión aprobada. Mientras una edición espera revisión, se sirve la versión aprobada. En cualquier otro caso la carga se deniega con `skill_not_available`.
+
+<Screenshot src="/docs/img/office/office-agent-builder-es.webp" alt="Asistente para crear un agente: primer paso «Qué hace» y panel para probarlo con datos de práctica." />
 
 ## Cómo llegan las habilidades al modelo
 

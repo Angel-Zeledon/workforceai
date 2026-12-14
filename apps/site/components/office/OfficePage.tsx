@@ -1,7 +1,7 @@
 /**
  * mymlflow Office page (/office, /es/office). Ported from the product's own
  * landing page: the copy lives in `lib/office-copy.ts` (Spanish is the original,
- * English follows it), the screenshots in `public/office/`. Honesty notes of the
+ * English follows it), the screenshots in `public/docs/img/office/`. Honesty notes of the
  * original are kept (what is built but not proven yet, what is planned) and there
  * is no price: Office is bought with a license, contact sales.
  */
@@ -66,10 +66,10 @@ const UI = {
 } as const;
 
 const SHOTS = [
-  { id: 'office', file: 'office.webp', k: 'shots.office' },
-  { id: 'appr', file: 'approvals.webp', k: 'shots.appr' },
-  { id: 'proj', file: 'projects.webp', k: 'shots.proj' },
-  { id: 'dash', file: 'dashboard.webp', k: 'shots.dash' },
+  { id: 'office', file: 'office-department', k: 'shots.office' },
+  { id: 'appr', file: 'office-approvals', k: 'shots.appr' },
+  { id: 'proj', file: 'office-agent-builder', k: 'shots.proj' },
+  { id: 'dash', file: 'office-company', k: 'shots.dash' },
 ] as const;
 
 const COL_OK = [1, 2, 3, 10, 11, 12, 17, 18, 4];
@@ -178,7 +178,7 @@ export function OfficePage({ locale }: { locale: Locale }) {
             <p className="mx-auto mt-2 max-w-xl text-xs text-ink-500">{g('hero.note')}</p>
           </div>
           <figure className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-2xl border border-line bg-surface shadow-lg">
-            <Image src="/office/office.webp" width={1376} height={1000} priority alt={g('shots.office.alt')} className="h-auto w-full" />
+            <Image src={`/docs/img/office/office-department-${locale}.webp`} width={2880} height={1800} priority alt={g('shots.office.alt')} className="h-auto w-full" />
           </figure>
           <div className="mx-auto mt-10 max-w-4xl">
             <p className="text-center text-xs font-semibold uppercase tracking-wider text-ink-500">{g('facts.k')}</p>
@@ -227,7 +227,7 @@ export function OfficePage({ locale }: { locale: Locale }) {
         <div className="grid gap-6 md:grid-cols-2">
           {SHOTS.map((s) => (
             <figure key={s.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
-              <Image src={`/office/${s.file}`} width={1376} height={1000} loading="lazy" alt={g(`${s.k}.alt`)} className="h-auto w-full" />
+              <Image src={`/docs/img/office/${s.file}-${locale}.webp`} width={2880} height={1800} loading="lazy" alt={g(`${s.k}.alt`)} className="h-auto w-full" />
               <figcaption className="p-4">
                 <span className="text-sm font-semibold text-ink-900">{g(`${s.k}.t`)}</span>
                 <span className="mt-1 block text-sm text-ink-600">{g(`${s.k}.d`)}</span>

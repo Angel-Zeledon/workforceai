@@ -12,6 +12,8 @@ This page lists where the company's people can ask for work and which systems ca
 
 `VENDOR_INTEGRATIONS` controls connectors tied to a product (GitHub, Google Calendar, Google Drive, Gmail, LinkedIn, the Microsoft 365 calendar and Slack). Empty or `off`: all off. `on` or `all`: all on. A list, for example `github,slack`: only those. Generic ones (`custom_api`, `database`, `mcp`) are never affected. With a connector off, using it returns the code `vendor_integrations_disabled`.
 
+<Screenshot src="/docs/img/office/office-warehouse-en.webp" alt="«Connect an account» dialog listing the read-only data warehouses (Snowflake, BigQuery, Databricks SQL), databases, Gmail, Slack and MCP." />
+
 ## The company's entry channels
 
 Besides the web chat (`/asistente`), a company opens entry channels, each tied to a department and to a sponsor (a person who answers for it). A call through a channel is routed exactly like that sponsor's chat: same router, same check of who may use which agent, same budgets and quotas, same audit (actor `channel:<id>`), only with that department's agents and its subdepartments, with a daily limit of its own. If the sponsor leaves the company the channel stops at once. IT creates them with `POST /channels` (`kind`, `name`, `office_id`, `sponsor_id`, `allowed_origins`, `allowed_senders`, `daily_limit`).
@@ -21,6 +23,8 @@ Besides the web chat (`/asistente`), a company opens entry channels, each tied t
 | API | `POST /channel/ask` with `Authorization: Bearer epk_...` and `{text, session?}`. The answer is read at `GET /channel/turns/{turn}`. |
 | Per-department e-mail | Each department has a secret address. We run no mail server: the company points an inbound-mail provider (inbound parse) at the webhook `POST /channel/email/{token}`. It requires the token, SPF and DKIM passing, and applies sender rules. Requires `CHANNEL_INBOUND_DOMAIN`. |
 | Intranet widget | A small chat the company embeds in its intranet. `POST /channel/widget/session` with the public key and the exact allowed `Origin` returns a short-lived signed session (`wgs_...`) used to call `POST /channel/widget/ask`. Requires `CHANNEL_SIGNING_KEY`. |
+
+<Screenshot src="/docs/img/office/office-connections-en.webp" alt="Connections screen: accounts, data inboxes and import from a link." />
 
 ## Slack
 
