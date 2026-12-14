@@ -107,11 +107,11 @@ describe('<DagCanvas>', () => {
         step={two.steps[0]}
         allSteps={two.steps}
         stepTypes={[{ type: 'validate' }]}
-        issues={[{ code: 'pipeline_unknown_need', step_id: 'a', params: { step_id: 'a', name: 'zzz' } }]}
+        issues={[{ code: 'pipeline_unknown_need', step_id: 'a', params: { step_id: 'a', detail: 'zzz' } }]}
         onChange={() => {}}
         onRemove={() => {}}
       />,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent("Step 'a' waits for 'zzz'");
+    expect(screen.getByRole('alert')).toHaveTextContent("Step 'a' refers to 'zzz', which is not a step of this pipeline.");
   });
 });

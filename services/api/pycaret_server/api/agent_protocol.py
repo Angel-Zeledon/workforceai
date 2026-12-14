@@ -66,6 +66,8 @@ class HelloBody(BaseModel):
     python: str | None = Field(default=None, max_length=32)
     packages: list[str] = Field(default_factory=list, max_length=5000)
     image_digest: str | None = Field(default=None, max_length=80)
+    capabilities: list[str] = Field(default_factory=list, max_length=16)
+    advertise_addr: str | None = Field(default=None, max_length=255)
 
 
 class HeartbeatBody(BaseModel):

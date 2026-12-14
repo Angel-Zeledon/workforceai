@@ -93,6 +93,10 @@ beforeEach(() => {
   actionMock.mockReset();
 });
 
+// The challengers load after the box renders: wait until c-1 is an option.
+const pickable = (select: HTMLElement) =>
+  waitFor(() => expect(select.querySelector('option[value="c-1"]')).not.toBeNull());
+
 describe('RolloutCard', () => {
   it('starts a canary rollout with steps, step time and guard', async () => {
     startMock.mockResolvedValue(rollout());
@@ -101,6 +105,7 @@ describe('RolloutCard', () => {
     const select = await screen.findByLabelText('Challenger');
     // Former champions are not offered.
     expect(screen.queryByRole('option', { name: 'Previous model' })).not.toBeInTheDocument();
+    await pickable(select);
     await user.selectOptions(select, 'c-1');
     const steps = screen.getByLabelText('Traffic steps (%)');
     await user.clear(steps);
@@ -127,7 +132,9 @@ describe('RolloutCard', () => {
     startMock.mockResolvedValue(rollout({ strategy: 'blue_green' }));
     const user = userEvent.setup();
     mount(null);
-    await user.selectOptions(await screen.findByLabelText('Challenger'), 'c-1');
+    const select = await screen.findByLabelText('Challenger');
+    await pickable(select);
+    await user.selectOptions(select, 'c-1');
     const steps = screen.getByLabelText('Traffic steps (%)');
     await user.clear(steps);
     await user.type(steps, '50, 20');
@@ -149,7 +156,7 @@ describe('RolloutCard', () => {
     const user = userEvent.setup();
     mount(rollout());
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
-    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText(/Step 2 of 3/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(actionMock).toHaveBeenCalledWith('ro-1', 'pause'));
     await user.click(screen.getByRole('button', { name: 'Next step now' }));

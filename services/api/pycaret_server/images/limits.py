@@ -164,6 +164,10 @@ def sweep_slot_files() -> int:
     if fcntl is None:
         return 0
     removed = 0
+    # Sweeping must not create the directory: an empty ``.image-slots`` at every start
+    # would show up in the artifact dir (and in backups/restores) for nothing.
+    if not (Path(get_settings().artifact_dir) / ".image-slots").is_dir():
+        return 0
     try:
         files = list(_slot_dir().glob("*.lock"))
     except OSError:

@@ -36,7 +36,7 @@ def test_hpo_method_rejects_bad_settings(tuning, code) -> None:
     with pytest.raises(HTTPException) as exc:
         _validate(tuning)
     assert exc.value.status_code == 422
-    assert exc.value.detail["code"] == code
+    assert exc.value.code == code
 
 
 def test_normalise_keeps_the_hpo_keys() -> None:

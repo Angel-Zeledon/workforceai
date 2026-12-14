@@ -7,6 +7,7 @@ import { finetuneApi } from '@/api/finetune';
 import type { FineTuneJob, FineTuneMode, FoundationModel } from '@/api/finetune';
 import { Dialog } from '@/components/Dialog';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 const MODES: FineTuneMode[] = ['classification', 'ner', 'llm_lora', 'llm_qlora', 'hosted'];
 
@@ -221,12 +222,12 @@ function CreateDialog({ wsId, models, initial, onClose, onCreated }: {
     <Dialog open onClose={onClose} title={t('finetune.new')} size="lg"
       footer={<button type="button" className="btn-primary" disabled={create.isPending || !base || !ds} onClick={() => create.mutate()}>{t('finetune.create')}</button>}>
       <div className="space-y-3">
-        <label className="block text-sm">{t('finetune.f.mode')} <HelpTip id="runs.ftLora" />
+        <HelpLabel help="runs.ftLora" label={t('finetune.f.mode')} className="block text-sm">
           <select className="input mt-1" value={mode} onChange={(e) => { setMode(e.target.value as FineTuneMode); setBase(''); }}>
             {MODES.filter((m) => cfg.data?.modes.includes(m) ?? true).map((m) => <option key={m} value={m}>{t(`finetune.mode.${m}`)}</option>)}
           </select>
-        </label>
-        <label className="block text-sm">{t('finetune.f.base')} <HelpTip id="runs.ftBase" />
+        </HelpLabel>
+        <HelpLabel help="runs.ftBase" label={t('finetune.f.base')} className="block text-sm">
           {mode === 'hosted' ? (
             <input className="input mt-1" value={base} onChange={(e) => setBase(e.target.value)} />
           ) : (
@@ -235,7 +236,7 @@ function CreateDialog({ wsId, models, initial, onClose, onCreated }: {
               {candidates.map((m) => <option key={m.slug} value={m.slug}>{m.name} ({m.license})</option>)}
             </select>
           )}
-        </label>
+        </HelpLabel>
         {chosen && chosen.commercial_use !== 'yes' && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
@@ -253,23 +254,23 @@ function CreateDialog({ wsId, models, initial, onClose, onCreated }: {
             <input className="input mt-1" value={cols[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
           </label>
         ))}
-        <label className="block text-sm">{t('finetune.f.epochs')} <HelpTip id="runs.ftEpochs" />
+        <HelpLabel help="runs.ftEpochs" label={t('finetune.f.epochs')} className="block text-sm">
           <input className="input mt-1 max-w-[8rem]" inputMode="numeric" value={epochs} onChange={(e) => setEpochs(e.target.value)} />
-        </label>
+        </HelpLabel>
         {mode === 'hosted' ? (
-          <label className="block text-sm">{t('finetune.f.provider')} <HelpTip id="runs.ftHosted" />
+          <HelpLabel help="runs.ftHosted" label={t('finetune.f.provider')} className="block text-sm">
             <select className="input mt-1" value={provider} onChange={(e) => setProvider(e.target.value)}>
               <option value="">{t('finetune.f.pick')}</option>
               {(cfg.data?.providers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-          </label>
+          </HelpLabel>
         ) : (
-          <label className="block text-sm">{t('finetune.f.agent')} <HelpTip id="runs.ftVram" />
+          <HelpLabel help="runs.ftVram" label={t('finetune.f.agent')} className="block text-sm">
             <select className="input mt-1" value={agent} onChange={(e) => setAgent(e.target.value)}>
               <option value="">{(cfg.data?.agents.length ?? 0) === 0 ? t('finetune.f.noAgent') : t('finetune.f.pick')}</option>
               {(cfg.data?.agents ?? []).filter((a) => a.status === 'online').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
-          </label>
+          </HelpLabel>
         )}
         <label className="block text-sm">{t('finetune.f.name')}
           <input className="input mt-1" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />

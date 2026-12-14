@@ -87,7 +87,7 @@ export function logTicks(min: number, max: number): number[] {
   if (hi - lo >= 1) {
     const stride = Math.max(1, Math.ceil((hi - lo + 1) / 5));
     const out: number[] = [];
-    for (let e = lo; e <= hi; e += stride) out.push(e);
+    for (let e = lo; e <= hi; e += stride) out.push(e + 0); // + 0 turns -0 into 0
     return out;
   }
   return niceTicks(min, max, 4);
