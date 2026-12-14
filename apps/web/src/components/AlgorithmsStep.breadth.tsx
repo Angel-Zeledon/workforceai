@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 /** The tasks the neural networks, custom metrics and own estimators apply to. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function breadthApplies(task: TaskType): boolean {
   return task === 'classification' || task === 'regression';
 }
@@ -26,6 +27,7 @@ function without(selection: ModelSelection, key: 'neural' | 'custom_metrics' | '
 }
 
 /** Selection with `key` set to `value`, or removed when empty / false. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function withBreadth(
   selection: ModelSelection,
   key: 'neural' | 'custom_metrics' | 'custom_estimators',

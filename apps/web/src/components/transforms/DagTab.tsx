@@ -19,6 +19,7 @@ export interface Placed extends DagNode {
 }
 
 /** Positions: column 0 holds the inputs (layer -1), then one column per layer. Pure, tested. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function layout(nodes: DagNode[]): { placed: Placed[]; width: number; height: number } {
   const cols = new Map<number, DagNode[]>();
   for (const n of nodes) {

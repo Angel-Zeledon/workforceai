@@ -17,6 +17,7 @@ const MATERIALIZE: Materialize[] = ['table', 'view', 'incremental'];
 const ENGINES: EngineChoice[] = ['auto', 'duckdb', 'source'];
 
 /** `col: text` lines <-> the column notes object. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export const parseNotes = (text: string): Record<string, string> =>
   Object.fromEntries(
     text
@@ -26,10 +27,12 @@ export const parseNotes = (text: string): Record<string, string> =>
       .map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()] as const)
       .filter(([k, v]) => k && v),
   );
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export const notesText = (docs: Record<string, string> | undefined): string =>
   Object.entries(docs ?? {})
     .map(([k, v]) => `${k}: ${v}`)
     .join('\n');
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export const splitList = (s: string): string[] =>
   s
     .split(',')

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { formatDecimal } from '@/i18n/format';
 
 /** `"1, 0, 1"` -> `[1, 0, 1]`; null when empty or not numbers. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function parseNumbers(text: string): number[] | null {
   const parts = text.split(/[;,\s]+/).filter(Boolean);
   if (parts.length === 0 || parts.length > 1000) return null;

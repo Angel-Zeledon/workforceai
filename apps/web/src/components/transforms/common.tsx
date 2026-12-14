@@ -9,6 +9,7 @@ import type { HelpId } from '@/components/ui/HelpTip';
 export type TT = (key: string, options?: Record<string, unknown>) => string;
 
 /** `t` for the transforms namespace without compile-time key checks (the catalogue tests check the keys). */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function useT(): TT {
   const { t } = useTranslation('transforms');
   return t as unknown as TT;
@@ -57,10 +58,12 @@ export function ErrorLine({ error }: { error: unknown }) {
 }
 
 /** A stored `error_code` as a sentence in the UI language. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function codeText(code: string | null | undefined, params?: Record<string, unknown> | null): string | null {
   return code ? (localizeCode(code, params ?? null, code) ?? code) : null;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function statusPill(status: string | null | undefined): string {
   switch (status) {
     case 'succeeded':
@@ -101,4 +104,5 @@ export function Section({ title, help, children }: { title: string; help?: HelpI
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export const isActive = (s: string | undefined | null) => s === 'queued' || s === 'running';

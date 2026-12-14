@@ -26,6 +26,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 type SourceKind = 'attr' | 'role' | 'user' | 'literal';
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function describeValue(v: RlsValueSource): string {
   if ('attr' in v) return `attr:${v.attr}`;
   if ('role' in v) return 'role';
@@ -33,6 +34,7 @@ export function describeValue(v: RlsValueSource): string {
   return v.literal.join(', ');
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function buildPolicy(input: {
   name: string;
   dataSource: string;

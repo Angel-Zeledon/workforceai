@@ -27,6 +27,7 @@ export interface ContractForm {
 }
 
 /** The form's fields as a contract document (empty fields are left out). Pure, tested. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function buildSpec(f: ContractForm): ContractSpec {
   const cols = JSON.parse(f.columns || '[]') as ContractSpec['columns'];
   const spec: ContractSpec = {
@@ -42,6 +43,7 @@ export function buildSpec(f: ContractForm): ContractSpec {
 }
 
 /** A stored contract as the form's fields. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function specToForm(spec: ContractSpec): ContractForm {
   return {
     minRows: txt(spec.min_rows),
@@ -54,6 +56,7 @@ export function specToForm(spec: ContractSpec): ContractForm {
   };
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function violationText(v: ContractViolation): string {
   return currentLanguage() === 'es' && v.message_es ? v.message_es : v.message;
 }

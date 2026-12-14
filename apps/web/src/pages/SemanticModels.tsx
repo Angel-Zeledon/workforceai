@@ -37,6 +37,7 @@ import { formatDecimal } from '@/i18n/format';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export const EMPTY_SPEC: SemanticSpec = { entities: [], relationships: [], measures: [], hierarchies: [] };
 const AGGS: SemanticAgg[] = ['sum', 'count', 'count_distinct', 'avg', 'min', 'max'];
 const CARDS: SemanticCardinality[] = ['many_to_one', 'one_to_many', 'one_to_one'];
@@ -44,6 +45,7 @@ const CARD_KEY: Record<SemanticCardinality, string> = { many_to_one: 'manyToOne'
 const LEVELS: SemanticLevel[] = ['year', 'quarter', 'month', 'day'];
 
 /** A key the server accepts, made from a label. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function keyFrom(text: string, taken: string[]): string {
   const base =
     text
@@ -61,6 +63,7 @@ export function keyFrom(text: string, taken: string[]): string {
 }
 
 /** The measures a preview may pick: all of them; dimensions: every non-hidden column of every entity. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
 export function dimensionChoices(spec: SemanticSpec, columns: Record<string, string[]>) {
   const out: Array<{ value: string; label: string; date: boolean }> = [];
   for (const e of spec.entities) {
