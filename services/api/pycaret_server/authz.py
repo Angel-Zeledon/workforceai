@@ -409,6 +409,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "compute-agents": "compute.manage",
         "customers": "analysis.write",
         "data-catalog": "connection.manage",
+        "connectors": "connection.manage",  # w1-connectors
         "data-doctor": "data.write",
         "data-import": "data.write",
         "data-prep": "data.write",

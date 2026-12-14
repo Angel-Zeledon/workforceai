@@ -92,6 +92,19 @@ def _adc_projects() -> tuple[bool, set[str]]:
     return bool(s.bigquery_allow_adc), projects
 
 
+_LOCATION_OK = re.compile(r"[A-Za-z0-9-]{2,40}")
+
+
+def _location(config: dict[str, Any]) -> str | None:
+    """Optional dataset location (``EU``, ``europe-west1``): jobs must run where the data is."""
+    loc = str(config.get("location") or "").strip()
+    if not loc:
+        return None
+    if not _LOCATION_OK.fullmatch(loc):
+        raise sql_guard.InvalidNameError("The BigQuery location may only hold letters, digits and '-'.")
+    return loc
+
+
 def _client(config: dict[str, Any], secret_value: str | None) -> Any:
     project_id = config.get("project_id")
     if secret_value:
@@ -107,8 +120,11 @@ def _client(config: dict[str, Any], secret_value: str | None) -> Any:
         from google.oauth2 import service_account
 
         credentials = service_account.Credentials.from_service_account_info(info)
+        extra = {"location": _location(config)} if _location(config) else {}
         return bigquery.Client(
-            project=project_id or info.get("project_id"), credentials=credentials
+            project=project_id or info.get("project_id"),
+            credentials=credentials,
+            **extra,
         )
     # No linked secret. Application Default Credentials would be this
     # server's own Google identity: any member could read (and bill) what
@@ -129,7 +145,8 @@ def _client(config: dict[str, Any], secret_value: str | None) -> Any:
         )
     from google.cloud import bigquery
 
-    return bigquery.Client(project=project_id)
+    extra = {"location": _location(config)} if _location(config) else {}
+    return bigquery.Client(project=project_id, **extra)
 
 
 def _job_config(**kwargs: Any) -> Any:
@@ -280,11 +297,26 @@ def _table_ref(config: dict[str, Any]) -> str:
     return f"`{project}.{ds}.{tbl}`"
 
 
-def _resolve_query(config: dict[str, Any]) -> str:
+def _resolve_query_base(config: dict[str, Any]) -> str:
     q = resolve_user_query(config, "bigquery")
     if q:
         return q
     return f"SELECT * FROM {_table_ref(config)}"
+
+
+def _bq_quote(name: str) -> str:
+    if "`" in name or "\x00" in name:
+        raise sql_guard.InvalidNameError(
+            f"The name {name!r} cannot be used: it contains a backtick or a NUL byte."
+        )
+    return "`" + name + "`"
+
+
+def _resolve_query(config: dict[str, Any]) -> str:
+    """The query to run; an incremental key (see ``connectors.incremental``) narrows it to new rows."""
+    from pycaret_server.connectors import incremental
+
+    return incremental.wrap_query(_resolve_query_base(config), config, "bigquery", _bq_quote)
 
 
 class BigQueryDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
@@ -375,6 +407,9 @@ class BigQueryDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
         # Query and table mode alike: dry-run SELECT check, bytes-billed cap
         # and the ``sql_query_max_rows`` row cap (DC-8).
         cap = sql_guard.max_rows()
+        plan_cap = config.get("_row_cap")  # the plan's import cap (connectors.limits)
+        if isinstance(plan_cap, int) and plan_cap > 0:
+            cap = min(cap, plan_cap)
         wrapped = sql_guard.limited_select("bigquery", _resolve_query(config), cap + 1)
         df = _run_user_select(client, wrapped, cap)
         sql_guard.check_row_cap(len(df), cap)

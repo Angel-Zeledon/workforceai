@@ -504,7 +504,7 @@ def object_store_host(kind: str, config: dict[str, Any], policy: EgressPolicy | 
             host, port = _checked_endpoint(endpoint, policy)
     elif kind == "gcs":
         host, port = "storage.googleapis.com", 443
-    elif kind == "azure_blob":
+    elif kind in ("azure_blob", "adls_gen2"):
         if endpoint:
             host, port = _checked_endpoint(endpoint, policy)
         else:

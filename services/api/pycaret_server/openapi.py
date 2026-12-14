@@ -134,6 +134,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "costs", "description": "Cost of your own compute: unit prices per target, usage and cost by project, user and day, budgets with alerts, idle resources, CSV export."},
     {"name": "data-sources", "description": "Upload files or register datasets to train on."},
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
+    {"name": "connectors", "description": "The catalogue of every source you can connect to (files, databases, cloud services, NoSQL, warehouses, APIs) and the schema browser of a connection."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "reason-codes", "description": "Adverse-action reason codes: map model inputs to customer-facing reasons (English and Spanish), give the top reasons for every denied decision, check they are informative and stable, and print a notice of reasons."},

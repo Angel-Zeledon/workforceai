@@ -1,0 +1,75 @@
+---
+sourceHash: "0a0eb7972bcd"
+title: "Fuentes de AWS"
+description: "Conecta Redshift, RDS y Aurora, Athena, DynamoDB y S3: claves de acceso, inicio de sesión IAM, roles asumidos, errores de la prueba y qué lee cada fuente."
+status: complete
+updated: "2026-12-13"
+---
+
+Todas las fuentes de AWS son de solo lectura. Las cuatro primeras leen con SQL; DynamoDB lee elementos; S3 lee archivos.
+
+## Iniciar sesión
+
+El **secreto** de una conexión de AWS guarda las credenciales. Se aceptan dos formas:
+
+- JSON con `access_key_id`, `secret_access_key` y, opcionalmente, `session_token`, o
+- la forma corta `ACCESS_KEY_ID:SECRET_ACCESS_KEY`.
+
+Opciones que puedes combinar con ella:
+
+- **Role ARN** (`role_arn`): mymlflow asume este rol con las claves y trabaja con las credenciales temporales que recibe (válidas una hora). Úsalo para acceso entre cuentas.
+- **Identidad del servidor**: sin secreto, se usa la identidad de AWS del propio servidor, **solo si el operador lo permitió** (`PYCARET_OBJECT_ALLOW_AMBIENT_CREDENTIALS`, opcionalmente limitado a ciertos ámbitos). Si no, la prueba falla con *Usar la identidad en la nube del propio servidor está desactivado*.
+- **Región**: debe tener la forma `us-east-1` o `eu-west-2`.
+
+Da a la identidad el mínimo acceso necesario: lectura de las tablas o elementos, nada más.
+
+## Amazon RDS y Aurora (PostgreSQL, MySQL)
+
+Rellena host, puerto, base de datos, usuario y, como siempre, la contraseña como secreto. Aurora funciona igual que RDS.
+
+**Inicio de sesión IAM.** Activa **Autenticación IAM** y define la **Región**. mymlflow crea entonces un token de base de datos de corta duración con las claves de AWS (o la identidad del servidor, si se permite) y lo usa en lugar de una contraseña; se exige TLS. Necesita el extra `aws` y un usuario de base de datos habilitado para IAM. Notas:
+
+- En PostgreSQL, el inicio de sesión IAM usa el token estándar de RDS.
+- En MySQL, el inicio de sesión IAM es **parcial**: depende del plugin de texto claro de MySQL sobre TLS, y no se ha verificado contra una instancia real.
+
+Pon el **Modo SSL** en `require` o `verify` con inicio de sesión por contraseña cuando la instancia exija TLS.
+
+## Amazon Redshift
+
+Rellena host, puerto, base de datos y usuario con un secreto de contraseña. Para el **inicio de sesión IAM** añade la región y el **identificador del clúster** y el **usuario de base de datos** (clúster aprovisionado) o el **workgroup** (Redshift Serverless). El secreto guarda entonces las claves de AWS.
+
+## Amazon Athena
+
+Athena ejecuta SQL sobre datos en S3. Rellena:
+
+- **Región** (obligatoria) y, opcionalmente, el **workgroup** (por ejemplo `primary`).
+- **Directorio de preparación en S3**: un `s3://bucket/ruta/` donde Athena escribe los resultados de las consultas, salvo que el workgroup defina uno.
+- **Catálogo** y **esquema**, opcionales.
+
+El secreto guarda claves de AWS, o queda vacío para usar la identidad del servidor cuando se permite. Athena cobra por los datos escaneados y una consulta puede escanear mucho: define un **límite de bytes escaneados** en el workgroup.
+
+## Amazon DynamoDB
+
+Una tabla se convierte en una tabla plana. mymlflow lee con `Scan`, así que lee toda la tabla (hasta el límite de filas); el **esquema se infiere de una muestra** de elementos. Opciones: una **proyección** separada por comas con los atributos a leer, y una **URL del endpoint** para un DynamoDB local o privado. Los mapas anidados se convierten en columnas `a.b` y las listas quedan como texto JSON. Una clave incremental funciona si el atributo existe en los elementos. Consulta [NoSQL](/docs/guides/data/connectors/nosql/).
+
+## Amazon S3 y almacenamiento compatible con S3
+
+Lee archivos y carpetas de S3, MinIO, R2 o Wasabi, y explóralos. La configuración, los formatos (CSV, Parquet, JSON, JSON Lines, Excel, Avro, ORC, XML, ODS y carpetas Delta Lake) y la escritura de vuelta se describen en [Conectar S3, GCS y Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Errores de la prueba de conexión
+
+| Código | Causa típica aquí | Qué hacer |
+|---|---|---|
+| `iam_auth_failed` | Claves no reconocidas o inválidas, un rol que no se puede asumir, una región equivocada | Revisa las claves, el ARN del rol y su política de confianza, y la región. |
+| `token_expired` | Las claves de sesión o el token del rol asumido caducaron | Crea claves nuevas y actualiza el secreto. |
+| `permission_denied` | La identidad puede iniciar sesión pero no leer el recurso | Concede lectura sobre la tabla, el workgroup o el bucket. |
+| `quota_exceeded` | Limitación de peticiones (por ejemplo, el rendimiento aprovisionado de DynamoDB) | Espera y reintenta, o lee menos. |
+| `collection_not_found` | La tabla o el recurso no existe en esa región | Revisa el nombre y la región. |
+| `ambient_credentials_disabled` | No hay secreto y la identidad del servidor no está permitida | Vincula un secreto o pregunta al operador. |
+| `driver_unavailable` | La librería cliente no está instalada | Pide al operador que instale el extra. |
+
+La lista completa de códigos está en [Usar conexiones](/docs/guides/data/connectors/using-connections/#probar-la-conexión-y-códigos-de-error).
+
+<Note title="Qué está verificado">
+Los conectores de AWS se construyen según las interfaces documentadas por el proveedor y se prueban con clientes simulados. No se han ejecutado contra una cuenta real de AWS, así que pruébalos primero con datos no críticos.
+</Note>

@@ -2,9 +2,29 @@ import type { TFunction } from 'i18next';
 import { errorMessage } from '@/api/client';
 import { formatFixed, formatInteger } from '@/i18n/format';
 
-export type UploadFormat = 'csv' | 'excel' | 'parquet' | 'json';
+/** `generic`: a format with reading settings that goes through inspect-file / upload-file. */
+export type UploadFormat = 'csv' | 'excel' | 'parquet' | 'json' | 'generic';
 
-export const ACCEPTED_EXTENSIONS = ['.csv', '.xlsx', '.xls', '.parquet', '.json', '.jsonl'];
+const GENERIC_EXTENSIONS = ['.tsv', '.xlsm', '.ods', '.avro', '.orc', '.xml', '.ndjson', '.gz', '.zip'];
+
+export const ACCEPTED_EXTENSIONS = [
+  '.csv',
+  '.xlsx',
+  '.xls',
+  '.parquet',
+  '.json',
+  '.jsonl',
+  ...GENERIC_EXTENSIONS,
+];
+
+/** Format name the reading settings use (`tsv`, `ods`, `xml` ...), from the file name. */
+export function extensionFormat(fileName: string): string | null {
+  const m = /\.([a-z0-9]+)$/i.exec(fileName);
+  const ext = m ? m[1].toLowerCase() : '';
+  if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm') return 'excel';
+  if (ext === 'ndjson') return 'jsonl';
+  return ext || null;
+}
 
 /** Pick the upload format from a file name, or null when unsupported. */
 export function formatForFile(fileName: string): UploadFormat | null {
@@ -13,6 +33,7 @@ export function formatForFile(fileName: string): UploadFormat | null {
   if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) return 'excel';
   if (lower.endsWith('.parquet')) return 'parquet';
   if (lower.endsWith('.json') || lower.endsWith('.jsonl')) return 'json';
+  if (GENERIC_EXTENSIONS.some((e) => lower.endsWith(e))) return 'generic';
   return null;
 }
 

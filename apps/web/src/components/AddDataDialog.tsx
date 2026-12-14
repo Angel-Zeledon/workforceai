@@ -6,9 +6,12 @@
 import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
+import { CheckCircle2, FileSpreadsheet, UploadCloud, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
+import { connectorsApi } from '@/api/connectorsApi';
+import type { FileOptions } from '@/api/connectorsApi';
+import { FilePreview, FileReadingSettings } from './connectors/FileReadingSettings';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useConnectionTestError } from './connectionTestError';
@@ -18,14 +21,22 @@ import { Select } from './ui/Select';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 import { SegmentedControl } from './ui/SegmentedControl';
-import { ConnectionFields, MaturityBadge } from './ConnectionForm';
+import { ConnectorForm, FILE_FIELD } from './connectors/ConnectorForm';
+import { ConnectorGallery } from './connectors/ConnectorGallery';
+import { ImportOptions } from './connectors/ImportOptions';
+import { SchemaBrowser } from './connectors/SchemaBrowser';
 import {
-  buildConnectionConfig,
-  secretKindFor,
-  useKindLabel,
-} from './connectionForm.helpers';
+  buildImportOptions,
+  buildSpecConfig,
+  hasCapability,
+  isCollectionSpec,
+  missingSpecFields,
+  useConnectorCatalog,
+} from './connectors/connectors.helpers';
+import { buildConnectionConfig, secretKindFor } from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
+  extensionFormat,
   formatForFile,
   nameProblemFor,
   sizeError,
@@ -50,6 +61,8 @@ const ROUTES = {
   parquet: dataSourcesApi.uploadParquet,
   json: dataSourcesApi.uploadJson,
 } as const;
+
+const hasOptions = (o: FileOptions) => Object.values(o).some((v) => v !== undefined && v !== '');
 
 // -------------------------------------------------------------------- dialog
 
@@ -145,7 +158,7 @@ export function AddDataDialog({
           <SyntheticPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
         )}
         {tab === 'database' && (
-          <DatabasePanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
+          <DatabasePanel workspaceId={workspaceId} onDone={done} onCancel={onClose} onTab={setTab} />
         )}
         {tab === 'hub' && (
           <HubPanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
@@ -204,6 +217,7 @@ function UploadPanel({
 }) {
   const qc = useQueryClient();
   const { t } = useTranslation('data');
+  const { t: tc } = useTranslation('connectors');
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState('');
@@ -211,11 +225,13 @@ function UploadPanel({
   const [fileError, setFileError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [sheet, setSheet] = useState('');
+  const [opts, setOpts] = useState<FileOptions>({});
   // Cancel (or closing the dialog) aborts an upload in flight.
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const format = file ? formatForFile(file.name) : null;
+  const rawFormat = file ? extensionFormat(file.name) : null;
 
   // A name that is taken, or too long for the server, is caught here so the
   // person fixes it before waiting for an upload to be refused.
@@ -229,6 +245,7 @@ function UploadPanel({
   const choose = (f: File | null) => {
     setProgress(0);
     setSheet('');
+    setOpts({});
     if (!f) {
       setFile(null);
       return;
@@ -257,6 +274,16 @@ function UploadPanel({
     retry: false,
     staleTime: Infinity,
   });
+  // Text and other formats: what the server detects (delimiter, encoding, members ...) and a preview.
+  const wantsInspect = format === 'generic' || format === 'csv';
+  const fileInspect = useQuery({
+    queryKey: ['inspect-file', workspaceId, file?.name, file?.size, file?.lastModified, opts],
+    queryFn: () => connectorsApi.inspectFile(workspaceId, file as File, opts),
+    enabled: !!file && wantsInspect,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const info = fileInspect.data;
   const sheets = inspection.data?.sheets ?? [];
   const chosenSheet = sheet || inspection.data?.default_sheet || '';
 
@@ -265,6 +292,16 @@ function UploadPanel({
       if (!file || !format) throw new Error(t('addData.pickFileFirst'));
       const ctrl = new AbortController();
       abortRef.current = ctrl;
+      if (format === 'generic' || (hasOptions(opts) && format !== 'parquet')) {
+        return connectorsApi.uploadFile(
+          workspaceId,
+          file,
+          name.trim() || file.name,
+          format === 'excel' ? { ...opts, sheet_name: chosenSheet || undefined } : opts,
+          setProgress,
+          ctrl.signal,
+        );
+      }
       if (format === 'excel') {
         return dataSourcesApi.uploadExcel(
           workspaceId,
@@ -379,6 +416,22 @@ function UploadPanel({
         </div>
       )}
 
+      {file && format && (format === 'generic' || format === 'excel' || (format === 'csv' && info)) && (
+        <FileReadingSettings
+          format={format === 'excel' ? 'excel' : (info?.format ?? rawFormat ?? 'csv')}
+          info={info}
+          options={opts}
+          onChange={setOpts}
+        />
+      )}
+      {wantsInspect && fileInspect.isPending && !!file && format === 'generic' && (
+        <p className="text-xs text-ink-500">{tc('upload.reading')}</p>
+      )}
+      {format === 'generic' && fileInspect.error && (
+        <p className="error">{tc('upload.inspectFailed', { message: errorMessage(fileInspect.error) })}</p>
+      )}
+      {info && <FilePreview info={info} />}
+
       <div>
         <HelpLabel htmlFor="add-data-name" help="data.adName">
           {t('fields.name', { ns: 'common' })}
@@ -436,7 +489,11 @@ function UploadPanel({
           variant="primary"
           title={!file ? t('addData.pickFileFirst') : (nameProblem ?? undefined)}
           disabled={
-            !file || upload.isPending || !!nameProblem || (format === 'excel' && !!inspection.error)
+            !file ||
+            upload.isPending ||
+            !!nameProblem ||
+            (format === 'excel' && !!inspection.error) ||
+            (format === 'generic' && !!fileInspect.error)
           }
         >
           {upload.isPending ? t('addData.uploading') : t('actions.upload', { ns: 'common' })}
@@ -465,21 +522,22 @@ const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload',
   'wandb',
   'comet',
 ]);
-/** Kinds whose driver accepts a free-form SQL query. */
+/** Only for the older kinds list (when the catalogue endpoint is unavailable): kinds without SQL. */
 const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded', 's3', 'gcs', 'azure_blob']);
 
 function DatabasePanel({
   workspaceId,
   onDone,
   onCancel,
+  onTab,
 }: {
   workspaceId: string;
   onDone: (name: string, created?: DataSource) => void;
   onCancel: () => void;
+  onTab: (tab: Tab) => void;
 }) {
   const qc = useQueryClient();
   const { t } = useTranslation('data');
-  const kindLabel = useKindLabel();
   const [kind, setKind] = useState('');
   const [connectionId, setConnectionId] = useState(NEW_CONNECTION);
   const [connName, setConnName] = useState('');
@@ -498,16 +556,14 @@ function DatabasePanel({
   const [dsName, setDsName] = useState('');
   const [preview, setPreview] = useState<ConnectionPreview | null>(null);
   const [browsing, setBrowsing] = useState(false);
+  const [importValues, setImportValues] = useState<Record<string, string>>({});
+  const [databaseFile, setDatabaseFile] = useState<File | null>(null);
 
-  const kinds = useQuery({
-    queryKey: ['datasource-kinds'],
-    queryFn: () => connectionsApi.kinds(),
-    staleTime: Infinity,
-  });
-  const catalogue = useMemo(
-    () => (kinds.data?.catalogue ?? []).filter((c) => !HIDDEN_KINDS.has(c.kind)),
-    [kinds.data],
+  const { catalog, isLoading: kindsLoading, error: kindsError } = useConnectorCatalog(
+    NO_SQL_KINDS,
+    HIDDEN_KINDS,
   );
+  const spec = useMemo(() => catalog?.connectors.find((c) => c.kind === kind), [catalog, kind]);
 
   const connections = useQuery({
     queryKey: ['connections', workspaceId],
@@ -523,6 +579,7 @@ function DatabasePanel({
     setTable('');
     setQuery('');
     setPreview(null);
+    setImportValues({});
   };
 
   const creating = connectionId === NEW_CONNECTION;
@@ -549,12 +606,19 @@ function DatabasePanel({
           createdSecret = secret.id;
           sid = secret.id;
         }
-        const created = await connectionsApi.create(workspaceId, {
-          name: connName.trim(),
-          kind,
-          config: buildConnectionConfig(kind, values),
-          secret_id: sid || undefined,
-        });
+        // SQLite / DuckDB: the server stores the uploaded file and creates the connection itself.
+        const created =
+          spec && spec.fields.some((f) => f.key === FILE_FIELD) && databaseFile
+            ? await connectionsApi.uploadDatabase(workspaceId, databaseFile, connName.trim(), kind)
+            : await connectionsApi.create(workspaceId, {
+                name: connName.trim(),
+                kind,
+                config:
+                  spec && !spec.legacy_form
+                    ? buildSpecConfig(spec, values)
+                    : buildConnectionConfig(kind, values),
+                secret_id: sid || undefined,
+              });
         createdConnection = created.id;
         const result = await connectionsApi.test(workspaceId, created.id);
         if (!result.ok) throw new TestFailed(result.error, result.error_code ?? null);
@@ -596,9 +660,14 @@ function DatabasePanel({
   const target = mode === 'table' ? { table } : { query: query.trim() };
   const hasTarget = mode === 'table' ? !!table : !!query.trim();
 
+  const importOptions = buildImportOptions(spec, importValues);
   const previewMut = useMutation({
     mutationFn: () =>
-      connectionsApi.preview(workspaceId, activeId as string, { ...target, limit: 50 }),
+      connectionsApi.preview(workspaceId, activeId as string, {
+        ...target,
+        limit: 50,
+        ...(importOptions ? { options: importOptions } : {}),
+      }),
     onSuccess: setPreview,
   });
 
@@ -609,6 +678,7 @@ function DatabasePanel({
         ...target,
         name: dsName.trim() || undefined,
         snapshot: true,
+        ...(importOptions ? { options: importOptions } : {}),
       }),
     onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
@@ -626,8 +696,17 @@ function DatabasePanel({
     `${selected?.name ?? ''}:${mode === 'table' && table ? table : 'query'}`;
   const dsNameProblem = tested ? nameProblemFor(finalDsName, existingSources.data, t) : null;
 
-  const canTest = creating ? !!connName.trim() && !!kind : !!selected;
-  const sqlAllowed = !NO_SQL_KINDS.has(kind);
+  const fileMissing = !!spec && spec.fields.some((f) => f.key === FILE_FIELD) && !databaseFile;
+  const missingFields = spec && !spec.legacy_form ? missingSpecFields(spec, values) : [];
+  const canTest = creating
+    ? !!connName.trim() &&
+      !!kind &&
+      !fileMissing &&
+      missingFields.filter((k) => k !== FILE_FIELD).length === 0
+    : !!selected;
+  const sqlAllowed = hasCapability(spec, 'sql');
+  const collection = isCollectionSpec(spec);
+  const describable = hasCapability(spec, 'describe');
 
   return (
     <div className="space-y-5">
@@ -635,45 +714,30 @@ function DatabasePanel({
         <h3 className="field">
           <WithHelp id="data.connector">{t('addData.connector')}</WithHelp>
         </h3>
-        {kinds.isLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
-        {kinds.error && <p className="error">{errorMessage(kinds.error)}</p>}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {catalogue.map((c) => {
-            const installed = c.available !== false;
-            return (
-              <button
-                key={c.kind}
-                type="button"
-                aria-pressed={kind === c.kind}
-                disabled={!installed}
-                title={installed ? undefined : t('addData.notInstalled')}
-                onClick={() => {
-                  setKind(c.kind);
-                  setConnectionId(NEW_CONNECTION);
-                  setValues({});
-                  resetPicks();
-                }}
-                className={`flex flex-col items-start gap-1 rounded-[9px] border px-3 py-2 text-left text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  kind === c.kind
-                    ? 'border-accent-600 bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300'
-                    : 'border-ink-200 bg-white text-ink-800 hover:bg-ink-50 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:bg-ink-800'
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  <Plug className="h-3.5 w-3.5" aria-hidden />
-                  {kindLabel(c.kind)}
-                </span>
-                {installed ? (
-                  <MaturityBadge maturity={c.maturity} />
-                ) : (
-                  <span className="text-[11px] font-normal text-ink-500">
-                    {t('addData.notInstalled')}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {kindsLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
+        {kindsError && <p className="error">{errorMessage(kindsError)}</p>}
+        {catalog && (
+          <ConnectorGallery
+            catalog={catalog}
+            selected={kind}
+            onSelect={(picked) => {
+              if (picked.upload_format) {
+                onTab(picked.upload_format === 'url' ? 'url' : 'file');
+                return;
+              }
+              // "Bucket" is a pointer to the cloud storage connections: start with S3.
+              const c =
+                picked.kind === 'file_bucket'
+                  ? (catalog.connectors.find((x) => x.kind === 's3') ?? picked)
+                  : picked;
+              setKind(c.kind);
+              setConnectionId(NEW_CONNECTION);
+              setValues({});
+              setDatabaseFile(null);
+              resetPicks();
+            }}
+          />
+        )}
         <p className="mt-2 text-xs text-ink-500">
           <WithHelp id="data.egress">{t('addData.publicOnly')}</WithHelp>
         </p>
@@ -710,9 +774,12 @@ function DatabasePanel({
                   placeholder={t('addData.connectionNamePlaceholder')}
                 />
               </HelpLabel>
-              <ConnectionFields
+              {spec && (
+              <ConnectorForm
                 wsId={workspaceId}
-                kind={kind}
+                spec={spec}
+                databaseFile={databaseFile}
+                onDatabaseFileChange={setDatabaseFile}
                 values={values}
                 onValuesChange={setValues}
                 secretId={secretId}
@@ -720,6 +787,7 @@ function DatabasePanel({
                 newPassword={newPassword}
                 onNewPasswordChange={setNewPassword}
               />
+              )}
             </>
           )}
           <div className="flex flex-wrap items-center gap-3">
@@ -775,7 +843,25 @@ function DatabasePanel({
               ]}
             />
           )}
-          {mode === 'table' ? (
+          {mode === 'table' && describable ? (
+            <div>
+              {tables.isLoading && <p className="text-sm text-ink-500">{t('addData.tablesLoading')}</p>}
+              {tables.error && <p className="error">{errorMessage(tables.error)}</p>}
+              {tables.data && activeId && (
+                <SchemaBrowser
+                  workspaceId={workspaceId}
+                  connectionId={activeId}
+                  tables={tables.data.tables}
+                  collection={collection}
+                  selected={table}
+                  onPick={(name) => {
+                    setTable(name);
+                    setPreview(null);
+                  }}
+                />
+              )}
+            </div>
+          ) : mode === 'table' ? (
             <div>
               <span className="field"><WithHelp id="data.adTable">{t('addData.table')}</WithHelp></span>
               {tables.isLoading && <p className="text-sm text-ink-500">{t('addData.tablesLoading')}</p>}
@@ -819,6 +905,8 @@ function DatabasePanel({
               />
             </div>
           )}
+
+          <ImportOptions spec={spec} values={importValues} onChange={setImportValues} />
 
           <div>
             <Button

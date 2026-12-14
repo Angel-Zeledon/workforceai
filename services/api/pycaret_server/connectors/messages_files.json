@@ -1,0 +1,58 @@
+{
+  "file_format_unsupported": {
+    "en": "This file type is not supported. Use CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC or XML (optionally inside a .gz or .zip).",
+    "es": "Este tipo de archivo no es compatible. Usa CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC o XML (opcionalmente dentro de un .gz o .zip)."
+  },
+  "avro_unreadable": {
+    "en": "The file could not be read as Avro. Check that it is an Avro container file and that the optional fastavro package is installed.",
+    "es": "No se pudo leer el archivo como Avro. Comprueba que es un archivo contenedor Avro y que el paquete opcional fastavro esta instalado."
+  },
+  "orc_unreadable": {
+    "en": "The file could not be read as ORC. Check that it is a valid ORC file.",
+    "es": "No se pudo leer el archivo como ORC. Comprueba que es un archivo ORC valido."
+  },
+  "xml_unreadable": {
+    "en": "The XML could not be read as a table. Check that it is valid XML without a DOCTYPE, or give the record path.",
+    "es": "No se pudo leer el XML como tabla. Comprueba que es un XML valido sin DOCTYPE, o indica la ruta del registro."
+  },
+  "ods_unreadable": {
+    "en": "The file could not be read as an OpenDocument spreadsheet (.ods).",
+    "es": "No se pudo leer el archivo como hoja de calculo OpenDocument (.ods)."
+  },
+  "xls_unreadable": {
+    "en": "The legacy .xls workbook could not be read. Save it as .xlsx and try again.",
+    "es": "No se pudo leer el libro .xls antiguo. Guardalo como .xlsx e intentalo de nuevo."
+  },
+  "xls_needs_xlrd": {
+    "en": "Reading legacy .xls needs the optional xlrd package on this server. Ask the operator to install it, or save the file as .xlsx.",
+    "es": "Leer .xls antiguo necesita el paquete opcional xlrd en este servidor. Pidele al operador que lo instale, o guarda el archivo como .xlsx."
+  },
+  "zip_member_required": {
+    "en": "The archive holds several files. Choose which one to import.",
+    "es": "El archivo comprimido contiene varios archivos. Elige cual importar."
+  },
+  "zip_member_not_found": {
+    "en": "The chosen file is not inside the archive, or the archive has no data file.",
+    "es": "El archivo elegido no esta dentro del comprimido, o el comprimido no tiene ningun archivo de datos."
+  },
+  "compressed_unreadable": {
+    "en": "The compressed file could not be opened. Check that it is a valid .gz or .zip.",
+    "es": "No se pudo abrir el archivo comprimido. Comprueba que es un .gz o .zip valido."
+  },
+  "header_row_out_of_range": {
+    "en": "The header row is outside the file. Pick a row number that exists (counted from 1).",
+    "es": "La fila de encabezado esta fuera del archivo. Elige un numero de fila que exista (desde 1)."
+  },
+  "encoding_unreadable": {
+    "en": "The file cannot be read with that encoding. Try UTF-8, Windows-1252 or UTF-16.",
+    "es": "El archivo no se puede leer con esa codificacion. Prueba UTF-8, Windows-1252 o UTF-16."
+  },
+  "delimiter_unreadable": {
+    "en": "The file could not be split into columns. Check the delimiter (one character) and the header row.",
+    "es": "No se pudo separar el archivo en columnas. Comprueba el delimitador (un caracter) y la fila de encabezado."
+  },
+  "upload_too_many_rows": {
+    "en": "The file has more rows than this server accepts. Split it or filter it first.",
+    "es": "El archivo tiene mas filas de las que acepta este servidor. Dividelo o filtralo antes."
+  }
+}

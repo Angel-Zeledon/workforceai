@@ -1488,5 +1488,9 @@
   "quotaDashboards": {
     "title": "Paneles",
     "body": "Paneles que conserva este espacio (los archivados no cuentan)."
+  },
+  "quotaConnections": {
+    "title": "Conexiones",
+    "body": "Cuántas conexiones a bases de datos, servicios en la nube, almacenes NoSQL y APIs puede tener este espacio de trabajo en la evaluación. Elimina una que ya no uses para añadir otra."
   }
 }

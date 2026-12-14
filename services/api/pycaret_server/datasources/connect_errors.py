@@ -241,6 +241,13 @@ def _structured(e: BaseException) -> str | None:
             if name in names:
                 return code
 
+    # Connector libraries added by ``pycaret_server.connectors`` (MongoDB, Redis, ...).
+    from pycaret_server.connectors.errors import extra_code
+
+    extra = extra_code(e)
+    if extra is not None:
+        return extra
+
     sf_errno = getattr(e, "errno", None)
     if module.startswith("snowflake") and isinstance(sf_errno, int):
         return _SNOWFLAKE.get(sf_errno)

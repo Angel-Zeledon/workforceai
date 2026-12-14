@@ -38,7 +38,7 @@ export function looksLikeRepoId(v: string): boolean {
 }
 
 /** Kinds whose connection can be browsed in the dialog. */
-export const BROWSABLE_KINDS = ['s3', 'gcs', 'azure_blob', 'databricks'] as const;
+export const BROWSABLE_KINDS = ['s3', 'gcs', 'azure_blob', 'adls_gen2', 'databricks'] as const;
 export function isBrowsableKind(kind: string): boolean {
   return (BROWSABLE_KINDS as readonly string[]).includes(kind);
 }

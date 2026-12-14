@@ -294,6 +294,11 @@ SQL_SOURCE_KINDS = frozenset(
         "holded",
     }
 )
+# w1-connectors: every connector of the gallery that reads customer data with the workspace's own
+# credentials (databases, NoSQL, cloud services, spreadsheets, APIs) needs the same role.
+from pycaret_server.connectors.spec import role_gated_kinds as _role_gated_kinds  # noqa: E402
+
+SQL_SOURCE_KINDS = SQL_SOURCE_KINDS | _role_gated_kinds()
 
 
 def _check_query(query: str, kind: str) -> str:
@@ -309,6 +314,8 @@ class _TargetPayload(BaseModel):
 
     table: str | None = Field(default=None, max_length=512)
     query: str | None = Field(default=None, max_length=MAX_QUERY_CHARS)
+    # w1-connectors: per-import choices (filter, projection, limit, incremental key, sheet ...).
+    options: dict[str, Any] | None = Field(default=None)
 
     def check_exclusive(self) -> None:
         has_table = bool((self.table or "").strip())
@@ -343,11 +350,19 @@ class FromConnectionPayload(_TargetPayload):
     )
 
 
-def _target_config(c: Connection, table: str | None, query: str | None) -> dict[str, Any]:
+def _target_config(
+    c: Connection,
+    table: str | None,
+    query: str | None,
+    options: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Connection config plus the chosen target; never both table and query."""
+    from pycaret_server.connectors import options as connector_options
+
     config = strip_server_only_keys(c.config)
     config.pop("query", None)
     config.pop("table", None)
+    config.update(connector_options.clean(c.kind, options))
     if c.kind in NON_TABLE_KINDS:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -368,7 +383,10 @@ def _target_config(c: Connection, table: str | None, query: str | None) -> dict[
         config["query"] = _check_query(query, c.kind)
     else:
         tbl = str(table)
-        if c.kind == "databricks":
+        if connector_options.is_collection_kind(c.kind):
+            # Collections, indexes and key patterns may hold dots: never split them.
+            config["table"] = tbl
+        elif c.kind == "databricks":
             # The browser lists ``catalog.schema.table`` (or ``schema.table``); the driver
             # splits the dotted name itself, so it must reach it whole.
             config["table"] = tbl
@@ -380,6 +398,10 @@ def _target_config(c: Connection, table: str | None, query: str | None) -> dict[
         else:
             config["table"] = tbl
     return config
+
+
+#: Connectors whose database is a file uploaded to the workspace (see ``api/connectors.py``).
+DB_FILE_KINDS = frozenset({"sqlite", "duckdb"})
 
 
 def import_byte_cap(db: Session, workspace_id: str) -> int | None:
@@ -396,7 +418,13 @@ def stamp_caps(db: Session, workspace_id: str, kind: str, config: dict[str, Any]
         cap = import_byte_cap(db, workspace_id)
         if cap:
             config["_byte_cap"] = int(cap)
-    return config
+    from pycaret_server.connectors import limits as connector_limits
+
+    if kind in DB_FILE_KINDS:
+        # SQLite / DuckDB read an uploaded file: whose upload may be read is decided by the
+        # server (this workspace), never by a value in a stored config.
+        config[UPLOAD_WORKSPACE_KEY] = workspace_id
+    return connector_limits.stamp_row_cap(db, workspace_id, config)
 
 
 #: Kinds counted against the account's ``max_integration_connections``.
@@ -586,6 +614,9 @@ def create_connection(
     raw_config = payload.get("config")
     secret_id = check_secret_binding(db, user, workspace_id, payload.get("secret_id"), membership)
     _check_integration_limit(db, workspace_id, str(kind))
+    from pycaret_server.connectors import limits as connector_limits
+
+    connector_limits.check_connection_quota(db, workspace_id)
     c = Connection(
         workspace_id=workspace_id,
         name=str(name),
@@ -619,7 +650,8 @@ def list_connection_tables(
     driver = get_driver(c.kind)
     try:
         tables = driver.list_tables(
-            config=strip_server_only_keys(c.config), secret_value=_resolve_secret(db, c)
+            config=stamp_caps(db, workspace_id, c.kind, strip_server_only_keys(c.config)),
+            secret_value=_resolve_secret(db, c),
         )
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
@@ -654,7 +686,7 @@ def register_datasource_from_connection(
     _require_sql_role(user, db, workspace_id)
     payload.check_exclusive()
     c = _get_connection(db, workspace_id, payload.connection_id)
-    config = _target_config(c, payload.table, payload.query)
+    config = _target_config(c, payload.table, payload.query, payload.options)
     # The only place ``connection_id`` is ever written (DC-2).
     config["connection_id"] = c.id  # back-link so we can rotate creds
     from pycaret_server.billing.plans import check_dataset_count
@@ -727,7 +759,9 @@ def preview_connection(
     _require_sql_role(user, db, workspace_id)
     payload.check_exclusive()
     c = _get_connection(db, workspace_id, connection_id)
-    config = stamp_caps(db, workspace_id, c.kind, _target_config(c, payload.table, payload.query))
+    config = stamp_caps(
+        db, workspace_id, c.kind, _target_config(c, payload.table, payload.query, payload.options)
+    )
     driver = get_driver(c.kind)
     try:
         desc = driver.introspect(
@@ -1249,8 +1283,14 @@ def delete_connection(
     for ds in db.scalars(select(DataSource).where(DataSource.workspace_id == workspace_id)):
         if (ds.config or {}).get("connection_id") == connection_id:
             invalidate_profile_cache(ds.id)
+    db_file = (c.config or {}).get("database_file") if c.kind in DB_FILE_KINDS else None
     db.delete(c)
     db.commit()
+    if db_file:
+        # The uploaded database file goes with its connection (only the owner workspace's own file).
+        from pycaret_server.datasources.uploads import delete_upload
+
+        delete_upload({"path": db_file}, workspace_id=workspace_id, db=db)
     return None
 
 
@@ -1444,7 +1484,31 @@ def _serialise_edge(e: Lineage) -> dict:
 # DataSource config keys that pick *what* to read on a connection. Everything
 # else (host, port, url, headers, account, project, ...) says *where*, and is
 # taken from the Connection at read time.
-_TARGET_KEYS = ("table", "query", "schema", "dataset")
+_TARGET_KEYS = (
+    "table",
+    "query",
+    "schema",
+    "dataset",
+    # w1-connectors: per-import options (see ``connectors.options``).
+    "collection",
+    "index",
+    "key_pattern",
+    "filter",
+    "projection",
+    "limit",
+    "sample_size",
+    "sheet_name",
+    "cell_range",
+    "header_row",
+    "value_render",
+    "row_prefix",
+    "start_key",
+    "end_key",
+    "families",
+    "incremental_key",
+    "incremental_unique_key",
+    "incremental_full",
+)
 #: What a bucket source may choose for itself on top of its connection.
 _OBJECT_TARGET_KEYS = ("target_path", "format", "sheet_name", "version", "delimiter", "hive_partitioning")
 
@@ -1502,6 +1566,11 @@ def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any]
                 merged[key] = config[key]
         stamp_caps(db, ds.workspace_id, ds.kind, merged)
     merged["connection_id"] = c.id
+    from pycaret_server.connectors import limits as connector_limits
+
+    if ds.kind in DB_FILE_KINDS:
+        merged[UPLOAD_WORKSPACE_KEY] = ds.workspace_id
+    connector_limits.stamp_row_cap(db, ds.workspace_id, merged)
     return merged, _resolve_secret(db, c)
 
 

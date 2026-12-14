@@ -1488,5 +1488,9 @@
   "quotaDashboards": {
     "title": "Dashboards",
     "body": "Dashboards this workspace keeps (archived ones do not count)."
+  },
+  "quotaConnections": {
+    "title": "Connections",
+    "body": "How many connections to databases, cloud services, NoSQL stores and APIs this workspace can keep in the evaluation. Delete one you no longer use to add another."
   }
 }

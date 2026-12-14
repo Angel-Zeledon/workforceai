@@ -2336,6 +2336,9 @@ export interface PlanLimits {
   /** Cloud connections (buckets, hubs, Databricks) and bytes one import may bring in. */
   max_integration_connections?: number | null;
   max_integration_import_bytes?: number | null;
+  /** Every connection of a workspace, and rows one connector import may read. */
+  max_connections?: number | null;
+  max_connector_import_rows?: number | null;
   /** Agent runtime: agents kept, runs started per UTC day, steps (model decisions) of one run. */
   max_agents?: number | null;
   max_agent_runs_per_day?: number | null;
@@ -2385,6 +2388,7 @@ export interface UsageItem {
     | 'reproductions'
     | 'cost_budgets'
     | 'integration_connections'
+    | 'connections'
     | 'compute_pools'
     | 'pool_nodes'
     | 'manual_links'

@@ -47,6 +47,7 @@ from pycaret_server.api import (
     compliance as compliance_api,
     evidence as evidence_api,
     connections,
+    connectors as connectors_api,
     customers,
     data_import,
     data_prep,
@@ -682,6 +683,7 @@ def create_app() -> FastAPI:
         admin.router,
         # Phase 4 — data catalog (secrets, connections, datasets, lineage).
         connections.router,
+        connectors_api.router,
         # Phase 5 — git integration.
         git_repos.router,
         # Phase 7 — model registry v2.

@@ -40,7 +40,17 @@
       "object_not_found": "No se encontró el archivo o la carpeta.",
       "credentials_missing": "No se indicaron credenciales. Añade un secreto a esta conexión.",
       "ambient_credentials_disabled": "Este servidor no permite usar sus propias credenciales cloud. Añade un secreto a la conexión.",
-      "warehouse_unavailable": "El SQL warehouse está detenido o no disponible. Inícialo en Databricks e inténtalo de nuevo."
+      "warehouse_unavailable": "El SQL warehouse está detenido o no disponible. Inícialo en Databricks e inténtalo de nuevo.",
+      "collection_not_found": "No se encontró la tabla, colección, índice u hoja. Revisa el nombre y que este usuario pueda verla.",
+      "invalid_filter": "El filtro no es JSON válido o usa un operador no permitido (se rechazan scripts y escrituras).",
+      "iam_auth_failed": "Falló el inicio de sesión en la nube (IAM, Microsoft Entra o cuenta de servicio). Revisa el rol o la identidad, la región y que el token no haya caducado.",
+      "api_not_enabled": "La API del servicio no está activada para este proyecto o cuenta. Actívala en la consola de la nube e inténtalo de nuevo.",
+      "quota_exceeded": "El servicio rechazó la petición porque se alcanzó una cuota o un límite de uso. Espera un momento e inténtalo de nuevo.",
+      "sheet_not_shared": "La hoja de cálculo no está compartida con esta cuenta de servicio. Compártela (basta con lector) con el correo que aparece en el archivo de clave.",
+      "odbc_driver_missing": "El driver ODBC indicado en la conexión no está instalado en este servidor. Instálalo o elige uno de los instalados.",
+      "token_expired": "El token de acceso ha caducado. Crea un token nuevo y actualiza el secreto.",
+      "file_format_unreadable": "No se pudo leer el archivo en el formato elegido. Revisa el formato, el delimitador, la codificación y la fila de encabezado.",
+      "row_limit_reached": "La importación se detuvo en el límite de filas de esta cuenta. Añade un filtro o un rango menor, o importa por partes."
     },
     "browse": {
       "title": "Explorar tablas · {{name}}",
@@ -404,7 +414,8 @@
       "openRequests": "Solicitudes abiertas a ciencia de datos",
       "materializations": "Conjuntos de datos materializados",
       "predSinks": "Tablas de predicciones",
-      "predSinkRows": "Filas de predicciones guardadas hoy"
+      "predSinkRows": "Filas de predicciones guardadas hoy",
+      "connections": "Conexiones"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

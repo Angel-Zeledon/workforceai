@@ -100,6 +100,9 @@ SERVER_ONLY_CONFIG_KEYS = frozenset(
         # The partitioned (out-of-core) copy of a source, written by ``scale/``.
         "scale_dataset_id",
         "_byte_cap",
+        # w1-connectors: the plan's row cap and the incremental watermark are server-computed.
+        "_row_cap",
+        "_increment",
         UPLOAD_WORKSPACE_KEY,
     }
 )

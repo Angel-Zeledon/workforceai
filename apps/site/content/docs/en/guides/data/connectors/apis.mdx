@@ -1,0 +1,48 @@
+---
+title: "APIs and applications"
+description: "Read any REST or JSON API with pagination and an auth header, Google Sheets, and the Shopify, WooCommerce, HubSpot, Klaviyo and Holded connectors."
+status: complete
+updated: "2026-12-13"
+---
+
+These sources read over HTTPS and show the data as tables. They support browsing and previews; they do not take SQL, and they have no incremental key (a refresh reads everything again).
+
+## REST / JSON API
+
+Give the **URL** of a GET endpoint and a **Records path**, the dotted path in the JSON to the list of rows (for example `data.items`). If the response is already an array, leave it empty.
+
+- **Authentication**: put the key or token in the connection's secret. By default it is sent in the `Authorization` header; choose another header name, and an optional scheme such as `Bearer`. No secret means no auth header is sent, which suits public APIs.
+- **Pagination**: choose how to find the next page.
+  - `next_url`: a path in the body holds the next page's address.
+  - `next_page_token`: a path in the body holds a token, sent back as a query parameter (default `page_token`).
+  - `cursor`: like a token, with its own path and parameter (default `cursor`).
+  - `link_header`: follows the `rel="next"` link of the `Link` response header.
+- **Safety**: a walk stops with an error, not a silent cut, if it exceeds the page cap (100 pages by default) or the time cap (300 seconds). Repeated tokens, a next address on another host, a redirect to another origin or from HTTPS to HTTP are refused, so the auth header is never sent elsewhere. Only public addresses are used.
+
+## Google Sheets
+
+Paste the spreadsheet link and store a **service-account key** as the secret. Share the spreadsheet with the service account's e-mail address (viewer is enough); otherwise the test fails with `sheet_not_shared`. Each tab is a table. Options: **Cell range**, **Header row**, **Value render**. Details and the errors are on the [Google Cloud sources](/docs/guides/data/connectors/google/#google-sheets) page.
+
+## Stores and CRM
+
+| Connector | What you can read | The key you paste |
+|---|---|---|
+| Shopify | Orders, order lines, refunds, customers, products | Client ID and secret of an app (or an existing Admin API token) |
+| WooCommerce | Orders, order lines, refunds, customers, products | Consumer key and secret, `ck_...:cs_...` |
+| HubSpot | Contacts, companies, deals | A private app token with read access |
+| Klaviyo | Profiles, orders, email opens and clicks, unsubscribes | A private API key |
+| Holded | Contacts, orders, order lines, refunds | An API key |
+
+Orders are shaped as sales (net sales, taxes, shipping, cancelled orders and a stable customer key), and you can send model scores back to HubSpot, Shopify, WooCommerce and Klaviyo from a deployment. All of that, including the Shopify setup for your own store or a client's, the 60-day orders warning and the limits, is described in [Connect a database](/docs/guides/data/connections/#stores-and-crm-shopify-woocommerce-hubspot-klaviyo-holded).
+
+These connectors follow each provider's public documentation and are **Experimental** (Holded is **Beta**): they have not been verified against live accounts.
+
+## Errors you may see
+
+| Code | Typical cause here | What to do |
+|---|---|---|
+| `auth_failed` | The key or token was rejected (HTTP 401) | Create a new key and update the secret. |
+| `permission_denied` | The key lacks a permission (HTTP 403) | Add read access to the objects you need. |
+| `collection_not_found` | The URL or resource was not found (HTTP 404) | Check the address and the records path. |
+| `quota_exceeded` | The service says too many requests (HTTP 429) | Wait and retry; mymlflow already spaces its calls. |
+| `timeout` / `host_unreachable` | The API did not answer | Check the address and the service status. |

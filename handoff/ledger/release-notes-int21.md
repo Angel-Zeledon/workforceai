@@ -499,3 +499,13 @@ Base: int22 plus analyst-dash, analyst-sql, analyst-reports and bi-rls merged in
 - `CHANGED` Seam fixes after the merges: dashboards and report sources call `ask_data._prepare/_schema` with the bi-rls viewer; report runs apply `secure_frame` as the schedule owner; the SQL editor's upload path applies `secure_frame`.
 - `INTERNAL` Hooks: `batch_predictions._monitor_batch` and `pred_schedules.runner._monitor_run` call `pred_sink.hooks.after_scored` (never fails the run); online rows are pulled (`pred_sink.jobs.run_sync`, every 15 min and on "Sync now") so the serving path is untouched.
 - `DOCS` `predictions-as-data` en+es. `TESTS` `test_write_frame.py`, `test_pred_sink.py`, web vitest (see report).
+
+## w1-connectors (2026-12-13)
+
+- ADDED: connector catalogue (`GET /connectors/catalog`), gallery grouped by Files / Databases / AWS / Azure / Google / NoSQL / Warehouses / APIs with search, text badges, spec-driven forms with "(?)" help (en+es) and a schema browser (`GET .../connections/{id}/describe`).
+- ADDED: sources MariaDB, SQLite, DuckDB, ClickHouse, Trino, Presto, generic ODBC; MongoDB, Cassandra, Elasticsearch, OpenSearch, Redis; RDS / Aurora, Athena, DynamoDB, Azure SQL, Synapse, Azure PostgreSQL / MySQL, Cosmos DB, Data Lake Gen2, Cloud SQL, Spanner, Firestore, Bigtable, Google Sheets.
+- ADDED: file formats ODS, Avro, ORC, XML, legacy .xls, .gz / .zip; delimiter, encoding, decimal, header row, sheet, zip member and record path (`inspect-file`, `upload-file`); SQLite / DuckDB database files (`connections/upload-database`).
+- ADDED: incremental sync option (`incremental_key`), plan caps `max_connections` and `max_connector_import_rows` with a Usage row, ten new coded connection errors, `client.connectors` in the SDK, docs en+es.
+- CHANGED: `sql_guard` knows nine more dialects and kind aliases; existing SQL drivers narrow to new rows when an incremental key is set; BigQuery accepts `location`; Redshift accepts IAM sign-in.
+- DEPS: optional extras only (pymongo, cassandra-driver, clickhouse-connect, trino, presto-python-client, pyathena, azure-cosmos, cloud-sql-python-connector, google-cloud-spanner / firestore / bigtable, fastavro, xlrd ...), all MIT / BSD / Apache-2.0; SFTP and native Db2 are licence gaps.
+- TESTS: unit and real-container tests written; web tests pending (see the report).

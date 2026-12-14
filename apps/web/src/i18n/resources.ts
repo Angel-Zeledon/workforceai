@@ -17,6 +17,7 @@ import enAuth from '@/i18n/locales/en/auth.json';
 import enAutomation from '@/i18n/locales/en/automation.json';
 import enAutoml from '@/i18n/locales/en/automl.json';
 import enCommon from '@/i18n/locales/en/common.json';
+import enConnectors from '@/i18n/locales/en/connectors.json';
 import enDashboards from '@/i18n/locales/en/dashboards.json';
 import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
@@ -35,6 +36,7 @@ import enHelpPlatform from '@/i18n/locales/en/help/platform.json';
 import enTransforms from '@/i18n/locales/en/transforms.json';
 import enHelpTransforms from '@/i18n/locales/en/help/transforms.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
+import enHelpConnectors from '@/i18n/locales/en/help/connectors.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpInbox from '@/i18n/locales/en/help/inbox.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
@@ -73,6 +75,7 @@ import esAuth from '@/i18n/locales/es/auth.json';
 import esAutomation from '@/i18n/locales/es/automation.json';
 import esAutoml from '@/i18n/locales/es/automl.json';
 import esCommon from '@/i18n/locales/es/common.json';
+import esConnectors from '@/i18n/locales/es/connectors.json';
 import esDashboards from '@/i18n/locales/es/dashboards.json';
 import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
@@ -91,6 +94,7 @@ import esHelpPlatform from '@/i18n/locales/es/help/platform.json';
 import esTransforms from '@/i18n/locales/es/transforms.json';
 import esHelpTransforms from '@/i18n/locales/es/help/transforms.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
+import esHelpConnectors from '@/i18n/locales/es/help/connectors.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpInbox from '@/i18n/locales/es/help/inbox.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
@@ -135,6 +139,7 @@ export const en = {
   account: enAccount,
   workspaces: enWorkspaces,
   data: enData,
+  connectors: enConnectors,
   dashboards: enDashboards,
   images: enImages,
   inbox: enInbox,
@@ -170,6 +175,7 @@ export const en = {
     analysis: enHelpAnalysis,
     platform: enHelpPlatform,
     automl: enHelpAutoml,
+    connectors: enHelpConnectors,
     data: enHelpData,
     inbox: enHelpInbox,
     deploy: enHelpDeploy,
@@ -198,6 +204,7 @@ export const es: Record<Namespace, ResourceKey> = {
   account: esAccount,
   workspaces: esWorkspaces,
   data: esData,
+  connectors: esConnectors,
   dashboards: esDashboards,
   images: esImages,
   inbox: esInbox,
@@ -233,6 +240,7 @@ export const es: Record<Namespace, ResourceKey> = {
     analysis: esHelpAnalysis,
     platform: esHelpPlatform,
     automl: esHelpAutoml,
+    connectors: esHelpConnectors,
     data: esHelpData,
     inbox: esHelpInbox,
     deploy: esHelpDeploy,

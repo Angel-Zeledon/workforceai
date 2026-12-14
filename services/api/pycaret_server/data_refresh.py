@@ -345,6 +345,7 @@ def _fetch_link(db: Session, ds: DataSource, staging: Path, user_id: str) -> tup
     from pycaret_server.api.data_sources import (
         csv_convert,
         excel_converter,
+        file_converter,
         json_convert,
         parquet_convert,
     )
@@ -369,6 +370,8 @@ def _fetch_link(db: Session, ds: DataSource, staging: Path, user_id: str) -> tup
         "excel": excel_converter((ds.config or {}).get("sheet_name")),
         "parquet": parquet_convert,
         "json": json_convert,
+        "avro": file_converter("avro", None, None),
+        "orc": file_converter("orc", None, None),
     }[fetched.format]
     target = staging / f"{file_id}.csv"
     convert(received, target, s.url_import_max_decompressed_bytes)
@@ -387,15 +390,27 @@ def _read_database(db: Session, ds: DataSource, staging: Path, *, full: bool = F
 
     driver = get_driver(ds.kind)
     config, secret = resolve_datasource_read(db, ds)
+    from pycaret_server.connectors import incremental
+    from pycaret_server.datasources.sql_guard import row_cap_scope
     from pycaret_server.transforms import sync as sync_mod
 
+    inc_plan = None
     sync = sync_mod.settings(ds)
     if sync is not None:
+        # A SQL source with ``config.sync`` (cursor column, merge keys) uses the transforms sync.
         df, _info = sync_mod.pull(db, ds, driver, config, secret, sync, full=full)
     else:
-        df = driver.read_full(config=config, secret_value=secret)
+        # w1-connectors: an ``incremental_key`` option (any connector) reads only newer rows.
+        inc_plan = None if full else incremental.begin(db, ds, config)
+        with row_cap_scope(config):
+            df = driver.read_full(config=config, secret_value=secret)
     if df is None or len(df.columns) == 0:
         raise RefreshFailed("source_empty", "The source returned no columns.")
+    df, unchanged = incremental.finish(inc_plan, df)
+    if unchanged and inc_plan is not None and inc_plan.previous_hash:
+        target = staging / f"{uuid.uuid4()}.csv"
+        df.to_csv(target, index=False, encoding="utf-8")
+        return target, inc_plan.previous_hash
     # Store connectors: re-check what the key can see (Shopify's 60-day order window), so a
     # scheduled refresh shows the warning on the data source, not only a manual Test.
     from pycaret_server.api.connections import record_connection_warnings

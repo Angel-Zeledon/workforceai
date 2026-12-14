@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { WithHelp } from '@/components/ui/HelpTip';
+import type { HelpId } from '@/components/ui/HelpTip';
 
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
@@ -25,6 +26,16 @@ import {
   selectChoices,
   storeKeyHint,
 } from './connectionForm.helpers';
+
+/** Help entries (`help/connectors.json`) of the hand-written fields that had no "(?)" yet. */
+const LEGACY_HELP: Record<string, HelpId> = Object.fromEntries(
+  [
+    'host', 'port', 'database', 'user', 'schema', 'service_name', 'account', 'project_id', 'dataset',
+    'bucket', 'region', 'prefix', 'url', 'records_path', 'format', 'provider', 'endpoint_url',
+    'allow_write', 'write_prefix', 'since', 'cluster_id', 'server_hostname', 'http_path', 'catalog',
+    'account_id', 'base_url', 'workspace', 'shop', 'site_url', 'path', 'ssl_mode',
+  ].map((k) => [k, `connectors.${k}` as HelpId]),
+);
 
 /** Pill shown next to connector kinds that have not been proven against the
  *  real service. Renders nothing for stable kinds. */
@@ -113,15 +124,22 @@ export function ConnectionFields({
             />
           </div>
         ) : (
-          <HelpLabel key={f.key} help={f.help ?? 'data.connection'} label={<span className="field">{t(`connectionForm.fields.${f.label}`)}</span>} className="block">
+          <div key={f.key}>
+            <HelpLabel
+              htmlFor={`conn-field-${f.key}`}
+              help={(f.help ?? LEGACY_HELP[f.key] ?? 'data.connection') as HelpId}
+            >
+              {t(`connectionForm.fields.${f.label}`)}
+            </HelpLabel>
             <input
+              id={`conn-field-${f.key}`}
               className="input w-full"
               type={f.type ?? 'text'}
               placeholder={f.placeholder}
               value={values[f.key] ?? ''}
               onChange={(e) => onValuesChange({ ...values, [f.key]: e.target.value })}
             />
-          </HelpLabel>
+          </div>
         ),
       )}
       {kind === 'spark' && (
