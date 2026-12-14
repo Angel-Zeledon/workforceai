@@ -81,7 +81,7 @@ def test_exam_routes_exist_in_both_languages() -> None:
     "path, what",
     [
         ("components/LearnChrome.tsx", "certificationHref(locale)"),  # header and footer
-        ("components/lesson/CurriculumPages.tsx", "<CertificationBand"),  # home
+        ("components/academy/ProductPages.tsx", "<CertificationBand"),  # Labs area (/labs)
         ("components/academy/CoursePages.tsx", "<CertificationBand"),  # catalog
         ("components/academy/CoursePages.tsx", "examHref(locale, c.id)"),  # course page
         ("components/academy/CourseWidgets.tsx", "examHref(locale, course.id)"),  # step sidebar
