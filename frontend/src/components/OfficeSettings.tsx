@@ -6,6 +6,8 @@ import { resolveAgent, usePreferences, type LabelSize } from "@/lib/preferences"
 import { AgentCustomizer } from "./AgentCustomizer";
 import { Icon, type IconName } from "./icons";
 import { usePageMode } from "./nav/pageMode";
+import { previewBrandSound, useSoundSettings } from "@/lib/useBrandSounds";
+import { SOUND_IDS } from "@/lib/brandSoundLogic";
 
 function Seg<T extends string>({ value, options, onChange, testid, label, compact }: { value: T; options: { v: T; label: string; icon?: IconName }[]; onChange: (v: T) => void; testid: string; label?: string; compact?: boolean }) {
   return (
@@ -36,6 +38,9 @@ export function OfficeSettingsPanel({ onClose }: { onClose: () => void }) {
   const { t, locale } = useT();
   const prefs = usePreferences((s) => s.prefs);
   const set = usePreferences((s) => s.set);
+  const sounds = useSoundSettings((s) => s.settings);
+  const setSounds = useSoundSettings((s) => s.set);
+  const setSound = useSoundSettings((s) => s.setSound);
   const order = useStore((s) => s.agentOrder);
   const agents = useStore((s) => s.agents);
   const [emp, setEmp] = useState<string>("");
@@ -85,6 +90,29 @@ export function OfficeSettingsPanel({ onClose }: { onClose: () => void }) {
 
           <section className="mb-4 space-y-1">
             <Toggle testid="setting-reduce-motion" on={prefs.reduceMotion} onChange={(v) => set({ reduceMotion: v })} label={t("settings.reduceMotion")} />
+          </section>
+
+          <section className="mb-4 space-y-1" data-testid="setting-sounds">
+            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-mute">{t("sounds.section")}</div>
+            <Toggle testid="setting-sounds-master" on={sounds.enabled} onChange={(v) => setSounds({ enabled: v })} label={t("sounds.master")} />
+            <p className="px-1 text-[11.5px] leading-snug text-mute">{t("sounds.help")}</p>
+            {sounds.enabled && (
+              <div className="space-y-1 pt-1">
+                <label className="flex items-center justify-between gap-3 px-1 py-1 text-[12px] font-medium text-ink">
+                  <span>{t("sounds.volume")}</span>
+                  <input type="range" min={0} max={100} value={Math.round(sounds.volume * 100)} data-testid="setting-sounds-volume" aria-label={t("sounds.volume")}
+                    onChange={(e) => setSounds({ volume: Number(e.target.value) / 100 })} className="w-32 accent-accent" />
+                </label>
+                {SOUND_IDS.map((id) => (
+                  <div key={id} className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1"><Toggle testid={`setting-sound-${id}`} on={sounds.perSound[id]} onChange={(v) => setSound(id, v)} label={t(`sounds.${id}`)} /></div>
+                    <button type="button" data-testid={`setting-sound-test-${id}`} onClick={() => previewBrandSound(id)}
+                      className="min-h-9 shrink-0 rounded-md border border-line px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-mute/10 sm:min-h-0">{t("sounds.test")}</button>
+                  </div>
+                ))}
+                <Toggle testid="setting-sounds-background" on={sounds.attentionInBackground} onChange={(v) => setSounds({ attentionInBackground: v })} label={t("sounds.background")} />
+              </div>
+            )}
           </section>
 
           <section>
