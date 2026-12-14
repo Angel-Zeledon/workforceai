@@ -139,6 +139,19 @@ var PersonMentionColumns = []MentionColumn{
 	// on the person (opened with every case) stops the erasure while a case is open.
 	{Table: "hl_docs", Column: "data", JSON: true},
 	{Table: "hl_private", Column: "data", JSON: true, NoExport: true},
+	// Operations and IT (internal/opsit): access requests and grants, tickets, captures, procedures, hand-offs hold person
+	// ids inside their JSON. Everything there is operational and the person may see what names her.
+	{Table: "opsit_docs", Column: "data", JSON: true},
+	// Treasury, compliance and quality records (work_records, internal/treasuryops, grcops, qehsops): signatories, incident
+	// reports, competence records, controls. Audit work (plans, fieldwork, findings) is the confidential part: scrubbed on
+	// erasure, never put in a download (the company's audit route gives it, if at all).
+	{Table: "work_records", Column: "data", JSON: true},
+}
+
+// ExportRowSkip: for a table that holds both open and confidential kinds of record, the predicate (alias t) of the rows
+// that are scrubbed on erasure but never put in a download: neither as rows that are hers nor as a quote of her.
+var ExportRowSkip = map[string]string{
+	"work_records": "t.kind IN ('grc_audit', 'grc_finding')", // audit plans, fieldwork and findings
 }
 
 // personTerms are the strings that identify the person in free text and in JSON.

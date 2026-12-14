@@ -105,6 +105,21 @@ func (e *env) populatePerson(t *testing.T, owner, p tenant) {
 		`{"title":"Investigación interna","subject":"`+p.user+`","note":"entrevista a `+elenaName+` (`+elenaEmail+`)"}`, owner.user)
 	e.exec(t, org, `INSERT INTO hl_private (org_id, kind, id, case_id, data, created_by) VALUES ($1, 'payroll_snapshot', 'hlpay-p', '', $2::jsonb, $3)`,
 		`{"period":"2026-11","rows":[{"employee":"`+p.user+`","gross":1000}]}`, owner.user)
+	// Operations and IT (opsit_docs) and the treasury / compliance / quality records (work_records) hold person ids inside
+	// their JSON: an access request about her (by ref), a ticket she asked for, a signatory, an incident she reported, a
+	// record sealed to her, and audit fieldwork that names her (confidential: scrubbed, never exported)
+	e.exec(t, org, `INSERT INTO opsit_docs (org_id, kind, id, dept_id, ref, data, created_by) VALUES ($1, 'access_request', 'oa-p', 'dep-ti', $2, $3::jsonb, $4)`,
+		p.user, `{"person":"`+p.user+`","name":"`+elenaName+`","kind":"joiner","systems":["ERP"]}`, owner.user)
+	e.exec(t, org, `INSERT INTO opsit_docs (org_id, kind, id, dept_id, ref, data, created_by) VALUES ($1, 'ticket', 'ot-p', 'dep-ti', $2, $3::jsonb, $2)`,
+		p.user, `{"title":"VPN de OPSIT-TICKET","requester":"`+p.user+`","requester_name":"`+elenaName+`"}`)
+	e.exec(t, org, `INSERT INTO work_records (org_id, id, kind, office_id, status, data, created_by) VALUES ($1, 'wr-tre', 'tre_account', 'dep-tre', 'active', $2::jsonb, $3)`,
+		`{"alias":"WR-ACCOUNT","signatories":[{"person_id":"`+p.user+`","name":"`+elenaName+`","class":"A"}]}`, owner.user)
+	e.exec(t, org, `INSERT INTO work_records (org_id, id, kind, office_id, status, data, created_by) VALUES ($1, 'wr-inc', 'qe_incident', 'dep-qua', 'reported', $2::jsonb, $3)`,
+		`{"description":"WR-INCIDENT resbalón","reported_by":"`+p.user+`"}`, p.user)
+	e.exec(t, org, `INSERT INTO work_records (org_id, id, kind, office_id, status, audience, data, created_by) VALUES ($1, 'wr-sealed', 'grc_risk', 'dep-cum', 'open', ARRAY[$2,'u-other']::text[], $3::jsonb, $4)`,
+		p.user, `{"title":"WR-SEALED riesgo"}`, owner.user)
+	e.exec(t, org, `INSERT INTO work_records (org_id, id, kind, office_id, status, data, created_by) VALUES ($1, 'wr-aud', 'grc_audit', 'dep-cum', 'fieldwork', $2::jsonb, $3)`,
+		`{"title":"WR-AUDIT","fieldwork":["se entrevistó a `+elenaName+` (`+elenaEmail+`)"],"auditee":"`+p.user+`"}`, owner.user)
 	// the audit trail: she acts, she is the subject, someone else's entry quotes her
 	must(t, st.AddAudit(ctx, org, domain.AuditLog{Actor: p.user, Action: "login", Entity: "user", EntityID: p.user, Details: map[string]any{"email": elenaEmail, "n": 1}}))
 	must(t, st.AddAudit(ctx, org, domain.AuditLog{Actor: owner.user, Action: "member.role_changed", Entity: "user", EntityID: p.user, Details: map[string]any{"who": elenaName, "to": "member"}}))
@@ -223,6 +238,17 @@ func TestPGPersonAccessAndErasure(t *testing.T) {
 	for name, body := range files {
 		if strings.Contains(name, "hl_private") || strings.Contains(body, "Investigación interna") || strings.Contains(body, "hlpay-p") {
 			t.Errorf("the export of a person holds confidential HR/Legal material: %s", name)
+		}
+	}
+	// the operational records that name her are hers to see; the audit work that names her is not given in a download
+	for file, text := range map[string]string{"mentions_opsit_docs_data.jsonl": "OPSIT-TICKET", "opsit_docs.jsonl": "joiner", "mentions_work_records_data.jsonl": "WR-ACCOUNT", "work_records.jsonl": "WR-SEALED"} {
+		if !strings.Contains(files[file], text) {
+			t.Errorf("export: %s lacks %q (files: %v)", file, text, keys(files))
+		}
+	}
+	for name, body := range files {
+		if strings.Contains(body, "WR-AUDIT") || strings.Contains(body, "se entrevistó a") {
+			t.Errorf("the export of a person holds confidential audit work: %s", name)
 		}
 	}
 	all := strings.Join(values(files), "\n")
@@ -381,6 +407,19 @@ func TestPGPersonAccessAndErasure(t *testing.T) {
 		`SELECT count(*) FROM memberships WHERE org_id = $1 AND user_id = '` + elena.user + `'`:                                     0,
 		`SELECT count(*) FROM users WHERE id = '` + elena.user + `' AND $1 <> ''`:                                                   0,
 		`SELECT count(*) FROM requests WHERE org_id = $1 AND text LIKE '%erased-%'`:                                                 1,
+	} {
+		if got := e.count(t, q, a.org); got != want {
+			t.Errorf("%s = %d, want %d", q, got, want)
+		}
+	}
+	// the operational and work records stay, with the pseudonym where she was; the sealed record keeps its other reader
+	for q, want := range map[string]int64{
+		`SELECT count(*) FROM opsit_docs WHERE org_id = $1 AND id IN ('oa-p','ot-p') AND ref LIKE 'erased-%' AND data::text LIKE '%erased-%'`:      2,
+		`SELECT count(*) FROM opsit_docs WHERE org_id = $1 AND id = 'oa-p' AND data->'systems' = '["ERP"]'::jsonb`:                                 1,
+		`SELECT count(*) FROM work_records WHERE org_id = $1 AND id = 'wr-tre' AND data::text LIKE '%erased-%' AND data::text LIKE '%WR-ACCOUNT%'`: 1,
+		`SELECT count(*) FROM work_records WHERE org_id = $1 AND id = 'wr-inc' AND created_by LIKE 'erased-%' AND data::text LIKE '%erased-%'`:     1,
+		`SELECT count(*) FROM work_records WHERE org_id = $1 AND id = 'wr-sealed' AND audience[1] LIKE 'erased-%' AND audience[2] = 'u-other'`:     1,
+		`SELECT count(*) FROM work_records WHERE org_id = $1 AND id = 'wr-aud' AND data::text LIKE '%erased-%'`:                                    1,
 	} {
 		if got := e.count(t, q, a.org); got != want {
 			t.Errorf("%s = %d, want %d", q, got, want)

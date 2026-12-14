@@ -79,6 +79,9 @@ func (s *Schema) personExportTables() ([]ExportTable, map[string]string) {
 			continue // confidential cases and payroll: other people's records, never in a download (they are scrubbed on erasure)
 		}
 		et := ExportTable{Name: n, Kind: t.Kind, Scope: "(" + strings.Join(preds[n], " OR ") + ")"}
+		if x := ExportRowSkip[n]; x != "" {
+			et.Scope += " AND NOT (" + x + ")"
+		}
 		for _, c := range t.Columns {
 			switch {
 			case secretColumn(n, c):
@@ -200,8 +203,12 @@ func writePersonTable(ctx context.Context, tx pgx.Tx, zw *zip.Writer, t ExportTa
 func writeMentions(ctx context.Context, tx pgx.Tx, zw *zip.Writer, mc MentionColumn, pat string, args []any) (PersonManifestRow, error) {
 	name := "mentions_" + mc.Table + "_" + mc.Column
 	mt := PersonManifestRow{Name: name, File: name + ".jsonl", Why: "records that quote her name, e-mail or id"}
+	skip := ""
+	if x := ExportRowSkip[mc.Table]; x != "" {
+		skip = " AND NOT (" + x + ")"
+	}
 	rows, err := tx.Query(ctx, `SELECT jsonb_build_object('table', $5::text, 'column', $6::text, 'text', `+mentionExpr(mc)+`)
-		FROM `+ident(mc.Table)+` t WHERE `+mentionExpr(mc)+` ~* $4 AND ROW($1::text, $2::text, $3::text) IS NOT NULL`,
+		FROM `+ident(mc.Table)+` t WHERE `+mentionExpr(mc)+` ~* $4`+skip+` AND ROW($1::text, $2::text, $3::text) IS NOT NULL`,
 		args[0], args[1], args[2], pat, mc.Table, mc.Column)
 	if err != nil {
 		return mt, fmt.Errorf("tenantdata: export mentions %s.%s: %w", mc.Table, mc.Column, err)
