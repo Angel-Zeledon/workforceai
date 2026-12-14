@@ -303,6 +303,13 @@ func (c *Client) Summarize(ctx context.Context, in application.SummarizeRequest)
 	return
 }
 
+// Extract implements application.ExtractRuntime (POST /v1/extract): the values of a schema out of a document, through the
+// same provider policy as every call.
+func (c *Client) Extract(ctx context.Context, in application.ExtractRequest) (out application.ExtractResponse, err error) {
+	err = c.do(ctx, http.MethodPost, "/v1/extract", in, &out)
+	return
+}
+
 // ContextSizes implements application.ContextSizeRuntime (POST /v1/context-sizes).
 func (c *Client) ContextSizes(ctx context.Context, in application.RunTaskRequest) (out application.ContextSizesResponse, err error) {
 	err = c.do(ctx, http.MethodPost, "/v1/context-sizes", in, &out)

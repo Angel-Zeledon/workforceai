@@ -26,6 +26,8 @@ from .models import (
     RouteResponse,
     RunTaskRequest,
     RunTaskResponse,
+    ExtractRequest,
+    ExtractResponse,
     SummarizeRequest,
     SummarizeResponse,
     SynthesizeRequest,
@@ -205,6 +207,13 @@ class AgentEngine(abc.ABC):
         n_in, n_out = sim_usage_tokens(req, text)
         return SummarizeResponse(text=text, usage=Usage(model="simulation-claude-sonnet", input_tokens=n_in,
                                                        output_tokens=n_out, cost_usd=estimate_cost(n_in, n_out), duration_ms=0))
+
+    async def extract(self, req: ExtractRequest) -> ExtractResponse:
+        """Field extraction. Default (simulation): nothing is read, nothing is invented; the backend sends the value to review."""
+        from .models import Usage
+
+        return ExtractResponse(values=[], usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0,
+                                                      cost_usd=0.0, duration_ms=0))
 
     def test_provider(self, cfg) -> dict:
         """Test double for the provider connection test (SIMULATION: no network, deterministic).

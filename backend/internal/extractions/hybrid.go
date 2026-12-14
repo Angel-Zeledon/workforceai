@@ -1,15 +1,11 @@
 package extractions
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"strings"
-	"time"
+
+	"aiworkforce/backend/internal/sanitize"
 )
 
 // ErrDataPolicy is returned by a model call the department's data rules do not allow (zero retention without an
@@ -67,67 +63,42 @@ func (h Hybrid) Extract(ctx context.Context, org, office string, doc Document, f
 	return vals, nil
 }
 
-// GeminiText is a text Completer over the Gemini generateContent endpoint (the company's provider by default).
-// BaseURL is replaceable for tests. Output is bounded; the call is never logged with its content.
-type GeminiText struct {
-	Key     string
-	Model   string
-	BaseURL string
-	Client  *http.Client
-}
+// RuntimeFn reads the values of a schema out of the pages of a document through the platform's runtime (the same
+// provider policy, budget and usage accounting as every model call). It returns ErrDataPolicy when the department's data
+// rules do not allow the call.
+type RuntimeFn func(ctx context.Context, org, office string, fields []FieldDef, pages []string) ([]Value, error)
 
-// Provider is the name the data rules know this provider by.
-func (GeminiText) Provider() string { return "gemini" }
+// RuntimeReader is the model reader of production: it asks the runtime (POST /v1/extract). The pages are capped and
+// sanitized here; the runtime treats them as data; whatever comes back is checked by Assess (quote in the page, type).
+type RuntimeReader struct{ Call RuntimeFn }
 
-// Complete sends system + user and returns the model's text.
-func (g GeminiText) Complete(ctx context.Context, _, _, system, user string) (string, error) {
-	base := g.BaseURL
-	if base == "" {
-		base = "https://generativelanguage.googleapis.com"
+func (RuntimeReader) UsesModel() bool { return true }
+
+func (r RuntimeReader) Extract(ctx context.Context, org, office string, doc Document, fields []FieldDef) ([]Value, error) {
+	if r.Call == nil {
+		return nil, fmt.Errorf("no model")
 	}
-	model := g.Model
-	if model == "" {
-		model = "gemini-3.6-flash"
+	pages := make([]string, 0, len(doc.Pages))
+	for _, p := range doc.Pages {
+		o := sanitize.Sanitize(p, sanitize.Options{Profile: sanitize.DefaultProfile, MaxChars: MaxFileChars})
+		pages = append(pages, o.Text)
 	}
-	cl := g.Client
-	if cl == nil {
-		cl = &http.Client{Timeout: 60 * time.Second}
-	}
-	body, _ := json.Marshal(map[string]any{
-		"systemInstruction": map[string]any{"parts": []any{map[string]any{"text": system}}},
-		"contents":          []any{map[string]any{"role": "user", "parts": []any{map[string]any{"text": user}}}},
-		"generationConfig":  map[string]any{"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 4096},
-	})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/v1beta/models/%s:generateContent", base, model), bytes.NewReader(body))
+	vals, err := r.Call(ctx, org, office, fields, pages)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-goog-api-key", g.Key)
-	resp, err := cl.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("the model is unavailable")
+	allowed := map[string]bool{}
+	for _, f := range fields {
+		allowed[f.Key] = true
 	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("the model refused the call")
+	out := vals[:0:0]
+	for _, v := range vals {
+		if allowed[v.Key] { // a key the schema does not have is dropped, whatever the model says
+			if v.Confidence < 0 || v.Confidence > 1 {
+				v.Confidence = 0
+			}
+			out = append(out, v)
+		}
 	}
-	var out struct {
-		Candidates []struct {
-			Content struct {
-				Parts []struct {
-					Text string `json:"text"`
-				} `json:"parts"`
-			} `json:"content"`
-		} `json:"candidates"`
-	}
-	if json.Unmarshal(raw, &out) != nil || len(out.Candidates) == 0 {
-		return "", fmt.Errorf("unreadable answer")
-	}
-	var sb strings.Builder
-	for _, p := range out.Candidates[0].Content.Parts {
-		sb.WriteString(p.Text)
-	}
-	return sb.String(), nil
+	return out, nil
 }

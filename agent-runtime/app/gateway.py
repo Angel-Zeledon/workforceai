@@ -28,7 +28,7 @@ TIERS = (SMALL, STANDARD, LARGE)
 
 # Default tier per kind of call. Anything not listed is "standard" (the provider's normal model, as before).
 DEFAULT_TIER_BY_KIND: dict[str, str] = {
-    "route": SMALL, "summarize": SMALL, "split": SMALL,
+    "route": SMALL, "summarize": SMALL, "split": SMALL, "extract": SMALL,
     "plan": LARGE, "plan_phases": LARGE, "plan_phase": LARGE, "replan": LARGE, "synthesize": LARGE, "debate": LARGE,
 }
 # Kinds that may drop to the small tier when the organization turns on adaptive routing and the prompt is short.

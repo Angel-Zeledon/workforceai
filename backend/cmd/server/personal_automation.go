@@ -12,7 +12,6 @@ import (
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/dataguard"
-	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/extractions"
@@ -123,7 +122,7 @@ func (e extractionIO) Write(ctx context.Context, org, path string, data []byte, 
 // wireExtractions builds the watched-folder extractions: the drive's version hook queues each new file and the scheduler of
 // the triggers works the queue in small batches.
 func wireExtractions(cfg config.Config, pg *postgres.Store, rec *application.Recorder, tr *triggers.Service, cw connWiring, guard *dataguard.Service,
-	budget triggers.Budget, dir triggers.Directory, dr *drive.Service, dl *dlp.Service) *extractions.Service {
+	budget triggers.Budget, dir triggers.Directory, dr *drive.Service, orch *application.Orchestrator) *extractions.Service {
 	if dr == nil || tr == nil {
 		return nil
 	}
@@ -131,7 +130,7 @@ func wireExtractions(cfg config.Config, pg *postgres.Store, rec *application.Rec
 	if pg != nil {
 		st = pg.Extractions()
 	}
-	reader, _ := extractionModel(cw, guard, dl)
+	reader := extractionReader(orch, cw)
 	svc := extractions.New(extractions.Config{Store: st, Files: extractionFiles{dr}, Extractor: reader,
 		Sheet: extractions.XLSXSheet{IO: extractionIO{dr}}, Directory: dir, Budget: budget,
 		Gate: func(ctx context.Context, org string) error {

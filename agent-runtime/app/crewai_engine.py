@@ -285,6 +285,18 @@ class _SummaryLLM(BaseModel):
     text: str
 
 
+class _ExtractedLLM(BaseModel):
+    key: str
+    value: str = ""
+    confidence: float = 0.0
+    page: int = 0
+    quote: str = ""
+
+
+class _ExtractLLM(BaseModel):
+    values: list[_ExtractedLLM] = []
+
+
 class _ChatLLM(BaseModel):
     text: str
     consult_to_agent_id: str | None = None
@@ -1094,6 +1106,23 @@ class CrewAIEngine(AgentEngine):
         if not text:
             raise bad_output("empty summary")
         return SummarizeResponse(text=text, usage=usage, provider=usage.provider, model=usage.model)
+
+    async def extract(self, req):
+        """Values of a schema out of a document, with their citations. Same provider policy as every call (the
+        organization's keys, allowed providers, tiers, region, zero retention), the budget guard and the usage record."""
+        from .extract import build_extract_prompt, clean_values
+        from .models import ExtractResponse
+
+        if not req.fields or not any(p.strip() for p in req.pages):
+            from .extract import empty_response
+            return empty_response("none")
+        res, usage = await self._run(
+            role="Analista de documentos", goal="Extraer campos de un documento citando el texto exacto, sin inventar",
+            backstory=system_rules(req.locale, "neutral"), description=build_extract_prompt(req),
+            expected="JSON con values", schema=_ExtractLLM, policy=policy_from_request(req, "extract"), kind="extract",
+            max_cost_usd=req.max_cost_usd)
+        return ExtractResponse(values=clean_values([v.model_dump() for v in res.values], req), usage=usage,
+                               provider=usage.provider, model=usage.model)
 
     # ------------------------------------------------------------ chat layer
     async def route(self, req: RouteRequest) -> RouteResponse:
