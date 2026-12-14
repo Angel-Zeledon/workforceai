@@ -269,7 +269,8 @@
       "removed": "Registry removed.",
       "none": "No registry is set: images stay on the machine that built them.",
       "active": "Agents push new images to {{url}}.",
-      "required": "Address, user name and password are needed the first time."
+      "required": "Address, user name and password are needed the first time.",
+      "urlPlaceholder": "registry.example.com/team"
     }
   },
   "pkg": {

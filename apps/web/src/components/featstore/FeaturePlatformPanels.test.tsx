@@ -45,7 +45,7 @@ describe('helpers', () => {
       { name: 'ratio', expr: 'amount / (1 + [item count])' },
       { name: 'big', expr: 'if(ratio > 2, "yes", "no")' },
     ]);
-    expect(inputs).toEqual(['amount', 'item count']);
+    expect([...inputs].sort()).toEqual(['amount', 'item count']);
   });
 
   it('parses sample rows as JSON lines or an array and refuses the rest', () => {

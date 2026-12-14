@@ -316,7 +316,8 @@
       "orchestration": "Pipelines en DAG",
       "orchestrationDetail": "Pipeline en DAG",
       "notebookServers": "Servidores de notebooks",
-      "deviceSignIn": "Inicio de sesión de la CLI"
+      "deviceSignIn": "Inicio de sesión de la CLI",
+      "dashboards": "Paneles"
     }
   },
   "access": {

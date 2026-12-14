@@ -22,6 +22,8 @@ const m = vi.hoisted(() => ({
   publish: vi.fn(),
 }));
 
+// INT22: govern2 column lineage has its own tests; its API is not mocked here.
+vi.mock('@/components/govern2/Govern2Lineage', () => ({ Govern2Lineage: () => null }));
 vi.mock('@/api/endpoints', () => ({
   schedulesApi: { list: m.schedules, patch: vi.fn(), remove: vi.fn(), runNow: vi.fn(), create: vi.fn() },
   templatesApi: { list: m.templates, remove: vi.fn(), create: vi.fn() },

@@ -78,6 +78,8 @@ const FAILED = job({
   error_details: { missing_columns: ['income'], extra_columns: ['notes'], expected_columns: ['age', 'income'] },
 });
 
+// INT22: comments (govern2) have their own tests.
+vi.mock('@/components/CommentsPanel', () => ({ CommentsPanel: () => null }));
 vi.mock('@/api/endpoints', () => ({
   featureStoreApi: { lookups: () => Promise.resolve([]), list: () => Promise.resolve([]) },
   workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'Acme' }) },

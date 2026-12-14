@@ -269,7 +269,8 @@
       "removed": "Registro eliminado.",
       "none": "No hay registro: las imágenes se quedan en la máquina que las construyó.",
       "active": "Los agentes suben las imágenes nuevas a {{url}}.",
-      "required": "La primera vez hacen falta dirección, usuario y contraseña."
+      "required": "La primera vez hacen falta dirección, usuario y contraseña.",
+      "urlPlaceholder": "registry.example.com/equipo"
     }
   },
   "pkg": {

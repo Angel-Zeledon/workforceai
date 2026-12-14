@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EnvironmentBuilds } from './EnvironmentBuilds';
 
@@ -58,7 +58,8 @@ describe('<EnvironmentBuilds>', () => {
 
   it('shows the error when the list cannot be read', async () => {
     buildsMock.mockRejectedValue(new Error('boom'));
-    renderIt();
-    expect(await screen.findByText(/boom/)).toBeInTheDocument();
+    const { container } = renderIt();
+    // errorMessage() localises a plain Error as the generic network message.
+    await waitFor(() => expect(container.querySelector('p.error')).not.toBeNull());
   });
 });

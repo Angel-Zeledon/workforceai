@@ -71,7 +71,7 @@ export function RegistryPanel({ wsId, canAdmin }: { wsId: string; canAdmin: bool
         >
           <label className="block text-sm">
             <span className="label">{t('env.registry.url')}</span>
-            <input className="input font-mono" value={urlValue} onChange={(e) => setUrl(e.target.value)} placeholder="registry.example.com/team" />
+            <input className="input font-mono" value={urlValue} onChange={(e) => setUrl(e.target.value)} placeholder={t('env.registry.urlPlaceholder')} />
             <span className="hint">{t('env.registry.urlHint')}</span>
           </label>
           <label className="block text-sm">

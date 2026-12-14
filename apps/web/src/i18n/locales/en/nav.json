@@ -150,7 +150,9 @@
     "notebookServers": "Notebook servers",
     "deviceSignIn": "CLI sign-in",
     "roles": "Roles & permissions",
-    "identity": "SSO & provisioning"
+    "identity": "SSO & provisioning",
+    "dashboards": "Dashboards",
+    "dashboard": "Dashboard"
   },
   "serviceStatus": "Service status",
   "subItems": {

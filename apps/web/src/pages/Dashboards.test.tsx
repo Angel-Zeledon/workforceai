@@ -58,8 +58,8 @@ describe('Dashboards', () => {
     const dlg = await screen.findByRole('dialog');
     await userEvent.type(within(dlg).getByLabelText('Name'), 'Boards');
     expect(within(dlg).getByRole('button', { name: 'Create' })).toBeDisabled();
-    await userEvent.click(within(dlg).getByLabelText('Project'));
-    await userEvent.click(await screen.findByRole('option', { name: 'Churn' }));
+    await screen.findByRole('option', { name: 'Churn' });
+    await userEvent.selectOptions(within(dlg).getByLabelText('Project'), 'p1');
     await userEvent.click(within(dlg).getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(createDashboard).toHaveBeenCalledWith('w1', { project_id: 'p1', name: 'Boards' }));
     expect(await screen.findByText('board page')).toBeInTheDocument();
