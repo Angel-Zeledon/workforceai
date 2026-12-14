@@ -112,7 +112,8 @@ class DeployBody(BaseModel):
 class EvalSetBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
-    items: list[dict[str, Any]] = Field(
+    # list[Any]: a malformed item gets the coded `ragops_eval_items_invalid` from the service, not pydantic's.
+    items: list[Any] = Field(
         description="[{question, expected: [{document?, contains?}], reference_answer?}]"
     )
 

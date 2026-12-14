@@ -54,7 +54,8 @@ class SimulationBody(BaseModel):
     target: dict[str, Any] = Field(description="{kind: 'endpoint' | 'pipeline', name}")
     simulator_endpoint: str = Field(max_length=64, description="Gateway endpoint that plays the user.")
     scenarios: list[dict[str, Any]] = Field(description="[{goal, persona?, opening?}]")
-    max_turns: int = Field(default=4, ge=1, le=50)
+    # Bounds come from RAGOPS_MAX_SIM_TURNS in the service (coded `ragops_simulation_invalid`).
+    max_turns: int = Field(default=4, description="Turns per conversation, 1 to the configured maximum.")
     judge: dict[str, Any] | None = Field(default=None, description="{endpoint, rubrics?} to score every conversation.")
     emit_traces: bool = True
     budget_usd: float | None = Field(default=None, gt=0, le=50)

@@ -152,7 +152,8 @@ def session_detail(db: Session, user: Any, workspace_id: str, session_id: str) -
             .limit(50)
         )
     ]
-    tools = [tool_metrics(db, t) for t in traces]
+    seen: set[tuple[str, str]] = set()  # a repeat counts across the turns of the session, not only inside one
+    tools = [tool_metrics(db, t, seen=seen) for t in traces]
     return {
         "session_id": session_id,
         "turns": turns,
@@ -164,7 +165,7 @@ def session_detail(db: Session, user: Any, workspace_id: str, session_id: str) -
 # --------------------------------------------------------------- tool calls
 
 
-def tool_metrics(db: Session, trace: GenaiTrace) -> dict[str, Any]:
+def tool_metrics(db: Session, trace: GenaiTrace, *, seen: set[tuple[str, str]] | None = None) -> dict[str, Any]:
     spans = list(
         db.scalars(
             select(GenaiSpan)
@@ -173,7 +174,7 @@ def tool_metrics(db: Session, trace: GenaiTrace) -> dict[str, Any]:
         )
     )
     per: dict[str, dict[str, Any]] = {}
-    seen: set[tuple[str, str]] = set()
+    seen = set() if seen is None else seen
     repeated = errors = 0
     for s in spans:
         d = per.setdefault(s.name, {"name": s.name, "calls": 0, "errors": 0, "ms": 0.0})

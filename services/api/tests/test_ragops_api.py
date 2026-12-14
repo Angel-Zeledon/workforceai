@@ -375,7 +375,8 @@ def test_evaluation_stops_when_its_budget_is_used_up(rc, monkeypatch):
 
     monkeypatch.setattr(runs, "submit", lambda app, rid: runs.execute(app, rid))
     # price the model so every call costs something
-    rc.c.post(f"{API}/workspaces/{rc.w.ws}/llm-prices", json={"model": "gpt-4o-mini", "input_per_mtok": 5000000, "output_per_mtok": 5000000}, headers=rc.w.h("admin"))
+    pr = rc.c.put(f"{API}/workspaces/{rc.w.ws}/llm-prices", json={"model": "gpt-4o-mini", "input_per_mtok": 100000, "output_per_mtok": 100000}, headers=rc.w.h("admin"))
+    assert pr.status_code == 200, pr.text
     p = ready_pipeline(rc)
     s = make_set(rc)
     r = rc.c.post(f"{API}/ragops/pipelines/{p['id']}/evaluate", json={"eval_set_id": s["id"], "judges": ["groundedness"], "judge_endpoint": "judge", "budget_usd": 0.01}, headers=rc.w.h("admin"))
@@ -452,7 +453,7 @@ def test_input_guardrails_mask_block_and_record_events(rc):
     assert b.status_code == 400 and b.json()["code"] == "llm_guardrail_blocked" and b.json()["params"]["rule"] == "jailbreak"
     assert len(rc.fake.requests) == n, "a refused call never reaches the provider"
     usage = rc.c.get(f"{API}/workspaces/{rc.w.ws}/llm-usage", headers=rc.w.h("admin")).json()
-    rows = usage.get("items") or usage.get("rows") or usage
+    rows = usage if isinstance(usage, list) else (usage.get("items") or usage.get("rows") or usage)
     assert "llm_guardrail_blocked" in json.dumps(rows, default=str)
     ev = rc.c.get(url(rc, "guardrails/events"), headers=rc.w.h("editor")).json()
     assert ev["total"] == 2 and ev["by_rule"] == {"pii": 1, "jailbreak": 1}
