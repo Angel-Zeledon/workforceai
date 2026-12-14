@@ -163,7 +163,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
     {
         "name": "integrations",
-        "description": "Cloud buckets, Databricks, Hugging Face, Weights & Biases and Comet: browse and export files, import datasets, models and runs, push models.",
+        "description": "Cloud buckets, Databricks, Hugging Face, Weights & Biases and Comet: browse and export files, import datasets, models and runs, push models. Also a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
     },
     {"name": "external-deployments", "description": "Monitor models served outside mymlflow."},
     {"name": "evaluations", "description": "Check a live model against a file of cases whose real results you already know."},
@@ -316,10 +316,6 @@ TAGS: list[dict[str, str]] = [
         "name": "customers",
         "description": "Customer analytics from an orders table: key numbers, RFM segments, ABC, "
         "cohorts, an overdue watch list, and ready churn / value prediction tables.",
-    },
-    {
-        "name": "integrations",
-        "description": "Use a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
     },
     {
         "name": "tracking",

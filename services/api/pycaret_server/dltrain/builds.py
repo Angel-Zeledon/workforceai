@@ -267,6 +267,7 @@ def stale_registry_digests(
     ).all()
     for a, b in jobs:
         protected.update(x for x in (a, b) if x)
+    protected |= _digests_in_recent_runs(db, older, cutoff)
     out: list[dict[str, str]] = []
     for _, r in reversed(older):
         if r.registry_digest in protected:
@@ -278,6 +279,41 @@ def stale_registry_digests(
         if limit is not None and len(out) >= limit:
             break
     return out
+
+
+def _digests_in_recent_runs(
+    db: Session, older: list[tuple[datetime, TrainingEnvironmentBuild]], cutoff: datetime
+) -> set[str]:
+    """Digests a tracking run created since ``cutoff`` refers to (INT22 seam).
+
+    A run logged from code (``mymlflow run``, the SDK, an MLflow client) carries the image in its
+    tags (``mymlflow.image_digest`` / ``mymlflow.image_registry``) even when no training job of
+    this server made it, e.g. a run that was imported or whose job was deleted. Content digests are
+    global, so the lookup is not limited to the workspace: at worst a copy is kept a little longer.
+    """
+    from pycaret_server.db import TrackingKV
+
+    by_value: dict[str, str] = {}
+    for _, r in older:
+        by_value[str(r.registry_digest)] = str(r.registry_digest)
+        by_value[f"{r.registry_ref}@{r.registry_digest}"] = str(r.registry_digest)
+    if not by_value:
+        return set()
+    try:
+        values = db.scalars(
+            select(TrackingKV.value)
+            .join(Run, Run.id == TrackingKV.run_id)
+            .where(
+                TrackingKV.kind == "tag",
+                TrackingKV.key.in_((TAG_DIGEST, TAG_REGISTRY)),
+                TrackingKV.value.in_(list(by_value)),
+                Run.created_at >= cutoff,
+            )
+        ).all()
+    except Exception:  # noqa: BLE001 - when in doubt, keep everything
+        _log.warning("tracking-run digest check failed; no registry copy offered for deletion", exc_info=True)
+        return set(by_value.values())
+    return {by_value[v] for v in values if v in by_value}
 
 
 def record_registry_deletes(db: Session, tj: TrainingJob, body: dict[str, Any]) -> int:

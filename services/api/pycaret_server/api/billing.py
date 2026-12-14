@@ -95,6 +95,9 @@ class UsageItem(BaseModel):
         "integration_connections",
         "compute_pools",
         "pool_nodes",
+        "feature_stream_ingests",
+        "feature_transforms",
+        "quarantined_rows",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).

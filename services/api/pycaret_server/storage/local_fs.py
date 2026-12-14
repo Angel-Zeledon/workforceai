@@ -68,14 +68,19 @@ class LocalFsObjectStore(ObjectStore):
         return self._uri_for(p)
 
     def put_file(self, key: str, fp: BinaryIO) -> str:
+        from pycaret_server.artifact_integrity import integrity
+
         p = self._path_for(key)
         p.parent.mkdir(parents=True, exist_ok=True)
+        src = integrity.HashingReader(fp) if integrity.is_serialized(key) else fp
         with p.open("wb") as out:
             while True:
-                chunk = fp.read(64 * 1024)
+                chunk = src.read(64 * 1024)
                 if not chunk:
                     break
                 out.write(chunk)
+        if isinstance(src, integrity.HashingReader):
+            Path(str(p) + integrity.SIG_SUFFIX).write_bytes(integrity.sign_digest(src.hexdigest()))
         return self._uri_for(p)
 
     def get_bytes(self, uri: str) -> bytes:

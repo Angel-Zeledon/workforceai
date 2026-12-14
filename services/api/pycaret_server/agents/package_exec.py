@@ -49,7 +49,11 @@ def package_cache() -> Path:
 def fetch_package(client: Any, pkg: dict[str, Any]) -> Path:
     """The package unpacked in a folder cached by its SHA-256 (checked after download)."""
     sha = str(pkg.get("sha256") or "")
-    folder = package_cache() / (sha[:32] or "nosha")
+    # INT22 integrity seam: the server's recorded SHA-256 is the only thing that
+    # vouches for the bytes ``package_loader`` will unpickle, so it is required.
+    if len(sha) != 64:
+        raise RuntimeError("the package has no checksum, so it was not loaded")
+    folder = package_cache() / sha[:32]
     if (folder / ".ready").exists():
         return folder
     shutil.rmtree(folder, ignore_errors=True)
@@ -60,7 +64,7 @@ def fetch_package(client: Any, pkg: dict[str, Any]) -> Path:
         with open(blob, "rb") as fh:
             while chunk := fh.read(1 << 20):
                 h.update(chunk)
-        if sha and h.hexdigest() != sha:
+        if h.hexdigest() != sha:
             raise RuntimeError("the downloaded package does not match its checksum")
         folder.mkdir(parents=True, exist_ok=True)
         if pkg.get("archive") == "file":

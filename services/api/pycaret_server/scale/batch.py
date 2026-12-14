@@ -166,6 +166,9 @@ def predict_bytes(model_blob: bytes, input_blob: bytes) -> bytes:
         import cloudpickle
     except ImportError:  # noqa: BLE001
         import pickle as cloudpickle  # type: ignore[no-redef]
+    # The server checked the bytes against their signature before sending them
+    # (``integrity.read_verified`` in ``run_batch`` / ``agent_tasks.model_blob``);
+    # remote workers do not hold the server secret.
     pipe = cloudpickle.loads(model_blob)
     frame = parquet_to_frame(input_blob)
     return frame_to_parquet(predictions(pipe, frame).reset_index(drop=True))
@@ -697,7 +700,9 @@ def _run_remote(backend: str, batch_id: str, task_ids: list[str]) -> None:
             return
         try:
             _b, d, sc = _context(session, claimed[0])
-            model_blob = get_object_store().get_bytes(_expected(session, d)[2])
+            from pycaret_server.artifact_integrity import integrity
+
+            model_blob = integrity.read_verified(_expected(session, d)[2], get_object_store())
         except Exception as exc:  # noqa: BLE001
             for t in claimed:
                 fail(session, t, exc)

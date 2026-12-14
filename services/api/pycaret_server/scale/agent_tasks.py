@@ -127,7 +127,9 @@ def model_blob(db: Session, agent: Any, task_id: str) -> bytes:
 
     task = own_task(db, agent, task_id)
     _b, d, _sc = batch._context(db, task)  # noqa: SLF001
-    return get_object_store().get_bytes(batch._expected(db, d)[2])  # noqa: SLF001
+    from pycaret_server.artifact_integrity import integrity
+
+    return integrity.read_verified(batch._expected(db, d)[2], get_object_store())  # noqa: SLF001
 
 
 def accept_output(db: Session, agent: Any, task_id: str, blob: bytes) -> dict[str, Any]:

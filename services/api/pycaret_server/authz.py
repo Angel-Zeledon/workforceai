@@ -177,6 +177,20 @@ _CLASSIFIED_ROOTS: tuple[str, ...] = (f"{_API}/", "/api/2.0/mlflow/", "/llm/v1/"
 
 #: ``(method, path) -> permission`` exceptions to the rules below.
 OVERRIDES: dict[tuple[str, str], str] = {
+    # INT22 (merged branches): scoring and read-style POSTs keep working for
+    # prediction keys / viewers, as GET-like calls everywhere else do.
+    ("POST", f"{_API}/feature-views/{{view_id}}/online"): "model.predict",
+    ("POST", f"{_API}/serving-runtimes/{{runtime_id}}/predict"): "model.predict",
+    ("POST", f"{_API}/deployments/{{endpoint_slug}}/predict-async"): "model.predict",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/training-sets/preview"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/training-sets/sql"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/feature-transforms/preview"): "workspace.read",
+    ("POST", f"{_API}/ragops/pipelines/{{pipeline_id}}/query"): "workspace.read",
+    ("POST", f"{_API}/ragops/pipelines/{{pipeline_id}}/ask"): "llm.use",
+    ("POST", f"{_API}/ragops/traces/{{trace_id}}/tool-check"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/ragops/guardrails/test"): "llm.use",
+    ("POST", f"{_API}/genai/traces/{{trace_pk}}/feedback"): "comment.write",
+    ("POST", f"{_API}/runs/estimate"): "workspace.read",  # enterprise: a time estimate, stores nothing
     # Reads disguised as POST.
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",
@@ -410,6 +424,50 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "labeling": "label.write",
         "model-validation": "experiment.write",
         "evidence": "audit.read",
+        # INT22: tags of the branches merged after this matrix was written (wave 11-14,
+        # enterprise). Build / operate tiers, so no editor loses access; admin-only
+        # handlers (costs prices / budgets, audit streams) keep their own admin check.
+        "agent-evaluation": "experiment.write",
+        "audit-streams": "settings.manage",
+        "automl": "experiment.write",
+        "backtests": "experiment.write",
+        "bias-mitigation": "experiment.write",
+        "costs": "settings.manage",
+        "custom-estimators": "experiment.write",
+        "custom-metrics": "experiment.write",
+        "data-contracts": "workspace.read",  # a check that stores nothing
+        "data-scale": "data.write",
+        "data-validation": "data.write",
+        "data-versions": "data.write",
+        "explanations": "monitoring.manage",
+        "fairness": "experiment.write",
+        "feature-store": "data.write",
+        "finetune": "experiment.write",
+        "genai": "experiment.write",
+        "guardrails": "llm.manage",
+        "huggingface": "connection.manage",
+        "lineage-governance": "model.register",
+        "lineage-graph": "data.write",
+        "managed-compute": "compute.manage",
+        "metrics": "analysis.write",
+        "model-monitoring": "monitoring.manage",
+        "neural-networks": "experiment.write",
+        "notebook-management": "experiment.write",
+        "notebook-servers": "experiment.write",
+        "optimization": "experiment.write",
+        "orchestration": "experiment.write",
+        "rag-pipelines": "experiment.write",
+        "reason-codes": "experiment.write",
+        "registry-governance": "model.register",
+        "reproducibility": "experiment.write",
+        "responsible-ai": "experiment.write",
+        "serving": "deployment.manage",
+        "tracking-boards": "experiment.write",
+        "tracking-import": "experiment.write",
+        "tracking-reports": "experiment.write",
+        "training": "experiment.write",
+        "validation": "experiment.write",
+        "vision-finetuning": "experiment.write",
     }.items()
 }
 _FALLBACK_READ = "workspace.read"

@@ -41,9 +41,49 @@ def _key() -> bytes:
 
 def sign(blob: bytes) -> bytes:
     """Return the sidecar content for ``blob``."""
-    digest = hashlib.sha256(blob).hexdigest()
+    return sign_digest(hashlib.sha256(blob).hexdigest())
+
+
+def sign_digest(digest: str) -> bytes:
+    """Sidecar content for a SHA-256 hex digest computed while streaming (``put_file``)."""
     mac = hmac.new(_key(), digest.encode(), hashlib.sha256).hexdigest()
     return json.dumps({"sha256": digest, "hmac": mac, "v": 1}).encode()
+
+
+class HashingReader:
+    """File wrapper that hashes what is read through it (streamed uploads are signed too)."""
+
+    def __init__(self, fp) -> None:  # noqa: ANN001
+        self._fp = fp
+        self._h = hashlib.sha256()
+
+    def read(self, size: int = -1) -> bytes:
+        chunk = self._fp.read(size)
+        if chunk:
+            self._h.update(chunk)
+        return chunk
+
+    def hexdigest(self) -> str:
+        return self._h.hexdigest()
+
+
+def read_verified(uri: str, store=None) -> bytes:  # noqa: ANN001
+    """Bytes of a stored artifact, refused unless they match their sidecar (INT22 seam).
+
+    For every reader that hands stored model bytes to ``pickle`` / ``cloudpickle``
+    outside ``serving.DeploymentRegistry`` (scale batch scoring, scale agent tasks).
+    """
+    if store is None:
+        from pycaret_server.storage import get_object_store
+
+        store = get_object_store()
+    blob = store.get_bytes(uri)
+    try:
+        sidecar = store.get_bytes(uri + SIG_SUFFIX)
+    except Exception:  # noqa: BLE001 - no signature stored (older artifact)
+        sidecar = None
+    verify(blob, sidecar, name=uri)
+    return blob
 
 
 def verify(blob: bytes, sidecar: bytes | None, *, name: str = "artifact") -> None:
