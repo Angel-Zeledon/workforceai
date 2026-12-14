@@ -298,6 +298,14 @@ function FleetLine({
   const { t } = useTranslation('deploy');
   const bar = budgetBar(r.budget.remaining_pct);
   const model = r.model?.name ? `${r.model.name}${r.model.version ? ` v${r.model.version}` : ''}` : null;
+  const rt = r.runtime;
+  const runtime = !rt
+    ? null
+    : rt.status === 'scaled_to_zero'
+      ? t('fleet.runtimeZero', { name: rt.name })
+      : rt.replicas != null
+        ? t('fleet.runtimeReplicas', { name: rt.name, count: rt.replicas })
+        : t('fleet.runtimeRange', { name: rt.name, min: rt.min_replicas, max: rt.max_replicas });
   return (
     <tr className="border-t border-[#f1f1f3] align-top dark:border-ink-800">
       <td className="px-3 py-2">
@@ -319,7 +327,7 @@ function FleetLine({
               {r.slug}
             </Link>
             <div className="text-[11.5px] text-ink-500">
-              {[model, t(`fleet.mode.${r.mode}`), r.runtime ? runtimeLabel(t, r) : null].filter(Boolean).join(' · ')}
+              {[model, t(`fleet.mode.${r.mode}`), runtime].filter(Boolean).join(' · ')}
             </div>
           </div>
         </div>
@@ -385,13 +393,3 @@ function FleetLine({
     </tr>
   );
 }
-
-function runtimeLabel(t: (k: string, o?: Record<string, unknown>) => string, r: FleetRow): string {
-  const rt = r.runtime;
-  if (!rt) return '';
-  if (rt.status === 'scaled_to_zero') return t('fleet.runtimeZero', { name: rt.name });
-  return rt.replicas != null
-    ? t('fleet.runtimeReplicas', { name: rt.name, count: rt.replicas })
-    : t('fleet.runtimeRange', { name: rt.name, min: rt.min_replicas, max: rt.max_replicas });
-}
-

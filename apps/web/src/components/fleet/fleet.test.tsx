@@ -127,9 +127,9 @@ describe('FleetTab', () => {
     const user = userEvent.setup();
     mount(<FleetTab wsId="ws1" />);
     await screen.findByRole('link', { name: 'alpha' });
-    await user.click(screen.getByRole('button', { name: /Error budget/ }));
+    await user.click(screen.getByRole('button', { name: 'Error budget' }));
     await waitFor(() => expect(fleet.list).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ sort: 'budget', order: 'asc' })));
-    await user.click(screen.getByRole('button', { name: /Error budget/ }));
+    await user.click(screen.getByRole('button', { name: 'Error budget' }));
     await waitFor(() => expect(fleet.list).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ sort: 'budget', order: 'desc' })));
     await user.type(screen.getByRole('searchbox', { name: 'Search endpoints' }), 'alp');
     await waitFor(() => expect(fleet.list).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ q: 'alp' })));
