@@ -83,7 +83,7 @@ func wireWorkspaces(ctx context.Context, cfg config.Config, log *slog.Logger, pg
 	if cfg.EnableDemoReset { // demo/dev deployments only: the demo company gets business documents
 		seedDemoShared(ctx, dsvc, cfg.App.OrgID, log)
 	}
-	asvc := artifacts.New(artifacts.Config{Store: astore, Collab: collab, Blobs: blobs, WriteGate: readOnlyGate(cw.ctl), Rec: rec, Core: store, Asker: orch, OrgID: cfg.App.OrgID, Log: log,
+	asvc := artifacts.New(artifacts.Config{Store: astore, Collab: collab, Blobs: blobs, WriteGate: readOnlyGate(cw.ctl), Rec: rec, Core: store, Asker: orch, OrgID: cfg.App.OrgID, Log: log, AILabel: aiLabel.Doc,
 		Projects:   projectLookup(func(ctx context.Context, id string) (string, string, error) { return psvc.Info(ctx, id) }),
 		CustomerOf: customerOf(cust)}) // B12: referenced artifacts and cell citations stay inside the task's customer
 	pcfg := projects.Config{Store: pstore, Orch: orch, Core: store, Approvals: approvals, Rec: rec, Runtime: rt, Guard: guard, Sink: deliverableSink{next: asvc, drive: dsvc, log: log}, OrgID: cfg.App.OrgID, MaxAttempts: max(1, cfg.App.TaskMaxAttempts), Log: log, Limits: cfg.Projects, PlanLimits: planLimits}

@@ -321,8 +321,8 @@ func (s *Service) GetPack(ctx context.Context, org string, a bizrec.Actor, id st
 
 // PurgeDrafts erases the content of the drafts nobody released whose retention ended. The record stays (who, when,
 // that it expired) so the audit trail has no hole; the sections and the one-pager are gone. A legal hold is honored by
-// the caller: held(id) true skips the pack. Returns how many were purged.
-func (s *Service) PurgeDrafts(ctx context.Context, org string, held func(id string) bool) (int, error) {
+// the caller: held(pack) true skips the pack. Returns how many were purged.
+func (s *Service) PurgeDrafts(ctx context.Context, org string, held func(p BoardPack) bool) (int, error) {
 	all, err := s.Store.List(ctx, org, bizrec.KindBoardPack)
 	if err != nil {
 		return 0, err
@@ -331,7 +331,7 @@ func (s *Service) PurgeDrafts(ctx context.Context, org string, held func(id stri
 	n := 0
 	for _, r := range all {
 		p := packOf(r)
-		if p.Status != PackDraft || p.ExpiresAt == nil || now.Before(*p.ExpiresAt) || held != nil && held(p.ID) {
+		if p.Status != PackDraft || p.ExpiresAt == nil || now.Before(*p.ExpiresAt) || held != nil && held(p) {
 			continue
 		}
 		p.Status, p.Sections, p.OnePager, p.UpdatedAt = PackExpired, nil, nil, now

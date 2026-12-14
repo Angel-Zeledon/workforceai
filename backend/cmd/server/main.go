@@ -467,6 +467,14 @@ func run(log *slog.Logger) error {
 	if deps.TenantData != nil && deps.Governance != nil && deps.Governance.Holds != nil {
 		deps.TenantData.Holds = deps.Governance.Holds // erasing one person respects the legal holds (tenantdata/person.go)
 	}
+	{ // Marketing and Dirección: reminders of agreements and the erasure of board-pack drafts (bizwork_jobs.go)
+		jobs := &bizJobs{log: log, dir: deps.Direction, accts: authStore, nsvc: notifySvc, psvc: pushSvc}
+		jobs.orgs, _ = store.(application.OrgLister)
+		if deps.Governance != nil {
+			jobs.holds = deps.Governance.Holds
+		}
+		jobs.start(ctx)
+	}
 	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)

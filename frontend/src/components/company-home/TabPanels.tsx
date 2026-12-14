@@ -41,6 +41,7 @@ import { DataProtectionSettings } from "../settings/DataProtectionSettings";
 import { IdentitySettings } from "../settings/IdentitySettings";
 import { ConnectionsView } from "../connections/ConnectionsView";
 import { KillSwitchDialog } from "../security/KillSwitchDialog";
+import { CompanyWork } from "../bizwork/WorkTab";
 
 /** Pills to move between the sections of a tab; the address (?s=) keeps the choice so a link opens the same place. */
 function SectionNav({ tab, section }: { tab: CompanyTab; section: string }) {
@@ -83,11 +84,13 @@ export function DepartmentsTab({ rows, err, onReload, canTrace }: { rows: Direct
 }
 
 function Results({ section }: { section: string }) {
+  if (section === "okr" || section === "portfolio" || section === "board") return <CompanyWork section={section} />;
   return section === "adoption" ? <AdoptionTab /> : section === "reports" ? <Pad><AdminReports /></Pad> : <OutcomesPanel />;
 }
 
 function Budget({ section }: { section: string }) {
   switch (section) {
+    case "capture": return <CompanyWork section="capture" />;
     case "chargeback": return <ChargebackPanel />;
     case "sla": return <ApprovalSlaPanel />;
     case "spend": return <Pad><AdminSpend /></Pad>;

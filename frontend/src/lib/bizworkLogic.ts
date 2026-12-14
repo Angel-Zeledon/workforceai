@@ -55,3 +55,85 @@ const CAT_KEY: Record<string, string> = {
 };
 export function categoryKey(c: string): string { return CAT_KEY[c] ?? CAT_KEY.otro; }
 export function escalationKey(e: string | undefined): string | null { return e === "legal" ? "bizwork.esc.legal" : e === "vocero" ? "bizwork.esc.spokesperson" : null; }
+
+// ---- which sections a department sees ----
+
+export type WorkSection = "claims" | "voice" | "editorial" | "ai" | "comments" | "agreements" | "okr" | "portfolio" | "board" | "budget";
+
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const MARKETING = ["marketing", "mercadotecnia", "comunicacion", "comunicaciones", "prensa", "relaciones publicas", "brand", "marca", "communications", "comunicacao"];
+const DIRECTION = ["direccion", "direction", "pmo", "proyectos", "estrategia", "strategy", "gerencia general", "direcao", "diretoria"];
+
+/** What a department's «Trabajo» tab offers: Marketing/Comunicación gets the content tools, Dirección/PMO the management
+ *  ones, the rest of the departments agreements, objectives and the budget capture. The server still decides what is read. */
+export function workSections(officeName: string, general: boolean): WorkSection[] {
+  const n = fold(officeName);
+  if (!general && MARKETING.some((w) => n.includes(w))) return ["editorial", "claims", "voice", "ai", "comments", "agreements", "okr", "budget"];
+  if (general || DIRECTION.some((w) => n.includes(w))) return ["okr", "portfolio", "agreements", "board", "budget"];
+  return ["agreements", "okr", "budget"];
+}
+
+// ---- calendar ----
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+export const isoDay = (y: number, m: number, d: number) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
+
+/** The days of a month as weeks (Monday first); null fills the days of the neighbouring months. */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const first = new Date(Date.UTC(year, month, 1));
+  const lead = (first.getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const cells: (string | null)[] = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => isoDay(year, month, i + 1))];
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/** First and last day of a month, as the calendar endpoint wants them. */
+export function monthRange(year: number, month: number): [string, string] {
+  return [isoDay(year, month, 1), isoDay(year, month, new Date(Date.UTC(year, month + 1, 0)).getUTCDate())];
+}
+
+/** The seven days of the week that holds `day` (Monday first). */
+export function weekOf(day: string): string[] {
+  const d = new Date(`${day}T00:00:00Z`);
+  const mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000);
+  return Array.from({ length: 7 }, (_, i) => new Date(mon.getTime() + i * 86400000).toISOString().slice(0, 10));
+}
+
+// ---- forms ----
+
+/** One item per line, trimmed, empty lines out. */
+export const splitLines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+
+/** A number typed by a person («1,250.50», «1 250,5», «$300»), or null when the cell is empty or is not a number. */
+export function parseAmount(raw: string): number | null {
+  let s = raw.replace(/[^\d.,-]/g, "");
+  if (!s || s === "-") return null;
+  const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
+  if (lc > -1 && ld > -1) s = lc > ld ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  else if (lc > -1) s = /,\d{1,2}$/.test(s) ? s.replace(",", ".") : s.replace(/,/g, "");
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+export const lineTotal = (months: (number | null)[]): number => months.reduce<number>((a, m) => a + (m ?? 0), 0);
+
+/** The sum checks the server will also make, so the person sees the problem before saving. */
+export function sheetIssues(lines: { months: (number | null)[]; total?: number | null }[]): { line: number; kind: "line_total" | "negative" | "no_lines" }[] {
+  if (!lines.length) return [{ line: 0, kind: "no_lines" }];
+  const out: { line: number; kind: "line_total" | "negative" | "no_lines" }[] = [];
+  lines.forEach((l, i) => {
+    if (l.months.some((m) => m != null && m < 0)) out.push({ line: i + 1, kind: "negative" });
+    if (l.total != null && Math.abs(l.total - lineTotal(l.months)) > 0.005) out.push({ line: i + 1, kind: "line_total" });
+  });
+  return out;
+}
+
+export function money(n: number, locale = "es-MX"): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
+}
+
+/** Today in YYYY-MM-DD (the server resolves relative dates; this is only the default of the date fields). */
+export const today = (d = new Date()): string => d.toISOString().slice(0, 10);

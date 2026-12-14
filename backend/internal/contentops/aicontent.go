@@ -257,3 +257,20 @@ func (s *Service) AIRegister(ctx context.Context, org string, a bizrec.Actor) ([
 	}
 	return out, nil
 }
+
+// ExportLabel is the legend an export (a Word file, a presentation) carries when the company configured one. With the
+// policy «always» every export carries it; with «markets» the exports made by an agent do (they may leave for a market
+// where the legend is required; the document itself does not know its markets). Empty when none is due.
+func (s *Service) ExportLabel(ctx context.Context, org, lang string, agentMade bool) string {
+	p := s.LabelPolicyOf(ctx, org)
+	text, _ := p.Required(nil, lang)
+	switch p.Mode {
+	case "always":
+		return text
+	case "markets":
+		if agentMade {
+			return text
+		}
+	}
+	return ""
+}

@@ -3,6 +3,7 @@ package directionops
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -12,6 +13,7 @@ import (
 	"github.com/xuri/excelize/v2"
 
 	"aiworkforce/backend/internal/bizrec"
+	"aiworkforce/backend/internal/domain"
 )
 
 // Budget capture (C15): every department fills the same template (concept by month), the sheet is checked (the sums
@@ -243,6 +245,23 @@ func (s *Service) SaveSheet(ctx context.Context, org string, a bizrec.Actor, off
 		return b, nil, err
 	}
 	s.Log(ctx, org, a, "budget.saved", id, map[string]any{"lines": len(b.Lines)})
+	return b, CheckSheet(b), nil
+}
+
+// Sheet returns the capture of a department for a year (an empty draft when nothing was saved), for the people who may read
+// it (the department's members; the direction reads the consolidation).
+func (s *Service) Sheet(ctx context.Context, org string, a bizrec.Actor, office string, year int) (BudgetSheet, []BudgetIssue, error) {
+	if year < 2000 || year > 2100 {
+		return BudgetSheet{}, nil, bizrec.Invalid("year is not valid")
+	}
+	r, _, err := s.Load(ctx, org, a, bizrec.KindBudgetSheet, fmt.Sprintf("budget-%s-%d", office, year))
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return BudgetSheet{ID: fmt.Sprintf("budget-%s-%d", office, year), OfficeID: office, Year: year, Currency: "MXN", Lines: []BudgetLine{}}, nil, nil
+		}
+		return BudgetSheet{}, nil, err
+	}
+	b := sheetOf(r)
 	return b, CheckSheet(b), nil
 }
 

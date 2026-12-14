@@ -129,6 +129,7 @@ func (s *Service) Capture(ctx context.Context, org string, a bizrec.Actor, in Ca
 	if err != nil {
 		return CaptureResult{}, err
 	}
+	thisMeeting := meetingKey(in.MeetingID, in.MeetingDate)
 	var open []Agreement
 	have := map[string]bool{}
 	for _, r := range all {
@@ -136,7 +137,7 @@ func (s *Service) Capture(ctx context.Context, org string, a bizrec.Actor, in Ca
 			continue
 		}
 		ag := agOf(r)
-		if ag.MeetingID == in.MeetingID && in.MeetingID != "" {
+		if meetingKey(ag.MeetingID, ag.MeetingDate) == thisMeeting {
 			have[bizrec.Fold(ag.Text)] = true // this meeting was already captured: idempotent
 		}
 		if ag.Status == AgOpen {
@@ -155,7 +156,7 @@ func (s *Service) Capture(ctx context.Context, org string, a bizrec.Actor, in Ca
 		}
 		carried := ""
 		for _, o := range open {
-			if o.MeetingID != in.MeetingID && bizrec.Fold(o.Text) == bizrec.Fold(text) {
+			if meetingKey(o.MeetingID, o.MeetingDate) != thisMeeting && bizrec.Fold(o.Text) == bizrec.Fold(text) {
 				carried = o.ID
 				break
 			}
@@ -182,7 +183,7 @@ func (s *Service) Capture(ctx context.Context, org string, a bizrec.Actor, in Ca
 		}
 	}
 	for _, o := range open {
-		if o.MeetingID != in.MeetingID {
+		if meetingKey(o.MeetingID, o.MeetingDate) != thisMeeting {
 			o.Overdue = overdue(o, now)
 			res.Pending = append(res.Pending, o)
 		}
@@ -190,6 +191,15 @@ func (s *Service) Capture(ctx context.Context, org string, a bizrec.Actor, in Ca
 	sortAg(res.Pending)
 	s.Log(ctx, org, a, "agreements.captured", key, map[string]any{"created": len(res.Created), "pending": len(res.Pending), "no_owner": len(res.NoOwner)})
 	return res, nil
+}
+
+// meetingKey tells two meetings apart: by id when the calendar gave one, else by the date they were held on (a series
+// has one meeting per day).
+func meetingKey(id, date string) string {
+	if id != "" {
+		return "id:" + id
+	}
+	return "date:" + date
 }
 
 func refDate(d string, now time.Time) time.Time {
@@ -312,12 +322,36 @@ type Reminder struct {
 // Reminders groups the open agreements that are overdue or due within `days` days by owner. An agreement without
 // owner is reported under an empty owner: somebody has to assign it. Nothing is sent from here.
 func (s *Service) Reminders(ctx context.Context, org string, a bizrec.Actor, days int) ([]Reminder, error) {
-	if days < 0 || days > 60 {
-		days = 3
-	}
 	pend, err := s.Pending(ctx, org, a, "", "")
 	if err != nil {
 		return nil, err
+	}
+	return s.group(pend, days), nil
+}
+
+// DueForJob is Reminders for the scheduled sender: it reads every department's open agreements of the organization
+// (the job acts for the company and shows nothing to anybody; each owner is only told about their own).
+func (s *Service) DueForJob(ctx context.Context, org string, days int) ([]Reminder, error) {
+	rs, err := s.Store.List(ctx, org, bizrec.KindAgreement)
+	if err != nil {
+		return nil, err
+	}
+	now := s.Clock()
+	var pend []Agreement
+	for _, r := range rs {
+		ag := agOf(r)
+		if ag.Status != AgOpen {
+			continue
+		}
+		ag.Overdue = overdue(ag, now)
+		pend = append(pend, ag)
+	}
+	return s.group(pend, days), nil
+}
+
+func (s *Service) group(pend []Agreement, days int) []Reminder {
+	if days < 0 || days > 60 {
+		days = 3
 	}
 	now := s.Clock()
 	limit := now.AddDate(0, 0, days).Format("2006-01-02")
@@ -345,5 +379,5 @@ func (s *Service) Reminders(ctx context.Context, org string, a bizrec.Actor, day
 	for _, k := range keys {
 		out = append(out, *by[k])
 	}
-	return out, nil
+	return out
 }

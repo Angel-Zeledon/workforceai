@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync/atomic"
 
 	"github.com/xuri/excelize/v2"
 
@@ -59,19 +60,25 @@ func wireBizWork(deps *api.Deps, pg *postgres.Store, rec *application.Recorder, 
 		return false
 	}
 	deps.Content = contentops.New(core, legal)
-	var src directionops.SourceReader
+	aiLabel.set(func(ctx context.Context, org, lang string, agentMade bool) string {
+		if lang == "" {
+			lang = "es"
+		}
+		return deps.Content.ExportLabel(ctx, org, lang, agentMade)
+	})
+	var drv directionops.SourceReader
 	if dr != nil {
-		src = driveSources{dr: dr}
+		drv = driveSources{dr: dr}
 	}
-	deps.Direction = directionops.New(core, src)
+	deps.Direction = directionops.New(core, okrSources{drive: drv, store: deps.Store, offices: officesSvc, conns: deps.Conns})
 }
 
 // driveSources reads the data behind a key result under the permissions of the person: a cell of a spreadsheet of the
-// drive, only where the person may read that path. The other kinds (outcomes, usage, connections) are not wired yet:
-// Can answers false, so a key result cannot be attached to them and nothing is read.
+// drive, only where the person may read that path. The other kinds are read by okrSources (wire_okr_sources.go).
 type driveSources struct{ dr *drive.Service }
 
-func (d driveSources) Can(ctx context.Context, _, person string, s directionops.Source) bool {
+func (d driveSources) Can(ctx context.Context, _ string, a bizrec.Actor, s directionops.Source) bool {
+	person := a.ID
 	if s.Kind != directionops.SrcDriveCell || person == "" {
 		return false
 	}
@@ -83,8 +90,8 @@ func (d driveSources) Can(ctx context.Context, _, person string, s directionops.
 	return err == nil
 }
 
-func (d driveSources) Read(ctx context.Context, org, person string, s directionops.Source) (float64, error) {
-	if !d.Can(ctx, org, person, s) {
+func (d driveSources) Read(ctx context.Context, org string, a bizrec.Actor, s directionops.Source) (float64, error) {
+	if !d.Can(ctx, org, a, s) {
 		return 0, directionops.ErrNoAccess
 	}
 	f, err := d.dr.FileByPath(ctx, s.Ref)
@@ -125,3 +132,26 @@ func (d driveSources) Read(ctx context.Context, org, person string, s directiono
 	}
 	return out, nil
 }
+
+// aiLabel is how the exports (Word files, presentations) learn the legend «generated with AI» the company configured.
+// The artifacts and the drive are built before the marketing service exists, so they read it through this hook, which
+// wireBizWork fills in (until then, and without the service, nothing is added).
+var aiLabel aiLabelHook
+
+type aiLabelHook struct {
+	f atomic.Pointer[func(ctx context.Context, org, lang string, agentMade bool) string]
+}
+
+func (h *aiLabelHook) set(f func(ctx context.Context, org, lang string, agentMade bool) string) {
+	h.f.Store(&f)
+}
+
+func (h *aiLabelHook) Doc(ctx context.Context, org, lang string, agentMade bool) string {
+	if f := h.f.Load(); f != nil {
+		return (*f)(ctx, org, lang, agentMade)
+	}
+	return ""
+}
+
+// Deck is for a presentation an agent builds, so it is always agent-made.
+func (h *aiLabelHook) Deck(ctx context.Context, org string) string { return h.Doc(ctx, org, "", true) }

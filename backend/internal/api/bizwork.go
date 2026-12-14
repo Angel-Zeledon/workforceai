@@ -424,6 +424,7 @@ func (s *server) mountDirectionOps(r chi.Router) {
 	r.With(write).Post("/board-packs/{id}/revise", s.revisePackBoard)
 	r.With(read).Get("/budget/template", s.budgetTemplate)
 	r.With(read).Get("/budget/consolidated", s.budgetConsolidated)
+	r.With(read).Get("/budget/{office}/{year}", s.getBudgetSheet)
 	r.With(write).Put("/budget/{office}/{year}", s.saveBudget)
 	r.With(write).Post("/budget/{office}/{year}/import", s.importBudget)
 	r.With(write).Post("/budget/{office}/{year}/submit", s.submitBudget)
@@ -905,4 +906,18 @@ func (s *server) budgetConsolidated(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, c)
+}
+
+func (s *server) getBudgetSheet(w http.ResponseWriter, r *http.Request) {
+	office, year, err := budgetKey(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	b, issues, err := s.Direction.Sheet(r.Context(), s.org(r), s.bizActor(r), office, year)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"sheet": b, "issues": list(issues), "total": b.SheetTotal()})
 }

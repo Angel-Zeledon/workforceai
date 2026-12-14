@@ -80,6 +80,9 @@ type AgentFS struct {
 	// nil means the default master. AgentName (optional) is the name that signs tracked changes and comments.
 	DeckTemplate func(ctx context.Context, org, agentID string) []byte
 	AgentName    func(ctx context.Context, org, agentID string) string
+	// AILabel (optional) returns the legend «generated with AI» the company configured for what its agents produce
+	// (AI Act art. 50); a presentation an agent builds ends with a slide that carries it. Empty or nil: none.
+	AILabel func(ctx context.Context, org string) string
 }
 
 // Plan is the verdict about an agent action BEFORE running it (pure: no writes).
@@ -1054,6 +1057,16 @@ func (a *AgentFS) buildDeck(ctx context.Context, org string, sc scope, raw any) 
 			return nil, &officedoc.Error{Code: "invalid_args", Msg: fmt.Sprintf("slide %d: the image could not be read", i+1)}
 		}
 		im.Data = b
+	}
+	if a.AILabel != nil {
+		if l := a.AILabel(ctx, org); l != "" {
+			if len(deck.Slides) < officedoc.MaxSlides {
+				deck.Slides = append(deck.Slides, officedoc.Slide{Title: "AI", Text: l})
+			} else {
+				last := &deck.Slides[len(deck.Slides)-1]
+				last.Notes = strings.TrimSpace(last.Notes + "\n" + l)
+			}
+		}
 	}
 	var tpl []byte
 	if a.DeckTemplate != nil {

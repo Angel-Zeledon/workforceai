@@ -23,14 +23,15 @@ const org = biztest.Org
 // fakeSources: the files "/Finanzas/ventas.xlsx" can be read by u-fin and the administrator, nobody else.
 type fakeSources struct{ val float64 }
 
-func (f fakeSources) Can(_ context.Context, _, person string, s Source) bool {
+func (f fakeSources) Can(_ context.Context, _ string, a bizrec.Actor, s Source) bool {
+	person := a.ID
 	if s.Kind == SrcDriveCell && strings.HasPrefix(s.Ref, "/Finanzas/") {
 		return person == "u-fin" || person == "u-owner"
 	}
 	return true
 }
-func (f fakeSources) Read(c context.Context, o, person string, s Source) (float64, error) {
-	if !f.Can(c, o, person, s) {
+func (f fakeSources) Read(c context.Context, o string, a bizrec.Actor, s Source) (float64, error) {
+	if !f.Can(c, o, a, s) {
 		return 0, ErrNoAccess
 	}
 	return f.val, nil
@@ -333,7 +334,7 @@ func TestBoardPackIsSealed(t *testing.T) {
 	}
 	// a draft that nobody released is erased after its retention
 	*now = now.AddDate(0, 0, DraftRetentionDays+1)
-	n, err := s.PurgeDrafts(ctx, org, func(id string) bool { return false })
+	n, err := s.PurgeDrafts(ctx, org, func(BoardPack) bool { return false })
 	if err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
@@ -343,7 +344,7 @@ func TestBoardPackIsSealed(t *testing.T) {
 	// legal hold keeps it
 	d2, _ := s.CreatePack(ctx, org, biztest.Dir, PackInput{Title: "B", Sections: []Section{{Title: "x", Body: "y"}}}, 1)
 	*now = now.AddDate(0, 0, 2)
-	if n, _ := s.PurgeDrafts(ctx, org, func(id string) bool { return id == d2.ID }); n != 0 {
+	if n, _ := s.PurgeDrafts(ctx, org, func(p BoardPack) bool { return p.ID == d2.ID }); n != 0 {
 		t.Fatal("purged a pack under legal hold")
 	}
 }
@@ -407,4 +408,39 @@ func TestBudgetCaptureAndConsolidation(t *testing.T) {
 	if _, _, err := s.SaveSheet(ctx, org, biztest.MkMem, biztest.Marketing, 2027, mk); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatalf("a submitted sheet is changed: %v", err)
 	}
+}
+
+// The scheduled sender reads every department's agreements but groups them by owner: each person is told about their
+// own, nobody else's, and an agreement with no person behind it is not sent to anyone.
+func TestDueForJobGroupsByOwner(t *testing.T) {
+	s, now := newSvc(t)
+	ctx := context.Background()
+	mk := bizrec.Actor{ID: biztest.MkLead.ID}
+	_, err := s.Capture(ctx, biztest.Org, mk, CaptureInput{OfficeID: "d-mk", MeetingTitle: "Comité", MeetingDate: "2026-12-07", Items: []meetings.ActionItem{
+		{Text: "Enviar la cotización", Owner: "Ana", OwnerID: "u-ana", Due: "2026-12-10"},
+		{Text: "Cerrar el contrato", Owner: "Ana", OwnerID: "u-ana", Due: "2026-12-16"},
+		{Text: "Preparar la nota", Owner: "Luis", OwnerID: "u-luis", Due: "2027-03-01"},
+		{Text: "Revisar el boletín", Due: "2026-12-15"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, err := s.DueForJob(ctx, biztest.Org, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byOwner := map[string]Reminder{}
+	for _, r := range rs {
+		byOwner[r.OwnerID] = r
+	}
+	ana := byOwner["u-ana"]
+	if len(ana.Overdue) != 1 || len(ana.DueSoon) != 1 {
+		t.Fatalf("ana = %+v", ana)
+	}
+	if _, ok := byOwner["u-luis"]; ok {
+		t.Fatal("something due in March is a reminder today")
+	}
+	if r, ok := byOwner[""]; !ok || len(r.DueSoon) != 1 {
+		t.Fatalf("the agreement with no owner is reported apart: %+v", byOwner)
+	}
+	_ = now
 }

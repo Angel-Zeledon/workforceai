@@ -40,9 +40,9 @@ type Source struct {
 // the server wiring (drive with the person's access, outcomes, connections).
 type SourceReader interface {
 	// Can says whether the person may read the source (checked when it is attached and when a value is shown).
-	Can(ctx context.Context, org, person string, s Source) bool
+	Can(ctx context.Context, org string, a bizrec.Actor, s Source) bool
 	// Read returns the current value; ErrNoAccess when the person may not read it.
-	Read(ctx context.Context, org, person string, s Source) (float64, error)
+	Read(ctx context.Context, org string, a bizrec.Actor, s Source) (float64, error)
 }
 
 // Objective is something the department wants to achieve this period; it may hang from an objective of the office
@@ -241,7 +241,7 @@ func (s *Service) CreateKeyResult(ctx context.Context, org string, a bizrec.Acto
 		in.Source.Kind = SrcManual
 	}
 	if in.Source.Kind != SrcManual {
-		if s.Sources == nil || !s.Sources.Can(ctx, org, a.ID, in.Source) {
+		if s.Sources == nil || !s.Sources.Can(ctx, org, a, in.Source) {
 			return KeyResult{}, bizrec.Forbidden("you cannot read that data source, so it cannot feed this key result")
 		}
 	}
@@ -299,7 +299,7 @@ func (s *Service) Checkin(ctx context.Context, org string, a bizrec.Actor, krID 
 	switch {
 	case in.Value != nil:
 		val = *in.Value
-		if k.Source.Kind != SrcManual && k.Source.Kind != "" && (s.Sources == nil || !s.Sources.Can(ctx, org, a.ID, k.Source)) {
+		if k.Source.Kind != SrcManual && k.Source.Kind != "" && (s.Sources == nil || !s.Sources.Can(ctx, org, a, k.Source)) {
 			// a value typed by hand over a source the person cannot read would let them bypass the source: refuse
 			return Checkin{}, KeyResult{}, bizrec.Forbidden("this key result is fed by a data source you cannot read")
 		}
@@ -309,7 +309,7 @@ func (s *Service) Checkin(ctx context.Context, org string, a bizrec.Actor, krID 
 		if s.Sources == nil {
 			return Checkin{}, KeyResult{}, bizrec.Invalid("data sources are not available")
 		}
-		val, err = s.Sources.Read(ctx, org, a.ID, k.Source)
+		val, err = s.Sources.Read(ctx, org, a, k.Source)
 		if errors.Is(err, ErrNoAccess) {
 			return Checkin{}, KeyResult{}, bizrec.Forbidden("you cannot read the data source of this key result")
 		}
@@ -370,7 +370,7 @@ func (s *Service) hidden(ctx context.Context, org string, a bizrec.Actor, k KeyR
 	if k.Source.Kind == "" || k.Source.Kind == SrcManual || a.Open {
 		return false
 	}
-	return s.Sources == nil || !s.Sources.Can(ctx, org, a.ID, k.Source)
+	return s.Sources == nil || !s.Sources.Can(ctx, org, a, k.Source)
 }
 
 // ObjectiveView is an objective with its key results and the progress rolled up.
