@@ -1870,6 +1870,11 @@ class Settings(BaseSettings):
     # scheduled jobs; ``PYCARET_SCHEDULER_LEADER_LOCK=false`` for a single replica.
     scheduler_leader_lock: bool = True
     scheduler_lease_seconds: int = Field(60, ge=5, le=3600)
+    # How often the leader renews (and a standby retries); 0 = a third of the lease time.
+    scheduler_lease_renew_seconds: int = Field(0, ge=0, le=1800)
+    # Redis URL for the leader lease. Empty: use ``redis_url`` when runs_backend=redis, else
+    # the database lease. All replicas must agree on the backend.
+    leader_redis_url: str | None = None
     # DAG pipelines: steps run in the API process; caps for one run and for the sweep.
     pipedag_max_parallel: int = Field(16, ge=1, le=64)
     pipedag_stale_run_seconds: int = Field(120, ge=10)
