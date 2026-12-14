@@ -46,7 +46,8 @@ def _limits() -> None:  # runs in the child, before exec
         (resource.RLIMIT_AS, mem),
         (resource.RLIMIT_CPU, 900),
         (resource.RLIMIT_CORE, 0),
-        (resource.RLIMIT_FSIZE, 0),
+        # Not 0: onnxruntime >= 1.2x writes a few bytes at start-up and is killed (SIGXFSZ) at 0.
+        (resource.RLIMIT_FSIZE, 16 * 1024 * 1024),
     ):
         with contextlib.suppress(ValueError, OSError):
             resource.setrlimit(res, (val, val))

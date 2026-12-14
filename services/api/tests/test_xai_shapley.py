@@ -154,10 +154,10 @@ def test_budget_refuses_too_costly_and_slow_work(toy) -> None:
 
 def test_background_shrinks_to_fit_the_budget(toy) -> None:
     rows, bg = toy
-    budget = S.Budget(max_evals=1500, max_seconds=60)
+    budget = S.Budget(max_evals=100, max_seconds=60)
     res = S.explain_kernel(_nonlinear, rows[:1], bg, budget)[0]
     assert S.MIN_BACKGROUND <= res["background_rows"] < len(bg)
-    assert budget.used <= 1500
+    assert budget.used <= 100
 
 
 def test_top_contributions_groups_the_rest() -> None:

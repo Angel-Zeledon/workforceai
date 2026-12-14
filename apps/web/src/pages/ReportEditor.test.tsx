@@ -112,14 +112,14 @@ describe('ReportEditor', () => {
 
   it('draws every block live from the current data of its runs', async () => {
     renderPage();
-    expect(await screen.findByText('Hello team')).toBeInTheDocument();
+    expect((await screen.findAllByText('Hello team')).length).toBeGreaterThan(0);
     await waitFor(() => expect(m.compare).toHaveBeenCalledWith(['r1', 'r2']));
     expect(await screen.findByRole('img', { name: /acc over steps/ })).toBeInTheDocument();
   });
 
   it('adds blocks of every kind, in order', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     for (const name of ['Text', 'Table', 'Params that differ', 'Scatter', 'Parallel coordinates', 'Metric chart'])
       await userEvent.click(screen.getByRole('button', { name }));
     expect(sectionNames()).toEqual([
@@ -136,7 +136,7 @@ describe('ReportEditor', () => {
 
   it('moves and removes blocks', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     const first = screen.getByRole('region', { name: 'Block 1: Text' });
     await userEvent.click(within(first).getByRole('button', { name: 'Move down' }));
     expect(sectionNames()).toEqual(['Block 1: Metric chart', 'Block 2: Text']);
@@ -146,7 +146,7 @@ describe('ReportEditor', () => {
 
   it('keeps Save off until something changed, then saves the content and the note as a new version', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     const text = within(screen.getByRole('region', { name: 'Block 1: Text' })).getByLabelText(/^Text/);
     await userEvent.clear(text);
@@ -168,7 +168,7 @@ describe('ReportEditor', () => {
 
   it('omits the note when none is written', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     await userEvent.type(screen.getByLabelText('Title'), '!');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save version' }));
@@ -179,7 +179,7 @@ describe('ReportEditor', () => {
 
   it('chooses runs for a new chart block and fills in the first metric', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     m.compare.mockResolvedValue({
       runs: [{ id: 'r1', name: 'baseline', status: 'succeeded' }],
       params: [],
@@ -211,7 +211,7 @@ describe('ReportEditor', () => {
 
   it('opens an older version read only and restores it as a new version', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     await userEvent.click(screen.getByRole('button', { name: 'Versions' }));
     const list = await screen.findByRole('dialog');
     expect(await within(list).findByText('first draft')).toBeInTheDocument();
@@ -235,17 +235,17 @@ describe('ReportEditor', () => {
 
   it('can go back to the current version without saving', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     await userEvent.click(screen.getByRole('button', { name: 'Versions' }));
     await userEvent.click(await screen.findByRole('button', { name: 'View version 1' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Back to current' }));
-    expect(await screen.findByText('Hello team')).toBeInTheDocument();
+    expect((await screen.findAllByText('Hello team')).length).toBeGreaterThan(0);
     expect(m.saveReport).not.toHaveBeenCalled();
   });
 
   it('exports the saved version as HTML or PDF', async () => {
     renderPage();
-    await screen.findByText('Hello team');
+    await screen.findAllByText('Hello team'); // the editor box and the live preview
     await userEvent.click(screen.getByRole('button', { name: 'Export PDF' }));
     await waitFor(() => expect(m.downloadReport).toHaveBeenCalledWith('rep-1', 'pdf', 'weekly-tuning', undefined));
     await userEvent.click(screen.getByRole('button', { name: 'Export HTML' }));
@@ -255,7 +255,7 @@ describe('ReportEditor', () => {
   it('lets a viewer read and export but not edit', async () => {
     m.canWrite = false;
     renderPage();
-    expect(await screen.findByText('Hello team')).toBeInTheDocument();
+    expect((await screen.findAllByText('Hello team')).length).toBeGreaterThan(0);
     expect(screen.getByText('Read only')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Text' })).toBeNull();

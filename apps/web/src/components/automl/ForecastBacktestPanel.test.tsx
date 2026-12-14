@@ -68,8 +68,8 @@ describe('ForecastBacktestPanel', () => {
   it('runs with the chosen windows and level, then shows table, chart and method', async () => {
     vi.mocked(forecastLabApi.backtest).mockResolvedValue(single());
     renderPanel();
-    await userEvent.selectOptions(screen.getByLabelText(/past windows/i), '5');
-    await userEvent.selectOptions(screen.getByLabelText(/band level/i), '0.95');
+    await userEvent.selectOptions(screen.getByLabelText(/^past windows/i), '5');
+    await userEvent.selectOptions(screen.getByLabelText(/^band level/i), '0.95');
     await userEvent.click(screen.getByRole('button', { name: /run backtest/i }));
     await waitFor(() => expect(screen.getByTestId('backtest-result')).toBeInTheDocument());
     expect(forecastLabApi.backtest).toHaveBeenCalledWith('r1', 't1', { windows: 5, coverage: 0.95 });

@@ -145,7 +145,10 @@ def _is_owner(user: User, ws: Workspace) -> bool:
     return ws.created_by == user.id
 
 
-def _require_owner(user: User, ws: Workspace) -> None:
+def _require_owner(user: User, ws: Workspace, db: Session) -> None:
+    # Membership first: a key bound to another workspace, or an annotator, never gets as
+    # far as the owner check (and so never learns who owns what).
+    _require_access(user, db, ws.id)
     if user.is_superuser or _is_owner(user, ws):
         return
     raise ApiError(
@@ -339,7 +342,7 @@ def get_impact(
     workspace_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> ImpactRead:
     ws = _ws_or_404(db, workspace_id)
-    _require_owner(user, ws)
+    _require_owner(user, ws, db)
     imp = compute_impact(db, ws, db.get(User, ws.created_by))
     return ImpactRead(
         api_keys_to_revoke=[ImpactItem(**i) for i in imp["api_keys"]],
@@ -367,7 +370,7 @@ def propose_transfer(
     db: Annotated[Session, Depends(get_db)],
 ) -> TransferRead:
     ws = _ws_or_404(db, workspace_id)
-    _require_owner(user, ws)
+    _require_owner(user, ws, db)
     settings = get_settings()
     enforce_limit(
         request,
@@ -504,7 +507,7 @@ def cancel_transfer(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     ws = _ws_or_404(db, workspace_id)
-    _require_owner(user, ws)
+    _require_owner(user, ws, db)
     t = _pending_transfer(db, transfer_id, workspace_id=ws.id)
     t.status = "cancelled"
     t.resolved_at = _now()

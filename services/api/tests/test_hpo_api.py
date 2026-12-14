@@ -179,7 +179,7 @@ def test_parallelism_is_enforced_for_external_workers(world: World) -> None:
     sid = _create(world, spec=_spec(budget={"max_trials": 5, "parallelism": 2})).json()["id"]
     a, b = _ask(world, sid).json()["trial"], _ask(world, sid).json()["trial"]
     third = _ask(world, sid)
-    assert third.status_code == 409 and third.json()["detail"]["code"] == "hpo_parallelism_reached"
+    assert third.status_code == 409 and third.json()["code"] == "hpo_parallelism_reached"
     _tell(world, a["id"], values=1.0)
     assert _ask(world, sid).status_code == 200
     assert b["number"] == 1
@@ -204,12 +204,12 @@ def test_tell_validation_and_closed_trials(world: World) -> None:
     sid = _create(world, spec=_spec()).json()["id"]
     t = _ask(world, sid).json()["trial"]
     bad = _tell(world, t["id"], values=[1.0, 2.0])
-    assert bad.status_code == 422 and bad.json()["detail"]["code"] == "hpo_values_invalid"
-    assert _tell(world, t["id"]).json()["detail"]["code"] == "hpo_values_invalid"
+    assert bad.status_code == 422 and bad.json()["code"] == "hpo_values_invalid"
+    assert _tell(world, t["id"]).json()["code"] == "hpo_values_invalid"
     ok = _tell(world, t["id"], values=0.5)
     assert ok.status_code == 200
     again = _tell(world, t["id"], values=0.6)
-    assert again.status_code == 409 and again.json()["detail"]["code"] == "hpo_trial_closed"
+    assert again.status_code == 409 and again.json()["code"] == "hpo_trial_closed"
     rep = world.client.post(
         f"/api/v1/optimization-trials/{t['id']}/report", json={"step": 1, "value": 0.1}, headers=world.h("admin")
     )
@@ -279,14 +279,14 @@ def test_two_goals_give_a_pareto_front(world: World) -> None:
         t = _ask(world, sid).json()["trial"]
         assert _tell(world, t["id"], values=vals).status_code == 200
     s = _get(world, sid)
-    assert s["best"] is None and s["pareto_size"] == 3
-    assert sorted(b["number"] for b in s["best_trials"]) == [1, 3, 0] or sorted(b["number"] for b in s["best_trials"]) == [0, 1, 3]
+    assert s["best"] is None and s["pareto_size"] == 2  # (0.9, 50) is dominated by (0.95, 40)
+    assert sorted(b["number"] for b in s["best_trials"]) == [1, 3]
 
 
 def test_pruner_with_two_goals_is_refused(world: World) -> None:
     spec = _spec(objectives=[{"metric": "a"}, {"metric": "b", "direction": "minimize"}], pruner={"name": "median"})
     r = _create(world, spec=spec)
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "hpo_pruner_single_objective"
+    assert r.status_code == 422 and r.json()["code"] == "hpo_pruner_single_objective"
 
 
 @pytest.mark.parametrize(
@@ -307,14 +307,14 @@ def test_pruner_with_two_goals_is_refused(world: World) -> None:
 def test_bad_specs_are_coded_422(world: World, patch, code) -> None:
     r = _create(world, spec=_spec(**patch))
     assert r.status_code == 422, r.text
-    assert r.json()["detail"]["code"] == code
+    assert r.json()["code"] == code
 
 
 def test_external_study_needs_a_space_and_known_launcher(world: World) -> None:
     r = world.client.post(_studies(world), json={"spec": {"objectives": [{"metric": "m"}]}}, headers=world.h("admin"))
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "hpo_space_invalid"
+    assert r.status_code == 422 and r.json()["code"] == "hpo_space_invalid"
     r = _create(world, launcher={"kind": "nope"})
-    assert r.json()["detail"]["code"] == "hpo_launcher_unknown"
+    assert r.json()["code"] == "hpo_launcher_unknown"
 
 
 def test_grid_study_stops_when_the_grid_is_done(world: World) -> None:
@@ -350,7 +350,7 @@ def test_cancel_resume_and_delete_rules(world: World) -> None:
     assert _tell(world, t["id"], values=0.5).status_code == 200
     assert world.client.post(f"/api/v1/optimization-studies/{sid}/cancel", headers=world.h("admin")).status_code == 409
     low = world.client.post(f"/api/v1/optimization-studies/{sid}/resume", json={"max_trials": 1}, headers=world.h("admin"))
-    assert low.status_code == 422 and low.json()["detail"]["code"] == "hpo_resume_budget"
+    assert low.status_code == 422 and low.json()["code"] == "hpo_resume_budget"
     ok = world.client.post(f"/api/v1/optimization-studies/{sid}/resume", json={"max_trials": 4}, headers=world.h("admin"))
     assert ok.status_code == 202 and ok.json()["status"] == "running"
     assert ok.json()["spec"]["budget"]["max_trials"] == 4
@@ -420,19 +420,19 @@ def _cap(monkeypatch, **limits) -> None:
 def test_trials_per_study_cap(world: World, monkeypatch) -> None:
     _cap(monkeypatch, max_hpo_trials_per_study=5)
     r = _create(world, spec=_spec(budget={"max_trials": 6, "parallelism": 1}))
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "hpo_trials_over_cap"
-    assert r.json()["detail"]["params"]["max"] == 5
+    assert r.status_code == 422 and r.json()["code"] == "hpo_trials_over_cap"
+    assert r.json()["params"]["max"] == 5
     assert _create(world, spec=_spec(budget={"max_trials": 5, "parallelism": 1})).status_code == 201
     sid = _create(world, spec=_spec(budget={"max_trials": 2, "parallelism": 1})).json()["id"]
     world.client.post(f"/api/v1/optimization-studies/{sid}/cancel", headers=world.h("admin"))
     over = world.client.post(f"/api/v1/optimization-studies/{sid}/resume", json={"max_trials": 9}, headers=world.h("admin"))
-    assert over.json()["detail"]["code"] == "hpo_trials_over_cap"
+    assert over.json()["code"] == "hpo_trials_over_cap"
 
 
 def test_parallelism_cap(world: World, monkeypatch) -> None:
     _cap(monkeypatch, max_hpo_parallelism=2)
     r = _create(world, spec=_spec(budget={"max_trials": 4, "parallelism": 3}))
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "hpo_parallelism_over_cap"
+    assert r.status_code == 422 and r.json()["code"] == "hpo_parallelism_over_cap"
 
 
 def test_active_and_stored_study_caps(world: World, monkeypatch) -> None:
@@ -440,7 +440,7 @@ def test_active_and_stored_study_caps(world: World, monkeypatch) -> None:
     first = _create(world, spec=_spec(budget={"max_trials": 3, "parallelism": 1}))
     assert first.status_code == 201
     second = _create(world, spec=_spec(budget={"max_trials": 3, "parallelism": 1}))
-    assert second.status_code == 409 and second.json()["detail"]["code"] == "hpo_active_limit_reached"
+    assert second.status_code == 409 and second.json()["code"] == "hpo_active_limit_reached"
     # the refused one was still created (not started): finish the first and start it
     lst = world.client.get(_studies(world), headers=world.h("admin")).json()["items"]
     created = [s for s in lst if s["status"] == "created"]
@@ -450,7 +450,7 @@ def test_active_and_stored_study_caps(world: World, monkeypatch) -> None:
     assert started.status_code == 202 and started.json()["status"] == "running"
     _create(world, spec=_spec(), start=False)
     full = _create(world, spec=_spec(), start=False)
-    assert full.status_code == 409 and full.json()["detail"]["code"] == "hpo_study_limit_reached"
+    assert full.status_code == 409 and full.json()["code"] == "hpo_study_limit_reached"
 
 
 def test_evaluation_defaults_carry_the_hpo_caps() -> None:
@@ -579,6 +579,11 @@ def test_model_study_can_be_cancelled_while_running(world: World, monkeypatch) -
     world.client.post(f"/api/v1/optimization-studies/{s['id']}/cancel", headers=world.h("admin"))
     done = _wait(world, s["id"], states=("cancelled",))
     assert done["stop_reason"] == "cancelled" and done["counts"]["total"] < 40
+    # The route flips the status at once; the worker settles the trial it was running a moment later.
+    deadline = time.time() + scaled(30)
+    while done["counts"]["running"] and time.time() < deadline:
+        time.sleep(0.15)
+        done = _get(world, s["id"])
     assert done["counts"]["running"] == 0
 
 
@@ -597,24 +602,24 @@ def test_model_study_resume_continues_numbering(world: World, monkeypatch) -> No
 
 def test_model_study_checks_metrics_and_task(world: World) -> None:
     r = world.client.post(_studies(world), json={"source_trial_id": world.trial, "spec": {}}, headers=world.h("admin"))
-    assert r.json()["detail"]["code"] == "hpo_task_unsupported"  # the world's run has no task yet
+    assert r.json()["code"] == "hpo_task_unsupported"  # the world's run has no task yet
     _run_task(world)
     bad = world.client.post(
         _studies(world),
         json={"source_trial_id": world.trial, "spec": {"objectives": [{"metric": "NotAMetric"}]}},
         headers=world.h("admin"),
     )
-    assert bad.status_code == 422 and bad.json()["detail"]["code"] == "hpo_metric_unknown"
+    assert bad.status_code == 422 and bad.json()["code"] == "hpo_metric_unknown"
     bad = world.client.post(
         _studies(world),
         json={"source_trial_id": world.trial, "spec": {"constraints": [{"metric": "Accuracy", "op": ">=", "value": 0.5}]}},
         headers=world.h("admin"),
     )
-    assert bad.json()["detail"]["code"] == "hpo_constraint_metric_unknown"
+    assert bad.json()["code"] == "hpo_constraint_metric_unknown"
     folds = world.client.post(
         _studies(world), json={"source_trial_id": world.trial, "spec": {"cv": {"folds": 15}}}, headers=world.h("admin")
     )
-    assert folds.json()["detail"]["code"] == "run_option_out_of_range"
+    assert folds.json()["code"] == "run_option_out_of_range"
     nope = world.client.post(_studies(world), json={"source_trial_id": "nope", "spec": {}}, headers=world.h("admin"))
     assert nope.status_code == 404
 
@@ -664,13 +669,13 @@ def test_train_best_queues_the_hpo_fit_action(world: World, monkeypatch) -> None
     missing = world.client.post(
         f"/api/v1/optimization-studies/{s['id']}/train-best", json={"trial_number": 99}, headers=world.h("admin")
     )
-    assert missing.json()["detail"]["code"] == "hpo_no_best_trial"
+    assert missing.json()["code"] == "hpo_no_best_trial"
 
 
 def test_train_best_needs_a_model_study_with_a_result(world: World, monkeypatch) -> None:
     ext = _create(world, spec=_spec()).json()["id"]
     r = world.client.post(f"/api/v1/optimization-studies/{ext}/train-best", json={}, headers=world.h("admin"))
-    assert r.json()["detail"]["code"] == "hpo_study_not_trainable"
+    assert r.json()["code"] == "hpo_study_not_trainable"
     _run_task(world)
     _patch_objective(monkeypatch, lambda p, r: _FakeEval([0.5]))
     s = _model_study(world, budget={"max_trials": 1})
@@ -684,7 +689,7 @@ def test_train_best_needs_a_model_study_with_a_result(world: World, monkeypatch)
             row.feasible = False
         db.commit()
     r = world.client.post(f"/api/v1/optimization-studies/{s['id']}/train-best", json={}, headers=world.h("admin"))
-    assert r.json()["detail"]["code"] == "hpo_no_best_trial"
+    assert r.json()["code"] == "hpo_no_best_trial"
 
 
 def test_final_trial_is_found_by_study_id(world: World, monkeypatch) -> None:

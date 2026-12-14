@@ -115,7 +115,11 @@ def get_data(
     # library and its tests work offline; a network failure is treated like a
     # missing file instead of an exception, letting the sktime fallback run.
     local_dir = os.environ.get("PYCARET_DATASETS_DIR")
-    local_copy = os.path.join(local_dir, filename) if local_dir else None
+    # The local folder mirrors the "common" folder; another ``folder`` looks in the
+    # same sub-path, so ``get_data("index", folder=...)`` never returns the common index.
+    local_copy = None
+    if local_dir:
+        local_copy = os.path.join(local_dir, filename if folder in (None, "common") else os.path.join(folder, filename))
 
     def _remote_ok() -> bool:
         try:

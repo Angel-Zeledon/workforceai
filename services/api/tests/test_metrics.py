@@ -346,11 +346,13 @@ def test_drivers_use_the_approved_definition(client):
     # October paid net sales 300, November 250 (the cancelled and refunded orders are out).
     assert a["totals"]["baseline"] == 300 and a["totals"]["current"] == 250
     assert a["metric"]["label"] == "Net sales"
-    ratio = client.post(
+    rr = client.post(
         f"{API}/data-sources/{ds}/drivers/analyze",
         headers=h,
         json={"config": {**cfg, "metric_definition": "average_order_value"}},
-    ).json()["analysis"]
+    )
+    assert rr.status_code == 200, rr.text
+    ratio = rr.json()["analysis"]
     assert ratio["totals"]["baseline"] == 150 and ratio["totals"]["current"] == 125
     # Columns of the hidden metric never show up as dimensions.
     schema = client.get(f"{API}/data-sources/{ds}/drivers/schema", headers=h).json()

@@ -36,7 +36,7 @@ def _unb64(text: str) -> bytes:
 
 def make_ticket(server_id: str, user_id: str, purpose: str, ttl: int, *, now: float | None = None) -> str:
     body = json.dumps(
-        {"s": server_id, "u": user_id, "p": purpose, "e": int((now or time.time()) + ttl)},
+        {"s": server_id, "u": user_id, "p": purpose, "e": int((time.time() if now is None else now) + ttl)},
         separators=(",", ":"),
     ).encode("utf-8")
     sig = hmac.new(_key(), body, hashlib.sha256).digest()
@@ -63,7 +63,7 @@ def verify_ticket(token: str | None, server_id: str, purpose: str, *, now: float
     if not isinstance(data, dict) or data.get("s") != server_id or data.get("p") != purpose:
         return None
     exp = data.get("e")
-    if not isinstance(exp, int) or exp < (now or time.time()):
+    if not isinstance(exp, int) or exp < (time.time() if now is None else now):
         return None
     user = data.get("u")
     return user if isinstance(user, str) and user else None

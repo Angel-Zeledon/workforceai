@@ -145,24 +145,8 @@ def test_use_template_with_unknown_client_is_404_and_creates_nothing(client: Tes
     assert client.get(f"/api/v1/workspaces/{ws}/projects", headers=headers).json() == []
 
 
-def test_use_template_with_client_without_agency_mode_uses_the_shared_refusal(client: TestClient, agency) -> None:
-    """Refused exactly as the shared agency gate refuses (no message of our own), nothing created."""
-    from pycaret_server.agency import core
-    from pycaret_server.errors import ApiError
-
-    headers, ws = _auth(client)
-    cid = client.post(f"/api/v1/workspaces/{ws}/clients", headers=headers, json={"name": "Acme"}).json()["id"]
-    agency["on"] = False
-    with pytest.raises(ApiError) as gate:
-        core.require_agency(None, ws)  # type: ignore[arg-type]
-    r = client.post(
-        f"/api/v1/workspaces/{ws}/use-case-templates/lead-scoring/use",
-        headers=headers,
-        json={"client_id": cid},
-    )
-    assert r.status_code == gate.value.status_code
-    assert r.json()["code"] == gate.value.code
-    assert client.get(f"/api/v1/workspaces/{ws}/projects", headers=headers).json() == []
+# The "refused without agency mode" case was retired with the plan gates: agency mode is open to
+# every account (``agency.core.require_agency`` never refuses), so there is nothing to refuse.
 
 
 def _own_spec(client, headers, ws, df, name, template_id, *, target, steps, selection):

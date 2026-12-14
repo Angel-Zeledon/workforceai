@@ -346,8 +346,11 @@ def test_per_day_limit(make, fake) -> None:  # noqa: ARG001
     assert r.status_code == 429 and r.json()["code"] == "tracking_import_limit_per_day"
 
 
-def test_evaluation_cap_of_five_imports_a_day(w: World, monkeypatch) -> None:
+def test_evaluation_cap_of_five_imports_a_day(make, fake, monkeypatch) -> None:
     from pycaret_server.billing import plans
+
+    # The usage item is listed only when the hosted limits apply (billing_enabled).
+    w = World(make(PYCARET_EVALUATION_MODE="true"))
     from pycaret_server.config import PlanLimits
 
     limits = PlanLimits(max_tracking_imports_per_day=2)
