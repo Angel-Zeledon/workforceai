@@ -139,7 +139,7 @@ func wireConnections(ctx context.Context, cfg config.Config, log *slog.Logger, p
 	if st := cfg.VendorIntegrations.State(); st.Enabled {
 		log.Info("VENDOR_INTEGRATIONS: vendor-specific connectors enabled", "providers", st.Providers)
 	} else {
-		log.Info("VENDOR_INTEGRATIONS off (v1 default): only generic imports (API source, link imports) are offered; vendor connectors and the Slack channel are disabled")
+		log.Info("VENDOR_INTEGRATIONS off: only generic imports (API source, link imports) are offered; vendor connectors, Slack and Gmail are disabled")
 	}
 	if len(cfg.VendorIntegrationsUnknown) > 0 {
 		log.Warn("VENDOR_INTEGRATIONS lists unknown provider ids (ignored)", "ids", cfg.VendorIntegrationsUnknown)

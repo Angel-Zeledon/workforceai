@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/entryask"
 )
 
 // ---- Slack as an entry to the assistant ----
@@ -18,54 +19,23 @@ import (
 // (one-time code or e-mail verified on both sides, never the Slack payload alone). Everything the web app applies
 // applies here: the person's role, the agents they may use, budgets and quotas, DLP, the kill switch and the audit.
 
-// Answer codes (Answer.Code) that the channel turns into a plain sentence in the language of the organization.
-const (
-	CodeNoAgent = "no_agent" // none of the enabled departments has an agent that covers it
-	CodeNoRight = "forbidden"
-	CodeLimit   = "limit" // the person's or the department's quota / budget
-	CodeDLP     = "dlp"   // the text or a file carries data the company does not let out
-	CodePaused  = "paused"
-	CodeFailed  = "failed"
+// The types of the contract live in entryask so the other channels share them.
+type (
+	Attachment = entryask.Attachment
+	Question   = entryask.Question
+	Answer     = entryask.Answer
+	Asker      = entryask.Asker
 )
 
-// Attachment is a file shared in Slack, already downloaded (bounded).
-type Attachment struct {
-	Name string
-	Mime string
-	Data []byte
-}
-
-// Question is what the channel asks the platform on behalf of a person.
-type Question struct {
-	Org    string
-	UserID string // the platform user the Slack account maps to
-	Text   string
-	// OfficeIDs are the departments enabled for Slack; only agents of these (and of the ones below) may answer.
-	OfficeIDs []string
-	// Key makes a retried delivery post once (the Slack event id).
-	Key         string
-	Attachments []Attachment
-	// Wait bounds how long to wait for the reply.
-	Wait time.Duration
-}
-
-// Answer is what comes back.
-type Answer struct {
-	Answered  bool // false: accepted but not finished (the answer will be in the app)
-	Code      string
-	AgentName string
-	Text      string
-	Sources   []string
-	RequestID string
-	// Notes are warnings to show with the answer (for example a file that was left out by the DLP rules).
-	Notes []string
-}
-
-// Asker is what the channel needs from the platform to answer people. The api package implements it with the same
-// router and checks as the employee chat.
-type Asker interface {
-	Ask(ctx context.Context, q Question) (Answer, error)
-}
+// Answer codes (Answer.Code).
+const (
+	CodeNoAgent = entryask.CodeNoAgent
+	CodeNoRight = entryask.CodeNoRight
+	CodeLimit   = entryask.CodeLimit
+	CodeDLP     = entryask.CodeDLP
+	CodePaused  = entryask.CodePaused
+	CodeFailed  = entryask.CodeFailed
+)
 
 // File limits (Slack files are downloaded only with the bot token and only from Slack's file host).
 const (
@@ -174,7 +144,7 @@ func (s *Service) ask(ctx context.Context, org string, rec Record, bot, team, sl
 		}
 		atts = append(atts, Attachment{Name: clip(oneLine(f.Name), 120), Mime: f.Mime, Data: b})
 	}
-	ans, err := s.Ask.Ask(ctx, Question{Org: org, UserID: who.Member.UserID, Text: txt, OfficeIDs: rec.OfficeIDs, Key: key, Attachments: atts, Wait: askWait})
+	ans, err := s.Ask.Ask(ctx, Question{Org: org, Channel: "slack", UserID: who.Member.UserID, Text: txt, OfficeIDs: rec.OfficeIDs, Key: key, Attachments: atts, Wait: askWait})
 	if err != nil {
 		s.log().Warn("slackapp: ask", "org", org, "err", err)
 		s.auditAsk(ctx, org, who.Member.UserID, "", "failed", "", len(atts))
