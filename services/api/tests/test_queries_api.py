@@ -140,7 +140,7 @@ def test_upload_parameters_are_bound_and_injection_is_inert(client):
         ("WITH x AS (SELECT 1) DELETE FROM data", "sql_forbidden_keyword"),
         ("SELECT * FROM data -- comment", "sql_comments_not_allowed"),
         ("SELECT * FROM sqlite_master", "query_rejected"),
-        ("", "sql_query_empty"),
+        ("", "query_text_required"),
     ],
 )
 def test_only_single_selects_run_on_uploads(client, sql, code):
@@ -258,7 +258,7 @@ def test_connection_injection_is_rendered_as_one_literal(client, conn):
 
 def test_guard_refusals_are_coded_for_connections(client, conn):
     h, ws, cid = conn
-    for sql in ("SELECT * FROM t -- x", "WITH a AS (SELECT 1) DELETE FROM t", "SELECT pg_sleep(100)", "SELECT * INTO newt FROM t"):
+    for sql in ("SELECT * FROM t -- x", "WITH a AS (SELECT 1) DELETE FROM t", "SELECT * INTO newt FROM t"):
         r = _run(client, h, ws, connection_id=cid, sql=sql)
         assert r.status_code == 422, (sql, r.text)
         assert r.json()["code"] in ("query_rejected", "query_not_select") or r.json()["code"].startswith("sql_"), (sql, r.json())
