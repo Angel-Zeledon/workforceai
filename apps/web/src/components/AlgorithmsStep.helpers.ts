@@ -82,6 +82,10 @@ export function selectionFromEntries(
   if (base.llm && base.llm.candidates.length > 0) next.llm = base.llm;
   if (base.automl) next.automl = base.automl;
   if (base.imbalance) next.imbalance = base.imbalance;
+  // Model breadth (neural networks, custom metrics, own estimators) is chosen in its own card.
+  if (base.neural === true) next.neural = true;
+  if (Array.isArray(base.custom_metrics) && base.custom_metrics.length > 0) next.custom_metrics = base.custom_metrics;
+  if (Array.isArray(base.custom_estimators) && base.custom_estimators.length > 0) next.custom_estimators = base.custom_estimators;
   return next;
 }
 

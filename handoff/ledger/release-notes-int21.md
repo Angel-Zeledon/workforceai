@@ -421,3 +421,4 @@ Builds on agentcore (merged into the branch). Migration `0d0593f1f307` (merges t
 - DOCS: guide "Inbox, approvals and activity" (en+es).
 - BUILD: migration `b25549feb311` (down `b3d5f7a9c1e2`): `activity_events`, `inbox_items`, `activity_watches`, `inbox_preferences`, `inbox_routes`.
 - INTERNAL: no new dependencies. Shell edits: one `<Route>` in `App.tsx`, one route entry and one `start` sub-item in `nav/routes.ts`; the bell is NOT mounted (nav-personas mounts `<InboxBell/>`).
+

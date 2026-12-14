@@ -1,0 +1,25 @@
+---
+title: "Dry run and payload contract"
+description: "Check a payload against a deployment without recording anything, see the columns it expects, and trace each call to the model and input."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+On a deployment's **Test** tab, the **Check a payload (dry run)** card does three things.
+
+## Payload contract
+
+A table lists the columns the model reads and their types. Extra columns are dropped (and named in the answer), missing ones are an error, and the target column is never sent. The same list is returned by `GET /api/v1/deployments/{id}/endpoint`.
+
+## Dry run
+
+The payload box starts with a real example. **Run dry run** sends it through the real prediction route with `?dry_run=true`: it is validated and scored, and nothing is recorded: no log row, count, metric, challenger or shadow copy. The answer shows the predictions, the most likely class and its probability, the ignored columns and, for a spreadsheet-style request, how headers were matched to columns.
+
+## Integrity of the model file
+
+Saved model files carry a signature that is checked before they are loaded. If the check fails, the file was changed after saving and is not loaded. The card says so plainly and suggests re-promoting the model to create a fresh signed copy.
+
+## Trace in the prediction log
+
+The recent predictions list has a **Trace** column. Open a row to see the trace id (from a W3C `traceparent` header, else the request id), the id of the model version that answered and a SHA-256 fingerprint of the input rows. See [Prediction tracing](/docs/monitoring/prediction-tracing/).

@@ -47,6 +47,7 @@ import {
 import { formatInteger } from '@/i18n/format';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { RunEstimateCard } from '@/components/estimate/RunEstimateCard';
 import { planLimitFromError } from '@/api/planLimit';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
@@ -570,6 +571,16 @@ export function NewExperiment() {
           />
         )}
       </Section>
+
+      {/* Time and cost before launching, from this workspace's finished runs. */}
+      {selectedDS ? (
+        <RunEstimateCard
+          workspaceId={wsId}
+          task={task}
+          rows={getCfg(selectedDS).rows}
+          cols={getCfg(selectedDS).columns?.length}
+        />
+      ) : null}
 
       {/* ═══ Final CTA — in-flow, prominent ═════════════════════ */}
       <section className="rounded-xl bg-ink-900 dark:bg-white text-white dark:text-ink-900 p-6 shadow-soft-3">

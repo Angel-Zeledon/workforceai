@@ -1,4 +1,61 @@
 {
+  "contract": {
+    "title": "Data contract check",
+    "lead": "Say what this dataset must look like and see which rules the data breaks right now. Nothing is saved.",
+    "seed": "Start from this dataset",
+    "addColumn": "Add a column",
+    "columns": "Contract columns",
+    "col": {
+      "name": "Column",
+      "type": "Type",
+      "nullable": "May be empty",
+      "min": "Min",
+      "max": "Max",
+      "allowed": "Allowed values",
+      "regex": "Pattern",
+      "nameN": "Column name, row {{n}}",
+      "typeN": "Type, row {{n}}",
+      "nullableN": "May be empty, row {{n}}",
+      "minN": "Minimum, row {{n}}",
+      "maxN": "Maximum, row {{n}}",
+      "allowedN": "Allowed values, row {{n}}",
+      "regexN": "Pattern, row {{n}}"
+    },
+    "allowedPlaceholder": "a, b, c",
+    "removeColumn": "Remove row {{n}}",
+    "minRows": "Minimum rows",
+    "dateColumn": "Date column (freshness)",
+    "maxAge": "Newest date at most this many hours old",
+    "problem": {
+      "noColumns": "Add a column or a minimum number of rows.",
+      "noName": "Every column needs a name.",
+      "duplicate": "A column name appears twice.",
+      "badNumber": "A minimum, maximum, row count or age is not a valid number.",
+      "badRegex": "A pattern is not a valid regular expression.",
+      "ageNeedsDate": "To check freshness, name the date column."
+    },
+    "check": "Check the data",
+    "checking": "Checking...",
+    "passes": "Passes",
+    "fails": "Breaks the contract",
+    "rows": "{{checked}} of {{total}} rows checked",
+    "sampled": "Sampled: values are checked on at most 100 000 rows.",
+    "noViolations": "Every rule holds.",
+    "violations": "Rules broken",
+    "severity": {
+      "error": "Error",
+      "warn": "Warning"
+    },
+    "count_one": "{{n}} row",
+    "count_other": "{{n}} rows",
+    "dtype": {
+      "int": "Whole number",
+      "float": "Decimal",
+      "str": "Text",
+      "bool": "Yes/no",
+      "datetime": "Date and time"
+    }
+  },
   "allDatasets": {
     "title": "Datasets",
     "subtitle": "Uploaded files and registered remote sources. Experiments in any project can reference these.",

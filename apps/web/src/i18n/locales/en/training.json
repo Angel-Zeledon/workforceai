@@ -1,4 +1,13 @@
 {
+  "estimate": {
+    "title": "Most this job can use",
+    "needTimeout": "Set a time limit to see the most this job can use.",
+    "upTo": "Up to {{gpu}} GPU-hours and {{cpu}} CPU-hours.",
+    "cost": "Up to {{cost}} at your prices.",
+    "noPrices": "No prices are set for this workspace.",
+    "setPrices": "Set prices",
+    "ceilingNote": "Counts every node for the whole time limit. A job that ends sooner costs less."
+  },
   "jobs": {
     "title": "Training jobs",
     "subtitle": "Run your own training code on your machines, with its logs, its metrics and the model it saves.",
@@ -170,7 +179,19 @@
     "timeoutValue": "{{minutes}} min",
     "none": "None",
     "image": "Image",
-    "imageNone": "No container image (ran in the machine's own Python)"
+    "imageNone": "No container image (ran in the machine's own Python)",
+    "nodeFilter": "Show the log of",
+    "allNodes": "All nodes",
+    "nodeChip": "Node {{rank}}",
+    "nodeState": {
+      "queued": "queued",
+      "running": "running",
+      "succeeded": "done",
+      "failed": "failed",
+      "cancelled": "cancelled",
+      "unknown": "unknown"
+    },
+    "logsEmptyNode": "No output from node {{node}} yet."
   },
   "env": {
     "title": "Environments",

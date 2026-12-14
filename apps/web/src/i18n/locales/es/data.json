@@ -1,4 +1,61 @@
 {
+  "contract": {
+    "title": "Verificación del contrato de datos",
+    "lead": "Indica cómo debe verse este conjunto de datos y mira qué reglas rompen los datos ahora mismo. No se guarda nada.",
+    "seed": "Partir de este conjunto de datos",
+    "addColumn": "Añadir una columna",
+    "columns": "Columnas del contrato",
+    "col": {
+      "name": "Columna",
+      "type": "Tipo",
+      "nullable": "Puede estar vacía",
+      "min": "Mín.",
+      "max": "Máx.",
+      "allowed": "Valores permitidos",
+      "regex": "Patrón",
+      "nameN": "Nombre de la columna, fila {{n}}",
+      "typeN": "Tipo, fila {{n}}",
+      "nullableN": "Puede estar vacía, fila {{n}}",
+      "minN": "Mínimo, fila {{n}}",
+      "maxN": "Máximo, fila {{n}}",
+      "allowedN": "Valores permitidos, fila {{n}}",
+      "regexN": "Patrón, fila {{n}}"
+    },
+    "allowedPlaceholder": "a, b, c",
+    "removeColumn": "Quitar la fila {{n}}",
+    "minRows": "Filas mínimas",
+    "dateColumn": "Columna de fecha (frescura)",
+    "maxAge": "La fecha más reciente debe tener como máximo estas horas",
+    "problem": {
+      "noColumns": "Añade una columna o un mínimo de filas.",
+      "noName": "Cada columna necesita un nombre.",
+      "duplicate": "Un nombre de columna aparece dos veces.",
+      "badNumber": "Un mínimo, máximo, número de filas o antigüedad no es un número válido.",
+      "badRegex": "Un patrón no es una expresión regular válida.",
+      "ageNeedsDate": "Para revisar la frescura, indica la columna de fecha."
+    },
+    "check": "Revisar los datos",
+    "checking": "Revisando...",
+    "passes": "Cumple",
+    "fails": "Rompe el contrato",
+    "rows": "{{checked}} de {{total}} filas revisadas",
+    "sampled": "Con muestreo: los valores se revisan en un máximo de 100 000 filas.",
+    "noViolations": "Todas las reglas se cumplen.",
+    "violations": "Reglas rotas",
+    "severity": {
+      "error": "Error",
+      "warn": "Aviso"
+    },
+    "count_one": "{{n}} fila",
+    "count_other": "{{n}} filas",
+    "dtype": {
+      "int": "Número entero",
+      "float": "Decimal",
+      "str": "Texto",
+      "bool": "Sí/no",
+      "datetime": "Fecha y hora"
+    }
+  },
   "allDatasets": {
     "title": "Conjuntos de datos",
     "subtitle": "Archivos subidos y fuentes remotas registradas. Los experimentos de cualquier proyecto pueden usarlos.",

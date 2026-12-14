@@ -2133,6 +2133,10 @@ def list_prediction_logs(
                 "request_sample": r.request_sample,
                 "response_sample": r.response_sample,
                 "user_id": r.user_id,
+                # Audit trail (api-only-ui): which trace, which registered version, which input.
+                "trace_id": r.trace_id,
+                "model_version_id": r.model_version_id,
+                "input_hash": r.input_hash,
             }
             for r in rows
         ],

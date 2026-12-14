@@ -1287,7 +1287,13 @@
       "expression": "Expresión",
       "expressionPlaceholder": "fp() * 5 + fn()",
       "direction": "Dirección",
-      "add": "Añadir métrica"
+      "add": "Añadir métrica",
+      "previewTitle": "Probar la expresión",
+      "previewTrue": "Respuestas reales",
+      "previewPred": "Respuestas predichas",
+      "previewSame": "Ambas listas necesitan la misma cantidad de números.",
+      "previewRun": "Evaluar",
+      "previewValue": "Valor:"
     },
     "neural": {
       "title": "Redes neuronales en AutoML",
@@ -1298,7 +1304,26 @@
     "estimators": {
       "title": "Tus propios estimadores",
       "help": "Una clase compatible con scikit-learn de un entorno de entrenamiento. Se entrena en un agente de cómputo y entra en la clasificación.",
-      "empty": "Aún no hay estimadores."
+      "empty": "Aún no hay estimadores.",
+      "name": "Nombre",
+      "displayName": "Nombre visible",
+      "task": "Tarea",
+      "regression": "Regresión",
+      "entrypoint": "Punto de entrada",
+      "environment": "Entorno",
+      "noEnvironment": "Sin entorno",
+      "params": "Parámetros por defecto (JSON)",
+      "add": "Registrar estimador",
+      "check": "Probar {{name}}",
+      "checkAgent": "Agente de cómputo donde probar {{name}}",
+      "checkQueued": "La prueba quedó en cola como trabajo de entrenamiento.",
+      "checkOk": "Prueba superada",
+      "checkFailed": "Prueba fallida",
+      "problem": {
+        "name": "Usa minúsculas, dígitos y _ (hasta 32), empezando con una letra.",
+        "entrypoint": "El punto de entrada tiene la forma paquete.modulo:NombreDeClase.",
+        "params": "Los parámetros deben ser un objeto JSON plano de números, texto, true/false o null."
+      }
     },
     "vision": {
       "title": "Modelos de imagen para ajustar",
@@ -1333,13 +1358,36 @@
       "before": "Antes",
       "after": "Después",
       "gap": "Brecha en la tasa de selección",
-      "newModel": "Se guardó un modelo nuevo: {{id}}",
+      "newModel": "Se guardó un modelo nuevo en esta ejecución.",
       "history": "Intentos anteriores",
       "warn": {
         "mitigation_uses_protected_attribute": "Este método usa el atributo protegido al decidir. Revisa si está permitido para tu uso.",
         "mitigation_small_holdout": "Los datos de validación son pocos, así que el resultado se mide sobre las filas con las que se ajustaron los umbrales.",
         "mitigation_column_not_input": "La columna de grupo no es una entrada del modelo, así que no se pudo guardar el modelo nuevo."
-      }
+      },
+      "loading": "Cargando las opciones de este modelo...",
+      "unsupported": "La mitigación de sesgo es para modelos de clasificación sí/no con datos de validación etiquetados.",
+      "isMitigated": "Este modelo ya es una versión mitigada de otro.",
+      "suggested": "(parece sensible)",
+      "bins": "Puntos de corte",
+      "binsInvalid": "Usa hasta 11 números separados por comas.",
+      "positive": "Resultado favorable",
+      "positiveDefault": "Por defecto ({{value}})",
+      "saveModel": "Guardar el resultado como un modelo nuevo",
+      "applying": "Aplicando...",
+      "gapTpr": "Brecha en la tasa de verdaderos positivos",
+      "improved": "Brecha menor",
+      "notImproved": "Brecha no menor",
+      "accuracy": "Exactitud",
+      "groups": "Grupos antes y después",
+      "col": {
+        "group": "Grupo",
+        "rows": "Filas",
+        "selection": "Tasa de selección",
+        "tpr": "Tasa de verdaderos positivos"
+      },
+      "openModel": "Abrir el modelo nuevo",
+      "view": "Ver"
     },
     "finetune": {
       "title": "Ajustar un modelo de imagen",
@@ -1352,7 +1400,70 @@
       "start": "Iniciar ajuste",
       "status": "Estado",
       "none": "Aún no hay ajustes.",
-      "project": "Proyecto"
+      "project": "Proyecto",
+      "lead": "Enseña a un modelo de imagen preentrenado tus propias fotos. Se entrena en uno de tus agentes de cómputo y el resultado se une a tus modelos.",
+      "stepsAria": "Pasos",
+      "step": {
+        "model": "Modelo base",
+        "data": "Imágenes",
+        "options": "Ajustes",
+        "review": "Revisión"
+      },
+      "params": "{{value}} M de parámetros",
+      "vram": "unos {{value}} GB de memoria de GPU",
+      "scratch": "pesos iniciales aleatorios",
+      "codeLicense": "Licencia del código",
+      "weightsLicense": "Licencia de los pesos",
+      "licenseLink": "Leerla",
+      "checkedAt": "Licencias comprobadas el {{date}}.",
+      "accept": "Revisé los términos de estos pesos preentrenados y los acepto para mi uso.",
+      "layoutClassification": "Sube un zip o tar.gz con una carpeta por clase dentro de train/, por ejemplo train/gato/1.jpg y train/perro/2.jpg.",
+      "layoutDetection": "Sube un zip o tar.gz con una carpeta images/ y un archivo annotations.json en formato COCO.",
+      "archive": "Archivo de imágenes",
+      "uploading": "Subiendo...",
+      "tooBig": "El archivo supera {{size}}.",
+      "uploaded": "Subido:",
+      "hyper": {
+        "epochs": "Épocas",
+        "batch_size": "Tamaño de lote",
+        "image_size": "Tamaño de imagen (píxeles)",
+        "learning_rate": "Tasa de aprendizaje",
+        "val_fraction": "Proporción para validación",
+        "seed": "Semilla aleatoria"
+      },
+      "range": "de {{min}} a {{max}}",
+      "useGpu": "Usar la GPU",
+      "anyAgent": "Cualquier agente que sirva",
+      "register": "Registrar el modelo como",
+      "timeout": "Límite de tiempo (minutos)",
+      "yes": "Sí",
+      "no": "No",
+      "problem": {
+        "noModel": "Elige un modelo base.",
+        "needAck": "Confirma que revisaste los términos de estos pesos.",
+        "noBundle": "Sube el archivo con tus imágenes.",
+        "noName": "Ponle un nombre al ajuste.",
+        "noProject": "Elige un proyecto.",
+        "badNumber": "Uno de los ajustes está fuera de su rango.",
+        "badTimeout": "El límite de tiempo es un número entero de minutos de 1 a 1440."
+      },
+      "back": "Atrás",
+      "next": "Siguiente",
+      "starting": "Iniciando...",
+      "started": "Iniciado: {{name}}.",
+      "openJob": "Abrir el trabajo de entrenamiento",
+      "runs": "Tus ajustes",
+      "listAria": "Ajustes de modelos de imagen",
+      "states": {
+        "queued": "En cola",
+        "running": "En curso",
+        "succeeded": "Listo",
+        "failed": "Fallido",
+        "cancelled": "Cancelado"
+      },
+      "epochOf": "época {{epoch}} de {{total}}",
+      "epoch": "época {{epoch}}",
+      "cancel": "Cancelar"
     }
   }
 }

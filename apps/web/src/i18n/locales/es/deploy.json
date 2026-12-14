@@ -1,4 +1,37 @@
 {
+  "dryRun": {
+    "title": "Revisar un envío (prueba en seco)",
+    "lead": "Mira las columnas que lee este endpoint y envía un contenido por la ruta real. Se valida y se puntúa, y no se registra nada.",
+    "contract": "Contrato del envío",
+    "loading": "Cargando el contrato...",
+    "col": {
+      "name": "Columna",
+      "type": "Tipo",
+      "confidence": "Clase más probable"
+    },
+    "targetNote": "La columna objetivo ({{target}}) no se envía.",
+    "imageNote": "Este endpoint recibe fotos. Usa el probador de arriba para enviar una.",
+    "body": "Contenido",
+    "problem": {
+      "json": "Esto no es JSON válido. Revisa las comas, las comillas y los corchetes.",
+      "notObject": "Envía un objeto con rows, o una lista de filas.",
+      "noRows": "El contenido está vacío. Añade al menos una fila.",
+      "badValues": "Las filas deben ser objetos con nombres de columna, o columns más values como listas.",
+      "empty": "No hay filas. Añade al menos una."
+    },
+    "inactive": "Este despliegue no está activo, así que no puede responder.",
+    "run": "Ejecutar prueba en seco",
+    "running": "Revisando...",
+    "useExample": "Usar el ejemplo",
+    "noTrace": "No deja registro, conteo ni traza.",
+    "integrityTitle": "El archivo del modelo guardado no pasó la comprobación de su firma",
+    "integrityHint": "No se cargó nada. Vuelve a promover el modelo para crear una copia firmada nueva y pide a un administrador que revise el cambio.",
+    "badge": "Prueba en seco: no se registró nada",
+    "result": "Predicciones de la prueba en seco",
+    "ignored": "Columnas ignoradas (el modelo no las usa): {{columns}}.",
+    "mapping": "Encabezados asociados a columnas del modelo:",
+    "requestId": "ID de solicitud:"
+  },
   "status": {
     "active": "Activo",
     "paused": "En pausa",
@@ -202,7 +235,11 @@
     "latency": "{{value}} ms",
     "footer": "Se muestran las últimas {{n}}. Se actualiza cada 5 s.",
     "statusFilterAria": "Filtrar por estado",
-    "errorSummary": "La petición falló (detalles técnicos)"
+    "errorSummary": "La petición falló (detalles técnicos)",
+    "colTrace": "Traza",
+    "traceId": "ID de traza",
+    "modelVersion": "ID de la versión del modelo",
+    "inputHash": "Huella de la entrada (SHA-256)"
   },
   "batchPredict": {
     "title": "Predicción por lotes",

@@ -55,6 +55,7 @@ import { ActionsTab } from '@/components/actions/ActionsTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { PredictTester } from '@/components/PredictTester';
+import { DryRunPanel } from '@/components/deploy/DryRunPanel';
 import { PublicFormCard } from '@/components/deploy/PublicFormCard';
 import { ReasonCodesCard } from '@/components/deploy/ReasonCodesCard';
 import { FeatureLookupsCard } from '@/components/featstore/FeatureLookupsCard';
@@ -349,6 +350,7 @@ export function DeploymentDetail() {
                 pipelineId={d.pipeline_id}
                 active={d.status === 'active'}
               />
+              <DryRunPanel deploymentId={d.id} endpointSlug={d.endpoint_slug} active={d.status === 'active'} />
               <BatchPredictPanel
                 deploymentId={d.id}
                 active={d.status === 'active'}

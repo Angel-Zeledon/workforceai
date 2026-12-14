@@ -1,0 +1,25 @@
+---
+title: "Prueba en seco y contrato del envío"
+description: "Revisa un contenido contra un despliegue sin registrar nada, mira las columnas que espera y rastrea cada llamada hasta el modelo y la entrada."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+En la pestaña **Probar** de un despliegue, la tarjeta **Revisar un envío (prueba en seco)** hace tres cosas.
+
+## Contrato del envío
+
+Una tabla lista las columnas que lee el modelo y sus tipos. Las columnas de más se descartan (y se nombran en la respuesta), las que faltan son un error y la columna objetivo nunca se envía. La misma lista la devuelve `GET /api/v1/deployments/{id}/endpoint`.
+
+## Prueba en seco
+
+El cuadro de contenido empieza con un ejemplo real. **Ejecutar prueba en seco** lo envía por la ruta real de predicción con `?dry_run=true`: se valida y se puntúa, y no se registra nada: ni fila de registro, ni conteo, ni métrica, ni copia a challenger o sombra. La respuesta muestra las predicciones, la clase más probable y su probabilidad, las columnas ignoradas y, en una solicitud al estilo hoja de cálculo, cómo se asociaron los encabezados a las columnas.
+
+## Integridad del archivo del modelo
+
+Los archivos de modelo guardados llevan una firma que se comprueba antes de cargarlos. Si falla, el archivo cambió después de guardarse y no se carga. La tarjeta lo dice con claridad y sugiere volver a promover el modelo para crear una copia firmada nueva.
+
+## Traza en el registro de predicciones
+
+La lista de predicciones recientes tiene una columna **Traza**. Abre una fila para ver el ID de traza (de un encabezado W3C `traceparent`, o si no el ID de solicitud), el ID de la versión del modelo que respondió y una huella SHA-256 de las filas de entrada. Consulta [Trazabilidad de predicciones](/docs/monitoring/prediction-tracing/).

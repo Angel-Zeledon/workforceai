@@ -228,5 +228,17 @@
   "trnPkgRegister": {
     "title": "Registrar como modelo",
     "body": "Agrega también el paquete al registro de modelos como una versión nueva, para poder aprobarlo y desplegarlo como un modelo entrenado."
+  },
+  "estimate": {
+    "title": "Lo máximo que puede usar este trabajo",
+    "body": "Nodos por GPUs o núcleos por el límite de tiempo: lo máximo que usaría si corre hasta el límite. El uso real suele ser menor."
+  },
+  "estimateCost": {
+    "title": "Tope de costo",
+    "body": "Ese máximo valorado con los precios unitarios de este espacio de trabajo. Un trabajo que termina antes o se cancela cuesta menos."
+  },
+  "nodeLogs": {
+    "title": "Registros por nodo",
+    "body": "Un trabajo con varios nodos escribe un solo registro. Elige un nodo para ver solo sus líneas; cada nodo es una máquina o pod, con el nombre del agente que lo ejecuta."
   }
 }

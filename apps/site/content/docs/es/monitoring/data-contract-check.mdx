@@ -1,0 +1,27 @@
+---
+title: "Verificación del contrato de datos"
+description: "Indica cómo debe verse un conjunto de datos y mira qué reglas rompe ahora mismo, desde la página de perfil del conjunto."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+En la página de **Perfil** de un conjunto de datos, la tarjeta **Verificación del contrato de datos** compara los datos con la forma que esperas. No se guarda nada.
+
+## Escribe el contrato
+
+Elige **Partir de este conjunto de datos** para llenar las filas con sus columnas, tipos y qué columnas tienen celdas vacías, o añade filas tú. Para cada columna puedes definir:
+
+- el **tipo**: número entero, decimal, texto, sí/no o fecha y hora;
+- si **puede estar vacía**;
+- un **mín.** y un **máx.** para números y fechas;
+- los **valores permitidos**, separados por comas;
+- un **patrón** (expresión regular) para texto.
+
+Debajo de las columnas, define un **mínimo de filas** y, para la frescura, la **columna de fecha** y cuántas horas puede tener su valor más reciente.
+
+## Lee el resultado
+
+La tarjeta dice si los datos cumplen. Cada regla rota muestra su gravedad (un error, o un aviso si los datos están viejos), la columna, cuántas filas la rompen y una frase corta en tu idioma. Los valores se revisan en una muestra de como máximo 100 000 filas; la tarjeta avisa cuando hubo muestreo.
+
+La misma revisión es `POST /api/v1/data-contracts/check`, y cada regla tiene un código estable como `contract_null_not_allowed`.

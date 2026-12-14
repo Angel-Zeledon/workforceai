@@ -1044,5 +1044,37 @@
   "lxConfirm": {
     "title": "Confirm the run",
     "body": "Tick it to confirm you accept the estimated cost and that the full dataset is processed."
+  },
+  "contractCheck": {
+    "title": "Data contract",
+    "body": "A list of rules a dataset must follow: columns, types, empty cells, ranges, allowed values, minimum rows and freshness. The check reports which rules the data breaks now."
+  },
+  "contractType": {
+    "title": "Column type",
+    "body": "Whole number, decimal, text, yes/no or date. A column of another type breaks the contract."
+  },
+  "contractNullable": {
+    "title": "May be empty",
+    "body": "When off, any empty cell in the column is reported as a violation."
+  },
+  "contractRange": {
+    "title": "Range",
+    "body": "Smallest and largest value allowed in a number or date column. Values outside are counted."
+  },
+  "contractAllowed": {
+    "title": "Allowed values",
+    "body": "A short list separated by commas. Any other value in the column is reported."
+  },
+  "contractRegex": {
+    "title": "Pattern",
+    "body": "A regular expression every text value must match, for example an id format."
+  },
+  "contractMinRows": {
+    "title": "Minimum rows",
+    "body": "The data must have at least this many rows, for example to catch a load that came out empty."
+  },
+  "contractFreshness": {
+    "title": "Freshness",
+    "body": "Name the date column and how many hours old its newest value may be. Older data is reported as a warning."
   }
 }

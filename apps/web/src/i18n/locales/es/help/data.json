@@ -1044,5 +1044,37 @@
   "lxConfirm": {
     "title": "Confirmar la ejecución",
     "body": "Márcalo para confirmar que aceptas el costo estimado y que se procesa todo el dataset."
+  },
+  "contractCheck": {
+    "title": "Contrato de datos",
+    "body": "Una lista de reglas que debe cumplir un conjunto de datos: columnas, tipos, celdas vacías, rangos, valores permitidos, filas mínimas y frescura. La revisión informa qué reglas rompen los datos ahora."
+  },
+  "contractType": {
+    "title": "Tipo de columna",
+    "body": "Entero, decimal, texto, sí/no o fecha. Una columna de otro tipo rompe el contrato."
+  },
+  "contractNullable": {
+    "title": "Puede estar vacía",
+    "body": "Si está desactivado, cada celda vacía de la columna se informa como una infracción."
+  },
+  "contractRange": {
+    "title": "Rango",
+    "body": "El menor y el mayor valor permitidos en una columna numérica o de fecha. Se cuentan los valores fuera de él."
+  },
+  "contractAllowed": {
+    "title": "Valores permitidos",
+    "body": "Una lista corta separada por comas. Cualquier otro valor en la columna se informa."
+  },
+  "contractRegex": {
+    "title": "Patrón",
+    "body": "Una expresión regular que debe cumplir cada valor de texto, por ejemplo el formato de un identificador."
+  },
+  "contractMinRows": {
+    "title": "Filas mínimas",
+    "body": "Los datos deben tener al menos estas filas, por ejemplo para detectar una carga que quedó vacía."
+  },
+  "contractFreshness": {
+    "title": "Frescura",
+    "body": "Indica la columna de fecha y cuántas horas puede tener su valor más reciente. Los datos más viejos se informan como aviso."
   }
 }

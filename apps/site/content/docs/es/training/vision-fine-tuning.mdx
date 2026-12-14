@@ -1,0 +1,20 @@
+---
+title: "Ajustar un modelo de imagen"
+description: "Enseña a un clasificador de imágenes o detector de objetos preentrenado tus propias fotos en cuatro pasos y sigue el entrenamiento desde la misma pantalla."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+**Ajustes > Métricas > Ajustar un modelo de imagen** es un asistente de cuatro pasos.
+
+1. **Modelo base.** Elige clasificación (una etiqueta por foto) o detección (recuadros alrededor de objetos) y luego un modelo base. Cada tarjeta muestra su tamaño, la licencia del código y de los pesos, si se permite el uso comercial y cuándo se comprobó la licencia. Los pesos que no traen licencia propia piden que confirmes que revisaste sus términos.
+2. **Imágenes.** Sube un zip o tar.gz. Para clasificación, una carpeta por clase dentro de `train/`. Para detección, una carpeta `images/` y un `annotations.json` en formato COCO.
+3. **Ajustes.** Nombre, proyecto y los números que acepta el servidor, con su rango: épocas, tamaño de lote, tamaño de imagen, tasa de aprendizaje, proporción de validación y semilla. Deja uno en blanco para usar su valor por defecto. Elige si usar la GPU, qué agente de cómputo usar, un nombre opcional para el registro y un límite de tiempo.
+4. **Revisión** e inicio.
+
+Se ejecuta como un trabajo de entrenamiento en uno de tus agentes de cómputo. La lista bajo el asistente muestra el estado, la última época, las métricas finales y un botón **Cancelar** mientras corre. Un trabajo fallido muestra su motivo en tu idioma.
+
+## Estimación y registros por nodo
+
+El formulario de un trabajo de entrenamiento muestra lo máximo que puede usar antes de iniciarlo. En la página del trabajo, uno con varios nodos tiene chips sobre el registro para ver la salida de un nodo a la vez.

@@ -173,6 +173,10 @@ describe('ReviewStage', () => {
 const run = (id: string, v: number): Run =>
   ({ id, status: 'succeeded', pipeline_spec_version: v, created_at: '2026-11-30T01:0' + v + ':00Z' }) as unknown as Run;
 
+vi.mock('@/api/runInsights', () => ({
+  runInsightsApi: { diff: () => new Promise(() => undefined), estimate: () => new Promise(() => undefined) },
+}));
+
 vi.mock('@/hooks/useModelNames', () => ({
   useModelNames: () => ({ resolve: (id: string | null | undefined, name?: string | null) => name ?? id ?? null }),
 }));
