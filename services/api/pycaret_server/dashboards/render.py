@@ -45,7 +45,7 @@ def _not_chartable() -> ApiError:
 def _too_many_filters() -> ApiError:
     return ApiError(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "dashboard_panel_filters_too_many",
+        "dashboard_panel_filter_limit",
         "this panel has too many filters once the dashboard filters are added",
         max=dsl.MAX_FILTERS,
     )

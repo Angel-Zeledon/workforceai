@@ -386,7 +386,7 @@ def test_too_many_filters_is_a_panel_error(client):
     ok = _render(client, h, d["id"])
     assert _panel(ok, "t")["error"] is None
     body = _render(client, h, d["id"], {"values": {"region": ["north"]}})
-    assert _panel(body, "t")["error"]["code"] == "dashboard_panel_filters_too_many"
+    assert _panel(body, "t")["error"]["code"] == "dashboard_panel_filter_limit"
 
 
 def test_chart_without_numeric_result_is_a_panel_error(client):
