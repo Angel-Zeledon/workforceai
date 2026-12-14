@@ -4109,6 +4109,8 @@ export const gpuPoolsApi = {
     api.post<GpuPool>(`/workspaces/${ws}/gpu-pools`, body).then((r) => r.data),
   update: (id: string, body: GpuPoolBody) => api.patch<GpuPool>(`/gpu-pools/${id}`, body).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/gpu-pools/${id}`).then((r) => r.data),
+};
+
 // ───────────────────────────── two-factor authentication
 
 /** `password` re-confirms the account password (omitted for password-less SSO accounts). */
