@@ -40,6 +40,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export const EMPTY_SPEC: SemanticSpec = { entities: [], relationships: [], measures: [], hierarchies: [] };
 const AGGS: SemanticAgg[] = ['sum', 'count', 'count_distinct', 'avg', 'min', 'max'];
 const CARDS: SemanticCardinality[] = ['many_to_one', 'one_to_many', 'one_to_one'];
+const CARD_KEY: Record<SemanticCardinality, string> = { many_to_one: 'manyToOne', one_to_many: 'oneToMany', one_to_one: 'oneToOne' };
 const LEVELS: SemanticLevel[] = ['year', 'quarter', 'month', 'day'];
 
 /** A key the server accepts, made from a label. */
@@ -212,7 +213,7 @@ function Editor({ wsId, model, onClose }: EditorProps) {
             <SelectField id={`rel-fc-${i}`} help="data.semanticKey" label={t('semantic.fromColumn')} value={r.from_column} onChange={(v) => edit('relationships', i, { from_column: v })} options={colOpts(r.from_entity)} />
             <SelectField id={`rel-te-${i}`} help="data.semanticRelationship" label={t('semantic.toEntity')} value={r.to_entity} onChange={(v) => edit('relationships', i, { to_entity: v, to_column: '' })} options={[{ value: '', label: '—' }, ...entityOpts]} />
             <SelectField id={`rel-tc-${i}`} help="data.semanticKey" label={t('semantic.toColumn')} value={r.to_column} onChange={(v) => edit('relationships', i, { to_column: v })} options={colOpts(r.to_entity)} />
-            <SelectField id={`rel-card-${i}`} help="data.semanticCardinality" label={t('semantic.cardinality')} value={r.cardinality} onChange={(v) => edit('relationships', i, { cardinality: v as SemanticCardinality })} options={CARDS.map((c) => ({ value: c, label: tt(`semantic.cardinalities.${c}`) }))} />
+            <SelectField id={`rel-card-${i}`} help="data.semanticCardinality" label={t('semantic.cardinality')} value={r.cardinality} onChange={(v) => edit('relationships', i, { cardinality: v as SemanticCardinality })} options={CARDS.map((c) => ({ value: c, label: tt(`semantic.cardinalities.${CARD_KEY[c]}`) }))} />
             <label className="flex items-center gap-1 text-[13px]">
               <input type="checkbox" checked={r.active !== false} onChange={(e) => edit('relationships', i, { active: e.target.checked })} />
               {t('semantic.active')}

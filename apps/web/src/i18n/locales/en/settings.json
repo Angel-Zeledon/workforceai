@@ -972,9 +972,9 @@
     "cardinality": "Kind",
     "active": "Active",
     "cardinalities": {
-      "many_to_one": "Many to one",
-      "one_to_many": "One to many",
-      "one_to_one": "One to one"
+      "manyToOne": "Many to one",
+      "oneToMany": "One to many",
+      "oneToOne": "One to one"
     },
     "kind": "Type",
     "kinds": {
