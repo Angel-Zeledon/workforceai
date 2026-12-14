@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"aiworkforce/backend/internal/officedoc"
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
@@ -66,6 +67,8 @@ func Extract(name string, data []byte, maxChars int) Extracted {
 		return extractXLSX(data, maxChars)
 	case "docx":
 		return extractDOCX(data, maxChars)
+	case "pptx":
+		return extractPPTX(data, maxChars)
 	}
 	if strings.EqualFold(t.mime, "application/pdf") {
 		return extractPDF(data, maxChars, nil)
@@ -210,4 +213,17 @@ func extractDOCX(data []byte, maxChars int) Extracted {
 		e.TotalChars = 0
 	}
 	return e
+}
+
+// extractPPTX reads the text of every slide ("[slide N] title", body, table rows, speaker notes).
+func extractPPTX(data []byte, maxChars int) Extracted {
+	if len(data) > MaxExtractBytes {
+		return Extracted{Kind: "pptx", Note: "presentation too large to extract"}
+	}
+	txt, err := officedoc.DeckText(data)
+	if err != nil {
+		return Extracted{Kind: "pptx", Note: "presentation could not be read safely"}
+	}
+	out, tr, n := cut(txt, maxChars)
+	return Extracted{Text: out, Kind: "pptx", Extracted: true, Truncated: tr, TotalChars: n}
 }

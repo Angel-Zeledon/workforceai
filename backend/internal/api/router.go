@@ -5,6 +5,7 @@ import (
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/docassets"
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/mailer"
 	"aiworkforce/backend/internal/siem"
@@ -197,6 +198,8 @@ type Deps struct {
 	// Offices serves /offices/*, /agents/directory, /agents/{id}/access and /memory/notes (offices.go): E2 offices,
 	// agent owners and visibility, office and personal memory. Optional.
 	Offices *offices.Service
+	// DocAssets serves the clause playbook and the PowerPoint template of a department (docassets.go). Optional.
+	DocAssets *docassets.Service
 	// <<< corporate organization model
 	// SoD serves /periods (periods closed by a sign-off and their reopening, periods.go). Optional.
 	SoD *application.SoD
@@ -532,6 +535,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountWeb(r)
 			s.mountOrgChart(r)  // corporate organization model
 			s.mountOffices(r)   // E2 offices, agent owners and visibility, team memory
+			s.mountDocAssets(r) // playbooks and PowerPoint templates of a department (docassets.go)
 			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)

@@ -368,7 +368,7 @@ def _clean_path(p: str | None) -> str:
 
 OFFICE_DOC_RULES = (
     "- write_document {path, document, message?}: crea un archivo REAL de oficina. La extension de path decide el formato: "
-    ".xlsx (Excel / hoja de calculo), .docx (Word / documento), .pdf, o .md/.csv. NUNCA pongas contenido binario ni XML en "
+    ".xlsx (Excel / hoja de calculo), .docx (Word / documento), .pptx (PowerPoint / presentacion), .pdf, o .md/.csv. NUNCA pongas contenido binario ni XML en "
     "content: describes el documento y el backend escribe el archivo. Mismas zonas y aprobaciones que write.",
     "  document para .xlsx: {\"sheets\":[{\"name\":\"Productos\",\"columns\":[{\"header\":\"Producto\",\"type\":\"text\"},"
     "{\"header\":\"Precio\",\"type\":\"currency\"},{\"header\":\"Stock\",\"type\":\"number\"}],\"rows\":[[\"Lapiz\",1.5,100]],"
@@ -381,6 +381,23 @@ OFFICE_DOC_RULES = (
     "  document para .docx y .pdf: {\"title\":\"...\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"text\":\"...\"},"
     "{\"type\":\"paragraph\",\"text\":\"...\"},{\"type\":\"bullets\",\"items\":[\"...\"]},{\"type\":\"table\",\"columns\":[\"A\",\"B\"],"
     "\"rows\":[[\"x\",1]]}]}. Si el backend responde invalid_args, corrige el documento y vuelve a pedirlo.",
+    "  document para .pptx (PowerPoint / presentacion): {\"title\":\"...\",\"slides\":[{\"title\":\"...\",\"subtitle\":\"...\"},"
+    "{\"title\":\"...\",\"bullets\":[\"punto\",\"  subpunto\"],\"notes\":\"notas del orador\"},{\"title\":\"Cifras\",\"table\":"
+    "{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",1]]}},{\"title\":\"Ventas\",\"chart\":{\"type\":\"column|barh|line|pie\","
+    "\"categories\":[\"Q1\",\"Q2\"],\"series\":[{\"name\":\"2026\",\"values\":[1,2]}]}}]}. El backend usa SIEMPRE la plantilla de la "
+    "empresa del departamento (sus disenos y colores): no describas colores ni posiciones. layout opcional: title | content | "
+    "section | title_only | blank, o el nombre exacto de un diseno de la plantilla. Maximo 100 diapositivas. Una imagen del "
+    "drive: image:{path:\"/ruta.png\",alt:\"...\"}.",
+    "- Editar un .pptx con edit: ops replace {old,new,slide?}, add_slide {slide:{...},at?}, remove_slide {index}, move_slide "
+    "{from,to}, set_notes {index,text}, set_title {index,text}, set_bullets {index,items}. Se edita en su sitio y se conserva "
+    "la plantilla; nunca recrees la presentacion entera para cambiar un texto.",
+    "- Editar un .docx con edit: replace {old,new}, delete {old}, insert_after / insert_before {anchor,text}, comment {on,text}, "
+    "set_heading, append_paragraph. Si el documento NO lo escribiste tu, los cambios quedan como CAMBIOS CONTROLADOS firmados con "
+    "tu nombre (quien revisa los acepta o rechaza en Word); no los desactives con tracked:false salvo que te lo pidan.",
+    "- fs redline {path, issues:[{clause,risk:alto|medio|bajo,deviation,original_text,suggested_text,page,playbook_clause}]}: "
+    "para revisar un contrato .docx. Escribe una COPIA con tus cambios controlados y un comentario por hallazgo, mas una tabla de "
+    "hallazgos (.xlsx); no toca el original. original_text debe ser texto EXACTO de una sola linea del contrato; cita siempre "
+    "la clausula y la pagina.",
     "FORMATO: elige el archivo segun lo que pide la persona: \"excel\", \"hoja de calculo\" o \"xlsx\" -> .xlsx; "
     "\"word\" o \"documento\" -> .docx; \"pdf\" -> .pdf; tablas de datos sin formato pedido -> .xlsx si son muchas filas, "
     "si no .md. Entrega lo pedido en ese formato y no repitas el mismo contenido en .md.",
