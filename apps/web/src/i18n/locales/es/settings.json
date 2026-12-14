@@ -379,7 +379,10 @@
       "streamConsumers": "Consumidores de streams",
       "integrationConnections": "Conexiones a la nube",
       "computePools": "Pools de cómputo",
-      "poolNodes": "Nodos de pools en marcha"
+      "poolNodes": "Nodos de pools en marcha",
+      "featureStreams": "Flujos de variables",
+      "featureTransforms": "Conjuntos de transformaciones",
+      "quarantinedRows": "Filas en cuarentena"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

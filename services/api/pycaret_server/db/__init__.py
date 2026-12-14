@@ -408,6 +408,7 @@ from pycaret_server.modelmetrics import models as _modelmetrics_models  # noqa: 
 
 # Managed compute (clusters, pools, nodes, project quotas): ``compute_agents.pool_id`` points here.
 from pycaret_server.compute import models as _compute_models  # noqa: E402,F401
+from pycaret_server.featstore import models as _featstore_models  # noqa: E402,F401
 
 # Registers the audit-log hash-chain hook on every Session.
 from pycaret_server.db import audit_chain as _audit_chain  # noqa: E402,F401

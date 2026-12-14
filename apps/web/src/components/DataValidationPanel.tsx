@@ -4,11 +4,14 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/errors';
-import { datavalApi, STAGES, type RuleResult, type Stage, type StagePolicy, type Suite } from '@/api/dataval';
+import { datavalApi, EXTRA_RULE_TYPES, STAGES, type RuleResult, type Stage, type StagePolicy, type Suite } from '@/api/dataval';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Select } from '@/components/ui/Select';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
+import { QuarantinePanel } from './QuarantinePanel';
+import { ValidationImportPanel } from './ValidationImportDialog';
 
 const STATUS_PILL: Record<string, string> = {
   pass: 'pill-success',
@@ -20,6 +23,22 @@ const STATUS_PILL: Record<string, string> = {
 export function ResultPill({ status }: { status: string }) {
   const { t } = useTranslation('data');
   return <span className={STATUS_PILL[status] ?? 'pill-neutral'}>{t(`validation.status.${status}`, { defaultValue: status })}</span>;
+}
+
+const RULE_TEMPLATES = {
+  expression: { type: 'expression', expr: '[price] > 0', severity: 'fail' },
+  aggregate: { type: 'aggregate', stat: 'mean', column: 'price', min: 0, max: 100, severity: 'warn' },
+} as const;
+
+/** The rules JSON with a template rule of ``kind`` appended (an unreadable text is left as it is). */
+export function addRuleTemplate(json: string, kind: keyof typeof RULE_TEMPLATES): string {
+  try {
+    const list: unknown = JSON.parse(json || '[]');
+    if (!Array.isArray(list)) return json;
+    return JSON.stringify([...list, RULE_TEMPLATES[kind]], null, 2);
+  } catch {
+    return json;
+  }
 }
 
 function ruleLabel(r: RuleResult): string {
@@ -168,6 +187,16 @@ function SuiteCard({ suite, canWrite, onChanged }: { suite: Suite; canWrite: boo
               <span className="text-ink-500">{t('validation.nextRun', { when: formatDateTime(suite.schedule.next_run_at) })}</span>
             )}
           </section>
+          <label className="flex items-center gap-2 text-xs" data-testid="quarantine-toggle">
+            <Checkbox
+              checked={!!suite.quarantine_enabled}
+              disabled={!canWrite}
+              aria-label={t('validation.quarantine.toggle')}
+              onChange={(on) => update.mutate({ quarantine_enabled: on })}
+            />
+            <WithHelp id="data.quarantine">{t('validation.quarantine.toggle')}</WithHelp>
+          </label>
+          {suite.quarantine_enabled ? <QuarantinePanel suite={suite} canWrite={canWrite} workspaceId={suite.workspace_id} /> : null}
           {runId ? <RunResults runId={runId} /> : <p className="text-sm text-ink-500">{t('validation.noRunYet')}</p>}
           <div className="flex flex-wrap gap-2">
             <Button
@@ -199,6 +228,13 @@ function SuiteCard({ suite, canWrite, onChanged }: { suite: Suite; canWrite: boo
           </div>
           {editing && (
             <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
+                {EXTRA_RULE_TYPES.map((kind) => (
+                  <Button key={kind} variant="ghost" onClick={() => setJson((j) => addRuleTemplate(j, kind))}>
+                    {t(`validation.addRule.${kind}`)}
+                  </Button>
+                ))}
+              </div>
               <textarea
                 className="input min-h-40 font-mono text-xs"
                 aria-label={t('validation.editRules')}
@@ -259,6 +295,7 @@ export function DataValidationPanel({ dataSourceId, canWrite }: { dataSourceId: 
           {suggest.isPending ? t('validation.suggesting') : t('validation.suggest')}
         </Button>
       </div>
+      {canWrite ? <ValidationImportPanel dataSourceId={dataSourceId} onImported={refresh} /> : null}
       {suggestError && (
         <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
           {suggestError}

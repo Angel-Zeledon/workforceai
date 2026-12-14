@@ -157,7 +157,7 @@ describe('<ModelMonitorPanel>', () => {
     expect(id).toBe('d-1');
     expect(body).toMatchObject({ enabled: true, label_delay_hours: 24, granularity: 'day', baseline: { kind: 'training' }, rules: [] });
     expect(Object.keys(body).sort()).toEqual(
-      ['baseline', 'custom_metrics', 'enabled', 'explain_max_per_day', 'explain_sample_rate', 'granularity', 'label_delay_hours', 'lookback_windows', 'min_labelled', 'min_rows', 'rules', 'segments'].sort(),
+      ['baseline', 'custom_metrics', 'enabled', 'explain_max_per_day', 'explain_sample_rate', 'granularity', 'label_delay_hours', 'lookback_windows', 'min_labelled', 'min_rows', 'rules', 'segments', 'text_columns', 'embedding_columns'].sort(),
     );
   });
 

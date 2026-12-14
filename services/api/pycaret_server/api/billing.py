@@ -137,6 +137,9 @@ class PlanLimitsRead(BaseModel):
     max_finetune_jobs_per_month: int | None = None
     max_feature_views: int | None = None
     max_online_feature_rows: int | None = None
+    max_feature_stream_ingests: int | None = None
+    max_feature_transforms: int | None = None
+    max_quarantined_rows: int | None = None
 
     # LLM traces accepted per UTC day, and the days one is kept.
     max_traces_per_day: int | None = None
@@ -582,6 +585,27 @@ def get_billing(
                 label="Online feature rows",
                 current=account_limits.online_feature_row_count(db, ws.id),
                 max=cap("max_online_feature_rows"),
+                unit="count",
+            ),
+            UsageItem(
+                key="feature_stream_ingests",
+                label="Feature streams",
+                current=account_limits.feature_stream_count(db, ws.id),
+                max=cap("max_feature_stream_ingests"),
+                unit="count",
+            ),
+            UsageItem(
+                key="feature_transforms",
+                label="On-demand transform sets",
+                current=account_limits.feature_transform_count(db, ws.id),
+                max=cap("max_feature_transforms"),
+                unit="count",
+            ),
+            UsageItem(
+                key="quarantined_rows",
+                label="Rows in quarantine",
+                current=account_limits.quarantined_row_count(db, ws.id),
+                max=cap("max_quarantined_rows"),
                 unit="count",
             ),
             UsageItem(

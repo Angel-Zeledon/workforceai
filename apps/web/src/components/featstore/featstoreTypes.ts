@@ -93,6 +93,7 @@ export interface FeatureView {
   features: FeatureSpec[];
   ttl_seconds: number | null;
   online_enabled: boolean;
+  online_store?: 'db' | 'redis';
   status: 'active' | 'archived';
   online_row_count: number;
   freshness: FeatureFreshness;
@@ -122,6 +123,7 @@ export interface FeatureViewCreate {
   features?: { name: string; dtype?: FeatureDtype; description?: string | null }[];
   ttl_seconds?: number | null;
   online_enabled?: boolean;
+  online_store?: 'db' | 'redis';
   schedule?: ScheduleInput | null;
   materialize?: boolean;
 }
@@ -133,6 +135,7 @@ export interface FeatureViewPatch {
   status?: 'active' | 'archived';
   ttl_seconds?: number | null;
   online_enabled?: boolean;
+  online_store?: 'db' | 'redis';
   schedule?: ScheduleInput | null;
   clear_schedule?: boolean;
   reset_baseline?: boolean;
@@ -231,9 +234,12 @@ export interface TrainingSetBody {
   /** Label time column; empty joins the newest values. */
   timestamp_column?: string | null;
   features: FeatureRefInput[];
+  /** auto: join in the warehouse when the tables are there; local; warehouse (409 when it cannot). */
+  engine?: 'auto' | 'local' | 'warehouse';
 }
 
 export interface TrainingSetSummary {
+  engine?: 'local' | 'warehouse';
   rows: number;
   rows_without_time: number;
   rows_without_key: number;

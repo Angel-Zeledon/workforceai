@@ -46,7 +46,9 @@
     "input_drift": "Deriva de entradas",
     "attribution_drift": "Deriva de atribución",
     "performance": "Rendimiento",
-    "custom": "Métricas propias"
+    "custom": "Métricas propias",
+    "text_drift": "Deriva de texto",
+    "embedding_drift": "Deriva de embeddings"
   },
   "perfStatus": {
     "final": "Final",
@@ -80,7 +82,12 @@
     "rmse": "RMSE",
     "mape": "MAPE",
     "r2": "R²",
-    "bias": "Sesgo"
+    "bias": "Sesgo",
+    "text_length_psi": "PSI de la longitud del texto",
+    "text_token_js": "Cambio de vocabulario (distancia JS)",
+    "text_oov_rate": "Tasa de palabras nunca vistas",
+    "embedding_centroid_distance": "Distancia del centroide de embeddings",
+    "embedding_mmd": "Cambio de distribución de embeddings (MMD)"
   },
   "settings": {
     "window": "Tamaño de ventana",
@@ -100,7 +107,15 @@
     "perDay": "Filas explicadas por día",
     "perDayHint": "Hasta {{max}} por día.",
     "minRows": "Mínimo de filas por ventana",
-    "minLabelled": "Mínimo de filas con respuesta para calcular resultados"
+    "minLabelled": "Mínimo de filas con respuesta para calcular resultados",
+    "embed": {
+      "title": "Entradas de texto y embeddings",
+      "aria": "Cómo vigilar {{column}}",
+      "off": "Sin vigilar",
+      "text": "Texto",
+      "embedding": "Embedding",
+      "hint": "Hasta {{max}} entradas de texto y {{max}} de embeddings. El primer tráfico (o el periodo de referencia) es la comparación."
+    }
   },
   "dashboard": {
     "title": "Panel",

@@ -634,5 +634,17 @@
   "trkServeMlmodel": {
     "title": "Model in MLflow format",
     "body": "A folder with an MLmodel file. We read that file ourselves and serve scikit-learn, XGBoost, LightGBM, CatBoost and ONNX models on your compute agent. Custom Python models need their own code and are refused."
+  },
+  "quotaFeatureStreams": {
+    "title": "Feature streams",
+    "body": "How many streaming consumers the workspace can run to push feature rows into online stores in the evaluation."
+  },
+  "quotaFeatureTransforms": {
+    "title": "Transform sets",
+    "body": "How many sets of request-time formulas the workspace can keep in the evaluation."
+  },
+  "quotaQuarantinedRows": {
+    "title": "Quarantined rows",
+    "body": "How many rows that failed validation the workspace can hold for review at once in the evaluation. Release or discard rows to make room."
   }
 }

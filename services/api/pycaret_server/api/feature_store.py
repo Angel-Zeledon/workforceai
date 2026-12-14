@@ -80,6 +80,10 @@ class FeatureViewCreate(BaseModel):
         default=None, description="Lookback: a value older than this is not used (60 s to 10 years)."
     )
     online_enabled: bool = True
+    online_store: str = Field(
+        default="db",
+        description="Where the online values live: `db` (the application database) or `redis` (low latency).",
+    )
     schedule: ScheduleSpec | None = None
     materialize: bool = Field(default=False, description="Publish to the online store right away.")
 
@@ -89,6 +93,10 @@ class FeatureViewPatch(BaseModel):
     owner_id: str | None = None
     tags: list[str] | None = None
     online_enabled: bool | None = None
+    online_store: str | None = Field(
+        default=None,
+        description="`db` or `redis`. Changing it empties the old store; refresh (materialize) to fill the new one.",
+    )
     schedule: ScheduleSpec | None = None
     clear_schedule: bool = False
     status: str | None = Field(default=None, description="active or archived.")
@@ -128,6 +136,11 @@ class TrainingSetBody(BaseModel):
         default=None, description="When each label was observed. Empty = as of now."
     )
     features: list[FeatureRef] = Field(min_length=1)
+    engine: str = Field(
+        default="auto",
+        description="`auto` joins in the warehouse when the tables are there, `local` reads them here, "
+        "`warehouse` requires the warehouse (409 otherwise).",
+    )
 
 
 class LookupSpec(BaseModel):
@@ -238,6 +251,7 @@ def create_feature_view(
             "a feature view with this name already exists; change it to make a new version",
         )
     check_feature_view_create(db, workspace_id)
+    online_store = service.check_store(body.online_store)
     _ds, _frame, cols = service.source_columns(db, workspace_id, body.data_source_id)
     feats = definition.validate(
         cols,
@@ -260,6 +274,7 @@ def create_feature_view(
         features=feats,
         ttl_seconds=definition.check_ttl(body.ttl_seconds),
         online_enabled=body.online_enabled,
+        online_store=online_store,
         created_by=user.id,
     )
     db.add(view)
@@ -356,6 +371,13 @@ def update_feature_view(
             removed_job = view.schedule_job_id
             service.set_schedule(db, view, None, user.id)
         view.status = body.status
+    if body.online_store is not None and body.online_store != view.online_store:
+        new_store = service.check_store(body.online_store)
+        online.clear_online(db, view)
+        view.online_store = new_store
+        view.redis_generation = 0
+        view.last_materialized_at = None
+        view.last_materialization_status = None
     if body.online_enabled is not None and body.online_enabled != view.online_enabled:
         view.online_enabled = body.online_enabled
         if not body.online_enabled:
@@ -527,6 +549,7 @@ def _build(db: Session, user: Any, workspace_id: str, body: TrainingSetBody):  #
         key_map=body.key_map,
         timestamp_column=body.timestamp_column,
         features=[f.model_dump() for f in body.features],
+        engine=body.engine,
     )
 
 

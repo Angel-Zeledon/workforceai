@@ -67,6 +67,11 @@ READ_ONLY = {
     "list_feature_views",
     "get_feature_view",
     "get_online_features",
+    "get_feature_store_backends",
+    "list_feature_streams",
+    "list_feature_transforms",
+    "list_quarantined_rows",
+    "get_training_set_sql",
     "list_prompts",
     "get_prompt",
     "list_traces",
@@ -1829,6 +1834,58 @@ def test_prompt_and_trace_tools_are_read_only_gets():
     t = payload(call(build_server(CFG), "get_trace", {"trace_id": "t1"}))
     assert t["spans"][0]["input"].endswith("[truncated]") and len(t["spans"][0]["input"]) < 2100
     assert t["feedback"][0]["score"] == 0.9
+
+
+@respx.mock
+def test_feature_platform_read_tools():
+    respx.get(f"{API}/feature-store/backends").mock(
+        return_value=httpx.Response(200, json={"db": {"available": True}, "redis": {"available": False}})
+    )
+    got = payload(call(build_server(CFG), "get_feature_store_backends", {}))
+    assert got["db"]["available"] is True
+
+    respx.get(f"{API}/feature-views/fv1/streams").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [{"id": "s1", "name": "orders", "kind": "kafka", "state": "running", "has_secret": True, "rejected_rows": 2}],
+                "limits": {"max_feature_stream_ingests": 2},
+            },
+        )
+    )
+    st = payload(call(build_server(CFG), "list_feature_streams", {"feature_view_id": "fv1"}))
+    assert st["streams"][0]["stream_id"] == "s1" and "has_secret" not in st["streams"][0]
+
+    respx.get(f"{API}/workspaces/w1/feature-transforms").mock(
+        return_value=httpx.Response(
+            200,
+            json={"items": [{"id": "t1", "name": "ratios", "inputs": [{"name": "amount"}], "outputs": [{"name": "u", "expr": "amount / 2", "dtype": "float"}]}]},
+        )
+    )
+    tr = payload(call(build_server(CFG), "list_feature_transforms", {"workspace_id": "w1"}))
+    assert tr["transforms"][0]["outputs"][0]["expr"] == "amount / 2" and tr["transforms"][0]["inputs"] == ["amount"]
+
+    q = respx.get(f"{API}/validation/suites/su1/quarantine").mock(
+        return_value=httpx.Response(
+            200,
+            json={"items": [{"id": "r1", "status": "open", "origin": "suite", "reasons": [{"code": "x"}], "row": {"a": 1}}], "total": 1, "counts": {"open": 1}},
+        )
+    )
+    qr = payload(call(build_server(CFG), "list_quarantined_rows", {"suite_id": "su1"}))
+    assert q.calls[0].request.url.params["status"] == "open" and qr["rows"][0]["id"] == "r1"
+
+    sql = respx.post(f"{API}/workspaces/w1/training-sets/sql").mock(
+        return_value=httpx.Response(200, json={"pushable": True, "sql": "SELECT 1", "dialect": "postgres"})
+    )
+    out = payload(
+        call(
+            build_server(CFG),
+            "get_training_set_sql",
+            {"workspace_id": "w1", "label_data_source_id": "ds1", "feature_view_ids": ["fv1"]},
+        )
+    )
+    assert out["pushable"] is True
+    assert json.loads(sql.calls[0].request.content)["features"] == [{"feature_view_id": "fv1"}]
 
 
 @respx.mock

@@ -552,5 +552,9 @@
   "crmReasons": {
     "title": "Reasons in the CRM",
     "body": "When the deployment has reason codes on, each 'no' also gets its main reasons (code: text) in this field. Everyone else gets it emptied, so an old reason never stays on a person."
+  },
+  "monitorEmbed": {
+    "title": "Text and embedding drift",
+    "body": "Mark an input as text to track its length, vocabulary and share of unseen words, or as embedding (a list of numbers) to track how far the centroid and distribution move. The baseline is the reference period, or the first traffic."
   }
 }

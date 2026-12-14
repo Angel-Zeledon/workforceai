@@ -552,5 +552,9 @@
   "crmReasons": {
     "title": "Motivos en el CRM",
     "body": "Cuando el despliegue tiene los códigos de motivo activados, cada 'no' recibe también sus motivos principales (código: texto) en este campo. Al resto se le vacía, así ningún motivo antiguo se queda en una persona."
+  },
+  "monitorEmbed": {
+    "title": "Deriva de texto y embeddings",
+    "body": "Marca una entrada como texto para seguir su longitud, vocabulario y proporción de palabras nuevas, o como embedding (lista de números) para ver cuánto se mueven el centroide y la distribución. La base es el periodo de referencia o el primer tráfico."
   }
 }

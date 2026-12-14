@@ -634,5 +634,17 @@
   "trkServeMlmodel": {
     "title": "Modelo en formato MLflow",
     "body": "Una carpeta con un archivo MLmodel. Lo leemos nosotros y servimos modelos de scikit-learn, XGBoost, LightGBM, CatBoost y ONNX en tu agente de cómputo. Los modelos de Python a medida necesitan su propio código y se rechazan."
+  },
+  "quotaFeatureStreams": {
+    "title": "Flujos de variables",
+    "body": "Cuántos consumidores en streaming puede ejecutar el espacio de trabajo para enviar filas de variables a los almacenes online durante la evaluación."
+  },
+  "quotaFeatureTransforms": {
+    "title": "Conjuntos de transformaciones",
+    "body": "Cuántos conjuntos de fórmulas en tiempo de petición puede guardar el espacio de trabajo durante la evaluación."
+  },
+  "quotaQuarantinedRows": {
+    "title": "Filas en cuarentena",
+    "body": "Cuántas filas que no pasaron la validación puede guardar el espacio de trabajo para revisarlas a la vez durante la evaluación. Libera o descarta filas para hacer sitio."
   }
 }

@@ -57,6 +57,11 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_feature_views` | Lists the [feature store](/docs/guides/data/feature-store/) catalogue: features, entity keys, freshness and drifted features | `read` |
 | `get_feature_view` | Describes one feature view: features with types, statistics and drift, freshness, and the training sets, models and deployments that use it | `read` |
 | `get_online_features` | Reads the newest published feature values for up to 100 entities | `read` |
+| `get_feature_store_backends` | Online stores of the server (database, Redis) and cache settings | `read` |
+| `list_feature_streams` | Streaming feature ingestions of a view: state, rows, rejections | `read` |
+| `list_feature_transforms` | On-demand transform sets of a workspace with their formulas | `read` |
+| `list_quarantined_rows` | Rows a validation suite set aside, with the rules they broke | `read` |
+| `get_training_set_sql` | The warehouse SQL a training set would run, or why it cannot | `read` |
 | `list_prompts` | Lists the registered prompts of a workspace with their latest version and aliases ([guide](/docs/api/prompts/)) | `read` |
 | `get_prompt` | One prompt version by name and alias or number: template or messages, variables, model settings | `read` |
 | `list_traces` | Recent LLM traces of a workspace: status, duration, tokens, cost, feedback ([guide](/docs/api/llm-tracing/)) | `read` |

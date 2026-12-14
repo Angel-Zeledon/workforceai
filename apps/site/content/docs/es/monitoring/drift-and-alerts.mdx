@@ -47,6 +47,20 @@ Una categoría necesita al menos el 5% de los valores de referencia para tener s
 
 Solo se comparan las predicciones registradas. Cada llamada al endpoint se registra, incluida la tarjeta de prueba de la pestaña **Probar**; los archivos por lotes no. Una característica necesita un número mínimo de valores en ambos lados antes de ser puntuada. Con menos, se informa que tiene muy pocos valores, y una comprobación que no puntúa ninguna característica no registra nada, así que nunca ves "sin deriva" para algo que no se midió.
 
+## Deriva de texto y de embeddings
+
+El texto libre y los vectores de embeddings no se pueden dividir en intervalos, así que se vigilan aparte. En los ajustes del monitor elige hasta 5 **columnas de texto** y hasta 5 **columnas de embeddings** (entradas del modelo; un embedding es una lista de números). La referencia sale del periodo de referencia si defines uno y, si no, de las primeras peticiones registradas (hasta 2000 filas). Una ventana necesita el mínimo habitual de filas. Estas métricas aparecen en la ventana y pueden activar reglas de alerta; con varias columnas se informa de la peor y el detalle lista cada una.
+
+| Métrica | Qué mide |
+|---|---|
+| `text_length_psi` | PSI de la distribución de la longitud del texto |
+| `text_token_js` | Distancia de Jensen-Shannon entre el uso de palabras de la referencia y el de la ventana (0 a 1) |
+| `text_oov_rate` | Proporción de palabras que no aparecen en la referencia |
+| `embedding_centroid_distance` | Distancia coseno entre el vector medio de la referencia y el de la ventana (0 a 2) |
+| `embedding_mmd` | Distancia entre las dos nubes de vectores (MMD con núcleo sobre una muestra), 0 cuando se parecen |
+
+No interviene ningún modelo ni llamada de red. Se ignoran las filas cuyo vector tiene un tamaño distinto al de la referencia.
+
 ## Umbrales y ventanas
 
 En **Umbrales de deriva** controlas cómo se ejecutan las comprobaciones. Los administradores pueden cambiarlos; los demás miembros pueden leerlos.

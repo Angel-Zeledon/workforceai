@@ -2201,6 +2201,9 @@ export interface PlanLimits {
   max_finetune_jobs_per_month?: number | null;
   max_feature_views?: number | null;
   max_online_feature_rows?: number | null;
+  max_feature_stream_ingests?: number | null;
+  max_feature_transforms?: number | null;
+  max_quarantined_rows?: number | null;
   /** LLM traces stored per workspace per UTC day. */
   max_traces_per_day?: number | null;
   /** Days a trace is kept before it is deleted. */
@@ -2297,6 +2300,9 @@ export interface UsageItem {
     | 'finetune_jobs'
     | 'feature_views'
     | 'online_feature_rows'
+    | 'feature_stream_ingests'
+    | 'feature_transforms'
+    | 'quarantined_rows'
     | 'traces'
     | 'training_jobs'
     | 'training_gpu_hours'

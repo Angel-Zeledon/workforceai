@@ -17,6 +17,8 @@ export const DASHBOARD_FAMILIES = [
   'input_drift',
   'performance',
   'attribution_drift',
+  'text_drift',
+  'embedding_drift',
   'custom',
 ] as const satisfies readonly MonitorFamily[];
 export type DashboardFamily = (typeof DASHBOARD_FAMILIES)[number];
@@ -40,7 +42,12 @@ const UNIT_RANGE = new Set([
   'f1',
   'auc',
   'attribution_ndcg',
+  'text_token_js',
+  'text_oov_rate',
 ]);
+
+/** Most text / embedding columns the server watches of each kind. */
+export const MAX_EMBED_COLUMNS = 5;
 
 export function isUnitRange(metric: string): boolean {
   return UNIT_RANGE.has(metric);
@@ -71,6 +78,10 @@ export function familySeries(
     }
     case 'attribution_drift':
       return ['attribution_ndcg', 'attribution_shift_max'].filter(has);
+    case 'text_drift':
+      return ['text_length_psi', 'text_token_js', 'text_oov_rate'].filter(has);
+    case 'embedding_drift':
+      return ['embedding_centroid_distance', 'embedding_mmd'].filter(has);
     case 'custom':
       return customNames.map((n) => `custom:${n}`).filter(has);
   }
@@ -153,6 +164,8 @@ export function toBody(c: MonitorConfig): MonitorConfig {
     min_labelled: c.min_labelled,
     min_rows: c.min_rows,
     segments: c.segments,
+    text_columns: c.text_columns ?? [],
+    embedding_columns: c.embedding_columns ?? [],
     custom_metrics: c.custom_metrics.map((m) => ({ name: m.name, formula: m.formula })),
     rules: c.rules,
     explain_sample_rate: c.explain_sample_rate,

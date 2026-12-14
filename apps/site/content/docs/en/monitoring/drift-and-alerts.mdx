@@ -46,6 +46,20 @@ A category needs at least 5% of the reference values to get its own bucket. A fe
 
 Only logged predictions are compared. Every call to the endpoint is logged, including the test card on the **Test** tab; batch files are not. A feature needs a minimum number of values on both sides before it is scored. With fewer, it is reported as having too few values, and a check that scores no feature records nothing, so you never see "no drift" for something that was not measured.
 
+## Text and embedding drift
+
+Free text and embedding vectors cannot be split into buckets, so they are watched on their own. In the monitor settings choose up to 5 **text columns** and up to 5 **embedding columns** (inputs of the model; an embedding is a list of numbers). The reference comes from the reference period when you set one, otherwise from the first logged requests (up to 2000 rows). A window needs the usual minimum number of rows. These metrics appear in the window and can drive alert rules; for several columns the worst one is reported and the details list each column.
+
+| Metric | What it measures |
+|---|---|
+| `text_length_psi` | PSI of the text length distribution |
+| `text_token_js` | Jensen-Shannon distance between the word usage of the reference and the window (0 to 1) |
+| `text_oov_rate` | Share of words never seen in the reference |
+| `embedding_centroid_distance` | Cosine distance between the average vector of the reference and of the window (0 to 2) |
+| `embedding_mmd` | Distance between the two clouds of vectors (kernel MMD on a sample), 0 when they look alike |
+
+No model and no network call are involved. Rows whose vector has a different size than the reference are ignored.
+
 ## Thresholds and windows
 
 Under **Drift thresholds** you control how checks run. Admins can change them; other members can read them.

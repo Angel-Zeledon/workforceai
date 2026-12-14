@@ -16,6 +16,8 @@ export type MonitorFamily =
   | 'prediction_drift'
   | 'input_drift'
   | 'attribution_drift'
+  | 'text_drift'
+  | 'embedding_drift'
   | 'performance'
   | 'custom';
 
@@ -57,6 +59,10 @@ export interface MonitorConfig {
   min_labelled: number;
   min_rows: number;
   segments: string[];
+  /** Text inputs watched for length / vocabulary drift (at most 5). */
+  text_columns?: string[];
+  /** Embedding inputs (a list of numbers per row) watched for centroid / MMD drift (at most 5). */
+  embedding_columns?: string[];
   custom_metrics: CustomMetric[];
   rules: MonitorRule[];
   explain_sample_rate: number;

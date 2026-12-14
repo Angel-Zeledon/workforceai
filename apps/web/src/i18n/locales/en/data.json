@@ -2003,7 +2003,54 @@
       "drift": "{{column}} moved {{value}} ({{method}}) against the earlier version.",
       "no_reference": "No earlier version to compare with yet.",
       "ks_needs_numbers": "The KS test needs a numeric column; use PSI for text.",
-      "rule_error": "This rule could not run."
+      "rule_error": "This rule could not run.",
+      "expression_failed": "{{violations}} of {{checked}} rows break the formula ({{pct}}%).",
+      "expression_error": "The formula could not run.",
+      "expression_not_boolean": "The formula must give true or false for each row.",
+      "aggregate_out_of_range": "The {{stat}} of {{column}} is {{value}}, outside {{min}} to {{max}}."
+    },
+    "addRule": {
+      "expression": "Add a formula rule",
+      "aggregate": "Add a table-level rule"
+    },
+    "quarantine": {
+      "title": "Quarantined rows",
+      "toggle": "Set aside rows that break a row-level rule",
+      "counts": "{{open}} open, {{released}} released, {{discarded}} discarded",
+      "cap": "{{used}} of {{cap}} open rows in this workspace",
+      "none": "No rows are waiting for review.",
+      "row": "Row",
+      "why": "Broke",
+      "release": "Release",
+      "discard": "Discard",
+      "discardAll": "Discard all open rows",
+      "cleanCopy": "Save a clean copy",
+      "copying": "Copying...",
+      "copied": "Saved {{name}} with {{rows}} rows ({{removed}} removed).",
+      "openCopy": "Open the copy"
+    },
+    "import": {
+      "title": "Import a suite",
+      "hint": "Paste or upload a Great Expectations expectation suite (JSON) or a pandera schema (YAML or JSON). It is converted to rules; nothing in the file is executed.",
+      "file": "Suite file",
+      "text": "Suite text",
+      "preview": "Preview",
+      "create": "Create the suite",
+      "summary": "{{imported}} of {{total}} expectations have an equivalent rule.",
+      "skip": {
+        "column_regex_unsupported": "column pattern matching is not supported",
+        "custom_check_no_code": "custom code is never executed",
+        "dataframe_check_unsupported": "table-wide custom checks are not supported",
+        "invalid_arguments": "its arguments are not valid",
+        "invalid_rule": "it is not a valid rule",
+        "non_numeric_bounds": "its bounds are not numbers",
+        "order_not_checked": "ordering is not checked",
+        "row_condition_unsupported": "row conditions are not supported",
+        "type_unsupported": "this column type is not supported",
+        "unsupported_check": "this check has no equivalent",
+        "unsupported_expectation": "this expectation has no equivalent",
+        "too_many_rules": "over the rule limit"
+      }
     }
   },
   "versions": {
@@ -2225,6 +2272,92 @@
       "add": "Add",
       "save": "Save lookups",
       "saving": "Saving…"
+    },
+    "platform": {
+      "tabs": {
+        "store": "Online store",
+        "streams": "Streaming"
+      },
+      "store": {
+        "label": "Online store",
+        "db": "Application database",
+        "redis": "Redis (low latency)",
+        "redisOff": "Redis (not set up on this server)",
+        "confirm": "Switching empties the current online store. Refresh the view afterwards to fill the new one. Continue?",
+        "hint": "Changing the store takes effect for new reads once you refresh the view.",
+        "noRedis": "Redis is not available on this server. Ask the administrator to set a Redis address for the feature store."
+      },
+      "bench": {
+        "run": "Measure read latency",
+        "running": "Measuring...",
+        "samples": "Reads"
+      },
+      "streams": {
+        "title": "Streaming ingestion",
+        "add": "Add a stream",
+        "hint": "Rows pushed to a stream or topic update the online store as they arrive, without waiting for the next refresh.",
+        "none": "No streams for this view.",
+        "name": "Name",
+        "kindLabel": "Source",
+        "kind": {
+          "redis_streams": "Redis Streams",
+          "kafka": "Kafka",
+          "platform": "Platform Redis"
+        },
+        "input": "Stream or topic",
+        "url": "Redis address",
+        "hosts": "Kafka hosts",
+        "create": "Create (stopped)",
+        "start": "Start",
+        "stop": "Stop",
+        "delete": "Delete the stream",
+        "deleteConfirm": "Delete the stream {{name}}?",
+        "state": {
+          "running": "Running",
+          "stopped": "Stopped",
+          "error": "Error"
+        },
+        "counts": "{{rows}} rows written, {{rejected}} rejected",
+        "rejects": "Latest rejected rows"
+      },
+      "transforms": {
+        "title": "Request-time transforms",
+        "new": "New transform set",
+        "hint": "Formulas computed from the request fields and looked-up features on every prediction. They are parsed, never run as code.",
+        "none": "No transform sets yet.",
+        "name": "Set name",
+        "outputName": "New feature",
+        "formula": "Formula",
+        "type": "Type",
+        "addFormula": "Add a formula",
+        "reads": "Reads: {{fields}}",
+        "sample": "Sample rows (one JSON object per line)",
+        "sampleBad": "The sample rows are not valid JSON objects.",
+        "preview": "Preview",
+        "save": "Save",
+        "delete": "Delete {{name}}",
+        "deleteConfirm": "Delete the transform set {{name}}?",
+        "deployTitle": "Request-time transforms"
+      },
+      "engine": {
+        "label": "Join engine",
+        "auto": "Automatic",
+        "local": "Read tables here",
+        "warehouse": "Run in the warehouse",
+        "showSql": "Show warehouse SQL",
+        "ranInWarehouse": "The join ran in the warehouse.",
+        "notPushable": "This join stays on the server: {{reason}}",
+        "reasons": {
+          "warehouse_kind_unsupported": "the data is not in a SQL warehouse",
+          "warehouse_different_connections": "the tables use different connections",
+          "warehouse_source_invalid": "a table could not be read",
+          "warehouse_schema_unreadable": "the label table's columns could not be read",
+          "warehouse_too_many_views": "too many feature views for one query",
+          "warehouse_query_too_long": "the query would be too long",
+          "warehouse_name_invalid": "a column name cannot be used in SQL",
+          "unknown": "unknown"
+        }
+      }
     }
   }
 }

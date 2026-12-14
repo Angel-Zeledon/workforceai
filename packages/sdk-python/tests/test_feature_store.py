@@ -120,3 +120,89 @@ def test_feature_lookups_and_materialize(client):
         return_value=httpx.Response(200, json={"materialization": {"status": "ok", "rows_written": 5}})
     )
     assert client.feature_store.materialize("fv1")["rows_written"] == 5
+
+
+@respx.mock
+def test_backends_streams_and_benchmark(client):
+    respx.get(f"{API}/feature-store/backends").mock(
+        return_value=httpx.Response(200, json={"db": {"available": True}, "redis": {"available": False}})
+    )
+    assert client.feature_store.backends()["db"]["available"] is True
+    bench = respx.get(f"{API}/feature-views/fv1/online-benchmark").mock(
+        return_value=httpx.Response(200, json={"p50_ms": 0.4})
+    )
+    assert client.feature_store.benchmark("fv1", samples=50)["p50_ms"] == 0.4
+    assert bench.calls[0].request.url.params["samples"] == "50"
+    create = respx.post(f"{API}/feature-views/fv1/streams").mock(
+        return_value=httpx.Response(201, json={"id": "s1", "enabled": False})
+    )
+    client.feature_store.create_stream("fv1", "orders", "redis_streams", "orders-in", url="redis://h:6379/0", suite_id="su1")
+    body = json.loads(create.calls[0].request.content)
+    assert body == {
+        "name": "orders",
+        "kind": "redis_streams",
+        "input": "orders-in",
+        "url": "redis://h:6379/0",
+        "suite_id": "su1",
+    }
+    patch = respx.patch(f"{API}/feature-streams/s1").mock(return_value=httpx.Response(200, json={"id": "s1"}))
+    client.feature_store.start_stream("s1")
+    assert json.loads(patch.calls[0].request.content) == {"enabled": True}
+    respx.delete(f"{API}/feature-streams/s1").mock(return_value=httpx.Response(204))
+    client.feature_store.delete_stream("s1")
+
+
+@respx.mock
+def test_transforms_and_training_set_sql(client):
+    create = respx.post(f"{API}/workspaces/w1/feature-transforms").mock(
+        return_value=httpx.Response(201, json={"id": "t1", "name": "ratios"})
+    )
+    client.feature_store.create_transform(
+        "w1",
+        "ratios",
+        [{"name": "unit_price", "expr": "amount / items", "dtype": "float"}],
+        inputs=[{"name": "amount"}, {"name": "items"}],
+    )
+    body = json.loads(create.calls[0].request.content)
+    assert body["outputs"][0]["expr"] == "amount / items" and body["inputs"] == [{"name": "amount"}, {"name": "items"}]
+    prev = respx.post(f"{API}/workspaces/w1/feature-transforms/preview").mock(
+        return_value=httpx.Response(200, json={"rows": [{"unit_price": 5.0}], "errors": {}})
+    )
+    out = client.feature_store.preview_transform(
+        "w1", [{"name": "unit_price", "expr": "amount / items"}], [{"amount": 10, "items": 2}]
+    )
+    assert out["rows"][0]["unit_price"] == 5.0 and json.loads(prev.calls[0].request.content)["rows"] == [
+        {"amount": 10, "items": 2}
+    ]
+    put = respx.put(f"{API}/deployments/d1/feature-transforms").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": "t1"}]})
+    )
+    assert client.feature_store.set_deployment_transforms("d1", ["t1"]) == [{"id": "t1"}]
+    assert json.loads(put.calls[0].request.content) == {"transforms": [{"transform_id": "t1"}]}
+    sql = respx.post(f"{API}/workspaces/w1/training-sets/sql").mock(
+        return_value=httpx.Response(200, json={"pushable": True, "sql": "SELECT 1", "dialect": "postgres"})
+    )
+    res = client.feature_store.training_set_sql("w1", "labels", ["fv1"], timestamp_column="t")
+    assert res["pushable"] is True and json.loads(sql.calls[0].request.content)["features"] == [
+        {"feature_view_id": "fv1"}
+    ]
+
+
+@respx.mock
+def test_quarantine_and_import(client):
+    q = respx.get(f"{API}/validation/suites/su1/quarantine").mock(
+        return_value=httpx.Response(200, json={"items": [], "total": 0, "counts": {"open": 0}})
+    )
+    assert client.data_quality.quarantine("su1", status="all")["total"] == 0
+    assert q.calls[0].request.url.params["status"] == "all"
+    res = respx.post(f"{API}/validation/suites/su1/quarantine/resolve").mock(
+        return_value=httpx.Response(200, json={"resolved": 2, "status": "discarded"})
+    )
+    assert client.data_quality.resolve_quarantine("su1", "discarded", ["r1", "r2"])["resolved"] == 2
+    assert json.loads(res.calls[0].request.content) == {"status": "discarded", "ids": ["r1", "r2"]}
+    imp = respx.post(f"{API}/data-sources/ds1/validation/import").mock(
+        return_value=httpx.Response(200, json={"rules": [], "skipped": [], "imported": 0})
+    )
+    client.data_quality.import_suite("ds1", '{"expectations": []}', create=False)
+    sent = json.loads(imp.calls[0].request.content)
+    assert sent["format"] == "auto" and sent["create"] is False and sent["content"] == '{"expectations": []}'

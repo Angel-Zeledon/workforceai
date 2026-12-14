@@ -38,6 +38,23 @@ Cada actualización guarda una versión que nunca cambia: una huella del conteni
 
 Elige un nodo en la página **Linaje**. La tarjeta **Impacto** muestra las ejecuciones, versiones de modelo y despliegues construidos a partir de él. Úsala antes de cambiar o borrar una fuente de datos.
 
+## Reglas propias, cuarentena e importación
+
+Además de los tipos de regla integrados, dos reglas no necesitan código:
+
+- **Expresión** comprueba cada fila con una fórmula que debe ser verdadera, por ejemplo `end_date >= start_date`. Usa el lenguaje de expresiones seguro de la preparación de datos (analizador propio, nada se ejecuta como código), con una condición opcional **solo cuando** y una proporción tolerada de incumplimientos.
+- **Agregada** comprueba una cifra de una columna o de la tabla (media, mediana, desviación típica, mínimo, máximo, suma, recuento de distintos, proporción de distintos o de vacíos, o número de columnas) frente a un mínimo y un máximo.
+
+Las reglas de expresión regular pueden invertirse («no debe coincidir»).
+
+### Cuarentena
+
+Activa la **Cuarentena** en una suite y las filas que incumplen una regla de fila de nivel `fail` se conservan, con las reglas que rompió cada una, en lugar de solo contarse. Abre la pestaña **Cuarentena** de la suite para leerlas y después **libera** las que consideres correctas o **descártalas**; ambas acciones liberan espacio bajo el tope de la evaluación (20.000 filas abiertas). **Copia limpia** guarda los datos sin esas filas como una fuente de datos nueva con la que entrenar. Las filas rechazadas por un [flujo de variables](/docs/guides/data/feature-store/) con suite también van a cuarentena.
+
+### Importar desde Great Expectations o pandera
+
+**Importar** convierte una suite de expectativas de Great Expectations (JSON, formato antiguo y 1.x) o un esquema de pandera (YAML o JSON de `to_yaml`) en reglas. La plataforma tiene su propio analizador, así que no hace falta ninguno de los dos paquetes y nada del archivo se ejecuta. Primero ves una vista previa: lista las reglas y cada expectativa **omitida** con un código, por ejemplo una comprobación personalizada escrita como código, una estadística no admitida o un tipo sin equivalente. Después creas la suite, si quieres con la cuarentena activada.
+
 ## API
 
-Las rutas llevan las etiquetas `data-validation`, `data-versions` y `lineage-graph`. En el cliente de Python usa `client.data_quality` (`suites`, `create_suite`, `suggest`, `run`, `versions`, `diff_versions`, `lineage`, `impact`). El servidor MCP ofrece las herramientas de lectura `list_validation_suites`, `get_validation_run`, `list_dataset_versions` y `get_lineage_impact`.
+Las rutas llevan las etiquetas `data-validation`, `data-versions` y `lineage-graph`. En el cliente de Python usa `client.data_quality` (`suites`, `create_suite`, `suggest`, `run`, `versions`, `diff_versions`, `lineage`, `impact`). La cuarentena está en `/validation/suites/{id}/quarantine` (lista y `resolve`), `clean-copy` y `/data-sources/{id}/validation/import`. El servidor MCP ofrece las herramientas de lectura `list_validation_suites`, `get_validation_run`, `list_dataset_versions` y `get_lineage_impact`.

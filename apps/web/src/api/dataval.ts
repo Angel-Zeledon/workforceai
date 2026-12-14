@@ -32,6 +32,7 @@ export interface SuiteRun {
   rows_checked: number | null;
   sampled: boolean;
   blocked: boolean;
+  quarantined?: number;
   error: string | null;
   duration_ms: number | null;
   created_at: string | null;
@@ -48,6 +49,9 @@ export interface Suite {
   policy: Record<Stage, StagePolicy>;
   reference_dataset_id: string | null;
   enabled: boolean;
+  /** Rows that break a row-level rule are set aside instead of silently dropped. */
+  quarantine_enabled?: boolean;
+  quarantined_open?: number;
   schedule: {
     frequency: 'off' | 'hourly' | 'daily' | 'weekly';
     next_run_at: string | null;
@@ -110,7 +114,62 @@ export interface Impact {
   affected: Record<string, ImpactNode[]>;
 }
 
+export type QuarantineStatus = 'open' | 'released' | 'discarded';
+
+export interface QuarantinedRow {
+  id: string;
+  suite_id: string;
+  run_id: string | null;
+  origin: 'suite' | 'stream';
+  row_position: number | null;
+  row: Record<string, unknown>;
+  reasons: { rule_id: string | null; type: string; code: string }[];
+  status: QuarantineStatus;
+  created_at: string | null;
+}
+
+export interface QuarantineList {
+  items: QuarantinedRow[];
+  total: number;
+  counts: Record<QuarantineStatus, number>;
+  cap: number | null;
+  open_in_workspace: number;
+}
+
+export interface ImportPreview {
+  format: 'great_expectations' | 'pandera';
+  name: string | null;
+  rules: Record<string, unknown>[];
+  skipped: { source: string; code: string; detail: string }[];
+  total: number;
+  imported: number;
+  suite: Suite | null;
+}
+
+/** Rule types that judge single rows (they can set rows aside). */
+export const EXTRA_RULE_TYPES = ['expression', 'aggregate'] as const;
+
 export const datavalApi = {
+  importSuite: (
+    dsId: string,
+    body: { content: string; format?: 'auto' | 'great_expectations' | 'pandera'; create?: boolean; name?: string; quarantine_enabled?: boolean },
+  ) => api.post<ImportPreview>(`/data-sources/${dsId}/validation/import`, body).then((r) => r.data),
+  quarantine: (suiteId: string, status: QuarantineStatus | 'all' = 'open') =>
+    api
+      .get<QuarantineList>(`/validation/suites/${suiteId}/quarantine`, { params: { status, limit: 50 } })
+      .then((r) => r.data),
+  resolveQuarantine: (suiteId: string, status: 'released' | 'discarded', ids?: string[]) =>
+    api
+      .post<{ resolved: number; status: string }>(`/validation/suites/${suiteId}/quarantine/resolve`, { status, ...(ids ? { ids } : {}) })
+      .then((r) => r.data),
+  cleanCopy: (suiteId: string, name?: string) =>
+    api
+      .post<{ data_source_id: string; name: string; rows: number; removed: number }>(
+        `/validation/suites/${suiteId}/clean-copy`,
+        name ? { name } : {},
+      )
+      .then((r) => r.data),
+
   suites: (dsId: string) =>
     api.get<{ suites: Suite[] }>(`/data-sources/${dsId}/validation/suites`).then((r) => r.data.suites),
   suggest: (dsId: string) =>
@@ -121,7 +180,7 @@ export const datavalApi = {
       .then((r) => r.data),
   create: (dsId: string, body: { name: string; rules: Record<string, unknown>[] }) =>
     api.post<Suite>(`/data-sources/${dsId}/validation/suites`, body).then((r) => r.data),
-  update: (suiteId: string, body: Partial<Pick<Suite, 'rules' | 'policy' | 'enabled' | 'name'>>) =>
+  update: (suiteId: string, body: Partial<Pick<Suite, 'rules' | 'policy' | 'enabled' | 'name' | 'quarantine_enabled'>>) =>
     api.put<Suite>(`/validation/suites/${suiteId}`, body).then((r) => r.data),
   remove: (suiteId: string) => api.delete<void>(`/validation/suites/${suiteId}`).then((r) => r.data),
   run: (suiteId: string) => api.post<SuiteRun>(`/validation/suites/${suiteId}/run`).then((r) => r.data),

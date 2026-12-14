@@ -379,7 +379,10 @@
       "streamConsumers": "Stream consumers",
       "integrationConnections": "Cloud connections",
       "computePools": "Compute pools",
-      "poolNodes": "Pool nodes running"
+      "poolNodes": "Pool nodes running",
+      "featureStreams": "Feature streams",
+      "featureTransforms": "Transform sets",
+      "quarantinedRows": "Quarantined rows"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

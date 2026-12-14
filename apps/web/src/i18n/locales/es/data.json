@@ -2003,7 +2003,54 @@
       "drift": "{{column}} se movió {{value}} ({{method}}) respecto a la versión anterior.",
       "no_reference": "Aún no hay una versión anterior con la que comparar.",
       "ks_needs_numbers": "La prueba KS necesita una columna numérica; usa PSI para texto.",
-      "rule_error": "Esta regla no se pudo ejecutar."
+      "rule_error": "Esta regla no se pudo ejecutar.",
+      "expression_failed": "{{violations}} de {{checked}} filas incumplen la fórmula ({{pct}}%).",
+      "expression_error": "La fórmula no se pudo ejecutar.",
+      "expression_not_boolean": "La fórmula debe dar verdadero o falso para cada fila.",
+      "aggregate_out_of_range": "El valor de {{stat}} de {{column}} es {{value}}, fuera de {{min}} a {{max}}."
+    },
+    "addRule": {
+      "expression": "Añadir una regla con fórmula",
+      "aggregate": "Añadir una regla de tabla"
+    },
+    "quarantine": {
+      "title": "Filas en cuarentena",
+      "toggle": "Apartar las filas que incumplen una regla de fila",
+      "counts": "{{open}} abiertas, {{released}} liberadas, {{discarded}} descartadas",
+      "cap": "{{used}} de {{cap}} filas abiertas en este espacio de trabajo",
+      "none": "No hay filas pendientes de revisar.",
+      "row": "Fila",
+      "why": "Incumplió",
+      "release": "Liberar",
+      "discard": "Descartar",
+      "discardAll": "Descartar todas las abiertas",
+      "cleanCopy": "Guardar una copia limpia",
+      "copying": "Copiando...",
+      "copied": "Se guardó {{name}} con {{rows}} filas ({{removed}} eliminadas).",
+      "openCopy": "Abrir la copia"
+    },
+    "import": {
+      "title": "Importar una suite",
+      "hint": "Pega o sube una suite de Great Expectations (JSON) o un esquema de pandera (YAML o JSON). Se convierte en reglas; nada del archivo se ejecuta.",
+      "file": "Archivo de la suite",
+      "text": "Texto de la suite",
+      "preview": "Vista previa",
+      "create": "Crear la suite",
+      "summary": "{{imported}} de {{total}} expectativas tienen una regla equivalente.",
+      "skip": {
+        "column_regex_unsupported": "la selección de columnas por patrón no es compatible",
+        "custom_check_no_code": "el código personalizado nunca se ejecuta",
+        "dataframe_check_unsupported": "las comprobaciones personalizadas de toda la tabla no son compatibles",
+        "invalid_arguments": "sus argumentos no son válidos",
+        "invalid_rule": "no es una regla válida",
+        "non_numeric_bounds": "sus límites no son números",
+        "order_not_checked": "el orden no se comprueba",
+        "row_condition_unsupported": "las condiciones de fila no son compatibles",
+        "type_unsupported": "este tipo de columna no es compatible",
+        "unsupported_check": "esta comprobación no tiene equivalente",
+        "unsupported_expectation": "esta expectativa no tiene equivalente",
+        "too_many_rules": "supera el límite de reglas"
+      }
     }
   },
   "versions": {
@@ -2225,6 +2272,92 @@
       "add": "Añadir",
       "save": "Guardar búsquedas",
       "saving": "Guardando…"
+    },
+    "platform": {
+      "tabs": {
+        "store": "Almacén online",
+        "streams": "Streaming"
+      },
+      "store": {
+        "label": "Almacén online",
+        "db": "Base de datos de la aplicación",
+        "redis": "Redis (baja latencia)",
+        "redisOff": "Redis (no configurado en este servidor)",
+        "confirm": "Al cambiar se vacía el almacén online actual. Actualiza la vista después para llenar el nuevo. ¿Continuar?",
+        "hint": "El cambio se aplica a las nuevas lecturas cuando actualices la vista.",
+        "noRedis": "Redis no está disponible en este servidor. Pide al administrador que configure una dirección de Redis para el feature store."
+      },
+      "bench": {
+        "run": "Medir la latencia de lectura",
+        "running": "Midiendo...",
+        "samples": "Lecturas"
+      },
+      "streams": {
+        "title": "Ingesta en streaming",
+        "add": "Añadir un flujo",
+        "hint": "Las filas enviadas a un stream o topic actualizan el almacén online al llegar, sin esperar a la próxima actualización.",
+        "none": "Esta vista no tiene flujos.",
+        "name": "Nombre",
+        "kindLabel": "Origen",
+        "kind": {
+          "redis_streams": "Redis Streams",
+          "kafka": "Kafka",
+          "platform": "Redis de la plataforma"
+        },
+        "input": "Stream o topic",
+        "url": "Dirección de Redis",
+        "hosts": "Servidores Kafka",
+        "create": "Crear (detenido)",
+        "start": "Iniciar",
+        "stop": "Detener",
+        "delete": "Eliminar el flujo",
+        "deleteConfirm": "¿Eliminar el flujo {{name}}?",
+        "state": {
+          "running": "En marcha",
+          "stopped": "Detenido",
+          "error": "Error"
+        },
+        "counts": "{{rows}} filas escritas, {{rejected}} rechazadas",
+        "rejects": "Últimas filas rechazadas"
+      },
+      "transforms": {
+        "title": "Transformaciones en tiempo de petición",
+        "new": "Nuevo conjunto",
+        "hint": "Fórmulas calculadas con los campos de la petición y las variables consultadas en cada predicción. Se analizan, nunca se ejecutan como código.",
+        "none": "Aún no hay conjuntos de transformaciones.",
+        "name": "Nombre del conjunto",
+        "outputName": "Nueva variable",
+        "formula": "Fórmula",
+        "type": "Tipo",
+        "addFormula": "Añadir una fórmula",
+        "reads": "Lee: {{fields}}",
+        "sample": "Filas de ejemplo (un objeto JSON por línea)",
+        "sampleBad": "Las filas de ejemplo no son objetos JSON válidos.",
+        "preview": "Vista previa",
+        "save": "Guardar",
+        "delete": "Eliminar {{name}}",
+        "deleteConfirm": "¿Eliminar el conjunto {{name}}?",
+        "deployTitle": "Transformaciones en tiempo de petición"
+      },
+      "engine": {
+        "label": "Motor del cruce",
+        "auto": "Automático",
+        "local": "Leer las tablas aquí",
+        "warehouse": "Ejecutar en el almacén de datos",
+        "showSql": "Ver el SQL del almacén",
+        "ranInWarehouse": "El cruce se ejecutó en el almacén de datos.",
+        "notPushable": "Este cruce se hace en el servidor: {{reason}}",
+        "reasons": {
+          "warehouse_kind_unsupported": "los datos no están en un almacén SQL",
+          "warehouse_different_connections": "las tablas usan conexiones distintas",
+          "warehouse_source_invalid": "no se pudo leer una tabla",
+          "warehouse_schema_unreadable": "no se pudieron leer las columnas de la tabla de etiquetas",
+          "warehouse_too_many_views": "demasiadas vistas para una sola consulta",
+          "warehouse_query_too_long": "la consulta sería demasiado larga",
+          "warehouse_name_invalid": "el nombre de una columna no se puede usar en SQL",
+          "unknown": "desconocido"
+        }
+      }
     }
   }
 }

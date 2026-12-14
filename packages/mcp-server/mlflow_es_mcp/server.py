@@ -147,6 +147,11 @@ TOOL_SCOPES = {
     "list_feature_views": "read",
     "get_feature_view": "read",
     "get_online_features": "read",
+    "get_feature_store_backends": "read",
+    "list_feature_streams": "read",
+    "list_feature_transforms": "read",
+    "list_quarantined_rows": "read",
+    "get_training_set_sql": "read",
     "list_prompts": "read",
     "get_prompt": "read",
     "list_traces": "read",
@@ -1912,6 +1917,123 @@ def build_server(
                 "freshness": (body.get("freshness") or {}).get("state"),
                 "results": body.get("results", []),
             }
+
+    @tool(title="Feature store backends", annotations=read_only)
+    def get_feature_store_backends(ctx: Context) -> dict[str, Any]:
+        """Online stores this server offers for feature views (database, Redis), the read cache
+        settings and whether streaming sources (platform Redis, Kafka) are available."""
+        with sdk(ctx) as c:
+            return c.feature_store.backends()
+
+    @tool(title="List feature streams", annotations=read_only)
+    def list_feature_streams(
+        ctx: Context,
+        feature_view_id: Annotated[
+            str, Field(description="Feature view id, from list_feature_views.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Streaming ingestions of a feature view: source, state (running, stopped, error),
+        rows written, rows rejected with the newest rejection reasons. Secrets are never shown."""
+        with sdk(ctx) as c:
+            body = c.feature_store.list_streams(feature_view_id)
+            return {
+                "feature_view_id": feature_view_id,
+                "streams": [
+                    {
+                        "stream_id": x.get("id"),
+                        "name": x.get("name"),
+                        "kind": x.get("kind"),
+                        "input": x.get("input"),
+                        "enabled": x.get("enabled"),
+                        "state": x.get("state"),
+                        "processed_rows": x.get("processed_rows"),
+                        "rejected_rows": x.get("rejected_rows"),
+                        "last_error": x.get("last_error"),
+                        "last_message_at": x.get("last_message_at"),
+                        "validation_suite_id": x.get("suite_id"),
+                        "recent_rejects": (x.get("recent_rejects") or [])[:5],
+                    }
+                    for x in body.get("items", [])
+                ],
+                "limits": body.get("limits"),
+            }
+
+    @tool(title="List feature transforms", annotations=read_only)
+    def list_feature_transforms(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """On-demand transform sets of a workspace: declared inputs and the formula of each output,
+        computed at prediction time by the deployments that apply them."""
+        with sdk(ctx) as c:
+            items = c.feature_store.list_transforms(workspace_id)
+            return {
+                "transforms": [
+                    {
+                        "transform_id": t.get("id"),
+                        "name": t.get("name"),
+                        "description": t.get("description"),
+                        "inputs": [i.get("name") for i in t.get("inputs", [])],
+                        "outputs": [
+                            {"name": o.get("name"), "expr": o.get("expr"), "dtype": o.get("dtype")}
+                            for o in t.get("outputs", [])
+                        ],
+                    }
+                    for t in items
+                ]
+            }
+
+    @tool(title="List quarantined rows", annotations=read_only)
+    def list_quarantined_rows(
+        ctx: Context,
+        suite_id: Annotated[str, Field(description="Validation suite id, from list_validation_suites.", pattern=_ID)],
+        status: Annotated[
+            Literal["open", "released", "discarded", "all"], Field(description="Which rows to list.")
+        ] = "open",
+        limit: Annotated[int, Field(ge=1, le=50)] = 20,
+    ) -> dict[str, Any]:
+        """Rows a validation suite set aside because they broke a failing row-level rule, with the
+        rules each one broke and the counts per status. Read only: rows are released or discarded
+        in the app."""
+        with sdk(ctx) as c:
+            body = c.data_quality.quarantine(suite_id, status=status, limit=limit)
+            return {
+                "suite_id": suite_id,
+                "counts": body.get("counts"),
+                "total": body.get("total"),
+                "rows": [
+                    {
+                        "id": r.get("id"),
+                        "status": r.get("status"),
+                        "origin": r.get("origin"),
+                        "reasons": r.get("reasons"),
+                        "row": r.get("row"),
+                    }
+                    for r in body.get("items", [])
+                ],
+            }
+
+    @tool(title="Training set warehouse SQL", annotations=read_only)
+    def get_training_set_sql(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+        label_data_source_id: Annotated[
+            str, Field(description="Label table (data source id, from list_datasets).", pattern=_ID)
+        ],
+        feature_view_ids: Annotated[
+            list[str], Field(description="Feature view ids to join.", min_length=1, max_length=8)
+        ],
+        timestamp_column: Annotated[
+            str | None, Field(description="Time column of the label table.", max_length=200)
+        ] = None,
+    ) -> dict[str, Any]:
+        """The SQL statement a point-in-time training set would run in the warehouse, or the reason
+        it cannot be pushed down (different connections, not a SQL table, too many views). Nothing
+        is executed."""
+        with sdk(ctx) as c:
+            return c.feature_store.training_set_sql(
+                workspace_id, label_data_source_id, feature_view_ids, timestamp_column=timestamp_column
+            )
 
     @tool(
         title="Create scheduled prediction",

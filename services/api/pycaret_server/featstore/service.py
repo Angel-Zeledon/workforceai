@@ -13,9 +13,7 @@ readable and keep serving what is pinned to them.
 
 from __future__ import annotations
 
-import io
 import logging
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -44,7 +42,7 @@ from pycaret_server.db import (
     WorkspaceMember,
 )
 from pycaret_server.errors import ApiError
-from pycaret_server.featstore import definition, offline, online
+from pycaret_server.featstore import definition, offline, online, stores, warehouse
 from pycaret_server.featstore.lineage import record_edge
 
 _log = logging.getLogger(__name__)
@@ -52,6 +50,8 @@ _log = logging.getLogger(__name__)
 SCHEDULE_KIND = "feature_materialize"
 #: Feature views one training set may join.
 MAX_VIEWS_PER_SET = 20
+#: Join engines of a training set.
+ENGINES = ("auto", "local", "warehouse")
 #: Rows a training-set preview returns.
 PREVIEW_ROWS = 20
 #: Without a schedule, values older than this count as stale.
@@ -64,6 +64,25 @@ def _iso(v: datetime | None) -> str | None:
     if v.tzinfo is None:
         v = v.replace(tzinfo=UTC)
     return v.isoformat()
+
+
+def check_store(kind: str | None) -> str:
+    """``db`` or ``redis`` (409 when Redis is not available on this server)."""
+    kind = kind or "db"
+    if kind not in stores.KINDS:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "featstore_store_invalid",
+            "the online store is db or redis",
+        )
+    if kind == "redis" and not stores.redis_status()["available"]:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "featstore_redis_unavailable",
+            "Redis is not available for the online store on this server (no Redis address configured, "
+            "or the redis package is missing)",
+        )
+    return kind
 
 
 def view_not_found() -> ApiError:
@@ -304,6 +323,7 @@ def serialise(db: Session, view: FeatureView, *, detail: bool = False) -> dict[s
         "features": list(view.features or []),
         "ttl_seconds": view.ttl_seconds,
         "online_enabled": view.online_enabled,
+        "online_store": view.online_store,
         "status": view.status,
         "online_row_count": view.online_row_count,
         "freshness": freshness(db, view),
@@ -432,6 +452,7 @@ def new_version(db: Session, current: FeatureView, changes: dict[str, Any], user
         features=feats,
         ttl_seconds=definition.check_ttl(ttl),
         online_enabled=current.online_enabled,
+        online_store=current.online_store,
         status="active",
         created_by=user_id,
     )
@@ -463,7 +484,13 @@ def delete_views(db: Session, views: list[FeatureView]) -> list[str]:
             "a deployment reads this feature view; remove its feature lookups first",
         )
     removed = [v.schedule_job_id for v in views if v.schedule_job_id]
+    from pycaret_server.featstore.models import FeatureStreamIngest
+
+    for v in views:
+        if v.online_store == "redis":
+            online.clear_online(db, v)
     # Explicit deletes: SQLite does not enforce the FK cascades.
+    db.execute(delete(FeatureStreamIngest).where(FeatureStreamIngest.feature_view_id.in_(ids)))
     db.execute(delete(FeatureOnlineRow).where(FeatureOnlineRow.feature_view_id.in_(ids)))
     db.execute(delete(FeatureMaterialization).where(FeatureMaterialization.feature_view_id.in_(ids)))
     if removed:
@@ -476,17 +503,10 @@ def delete_views(db: Session, views: list[FeatureView]) -> list[str]:
 # ------------------------------------------------------------ training sets
 
 
-def build_training_set(
-    db: Session,
-    user: Any,
-    workspace_id: str,
-    *,
-    label_data_source_id: str,
-    key_map: dict[str, str] | None,
-    timestamp_column: str | None,
-    features: list[dict[str, Any]],
-) -> tuple[Any, offline.JoinResult, list[dict[str, Any]], list[FeatureView]]:
-    """Join the label table with the requested views, as of each label row's time."""
+def _resolve_views(
+    db: Session, user: Any, workspace_id: str, features: list[dict[str, Any]]
+) -> list[tuple[FeatureView, list[str]]]:
+    """The requested views (access checked) with the features wanted from each."""
     if not features or len(features) > MAX_VIEWS_PER_SET:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -494,18 +514,7 @@ def build_training_set(
             f"pick 1 to {MAX_VIEWS_PER_SET} feature views",
             max=MAX_VIEWS_PER_SET,
         )
-    _ds, labels, label_cols = source_columns(db, workspace_id, label_data_source_id)
-    key_map = {str(k): str(v) for k, v in (key_map or {}).items() if v}
-    if timestamp_column and timestamp_column not in label_cols:
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "featstore_columns_missing",
-            f"these columns are not in the data source: {timestamp_column}",
-            columns=timestamp_column,
-        )
-    inputs: list[offline.ViewInput] = []
-    refs: list[dict[str, Any]] = []
-    views: list[FeatureView] = []
+    out: list[tuple[FeatureView, list[str]]] = []
     seen: set[str] = set()
     for ref in features:
         vid = str((ref or {}).get("feature_view_id") or "")
@@ -526,6 +535,28 @@ def build_training_set(
                 view=view.name,
                 feature=unknown[0],
             )
+        out.append((view, wanted))
+    if not out:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "featstore_set_views_count",
+            f"pick 1 to {MAX_VIEWS_PER_SET} feature views",
+            max=MAX_VIEWS_PER_SET,
+        )
+    return out
+
+
+def _check_label_columns(
+    label_cols: Any, key_map: dict[str, str], timestamp_column: str | None, views: list[tuple[FeatureView, list[str]]]
+) -> None:
+    if timestamp_column and timestamp_column not in label_cols:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "featstore_columns_missing",
+            f"these columns are not in the data source: {timestamp_column}",
+            columns=timestamp_column,
+        )
+    for view, _wanted in views:
         missing_keys = [key_map.get(k, k) for k in view.entity_keys if key_map.get(k, k) not in label_cols]
         if missing_keys:
             raise ApiError(
@@ -534,6 +565,157 @@ def build_training_set(
                 f"the label table has no column for the key(s): {', '.join(missing_keys[:5])}",
                 columns=", ".join(missing_keys[:5]),
             )
+
+
+def _refs_of(views: list[tuple[FeatureView, list[str]]]) -> list[dict[str, Any]]:
+    return [
+        {"feature_view_id": v.id, "name": v.name, "version": v.version, "features": wanted}
+        for v, wanted in views
+    ]
+
+
+def _warehouse_plan(
+    db: Session,
+    workspace_id: str,
+    label_data_source_id: str,
+    key_map: dict[str, str],
+    timestamp_column: str | None,
+    views: list[tuple[FeatureView, list[str]]],
+) -> tuple[Any, Any]:
+    """``(label data source, PitSql)`` or raises :class:`warehouse.NotPushable`."""
+    label_ds = db.get(DataSource, label_data_source_id)
+    if label_ds is None or label_ds.workspace_id != workspace_id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    pairs = []
+    for view, _w in views:
+        vds = db.get(DataSource, view.data_source_id) if view.data_source_id else None
+        if vds is None or vds.workspace_id != workspace_id:
+            raise warehouse.NotPushable("warehouse_source_invalid", "a feature view's data source is gone")
+        pairs.append((view, vds))
+    label_spec, view_specs = warehouse.specs_of(db, label_ds, pairs)
+    label_cols = warehouse.label_columns_of(db, label_ds)
+    _check_label_columns(label_cols, key_map, timestamp_column, views)
+    inputs = [
+        (
+            offline.ViewInput(
+                view_id=v.id,
+                name=v.name,
+                entity_keys=list(v.entity_keys),
+                timestamp_column=v.timestamp_column,
+                ttl_seconds=v.ttl_seconds,
+                frame=None,
+                features=wanted,
+            ),
+            spec,
+        )
+        for (v, wanted), spec in zip(views, view_specs, strict=True)
+    ]
+    plan = warehouse.build_sql(
+        dialect=warehouse.DIALECT_OF[label_spec.kind],
+        label=label_spec,
+        label_columns=label_cols,
+        key_map=key_map,
+        label_time_column=timestamp_column or None,
+        views=inputs,
+    )
+    return label_ds, plan
+
+
+def plan_sql(
+    db: Session,
+    user: Any,
+    workspace_id: str,
+    *,
+    label_data_source_id: str,
+    key_map: dict[str, str] | None,
+    timestamp_column: str | None,
+    features: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """The warehouse statement a training set would run (nothing is executed), or why it cannot."""
+    views = _resolve_views(db, user, workspace_id, features)
+    km = {str(k): str(v) for k, v in (key_map or {}).items() if v}
+    try:
+        _ds, plan = _warehouse_plan(db, workspace_id, label_data_source_id, km, timestamp_column, views)
+    except warehouse.NotPushable as exc:
+        return {"pushable": False, "reason": exc.code, "detail": str(exc)[:200], "sql": None, "dialect": None}
+    return {"pushable": True, "reason": None, "detail": None, "sql": plan.sql, "dialect": plan.dialect}
+
+
+def _warehouse_join(
+    db: Session,
+    label_ds: Any,
+    plan: Any,
+    key_map: dict[str, str],
+    timestamp_column: str | None,
+    views: list[tuple[FeatureView, list[str]]],
+) -> offline.JoinResult:
+    import pandas as pd
+
+    frame = warehouse.run(db, label_ds, plan)
+    frame.columns = [str(c) for c in frame.columns]
+    if plan.row_id in frame.columns:
+        frame = frame.sort_values(plan.row_id, kind="mergesort")
+    matched = {
+        vid: int(pd.to_numeric(frame[col], errors="coerce").fillna(0).sum()) if col in frame.columns else 0
+        for vid, col in plan.match_columns.items()
+    }
+    drop = [c for c in plan.helper_columns if c in frame.columns]
+    frame = frame.drop(columns=drop).reset_index(drop=True)
+    key_cols = sorted({key_map.get(k, k) for v, _w in views for k in v.entity_keys})
+    no_key = int(frame[[c for c in key_cols if c in frame.columns]].isna().any(axis=1).sum()) if key_cols else 0
+    no_time = int(frame[timestamp_column].isna().sum()) if timestamp_column and timestamp_column in frame.columns else 0
+    renamed = {
+        v.id: {f: c for f, c in plan.names[v.id].items() if f != c} for v, _w in views
+    }
+    return offline.JoinResult(
+        frame=frame, matched=matched, renamed=renamed, rows_without_time=no_time, rows_without_key=no_key, engine="warehouse"
+    )
+
+
+def build_training_set(
+    db: Session,
+    user: Any,
+    workspace_id: str,
+    *,
+    label_data_source_id: str,
+    key_map: dict[str, str] | None,
+    timestamp_column: str | None,
+    features: list[dict[str, Any]],
+    engine: str = "auto",
+) -> tuple[Any, offline.JoinResult, list[dict[str, Any]], list[FeatureView]]:
+    """Join the label table with the requested views, as of each label row's time.
+
+    ``engine``: ``local`` reads the tables here, ``warehouse`` runs one SQL statement in the
+    warehouse that holds them (409 when it cannot), ``auto`` picks the warehouse when it can.
+    """
+    if engine not in ENGINES:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "featstore_engine_invalid",
+            "engine must be auto, local or warehouse",
+        )
+    views = _resolve_views(db, user, workspace_id, features)
+    km = {str(k): str(v) for k, v in (key_map or {}).items() if v}
+    refs = _refs_of(views)
+    view_objs = [v for v, _w in views]
+    if engine in ("auto", "warehouse"):
+        try:
+            label_ds, plan = _warehouse_plan(db, workspace_id, label_data_source_id, km, timestamp_column, views)
+            result = _warehouse_join(db, label_ds, plan, km, timestamp_column, views)
+            return None, result, refs, view_objs
+        except warehouse.NotPushable as exc:
+            if engine == "warehouse":
+                raise ApiError(
+                    status.HTTP_409_CONFLICT,
+                    "featstore_warehouse_unavailable",
+                    f"this join cannot run in the warehouse: {str(exc)[:160]}",
+                    reason=exc.code,
+                ) from exc
+            _log.info("training set join stays local: %s", exc.code)
+    _ds, labels, label_cols = source_columns(db, workspace_id, label_data_source_id)
+    _check_label_columns(label_cols, km, timestamp_column, views)
+    inputs: list[offline.ViewInput] = []
+    for view, wanted in views:
         frame = online.read_view_source(db, view)
         inputs.append(
             offline.ViewInput(
@@ -546,26 +728,16 @@ def build_training_set(
                 features=wanted,
             )
         )
-        refs.append(
-            {"feature_view_id": view.id, "name": view.name, "version": view.version, "features": wanted}
-        )
-        views.append(view)
-    if not inputs:
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "featstore_set_views_count",
-            f"pick 1 to {MAX_VIEWS_PER_SET} feature views",
-            max=MAX_VIEWS_PER_SET,
-        )
     result = offline.point_in_time_join(
-        labels, key_map=key_map, label_time_column=timestamp_column or None, views=inputs
+        labels, key_map=km, label_time_column=timestamp_column or None, views=inputs
     )
-    return labels, result, refs, views
+    return labels, result, refs, view_objs
 
 
 def summary_of(result: offline.JoinResult, refs: list[dict[str, Any]]) -> dict[str, Any]:
     rows = int(len(result.frame))
     return {
+        "engine": result.engine,
         "rows": rows,
         "rows_without_time": result.rows_without_time,
         "rows_without_key": result.rows_without_key,
@@ -596,40 +768,18 @@ def save_training_set(
     refs: list[dict[str, Any]],
 ) -> FeatureTrainingSet:
     """Store the joined table as a new CSV dataset and record the training set."""
-    from pycaret_server.billing.account_limits import check_dataset_shape
-    from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
-    from pycaret_server.datasources.uploads import upload_key
-    from pycaret_server.images.features import _free_name
-    from pycaret_server.storage import get_object_store
+    from pycaret_server.frame_store import save_frame_as_source
 
     frame = result.frame
-    check_dataset_count(db, workspace_id)
-    check_dataset_shape(db, workspace_id, rows=len(frame), columns=len(frame.columns))
-    buf = io.StringIO()
-    frame.to_csv(buf, index=False)
-    blob = buf.getvalue().encode("utf-8")
-    check_dataset_upload(db, workspace_id, len(blob))
-    import hashlib
-
-    uri = get_object_store().put_bytes(upload_key(workspace_id, str(uuid.uuid4()), ".csv"), blob)
-    ds = DataSource(
+    ds = save_frame_as_source(
+        db,
+        user_id=user.id,
         workspace_id=workspace_id,
-        name=_free_name(db, workspace_id, f"{name} (training set)"),
-        kind="csv_upload",
+        name=f"{name} (training set)",
+        frame=frame,
         description=f"Training set {name} built from the feature store",
-        config={
-            "path": uri,
-            "sha256": hashlib.sha256(blob).hexdigest(),
-            "size_bytes": len(blob),
-            "rows": int(len(frame)),
-            "columns": [str(c) for c in frame.columns],
-            "source_format": "feature_store",
-            "uploaded_at": datetime.now(UTC).isoformat(),
-        },
-        created_by=user.id,
+        source_format="feature_store",
     )
-    db.add(ds)
-    db.flush()
     t = FeatureTrainingSet(
         workspace_id=workspace_id,
         project_id=project_id,

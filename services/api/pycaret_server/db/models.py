@@ -4704,6 +4704,14 @@ class FeatureView(UUIDMixin, TimestampMixin, Base):
     online_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    # Where the online values live: ``db`` (a table of the application database) or ``redis``.
+    online_store: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="db", server_default="db"
+    )
+    # Redis store: the generation a refresh is writing; readers follow ``redis_generation``.
+    redis_generation: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     status: Mapped[str] = mapped_column(
         String(12), nullable=False, default="active", server_default="active"
     )
