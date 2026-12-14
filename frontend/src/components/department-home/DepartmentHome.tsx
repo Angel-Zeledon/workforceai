@@ -12,6 +12,7 @@ import {
   branchOf, branchRoots, canSeeDepartmentHome, chainTo, managedOffices, resolveDeptTab, tabOrSummary, visibleTabs, type DeptTab,
 } from "@/lib/departmentHomeLogic";
 import { HireWizard } from "../agents/HireWizard";
+import { AgentBuilder } from "../agents/AgentBuilder";
 import { OfficeAgents } from "../offices/OfficePage";
 import { LeadInvite } from "../offices/LeadInvite";
 import { OfficesPanel } from "../org/OfficesPanel";
@@ -90,9 +91,12 @@ function Home({ id }: { id?: string }) {
   // «Tesorería», «Riesgos y auditoría» and «Calidad y EHS»: the same, by the name of the department (components/department-home/trades)
   const trade = !!o && !championOnly ? tradeOf(o.name) : null;
   const tradeAsked = !!trade && TRADE_TAB_WORDS[trade].includes((search.get("tab") ?? "").toLowerCase());
-  const tabs: (DeptTab | "sales" | Trade)[] = [...visible, ...(hasSales ? ["sales" as const] : []), ...(trade ? [trade] : [])];
-  const tab: DeptTab | "sales" | Trade = tradeAsked && trade ? trade : salesAsked ? "sales" : tabOrSummary(asked, visible);
-  const pick = (k: DeptTab | "sales" | Trade, focus = false) => {
+  // «Crear un agente»: the guided builder, for the leaders of the department and the direction (employees use /crear-agente)
+  const hasBuild = !!o && !championOnly && (o.can_manage || admin);
+  const buildAsked = hasBuild && ["build", "crear", "crear-agente"].includes((search.get("tab") ?? "").toLowerCase());
+  const tabs: (DeptTab | "sales" | "build" | Trade)[] = [...visible, ...(hasSales ? ["sales" as const] : []), ...(hasBuild ? ["build" as const] : []), ...(trade ? [trade] : [])];
+  const tab: DeptTab | "sales" | "build" | Trade = tradeAsked && trade ? trade : salesAsked ? "sales" : buildAsked ? "build" : tabOrSummary(asked, visible);
+  const pick = (k: DeptTab | "sales" | "build" | Trade, focus = false) => {
     router.replace(`${base}?tab=${k}`, { scroll: false });
     if (focus) requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${k}"]`)?.focus());
   };
@@ -180,6 +184,7 @@ function Home({ id }: { id?: string }) {
         {tab === "it" && <ItTab office={o} />}
         {tab === "work" && <WorkTab office={{ id: o.id, name: name, general: o.general }} branch={branch.map((b) => ({ id: b.id, name: b.general ? t("offices.general") : b.name }))} admin={admin} canManage={o.can_manage || admin} />}
         {tab === "sales" && <SalesTab office={o} base={base} />}
+        {tab === "build" && <AgentBuilder officeId={o.id} embedded />}
         {(tab === "treasury" || tab === "compliance" || tab === "quality") && <TradesTab trade={tab} office={o} base={base} people={people} />}
         {tab === "people" && (
           <div className="grid gap-4" data-testid="dept-people">

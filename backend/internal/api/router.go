@@ -40,6 +40,7 @@ import (
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/academy"
 	"aiworkforce/backend/internal/accessreview"
+	"aiworkforce/backend/internal/agentbuilder"
 	"aiworkforce/backend/internal/agentcatalog"
 	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/agenthistory"
@@ -270,6 +271,8 @@ type Deps struct {
 	Feedback feedback.Store
 	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
 	AgentCatalog *agentcatalog.Service
+	// AgentBuilderStore keeps the drafts of "Crear un agente" and of the imports from other platforms (agent_builder.go). nil = off.
+	AgentBuilderStore agentbuilder.Store
 	// Tenure keeps the end dates of temporary helpers and where a catalog copy came from (agent_tenure.go). Optional.
 	Tenure *tenure.Service
 	// Intake keeps the ficha of each agent (purpose, data, risk, approval) that lets a new agent work for real (agent_intake.go). Optional.
@@ -509,6 +512,7 @@ type server struct {
 	// provisioned: org|user -> struct{}: people whose E1 profile (agents, team) was checked (teams.go)
 	provisioned sync.Map
 	cmds        *commandsState
+	builder     *agentbuilder.Service // "Crear un agente" (agent_builder.go)
 }
 
 // NewRouter builds the chi router.
@@ -517,6 +521,9 @@ func NewRouter(d Deps) http.Handler {
 		d.MaxBodyBytes = 1 << 20
 	}
 	s := &server{Deps: d, origins: newOriginPolicy(d.AllowedOrigins, d.AuthEnabled)}
+	if d.AgentBuilderStore != nil {
+		s.builder = s.newAgentBuilder()
+	}
 	if d.M365 != nil {
 		d.M365.Assistant = m365Assistant{s} // the router of /asistente run as a person (m365.go)
 	}
@@ -649,6 +656,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountEmployeeTests(r)
 			s.mountFeedback(r)       // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
+			s.mountAgentBuilder(r)   // no-code builder of agents and importer from other platforms (agent_builder.go)
 			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
 			s.mountEvidence(r)       // signed evidence package for the auditor: compliance or platform function (evidence_status.go)
 			s.mountDocRetention(r)   // retention of documents by type: policies down the tree, janitor, preview (document_retention.go)

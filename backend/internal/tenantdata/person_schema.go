@@ -115,6 +115,12 @@ var PersonAttribs = map[string][]AttribRule{
 	},
 	"agent_access":          {{Cols: []string{"owner_id"}, Where: "t.owner_kind = 'person' AND t.owner_id = $1"}},
 	"agent_change_requests": {{Cols: []string{"person_id"}, Where: "t.person_id = $1"}},
+	// the drafts of agents stay (the company's work); who wrote, proposed or decided them is de-attributed
+	"agent_builder_drafts": {
+		{Cols: []string{"created_by"}, Where: "t.created_by = $1"},
+		{Cols: []string{"proposed_by"}, Where: "t.proposed_by = $1"},
+		{Cols: []string{"decided_by"}, Where: "t.decided_by = $1"},
+	},
 	"agent_config_versions": {{Cols: []string{"actor", "actor_name"}, Where: "t.actor = $1"}},
 	"agent_jobs": {
 		{Cols: []string{"reports_to_id"}, Where: "t.reports_to_kind = 'person' AND t.reports_to_id = $1"},
