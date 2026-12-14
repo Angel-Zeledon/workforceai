@@ -4,7 +4,7 @@ import { useT, fmtDateTime, trOr } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
 import { extdocsApi } from "@/lib/extdocsApi";
 import {
-  EXT_PROVIDERS, connectBody, errorId, formOf, formProblem, labelRows, shortId, sourceState, splitList,
+  EXT_AUTH_MODES, EXT_PROVIDERS, connectBody, errorId, formOf, formProblem, labelRows, shortId, sourceState, splitList,
   type ExtForm, type ExtProvider, type ExtSource, type ExtState,
 } from "@/lib/extdocsLogic";
 import { Btn, Empty } from "../ui";
@@ -49,7 +49,7 @@ function ConnectForm({ provider, source, onClose, onSaved }: { provider: ExtProv
     setBusy(true);
     try {
       onSaved(await extdocsApi.connect(provider, connectBody(provider, f)));
-      setF((x) => ({ ...x, client_secret: "", service_account_json: "" })); // the secret leaves the screen as soon as it is sent
+      setF((x) => ({ ...x, client_secret: "", service_account_json: "", oauth_client_secret: "" })); // the secret leaves the screen as soon as it is sent
       onClose();
     } catch (e) {
       setErr(msgOf(e) || t("drives.err.failed"));
@@ -82,6 +82,19 @@ function ConnectForm({ provider, source, onClose, onSaved }: { provider: ExtProv
               <textarea data-testid="drives-key" data-sensitive className={`${inputCls} font-mono`} rows={4} spellCheck={false} autoComplete="off" value={f.service_account_json} onChange={set("service_account_json")} />
             </Field>
             <Field label={t("drives.form.labelIds")} hint={t("drives.form.labelIdsHint")}><textarea className={`${inputCls} font-mono`} rows={2} spellCheck={false} value={f.label_ids} onChange={set("label_ids")} /></Field>
+          </>
+        )}
+        <Field label={t("drives.mode.title")} hint={t(`drives.mode.${f.auth_mode}.help`)}>
+          <select data-testid="drives-mode" className={inputCls} value={f.auth_mode} onChange={(e) => setF((x) => ({ ...x, auth_mode: e.target.value as ExtForm["auth_mode"] }))}>
+            {EXT_AUTH_MODES.map((m) => <option key={m} value={m}>{t(`drives.mode.${m}`)}</option>)}
+          </select>
+        </Field>
+        {provider === "google" && f.auth_mode !== "app_only" && (
+          <>
+            <Field label={t("drives.form.oauthClient")} hint={t("drives.form.oauthHint")}><input className={`${inputCls} font-mono`} spellCheck={false} value={f.oauth_client_id} onChange={set("oauth_client_id")} /></Field>
+            <Field label={t("drives.form.oauthSecret")} hint={source.connected ? t("drives.form.secretKeep") : undefined}>
+              <input data-sensitive type="password" autoComplete="new-password" className={`${inputCls} font-mono`} spellCheck={false} placeholder={source.connected ? "••••••••" : ""} value={f.oauth_client_secret} onChange={set("oauth_client_secret")} />
+            </Field>
           </>
         )}
         <ErrorLine msg={err} />
@@ -195,6 +208,7 @@ function SourceCard({ source, canManage, onChange }: { source: ExtSource; canMan
         <div className="mt-2 space-y-1 text-[11px] text-mute">
           <div>{source.last_sync ? t("drives.lastSync", { when: fmtDateTime(source.last_sync) }) : t("drives.neverSync")}</div>
           <div>{t("drives.stats", { indexed: source.indexed, excluded: source.excluded_by_label })}</div>
+          <div data-testid="drives-people">{t(`drives.mode.${source.auth_mode ?? "prefer"}`)} · {t("drives.people", { count: source.people_connected ?? 0 })}</div>
           {source.last_error && <div role="alert" className="font-medium text-err">{trOr(`drives.err.${errorId(source.last_error)}`, t("drives.err.failed"))}</div>}
         </div>
       ) : <p className="mt-2 text-[11px] text-mute">{t(`drives.${p}.about`)}</p>}

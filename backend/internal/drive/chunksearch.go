@@ -57,6 +57,10 @@ type ChunkHit struct {
 	Snippet   string    `json:"snippet"` // <= 300 chars, «» around matched words
 	Score     float64   `json:"score"`
 	UpdatedBy Principal `json:"updated_by"`
+	// Anchor and Ref (additive) say the exact place of the passage: page of a PDF or a scan, sheet and cells of a
+	// workbook. Ref is what an agent cites: "file:/path#p=7". Set by fs.search after the permission check.
+	Anchor *Anchor `json:"anchor,omitempty"`
+	Ref    string  `json:"ref,omitempty"`
 }
 
 // ChunkResult is the answer of a passage search.
@@ -94,7 +98,8 @@ func (s *Service) FullText(ctx context.Context, f File, version, maxChars int) (
 	if err != nil {
 		return Extracted{}, Version{}, err
 	}
-	return Extract(f.Name, data, maxChars), v, nil
+	x := Extract(f.Name, data, maxChars)
+	return s.withOCR(ctx, f, v.Version, x), v, nil
 }
 
 // pageMarker matches the page markers that the text extraction puts in paged
@@ -208,6 +213,14 @@ func (a *AgentFS) runChunkSearch(ctx context.Context, agentID string, args map[s
 	if len(hits) == 0 && mode == "" {
 		return RunResult{}, false // nothing indexed matched: try names and file text
 	}
+	for i := range hits {
+		if i >= 12 {
+			break
+		}
+		if an, ok := a.Svc.AnchorOfHit(ctx, hits[i]); ok {
+			hits[i].Anchor, hits[i].Ref = &an, RefOf(hits[i].Path, an)
+		}
+	}
 	var b strings.Builder
 	others := false
 	if res.Note != "" {
@@ -216,19 +229,24 @@ func (a *AgentFS) runChunkSearch(ctx context.Context, agentID string, args map[s
 	data := make([]map[string]any, 0, len(hits))
 	for _, h := range hits {
 		cite := h.Path
-		if h.Page > 0 {
+		if h.Anchor != nil && h.Anchor.Kind == AnchorSheet {
+			cite += fmt.Sprintf(" %s!%s", h.Anchor.Sheet, h.Anchor.Range)
+		} else if h.Page > 0 {
 			cite += fmt.Sprintf(" p.%d", h.Page)
 		} else if h.Line > 0 {
 			cite += fmt.Sprintf(" l.%d", h.Line)
 		}
 		fmt.Fprintf(&b, "[%s] v%d | score %.4f | file_id %s | read: offset=%d\n", cite, h.Version, h.Score, h.FileID, h.Start)
+		if h.Ref != "" {
+			fmt.Fprintf(&b, "  cite as: %s\n", h.Ref)
+		}
 		if h.Heading != "" {
 			fmt.Fprintf(&b, "  section: %s\n", h.Heading)
 		}
 		fmt.Fprintf(&b, "  %s\n", h.Snippet)
 		others = others || h.UpdatedBy != AgentP(agentID)
 		data = append(data, map[string]any{"path": h.Path, "file_id": h.FileID, "version": h.Version, "page": h.Page, "line": h.Line,
-			"start": h.Start, "end": h.End, "score": h.Score})
+			"start": h.Start, "end": h.End, "score": h.Score, "ref": h.Ref})
 	}
 	if len(hits) == 0 {
 		b.WriteString("(no matches: I did not find it in the files you can read)\n")

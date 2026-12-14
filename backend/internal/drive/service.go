@@ -98,7 +98,11 @@ type Config struct {
 
 // Service is the drive use case layer. It does NOT decide who may do what:
 // humans are authorized by role in the API layer and agents by AgentFS.
-type Service struct{ cfg Config }
+type Service struct {
+	cfg Config
+	// ocr (optional) holds the structured reading of scanned pages (ocr.go).
+	ocr OCRStore
+}
 
 // New builds the service.
 func New(cfg Config) *Service {
@@ -538,6 +542,7 @@ func (s *Service) ReadTextPages(ctx context.Context, f File, version, offset, ma
 	} else {
 		x = Extract(f.Name, data, readExtractCap)
 	}
+	x = s.withOCR(ctx, f, v.Version, x)
 	res := TextResult{File: f, Version: v, Info: x, Offset: offset}
 	if !x.Extracted {
 		return res, nil

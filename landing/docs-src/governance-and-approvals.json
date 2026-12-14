@@ -1,0 +1,256 @@
+{
+  "id": "governance-and-approvals",
+  "slug": {
+    "es": "gobierno-y-aprobaciones",
+    "en": "governance-and-approvals"
+  },
+  "related": [
+    "security-model",
+    "traceability-and-audit",
+    "configuration"
+  ],
+  "es": {
+    "title": "Gobierno y aprobaciones",
+    "metaTitle": "Gobierno, aprobaciones y límites en AI Workforce OS",
+    "description": "Árbol de departamentos, motor de políticas, clases de riesgo de herramientas, matriz de autoridad, presupuestos, interruptor de parada y entornos.",
+    "intro": "Esta página describe cómo se gobierna el trabajo de los agentes en una empresa con departamentos y subdepartamentos. Todo lo que sigue lo hace cumplir el backend; la interfaz solo lo presenta. Cuando algo no está implementado, se dice al final.",
+    "sections": [
+      {
+        "h": "El árbol de departamentos",
+        "paras": [
+          "Los departamentos forman un árbol (departamento, subdepartamento, y así). Un líder ve y gestiona su rama. Las reglas, los límites y los presupuestos bajan por el árbol y el más estricto gana: un subdepartamento puede endurecer lo que recibe, nunca relajarlo.",
+          "Las ramas se pueden mover (con vista previa del efecto), archivar y restaurar, y fusionar. Una rama cerrada se limpia tras 30 días sin borrar nada que la retención legal proteja. Cada departamento tiene un techo de autonomía para sus agentes y un reparto del presupuesto entre sus subdepartamentos."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`POST /offices/{id}/move/preview`",
+              "Muestra qué cambia si se mueve el departamento, sin aplicarlo."
+            ],
+            [
+              "`POST /offices/{id}/archive`, `POST /offices/{id}/restore`, `GET /offices/closed`",
+              "Cerrar y restaurar una rama; lista de las cerradas."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/autonomy-ceiling`",
+              "Techo de autonomía de los agentes del departamento."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/budget-split`",
+              "Porcentaje del presupuesto que recibe cada subdepartamento."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Motor de políticas: el más estricto gana",
+        "paras": [
+          "Cada llamada de un agente pasa por el motor de políticas. El principio es denegar por defecto: solo corre lo que una concesión permite. Los veredictos se combinan y gana el más estricto (denegar sobre pedir aprobación, y pedir aprobación sobre permitir). Nada que venga del runtime (argumentos, riesgo declarado, contenido externo) puede subir un permiso.",
+          "Además de los roles (RBAC), hay reglas de acceso por atributos (ABAC) con la regla «denegar gana». `POST /policy/explain` dice por qué una regla se aplicó o no, y el editor de «Reglas de aprobación» lo muestra en lenguaje llano."
+        ]
+      },
+      {
+        "h": "Clases de riesgo de las herramientas",
+        "paras": [
+          "Cada capacidad de cada proveedor tiene una clase, y quién debe mirar una llamada se decide por la clase, nunca por cuánta confianza tenga el agente. Una clase desconocida cuenta como WRITE (falla cerrado)."
+        ],
+        "table": {
+          "head": [
+            "Clase",
+            "Qué hace",
+            "Quién la decide"
+          ],
+          "rows": [
+            [
+              "`READ`",
+              "Mira y no cambia nada.",
+              "Corre directamente."
+            ],
+            [
+              "`DRAFT`",
+              "Prepara algo que nadie recibe (un borrador de correo).",
+              "Corre directamente y se avisa a la persona."
+            ],
+            [
+              "`WRITE`",
+              "Cambia algo en un sistema.",
+              "Una persona la aprueba. Única salida: una autorización de cumplimiento para esa capacidad, en ese departamento, con motivo escrito y auditada."
+            ],
+            [
+              "`DESTRUCTIVE`",
+              "No se puede deshacer o llega a alguien de fuera (borrar, pagar, enviar a un externo).",
+              "Una persona la aprueba cada vez, sin importar autonomía, confianza ni autorizaciones."
+            ]
+          ]
+        },
+        "note": "Las autorizaciones de escritura se gestionan con `GET`/`PUT`/`DELETE /compliance/write-allowances`. Los argumentos y los resultados de las herramientas se validan contra su esquema JSON, y las consultas SQL se analizan con el parser de PostgreSQL en lugar de un filtro de palabras."
+      },
+      {
+        "h": "Matriz de autoridad y separación de funciones",
+        "paras": [
+          "La dirección define quién aprueba según el monto y el tipo de compromiso (pago, contrato, envío externo, datos personales): tramos con su moneda, aprobador (responsable del presupuesto, líder del departamento, líder del superior, una persona, un puesto o la dirección) y plazo en horas hábiles. Si nadie responde a tiempo, la aprobación sube un nivel por el organigrama.",
+          "Por defecto quien pide una acción no la aprueba. Solo la dirección puede permitirlo, y queda en la auditoría. Un registro de separación de funciones anota también quién aprueba un cambio de proveedor o de cuenta bancaria, para que no coincida con quien lo pide. Hay aprobación doble donde la regla lo exige, y un auditor interno que se contrata como cualquier otro agente (no viene sembrado)."
+        ]
+      },
+      {
+        "h": "Presupuestos y alertas",
+        "paras": [
+          "Los topes se fijan por departamento y por agente, con un periodo mensual o de año fiscal. Al llegar al tope el servicio no se corta por defecto: cada tope elige `warn` (avisar), `approve` (pedir aprobación del excedente, el valor por defecto) o `stop` (detener). Un excedente aprobado sube el tope solo para el periodo en que se pidió, y la solicitud llega a quien responde por el presupuesto en «Te necesitan».",
+          "Los avisos son configurables por tope (por ejemplo 50, 80 y 100 %) y se emiten una sola vez por umbral y periodo, aunque haya varias instancias del servidor."
+        ]
+      },
+      {
+        "h": "Interruptor de parada",
+        "paras": [
+          "El interruptor global («Detener todo») congela a los agentes y cierra el acceso a las conexiones; no borra nada. Cualquier administrador puede detener y solo el dueño levanta el bloqueo. Además cada departamento tiene su propio interruptor, que se hereda hacia abajo por el árbol: parar Finanzas detiene también a sus subdepartamentos. También existen la pausa de un agente y el modo de solo lectura."
+        ]
+      },
+      {
+        "h": "Entornos y evaluaciones antes de producción",
+        "paras": [
+          "Un agente (instrucciones, herramientas, conectores y políticas) pasa por tres etapas: borrador, prueba y producción. Producción es un puntero a una versión concreta con la huella de su configuración. Pasar a producción es una solicitud que un líder aprueba, con su diferencia, quién lo pidió y qué se comprobó, y no la aprueba quien la pidió. Cada entorno puede tener sus propias conexiones.",
+          "El Centro de evaluaciones ejecuta conjuntos de casos contra un agente en modo ensayo (solo lectura y razonamiento, sin efectos), con puntaje por ejecución, comparación entre versiones y estimación de costo. Publicar un agente puede exigir evaluaciones aprobadas, y subir su autonomía requiere evidencia (casos de trabajo real y modo sombra) aceptada por alguien que no responda por el agente."
+        ]
+      },
+      {
+        "h": "Plazos, excepciones y externos",
+        "list": [
+          "Plazos de aprobación: la dirección fija cuánto espera cada nivel antes de subir.",
+          "Aprobaciones desde el sistema de la empresa: un token con el alcance `approvals:decide` puede decidir una aprobación a nombre de un aprobador válido (correo o id SCIM); se aplican las mismas reglas y queda como decidido desde un sistema externo.",
+          "Acceso excepcional: nadie lee un departamento privado por ser administrador. Se pide con motivo y duración y lo decide el líder de ese departamento; una investigación (solo cumplimiento) la aprueban dos personas de cumplimiento.",
+          "Servicios compartidos, equipos de proyecto y externos con fecha de fin: un departamento puede ofrecerse como servicio a los demás; las personas pueden tener membresías secundarias; un contratista o externo pierde el acceso el día que termina, y su patrocinador recibe un aviso antes."
+        ]
+      },
+      {
+        "h": "Lo que no hay",
+        "warning": "No hay certificaciones (SOC 2, ISO 27001): están en preparación. No hay SAML. El registro de auditoría se verifica y se exporta pero no se firma ni se ancla fuera de la plataforma."
+      }
+    ]
+  },
+  "en": {
+    "title": "Governance and approvals",
+    "metaTitle": "Governance, approvals and limits in AI Workforce OS",
+    "description": "Department tree, policy engine, tool risk classes, authority matrix, budgets, kill switch and environments.",
+    "intro": "This page describes how the agents' work is governed in a company with departments and subdepartments. Everything below is enforced by the backend; the interface only presents it. What is not implemented is stated at the end.",
+    "sections": [
+      {
+        "h": "The department tree",
+        "paras": [
+          "Departments form a tree (department, subdepartment, and so on). A leader sees and manages their branch. Rules, limits and budgets go down the tree and the strictest wins: a subdepartment can tighten what it receives, never loosen it.",
+          "Branches can be moved (with a preview of the effect), archived and restored, and merged. A closed branch is cleaned up after 30 days without deleting anything that legal hold protects. Each department has an autonomy ceiling for its agents and a split of its budget among its subdepartments."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`POST /offices/{id}/move/preview`",
+              "Shows what changes if the department is moved, without applying it."
+            ],
+            [
+              "`POST /offices/{id}/archive`, `POST /offices/{id}/restore`, `GET /offices/closed`",
+              "Close and restore a branch; list of closed ones."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/autonomy-ceiling`",
+              "Autonomy ceiling of the department's agents."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/budget-split`",
+              "Percentage of the budget each subdepartment receives."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Policy engine: the strictest wins",
+        "paras": [
+          "Every agent call goes through the policy engine. The principle is default deny: only what a grant allows runs. Verdicts are combined and the strictest wins (deny over require approval, and require approval over allow). Nothing coming from the runtime (arguments, declared risk, external content) can raise a permission.",
+          "Besides roles (RBAC) there are attribute-based access rules (ABAC) with the rule that deny wins. `POST /policy/explain` says why a rule applied or not, and the \"Approval rules\" editor shows it in plain language."
+        ]
+      },
+      {
+        "h": "Tool risk classes",
+        "paras": [
+          "Every capability of every provider has a class, and who must look at a call is decided by the class, never by how much the agent is trusted. An unknown class counts as WRITE (fails closed)."
+        ],
+        "table": {
+          "head": [
+            "Class",
+            "What it does",
+            "Who decides"
+          ],
+          "rows": [
+            [
+              "`READ`",
+              "Looks and changes nothing.",
+              "Runs directly."
+            ],
+            [
+              "`DRAFT`",
+              "Prepares something nobody receives (an e-mail draft).",
+              "Runs directly and the person is told."
+            ],
+            [
+              "`WRITE`",
+              "Changes something in a system.",
+              "A person approves it. Only exit: a compliance allowance for that capability, in that department, with a written reason and audited."
+            ],
+            [
+              "`DESTRUCTIVE`",
+              "Cannot be undone or reaches someone outside (delete, pay, send to an external party).",
+              "A person approves it every time, whatever the autonomy, trust or allowances."
+            ]
+          ]
+        },
+        "note": "Write allowances are managed with `GET`/`PUT`/`DELETE /compliance/write-allowances`. Tool arguments and results are validated against their JSON schema, and SQL queries are parsed with PostgreSQL's own parser instead of a word filter."
+      },
+      {
+        "h": "Authority matrix and segregation of duties",
+        "paras": [
+          "Management defines who approves according to the amount and the kind of commitment (payment, contract, external send, personal data): tiers with their currency, approver (budget owner, department leader, parent's leader, a person, a position or management) and deadline in business hours. If nobody answers in time, the approval goes up one level through the org chart.",
+          "By default whoever asks for an action does not approve it. Only management can allow it, and it is recorded in the audit. A segregation-of-duties ledger also records who approves a supplier or bank-account change, so it does not coincide with who requests it. Double approval exists where the rule demands it, and an internal auditor is hired like any other agent (it is not pre-seeded)."
+        ]
+      },
+      {
+        "h": "Budgets and alerts",
+        "paras": [
+          "Caps are set per department and per agent, with a monthly or fiscal-year period. When a cap is reached the service is not cut off by default: each cap chooses `warn`, `approve` (ask for approval of the excess, the default) or `stop`. An approved excess raises the cap only for the period it was asked in, and the request reaches whoever answers for the budget under \"Needs you\".",
+          "Alerts are configurable per cap (for example 50, 80 and 100 %) and are emitted once per threshold and period, even with several server instances."
+        ]
+      },
+      {
+        "h": "Kill switch",
+        "paras": [
+          "The global switch (\"Stop everything\") freezes the agents and closes access to the connections; it deletes nothing. Any administrator can stop and only the owner lifts the block. Each department also has its own switch, inherited downwards through the tree: stopping Finance also stops its subdepartments. Pausing one agent and a read-only mode exist as well."
+        ]
+      },
+      {
+        "h": "Environments and evaluations before production",
+        "paras": [
+          "An agent (instructions, tools, connectors and policies) goes through three stages: draft, test and production. Production is a pointer to a specific version with the fingerprint of its configuration. Moving to production is a request that a leader approves, with its diff, who asked and what was checked, and the requester does not approve it. Each environment can have its own connections.",
+          "The Evaluation center runs sets of cases against an agent in rehearsal mode (reading and reasoning only, no effects), with a score per run, comparison between versions and a cost estimate. Publishing an agent can require passed evaluations, and raising its autonomy requires evidence (real-work cases and shadow mode) accepted by someone who does not answer for the agent."
+        ]
+      },
+      {
+        "h": "Deadlines, exceptions and externals",
+        "list": [
+          "Approval deadlines: management sets how long each level waits before escalating.",
+          "Approvals from the company's system: a token with the `approvals:decide` scope can decide an approval on behalf of a valid approver (e-mail or SCIM id); the same rules apply and it is recorded as decided from an external system.",
+          "Exceptional access: nobody reads a private department by being an administrator. It is requested with a reason and a duration and decided by that department's leader; an investigation (compliance only) is approved by two compliance people.",
+          "Shared services, project teams and externals with an end date: a department can offer itself as a service to the others; people can hold secondary memberships; a contractor or external loses access the day it ends, and their sponsor is warned beforehand."
+        ]
+      },
+      {
+        "h": "What does not exist",
+        "warning": "There are no certifications (SOC 2, ISO 27001): they are in preparation. There is no SAML. The audit log is verified and exported but is not signed or anchored outside the platform."
+      }
+    ]
+  }
+}

@@ -12,6 +12,7 @@ import (
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/objstore"
 	"aiworkforce/backend/internal/officedoc"
 	"aiworkforce/backend/internal/pdftext"
 )
@@ -77,6 +78,10 @@ type AgentFS struct {
 	LinkBase string
 	// FinMappings (optional) remembers the column mapping of each bank account (fs.finance_report, finance.go).
 	FinMappings FinMappings
+	// DeckTemplate (optional) returns the PowerPoint master (.potx or .pptx bytes) the agent's department uploaded;
+	// nil means the default master. AgentName (optional) is the name that signs tracked changes and comments.
+	DeckTemplate func(ctx context.Context, org, agentID string) []byte
+	AgentName    func(ctx context.Context, org, agentID string) string
 }
 
 // Plan is the verdict about an agent action BEFORE running it (pure: no writes).
@@ -331,9 +336,11 @@ const (
 	ActDelete        = "delete"
 )
 
+// (ActRedline, the contract redline, is in redline.go.)
+
 // IsWriteAction reports whether the action changes the drive.
 func IsWriteAction(action string) bool {
-	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement || action == ActFinanceReport
+	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement || action == ActRedline || action == ActFinanceReport
 }
 
 // Plan decides what an action needs. It is pure and is evaluated again at
@@ -419,6 +426,8 @@ func (a *AgentFS) Plan(ctx context.Context, agentID, action string, args map[str
 		return a.planWriteDocument(ctx, org, sc, args)
 	case ActEdit:
 		return a.planEdit(ctx, org, sc, args)
+	case ActRedline:
+		return a.planRedline(ctx, org, sc, args)
 	case ActMove:
 		return a.planMove(ctx, org, sc, args)
 	case ActDelete:
@@ -543,8 +552,11 @@ func (a *AgentFS) planWriteDocument(ctx context.Context, org string, sc scope, a
 		return deny("name_invalid", err.(*Error).Msg)
 	}
 	format := officedoc.FormatOfName(name)
+	if strings.HasSuffix(strings.ToLower(name), ".pptx") {
+		format = officedoc.FormatPPTX
+	}
 	if format == "" {
-		return deny("unsupported_type", "write_document makes xlsx, docx, pdf, md or csv files: the path must end in one of them")
+		return deny("unsupported_type", "write_document makes xlsx, docx, pptx, pdf, md or csv files: the path must end in one of them")
 	}
 	if tags := argTags(args); tags != nil {
 		if _, err := CleanTags(tags); err != nil {
@@ -559,10 +571,15 @@ func (a *AgentFS) planWriteDocument(ctx context.Context, org string, sc scope, a
 		return otherOfficeDeny()
 	}
 	pl := Plan{Path: c, Reversibility: "versioned", Risk: "medium"}
-	doc, perr := officedoc.Parse(args["document"])
 	var data []byte
-	if perr == nil {
-		data, perr = officedoc.Build(format, doc)
+	var perr error
+	if format == officedoc.FormatPPTX {
+		data, perr = a.buildDeck(ctx, org, sc, args["document"])
+	} else {
+		var doc officedoc.Doc
+		if doc, perr = officedoc.Parse(args["document"]); perr == nil {
+			data, perr = officedoc.Build(format, doc)
+		}
 	}
 	if perr != nil {
 		pl.docErr = perr.Error()
@@ -762,6 +779,8 @@ func (a *AgentFS) Run(ctx context.Context, agentID, action string, args map[stri
 		return RunResult{OK: true, Summary: sum, Data: map[string]any{"file_id": res.File.ID, "path": res.File.Path, "version": res.File.CurrentVersion, "created": res.Created}}
 	case ActEdit:
 		return a.runEdit(ctx, agentID, pl, args)
+	case ActRedline:
+		return a.runRedline(ctx, agentID, args)
 	case ActMove:
 		f, err := a.targetFile(ctx, args, "path")
 		if err != nil {
@@ -1015,4 +1034,38 @@ func (s *Service) ProjectFolder(ctx context.Context, projectID, name string, cre
 	}
 	f, err := s.EnsureOwnedFolder(ctx, RootProjects, projectID, name)
 	return f.Path, err
+}
+
+// buildDeck builds a presentation from the model: the department's template when it has one (its layouts and theme
+// are reused), the default master otherwise. A picture given by drive path is read only from where the agent can read.
+func (a *AgentFS) buildDeck(ctx context.Context, org string, sc scope, raw any) ([]byte, error) {
+	deck, err := officedoc.ParseDeck(raw)
+	if err != nil {
+		return nil, err
+	}
+	for i := range deck.Slides {
+		im := deck.Slides[i].Image
+		if im == nil || len(im.Data) > 0 || im.Path == "" {
+			continue
+		}
+		f, ferr := a.Svc.FileByPath(ctx, im.Path)
+		if ferr != nil || f.DeletedAt != nil || !canRead(a.zoneAll(ctx, org, sc, f.Path)) || f.Size > officedoc.MaxSlideImage {
+			return nil, &officedoc.Error{Code: "invalid_args", Msg: fmt.Sprintf("slide %d: the image %s was not found or is outside the areas you can read", i+1, im.Path)}
+		}
+		rc, _, oerr := a.Svc.Open(ctx, f, f.CurrentVersion)
+		if oerr != nil {
+			return nil, &officedoc.Error{Code: "invalid_args", Msg: fmt.Sprintf("slide %d: the image could not be read", i+1)}
+		}
+		b, rerr := objstore.ReadAllBounded(rc, officedoc.MaxSlideImage)
+		rc.Close()
+		if rerr != nil {
+			return nil, &officedoc.Error{Code: "invalid_args", Msg: fmt.Sprintf("slide %d: the image could not be read", i+1)}
+		}
+		im.Data = b
+	}
+	var tpl []byte
+	if a.DeckTemplate != nil {
+		tpl = a.DeckTemplate(ctx, org, sc.agent)
+	}
+	return officedoc.BuildPPTX(deck, tpl)
 }

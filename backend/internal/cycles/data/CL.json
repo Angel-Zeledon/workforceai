@@ -1,0 +1,210 @@
+{
+  "schema": "aiw.business_calendar/1",
+  "country": "CL",
+  "name": {
+    "es": "Chile",
+    "en": "Chile",
+    "pt": "Chile"
+  },
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "status": "preliminary",
+  "timezone": "America/Santiago",
+  "weekend": [
+    6,
+    0
+  ],
+  "sources": [
+    {
+      "label": "Ley 2.977, Ley 19.668, Ley 20.215 y Ley 21.357 (feriados legales)"
+    }
+  ],
+  "confirm": {
+    "es": "Calendario preliminar por regla. El 21 de junio (Pueblos Indígenas) sigue al solsticio y solo está cargado el de 2026; los feriados trasladados al lunes y los «puentes» del año deben confirmarse. Confirma con tu asesor.",
+    "en": "Preliminary calendar by rule. The June Indigenous Peoples Day follows the solstice and only 2026 is loaded; holidays moved to Monday and the year's bridge days must be confirmed. Confirm with your advisor.",
+    "pt": "Calendário preliminar por regra. O Dia dos Povos Indígenas (junho) segue o solstício e só 2026 está carregado; feriados movidos para segunda-feira e as «pontes» do ano devem ser confirmados. Confirme com seu assessor."
+  },
+  "holidays": [
+    {
+      "id": "new_year",
+      "name": {
+        "es": "Año Nuevo",
+        "en": "New Year's Day",
+        "pt": "Ano Novo"
+      },
+      "type": "fixed",
+      "month": 1,
+      "day": 1
+    },
+    {
+      "id": "good_friday",
+      "name": {
+        "es": "Viernes Santo",
+        "en": "Good Friday",
+        "pt": "Sexta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -2
+    },
+    {
+      "id": "holy_saturday",
+      "name": {
+        "es": "Sábado Santo",
+        "en": "Holy Saturday",
+        "pt": "Sábado de Aleluia"
+      },
+      "type": "easter",
+      "offset": -1
+    },
+    {
+      "id": "labor",
+      "name": {
+        "es": "Día del Trabajo",
+        "en": "Labour Day",
+        "pt": "Dia do Trabalho"
+      },
+      "type": "fixed",
+      "month": 5,
+      "day": 1
+    },
+    {
+      "id": "cl_navy",
+      "name": {
+        "es": "Día de las Glorias Navales",
+        "en": "Navy Day",
+        "pt": "Dia das Glórias Navais"
+      },
+      "type": "fixed",
+      "month": 5,
+      "day": 21
+    },
+    {
+      "id": "cl_peter",
+      "name": {
+        "es": "San Pedro y San Pablo",
+        "en": "Saints Peter and Paul",
+        "pt": "São Pedro e São Paulo"
+      },
+      "type": "fixed",
+      "month": 6,
+      "day": 29,
+      "shift": "nearest_monday"
+    },
+    {
+      "id": "cl_carmen",
+      "name": {
+        "es": "Virgen del Carmen",
+        "en": "Our Lady of Mount Carmel",
+        "pt": "Nossa Senhora do Carmo"
+      },
+      "type": "fixed",
+      "month": 7,
+      "day": 16
+    },
+    {
+      "id": "assumption",
+      "name": {
+        "es": "Asunción de la Virgen",
+        "en": "Assumption of Mary",
+        "pt": "Assunção de Nossa Senhora"
+      },
+      "type": "fixed",
+      "month": 8,
+      "day": 15
+    },
+    {
+      "id": "cl_independence",
+      "name": {
+        "es": "Independencia Nacional",
+        "en": "National Independence",
+        "pt": "Independência Nacional"
+      },
+      "type": "fixed",
+      "month": 9,
+      "day": 18
+    },
+    {
+      "id": "cl_army",
+      "name": {
+        "es": "Día de las Glorias del Ejército",
+        "en": "Army Day",
+        "pt": "Dia das Glórias do Exército"
+      },
+      "type": "fixed",
+      "month": 9,
+      "day": 19
+    },
+    {
+      "id": "cl_encounter",
+      "name": {
+        "es": "Encuentro de Dos Mundos",
+        "en": "Meeting of Two Worlds",
+        "pt": "Encontro de Dois Mundos"
+      },
+      "type": "fixed",
+      "month": 10,
+      "day": 12,
+      "shift": "nearest_monday"
+    },
+    {
+      "id": "cl_evangelical",
+      "name": {
+        "es": "Día de las Iglesias Evangélicas y Protestantes",
+        "en": "Reformation Day (Evangelical Churches)",
+        "pt": "Dia das Igrejas Evangélicas e Protestantes"
+      },
+      "type": "fixed",
+      "month": 10,
+      "day": 31,
+      "shift": "cl_31oct"
+    },
+    {
+      "id": "all_saints",
+      "name": {
+        "es": "Todos los Santos",
+        "en": "All Saints' Day",
+        "pt": "Todos os Santos"
+      },
+      "type": "fixed",
+      "month": 11,
+      "day": 1
+    },
+    {
+      "id": "immaculate",
+      "name": {
+        "es": "Inmaculada Concepción",
+        "en": "Immaculate Conception",
+        "pt": "Imaculada Conceição"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 8
+    },
+    {
+      "id": "christmas",
+      "name": {
+        "es": "Navidad",
+        "en": "Christmas Day",
+        "pt": "Natal"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 25
+    }
+  ],
+  "years": {
+    "2026": {
+      "add": [
+        {
+          "date": "2026-06-21",
+          "name": {
+            "es": "Día Nacional de los Pueblos Indígenas",
+            "en": "Indigenous Peoples Day",
+            "pt": "Dia dos Povos Indígenas"
+          },
+          "source": "Ley 21.357 (solsticio de invierno)"
+        }
+      ]
+    }
+  }
+}

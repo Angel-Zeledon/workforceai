@@ -1,0 +1,160 @@
+{
+  "schema": "aiw.business_calendar/1",
+  "country": "MX",
+  "name": {
+    "es": "México",
+    "en": "Mexico",
+    "pt": "México"
+  },
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "status": "baseline",
+  "timezone": "America/Mexico_City",
+  "weekend": [
+    6,
+    0
+  ],
+  "sources": [
+    {
+      "label": "Ley Federal del Trabajo, art. 74 (días de descanso obligatorio)",
+      "url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf"
+    },
+    {
+      "label": "Código Fiscal de la Federación, art. 12 (días inhábiles; Jueves y Viernes Santo)",
+      "url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/CFF.pdf"
+    }
+  ],
+  "confirm": {
+    "es": "Calendario por regla (LFT art. 74 y CFF art. 12). El SAT publica cada año sus periodos de vacaciones y días inhábiles extraordinarios, y los estados y empresas pueden tener otros: confirma con tu contador antes de depender de una fecha límite.",
+    "en": "Calendar by rule (LFT art. 74 and CFF art. 12). The tax authority (SAT) publishes extra non-working periods every year and states or companies may have others: confirm with your accountant before relying on a deadline.",
+    "pt": "Calendário por regra (LFT art. 74 e CFF art. 12). O SAT publica a cada ano seus períodos extraordinários sem expediente, e estados e empresas podem ter outros: confirme com seu contador antes de depender de um prazo."
+  },
+  "holidays": [
+    {
+      "id": "new_year",
+      "name": {
+        "es": "Año Nuevo",
+        "en": "New Year's Day",
+        "pt": "Ano Novo"
+      },
+      "type": "fixed",
+      "month": 1,
+      "day": 1,
+      "source": "LFT art. 74"
+    },
+    {
+      "id": "mx_constitution",
+      "name": {
+        "es": "Día de la Constitución (primer lunes de febrero)",
+        "en": "Constitution Day (first Monday of February)",
+        "pt": "Dia da Constituição (primeira segunda-feira de fevereiro)"
+      },
+      "type": "nth_weekday",
+      "month": 2,
+      "n": 1,
+      "weekday": 1,
+      "source": "LFT art. 74"
+    },
+    {
+      "id": "mx_juarez",
+      "name": {
+        "es": "Natalicio de Benito Juárez (tercer lunes de marzo)",
+        "en": "Benito Juárez's birthday (third Monday of March)",
+        "pt": "Natalício de Benito Juárez (terceira segunda-feira de março)"
+      },
+      "type": "nth_weekday",
+      "month": 3,
+      "n": 3,
+      "weekday": 1,
+      "source": "LFT art. 74"
+    },
+    {
+      "id": "holy_thursday",
+      "name": {
+        "es": "Jueves Santo",
+        "en": "Maundy Thursday",
+        "pt": "Quinta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -3,
+      "source": "CFF art. 12"
+    },
+    {
+      "id": "good_friday",
+      "name": {
+        "es": "Viernes Santo",
+        "en": "Good Friday",
+        "pt": "Sexta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -2,
+      "source": "CFF art. 12"
+    },
+    {
+      "id": "labor",
+      "name": {
+        "es": "Día del Trabajo",
+        "en": "Labour Day",
+        "pt": "Dia do Trabalho"
+      },
+      "type": "fixed",
+      "month": 5,
+      "day": 1,
+      "source": "LFT art. 74"
+    },
+    {
+      "id": "mx_independence",
+      "name": {
+        "es": "Día de la Independencia",
+        "en": "Independence Day",
+        "pt": "Dia da Independência"
+      },
+      "type": "fixed",
+      "month": 9,
+      "day": 16,
+      "source": "LFT art. 74"
+    },
+    {
+      "id": "mx_transmission",
+      "name": {
+        "es": "Transmisión del Poder Ejecutivo Federal",
+        "en": "Transfer of the federal executive power",
+        "pt": "Transmissão do Poder Executivo Federal"
+      },
+      "type": "fixed",
+      "month": 10,
+      "day": 1,
+      "source": "LFT art. 74, fr. VII: cada seis años (2024, 2030, 2036)",
+      "years": [
+        2024,
+        2030,
+        2036
+      ]
+    },
+    {
+      "id": "mx_revolution",
+      "name": {
+        "es": "Día de la Revolución (tercer lunes de noviembre)",
+        "en": "Revolution Day (third Monday of November)",
+        "pt": "Dia da Revolução (terceira segunda-feira de novembro)"
+      },
+      "type": "nth_weekday",
+      "month": 11,
+      "n": 3,
+      "weekday": 1,
+      "source": "LFT art. 74"
+    },
+    {
+      "id": "christmas",
+      "name": {
+        "es": "Navidad",
+        "en": "Christmas Day",
+        "pt": "Natal"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 25,
+      "source": "LFT art. 74"
+    }
+  ]
+}

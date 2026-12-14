@@ -29,6 +29,7 @@ type workspaceWiring struct {
 	objects   objstore.Store     // where file bytes live (S3, Postgres bytea or memory)
 	docIndex  *docindex.Service  // passage search over the drive (bound and started in main)
 	customers *customers.Service // B12 customer district (nil: no customers)
+	ocr       *drive.OCRService  // structured reading of scans (answer_sources.go)
 }
 
 // projectLookup lets the artifacts service name a project without importing the
@@ -120,6 +121,8 @@ func wireWorkspaces(ctx context.Context, cfg config.Config, log *slog.Logger, pg
 		dws.locale = func(ctx context.Context) string { return orgCfg.Locale(ctx, "") }
 	}
 	orch.SetFileResolver(driveFileResolver{drive: dsvc}) // chat: file cards and attachments
+	orch.SetFileLocator(drive.NewFileLocator(dsvc))       // citations to a page / cell / slide are checked against that place
+	ocrSvc := wireOCR(log, pg, dsvc, docIdx, orch)
 	orch.SetWorkspaceSource(dws)                         // F1: agents know their drive folders (and find their work kit)
-	return workspaceWiring{pstore: pstore, projects: psvc, artifacts: asvc, drive: dsvc, sandbox: wireSandbox(log, pg, rec, cw, orch, dsvc, sandboxFolders(dsvc, pstore, cust)), objects: objects, docIndex: docIdx, customers: cust}
+	return workspaceWiring{pstore: pstore, projects: psvc, artifacts: asvc, drive: dsvc, sandbox: wireSandbox(log, pg, rec, cw, orch, dsvc, sandboxFolders(dsvc, pstore, cust)), objects: objects, docIndex: docIdx, customers: cust, ocr: ocrSvc}
 }
