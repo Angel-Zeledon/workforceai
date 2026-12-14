@@ -33,6 +33,12 @@ describe('dashboard helpers', () => {
     expect(panelProblems(defaultPanel('text', 't'), 'metric')).toEqual(['text']);
   });
 
+  it('a saved SQL query panel needs the query, not a data source', () => {
+    const bar = { ...defaultPanel('bar', 'q'), title: 'x' };
+    expect(panelProblems(bar, 'query')).toEqual(['savedQuery']);
+    expect(panelProblems({ ...bar, saved_query_id: 'q1' }, 'query')).toEqual([]);
+  });
+
   it('builds only the filters the user set', () => {
     const defs = [
       { id: 'period', type: 'date_range' as const, label: 'Period' },

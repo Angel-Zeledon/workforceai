@@ -105,9 +105,15 @@
       "metric": "metric",
       "group": "group by",
       "plan": "query plan",
-      "pieLimit": "at most 12 slices"
+      "pieLimit": "at most 12 slices",
+      "savedQuery": "saved query"
     },
-    "save": "Save panel"
+    "save": "Save panel",
+    "modeQuery": "A saved SQL query",
+    "savedQuery": "Saved SQL query",
+    "pickSavedQuery": "Choose a saved query",
+    "noSavedQueries": "No saved queries yet. Save one in the SQL editor first.",
+    "savedQueryHint": "The panel shows the query result: the first column is the label, number columns are the values. Global filters apply to columns the result has."
   },
   "shareDialog": {
     "title": "Share a snapshot",

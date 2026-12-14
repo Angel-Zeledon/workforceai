@@ -2301,6 +2301,8 @@ export interface PlanLimits {
   max_embed_tokens?: number | null;
   max_semantic_models?: number | null;
   max_semantic_join_rows?: number | null;
+  max_saved_queries?: number | null;
+  max_query_rows?: number | null;
   /** Account and run caps listed since INT21c (the sync test keeps them in step with the API). */
   max_projects?: number | null;
   max_dataset_rows?: number | null;
@@ -2366,7 +2368,8 @@ export interface UsageItem {
     | 'rls_policies'
     | 'embed_tokens'
     | 'semantic_models'
-    | 'dashboards';
+    | 'dashboards'
+    | 'saved_queries';
   label: string;
   current: number;
   /** `null` means unlimited. */

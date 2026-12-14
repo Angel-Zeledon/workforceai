@@ -1,0 +1,72 @@
+---
+title: "Editor SQL"
+description: "Escribe o diseña una consulta de solo lectura, ejecútala en una conexión de base de datos o en un archivo subido, guárdala con parámetros y exporta las filas como CSV."
+status: complete
+updated: "2026-12-13"
+---
+
+El editor SQL permite a un analista hacerle una pregunta a los datos con una consulta, sin salir del espacio de trabajo. Ábrelo desde **Datos > Editor SQL**.
+
+## Elige dónde se ejecuta
+
+La lista de orígenes tiene dos tipos de entradas:
+
+- **Conexiones de base de datos** del espacio de trabajo que hablan SQL (PostgreSQL, Redshift, MySQL, SQL Server, Oracle, Snowflake, BigQuery, Spark y Databricks). Ejecutar en una conexión requiere un rol del espacio de trabajo que pueda consultar conexiones.
+- **Archivos subidos** (CSV, Excel, Parquet y conjuntos derivados). El archivo es una tabla llamada `data`.
+
+Las conexiones que leen archivos o carpetas, como los buckets, no se consultan con SQL.
+
+## Escribe una consulta
+
+El panel **Tablas** lista las tablas del origen. Abre una tabla para ver sus columnas y haz clic en un nombre para insertarlo en la consulta.
+
+Solo se ejecuta una sentencia `SELECT` o `WITH` a la vez. Todo lo que escriba, cambie o elimine datos se rechaza antes de llegar a tu base de datos. Cada ejecución tiene un límite de tiempo y de filas; si el resultado se corta verás un aviso con el límite. En una cuenta de evaluación el límite lo fija `max_query_rows` (ver abajo).
+
+## Parámetros
+
+Escribe `:nombre` donde va un valor:
+
+```sql
+SELECT region, SUM(units) AS units
+FROM data
+WHERE units > :min_units AND region IN (:regions)
+GROUP BY region
+```
+
+Cada parámetro aparece en el panel **Parámetros** con un tipo (texto, número entero, número, verdadero/falso, fecha, fecha y hora, o lista de textos, enteros o números), un valor por defecto opcional y el valor con el que se ejecuta. El valor se valida contra su tipo y nunca se pega en la consulta como texto, así que un valor como `x'; DROP TABLE t` es solo un texto.
+
+## Constructor visual
+
+Cambia a **Constructor visual** para diseñar una consulta sin SQL: elige una tabla, las columnas a mostrar, totales (conteo, suma, promedio, menor, mayor, conteo de valores distintos), filtros, agrupación, orden y un límite de filas. Un filtro puede tomar su valor de un parámetro. **Editar como SQL** convierte el diseño en SQL para tu base de datos para que sigas a mano.
+
+## Resultados y exportación
+
+La tabla de resultados muestra columnas tipadas y lo que tardó la ejecución. **Descargar CSV** guarda todas las filas devueltas; **Copiar como CSV** las deja en el portapapeles.
+
+## Consultas guardadas
+
+**Guardar** conserva el texto o el diseño, los parámetros y el origen. Cada cambio de la consulta crea una versión nueva; abre **Historial** en una consulta guardada para cargar una versión anterior. Cualquier miembro del espacio de trabajo puede leer y ejecutar una consulta guardada; su propietario o un admin la cambia o elimina. Los nombres son únicos en un espacio de trabajo. Las cuentas demo pueden ejecutar consultas pero no guardarlas.
+
+## Límites de volumen en cuentas de evaluación
+
+Con `PYCARET_EVALUATION_MODE` activo, todas las funciones están disponibles con límites de volumen:
+
+| Límite | Valor por defecto | Significado |
+| --- | --- | --- |
+| `max_saved_queries` | 50 | Consultas guardadas que conserva un espacio de trabajo. |
+| `max_query_rows` | 10000 | Máximo de filas que devuelve una ejecución. |
+
+## API
+
+Todas las rutas están bajo `/api/v1/workspaces/{workspace_id}/queries` y requieren ser miembro del espacio de trabajo. Las llamadas de ejecución, compilación y esquema sobre una conexión requieren un rol que pueda consultar conexiones.
+
+| Ruta | Para qué sirve |
+| --- | --- |
+| `POST /queries/run` | Ejecuta `sql` o un `spec` visual en `connection_id` o `data_source_id` con `parameters` y `params`. |
+| `POST /queries/compile` | Convierte un `spec` visual en SQL. |
+| `GET /queries/schema`, `GET /queries/schema/columns` | Tablas y columnas de un origen. |
+| `GET/POST /queries/saved`, `GET/PATCH/DELETE /queries/saved/{id}` | Consultas guardadas. |
+| `GET /queries/saved/{id}/versions` | Historial de versiones. |
+| `POST /queries/saved/{id}/run` | Ejecuta una consulta guardada con `{"params": {...}, "limit": n}`; `?version=n` ejecuta una versión anterior. |
+
+El resultado de una ejecución trae `columns` (nombre y tipo), `rows`, `row_count`, `truncated`, `row_limit`, `elapsed_ms`, `mode`, `sql` y, en consultas guardadas, `saved_query`.

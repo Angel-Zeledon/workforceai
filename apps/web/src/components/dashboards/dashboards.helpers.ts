@@ -80,13 +80,21 @@ export function parsePlan(text: string): { ok: true; plan: Record<string, unknow
 }
 
 /** What a panel form still lacks before it can be saved; empty when it is complete. */
-export function panelProblems(p: DashboardPanelSpec, mode: 'metric' | 'plan'): string[] {
+/** Where a panel's numbers come from: an approved metric, a saved Ask plan or a saved SQL query. */
+export type PanelMode = 'metric' | 'plan' | 'query';
+
+export function panelProblems(p: DashboardPanelSpec, mode: PanelMode): string[] {
   const out: string[] = [];
   if (p.kind === 'text') {
     if (!p.text?.trim()) out.push('text');
     return out;
   }
   if (!p.title.trim()) out.push('title');
+  if (mode === 'query') {
+    if (!p.saved_query_id) out.push('savedQuery');
+    if (p.kind === 'pie' && (p.limit ?? 0) > PIE_MAX) out.push('pieLimit');
+    return out;
+  }
   if (!p.data_source_id) out.push('source');
   if (mode === 'metric') {
     if (!p.metric) out.push('metric');

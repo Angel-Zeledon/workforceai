@@ -272,6 +272,9 @@ class PlanLimits(BaseModel):
     max_semantic_join_rows: int | None = Field(default=None, ge=1)
     # Dashboards (not archived) a workspace may keep. ``None`` = unlimited.
     max_dashboards: int | None = Field(default=None, ge=0)
+    # Analyst SQL: saved queries a workspace may keep and the most rows one query run returns.
+    max_saved_queries: int | None = Field(default=None, ge=0)
+    max_query_rows: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -390,6 +393,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_semantic_models": 5,
         "max_semantic_join_rows": 5_000_000,
         "max_dashboards": 10,
+        "max_saved_queries": 50,
+        "max_query_rows": 10_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1523,6 +1528,9 @@ class Settings(BaseSettings):
     rate_limit_ask_user: int = Field(60, ge=0)
     rate_limit_ask_demo: int = Field(15, ge=0)
     rate_limit_ask_window_seconds: int = Field(300, ge=1)
+    # SQL editor runs per user (saved queries included) per window.
+    rate_limit_queries_user: int = Field(120, ge=0)
+    rate_limit_queries_window_seconds: int = Field(300, ge=1)
     ask_max_rows: int = Field(500_000, ge=1000)
     ask_demo_max_rows: int = Field(20_000, ge=100)
     ask_max_memory_mb: int = Field(400, ge=16)

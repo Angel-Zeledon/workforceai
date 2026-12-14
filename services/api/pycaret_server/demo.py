@@ -154,6 +154,7 @@ _BACKTEST = "Checking a model on new data is not available in the demo."
 _METRICS = "Demo accounts cannot define or approve metrics."
 _RLS = "Demo accounts cannot define row security or embed tokens."
 _DASH = "Demo accounts cannot save dashboards or share them."
+_QUERIES = "Demo accounts can run queries but not save them."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 _SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
 _HPO = "Optimization studies run many trainings and are not available in the demo."
@@ -295,6 +296,9 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/dashboards/{dashboard_id}/restore"): _DASH,
     ("POST", "/dashboards/{dashboard_id}/shares"): _DASH,
     ("DELETE", "/dashboard-shares/{share_id}"): _DASH,
+    ("POST", "/workspaces/{workspace_id}/queries/saved"): _QUERIES,
+    ("PATCH", "/workspaces/{workspace_id}/queries/saved/{query_id}"): _QUERIES,
+    ("DELETE", "/workspaces/{workspace_id}/queries/saved/{query_id}"): _QUERIES,
     ("POST", "/workspaces/{workspace_id}/metric-definitions"): _METRICS,
     ("PATCH", "/metric-definitions/{metric_id}"): _METRICS,
     ("POST", "/metric-definitions/{metric_id}/approve"): _METRICS,

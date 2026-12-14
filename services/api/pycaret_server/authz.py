@@ -199,6 +199,10 @@ OVERRIDES: dict[tuple[str, str], str] = {
     # INT22b: dashboard share links publish a snapshot.
     ("POST", f"{_API}/dashboards/{{dashboard_id}}/shares"): "report.share",
     ("DELETE", f"{_API}/dashboard-shares/{{share_id}}"): "report.share",
+    # INT22b: SQL editor runs are reads (connection SQL also needs a SQL-run role in the handler).
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/run"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/compile"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/saved/{{query_id}}/run"): "workspace.read",
     # INT22b: a semantic-model query reads (any member; row security applies to the frames).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/query"): "workspace.read",
     # Reads disguised as POST.
@@ -481,6 +485,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "bi-security": "settings.manage",
         "semantic-models": "analysis.write",
         "dashboards": "analysis.write",
+        # analyst-sql: saving is a write; running is a read (overrides below).
+        "queries": "analysis.write",
         # byomodel: members import models; pickle/joblib also need models.upload_executable,
         # enforced by model_upload.service.require_executable (admins + operator-listed roles).
         "model-uploads": "model.register",

@@ -122,6 +122,55 @@ def panel_filters(
     return out, skipped
 
 
+def saved_query_filters(
+    panel: dict[str, Any],
+    spec: dict[str, Any],
+    eff: dict[str, Any],
+    columns: list[str],
+    kinds: dict[str, str],
+    rows: list[list[Any]],
+    today: date,
+) -> tuple[list[list[Any]], list[str]]:
+    """Global filters on the rows of a saved-query panel; returns the kept rows and the skipped ids.
+
+    The saved query keeps its own SQL and parameters; a global filter applies when the result has
+    its column (a date filter needs a date column: the filter's, else the panel's ``date_column``).
+    Rows are filtered after the query's row cap, so a filter narrows what the query returned.
+    """
+    idx = {c: i for i, c in enumerate(columns)}
+    keep: list[tuple[int, Any]] = []
+    skipped: list[str] = []
+    date_def = eff["date_filter"]
+    lo = hi = None
+    date_i: int | None = None
+    if eff["date"] and date_def is not None:
+        column = date_def.get("column") or panel.get("date_column")
+        if column is None or column not in idx or kinds.get(column) != "date":
+            skipped.append(date_def["id"])
+        else:
+            date_i = idx[column]
+            lo, hi = _date_bounds(eff["date"], today)
+    for f in spec["filters"]:
+        if f["type"] != "categorical" or f["id"] not in eff["values"]:
+            continue
+        if f["column"] not in idx:
+            skipped.append(f["id"])
+            continue
+        keep.append((idx[f["column"]], set(eff["values"][f["id"]])))
+
+    def ok(row: list[Any]) -> bool:
+        if date_i is not None:
+            v = row[date_i]
+            day = str(v)[:10] if v is not None else None
+            if day is None or (lo and day < lo) or (hi and day >= hi):
+                return False
+        return all(row[i] is not None and str(row[i]) in allowed for i, allowed in keep)
+
+    if date_i is None and not keep:
+        return rows, skipped
+    return [r for r in rows if ok(r)], skipped
+
+
 # ---------------------------------------------------------------- plans
 
 
@@ -268,10 +317,12 @@ def render(
                             "saved queries are not available on this server",
                         )
                     cap = min(panel["limit"], settings.dashboard_panel_max_rows)
-                    got = runner.run(db, user, workspace_id, panel["saved_query_id"], limit=cap)
-                    res.update(_shape(panel, {"columns": got["columns"], "kinds": got["kinds"], "rows": got["rows"][:cap]}))
-                    # Global filters are Ask-plan filters; a saved query keeps its own parameters.
-                    res["skipped_filters"] = [f["id"] for f in spec["filters"]]
+                    got = runner.run(db, user, workspace_id, panel["saved_query_id"], limit=cap, viewer=viewer)
+                    kept, skipped = saved_query_filters(
+                        panel, spec, eff, list(got["columns"]), dict(got["kinds"]), list(got["rows"][:cap]), today
+                    )
+                    res.update(_shape(panel, {"columns": got["columns"], "kinds": got["kinds"], "rows": kept}))
+                    res["skipped_filters"] = skipped
                     out_panels.append(res)
                     continue
                 dsid = panel["data_source_id"]

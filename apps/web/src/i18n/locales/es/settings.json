@@ -394,7 +394,8 @@
       "rlsPolicies": "Políticas de seguridad por fila",
       "embedTokens": "Tokens de incrustación activos",
       "semanticModels": "Modelos semánticos",
-      "dashboards": "Paneles"
+      "dashboards": "Paneles",
+      "savedQueries": "Consultas guardadas"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

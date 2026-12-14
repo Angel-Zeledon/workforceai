@@ -394,7 +394,8 @@
       "rlsPolicies": "Row-security policies",
       "embedTokens": "Active embed tokens",
       "semanticModels": "Semantic models",
-      "dashboards": "Dashboards"
+      "dashboards": "Dashboards",
+      "savedQueries": "Saved queries"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

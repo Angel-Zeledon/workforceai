@@ -430,3 +430,8 @@ Builds on agentcore (merged into the branch). Migration `0d0593f1f307` (merges t
 - `ADDED` Routes under `/api/v1/workspaces/{id}/semantic-models` (list, create, validate, read, PUT new version, archive, `query`, `import-metrics`) and `GET /api/v1/semantic-models/schema`; tag `semantic-models`; migration `d5b7c9e1a3f0` (down_revision `a8c2e4f6b1d3`, integrator re-chains).
 - `ADDED` Evaluation caps `max_semantic_models` (5) and `max_semantic_join_rows` (5,000,000) in `PlanLimits` / `PlanLimitsRead`, a "Semantic models" usage meter; settings `PYCARET_SEMANTIC_TIME_LIMIT_SECONDS`, `PYCARET_SEMANTIC_MAX_JOIN_ROWS`.
 - `ADDED` Web: Settings > Semantic models (editor + preview), help tips, en+es; docs `guides/data/semantic-models` en+es; 21 new error codes en+es.
+
+## analyst-sql (ANALYST): SQL editor (`feat/studio-v2-analyst-sql`)
+- ADDED: read-only SQL editor and visual query builder over connections and uploaded files, schema explorer, typed bound parameters, saved queries with versions, CSV download; routes under `/workspaces/{id}/queries`; `run_saved_query()` seam for dashboards and reports.
+- ADDED: migration `e7b3d9f1a5c8` (saved queries), caps `max_saved_queries` / `max_query_rows` on evaluation accounts, demo accounts cannot save.
+- DOCS: guide "SQL editor" (en+es).

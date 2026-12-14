@@ -1,0 +1,72 @@
+---
+title: "SQL editor"
+description: "Write or design a read-only query, run it on a database connection or an uploaded file, save it with parameters and export the rows as CSV."
+status: complete
+updated: "2026-12-13"
+---
+
+The SQL editor lets an analyst ask a question of the data with a query, without leaving the workspace. Open it from **Data > SQL editor**.
+
+## Choose where it runs
+
+The source list has two kinds of entries:
+
+- **Database connections** of the workspace that speak SQL (PostgreSQL, Redshift, MySQL, SQL Server, Oracle, Snowflake, BigQuery, Spark and Databricks). Running on a connection needs a workspace role that may query connections.
+- **Uploaded files** (CSV, Excel, Parquet and derived datasets). The file is one table named `data`.
+
+Connections that read files or folders, such as buckets, are not queried with SQL.
+
+## Write a query
+
+The **Tables** panel lists the tables of the source. Open a table to see its columns, and click a name to insert it in the query.
+
+Only one `SELECT` or `WITH` statement runs at a time. Anything that writes, changes or deletes data is refused before it reaches your database. Each run is limited in time and in rows; when the result is cut you see a notice with the limit. On an evaluation account the limit is set by `max_query_rows` (see below).
+
+## Parameters
+
+Write `:name` where a value goes:
+
+```sql
+SELECT region, SUM(units) AS units
+FROM data
+WHERE units > :min_units AND region IN (:regions)
+GROUP BY region
+```
+
+Each parameter appears in the **Parameters** panel with a type (text, whole number, number, true/false, date, date and time, or a list of text, whole numbers or numbers), an optional default and the value to run with. The value is checked against its type and is never pasted into the query as text, so a value such as `x'; DROP TABLE t` is just a text value.
+
+## Visual builder
+
+Switch to **Visual builder** to design a query without SQL: choose a table, the columns to show, totals (count, sum, average, smallest, largest, count of different values), filters, grouping, sorting and a row limit. A filter can take its value from a parameter. **Edit as SQL** turns the design into SQL for your database so you can continue by hand.
+
+## Results and export
+
+The results table shows typed columns and the time the run took. **Download CSV** saves all returned rows; **Copy as CSV** puts them on the clipboard.
+
+## Saved queries
+
+**Save** keeps the text or design, the parameters and the source. Every change to the query itself makes a new version; open **History** on a saved query to load an older version. Anyone in the workspace can read and run a saved query; its owner or a workspace admin changes or deletes it. Names are unique in a workspace. Demo accounts can run queries but not save them.
+
+## Volume limits on evaluation accounts
+
+When `PYCARET_EVALUATION_MODE` is on, every feature is available with volume caps:
+
+| Cap | Default | Meaning |
+| --- | --- | --- |
+| `max_saved_queries` | 50 | Saved queries a workspace keeps. |
+| `max_query_rows` | 10000 | Most rows one run returns. |
+
+## API
+
+All routes are under `/api/v1/workspaces/{workspace_id}/queries` and need a workspace member. Run, compile and schema calls on a connection need a role that may query connections.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /queries/run` | Run `sql` or a visual `spec` on `connection_id` or `data_source_id` with `parameters` and `params`. |
+| `POST /queries/compile` | Turn a visual `spec` into SQL. |
+| `GET /queries/schema`, `GET /queries/schema/columns` | Tables and columns of a source. |
+| `GET/POST /queries/saved`, `GET/PATCH/DELETE /queries/saved/{id}` | Saved queries. |
+| `GET /queries/saved/{id}/versions` | Version history. |
+| `POST /queries/saved/{id}/run` | Run a saved query with `{"params": {...}, "limit": n}`; `?version=n` runs an older version. |
+
+The result of a run has `columns` (name and type), `rows`, `row_count`, `truncated`, `row_limit`, `elapsed_ms`, `mode`, `sql` and, for saved queries, `saved_query`.

@@ -5494,3 +5494,60 @@ class CostBudgetAlert(UUIDMixin, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
+
+
+class SavedQuery(UUIDMixin, TimestampMixin, Base):
+    """A named query of the SQL editor: text or visual design, parameters, a source.
+
+    The current content lives here; every change to it also writes a
+    :class:`SavedQueryVersion`, so an older text can be read and run again.
+    The source is a connection (SQL database) or an uploaded data source.
+    """
+
+    __tablename__ = "saved_queries"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_saved_query_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    connection_id: Mapped[str | None] = mapped_column(
+        ForeignKey("connections.id", ondelete="SET NULL"), index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    # sql | visual
+    mode: Mapped[str] = mapped_column(String(8), nullable=False)
+    sql_text: Mapped[str | None] = mapped_column(Text)
+    spec: Mapped[dict | None] = mapped_column(JSON)
+    parameters: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class SavedQueryVersion(UUIDMixin, Base):
+    """One stored state of a saved query (version 1 is the first save)."""
+
+    __tablename__ = "saved_query_versions"
+    __table_args__ = (UniqueConstraint("saved_query_id", "version", name="uq_saved_query_version"),)
+
+    saved_query_id: Mapped[str] = mapped_column(
+        ForeignKey("saved_queries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    mode: Mapped[str] = mapped_column(String(8), nullable=False)
+    sql_text: Mapped[str | None] = mapped_column(Text)
+    spec: Mapped[dict | None] = mapped_column(JSON)
+    parameters: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    connection_id: Mapped[str | None] = mapped_column(String(36))
+    data_source_id: Mapped[str | None] = mapped_column(String(36))
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )

@@ -1,8 +1,8 @@
-/** Add or edit one panel: kind, data source, an approved metric or a saved query plan, grouping and layout. */
+/** Add or edit one panel: kind, data source, an approved metric, a saved query plan or a saved SQL query, grouping and layout. */
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { askDataApi, dataSourcesApi } from '@/api/endpoints';
+import { askDataApi, dataSourcesApi, queriesApi } from '@/api/endpoints';
 import { metricsApi } from '@/api/metrics';
 import type { DashboardPanelSpec, DatePart, PanelKind, PanelSort } from '@/api/dashboardTypes';
 import { Dialog } from '@/components/Dialog';
@@ -16,6 +16,7 @@ import {
   panelProblems,
   parsePlan,
   slugId,
+  type PanelMode,
 } from '@/components/dashboards/dashboards.helpers';
 
 const PARTS: DatePart[] = ['year', 'quarter', 'month', 'day', 'weekday', 'hour'];
@@ -37,7 +38,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   const { t } = useTranslation('dashboards');
   const { t: tc } = useTranslation('common');
   const [panel, setPanel] = useState<DashboardPanelSpec>(() => initial ?? defaultPanel('kpi', 'panel'));
-  const [mode, setMode] = useState<'metric' | 'plan'>('metric');
+  const [mode, setMode] = useState<PanelMode>('metric');
   const [planText, setPlanText] = useState('');
   const [planBad, setPlanBad] = useState(false);
 
@@ -45,7 +46,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
     if (!open) return;
     const start = initial ?? defaultPanel('kpi', slugId('panel', takenIds));
     setPanel(start);
-    setMode(start.plan ? 'plan' : 'metric');
+    setMode(start.saved_query_id ? 'query' : start.plan ? 'plan' : 'metric');
     setPlanText(start.plan ? JSON.stringify(start.plan, null, 2) : '');
     setPlanBad(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the dialog opens
@@ -57,6 +58,11 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
     queryFn: () => dataSourcesApi.list(workspaceId),
     enabled: open && !isText,
   });
+  const savedQueries = useQuery({
+    queryKey: ['saved-queries', workspaceId],
+    queryFn: () => queriesApi.saved.list(workspaceId),
+    enabled: open && !isText && mode === 'query',
+  });
   const dsId = panel.data_source_id ?? '';
   const metrics = useQuery({
     queryKey: ['metric-definitions', workspaceId, dsId],
@@ -66,7 +72,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   const schema = useQuery({
     queryKey: ['ask-schema', dsId],
     queryFn: () => askDataApi.schema(dsId),
-    enabled: open && !isText && !!dsId,
+    enabled: open && !isText && !!dsId && mode !== 'query',
   });
   const approved = useMemo(() => (metrics.data?.items ?? []).filter((m) => m.status === 'approved'), [metrics.data]);
   const columns = schema.data?.columns ?? [];
@@ -91,6 +97,11 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   const draft = useMemo<DashboardPanelSpec>(() => {
     const out: DashboardPanelSpec = { ...panel };
     if (isText) return out;
+    if (mode === 'query') {
+      for (const k of ['data_source_id', 'metric', 'plan', 'group_by', 'sort', 'date_column'] as const) delete out[k];
+      return out;
+    }
+    delete out.saved_query_id;
     if (mode === 'metric') {
       delete out.plan;
       if (!grouped && panel.kind !== 'table') delete out.group_by;
@@ -188,6 +199,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
 </HelpLabel>
               <input id="dp-title" maxLength={120} className={INPUT} value={panel.title} onChange={(e) => set({ title: e.target.value })} />
             </div>
+            {mode !== 'query' ? (
             <div>
               <HelpLabel htmlFor="dp-source" help="data.dashboardSource">
 {t('panel.source')}
@@ -199,6 +211,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                 options={sourceOptions}
               />
             </div>
+            ) : null}
             <div>
               <HelpLabel htmlFor="dp-mode" help="data.dashboardMode">
 {t('panel.mode')}
@@ -206,10 +219,11 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
               <Select
                 id="dp-mode"
                 value={mode}
-                onChange={(v) => setMode(v as 'metric' | 'plan')}
+                onChange={(v) => setMode(v as PanelMode)}
                 options={[
                   { value: 'metric', label: t('panel.modeMetric') },
                   { value: 'plan', label: t('panel.modePlan') },
+                  { value: 'query', label: t('panel.modeQuery') },
                 ]}
               />
             </div>
@@ -275,6 +289,26 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                   </div>
                 ) : null}
               </>
+            ) : mode === 'query' ? (
+              <div>
+                <HelpLabel htmlFor="dp-saved-query" help="data.dashboardSavedQuery">
+{t('panel.savedQuery')}
+</HelpLabel>
+                <Select
+                  id="dp-saved-query"
+                  value={panel.saved_query_id ?? ''}
+                  onChange={(v) => set({ saved_query_id: v || undefined })}
+                  options={[
+                    { value: '', label: t('panel.pickSavedQuery') },
+                    ...(savedQueries.data?.items ?? []).map((q) => ({ value: q.id, label: q.name })),
+                  ]}
+                />
+                {savedQueries.isSuccess && savedQueries.data.items.length === 0 ? (
+                  <p className="mt-1 text-xs text-warn-700 dark:text-warn-400">{t('panel.noSavedQueries')}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-ink-500">{t('panel.savedQueryHint')}</p>
+                )}
+              </div>
             ) : (
               <div>
                 <HelpLabel htmlFor="dp-plan" help="data.dashboardPlan">
@@ -316,7 +350,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                 />
               </div>
             ) : null}
-            {dateColumns.length > 0 ? (
+            {mode !== 'query' && dateColumns.length > 0 ? (
               <div>
                 <HelpLabel htmlFor="dp-date" help="data.dashboardDateColumn">
 {t('panel.dateColumn')}

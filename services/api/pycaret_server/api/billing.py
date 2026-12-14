@@ -117,6 +117,7 @@ class UsageItem(BaseModel):
         "rls_policies",
         "embed_tokens",
         "dashboards",
+        "saved_queries",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -156,6 +157,8 @@ class PlanLimitsRead(BaseModel):
     max_semantic_models: int | None = None
     max_semantic_join_rows: int | None = None
     max_dashboards: int | None = None
+    max_saved_queries: int | None = None
+    max_query_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -248,6 +251,8 @@ class PlanLimitsRead(BaseModel):
     max_scale_batch_rows: int | None = None
     max_integration_connections: int | None = None
     max_integration_import_bytes: int | None = None
+    max_saved_queries: int | None = None
+    max_query_rows: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -447,6 +452,10 @@ def _manual_links(db: Session, workspace_id: str) -> int:
     from pycaret_server.entities import limits as entity_limits
 
     return entity_limits.manual_link_count(db, workspace_id)
+def _saved_queries(db: Session, workspace_id: str) -> int:
+    from pycaret_server.queries.limits import saved_query_count
+
+    return saved_query_count(db, workspace_id)
 
 
 def _integration_connections(db: Session, workspace_id: str) -> int:
@@ -870,6 +879,14 @@ def get_billing(
                 label="Active embed tokens",
                 current=bi_embed_active(db, ws.id),
                 max=cap("max_embed_tokens"),
+                unit="count",
+            ),
+            # analyst-sql
+            UsageItem(
+                key="saved_queries",
+                label="Saved queries",
+                current=_saved_queries(db, ws.id),
+                max=cap("max_saved_queries"),
                 unit="count",
             ),
         ]

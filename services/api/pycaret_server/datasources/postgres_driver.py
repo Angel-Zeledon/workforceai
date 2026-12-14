@@ -189,7 +189,7 @@ class PostgresDriver(ProbedConnection, DatasourceDriver):
             self._dialect(),
             query,
             limit=int(sample_rows),
-            with_count=True,
+            with_count=not config.get("_no_count"),
         )
         df = sql_guard.frame_from_rows(cols, rows)
         columns = []

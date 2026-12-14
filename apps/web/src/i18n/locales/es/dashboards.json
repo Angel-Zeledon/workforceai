@@ -105,9 +105,15 @@
       "metric": "métrica",
       "group": "agrupar por",
       "plan": "plan de consulta",
-      "pieLimit": "como máximo 12 porciones"
+      "pieLimit": "como máximo 12 porciones",
+      "savedQuery": "consulta guardada"
     },
-    "save": "Guardar panel"
+    "save": "Guardar panel",
+    "modeQuery": "Una consulta SQL guardada",
+    "savedQuery": "Consulta SQL guardada",
+    "pickSavedQuery": "Elige una consulta guardada",
+    "noSavedQueries": "Todavía no hay consultas guardadas. Guarda una en el editor SQL primero.",
+    "savedQueryHint": "El panel muestra el resultado de la consulta: la primera columna es la etiqueta y las columnas numéricas son los valores. Los filtros globales se aplican a las columnas que tenga el resultado."
   },
   "shareDialog": {
     "title": "Compartir una instantánea",

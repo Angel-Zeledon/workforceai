@@ -206,7 +206,8 @@
     "featureStore": "Almacén de variables",
     "inbox": "Bandeja",
     "transforms": "Modelos SQL",
-    "dashboards": "Paneles de control"
+    "dashboards": "Paneles de control",
+    "queries": "Editor SQL"
   },
   "groups": {
     "home": "Inicio",

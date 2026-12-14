@@ -206,7 +206,8 @@
     "featureStore": "Feature store",
     "inbox": "Inbox",
     "transforms": "SQL models",
-    "dashboards": "Dashboards"
+    "dashboards": "Dashboards",
+    "queries": "SQL editor"
   },
   "groups": {
     "home": "Home",

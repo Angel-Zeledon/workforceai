@@ -1265,5 +1265,95 @@
   "dashboardPanels": {
     "title": "Bloques",
     "body": "Cuántos bloques tiene este panel. Un panel admite hasta 24."
+  },
+  "queryReadOnly": {
+    "title": "Consultas de solo lectura",
+    "body": "El editor ejecuta una sola sentencia SELECT o WITH a la vez. Todo lo que escriba, cambie o borre datos se rechaza antes de llegar a tu base de datos, y la sesión es de solo lectura con límite de tiempo y de filas.",
+    "example": "Ejemplo: SELECT region, COUNT(*) FROM orders GROUP BY region"
+  },
+  "queryParams": {
+    "title": "Parámetros de la consulta",
+    "body": "Escribe :nombre donde va un valor, por ejemplo WHERE dia >= :desde. Cada parámetro tiene un tipo y un valor por defecto opcional. El valor que escribes se comprueba según su tipo y nunca se pega en el SQL como texto.",
+    "example": "Ejemplo: WHERE region IN (:regiones) con una lista de textos."
+  },
+  "queryVisual": {
+    "title": "Constructor visual",
+    "body": "Elige una tabla, columnas, totales, filtros, agrupación y orden sin escribir SQL. El diseño se convierte en SQL para tu base de datos y se comprueba como cualquier otra consulta. Usa Editar como SQL para seguir a mano."
+  },
+  "querySaved": {
+    "title": "Consultas guardadas",
+    "body": "Una consulta guardada conserva su texto o diseño, sus parámetros y su origen. Cada cambio de la consulta crea una versión nueva que puedes cargar o volver a ejecutar. Cualquier miembro del espacio la lee y la ejecuta; su propietario o un administrador la edita."
+  },
+  "querySource": {
+    "title": "Dónde se ejecuta",
+    "body": "La conexión de base de datos o el archivo subido que lee la consulta. En una conexión se ejecuta tu SQL en esa base; un archivo subido es una tabla llamada data. Solo se permiten consultas de solo lectura."
+  },
+  "queryMode": {
+    "title": "SQL o visual",
+    "body": "Escribe el SQL tú mismo o diseña la consulta eligiendo tabla, columnas, totales y filtros. El diseño visual se convierte en SQL y después puedes editarlo a mano."
+  },
+  "queryTables": {
+    "title": "Tablas y columnas",
+    "body": "Lo que contiene el origen. Abre una tabla para ver sus columnas y tipos, y haz clic en un nombre para ponerlo en la consulta."
+  },
+  "queryParamType": {
+    "title": "Tipo de parámetro",
+    "body": "Cómo se lee el valor: texto, número, fecha, verdadero/falso o lista. El valor se valida contra el tipo antes de ejecutar, así que uno incorrecto se rechaza en vez de cambiar la consulta."
+  },
+  "queryParamDefault": {
+    "title": "Valor por defecto",
+    "body": "El valor que se usa cuando dejas el campo vacío. Una consulta guardada conserva sus valores por defecto para que otros la ejecuten sin escribir nada."
+  },
+  "queryResults": {
+    "title": "Resultados",
+    "body": "Las filas que devolvió la consulta, con el tipo de cada columna. Hay un tope de filas; si se alcanza, un aviso lo indica. Descargar CSV guarda todas las filas devueltas."
+  },
+  "queryColumns": {
+    "title": "Columnas a mostrar",
+    "body": "Las columnas que aparecen en el resultado. Deja todas sin marcar para mostrar todas las columnas de la tabla."
+  },
+  "queryTotals": {
+    "title": "Totales",
+    "body": "Cálculos sobre muchas filas, como conteo, suma o promedio. Combínalos con Agrupar por para obtener una línea por grupo, por ejemplo unidades por región."
+  },
+  "queryFilters": {
+    "title": "Filtros",
+    "body": "Condiciones que debe cumplir una fila para incluirse, como unidades mayores que 10. Un filtro puede leer su valor de un parámetro para que la misma consulta sirva con distintos valores."
+  },
+  "queryFilterParam": {
+    "title": "Valor desde un parámetro",
+    "body": "Usa un parámetro con nombre en lugar de un valor escrito. El parámetro se completa cada vez que se ejecuta la consulta y, en las guardadas, conserva su tipo y valor por defecto."
+  },
+  "queryGroupBy": {
+    "title": "Agrupar por",
+    "body": "Junta en una línea las filas que comparten el mismo valor en las columnas elegidas, de modo que los totales se calculan por grupo."
+  },
+  "querySort": {
+    "title": "Ordenar por",
+    "body": "Ordena las filas por una columna o por el nombre de un total, de forma ascendente o descendente."
+  },
+  "queryLimit": {
+    "title": "Límite de filas",
+    "body": "El máximo de filas que devuelve esta consulta. El espacio de trabajo puede fijar un techo menor y aparece un aviso cuando se cortan los resultados."
+  },
+  "queryName": {
+    "title": "Nombre de la consulta",
+    "body": "Un nombre corto y único en el espacio de trabajo. Los demás encuentran la consulta por él, así que describe qué responde."
+  },
+  "queryNote": {
+    "title": "Qué cambió",
+    "body": "Una línea opcional que se guarda con la nueva versión, para que el historial diga por qué cambió la consulta."
+  },
+  "queryHistory": {
+    "title": "Historial de versiones",
+    "body": "Cada cambio de la consulta crea una versión nueva. Carga una anterior para verla o ejecutarla de nuevo; las versiones anteriores nunca se sobrescriben."
+  },
+  "querySavedUsage": {
+    "title": "Consultas guardadas",
+    "body": "Cuántas consultas SQL guardadas tiene este espacio de trabajo frente al máximo de las cuentas de evaluación. Borra una que ya no uses para guardar otra."
+  },
+  "dashboardSavedQuery": {
+    "title": "Consulta SQL guardada",
+    "body": "Una consulta guardada en el editor SQL. Su primera columna etiqueta las barras o porciones y sus columnas numéricas son los valores. Los filtros globales reducen las filas cuando el resultado tiene su columna."
   }
 }

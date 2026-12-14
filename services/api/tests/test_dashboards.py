@@ -664,7 +664,7 @@ def test_openapi_tag_is_documented(client):
 
 
 class _FakeRunner:
-    def run(self, db, user, workspace_id, query_id, *, limit):
+    def run(self, db, user, workspace_id, query_id, *, limit, viewer=None):
         return {
             "columns": ["region", "total"],
             "kinds": {"region": "text", "total": "numeric"},
@@ -693,6 +693,7 @@ def test_saved_query_panel_renders_through_the_seam(client):
 
     h, ws, _ds = _world_with_metrics(client)
     d = _create(client, h, ws, _saved_spec())
+    prev = query_seam.get_runner()  # the SQL editor registers the real runner at import (INT22b)
     query_seam.register_runner(None)
     err = _panel(_render(client, h, d["id"]), "sq")["error"]
     assert err["code"] == "dashboard_saved_query_unavailable"
@@ -700,7 +701,39 @@ def test_saved_query_panel_renders_through_the_seam(client):
     try:
         p = _panel(_render(client, h, d["id"]), "sq")
     finally:
-        query_seam.register_runner(None)
+        query_seam.register_runner(prev)
     assert p["error"] is None
     assert p["x"] == "region" and p["series"] == ["total"]
     assert len(p["rows"]) == 2
+
+
+def test_saved_query_panels_take_global_filters_on_their_columns():
+    """INT22b: categorical / date filters narrow a saved query's rows when the result has the column."""
+    from datetime import date
+
+    from pycaret_server.dashboards import render as renderer
+
+    spec = {
+        "filters": [
+            {"id": "period", "type": "date_range", "label": "P", "column": "day"},
+            {"id": "region", "type": "categorical", "label": "R", "column": "region"},
+            {"id": "shop", "type": "categorical", "label": "S", "column": "shop"},
+        ],
+    }
+    eff = renderer.effective_filters(
+        spec, {"date": {"from": "2026-01-02", "to": "2026-01-03"}, "values": {"region": ["n"], "shop": ["x"]}}
+    )
+    rows = [["n", "2026-01-01", 1], ["n", "2026-01-02T10:00:00", 2], ["s", "2026-01-03", 3], ["n", "2026-01-04", 4]]
+    kept, skipped = renderer.saved_query_filters(
+        {"id": "sq"}, spec, eff, ["region", "day", "total"],
+        {"region": "text", "day": "date", "total": "numeric"}, rows, date(2026, 1, 5),
+    )
+    assert kept == [["n", "2026-01-02T10:00:00", 2]]
+    assert skipped == ["shop"]
+
+
+def test_sql_editor_registers_the_saved_query_runner():
+    from pycaret_server.api import queries  # noqa: F401  (registers at import)
+    from pycaret_server.dashboards import query_seam
+
+    assert query_seam.get_runner() is not None
