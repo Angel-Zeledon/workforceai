@@ -256,7 +256,7 @@ describe('TrackedRunPage', () => {
     renderPage('/runs/run-1234567890?tab=models');
     expect(await screen.findByText('clf')).toBeInTheDocument();
     expect(screen.getByText('Flavor: sklearn')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Signature/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Signature/ }));
     expect(screen.getByText('age: double')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
     const dialog = await screen.findByRole('dialog');

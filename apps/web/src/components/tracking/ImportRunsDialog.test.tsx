@@ -104,6 +104,7 @@ describe('ImportRunsDialog', () => {
     await userEvent.type(await screen.findByLabelText('Server address'), 'http://localhost:5000');
     await userEvent.clear(screen.getByLabelText('Most runs to import'));
     await userEvent.type(screen.getByLabelText('Most runs to import'), '99999');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start import' })).toBeEnabled()); // the project loads after the form
     await userEvent.click(screen.getByRole('button', { name: 'Start import' }));
     await waitFor(() => expect(m.importMlflow).toHaveBeenCalled());
     const body = m.importMlflow.mock.calls[0]![1];

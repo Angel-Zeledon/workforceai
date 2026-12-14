@@ -35,7 +35,7 @@ from pycaret_server.db import session as _session_mod
 from pycaret_server.errors import ApiError
 from pycaret_server.notebooks import proxy, servers, tickets
 from pycaret_server.notebooks import runtime as rt
-from pycaret_server.notebooks.tunnel import TunnelError
+from pycaret_server.notebooks.tunnel import TunnelError, clean_response_headers
 
 router = APIRouter(tags=["notebook-servers"])
 DbDep = Annotated[Session, Depends(get_db)]
@@ -313,7 +313,7 @@ async def proxy_http(server_id: str, path: str, request: Request, db: DbDep) -> 
             headers={"Retry-After": "3"},
         ) from exc
     out = StreamingResponse(up.body, status_code=up.status)
-    for k, v in up.headers:
+    for k, v in clean_response_headers(list(up.headers)):
         if k.lower() in ("set-cookie",):
             out.headers.append(k, v)
         else:

@@ -15,7 +15,9 @@ export function RunNotes({ run, canEdit }: { run: TrackingRunV2; canEdit: boolea
   const qc = useQueryClient();
   const saved = run.notes ?? '';
   const [draft, setDraft] = useState(saved);
-  const [mode, setMode] = useState<'edit' | 'preview'>(canEdit ? 'edit' : 'preview');
+  // The role arrives after the first render (fail closed), so the default follows it until the user picks a mode.
+  const [picked, setMode] = useState<'edit' | 'preview' | null>(null);
+  const mode = picked ?? (canEdit ? 'edit' : 'preview');
   useEffect(() => setDraft(saved), [saved]);
   const save = useMutation({
     mutationFn: () => trackingV2Api.patchRun(run.id, { notes: draft }),

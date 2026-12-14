@@ -72,8 +72,11 @@ describe('NotebookServers', () => {
 
   it('disables an unavailable size and shows why', async () => {
     renderPage();
-    const gpu = await screen.findByRole('radio', { name: /GPU/ });
-    expect(gpu).toBeDisabled();
+    // Every size's description now says how many GPUs it has, so find the one that is off.
+    await screen.findByRole('radio', { name: /Small/ });
+    const off = screen.getAllByRole('radio').filter((r) => r.hasAttribute('disabled'));
+    expect(off).toHaveLength(1);
+    expect(off[0]).toHaveTextContent(/GPU/);
     expect(screen.getByText('GPUs are not part of your plan.')).toBeInTheDocument();
   });
 

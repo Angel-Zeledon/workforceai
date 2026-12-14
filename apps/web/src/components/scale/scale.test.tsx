@@ -97,7 +97,7 @@ describe('RunScaleBanner', () => {
     m.fullFit.mockResolvedValue({ status: 'queued' });
     render(wrap(<RunScaleBanner runId="r1" bestTrial={{ id: 't1', model_id: 'xgboost' }} canEdit />));
     expect(await screen.findByText(/200,000 of 48,000,000 rows/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /refit on all rows/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^refit on all rows/i }));
     await waitFor(() => expect(m.fullFit).toHaveBeenCalledWith('r1', 't1'));
   });
 
@@ -127,7 +127,9 @@ describe('PartitionedBatchCard', () => {
     });
     m.resume.mockResolvedValue({});
     render(wrap(<PartitionedBatchCard deploymentId="dep1" workspaceId="w1" active canWrite />));
-    await userEvent.selectOptions(await screen.findByRole('combobox'), 'd1');
+    const picker = await screen.findByRole('combobox');
+    await waitFor(() => expect(picker.querySelector('option[value="d1"]')).not.toBeNull()); // sources load after the box renders
+    await userEvent.selectOptions(picker, 'd1');
     await userEvent.click(screen.getByRole('button', { name: /score in partitions/i }));
     await waitFor(() => expect(m.batch).toHaveBeenCalledWith('dep1', { data_source_id: 'd1' }));
     expect(await screen.findByText(/2 of 4 partitions scored/)).toBeInTheDocument();

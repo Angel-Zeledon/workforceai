@@ -55,7 +55,7 @@ describe('<TrainingLogsPanel>', () => {
     logsMock
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce({ lines: [{ seq: 1, node: 0, stream: 'stdout', text: 'back', at: AT }], next: 1, done: true });
-    render(<TrainingLogsPanel jobId="j2" intervalMs={5} />);
+    render(<TrainingLogsPanel jobId="j2" intervalMs={150} />); // long enough to see the alert before the retry clears it
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(await screen.findByText('back')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());

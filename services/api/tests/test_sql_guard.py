@@ -1083,6 +1083,12 @@ def test_quote_hint_only_when_quoting_would_help() -> None:
     ],
 )
 def test_ipv6_hosts_are_accepted_bare(host: str, expected: str) -> None:
+    import ipaddress
+
+    # str() of an IPv4-mapped address changed in Python 3.13 (dotted tail); the host the
+    # driver gets is the interpreter's canonical form, whatever the version.
+    if ":" in expected:
+        expected = str(ipaddress.ip_address(expected))
     for kind, build, cfg in _builders():
         url = build({**cfg, "host": host}, "pw")
         assert url.host == expected, kind

@@ -422,11 +422,13 @@ def test_export_skips_runs_the_caller_cannot_read(w: World) -> None:
     e2 = w.c.post(f"{T}/experiments", json={"project_id": p2, "name": "e2"}, headers=other).json()["id"]
     theirs = w.c.post(f"{T}/runs", json={"experiment_id": e2, "name": "hidden-run", "params": {"lr": 9}}, headers=other).json()["id"]
     rid = w.create("x", {"blocks": [_chart([mine, theirs]), {"type": "table", "run_ids": [mine, theirs], "columns": ["params.lr"]}]}).json()["id"]
-    r = w.c.get(f"{T}/reports/{rid}/export", headers=w.admin)
-    assert r.status_code == 200
+    # A platform superuser reads every run by design, so export as an ordinary workspace member.
+    member = w.user("reader@example.com")
+    r = w.c.get(f"{T}/reports/{rid}/export", headers=member)
+    assert r.status_code == 200, r.text
     assert "mine" in r.text and "hidden-run" not in r.text and theirs not in r.text
     assert "run(s) not available" in r.text
-    pdf = w.c.get(f"{T}/reports/{rid}/export", params={"format": "pdf"}, headers=w.admin)
+    pdf = w.c.get(f"{T}/reports/{rid}/export", params={"format": "pdf"}, headers=member)
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 
 

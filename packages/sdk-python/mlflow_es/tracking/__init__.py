@@ -12,6 +12,7 @@ from __future__ import annotations
 from mlflow_es.tracking._autolog import autolog
 from mlflow_es.tracking._buffer import TrackingFlushError
 from mlflow_es.tracking._client import TrackingClient
+from mlflow_es.tracking._job import JobRun, is_main_process
 from mlflow_es.tracking._fluent import (
     ActiveRun,
     active_run,
@@ -45,6 +46,7 @@ from mlflow_es.tracking._fluent import (
 __all__ = [
     "ActiveRun",
     "TrackingClient",
+    "JobRun",
     "TrackingFlushError",
     "active_run",
     "autolog",
@@ -52,6 +54,7 @@ __all__ = [
     "enable_system_metrics_logging",
     "end_run",
     "get_client",
+    "is_main_process",
     "log_artifact",
     "log_artifacts",
     "log_confusion_matrix",
