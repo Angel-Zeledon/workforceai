@@ -21,7 +21,9 @@ function setup() {
 }
 
 describe('ContractCheckCard', () => {
-  beforeEach(() => check.mockReset());
+  beforeEach(() => {
+    check.mockReset();
+  });
   it('starts from the dataset, checks it and lists broken rules with errors first', async () => {
     check.mockResolvedValue({
       data_source_id: 'ds1',

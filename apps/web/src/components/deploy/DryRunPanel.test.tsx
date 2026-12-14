@@ -29,7 +29,10 @@ function setup(active = true) {
 }
 
 describe('DryRunPanel', () => {
-  beforeEach(() => dryRun.mockReset());
+  // Braces: a value returned from beforeEach is run by vitest as a cleanup, which would call the mock.
+  beforeEach(() => {
+    dryRun.mockReset();
+  });
 
   it('shows the contract, seeds the example and scores it without recording', async () => {
     dryRun.mockResolvedValue({
@@ -71,25 +74,10 @@ describe('DryRunPanel', () => {
       response: { status: 409, data: { code: 'artifact_integrity_failed', detail: 'x', params: {} } },
     });
     dryRun.mockRejectedValue(err);
-    const trace: string[] = [];
-    const onErr = (ev: ErrorEvent) => trace.push(`window error: ${String(ev.error)}`);
-    window.addEventListener('error', onErr);
-    const onRej = (e: unknown) => trace.push(`unhandledRejection: ${String(e)}`);
-    process.on('unhandledRejection', onRej);
     setup();
-    try {
-      await screen.findByRole('textbox', { name: 'Payload' });
-      trace.push('textbox found');
-      await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
-      trace.push('clicked');
-      expect(await screen.findByText(/failed its signature check/i)).toBeTruthy();
-    } catch (e) {
-      trace.push(`caught: ${String(e)}`);
-      throw new Error(trace.join(' | '));
-    } finally {
-      window.removeEventListener('error', onErr);
-      process.off('unhandledRejection', onRej);
-    }
+    await screen.findByRole('textbox', { name: 'Payload' });
+    await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
+    expect(await screen.findByText(/failed its signature check/i)).toBeTruthy();
   });
 
   it('cannot run on a deployment that is not active', async () => {
