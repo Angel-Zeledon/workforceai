@@ -23,6 +23,8 @@ const (
 	ProfLegal     = "legal"
 	ProfSupport   = "support"
 	ProfDirection = "direction"
+	ProfOps       = "operations"
+	ProfIT        = "it"
 )
 
 // Audiences of a task: who gets it as a suggestion in the chat.

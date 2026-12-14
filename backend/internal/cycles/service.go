@@ -144,6 +144,8 @@ var professionWords = []struct {
 	{ProfLegal, []string{"legal", "juridic", "cumplimiento", "compliance", "contratos", "conformidade"}},
 	{ProfSupport, []string{"atencion", "servicio al cliente", "soporte", "support", "customer", "atendimento", "reclamaciones", "quejas", "postventa"}},
 	{ProfFinance, []string{"finanz", "contab", "tesorer", "financ", "accounting", "fiscal", "impuesto", "cuentas por", "facturacion", "cobranza"}},
+	{ProfIT, []string{"tecnologia", "sistemas", "informatica", "infraestructura", "mesa de ayuda", "help desk", "service desk", "tecnologia da informacao"}},
+	{ProfOps, []string{"operaciones", "operacoes", "operations", "logistica", "logistic", "almacen", "armazem", "warehouse", "manufactura", "produccion", "mantenimiento", "cadena de suministro", "supply chain", "comercio exterior", "aduana"}},
 	{ProfDirection, []string{"direccion", "management", "gerencia", "direcao", "ejecutiv", "presidencia", "consejo"}},
 }
 
