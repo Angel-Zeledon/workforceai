@@ -15,7 +15,7 @@ In this step you will pick where a notebook runs and open it. It matters because
 
 ## The idea
 
-A project can hold **notebooks** that run in your browser: nothing to install, but with limits (only the libraries bundled for the browser, no GPU, no background runs, capped data samples, and a short-lived read key for the API). For real work you start a **notebook server**: a JupyterLab or VS Code (code-server) session on one of your **compute agents**, with a size you choose, never on the application server. Its kernels are signed in with a short-lived key, so code reads data and logs runs without a password in the file.
+A project can hold **browser notebooks** (JupyterLite, no server): nothing to install, so they suit a quick look at a data sample, a teaching example or a small experiment, but with limits (only the libraries bundled for the browser, no GPU, no background runs, capped data samples, and a short-lived read key for the API). For real work, such as larger data, the full engine, a GPU, background runs or VS Code, you start a **notebook server**: a JupyterLab or VS Code (code-server) session on one of your **compute agents**, with a size you choose, never on the application server. Its kernels are signed in with a short-lived key, so code reads data and logs runs without a password in the file.
 
 ## Step by step
 
