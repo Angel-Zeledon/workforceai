@@ -34,6 +34,7 @@ func (s *server) mountAudit(r chi.Router) {
 	s.mountBudgetOwners(r)
 	s.mountPeriods(r)
 	s.mountFinControls(r)
+	r.With(s.can(auth.PermApprovalsRead)).Post("/finance/report", s.postFinanceReport) // finance files computed in code, stateless (finreport)
 }
 
 // parseTime accepts RFC 3339 or a plain date (UTC midnight).
