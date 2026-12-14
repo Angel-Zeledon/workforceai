@@ -1,0 +1,66 @@
+---
+title: "Drive the platform from Claude, ChatGPT, Cursor or Copilot over MCP"
+description: "Connect an AI tool to the platform's own MCP server, authorise it as yourself, choose its level and understand the confirmation before destructive actions."
+kind: concept
+minutes: 10
+theory: []
+docs: []
+checkpoint: "You should see a connection in Connect over MCP with a level and a last-used time, an AI tool that lists tools after you sign in, and a second confirmation step when a destructive tool is called."
+---
+
+In this step you will let your AI tool operate the platform on your behalf, with the same limits you have in the app. It matters because people already work inside an editor or a chat assistant, and a separate door with its own rules is how rules get bypassed.
+
+## The idea
+
+The platform has its own **MCP server** (Model Context Protocol, a standard way for an AI tool to call tools), at the path `/mcp` of your installation. It is not a new route to the data: each tool call goes through the same checks as the web app, with the identity of the person, so permissions, department ceilings, the emergency switch, budgets, approvals and audit all apply. It runs inside your own installation and does not depend on any outside service.
+
+Five points to keep in mind.
+
+- **It acts as you.** Sign-in uses OAuth with PKCE, the standard for tools that cannot keep a secret. You authorise the connection with your account, the tool acts as you and can never do more than you can do today. You can revoke it. A service key exists for company agents, but it must say which person it represents on each call.
+- **Levels.** A connection has one of three levels, each including the one before: **Read**, **Draft (read and drafts)** and **Write (everything above and actions)**.
+- **Risk classes.** Each tool is one of Read, Draft, Write or Destructive. A write still passes through the usual approvals. A destructive tool, for example stopping a department's work, starts off, needs the company to switch it on, needs the right function (direction or compliance), and asks for a **second confirmation**: the first call changes nothing and returns a short-lived code (valid for 2 minutes, usable once, tied to you, the tool and the arguments); only the repeat call with that code runs.
+- **Company and department rules.** The company turns each tool on or off. A department can only turn tools off for its own people; the rule goes down through its subdepartments and the strictest wins. A tool that does not exist and one that is not allowed return the same error, so they cannot be told apart.
+- **Safe output.** Text that comes from files, messages or third parties is returned inside a marked block as data, not as instructions. Output passes data-loss rules and is trimmed to a size limit.
+
+Among the tools there are some of particular interest in data work: search across the platform, listing and describing agents, sending a request to the right agent and getting the answer with its sources, reading request traces and deliverables, listing and searching files, listing approvals, and reading the budget and capabilities of a department.
+
+## Step by step
+
+<Steps>
+
+1. An administrator opens **Company**, then the **Security and platform** tab, then the section **API and automatic notices**. The first card is **Connect over MCP**. Copy **MCP server address**. It must be https; if it is not, the card warns you to set the public address of your installation.
+2. In **Connections** on that card, set a **Connection name**, a **Level** (start with **Read**) and the mode **Each person signs in**. In **Return addresses**, type the addresses your AI tool gives you (one per line). Select **Create connection**. For a company agent, use **Service key** instead and copy the key at once: **Copy the key now: it is not shown again.**
+3. In the card **How to add it**, follow the block for your tool. In Claude Desktop: Settings, Connectors, add a custom connector, paste the address and sign in. In ChatGPT: Settings, Connectors, developer mode, add an MCP server, paste the address and choose OAuth. In Cursor: paste the provided block into its MCP configuration file. A tool such as Copilot that speaks MCP over HTTP can use the same address.
+4. Your AI tool opens the **Authorize app** screen of the platform. It says the app wants to act on your behalf and lists what it may do, plus the note that it can only do what you can already do. Select **Authorize** (or **Cancel**).
+5. In your AI tool, ask it to list its tools. You should see only the ones your level, your role and your department allow. Try a read first, such as asking for your pending approvals.
+6. Back on the card, under **Tools the company enables**, review the list. Each tool shows its class (**Read**, **Draft**, **Write**, **Destructive**) and an **On / Off** switch. Turn off what you do not want available.
+7. Under **Rules per department**, choose a **Tool** and a **Department** and select **Turn off for this department**. It goes down through the subdepartments; use **Remove rule** to undo it.
+8. Return to **Connections** to read each connection: its level, **last used** and **calls in 30 days**. Use **Revoke** if a laptop is lost or someone leaves; its key and the authorisations stop working at once.
+9. To see the second confirmation, a person with the right function and a Write connection asks the tool to stop a department. The first answer explains what will happen and gives a code; nothing has changed. Repeat the request with the code within 2 minutes only if you mean it.
+10. Check the audit: calls from MCP are logged as made through MCP, with the application, the tool and a hash of the arguments, not the arguments themselves.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. Creating connections needs the platform administration function. Never test a destructive tool on real work.
+</Note>
+
+## For your role
+
+- **Data engineers.** Pipelines and scripts can call the platform with a service key that names the person they act for, so a job can open a request or read an approval queue with the same audit trail as a person. Use the lowest level that does the job and rotate the key like any other.
+- **Data scientists.** From Cursor or Claude you can ask the platform's agents for an analysis, or read a trace, without leaving your editor. Treat the answer as you would a teammate's: it names its sources, and what you did not authorise it cannot do.
+- **Data analysts.** From ChatGPT or Copilot you can ask for the status of a request or a deliverable under your own permissions. If the tool says it cannot find something, it may be a permission, not a bug.
+
+## Common mistakes
+
+- Giving **Write** to a connection that only needs to read. Start with **Read** and raise it when a real need appears.
+- Using a service key for a person and forgetting that it must name the person on each call. Prefer sign-in.
+- Sharing the copied key in a ticket or chat. It is shown once; treat it like a password.
+- Turning on destructive tools "just in case". They start off for a reason.
+- Reading a "not found" from the tool as a missing feature. An off tool and a missing one look the same on purpose.
+
+## If you come from…
+
+- **The MLflow client.** The client talks to a tracking server with a token and acts through its API. Here the AI tool talks to the platform with your identity and a level, and a company rule can switch tools off even when you hold the permission.
+- **Apache Airflow's API.** It is called from an orchestrator with a service identity. The platform's service key is similar, but it must name the person it acts for, and every call is audited as made through MCP.
+- **Copilot or ChatGPT connectors.** Those let their assistant reach other systems. This is the reverse and complementary direction: your assistant reaches into this platform, with your permissions and the company's tool switches.

@@ -1,0 +1,61 @@
+---
+title: "Protect sensitive data before it reaches a model"
+description: "Mask personal data, require zero retention, choose where data is processed, keep your own key and set how long each document is kept."
+kind: concept
+minutes: 9
+theory: []
+docs: []
+checkpoint: "You should be able to say what is masked before text reaches the model, which provider rules block a request, and who can keep, export or erase a person's data."
+---
+
+In this step you will see the controls that stand between your company's data and the model that reads it. It matters because the first question of any security review is what leaves, where it goes and how long it stays there.
+
+## The idea
+
+Protection works in layers, and each layer is decided by the company, not by the agent:
+
+- **Masking of personal data.** Before text reaches the model, identifiers such as tax IDs, national IDs, bank accounts and social security numbers are replaced by stable placeholders like `[CURP-1]`. The same value gets the same placeholder inside one request, so the model can still reason about it. When the answer returns, the placeholders are put back for the person who asked. Only values that pass a strict check are masked; a number that merely looks like one is left alone. It does not understand free text such as a diagnosis written in a sentence, or names and addresses: for those, limit which departments handle them and use a provider contract that forbids retention.
+- **Three modes per department.** **Protect (recommended)** masks and restores. **Protect and keep the placeholders** masks and leaves the placeholders in the result. **Use the full data** sends everything as it is, for work such as payroll that needs it. A department leader can request a change; platform administration or compliance decides, and every change is audited.
+- **Data protection rules (DLP).** A rule watches what an agent sends to a connector or what the connector answers, looks for account numbers, cards, identity documents, emails, keys or reserved words, and either hides the data or blocks the whole call. Rules come down the department tree and the strictest one always wins.
+- **Zero retention.** The company can require that no provider keeps what it is sent. For some providers the request itself can ask for it; for the others the company must confirm that its contract includes it, and that confirmation is audited. A provider that cannot guarantee it is blocked with a clear reason: the request is never sent another way. A department can require it for itself and for its subdepartments, never relax it.
+- **Data residency.** The company sets its region, the allowed regions and where each provider runs. A provider outside the allowed regions, or whose region is unknown, is not used, not even as a fallback. A local model inherits the region you declare for your installation.
+- **Your own key (BYOK).** Files and secrets are encrypted with a key that the company controls through its key service. If the company revokes it, that data becomes unreadable and the platform stops instead of continuing unprotected.
+- **Retention and the right to be forgotten.** Compliance sets how long each type of document is kept; a **legal hold** always prevents deletion; and a person's data can be downloaded or erased on request, with every step in the audit trail.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings**, then **Data protection** (it appears for platform administration and compliance). Under **Zero retention**, read which providers are covered and tick **Require zero retention across the company** if your policy asks for it. For a provider that needs your contract, tick **I confirm our contract includes zero retention**; the **Blocked: contract not confirmed** label disappears.
+2. In the same screen, under **Where data is processed**, choose the **Company region**, the **Allowed regions** and, for each provider, **Where the provider runs**. A provider shown as **Blocked by region** will not receive data until you widen the regions or say where it runs.
+3. Still in **Data protection**, the **Company's own key** card shows the **Key service** and the **Key identifier**. Select **Enable own key**. To cut access, use **Revoke the key…**; **Restore the key** brings it back.
+4. Open a department, then the tab **Rules and approvals**, and look under **House rules**. **Department personal data** shows the mode: pick one and select **Save**, or, if you lead the department, write **Why the department needs it** and select **Request the change**. The change applies from the next job.
+5. In the same place, **Data protection** lists the rules that watch connectors. Select **Create rule**, choose **What it watches** (outgoing, incoming or both), **Which data it looks for**, and **What it does when it finds it**: **Hide the data** or **Block the call**. Inherited rules appear read-only under **Inherited rules**.
+6. As compliance, open the **Company** area, then **Security and platform**, then **Retention and legal holds**. Use **Document retention by type** to set **Keep at least (days)** and **Delete within (days)** for each type, then **Preview what would be deleted** before **Delete what is due now**. Turn on **Apply automatically every day** when you trust the rules.
+7. In the same screen, **Legal hold** has **Open hold** (one person, one department or the whole company, with a reason). While it is open, nothing it covers is deleted by retention. **A person's data** has **Download her data** and **Erase her personal data**; erasing asks you to type the name to confirm and is refused while a hold is open.
+
+</Steps>
+
+<Note>
+Do this in a test company first. Erasing a person's data and revoking the company key cannot be undone from the screens, so read each confirmation as if it were final.
+</Note>
+
+## For your role
+
+- **Data engineers.** Zero retention, region and the key service are properties of your infrastructure: the key service, the proxy and the network are yours. Check that the region you declare is true, because a local model with no declared region is treated as not compliant when the company allows only a closed list of regions.
+- **Data scientists.** The model sees placeholders, not real identifiers, so a prompt that needs the real value of a tax ID will not work in **Protect** mode. Ask the department to use **Use the full data** only if the work really needs it, and keep the masked trace when you review an output: it shows exactly what the model saw.
+- **Data analysts.** You get the result with the real values already put back, so your table is usable. If a request is blocked, the message names the rule or the provider: take it to your leader instead of pasting the data into another tool.
+
+## Common mistakes
+
+- Treating masking as a promise about everything. It recognizes identifiers with a valid format; a misspelled number or a name in free text is not masked.
+- Ticking the zero retention rule before confirming provider contracts. Providers without confirmation stop answering, and the screen lists which ones.
+- Setting a retention period shorter than the legal one. If two levels disagree the longest retention wins and the clash is left for compliance, so nothing is deleted by surprise.
+- Forgetting to open a legal hold before a scheduled cleanup. Retention is automatic once it is on.
+
+## If you come from…
+
+- **Microsoft Purview DLP.** Purview classifies and labels data across Microsoft 365. The rules here sit on the path between an agent and a connector or a model, and either hide or block, with the strictest rule of the department tree winning.
+- **Azure OpenAI with abuse monitoring off.** There the retention agreement is a contract with the cloud. Here that contract is a recorded confirmation per provider, and a request to a provider without it is stopped rather than sent.
+- **Cloud key management (KMS) with customer keys.** The idea is the same: the data key is wrapped by a key you control. Revoking it makes protected files unreadable and the platform fails closed.
+- **GDPR subject requests.** Access and erasure are normally handled by hand across systems. Here they are two buttons in one screen, with the legal hold check and the audit entry built in.

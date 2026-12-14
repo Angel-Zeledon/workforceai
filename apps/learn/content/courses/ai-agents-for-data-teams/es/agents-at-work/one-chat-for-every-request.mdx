@@ -1,0 +1,67 @@
+---
+sourceHash: "d82ca84b2694"
+title: "Pregunta a un solo chat y deja que encuentre al agente adecuado"
+description: "Usa el chat de entrada única, mira qué agente respondió, fija uno cuando quieras y conoce las tres vistas de la empresa."
+kind: concept
+minutes: 9
+theory: []
+docs: []
+checkpoint: "Deberías poder enviar un pedido de datos desde el chat, leer qué agente respondió, fijar un agente y quitar la fijación, y decir cuál de las tres vistas (empleado, líder de departamento, dirección) tiene un compañero y por qué."
+---
+
+En este paso aprenderás cómo una empresa con muchos departamentos te deja pedir trabajo de datos sin saber qué agente se ocupa de él. Importa porque en una empresa grande la persona que puede responderte casi nunca es la que imaginas, y una lista de cincuenta agentes no es forma de empezar una tarea.
+
+## La idea
+
+El **asistente** (el chat de `/asistente`) tiene una sola entrada. Escribes el pedido con tus palabras; la plataforma decide qué agente de tu departamento debe responder y te dice cuál lo hizo, en una línea bajo la respuesta (**Respondió: …**). Del agente no se oculta nada: ves quién respondió, qué fuentes usó y qué dejó pendiente de aprobación.
+
+Detrás hay tres ideas:
+
+- **Automático o fijado.** El menú **Quién te responde** tiene dos estados. **Automático** (tu pedido va al agente adecuado) es el predeterminado. **Fijado** mantiene todos los mensajes con un agente hasta que quitas la fijación. Fija cuando estés en un trabajo largo con un agente, por ejemplo uno de calidad de datos que estás afinando; vuelve a automático cuando cambies de tema.
+- **Los departamentos forman un árbol.** Una empresa no es plana: Finanzas contiene Cuentas por pagar, que contiene Proveedores nacionales. Cada departamento, llamado oficina, tiene sus propios agentes, archivos, memoria y conversación, y no se mezclan con los de otra oficina. La oficina de toda la empresa se llama **General**. Las reglas, los límites y los presupuestos bajan por el árbol y gana el más estricto.
+- **Tres vistas, un producto.** Lo que ves depende de quién eres, y lo decide el servidor, no la pantalla.
+  - **Empleado.** El chat y tu propio trabajo. Sin oficina, sin métricas, sin el trabajo de otros.
+  - **Líder de departamento.** El responsable de una oficina ve y gestiona su rama: personas, agentes, carpetas y lo que espera su aprobación (**Mi departamento**).
+  - **Dirección.** Por encima de los líderes, con todos los departamentos y la oficina General (**Empresa**). La dirección se separa en funciones que se asignan a personas sin hacerlas administradoras: negocio, administración de la plataforma, cumplimiento y finanzas.
+
+<Note>
+El enrutado es una recomendación hecha por ti, no un permiso. Responda el agente que responda, usa tus permisos y las reglas de tu departamento, nunca más.
+</Note>
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el asistente desde la barra lateral y mira la caja de abajo. Su texto de ayuda dice **Escribe tu pedido; lo envío al agente adecuado**.
+2. Escribe un pedido con un verbo y un tema claros, por ejemplo «Resume las cargas fallidas de la semana pasada y di qué tablas afectan». Envíalo.
+3. Lee la respuesta y la línea **Respondió: …**. Ese es el agente que tomó tu pedido. Si las fuentes o el plan no encajan con tu pregunta, dilo en el mismo chat y pide otro enfoque.
+4. Si dos o tres agentes podrían tomarlo, el chat pregunta: **¿Es para A o para B?** o **¿A cuál de tus agentes va este pedido?** Elige uno y se envía. Es más rápido que adivinar y enseña al enrutador tus costumbres.
+5. Abre el menú **Quién te responde**. Elige un agente para ver **Fijado a … · Quitar**, o deja **Automático**. Para volver, selecciona el enlace de quitar junto a la fijación.
+6. Si ninguno de tus agentes se ocupa del tema verás **Ninguno de tus agentes se ocupa de esto**, y tu texto sigue en la caja. Selecciona **Pedir a otro departamento** para enviarlo a la oficina responsable del tema, o **Preguntar a un departamento** para hacerle una pregunta.
+7. Si diriges un departamento, abre **Mi departamento** y mira sus pestañas: **Resumen**, **Personas**, **Agentes**, **Carpetas**, **Reglas y aprobaciones**, **Presupuesto** y **Subdepartamentos**. La última muestra las oficinas que dependen de la tuya; cada una hereda tus reglas y tu presupuesto.
+8. Si formas parte de la dirección, abre **Empresa**. Sus pestañas (por ejemplo **Departamentos**, **Resultados**, **Presupuesto e imputación**, **Trazabilidad y auditoría**, **Revisiones de acceso**, **Seguridad y plataforma**) aparecen solo para las funciones que tienes.
+
+</Steps>
+
+<Note>
+Sigue el ejercicio con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. Lo que ves en los pasos 7 y 8 depende del rol de la cuenta.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** En vez de abrir un ticket para averiguar quién se ocupa de un problema de un pipeline, escribes el pedido y el enrutador lo manda al agente de calidad de datos o de incidencias de tu oficina. Fija el agente mientras trabajas una incidencia larga y lee qué agente respondió antes de actuar sobre una recomendación que toque un job.
+- **Científicos de datos.** Pides un análisis o la documentación de un modelo en el mismo chat donde tus compañeros piden otras cosas. La respuesta nombra al agente que la preparó, así que puedes repetir el pedido más tarde con el mismo agente fijado, como mantendrías el mismo nombre de experimento.
+- **Analistas de datos.** Los informes recurrentes y las preguntas rápidas pasan por una sola entrada. Cuando la pregunta pertenece a otro departamento (por ejemplo, la cifra es de Finanzas), el chat lo dice y la envías allí, en lugar de recibir la respuesta de un agente que no debería saberlo.
+
+## Errores comunes
+
+- Dejar un agente fijado y luego preguntar algo que corresponde a otro. Si la respuesta parece fuera de tema, revisa primero el menú.
+- Escribir un pedido sin tema («haz el informe»). El enrutador decide con las palabras que le das; nombra el conjunto de datos, el periodo y el resultado.
+- Tratar la línea **Respondió** como adorno. Es lo primero que hay que leer cuando dos respuestas no coinciden.
+- Esperar ver el trabajo de otro departamento porque te llevas bien con su gente. Las oficinas no se mezclan; pídeselo con **Pedir a otro departamento**.
+
+## Si vienes de…
+
+- **Microsoft Copilot.** Allí sueles hablar con un solo asistente que trabaja sobre tus datos de Microsoft 365. Aquí una entrada atiende a muchos agentes organizados por departamento, y cada respuesta dice qué agente la dio.
+- **ChatGPT Enterprise.** Un espacio compartido con asistentes personalizados que la gente elige de una lista. Aquí el enrutador elige por ti de forma predeterminada y puedes fijar uno cuando quieras el comportamiento de la lista.
+- **Gemini.** Un asistente ligado a las aplicaciones del espacio de trabajo del usuario. Aquí la unidad es el árbol de departamentos de la empresa, cada uno con sus agentes, archivos y presupuesto, y la vista que recibes depende de tu rol.
