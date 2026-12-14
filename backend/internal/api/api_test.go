@@ -491,7 +491,7 @@ func TestAuthEnabledRequiresValidToken(t *testing.T) {
 
 func TestRegisterLoginRefreshOverHTTP(t *testing.T) {
 	e := newEnv(t, opts{auth: true})
-	resp, body := e.do("POST", "/api/v1/auth/register", "", map[string]string{"email": "x@example.com", "password": goodPW, "name": "X", "org_name": "Xorg"}, nil)
+	resp, body := e.do("POST", "/api/v1/auth/register", "", map[string]any{"email": "x@example.com", "password": goodPW, "name": "X", "org_name": "Xorg", "accept_terms": true}, nil)
 	if resp.StatusCode != 201 {
 		t.Fatalf("register = %d %s", resp.StatusCode, body)
 	}

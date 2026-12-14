@@ -7,6 +7,7 @@ import { Btn } from "../ui";
 import { ErrorLine, inputCls } from "../connections/shared";
 import { Brand } from "../landing/Brand";
 import { LANDING_URL } from "@/lib/config";
+import { LegalLinks } from "./LegalLinks";
 
 /** Landing page of the verification link (/verify?token=...): opens the session when the link is good, or offers a new one. */
 export function VerifyScreen() {
@@ -57,6 +58,7 @@ export function VerifyScreen() {
           </form>
         )}
         <div className="text-xs"><a className="inline-block py-2 text-accent hover:underline" href="/login">{t("auth.toLogin")}</a></div>
+        <LegalLinks />
       </div>
     </main>
   );

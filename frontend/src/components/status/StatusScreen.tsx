@@ -4,6 +4,7 @@ import { useT, fmtDateTime } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { API_URL, LANDING_URL, trustUrl } from "@/lib/config";
 import { Brand } from "../landing/Brand";
+import { LegalLinks } from "../auth/LegalLinks";
 import {
   COMPONENT_IDS, normalizeStatus, openIncidents, pastIncidents, unreachable,
   type ComponentState, type PublicStatus, type StatusIncident,
@@ -125,6 +126,7 @@ export function StatusScreen() {
         </section>
 
         <p className="mt-10 border-t border-line pt-4 text-xs text-mute">{t("status.note")}</p>
+        <LegalLinks pages={["terms", "privacy", "cookies", "imprint"]} className="mt-8 justify-center" />
       </main>
     </div>
   );

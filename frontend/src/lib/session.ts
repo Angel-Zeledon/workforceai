@@ -10,7 +10,7 @@
  * - Refresh is single-flight and happens shortly before expiry or after a 401.
  */
 import { create } from "zustand";
-import { API_URL, MOCK } from "./config";
+import { API_URL, LEGAL_VERSION, MOCK } from "./config";
 import { announcePlanLimit } from "./planLimit";
 
 export type SessionStatus = "loading" | "disabled" | "anonymous" | "authenticated";
@@ -163,7 +163,7 @@ async function begin(path: string, body: unknown): Promise<SignInResult> {
 export const login = (email: string, password: string) => begin("/auth/login", { email, password });
 export type RegisterResult = { verificationRequired: false } | { verificationRequired: true; email: string; emailSent: boolean };
 /** Creates the account. With e-mail verification on there is no session yet: the user must open the link we send. */
-export async function register(b: { email: string; password: string; name: string; org_name: string; locale?: string; audience?: string; profession?: string; team_name?: string; join?: boolean }): Promise<RegisterResult> {
+export async function register(b: { email: string; password: string; name: string; org_name: string; locale?: string; audience?: string; profession?: string; team_name?: string; join?: boolean; accept_terms?: boolean; legal_version?: string }): Promise<RegisterResult> {
   const data = await post<SessionPayload & { verification_required?: boolean; email?: string; email_sent?: boolean }>("/auth/register", b);
   if (data.verification_required) return { verificationRequired: true, email: data.email ?? b.email, emailSent: data.email_sent === true };
   adopt(data);
@@ -175,8 +175,8 @@ export const verifyEmail = (token: string) => begin("/auth/verify", { token });
 /** Asks for a new verification link; the answer never says whether the address exists. */
 export const resendVerification = (email: string, locale?: string) => post<Record<string, never>>("/auth/verify/resend", { email, locale });
 /** Mints a throwaway account ("try it without signing up"); the password is shown once and never retrievable. */
-export const createTrial = (locale?: string) => post<TrialAccount>("/auth/trial", { locale });
-export const acceptInvitation = (b: { token: string; password: string; name?: string }) => begin("/auth/invitations/accept", b);
+export const createTrial = (locale?: string) => post<TrialAccount>("/auth/trial", { locale, accept_terms: true, legal_version: LEGAL_VERSION });
+export const acceptInvitation = (b: { token: string; password: string; name?: string }) => begin("/auth/invitations/accept", { ...b, accept_terms: true, legal_version: LEGAL_VERSION });
 
 /** Second step of a sign-in: a code from the authenticator app, or a recovery code. */
 export const verifyMfa = (token: string, code: string) => begin("/auth/mfa/verify", { mfa_token: token, code });

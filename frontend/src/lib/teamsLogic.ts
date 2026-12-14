@@ -23,11 +23,16 @@ export interface SignupForm {
   /** The address can enter its company (verified domain) and the person chose to. */
   join: boolean;
   locale?: string;
+  /** The consent box and the version of the documents shown next to it. */
+  accepted?: boolean;
+  legalVersion?: string;
 }
 
 export interface RegisterBody {
   email: string; password: string; name: string; org_name: string; locale?: string;
   audience: Audience; profession: Profession; join?: boolean;
+  /** Consent: the box «I accept the terms and read the privacy notice» and the version shown (kept by the server as proof). */
+  accept_terms: boolean; legal_version: string;
 }
 
 /** Fields still missing before the form can be sent (keys of the inputs). The company name is always asked, except when joining one. */
@@ -38,6 +43,7 @@ export function signupMissing(f: SignupForm): string[] {
   if (!f.password) out.push("password");
   if (!f.profession) out.push("profession");
   if (!f.join && f.org.trim().length < 2) out.push("org");
+  if (f.accepted !== true) out.push("consent");
   return out;
 }
 
@@ -47,6 +53,7 @@ export function registerBody(f: SignupForm): RegisterBody {
     email: f.email.trim(), password: f.password, name: f.name.trim(),
     org_name: f.join ? "" : f.org.trim(),
     audience: SIGNUP_AUDIENCE, profession: f.profession || "other",
+    accept_terms: f.accepted === true, legal_version: f.legalVersion ?? "",
   };
   if (f.locale) body.locale = f.locale;
   if (f.join) body.join = true;

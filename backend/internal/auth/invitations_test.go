@@ -186,11 +186,11 @@ func TestInvitationHTTP(t *testing.T) {
 	if w := h.do("GET", "/invitations", owner.AccessToken, nil); w.Code != http.StatusOK || jsonHas(w.Body.String(), created.Token) {
 		t.Fatalf("list leaks token or fails: %d", w.Code)
 	}
-	w = h.do("POST", "/auth/invitations/accept", "", map[string]any{"token": created.Token, "name": "X", "password": goodPW})
+	w = h.do("POST", "/auth/invitations/accept", "", map[string]any{"token": created.Token, "name": "X", "password": goodPW, "accept_terms": true})
 	if w.Code != http.StatusOK {
 		t.Fatalf("accept: %d %s", w.Code, w.Body)
 	}
-	if w := h.do("POST", "/auth/invitations/accept", "", map[string]any{"token": created.Token, "name": "X", "password": goodPW}); w.Code != http.StatusUnauthorized {
+	if w := h.do("POST", "/auth/invitations/accept", "", map[string]any{"token": created.Token, "name": "X", "password": goodPW, "accept_terms": true}); w.Code != http.StatusUnauthorized {
 		t.Fatalf("reuse: %d", w.Code)
 	}
 }

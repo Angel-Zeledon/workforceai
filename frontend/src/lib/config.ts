@@ -38,6 +38,24 @@ export function landingUrl(locale = "es"): string {
 }
 /** A page of the mymlflow Office documentation (empty path = the index). Empty when the sites are off. */
 export function docsUrl(locale = "es", path = ""): string { return SITE_URL ? `${SITE_URL}${prefix(locale)}/docs/office${path ? `/${path}` : ""}` : ""; }
+/**
+ * Own legal pages of the company (on-premise: the customer is the data controller, not us). NEXT_PUBLIC_LEGAL_URL=https://intranet/legal
+ * makes every legal link point to `<that>/<page>` (terms, privacy...). It wins over our own pages in any mode.
+ */
+export const LEGAL_URL = (process.env.NEXT_PUBLIC_LEGAL_URL ?? "").replace(/\/$/, "");
+/** The pages of the single legal set of mymlflow (slugs in English; Spanish under /es, Portuguese reads the English one). */
+/** Version of the terms and privacy notice shown at sign-up; the server keeps it as proof (backend auth.LegalVersion; a test keeps both equal). */
+export const LEGAL_VERSION = "2026-12-14";
+export type LegalPage = "terms" | "privacy" | "cookies" | "imprint" | "dpa" | "ai";
+export const LEGAL_PAGES: LegalPage[] = ["terms", "privacy", "cookies", "imprint", "dpa", "ai"];
+/**
+ * A legal page. Hosted (our sites on): https://mymlflow.com/legal/<page>, https://mymlflow.com/es/legal/<page>.
+ * On-premise (sites off): the company's own page from NEXT_PUBLIC_LEGAL_URL, or "" (the link is not shown).
+ */
+export function legalUrl(locale = "es", page: LegalPage = "terms"): string {
+  if (LEGAL_URL) return `${LEGAL_URL}/${page}`;
+  return SITE_URL ? `${SITE_URL}${prefix(locale)}/legal/${page}` : "";
+}
 /** The lessons of mymlflow Office on learning.mymlflow.com. Empty when the sites are off. */
 export function learningUrl(locale = "es"): string { return LEARNING_URL ? `${LEARNING_URL}${prefix(locale)}/office` : ""; }
 /**

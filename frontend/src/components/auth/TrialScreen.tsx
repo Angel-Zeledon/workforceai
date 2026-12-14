@@ -8,6 +8,7 @@ import { ErrorLine } from "../connections/shared";
 import { Brand } from "../landing/Brand";
 import { Icon } from "../icons";
 import { LANDING_URL } from "@/lib/config";
+import { ConsentBox, LegalLinks } from "./LegalLinks";
 
 /**
  * "Try it without signing up". Arriving here mints a throwaway account on the server and shows its user and
@@ -63,6 +64,9 @@ export function TrialScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [entering, setEntering] = useState(false);
+  const [accepted, setAccepted] = useState(false); // consent box: the account is minted only after it is ticked and confirmed
+  const [asked, setAsked] = useState(false);
+  const [creating, setCreating] = useState(false);
   const started = useRef(false); // effects run twice in development: never mint two accounts
 
   useEffect(() => { bootstrapAuth(); }, []);
@@ -72,11 +76,17 @@ export function TrialScreen() {
     if (!flags.trial) { setErr(t("trial.off")); return; }
     const stored = readStored();
     if (stored) { setAcct(stored); return; }
-    createTrial(locale)
-      .then((a) => { store(a); setAcct(a); })
-      .catch((e) => setErr(e instanceof AuthError && e.status === 429 ? t("trial.limit") : t("trial.failed")));
+    setAsked(true); // nothing is created until the person accepts the terms
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, flags.trial]);
+
+  const create = () => {
+    if (!accepted || creating) return;
+    setCreating(true); setErr(null);
+    createTrial(locale)
+      .then((a) => { store(a); setAcct(a); setAsked(false); })
+      .catch((e) => { setErr(e instanceof AuthError && e.status === 429 ? t("trial.limit") : e instanceof AuthError && e.code === "consent_required" ? t("auth.err.consent") : t("trial.failed")); setCreating(false); });
+  };
 
   const enter = async () => {
     if (!acct) return;
@@ -95,7 +105,14 @@ export function TrialScreen() {
       <div data-testid="trial" className="ac-pop w-full max-w-md space-y-4 rounded-xl border border-line bg-panel p-4 shadow-soft sm:p-8">
         <a href={LANDING_URL} className="block w-fit" aria-label={t("auth.back")}><Brand /></a>
         <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink">{t("trial.title")}</h1>
-        {!acct && !err && <p role="status" className="text-sm text-mute">{t("trial.creating")}</p>}
+        {asked && !acct && (
+          <div className="space-y-3">
+            <p className="text-[13px] leading-relaxed text-ink2">{t("trial.consentIntro")}</p>
+            <ConsentBox checked={accepted} onChange={setAccepted} testid="trial-consent" />
+            <Btn kind="primary" disabled={!accepted || creating} onClick={create} className="w-full min-h-10 py-2" data-testid="trial-create">{t("trial.create")}</Btn>
+          </div>
+        )}
+        {creating && !acct && !err && <p role="status" className="text-sm text-mute">{t("trial.creating")}</p>}
         {acct && (
           <>
             <p className="text-[13px] leading-relaxed text-ink2">{t("trial.body", { time: leftText(left, t) })}</p>
@@ -118,6 +135,7 @@ export function TrialScreen() {
           <a className="inline-block py-2 text-accent hover:underline" href="/register">{t("trial.toRegister")}</a>
           <a className="inline-block py-2 text-accent hover:underline" href="/login">{t("auth.toLogin")}</a>
         </div>
+        <LegalLinks />
       </div>
     </main>
   );

@@ -356,6 +356,7 @@ export function SimpleHome() {
             <div className="mx-auto w-full max-w-3xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <FirstWeekCard />
               <UsageNotice />
+              <p data-testid="ai-notice" className="mb-1 text-[11.5px] text-mute">{t("ai.notice.chat")}</p>
               <ChatPrivacyNotice />
               <QuotaLine />
               {recurring && <ScheduleFromText key={recurring.n} text={recurring.text} onSaved={() => setRecurring(null)} onDismiss={() => setRecurring(null)} />}

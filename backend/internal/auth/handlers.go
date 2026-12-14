@@ -226,6 +226,10 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	if err := h.svc.RequireConsent(in.AcceptTerms); err != nil {
+		writeServiceError(w, err)
+		return
+	}
 	in = companySignup(in)
 	s, err := h.svc.Register(r.Context(), in, h.meta(r))
 	var vr *VerificationRequiredError
@@ -285,12 +289,14 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) trial(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Locale string `json:"locale"`
+		Locale       string `json:"locale"`
+		AcceptTerms  bool   `json:"accept_terms"`
+		LegalVersion string `json:"legal_version"`
 	}
 	if r.ContentLength != 0 && !decode(w, r, &in) {
 		return
 	}
-	acct, err := h.svc.CreateTrial(r.Context(), in.Locale)
+	acct, err := h.svc.CreateTrialConsented(r.Context(), in.Locale, in.AcceptTerms, in.LegalVersion)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -685,6 +691,10 @@ func (h *Handler) acceptInvitation(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	if err := h.svc.RequireConsent(in.AcceptTerms); err != nil {
+		writeServiceError(w, err)
+		return
+	}
 	s, err := h.svc.AcceptInvitation(r.Context(), in, h.meta(r))
 	if err != nil {
 		writeServiceError(w, err)
@@ -743,6 +753,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusForbidden, "trial_expired", "this trial account has expired")
 	case errors.Is(err, ErrAccessEnded):
 		writeError(w, http.StatusForbidden, "access_ended", "your access to this company has ended; ask the person who sponsored it")
+	case errors.Is(err, ErrConsentRequired):
+		writeError(w, http.StatusUnprocessableEntity, "consent_required", "you must accept the terms of use and the privacy notice to continue")
 	case errors.Is(err, ErrTrialDisabled):
 		writeError(w, http.StatusNotFound, "not_found", "not found")
 	case errors.Is(err, ErrEmailNotVerified):

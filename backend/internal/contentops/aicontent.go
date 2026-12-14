@@ -16,6 +16,9 @@ type LabelPolicy struct {
 	Mode    string            `json:"mode"`    // markets | always | never
 	Markets []string          `json:"markets"` // for mode «markets»: ISO codes
 	Text    map[string]string `json:"text"`    // by language: es, en, pt
+	// OutboundOff turns off the legend on what an agent sends out (e-mails, drafts). On by default: the recipient may be
+	// anywhere, so the legend does not depend on the markets. Mode «never» turns every legend off.
+	OutboundOff bool `json:"outbound_off,omitempty"`
 }
 
 // EUMarkets are the member states of the European Union.
@@ -256,6 +259,17 @@ func (s *Service) AIRegister(ctx context.Context, org string, a bizrec.Actor) ([
 		out = append(out, aiOf(r))
 	}
 	return out, nil
+}
+
+// OutboundLabel is the legend added at the end of a message an agent sends out (an e-mail or a draft), so the recipient
+// knows an AI wrote it (EU AI Act art. 50). Empty when the company turned it off (mode «never» or OutboundOff).
+func (s *Service) OutboundLabel(ctx context.Context, org, lang string) string {
+	p := s.LabelPolicyOf(ctx, org)
+	if p.Mode == "never" || p.OutboundOff {
+		return ""
+	}
+	text, _ := p.Required(nil, lang)
+	return text
 }
 
 // ExportLabel is the legend an export (a Word file, a presentation) carries when the company configured one. With the

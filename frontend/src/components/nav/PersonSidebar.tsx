@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { useHome } from "@/lib/home";
 import { logout, useSession } from "@/lib/session";
-import { SWITCH_APP_URL, docsUrl, learningUrl } from "@/lib/config";
+import { SWITCH_APP_URL, docsUrl, learningUrl, legalUrl } from "@/lib/config";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { useCurrentOfficeStore } from "@/lib/currentOffice";
 import { useNeedsYou } from "@/lib/needsYou";
@@ -104,6 +104,10 @@ function AccountFoot({ onNavigate }: { onNavigate?: () => void }) {
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("nav.docs")}</button>}
           {learningUrl(locale) && <button type="button" role="menuitem" data-testid="nav-learning" onClick={() => { setOpen(false); window.open(learningUrl(locale), "_blank", "noopener,noreferrer"); }}
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("nav.learning")}</button>}
+          {legalUrl(locale, "terms") && <button type="button" role="menuitem" data-testid="nav-legal" onClick={() => { setOpen(false); window.open(legalUrl(locale, "terms"), "_blank", "noopener,noreferrer"); }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("legal.page.terms")}</button>}
+          {legalUrl(locale, "privacy") && <button type="button" role="menuitem" data-testid="nav-privacy" onClick={() => { setOpen(false); window.open(legalUrl(locale, "privacy"), "_blank", "noopener,noreferrer"); }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("legal.page.privacy")}</button>}
           {SWITCH_APP_URL && <button type="button" role="menuitem" data-testid="nav-switch-app" onClick={() => { setOpen(false); window.open(SWITCH_APP_URL, "_blank", "noopener,noreferrer"); }}
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("nav.switchApp")}</button>}
           <button type="button" role="menuitem" data-testid="nav-logout" onClick={() => { setOpen(false); void logout().then(() => { window.location.href = "/login"; }); }}

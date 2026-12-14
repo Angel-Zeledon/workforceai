@@ -113,3 +113,25 @@ func (s *MemoryStore) TakeSignupIntent(_ context.Context, userID string) (Signup
 	delete(s.intents, userID)
 	return in, nil
 }
+
+func (s *MemoryStore) PutLegalAcceptance(_ context.Context, a LegalAcceptance) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.orgs[a.OrgID]; !ok {
+		return ErrNotFound
+	}
+	s.acceptances = append(s.acceptances, a)
+	return nil
+}
+
+func (s *MemoryStore) ListLegalAcceptances(_ context.Context, orgID, userID string) ([]LegalAcceptance, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []LegalAcceptance
+	for i := len(s.acceptances) - 1; i >= 0; i-- {
+		if a := s.acceptances[i]; a.OrgID == orgID && a.UserID == userID {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}

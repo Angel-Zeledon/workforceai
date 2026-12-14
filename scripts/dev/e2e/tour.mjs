@@ -18,6 +18,8 @@ page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/_next/
 // 1. trial
 await page.goto(BASE + "/prueba", { waitUntil: "networkidle" });
 await page.screenshot({ path: `${OUT}/00-prueba.png` });
+await page.getByTestId("trial-consent").check({ timeout: 30000 });
+await page.getByTestId("trial-create").click();
 await page.getByTestId("trial-saved").check({ timeout: 30000 });
 await page.getByTestId("trial-enter").click();
 await page.waitForURL((u) => !u.pathname.startsWith("/prueba"), { timeout: 60000 });

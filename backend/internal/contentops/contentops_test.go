@@ -337,6 +337,29 @@ func TestRecurrence(t *testing.T) {
 	}
 }
 
+func TestOutboundLabelOnByDefaultAndConfigurable(t *testing.T) {
+	s, _ := newSvc(t)
+	o := biztest.Org
+	if got := s.OutboundLabel(ctx, o, "en"); !strings.Contains(got, "artificial intelligence") {
+		t.Fatalf("default (en) = %q, want the legend on", got)
+	}
+	if got := s.OutboundLabel(ctx, o, "pt"); !strings.Contains(got, "inteligência artificial") {
+		t.Fatalf("default (pt) = %q", got)
+	}
+	if _, err := s.SetLabelPolicy(ctx, o, biztest.Owner, LabelPolicy{Mode: "markets", Markets: []string{"MX"}, Text: map[string]string{"es": "IA."}, OutboundOff: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.OutboundLabel(ctx, o, "es"); got != "" {
+		t.Fatalf("outbound off = %q", got)
+	}
+	if _, err := s.SetLabelPolicy(ctx, o, biztest.Owner, LabelPolicy{Mode: "never"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.OutboundLabel(ctx, o, "es"); got != "" {
+		t.Fatalf("never = %q", got)
+	}
+}
+
 func TestAIContentLabelAndRegister(t *testing.T) {
 	s, _ := newSvc(t)
 	o := biztest.Org
