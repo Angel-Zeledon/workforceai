@@ -1,0 +1,29 @@
+{
+ "id": "oracle_netsuite",
+ "kind": "erp",
+ "name": "Oracle NetSuite",
+ "vendor": "Oracle",
+ "transport": "mcp",
+ "profile": "oracle_netsuite",
+ "auth": "bearer",
+ "tools_from_profile": true,
+ "professions": [
+  "accounting",
+  "treasury",
+  "procurement"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee saldos, documentos y partidas del sistema contable o ERP de la empresa; todo lo que escribe lo aprueba una persona y los pagos y cambios bancarios nunca se ejecutan sin aprobación.",
+   "data": "Libro mayor, proveedores, bancos, órdenes y facturas"
+  },
+  "en": {
+   "what": "Reads balances, documents and items from the company accounting system or ERP; everything it writes is approved by a person and payments and bank changes never run without approval.",
+   "data": "Ledger, suppliers, banks, orders and invoices"
+  },
+  "pt": {
+   "what": "Lê saldos, documentos e partidas do sistema contábil ou ERP da empresa; tudo o que grava é aprovado por uma pessoa e pagamentos e alterações bancárias nunca são executados sem aprovação.",
+   "data": "Razão, fornecedores, bancos, ordens e faturas"
+  }
+ }
+}

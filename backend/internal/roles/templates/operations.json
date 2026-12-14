@@ -125,5 +125,5 @@
       "en": "team,week,capacity_hours,committed_hours,risk\n"
     }
   ],
-  "default_skills": ["project-plan", "sop-writer", "risk-register", "inventory-reorder-plan", "supplier-evaluation", "vendor-comparison", "rfq-request", "purchase-order-draft", "shipping-delay-notice", "business-continuity-plan", "change-request"]
+  "default_skills": ["project-plan", "sop-writer", "risk-register", "inventory-reorder-plan", "supplier-evaluation", "vendor-comparison", "rfq-request", "purchase-order-draft", "shipping-delay-notice", "business-continuity-plan", "change-request", "sop-review-cycle", "morning-exceptions-list", "sales-operations-planning", "cycle-count-reconciliation", "transport-document-check", "field-capture-report"]
 }

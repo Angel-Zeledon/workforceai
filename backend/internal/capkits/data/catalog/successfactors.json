@@ -1,0 +1,73 @@
+{
+ "id": "successfactors",
+ "kind": "hris",
+ "name": "SAP SuccessFactors",
+ "vendor": "SAP",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "hr"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee personas, puestos y vacantes; cualquier cambio de datos de una persona lo aprueba RR. HH.",
+   "data": "Personas, puestos, vacantes y evaluaciones (datos personales)"
+  },
+  "en": {
+   "what": "Reads people, positions and vacancies; any change to a person data is approved by HR.",
+   "data": "People, positions, vacancies and reviews (personal data)"
+  },
+  "pt": {
+   "what": "Lê pessoas, cargos e vagas; qualquer alteração de dados de uma pessoa é aprovada pelo RH.",
+   "data": "Pessoas, cargos, vagas e avaliações (dados pessoais)"
+  }
+ },
+ "tools": [
+  {
+   "name": "get_employee",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee la ficha de una persona",
+    "en": "Reads a person record",
+    "pt": "Lê a ficha de uma pessoa"
+   }
+  },
+  {
+   "name": "search_employees",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca personas",
+    "en": "Searches people",
+    "pt": "Busca pessoas"
+   }
+  },
+  {
+   "name": "list_job_requisitions",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista vacantes",
+    "en": "Lists vacancies",
+    "pt": "Lista vagas"
+   }
+  },
+  {
+   "name": "update_employee",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Actualiza la ficha de una persona",
+    "en": "Updates a person record",
+    "pt": "Atualiza a ficha de uma pessoa"
+   }
+  },
+  {
+   "name": "terminate_employee",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Da de baja a una persona",
+    "en": "Terminates an employee",
+    "pt": "Desliga uma pessoa"
+   }
+  }
+ ]
+}

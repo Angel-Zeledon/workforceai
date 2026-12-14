@@ -41,6 +41,8 @@ func (c Config) Normalize() Config {
 	c.Tags = sortedStrings(c.Tags)
 	c.Tools = sortedStrings(c.Tools)
 	c.Overrides = sortedStrings(c.Overrides)
+	c.CapabilitiesOff = sortedStrings(c.CapabilitiesOff)
+	c.CapabilitiesOn = sortedStrings(c.CapabilitiesOn)
 	if c.Creativity == "" {
 		c.Creativity = "medium"
 	}

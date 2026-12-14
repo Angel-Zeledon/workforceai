@@ -1,0 +1,107 @@
+{
+ "profession": "treasury",
+ "pending": true,
+ "role": "finance_treasury",
+ "tools": [
+  "fs",
+  "spreadsheet",
+  "calculator",
+  "artifacts"
+ ],
+ "workflows": [
+  {
+   "id": "cash_position",
+   "skills": [
+    "cash-position-daily",
+    "bank-statement-import"
+   ],
+   "i18n": {
+    "es": "Posición de caja diaria",
+    "en": "Daily cash position",
+    "pt": "Posição de caixa diária"
+   }
+  },
+  {
+   "id": "cash_forecast",
+   "skills": [
+    "cash-flow-forecast"
+   ],
+   "i18n": {
+    "es": "Pronóstico de caja a 13 semanas",
+    "en": "13-week cash forecast",
+    "pt": "Previsão de caixa de 13 semanas"
+   }
+  },
+  {
+   "id": "payment_proposal",
+   "skills": [
+    "payment-proposal"
+   ],
+   "i18n": {
+    "es": "Propuesta de pagos",
+    "en": "Payment proposal",
+    "pt": "Proposta de pagamentos"
+   }
+  },
+  {
+   "id": "atypical_movements",
+   "skills": [
+    "atypical-payments-review"
+   ],
+   "i18n": {
+    "es": "Movimientos atípicos",
+    "en": "Atypical movements",
+    "pt": "Movimentos atípicos"
+   }
+  },
+  {
+   "id": "daily_reconciliation",
+   "skills": [
+    "bank-reconciliation"
+   ],
+   "i18n": {
+    "es": "Conciliación bancaria diaria",
+    "en": "Daily bank reconciliation",
+    "pt": "Conciliação bancária diária"
+   }
+  },
+  {
+   "id": "bank_fraud_alert",
+   "skills": [
+    "supplier-bank-change-check"
+   ],
+   "i18n": {
+    "es": "Alerta de cuenta bancaria cambiada",
+    "en": "Changed bank account alert",
+    "pt": "Alerta de conta bancária alterada"
+   }
+  }
+ ],
+ "extra_skills": [],
+ "connections": [
+  {
+   "catalog": "sap_s4hana",
+   "why": {
+    "es": "Para leer posiciones y partidas abiertas en SAP.",
+    "en": "To read positions and open items in SAP.",
+    "pt": "Para ler posições e partidas abertas no SAP."
+   }
+  },
+  {
+   "catalog": "oracle_netsuite",
+   "why": {
+    "es": "Para leer bancos y pagos en NetSuite.",
+    "en": "To read banks and payments in NetSuite.",
+    "pt": "Para ler bancos e pagamentos no NetSuite."
+   }
+  },
+  {
+   "catalog": "company_database",
+   "why": {
+    "es": "Para leer extractos ya cargados en la base de datos de la empresa.",
+    "en": "To read statements already loaded in the company database.",
+    "pt": "Para ler extratos já carregados no banco de dados da empresa."
+   }
+  }
+ ]
+}

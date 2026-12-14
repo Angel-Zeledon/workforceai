@@ -1,0 +1,132 @@
+{
+ "profession": "support",
+ "tools": [
+  "fs",
+  "docs",
+  "email",
+  "spreadsheet",
+  "calculator"
+ ],
+ "workflows": [
+  {
+   "id": "case_handling",
+   "skills": [
+    "support-reply",
+    "escalation-summary",
+    "complaint-handling",
+    "client-email"
+   ],
+   "i18n": {
+    "es": "Atención de casos y traspaso a una persona",
+    "en": "Case handling and hand-off to a person",
+    "pt": "Atendimento de casos e repasse a uma pessoa"
+   }
+  },
+  {
+   "id": "regulatory_deadlines",
+   "skills": [
+    "consumer-complaint-deadlines"
+   ],
+   "i18n": {
+    "es": "Plazos regulatorios",
+    "en": "Regulatory deadlines",
+    "pt": "Prazos regulatórios"
+   }
+  },
+  {
+   "id": "authority_complaint",
+   "skills": [
+    "consumer-authority-complaint"
+   ],
+   "i18n": {
+    "es": "Queja ante la autoridad de consumo",
+    "en": "Consumer authority complaint",
+    "pt": "Reclamação perante a autoridade de consumo"
+   }
+  },
+  {
+   "id": "knowledge_base",
+   "skills": [
+    "knowledge-base-article",
+    "faq-builder"
+   ],
+   "i18n": {
+    "es": "Base de conocimiento",
+    "en": "Knowledge base",
+    "pt": "Base de conhecimento"
+   }
+  },
+  {
+   "id": "ticket_export",
+   "skills": [
+    "ticket-export-reader"
+   ],
+   "i18n": {
+    "es": "Exportaciones del sistema de tickets",
+    "en": "Ticket system exports",
+    "pt": "Exportações do sistema de tickets"
+   }
+  },
+  {
+   "id": "refunds_policy",
+   "skills": [
+    "refund-request-review"
+   ],
+   "i18n": {
+    "es": "Devoluciones y compensaciones",
+    "en": "Refunds and compensation",
+    "pt": "Devoluções e compensações"
+   }
+  },
+  {
+   "id": "csat_nps",
+   "skills": [
+    "customer-satisfaction-survey",
+    "nps-feedback-analysis"
+   ],
+   "i18n": {
+    "es": "Encuestas CSAT y NPS",
+    "en": "CSAT and NPS surveys",
+    "pt": "Pesquisas CSAT e NPS"
+   }
+  },
+  {
+   "id": "intake_triage",
+   "skills": [
+    "inbound-triage"
+   ],
+   "i18n": {
+    "es": "Entrada por correo y widget",
+    "en": "Email and widget intake",
+    "pt": "Entrada por e-mail e widget"
+   }
+  }
+ ],
+ "extra_skills": [],
+ "connections": [
+  {
+   "catalog": "zendesk",
+   "why": {
+    "es": "Para leer tickets, macros y artículos en Zendesk.",
+    "en": "To read tickets, macros and articles in Zendesk.",
+    "pt": "Para ler tickets, macros e artigos no Zendesk."
+   }
+  },
+  {
+   "catalog": "freshdesk",
+   "why": {
+    "es": "Para equipos que atienden en Freshdesk.",
+    "en": "For teams that serve in Freshdesk.",
+    "pt": "Para equipes que atendem no Freshdesk."
+   }
+  },
+  {
+   "catalog": "servicenow",
+   "why": {
+    "es": "Para atención empresarial en ServiceNow Customer Service.",
+    "en": "For enterprise service in ServiceNow Customer Service.",
+    "pt": "Para atendimento corporativo no ServiceNow Customer Service."
+   }
+  }
+ ]
+}

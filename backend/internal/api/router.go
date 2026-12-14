@@ -123,6 +123,7 @@ import (
 	"aiworkforce/backend/internal/sandbox"
 	"aiworkforce/backend/internal/sessiontrace"
 	"aiworkforce/backend/internal/sharedsvc"
+	"aiworkforce/backend/internal/capkits"
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
 	"aiworkforce/backend/internal/slo"
@@ -230,6 +231,8 @@ type Deps struct {
 	SoD *application.SoD
 	// Skills serves /skills/* and /agents/{id}/skills (skills.go). Optional.
 	Skills *skills.Service
+	// Caps serves /capabilities/*, /offices/{id}/capabilities and /agents/{id}/capabilities (capabilities.go). Optional.
+	Caps *capkits.Service
 	// Positions serves /offices/{id}/positions/* and /agents/{id}/position (positions.go): the positions inside a
 	// department with their skills and library. Optional.
 	Positions *positions.Service
@@ -637,6 +640,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountOverrides(r)     // go back to the inherited value of a setting (overrides.go)
 			s.mountAgentConfig(r)   // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
+			s.mountCapabilities(r) // kits, catalog and inheritance of skills, tools and connections (capabilities.go)
 			s.mountMemory(r)
 			s.mountRewards(r)
 			s.mountQuality(r)

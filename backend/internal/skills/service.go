@@ -49,6 +49,8 @@ type Config struct {
 	// PositionSkills (optional) names the position an agent holds in its department and the skills (ids) it gives
 	// (internal/positions). An error leaves them out: fewer skills, never more.
 	PositionSkills func(ctx context.Context, org, agentID string) (position string, skillIDs []string, err error)
+	// Blocked (optional) names the skills an agent may not use now and the scope that decided it (internal/capkits).
+	Blocked func(ctx context.Context, org, agentID string) map[string]string
 	// Locale is the organization language for the starter skills (default "es").
 	Locale func(ctx context.Context) string
 	Now    func() time.Time
@@ -773,3 +775,7 @@ func (s *Service) exportPackage(ctx context.Context, a Actor, id string, version
 }
 
 func withOrg(ctx context.Context, org string) context.Context { return application.WithOrg(ctx, org) }
+
+// SetBlocked installs the capability policy (internal/capkits) after the services are built: the skills an agent may not
+// use because a department or the company turned them off. Without it nothing is blocked.
+func (s *Service) SetBlocked(f func(ctx context.Context, org, agentID string) map[string]string) { s.cfg.Blocked = f }

@@ -231,8 +231,8 @@ func TestSupportAndProcurementSpecialties(t *testing.T) {
 				t.Fatalf("%s/%s: thin texts", id, l)
 			}
 		}
-		if len(tp.DefaultSkills) > 12 {
-			t.Fatalf("%s: an agent sees at most 12 skills per run, got %d defaults", id, len(tp.DefaultSkills))
+		if len(tp.DefaultSkills) > 24 {
+			t.Fatalf("%s: an agent sees at most 24 skills per run (skills.MaxRunSkills), got %d defaults", id, len(tp.DefaultSkills))
 		}
 	}
 }

@@ -1,0 +1,58 @@
+{
+ "id": "sharepoint",
+ "kind": "documents",
+ "name": "SharePoint / OneDrive",
+ "vendor": "Microsoft",
+ "transport": "integration",
+ "integration": "extdocs",
+ "profile": "",
+ "professions": [
+  "accounting",
+  "direction",
+  "hr",
+  "it_support",
+  "legal",
+  "marketing",
+  "operations",
+  "procurement",
+  "sales",
+  "support",
+  "treasury",
+  "compliance_audit",
+  "quality_ehs"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee documentos con los permisos de cada persona: el agente solo ve lo que esa persona puede ver.",
+   "data": "Documentos y carpetas de la empresa"
+  },
+  "en": {
+   "what": "Reads documents with each person permissions: the agent only sees what that person can see.",
+   "data": "Company documents and folders"
+  },
+  "pt": {
+   "what": "Lê documentos com as permissões de cada pessoa: o agente só vê o que essa pessoa pode ver.",
+   "data": "Documentos e pastas da empresa"
+  }
+ },
+ "tools": [
+  {
+   "name": "search_files",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca archivos",
+    "en": "Searches files",
+    "pt": "Busca arquivos"
+   }
+  },
+  {
+   "name": "read_file",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee un archivo",
+    "en": "Reads a file",
+    "pt": "Lê um arquivo"
+   }
+  }
+ ]
+}

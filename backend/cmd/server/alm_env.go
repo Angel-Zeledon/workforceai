@@ -93,7 +93,8 @@ func wireEnvironments(log *slog.Logger, orch *application.Orchestrator, deps api
 func pinOf(v agenthistory.Version) *application.EnvPin {
 	c := v.Config
 	p := &application.EnvPin{Version: v.Version, Name: c.Name, Title: c.Title, Role: c.Role, Tools: c.Tools, Skills: c.Tags,
-		Instructions: c.Instructions, Creativity: c.Creativity, Tone: c.Tone}
+		Instructions: c.Instructions, Creativity: c.Creativity, Tone: c.Tone,
+		CapabilitiesOff: c.CapabilitiesOff, CapabilitiesOn: c.CapabilitiesOn}
 	if c.Job != nil {
 		p.HasJob, p.Responsibilities = true, c.Job.Responsibilities
 	}

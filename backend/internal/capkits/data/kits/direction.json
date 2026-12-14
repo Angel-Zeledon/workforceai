@@ -1,0 +1,125 @@
+{
+ "profession": "direction",
+ "tools": [
+  "fs",
+  "bi",
+  "spreadsheet"
+ ],
+ "workflows": [
+  {
+   "id": "minutes_to_agreements",
+   "skills": [
+    "meeting-minutes",
+    "agreements-followup"
+   ],
+   "i18n": {
+    "es": "Actas y acuerdos",
+    "en": "Minutes and agreements",
+    "pt": "Atas e acordos"
+   },
+   "role": "project_manager"
+  },
+  {
+   "id": "okr",
+   "skills": [
+    "okr-planning",
+    "okr-checkin"
+   ],
+   "i18n": {
+    "es": "OKR y check-in",
+    "en": "OKRs and check-ins",
+    "pt": "OKRs e check-ins"
+   },
+   "role": "analyst"
+  },
+  {
+   "id": "portfolio_status",
+   "skills": [
+    "weekly-status-report",
+    "portfolio-status-rollup"
+   ],
+   "i18n": {
+    "es": "Estatus de proyectos y portafolio",
+    "en": "Project and portfolio status",
+    "pt": "Status de projetos e portfólio"
+   },
+   "role": "project_manager"
+  },
+  {
+   "id": "board_pack",
+   "skills": [
+    "board-meeting-pack",
+    "executive-summary",
+    "decision-log"
+   ],
+   "i18n": {
+    "es": "Paquete de consejo",
+    "en": "Board pack",
+    "pt": "Pacote do conselho"
+   },
+   "role": "analyst"
+  },
+  {
+   "id": "annual_budget",
+   "skills": [
+    "budget-proposal",
+    "budget-consolidation-check"
+   ],
+   "i18n": {
+    "es": "Presupuesto anual del negocio",
+    "en": "Annual business budget",
+    "pt": "Orçamento anual do negócio"
+   },
+   "role": "analyst"
+  },
+  {
+   "id": "company_view",
+   "skills": [
+    "kpi-dashboard-brief"
+   ],
+   "i18n": {
+    "es": "Vista de toda la empresa",
+    "en": "Company-wide view",
+    "pt": "Visão de toda a empresa"
+   },
+   "role": "analyst"
+  },
+  {
+   "id": "governance_functions",
+   "skills": [],
+   "i18n": {
+    "es": "Funciones de Dirección y reglas por el árbol",
+    "en": "Management functions and rules down the tree",
+    "pt": "Funções da Direção e regras pela árvore"
+   },
+   "platform": true
+  }
+ ],
+ "extra_skills": [],
+ "connections": [
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para armar paquetes de consejo desde los documentos de la empresa con los permisos de cada persona.",
+    "en": "To build board packs from company documents with each person permissions.",
+    "pt": "Para montar pacotes do conselho a partir dos documentos da empresa com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "google_drive",
+   "why": {
+    "es": "Para empresas que trabajan en Google Workspace.",
+    "en": "For companies that work in Google Workspace.",
+    "pt": "Para empresas que trabalham no Google Workspace."
+   }
+  },
+  {
+   "catalog": "company_database",
+   "why": {
+    "es": "Para leer indicadores desde la base de datos o el almacén de datos de la empresa, solo lectura.",
+    "en": "To read indicators from the company database or data warehouse, read-only.",
+    "pt": "Para ler indicadores do banco de dados ou data warehouse da empresa, somente leitura."
+   }
+  }
+ ]
+}

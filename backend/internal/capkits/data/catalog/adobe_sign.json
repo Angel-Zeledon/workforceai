@@ -1,0 +1,66 @@
+{
+ "id": "adobe_sign",
+ "kind": "esign",
+ "name": "Adobe Acrobat Sign",
+ "vendor": "Adobe",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "legal",
+  "sales",
+  "hr"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Consulta el estado de los acuerdos y descarga copias firmadas; enviar a firma lo aprueba una persona con poder.",
+   "data": "Contratos, firmantes y estado de firma"
+  },
+  "en": {
+   "what": "Checks agreement status and downloads signed copies; sending for signature is approved by a person with authority.",
+   "data": "Contracts, signers and signature status"
+  },
+  "pt": {
+   "what": "Consulta o status dos acordos e baixa cópias assinadas; enviar para assinatura é aprovado por uma pessoa com poder.",
+   "data": "Contratos, signatários e status de assinatura"
+  }
+ },
+ "tools": [
+  {
+   "name": "get_agreement_status",
+   "risk": "READ",
+   "i18n": {
+    "es": "Consulta el estado de un acuerdo",
+    "en": "Checks an agreement status",
+    "pt": "Consulta o status de um acordo"
+   }
+  },
+  {
+   "name": "download_signed_agreement",
+   "risk": "READ",
+   "i18n": {
+    "es": "Descarga la copia firmada",
+    "en": "Downloads the signed copy",
+    "pt": "Baixa a cópia assinada"
+   }
+  },
+  {
+   "name": "send_agreement",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Envía el acuerdo a firma",
+    "en": "Sends the agreement for signature",
+    "pt": "Envia o acordo para assinatura"
+   }
+  },
+  {
+   "name": "cancel_agreement",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Cancela un acuerdo",
+    "en": "Cancels an agreement",
+    "pt": "Cancela um acordo"
+   }
+  }
+ ]
+}

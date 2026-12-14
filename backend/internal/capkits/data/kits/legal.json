@@ -1,0 +1,146 @@
+{
+ "profession": "legal",
+ "tools": [
+  "fs",
+  "contract_review",
+  "docs"
+ ],
+ "workflows": [
+  {
+   "id": "contract_review",
+   "skills": [
+    "nda-review",
+    "contract-redline-summary",
+    "service-contract-review",
+    "employment-contract-review",
+    "lease-agreement-review"
+   ],
+   "i18n": {
+    "es": "Revisión de contratos y NDA",
+    "en": "Contract and NDA review",
+    "pt": "Revisão de contratos e NDA"
+   }
+  },
+  {
+   "id": "renewals",
+   "skills": [
+    "legal-deadline-tracker",
+    "contract-renewal-calendar"
+   ],
+   "i18n": {
+    "es": "Vencimientos, renovaciones y preavisos",
+    "en": "Expiries, renewals and notice periods",
+    "pt": "Vencimentos, renovações e avisos prévios"
+   }
+  },
+  {
+   "id": "signing_authority",
+   "skills": [
+    "signature-authority-check"
+   ],
+   "i18n": {
+    "es": "Poderes y firma electrónica",
+    "en": "Signing authority and e-signature",
+    "pt": "Poderes e assinatura eletrônica"
+   }
+  },
+  {
+   "id": "privacy",
+   "skills": [
+    "ropa-register",
+    "data-subject-request",
+    "data-processing-agreement-review",
+    "privacy-policy-check"
+   ],
+   "i18n": {
+    "es": "Privacidad y derechos de las personas",
+    "en": "Privacy and data subject rights",
+    "pt": "Privacidade e direitos dos titulares"
+   }
+  },
+  {
+   "id": "legal_hold",
+   "skills": [
+    "legal-hold-export"
+   ],
+   "i18n": {
+    "es": "Conservación legal y exportación",
+    "en": "Legal hold and export",
+    "pt": "Retenção legal e exportação"
+   }
+  },
+  {
+   "id": "whistleblower",
+   "skills": [
+    "whistleblower-routing"
+   ],
+   "i18n": {
+    "es": "Canal de denuncias",
+    "en": "Whistleblower channel",
+    "pt": "Canal de denúncias"
+   }
+  },
+  {
+   "id": "periodic_notices",
+   "skills": [
+    "regulatory-notices-calendar",
+    "compliance-checklist"
+   ],
+   "i18n": {
+    "es": "Avisos periódicos y regulatorio",
+    "en": "Periodic notices and regulatory",
+    "pt": "Avisos periódicos e regulatório"
+   }
+  },
+  {
+   "id": "contract_repository",
+   "skills": [
+    "contract-repository-search"
+   ],
+   "i18n": {
+    "es": "Repositorio de contratos",
+    "en": "Contract repository",
+    "pt": "Repositório de contratos"
+   }
+  }
+ ],
+ "extra_skills": [
+  "terms-of-service-summary",
+  "legal-memo",
+  "demand-letter"
+ ],
+ "connections": [
+  {
+   "catalog": "docusign",
+   "why": {
+    "es": "Para enviar a firma un contrato ya aprobado y archivar la copia firmada; el envío lo aprueba una persona con poder.",
+    "en": "To send an approved contract for signature and file the signed copy; sending is approved by a person with authority.",
+    "pt": "Para enviar à assinatura um contrato já aprovado e arquivar a cópia assinada; o envio é aprovado por uma pessoa com poder."
+   }
+  },
+  {
+   "catalog": "adobe_sign",
+   "why": {
+    "es": "Alternativa a DocuSign para empresas que firman con Adobe Acrobat Sign.",
+    "en": "Alternative to DocuSign for companies that sign with Adobe Acrobat Sign.",
+    "pt": "Alternativa ao DocuSign para empresas que assinam com o Adobe Acrobat Sign."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para buscar contratos con los permisos de cada persona.",
+    "en": "To search contracts with each person permissions.",
+    "pt": "Para buscar contratos com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "google_drive",
+   "why": {
+    "es": "Para empresas con su repositorio de contratos en Google Drive.",
+    "en": "For companies with their contract repository in Google Drive.",
+    "pt": "Para empresas com o repositório de contratos no Google Drive."
+   }
+  }
+ ]
+}

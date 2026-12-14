@@ -1,0 +1,92 @@
+{
+ "id": "jira_service_management",
+ "kind": "itsm",
+ "name": "Jira Service Management",
+ "vendor": "Atlassian",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "it_support",
+  "support"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee solicitudes, incidentes y cambios; escribir o transicionar una solicitud lo aprueba una persona.",
+   "data": "Solicitudes, incidentes, cambios y colas"
+  },
+  "en": {
+   "what": "Reads requests, incidents and changes; writing or transitioning a request is approved by a person.",
+   "data": "Requests, incidents, changes and queues"
+  },
+  "pt": {
+   "what": "Lê solicitações, incidentes e mudanças; gravar ou fazer a transição de uma solicitação é aprovado por uma pessoa.",
+   "data": "Solicitações, incidentes, mudanças e filas"
+  }
+ },
+ "tools": [
+  {
+   "name": "search_requests",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca solicitudes",
+    "en": "Searches requests",
+    "pt": "Busca solicitações"
+   }
+  },
+  {
+   "name": "get_request",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee una solicitud",
+    "en": "Reads a request",
+    "pt": "Lê uma solicitação"
+   }
+  },
+  {
+   "name": "list_queues",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista colas",
+    "en": "Lists queues",
+    "pt": "Lista filas"
+   }
+  },
+  {
+   "name": "create_request",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Crea una solicitud",
+    "en": "Creates a request",
+    "pt": "Cria uma solicitação"
+   }
+  },
+  {
+   "name": "transition_request",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Cambia el estado",
+    "en": "Changes the state",
+    "pt": "Muda o estado"
+   }
+  },
+  {
+   "name": "add_comment",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Añade un comentario",
+    "en": "Adds a comment",
+    "pt": "Adiciona um comentário"
+   }
+  },
+  {
+   "name": "delete_request",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Elimina una solicitud",
+    "en": "Deletes a request",
+    "pt": "Exclui uma solicitação"
+   }
+  }
+ ]
+}

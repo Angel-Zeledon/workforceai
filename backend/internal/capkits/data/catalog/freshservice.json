@@ -1,0 +1,82 @@
+{
+ "id": "freshservice",
+ "kind": "itsm",
+ "name": "Freshservice",
+ "vendor": "Freshworks",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "it_support"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee tickets, activos y cambios; las escrituras las aprueba una persona.",
+   "data": "Tickets, activos y cambios"
+  },
+  "en": {
+   "what": "Reads tickets, assets and changes; writes are approved by a person.",
+   "data": "Tickets, assets and changes"
+  },
+  "pt": {
+   "what": "Lê tickets, ativos e mudanças; as gravações são aprovadas por uma pessoa.",
+   "data": "Tickets, ativos e mudanças"
+  }
+ },
+ "tools": [
+  {
+   "name": "list_tickets",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista tickets",
+    "en": "Lists tickets",
+    "pt": "Lista tickets"
+   }
+  },
+  {
+   "name": "get_ticket",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee un ticket",
+    "en": "Reads a ticket",
+    "pt": "Lê um ticket"
+   }
+  },
+  {
+   "name": "list_assets",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista activos",
+    "en": "Lists assets",
+    "pt": "Lista ativos"
+   }
+  },
+  {
+   "name": "create_ticket",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Crea un ticket",
+    "en": "Creates a ticket",
+    "pt": "Cria um ticket"
+   }
+  },
+  {
+   "name": "update_ticket",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Actualiza un ticket",
+    "en": "Updates a ticket",
+    "pt": "Atualiza um ticket"
+   }
+  },
+  {
+   "name": "delete_ticket",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Elimina un ticket",
+    "en": "Deletes a ticket",
+    "pt": "Exclui um ticket"
+   }
+  }
+ ]
+}

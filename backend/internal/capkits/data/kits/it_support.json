@@ -1,0 +1,139 @@
+{
+ "profession": "it_support",
+ "tools": [
+  "fs",
+  "docs",
+  "spreadsheet",
+  "artifacts",
+  "calculator"
+ ],
+ "workflows": [
+  {
+   "id": "ticket_triage",
+   "skills": [
+    "ticket-triage",
+    "knowledge-base-article",
+    "escalation-summary"
+   ],
+   "i18n": {
+    "es": "Triage de tickets",
+    "en": "Ticket triage",
+    "pt": "Triagem de tickets"
+   }
+  },
+  {
+   "id": "jml_access",
+   "skills": [
+    "joiner-mover-leaver-access",
+    "it-access-request-review"
+   ],
+   "i18n": {
+    "es": "Altas, cambios y bajas de accesos",
+    "en": "Joiner, mover and leaver access",
+    "pt": "Acessos de admissão, mudança e desligamento"
+   }
+  },
+  {
+   "id": "access_review",
+   "skills": [
+    "access-recertification"
+   ],
+   "i18n": {
+    "es": "Revisión trimestral de accesos",
+    "en": "Quarterly access review",
+    "pt": "Revisão trimestral de acessos"
+   }
+  },
+  {
+   "id": "change_management",
+   "skills": [
+    "change-request",
+    "cab-agenda"
+   ],
+   "i18n": {
+    "es": "Cambios y comité de cambios",
+    "en": "Changes and change board",
+    "pt": "Mudanças e comitê de mudanças"
+   }
+  },
+  {
+   "id": "itsm_handoff",
+   "skills": [
+    "itsm-ticket-handoff"
+   ],
+   "i18n": {
+    "es": "Traspaso al sistema de tickets",
+    "en": "Hand-off to the ticket system",
+    "pt": "Repasse ao sistema de tickets"
+   }
+  },
+  {
+   "id": "assets_licenses",
+   "skills": [
+    "asset-license-inventory",
+    "fixed-asset-register"
+   ],
+   "i18n": {
+    "es": "Activos y licencias",
+    "en": "Assets and licenses",
+    "pt": "Ativos e licenças"
+   }
+  },
+  {
+   "id": "incidents",
+   "skills": [
+    "incident-runbook",
+    "incident-postmortem",
+    "security-incident-checklist"
+   ],
+   "i18n": {
+    "es": "Incidentes y guardia",
+    "en": "Incidents and on-call",
+    "pt": "Incidentes e plantão"
+   }
+  },
+  {
+   "id": "platform_admin",
+   "skills": [],
+   "i18n": {
+    "es": "Administración de la plataforma (SSO, SCIM, SIEM, claves)",
+    "en": "Platform administration (SSO, SCIM, SIEM, keys)",
+    "pt": "Administração da plataforma (SSO, SCIM, SIEM, chaves)"
+   },
+   "platform": true
+  }
+ ],
+ "extra_skills": [
+  "bug-report-triage",
+  "sop-writer",
+  "risk-register",
+  "faq-builder",
+  "weekly-status-report"
+ ],
+ "connections": [
+  {
+   "catalog": "servicenow",
+   "why": {
+    "es": "Para leer y traspasar tickets, cambios y activos en ServiceNow.",
+    "en": "To read and hand off tickets, changes and assets in ServiceNow.",
+    "pt": "Para ler e repassar tickets, mudanças e ativos no ServiceNow."
+   }
+  },
+  {
+   "catalog": "jira_service_management",
+   "why": {
+    "es": "Para equipos de TI que atienden en Jira Service Management.",
+    "en": "For IT teams that serve in Jira Service Management.",
+    "pt": "Para equipes de TI que atendem no Jira Service Management."
+   }
+  },
+  {
+   "catalog": "freshservice",
+   "why": {
+    "es": "Para mesas de ayuda que usan Freshservice.",
+    "en": "For help desks that use Freshservice.",
+    "pt": "Para service desks que usam o Freshservice."
+   }
+  }
+ ]
+}

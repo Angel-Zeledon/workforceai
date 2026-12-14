@@ -78,7 +78,8 @@
     "fs",
     "spreadsheet",
     "calculator",
-    "docs"
+    "docs",
+    "artifacts"
   ],
   "permissions": [
     "read:purchasing"
@@ -157,5 +158,5 @@
       "en": "order,supplier,qty_ordered,qty_received,qty_invoiced,order_price,invoice_price,difference,status\n"
     }
   ],
-  "default_skills": ["vendor-comparison", "supplier-evaluation", "rfq-request", "purchase-order-draft", "service-contract-review", "shipping-delay-notice", "inventory-reorder-plan", "accounts-payable-run", "cost-reduction-plan", "budget-vs-actual"]
+  "default_skills": ["vendor-comparison", "supplier-evaluation", "rfq-request", "purchase-order-draft", "service-contract-review", "shipping-delay-notice", "inventory-reorder-plan", "accounts-payable-run", "cost-reduction-plan", "budget-vs-actual", "approval-matrix-check", "three-way-match", "procurement-sod-check", "supplier-onboarding-check", "supplier-bank-change-check", "framework-contract-tracking", "spend-commitment-control"]
 }

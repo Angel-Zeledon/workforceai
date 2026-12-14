@@ -124,5 +124,5 @@
       "en": "# Month-end close\n\n- [ ] Bank reconciliations\n- [ ] Receivables and payables\n- [ ] Accruals and depreciation\n- [ ] Trial balance\n- [ ] Financial statements and variances\n"
     }
   ],
-  "default_skills": ["bank-reconciliation", "month-end-close", "expense-report-review", "variance-analysis", "budget-vs-actual", "accounts-receivable-aging", "payment-reminder", "accounts-payable-run", "invoice-draft", "tax-checklist", "fixed-asset-register", "income-statement-from-invoices"]
+  "default_skills": ["bank-reconciliation", "month-end-close", "expense-report-review", "variance-analysis", "budget-vs-actual", "accounts-receivable-aging", "payment-reminder", "accounts-payable-run", "invoice-draft", "tax-checklist", "fixed-asset-register", "income-statement-from-invoices", "cfdi-invoice-reader", "bank-statement-import", "fiscal-id-validation", "erp-journal-export", "electronic-accounting-check", "three-way-match", "supplier-bank-change-check", "auditor-evidence-package"]
 }

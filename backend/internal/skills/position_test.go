@@ -31,7 +31,7 @@ func TestPositionSkillsPriorityAndCap(t *testing.T) {
 		roleNames = append(roleNames, n)
 	}
 	var posIDs []string
-	for i := 0; i < 11; i++ {
+	for i := 0; i < MaxRunSkills; i++ { // enough direct and position skills to fill the run list
 		posIDs = append(posIDs, active(fmt.Sprintf("pos-%c", 'a'+i)).ID)
 	}
 	for _, n := range []string{"zz-direct", "zy-direct"} {

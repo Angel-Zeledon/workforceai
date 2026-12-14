@@ -82,7 +82,8 @@
     "fs",
     "docs",
     "spreadsheet",
-    "artifacts"
+    "artifacts",
+    "calendar"
   ],
   "permissions": [
     "read:quality",
@@ -161,17 +162,23 @@
     }
   ],
   "default_skills": [
-    "sop-writer",
-    "incident-postmortem",
     "audit-findings-report",
-    "risk-register",
+    "capa-nonconformity",
     "compliance-checklist",
-    "training-plan",
-    "onboarding-checklist",
-    "meeting-minutes",
-    "weekly-status-report",
+    "document-control",
+    "ehs-compliance-calendar",
+    "ehs-incident-report",
+    "incident-postmortem",
+    "internal-audit-program",
+    "internal-control-test",
     "knowledge-base-article",
+    "meeting-minutes",
+    "onboarding-checklist",
+    "quality-safety-indicators",
+    "risk-register",
     "security-incident-checklist",
-    "internal-control-test"
+    "sop-writer",
+    "training-plan",
+    "weekly-status-report"
   ]
 }

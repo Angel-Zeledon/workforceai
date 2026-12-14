@@ -1,0 +1,29 @@
+{
+ "id": "zoho_crm",
+ "kind": "crm",
+ "name": "Zoho CRM",
+ "vendor": "Zoho",
+ "transport": "mcp",
+ "profile": "zoho_crm",
+ "auth": "bearer",
+ "tools_from_profile": true,
+ "professions": [
+  "sales",
+  "support",
+  "marketing"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee cuentas, contactos y oportunidades; los cambios se proponen y los aprueba una persona.",
+   "data": "Clientes, oportunidades, actividades y montos"
+  },
+  "en": {
+   "what": "Reads accounts, contacts and opportunities; changes are proposed and approved by a person.",
+   "data": "Customers, opportunities, activities and amounts"
+  },
+  "pt": {
+   "what": "Lê contas, contatos e oportunidades; as alterações são propostas e aprovadas por uma pessoa.",
+   "data": "Clientes, oportunidades, atividades e valores"
+  }
+ }
+}

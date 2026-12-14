@@ -1,0 +1,93 @@
+{
+ "id": "servicenow",
+ "kind": "itsm",
+ "name": "ServiceNow",
+ "vendor": "ServiceNow",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "it_support",
+  "support",
+  "compliance_audit"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee tickets, cambios, incidentes y activos; crear o actualizar un registro lo aprueba una persona.",
+   "data": "Tickets, cambios, incidentes, activos y usuarios afectados"
+  },
+  "en": {
+   "what": "Reads tickets, changes, incidents and assets; creating or updating a record is approved by a person.",
+   "data": "Tickets, changes, incidents, assets and affected users"
+  },
+  "pt": {
+   "what": "Lê tickets, mudanças, incidentes e ativos; criar ou atualizar um registro é aprovado por uma pessoa.",
+   "data": "Tickets, mudanças, incidentes, ativos e usuários afetados"
+  }
+ },
+ "tools": [
+  {
+   "name": "search_records",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca registros",
+    "en": "Searches records",
+    "pt": "Busca registros"
+   }
+  },
+  {
+   "name": "get_record",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee un registro",
+    "en": "Reads a record",
+    "pt": "Lê um registro"
+   }
+  },
+  {
+   "name": "list_assets",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista activos",
+    "en": "Lists assets",
+    "pt": "Lista ativos"
+   }
+  },
+  {
+   "name": "create_incident",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Crea un incidente",
+    "en": "Creates an incident",
+    "pt": "Cria um incidente"
+   }
+  },
+  {
+   "name": "update_record",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Actualiza un registro",
+    "en": "Updates a record",
+    "pt": "Atualiza um registro"
+   }
+  },
+  {
+   "name": "create_change_request",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Crea una solicitud de cambio",
+    "en": "Creates a change request",
+    "pt": "Cria uma solicitação de mudança"
+   }
+  },
+  {
+   "name": "delete_record",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Elimina un registro",
+    "en": "Deletes a record",
+    "pt": "Exclui um registro"
+   }
+  }
+ ]
+}

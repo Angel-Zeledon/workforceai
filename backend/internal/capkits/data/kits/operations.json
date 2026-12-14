@@ -1,0 +1,144 @@
+{
+ "profession": "operations",
+ "tools": [
+  "fs",
+  "planner",
+  "inventory"
+ ],
+ "workflows": [
+  {
+   "id": "sop",
+   "skills": [
+    "sop-writer",
+    "sop-review-cycle"
+   ],
+   "i18n": {
+    "es": "Procedimientos vigentes",
+    "en": "Current procedures",
+    "pt": "Procedimentos vigentes"
+   }
+  },
+  {
+   "id": "morning_exceptions",
+   "skills": [
+    "morning-exceptions-list",
+    "shipping-delay-notice"
+   ],
+   "i18n": {
+    "es": "Reunión de la mañana",
+    "en": "Morning meeting",
+    "pt": "Reunião da manhã"
+   }
+  },
+  {
+   "id": "sales_ops_planning",
+   "skills": [
+    "sales-operations-planning"
+   ],
+   "i18n": {
+    "es": "S&OP mensual",
+    "en": "Monthly S&OP",
+    "pt": "S&OP mensal"
+   }
+  },
+  {
+   "id": "inventory",
+   "skills": [
+    "inventory-reorder-plan",
+    "cycle-count-reconciliation"
+   ],
+   "i18n": {
+    "es": "Inventarios",
+    "en": "Inventory",
+    "pt": "Estoques"
+   }
+  },
+  {
+   "id": "transport_customs",
+   "skills": [
+    "transport-document-check"
+   ],
+   "i18n": {
+    "es": "Transporte y comercio exterior",
+    "en": "Transport and foreign trade",
+    "pt": "Transporte e comércio exterior"
+   }
+  },
+  {
+   "id": "ops_system_profile",
+   "skills": [],
+   "i18n": {
+    "es": "Conexión con el sistema de operaciones",
+    "en": "Operations system connection",
+    "pt": "Conexão com o sistema de operações"
+   },
+   "platform": true
+  },
+  {
+   "id": "field_capture",
+   "skills": [
+    "field-capture-report"
+   ],
+   "i18n": {
+    "es": "Captura en campo",
+    "en": "Field capture",
+    "pt": "Captura em campo"
+   }
+  },
+  {
+   "id": "ops_projects",
+   "skills": [
+    "project-plan",
+    "risk-register",
+    "business-continuity-plan"
+   ],
+   "i18n": {
+    "es": "Proyectos, riesgos y continuidad",
+    "en": "Projects, risks and continuity",
+    "pt": "Projetos, riscos e continuidade"
+   },
+   "role": "project_manager"
+  }
+ ],
+ "extra_skills": [
+  "supplier-evaluation",
+  "vendor-comparison",
+  "rfq-request",
+  "purchase-order-draft",
+  "change-request"
+ ],
+ "connections": [
+  {
+   "catalog": "sap_s4hana",
+   "why": {
+    "es": "Para consultar inventarios, órdenes y entregas en SAP MM/WM/PP.",
+    "en": "To query inventory, orders and deliveries in SAP MM/WM/PP.",
+    "pt": "Para consultar estoques, ordens e entregas no SAP MM/WM/PP."
+   }
+  },
+  {
+   "catalog": "sap_business_one",
+   "why": {
+    "es": "Para empresas medianas que operan con SAP Business One.",
+    "en": "For mid-size companies that run on SAP Business One.",
+    "pt": "Para empresas médias que operam com SAP Business One."
+   }
+  },
+  {
+   "catalog": "odoo",
+   "why": {
+    "es": "Para operaciones y almacén en Odoo.",
+    "en": "For operations and warehouse in Odoo.",
+    "pt": "Para operações e armazém no Odoo."
+   }
+  },
+  {
+   "catalog": "company_mcp",
+   "why": {
+    "es": "Para el WMS, TMS u otro sistema de la propia empresa expuesto por su MCP.",
+    "en": "For the WMS, TMS or other company system exposed by its own MCP.",
+    "pt": "Para o WMS, TMS ou outro sistema da própria empresa exposto pelo seu MCP."
+   }
+  }
+ ]
+}
