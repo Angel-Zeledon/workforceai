@@ -3,8 +3,6 @@ package api
 
 import (
 	"aiworkforce/backend/internal/bizrec"
-	"aiworkforce/backend/internal/license"
-	"aiworkforce/backend/internal/onprem"
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/contentops"
@@ -15,8 +13,10 @@ import (
 	"aiworkforce/backend/internal/finrules"
 	"aiworkforce/backend/internal/grcops"
 	"aiworkforce/backend/internal/holding"
+	"aiworkforce/backend/internal/license"
 	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
+	"aiworkforce/backend/internal/onprem"
 	"aiworkforce/backend/internal/qehsops"
 	"aiworkforce/backend/internal/siem"
 	"aiworkforce/backend/internal/treasuryops"
@@ -54,6 +54,7 @@ import (
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/branch"
 	"aiworkforce/backend/internal/budgetcaps"
+	"aiworkforce/backend/internal/capkits"
 	"aiworkforce/backend/internal/chargeback"
 	"aiworkforce/backend/internal/chatread"
 	"aiworkforce/backend/internal/connections"
@@ -93,6 +94,7 @@ import (
 	"aiworkforce/backend/internal/integrations"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/linkimports"
+	"aiworkforce/backend/internal/mcpserver"
 	"aiworkforce/backend/internal/meetings" // meetings-block
 	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/memory"
@@ -127,7 +129,6 @@ import (
 	"aiworkforce/backend/internal/sandbox"
 	"aiworkforce/backend/internal/sessiontrace"
 	"aiworkforce/backend/internal/sharedsvc"
-	"aiworkforce/backend/internal/capkits"
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
 	"aiworkforce/backend/internal/slo"
@@ -494,6 +495,8 @@ type Deps struct {
 	// for. Optional: nil leaves them off (the legacy API tokens keep working).
 	PublicApps      *publicapi.Service
 	PublicDirectory publicapi.Directory
+	// MCPRules keeps the company's and departments' switches of the MCP tools (mcp_wire.go); nil = in memory.
+	MCPRules mcpserver.RuleStore
 	// VendorIntegrations is the v1 switch of vendor-specific integrations (VENDOR_INTEGRATIONS, internal/integrations):
 	// it gates the Slack channel routes and is reported to the UI in GET /org/settings. nil = every vendor
 	// integration on (package tests); the server always sets it (default off).
@@ -523,6 +526,9 @@ type server struct {
 	provisioned sync.Map
 	cmds        *commandsState
 	builder     *agentbuilder.Service // "Crear un agente" (agent_builder.go)
+	// mcp is the first-party MCP server; its tools run through mcpRouter, the router of this same server (mcp_wire.go).
+	mcp       *mcpserver.Server
+	mcpRouter http.Handler
 }
 
 // NewRouter builds the chi router.
@@ -543,6 +549,9 @@ func NewRouter(d Deps) http.Handler {
 	}
 	if d.Gmail != nil {
 		d.Gmail.Ask, d.Gmail.Requests, d.Gmail.Files = s.EntryAsker(), s.EntryRequester(), s.EntryDeliverables()
+	}
+	if d.PublicApps != nil {
+		s.mcp = mcpserver.New(mcpBackend{s}, d.MCPRules)
 	}
 	s.upgrader = websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: s.checkOrigin}
 	r := chi.NewRouter()
@@ -713,6 +722,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountM365(r)       // Microsoft 365: tenant, Teams app and add-in manifests (m365.go)
 			s.mountGmail(r)      // Gmail add-on: settings card
 			s.mountPublicApps(r) // apps of the public API: keys, scopes, OAuth consent
+			s.mountMCPAdmin(r)   // MCP server: endpoint, tool switches per company and department (mcp_wire.go)
 			s.mountV2(r)
 			s.mountQuestions(r)     // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r)   // monthly quota per person (person_quota.go)
@@ -746,6 +756,8 @@ func NewRouter(d Deps) http.Handler {
 	})
 	s.mountAgentJWKS(r) // the public keys that verify the credentials of the agents (agent_identity.go)
 	s.mountPublicAPI(r) // governance (single line): token-authenticated API at /api/public/v1
+	s.mcpRouter = r     // the tools of the MCP server run through this same router
+	s.mountMCPPublic(r) // the first-party MCP server: /mcp (mcp_wire.go)
 	return r
 }
 

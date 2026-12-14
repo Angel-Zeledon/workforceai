@@ -435,6 +435,7 @@ func run(log *slog.Logger) error {
 	deps.M365, deps.M365Config = m365Svc, m365Cfg
 	deps.Gmail = wireGmail(log, cfg, pg, authStore, cw.ctl, rec)          // Gmail add-on (internal/gmailaddon)
 	deps.PublicApps, deps.PublicDirectory = wirePublicApps(pg, authStore) // apps of the public API (internal/publicapi)
+	deps.MCPRules = wireMCPRules(pg)                                      // switches of the MCP tools per company and department (internal/mcpserver)
 	deps.Goals = goalsSvc
 	wireBizWork(&deps, pg, rec, officesSvc, ws.drive)                                                   // marketing and direction records (internal/bizrec, contentops, directionops)
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
