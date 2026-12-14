@@ -17,6 +17,24 @@ PY_IMG=python:3.12.9-slim
 NODE_IMG=node:24-bookworm-slim  # node --test needs native TypeScript stripping (>= 22.18)
 cmd="${1:-}"; shift || true
 
+# At most WFAI_DTEST_SLOTS runs at once across every worktree on this machine (default 4): many agents testing in
+# parallel froze the Docker VM (load > 100). A slot is a directory holding the owner's pid; a dead owner's slot is reused.
+acquire_slot() {
+  local dir=/tmp/wfai-dtest-slots max="${WFAI_DTEST_SLOTS:-4}" i
+  mkdir -p "$dir"
+  while :; do
+    for i in $(seq 1 "$max"); do
+      if mkdir "$dir/$i" 2>/dev/null; then
+        echo $$ > "$dir/$i/pid"; SLOT="$dir/$i"; trap 'rm -rf "$SLOT"' EXIT INT TERM; return 0
+      fi
+      local p; p=$(cat "$dir/$i/pid" 2>/dev/null || true)
+      if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$dir/$i"; fi
+    done
+    sleep 3
+  done
+}
+case "$cmd" in go|gopg|gorun|py|fe|ferun) acquire_slot ;; esac
+
 pg_up() {
   docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null
   if ! docker ps --format '{{.Names}}' | grep -qx wfai-pg; then

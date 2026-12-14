@@ -113,7 +113,10 @@ type Service struct {
 	// RevokeCredentials ends what the person created that outlives a session (API tokens); it returns how many.
 	RevokeCredentials func(ctx context.Context, org, userID string) (int, error)
 	Audit             func(ctx context.Context, org, actor, action string, details map[string]any)
-	Now               func() time.Time
+	// OnLeave (optional) is told of a completed departure: HR opens the offboarding checklist (internal/hrlegal). It must
+	// not fail the departure.
+	OnLeave func(ctx context.Context, org, actor, userID string, res LeaveResult)
+	Now     func() time.Time
 
 	mu sync.Mutex // serializes the writes of one process (check then write)
 }
@@ -626,6 +629,9 @@ func (s *Service) Leave(ctx context.Context, org, actor, userID string) (LeaveRe
 	}
 	s.audit(ctx, org, actor, "directory.leaver", map[string]any{"user_id": userID, "offices": res.Offices, "led": res.LedOffices,
 		"leadership_handed_to": res.HandedTo, "no_manager": res.NoManagerToLead, "agents_without_responsible": res.Agents, "api_tokens_revoked": res.Credentials})
+	if s.OnLeave != nil {
+		s.OnLeave(ctx, org, actor, userID, res)
+	}
 	return res, nil
 }
 

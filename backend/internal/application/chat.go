@@ -599,6 +599,9 @@ func (o *Orchestrator) runTurn(ctx context.Context, t *chatTurn) {
 	if o.chatRefuseInjection(ctx, t) {
 		return
 	}
+	if o.chatSensitive(ctx, t) { // harassment, health, a report: the company's own channel, nothing stored (chat_sensitive.go)
+		return
+	}
 	if o.chatRemember(ctx, t) { // "recuerda que...": a fact for the memory, not a task
 		return
 	}

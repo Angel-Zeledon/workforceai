@@ -1,0 +1,114 @@
+{
+  "schema": "aiw.workflow_template/1",
+  "key": "employee_offboarding",
+  "version": 1,
+  "category": "hr",
+  "name_key": "tpl.name",
+  "description_key": "tpl.description",
+  "request_key": "tpl.request",
+  "params": [
+    {
+      "key": "employee",
+      "label_key": "param.employee",
+      "required": true
+    },
+    {
+      "key": "last_day",
+      "label_key": "param.last_day",
+      "required": false,
+      "default_key": "param.last_day.default"
+    }
+  ],
+  "steps": [
+    {
+      "key": "close_access",
+      "title_key": "step.close_access.title",
+      "description_key": "step.close_access.desc",
+      "agent_role": "operations",
+      "depends_on": []
+    },
+    {
+      "key": "equipment",
+      "title_key": "step.equipment.title",
+      "description_key": "step.equipment.desc",
+      "agent_role": "operations",
+      "depends_on": []
+    },
+    {
+      "key": "handover",
+      "title_key": "step.handover.title",
+      "description_key": "step.handover.desc",
+      "agent_role": "assistant",
+      "depends_on": []
+    },
+    {
+      "key": "settlement_prep",
+      "title_key": "step.settlement_prep.title",
+      "description_key": "step.settlement_prep.desc",
+      "agent_role": "accounting",
+      "depends_on": []
+    },
+    {
+      "key": "verify_settlement",
+      "title_key": "step.verify_settlement.title",
+      "description_key": "step.verify_settlement.desc",
+      "agent_role": "hr",
+      "depends_on": [
+        "settlement_prep"
+      ],
+      "signoff": true
+    },
+    {
+      "key": "communications",
+      "title_key": "step.communications.title",
+      "description_key": "step.communications.desc",
+      "agent_role": "assistant",
+      "depends_on": [
+        "close_access",
+        "handover"
+      ]
+    }
+  ],
+  "i18n": {
+    "es": {
+      "tpl.name": "Baja de empleado",
+      "tpl.description": "Cierra accesos y equipo, traspasa el trabajo y prepara los datos del finiquito o la liquidación; una persona de RR. HH. o nómina verifica el cálculo antes de cualquier pago. Revisa con tu asesor los plazos y conceptos de tu país.",
+      "tpl.request": "Preparar la baja de {{employee}} con último día {{last_day}}",
+      "param.employee": "Nombre del empleado",
+      "param.last_day": "Último día de trabajo",
+      "param.last_day.default": "fecha por definir",
+      "step.close_access.title": "Cerrar los accesos de {{employee}}",
+      "step.close_access.desc": "Listar y cerrar las cuentas, credenciales y accesos de {{employee}} el último día ({{last_day}}). Confirmar con TI lo que la plataforma no pueda cerrar sola.",
+      "step.equipment.title": "Recuperar equipo y llaves de {{employee}}",
+      "step.equipment.desc": "Coordinar la devolución de equipo, tarjetas y llaves de {{employee}} y dejar registro de lo recibido.",
+      "step.handover.title": "Traspaso del trabajo de {{employee}}",
+      "step.handover.desc": "Listar lo que {{employee}} tenía asignado (tareas, archivos, clientes, agentes a su cargo) y proponer a quién pasa cada cosa. Cada traspaso lo confirma el líder del departamento.",
+      "step.settlement_prep.title": "Datos para el finiquito o la liquidación de {{employee}}",
+      "step.settlement_prep.desc": "Reunir los datos que nómina necesita (antigüedad, vacaciones pendientes, conceptos por pagar) como lista de verificación. No se calcula el finiquito aquí: lo calcula el sistema de nómina. Revisa con tu asesor los conceptos y plazos de pago del país.",
+      "step.verify_settlement.title": "Verificación del finiquito o la liquidación",
+      "step.verify_settlement.desc": "Una persona de RR. HH. o nómina, distinta de quien pidió la baja, revisa el cálculo hecho por el sistema de nómina contra la lista de verificación y lo aprueba. No se paga nada sin esta aprobación.",
+      "step.communications.title": "Comunicar la salida de {{employee}}",
+      "step.communications.desc": "Redactar el aviso a equipos y clientes afectados con el nuevo contacto. No se envía sin aprobación."
+    },
+    "en": {
+      "tpl.name": "Employee offboarding",
+      "tpl.description": "Closes access and equipment, hands the work over and prepares the data for the final settlement; a person in HR or payroll verifies the calculation before any payment. Check the deadlines and items of your country with your adviser.",
+      "tpl.request": "Prepare the offboarding of {{employee}} with last day {{last_day}}",
+      "param.employee": "Employee name",
+      "param.last_day": "Last working day",
+      "param.last_day.default": "date to be defined",
+      "step.close_access.title": "Close {{employee}}'s access",
+      "step.close_access.desc": "List and close {{employee}}'s accounts, credentials and access on the last day ({{last_day}}). Confirm with IT whatever the platform cannot close by itself.",
+      "step.equipment.title": "Recover {{employee}}'s equipment and keys",
+      "step.equipment.desc": "Coordinate the return of {{employee}}'s equipment, cards and keys and keep a record of what was received.",
+      "step.handover.title": "Hand over {{employee}}'s work",
+      "step.handover.desc": "List what {{employee}} had assigned (tasks, files, clients, agents in their care) and propose who takes each one. The department leader confirms each handover.",
+      "step.settlement_prep.title": "Data for {{employee}}'s final settlement",
+      "step.settlement_prep.desc": "Gather what payroll needs (seniority, pending leave, items to pay) as a checklist. The settlement is not calculated here: the payroll system calculates it. Check the items and payment deadlines of the country with your adviser.",
+      "step.verify_settlement.title": "Verification of the final settlement",
+      "step.verify_settlement.desc": "A person in HR or payroll, other than whoever asked for the departure, reviews the calculation made by the payroll system against the checklist and approves it. Nothing is paid without this approval.",
+      "step.communications.title": "Announce {{employee}}'s departure",
+      "step.communications.desc": "Draft the notice to the teams and clients affected with the new contact. It is not sent without approval."
+    }
+  }
+}
