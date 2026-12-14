@@ -30,7 +30,7 @@ MAX_PANEL_LIMIT = 100
 PARTS = ("year", "quarter", "month", "day", "weekday", "hour")
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏‪-‮⁦-⁩]")
-_DATA_KEYS = ("data_source_id", "saved_query_id", "metric", "plan", "group_by", "sort", "limit", "date_column")
+_DATA_KEYS = ("data_source_id", "saved_query_id", "metric", "plan", "group_by", "sort", "limit", "date_column", "kpi_source")
 
 
 class SpecError(ValueError):
@@ -208,6 +208,21 @@ def _panel(raw: Any, i: int, seen: set[str]) -> dict[str, Any]:
             out["limit"] = _int(d.get("limit"), f"{f}.limit", 1, MAX_PANEL_LIMIT, 1 if kind == "kpi" else DEFAULT_LIMIT)
             if kind == "pie" and out["limit"] > PIE_MAX:
                 raise _spec(f"{f}.limit", f"a pie shows at most {PIE_MAX} slices")
+            return out
+        ks = d.get("kpi_source")
+        if ks is not None:
+            if kind not in ("kpi", "line", "bar"):
+                raise _spec(f"{f}.kpi_source", "only for KPI, line and bar panels")
+            for k in ("data_source_id", "metric", "plan", "group_by", "sort", "date_column"):
+                if d.get(k) is not None:
+                    raise _spec(f"{f}.{k}", "not with a deployment KPI")
+            from pycaret_server.dashboards.query_seam import clean_kpi_source
+
+            try:
+                out["kpi_source"] = clean_kpi_source(ks)
+            except ValueError as exc:
+                raise _spec(f"{f}.kpi_source", str(exc)) from None
+            out["limit"] = _int(d.get("limit"), f"{f}.limit", 1, MAX_PANEL_LIMIT, 1 if kind == "kpi" else DEFAULT_LIMIT)
             return out
         ds = d.get("data_source_id")
         if not isinstance(ds, str) or not 1 <= len(ds) <= 64:

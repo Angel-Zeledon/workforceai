@@ -212,3 +212,79 @@ $H/run-sh.sh $WT int22-alembic-pg mymlflow-test 'cd services/api && PYCARET_DATA
 ## Final state
 
 All work is committed on `feat/studio-v2-int22` and nothing was pushed. Alembic has one head, `b3d5f7a9c1e2`. tsc and eslint are clean.
+
+---
+
+# INT22b (2026-12-13/14, same branch `feat/studio-v2-int22`, from c825a5f1e)
+
+One `--no-ff` merge commit per branch ("INT22b: merge <branch>"), integration fixes as separate commits. Nothing pushed; docs/revamp untouched. `git log --oneline --merges c825a5f1e..HEAD --first-parent` lists the merges.
+
+## Merged (order)
+nav-personas, entity-graph, inbox-activity, helptips, api-only-ui, de-transforms, byomodel, bi-rls, bi-semantic, analyst-dash, **analyst-sql** (controller: right after dash), analyst-pivot, analyst-reports, agentcore, agents-ship, learn-professions, **w1-requests-materialize** and **w1-pred-to-data** (controller messages, from the LATER list). Still LATER: w1-connectors, deploytargets.
+Reports copied into main handoff/ledger: c1fix-{misc,ops,train,web}, leaderlock, llmbase, helptips, bi-semantic, analyst-pivot, agentcore, w1-requests-materialize.
+
+## Conflicts
+- i18n JSON: 3-way key merge (union; on value conflicts int22 = nav-personas wording wins: "Transformations", "SQL", "Paneles", "Agents", ...). Some branch bases had invalid JSON at the merge base (conflict markers in their history): merged against an empty base, checked no `_many` keys and no stray keys.
+- Shell (App.tsx / routes.ts / Layout.tsx): nav-personas' file taken, every `AreaPlaceholder` replaced by the real page and every `placeholder: true` dropped (Inbox, Requests, Transformations, SQL, Explore, Dashboards, Semantic models, Subscriptions, Agents). AreaPlaceholder is no longer routed (page + test kept).
+- trackcompat boards renamed `pages/RunBoards.tsx` / `RunBoardView.tsx` (Run charts, /runs/charts); BI owns `pages/Dashboards.tsx`, `/dashboards`, `/dashboards/:dashboardId`.
+- Settings sections from branches moved to the IA: bi-semantic `semantic` -> `/semantic-models` (SemanticModelsPage), analyst-reports `#scheduled-reports` -> `/subscriptions` (SubscriptionsPage), agentcore Models tab `agents` -> `/agents` (agents-ship's Agents page, plus `/agents/:agentId`), byomodel import stays in Models. Links to moved settings (`metrics`, `costs`) point at the pages.
+- Caps / usage (config, PlanLimitsRead, web PlanLimits, UsageItem literal + web + UsagePlan label/icon/help): unioned and deduplicated; added the missing pieces (`dashboards`, `saved_queries` usage; pivot, report caps on the web type; transforms/dashboards/saved-query help tips en+es).
+- db/models.py class blocks, billing UsageItem blocks, openapi tag dicts, endpoints.ts api objects: reconstructed by hand (both sides kept, one block each).
+- tests/_error_codes.py: superset; `scale_dataset_too_large_for_memory` kept (int22 version; analyst-reports dropped it).
+
+## Alembic
+One linear chain, 119 revisions, single head **`18ee2bef8677`**, no merge revisions:
+`b3d5f7a9c1e2` -> a916cc235fe8 (ui_states) -> b5fb209db1e8 (entity graph) -> b25549feb311 (inbox) -> 9407b9c5d9e8 (transforms) -> 7894a089fea5 (model uploads) -> c4e8a2d6f0b7 (bi-rls) -> d5b7c9e1a3f0 (semantic) -> c4e6a8b0d2f1 (dashboards) -> e7b3d9f1a5c8 (saved queries) -> c4e6a8b0d2f5 (pivots) -> d5f7a9c1e3b5 (reports) -> d3a7c1e5b9f2 (agent runtime) -> 0d0593f1f307 (agents-ship, tuple removed) -> e56a92c1cb12 (requests, 4-parent tuple removed) -> 18ee2bef8677 (pred sink, 5-parent tuple removed). Only `down_revision`/`Revises:` edited; ids unchanged.
+int22b-alembic1 (SQLite): upgrade head, downgrade to prod head `e8b2d4f6a1c3`, upgrade head: OK. Postgres still for c3.
+
+## RBAC (central matrix)
+Tags classified: model-uploads (model.register; pickle/joblib keep `models.upload_executable` in the handler; byomodel's permissions.py is now documentation), bi-security (settings.manage; embed tokens report.share), semantic-models, dashboards, queries, pivot (analysis.write; query/compile/saved-run, pivot runs, semantic query = workspace.read; dashboard shares report.share), analyst-reports (report.share; preview read), agent-runtime/agent-hooks/agent-gateway (agents-ship's rules; decision route approval.decide), requests/materialize (branch rules). Duplicate dict keys removed. Probe int22b-probe2: 1594 routes, no fallback, no undeclared or duplicate OpenAPI tag, GET non-read only the 4 ADMIN_READS, no LLM write route missing from the demo list.
+Base failures fixed: demo restriction for `PUT|DELETE /llm-endpoints/{id}/guardrails`; evidence-packs GET is read-classified (no longer in the GET-not-read list).
+
+## Seams wired
+- Row security (bi-rls): `ask_data._prepare(..., viewer)` everywhere (semantic queries, dashboard panels, pivots: these raised TypeError after bi-rls); SQL editor uploads run on `secure_frame`, connection SQL refused to enforced viewers; saved-query panels and report sources pass the viewer through; scheduled reports read with the owner's viewer and **mail on protected data is rendered per recipient** with their own viewer (refused recipients skipped, counted); raw paths guarded via new `bi_security.guard_user_raw` (scale profile / sample preview / pushdown preview, LLM extract preview, data-prep previews; profile/doctor/validation/notebook samples already were; connection SQL preview needs a SQL-run role no enforced role has).
+- Dashboard embed page `GET /embed/d/<token>`: bi-rls token kind `dashboard`, live render with the token's viewer as the creator, CSP `frame-ancestors` = token origins, no-store/no-referrer; path redacted in access logs.
+- analyst-sql -> dashboards: `api/queries.py` registers the `SavedQueryRunner` (`run_saved_query`, viewer-aware, no request = no rate-limit double count); PanelDialog "saved SQL query" mode (en+es, help tip); global filters now apply to saved-query panel rows on columns the result has (unit test).
+- Scheduled reports: ReportSource kinds `saved_query` and `dashboard` (backend + UI picker + source names in the list).
+- entity-graph: page URLs match the IA (`/runs/charts/<id>`, `/subscriptions?schedule=`, `/explore?pivot=`); SQL / Explore / Subscriptions open `?query=` / `?pivot=` / `?schedule=`; LineageToggle on DeploymentDetail (overview) and RunDetail.
+- inbox-activity: InboxBell mounted in Layout, new `InboxPanel` on Home (direct imports, seams removed); de-transforms `emit_activity` fixed to the real `activity.emit(verb, ...)` signature (it silently failed); agent approval requests and failed scheduled reports emit inbox items; agents-ship/comments emits already matched.
+- byomodel: uploaded pickle/joblib read through `artifact_integrity.read_verified` (store signs on write).
+- agents-ship chat tokens (`age_...`) stay separate from bi-rls embed tokens (documented in `bi_security/embed.py`), redacted in logs.
+- requests-materialize: dashboard "Ask data science" button mounted; dashboards resolved from `pycaret_server.db`.
+- pred-to-data: run boards stay "Run charts" at `/runs/charts` (`/runboards[/:id]` redirect); PanelDialog modes metric / saved plan / saved SQL query / deployment numbers, scheduled-report sources metric / saved plan / saved SQL query / dashboard / deployment KPI; its duplicate authz entries dropped (reports writes stay report.share). Controller's gap list: (1) saved-query panels are wired (request-optional `run_saved_query`, render-level rate limit), (2) raw connection SQL is refused to row-security-enforced viewers, (3) done, (4) test_bi_rls green at int22b-py5, (5) EXTRA stored codes verified against every merged branch (none missing).
+- test_error_codes: agentcore's `_deny(db, step, code)` collided with the scanner's `_deny` helper (bi-rls): renamed `_deny_step`.
+- apps/learn + apps/site: `npm run lint` = `eslint .` with `eslint.config.mjs` (FlatCompat next/core-web-vitals + next/typescript; no new dependency); learn `courses.ts` fixed for `no-assign-module-variable`.
+- No `*-E` files tracked. vitest `beforeEach(() => x.mockReset())` sweep: none left; lint guard already in place.
+
+## Checks (Docker rig, labels int22b-*)
+| Label | HEAD | What | Result |
+|---|---|---|---|
+| int22b-1..8 | various | web tsc / eslint while merging | errors fixed as found (HelpId union, settings links, i18n key typing, endpoints.ts block, react-refresh disables) |
+| int22b-probe1/2 | ec1067113 | create_app route walk + authz classify + OpenAPI tags + demo list | 1594 routes, 0 fallback, 0 undeclared/duplicate tags, 0 LLM write route missing from demo |
+| int22b-alembic1/2 | 345124971 / final | SQLite upgrade head, downgrade e8b2d4f6a1c3, upgrade head | OK, head e56a92c1cb12 |
+| int22b-learn2 | ec1067113 | apps/learn lint + typecheck, apps/site lint | all rc 0 |
+| int22b-ci4 | f548ba9ec | web tsc -b, eslint --max-warnings 0, full vitest (maxForks 3) | **tsc 0, eslint 0, vitest 3562 passed / 0 failed** |
+| int22b-py1 | 53df9d227 | pytest: analyst_reports, authz_routes, bi_rls, dashboards, data_contracts_stored, demo, entity_graph, error_codes, inbox_activity, model_uploads, pivot_api/engine, queries_api/unit, semantic_api/engine, transforms, ui_state, billing | 748 passed, 1 failed (report kinds list grew: test updated) |
+| int22b-py2 | ec1067113 | pytest: agent_runtime, agents_ship, requests_materialize, leader_lock (migration chain), int21c_seams (PlanLimits sync), llm_endpoints (demo), evidence | **276 passed, 0 failed** |
+| int22b-py3 | 96f7ee8fe | re-run of the files touched after py1 | **hung** in test_analyst_reports: a report-failure `activity.emit` inside the runner's open write transaction waited on the SQLite lock; fixed (emit after commit; agent approvals end the read first) |
+| int22b-py4 | fix | test_analyst_reports (thread timeout) | **41 passed** |
+| int22b-py5 | 52744fcd2 | authz_routes, demo, error_codes, bi_rls, dashboards, agent_runtime | 227 passed, 5 failed (all test_error_codes: `_deny` name clash, fixed) |
+| int22b-py6 | 52744fcd2 | queries_api, pivot_api, dataprep_api, llm_extract, scale_api, entity_graph | **160 passed, 0 failed** |
+| int22b-probe3 | after pred-to-data | route walk + Alembic up/down/up (SQLite) | 1609 routes, 0 fallback, 0 tag issues, head 18ee2bef8677 |
+| int22b-py7 | after pred-to-data | pred_sink, write_frame, error_codes, authz_routes, analyst_reports, demo | 212 passed, 1 failed (orphan string `report_rls_denied`: the code is raised again) |
+| int22b-py8 | after pred-to-data | dashboards, queries_api, bi_rls, billing, int21c_seams | **199 passed, 0 failed** |
+| int22b-ci5/ci6 | after pred-to-data | web full vitest / tsc + eslint after the import fix | vitest **3597 passed, 0 failed**; tsc 0, eslint 0 (ci6) |
+| int22b-py9 | final | error_codes + analyst_reports | **48 passed, 0 failed** |
+
+Tests changed deliberately: App.routing / Layout / personas (former placeholders are real pages), RunBoards rename, dashboards fake runner accepts `viewer`, transforms/explore i18n tests read `es` through a map, report kinds list. New: saved-query panel filters, runner registration, report source kinds, panel 'query' mode helper.
+
+## Not done / for c3 and later
+- Full API / engine / MCP / SDK suites and Alembic on Postgres: campaign c3 (controller).
+- LATER branches not merged: w1-connectors, deploytargets, w1-pred-to-data.
+- Global filters on saved-query panels filter the rows the query returned (after its row cap), not inside the SQL.
+- Emailed reports on protected data re-run the source once per enforced recipient (cost grows with recipients; capped by report recipient limits).
+- Webhook payloads of scheduled reports carry the owner's view (webhooks are workspace-level integrations).
+- Watch for the same pattern elsewhere: `activity.emit` opens its own session, so callers must not hold an open write transaction (SQLite waits forever; Postgres row locks could too).
+- `activity.links` asks `entities.url_for`, which entity-graph does not export: inbox links fall back to activity's own path table.
+- Embed page `/embed/d/<token>` has no automated test yet (manual: mint a dashboard token in Settings > Security, open it from an allowed origin).
+- Notify workforceai-9c: learn-professions (tracks + apps/learn/content/tracks-coverage.md) is integrated on feat/studio-v2-int22.

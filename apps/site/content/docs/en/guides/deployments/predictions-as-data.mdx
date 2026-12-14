@@ -1,0 +1,68 @@
+---
+title: "Predictions as data"
+description: "Keep a deployment's predictions and its daily health as tables that analysts query, chart and report on, and write them back to your own database."
+status: complete
+updated: "2026-12-14"
+lessons:
+  - "mlops/deployment"
+---
+
+Predictions are only useful when the people who act on them can look at them. **Publish predictions as a table** keeps every prediction of a deployment in one table, next to a daily **model health** table, so analysts can use them in the SQL editor, dashboards, pivots, scheduled reports and Ask your data without asking an engineer for an export. You can also write the same rows to a table in your own database.
+
+## Turn it on
+
+Open a deployment, select the **Test** tab and find the **Publish predictions as a table** card. Choose:
+
+- **Which predictions.** Batch files and scheduled runs keep every row they score. Online calls keep the sampled rows of the prediction log, folded in every few minutes.
+- **Id column.** The input column that says who or what was scored. It fills `business_id`, so results can be joined to your own tables and to outcomes that arrive later.
+- **Extra columns.** Up to 10 input columns copied as `attr_<name>`, for example `region`. Row security and dashboard filters can use them.
+- **Retention.** How many days rows are kept. Older rows are removed.
+
+The two tables appear under **Data** as ordinary data sources, named `predictions_<endpoint>` and `model_health_<endpoint>`. They are rewritten on every sync, so do not upload over them. **Sync now** folds in new online rows and republishes at once. Switching publishing off stops new rows and keeps what is there. A lineage edge from the deployment to each table shows up in the lineage view.
+
+## The predictions table
+
+Rows are only ever added, and a run that is processed twice adds nothing the second time.
+
+| Column | What it holds |
+|---|---|
+| `prediction_id` | A stable id of the scored row. |
+| `prediction_date`, `scored_at` | The day (the partition) and the moment it was scored. |
+| `source`, `source_id` | `batch`, `schedule` or `online`, and the id of the batch, run or request. |
+| `business_id` | The value of your id column. |
+| `prediction`, `score`, `decision` | The predicted value, the probability of the positive class (or the value, for regression) and the yes/no decision when the deployment has a decision rule. |
+| `reason_codes` | Adverse-action reason codes, when reason codes are on. |
+| `model_version`, `trace_id` | The registry version that scored the row, and the trace to follow it back. |
+| `attr_<name>` | Your extra columns. |
+
+People who objected to marketing profiling never reach this table. Rows past the daily limit of your workspace are not kept.
+
+## The model health table
+
+One row per day for the last 90 days: requests, rows scored, errors and error rate, latency p50 and p95, the worst drift score and status, serving cost, and the outcomes that arrived later with their positive rate. The same numbers are on the card for the last 7, 30 or 90 days.
+
+## Use it
+
+- **SQL editor.** Choose the table as the source and write plain SQL against it.
+- **Dashboards.** **Create the Model in production dashboard** builds a ready dashboard with volume, error rate, latency, drift, cost and decisions. In your own dashboards a panel can also read a **deployment number** live (volume, requests, errors, latency, drift, cost, outcomes) without any table.
+- **Scheduled reports.** Report on a metric or a saved question over the tables, or pick **A deployment number** to mail it, or alert when it crosses a line. Drift status is text, so it cannot raise an alert.
+- **Ask your data.** Ask questions of the predictions table in plain words.
+
+## Row security
+
+The tables are data sources, so [row security](/docs/security/row-security/) applies as to any other: add a policy on `business_id` or on an `attr_` column, and each viewer sees only their rows in the SQL editor, dashboards, Ask your data and scheduled reports.
+
+## Write back to your database
+
+Under **Write back to a database**, add a destination: a connection, a table, and a mode.
+
+- **Postgres, Redshift, MySQL, SQL Server, Snowflake and BigQuery** connections are supported.
+- **Append** adds rows. **Merge on keys** updates the rows whose key columns already exist and adds the rest, so running again never duplicates. The default key is `prediction_id`; use `business_id` to keep only the latest prediction per customer.
+- **Nothing is ever dropped, truncated or altered.** A missing table is created with the right columns (you can turn that off), and a table that lacks a column is refused. A merge goes through a temporary table, so a failed write leaves your table untouched.
+- **A workspace administrator allows writing once per connection**, optionally for one schema only. Without that no destination on the connection is accepted.
+
+Each new batch of rows is written as soon as it is kept. **Write now** retries after an error, and the destination shows the result of the last write.
+
+## Limits
+
+Evaluation accounts have a limit on prediction tables, on rows kept per day, on retention and on write-back destinations, shown in **Usage and limits**. They count again every day at 00:00 UTC. Licensed installs have none.

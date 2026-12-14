@@ -90,7 +90,14 @@ def _fail(db: Session, sched: ReportSchedule, run: ReportRun, code: str, params:
     except Exception:  # noqa: BLE001
         _log.exception("failure notice of report %s failed", sched.id)
     run.details = details
-    # Inbox (inbox-activity): the owner sees the failure next to other work items.
+
+
+def _inbox_failure(sched: ReportSchedule, run: ReportRun) -> None:
+    """Inbox (inbox-activity): the owner sees a failed run next to other work items.
+
+    Called after the run is committed: ``activity.emit`` writes through its own session, which
+    would wait on the runner's open write transaction (SQLite) if called inside it.
+    """
     try:
         from pycaret_server.activity import emit
 
@@ -100,9 +107,9 @@ def _fail(db: Session, sched: ReportSchedule, run: ReportRun, code: str, params:
             entity_kind="report",
             entity_id=sched.id,
             entity_name=sched.name,
-            summary=f"{sched.name}: {message}"[:300],
+            summary=f"{sched.name}: {run.error or run.error_code}"[:300],
             severity="error",
-            payload={"run_id": run.id, "error_code": code, "paused": not sched.enabled},
+            payload={"run_id": run.id, "error_code": run.error_code, "paused": not sched.enabled},
             owners=[sched.created_by] if sched.created_by else [],
             link=f"/workspaces/{sched.workspace_id}/subscriptions?schedule={sched.id}",
         )
@@ -161,4 +168,6 @@ def run_schedule(db: Session, sched: ReportSchedule, trigger: str) -> ReportRun:
     sched.last_run_at = now
     db.commit()
     db.refresh(run)
+    if run.status == "failed":
+        _inbox_failure(sched, run)
     return run

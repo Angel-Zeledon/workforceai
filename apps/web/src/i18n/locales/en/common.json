@@ -338,7 +338,9 @@
       "costs": "Costs",
       "projects": "Projects",
       "agent": "AI agent",
-      "agentChat": "Chat"
+      "agentChat": "Chat",
+      "runBoards": "Run charts",
+      "runBoard": "Run chart"
     }
   },
   "access": {

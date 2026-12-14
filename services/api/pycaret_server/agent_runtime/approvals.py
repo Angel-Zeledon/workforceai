@@ -128,17 +128,20 @@ def notify_pending(db: Session, run: AgentRtRun, step: AgentRtStep) -> None:
         from pycaret_server.activity import emit
         from pycaret_server.model_approvals import approver_ids
 
+        notify = [u for u in approver_ids(db, run.workspace_id) if u != run.initiated_by]
+        ws_id, agent_id, initiated_by, run_id = run.workspace_id, run.agent_id, run.initiated_by, run.id
+        db.commit()  # end the read so emit's own write session never waits on this one (SQLite)
         emit(
             "agent.approval_requested",
-            workspace_id=run.workspace_id,
+            workspace_id=ws_id,
             entity_kind="agent",
-            entity_id=run.agent_id,
-            actor_id=run.initiated_by,
+            entity_id=agent_id,
+            actor_id=initiated_by,
             summary=f"An agent wants to use {step.tool}"[:300],
             severity="warning" if step.risk in ("write", "destructive", "high") else "info",
-            payload={"run_id": run.id, "tool": step.tool, "risk": step.risk},
-            notify=[u for u in approver_ids(db, run.workspace_id) if u != run.initiated_by],
-            link=f"/workspaces/{run.workspace_id}/agents",
+            payload={"run_id": run_id, "tool": step.tool, "risk": step.risk},
+            notify=notify,
+            link=f"/workspaces/{ws_id}/agents/{agent_id}",
         )
     except Exception:  # noqa: BLE001
         _log.debug("agent approval inbox item not sent", exc_info=True)

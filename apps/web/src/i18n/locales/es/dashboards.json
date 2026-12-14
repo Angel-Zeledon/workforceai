@@ -106,7 +106,11 @@
       "group": "agrupar por",
       "plan": "plan de consulta",
       "pieLimit": "como máximo 12 porciones",
-      "savedQuery": "consulta guardada"
+      "savedQuery": "consulta guardada",
+      "deploymentKind": "un panel KPI, de líneas o de barras",
+      "deployment": "despliegue",
+      "measure": "número",
+      "days": "días (1 a 365)"
     },
     "save": "Guardar panel",
     "modeQuery": "Una consulta SQL guardada",

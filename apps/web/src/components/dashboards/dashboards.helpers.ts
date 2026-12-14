@@ -80,8 +80,8 @@ export function parsePlan(text: string): { ok: true; plan: Record<string, unknow
 }
 
 /** What a panel form still lacks before it can be saved; empty when it is complete. */
-/** Where a panel's numbers come from: an approved metric, a saved Ask plan or a saved SQL query. */
-export type PanelMode = 'metric' | 'plan' | 'query';
+/** Where a panel's numbers come from: an approved metric, a saved Ask plan, a saved SQL query or a deployment's numbers. */
+export type PanelMode = 'metric' | 'plan' | 'query' | 'deployment';
 
 export function panelProblems(p: DashboardPanelSpec, mode: PanelMode): string[] {
   const out: string[] = [];
@@ -93,6 +93,14 @@ export function panelProblems(p: DashboardPanelSpec, mode: PanelMode): string[] 
   if (mode === 'query') {
     if (!p.saved_query_id) out.push('savedQuery');
     if (p.kind === 'pie' && (p.limit ?? 0) > PIE_MAX) out.push('pieLimit');
+    return out;
+  }
+  if (mode === 'deployment') {
+    const k = p.kpi_source;
+    if (p.kind !== 'kpi' && p.kind !== 'line' && p.kind !== 'bar') out.push('deploymentKind');
+    if (!k?.deployment_id) out.push('deployment');
+    if (!k?.measure) out.push('measure');
+    if (k && (!Number.isInteger(k.days) || k.days < 1 || k.days > 365)) out.push('days');
     return out;
   }
   if (!p.data_source_id) out.push('source');

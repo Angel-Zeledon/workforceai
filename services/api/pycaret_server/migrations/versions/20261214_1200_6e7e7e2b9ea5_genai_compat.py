@@ -1,7 +1,7 @@
 """GenAI compatibility layer: protocol trace rows, assessments, prompt tags.
 
 Revision ID: 6e7e7e2b9ea5
-Revises: e56a92c1cb12
+Revises: 18ee2bef8677
 Create Date: 2026-12-14 12:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "6e7e7e2b9ea5"
-down_revision = "e56a92c1cb12"
+down_revision = "18ee2bef8677"  # re-chained over pred_sink when int22 moved on
 branch_labels = None
 depends_on = None
 

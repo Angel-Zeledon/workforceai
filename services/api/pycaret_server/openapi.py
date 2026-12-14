@@ -460,6 +460,10 @@ TAGS: list[dict[str, str]] = [
         "name": "dashboards",
         "description": "Dashboards: versioned documents of panels (KPI, table, bar, line, pie, text) over governed metrics or saved Ask-your-data queries, with global date and category filters computed on the server, and read-only share links that freeze a snapshot.",
     },
+    {
+        "name": "prediction-sink",
+        "description": "Predictions and model health as data: a deployment's batch, scheduled and sampled online predictions kept as an append-only table that is also a data source (SQL editor, dashboards, reports, Ask your data), a daily model-health table, and write-back to Postgres, MySQL, SQL Server, Snowflake or BigQuery (insert or merge on keys, opt-in per connection).",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},

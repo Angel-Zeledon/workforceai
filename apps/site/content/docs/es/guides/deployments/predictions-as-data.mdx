@@ -1,0 +1,69 @@
+---
+sourceHash: "d556ba529729"
+title: "Predicciones como datos"
+description: "Guarda las predicciones de un despliegue y su salud diaria como tablas que los analistas consultan, grafican y reportan, y escríbelas en tu propia base de datos."
+status: complete
+updated: "2026-12-14"
+lessons:
+  - "mlops/deployment"
+---
+
+Las predicciones solo sirven cuando quienes actúan sobre ellas pueden verlas. **Publicar predicciones como tabla** guarda todas las predicciones de un despliegue en una tabla, junto a una tabla diaria de **salud del modelo**, para que los analistas las usen en el editor SQL, los paneles, las tablas dinámicas, los informes programados y Pregunta a tus datos sin pedir una exportación a un ingeniero. También puedes escribir las mismas filas en una tabla de tu propia base de datos.
+
+## Actívalo
+
+Abre un despliegue, selecciona la pestaña **Probar** y busca la tarjeta **Publicar predicciones como tabla**. Elige:
+
+- **Qué predicciones.** Los archivos por lotes y las ejecuciones programadas guardan todas las filas que puntúan. Las llamadas online guardan las filas muestreadas del registro de predicciones, incorporadas cada pocos minutos.
+- **Columna de id.** La columna de entrada que dice a quién o qué se puntuó. Rellena `business_id`, así que los resultados se pueden cruzar con tus tablas y con resultados que llegan después.
+- **Columnas extra.** Hasta 10 columnas de entrada copiadas como `attr_<nombre>`, por ejemplo `region`. La seguridad por filas y los filtros de los paneles pueden usarlas.
+- **Retención.** Cuántos días se guardan las filas. Las más antiguas se eliminan.
+
+Las dos tablas aparecen en **Datos** como fuentes de datos normales, con los nombres `predictions_<endpoint>` y `model_health_<endpoint>`. Se reescriben en cada sincronización, así que no subas archivos encima. **Sincronizar ahora** incorpora las filas online nuevas y republica al instante. Desactivar la publicación detiene las filas nuevas y conserva lo que hay. Una arista de linaje del despliegue a cada tabla aparece en la vista de linaje.
+
+## La tabla de predicciones
+
+Las filas solo se añaden, y una ejecución procesada dos veces no añade nada la segunda vez.
+
+| Columna | Qué contiene |
+|---|---|
+| `prediction_id` | Un id estable de la fila puntuada. |
+| `prediction_date`, `scored_at` | El día (la partición) y el momento en que se puntuó. |
+| `source`, `source_id` | `batch`, `schedule` u `online`, y el id del lote, la ejecución o la petición. |
+| `business_id` | El valor de tu columna de id. |
+| `prediction`, `score`, `decision` | El valor predicho, la probabilidad de la clase positiva (o el valor, en regresión) y la decisión sí/no cuando el despliegue tiene regla de decisión. |
+| `reason_codes` | Códigos de motivo de acción adversa, si están activados. |
+| `model_version`, `trace_id` | La versión del registro que puntuó la fila y la traza para seguirla. |
+| `attr_<nombre>` | Tus columnas extra. |
+
+Las personas que se opusieron a la elaboración de perfiles de marketing no llegan a esta tabla. Las filas que superan el límite diario de tu espacio no se guardan.
+
+## La tabla de salud del modelo
+
+Una fila por día de los últimos 90 días: peticiones, filas puntuadas, errores y tasa de error, latencia p50 y p95, la peor deriva (puntuación y estado), coste de servicio y los resultados que llegaron después con su tasa de positivos. Los mismos números están en la tarjeta para los últimos 7, 30 o 90 días.
+
+## Úsalo
+
+- **Editor SQL.** Elige la tabla como fuente y escribe SQL normal sobre ella.
+- **Paneles.** **Crear el panel Modelo en producción** genera un panel listo con volumen, tasa de error, latencia, deriva, coste y decisiones. En tus propios paneles, un panel también puede leer en vivo un **número de un despliegue** (volumen, peticiones, errores, latencia, deriva, coste, resultados) sin necesidad de tabla.
+- **Informes programados.** Informa de una métrica o de una pregunta guardada sobre las tablas, o elige **Un número de un despliegue** para enviarlo por correo o alertar cuando cruce una línea. El estado de deriva es texto, así que no puede lanzar una alerta.
+- **Pregunta a tus datos.** Haz preguntas a la tabla de predicciones con tus palabras.
+
+## Seguridad por filas
+
+Las tablas son fuentes de datos, así que la [seguridad por filas](/docs/security/row-security/) se aplica como a cualquier otra: añade una política sobre `business_id` o sobre una columna `attr_` y cada persona verá solo sus filas en el editor SQL, los paneles, Pregunta a tus datos y los informes programados.
+
+## Escribir en tu base de datos
+
+En **Escribir en una base de datos**, añade un destino: una conexión, una tabla y un modo.
+
+- Se admiten conexiones de **Postgres, Redshift, MySQL, SQL Server, Snowflake y BigQuery**.
+- **Añadir** agrega filas. **Fusionar por claves** actualiza las filas cuyas columnas clave ya existen y agrega el resto, así que repetir nunca duplica. La clave por defecto es `prediction_id`; usa `business_id` para conservar solo la última predicción por cliente.
+- **Nunca se borra, trunca ni altera nada.** Una tabla inexistente se crea con las columnas correctas (puedes desactivarlo) y una tabla a la que le falta una columna se rechaza. Una fusión pasa por una tabla temporal, así que una escritura fallida deja tu tabla intacta.
+- **Un administrador del espacio permite la escritura una vez por conexión**, y opcionalmente solo para un esquema. Sin eso no se acepta ningún destino de la conexión.
+
+Cada lote nuevo de filas se escribe en cuanto se guarda. **Escribir ahora** reintenta tras un error y el destino muestra el resultado de la última escritura.
+
+## Límites
+
+Las cuentas de evaluación tienen un límite de tablas de predicciones, de filas guardadas por día, de retención y de destinos de escritura, que se ven en **Uso y límites**. Se cuentan de nuevo cada día a las 00:00 UTC. Las instalaciones con licencia no tienen ninguno.

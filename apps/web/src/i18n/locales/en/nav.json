@@ -200,7 +200,9 @@
     "modelExtensions": "Custom metrics & estimators",
     "runCharts": "Run charts",
     "runChart": "Run chart",
-    "agent": "Agent"
+    "agent": "Agent",
+    "runBoards": "Run charts",
+    "runBoard": "Run chart"
   },
   "serviceStatus": "Service status",
   "subItems": {
