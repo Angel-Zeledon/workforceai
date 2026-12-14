@@ -418,6 +418,7 @@ def start_server(
     name: str | None = None,
     env: dict[str, Any] | None = None,
     request: Any = None,
+    pool_id: str | None = None,
 ) -> NotebookServer:
     require_enabled()
     s = get_settings()
@@ -453,8 +454,13 @@ def start_server(
             server_id=existing.id,
         )
     agent: ComputeAgent | None = None
+    pool = None
     if runtime == "agent":
         agent = _pick_agent(db, workspace_id, agent_id)
+    elif runtime == "kubernetes":
+        from pycaret_server.compute.workloads import notebook_pool
+
+        pool = notebook_pool(db, workspace_id, pool_id, chosen.cpu, chosen.memory_mb, int(chosen.gpu or 0))
     elif runtime != "docker":
         raise ApiError(
             status.HTTP_409_CONFLICT, "notebook_runtime_unavailable",
@@ -510,7 +516,7 @@ def start_server(
         db, "notebook.server.start", request=request, user_id=user.id, workspace_id=workspace_id,
         target_type="notebook_server", target_id=srv.id,
         payload={"size": chosen.name, "flavor": flavor, "runtime": runtime,
-                 "agent_id": srv.agent_id, "access": access},
+                 "agent_id": srv.agent_id, "access": access, "pool_id": pool.id if pool is not None else None},
     )
     if runtime == "agent":
         assert agent is not None
@@ -524,9 +530,23 @@ def start_server(
         )
         db.commit()
     else:
-        _start_direct(db, srv, spec_env)
+        _start_direct(db, srv, spec_env, launcher=_pool_launcher(pool.id) if pool is not None else None)
     db.refresh(srv)
     return srv
+
+
+def _pool_launcher(pool_id: str | None = None) -> Any:
+    from pycaret_server.compute.workloads import KubeNotebookLauncher
+    from pycaret_server.db import session as _sess
+
+    return KubeNotebookLauncher(_sess.session_factory, pool_id)
+
+
+def launcher_for(handle: str | None) -> Any:
+    """The launcher that owns ``handle`` (a pool pod or a local container)."""
+    if handle and str(handle).startswith("k8s:"):
+        return _pool_launcher()
+    return get_launcher()
 
 
 def _pick_agent(db: Session, workspace_id: str, agent_id: str | None) -> ComputeAgent:
@@ -579,14 +599,14 @@ def _server_env(srv: NotebookServer, api_key: str, jtoken: str, extra: dict[str,
     return env
 
 
-def _start_direct(db: Session, srv: NotebookServer, env: dict[str, str]) -> None:
+def _start_direct(db: Session, srv: NotebookServer, env: dict[str, str], *, launcher: Any = None) -> None:
     s = get_settings()
     spec = rt.ServerSpec(
         server_id=srv.id, image=srv.image or s.notebook_server_image, flavor=srv.flavor, cpu=srv.cpu,
         memory_mb=srv.memory_mb, gpu=srv.gpu, home_volume=srv.home_volume, env=env,
     )
     try:
-        info = get_launcher().start(spec)
+        info = (launcher or get_launcher()).start(spec)
     except Exception as exc:  # noqa: BLE001
         _fail(db, srv, f"{type(exc).__name__}: {exc}")
         db.commit()
@@ -622,9 +642,9 @@ def stop_server(db: Session, srv: NotebookServer, *, reason: str = "user", reque
         )
         db.commit()
         return srv
-    if srv.runtime == "docker" and srv.handle:
+    if srv.runtime in ("docker", "kubernetes") and srv.handle:
         try:
-            get_launcher().stop(srv.handle)
+            launcher_for(srv.handle).stop(srv.handle)
         except Exception:  # noqa: BLE001 - the row still ends; the container is reaped by label
             pass
     # pending (never claimed) and direct runtimes end right away; cancel any queued start.
@@ -787,7 +807,7 @@ def _request_stop(db: Session, srv: NotebookServer, reason: str) -> None:
     else:
         if srv.handle:
             try:
-                get_launcher().stop(srv.handle)
+                launcher_for(srv.handle).stop(srv.handle)
             except Exception:  # noqa: BLE001
                 pass
         _mark_stopped(db, srv, reason)

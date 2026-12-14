@@ -134,6 +134,23 @@ pkg = client.model_packages.get(job.package_id)
 client.model_packages.serve(pkg.id, gpu=True)
 ```
 
+On a managed compute pool (Kubernetes nodes that scale to zero, spot, checkpoints):
+
+```python
+ov = client.compute.overview(ws.id)                       # clusters, pools, caps
+pool = client.compute.create_pool(ws.id, ov["clusters"][0]["id"], "gpu-spot",
+                                  gpu_count=1, spot=True, spot_provider="gke", min_nodes=0)
+job = client.training_jobs.create(
+    ws.id, project_id=project.id, name="resnet", command="python train.py", bundle_id=bundle["id"],
+    compute={"pool_id": pool["id"], "spot": "prefer", "checkpoint": {"enabled": True}},
+)
+client.compute.set_quota(project.id, priority="high", max_gpus=2, trial_cpu=4)
+print(client.compute.usage(ws.id)["projects"])
+```
+
+The code saves checkpoints in `$MLFLOW_CHECKPOINT_DIR`; after a preemption the next attempt
+finds them there and gets `MLFLOW_RESUME=1`.
+
 Inside the job (`train.py`):
 
 ```python

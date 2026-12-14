@@ -9,6 +9,19 @@ import type { TrialImpact } from '@/components/impact/impactMath';
 import type { TrialGains } from '@/components/gains/gainsTypes';
 import type { AskSchema, AskTurn } from './askTypes';
 import type {
+  ComputeCluster,
+  ComputeClusterCheck,
+  ComputeClusterCreate,
+  ComputeOverview,
+  ComputePool,
+  ComputePoolNode,
+  ComputePoolWrite,
+  ComputeQueueItem,
+  ComputeUsage,
+  ProjectComputeQuota,
+  ProjectComputeQuotaWrite,
+} from './types';
+import type {
   ExtractJob,
   ExtractOptions,
   ExtractSpecInput,
@@ -3883,4 +3896,33 @@ export const scimApi = {
     api.post<ScimTokenCreated>(`/workspaces/${workspace_id}/scim-tokens`, { name }).then((r) => r.data),
   revoke: (workspace_id: string, token_id: string) =>
     api.delete<void>(`/workspaces/${workspace_id}/scim-tokens/${token_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── managed compute (Kubernetes pools, quotas)
+
+export const computePoolsApi = {
+  overview: (ws: string) => api.get<ComputeOverview>(`/workspaces/${ws}/compute`).then((r) => r.data),
+  createCluster: (ws: string, body: ComputeClusterCreate) =>
+    api.post<ComputeCluster>(`/workspaces/${ws}/compute/clusters`, body).then((r) => r.data),
+  deleteCluster: (ws: string, id: string) =>
+    api.delete<void>(`/workspaces/${ws}/compute/clusters/${id}`).then((r) => r.data),
+  checkCluster: (ws: string, id: string) =>
+    api.post<ComputeClusterCheck>(`/workspaces/${ws}/compute/clusters/${id}/check`).then((r) => r.data),
+  createPool: (ws: string, body: ComputePoolWrite) =>
+    api.post<ComputePool>(`/workspaces/${ws}/compute/pools`, body).then((r) => r.data),
+  updatePool: (ws: string, id: string, body: ComputePoolWrite) =>
+    api.patch<ComputePool>(`/workspaces/${ws}/compute/pools/${id}`, body).then((r) => r.data),
+  deletePool: (ws: string, id: string) =>
+    api.delete<void>(`/workspaces/${ws}/compute/pools/${id}`).then((r) => r.data),
+  nodes: (ws: string, id: string) =>
+    api.get<ComputePoolNode[]>(`/workspaces/${ws}/compute/pools/${id}/nodes`).then((r) => r.data),
+  queue: (ws: string, id: string) =>
+    api.get<ComputeQueueItem[]>(`/workspaces/${ws}/compute/pools/${id}/queue`).then((r) => r.data),
+  scaleDown: (ws: string, id: string) =>
+    api.post<{ stopped: number }>(`/workspaces/${ws}/compute/pools/${id}/scale-down`).then((r) => r.data),
+  usage: (ws: string) => api.get<ComputeUsage>(`/workspaces/${ws}/compute/usage`).then((r) => r.data),
+  putQuota: (projectId: string, body: ProjectComputeQuotaWrite) =>
+    api.put<ProjectComputeQuota>(`/projects/${projectId}/compute-quota`, body).then((r) => r.data),
+  deleteQuota: (projectId: string) =>
+    api.delete<void>(`/projects/${projectId}/compute-quota`).then((r) => r.data),
 };

@@ -170,6 +170,11 @@ def reset_launcher() -> None:
 
 def runtime_url(runtime_id: str, name: str, *, start: bool = False, max_models: int = 20) -> str | None:
     """Where the gateway reaches a runtime (``None`` = not running / not configured)."""
+    from pycaret_server.compute.workloads import runtime_pool_url
+
+    pool_url = runtime_pool_url(runtime_id)
+    if pool_url:
+        return pool_url  # the runtime runs on a compute pool (compute/workloads.py)
     if launcher_kind() == "process":
         launcher = get_launcher()
         url = launcher.url(runtime_id)

@@ -93,6 +93,8 @@ class UsageItem(BaseModel):
         "reproductions",
         "cost_budgets",
         "integration_connections",
+        "compute_pools",
+        "pool_nodes",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -163,6 +165,10 @@ class PlanLimitsRead(BaseModel):
     max_log_bytes_per_day: int | None = None
     min_schedule_seconds: int | None = None
     max_compute_agents: int | None = None
+    max_compute_clusters: int | None = None
+    max_compute_pools: int | None = None
+    max_pool_nodes: int | None = None
+    max_pool_gpus: int | None = None
     max_images: int | None = None
     max_image_zip_bytes: int | None = None
     max_embed_seconds: int | None = None
@@ -387,6 +393,19 @@ def _integration_connections(db: Session, workspace_id: str) -> int:
         )
         or 0
     )
+
+
+def _compute_count(db: Session, workspace_id: str, what: str) -> int:
+    from sqlalchemy import func as _f
+
+    from pycaret_server.compute.models import NODE_ACTIVE, ComputePool, ComputePoolNode
+
+    if what == "pools":
+        q = select(_f.count()).select_from(ComputePool).where(ComputePool.workspace_id == workspace_id)
+    else:
+        q = select(_f.count()).select_from(ComputePoolNode).where(
+            ComputePoolNode.workspace_id == workspace_id, ComputePoolNode.status.in_(NODE_ACTIVE))
+    return int(db.scalar(q) or 0)
 
 
 def _serving_count(db: Session, workspace_id: str, what: str) -> int:
@@ -657,6 +676,20 @@ def get_billing(
                 label="Cloud connections",
                 current=_integration_connections(db, ws.id),
                 max=cap("max_integration_connections"),
+                unit="count",
+            ),
+            UsageItem(
+                key="compute_pools",
+                label="Compute pools",
+                current=_compute_count(db, ws.id, "pools"),
+                max=cap("max_compute_pools"),
+                unit="count",
+            ),
+            UsageItem(
+                key="pool_nodes",
+                label="Pool nodes running",
+                current=_compute_count(db, ws.id, "nodes"),
+                max=cap("max_pool_nodes"),
                 unit="count",
             ),
         ]

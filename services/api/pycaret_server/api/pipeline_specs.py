@@ -1433,6 +1433,7 @@ def execute_pipeline_spec(
         data_inline=payload.data_inline,
         data_source_id=payload.data_source_id,
         compute_agent_id=payload.compute_agent_id,
+        compute_pool_id=payload.compute_pool_id,
     )
     run = dispatch_run(
         db,

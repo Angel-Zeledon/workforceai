@@ -589,5 +589,38 @@
   "samlSignRequests": {
     "title": "Sign requests",
     "body": "Signs our sign-in and logout requests with this workspace's SAML key, so the identity provider can check they come from us. Keep it on unless your provider rejects signed requests."
+  },
+  "computePools": {
+    "title": "Managed compute",
+    "body": "Pools of nodes the platform starts on your Kubernetes cluster when work waits and stops when idle. Each node is a compute agent: training jobs, AutoML trials, notebooks and serving can run there, with GPUs and spot nodes."
+  },
+  "computeKubeconfig": {
+    "title": "Kubeconfig",
+    "body": "Paste a kubeconfig with a token or client certificate. Plugins (exec, auth-provider) and file paths are refused. Give it a Role in one namespace: jobs, pods, services, secrets, PVCs, network policies, deployments and HPAs.",
+    "example": "kubectl create token mymlflow-compute -n mymlflow-compute"
+  },
+  "poolScaleToZero": {
+    "title": "Scale to zero",
+    "body": "Nodes with no work for this many minutes are stopped, down to the pool's minimum. With minimum 0 nothing runs (and nothing is billed by the cloud) until work arrives; the first job then waits for a node to start."
+  },
+  "poolSpot": {
+    "title": "Spot nodes",
+    "body": "Cheaper nodes the cloud can take back. A preempted training job resumes on another node without using a retry; it starts from its last checkpoint when the code saves one in MLFLOW_CHECKPOINT_DIR."
+  },
+  "projectQuota": {
+    "title": "Project quotas",
+    "body": "Per project: a priority (high goes first when nodes are scarce) and how many CPUs, GB, GPUs and jobs it may hold on pools at once. Work above the limit waits. Without a quota a project has normal priority and no project limit."
+  },
+  "trialLimits": {
+    "title": "Per-trial limits",
+    "body": "CPUs and memory one AutoML or tuning trial may use, and how many trials of the project run at once. They apply on this server's workers too: threads are capped and a trial over its memory stops with a clear error."
+  },
+  "quotaComputePools": {
+    "title": "Compute pools",
+    "body": "How many compute pools this workspace can have in the evaluation, and how many clusters it can connect."
+  },
+  "quotaPoolNodes": {
+    "title": "Pool nodes",
+    "body": "How many pool nodes this workspace can run at once in the evaluation, and how many GPUs each node can ask for."
   }
 }

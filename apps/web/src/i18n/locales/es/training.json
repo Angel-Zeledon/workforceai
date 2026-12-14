@@ -107,7 +107,17 @@
       "wholeNumber": "Usa un número entero de {{min}} a {{max}}.",
       "positive": "Usa un número mayor que 0.",
       "fix": "Revisa los campos marcados en rojo."
-    }
+    },
+    "computePool": "Pool de cómputo",
+    "computePoolNone": "Sin pool: mis agentes de cómputo",
+    "spot": "Nodos spot",
+    "spotMode": {
+      "never": "Nunca",
+      "prefer": "Si hay disponibles",
+      "require": "Solo spot"
+    },
+    "checkpoint": "Guardar checkpoints y reanudar tras un desalojo",
+    "checkpointHint": "Tu código escribe checkpoints en MLFLOW_CHECKPOINT_DIR; tras un desalojo el siguiente intento los recupera y recibe MLFLOW_RESUME=1."
   },
   "detail": {
     "cancel": "Cancelar el trabajo",

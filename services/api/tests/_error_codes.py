@@ -60,6 +60,12 @@ EXTRA = {
     # ``dltrain.jobs``, never raised as an ApiError.
     "training_command_failed": "The training command exited with an error.",
     "training_node_failed": "A node of the training job failed.",
+    # Managed compute (``compute/``): why pool work or a local trial failed, stored on the
+    # job / trial, never raised as an ApiError.
+    "training_node_preempted": "A node of the training job was preempted (spot reclaim or eviction).",
+    "compute_pool_queue_timeout": "No node of the compute pool was free in time.",
+    "trial_memory_limit": "The trial used more memory than its project allows.",
+    "trial_slot_timeout": "The project already ran its maximum number of trials at once for too long.",
     "training_node_lost": "A compute agent stopped responding during the training job.",
     "training_agent_revoked": "A compute agent of this job was removed.",
     "training_agent_offline": "A compute agent of this job has been offline too long.",

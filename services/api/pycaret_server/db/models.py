@@ -2552,6 +2552,10 @@ class ComputeAgent(UUIDMixin, TimestampMixin, Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     info: Mapped[dict | None] = mapped_column(JSON)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the platform launched this agent as a node of a compute pool (managed compute).
+    pool_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_pools.id", ondelete="SET NULL"), index=True
+    )
 
 
 class AgentArtifact(UUIDMixin, TimestampMixin, Base):

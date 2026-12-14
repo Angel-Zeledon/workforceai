@@ -139,6 +139,12 @@ export interface TrainingJob {
   resources: TrainingResources;
   distribution: TrainingDistribution;
   agent_ids: string[];
+  /** Managed compute: the pool, spot use and checkpoints (absent on bring-your-own agents). */
+  compute?: TrainingCompute | null;
+  /** Times a node was preempted and the job resumed (does not use retries). */
+  preemptions?: number;
+  /** The latest checkpoint the job saved (resume after a preemption). */
+  checkpoint?: { size_bytes: number | null; at: string | null; attempt: number | null } | null;
   max_retries: number;
   attempt: number;
   timeout_seconds: number;
@@ -158,6 +164,12 @@ export interface TrainingJob {
   nodes: TrainingJobNode[];
 }
 
+export interface TrainingCompute {
+  pool_id?: string;
+  spot?: 'never' | 'prefer' | 'require';
+  checkpoint?: { enabled?: boolean; interval_seconds?: number };
+}
+
 /** Body of `POST /workspaces/{ws}/training-jobs`. */
 export interface TrainingJobCreate {
   project_id: string;
@@ -173,6 +185,8 @@ export interface TrainingJobCreate {
   distribution?: Partial<TrainingDistribution> & { kind: DistributionKind };
   /** Left out: the scheduler picks online agents that match `resources` (one per node). */
   agent_ids?: string[];
+  /** Run on a compute pool instead of agents (`pool_id`, or `spot` to let the server pick). */
+  compute?: TrainingCompute;
   /** 0..5, default 0. */
   max_retries?: number;
   /** 1..10080, default 240. */

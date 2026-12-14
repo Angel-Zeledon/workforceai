@@ -227,6 +227,13 @@ class PlanLimits(BaseModel):
     max_reproductions_per_day: int | None = Field(default=None, ge=0)
     max_cost_budgets: int | None = Field(default=None, ge=0)
 
+    # Managed compute (Kubernetes): cluster connections and pools a workspace keeps, pool
+    # nodes running at once (whole workspace) and GPUs one pool node may ask for.
+    max_compute_clusters: int | None = Field(default=None, ge=0)
+    max_compute_pools: int | None = Field(default=None, ge=0)
+    max_pool_nodes: int | None = Field(default=None, ge=0)
+    max_pool_gpus: int | None = Field(default=None, ge=0)
+
 
 # Placeholder quotas for the hosted plans; operators override them through
 # PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
@@ -318,6 +325,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_integration_import_bytes": 200 * _MB,
         "max_reproductions_per_day": 10,
         "max_cost_budgets": 5,
+        "max_compute_clusters": 1,
+        "max_compute_pools": 2,
+        "max_pool_nodes": 2,
+        "max_pool_gpus": 1,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -711,6 +722,33 @@ class Settings(BaseSettings):
     # Docker image the "add agent" command names (the same image as the API).
     # Empty = the tag of this server's own version (never a floating ``latest``).
     agent_docker_image: str = ""
+    # ---- Managed compute (compute/): Kubernetes executor, agent pools, project quotas.
+    # Let workspace admins use the API pod's own service account ("in-cluster" clusters).
+    # Off by default: it lends the platform's Kubernetes rights to workspace admins.
+    k8s_allow_in_cluster: bool = False
+    # In-memory fake cluster instead of real API calls (development and demos only).
+    k8s_fake: bool = False
+    # Image of pool nodes (the compute agent). Empty = the agent image (agent_docker_image).
+    k8s_agent_image: str = ""
+    # Address pool nodes reach the API on (in-cluster service URL). Empty = PYCARET_PUBLIC_BASE_URL.
+    k8s_agent_url: str = ""
+    # How often the pool scaler runs (bind queued work, launch / stop nodes).
+    k8s_scaler_interval_seconds: int = Field(15, ge=5)
+    # A launched node that never connects within this long is replaced.
+    k8s_node_start_timeout_seconds: int = Field(900, ge=60)
+    # Times a training job may be preempted (spot) and resumed without using a retry.
+    k8s_max_preemptions: int = Field(10, ge=0, le=100)
+    # Checkpoint-resume: largest checkpoint archive and the default upload interval.
+    k8s_checkpoint_max_bytes: int = Field(2 * 1024**3, ge=1024)
+    k8s_checkpoint_interval_seconds: int = Field(300, ge=30)
+    # Home volume of a notebook server on a pool (GiB).
+    k8s_notebook_storage_gi: int = Field(20, ge=1, le=10_000)
+    # Default per-trial limits for AutoML / HPO trials on the local worker when a project
+    # has no quota (None = no limit). CPU = threads; memory = GB above the trial's start.
+    trial_cpu_limit: int | None = Field(default=None, ge=1)
+    trial_memory_gb: float | None = Field(default=None, gt=0)
+    # Longest a trial waits for a free slot of its project's concurrent-trials quota.
+    trial_slot_wait_seconds: int = Field(3600, ge=1)
     # ---- Code-first training jobs (dltrain): user code on the workspace's own agents.
     # Training jobs queued or running per workspace (safety net; the evaluation cap is
     # ``PlanLimits.max_concurrent_training_jobs``).
@@ -1267,7 +1305,8 @@ class Settings(BaseSettings):
     notebook_idle_timeout_seconds: int = 1800
     # --- Real server-side notebooks ("notebook servers") ---
     # Off by default. ``agent`` (production: the server runs on one of the workspace's
-    # compute agents) or ``docker`` (dev / single box; never with public signup).
+    # compute agents), ``kubernetes`` (a pod on a compute pool, see compute/workloads.py) or
+    # ``docker`` (dev / single box; never with public signup).
     notebook_servers_enabled: bool = False
     notebook_server_runtime: str = "agent"
     notebook_server_image: str = "mymlflow/notebook-server:latest"
@@ -2212,9 +2251,9 @@ class Settings(BaseSettings):
                 problems.append("PYCARET_NOTEBOOK_ORIGIN must be https in production")
         if self.notebook_servers_enabled:
             runtime = self.notebook_server_runtime.strip().lower()
-            if runtime != "agent":
+            if runtime not in ("agent", "kubernetes"):
                 problems.append(
-                    "PYCARET_NOTEBOOK_SERVER_RUNTIME must be 'agent' when "
+                    "PYCARET_NOTEBOOK_SERVER_RUNTIME must be 'agent' or 'kubernetes' when "
                     "PYCARET_NOTEBOOK_SERVERS_ENABLED is on (notebooks never run on the API host)"
                 )
             if not self.notebook_server_origin:

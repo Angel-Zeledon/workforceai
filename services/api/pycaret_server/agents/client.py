@@ -11,6 +11,8 @@ Outbound HTTPS only. Configuration comes from the environment:
 * ``MLFLOW_AGENT_ADVERTISE_ADDR``  address other agents reach this one on (multi-machine jobs)
 * ``MLFLOW_AGENT_ENV_CACHE``     where job environments (virtualenvs, conda) are cached
 * ``MLFLOW_AGENT_DOCKER``        ``1`` to allow jobs that run in a container image
+* ``MLFLOW_AGENT_IDLE_EXIT_SECONDS``  exit after this long without work (pool nodes scale to zero)
+* ``MLFLOW_AGENT_POOL_NODE``     ``1`` on a node the platform launched (a stop is reported as preemption)
 
 The loop: say hello (hardware), long-poll for a job, download its data from the
 signed URL, train, upload the result, repeat. A heartbeat thread keeps the job's
@@ -321,6 +323,8 @@ def run_agent(
         host = NotebookHost(client, api_url=base_url)
         threading.Thread(target=host.loop, args=(stop,), name="notebook-host", daemon=True).start()
         _log.info("notebook servers and jobs enabled on this agent")
+    idle_exit = _idle_exit_seconds()
+    last_work = time.monotonic()
     while not stop.is_set():
         try:
             sr = client.call("POST", "/api/v1/agent/scale/claim")
@@ -337,7 +341,11 @@ def run_agent(
             if r.status_code == 204:
                 if once:
                     return EXIT_OK
+                if idle_exit and not [t for t in servers if t.is_alive()] and time.monotonic() - last_work > idle_exit:
+                    _log.info("no work for %ss: exiting (scale to zero)", idle_exit)
+                    return EXIT_OK
                 continue
+            last_work = time.monotonic()
             _check(r, "ask for work")
             job = r.json()
             kind = job.get("kind") or "trial"
@@ -365,6 +373,7 @@ def run_agent(
                     heartbeat_interval=heartbeat_interval,
                 )
             _log.info("job %s %s", job["job_id"], outcome)
+            last_work = time.monotonic()
             backoff = 1.0
             if once:
                 return EXIT_OK
@@ -378,6 +387,31 @@ def run_agent(
             sleep(backoff)
             backoff = min(30.0, backoff * 2)
     return EXIT_OK
+
+
+def cluster_internal_url(url: str) -> bool:
+    """A plain ``http://`` Service address inside the cluster, accepted on pool nodes only.
+
+    The platform launched the node next to the API; the traffic stays on the cluster network
+    (``name``, ``*.svc`` or ``*.svc.cluster.local``).
+    """
+    from urllib.parse import urlparse
+
+    if os.environ.get("MLFLOW_AGENT_POOL_NODE", "").strip() != "1":
+        return False
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if u.scheme != "http" or not host:
+        return False
+    return "." not in host or host.endswith((".svc", ".svc.cluster.local"))
+
+
+def _idle_exit_seconds() -> float:
+    try:
+        v = float(os.environ.get("MLFLOW_AGENT_IDLE_EXIT_SECONDS") or 0)
+    except ValueError:
+        return 0.0
+    return v if v > 0 else 0.0
 
 
 def insecure_url(url: str) -> bool:
@@ -412,7 +446,7 @@ def main_from_env(once: bool = False) -> int:
     if not url or not token:
         print("MLFLOW_AGENT_URL and MLFLOW_AGENT_TOKEN must be set.", flush=True)
         return EXIT_BAD_CONFIG
-    if insecure_url(url):
+    if insecure_url(url) and not cluster_internal_url(url):
         print("MLFLOW_AGENT_URL must start with https:// (the token would be sent in clear).", flush=True)
         return EXIT_BAD_CONFIG
     stop = threading.Event()

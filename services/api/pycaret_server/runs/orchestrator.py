@@ -341,6 +341,11 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     if isinstance(jobs, int) and not isinstance(jobs, bool):
         # Never more worker processes than cores, whatever the caller asked.
         kwargs["n_jobs"] = min(jobs, os.cpu_count() or 1)
+    from pycaret_server.compute.trial_limits import clamp_n_jobs, cpu_cap
+
+    if cpu_cap() is not None:
+        # The project's CPU limit for one trial (compute quotas).
+        kwargs["n_jobs"] = clamp_n_jobs(kwargs.get("n_jobs"))
 
     if target is not None and cls in (
         ClassificationExperiment,
@@ -1227,7 +1232,23 @@ def _fail_timed_out_job(job_id: str, exc: TrainingTimeExceeded) -> None:
 
 
 def run_trial_job_limited(job_id: str, body: Callable[[str], None], *, whole_run: bool) -> None:
-    """Run ``body(job_id)`` within the training time its run's plan allows."""
+    """Run ``body(job_id)`` within the project's trial limits and the plan's training time."""
+    from pycaret_server.compute import trial_limits
+
+    try:
+        limits, project_id = trial_limits.limits_for_job(job_id)
+    except Exception:  # noqa: BLE001 - a lookup error never blocks training
+        _log.exception("could not read the trial limits of job %s", job_id)
+        limits, project_id = trial_limits.Limits(), None
+    try:
+        with trial_limits.applied(limits, project_id):
+            _run_trial_job_timed(job_id, body, whole_run=whole_run)
+    except trial_limits.TrialLimitError as exc:
+        _log.warning("trial job %s stopped by a project limit (%s)", job_id, exc.code)
+        trial_limits.fail_job_with(job_id, exc)
+
+
+def _run_trial_job_timed(job_id: str, body: Callable[[str], None], *, whole_run: bool) -> None:
     if not get_settings().billing_enabled:
         body(job_id)
         return

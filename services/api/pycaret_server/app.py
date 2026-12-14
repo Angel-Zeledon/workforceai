@@ -42,6 +42,7 @@ from pycaret_server.api import (
     integrations_hub,
     comments,
     compute_agents,
+    compute_pools,
     copilot,
     compliance as compliance_api,
     evidence as evidence_api,
@@ -333,6 +334,14 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("agent sweep scheduling failed")
+    try:
+        from pycaret_server.compute.scaler import schedule_scaler
+
+        schedule_scaler()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("compute pool scaler scheduling failed")
     try:
         from pycaret_server.pred_schedules.jobs import schedule_purge as schedule_pred_purge
 
@@ -716,6 +725,8 @@ def create_app() -> FastAPI:
         # Bring-your-own compute: agent management (users) and protocol (agents).
         compute_agents.router,
         agent_protocol.router,
+        # Managed compute: Kubernetes clusters, pools that scale to zero, project quotas.
+        compute_pools.router,
         # Real server-side notebooks, notebook versions / runs / git, agent notebook protocol, CLI sign-in.
         notebook_servers.router,
         notebook_mgmt.router,

@@ -589,5 +589,38 @@
   "samlSignRequests": {
     "title": "Firmar las solicitudes",
     "body": "Firma nuestras solicitudes de inicio y cierre de sesión con la clave SAML de este espacio de trabajo, para que el proveedor de identidad compruebe que vienen de nosotros. Déjalo activado salvo que tu proveedor rechace solicitudes firmadas."
+  },
+  "computePools": {
+    "title": "Cómputo gestionado",
+    "body": "Pools de nodos que la plataforma arranca en tu clúster de Kubernetes cuando hay trabajo y para cuando están inactivos. Cada nodo es un agente de cómputo: corren entrenamientos, trials de AutoML, notebooks y serving, con GPU y nodos spot."
+  },
+  "computeKubeconfig": {
+    "title": "Kubeconfig",
+    "body": "Pega un kubeconfig con un token o certificado de cliente. Se rechazan plugins (exec, auth-provider) y rutas a archivos. Dale un Role en un namespace: jobs, pods, services, secrets, PVC, network policies, deployments y HPA.",
+    "example": "kubectl create token mymlflow-compute -n mymlflow-compute"
+  },
+  "poolScaleToZero": {
+    "title": "Escalar a cero",
+    "body": "Los nodos sin trabajo durante estos minutos se paran, hasta el mínimo del pool. Con mínimo 0 no corre nada (y la nube no cobra nada) hasta que llega trabajo; entonces el primer trabajo espera a que arranque un nodo."
+  },
+  "poolSpot": {
+    "title": "Nodos spot",
+    "body": "Nodos más baratos que la nube puede recuperar. Un entrenamiento desalojado se reanuda en otro nodo sin gastar un reintento; parte de su último checkpoint si el código guarda uno en MLFLOW_CHECKPOINT_DIR."
+  },
+  "projectQuota": {
+    "title": "Cuotas por proyecto",
+    "body": "Por proyecto: una prioridad (la alta va primero cuando faltan nodos) y cuántas CPU, GB, GPU y trabajos puede ocupar a la vez en los pools. Lo que supera el límite espera. Sin cuota, un proyecto tiene prioridad normal y ningún límite propio."
+  },
+  "trialLimits": {
+    "title": "Límites por trial",
+    "body": "CPU y memoria que puede usar un trial de AutoML o de ajuste, y cuántos trials del proyecto corren a la vez. También se aplican en los workers de este servidor: se limitan los hilos y un trial que supera su memoria se para con un error claro."
+  },
+  "quotaComputePools": {
+    "title": "Pools de cómputo",
+    "body": "Cuántos pools de cómputo puede tener este espacio de trabajo en la evaluación, y cuántos clústeres puede conectar."
+  },
+  "quotaPoolNodes": {
+    "title": "Nodos de pools",
+    "body": "Cuántos nodos de pools puede tener en marcha a la vez este espacio de trabajo en la evaluación, y cuántas GPU puede pedir cada nodo."
   }
 }
