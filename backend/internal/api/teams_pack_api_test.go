@@ -7,6 +7,7 @@ import (
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/approvalprofiles"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/deptpacks"
 	"aiworkforce/backend/internal/drive"
@@ -114,6 +115,14 @@ func TestTrialCompanyComesWithTheDepartmentPacks(t *testing.T) {
 		if _, err := e.dr.FileByPath(application.WithOrg(ctx, s.OrgID), path+"/"+noteName); err != nil {
 			t.Fatalf("%s: the suggested tasks are not in the folder: %v", key, err)
 		}
+		// the approval chain of the kind of department is left in its folder, for the leader to edit
+		if ap, ok := approvalprofiles.For(key); !ok {
+			t.Fatalf("%s: no approval profile", key)
+		} else if apName, _ := ap.Note("es"); true {
+			if _, err := e.dr.FileByPath(application.WithOrg(ctx, s.OrgID), path+"/"+apName); err != nil {
+				t.Fatalf("%s: the approval chain is not in the folder: %v", key, err)
+			}
+		}
 		// library: the example requests, published at department level and for the agent that does them
 		got := map[string]requestlib.Item{}
 		for _, it := range items {
@@ -129,6 +138,10 @@ func TestTrialCompanyComesWithTheDepartmentPacks(t *testing.T) {
 			it, ok := got[r.Title]
 			if !ok || it.Status != requestlib.Published || it.Text != r.Text {
 				t.Fatalf("%s: request %q = %+v", key, r.Title, it)
+			}
+			// a guided form: one typed field per blank, with its words
+			if len(it.Schema) != len(r.Fields) || len(it.Schema) == 0 || it.Schema[0].Label == "" || it.Schema[0].Help == "" {
+				t.Fatalf("%s: request %q is not a guided form: %+v", key, r.Title, it.Schema)
 			}
 			ag := ""
 			for _, a := range agents {

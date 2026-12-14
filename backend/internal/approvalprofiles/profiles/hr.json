@@ -1,0 +1,100 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "hr",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Decisiones sobre personas: RR. HH. aprueba y Legal revisa; los datos personales no salen sin aprobación.",
+    "en": "People decisions: HR approves and Legal reviews; personal data does not leave without approval.",
+    "pt": "Decisões sobre pessoas: o RH aprova e o Jurídico revisa; dados pessoais não saem sem aprovação."
+  },
+  "steps": [
+    {
+      "id": "propose",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Propuesta",
+          "note": "El agente o el analista prepara la decisión sobre una persona: oferta, cambio, sanción o baja."
+        },
+        "en": {
+          "label": "Proposal",
+          "note": "The agent or analyst prepares the decision about a person: offer, change, sanction or termination."
+        },
+        "pt": {
+          "label": "Proposta",
+          "note": "O agente ou o analista prepara a decisão sobre uma pessoa: oferta, mudança, sanção ou desligamento."
+        }
+      }
+    },
+    {
+      "id": "hr_lead",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Líder de RR. HH.",
+          "note": "Toda decisión sobre una persona la aprueba el líder de RR. HH.; el agente solo prepara y propone."
+        },
+        "en": {
+          "label": "HR lead",
+          "note": "Every decision about a person is approved by the HR lead; the agent only prepares and proposes."
+        },
+        "pt": {
+          "label": "Líder de RH",
+          "note": "Toda decisão sobre uma pessoa é aprovada pelo líder de RH; o agente só prepara e propõe."
+        }
+      }
+    },
+    {
+      "id": "legal",
+      "kind": "review",
+      "approver": "",
+      "band": "any",
+      "commitment": "contract",
+      "consult": [
+        "legal"
+      ],
+      "i18n": {
+        "es": {
+          "label": "Revisión de Legal",
+          "note": "Bajas, sanciones y contratos pasan por Legal antes de comunicarse."
+        },
+        "en": {
+          "label": "Legal review",
+          "note": "Terminations, sanctions and contracts go through Legal before being communicated."
+        },
+        "pt": {
+          "label": "Revisão do Jurídico",
+          "note": "Desligamentos, sanções e contratos passam pelo Jurídico antes de serem comunicados."
+        }
+      }
+    },
+    {
+      "id": "manager",
+      "kind": "approve",
+      "approver": "parent_lead",
+      "band": "top",
+      "i18n": {
+        "es": {
+          "label": "Dirección",
+          "note": "Las decisiones de personal de nivel alto suben al líder del departamento superior o a Dirección."
+        },
+        "en": {
+          "label": "Direction",
+          "note": "Senior-level people decisions go up to the lead of the department above or to Direction."
+        },
+        "pt": {
+          "label": "Direção",
+          "note": "As decisões de pessoal de nível alto sobem ao líder do departamento superior ou à Direção."
+        }
+      }
+    }
+  ]
+}

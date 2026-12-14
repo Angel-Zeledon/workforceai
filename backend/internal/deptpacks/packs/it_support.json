@@ -4,6 +4,27 @@
   "requests": [
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "tickets",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Tickets",
+              "help": "Elige el archivo exportado de la cola de tickets."
+            },
+            "en": {
+              "label": "Tickets",
+              "help": "Pick the file exported from the ticket queue."
+            },
+            "pt": {
+              "label": "Tickets",
+              "help": "Escolha o arquivo exportado da fila de tickets."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Clasificar los tickets de la cola",
@@ -21,6 +42,86 @@
     },
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "persona",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Persona que ingresa",
+              "help": "Nombre completo; todavía puede no estar en la lista de la empresa."
+            },
+            "en": {
+              "label": "Person joining",
+              "help": "Full name; they may not be in the company list yet."
+            },
+            "pt": {
+              "label": "Pessoa que ingressa",
+              "help": "Nome completo; ela pode ainda não estar na lista da empresa."
+            }
+          }
+        },
+        {
+          "name": "puesto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto",
+              "help": "Nombre del puesto, por ejemplo: analista de cuentas por pagar."
+            },
+            "en": {
+              "label": "Job title",
+              "help": "Name of the position, for example: accounts payable analyst."
+            },
+            "pt": {
+              "label": "Cargo",
+              "help": "Nome do cargo, por exemplo: analista de contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "departamento",
+          "type": "department",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Departamento",
+              "help": "Departamento al que ingresa la persona."
+            },
+            "en": {
+              "label": "Department",
+              "help": "Department the person joins."
+            },
+            "pt": {
+              "label": "Departamento",
+              "help": "Departamento em que a pessoa ingressa."
+            }
+          }
+        },
+        {
+          "name": "fecha_de_inicio",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Fecha de inicio",
+              "help": "Primer día de trabajo de la persona."
+            },
+            "en": {
+              "label": "Start date",
+              "help": "The person's first working day."
+            },
+            "pt": {
+              "label": "Data de início",
+              "help": "Primeiro dia de trabalho da pessoa."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Alta de una persona (joiner)",
@@ -38,6 +139,67 @@
     },
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "persona",
+          "type": "person",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Persona que cambia",
+              "help": "Elige a la persona de la lista de la empresa."
+            },
+            "en": {
+              "label": "Person moving",
+              "help": "Pick the person from the company list."
+            },
+            "pt": {
+              "label": "Pessoa que muda",
+              "help": "Escolha a pessoa na lista da empresa."
+            }
+          }
+        },
+        {
+          "name": "puesto_anterior",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto anterior",
+              "help": "El puesto que tenía la persona."
+            },
+            "en": {
+              "label": "Previous position",
+              "help": "The position the person had."
+            },
+            "pt": {
+              "label": "Cargo anterior",
+              "help": "O cargo que a pessoa tinha."
+            }
+          }
+        },
+        {
+          "name": "puesto_nuevo",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto nuevo",
+              "help": "El puesto al que pasa la persona."
+            },
+            "en": {
+              "label": "New position",
+              "help": "The position the person moves to."
+            },
+            "pt": {
+              "label": "Cargo novo",
+              "help": "O cargo para o qual a pessoa passa."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Cambio de puesto (mover)",
@@ -55,6 +217,46 @@
     },
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "persona",
+          "type": "person",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Persona que se va",
+              "help": "Elige a la persona de la lista de la empresa."
+            },
+            "en": {
+              "label": "Person leaving",
+              "help": "Pick the person from the company list."
+            },
+            "pt": {
+              "label": "Pessoa que sai",
+              "help": "Escolha a pessoa na lista da empresa."
+            }
+          }
+        },
+        {
+          "name": "fecha_de_baja",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Fecha de baja",
+              "help": "Último día de trabajo de la persona."
+            },
+            "en": {
+              "label": "Leaving date",
+              "help": "The person's last working day."
+            },
+            "pt": {
+              "label": "Data de desligamento",
+              "help": "Último dia de trabalho da pessoa."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Baja de una persona (leaver)",
@@ -72,6 +274,27 @@
     },
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "cambio",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Cambio",
+              "help": "Describe qué quieres cambiar y por qué, con tus palabras."
+            },
+            "en": {
+              "label": "Change",
+              "help": "Describe what you want to change and why, in your own words."
+            },
+            "pt": {
+              "label": "Mudança",
+              "help": "Descreva o que quer mudar e por quê, com suas palavras."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Solicitud de cambio para el comité (CAB)",
@@ -89,6 +312,27 @@
     },
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "inventario",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Inventario",
+              "help": "Elige el archivo con el inventario de equipos y licencias."
+            },
+            "en": {
+              "label": "Inventory",
+              "help": "Pick the file with the equipment and license inventory."
+            },
+            "pt": {
+              "label": "Inventário",
+              "help": "Escolha o arquivo com o inventário de equipamentos e licenças."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Revisar el inventario de activos",
@@ -106,6 +350,28 @@
     },
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "ticket",
+          "type": "text",
+          "required": true,
+          "max_len": 300,
+          "i18n": {
+            "es": {
+              "label": "Ticket",
+              "help": "Número del ticket o una descripción corta del problema."
+            },
+            "en": {
+              "label": "Ticket",
+              "help": "Ticket number or a short description of the problem."
+            },
+            "pt": {
+              "label": "Ticket",
+              "help": "Número do ticket ou uma descrição curta do problema."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Resumen para escalar un ticket",
@@ -123,6 +389,27 @@
     },
     {
       "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "notas",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Notas",
+              "help": "Pega aquí tus notas tal como las tienes; no hace falta ordenarlas."
+            },
+            "en": {
+              "label": "Notes",
+              "help": "Paste your notes here as they are; no need to tidy them."
+            },
+            "pt": {
+              "label": "Anotações",
+              "help": "Cole aqui suas anotações como estão; não precisa organizá-las."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Runbook a partir de las notas",

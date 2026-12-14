@@ -4,6 +4,70 @@
   "requests": [
     {
       "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        },
+        {
+          "name": "canal",
+          "type": "choice",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Canal",
+              "help": "Dónde se va a publicar la pieza.",
+              "options": [
+                "Redes sociales",
+                "Correo electrónico",
+                "Sitio web",
+                "Prensa o evento",
+                "Publicidad pagada",
+                "Otro"
+              ]
+            },
+            "en": {
+              "label": "Channel",
+              "help": "Where the piece will be published.",
+              "options": [
+                "Social media",
+                "Email",
+                "Website",
+                "Press or event",
+                "Paid advertising",
+                "Other"
+              ]
+            },
+            "pt": {
+              "label": "Canal",
+              "help": "Onde a peça será publicada.",
+              "options": [
+                "Redes sociais",
+                "E-mail",
+                "Site",
+                "Imprensa ou evento",
+                "Publicidade paga",
+                "Outro"
+              ]
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Revisar una pieza contra el manual de marca",
@@ -21,6 +85,27 @@
     },
     {
       "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Marcar las afirmaciones que necesitan Legal",
@@ -38,6 +123,47 @@
     },
     {
       "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "plan_de_campanas",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Plan de campañas",
+              "help": "Elige el archivo con las campañas y sus fechas."
+            },
+            "en": {
+              "label": "Campaign plan",
+              "help": "Pick the file with the campaigns and their dates."
+            },
+            "pt": {
+              "label": "Plano de campanhas",
+              "help": "Escolha o arquivo com as campanhas e suas datas."
+            }
+          }
+        },
+        {
+          "name": "mes",
+          "type": "text",
+          "required": true,
+          "max_len": 40,
+          "i18n": {
+            "es": {
+              "label": "Mes",
+              "help": "Mes y año, por ejemplo: noviembre 2026."
+            },
+            "en": {
+              "label": "Month",
+              "help": "Month and year, for example: November 2026."
+            },
+            "pt": {
+              "label": "Mês",
+              "help": "Mês e ano, por exemplo: novembro de 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Calendario editorial del mes",
@@ -55,6 +181,73 @@
     },
     {
       "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        },
+        {
+          "name": "pais",
+          "type": "choice",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "País",
+              "help": "País de la audiencia, porque cambia el aviso que exige la ley.",
+              "options": [
+                "México",
+                "España",
+                "Colombia",
+                "Argentina",
+                "Chile",
+                "Perú",
+                "Otro"
+              ]
+            },
+            "en": {
+              "label": "Country",
+              "help": "The audience's country, because the notice the law requires changes.",
+              "options": [
+                "Mexico",
+                "Spain",
+                "Colombia",
+                "Argentina",
+                "Chile",
+                "Peru",
+                "Other"
+              ]
+            },
+            "pt": {
+              "label": "País",
+              "help": "País do público, porque o aviso exigido pela lei muda.",
+              "options": [
+                "México",
+                "Espanha",
+                "Colômbia",
+                "Argentina",
+                "Chile",
+                "Peru",
+                "Outro"
+              ]
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Aviso de contenido generado con IA",
@@ -72,6 +265,27 @@
     },
     {
       "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "brief",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Brief",
+              "help": "Pega el brief de la campaña: objetivo, público, mensaje y fechas."
+            },
+            "en": {
+              "label": "Brief",
+              "help": "Paste the campaign brief: goal, audience, message and dates."
+            },
+            "pt": {
+              "label": "Brief",
+              "help": "Cole o brief da campanha: objetivo, público, mensagem e datas."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Del brief de campaña a las piezas",
@@ -89,6 +303,27 @@
     },
     {
       "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Registro de aprobaciones de una pieza",
@@ -106,6 +341,27 @@
     },
     {
       "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "exportacion_de_metricas",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Exportación de métricas",
+              "help": "Elige el archivo con los números de la campaña."
+            },
+            "en": {
+              "label": "Metrics export",
+              "help": "Pick the file with the campaign numbers."
+            },
+            "pt": {
+              "label": "Exportação de métricas",
+              "help": "Escolha o arquivo com os números da campanha."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Resumen de una página del rendimiento",
@@ -123,6 +379,27 @@
     },
     {
       "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "menciones",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Menciones",
+              "help": "Elige el archivo con las menciones de la semana."
+            },
+            "en": {
+              "label": "Mentions",
+              "help": "Pick the file with the week's mentions."
+            },
+            "pt": {
+              "label": "Menções",
+              "help": "Escolha o arquivo com as menções da semana."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Menciones de la semana y tono",

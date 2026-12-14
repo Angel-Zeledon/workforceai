@@ -306,7 +306,7 @@ func TestCountryWithoutData(t *testing.T) {
 
 func TestTemplatesAreHonest(t *testing.T) {
 	profs := Professions()
-	if len(profs) != 5 {
+	if len(profs) < 10 {
 		t.Fatalf("professions: %v", profs)
 	}
 	legal := 0
@@ -377,7 +377,8 @@ func TestRender(t *testing.T) {
 
 func TestInferProfession(t *testing.T) {
 	for name, want := range map[string]string{"Finanzas": ProfFinance, "Cuentas por pagar": ProfFinance, "RR. HH.": ProfHR, "Recursos Humanos": ProfHR, "Legal": ProfLegal,
-		"Jurídico": ProfLegal, "Atención al cliente": ProfSupport, "Dirección": ProfDirection, "Ventas": "", "Operaciones": ""} {
+		"Jurídico": ProfLegal, "Atención al cliente": ProfSupport, "Dirección": ProfDirection, "Ventas": ProfSales, "Operaciones": ProfOperations,
+		"Compras": ProfProcurement, "Marketing": ProfMarketing, "TI y mesa de ayuda": ProfIT, "Tecnología": ProfIT, "Servicios de TI": ProfIT, "Proveedores nacionales": "", "Gerencia de Ventas": ProfSales, "Comunicación corporativa": ProfMarketing, "Investigación": ""} {
 		if got := InferProfession(name); got != want {
 			t.Errorf("InferProfession(%q) = %q, want %q", name, got, want)
 		}
@@ -471,7 +472,7 @@ func newRig(t *testing.T) *rig {
 			"fin":     {ID: "fin", Name: "Finanzas", ParentID: "general"},
 			"ap":      {ID: "ap", Name: "Cuentas por pagar", ParentID: "fin"},
 			"hr":      {ID: "hr", Name: "RR. HH.", ParentID: "general"},
-			"ventas":  {ID: "ventas", Name: "Ventas", ParentID: "general"},
+			"ventas":  {ID: "ventas", Name: "Investigación", ParentID: "general"}, // a kind of department with no cycle: the generic suggestions stay
 		},
 		agents: map[string][]AgentRef{"fin": {{ID: "ag_acc", Name: "Contador", Role: "accounting"}}, "hr": {{ID: "ag_hr", Name: "Nómina", Role: "hr"}}},
 	}
@@ -510,7 +511,7 @@ func TestResolveInheritsAlongTheBranch(t *testing.T) {
 	}
 	v, err := r.svc.Resolve(r.ctx, "o1", "ventas")
 	if err != nil || v.Country != "MX" || v.Profession != "" {
-		t.Errorf("Ventas: %+v %v", v, err)
+		t.Errorf("a department with no cycle: %+v %v", v, err)
 	}
 	g, _ := r.svc.Resolve(r.ctx, "o1", "general")
 	if g.Profession != ProfDirection || g.ProfessionFrom != "general" {
@@ -527,7 +528,7 @@ func TestSettingsValidation(t *testing.T) {
 		"country":  {OfficeID: "fin", Country: "MEX"},
 		"region":   {OfficeID: "fin", Country: "MX", Region: "ES-MD"},
 		"zone":     {OfficeID: "fin", Country: "MX", Timezone: "Mars/Olympus"},
-		"profess":  {OfficeID: "fin", Profession: "sales"},
+		"profess":  {OfficeID: "fin", Profession: "education"},
 		"date":     {OfficeID: "fin", Extra: []Extra{{Date: "2026-13-01", Name: "x"}}},
 		"noname":   {OfficeID: "fin", Extra: []Extra{{Date: "2026-12-24"}}},
 		"repeated": {OfficeID: "fin", Extra: []Extra{{Date: "2026-12-24", Name: "a"}, {Date: "2026-12-24", Name: "b"}}},
@@ -694,7 +695,7 @@ func TestActivationNeedsAZoneAndAnApplicableEvent(t *testing.T) {
 		t.Errorf("unknown event: %v", err)
 	}
 	if _, err := r.svc.Activate(r.ctx, "o1", "u", "ventas", "close.d2", ActivateInput{}); err == nil {
-		t.Error("Ventas has no cycle")
+		t.Error("a department with no cycle")
 	}
 	bad := 25
 	if _, err := r.svc.Activate(r.ctx, "o1", "u", "fin", "close.d2", ActivateInput{Hour: &bad}); err == nil {
@@ -843,7 +844,7 @@ func TestSuggestionsFollowTheMomentOfTheCycle(t *testing.T) {
 	}
 	// somebody in a department without a cycle (or in none) gets nothing: the generic suggestions of the screen stay
 	if got := suggest("2026-12-02T16:00:00Z", OfficeRef{ID: "ventas"}); len(got) != 0 {
-		t.Errorf("Ventas: %+v", got)
+		t.Errorf("a department with no cycle: %+v", got)
 	}
 	if got := suggest("2026-12-02T16:00:00Z"); len(got) != 0 {
 		t.Errorf("no department: %+v", got)

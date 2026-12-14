@@ -1,0 +1,81 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "support",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Atención: el agente propone, el líder aprueba reembolsos y Legal revisa las quejas formales.",
+    "en": "Support: the agent proposes, the lead approves refunds and Legal reviews formal complaints.",
+    "pt": "Atendimento: o agente propõe, o líder aprova reembolsos e o Jurídico revisa as reclamações formais."
+  },
+  "steps": [
+    {
+      "id": "agent",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Atención",
+          "note": "El agente propone la respuesta; en casos simples y de bajo riesgo el líder puede dejarla automática."
+        },
+        "en": {
+          "label": "Support",
+          "note": "The agent proposes the reply; for simple low-risk cases the lead may leave it automatic."
+        },
+        "pt": {
+          "label": "Atendimento",
+          "note": "O agente propõe a resposta; em casos simples e de baixo risco o líder pode deixá-la automática."
+        }
+      }
+    },
+    {
+      "id": "refund",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "middle",
+      "commitment": "payment",
+      "i18n": {
+        "es": {
+          "label": "Reembolsos y compensaciones",
+          "note": "Los reembolsos y las compensaciones por encima del tope del agente los aprueba el líder de Atención."
+        },
+        "en": {
+          "label": "Refunds and compensation",
+          "note": "Refunds and compensation above the agent's limit are approved by the support lead."
+        },
+        "pt": {
+          "label": "Reembolsos e compensações",
+          "note": "Os reembolsos e as compensações acima do limite do agente são aprovados pelo líder de Atendimento."
+        }
+      }
+    },
+    {
+      "id": "complaint",
+      "kind": "review",
+      "approver": "",
+      "band": "any",
+      "commitment": "external_send",
+      "consult": [
+        "legal"
+      ],
+      "i18n": {
+        "es": {
+          "label": "Quejas formales",
+          "note": "Las quejas ante una autoridad de consumo o con riesgo legal pasan por Legal antes de responder."
+        },
+        "en": {
+          "label": "Formal complaints",
+          "note": "Complaints before a consumer authority or with legal risk go through Legal before answering."
+        },
+        "pt": {
+          "label": "Reclamações formais",
+          "note": "As reclamações perante uma autoridade de consumo ou com risco jurídico passam pelo Jurídico antes de responder."
+        }
+      }
+    }
+  ]
+}

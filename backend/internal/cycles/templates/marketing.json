@@ -1,0 +1,720 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "marketing",
+  "version": "2026.12.2",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "mkt.calendario_editorial_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Calendario editorial de la semana (cada lunes)",
+          "note": "Piezas y publicaciones de la semana, con responsable, canal y estado de aprobación."
+        },
+        "en": {
+          "title": "Weekly editorial calendar (every Monday)",
+          "note": "The week's pieces and posts, with owner, channel and approval status."
+        },
+        "pt": {
+          "title": "Calendário editorial da semana (toda segunda)",
+          "note": "Peças e publicações da semana, com responsável, canal e status de aprovação."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Calendario editorial",
+        "i18n": {
+          "es": {
+            "text": "Arma el calendario editorial de esta semana con el plan de campañas de la carpeta: pieza, canal, fecha y hora, responsable, estado de revisión de marca y de Legal. Marca lo que aún no tiene aprobación y lo que choca con otra publicación.",
+            "suggestion": "Arma el calendario editorial de esta semana"
+          },
+          "en": {
+            "text": "Build this week's editorial calendar from the campaign plan in the folder: piece, channel, date and time, owner, brand and Legal review status. Flag what has no approval yet and what clashes with another post.",
+            "suggestion": "Build this week's editorial calendar"
+          },
+          "pt": {
+            "text": "Monte o calendário editorial desta semana com o plano de campanhas da pasta: peça, canal, data e hora, responsável, status da revisão de marca e do Jurídico. Marque o que ainda não tem aprovação e o que conflita com outra publicação.",
+            "suggestion": "Monte o calendário editorial desta semana"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.campanas_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 3
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Resultados de campañas del mes",
+          "note": "Rendimiento de las campañas de {{mes_anterior}} contra sus metas."
+        },
+        "en": {
+          "title": "Monthly campaign results",
+          "note": "Performance of the {{mes_anterior}} campaigns against their goals."
+        },
+        "pt": {
+          "title": "Resultados das campanhas do mês",
+          "note": "Desempenho das campanhas de {{mes_anterior}} contra suas metas."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Resume en una página el rendimiento de las campañas de {{mes_anterior}} con la exportación de métricas de la carpeta: alcance, clics, leads, costo por lead y conversión contra la meta, lo que funcionó, lo que no y tres recomendaciones. Cita la fuente de cada cifra.",
+            "suggestion": "Resume el rendimiento de las campañas de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "Summarize in one page the performance of the {{mes_anterior}} campaigns from the metrics export in the folder: reach, clicks, leads, cost per lead and conversion against goal, what worked, what did not and three recommendations. Cite the source of each figure.",
+            "suggestion": "Summarize the {{mes_anterior}} campaign performance"
+          },
+          "pt": {
+            "text": "Resuma em uma página o desempenho das campanhas de {{mes_anterior}} com a exportação de métricas da pasta: alcance, cliques, leads, custo por lead e conversão contra a meta, o que funcionou, o que não e três recomendações. Cite a fonte de cada número.",
+            "suggestion": "Resuma o desempenho das campanhas de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.informe_trimestral",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 8,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Informe trimestral de marketing",
+          "note": "Resultados del trimestre, presupuesto usado y plan del siguiente."
+        },
+        "en": {
+          "title": "Quarterly marketing report",
+          "note": "Quarter results, budget used and next quarter's plan."
+        },
+        "pt": {
+          "title": "Relatório trimestral de marketing",
+          "note": "Resultados do trimestre, orçamento usado e plano do próximo."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el informe de marketing de {{trimestre}}: resultados por canal y campaña contra la meta, presupuesto usado contra el aprobado, lo aprendido y la propuesta para el trimestre que sigue. Marca los supuestos y cita las fuentes.",
+            "suggestion": "Prepara el informe de marketing de {{trimestre}}"
+          },
+          "en": {
+            "text": "Prepare the marketing report for {{trimestre}}: results by channel and campaign against goal, budget used against approved, lessons learned and the proposal for the next quarter. Mark the assumptions and cite the sources.",
+            "suggestion": "Prepare the marketing report for {{trimestre}}"
+          },
+          "pt": {
+            "text": "Prepare o relatório de marketing de {{trimestre}}: resultados por canal e campanha contra a meta, orçamento usado contra o aprovado, aprendizados e a proposta para o trimestre seguinte. Marque as premissas e cite as fontes.",
+            "suggestion": "Prepare o relatório de marketing de {{trimestre}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.mx_buen_fin",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          11
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
+        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
+        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
+      },
+      "i18n": {
+        "es": {
+          "title": "Buen Fin (México): preparación de la campaña",
+          "note": "Descuentos y comunicación del Buen Fin; la promoción exige claridad de precios y vigencia."
+        },
+        "en": {
+          "title": "Buen Fin (Mexico): campaign preparation",
+          "note": "Buen Fin discounts and messaging; the promotion needs clear prices and validity."
+        },
+        "pt": {
+          "title": "Buen Fin (México): preparação da campanha",
+          "note": "Descontos e comunicação do Buen Fin; a promoção exige clareza de preços e vigência."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -30,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de la campaña del Buen Fin: oferta, vigencia, piezas por canal, calendario de publicación y las afirmaciones de precio y descuento que debe revisar Legal (PROFECO). Queda como borrador.",
+            "suggestion": "Prepara la campaña del Buen Fin (México)"
+          },
+          "en": {
+            "text": "Prepare the Buen Fin campaign plan: offer, validity, pieces by channel, publishing calendar and the price and discount claims Legal must review (PROFECO). It stays as a draft.",
+            "suggestion": "Prepare the Buen Fin campaign (Mexico)"
+          },
+          "pt": {
+            "text": "Prepare o plano da campanha do Buen Fin: oferta, vigência, peças por canal, calendário de publicação e as afirmações de preço e desconto que o Jurídico deve revisar (PROFECO). Fica como rascunho.",
+            "suggestion": "Prepare a campanha do Buen Fin (México)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.mx_hot_sale",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 25,
+        "months": [
+          5
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
+        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
+        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
+      },
+      "i18n": {
+        "es": {
+          "title": "Hot Sale (México): preparación de la campaña",
+          "note": "Campaña de comercio electrónico de finales de mayo o principios de junio."
+        },
+        "en": {
+          "title": "Hot Sale (Mexico): campaign preparation",
+          "note": "E-commerce campaign of late May or early June."
+        },
+        "pt": {
+          "title": "Hot Sale (México): preparação da campanha",
+          "note": "Campanha de e-commerce do fim de maio ou começo de junho."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -25,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de la campaña de Hot Sale: oferta, vigencia, piezas, calendario y afirmaciones de precio que debe revisar Legal. Queda como borrador.",
+            "suggestion": "Prepara la campaña de Hot Sale (México)"
+          },
+          "en": {
+            "text": "Prepare the Hot Sale campaign plan: offer, validity, pieces, calendar and price claims Legal must review. It stays as a draft.",
+            "suggestion": "Prepare the Hot Sale campaign (Mexico)"
+          },
+          "pt": {
+            "text": "Prepare o plano da campanha do Hot Sale: oferta, vigência, peças, calendário e afirmações de preço que o Jurídico deve revisar. Fica como rascunho.",
+            "suggestion": "Prepare a campanha do Hot Sale (México)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.mx_dia_madres",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 10,
+        "months": [
+          5
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha fija del calendario comercial",
+      "reviewed": "2026-12-13",
+      "i18n": {
+        "es": {
+          "title": "Día de las Madres (México, 10 de mayo)",
+          "note": "Fecha fija: campaña y logística de contenido."
+        },
+        "en": {
+          "title": "Mother's Day (Mexico, 10 May)",
+          "note": "Fixed date: campaign and content logistics."
+        },
+        "pt": {
+          "title": "Dia das Mães (México, 10 de maio)",
+          "note": "Data fixa: campanha e logística de conteúdo."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -20,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de contenido y de campaña del Día de las Madres (10 de mayo): mensaje, piezas por canal, calendario y revisión de marca. Queda como borrador.",
+            "suggestion": "Prepara la campaña del Día de las Madres (10 de mayo)"
+          },
+          "en": {
+            "text": "Prepare the content and campaign plan for Mother's Day (10 May): message, pieces by channel, calendar and brand review. It stays as a draft.",
+            "suggestion": "Prepare the Mother's Day campaign (10 May)"
+          },
+          "pt": {
+            "text": "Prepare o plano de conteúdo e de campanha do Dia das Mães (10 de maio): mensagem, peças por canal, calendário e revisão de marca. Fica como rascunho.",
+            "suggestion": "Prepare a campanha do Dia das Mães (10 de maio)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.mx_dia_muertos",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 2,
+        "months": [
+          11
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha fija del calendario comercial",
+      "reviewed": "2026-12-13",
+      "i18n": {
+        "es": {
+          "title": "Día de Muertos (México, 1 y 2 de noviembre)",
+          "note": "Fecha fija: contenido de temporada con cuidado cultural."
+        },
+        "en": {
+          "title": "Day of the Dead (Mexico, 1-2 November)",
+          "note": "Fixed date: seasonal content with cultural care."
+        },
+        "pt": {
+          "title": "Dia de Finados (México, 1 e 2 de novembro)",
+          "note": "Data fixa: conteúdo de temporada com cuidado cultural."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -15,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de contenido de Día de Muertos: ideas de piezas, calendario y una revisión de tono para evitar estereotipos. Queda como borrador.",
+            "suggestion": "Prepara el contenido de Día de Muertos (México)"
+          },
+          "en": {
+            "text": "Prepare the Day of the Dead content plan: piece ideas, calendar and a tone review to avoid stereotypes. It stays as a draft.",
+            "suggestion": "Prepare the Day of the Dead content (Mexico)"
+          },
+          "pt": {
+            "text": "Prepare o plano de conteúdo do Dia de Finados: ideias de peças, calendário e uma revisão de tom para evitar estereótipos. Fica como rascunho.",
+            "suggestion": "Prepare o conteúdo do Dia de Finados (México)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.black_friday",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 25,
+        "months": [
+          11
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
+        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
+        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
+      },
+      "i18n": {
+        "es": {
+          "title": "Black Friday y Cyber Monday",
+          "note": "Última semana de noviembre; la fecha exacta cambia cada año."
+        },
+        "en": {
+          "title": "Black Friday and Cyber Monday",
+          "note": "Last week of November; the exact date changes every year."
+        },
+        "pt": {
+          "title": "Black Friday e Cyber Monday",
+          "note": "Última semana de novembro; a data exata muda a cada ano."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -35,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de Black Friday y Cyber Monday: oferta, vigencia, piezas por canal, calendario, presupuesto de anuncios y las afirmaciones de precio y descuento que debe revisar Legal. Queda como borrador.",
+            "suggestion": "Prepara la campaña de Black Friday y Cyber Monday"
+          },
+          "en": {
+            "text": "Prepare the Black Friday and Cyber Monday plan: offer, validity, pieces by channel, calendar, ad budget and the price and discount claims Legal must review. It stays as a draft.",
+            "suggestion": "Prepare the Black Friday and Cyber Monday campaign"
+          },
+          "pt": {
+            "text": "Prepare o plano de Black Friday e Cyber Monday: oferta, vigência, peças por canal, calendário, orçamento de anúncios e as afirmações de preço e desconto que o Jurídico deve revisar. Fica como rascunho.",
+            "suggestion": "Prepare a campanha de Black Friday e Cyber Monday"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.san_valentin",
+      "countries": [
+        "MX",
+        "ES"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 14,
+        "months": [
+          2
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha fija del calendario comercial",
+      "reviewed": "2026-12-13",
+      "i18n": {
+        "es": {
+          "title": "San Valentín (14 de febrero)",
+          "note": "Fecha fija: campaña de temporada."
+        },
+        "en": {
+          "title": "Valentine's Day (14 February)",
+          "note": "Fixed date: seasonal campaign."
+        },
+        "pt": {
+          "title": "Dia dos Namorados (14 de fevereiro)",
+          "note": "Data fixa: campanha de temporada."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -20,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de contenido y de campaña de San Valentín: mensaje, piezas por canal, calendario y revisión de marca. Queda como borrador.",
+            "suggestion": "Prepara la campaña de San Valentín (14 de febrero)"
+          },
+          "en": {
+            "text": "Prepare the Valentine's Day content and campaign plan: message, pieces by channel, calendar and brand review. It stays as a draft.",
+            "suggestion": "Prepare the Valentine's Day campaign (14 February)"
+          },
+          "pt": {
+            "text": "Prepare o plano de conteúdo e de campanha do Dia dos Namorados: mensagem, peças por canal, calendário e revisão de marca. Fica como rascunho.",
+            "suggestion": "Prepare a campanha do Dia dos Namorados (14 de fevereiro)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.es_rebajas_invierno",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 7,
+        "months": [
+          1
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
+        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
+        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
+      },
+      "i18n": {
+        "es": {
+          "title": "Rebajas de invierno (España)",
+          "note": "Las rebajas de enero; el comercio fija sus fechas, y el precio anterior debe poder acreditarse."
+        },
+        "en": {
+          "title": "Winter sales (Spain)",
+          "note": "The January sales; retailers set their dates, and the previous price must be provable."
+        },
+        "pt": {
+          "title": "Liquidação de inverno (Espanha)",
+          "note": "As liquidações de janeiro; o comércio define suas datas, e o preço anterior deve poder ser comprovado."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -20,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de comunicación de las rebajas de invierno: calendario, piezas por canal y las afirmaciones de precio anterior y descuento que debe revisar Legal. Queda como borrador.",
+            "suggestion": "Prepara la comunicación de las rebajas de invierno (España)"
+          },
+          "en": {
+            "text": "Prepare the winter sales communication plan: calendar, pieces by channel and the previous-price and discount claims Legal must review. It stays as a draft.",
+            "suggestion": "Prepare the winter sales communication (Spain)"
+          },
+          "pt": {
+            "text": "Prepare o plano de comunicação das liquidações de inverno: calendário, peças por canal e as afirmações de preço anterior e desconto que o Jurídico deve revisar. Fica como rascunho.",
+            "suggestion": "Prepare a comunicação das liquidações de inverno (Espanha)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.es_rebajas_verano",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 1,
+        "months": [
+          7
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
+        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
+        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
+      },
+      "i18n": {
+        "es": {
+          "title": "Rebajas de verano (España)",
+          "note": "Las rebajas de julio; el comercio fija sus fechas."
+        },
+        "en": {
+          "title": "Summer sales (Spain)",
+          "note": "The July sales; retailers set their dates."
+        },
+        "pt": {
+          "title": "Liquidação de verão (Espanha)",
+          "note": "As liquidações de julho; o comércio define suas datas."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -20,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de comunicación de las rebajas de verano: calendario, piezas por canal y las afirmaciones de precio anterior y descuento que debe revisar Legal. Queda como borrador.",
+            "suggestion": "Prepara la comunicación de las rebajas de verano (España)"
+          },
+          "en": {
+            "text": "Prepare the summer sales communication plan: calendar, pieces by channel and the previous-price and discount claims Legal must review. It stays as a draft.",
+            "suggestion": "Prepare the summer sales communication (Spain)"
+          },
+          "pt": {
+            "text": "Prepare o plano de comunicação das liquidações de verão: calendário, peças por canal e as afirmações de preço anterior e desconto que o Jurídico deve revisar. Fica como rascunho.",
+            "suggestion": "Prepare a comunicação das liquidações de verão (Espanha)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.es_dia_madre",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 3,
+        "months": [
+          5
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
+        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
+        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
+      },
+      "i18n": {
+        "es": {
+          "title": "Día de la Madre (España, primer domingo de mayo)",
+          "note": "La fecha cambia cada año: primer domingo de mayo."
+        },
+        "en": {
+          "title": "Mother's Day (Spain, first Sunday of May)",
+          "note": "The date changes each year: the first Sunday of May."
+        },
+        "pt": {
+          "title": "Dia das Mães (Espanha, primeiro domingo de maio)",
+          "note": "A data muda a cada ano: primeiro domingo de maio."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -15,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de contenido y de campaña del Día de la Madre (España): mensaje, piezas por canal, calendario y revisión de marca. Queda como borrador.",
+            "suggestion": "Prepara la campaña del Día de la Madre (España)"
+          },
+          "en": {
+            "text": "Prepare the Mother's Day content and campaign plan (Spain): message, pieces by channel, calendar and brand review. It stays as a draft.",
+            "suggestion": "Prepare the Mother's Day campaign (Spain)"
+          },
+          "pt": {
+            "text": "Prepare o plano de conteúdo e de campanha do Dia das Mães (Espanha): mensagem, peças por canal, calendário e revisão de marca. Fica como rascunho.",
+            "suggestion": "Prepare a campanha do Dia das Mães (Espanha)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mkt.navidad",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          12
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Fecha fija del calendario comercial",
+      "reviewed": "2026-12-13",
+      "i18n": {
+        "es": {
+          "title": "Campaña de Navidad y fin de año",
+          "note": "Temporada alta de contenido y de ventas; el plan se arma en otoño."
+        },
+        "en": {
+          "title": "Christmas and year-end campaign",
+          "note": "Peak content and sales season; the plan is built in autumn."
+        },
+        "pt": {
+          "title": "Campanha de Natal e fim de ano",
+          "note": "Alta temporada de conteúdo e vendas; o plano é montado no outono."
+        }
+      },
+      "task": {
+        "agent_role": "marketing",
+        "offset_bdays": -45,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Campañas",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de la campaña de Navidad y fin de año: mensaje, piezas por canal, calendario hasta el 6 de enero, presupuesto y las afirmaciones que debe revisar Legal. Queda como borrador.",
+            "suggestion": "Prepara la campaña de Navidad y fin de año"
+          },
+          "en": {
+            "text": "Prepare the Christmas and year-end campaign plan: message, pieces by channel, calendar through 6 January, budget and the claims Legal must review. It stays as a draft.",
+            "suggestion": "Prepare the Christmas and year-end campaign"
+          },
+          "pt": {
+            "text": "Prepare o plano da campanha de Natal e fim de ano: mensagem, peças por canal, calendário até 6 de janeiro, orçamento e as afirmações que o Jurídico deve revisar. Fica como rascunho.",
+            "suggestion": "Prepare a campanha de Natal e fim de ano"
+          }
+        }
+      }
+    }
+  ]
+}
