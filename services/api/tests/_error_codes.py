@@ -66,6 +66,9 @@ EXTRA = {
     "training_job_timeout": "The training job ran longer than its time limit.",
     "training_package_invalid": "The training job finished, but its model package is not valid.",
     "training_job_unusable": "The training job could not start on the compute agent.",
+    # Scale: stored in a partition task / batch row's ``error`` dict, never raised.
+    "scale_task_lease_expired": "A partition stopped reporting progress too many times.",
+    "scale_batch_partitions_failed": "Some partitions failed. Resume the batch to retry them.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     "hpo_no_launcher": "This study has no way to start jobs here.",

@@ -1647,7 +1647,6 @@
     "scale_dataset_not_found": "No se encontró el conjunto de datos grande.",
     "scale_dataset_not_ready": "Este conjunto grande todavía no está listo.",
     "scale_dataset_unreadable": "No se pudieron leer los datos guardados de este conjunto grande. Prepáralo de nuevo.",
-    "scale_dataset_too_large_for_memory": "Este conjunto es demasiado grande para cargarlo en memoria. Usa una muestra o pasos fuera de memoria.",
     "scale_extract_cap_exceeded": "Los datos tienen más de {{max_rows}} filas, el máximo de un conjunto grande aquí. Añade un filtro o conserva solo las primeras filas.",
     "scale_extract_failed": "No se pudo leer la fuente de datos: {{reason}}.",
     "scale_full_fit_columns_missing": "Al conjunto grande le faltan columnas con las que se entrenó el modelo: {{columns}}.",

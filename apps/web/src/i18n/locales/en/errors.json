@@ -1647,7 +1647,6 @@
     "scale_dataset_not_found": "Large dataset not found.",
     "scale_dataset_not_ready": "This large dataset is not ready yet.",
     "scale_dataset_unreadable": "The stored data of this large dataset could not be read. Prepare it again.",
-    "scale_dataset_too_large_for_memory": "This dataset is too large to load into memory. Use a sample or out-of-core steps.",
     "scale_extract_cap_exceeded": "The data has more than {{max_rows}} rows, the most one large dataset may hold here. Add a filter or keep only the first rows.",
     "scale_extract_failed": "The data source could not be read: {{reason}}.",
     "scale_full_fit_columns_missing": "The large dataset lacks columns the model was trained on: {{columns}}.",
