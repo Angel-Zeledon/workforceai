@@ -498,15 +498,19 @@ def classify(method: str, path: str, tags: Iterable[str] = ()) -> tuple[str | No
     return (_FALLBACK_WRITE if write else _FALLBACK_READ), "fallback"
 
 
-_route_cache: dict[tuple[str, int], str | None] = {}
+_route_cache: dict[tuple[str, str, tuple[str, ...]], str | None] = {}
 
 
 def route_permission(method: str, path: str, route: Any = None) -> str | None:
     """Permission the matched route needs (``None``: not a workspace action)."""
-    key = (method.upper(), id(route) if route is not None else hash(path))
+    # Keyed by what ``classify`` reads (method, template, tags), never by ``id(route)``:
+    # ids are reused after GC, so a route of a later app instance could hit an
+    # earlier instance's entry (test-order-dependent results).
+    tags = tuple(getattr(route, "tags", None) or ())
+    key = (method.upper(), path, tags)
     if key in _route_cache:
         return _route_cache[key]
-    perm, _src = classify(method, path, getattr(route, "tags", None) or ())
+    perm, _src = classify(method, path, tags)
     if len(_route_cache) < 20_000:
         _route_cache[key] = perm
     return perm
