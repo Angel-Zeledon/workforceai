@@ -126,6 +126,8 @@ class UsageItem(BaseModel):
         "agent_memory_items",
         "open_requests",
         "materializations",
+        "rag_sources",
+        "gateway_cache_entries",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -169,6 +171,9 @@ class PlanLimitsRead(BaseModel):
     max_query_rows: int | None = None
     max_open_requests: int | None = None
     max_materializations: int | None = None
+    max_rag_sources: int | None = None
+    max_rag_source_items: int | None = None
+    max_gateway_cache_entries: int | None = None
     max_materialize_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
@@ -492,6 +497,18 @@ def _materializations(db: Session, workspace_id: str) -> int:
     from pycaret_server.requests.limits import materialization_count
 
     return materialization_count(db, workspace_id)
+def _rag_sources(db: Session, workspace_id: str) -> int:
+    from pycaret_server.ragops.source_limits import source_count
+
+    return source_count(db, workspace_id)
+
+
+def _gateway_cache_entries(db: Session, workspace_id: str) -> int:
+    from pycaret_server.llm_endpoints.optimizer_limits import cache_entry_count
+
+    return cache_entry_count(db, workspace_id)
+
+
 def _saved_queries(db: Session, workspace_id: str) -> int:
     from pycaret_server.queries.limits import saved_query_count
 
@@ -961,6 +978,21 @@ def get_billing(
                 label="Materialised datasets",
                 current=_materializations(db, ws.id),
                 max=cap("max_materializations"),
+                unit="count",
+            ),
+            # rag-connectors
+            UsageItem(
+                key="rag_sources",
+                label="RAG document sources",
+                current=_rag_sources(db, ws.id),
+                max=cap("max_rag_sources"),
+                unit="count",
+            ),
+            UsageItem(
+                key="gateway_cache_entries",
+                label="Gateway cache entries",
+                current=_gateway_cache_entries(db, ws.id),
+                max=cap("max_gateway_cache_entries"),
                 unit="count",
             ),
         ]

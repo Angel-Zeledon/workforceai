@@ -84,7 +84,7 @@ def test_summary_lists_caps_backends_and_defaults(rc):
     assert r.status_code == 200, r.text
     s = r.json()
     assert s["index_backends"]["exact"] is True and s["index_backends"]["pgvector"] is False
-    assert s["embedding_kinds"]["hashing"] is True and set(s["chunk_strategies"]) == {"paragraph", "sentence", "fixed", "markdown"}
+    assert s["embedding_kinds"]["hashing"] is True and set(s["chunk_strategies"]) == {"paragraph", "sentence", "fixed", "markdown", "recursive", "semantic"}
     assert s["caps"]["pipelines"] >= 3 and s["can_write"] is True
     assert "groundedness" in s["judges"]["answer"] and "resolution" in s["judges"]["session"]
     v = rc.c.get(url(rc, "summary"), headers=rc.w.h("wsviewer")).json()

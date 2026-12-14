@@ -147,20 +147,61 @@ def _make_embedder(db: Session, p: RagPipeline, app: Any, user_id: str | None) -
     return embedders.make_embedder(p.config["embedding"], app=app, user_id=user_id, workspace_id=p.workspace_id)
 
 
+def _text_sha(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()  # noqa: S324 - cache key, not security
+
+
+def _vector_cache(db: Session, p: RagPipeline, emb: embedders.Embedder | None) -> dict[str, bytes]:
+    """Vectors of the pipeline's current chunks by text hash, when they live in the embedder's own space.
+
+    An unchanged passage is never embedded twice: a re-sync or a rebuild only pays for text that changed.
+    """
+    if emb is None or not p.dim or p.embed_model != emb.name:
+        return {}
+    rows = db.execute(
+        select(RagPipelineChunk.text, RagPipelineChunk.vector)
+        .where(RagPipelineChunk.pipeline_id == p.id, RagPipelineChunk.vector.is_not(None))
+        .limit(30000)
+    ).all()
+    return {_text_sha(t): v for t, v in rows}
+
+
 def _store_chunks(
-    db: Session, p: RagPipeline, doc: RagPipelineDocument, pages: list[tuple[int | None, str]], emb: embedders.Embedder | None
+    db: Session,
+    p: RagPipeline,
+    doc: RagPipelineDocument,
+    pages: list[tuple[int | None, str]],
+    emb: embedders.Embedder | None,
+    *,
+    reuse: dict[str, bytes] | None = None,
+    stats: dict[str, int] | None = None,
 ) -> int:
     chunks = policies.chunk(pages, p.config["chunking"])
     if not chunks:
         raise ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, "ragops_no_text", "no readable text was found in this document")
-    vecs = None
+    packed: list[bytes | None] = [None] * len(chunks)
     if emb is not None:
-        vecs = embedders.embed_checked(emb, [c.text for c in chunks])
-        if p.dim is not None and p.dim != int(vecs.shape[1]) and counts(db, p.id)["chunks"] > 0:
-            raise ApiError(
-                status.HTTP_409_CONFLICT, "ragops_embedding_dim_changed", "the embedding size changed: rebuild the pipeline first"
-            )
-        p.dim, p.embed_model = int(vecs.shape[1]), emb.name
+        reuse = reuse or {}
+        shas = [_text_sha(c.text) for c in chunks]
+        todo = [i for i, h in enumerate(shas) if h not in reuse]
+        for i, h in enumerate(shas):
+            if h in reuse:
+                packed[i] = reuse[h]
+        if todo:
+            vecs = embedders.embed_checked(emb, [chunks[i].text for i in todo])
+            if p.dim is not None and p.dim != int(vecs.shape[1]) and counts(db, p.id)["chunks"] > 0:
+                raise ApiError(
+                    status.HTTP_409_CONFLICT, "ragops_embedding_dim_changed", "the embedding size changed: rebuild the pipeline first"
+                )
+            p.dim, p.embed_model = int(vecs.shape[1]), emb.name
+            for j, i in enumerate(todo):
+                packed[i] = embedders_pack(vecs[j])
+                reuse[shas[i]] = packed[i]  # type: ignore[assignment]
+        elif not p.dim and packed[0] is not None:
+            p.dim, p.embed_model = len(packed[0]) // 4, emb.name
+        if stats is not None:
+            stats["embedded"] = stats.get("embedded", 0) + len(todo)
+            stats["reused"] = stats.get("reused", 0) + len(chunks) - len(todo)
     for i, c in enumerate(chunks):
         db.add(
             RagPipelineChunk(
@@ -171,7 +212,7 @@ def _store_chunks(
                 text=c.text,
                 terms=c.terms,
                 n_terms=sum(c.terms.values()),
-                vector=embedders_pack(vecs[i]) if vecs is not None else None,
+                vector=packed[i],
             )
         )
     return len(chunks)
@@ -192,6 +233,10 @@ def add_document(
     kind: str,
     pages: list[tuple[int | None, str]],
     sha: str,
+    meta: dict[str, Any] | None = None,
+    reindex_now: bool = True,
+    reuse: dict[str, bytes] | None = None,
+    stats: dict[str, int] | None = None,
 ) -> RagPipelineDocument:
     caps = caps_for(db, p.workspace_id)
     use = counts(db, p.id)
@@ -214,11 +259,12 @@ def add_document(
         pages=[[pg, t] for pg, t in pages],
         char_count=sum(len(t) for _pg, t in pages),
         chunk_count=0,
+        meta=policies.check_meta(meta),
         created_by=user_id,
     )
     db.add(doc)
     db.flush()
-    n = _store_chunks(db, p, doc, pages, emb)
+    n = _store_chunks(db, p, doc, pages, emb, reuse=reuse, stats=stats)
     if use["chunks"] + n > caps.chunks_per_pipeline:
         db.rollback()
         raise ApiError(
@@ -229,7 +275,52 @@ def add_document(
         )
     doc.chunk_count = n
     db.commit()
-    reindex(db, p)
+    if reindex_now:
+        reindex(db, p)
+    db.refresh(doc)
+    return doc
+
+
+def replace_document(
+    db: Session,
+    p: RagPipeline,
+    doc: RagPipelineDocument,
+    *,
+    user_id: str | None,
+    app: Any,
+    pages: list[tuple[int | None, str]],
+    sha: str,
+    meta: dict[str, Any] | None = None,
+    reindex_now: bool = True,
+    reuse: dict[str, bytes] | None = None,
+    stats: dict[str, int] | None = None,
+) -> RagPipelineDocument:
+    """Swap the text of one document (a source's page changed): only changed passages are embedded again."""
+    caps = caps_for(db, p.workspace_id)
+    emb = _make_embedder(db, p, app, user_id)
+    others = counts(db, p.id)["chunks"] - int(doc.chunk_count or 0)
+    db.execute(delete(RagPipelineChunk).where(RagPipelineChunk.document_id == doc.id))
+    db.flush()
+    doc.pages, doc.sha256 = [[pg, t] for pg, t in pages], sha
+    doc.char_count = sum(len(t) for _pg, t in pages)
+    if meta is not None:
+        doc.meta = policies.check_meta(meta)
+    try:
+        n = _store_chunks(db, p, doc, pages, emb, reuse=reuse, stats=stats)
+        if others + n > caps.chunks_per_pipeline:
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "ragops_quota_chunks",
+                f"this document does not fit: a pipeline holds {caps.chunks_per_pipeline} passages at most",
+                max_chunks=caps.chunks_per_pipeline,
+            )
+    except Exception:
+        db.rollback()
+        raise
+    doc.chunk_count = n
+    db.commit()
+    if reindex_now:
+        reindex(db, p)
     db.refresh(doc)
     return doc
 
@@ -303,14 +394,15 @@ def add_from_knowledge(
     return out
 
 
-def remove_document(db: Session, p: RagPipeline, doc_id: str) -> None:
+def remove_document(db: Session, p: RagPipeline, doc_id: str, *, reindex_now: bool = True) -> None:
     doc = db.get(RagPipelineDocument, doc_id)
     if doc is None or doc.pipeline_id != p.id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "ragops_document_not_found", "document not found")
     db.execute(delete(RagPipelineChunk).where(RagPipelineChunk.document_id == doc.id))
     db.delete(doc)
     db.commit()
-    reindex(db, p)
+    if reindex_now:
+        reindex(db, p)
 
 
 # ----------------------------------------------------------------- indexes
@@ -357,13 +449,18 @@ def rebuild(db: Session, p: RagPipeline, *, app: Any, user_id: str | None) -> Ra
     docs = list(db.scalars(select(RagPipelineDocument).where(RagPipelineDocument.pipeline_id == p.id).order_by(RagPipelineDocument.created_at)))
     emb = _make_embedder(db, p, app, user_id)
     caps = caps_for(db, p.workspace_id)
+    reuse = _vector_cache(db, p, emb)  # unchanged passages keep their vectors (same embedder, same text)
+    stats: dict[str, int] = {}
     db.execute(delete(RagPipelineChunk).where(RagPipelineChunk.pipeline_id == p.id))
+    keep_dim, keep_model = p.dim, p.embed_model
     p.dim = p.embed_model = None  # type: ignore[assignment]
+    if reuse:
+        p.dim, p.embed_model = keep_dim, keep_model
     total = 0
     try:
         for d in docs:
             pages = [(pg, tx) for pg, tx in d.pages]
-            d.chunk_count = _store_chunks(db, p, d, pages, emb)
+            d.chunk_count = _store_chunks(db, p, d, pages, emb, reuse=reuse, stats=stats)
             total += d.chunk_count
             if total > caps.chunks_per_pipeline:
                 raise ApiError(
@@ -378,7 +475,9 @@ def rebuild(db: Session, p: RagPipeline, *, app: Any, user_id: str | None) -> Ra
         p.status = "failed"
         db.commit()
         raise
-    return reindex(db, p)
+    p = reindex(db, p)
+    _log.info("pipeline %s rebuilt: %s", p.id, stats)
+    return p
 
 
 # --------------------------------------------------------------- retrieval
@@ -390,6 +489,8 @@ class Retrieval:
     backend: str
     mode: str
     took_ms: int
+    rerank: dict[str, Any] | None = None
+    filtered: int | None = None
 
 
 def _lex(db: Session, p: RagPipeline) -> lexical.LexIndex:
@@ -440,6 +541,8 @@ def retrieve(
     user_id: str | None,
     top_k: int | None = None,
     mode: str | None = None,
+    filters: dict[str, Any] | None = None,
+    rerank: dict[str, Any] | None = None,
 ) -> Retrieval:
     t0 = time.perf_counter()
     if p.status not in ("ready",):
@@ -456,7 +559,18 @@ def retrieve(
         raise ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, "ragops_config_invalid", "retrieval.mode is not valid")
     if mode != "keyword" and cfg["embedding"]["kind"] == "none":
         mode = "keyword"
-    over = max(k * 4, 20)
+    filters = policies.check_filters(filters)
+    rr = policies.normalize_config({"retrieval": {"rerank": rerank}}, base=cfg)["retrieval"]["rerank"] if rerank is not None else r.get("rerank") or {"kind": "none"}
+    allowed: set[str] | None = None
+    over = max(k * 4, 20, int(rr.get("top_n") or 0) * 2 if rr.get("kind", "none") != "none" else 0)
+    if filters:
+        docs = db.execute(
+            select(RagPipelineDocument.id, RagPipelineDocument.name, RagPipelineDocument.kind, RagPipelineDocument.source, RagPipelineDocument.meta)
+            .where(RagPipelineDocument.pipeline_id == p.id)
+        ).all()
+        keep = [d[0] for d in docs if policies.doc_matches(filters, name=d[1], kind=d[2], source=d[3], meta=d[4])]
+        allowed = set(db.scalars(select(RagPipelineChunk.id).where(RagPipelineChunk.document_id.in_(keep)))) if keep else set()
+        over = max(over, min(max(len(allowed) * 2, 20), 5000)) if allowed else over
     lex_hits: list[tuple[str, float, float]] = []
     if mode in ("keyword", "hybrid"):
         lex_hits = _lex(db, p).search(query, over)
@@ -467,6 +581,9 @@ def retrieve(
         qvec = embedders.embed_checked(emb, [query])[0]
         if p.dim and qvec.shape[0] == p.dim:
             dense_hits = _dense(db, p, qvec, over)
+    if allowed is not None:
+        lex_hits = [h for h in lex_hits if h[0] in allowed]
+        dense_hits = [h for h in dense_hits if h[0] in allowed]
     cos = dict(dense_hits)
     bm = {i: (b, c) for i, b, c in lex_hits}
     r_lex = {i: n for n, (i, _b, _c) in enumerate(lex_hits)}
@@ -489,7 +606,8 @@ def retrieve(
             score = (1.0 / (60 + r_lex[i]) if i in r_lex else 0.0) + (1.0 / (60 + r_den[i]) if i in r_den else 0.0)
         scored.append((i, score))
     scored.sort(key=lambda x: -x[1])
-    top = scored[:k]
+    n_take = max(k, int(rr.get("top_n") or k)) if rr.get("kind", "none") != "none" else k
+    top = scored[:n_take]
     rows = {
         c.id: (c, d)
         for c, d in db.execute(
@@ -507,6 +625,7 @@ def retrieve(
                 "chunk_id": c.id,
                 "document_id": d.id,
                 "document": d.name,
+                "meta": d.meta or None,
                 "page": c.page,
                 "ordinal": c.ordinal,
                 "text": c.text,
@@ -516,7 +635,16 @@ def retrieve(
                 "cosine": round(cos[i], 4) if i in cos else None,
             }
         )
-    return Retrieval(passages, p.index_backend or "exact", mode, int((time.perf_counter() - t0) * 1000))
+    info = None
+    if rr.get("kind", "none") != "none" and passages:
+        from pycaret_server.ragops import rerank as rerank_mod
+
+        passages, info = rerank_mod.rerank(rr, query, passages, app=app, user_id=user_id, workspace_id=p.workspace_id)
+    passages = passages[:k]
+    return Retrieval(
+        passages, p.index_backend or "exact", mode, int((time.perf_counter() - t0) * 1000),
+        rerank=info, filtered=None if allowed is None else len(allowed),
+    )  # fmt: skip
 
 
 # ------------------------------------------------------------------ deploy

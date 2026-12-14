@@ -305,6 +305,11 @@ class PlanLimits(BaseModel):
     max_open_requests: int | None = Field(default=None, ge=0)
     max_materializations: int | None = Field(default=None, ge=0)
     max_materialize_rows: int | None = Field(default=None, ge=1)
+    # rag-connectors: document sources a workspace may keep, documents / pages one sync may read,
+    # and the answers the gateway's semantic cache may hold per workspace.
+    max_rag_sources: int | None = Field(default=None, ge=0)
+    max_rag_source_items: int | None = Field(default=None, ge=1)
+    max_gateway_cache_entries: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -442,6 +447,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_open_requests": 20,
         "max_materializations": 10,
         "max_materialize_rows": 50_000,
+        "max_rag_sources": 5,
+        "max_rag_source_items": 100,
+        "max_gateway_cache_entries": 500,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1702,6 +1710,21 @@ class Settings(BaseSettings):
     ragops_hashing_dim: int = Field(384, ge=64, le=2048)
     ragops_guardrail_event_days: int = Field(30, ge=1)
     ragops_guardrail_judge_timeout_seconds: float = Field(20.0, gt=0)
+    # --- rag-connectors: document sources (object storage, web crawl, REST), scheduled sync ---
+    # Documents / pages one sync may read, bytes per fetched document, crawl depth, wall-clock of one sync,
+    # sources one scheduler tick may run, the default delay between two requests to one site.
+    rag_source_max_items: int = Field(500, ge=1)
+    rag_source_max_item_bytes: int = Field(10 * 1024 * 1024, ge=1024)
+    rag_source_max_depth: int = Field(3, ge=0, le=10)
+    rag_source_sync_seconds: int = Field(900, ge=10, le=7200)
+    rag_source_ticks_per_run: int = Field(2, ge=1, le=20)
+    rag_source_crawl_delay_seconds: float = Field(0.5, ge=0, le=30)
+    rag_source_user_agent: str = "mlflow-es-rag-crawler/1.0"
+    # --- gateway semantic cache (llm_endpoints.optimizer) ---
+    # Kill switch, and the longest entry lifetime / most entries one endpoint may ask for.
+    gateway_cache_enabled: bool = True
+    gateway_cache_max_ttl_seconds: int = Field(7 * 86400, ge=60)
+    gateway_cache_max_entries_endpoint: int = Field(5000, ge=10)
     # --- Transform layer (package ``transforms``): SQL models, incremental sync, backfill ---
     # Kill switch (PYCARET_TRANSFORMS_ENABLED); rows a model reads / writes per run; the time one
     # model run may take; models per workspace; partitions of one backfill.

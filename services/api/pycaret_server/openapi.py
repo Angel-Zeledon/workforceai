@@ -475,6 +475,14 @@ TAGS: list[dict[str, str]] = [
         "description": "RAG pipeline builder: chunking and embedding policies, a vector index (pgvector when PostgreSQL has it, else hnswlib or an exact scan), retrieval evaluation (recall@k, MRR, nDCG, judged groundedness) and deployment of a pipeline as a model on the LLM gateway.",
     },
     {
+        "name": "rag-sources",
+        "description": "Document sources of a RAG pipeline: object-storage prefixes (S3, GCS, Azure Blob), web crawls that honour robots.txt, sitemaps and generic REST APIs, synced on a schedule and incrementally (only changed documents are read and re-embedded), with metadata filters, reranking and advisory query rewriting on retrieval.",
+    },
+    {
+        "name": "llm-optimizer",
+        "description": "Cheaper gateway calls: a per-endpoint exact and semantic answer cache (opt-in, PII-free keys, capped), cheap-first routing with escalation to the endpoint's own model, and the cost dashboard (spend, cache and routing savings, fallbacks) per day, endpoint and model.",
+    },
+    {
         "name": "guardrails",
         "description": "Per-endpoint guardrails of the LLM gateway: PII, toxicity and jailbreak checks on requests, PII, toxicity and JSON-schema checks on answers, with flag, mask or block actions, an optional judge for borderline texts and a metadata-only event log.",
     },

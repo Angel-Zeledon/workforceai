@@ -59,7 +59,7 @@ class RagPipelineDocument(UUIDMixin, TimestampMixin, Base):
         ForeignKey("ragops_pipelines.id", ondelete="CASCADE"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    #: ``upload`` | ``text`` | ``knowledge``
+    #: ``upload`` | ``text`` | ``knowledge`` | ``connector`` (fed by a document source)
     source: Mapped[str] = mapped_column(String(10), nullable=False, default="upload")
     kind: Mapped[str] = mapped_column(String(8), nullable=False, default="txt")
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -67,6 +67,8 @@ class RagPipelineDocument(UUIDMixin, TimestampMixin, Base):
     pages: Mapped[list[Any]] = mapped_column(JSON, nullable=False)
     char_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: Filterable facts about the document (``source``, ``url``, ``path``, ``modified``, ``tags`` ...), small and flat.
+    meta: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 

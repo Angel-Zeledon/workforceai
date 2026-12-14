@@ -31,7 +31,7 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import get_db
 from pycaret_server.errors import ApiError
-from pycaret_server.llm_endpoints import core, upstream
+from pycaret_server.llm_endpoints import core, optimizer, upstream
 from pycaret_server.llm_endpoints.core import Attempt, Plan
 from pycaret_server.llm_endpoints.models import LlmEndpoint
 from pycaret_server.llm_endpoints.prices import micro_to_usd
@@ -368,6 +368,16 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any, app: Any = N
     failures: list[UpstreamFailure] = []
     attempt: Attempt | None = None
     try:
+        if plan.cache is not None and plan.kind == "chat":
+            hit = await _thread(optimizer.lookup, plan, req)
+            if hit is not None:
+                plan.cache_hit, plan.saved_micro = True, hit.cost_micro
+                await settle(
+                    status_="ok", http_status=200, error_code=None, tokens_in=0, tokens_out=0,
+                    attempt=plan.attempts[0], fallback_used=False, quality=None,
+                )  # fmt: skip
+                headers = {**_hdr(plan, 0), "x-mlflow-cache": "hit" if hit.exact else f"semantic;similarity={hit.similarity:.3f}"}
+                return SafeJSONResponse(hit.body, headers=headers)
         for i, attempt in enumerate(plan.attempts):
             left = max(deadline - time.monotonic(), 1.0)
             try:
@@ -383,12 +393,17 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any, app: Any = N
                     )  # fmt: skip
             except UpstreamFailure as f:
                 failures.append(f)
-                if not f.retryable or time.monotonic() >= deadline:
+                if (not f.retryable and attempt.tier != "cheap") or time.monotonic() >= deadline:
                     break
                 continue
             except Exception:  # noqa: BLE001 - an odd request or answer must still settle
                 failures.append(UpstreamFailure("bad_response"))
                 break
+            if attempt.tier == "cheap" and i < len(plan.attempts) - 1 and plan.kind == "chat":
+                why = optimizer.escalation_reason(plan.route, _quality(plan, req, res.body) or {})
+                if why:  # the cheap answer is unusable: its cost stays on the call, the endpoint's own model answers
+                    plan.extra_cost_micro += plan.cost_for(attempt, res.input_tokens, res.output_tokens)
+                    continue
             blocked = await _guard_output(plan, req, res.body, app)
             cost = await settle(
                 status_="error" if blocked else "ok",
@@ -408,6 +423,12 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any, app: Any = N
                 headers["x-mlflow-guardrails"] = ",".join(plan.guard_flags)[:300]
             if plan.rag_meta:
                 res.body["rag"] = {"pipeline": plan.rag_meta["pipeline"], "sources": plan.rag_meta["sources"]}
+            if plan.cache is not None and plan.kind == "chat" and not blocked:
+                stored = {k: v for k, v in res.body.items() if k != "rag"}
+                await _thread(optimizer.store, plan, req, stored, cost, res.input_tokens, res.output_tokens)
+                headers["x-mlflow-cache"] = "miss"
+            if plan.route is not None:
+                headers["x-mlflow-routed"] = attempt.tier
             return SafeJSONResponse(res.body, headers=headers)
         raise await _fail(plan, failures, settle, attempt)
     except ApiError:
@@ -626,7 +647,7 @@ async def _run_stream(
                 )  # fmt: skip
             except UpstreamFailure as f:
                 failures.append(f)
-                if not f.retryable:
+                if not f.retryable and attempt.tier != "cheap":
                     break
                 continue
             lease.stream, lease.attempt, lease.fallback_used = stream, attempt, i > 0

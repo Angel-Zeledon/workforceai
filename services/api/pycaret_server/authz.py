@@ -507,6 +507,10 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "finetune": "experiment.write",
         "genai": "experiment.write",
         "guardrails": "llm.manage",
+        # rag-connectors: document sources feed a pipeline (build work); cache / routing / cost
+        # settings of an endpoint are gateway management, the cost dashboard reads.
+        "rag-sources": "experiment.write",
+        "llm-optimizer": "llm.manage",
         "huggingface": "connection.manage",
         "lineage-governance": "model.register",
         "lineage-graph": "data.write",

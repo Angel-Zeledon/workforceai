@@ -171,6 +171,7 @@ from pycaret_server.scheduler import (
     schedule_cost_accrual,
     schedule_notebook_idle_stop,
     schedule_llm_maintenance,
+    schedule_rag_sources,
     schedule_onvo_sync,
     schedule_reconcile,
     schedule_record_retention,
@@ -295,6 +296,15 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("notebook idle stop scheduling failed")
+    try:
+        from pycaret_server.ragops.sources import set_app as _rag_sources_app
+
+        _rag_sources_app(app)
+        schedule_rag_sources()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("rag sources scheduling failed")
     try:
         schedule_llm_maintenance()
     except Exception:  # noqa: BLE001
@@ -781,7 +791,10 @@ def create_app() -> FastAPI:
     from pycaret_server.llm_endpoints import gateway as llm_gateway
     from pycaret_server.llm_endpoints import manage as llm_manage
 
+    from pycaret_server.llm_endpoints import optimizer_api as llm_optimizer_api
+
     app.include_router(llm_manage.router, prefix="/api/v1")
+    app.include_router(llm_optimizer_api.router, prefix="/api/v1")
     app.include_router(llm_gateway.router)
     # LLM vs classic models on the same holdout (needs the endpoints above).
     from pycaret_server.api import llm_vs as llm_vs_api
@@ -947,7 +960,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import ragops_agents as ragops_agents_api
     from pycaret_server.api import ragops_guard as ragops_guard_api
 
+    from pycaret_server.api import ragops_sources as ragops_sources_api
+
     app.include_router(ragops_api.router, prefix="/api/v1")
+    app.include_router(ragops_sources_api.router, prefix="/api/v1")
     app.include_router(ragops_guard_api.router, prefix="/api/v1")
     app.include_router(ragops_agents_api.router, prefix="/api/v1")
 
