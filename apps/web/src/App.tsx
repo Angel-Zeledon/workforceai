@@ -38,6 +38,7 @@ const workplace = (name: keyof typeof WorkplaceModule) =>
   lazy(() => import('@/pages/workplace/WorkplacePages').then((m) => ({ default: m[name] })));
 const KnowledgePage = workplace('KnowledgePage');
 const MetricsPage = workplace('MetricsPage');
+const SemanticModelsPage = workplace('SemanticModelsPage');
 const CostsPage = workplace('CostsPage');
 const SchedulesPage = workplace('SchedulesPage');
 const TemplatesPage = workplace('TemplatesPage');
@@ -199,7 +200,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/queries" element={<AreaPlaceholder area="queries" />} />
         <Route path="/workspaces/:wsId/explore" element={<AreaPlaceholder area="explore" />} />
         <Route path="/workspaces/:wsId/dashboards" element={<AreaPlaceholder area="dashboards" />} />
-        <Route path="/workspaces/:wsId/semantic-models" element={<AreaPlaceholder area="semantic" />} />
+        <Route path="/workspaces/:wsId/semantic-models" element={<SemanticModelsPage />} />
         <Route path="/workspaces/:wsId/subscriptions" element={<AreaPlaceholder area="subscriptions" />} />
         <Route path="/workspaces/:wsId/agents" element={<AreaPlaceholder area="agents" />} />
         {/* nav-personas: daily-work places that left Settings and the Models tabs. */}

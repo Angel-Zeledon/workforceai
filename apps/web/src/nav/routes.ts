@@ -495,7 +495,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
       ws('explore', 'explore', Compass, 'workspace.explore', { placeholder: true }),
       ws('dashboards', 'dashboards', LayoutDashboard, 'workspace.dashboards', { placeholder: true }),
       ws('metrics', 'metrics', Sigma, 'workspace.metrics'),
-      ws('semantic', 'semantic', Network, 'workspace.semantic', { placeholder: true }),
+      ws('semantic', 'semantic', Network, 'workspace.semantic'),
       ws('reports', 'reports', FileBarChart, 'workspace.reports'),
       ws('subscriptions', 'subscriptions', CalendarClock, 'workspace.subscriptions', { placeholder: true }),
       { section: 'customers', label: 'customers', icon: Users, routeId: 'workspace.customers', scope: 'either' },

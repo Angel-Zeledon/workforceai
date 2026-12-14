@@ -60,6 +60,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/data/ask-your-documents',
       'guides/data/customers',
       'guides/data/metric-definitions',
+      'guides/data/semantic-models',
       'guides/data/labeling',
       'guides/data/feature-store',
       'guides/pipelines/pipeline-studio',

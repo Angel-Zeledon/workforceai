@@ -972,5 +972,9 @@
   "embedShownOnce": {
     "title": "Se muestra una sola vez",
     "body": "El token no se guarda y no se puede volver a leer. Cópialo ahora en el lugar que lo usará. Si lo pierdes, revócalo y crea otro."
+  },
+  "quotaSemanticModels": {
+    "title": "Modelos semánticos",
+    "body": "Cuántos modelos semánticos puede guardar este espacio de trabajo en la evaluación. Elimina uno para añadir otro."
   }
 }

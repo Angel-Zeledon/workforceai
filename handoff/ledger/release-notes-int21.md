@@ -423,3 +423,10 @@ Builds on agentcore (merged into the branch). Migration `0d0593f1f307` (merges t
 - BUILD: migration `b25549feb311` (down `b3d5f7a9c1e2`): `activity_events`, `inbox_items`, `activity_watches`, `inbox_preferences`, `inbox_routes`.
 - INTERNAL: no new dependencies. Shell edits: one `<Route>` in `App.tsx`, one route entry and one `start` sub-item in `nav/routes.ts`; the bell is NOT mounted (nav-personas mounts `<InboxBell/>`).
 
+## bi-semantic (branch `feat/studio-v2-bi-semantic`)
+- `ADDED` **Semantic models**: tables over data sources, relationships (many-to-one, one-to-one, one active path per pair, cycle and ambiguity checks), measures (aggregate, governed metric, formula) and hierarchies, from one strict JSON spec. No filter-context language.
+- `ADDED` **Time helpers** in formulas: `prev_period`, `yoy`, `ytd`, `qtd`, `mtd`, `rolling`, `rolling_avg`, `growth`, `yoy_growth` (also on governed metrics and distinct counts). Whole-period date filters apply after the calculation.
+- `ADDED` **Fan-out and duplicate-key guards**: a grouping that would repeat a measure's numbers is refused (`semantic_fanout_refused`), as is a repeated key on the one side (`semantic_key_not_unique`). Measures of different tables never multiply each other.
+- `ADDED` Routes under `/api/v1/workspaces/{id}/semantic-models` (list, create, validate, read, PUT new version, archive, `query`, `import-metrics`) and `GET /api/v1/semantic-models/schema`; tag `semantic-models`; migration `d5b7c9e1a3f0` (down_revision `a8c2e4f6b1d3`, integrator re-chains).
+- `ADDED` Evaluation caps `max_semantic_models` (5) and `max_semantic_join_rows` (5,000,000) in `PlanLimits` / `PlanLimitsRead`, a "Semantic models" usage meter; settings `PYCARET_SEMANTIC_TIME_LIMIT_SECONDS`, `PYCARET_SEMANTIC_MAX_JOIN_ROWS`.
+- `ADDED` Web: Settings > Semantic models (editor + preview), help tips, en+es; docs `guides/data/semantic-models` en+es; 21 new error codes en+es.

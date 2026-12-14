@@ -66,6 +66,7 @@ const KEYWORDS: Record<string, string> = {
   'workspace.explore': 'pivot explore tabla dinamica explorar',
   'workspace.dashboards': 'dashboards charts bi paneles graficos',
   'workspace.agents': 'agents tools agentes herramientas',
+  'workspace.semantic': 'semantic model tables relationships measures hierarchy year to date previous period rolling modelo semantico tablas relaciones medidas jerarquia acumulado periodo anterior',
   'workspace.runCharts': 'run charts boards metric alerts graficas ejecuciones tableros alertas',
 };
 

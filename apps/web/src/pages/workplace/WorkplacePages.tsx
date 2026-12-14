@@ -19,6 +19,7 @@ import type { NavSection } from '@/nav/routes';
 
 const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
 const MetricDefinitions = lazy(() => import('@/pages/MetricDefinitions').then((m) => ({ default: m.MetricDefinitions })));
+const SemanticModels = lazy(() => import('@/pages/SemanticModels').then((m) => ({ default: m.SemanticModels })));
 const Costs = lazy(() => import('@/pages/Costs').then((m) => ({ default: m.Costs })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
@@ -64,6 +65,14 @@ export function MetricsPage() {
   return (
     <WorkplacePage section="metrics" ownTitle>
       <MetricDefinitions />
+    </WorkplacePage>
+  );
+}
+
+export function SemanticModelsPage() {
+  return (
+    <WorkplacePage section="semantic" ownTitle>
+      <SemanticModels />
     </WorkplacePage>
   );
 }

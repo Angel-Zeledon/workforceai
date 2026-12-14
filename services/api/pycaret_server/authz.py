@@ -196,6 +196,8 @@ OVERRIDES: dict[tuple[str, str], str] = {
     # INT22b: bi-rls embed tokens (editors; the creator or an admin revokes).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/embed-tokens"): "report.share",
     ("DELETE", f"{_API}/workspaces/{{workspace_id}}/embed-tokens/{{token_id}}"): "report.share",
+    # INT22b: a semantic-model query reads (any member; row security applies to the frames).
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/query"): "workspace.read",
     # Reads disguised as POST.
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",
@@ -474,6 +476,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         # bi-rls: rules, attributes and "view as" are admin (the handlers check it too);
         # embed tokens are an editor action (overrides below).
         "bi-security": "settings.manage",
+        "semantic-models": "analysis.write",
         # byomodel: members import models; pickle/joblib also need models.upload_executable,
         # enforced by model_upload.service.require_executable (admins + operator-listed roles).
         "model-uploads": "model.register",

@@ -409,6 +409,10 @@ TAGS: list[dict[str, str]] = [
         "name": "metrics",
         "description": "Governed metric definitions (net sales, orders, average order value): one agreed formula that Ask your data and the key drivers use. Drafts are approved by a workspace owner or admin; editing an approved metric makes a new version.",
     },
+    {
+        "name": "semantic-models",
+        "description": "Semantic models: entities over data sources, relationships, measures with time helpers (previous period, year to date, rolling) and hierarchies, queried through one small JSON spec. A measure can use an approved governed metric.",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},

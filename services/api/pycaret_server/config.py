@@ -266,6 +266,10 @@ class PlanLimits(BaseModel):
     max_pool_gpus: int | None = Field(default=None, ge=0)
     # entity-graph: links a person added by hand between entities (lineage), per workspace.
     max_manual_links: int | None = Field(default=None, ge=0)
+    # Semantic models a workspace may keep, and the rows one semantic query may touch while
+    # joining and windowing. ``None`` = unlimited / the install default.
+    max_semantic_models: int | None = Field(default=None, ge=0)
+    max_semantic_join_rows: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -381,6 +385,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_manual_links": 500,
         "max_rls_policies": 10,
         "max_embed_tokens": 25,
+        "max_semantic_models": 5,
+        "max_semantic_join_rows": 5_000_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1518,6 +1524,9 @@ class Settings(BaseSettings):
     ask_demo_max_rows: int = Field(20_000, ge=100)
     ask_max_memory_mb: int = Field(400, ge=16)
     ask_time_limit_seconds: float = Field(8.0, gt=0)
+    # Semantic models: seconds one query may run and the most rows it may touch in joins and windows.
+    semantic_time_limit_seconds: float = Field(20.0, gt=0)
+    semantic_max_join_rows: int = Field(20_000_000, ge=1000)
     ask_history_max: int = Field(40, ge=1, le=500)
     # Turns kept per user across all data sources, model calls per workspace per day
     # (plan, retry and summary each count), how many queries may run at once in this

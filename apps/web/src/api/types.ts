@@ -2298,6 +2298,8 @@ export interface PlanLimits {
   max_cost_budgets?: number | null;
   max_rls_policies?: number | null;
   max_embed_tokens?: number | null;
+  max_semantic_models?: number | null;
+  max_semantic_join_rows?: number | null;
   /** Account and run caps listed since INT21c (the sync test keeps them in step with the API). */
   max_projects?: number | null;
   max_dataset_rows?: number | null;
@@ -2361,7 +2363,8 @@ export interface UsageItem {
     | 'pool_nodes'
     | 'manual_links'
     | 'rls_policies'
-    | 'embed_tokens';
+    | 'embed_tokens'
+    | 'semantic_models';
   label: string;
   current: number;
   /** `null` means unlimited. */
