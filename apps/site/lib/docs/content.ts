@@ -15,7 +15,7 @@ import GithubSlugger from 'github-slugger';
 import matter from 'gray-matter';
 
 import { DEFAULT_LOCALE, localePrefix, type Locale } from '@/lib/i18n';
-import { DOCS_NAV } from '@/lib/docs/nav';
+import { DOCS_NAV, productOfSlug, type DocsProduct } from '@/lib/docs/nav';
 
 const ROOT = path.join(process.cwd(), 'content', 'docs');
 
@@ -56,6 +56,7 @@ export interface NavItem {
 
 export interface NavSection {
   id: string;
+  product: DocsProduct;
   title: string;
   items: NavItem[];
 }
@@ -122,9 +123,11 @@ export function docHref(locale: Locale, slug: string): string {
   return `${localePrefix(locale)}/docs/${slug ? `${slug}/` : ''}`;
 }
 
-export function getNav(locale: Locale): NavSection[] {
-  return DOCS_NAV.map((section) => ({
+/** Navigation sections, optionally only those of one product (Labs or Office). */
+export function getNav(locale: Locale, product?: DocsProduct): NavSection[] {
+  return DOCS_NAV.filter((section) => !product || section.product === product).map((section) => ({
     id: section.id,
+    product: section.product,
     title: section.title[locale] ?? section.title.en,
     items: section.items.map((slug) => ({
       slug,
@@ -139,7 +142,7 @@ export function sectionOf(slug: string): (typeof DOCS_NAV)[number] | undefined {
 }
 
 export function prevNext(locale: Locale, slug: string): { prev?: NavItem; next?: NavItem } {
-  const flat = getNav(locale).flatMap((s) => s.items);
+  const flat = getNav(locale, productOfSlug(slug)).flatMap((s) => s.items);
   const i = flat.findIndex((x) => x.slug === slug);
   return { prev: i > 0 ? flat[i - 1] : undefined, next: i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined };
 }

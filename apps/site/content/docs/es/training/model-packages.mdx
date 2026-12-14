@@ -80,7 +80,7 @@ Puedes traer un modelo que ya tienes. Envía el archivo tal cual como cuerpo de 
 <Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/model-packages/import" />
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/model-packages/import?name=churn-xgb&flavor=xgboost&filename=model.json&register=true&gpu=false" \
+curl -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/model-packages/import?name=churn-xgb&flavor=xgboost&filename=model.json&register=true&gpu=false" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   --data-binary @model.json
 ```
@@ -114,7 +114,7 @@ Después envía filas:
 <Endpoint method="POST" path="/api/v1/model-packages/{id}/predict" />
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/model-packages/$PKG/predict" \
+curl -X POST "https://labs.mymlflow.com/api/v1/model-packages/$PKG/predict" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 3, "plan": "basic", "monthly_spend": 42.5}]}'

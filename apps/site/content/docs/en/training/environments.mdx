@@ -111,7 +111,7 @@ Listing needs the viewer role; creating and archiving needs the editor role in t
 <Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-environments" />
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/training-environments" \
+curl -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/training-environments" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{

@@ -65,7 +65,7 @@ Keyword retrieval is a BM25 search over an index kept in the database; it unders
 ```bash
 export MLFLOW_API_KEY=pck_...
 export WS=<your workspace id>
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/ragops/pipelines" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/ragops/pipelines" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{
     "name": "handbook",
@@ -96,7 +96,7 @@ A change to `retrieval` or `generation` applies at once. A change to `chunking`,
 <Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/documents/text" />
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/documents/text" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/documents/text" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"name": "refunds", "text": "Refunds are paid within 14 days of the return."}'
 ```
@@ -116,7 +116,7 @@ After a policy change, `POST /ragops/pipelines/{pipeline_id}/rebuild` re-cuts, r
 <Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/query" />
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/query" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/query" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"query": "how long do refunds take?", "top_k": 3, "mode": "hybrid"}'
 ```
@@ -175,7 +175,7 @@ The model is asked to answer only from the numbered passages and to say when the
 Deploying publishes the pipeline as a model name on the [LLM gateway](/docs/api/llm-endpoints/). The body takes an optional `serve_name` (default: the pipeline name). From then on, any client that calls the gateway can use it:
 
 ```bash
-curl https://app.mymlflow.com/llm/v1/chat/completions \
+curl https://labs.mymlflow.com/llm/v1/chat/completions \
   -H "Authorization: Bearer $MLFLOW_ES_KEY" -H "Content-Type: application/json" \
   -d '{"model": "handbook", "messages": [{"role": "user", "content": "How long do refunds take?"}]}'
 ```

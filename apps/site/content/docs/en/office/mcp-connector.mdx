@@ -1,0 +1,119 @@
+---
+title: "Install the connector for an MCP server on your internal network"
+description: "Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+If your company's MCP server lives on the internal network and must not be published on the internet, the connector acts as a bridge: a small program your IT team runs inside the network that opens an outbound connection to the platform. Agents send their requests over that connection and the connector forwards them only to the addresses you allow. No inbound port is opened.
+
+## How it works
+
+- The connector opens an outbound https connection (port 443) to the platform and keeps it open. Your firewall only needs to let that traffic out.
+- The internal MCP addresses it may reach are stored on the connector itself (in its `connector.json` file), not on the platform. An address that is not on that list is refused inside your network, even if someone requests it from the platform.
+- Each connector belongs to a single company and only serves that company's MCP connections.
+- Approvals, the tools allowed to each agent and the read-only mark work the same as with a server reachable from the internet.
+
+<Note>
+
+The connector only relays MCP requests. It opens no other route into your network and does not follow redirects.
+
+</Note>
+
+## Before you start
+
+- A company administrator on the platform.
+- A machine or server inside the network that can reach the internal MCP server and can go out to the internet on port 443. Linux, Windows and macOS are supported.
+- If your network reaches the internet through a proxy, set `HTTPS_PROXY` in the service environment. The connection to your internal MCP server never goes through the proxy.
+
+## Create the connector and get the code
+
+1. On the platform open Administración, Conexiones and the "Conectores de tu red" section.
+2. Choose to create a connector and give it a name that identifies it, for example "Head office".
+3. The platform shows a one-time enrolment code and the install commands for Windows and Linux, once. Copy them: the code is not shown again and expires after 24 hours.
+4. If you lose it or it expires, generate a new code from the same list. The connector stays pending until it is enrolled again.
+
+<Warning>
+
+The enrolment code is the equivalent of a one-time password. Do not share it by email or keep it somewhere open.
+
+</Warning>
+
+## Install and enrol
+
+Download the program for your system (there are builds for Linux, Windows and macOS, with a `SHA256SUMS` file to check them). Then, on a machine in your network, run these commands with the code you copied:
+
+```bash title="Linux or macOS"
+./connector enrol --server "https://YOUR-PLATFORM/api/v1" --token "wfc_enrol_..."
+./connector allow add "http://erp.interno:8080/mcp"
+./connector check
+./connector run
+```
+
+```text title="Windows (PowerShell)"
+.\connector.exe enrol --server "https://YOUR-PLATFORM/api/v1" --token "wfc_enrol_..."
+.\connector.exe allow add "http://erp.interno:8080/mcp"
+.\connector.exe check
+.\connector.exe run
+```
+
+<Note>
+
+`enrol` exchanges the one-time code for a long-lived credential, saved in `connector.json` (readable only by its owner). `allow add` adds an allowed address; repeat it for each internal MCP server. `connector allow list` shows the list and `connector allow remove` removes one.
+
+</Note>
+
+## Keep it running as a service
+
+- Linux: `./connector systemd` writes a systemd service file. Copy it to `/etc/systemd/system/` and enable the service with `systemctl enable --now`.
+- Windows: register `connector.exe run` as a service (for example with NSSM) or as a scheduled task that starts with the machine.
+- The connector reconnects by itself if the network drops or the platform restarts.
+
+<Tip>
+
+Run `connector check` after every change: it checks from this machine that each allowed address answers.
+
+</Tip>
+
+## Connect the MCP server to an agent
+
+1. In Conexiones, add an MCP server and choose the option to connect it through a connector on your network.
+2. Select the connector and type the internal address, for example `http://erp.internal:8080/mcp`. It can be `http` or `https`, and must match an address allowed on the connector.
+3. Discover the tools, mark the read-only ones and give agents access exactly as with any MCP server.
+
+<Note>
+
+If the connector is offline or the address is not allowed, the platform says so with a clear message and the action does not run.
+
+</Note>
+
+## Status, rotation and removal
+
+- The list shows for each connector whether it is online, offline or waiting to be enrolled, when it was last seen and which version it runs.
+- Rotating the credential changes it while the connector is online, with no reinstall.
+- Revoking cuts access immediately. The connector can no longer connect, and the MCP connections that use it stop working until you move them to another connector.
+- The platform keeps a log of when a connector is created, enrolled, connected, rotated or revoked, and of each call's tool name. It never stores the content of calls.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Connectors per company | 20 |
+| Enrolment code validity | 24 hours |
+| Size of each request | 256 KiB |
+| Size of each response | 1 MiB |
+| Simultaneous requests per connector | 16 |
+| Requests per minute per connector | 300 |
+| Maximum time per request | 30 seconds |
+
+## What is not included
+
+- A connector is not for other kinds of traffic: it only relays MCP requests.
+- Each installation of the program matches one connector created on the platform. For another machine, create another connector.
+- OAuth sign-in for an MCP server is configured separately, on the connection.
+
+## Related pages
+
+- [MCP server](/docs/office/mcp-server/)
+- [Security model](/docs/office/security-model/)

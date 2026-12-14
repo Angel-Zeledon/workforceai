@@ -12,12 +12,12 @@ Everything you can do in the mymlflow app is also available over HTTPS. You can 
 
 | What | Address |
 |---|---|
-| Base URL | `https://app.mymlflow.com/api/v1` |
-| Interactive reference | `https://app.mymlflow.com/api/docs` |
-| Alternative reference view | `https://app.mymlflow.com/api/redoc` |
-| OpenAPI 3.1 schema | `https://app.mymlflow.com/api/v1/openapi.json` |
+| Base URL | `https://labs.mymlflow.com/api/v1` |
+| Interactive reference | `https://labs.mymlflow.com/api/docs` |
+| Alternative reference view | `https://labs.mymlflow.com/api/redoc` |
+| OpenAPI 3.1 schema | `https://labs.mymlflow.com/api/v1/openapi.json` |
 
-On a self-hosted server, replace `https://app.mymlflow.com` with your server's address. Every path in this documentation is relative to the base URL, so `GET /auth/me` means `GET https://app.mymlflow.com/api/v1/auth/me`.
+On a self-hosted server, replace `https://labs.mymlflow.com` with your server's address. Every path in this documentation is relative to the base URL, so `GET /auth/me` means `GET https://labs.mymlflow.com/api/v1/auth/me`.
 
 All endpoints live under `/api/v1`. Inside version 1 the API changes only by adding things:
 
@@ -48,7 +48,7 @@ Send the key in the `X-API-Key` header. This request asks the API who you are:
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-export BASE=https://app.mymlflow.com/api/v1
+export BASE=https://labs.mymlflow.com/api/v1
 curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 
@@ -56,7 +56,7 @@ curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 <Tab label="MCP">
 
 ```bash
-claude mcp add --transport http mlflow https://app.mymlflow.com/mcp 
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp 
   --header "Authorization: Bearer pck_..."
 ```
 

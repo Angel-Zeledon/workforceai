@@ -6,7 +6,7 @@ updated: "2026-12-09"
 lessons: []
 ---
 
-Además del entrenamiento que inicias en la aplicación, puedes registrar tus propios experimentos desde cualquier script, notebook o tarea: una ejecución con sus parámetros, las métricas que produjo a lo largo del tiempo, archivos y los modelos que generó. Aparecen junto a las demás ejecuciones del proyecto, donde puedes buscarlas, compararlas y ponerlas en [informes](/docs/guides/runs/reports/). Esta página lista los endpoints REST que intervienen. Las rutas son relativas a `https://app.mymlflow.com/api/v1` (en un servidor autoalojado, usa tu propia dirección).
+Además del entrenamiento que inicias en la aplicación, puedes registrar tus propios experimentos desde cualquier script, notebook o tarea: una ejecución con sus parámetros, las métricas que produjo a lo largo del tiempo, archivos y los modelos que generó. Aparecen junto a las demás ejecuciones del proyecto, donde puedes buscarlas, compararlas y ponerlas en [informes](/docs/guides/runs/reports/). Esta página lista los endpoints REST que intervienen. Las rutas son relativas a `https://labs.mymlflow.com/api/v1` (en un servidor autoalojado, usa tu propia dirección).
 
 Si ya usas un cliente que habla el protocolo REST de MLflow, no necesitas llamar a estos endpoints tú mismo: consulta [Usa clientes que hablan el protocolo REST de MLflow](/docs/api/mlflow-protocol/).
 
@@ -47,7 +47,7 @@ Cuerpo `{"experiment_id": "...", "name": "run 1", "start_time": 1735000000000, "
 Un punto de métrica es `{"key": "rmse", "value": 0.31, "step": 4, "timestamp": 1735000005000}`. `step` y `timestamp` son números enteros; el valor debe ser un número finito. Lee una serie con `GET /tracking/runs/{id}/metrics?key=rmse&max_points=500`.
 
 ```bash
-BASE=https://app.mymlflow.com/api/v1
+BASE=https://labs.mymlflow.com/api/v1
 H="X-API-Key: $MLFLOW_API_KEY"
 RUN=$(curl -s -X POST "$BASE/tracking/runs" -H "$H" -H 'Content-Type: application/json' \
   -d '{"experiment_id":"EXP_ID","name":"baseline","params":{"lr":"0.1"}}' | jq -r .id)

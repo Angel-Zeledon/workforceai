@@ -1,0 +1,61 @@
+---
+title: "Capabilities: kits, catalog and rules"
+description: "What each profession ships with, the catalog of connection profiles and how the company, a department and an agent turn off or lock capabilities."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+A new agent does not start empty: it brings its profession's kit. This page explains what a kit contains and the connection catalog, how the company › department › agent rules apply and which API routes manage them.
+
+## What a kit contains
+
+There is one kit per profession (13: accounting, treasury, procurement, HR, legal, compliance and audit, sales, customer service, marketing, operations, quality and EHS, IT and management). Each kit gathers the department's mandatory workflows, the skills that cover them, the tools and the systems that department usually works with, with the reason for each recommendation. A new profession is added with one file; the department completeness test fails until it has one.
+
+## The catalog of connection profiles
+
+The catalog ships 32 profiles: the company's own MCP, its database and well-known systems (ERP, CRM, HR, ITSM, e-signature…). Each one states what it does, which data it touches, a risk class per tool (`READ`, `WRITE`, `DESTRUCTIVE`) and which professions benefit.
+
+- A profile is not an active integration: it configures the company's own endpoint and account through the connections mechanism (credentials in the vault, approved tool list, department, an administrator's approval).
+- «Add to my company» creates it, and until a person connects it and turns it on per department it does nothing.
+- The profiles were tested with simulated servers; none is verified against the vendor's real system.
+
+## Rules: company, department and agent
+
+Each capability (skill, tool or connection) can be in one of these states at each level: on, off or locked (`forbid`). Choices are inherited downwards and the strictest wins; nothing below lifts a lock from above.
+
+| Level | Who changes it | Effect |
+| --- | --- | --- |
+| Company | Whoever holds the permission to manage policies | Turn off or lock for the whole company. |
+| Department | The office's lead; never against a lock above | Turn off or lock for its branch of the tree. |
+| Agent | Whoever can edit the agent | Only turn off or on in that agent; it stays a draft until promoted, with the evaluations the department requires. |
+
+<Note>
+
+A lock by the company or a department applies at once: a stricter control does not wait. Each choice is kept in the agent's configuration history.
+
+</Note>
+
+## Skills are instructions, not powers
+
+- Skill text that tells an agent to skip an approval is refused.
+- A catalog tool can never be weaker than its risk class according to the facts.
+- A choice can only take capabilities away from an agent, never give it one: approvals, the policy engine and the kill switch keep deciding.
+
+## API routes
+
+| Method and path | Description |
+| --- | --- |
+| `GET /capabilities/catalog` | Catalog profiles (`?q`, `?profession`, `?kind`), with texts in every language. |
+| `POST /capabilities/catalog/{id}/add` | Creates the company's connection (connections permission or the office's lead). |
+| `GET`/`PUT /capabilities/company` | The company's rules: `{kind, id, mode: forbid\|off\|on\|default, reason}`. |
+| `GET`/`PUT /offices/{id}/capabilities` | The department's rules and what it inherits. |
+| `GET /offices/{id}/capabilities/agents` | Bulk view: what each agent of the office has on and off. |
+| `GET`/`PUT /agents/{id}/capabilities` | The agent's kit with its state; `{kind, id, mode: on\|off\|default}`. |
+
+## Related pages
+
+- [Governance and approvals](/docs/office/governance-and-approvals/)
+- [Skills format](/docs/office/skills-format/)
+- [MCP server](/docs/office/mcp-server/)
+- [Integrations and channels](/docs/office/integrations/)

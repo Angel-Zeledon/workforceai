@@ -28,7 +28,7 @@ La clave se cifra al guardarla y no se vuelve a mostrar. Usa **Probar conexión*
 
 ### Servidores locales
 
-La app alojada en app.mymlflow.com no puede alcanzar un servidor en tu propio equipo o red de oficina, y por seguridad nunca se conecta a direcciones privadas. Tienes dos opciones:
+La app alojada en labs.mymlflow.com no puede alcanzar un servidor en tu propio equipo o red de oficina, y por seguridad nunca se conecta a direcciones privadas. Tienes dos opciones:
 
 - **Exponerlo con https.** Pon tu servidor detrás de un túnel como Cloudflare Tunnel o ngrok, o en un host público con certificado, y usa esa dirección `https://`. Protégelo con una clave: Ollama no tiene login propio.
 - **Usar una instalación propia.** El operador puede permitir direcciones privadas con `PYCARET_ALLOW_PRIVATE_EGRESS=true` (o listar hosts concretos en `PYCARET_EGRESS_ALLOWED_HOSTS`). Entonces se acepta `http://` simple para esos hosts. Las direcciones de metadatos de la nube siguen bloqueadas.
@@ -73,7 +73,7 @@ Cualquier miembro del workspace que pueda escribir (no los lectores) puede llama
 Crea una clave API con el alcance **llm** (Cuenta, Claves API). Una clave ligada a un workspace usa ese workspace; cualquier otra debe enviar el workspace en la cabecera `X-Workspace-Id`.
 
 ```bash
-curl https://app.mymlflow.com/llm/v1/chat/completions \
+curl https://labs.mymlflow.com/llm/v1/chat/completions \
   -H "Authorization: Bearer $MLFLOW_ES_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model": "soporte", "messages": [{"role": "user", "content": "Hola"}]}'
@@ -83,7 +83,7 @@ curl https://app.mymlflow.com/llm/v1/chat/completions \
 import os, requests
 
 r = requests.post(
-    "https://app.mymlflow.com/llm/v1/chat/completions",
+    "https://labs.mymlflow.com/llm/v1/chat/completions",
     headers={"Authorization": f"Bearer {os.environ['MLFLOW_ES_KEY']}"},
     json={"model": "soporte", "messages": [{"role": "user", "content": "Hola"}]},
     timeout=120,
@@ -92,7 +92,7 @@ print(r.json()["choices"][0]["message"]["content"])
 ```
 
 ```js
-const res = await fetch("https://app.mymlflow.com/llm/v1/chat/completions", {
+const res = await fetch("https://labs.mymlflow.com/llm/v1/chat/completions", {
   method: "POST",
   headers: {
     Authorization: `Bearer ${process.env.MLFLOW_ES_KEY}`,
@@ -103,7 +103,7 @@ const res = await fetch("https://app.mymlflow.com/llm/v1/chat/completions", {
 console.log((await res.json()).choices[0].message.content);
 ```
 
-La API es compatible con OpenAI, así que cualquier cliente de OpenAI funciona si fijas su URL base en `https://app.mymlflow.com/llm/v1` y su clave en tu clave de mymlflow.
+La API es compatible con OpenAI, así que cualquier cliente de OpenAI funciona si fijas su URL base en `https://labs.mymlflow.com/llm/v1` y su clave en tu clave de mymlflow.
 
 | Ruta | Qué hace |
 | --- | --- |

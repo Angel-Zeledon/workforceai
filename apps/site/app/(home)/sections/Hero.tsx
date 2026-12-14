@@ -2,13 +2,13 @@ import { ArrowRight, PlayCircle } from 'lucide-react';
 
 import { EVAL_URL, LOGIN_URL, SALES_URL } from '@/lib/app-url';
 
-import { homeCopy } from '@/lib/home-copy';
+import { labsCopy } from '@/lib/labs-copy';
 import type { Locale } from '@/lib/i18n';
 
 import { NetworkCanvas } from './NetworkCanvas';
 
 export function Hero({ locale }: { locale: Locale }) {
-  const c = homeCopy(locale).hero;
+  const c = labsCopy(locale).hero;
   return (
     <section className="relative overflow-hidden bg-canvas">
       <div

@@ -43,7 +43,7 @@ La línea base se reconstruye sola cuando cambia el modelo del despliegue (una p
 Guarda los ajustes del despliegue (`PUT /deployments/{id}/model-monitor`). Un ejemplo mínimo:
 
 ```bash
-curl -X PUT "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/model-monitor" \
+curl -X PUT "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/model-monitor" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{
     "enabled": true,
@@ -84,12 +84,12 @@ Cada respuesta se asocia a una predicción mediante su **id de predicción**:
 
 ```bash
 # 1. Predice, con tus propios ids
-curl -X POST "https://app.mymlflow.com/api/v1/deployments/churn-prod/predict" \
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/churn-prod/predict" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "prediction_ids": ["order-7731"]}'
 
 # 2. Semanas después, envía lo que ocurrió de verdad
-curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/ground-truth" \
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/ground-truth" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"items": [
         {"prediction_id": "order-7731", "value": "yes", "observed_at": "2026-12-20T10:00:00Z"}

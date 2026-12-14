@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * EN / ES switch for translated sections (the docs). Maps the current page to
- * its counterpart: /docs/x/ <-> /es/docs/x/. The landing page maps / <-> /es/.
- * Hidden elsewhere.
+ * EN / ES switch for translated pages (home, /office, /labs, /features, docs).
+ * Maps the current page to its counterpart: /docs/x/ <-> /es/docs/x/,
+ * /office/ <-> /es/office/. Hidden elsewhere.
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -21,7 +21,7 @@ export function LocaleSwitcher() {
   const pathname = usePathname() ?? '/';
   const locale = localeFromPath(pathname);
   const bare = locale === 'en' ? pathname : pathname.slice(localePrefix(locale).length);
-  if (!(bare === '' || bare === '/' || bare.startsWith('/docs'))) return null;
+  if (!(bare === '' || bare === '/' || bare.startsWith('/docs') || /^\/(office|labs|features)\/?$/.test(bare))) return null;
   return (
     <div className="flex items-center gap-1 text-xs" aria-label={t(locale).language}>
       <Languages className="h-3.5 w-3.5 text-ink-400" aria-hidden />

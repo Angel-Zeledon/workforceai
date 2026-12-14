@@ -1,8 +1,8 @@
 /**
  * Locales for mymlflow.com. English is the source; Spanish lives under `/es`.
  *
- * Only the docs are translated (`/docs/...` and `/es/docs/...`); the landing
- * page is English. UI strings for shared chrome live in `DICT`; page content
+ * The home page, the two product pages (`/office`, `/labs`) and the docs are
+ * translated (`/es/...`). UI strings for shared chrome live in `DICT`; page content
  * lives in one MDX file per locale (content/docs/<locale>/<slug>.mdx).
  */
 export const LOCALES = ['en', 'es'] as const;
@@ -33,7 +33,7 @@ export function localeFromPath(pathname: string | null | undefined): Locale {
  */
 export function localizeHref(href: string, locale: Locale): string {
   if (locale === DEFAULT_LOCALE) return href;
-  if (href === '/docs' || href.startsWith('/docs/') || href.startsWith('/docs#')) {
+  if (/^\/(docs|labs|office)([/#]|$)/.test(href)) {
     return `${localePrefix(locale)}${href}`;
   }
   return href;
@@ -45,11 +45,18 @@ const en = {
   pricing: 'Pricing',
   faq: 'FAQ',
   docs: 'Docs',
-  learn: 'Learn',
+  learn: 'Learning',
+  office: 'Office',
+  labs: 'Labs',
   signIn: 'Sign in',
+  enter: 'Enter',
+  docsOffice: 'Office docs',
+  docsLabs: 'Labs docs',
+  docsProduct: 'Product',
+  trustCenter: 'Trust center',
   contactSales: 'Contact sales',
   contact: 'Contact',
-  tagline: 'Machine learning, built visually.',
+  tagline: 'One brand, two independent products: AI agents for large companies, and a machine learning platform.',
   terms: 'Terms',
   privacy: 'Privacy',
   cookies: 'Cookies',
@@ -84,11 +91,18 @@ const es: Dict = {
   pricing: 'Precios',
   faq: 'Preguntas',
   docs: 'Documentación',
-  learn: 'Aprende',
+  learn: 'Learning',
+  office: 'Oficinas',
+  labs: 'Laboratorio',
   signIn: 'Iniciar sesión',
+  enter: 'Entrar',
+  docsOffice: 'Documentación de Oficinas',
+  docsLabs: 'Documentación de Laboratorio',
+  docsProduct: 'Producto',
+  trustCenter: 'Centro de confianza',
   contactSales: 'Contactar ventas',
   contact: 'Contacto',
-  tagline: 'Machine learning, construido visualmente.',
+  tagline: 'Una marca, dos productos independientes: agentes de IA para grandes empresas y una plataforma de machine learning.',
   terms: 'Términos',
   privacy: 'Privacidad',
   cookies: 'Cookies',

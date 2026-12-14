@@ -6,7 +6,7 @@ import { Audiences } from '@/app/(home)/sections/Audiences';
 import { SALES_URL } from '@/lib/app-url';
 import { CAPABILITY_GROUPS, pick } from '@/lib/capabilities';
 import { docHref } from '@/lib/docs/content';
-import { homeCopy } from '@/lib/home-copy';
+import { labsCopy } from '@/lib/labs-copy';
 import { localePrefix, type Locale } from '@/lib/i18n';
 
 const PAGE = {
@@ -28,7 +28,7 @@ const PAGE = {
 
 export function featuresMetadata(locale: Locale) {
   const c = PAGE[locale];
-  const m = homeCopy(locale).meta;
+  const m = labsCopy(locale).meta;
   const path = `${localePrefix(locale)}/features/`;
   return {
     title: `${c.title} | mymlflow`,
@@ -40,7 +40,7 @@ export function featuresMetadata(locale: Locale) {
 
 export function FeaturesPage({ locale }: { locale: Locale }) {
   const c = PAGE[locale];
-  const h = homeCopy(locale).features;
+  const h = labsCopy(locale).features;
   return (
     <>
       <section className="bg-canvas py-14 md:py-20">

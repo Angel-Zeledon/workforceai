@@ -1,0 +1,62 @@
+---
+sourceHash: "7acdcc504eac"
+title: "Capacidades: kits, catálogo y reglas"
+description: "Qué trae cada profesión, el catálogo de perfiles de conexión y cómo la empresa, un departamento y un agente apagan o bloquean capacidades."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Un agente nuevo no empieza vacío: trae el kit de su profesión. Esta página explica qué contiene un kit y el catálogo de conexiones, cómo se aplican las reglas empresa › departamento › agente y qué rutas de la API las gestionan.
+
+## Qué contiene un kit
+
+Hay un kit por profesión (13: contabilidad, tesorería, compras, RR. HH., legal, cumplimiento y auditoría, ventas, atención, marketing, operaciones, calidad y EHS, TI y dirección). Cada kit reúne los flujos obligatorios del departamento, las habilidades que los cubren, las herramientas y los sistemas con los que ese departamento suele trabajar, con la razón de cada recomendación. Una profesión nueva se añade con un archivo; la prueba de completitud de departamentos falla hasta que lo tiene.
+
+## El catálogo de perfiles de conexión
+
+El catálogo trae 32 perfiles: el MCP propio de la empresa, su base de datos y sistemas conocidos (ERP, CRM, RR. HH., ITSM, firma electrónica…). Cada uno indica qué hace, qué datos toca, una clase de riesgo por herramienta (`READ`, `WRITE`, `DESTRUCTIVE`) y qué profesiones se benefician.
+
+- Un perfil no es una integración activa: configura el endpoint y la cuenta propios de la empresa por el mecanismo de conexiones (credenciales en la bóveda, lista de herramientas aprobada, departamento, aprobación de un administrador).
+- «Añadir a mi empresa» lo crea, y hasta que una persona lo conecta y lo activa por departamento no hace nada.
+- Los perfiles se probaron con servidores simulados; ninguno está verificado contra el sistema real del proveedor.
+
+## Reglas: empresa, departamento y agente
+
+Cada capacidad (habilidad, herramienta o conexión) puede estar en uno de estos estados en cada nivel: encendida, apagada o bloqueada (`forbid`). Las elecciones se heredan hacia abajo y gana la más estricta; nada de abajo levanta un bloqueo de arriba.
+
+| Nivel | Quién lo cambia | Efecto |
+| --- | --- | --- |
+| Empresa | Quien tiene el permiso de gestionar políticas | Apagar o bloquear para toda la empresa. |
+| Departamento | El responsable de la oficina; nunca contra un bloqueo de arriba | Apagar o bloquear para su rama del árbol. |
+| Agente | Quien puede editar al agente | Solo apagar o encender en ese agente; queda como borrador hasta promoverlo, con las evaluaciones que pida el departamento. |
+
+<Note>
+
+Un bloqueo de la empresa o de un departamento se aplica al instante: un control más estricto no espera. Cada elección queda en el historial de configuración del agente.
+
+</Note>
+
+## Las habilidades son instrucciones, no poderes
+
+- Un texto de habilidad que le diga a un agente que se salte una aprobación se rechaza.
+- Una herramienta del catálogo nunca puede ser más débil que su clase de riesgo según los hechos.
+- Una elección solo puede quitarle capacidades a un agente, nunca darle una: las aprobaciones, el motor de políticas y el interruptor de parada siguen decidiendo.
+
+## Rutas de la API
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /capabilities/catalog` | Perfiles del catálogo (`?q`, `?profession`, `?kind`), con textos en cada idioma. |
+| `POST /capabilities/catalog/{id}/add` | Crea la conexión de la empresa (permiso de conexiones o responsable de la oficina). |
+| `GET`/`PUT /capabilities/company` | Reglas de la empresa: `{kind, id, mode: forbid\|off\|on\|default, reason}`. |
+| `GET`/`PUT /offices/{id}/capabilities` | Reglas del departamento y lo que hereda. |
+| `GET /offices/{id}/capabilities/agents` | Vista masiva: qué tiene encendido y apagado cada agente de la oficina. |
+| `GET`/`PUT /agents/{id}/capabilities` | El kit del agente con su estado; `{kind, id, mode: on\|off\|default}`. |
+
+## Páginas relacionadas
+
+- [Gobierno y aprobaciones](/docs/office/governance-and-approvals/)
+- [Formato de habilidades](/docs/office/skills-format/)
+- [Servidor MCP](/docs/office/mcp-server/)
+- [Integraciones y canales](/docs/office/integrations/)

@@ -42,14 +42,14 @@ The key's owner must be able to write in the workspace that receives the traces.
 Any OpenTelemetry exporter that speaks **OTLP over HTTP** works, with JSON or protobuf bodies, plain or gzip-compressed. OTLP over gRPC is not accepted. With the standard environment variables:
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="https://app.mymlflow.com/api/v1/tracking/otlp"
+export OTEL_EXPORTER_OTLP_ENDPOINT="https://labs.mymlflow.com/api/v1/tracking/otlp"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"   # or http/json
 export OTEL_EXPORTER_OTLP_HEADERS="X-API-Key=pck_...,X-Workspace-Id=<your workspace id>"
 export OTEL_EXPORTER_OTLP_COMPRESSION="gzip"
 export OTEL_SERVICE_NAME="helpdesk-bot"
 ```
 
-The exporter adds `/v1/traces` to the base endpoint, so the full address is `/api/v1/tracking/otlp/v1/traces`. If you set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` instead, give it that full address. On a self-hosted server, replace `https://app.mymlflow.com` with your server's address.
+The exporter adds `/v1/traces` to the base endpoint, so the full address is `/api/v1/tracking/otlp/v1/traces`. If you set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` instead, give it that full address. On a self-hosted server, replace `https://labs.mymlflow.com` with your server's address.
 
 The key can go in `X-API-Key` or in `Authorization: Bearer pck_...`. Set `OTEL_SERVICE_NAME`: it becomes the trace's service, which you can filter on and which appears in the lineage of the prompts the application uses.
 
@@ -75,7 +75,7 @@ Spans of one trace may arrive in several batches. The trace is created with its 
 To check the connection without any instrumentation, post one span in OTLP JSON:
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/tracking/otlp/v1/traces" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/tracking/otlp/v1/traces" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "X-Workspace-Id: $WS" \
   -H "Content-Type: application/json" \
@@ -243,7 +243,7 @@ People who can write in the workspace can rate a trace, or one span of it:
 Give at least one of `thumb`, `label`, `comment` or `expected`.
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/genai/traces/$TRACE_ID/feedback" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/genai/traces/$TRACE_ID/feedback" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"thumb": -1, "label": "outdated-policy", "expected": "Returns are accepted for 30 days, not 14."}'
@@ -264,7 +264,7 @@ Reading hundreds of traces by hand does not scale. A judge run asks one of your 
 Verdicts are advisory. Each one is stored as feedback with the source `judge`, next to people's feedback, and nothing else changes. The trace's judge score is the average of the latest score of each judge name.
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/judge-jobs" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/judge-jobs" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"trace_ids": ["'"$TRACE_ID"'"], "endpoint": "judge", "name": "policy", "rubric": "The answer must match the current return policy.", "budget_usd": 0.5}'
@@ -294,7 +294,7 @@ A workspace can have up to 20 rules (3 on an evaluation account). Only workspace
 | `enabled` | turn the rule off without deleting it |
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name": "policy-live", "endpoint": "judge", "rubric": "The answer must match the current return policy.", "service": "helpdesk-bot", "sample_rate": 0.05, "daily_budget_usd": 2, "alert_below": 0.6}'
@@ -315,7 +315,7 @@ A rule with `kind` `heuristic` makes no model call and costs nothing. Set `heuri
 | `matches` | the answer matches the regular expression | expression, same limits as [masking rules](#masking-rules) |
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name": "fast-enough", "kind": "heuristic", "heuristic": "latency_under_ms", "heuristic_param": "3000", "sample_rate": 1}'
@@ -382,7 +382,7 @@ Workspace admins change these settings; every member can read them.
 Set how many days this workspace keeps its traces:
 
 ```bash
-curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/settings" \
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/settings" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"retention_days": 7}'
@@ -395,7 +395,7 @@ Any value from 1 day up to the server limit is accepted; on the hosted evaluatio
 By default every member of the workspace sees every trace. When the traces of one app should only reach some people, for example an assistant for the HR team, map the app's service name to a project:
 
 ```bash
-curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/app-projects" \
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/app-projects" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"service": "hr-assistant", "project_id": "<project id>"}'
@@ -437,7 +437,7 @@ Each rule has a name and a detector, and can set its own replacement text. A rul
 Try your rules on a sample text before real traffic meets them. The test stores nothing:
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/masking-rules/test" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/masking-rules/test" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"text": "Call me on +34 612 345 678 or write to ana@example.com", "service": "helpdesk-bot"}'

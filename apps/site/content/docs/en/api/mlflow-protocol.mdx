@@ -17,11 +17,11 @@ If you would rather call mymlflow directly, see [Track experiments from your cod
 ## Connect a client
 
 1. Create an [API key](/docs/api/api-keys/) with the scope `track` (to log) or `read` (to only look). Use a key limited to one workspace if the account belongs to several.
-2. Set the client's tracking address to your server's address, without a path: `https://app.mymlflow.com` (on a self-hosted server, your own domain). The protocol endpoints live under `/api/2.0/mlflow`, and the file service under `/api/2.0/mlflow-artifacts`.
+2. Set the client's tracking address to your server's address, without a path: `https://labs.mymlflow.com` (on a self-hosted server, your own domain). The protocol endpoints live under `/api/2.0/mlflow`, and the file service under `/api/2.0/mlflow-artifacts`.
 3. Give the key as the bearer token. Most clients read the address and the token from environment variables:
 
 ```bash
-export MLFLOW_TRACKING_URI=https://app.mymlflow.com
+export MLFLOW_TRACKING_URI=https://labs.mymlflow.com
 export MLFLOW_TRACKING_TOKEN=pck_...
 ```
 

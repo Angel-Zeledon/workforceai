@@ -1,0 +1,85 @@
+---
+title: "Public API, SDKs and webhooks"
+description: "How your company's application calls the public API: app keys, OAuth with PKCE, scopes, test keys, SDKs and webhooks."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+For companies that use an application of their own: the public API lets your systems ask for work, read deliverables and traces and decide approvals, with the same permissions, rules, budgets and audit as the web. The full specification is OpenAPI 3.1.
+
+## Where everything is
+
+- OpenAPI 3.1 specification, with the webhooks: `/api/public/openapi.json`.
+- Developer portal: `/desarrolladores`.
+- TypeScript (`sdk/ts`) and Python (`sdk/python`) SDKs: thin, typed clients.
+- Route base: `/api/public/v1`.
+
+## Apps and keys
+
+Custom apps are administered in Settings › API › «Own apps»: they are created (the key is shown only once), given permissions, a department limit and a per-minute rate, and can be revoked; their 30-day consumption is also shown there. A production key starts with `aiwk_live_` and a test key with `aiwk_test_`; test keys only touch sample data. They are sent as `Authorization: Bearer`.
+
+```bash title="A call with an app key"
+curl https://YOUR-PLATFORM/api/public/v1/agents \
+  -H "Authorization: Bearer aiwk_test_..."
+```
+
+## Acting for a person
+
+- A service key and the `X-On-Behalf-Of: e-mail` header: the app must be allowed to act for people, never for administrators, and every use is audited.
+- OAuth 2.0 authorization code with PKCE (S256, mandatory; there are no client secrets): the person consents at `/oauth/consent` and the exchange is `/api/public/oauth/token`, with renewal by `refresh`.
+
+<Note>
+
+What the app can do is the intersection of its scopes, its departments and the person's permissions.
+
+</Note>
+
+## Scopes
+
+| Scope | Allows |
+| --- | --- |
+| `requests:read` / `requests:write` | Read and submit requests. |
+| `chat:write` | Ask the assistant. |
+| `deliverables:read` | Read deliverables. |
+| `files:read` / `files:write` | Read and upload files. |
+| `approvals:decide` | Decide approvals, always through a valid approver. |
+| `traces:read` | Read a request's trace. |
+| `agents:read` | List agents. |
+| `usage:read` | Read consumption. |
+
+<Warning>
+
+No scope reaches administration.
+
+</Warning>
+
+## Main routes
+
+| Method and path | Description |
+| --- | --- |
+| `GET`/`POST /requests`, `GET /requests/{id}` | List, create and read requests. |
+| `GET /requests/{id}/trace` | The request's trace. |
+| `POST /chat` | Ask the assistant. |
+| `GET /deliverables`, `GET /reports` | Deliverables and reports. |
+| `GET`/`POST /files`, `GET /files/{id}/content` | Files. |
+| `GET /approvals`, `POST /approvals/{id}/decision` | Approvals and their decision. |
+| `GET /agents`, `GET /usage`, `GET /metrics` | Agents, consumption and metrics. |
+
+## Signed webhooks
+
+Webhooks deliver the organization's events: `request.done`, `approval.requested`, `approval.decided`, `report.created` and `deliverable.ready`. Each delivery carries `X-AIWOS-Signature: t=<ts>,v1=<hmac>` and an `X-AIWOS-Delivery`: the receiver must reject signatures older than 5 minutes and repeated deliveries. If your endpoint fails, it is retried with growing back-off.
+
+## What is not verified
+
+<Warning>
+
+The API, the OAuth flow and the SDKs were tested with simulated servers and clients. Before opening them to a real application, run the runbook's tests with a trial account.
+
+</Warning>
+
+## Related pages
+
+- [API Reference](/docs/office/api-reference/)
+- [Integrations and channels](/docs/office/integrations/)
+- [Authentication and multi-tenancy](/docs/office/auth-and-tenancy/)

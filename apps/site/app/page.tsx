@@ -1,13 +1,13 @@
 /**
- * Landing page: mymlflow.com/. Each section is a small Server Component
- * under `app/(home)/sections/`; the copy lives in `lib/home-copy.ts` and the
- * Spanish page is `app/es/page.tsx`.
+ * Home: mymlflow.com/. The brand with its two independent products side by
+ * side (Office, Labs). Copy in `lib/brand-copy.ts`; the Spanish page is
+ * `app/es/page.tsx`; the products live at /office and /labs.
  */
-import { HomePage } from '@/components/HomePage';
-import { homeMetadata } from '@/lib/home-meta';
+import { BrandHome } from '@/components/BrandHome';
+import { brandMetadata } from '@/lib/brand-meta';
 
-export const metadata = homeMetadata('en');
+export const metadata = brandMetadata('en');
 
 export default function Page() {
-  return <HomePage locale="en" />;
+  return <BrandHome locale="en" />;
 }

@@ -68,7 +68,7 @@ Upload a folder first when your code is not in Git. The body is the raw archive.
 <Endpoint method="PUT" path="/api/v1/workspaces/{workspace_id}/training-code" />
 
 ```bash
-curl -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/training-code?filename=code.zip" \
+curl -X PUT "https://labs.mymlflow.com/api/v1/workspaces/$WS/training-code?filename=code.zip" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   --data-binary @code.zip
 ```
@@ -78,7 +78,7 @@ The answer holds the bundle `id`, its `sha256`, `size_bytes` and `file_count`. T
 <Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-jobs" />
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/training-jobs" \
+curl -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/training-jobs" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{

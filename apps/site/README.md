@@ -2,7 +2,7 @@
 
 Marketing landing page for mymlflow: product preview, features, pricing
 (platform license, contact sales) and FAQ. Next.js static export, Tailwind,
-Geist. The app itself lives at https://app.mymlflow.com.
+Geist. mymlflow Labs lives at https://labs.mymlflow.com and mymlflow Office at https://office.mymlflow.com; https://app.mymlflow.com is the portal to pick one.
 
 ## Run locally
 

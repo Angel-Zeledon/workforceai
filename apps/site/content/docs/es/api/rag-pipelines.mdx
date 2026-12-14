@@ -66,7 +66,7 @@ La recuperación por palabras clave es una búsqueda BM25 sobre un índice que s
 ```bash
 export MLFLOW_API_KEY=pck_...
 export WS=<el id de tu espacio de trabajo>
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/ragops/pipelines" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/ragops/pipelines" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{
     "name": "handbook",
@@ -97,7 +97,7 @@ Un cambio en `retrieval` o `generation` se aplica al instante. Un cambio en `chu
 <Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/documents/text" />
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/documents/text" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/documents/text" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"name": "reembolsos", "text": "Los reembolsos se pagan en un plazo de 14 días desde la devolución."}'
 ```
@@ -117,7 +117,7 @@ Tras un cambio de política, `POST /ragops/pipelines/{pipeline_id}/rebuild` vuel
 <Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/query" />
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/query" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/query" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"query": "¿cuánto tardan los reembolsos?", "top_k": 3, "mode": "hybrid"}'
 ```
@@ -176,7 +176,7 @@ Al modelo se le pide que responda solo con los pasajes numerados y que diga cuan
 Desplegar publica el pipeline como un nombre de modelo en el [gateway de LLM](/docs/api/llm-endpoints/). El cuerpo admite un `serve_name` opcional (por defecto, el nombre del pipeline). Desde ese momento, cualquier cliente que llame al gateway puede usarlo:
 
 ```bash
-curl https://app.mymlflow.com/llm/v1/chat/completions \
+curl https://labs.mymlflow.com/llm/v1/chat/completions \
   -H "Authorization: Bearer $MLFLOW_ES_KEY" -H "Content-Type: application/json" \
   -d '{"model": "handbook", "messages": [{"role": "user", "content": "¿Cuánto tardan los reembolsos?"}]}'
 ```

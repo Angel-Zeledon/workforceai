@@ -38,7 +38,7 @@ For classification, choose which class to explain with `class`; the default is t
 Explain rows you type in, or holdout rows by their position, from the model page:
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/explain" \
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/explain" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "class": "yes", "top": 5}'
 ```
@@ -48,7 +48,7 @@ curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/
 The same call exists for a deployment, and it logs nothing:
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain" \
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "method": "auto"}'
 ```
@@ -58,7 +58,7 @@ curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain
 Add `"explain": true` to a prediction request (or `?explain=true` in the address) and each answer comes back with its explanation:
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/deployments/churn-prod/predict \
+curl -s https://labs.mymlflow.com/api/v1/deployments/churn-prod/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "explain": true, "explain_class": "yes"}'
 ```
@@ -82,7 +82,7 @@ To follow explanations over time, see [explanation sampling](/docs/guides/deploy
 **Partial dependence (PDP)** shows how the average answer moves as one input goes across its range with the others left as they are. **ICE** curves draw the same for individual rows, so you can see whether the average hides very different behaviors. Ask for one input (`feature`), or two for a grid up to 12 x 12 (`feature2`); choose 2 to 40 grid points and up to 50 ICE rows, and `centered` to start every curve at zero so you compare shapes.
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/pdp" \
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/pdp" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"feature": "tenure", "grid_points": 20, "ice_rows": 10, "centered": true}'
 ```
@@ -105,7 +105,7 @@ A counterfactual answers "what is the smallest change that gives a different ans
 - regression: `{"op": "at_least", "value": 100}` (also `at_most` and `about`, with an optional `tolerance`)
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/counterfactuals" \
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/counterfactuals" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{
         "row": {"tenure": 14, "contract": "basic", "monthly_charges": 53.5, "sex": "F"},
@@ -150,11 +150,11 @@ The **scorecard** gathers the model on one short document: its performance, fair
 
 ```bash
 # Data
-curl "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.json" \
+curl "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.json" \
   -H "X-API-Key: $MLFLOW_API_KEY"
 
 # PDF, in English or Spanish
-curl "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.pdf?lang=en" \
+curl "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.pdf?lang=en" \
   -H "X-API-Key: $MLFLOW_API_KEY" -o scorecard.pdf
 ```
 

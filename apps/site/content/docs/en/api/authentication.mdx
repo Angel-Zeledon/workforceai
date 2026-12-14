@@ -29,7 +29,7 @@ A session token comes from signing in with your email and password.
 <Endpoint method="POST" path="/api/v1/auth/login" />
 
 ```bash
-curl -s -X POST https://app.mymlflow.com/api/v1/auth/login \
+curl -s -X POST https://labs.mymlflow.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email": "you@example.com", "password": "..."}'
 ```
@@ -69,7 +69,7 @@ Sign-in is limited to protect accounts. By default, one IP address may try 10 ti
 Create a key in the app under **Account**, on the **API keys** tab, and send it in the `X-API-Key` header:
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
+curl -s https://labs.mymlflow.com/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 
 A key acts as the user who created it, with that user's roles, and its scopes (`read`, `write`, `predict`, `admin`) can only reduce what it may do. Some actions always need a session and refuse API keys: creating API keys, changing your password, exporting or deleting your account, and billing checkout. The whole story is on [API keys and scopes](/docs/api/api-keys/).

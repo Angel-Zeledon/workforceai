@@ -19,10 +19,10 @@ import {
   X,
 } from 'lucide-react';
 
-import { homeCopy, type HomeCopy } from '@/lib/home-copy';
+import { labsCopy, type LabsCopy } from '@/lib/labs-copy';
 import type { Locale } from '@/lib/i18n';
 
-type P = HomeCopy['preview'];
+type P = LabsCopy['preview'];
 
 const ic = 'h-4 w-4 shrink-0';
 
@@ -265,7 +265,7 @@ function Screen({ c }: { c: P }) {
 }
 
 export function ProductPreview({ locale }: { locale: Locale }) {
-  const c = homeCopy(locale).preview;
+  const c = labsCopy(locale).preview;
   return (
     <section id="product" className="scroll-mt-16 py-16 md:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">

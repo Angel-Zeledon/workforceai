@@ -13,12 +13,12 @@ Todo lo que puedes hacer en la aplicación de mymlflow también está disponible
 
 | Qué | Dirección |
 |---|---|
-| URL base | `https://app.mymlflow.com/api/v1` |
-| Referencia interactiva | `https://app.mymlflow.com/api/docs` |
-| Vista alternativa de la referencia | `https://app.mymlflow.com/api/redoc` |
-| Esquema OpenAPI 3.1 | `https://app.mymlflow.com/api/v1/openapi.json` |
+| URL base | `https://labs.mymlflow.com/api/v1` |
+| Referencia interactiva | `https://labs.mymlflow.com/api/docs` |
+| Vista alternativa de la referencia | `https://labs.mymlflow.com/api/redoc` |
+| Esquema OpenAPI 3.1 | `https://labs.mymlflow.com/api/v1/openapi.json` |
 
-En un servidor propio, reemplaza `https://app.mymlflow.com` por la dirección de tu servidor. Cada ruta de esta documentación es relativa a la URL base, así que `GET /auth/me` significa `GET https://app.mymlflow.com/api/v1/auth/me`.
+En un servidor propio, reemplaza `https://labs.mymlflow.com` por la dirección de tu servidor. Cada ruta de esta documentación es relativa a la URL base, así que `GET /auth/me` significa `GET https://labs.mymlflow.com/api/v1/auth/me`.
 
 Todos los endpoints viven bajo `/api/v1`. Dentro de la versión 1, la API solo cambia agregando cosas:
 
@@ -49,7 +49,7 @@ Envía la clave en el encabezado `X-API-Key`. Esta solicitud le pregunta a la AP
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-export BASE=https://app.mymlflow.com/api/v1
+export BASE=https://labs.mymlflow.com/api/v1
 curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 
@@ -57,7 +57,7 @@ curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 <Tab label="MCP">
 
 ```bash
-claude mcp add --transport http mlflow https://app.mymlflow.com/mcp 
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp 
   --header "Authorization: Bearer pck_..."
 ```
 

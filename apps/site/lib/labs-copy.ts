@@ -1,5 +1,5 @@
 /**
- * Copy for the landing page sections, per locale. English is the source.
+ * Copy for the mymlflow Labs page (/labs, /es/labs), per locale. English is the source.
  * Product UI labels in Spanish (preview screen) are quoted from the app's
  * `es` locale (apps/web/src/i18n/locales/es). Prices and numbers are the
  * same in both languages.
@@ -8,9 +8,9 @@ import { DEFAULT_LOCALE, type Locale } from './i18n';
 
 const en = {
   meta: {
-    title: 'Mymlflow — The ML platform for data scientists and ML engineers',
+    title: 'mymlflow Labs — The ML platform for data scientists and ML engineers',
     description:
-      'mymlflow is a complete, self-hosted machine learning platform for data scientists and ML engineers: experiment tracking, notebooks and code jobs, AutoML, deep learning on GPUs, optimization, a feature store, a registry with validation, serving, monitoring, pipelines and GenAI operations. Use the visual app or your own code. Platform license $20,000 USD for your own servers; contact sales. Try it first in a free hosted evaluation.',
+      'mymlflow Labs is a complete, self-hosted machine learning platform for data scientists and ML engineers: experiment tracking, notebooks and code jobs, AutoML, deep learning on GPUs, optimization, a feature store, a registry with validation, serving, monitoring, pipelines and GenAI operations. Use the visual app or your own code. Platform license $20,000 USD for your own servers; contact sales. Try it first in a free hosted evaluation.',
     ogDescription:
       'Self-hosted ML platform for data scientists and ML engineers. Platform license $20,000 USD; free hosted evaluation.',
   },
@@ -139,13 +139,13 @@ const en = {
   },
 };
 
-export type HomeCopy = typeof en;
+export type LabsCopy = typeof en;
 
-const es: HomeCopy = {
+const es: LabsCopy = {
   meta: {
-    title: 'Mymlflow — La plataforma de ML para científicos de datos e ingenieros de ML',
+    title: 'mymlflow Laboratorio — La plataforma de ML para científicos de datos e ingenieros de ML',
     description:
-      'mymlflow es una plataforma de machine learning completa que instalas en tus propios servidores, para científicos de datos e ingenieros de ML: seguimiento de experimentos, notebooks y trabajos de código, AutoML, deep learning en GPU, optimización, feature store, registro con validación, servicio, monitorización, pipelines y operaciones de IA generativa. Usa la app visual o tu propio código. Licencia de la plataforma para tus propios servidores: $20,000 USD; contacta a ventas. Pruébala antes en una evaluación alojada gratuita.',
+      'mymlflow Laboratorio es una plataforma de machine learning completa que instalas en tus propios servidores, para científicos de datos e ingenieros de ML: seguimiento de experimentos, notebooks y trabajos de código, AutoML, deep learning en GPU, optimización, feature store, registro con validación, servicio, monitorización, pipelines y operaciones de IA generativa. Usa la app visual o tu propio código. Licencia de la plataforma para tus propios servidores: $20,000 USD; contacta a ventas. Pruébala antes en una evaluación alojada gratuita.',
     ogDescription:
       'Plataforma de ML autoalojada para científicos de datos e ingenieros de ML. Licencia de la plataforma: $20,000 USD; evaluación alojada gratuita.',
   },
@@ -274,8 +274,8 @@ const es: HomeCopy = {
   },
 };
 
-const COPY: Record<Locale, HomeCopy> = { en, es };
+const COPY: Record<Locale, LabsCopy> = { en, es };
 
-export function homeCopy(locale: Locale): HomeCopy {
+export function labsCopy(locale: Locale): LabsCopy {
   return COPY[locale] ?? COPY[DEFAULT_LOCALE];
 }
