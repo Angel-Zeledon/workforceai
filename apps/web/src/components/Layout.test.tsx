@@ -185,15 +185,16 @@ describe('<Layout> sidebar', () => {
     expect(sidebarNav().getByRole('link', { name: 'LLM gateway' })).toBeInTheDocument();
   });
 
-  it('a group heading opens and closes it, and the choice is kept', () => {
+  it('a group heading opens and closes it, and the choice is kept', async () => {
     setup('/workspaces/w1', { personas: ['da'] });
     const build = sidebarNav().getByRole('button', { name: 'Build' });
     expect(build).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(build);
-    expect(sidebarNav().getByRole('button', { name: 'Build' })).toHaveAttribute('aria-expanded', 'true');
+    // The choice goes through the query cache, which notifies on the next tick.
+    await waitFor(() => expect(sidebarNav().getByRole('button', { name: 'Build' })).toHaveAttribute('aria-expanded', 'true'));
     expect(sidebarNav().getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
     fireEvent.click(sidebarNav().getByRole('button', { name: 'Analyze' }));
-    expect(sidebarNav().queryByRole('link', { name: 'Ask a question' })).toBeNull();
+    await waitFor(() => expect(sidebarNav().queryByRole('link', { name: 'Ask a question' })).toBeNull());
   });
 
   it('settings pages highlight the footer Settings item', () => {
@@ -288,7 +289,7 @@ describe('<Layout> top bar', () => {
     const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
     expect(crumbs.getByRole('link', { name: 'Studio demo' })).toHaveAttribute('href', '/workspaces/w1');
     expect(crumbs.getByRole('link', { name: 'Juice demo' })).toHaveAttribute('href', '/workspaces/w1/projects/p1');
-    expect(crumbs.getByText('Pipelines')).toHaveAttribute('aria-current', 'page');
+    expect(crumbs.getByText('Recipes')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Up to Juice demo' })).toHaveAttribute(
       'href',
       '/workspaces/w1/projects/p1',
@@ -317,7 +318,7 @@ describe('<Layout> context switcher', () => {
     expect(menu.getByText('Projects in Studio demo')).toBeInTheDocument();
     expect(menu.getByRole('link', { name: 'Juice demo' })).toHaveAttribute('aria-current', 'true');
     expect(menu.getByRole('link', { name: 'Churn 2026' })).toHaveAttribute('href', '/workspaces/w1/projects/p2');
-    expect(menu.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/workspaces/w1');
+    expect(menu.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/workspaces/w1/projects');
     expect(menu.getByRole('link', { name: 'New project' })).toBeInTheDocument();
     expect(menu.getByRole('link', { name: 'Studio demo' })).toHaveAttribute('aria-current', 'true');
     expect(menu.getByRole('link', { name: 'All workspaces' })).toHaveAttribute('href', '/');

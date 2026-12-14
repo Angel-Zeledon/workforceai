@@ -92,7 +92,8 @@ describe('<Layout> accessibility', () => {
     }
     await user.click(nav.getByRole('link', { name: 'Runs' }));
     await screen.findByRole('heading', { level: 1, name: /workspaces\/w1\/runs/ });
-    expect(document.querySelector('[aria-expanded="true"]')).toBeNull();
+    // The context switcher popover stays closed (group headings are aria-expanded too, so check popups only).
+    expect(document.querySelector('[aria-haspopup][aria-expanded="true"]')).toBeNull();
   });
 
   it('context switcher exposes its popup state, marks the current workspace and restores focus on Escape', async () => {

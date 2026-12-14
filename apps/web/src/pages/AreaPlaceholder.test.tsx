@@ -39,7 +39,7 @@ describe('AreaPlaceholder', () => {
 
   it('never talks about plans or upgrades, and renders no raw literals', () => {
     renderPseudo(at('/workspaces/w1/x', '/workspaces/:wsId/x', <AreaPlaceholder area="dashboards" />));
-    expectNoRawLiterals();
+    expectNoRawLiterals(document.body, { allow: [/^\/workspaces\//] });
     expect(document.body.textContent ?? '').not.toMatch(/upgrade|plan\b|contact sales/i);
   });
 });

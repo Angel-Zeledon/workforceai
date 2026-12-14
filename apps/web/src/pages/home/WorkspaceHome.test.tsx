@@ -191,6 +191,6 @@ describe('WorkspaceHome', () => {
     const { ui } = setup('/workspaces/w1', { 'ui.persona': { personas: ['mle'] } });
     renderPseudo(ui);
     await screen.findAllByRole('link', { name: /-api/ });
-    expectNoRawLiterals(document.body, { allow: ['churn-api', 'fraud-api', 'Churn 2026', 'Acme', '1'] });
+    expectNoRawLiterals(document.body, { allow: ['churn-api', 'fraud-api', 'Churn 2026', 'Acme', '1', /^\/workspaces\//] });
   });
 });

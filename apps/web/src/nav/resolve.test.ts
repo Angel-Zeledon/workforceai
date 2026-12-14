@@ -180,7 +180,8 @@ describe('buildBreadcrumbs', () => {
   });
 
   it('workspace page and settings page', () => {
-    expect(crumbsFor('/workspaces/w1', { workspace: ws }).map((c) => c.label)).toEqual(['Studio demo', 'Projects']);
+    expect(crumbsFor('/workspaces/w1', { workspace: ws }).map((c) => c.label)).toEqual(['Studio demo', 'Home']);
+    expect(crumbsFor('/workspaces/w1/projects', { workspace: ws }).map((c) => c.label)).toEqual(['Studio demo', 'Projects']);
     expect(crumbsFor('/workspaces/w1/settings/members', { workspace: ws }).map((c) => c.label)).toEqual([
       'Studio demo',
       'Settings',

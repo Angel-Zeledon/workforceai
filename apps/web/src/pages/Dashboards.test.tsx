@@ -23,14 +23,14 @@ vi.mock('@/hooks/useWorkspaceAccess', () => ({ useWorkspaceAccess: () => ({ canW
 
 const row = { id: 'd1', name: 'main', project_id: 'p1', panel_count: 3, updated_at: '2026-12-01T10:00:00Z', description: null };
 
-function renderPage(url = '/workspaces/w1/dashboards') {
+function renderPage(url = '/workspaces/w1/runs/charts') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
-          <Route path="/workspaces/:wsId/dashboards" element={<Dashboards />} />
-          <Route path="/workspaces/:wsId/dashboards/:dashId" element={<p>board page</p>} />
+          <Route path="/workspaces/:wsId/runs/charts" element={<Dashboards />} />
+          <Route path="/workspaces/:wsId/runs/charts/:dashId" element={<p>board page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -47,14 +47,14 @@ describe('Dashboards', () => {
 
   it('lists dashboards with their project and panel count', async () => {
     renderPage();
-    expect(await screen.findByRole('link', { name: 'main' })).toHaveAttribute('href', '/workspaces/w1/dashboards/d1');
+    expect(await screen.findByRole('link', { name: 'main' })).toHaveAttribute('href', '/workspaces/w1/runs/charts/d1');
     expect(await screen.findByText('Churn')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
   });
 
   it('creates a dashboard in a project and opens it', async () => {
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'New dashboard' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New run chart' }));
     const dlg = await screen.findByRole('dialog');
     await userEvent.type(within(dlg).getByLabelText('Name'), 'Boards');
     expect(within(dlg).getByRole('button', { name: 'Create' })).toBeDisabled();
@@ -78,7 +78,7 @@ describe('Dashboards', () => {
     canWrite.mockReturnValue(false);
     renderPage();
     await screen.findByRole('link', { name: 'main' });
-    expect(screen.queryByRole('button', { name: 'New dashboard' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New run chart' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete main' })).toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe('Dashboards', () => {
   });
 
   it('opens the alerts tab from the URL', async () => {
-    renderPage('/workspaces/w1/dashboards?tab=alerts');
+    renderPage('/workspaces/w1/runs/charts?tab=alerts');
     expect(await screen.findByText('No alerts yet')).toBeInTheDocument();
   });
 });

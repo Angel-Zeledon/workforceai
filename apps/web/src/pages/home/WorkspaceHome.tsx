@@ -27,7 +27,7 @@ import { DsHome } from '@/pages/home/DsHome';
 import { MleHome } from '@/pages/home/MleHome';
 import { AttentionCard, ContinueCard, HOME_QUERY, HomeList, HomeSection } from '@/pages/home/HomeWidgets';
 
-export const ROLE_HOMES: Record<Persona, ComponentType<{ wsId: string }>> = {
+const ROLE_HOMES: Record<Persona, ComponentType<{ wsId: string }>> = {
   de: DeHome,
   ds: DsHome,
   da: DaHome,
