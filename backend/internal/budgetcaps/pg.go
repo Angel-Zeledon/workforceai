@@ -20,19 +20,27 @@ type PgStore struct{ DB OrgTx }
 var _ Store = (*PgStore)(nil)
 
 func (p *PgStore) Load(ctx context.Context, org string) (Snapshot, error) {
-	sn := Snapshot{Modes: map[string]domain.CapMode{}, Extras: map[string]float64{}, Period: domain.BudgetPeriod{Kind: domain.PeriodMonthly, StartMonth: 1}}
+	sn := Snapshot{Modes: map[string]domain.CapMode{}, Extras: map[string]float64{}, Alerts: map[string][]int{}, Period: domain.BudgetPeriod{Kind: domain.PeriodMonthly, StartMonth: 1}}
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT scope, scope_id, mode FROM budget_cap_modes WHERE org_id=$1`, org)
+		rows, err := tx.Query(ctx, `SELECT scope, scope_id, mode, alert_pcts FROM budget_cap_modes WHERE org_id=$1`, org)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
 			var sc, id, mode string
-			if err := rows.Scan(&sc, &id, &mode); err != nil {
+			var pcts []int32
+			if err := rows.Scan(&sc, &id, &mode, &pcts); err != nil {
 				rows.Close()
 				return err
 			}
 			sn.Modes[modeKey(domain.BudgetScope(sc), id)] = domain.CapMode(mode)
+			if len(pcts) > 0 {
+				l := make([]int, len(pcts))
+				for i, v := range pcts {
+					l[i] = int(v)
+				}
+				sn.Alerts[modeKey(domain.BudgetScope(sc), id)] = l
+			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -73,6 +81,30 @@ func (p *PgStore) SetMode(ctx context.Context, org string, scope domain.BudgetSc
 			org, string(scope), id, string(mode), by)
 		return err
 	})
+}
+
+func (p *PgStore) SetAlerts(ctx context.Context, org string, scope domain.BudgetScope, id string, pcts []int, by string) error {
+	l := make([]int32, len(pcts))
+	for i, v := range pcts {
+		l[i] = int32(v)
+	}
+	return p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO budget_cap_modes (org_id, scope, scope_id, mode, alert_pcts, updated_by, updated_at) VALUES ($1,$2,$3,'approve',$4,$5,now())
+			ON CONFLICT (org_id, scope, scope_id) DO UPDATE SET alert_pcts=EXCLUDED.alert_pcts, updated_by=EXCLUDED.updated_by, updated_at=now()`,
+			org, string(scope), id, l, by)
+		return err
+	})
+}
+
+// ClaimAlert inserts the notice into the ledger: exactly one of the instances that race for the same key gets true.
+func (p *PgStore) ClaimAlert(ctx context.Context, org, key string) (bool, error) {
+	var first bool
+	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `INSERT INTO budget_alerts_sent (org_id, alert_key) VALUES ($1,$2) ON CONFLICT (org_id, alert_key) DO NOTHING`, org, key)
+		first = err == nil && tag.RowsAffected() == 1
+		return err
+	})
+	return first, err
 }
 
 func (p *PgStore) SetPeriod(ctx context.Context, org string, per domain.BudgetPeriod, by string) error {

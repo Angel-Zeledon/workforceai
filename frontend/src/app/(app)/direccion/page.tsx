@@ -1,6 +1,6 @@
-import { DirectionPanel } from "@/components/direction/DirectionPanel";
+import { LegacyToCompany } from "@/components/company-home/LegacyRedirect";
 
-/** Panel de dirección: every department at a glance (owner and admins). */
+/** The old direction panel now lives in Empresa; the address keeps working. */
 export default function Page() {
-  return <DirectionPanel />;
+  return <LegacyToCompany from="direccion" />;
 }

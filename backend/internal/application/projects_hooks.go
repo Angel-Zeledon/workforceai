@@ -45,9 +45,9 @@ type GateApprovalSpec struct {
 
 // GateDecision is the answer of a TaskGate.
 type GateDecision struct {
-	Action   GateAction
-	Reason   string
-	Summary  string // GateComplete: summary stored as the task output
+	Action  GateAction
+	Reason  string
+	Summary string // GateComplete: summary stored as the task output
 	// Until (GateHold, optional) is the moment the gate will let the task go (the next opening of a working
 	// schedule): the orchestrator sleeps until then and records a durable hold (hold.go).
 	Until    time.Time
@@ -212,6 +212,7 @@ func (o *Orchestrator) pendingGateApproval(ctx context.Context, taskID, action s
 func (o *Orchestrator) blockTask(ctx context.Context, rs *run, t domain.Task, why string) {
 	fin := time.Now().UTC()
 	t.Status, t.FinishedAt = domain.TaskBlocked, &fin
+	defer o.recordExecution(ctx, rs, t, "blocked")
 	if err := o.store.UpdateTask(context.WithoutCancel(ctx), o.org(ctx), t); err != nil {
 		o.log.Warn("update task", "err", err)
 	}

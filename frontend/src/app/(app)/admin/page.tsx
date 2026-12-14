@@ -1,5 +1,6 @@
-import { AdminConsole } from "@/components/admin/AdminConsole";
+import { LegacyToCompany } from "@/components/company-home/LegacyRedirect";
 
+/** The administration console now lives in Empresa; the address keeps working. */
 export default function Page() {
-  return <AdminConsole />;
+  return <LegacyToCompany from="admin" />;
 }

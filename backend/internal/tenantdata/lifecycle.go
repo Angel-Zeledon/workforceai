@@ -52,7 +52,15 @@ type Service struct {
 	// Objects (optional) is the external object store (S3) whose objects the
 	// export includes; nil when the bytes live in Postgres (drive_objects).
 	Objects objstore.Store
-	Grace   time.Duration // default 7 days
+	// Owner (optional) is the owner connection (MIGRATE_DATABASE_URL): the erasure of one person (person.go) rewrites
+	// append-only tables, which the application role cannot. nil disables ErasePerson.
+	Owner DB
+	// Holds (optional) is the legal-hold service; the erasure of a person also reads legal_holds itself.
+	Holds PersonHolds
+	// ShredGrace is how long the pseudonym mapping of an erasure survives (sealed under its key) so that the compliance
+	// function can prove it to the person; 0 (default) destroys it in the same transaction.
+	ShredGrace time.Duration
+	Grace      time.Duration // default 7 days
 	// ExportLimit default: 1 per hour per organization. PasswordLimit default: 5 per 15 minutes per user.
 	ExportLimit   auth.Limit
 	PasswordLimit auth.Limit
@@ -178,6 +186,11 @@ func (s *Service) CancelDeletion(ctx context.Context, orgID string) (DeletionSta
 // AllowExport consumes the export allowance of the organization (1 per hour by default).
 func (s *Service) AllowExport(ctx context.Context, orgID string) error {
 	return s.allow(ctx, "orgexport:"+orgID, s.ExportLimit, auth.Limit{Max: 1, Window: time.Hour}, ErrExportTooOften)
+}
+
+// AllowPersonExport consumes the allowance of one person's export (3 per hour per requester: the export reads many tables).
+func (s *Service) AllowPersonExport(ctx context.Context, orgID, requester string) error {
+	return s.allow(ctx, "personexport:"+orgID+":"+requester, auth.Limit{}, auth.Limit{Max: 3, Window: time.Hour}, ErrExportTooOften)
 }
 
 func (s *Service) allow(ctx context.Context, key string, l, def auth.Limit, deny error) error {

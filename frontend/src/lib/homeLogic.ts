@@ -44,6 +44,11 @@ export const SUGGESTION_ROLES = {
   deptpack: ["operations", "support", "procurement"],
 } as const;
 
+/** The four suggestions of the empty chat: the three of the role plus one that fits any department. */
+export function chatSuggestionKeys(role: string): string[] {
+  return [...suggestionKeys(role), "simple.sug.generic.4"];
+}
+
 /** The three i18n keys of the example requests shown to an employee whose agent has this role (generic for any other). */
 export function suggestionKeys(role: string): string[] {
   const group = (SUGGESTION_ROLES.simple as readonly string[]).includes(role) ? "simple" : (SUGGESTION_ROLES.deptpack as readonly string[]).includes(role) ? "deptpack" : "";

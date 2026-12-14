@@ -127,3 +127,11 @@ export function pickAudioMime(isSupported: (m: string) => boolean): string {
   for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) if (isSupported(m)) return m;
   return "";
 }
+
+/** A cheap check before asking the server: does the sentence sound like something that repeats (es/en/pt)? The server
+ *  decides for real; this only avoids a request for every message of the chat. */
+export function looksRecurring(text: string): boolean {
+  const s = text.toLowerCase();
+  if (s.length < 8 || s.length > 600) return false;
+  return /\b(cada|todos los|todas las|todos os|todas as|every|each (day|week|month)|daily|weekly|monthly|hourly|diariamente|semanalmente|mensualmente|toda semana|toda (segunda|terça|terca|quarta|quinta|sexta))\b/.test(s);
+}

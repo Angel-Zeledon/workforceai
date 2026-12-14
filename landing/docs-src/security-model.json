@@ -7,7 +7,10 @@
   "related": [
     "auth-and-tenancy",
     "configuration",
-    "agent-runtime"
+    "agent-runtime",
+    "governance-and-approvals",
+    "traceability-and-audit",
+    "data-controls"
   ],
   "es": {
     "title": "Modelo de seguridad",
@@ -223,16 +226,23 @@
         "warning": "El modo escritorio es opcional y viene apagado. Si una organización lo activa (exige reconocer el riesgo de forma explícita), el código limitado a los archivos del propio agente se ejecuta sin aprobación, con topes más pequeños."
       },
       {
+        "h": "Controles de gobierno y datos añadidos",
+        "paras": [
+          "Más allá del Tool Gateway, la plataforma ya aplica en el backend: clases de riesgo por herramienta con aprobación humana obligatoria para escribir y destruir, interruptor de parada por departamento heredado por el árbol, presupuestos con avisos y modo por tope, reglas de acceso RBAC+ABAC con «denegar gana», enmascarado de datos personales y reglas DLP antes del modelo, retención cero por proveedor, región, llave propia en un KMS, seguridad por filas forzada en toda tabla de organización y envío del registro de auditoría al SIEM.",
+          "Cada uno tiene su página: «Gobierno y aprobaciones», «Trazabilidad y auditoría» y «Protección de datos»."
+        ]
+      },
+      {
         "h": "Lo que no está cubierto",
         "paras": [
           "No hay certificaciones (ni SOC 2 ni ISO) y el proyecto no está preparado para entornos empresariales regulados. Esta es la lista de límites conocidos:"
         ],
         "list": [
           "El inicio de sesión único es solo OIDC: SAML no está implementado.",
-          "La exportación de auditoría es un volcado en JSONL o CSV sin firma, y nada ancla la cabeza de la cadena fuera del servidor de forma automática.",
-          "La recuperación tras un reinicio supone una sola instancia: con varias réplicas, la cola por organización, las reservas de presupuesto y algunos contadores son por proceso o de último escritor.",
+          "La exportación de auditoría es un volcado en JSONL o CSV sin firma y la cadena no se ancla fuera del servidor de forma automática (`GET /audit/verify` admite un ancla que la empresa guarde por su cuenta, y el envío al SIEM copia la cadena fuera de la plataforma).",
+          "La cola de trabajos es compartida y durable (reservas en Postgres: cualquier instancia retoma lo de una instancia caída), pero las reservas de presupuesto y algunos contadores en memoria no se han probado con varias réplicas.",
           "Una llamada ya enviada al runtime termina aunque se active el kill switch.",
-          "No existe un permiso de aprobación por nivel de riesgo: decidir equivale a ser admin u owner. La prohibición de autoaprobarse viene apagada (salvo con doble aprobación) por compatibilidad con equipos de una persona.",
+          "La clase de riesgo (`READ`, `DRAFT`, `WRITE`, `DESTRUCTIVE`) decide quién debe mirar una llamada, y la matriz de autoridad decide quién aprueba según el monto; pero no existe un permiso de aprobación propio por nivel de riesgo: un aprobador válido decide cualquier aprobación que le llegue. Quien pide una acción no la aprueba salvo que la dirección lo permita y quede auditado.",
           "Los límites de tasa HTTP de autenticación dejan pasar las peticiones si su almacén falla.",
           "El `Caddyfile` de producción no define `Content-Security-Policy`.",
           "No se pueden deshacer acciones externas. Sí hay una ventana de 60 a 300 segundos para cancelar un correo y restauración de versiones de archivos del Drive.",
@@ -457,16 +467,23 @@
         "warning": "Desk mode is optional and ships disabled. If an organization turns it on (which requires an explicit risk acknowledgement), code confined to the agent's own files runs without approval, under smaller caps."
       },
       {
+        "h": "Governance and data controls added",
+        "paras": [
+          "Beyond the Tool Gateway, the platform now enforces in the backend: per-tool risk classes with mandatory human approval to write and destroy, a per-department kill switch inherited down the tree, budgets with alerts and a mode per cap, RBAC+ABAC access rules where deny wins, personal-data masking and DLP rules before the model, zero retention per provider, region, own key in a KMS, forced row-level security on every organization table and streaming of the audit log to the SIEM.",
+          "Each has its own page: \"Governance and approvals\", \"Traceability and audit\" and \"Data protection\"."
+        ]
+      },
+      {
         "h": "What is not covered",
         "paras": [
           "There are no certifications (neither SOC 2 nor ISO) and the project is not ready for regulated enterprise environments. These are the known limits:"
         ],
         "list": [
           "Single sign-on is OIDC only: SAML is not implemented.",
-          "Audit export is an unsigned JSONL or CSV dump, and nothing anchors the chain head off the server automatically.",
-          "Recovery after a restart assumes a single instance: with several replicas, the per-organization queue, budget reservations and some counters are per process or last-writer-wins.",
+          "Audit export is an unsigned JSONL or CSV dump and the chain is not anchored off the server automatically (`GET /audit/verify` accepts an anchor the company saves on its own, and SIEM streaming copies the chain out of the platform).",
+          "The job queue is shared and durable (leases in Postgres: any instance picks up the work of a dead one), but budget reservations and some in-memory counters have not been tested with several replicas.",
           "A call already sent to the runtime finishes even if the kill switch is activated.",
-          "There is no per-risk approval permission: deciding equals being admin or owner. The ban on self-approval ships disabled (except with dual approval) for compatibility with one-person teams.",
+          "The risk class (`READ`, `DRAFT`, `WRITE`, `DESTRUCTIVE`) decides who must look at a call, and the authority matrix decides who approves by amount; but there is no approval permission of its own per risk level: a valid approver decides any approval that reaches them. Whoever asks for an action does not approve it unless management allows it and it is audited.",
           "The HTTP rate limits on authentication let requests through if their store fails.",
           "The production `Caddyfile` does not set a `Content-Security-Policy`.",
           "External actions cannot be undone. There is a 60 to 300 second window to cancel an email, and Drive file versions can be restored.",

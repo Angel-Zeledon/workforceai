@@ -15,14 +15,14 @@ export const COLLECTIONS = {
   guide: {
     src: "guide-src",
     root: { es: "/guia/", en: "/en/guide/" },
-    order: ["getting-started", "the-office", "projects", "files-and-chats", "departments", "approvals-and-security", "skills", "shop-and-coins", "settings"],
-    groups: { start: ["getting-started", "the-office"], work: ["projects", "files-and-chats", "departments", "approvals-and-security"], tune: ["skills", "shop-and-coins", "settings"] },
+    order: ["getting-started", "first-week", "your-chat", "my-department", "company-view", "approvals", "agent-traces", "the-office", "projects", "files-and-chats", "departments", "approvals-and-security", "skills", "shop-and-coins", "settings"],
+    groups: { start: ["getting-started", "first-week", "the-office"], profiles: ["your-chat", "my-department", "company-view"], work: ["approvals", "agent-traces", "projects", "files-and-chats", "departments", "approvals-and-security"], tune: ["skills", "shop-and-coins", "settings"] },
   },
   docs: {
     src: "docs-src",
     root: { es: "/docs/", en: "/en/docs/" },
-    order: ["architecture", "agent-runtime", "api-reference", "auth-and-tenancy", "skills-format", "deployment", "configuration", "security-model"],
-    groups: { concepts: ["architecture", "agent-runtime"], integrate: ["api-reference", "auth-and-tenancy", "skills-format"], operate: ["deployment", "configuration", "security-model"] },
+    order: ["architecture", "agent-runtime", "governance-and-approvals", "traceability-and-audit", "data-controls", "api-reference", "integrations", "auth-and-tenancy", "skills-format", "deployment", "configuration", "security-model"],
+    groups: { concepts: ["architecture", "agent-runtime"], govern: ["governance-and-approvals", "traceability-and-audit", "data-controls"], integrate: ["api-reference", "integrations", "auth-and-tenancy", "skills-format"], operate: ["deployment", "configuration", "security-model"] },
   },
   trust: {
     src: "trust-src",

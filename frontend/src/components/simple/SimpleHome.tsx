@@ -1,14 +1,17 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { startRealtime } from "@/lib/ws";
 import { useChats, chatsApi, type ConvRow } from "@/lib/chats";
 import { convForThread } from "@/lib/chatsLogic";
+import type { ChatMessage } from "@/lib/types";
 import { useHome } from "@/lib/home";
-import { pickAgent, suggestionKeys } from "@/lib/homeLogic";
+import { pickAgent, chatSuggestionKeys } from "@/lib/homeLogic";
+import { NEW_CHAT_EVENT } from "@/lib/navBridge";
+import { firstName, greetingPart } from "@/lib/navLogic";
 import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
@@ -23,12 +26,15 @@ import { Avatar, ChatInput } from "../chat/ChatThread";
 import { Messages, TypingNow } from "../chats/ChatsView";
 import { PedidoPanel } from "../chats/PedidoPanel";
 import { PersonMemory } from "./PersonMemory";
+import { DeptOffice } from "./DeptOffice";
+import { AnswerFoot } from "./AnswerFoot";
 import { FileViewerPanel } from "../files/FileViewerPanel";
-import { AccountMenu } from "../admin/AdminMenu";
 import { useAgentName } from "../ui";
 import { Icon } from "../icons";
 import { RequestLibraryButton } from "./RequestLibrary";
 import { DictationButton } from "../automation/VoiceDictation";
+import { ScheduleFromText } from "../automation/ScheduleCard";
+import { looksRecurring } from "@/lib/automationLogic";
 import { DeskAsk } from "../desk/DeskAsk";
 import { AgentChangeButton } from "./AgentChange";
 import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
@@ -139,27 +145,6 @@ function TeachOnce({ row, agentId, onClose }: { row: ConvRow; agentId: string; o
   );
 }
 
-function WorkRow({ row, active, onOpen, onTeach }: { row: ConvRow; active: boolean; onOpen: () => void; onTeach: () => void }) {
-  const { t } = useT();
-  const status = useStore((s) => (row.request_id ? s.requests[row.request_id]?.status : undefined));
-  const done = status === "done";
-  const waiting = status === "awaiting_approval";
-  return (
-    <li className={`group rounded-md ${active ? "bg-accent-soft" : "hover:bg-panel2"}`}>
-      <button type="button" onClick={onOpen} data-testid="simple-work" data-request={row.request_id ?? ""} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left">
-        <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${waiting ? "bg-warn" : done ? "bg-ok" : "bg-accent"}`} />
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{row.title}</span>
-      </button>
-      {waiting && <p className="px-6 pb-1.5 text-[11px] text-warn">{t("simple.work.approval")}</p>}
-      {done && (
-        <button type="button" onClick={onTeach} data-testid="simple-teach-open" className="mx-6 mb-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline">
-          <Icon name="bot" size={11} />{t("simple.teach.cta")}
-        </button>
-      )}
-    </li>
-  );
-}
-
 /** «¿Es para Contabilidad o para Compras?» from the labels of the agents offered. */
 function askText(options: string[], roster: EntryAgent[], t: (k: string, v?: Record<string, string | number>) => string): string {
   const l = questionLabels(options, roster);
@@ -170,8 +155,8 @@ function askText(options: string[], roster: EntryAgent[], t: (k: string, v?: Rec
 
 export function SimpleHome() {
   const { t } = useT();
-  const router = useRouter();
-  const [picked, setPicked] = useState("");
+  const params = useSearchParams();
+  const [picked, setPicked] = useState(params.get("a") ?? "");
   const { agentId, ids } = useSimpleAgent(picked);
   const agent = useStore((s) => s.agents[agentId]);
   const agents = useStore((s) => s.agents);
@@ -181,27 +166,18 @@ export function SimpleHome() {
   const hydrate = usePreferences((s) => s.hydrate);
   const viewerOpen = useFileViewer((s) => !!s.ref);
   const home = useHome((s) => s.home);
-  const setPreferFull = useHome((s) => s.setPreferFull);
-  const role = useSession((s) => s.role);
-  const [works, setWorks] = useState<ConvRow[]>([]);
-  const [pedido, setPedido] = useState<string | null>(null);
+  const userName = useSession((s) => s.user?.name ?? "");
+  const [pedido, setPedido] = useState<string | null>(params.get("p"));
   const [teach, setTeach] = useState<ConvRow | null>(null);
   const [deskOpen, setDeskOpen] = useState(false); // «Preguntar a un departamento»
   const [memOpen, setMemOpen] = useState(false); // «Lo que recuerda tu agente»
-  const [menu, setMenu] = useState(false); // phones: the left column as a drawer
-  const [fresh, setFresh] = useState(0);
-  const msgCount = useStore((s) => (s.chat[convForThread(agentId)] ?? []).length);
+  const [pinMenu, setPinMenu] = useState(false); // «Automático / fijar un agente»
+  const [moreMenu, setMoreMenu] = useState(false); // memory, training, ask a department, house rules
 
   useEffect(() => startRealtime(), []);
   useEffect(() => { hydrate(); }, [hydrate]);
   useEffect(() => { void useHome.getState().load(); }, []);
   useEffect(() => { if (agentId) void loadHist(agentId); }, [agentId, loadHist]);
-  // the work of this agent (each pedido is a "chat" of the list), refreshed when the thread moves
-  useEffect(() => {
-    if (!agentId) return;
-    chatsApi.conversations({ kind: "request", agentId, limit: 30 }).then((p) => setWorks(p.items)).catch(() => { /* keep the last list */ });
-  }, [agentId, msgCount, fresh]);
-
   // The single entry (docs: CLAUDE.md «Empleado»): with several agents one box sends each message to the right one;
   // the server decides among the agents this person may use. `pinned` sends everything to one agent.
   const userId = useSession((s) => s.user?.id ?? "");
@@ -211,6 +187,7 @@ export function SimpleHome() {
   const [nobody, setNobody] = useState(false); // none of their agents covers it
   const [entryErr, setEntryErr] = useState("");
   const choice = useRef("");
+  const [recurring, setRecurring] = useState<{ text: string; n: number } | null>(null); // a sentence that repeats -> schedule card
   const multi = ids.length > 1;
   const idsKey = ids.join(",");
   useEffect(() => {
@@ -224,11 +201,17 @@ export function SimpleHome() {
     savePin(typeof window === "undefined" ? null : window.localStorage, userId, id);
   };
   const clearEntry = () => { setAsking(null); setNobody(false); setEntryErr(""); };
-  const pickAgentRow = (id: string) => { setPicked(id); setPedido(null); setTeach(null); setMenu(false); clearEntry(); };
+  const pickAgentRow = (id: string) => { setPicked(id); setPedido(null); setTeach(null); setPinMenu(false); clearEntry(); };
+  // the sidebar opens a piece of work (?p=) or a conversation with an agent (?a=) on this same page
+  const pParam = params.get("p");
+  const aParam = params.get("a");
+  useEffect(() => { if (pParam) setPedido(pParam); }, [pParam]);
+  useEffect(() => { if (aParam) { setPicked(aParam); setPedido(null); } }, [aParam]);
   /** The pin menu: choosing an agent pins it (choosing it again unpins); «Automático» unpins. */
-  const pinFromMenu = (id: string) => { changePin(id ? togglePin(pinned, id) : ""); if (id) pickAgentRow(id); else { clearEntry(); setMenu(false); } };
+  const pinFromMenu = (id: string) => { changePin(id ? togglePin(pinned, id) : ""); if (id) pickAgentRow(id); else { clearEntry(); setPinMenu(false); } };
   /** Which conversation takes the message: the server's answer; null = it asked or nobody fits (the text stays). */
   const resolveConv = useCallback(async (text: string): Promise<string | null> => {
+    if (looksRecurring(text)) setRecurring((r) => ({ text, n: (r?.n ?? 0) + 1 })); else setRecurring(null);
     if (!multi) return convForThread(agentId);
     clearEntry();
     const asked = choice.current;
@@ -249,35 +232,37 @@ export function SimpleHome() {
     choice.current = id;
     document.querySelector<HTMLButtonElement>('[data-testid="simple-send"]')?.click();
   };
-  /** «Respondió: Ana (Contabilidad)» and the pin toggle, under each answer. */
-  const answered = (id: string) => {
-    const who = answeredLabel(roster.find((a) => a.id === id)) || (agents[id]?.name ?? "").split(" ")[0];
-    if (!who) return null;
-    const first = (agents[id]?.name ?? who).split(" ")[0];
+  /** «Respondió Ana · Contabilidad», its sources and «Ver traza», under each answer (and the pin toggle). */
+  const answered = (id: string, m: ChatMessage) => {
+    const first = ((agents[id]?.name ?? "") || id).split(" ")[0];
+    const done = m.request_id ? useStore.getState().requests[m.request_id]?.status === "done" : false;
     return (
-      <p data-testid="simple-answered" data-agent={id} className="flex flex-wrap items-center gap-x-2 text-[11px] text-mute">
-        <span>{t("oneentry.answered", { who })}</span>
-        {multi && (
-          <button type="button" data-testid="simple-pin" aria-pressed={pinned === id} onClick={() => changePin(togglePin(pinned, id))}
-            className={`font-medium underline-offset-2 hover:underline ${pinned === id ? "text-accent" : "text-ink2"}`}>
-            {pinned === id ? t("oneentry.unpin", { name: first }) : t("oneentry.pin", { name: first })}
-          </button>
-        )}
-      </p>
+      <AnswerFoot agentId={id} m={m} roster={roster}
+        pin={multi ? { pinned: pinned === id, first, onToggle: () => changePin(togglePin(pinned, id)) } : undefined}
+        onTeach={done && m.request_id ? () => setTeach({ title: (useStore.getState().requests[m.request_id!]?.text ?? "").slice(0, 60), request_id: m.request_id } as ConvRow) : undefined} />
     );
   };
 
   const newChat = useCallback(async () => {
-    setMenu(false);
+    setPedido(null);
     try {
       await commandsApi.run({ command: "clear", args: {}, raw: "", lang: "es", context: { surface: "agent", agent_id: agentId, conversation_id: convForThread(agentId) } });
     } catch { /* the notice simply does not appear */ }
     void loadHist(agentId);
-    setFresh((x) => x + 1);
   }, [agentId, loadHist]);
+  // «Nueva conversación» of the sidebar (from this page by event, from another one with ?new=1)
+  const newChatRef = useRef(newChat);
+  newChatRef.current = newChat;
+  const wantsNew = params.get("new") === "1";
+  useEffect(() => {
+    const on = () => void newChatRef.current();
+    window.addEventListener(NEW_CHAT_EVENT, on);
+    return () => window.removeEventListener(NEW_CHAT_EVENT, on);
+  }, []);
+  useEffect(() => { if (wantsNew && agentId) void newChatRef.current(); }, [wantsNew, agentId]);
 
   const suggestions = useMemo(() => {
-    return suggestionKeys(agent?.role ?? "").map((k) => t(k));
+    return chatSuggestionKeys(agent?.role ?? "").map((k) => t(k));
   }, [agent, t]);
   const fill = (text: string) => {
     const box = document.querySelector<HTMLTextAreaElement>('[data-testid="simple-input"]');
@@ -287,29 +272,33 @@ export function SimpleHome() {
     box.dispatchEvent(new Event("input", { bubbles: true }));
     box.focus();
   };
+  const part = greetingPart(new Date());
+  const who = firstName(userName);
+  const greeting = who ? t(`chat.greet.${part}`, { name: who }) : t(`chat.greet.${part}.anon`);
   const empty = (
-    <div data-testid="simple-empty" className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
-      {agentId && <Avatar id={agentId} size={56} />}
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight text-ink">{t("simple.hello", { name: first })}</h1>
-        {agent?.title && <p className="mt-1 text-[13px] text-mute">{agent.title}</p>}
-      </div>
-      <div className="flex max-w-xl flex-wrap justify-center gap-2">
+    <div data-testid="simple-empty" className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-8 text-center">
+      <DeptOffice />
+      <h1 data-testid="simple-greeting" className="text-[22px] font-semibold tracking-tight text-ink">{greeting}</h1>
+      <div className="grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
         {suggestions.map((s) => (
           <button key={s} type="button" onClick={() => fill(s)} data-testid="simple-suggestion"
-            className="rounded-full border border-line-strong bg-panel px-3 py-1.5 text-[12.5px] text-ink2 transition-colors hover:border-accent hover:text-ink">{s}</button>
+            className="rounded-[10px] border border-line-strong bg-panel px-3 py-2.5 text-left text-[12.5px] text-ink2 transition-colors hover:border-accent hover:text-ink">{s}</button>
         ))}
       </div>
     </div>
   );
 
-  const isAdmin = role === "owner" || role === "admin";
-  const column = (
-    <nav aria-label={t("simple.nav")} className="flex h-full w-[260px] max-w-[85vw] flex-col border-r border-line bg-panel">
-      {ids.length > 1 ? (
-        <div className="px-2 pb-2 pt-3">
-          <h2 className="px-1.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-mute">{t("oneentry.menu")}</h2>
-          <ul data-testid="simple-agents" className="max-h-[34vh] space-y-0.5 overflow-y-auto">
+  const pinnedAgent = pinned && ids.includes(pinned) ? (agents[pinned]?.name ?? "").split(" ")[0] : "";
+  const pinBar = multi && (
+    <div className="relative">
+      <button type="button" data-testid="simple-pin-toggle" aria-haspopup="menu" aria-expanded={pinMenu} onClick={() => setPinMenu((o) => !o)}
+        className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink">
+        <Icon name="bot" size={14} />{pinnedAgent ? `${t("oneentry.pinned")}: ${pinnedAgent}` : `${t("oneentry.auto")}: ${t("oneentry.autoHint")}`}
+        <Icon name="down" size={12} className={pinMenu ? "rotate-180" : ""} />
+      </button>
+      {pinMenu && (
+        <div role="menu" className="absolute bottom-full left-0 z-20 mb-1 w-[280px] max-w-[85vw] rounded-[10px] border border-line bg-panel p-1.5 shadow-float">
+          <ul data-testid="simple-agents" className="max-h-[40vh] space-y-0.5 overflow-y-auto">
             <li>
               <button type="button" data-testid="simple-auto" onClick={() => pinFromMenu("")} aria-current={pinned === "" ? "true" : undefined}
                 className={`flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left transition-colors ${pinned === "" ? "bg-accent-soft" : "hover:bg-panel2"}`}>
@@ -322,72 +311,42 @@ export function SimpleHome() {
             {ids.map((id) => <AgentRow key={id} id={id} active={id === agentId} pinned={id === pinned} onPick={() => pinFromMenu(id)} />)}
           </ul>
         </div>
-      ) : (
-        <div className="flex items-center gap-2.5 px-3 pb-2 pt-4">
-          {agentId && <Avatar id={agentId} size={34} />}
-          <div className="min-w-0">
-            <div data-testid="simple-agent" className="truncate text-[14px] font-semibold text-ink">{name}</div>
-            {agent?.title && <div className="truncate text-[11.5px] text-mute">{agent.title}</div>}
-          </div>
+      )}
+    </div>
+  );
+  const moreBar = (
+    <div className="relative">
+      <button type="button" data-testid="simple-more" aria-haspopup="menu" aria-expanded={moreMenu} onClick={() => setMoreMenu((o) => !o)}
+        className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink">
+        <Icon name="plus" size={14} />{t("nav.group.more")}
+      </button>
+      {moreMenu && (
+        <div role="menu" className="absolute bottom-full left-0 z-20 mb-1 w-[260px] max-w-[85vw] space-y-0.5 rounded-[10px] border border-line bg-panel p-1.5 shadow-float">
+          <button type="button" data-testid="simple-memory" onClick={() => { setMoreMenu(false); setMemOpen(true); }}
+            className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="user" size={14} />{t("pmem.menu")}</button>
+          <Link href="/capacitacion" data-testid="simple-learn" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="doc" size={14} />{t("learn.menu")}</Link>
+          <button type="button" data-testid="simple-desk" onClick={() => { setMoreMenu(false); setDeskOpen(true); }}
+            className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="office" size={14} />{t("desk.entry")}</button>
+          <HouseRulesEmployee />
         </div>
       )}
-      <div className="px-3 pb-3">
-        <button type="button" onClick={() => void newChat()} data-testid="simple-new"
-          className="flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-panel px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:border-accent">
-          <Icon name="plus" size={14} />{t("simple.new")}
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2">
-        <h2 className="px-1.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-mute">{t("simple.works")}</h2>
-        {works.length === 0
-          ? <p className="px-1.5 text-[12px] text-mute">{t("simple.works.none", { name: first })}</p>
-          : <ul className="space-y-0.5">{works.map((w) => (
-            <WorkRow key={w.id} row={w} active={pedido === w.request_id}
-              onOpen={() => { if (w.request_id) setPedido(w.request_id); setMenu(false); }} onTeach={() => setTeach(w)} />
-          ))}</ul>}
-      </div>
-      <div className="space-y-1 border-t border-line px-3 py-3">
-        <Link href="/files" data-testid="simple-files" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="folder" size={14} />{t("simple.files")}</Link>
-        <button type="button" data-testid="simple-memory" onClick={() => { setMenu(false); setMemOpen(true); }}
-          className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="user" size={14} />{t("pmem.menu")}</button>
-        <Link href="/capacitacion" data-testid="simple-learn" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="doc" size={14} />{t("learn.menu")}</Link>
-        <button type="button" data-testid="simple-desk" onClick={() => { setMenu(false); setDeskOpen(true); }}
-          className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="office" size={14} />{t("desk.entry")}</button>
-        <HouseRulesEmployee />
-        <button type="button" data-testid="simple-full"
-          onClick={() => { setPreferFull(true); router.push("/"); }}
-          className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2">
-          <Icon name="office" size={14} />{t(isAdmin || home?.view !== "simple" ? "simple.backOffice" : "simple.fullApp")}
-        </button>
-        <div className="pt-1"><AccountMenu /></div>
-      </div>
-    </nav>
+    </div>
   );
 
   return (
     <div data-testid="simple-home" className="relative flex min-w-0 flex-1">
-      <aside className="hidden md:block">{column}</aside>
-      {menu && (
-        <div className="fixed inset-0 z-[80] md:hidden">
-          <button type="button" aria-label={t("nav.close")} className="absolute inset-0 bg-navy/50" onClick={() => setMenu(false)} />
-          <div className="absolute inset-y-0 left-0">{column}</div>
-        </div>
-      )}
-      <main className="flex min-w-0 flex-1 flex-col bg-bg">
-        <header className="flex items-center gap-2 px-3 py-2 md:hidden">
-          <button type="button" onClick={() => setMenu(true)} aria-label={t("nav.open")} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-ink2 hover:bg-panel2"><Icon name="menu" size={20} /></button>
-          <span className="truncate text-[14px] font-semibold text-ink">{name}</span>
-        </header>
+      <div className="flex min-w-0 flex-1 flex-col bg-bg">
         {agentId ? (
           <>
             <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
               <Messages sel={{ kind: "thread", key: agentId }} onOpenPedido={setPedido} empty={empty} simple={agentId} answered={answered} />
               <TypingNow thread={agentId} />
             </div>
-            <div className="mx-auto w-full max-w-3xl px-3 pb-4">
+            <div className="mx-auto w-full max-w-3xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <UsageNotice />
               <ChatPrivacyNotice />
               <QuotaLine />
+              {recurring && <ScheduleFromText key={recurring.n} text={recurring.text} onSaved={() => setRecurring(null)} onDismiss={() => setRecurring(null)} />}
               {asking && (
                 <div data-testid="simple-ask" role="group" className="mb-2 rounded-[10px] border border-line bg-panel p-3">
                   <p className="text-[13px] font-medium text-ink">{askText(asking, roster, t)}</p>
@@ -418,11 +377,13 @@ export function SimpleHome() {
               )}
               {entryErr && <p role="alert" data-testid="simple-entry-err" className="mb-2 text-[12px] text-err">{entryErr}</p>}
               <div className="mb-1.5 flex flex-wrap gap-2">
+                {pinBar}
                 <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
                 <AgentChangeButton agentId={agentId} agentName={name} />
                 <DictationButton />
+                {moreBar}
               </div>
-              <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={multi ? resolveConv : undefined}
+              <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={resolveConv}
                 placeholder={multi && !pinned ? t("oneentry.placeholder") : t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>
             </div>
@@ -430,7 +391,7 @@ export function SimpleHome() {
         ) : (
           <div className="flex flex-1 items-center justify-center text-[13px] text-mute">{t("simple.loading")}</div>
         )}
-      </main>
+      </div>
       {pedido && <PedidoPanel requestId={pedido} onClose={() => setPedido(null)} />}
       {viewerOpen && (
         <div className="pointer-events-none absolute bottom-0 right-0 top-0 z-30 max-w-full"><FileViewerPanel /></div>

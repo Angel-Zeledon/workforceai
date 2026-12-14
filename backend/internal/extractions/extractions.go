@@ -26,6 +26,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -689,6 +690,9 @@ func (s *Service) work(ctx context.Context, org string, e Extraction, r Run) Run
 	vals, err := s.cfg.Extractor.Extract(ctx, org, e.OfficeID, doc, e.Fields)
 	if err != nil {
 		r.Status, r.Reason = StatusFailed, ReasonExtractor
+		if errors.Is(err, ErrDataPolicy) {
+			r.Reason = ReasonDataPolicy
+		}
 		return r
 	}
 	r.Values, r.Status = Assess(e, doc, vals)

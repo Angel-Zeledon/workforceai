@@ -30,6 +30,8 @@ type Janitor struct {
 	Purger     *Purger
 	Interval   time.Duration // default 15 minutes
 	TrialGrace time.Duration // default 7 days after trial_expires_at
+	// Shredder destroys the pseudonym mappings of erased people whose grace is over (Service.ShredDue). Optional.
+	Shredder interface{ ShredDue(ctx context.Context) (int64, error) }
 	Log        *slog.Logger
 }
 
@@ -83,6 +85,16 @@ func (j *Janitor) RunOnce(ctx context.Context) (RunResult, error) {
 		return res, nil
 	}
 	defer func() { _, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, janitorLockKey) }()
+
+	// 0. Mappings of erased people whose grace is over: the pseudonyms in the audit trail become irreversible.
+	if j.Shredder != nil {
+		if n, err := j.Shredder.ShredDue(ctx); err != nil {
+			res.Errors++
+			j.log().Error("tenantdata: shredding the mappings of erased people failed", "err", err)
+		} else if n > 0 {
+			j.log().Info("tenantdata: pseudonym mappings shredded", "count", n)
+		}
+	}
 
 	// 1. Organizations whose grace period is over.
 	due, err := j.dueOrgs(ctx)

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   whenParts, taskState, canEditTask, weekdayKey, fieldErrorKey, fieldErrorsOf, missingRequired, syncFields, runStatusKey, issueKey, failKey,
-  voiceReasonKey, chooseDictation, detectOnDevice, pickAudioMime, FIELD_ERRORS, ISSUES, FAIL_REASONS, VOICE_REASONS, FIELD_TYPES, EXTRACTION_TYPES,
+  looksRecurring, voiceReasonKey, chooseDictation, detectOnDevice, pickAudioMime, FIELD_ERRORS, ISSUES, FAIL_REASONS, VOICE_REASONS, FIELD_TYPES, EXTRACTION_TYPES,
 } from "./automationLogic.ts";
 
 const here = (p) => new URL(p, import.meta.url);
@@ -85,4 +85,12 @@ test("only a positive answer of the browser counts as on-device recognition", as
   assert.equal(await detectOnDevice("es-MX", boom), false);
   assert.equal(pickAudioMime((m) => m === "audio/webm"), "audio/webm");
   assert.equal(pickAudioMime(() => false), "");
+});
+
+test("looksRecurring: only sentences that repeat reach the server", () => {
+  assert.equal(looksRecurring("cada lunes a las 9 mándame el resumen de ventas"), true);
+  assert.equal(looksRecurring("every Friday send me the report"), true);
+  assert.equal(looksRecurring("toda segunda me envie o resumo"), true);
+  assert.equal(looksRecurring("resume este contrato"), false);
+  assert.equal(looksRecurring("hola"), false);
 });

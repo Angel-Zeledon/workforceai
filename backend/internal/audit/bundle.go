@@ -43,6 +43,10 @@ func BuildDocument(org string, filters map[string]string, recs []Record, chain R
 const bundleReadme = `Audit export
 ============
 audit.csv          the entries (seq, ts, actor, action, entity, details, prev_hash, hash).
+executions.json    one record per execution of an agent ("execution.recorded" entries): trace id (W3C, the same one the
+                   runtime and the connectors received), agent and its production version, hash of the inputs, what it
+                   read, its tool calls with the decision, who approved, hash of the output and cost. Each item names the
+                   audit entry (seq, hash) it comes from.
 sources.json       the sources of every deliverable in the export ("evidence.sources_recorded" entries): files with
                    version and sha256, connector queries, memories and previous tasks; "no_sources": true marks a
                    financial deliverable that read nothing. Each item names the audit entry (seq, hash) it comes from.
@@ -56,6 +60,42 @@ this file outside the system to detect a complete rewrite later (GET /audit/veri
 
 // SourcesAction is the audit action under which the backend records what a deliverable was built from.
 const SourcesAction = "evidence.sources_recorded"
+
+// ExecutionAction is the audit action of the complete record of one execution of an agent.
+const ExecutionAction = "execution.recorded"
+
+// ExecutionItem is one execution of the executions file of a bundle.
+type ExecutionItem struct {
+	TaskID    string          `json:"task_id"`
+	RequestID string          `json:"request_id,omitempty"`
+	At        string          `json:"at"`
+	Record    json.RawMessage `json:"record"`
+	// Seq and Hash tie the item to the tamper-evident chain of audit.csv.
+	Seq  int64  `json:"audit_seq"`
+	Hash string `json:"audit_hash"`
+}
+
+// ExecutionsDocument is executions.json: the execution records of the exported entries, in the order of the chain.
+type ExecutionsDocument struct {
+	OrgID      string          `json:"org_id"`
+	Executions []ExecutionItem `json:"executions"`
+}
+
+// ExtractExecutions builds the executions file from the exported records (another organization's record is left out).
+func ExtractExecutions(org string, recs []Record) ExecutionsDocument {
+	out := ExecutionsDocument{OrgID: org, Executions: []ExecutionItem{}}
+	for _, r := range recs {
+		if r.Action != ExecutionAction || (org != "" && r.OrgID != org) {
+			continue
+		}
+		d := r.Details
+		if len(d) == 0 {
+			d = json.RawMessage("{}")
+		}
+		out.Executions = append(out.Executions, ExecutionItem{TaskID: r.EntityID, RequestID: r.RequestID, At: r.TS, Record: d, Seq: r.Seq, Hash: r.Hash})
+	}
+	return out
+}
 
 // DeliverableSources is one deliverable of the sources file of a bundle.
 type DeliverableSources struct {
@@ -116,6 +156,10 @@ func WriteZip(w io.Writer, csvData []byte, doc Document) error {
 	if err != nil {
 		return err
 	}
+	eb, err := json.MarshalIndent(ExtractExecutions(doc.OrgID, doc.Records), "", "  ")
+	if err != nil {
+		return err
+	}
 	doc.Records = nil
 	vb, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -124,7 +168,7 @@ func WriteZip(w io.Writer, csvData []byte, doc Document) error {
 	for _, f := range []struct {
 		name string
 		data []byte
-	}{{"audit.csv", csvData}, {"sources.json", sb}, {"verification.json", vb}, {"README.txt", []byte(bundleReadme)}} {
+	}{{"audit.csv", csvData}, {"sources.json", sb}, {"executions.json", eb}, {"verification.json", vb}, {"README.txt", []byte(bundleReadme)}} {
 		fw, err := zw.CreateHeader(&zip.FileHeader{Name: f.name, Method: zip.Deflate, Modified: time.Now().UTC()})
 		if err != nil {
 			return fmt.Errorf("zip %s: %w", f.name, err)

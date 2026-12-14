@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import re
 import os
 from contextlib import asynccontextmanager
 
@@ -53,6 +54,7 @@ from .models import (
 )
 
 log = logging.getLogger("agent_runtime")
+_TRACEPARENT = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
 
 
 def simulation_forced() -> bool:
@@ -127,6 +129,17 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
                 log.error("runtime token missing or invalid ref=%s", err.ref)
                 return JSONResponse(status_code=401, content={"detail": err.detail()})
         return await call_next(request)
+
+    # W3C trace context: the backend sends the traceparent of the execution (the same trace id as its audit record). It is logged with
+    # the call and echoed back, so the runtime's logs join the company's traces; a malformed value is ignored, never trusted.
+    @app.middleware("http")
+    async def trace_context(request: Request, call_next):
+        m = _TRACEPARENT.match(request.headers.get("traceparent", "").strip().lower())
+        response = await call_next(request)
+        if m and m.group(1) != "0" * 32 and m.group(2) != "0" * 16:
+            log.info("trace=%s span=%s path=%s status=%s", m.group(1), m.group(2), request.url.path, response.status_code)
+            response.headers["traceparent"] = m.group(0)
+        return response
 
     # Never echo a request body in a validation error: it may carry an organization's API key.
     @app.exception_handler(RequestValidationError)

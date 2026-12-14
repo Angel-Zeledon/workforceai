@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/tracectx"
 )
 
 type Client struct {
@@ -191,6 +192,7 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	tracectx.Inject(req) // W3C traceparent: the runtime logs it and the audit record of the execution carries the same trace id
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}

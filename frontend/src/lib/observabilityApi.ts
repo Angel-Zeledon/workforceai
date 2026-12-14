@@ -62,7 +62,7 @@ export interface SessionTrace {
   redacted: boolean;
   partial?: boolean;
 }
-export interface SessionRow { request_id: string; title: string; status: string; office_name?: string; asked_by?: string; created_at: string; access: string }
+export interface SessionRow { request_id: string; title: string; status: string; office_id?: string; office_name?: string; asked_by?: string; created_at: string; access: string }
 
 export interface SloTarget { scope: string; scope_id: string; success_pct: number; p95_ms: number; window_days: number }
 export interface SloRow {
