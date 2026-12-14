@@ -22,6 +22,7 @@ import { llmApi } from '@/api/llmEndpoints';
 import { formatDateTime } from '@/i18n/format';
 import { HEURISTIC_PARAM, onlineRuleBody, onlineRuleForm, percent } from './helpers';
 import type { OnlineRuleForm } from './helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const SOURCES: TraceSource[] = ['otlp', 'sdk', 'platform', 'gateway'];
 type TT = (key: string, opts?: Record<string, unknown>) => string;
@@ -67,7 +68,7 @@ function SeriesChart({ rule }: { rule: OnlineRule }) {
           hideToolbar
         />
       )}
-      {q.isError && <p className="error">{errorMessage(q.error)}</p>}
+      {q.isError && <ErrorBanner error={q.error} />}
     </div>
   );
 }
@@ -378,7 +379,7 @@ function Alerts({ wsId, canManage }: { wsId: string; canManage: boolean }) {
           )}
         </div>
       ))}
-      {resolve.isError && <p className="error">{errorMessage(resolve.error)}</p>}
+      {resolve.isError && <ErrorBanner error={resolve.error} />}
     </section>
   );
 }
@@ -416,7 +417,7 @@ export function OnlineEvalPanel({ wsId, canManage }: { wsId: string; canManage: 
       </div>
       {rules.isError && (
         <div className="card space-y-3" role="alert">
-          <p className="error">{errorMessage(rules.error)}</p>
+          <ErrorBanner error={rules.error} />
           <button type="button" className="btn-secondary" onClick={() => void rules.refetch()}>
             {t('actions.retry')}
           </button>

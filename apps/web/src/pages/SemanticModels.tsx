@@ -34,6 +34,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -283,7 +284,7 @@ function Editor({ wsId, model, onClose }: EditorProps) {
         <Button variant="ghost" onClick={onClose}>{t('semantic.back')}</Button>
       </div>
       {notice ? <p role="status" className="text-[13px] text-emerald-700 dark:text-emerald-400">{notice}</p> : null}
-      {err ? <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">{errorMessage(err.error)}</p> : null}
+      {err ? <ErrorBanner error={err.error} /> : null}
 
       {savedId ? (
         <>
@@ -338,7 +339,7 @@ function Preview({ wsId, id, spec, columns, initial }: { wsId: string; id: strin
           <Button variant="ghost" onClick={() => setRest({ ...rest, dimensions: [], filters: [], order: [] })}>{t('semantic.ask.clearExtras')}</Button>
         </p>
       ) : null}
-      {run.isError ? <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">{errorMessage(run.error)}</p> : null}
+      {run.isError ? <ErrorBanner error={run.error} /> : null}
       {res ? <ResultView res={res} /> : null}
     </Card>
   );

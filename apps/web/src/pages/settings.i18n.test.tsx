@@ -229,7 +229,7 @@ describe('no raw literals (settings)', () => {
 
   it('API keys: empty and with keys', async () => {
     const { unmount } = renderPseudo(<ApiKeysPanel />, { wrapper: at('/account/api-keys', '/account/api-keys') });
-    await screen.findByText(pseudo('No API keys yet. Create one above.'));
+    await screen.findByText(pseudo('No API keys yet'));
     expectNoRawLiterals(document.body, { allow: ['ci-bot, laptop-local, ...'] });
     unmount();
 

@@ -17,6 +17,7 @@ import { formatDateTime } from '@/i18n/format';
 import { RunTrace } from './RunTrace';
 import { CopyButton, ErrorLine, Field, OnceSecret, Pre, StatusText, Th } from './shipCommon';
 import { codeText, curlExample, inputCls, monoCls, parseJsonInput, rowCls, tableCls, theadCls, useShipT } from './shipHelpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 function TriggerDialog({
   wsId,
@@ -260,6 +261,7 @@ export function TriggersTab({
   canWrite: boolean;
   versions: AgentVersion[];
 }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -293,6 +295,8 @@ export function TriggersTab({
   });
   const rows = list.data ?? [];
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-1">
@@ -397,7 +401,7 @@ export function TriggersTab({
                           type="button"
                           className="btn-ghost text-red-600 dark:text-red-400"
                           onClick={() => {
-                            if (window.confirm(tt('triggers.confirmDelete'))) remove.mutate(t.id);
+                            ask({ kind: 'delete', body: tt('triggers.confirmDelete'), onConfirm: () => remove.mutate(t.id) });
                           }}
                         >
                           {tt('common.delete')}
@@ -430,5 +434,6 @@ export function TriggersTab({
         {runOpen ? <RunTrace key={runOpen} wsId={wsId} runId={runOpen} canWrite={canWrite} /> : null}
       </Dialog>
     </div>
+    </>
   );
 }

@@ -350,5 +350,33 @@
   "typedConfirm": {
     "label": "Escribe «{{name}}» para confirmar"
   },
-  "about": "Qué es {{term}}"
+  "about": "Qué es {{term}}",
+  "confirm": {
+    "thisItem": "este elemento",
+    "delete": {
+      "title": "¿Eliminar {{name}}?",
+      "body": "Esto no se puede deshacer.",
+      "action": "Eliminar"
+    },
+    "remove": {
+      "title": "¿Quitar {{name}}?",
+      "body": "Deja de usarse aquí. Puedes agregarlo de nuevo más tarde.",
+      "action": "Quitar"
+    },
+    "revoke": {
+      "title": "¿Revocar {{name}}?",
+      "body": "Todo lo que lo use deja de funcionar de inmediato. Esto no se puede deshacer.",
+      "action": "Revocar"
+    },
+    "archive": {
+      "title": "¿Archivar {{name}}?",
+      "body": "Deja de aparecer en las listas y de usarse para trabajo nuevo.",
+      "action": "Archivar"
+    },
+    "stop": {
+      "title": "¿Detener {{name}}?",
+      "body": "El trabajo en curso se interrumpe. Puedes iniciarlo de nuevo más tarde.",
+      "action": "Detener"
+    }
+  }
 }

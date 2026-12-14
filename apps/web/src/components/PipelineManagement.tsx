@@ -15,7 +15,6 @@ import {
   pipelineSpecsApi,
   pipelineTemplatesApi,
 } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -23,6 +22,7 @@ import { Select } from '@/components/ui/Select';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { PipelineSpecRead, PipelineTemplate } from '@/api/types';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Latest Dataset snapshot id for a data source, refreshing if none. */
 async function resolveDatasetId(dataSourceId: string, failMessage: string): Promise<string> {
@@ -228,7 +228,7 @@ export function DuplicateDialog({
             placeholder={t('management.keepTargetPlaceholder')}
           />
         </div>
-        {dup.error && <p className="error">{errorMessage(dup.error)}</p>}
+        {dup.error && <ErrorBanner error={dup.error} />}
       </div>
     </Dialog>
   );
@@ -290,7 +290,7 @@ export function SaveTemplateDialog({
             placeholder={spec?.name ?? ''}
           />
         </div>
-        {save.error && <p className="error">{errorMessage(save.error)}</p>}
+        {save.error && <ErrorBanner error={save.error} />}
       </div>
     </Dialog>
   );
@@ -335,7 +335,7 @@ export function DeleteDialog({
         />
       }
     >
-      {del.error ? <p className="error">{errorMessage(del.error)}</p> : null}
+      {del.error ? <ErrorBanner error={del.error} /> : null}
     </Dialog>
   );
 }
@@ -379,7 +379,7 @@ function DeleteTemplateDialog({
         />
       }
     >
-      {remove.error ? <p className="error">{errorMessage(remove.error)}</p> : null}
+      {remove.error ? <ErrorBanner error={remove.error} /> : null}
     </Dialog>
   );
 }
@@ -484,7 +484,7 @@ function UseTemplateDialog({
             />
           </div>
         )}
-        {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
       </div>
     </Dialog>
   );

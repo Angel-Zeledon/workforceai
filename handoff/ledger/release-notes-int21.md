@@ -569,3 +569,25 @@ Migration `86b86dbb1d6b` (down `18ee2bef8677`): `onboarding_states`.
 
 ### TESTS
 - `services/api/tests/test_onboarding_personas.py` (green in Docker, label w2-onb-py-1: 103 passed with error-codes, authz routes, quickstart, migration chain); vitest for card, tours, empty-next, persona config.
+## ui-review (wave 3, branch feat/w3-ui-review)
+
+No migration, no API change (web only).
+
+- `ErrorBanner` (`components/ui/ErrorBanner.tsx`): the one way to show a failed request, inline or card variant. Localised sentence plus a "how to fix" line for 400, 403, 404, 413, 422 and 5xx (`errors:fix.*`, en+es). `RetryErrorCard` delegates to it.
+- `FormSection` (`components/ui/FormSection.tsx`): titled field group with a "(?)" beside the title and an `advancedId` option that tucks it behind "Advanced options".
+- `useConfirmAction` (`components/useConfirmAction.tsx`): `ask({ kind: delete | remove | revoke | archive | stop, name, onConfirm })` over the app `ConfirmDialog`; strings in `common:confirm.*` en+es.
+- UI glossary: `apps/web/src/i18n/glossary.ts` (canonical nouns and verbs, en+es) pinned by `glossary.test.ts`; `handoff/ledger/ui-glossary.md`; review in `handoff/ledger/ui-review-findings.md`.
+- Help entries `terms.recipe` and `terms.run`, wired to the Recipes and Runs page headers.
+
+### CHANGED
+- About 200 hand-built error lines now render through `ErrorBanner` (105 files).
+- All 15 `window.confirm` calls and 34 one-click destructive buttons (revoke, remove, delete, archive, stop) ask in the in-app dialog first.
+- Terminology en+es to the glossary: Recipes, Endpoints, Models, Statistical tests, Workflows, "Registered webhooks" (was Subscriptions), Retry (was Try again) in page titles, subtitles, empty states, scopes, meters and tips.
+- Empty states with next step: Secrets, Connections (open the create dialog), Webhooks, Schedules, API keys, Machines.
+- NotebookServers start form: worker, access, idle time and SSH keys behind "Advanced options".
+
+### FIXED
+- Run charts board lost unsaved panel edits on navigation; it now asks before leaving (`useLeaveGuard`).
+- AdminIntegrations said SSO was "Coming in V2"; it now links to Settings > SSO & provisioning (OIDC, SAML and SCIM ship).
+
+- `components/ui/uiReview.test.tsx`, `i18n/glossary.test.ts`; existing tests updated for the renamed strings (deploy, models, studio, workspaces, settings, automation, productionPages, preflight, text, ProjectRuns).

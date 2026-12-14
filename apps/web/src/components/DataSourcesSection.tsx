@@ -10,7 +10,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Blend, Database, History, Images, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { buttonClass } from './ui/buttonStyles';
@@ -36,6 +35,7 @@ import { isImageDataSource } from '@/api/imageEndpoints';
 import type { DataSource } from '@/api/types';
 import { useProjectQuery } from '@/nav/useProjectQuery';
 import { EmptyNext } from '@/components/onboarding/EmptyNext';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -165,7 +165,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       )}
       {list.error && (
         <Card>
-          <p className="text-sm text-red-600 dark:text-red-400">{errorMessage(list.error)}</p>
+          <ErrorBanner error={list.error} />
         </Card>
       )}
 
@@ -352,7 +352,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         {usage.isError && (
           <p className="mb-3 text-sm text-ink-500">{t('sources.usageUnknown')}</p>
         )}
-        {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
+        {remove.error && <ErrorBanner error={remove.error} className="mb-3" />}
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" onClick={closeDelete}>
             {t('actions.cancel', { ns: 'common' })}

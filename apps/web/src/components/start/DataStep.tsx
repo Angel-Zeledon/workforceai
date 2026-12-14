@@ -43,6 +43,7 @@ import {
   type RoleId,
 } from './questions';
 import { datasetColumns, latestDataset, withFixes, withFreeName } from './startActions';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Doctor fixes that only edit the pipeline we are about to create. */
 const AUTO_FIXES = new Set(['drop_columns', 'add_step', 'set_class_weight', 'drop_rare_classes', 'set_folds']);
@@ -285,7 +286,7 @@ export function DataStep({
             ]}
           />
         </HelpLabel>
-        {example.error ? <p className="error mt-2">{errorMessage(example.error)}</p> : null}
+        {example.error ? <ErrorBanner error={example.error} className="mt-2" /> : null}
       </Card>
 
       {dataSourceId ? (

@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 import { FileCheck2, Plus, Trash2 } from 'lucide-react';
 import { dataContractsApi, type ContractDtype } from '@/api/dataContracts';
 import type { DatasetColumn } from '@/api/endpoints';
-import { errorMessage } from '@/api/errors';
 import { HelpField } from '@/components/HelpField';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -28,6 +27,7 @@ import {
   type ContractForm,
   type ContractRow,
 } from './contract.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface ContractCheckCardProps {
   dataSourceId: string;
@@ -147,7 +147,7 @@ export function ContractCheckCard({ dataSourceId, columns }: ContractCheckCardPr
         </div>
 
         {tried && problem ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{t(`contract.problem.${problem}`)}</p> : null}
-        {check.error ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(check.error)}</p> : null}
+        {check.error ? <ErrorBanner error={check.error} /> : null}
 
         <Button variant="primary" onClick={run} disabled={check.isPending}>
           {check.isPending ? t('contract.checking') : t('contract.check')}

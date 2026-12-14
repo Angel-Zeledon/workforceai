@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Building2, CircleAlert, Info } from 'lucide-react';
 import { authApi, ssoApi } from '@/api/endpoints';
 import type { TokenPair } from '@/api/types';
-import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { returnPath } from '@/state/sessionRouting';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
@@ -20,6 +19,7 @@ import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
 import { MfaChallenge } from '@/components/auth/MfaChallenge';
 import { PasskeyButton } from '@/components/auth/PasskeyButton';
 import { mfaChallengeFrom, type MfaChallengeData, type MfaRestartCode } from '@/components/auth/mfaChallenge.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Split-layout shell shared by Login and Signup. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
@@ -264,7 +264,7 @@ export function Login() {
           />
         </div>
         )}
-        {loginError && <p role="alert" className="error">{errorMessage(loginError)}</p>}
+        {loginError && <ErrorBanner error={loginError} />}
         <button
           type="submit"
           className="btn-accent w-full"

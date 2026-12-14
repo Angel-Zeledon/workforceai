@@ -12,6 +12,7 @@ import { ErrorLine, Field, inputCls, monoCls, statusPill, useT } from '@/compone
 import { FreshnessPill } from '@/components/transforms/FreshnessPill';
 import { currentLanguage } from '@/i18n';
 import { formatDateTime } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const num = (s: string): number | undefined => (s.trim() === '' || !Number.isFinite(Number(s)) ? undefined : Number(s));
 const txt = (n: number | undefined) => (n === undefined ? '' : String(n));
@@ -62,6 +63,7 @@ export function violationText(v: ContractViolation): string {
 }
 
 export function DataContractCard({ dataSourceId, canWrite }: { dataSourceId: string; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['contract', dataSourceId], queryFn: () => contractsApi.get(dataSourceId) });
@@ -108,6 +110,8 @@ export function DataContractCard({ dataSourceId, canWrite }: { dataSourceId: str
   const violations = c?.last_violations ?? [];
 
   return (
+    <>
+      {dialog}
     <Card>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -204,7 +208,7 @@ export function DataContractCard({ dataSourceId, canWrite }: { dataSourceId: str
               </Button>
             ) : null}
             {c ? (
-              <Button onClick={() => { if (window.confirm(tt('contract.removeConfirm'))) remove.mutate(); }}>{tt('contract.remove')}</Button>
+              <Button onClick={() => { ask({ kind: 'remove', body: tt('contract.removeConfirm'), onConfirm: () => remove.mutate() }); }}>{tt('contract.remove')}</Button>
             ) : null}
           </div>
         ) : null}
@@ -227,5 +231,6 @@ export function DataContractCard({ dataSourceId, canWrite }: { dataSourceId: str
         ) : null}
       </div>
     </Card>
+    </>
   );
 }

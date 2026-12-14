@@ -219,7 +219,7 @@ describe('PreflightPanel', () => {
     expect(await screen.findByText('Checked on 80 rows: no problems found.')).toBeInTheDocument();
     run.mockRejectedValue(new Error('offline'));
     mount({ specId: 'other' });
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });
 

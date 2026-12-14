@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Frequency = 'off' | 'hourly' | 'daily' | 'weekly';
 const KEEP_CHOICES = [1, 3, 5, 10, 20];
@@ -229,7 +230,7 @@ export function DataRefreshCard({
                 >
                   {accept.isPending ? t('refresh.held.accepting') : t('refresh.held.accept')}
                 </Button>
-                {accept.error && <p className="error mt-1">{errorMessage(accept.error)}</p>}
+                {accept.error && <ErrorBanner error={accept.error} className="mt-1" />}
               </div>
             )}
           </div>

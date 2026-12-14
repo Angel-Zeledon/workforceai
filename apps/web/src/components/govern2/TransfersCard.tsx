@@ -13,6 +13,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { formatBytes, formatDateTime } from '@/i18n/format';
 import { bundleFileName, trustTone, validationTone } from './govern2.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Copy a version to another workspace, export it as a signed bundle, import one, and the history. */
 export function TransfersCard({
@@ -81,7 +82,7 @@ export function TransfersCard({
       {history.data && history.data.length === 0 && (
         <p className="text-sm text-ink-500">{t('govern2.transfers.historyEmpty')}</p>
       )}
-      {history.error && <p role="alert" className="text-[12.5px] text-red-600 dark:text-red-400">{errorMessage(history.error)}</p>}
+      {history.error && <ErrorBanner error={history.error} />}
       {history.data && history.data.length > 0 && (
         <div className="card overflow-x-auto p-0">
           <table className="w-full text-left text-[13px]">
@@ -178,7 +179,7 @@ function CopyDialog({
           </div>
         </div>
       )}
-      {copy.error && <p role="alert" className="mt-3 text-[12.5px] text-red-600 dark:text-red-400">{errorMessage(copy.error)}</p>}
+      {copy.error && <ErrorBanner error={copy.error} className="mt-3" />}
       {result && (
         <div role="status" className="mt-3 space-y-1 text-sm">
           <p>{t('govern2.transfers.copyDone', { model: result.model_name, version: result.version })}</p>

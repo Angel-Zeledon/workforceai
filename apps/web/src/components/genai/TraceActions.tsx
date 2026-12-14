@@ -15,6 +15,7 @@ import { evalApi } from '@/api/llmEval';
 import { llmApi } from '@/api/llmEndpoints';
 import { formatRelativeTime } from '@/i18n/format';
 import { usd } from './helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type TT = (key: string, options?: Record<string, unknown>) => string;
 
@@ -401,7 +402,7 @@ export function JudgeProgress({ jobId, canWrite, onDismiss }: { jobId: string; c
       void qc.invalidateQueries({ queryKey: ['genai-judge-jobs', job.workspace_id] });
     }
   }, [finished, job, qc]);
-  if (q.isError) return <p role="alert" className="error">{errorMessage(q.error)}</p>;
+  if (q.isError) return <ErrorBanner error={q.error} />;
   if (!job) return null;
   return (
     <div className="card space-y-2" role="status">
@@ -435,7 +436,7 @@ export function JudgeRuns({ wsId, canWrite }: { wsId: string; canWrite: boolean 
       <h3 id="genai-judges-h" className="text-sm font-semibold">
         {t('judge.runs')} <HelpTip id="workspace.genaiJudge" />
       </h3>
-      {q.isError && <p role="alert" className="error">{errorMessage(q.error)}</p>}
+      {q.isError && <ErrorBanner error={q.error} />}
       {q.data && jobs.length === 0 && <p className="hint">{t('judge.noRuns')}</p>}
       <ul className="space-y-2">
         {jobs.map((j) => (

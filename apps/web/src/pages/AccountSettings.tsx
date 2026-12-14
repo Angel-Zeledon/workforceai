@@ -27,6 +27,7 @@ import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 import { ConnectEditorPanel } from '@/components/account/ConnectEditorPanel';
 import { TwoFactorPanel } from '@/components/account/TwoFactorPanel';
 import { PersonaPicker } from '@/components/personas/PersonaPicker';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +
@@ -195,7 +196,7 @@ function NotificationsCard() {
   return (
     <Card header={t('notifications.header')}>
       {prefs.isError && (
-        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(prefs.error)}</p>
+        <ErrorBanner error={prefs.error} />
       )}
       {prefs.isLoading && <p className="text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</p>}
       {current && (
@@ -223,7 +224,7 @@ function NotificationsCard() {
             ))}
           </ul>
           {save.isError && (
-            <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
+            <ErrorBanner error={save.error} />
           )}
         </div>
       )}
@@ -274,7 +275,7 @@ function DataCard() {
             {t('data.export')}
           </Button>
         </div>
-        {download.isError && <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(download.error)}</p>}
+        {download.isError && <ErrorBanner error={download.error} />}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f1f3] pt-4 dark:border-ink-800">
           <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">{t('data.deleteBody')}</p>
           <Button icon={Trash2} onClick={() => setOpen(true)}
@@ -303,7 +304,7 @@ function DataCard() {
           <input id="acct-del-email" className={inputClass} value={email} autoComplete="off"
             onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        {del.isError && <p role="alert" className="mt-3 text-sm text-danger-700 dark:text-danger-400">{errorMessage(del.error)}</p>}
+        {del.isError && <ErrorBanner error={del.error} className="mt-3" />}
       </Dialog>
     </Card>
   );

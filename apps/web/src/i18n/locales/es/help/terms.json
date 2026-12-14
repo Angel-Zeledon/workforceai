@@ -184,5 +184,13 @@
     "title": "PR-AUC (AUC de precisión y exhaustividad)",
     "body": "Lo limpio que es el principio de la lista del modelo para una clase poco frecuente. Promedia, en cada punto de corte, la parte de las filas señaladas que son de verdad la clase que buscas. Cuando esa clase es menos del 10% de las filas, muestra diferencias que AUC y Accuracy ocultan.",
     "example": "Fraude en el 2% de los pagos: un modelo que siempre dice 'no hay fraude' tiene un 98% de Accuracy, pero su PR-AUC ronda 0,02."
+  },
+  "recipe": {
+    "title": "Receta",
+    "body": "Los pasos de preparación y la elección de modelo que armas en el Estudio, antes de entrenar. Entrenar una receta crea una ejecución, y el mejor resultado se puede guardar como modelo."
+  },
+  "run": {
+    "title": "Ejecución",
+    "body": "Una corrida que entrena o evalúa: desde el Estudio, desde código, desde una búsqueda de hiperparámetros o como trabajo de entrenamiento. Las pruebas son los intentos dentro de una ejecución."
   }
 }

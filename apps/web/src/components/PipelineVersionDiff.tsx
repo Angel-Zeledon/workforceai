@@ -11,7 +11,6 @@ import { ArrowUpRight, Copy, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { describeApi, pipelineSpecsApi, pipelineStepsApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import type {
   DiffModelEntry,
   DiffRecipeChoice,
@@ -36,6 +35,7 @@ import {
   showValue,
   versionOption,
 } from './PipelineVersionDiff.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Sign = '+' | '-' | '~';
 
@@ -197,7 +197,7 @@ export function PipelineVersionDiff({
           {picker(to, setTo, t('versions.to'), 'cmp-to')}
         </div>
         {diff.isLoading && <p className="text-[13px] text-ink-500">{t('versions.loading')}</p>}
-        {diff.error && <p className="error">{errorMessage(diff.error)}</p>}
+        {diff.error && <ErrorBanner error={diff.error} />}
         {diff.data && (
           <DiffBody
             data={diff.data}

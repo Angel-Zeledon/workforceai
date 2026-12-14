@@ -15,6 +15,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import { Plug } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
@@ -48,6 +50,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function Connections() {
   const { t } = useTranslation('settings');
@@ -157,10 +160,12 @@ export function Connections() {
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.data && list.data.length === 0 && (
-        <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h2 className="text-base font-semibold">{t('connections.emptyTitle')}</h2>
-          <p className="mt-1 text-sm text-ink-500">{t('connections.emptyBody')}</p>
-        </div>
+        <EmptyState
+          icon={Plug}
+          title={t('connections.emptyTitle')}
+          description={t('connections.emptyBody')}
+          action={canWrite ? { label: t('connections.newButton'), onClick: () => setCreateOpen(true) } : undefined}
+        />
       )}
       {list.data && list.data.length > 0 && (
         <ul className="space-y-2">
@@ -220,7 +225,7 @@ export function Connections() {
             )}
           </div>
         )}
-        {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
+        {remove.error && <ErrorBanner error={remove.error} className="mb-3" />}
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" onClick={closeDelete}>
             {t('actions.cancel', { ns: 'common' })}
@@ -514,7 +519,7 @@ function BrowseTablesDialog({
           </div>
         )}
         {register.error && (
-          <p className="error">{errorMessage(register.error)}</p>
+          <ErrorBanner error={register.error} />
         )}
 
         <div className="flex justify-end gap-2 pt-2">
@@ -709,7 +714,7 @@ function NewConnectionDialog({
           />
         )}
         {save.error && (
-          <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
+          <ErrorBanner error={save.error} />
         )}
         {missingHint && name.trim() && <p className="text-xs text-ink-500">{missingHint}</p>}
         <div className="flex justify-end gap-2">

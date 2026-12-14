@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { billingApi } from '@/api/endpoints';
 import { govern2Api, type SinkKind } from '@/api/govern2';
 import { StatusChip } from '@/components/deploy/StatusChip';
@@ -13,11 +12,14 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { EMPTY_SINK_FORM, buildSinkBody, sinkFormValid, type SinkForm } from './govern2.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const KINDS: SinkKind[] = ['syslog', 'http', 's3'];
 
 /** Audit log streams to a SIEM (syslog, HTTPS) or to S3 with Object Lock. */
 export function AuditStreamsCard() {
+  const { ask, dialog } = useConfirmAction();
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { t } = useTranslation('models');
   const { isAdmin } = useWorkspaceAccess(wsId);
@@ -78,6 +80,8 @@ export function AuditStreamsCard() {
     );
 
   return (
+    <>
+      {dialog}
     <section aria-labelledby="g2-sinks" className="space-y-3">
       <SectionHeader
         id="g2-sinks"
@@ -104,7 +108,7 @@ export function AuditStreamsCard() {
                     </span>
                     <Button variant="ghost" disabled={test.isPending} onClick={() => test.mutate(s.id)}>{t('govern2.sinks.test')}</Button>
                     <Button variant="ghost" disabled={ship.isPending} onClick={() => ship.mutate(s.id)}>{t('govern2.sinks.ship')}</Button>
-                    <Button variant="ghost" aria-label={t('govern2.sinks.removeAria', { name: s.name })} onClick={() => remove.mutate(s.id)}>
+                    <Button variant="ghost" aria-label={t('govern2.sinks.removeAria', { name: s.name })} onClick={() => ask({ kind: 'remove', name: s.name, onConfirm: () => remove.mutate(s.id) })}>
                       {t('govern2.sinks.remove')}
                     </Button>
                   </span>
@@ -178,7 +182,8 @@ export function AuditStreamsCard() {
           </div>
         </form>
       )}
-      {err && <p role="alert" className="text-[12.5px] text-red-600 dark:text-red-400">{errorMessage(err)}</p>}
+      {err && <ErrorBanner error={err} />}
     </section>
+    </>
   );
 }

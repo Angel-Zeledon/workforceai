@@ -15,6 +15,7 @@ import { formatDateTime } from '@/i18n/format';
 import { RunDialog } from './RunDialog';
 import { RunView } from './RunView';
 import { ACTIVE, pct, usd } from './format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 function SetEditor({ set, canWrite, onRun }: { set: EvalSet; canWrite: boolean; onRun: () => void }) {
   const { t } = useTranslation('llm');
@@ -68,7 +69,7 @@ function SetEditor({ set, canWrite, onRun }: { set: EvalSet; canWrite: boolean; 
           </div>
           <textarea id="llm-eval-csv" className="input font-mono text-xs" rows={5} value={text} placeholder={'input,expected\n"What is 2+2?",4'} onChange={(e) => setText(e.target.value)} />
           <p className="hint">{t('eval.sets.pasteHint')}</p>
-          {save.isError && <p role="alert" className="error">{errorMessage(save.error)}</p>}
+          {save.isError && <ErrorBanner error={save.error} />}
           <button type="button" className="btn-secondary" disabled={!text.trim() || save.isPending} onClick={() => save.mutate()}>
             {t('eval.sets.replaceRows')}
           </button>
@@ -121,7 +122,7 @@ export function LlmEvalPanel({ wsId, canWrite }: { wsId: string; canWrite: boole
         <h2 className="text-base font-semibold">{t('eval.title')} <HelpTip id="workspace.llmTestSet" /></h2>
         <p className="hint max-w-3xl">{t('eval.intro')}</p>
       </div>
-      {sets.isError && <p role="alert" className="error">{errorMessage(sets.error)}</p>}
+      {sets.isError && <ErrorBanner error={sets.error} />}
       {canWrite && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate(); }}>
           <div className="flex items-center gap-1">
@@ -135,7 +136,7 @@ export function LlmEvalPanel({ wsId, canWrite }: { wsId: string; canWrite: boole
             <Plus className="mr-1 inline h-4 w-4" aria-hidden />
             {t('eval.sets.create')}
           </button>
-          {create.isError && <p role="alert" className="error">{errorMessage(create.error)}</p>}
+          {create.isError && <ErrorBanner error={create.error} />}
         </form>
       )}
       {sets.data && list.length === 0 && (

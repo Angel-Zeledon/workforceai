@@ -6,7 +6,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { AuthShell } from '@/pages/Login';
 import { returnPath } from '@/state/sessionRouting';
@@ -15,6 +14,7 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { CheckInbox } from '@/pages/VerifyEmail';
 import { DemoStart } from '@/components/Demo';
 import { GoogleButton, GoogleError } from '@/components/GoogleButton';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const MIN_PASSWORD = 10;
 const MAX_PASSWORD_BYTES = 72;
@@ -226,7 +226,7 @@ export function Signup() {
         </label>
         <HelpTip id="account.signupAgree" className="mt-0.5" />
         </div>
-        {signup.error && <p role="alert" className="error">{errorMessage(signup.error)}</p>}
+        {signup.error && <ErrorBanner error={signup.error} />}
         <button
           type="submit"
           className="btn-accent w-full"

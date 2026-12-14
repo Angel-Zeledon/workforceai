@@ -2854,7 +2854,7 @@
     "lead": "What we found by trying these settings on the dataset, before training.",
     "checking": "Checking these settings on your data…",
     "failed": "The check could not run: {{reason}}",
-    "retry": "Try again",
+    "retry": "Retry",
     "clean_one": "Checked on {{count}} row: no problems found.",
     "clean_other": "Checked on {{count}} rows: no problems found.",
     "groups": {
@@ -2955,5 +2955,17 @@
     "tooBig": "{{field}} must be {{max}} or less.",
     "notNumber": "{{field}} must be a whole number.",
     "email": "{{field}} doesn't look like an email address. Check for typos, for example name@company.com."
-  }
+  },
+  "fix": {
+    "400": "Check the values you entered and try again.",
+    "403": "Ask a workspace admin to give you access, then try again.",
+    "404": "It may have been deleted or moved. Go back to the list and open it again.",
+    "413": "Use a smaller file, or bring large data in through a data source.",
+    "422": "Check the fields above and try again.",
+    "500": "If it keeps happening, copy the details and send them to your admin.",
+    "502": "Check that the external service is reachable and its credentials are valid.",
+    "503": "If it keeps happening, copy the details and send them to your admin."
+  },
+  "title": "Something went wrong.",
+  "retry": "Retry"
 }

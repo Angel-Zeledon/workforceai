@@ -250,7 +250,7 @@ describe('no raw literals', () => {
   it('deployments: empty state', async () => {
     m.deployments.mockResolvedValue([]);
     renderPseudo(<Deployments />, { wrapper: at('/workspaces/ws-1/deployments', '/workspaces/:wsId/deployments') });
-    expect(await screen.findByText(pseudo('No deployments yet'))).toBeInTheDocument();
+    expect(await screen.findByText(pseudo('No endpoints yet'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['Acme'] });
   });
 
@@ -296,7 +296,7 @@ describe('no raw literals', () => {
     m.logs.mockResolvedValue({ items: [], total: 0 });
     renderPseudo(<PredictionLogsCard deploymentId="d1" />, { wrapper: plain });
     expect(
-      await screen.findByText(pseudo('No predictions yet for this deployment. Use the tester above to send one.')),
+      await screen.findByText(pseudo('No predictions yet for this endpoint. Use the tester above to send one.')),
     ).toBeInTheDocument();
     expectNoRawLiterals();
   });
@@ -390,7 +390,7 @@ describe('Spanish', () => {
   it('the deployments list renders in Spanish', async () => {
     await act(() => setLanguage('es'));
     render(<Deployments />, { wrapper: at('/workspaces/ws-1/deployments', '/workspaces/:wsId/deployments') });
-    expect(await screen.findByRole('heading', { name: 'Despliegues' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Endpoints' })).toBeInTheDocument();
     expect(await screen.findByText('Clave de API')).toBeInTheDocument();
   });
 });

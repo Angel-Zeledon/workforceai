@@ -20,6 +20,7 @@ import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Switch } from '@/components/ui/Switch';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 type Expiry = 'd7' | 'd30' | 'd90' | 'never';
 const EXPIRY_DAYS: Record<Expiry, ShareCreateBody['expires_in_days']> = {
@@ -66,6 +67,7 @@ function dateOf(iso: string | null): string {
 }
 
 function ActiveLinks({ runId, links }: { runId: string; links: ShareLink[] }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,6 +82,8 @@ function ActiveLinks({ runId, links }: { runId: string; links: ShareLink[] }) {
     return <p className="text-[13px] text-ink-500 dark:text-ink-400">{t('share.none')}</p>;
   }
   return (
+    <>
+      {dialog}
     <div>
       <ul className="divide-y divide-[#f1f1f3] dark:divide-ink-800">
         {links.map((l) => {
@@ -108,7 +112,7 @@ function ActiveLinks({ runId, links }: { runId: string; links: ShareLink[] }) {
                 icon={Trash2}
                 disabled={revoke.isPending}
                 aria-label={t('share.revokeAria', { date: dateOf(l.created_at) })}
-                onClick={() => revoke.mutate(l.id)}
+                onClick={() => ask({ kind: 'revoke', onConfirm: () => revoke.mutate(l.id) })}
               >
                 {t('share.revoke')}
               </Button>
@@ -127,6 +131,7 @@ function ActiveLinks({ runId, links }: { runId: string; links: ShareLink[] }) {
         </p>
       )}
     </div>
+    </>
   );
 }
 

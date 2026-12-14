@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Server } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { computeAgentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { ComputeAgent, ComputeAgentCreated } from '@/api/types';
@@ -21,6 +23,7 @@ import { CodeBox } from '@/components/ui/CodeBox';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { formatDate } from '@/i18n/format';
 import { hardwareLine, type T } from '@/components/computeAgents.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Kinds of work an agent can advertise that this build has a label for. */
 const KNOWN_CAPABILITIES = ['trial', 'custom_train', 'pkg_serve', 'pkg_batch'] as const;
@@ -169,8 +172,10 @@ export function ComputeAgents() {
 
       <section aria-label={t('compute.listLabel')}>
         {agents.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-        {agents.error && <p className="error">{errorMessage(agents.error)}</p>}
-        {agents.data && rows.length === 0 && <div className="card text-sm text-ink-500">{t('compute.empty')}</div>}
+        {agents.error && <ErrorBanner error={agents.error} />}
+        {agents.data && rows.length === 0 && (
+          <EmptyState icon={Server} title={t('compute.emptyTitle')} description={t('compute.empty')} />
+        )}
         <ul className="space-y-3">
           {rows.map((a) => (
             <li key={a.id} className="card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

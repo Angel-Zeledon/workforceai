@@ -13,6 +13,8 @@ import { blankPanel, PANEL_TYPES, PanelDialog } from '@/components/tracking/boar
 import { PanelView } from '@/components/tracking/boards/PanelView';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 
 const SPAN = { 1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3' } as const;
@@ -33,6 +35,7 @@ export function RunBoardView() {
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState<{ index: number; panel: Panel } | null>(null);
   const [addType, setAddType] = useState<PanelType>('line');
+  const guard = useLeaveGuard(dirty && canEdit);
 
   useEffect(() => {
     if (dash.data && !dirty) setPanels(dash.data.panels);
@@ -129,6 +132,14 @@ export function RunBoardView() {
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={guard.asking}
+        title={t('view.leave.title')}
+        body={t('view.leave.body')}
+        confirmLabel={t('view.leave.confirm')}
+        onConfirm={guard.leave}
+        onClose={guard.stay}
+      />
       {editing && (
         <PanelDialog
           projectId={d.project_id}

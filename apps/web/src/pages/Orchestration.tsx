@@ -17,6 +17,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
 import { PageTour } from '@/components/onboarding/PageTour';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Tab = 'pipelines' | 'runs' | 'scheduler';
 
@@ -107,7 +108,7 @@ export function Orchestration() {
             <input className="input" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
           {list.isLoading && <p className="muted">{t('pipelines.loading')}</p>}
-          {list.error && <p role="alert" className="text-danger-600">{errorMessage(list.error)}</p>}
+          {list.error && <ErrorBanner error={list.error} />}
           {!list.isLoading && (list.data?.items ?? []).length === 0 && <p className="muted">{t('pipelines.empty')}</p>}
           <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
             {(list.data?.items ?? []).map((p) => (
@@ -137,7 +138,7 @@ export function Orchestration() {
           <h2 className="h-section m-0">{t('pipelines.scheduler.title')}</h2>
           <p className="muted small m-0">{t('pipelines.scheduler.help')}</p>
           {!access.isAdmin && <p>{t('pipelines.scheduler.adminOnly')}</p>}
-          {sched.error && <p role="alert" className="text-danger-600">{errorMessage(sched.error)}</p>}
+          {sched.error && <ErrorBanner error={sched.error} />}
           {sched.data && (
             <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
               <dt className="muted">{t('pipelines.scheduler.lock')}</dt>

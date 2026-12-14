@@ -20,7 +20,6 @@ import { modelSummary } from '@/components/deploy/modelIdentity';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { DeploymentCostCard } from '@/components/DeploymentCostCard';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { BacktestPanel } from '@/components/backtest/BacktestPanel';
@@ -72,6 +71,7 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { CommentsPanel } from '@/components/CommentsPanel';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type DepTab =
   | 'overview'
@@ -274,7 +274,7 @@ export function DeploymentDetail() {
           </Link>
         </div>
       )}
-      {remove.error && <p className="error">{errorMessage(remove.error)}</p>}
+      {remove.error && <ErrorBanner error={remove.error} />}
 
       {d && (
         <div {...tab.panelProps} className="min-w-0 space-y-5">

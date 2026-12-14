@@ -3,13 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Loader2, Pencil, RefreshCw } from 'lucide-react';
 import { dataPrepApi } from '@/api/dataprep';
-import { errorMessage } from '@/api/errors';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { ErrorLine, WarningLine } from './StepCard';
 import { useTt } from './tt';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function DerivationCard({
   wsId,
@@ -117,7 +117,7 @@ export function DerivationCard({
                 </Button>
               </div>
             )}
-            {recompute.isError && <p role="alert" className="text-[12.5px] text-red-700 dark:text-red-300">{errorMessage(recompute.error)}</p>}
+            {recompute.isError && <ErrorBanner error={recompute.error} />}
           </>
         )}
         {d.dependents.length > 0 && (

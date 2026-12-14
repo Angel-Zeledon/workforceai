@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Modelos guardados",
+    "title": "Modelos",
     "subtitle": "Referencias con nombre y versión a las que apunta un despliegue.",
     "newModel": "Nuevo modelo",
     "emptyTitle": "Todavía no hay modelos registrados",
@@ -572,7 +572,7 @@
       "impactNone": "Nada lee esta columna.",
       "impactSpecs": "Recetas",
       "impactModels": "Versiones de modelo",
-      "impactDeployments": "Despliegues",
+      "impactDeployments": "Endpoints",
       "crossTitle": "Entre espacios de trabajo",
       "crossEmpty": "Ningún modelo ha entrado ni salido de este espacio de trabajo.",
       "crossIn": "Viene de",

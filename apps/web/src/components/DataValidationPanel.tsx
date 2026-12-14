@@ -12,6 +12,8 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
 import { QuarantinePanel } from './QuarantinePanel';
 import { ValidationImportPanel } from './ValidationImportDialog';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const STATUS_PILL: Record<string, string> = {
   pass: 'pill-success',
@@ -52,7 +54,7 @@ function RunResults({ runId }: { runId: string }) {
   const { t } = useTranslation('data');
   const run = useQuery({ queryKey: ['validation-run', runId], queryFn: () => datavalApi.getRun(runId) });
   if (run.isPending) return <p className="text-sm text-ink-500">{t('validation.loading')}</p>;
-  if (run.error) return <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(run.error)}</p>;
+  if (run.error) return <ErrorBanner error={run.error} />;
   const results = run.data.results ?? [];
   if (run.data.error) {
     return <p className="text-sm text-danger-700 dark:text-danger-400">{t('validation.runError')}</p>;
@@ -91,6 +93,7 @@ function RunResults({ runId }: { runId: string }) {
 }
 
 function SuiteCard({ suite, canWrite, onChanged }: { suite: Suite; canWrite: boolean; onChanged: () => void }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -126,6 +129,8 @@ function SuiteCard({ suite, canWrite, onChanged }: { suite: Suite; canWrite: boo
   const policyOptions = (['off', 'warn', 'block'] as const).map((v) => ({ value: v, label: t(`validation.policy.${v}`) }));
   const last = suite.last_run;
   return (
+    <>
+      {dialog}
     <div className="card space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">{suite.name}</h3>
@@ -221,7 +226,7 @@ function SuiteCard({ suite, canWrite, onChanged }: { suite: Suite; canWrite: boo
               variant="ghost"
               disabled={!canWrite || remove.isPending}
               onClick={() => {
-                if (window.confirm(t('validation.confirmDelete', { name: suite.name }))) remove.mutate();
+                ask({ kind: 'delete', name: suite.name, body: t('validation.confirmDelete', { name: suite.name }), onConfirm: () => remove.mutate() });
               }}
             >
               {t('validation.delete')}
@@ -259,6 +264,7 @@ function SuiteCard({ suite, canWrite, onChanged }: { suite: Suite; canWrite: boo
         </>
       )}
     </div>
+    </>
   );
 }
 

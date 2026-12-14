@@ -19,6 +19,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate } from '@/i18n/format';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function Workspaces() {
   const { t } = useTranslation('workspaces');
@@ -188,7 +189,7 @@ function NewWorkspaceDialog({
             placeholder={t('create.descriptionPlaceholder')}
           />
         </div>
-        {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">
             {t('actions.cancel', { ns: 'common' })}

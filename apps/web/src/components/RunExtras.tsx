@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { pipelinesApi, runsApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import type { Pipeline } from '@/api/types';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { Dialog } from '@/components/Dialog';
@@ -13,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // ─── Register the best model (pipeline + model registry version) ──
 
@@ -85,7 +85,7 @@ export function RegisterBestDialog({
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
-        {register.error && <p className="error">{errorMessage(register.error)}</p>}
+        {register.error && <ErrorBanner error={register.error} />}
         <div className="flex items-center justify-end gap-2 pt-2">
           <Button onClick={onClose} data-dialog-close>
             {t('actions.cancel', { ns: 'common' })}

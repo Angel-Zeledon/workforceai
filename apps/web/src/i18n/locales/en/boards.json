@@ -42,7 +42,12 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "edit": "Edit panel",
-    "remove": "Remove panel"
+    "remove": "Remove panel",
+    "leave": {
+      "title": "Leave without saving?",
+      "body": "Your changes to this board's panels are not saved yet. If you leave now, they are lost.",
+      "confirm": "Leave without saving"
+    }
   },
   "panelType": {
     "line": "Metric lines",

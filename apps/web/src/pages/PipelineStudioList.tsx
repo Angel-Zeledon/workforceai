@@ -125,7 +125,7 @@ export function PipelineStudioList() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title={t('list.title')}
+        title={<WithHelp id="terms.recipe">{t('list.title')}</WithHelp>}
         meta={t('list.subtitle')}
         primary={{
           label: t('list.new'),

@@ -17,11 +17,11 @@ import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { dataSourcesApi, llmApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { Dialog } from '@/components/Dialog';
 import { RiskFlagPills } from '@/components/RiskFlagPills';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface ExperimentDesignerModalProps {
   workspaceId: string;
@@ -129,7 +129,7 @@ export function ExperimentDesignerModal({
           />
         </div>
 
-        {design.error && <p className="error" role="alert">{errorMessage(design.error)}</p>}
+        {design.error && <ErrorBanner error={design.error} />}
 
         <button type="submit" className="btn-primary w-full" disabled={!canSubmit}>
           {design.isPending ? t('designer.submitting') : t('designer.submit')}

@@ -50,6 +50,7 @@ import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { RunEstimateCard } from '@/components/estimate/RunEstimateCard';
 import { planLimitFromError } from '@/api/planLimit';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // ─── Task definitions ─────────────────────────────────────────────
 
@@ -556,7 +557,7 @@ export function NewExperiment() {
         )}
         {schema.error && (
           <div role="alert" className="flex flex-wrap items-center gap-3">
-            <p className="error">{errorMessage(schema.error)}</p>
+            <ErrorBanner error={schema.error} />
             <Button onClick={() => void schema.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
           </div>
         )}

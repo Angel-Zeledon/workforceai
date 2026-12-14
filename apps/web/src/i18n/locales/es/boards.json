@@ -42,7 +42,12 @@
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "edit": "Editar panel",
-    "remove": "Quitar panel"
+    "remove": "Quitar panel",
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "body": "Tus cambios en los paneles de este tablero aún no se guardaron. Si sales ahora, se pierden.",
+      "confirm": "Salir sin guardar"
+    }
   },
   "panelType": {
     "line": "Líneas de métricas",

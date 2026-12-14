@@ -13,6 +13,7 @@ import { formatBytes, formatInteger } from '@/i18n/format';
 import { PushdownBuilder } from './PushdownBuilder';
 import { ScaleProfileCard } from './ScaleProfileCard';
 import { strategyLabel } from './scale.helpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const ACTIVE = new Set(['queued', 'running']);
 
@@ -27,6 +28,7 @@ export function LargeDataCard({
   target?: string | null;
   task?: string | null;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const [onCap, setOnCap] = useState<'fail' | 'truncate'>('fail');
@@ -76,6 +78,8 @@ export function LargeDataCard({
   const failed = !building && !active ? data.copies.find((c) => c.status === 'failed') ?? null : null;
 
   return (
+    <>
+      {dialog}
     <Card
       header={
         <>
@@ -134,7 +138,7 @@ export function LargeDataCard({
               {active ? t('scale.refresh') : t('scale.prepare')}
             </Button>
             {active ? (
-              <Button disabled={remove.isPending} onClick={() => remove.mutate(active.id)}>
+              <Button disabled={remove.isPending} onClick={() => ask({ kind: 'remove', onConfirm: () => remove.mutate(active.id) })}>
                 {t('scale.remove')}
               </Button>
             ) : null}
@@ -181,6 +185,7 @@ export function LargeDataCard({
         ) : null}
       </div>
     </Card>
+    </>
   );
 }
 

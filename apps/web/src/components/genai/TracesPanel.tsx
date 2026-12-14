@@ -27,6 +27,7 @@ import { OnlineEvalPanel } from './OnlineEvalPanel';
 import { TraceSettingsPanel } from './TraceSettingsPanel';
 import { exportFilename, otelEnv, score, usd } from './helpers';
 import { useDebounced } from './useDebounced';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const PAGE = 50;
 const EMPTY: TraceFilters = { q: '', status: '', source: '', kind: '', feedback: '', from: '', to: '', min_ms: '' };
@@ -434,7 +435,7 @@ export function TracesPanel({ wsId, canWrite, isAdmin }: TracesPanelProps) {
 
       {list.isError && (
         <div className="card space-y-3" role="alert">
-          <p className="error">{errorMessage(list.error)}</p>
+          <ErrorBanner error={list.error} />
           <button type="button" className="btn-secondary" onClick={() => void list.refetch()}>
             {t('actions.retry')}
           </button>

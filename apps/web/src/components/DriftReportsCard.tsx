@@ -14,7 +14,6 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { driftApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import type { DriftReportRead } from '@/api/types';
 import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
 import { ArrowRight, Sparkles } from 'lucide-react';
@@ -23,6 +22,7 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAnalysisModal } from './DriftAnalysisModal';
 import { DRIFT_STATUS_LABEL, DRIFT_STATUS_TONE } from './driftStatus';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface DriftReportsCardProps {
   deploymentId: string;
@@ -205,7 +205,7 @@ export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReports
               <p className="error md:col-span-2">{formError}</p>
             )}
             {create.error && !formError && (
-              <p className="error md:col-span-2">{errorMessage(create.error)}</p>
+              <ErrorBanner error={create.error} />
             )}
             <div className="md:col-span-2 flex justify-end gap-2">
               <button
@@ -228,7 +228,7 @@ export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReports
       )}
 
       {reports.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-      {reports.error && <p className="error">{errorMessage(reports.error)}</p>}
+      {reports.error && <ErrorBanner error={reports.error} />}
 
       {reports.data && reports.data.length === 0 && (
         <div className="card text-sm text-ink-500">

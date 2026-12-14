@@ -63,10 +63,10 @@ export function AdminIntegrations() {
           title={t('adminIntegrations.ssoTitle')}
           help="account.sso"
           status={t('adminIntegrations.ssoStatus')}
-          state="planned"
-          href={null}
+          state="ready"
+          href={settingsPath(workspaceId, 'identity')}
           desc={t('adminIntegrations.ssoDesc')}
-          actionLabel={t('adminIntegrations.roadmap')}
+          actionLabel={t('adminIntegrations.configure')}
         />
       </section>
     </div>

@@ -4,13 +4,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { setupApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { BrandMark } from '@/components/BrandMark';
 import { SETUP_STATUS_KEY } from '@/components/BootstrapGate';
 import { PasswordInput } from '@/components/PasswordInput';
 import { MIN_PASSWORD, MAX_PASSWORD_BYTES, passwordBytes } from '@/components/passwordRules';
 import type { SetupStatus } from '@/api/types';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /**
  * First-run wizard. Creates the admin user + the default workspace in one
@@ -172,7 +172,7 @@ export function Setup() {
             />
           </div>
 
-          {boot.error && <p className="error">{errorMessage(boot.error)}</p>}
+          {boot.error && <ErrorBanner error={boot.error} />}
 
           <button type="submit" className="btn-primary w-full" disabled={!canSubmit}>
             {boot.isPending ? t('setup.submitting') : t('setup.submit')}

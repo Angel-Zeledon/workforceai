@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -80,6 +81,7 @@ export function HoldoutPanel({
   active: boolean;
   canWrite: boolean;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -106,6 +108,8 @@ export function HoldoutPanel({
   });
   const past = (history.data ?? []).filter((e) => e.id !== latest?.id);
   return (
+    <>
+      {dialog}
     <Card
       header={
         <>
@@ -187,7 +191,7 @@ export function HoldoutPanel({
                       type="button"
                       aria-label={t('holdout.delete')}
                       className="ml-auto rounded p-1 text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800"
-                      onClick={() => remove.mutate(e.id)}
+                      onClick={() => ask({ kind: 'delete', onConfirm: () => remove.mutate(e.id) })}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden />
                     </button>
@@ -199,5 +203,6 @@ export function HoldoutPanel({
         </div>
       </div>
     </Card>
+    </>
   );
 }

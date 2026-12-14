@@ -81,7 +81,7 @@ export function ProjectRuns() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('projectRuns.title')}
+        title={<WithHelp id="terms.run">{t('projectRuns.title')}</WithHelp>}
         meta={t('projectRuns.subtitle')}
         primary={train}
         secondary={[

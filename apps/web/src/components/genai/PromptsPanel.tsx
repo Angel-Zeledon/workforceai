@@ -11,13 +11,13 @@ import { useSearchParams } from 'react-router-dom';
 import { Plus, ScrollText, Search } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip } from '@/components/ui/HelpTip';
-import { errorMessage } from '@/api/client';
 import { genaiApi } from '@/api/genai';
 import { formatRelativeTime } from '@/i18n/format';
 import { PromptDetailView } from './PromptDetailView';
 import { PromptEditorDialog } from './PromptEditorDialog';
 import { useDebounced } from './useDebounced';
 import { EmptyNext } from '@/components/onboarding/EmptyNext';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function PromptsPanel({ wsId, canWrite }: { wsId: string; canWrite: boolean }) {
   const { t } = useTranslation('genai');
@@ -85,7 +85,7 @@ export function PromptsPanel({ wsId, canWrite }: { wsId: string; canWrite: boole
       {list.isLoading && <p className="hint">{t('detail.loading')}</p>}
       {list.isError && (
         <div className="card space-y-3" role="alert">
-          <p className="error">{errorMessage(list.error)}</p>
+          <ErrorBanner error={list.error} />
           <button type="button" className="btn-secondary" onClick={() => void list.refetch()}>
             {t('actions.retry')}
           </button>

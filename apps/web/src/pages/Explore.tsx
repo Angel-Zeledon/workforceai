@@ -39,12 +39,14 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const LABEL = 'text-sm font-semibold';
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
 
 export function Explore() {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('explore');
   // Some keys are built from server lists (units, operators, missing pieces): checked by explore.i18n.test.
   const tx = t as unknown as (key: string, options?: Record<string, unknown>) => string;
@@ -180,6 +182,8 @@ export function Explore() {
     ));
 
   return (
+    <>
+      {dialog}
     <div className="space-y-6">
       <PageHeader title={t('title')} meta={<WithHelp id="data.exploreWhat">{t('subtitle')}</WithHelp>} />
 
@@ -492,11 +496,18 @@ export function Explore() {
               canWrite={canWrite}
               onOpen={openSaved}
               onRenamed={(p) => setActivePivot((cur) => (cur && cur.id === p.id ? p : cur))}
-              onRemove={(id) => remove.mutate(id)}
+              onRemove={(id) =>
+                ask({
+                  kind: 'delete',
+                  name: saved.data!.find((x) => x.id === id)?.name ?? '',
+                  onConfirm: () => remove.mutate(id),
+                })
+              }
             />
           ) : null}
         </>
       )}
     </div>
+    </>
   );
 }

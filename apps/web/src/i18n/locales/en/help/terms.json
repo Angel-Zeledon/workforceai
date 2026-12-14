@@ -184,5 +184,13 @@
     "title": "PR-AUC (precision-recall AUC)",
     "body": "How pure the top of the model's list is for a rare class. It averages, over every cut-off, the share of flagged rows that are really the class you look for. When that class is under 10% of the rows, it shows differences that AUC and Accuracy hide.",
     "example": "Fraud in 2% of payments: a model that always says 'no fraud' has 98% Accuracy, but its PR-AUC is about 0.02."
+  },
+  "recipe": {
+    "title": "Recipe",
+    "body": "The preprocessing steps and the model choice you build in the Studio, before training. Training a recipe creates a run, and the best result can be saved as a model."
+  },
+  "run": {
+    "title": "Run",
+    "body": "One execution that trains or evaluates: from the Studio, from code, from a hyperparameter search or as a training job. Trials are the attempts inside a run."
   }
 }

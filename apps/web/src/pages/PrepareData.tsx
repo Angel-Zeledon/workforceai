@@ -14,7 +14,6 @@ import { Database, Loader2, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataPrepApi, type PrepOp, type Recipe } from '@/api/dataprep';
 import { dataSourcesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/errors';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
@@ -43,6 +42,7 @@ import {
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { ScalePrepareCard } from '@/components/scale/ScalePrepareCard';
 import { formatInteger } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const FILE_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 'derived']);
 
@@ -320,7 +320,7 @@ export function PrepareData() {
       {recipe.steps.length > 0 && (
         <Card header={<span>{t('prepare.result.title')}</span>}>
           <div className="space-y-3">
-            {preview.isError && <p role="alert" className="text-[12.5px] text-red-700 dark:text-red-300">{errorMessage(preview.error)}</p>}
+            {preview.isError && <ErrorBanner error={preview.error} />}
             {preview.data?.error && <ErrorLine e={preview.data.error} />}
             {!complete && <p className="text-[12.5px] text-ink-500">{t('prepare.result.finish')}</p>}
             {preview.data?.sampled && (
@@ -400,7 +400,7 @@ export function PrepareData() {
               {editing ? t('prepare.save.update') : t('prepare.save.create')}
             </Button>
           </div>
-          {save.isError && <p role="alert" className="mt-2 text-[12.5px] text-red-700 dark:text-red-300">{errorMessage(save.error)}</p>}
+          {save.isError && <ErrorBanner error={save.error} className="mt-2" />}
           {!canWrite && <p className="mt-2 text-[12px] text-ink-500">{t('prepare.save.readOnly')}</p>}
           <p className="mt-2 text-[11.5px] text-ink-500 dark:text-ink-400">
             <Plus className="mr-1 inline h-3 w-3" aria-hidden />

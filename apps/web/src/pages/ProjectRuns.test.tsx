@@ -79,7 +79,7 @@ describe('ProjectRuns', () => {
     listForProject.mockResolvedValue({ total: 0, limit: 20, offset: 0, items: [] });
     renderPage();
     expect(await screen.findByText('No runs yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Pipelines' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Go to Recipes' })).toHaveAttribute(
       'href',
       '/workspaces/w1/projects/p1/pipeline-studio',
     );
@@ -146,7 +146,7 @@ describe('ProjectRuns', () => {
     await screen.findByText('No runs yet');
     await waitFor(() => expect(access).toHaveBeenCalled());
     expect(screen.queryByRole('link', { name: 'Train' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Go to Pipelines' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to Recipes' })).not.toBeInTheDocument();
   });
 
   it('shows Train to editors', async () => {

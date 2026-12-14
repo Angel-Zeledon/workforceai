@@ -27,9 +27,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
 import type { Run, RunStatus } from '@/api/types';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // Same vocabulary as RunDetail's header pill — an executing pipeline
 // must not read differently here than it does on the run page.
@@ -91,7 +91,7 @@ export function PipelineStudioRunStatus({ runId }: PipelineStudioRunStatusProps)
         </Link>
       </div>
 
-      {run.error && <p className="error">{errorMessage(run.error)}</p>}
+      {run.error && <ErrorBanner error={run.error} />}
 
       {r?.error && (
         <pre className="text-[11px] whitespace-pre-wrap break-words rounded-md border border-danger-200 dark:border-danger-500/30 bg-danger-50/60 dark:bg-danger-500/5 px-3 py-2 text-danger-700 dark:text-danger-400">

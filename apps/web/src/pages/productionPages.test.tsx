@@ -112,7 +112,7 @@ describe('production pages (Studio v2 restyle)', () => {
     expect(within(table).getByText('1,234')).toBeInTheDocument();
     expect(within(table).getByText('4.3 ms')).toBeInTheDocument();
     // The phone layout carries the same row as a list.
-    expect(screen.getByRole('list', { name: 'Deployments' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Endpoints' })).toBeInTheDocument();
   });
 
   it('Deployments: the search box filters by endpoint and says when nothing matches', async () => {

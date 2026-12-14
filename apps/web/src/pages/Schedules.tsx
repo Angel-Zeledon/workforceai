@@ -14,8 +14,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { EmptyState } from '@/components/ui/EmptyState';
 import type { TFunction } from 'i18next';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { CalendarClock, CircleAlert, CircleCheck } from 'lucide-react';
 import {
   schedulesApi,
   type Schedule,
@@ -38,6 +39,7 @@ import {
   useExperimentOptions,
   useTargetNames,
 } from './useScheduleTargets';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** A kind this build does not know (an API newer than the page) still gets a label. */
 function kindLabel(t: TFunction<'automation'>, kind: string): string {
@@ -272,9 +274,7 @@ export function Schedules() {
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
-              {t('schedules.empty')}
-            </div>
+            <EmptyState icon={CalendarClock} title={t('schedules.emptyTitle')} description={t('schedules.empty')} />
           ) : (
             <div className="card overflow-hidden p-0">
               <div className="overflow-x-auto table-scroll">
@@ -652,7 +652,7 @@ function NewScheduleForm({
         <button className="btn-primary" disabled={!canSubmit} onClick={() => create.mutate()}>
           {create.isPending ? t('schedules.submitting') : t('schedules.submit')}
         </button>
-        {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
         {!canSubmit && !create.isPending && blockReason && (
           <p className="hint" data-testid="schedule-block-reason">
             {t(blockReason)}

@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { billingApi } from '@/api/endpoints';
 import { govern2Api, type CatalogKind } from '@/api/govern2';
 import { StatusChip } from '@/components/deploy/StatusChip';
@@ -13,9 +12,12 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { EMPTY_CATALOG_FORM, buildCatalogBody, catalogFormValid, type CatalogForm } from './govern2.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 /** Unity Catalog and Microsoft Purview connections: one-way publishing of models, aliases and lineage. */
 export function CatalogConnectionsCard() {
+  const { ask, dialog } = useConfirmAction();
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { t } = useTranslation('models');
   const { isAdmin } = useWorkspaceAccess(wsId);
@@ -66,6 +68,8 @@ export function CatalogConnectionsCard() {
     field(id, label, <input id={id} className="input" value={form[k]} onChange={(e) => set(k, e.target.value as never)} />);
 
   return (
+    <>
+      {dialog}
     <section aria-labelledby="g2-catalogs" className="space-y-3">
       <SectionHeader
         id="g2-catalogs"
@@ -94,7 +98,7 @@ export function CatalogConnectionsCard() {
                     <Button variant="ghost" disabled={sync.isPending} onClick={() => sync.mutate(c.id)}>
                       {sync.isPending && sync.variables === c.id ? t('govern2.catalogs.syncing') : t('govern2.catalogs.sync')}
                     </Button>
-                    <Button variant="ghost" aria-label={t('govern2.catalogs.removeAria', { name: c.name })} onClick={() => remove.mutate(c.id)}>
+                    <Button variant="ghost" aria-label={t('govern2.catalogs.removeAria', { name: c.name })} onClick={() => ask({ kind: 'remove', name: c.name, onConfirm: () => remove.mutate(c.id) })}>
                       {t('govern2.catalogs.remove')}
                     </Button>
                   </span>
@@ -158,7 +162,8 @@ export function CatalogConnectionsCard() {
           </div>
         </form>
       )}
-      {err && <p role="alert" className="text-[12.5px] text-red-600 dark:text-red-400">{errorMessage(err)}</p>}
+      {err && <ErrorBanner error={err} />}
     </section>
+    </>
   );
 }

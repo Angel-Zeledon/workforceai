@@ -97,7 +97,7 @@ describe('TextClassifyCard', () => {
     m.get.mockResolvedValue(prep({ status: 'failed', error: { code: 'text_need_two_classes', min_per_class: 5 } }));
     renderCard();
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least two classes/);
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
 
   it('viewers see no action buttons', async () => {

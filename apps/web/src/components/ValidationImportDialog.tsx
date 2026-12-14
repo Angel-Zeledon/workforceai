@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/errors';
 import { datavalApi, type ImportPreview } from '@/api/dataval';
 import { Button } from '@/components/ui/Button';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function ValidationImportPanel({ dataSourceId, onImported }: { dataSourceId: string; onImported: () => void }) {
   const { t } = useTranslation('data');
@@ -50,7 +50,7 @@ export function ValidationImportPanel({ dataSourceId, onImported }: { dataSource
           setPreview(null);
         }}
       />
-      {run.isError ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(run.error)}</p> : null}
+      {run.isError ? <ErrorBanner error={run.error} /> : null}
       {preview ? (
         <div className="space-y-1 text-xs" data-testid="import-preview">
           <p>{t('validation.import.summary', { imported: preview.imported, total: preview.total })}</p>

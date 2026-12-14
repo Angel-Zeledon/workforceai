@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/Select';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { ErrorLine, Field, Section, inputCls, monoCls, statusPill, useT } from './common';
 import { FreshnessPill } from './FreshnessPill';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const MATERIALIZE: Materialize[] = ['table', 'view', 'incremental'];
 const ENGINES: EngineChoice[] = ['auto', 'duckdb', 'source'];
@@ -137,6 +138,7 @@ function ModelEditor({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useT();
   const qc = useQueryClient();
   const sqlRef = useRef<HTMLTextAreaElement>(null);
@@ -261,6 +263,8 @@ function ModelEditor({
 
   const disabled = !canWrite;
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="text-[13px] text-accent-700 underline dark:text-accent-300" onClick={onClose}>
@@ -422,7 +426,7 @@ function ModelEditor({
                   <Button
                     icon={Trash2}
                     onClick={() => {
-                      if (window.confirm(tt('editor.deleteConfirm'))) remove.mutate();
+                      ask({ kind: 'delete', body: tt('editor.deleteConfirm'), onConfirm: () => remove.mutate() });
                     }}
                   >
                     {tt('editor.delete')}
@@ -456,6 +460,7 @@ function ModelEditor({
         </div>
       </div>
     </div>
+    </>
   );
 }
 

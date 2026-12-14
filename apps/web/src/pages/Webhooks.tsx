@@ -12,8 +12,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { EmptyState } from '@/components/ui/EmptyState';
 import type { TFunction } from 'i18next';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, Webhook } from 'lucide-react';
 import { webhooksApi, type Webhook } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
@@ -23,6 +24,7 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const EVENT_TYPES = [
   'run.succeeded',
@@ -189,9 +191,7 @@ export function Webhooks() {
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-ink-300 p-8 text-center text-sm text-ink-500 dark:border-ink-700">
-              {t('webhooks.empty')}
-            </div>
+            <EmptyState icon={Webhook} title={t('webhooks.emptyTitle')} description={t('webhooks.empty')} />
           ) : (
             <div className="card overflow-hidden p-0">
               <div className="overflow-x-auto table-scroll">
@@ -460,7 +460,7 @@ function NewWebhookForm({
         >
           {create.isPending ? t('webhooks.submitting') : t('webhooks.submit')}
         </button>
-        {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
       </div>
     </section>
   );

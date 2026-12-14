@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { billingApi } from '@/api/endpoints';
 import { govern2Api } from '@/api/govern2';
 import { Button } from '@/components/ui/Button';
@@ -10,9 +9,12 @@ import { Switch } from '@/components/ui/Switch';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 /** Which installations' signed bundles this workspace accepts, and whether they need independent validation. */
 export function TrustedInstallationsCard() {
+  const { ask, dialog } = useConfirmAction();
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { t } = useTranslation('models');
   const { isAdmin } = useWorkspaceAccess(wsId);
@@ -46,6 +48,8 @@ export function TrustedInstallationsCard() {
   const err = save.error ?? add.error ?? remove.error ?? settings.error ?? keys.error;
 
   return (
+    <>
+      {dialog}
     <section aria-labelledby="g2-trust" className="space-y-3">
       <SectionHeader id="g2-trust" title={t('govern2.trust.title')} description={t('govern2.trust.subtitle')} />
       <div className="flex items-center justify-between gap-3 rounded-xl border border-[#ececef] bg-white px-3.5 py-3 dark:border-ink-800 dark:bg-ink-900">
@@ -83,7 +87,7 @@ export function TrustedInstallationsCard() {
                   variant="ghost"
                   className="ml-auto"
                   aria-label={t('govern2.trust.removeAria', { label: k.label })}
-                  onClick={() => remove.mutate(k.id)}
+                  onClick={() => ask({ kind: 'remove', name: k.label, onConfirm: () => remove.mutate(k.id) })}
                 >
                   {t('govern2.trust.remove')}
                 </Button>
@@ -115,7 +119,8 @@ export function TrustedInstallationsCard() {
           </div>
         </form>
       )}
-      {err && <p role="alert" className="text-[12.5px] text-red-600 dark:text-red-400">{errorMessage(err)}</p>}
+      {err && <ErrorBanner error={err} />}
     </section>
+    </>
   );
 }

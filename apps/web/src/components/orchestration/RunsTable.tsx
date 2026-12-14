@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { orchestrationApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/errors';
 import { ACTIVE_RUN_STATUSES } from '@/api/orchestrationTypes';
 import { formatDateTime } from '@/i18n/format';
 import { RunStatusChip } from './RunView';
 import { usePt } from './usePt';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function RunsTable({
   workspaceId,
@@ -22,7 +22,7 @@ export function RunsTable({
     refetchInterval: (q) => (q.state.data?.items.some((r) => ACTIVE_RUN_STATUSES.includes(r.status)) ? 4000 : false),
   });
   if (runs.isLoading) return <p className="muted">{t('pipelines.loading')}</p>;
-  if (runs.error) return <p role="alert" className="text-danger-600">{errorMessage(runs.error)}</p>;
+  if (runs.error) return <ErrorBanner error={runs.error} />;
   const items = runs.data?.items ?? [];
   if (!items.length) return <p className="muted">{t('pipelines.runs.empty')}</p>;
   return (

@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Play, Plus, Square, Trash2 } from 'lucide-react';
-import { errorMessage } from '@/api/client';
 import {
   featPlatformApi,
   guessInputs,
@@ -25,10 +24,13 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import type { FeatureView } from './featstoreTypes';
+import { useConfirmAction } from '@/components/useConfirmAction';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // ----------------------------------------------------------------- online store
 
 export function OnlineStorePanel({ view, editable }: { view: FeatureView; editable: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const store: OnlineStoreKind = view.online_store ?? 'db';
@@ -46,6 +48,8 @@ export function OnlineStorePanel({ view, editable }: { view: FeatureView; editab
   const redisOk = backends.data?.redis.available ?? false;
 
   return (
+    <>
+      {dialog}
     <div className="space-y-3 pt-3" data-testid="online-store-panel">
       <div className="flex flex-wrap items-center gap-2">
         <WithHelp id="data.onlineStore">
@@ -57,7 +61,7 @@ export function OnlineStorePanel({ view, editable }: { view: FeatureView; editab
           value={store}
           disabled={!editable || change.isPending}
           onChange={(v) => {
-            if (v !== store && window.confirm(t('featureStore.platform.store.confirm'))) change.mutate(v as OnlineStoreKind);
+            if (v !== store) ask({ title: t('featureStore.platform.store.label'), body: t('featureStore.platform.store.confirm'), confirmLabel: t('actions.confirm', { ns: 'common' }), danger: false, onConfirm: () => change.mutate(v as OnlineStoreKind) });
           }}
           options={[
             { value: 'db', label: t('featureStore.platform.store.db') },
@@ -76,8 +80,8 @@ export function OnlineStorePanel({ view, editable }: { view: FeatureView; editab
       {!redisOk && backends.isSuccess ? (
         <p className="text-xs text-ink-500">{t('featureStore.platform.store.noRedis')}</p>
       ) : null}
-      {change.isError ? <p className="error">{errorMessage(change.error)}</p> : null}
-      {run.isError ? <p className="error">{errorMessage(run.error)}</p> : null}
+      {change.isError ? <ErrorBanner error={change.error} /> : null}
+      {run.isError ? <ErrorBanner error={run.error} /> : null}
       {bench ? (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-4" data-testid="benchmark-result">
           <Stat label={t('featureStore.platform.bench.samples')} value={formatInteger(bench.samples)} />
@@ -87,6 +91,7 @@ export function OnlineStorePanel({ view, editable }: { view: FeatureView; editab
         </dl>
       ) : null}
     </div>
+    </>
   );
 }
 
@@ -108,6 +113,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 const STREAM_KINDS: StreamKind[] = ['redis_streams', 'kafka', 'platform'];
 
 export function StreamsPanel({ view, editable }: { view: FeatureView; editable: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const list = useQuery({
@@ -125,6 +131,8 @@ export function StreamsPanel({ view, editable }: { view: FeatureView; editable: 
   const items = list.data?.items ?? [];
 
   return (
+    <>
+      {dialog}
     <div className="space-y-3 pt-3" data-testid="streams-panel">
       <div className="flex items-center gap-2">
         <WithHelp id="data.featureStream">
@@ -138,8 +146,8 @@ export function StreamsPanel({ view, editable }: { view: FeatureView; editable: 
       </div>
       <p className="text-xs text-ink-500">{t('featureStore.platform.streams.hint')}</p>
       {adding ? <StreamForm view={view} kafka={list.data?.kafka_available ?? false} platform={list.data?.platform_available ?? false} onDone={() => { setAdding(false); refresh(); }} /> : null}
-      {toggle.isError ? <p className="error">{errorMessage(toggle.error)}</p> : null}
-      {remove.isError ? <p className="error">{errorMessage(remove.error)}</p> : null}
+      {toggle.isError ? <ErrorBanner error={toggle.error} /> : null}
+      {remove.isError ? <ErrorBanner error={remove.error} /> : null}
       {list.isSuccess && items.length === 0 ? <p className="text-sm text-ink-500">{t('featureStore.platform.streams.none')}</p> : null}
       <ul className="space-y-2">
         {items.map((s) => (
@@ -164,7 +172,7 @@ export function StreamsPanel({ view, editable }: { view: FeatureView; editable: 
                     icon={Trash2}
                     aria-label={t('featureStore.platform.streams.delete')}
                     onClick={() => {
-                      if (window.confirm(t('featureStore.platform.streams.deleteConfirm', { name: s.name }))) remove.mutate(s.id);
+                      ask({ kind: 'delete', name: s.name, body: t('featureStore.platform.streams.deleteConfirm', { name: s.name }), onConfirm: () => remove.mutate(s.id) });
                     }}
                   />
                 </div>
@@ -194,6 +202,7 @@ export function StreamsPanel({ view, editable }: { view: FeatureView; editable: 
         ))}
       </ul>
     </div>
+    </>
   );
 }
 
@@ -246,7 +255,7 @@ function StreamForm({ view, kafka, platform, onDone }: { view: FeatureView; kafk
           <input className="input mt-0.5" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'kafka' ? 'host:9092' : 'redis://host:6379/0'} />
         </label>
       ) : null}
-      {create.isError ? <p className="error sm:col-span-2">{errorMessage(create.error)}</p> : null}
+      {create.isError ? <ErrorBanner error={create.error} /> : null}
       <div className="sm:col-span-2">
         <Button disabled={!ready || create.isPending} onClick={submit}>
           {t('featureStore.platform.streams.create')}
@@ -261,6 +270,7 @@ function StreamForm({ view, kafka, platform, onDone }: { view: FeatureView; kafk
 const FIELD_TYPES: FieldType[] = ['float', 'int', 'string', 'bool', 'timestamp'];
 
 export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['feature-transforms', workspaceId], queryFn: () => featPlatformApi.transforms(workspaceId) });
@@ -271,6 +281,8 @@ export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string;
   const [open, setOpen] = useState(false);
   const items = list.data?.items ?? [];
   return (
+    <>
+      {dialog}
     <Card
       header={
         <>
@@ -294,7 +306,7 @@ export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string;
             }}
           />
         ) : null}
-        {remove.isError ? <p className="error">{errorMessage(remove.error)}</p> : null}
+        {remove.isError ? <ErrorBanner error={remove.error} /> : null}
         {list.isSuccess && items.length === 0 ? <p className="text-sm text-ink-500">{t('featureStore.platform.transforms.none')}</p> : null}
         <ul className="space-y-1.5">
           {items.map((tr) => (
@@ -308,7 +320,7 @@ export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string;
                   icon={Trash2}
                   aria-label={t('featureStore.platform.transforms.delete', { name: tr.name })}
                   onClick={() => {
-                    if (window.confirm(t('featureStore.platform.transforms.deleteConfirm', { name: tr.name }))) remove.mutate(tr.id);
+                    ask({ kind: 'delete', name: tr.name, body: t('featureStore.platform.transforms.deleteConfirm', { name: tr.name }), onConfirm: () => remove.mutate(tr.id) });
                   }}
                 />
               ) : null}
@@ -317,6 +329,7 @@ export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string;
         </ul>
       </div>
     </Card>
+    </>
   );
 }
 
@@ -366,14 +379,14 @@ function TransformEditor({ workspaceId, onSaved }: { workspaceId: string; onSave
         <textarea className="input mt-0.5 font-mono text-[12px]" rows={3} value={sample} onChange={(e) => setSample(e.target.value)} placeholder={'{"amount": 40, "items": 3}'} />
       </label>
       {sample.trim() && !rows ? <p className="text-xs text-danger-700">{t('featureStore.platform.transforms.sampleBad')}</p> : null}
-      {preview.isError ? <p className="error">{errorMessage(preview.error)}</p> : null}
+      {preview.isError ? <ErrorBanner error={preview.error} /> : null}
       {preview.data ? (
         <pre className="max-h-40 overflow-auto rounded bg-ink-50 p-2 text-[12px] dark:bg-ink-800" data-testid="transform-preview">
           {JSON.stringify(preview.data.rows, null, 2)}
           {Object.keys(preview.data.errors).length ? `\n${JSON.stringify(preview.data.errors)}` : ''}
         </pre>
       ) : null}
-      {save.isError ? <p className="error">{errorMessage(save.error)}</p> : null}
+      {save.isError ? <ErrorBanner error={save.error} /> : null}
       <div className="flex gap-2">
         <Button disabled={!rows || body.outputs.length === 0 || preview.isPending} onClick={() => preview.mutate()}>
           {t('featureStore.platform.transforms.preview')}
@@ -414,7 +427,7 @@ export function DeploymentTransformsCard({ deploymentId, workspaceId, canWrite }
           </li>
         ))}
       </ul>
-      {save.isError ? <p className="error mt-2">{errorMessage(save.error)}</p> : null}
+      {save.isError ? <ErrorBanner error={save.error} className="mt-2" /> : null}
     </Card>
   );
 }

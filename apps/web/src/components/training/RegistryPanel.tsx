@@ -10,6 +10,7 @@ import { errorMessage } from '@/api/client';
 import { trainingRegistryApi } from '@/api/training';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function RegistryPanel({ wsId, canAdmin }: { wsId: string; canAdmin: boolean }) {
   const { t } = useTranslation('training');
@@ -51,7 +52,7 @@ export function RegistryPanel({ wsId, canAdmin }: { wsId: string; canAdmin: bool
         </h3>
         <p className="hint mt-1 max-w-2xl">{t('env.registry.subtitle')}</p>
       </div>
-      {q.error && <p className="error">{errorMessage(q.error)}</p>}
+      {q.error && <ErrorBanner error={q.error} />}
       {cur && (
         <p className="hint">{cur.configured ? t('env.registry.active', { url: cur.url }) : t('env.registry.none')}</p>
       )}
@@ -91,7 +92,7 @@ export function RegistryPanel({ wsId, canAdmin }: { wsId: string; canAdmin: bool
               <span className="hint">{t('env.registry.passwordKeep', { hint: cur.password_hint ?? '****' })}</span>
             )}
           </label>
-          {save.error && <p className="error">{errorMessage(save.error)}</p>}
+          {save.error && <ErrorBanner error={save.error} />}
           <div className="flex gap-2">
             <button type="submit" className="btn-primary" disabled={!ready || save.isPending}>
               {save.isPending ? t('env.registry.saving') : t('env.registry.save')}

@@ -34,6 +34,8 @@ import { Switch } from '@/components/ui/Switch';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
 import { settingsPath } from '@/nav/settingsSections';
+import { useConfirmAction } from '@/components/useConfirmAction';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function ServingRuntimes() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -93,7 +95,7 @@ export function ServingRuntimes() {
 
       <section aria-label={t('serving.runtimes.listLabel')}>
         {list.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-        {list.error && <p className="error">{errorMessage(list.error)}</p>}
+        {list.error && <ErrorBanner error={list.error} />}
         {data && data.items.length === 0 && (
           <div className="card text-sm text-ink-500">{t('serving.runtimes.empty')}</div>
         )}
@@ -161,6 +163,7 @@ function RuntimeRow({
   onRemove: () => void;
   onChanged: () => void;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('deploy');
   const [health, setHealth] = useState<ServingRuntimeHealth | null>(null);
   const [panel, setPanel] = useState<'apply' | 'llm' | null>(null);
@@ -177,6 +180,8 @@ function RuntimeRow({
   const running = r.status === 'ready' || r.status === 'starting';
 
   return (
+    <>
+      {dialog}
     <li className="card space-y-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="flex items-center gap-1.5 font-medium text-ink-900 dark:text-ink-50">
@@ -222,7 +227,7 @@ function RuntimeRow({
           <Button
             icon={running ? Square : Play}
             disabled={power.isPending}
-            onClick={() => power.mutate(running ? 'stop' : 'start')}
+            onClick={() => (running ? ask({ kind: 'stop', name: r.name, onConfirm: () => power.mutate('stop') }) : power.mutate('start'))}
           >
             {running ? t('serving.runtimes.stop') : t('serving.runtimes.start')}
           </Button>
@@ -260,6 +265,7 @@ function RuntimeRow({
       {panel === 'apply' && <ApplyDialog runtime={r} wsId={wsId} onClose={() => setPanel(null)} />}
       {panel === 'llm' && <LlmDialog runtime={r} onClose={() => setPanel(null)} />}
     </li>
+    </>
   );
 }
 

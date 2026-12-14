@@ -16,6 +16,8 @@ import { formatDateTime, formatRelativeTime } from '@/i18n/format';
 import { PromptDiffView } from './PromptDiffView';
 import { PromptEditorDialog } from './PromptEditorDialog';
 import { braced, loadCurl } from './helpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const ALIAS_RE = /^[a-z][a-z0-9_-]{0,39}$/;
 const QUICK_ALIASES = ['production', 'staging'] as const;
@@ -39,7 +41,7 @@ function VersionContent({ promptId, version }: { promptId: string; version: numb
     queryKey: ['genai-prompt-version', promptId, version],
     queryFn: () => genaiApi.version(promptId, version),
   });
-  if (q.isError) return <p role="alert" className="error">{errorMessage(q.error)}</p>;
+  if (q.isError) return <ErrorBanner error={q.error} />;
   const v = q.data;
   if (!v) return <p className="hint">{t('detail.loading')}</p>;
   return (
@@ -107,6 +109,7 @@ function VersionContent({ promptId, version }: { promptId: string; version: numb
 }
 
 function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('genai');
   const qc = useQueryClient();
   const [alias, setAlias] = useState('production');
@@ -127,6 +130,8 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
   const entries = Object.entries(prompt.aliases).sort(([a], [b]) => a.localeCompare(b));
   const valid = ALIAS_RE.test(alias.trim()) && alias.trim() !== 'latest';
   return (
+    <>
+      {dialog}
     <section aria-labelledby="genai-aliases-h" className="card space-y-3">
       <div>
         <h3 id="genai-aliases-h" className="text-sm font-semibold">
@@ -153,7 +158,7 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
                   className="rounded-full p-0.5 text-ink-500 hover:bg-ink-100 hover:text-danger-700 dark:hover:bg-ink-800"
                   aria-label={t('aliases.remove', { alias: name })}
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate(name)}
+                  onClick={() => ask({ kind: 'delete', name: name, onConfirm: () => remove.mutate(name) })}
                 >
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -162,7 +167,7 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
           ))}
         </ul>
       )}
-      {remove.isError && <p role="alert" className="error">{errorMessage(remove.error)}</p>}
+      {remove.isError && <ErrorBanner error={remove.error} />}
       {canWrite && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -222,6 +227,7 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
         </form>
       )}
     </section>
+    </>
   );
 }
 
@@ -277,7 +283,7 @@ function DiffSection({ prompt }: { prompt: PromptDetail }) {
           </button>
         </div>
       )}
-      {diff.isError && <p role="alert" className="error">{errorMessage(diff.error)}</p>}
+      {diff.isError && <ErrorBanner error={diff.error} />}
       {diff.data && <PromptDiffView diff={diff.data} />}
     </section>
   );
@@ -342,7 +348,7 @@ function RenderSection({ prompt }: { prompt: PromptDetail }) {
       <button type="button" className="btn-secondary" disabled={render.isPending} onClick={() => render.mutate()}>
         {t('render.run')}
       </button>
-      {render.isError && <p role="alert" className="error">{errorMessage(render.error)}</p>}
+      {render.isError && <ErrorBanner error={render.error} />}
       {result && (
         <div className="space-y-2">
           <p className="text-xs font-medium">{t('render.result')}</p>
@@ -382,7 +388,7 @@ function LineageSection({ promptId }: { promptId: string }) {
         </h3>
         <p className="hint">{t('lineage.intro')}</p>
       </div>
-      {q.isError && <p role="alert" className="error">{errorMessage(q.error)}</p>}
+      {q.isError && <ErrorBanner error={q.error} />}
       {q.data && q.data.length === 0 && <p className="hint">{t('lineage.empty')}</p>}
       {q.data && q.data.length > 0 && (
         <ul className="divide-y divide-ink-100 text-sm dark:divide-ink-800">
@@ -469,7 +475,7 @@ export function PromptDetailView({ wsId, promptId, canWrite, onBack }: PromptDet
       <div className="space-y-3">
         {back}
         <div className="card space-y-3" role="alert">
-          <p className="error">{errorMessage(detail.error)}</p>
+          <ErrorBanner error={detail.error} />
           <button type="button" className="btn-secondary" onClick={() => void detail.refetch()}>
             {t('actions.retry')}
           </button>

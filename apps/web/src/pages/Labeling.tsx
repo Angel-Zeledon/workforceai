@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Tags } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { dataSourcesApi } from '@/api/endpoints';
 import {
   labelingApi,
@@ -19,6 +18,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function Labeling() {
   const { t } = useTranslation('data');
@@ -192,7 +192,7 @@ function CreateForm({ wsId, onDone }: { wsId: string; onDone: () => void }) {
             {t('labeling.form.limit', { count: options.data.limits.max_items })}
           </p>
         ) : null}
-        {create.isError ? <p className="text-sm text-red-600">{errorMessage(create.error)}</p> : null}
+        {create.isError ? <ErrorBanner error={create.error} /> : null}
         <div className="flex gap-2">
           <Button type="submit" variant="primary" disabled={!name || !sourceId || create.isPending}>
             {t('labeling.form.create')}

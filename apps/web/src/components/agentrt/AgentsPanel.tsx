@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Bot, Plus } from 'lucide-react';
-import { errorMessage, localizeCode } from '@/api/errors';
+import { localizeCode } from '@/api/errors';
 import {
   ACTIVE_RUN,
   agentApi,
@@ -29,6 +29,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { formatRelativeTime } from '@/i18n/format';
 import { EmptyNext } from '@/components/onboarding/EmptyNext';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const RISK_PILL: Record<ToolRisk, string> = {
   read: 'pill-neutral',
@@ -75,7 +76,7 @@ export function AgentApprovalsInbox({ wsId, canWrite }: { wsId: string; canWrite
       <h3 id="agent-inbox-title" className="text-sm font-semibold">
         <WithHelp id="workspace.agentApproval">{t('agents.inbox.title')}</WithHelp>
       </h3>
-      {list.isError && <p className="error">{errorMessage(list.error)}</p>}
+      {list.isError && <ErrorBanner error={list.error} />}
       {items.length === 0 && !list.isLoading && <p className="hint">{t('agents.inbox.empty')}</p>}
       <ul className="space-y-3">
         {items.map((ap) => (
@@ -124,7 +125,7 @@ export function AgentApprovalsInbox({ wsId, canWrite }: { wsId: string; canWrite
           </li>
         ))}
       </ul>
-      {decide.isError && <p className="error">{errorMessage(decide.error)}</p>}
+      {decide.isError && <ErrorBanner error={decide.error} />}
     </section>
   );
 }
@@ -246,7 +247,7 @@ function NewAgentDialog({ wsId, open, onClose }: { wsId: string; open: boolean; 
             onChange={(e) => setMaxSteps(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
           />
         </div>
-        {create.isError && <p className="error">{errorMessage(create.error)}</p>}
+        {create.isError && <ErrorBanner error={create.error} />}
       </div>
     </Dialog>
   );
@@ -274,7 +275,7 @@ function RunDetail({ wsId, runId, canWrite }: { wsId: string; runId: string; can
     onSuccess: () => qc.invalidateQueries({ queryKey: ['agent-run', wsId, runId] }),
   });
   const r: AgentRun | undefined = run.data;
-  if (!r) return run.isError ? <p className="error">{errorMessage(run.error)}</p> : null;
+  if (!r) return run.isError ? <ErrorBanner error={run.error} /> : null;
   return (
     <section className="space-y-3" aria-label={t('agents.steps')}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -328,7 +329,7 @@ function RunDetail({ wsId, runId, canWrite }: { wsId: string; runId: string; can
           </li>
         ))}
       </ol>
-      {cancel.isError && <p className="error">{errorMessage(cancel.error)}</p>}
+      {cancel.isError && <ErrorBanner error={cancel.error} />}
     </section>
   );
 }
@@ -367,7 +368,7 @@ function AgentDetail({
     },
   });
   const a = agent.data;
-  if (!a) return agent.isError ? <p className="error">{errorMessage(agent.error)}</p> : null;
+  if (!a) return agent.isError ? <ErrorBanner error={agent.error} /> : null;
   const lim = a.spec?.limits;
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -406,7 +407,7 @@ function AgentDetail({
             <button type="button" className="btn-primary" disabled={start.isPending} onClick={() => start.mutate()}>
               {start.isPending ? t('agents.starting') : t('agents.run')}
             </button>
-            {start.isError && <p className="error">{errorMessage(start.error)}</p>}
+            {start.isError && <ErrorBanner error={start.error} />}
           </div>
         )}
         <div>

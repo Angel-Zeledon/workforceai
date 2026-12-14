@@ -12,9 +12,9 @@ import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 import { llmApi } from '@/api/endpoints';
 import { RiskFlagPills } from '@/components/RiskFlagPills';
-import { errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface FailureDebuggerCardProps {
   runId: string;
@@ -51,7 +51,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
         </button>
       </header>
 
-      {debug.error && <p className="error">{errorMessage(debug.error)}</p>}
+      {debug.error && <ErrorBanner error={debug.error} />}
 
       {advice && (
         <div className="space-y-4 border-t border-ink-200 dark:border-ink-800 pt-4">

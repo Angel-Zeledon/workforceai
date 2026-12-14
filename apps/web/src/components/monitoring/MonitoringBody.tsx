@@ -29,6 +29,7 @@ import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const COMPARATORS: AlertComparator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
 const COMPARATOR_LABEL = {
@@ -124,7 +125,7 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
           {rules.isLoading && (
             <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
           )}
-          {rules.error && <p className="error">{errorMessage(rules.error)}</p>}
+          {rules.error && <ErrorBanner error={rules.error} />}
           {toggle.error && (
             <p className="error" role="alert">
               {errorMessage(toggle.error)}
@@ -387,7 +388,7 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
       {series.isLoading ? (
         <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
       ) : series.error ? (
-        <p className="error">{errorMessage(series.error)}</p>
+        <ErrorBanner error={series.error} />
       ) : figure ? (
         <figure className="m-0">
           <PlotlyFigure figure={figure} hideToolbar ariaLabel={label} />

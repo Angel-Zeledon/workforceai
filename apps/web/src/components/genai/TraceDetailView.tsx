@@ -32,6 +32,7 @@ import type { TraceDetail, TraceFeedback, TraceSpan } from '@/api/genai';
 import { formatDate, formatDateTime, formatDuration, formatInteger, formatRelativeTime } from '@/i18n/format';
 import { useAuthStore } from '@/state/auth';
 import { barGeometry, buildSpanTree, prettyMaybeJson, score, showValue, timelineTotal, usd } from './helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const KIND_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   llm: Bot,
@@ -515,7 +516,7 @@ export function TraceDetailView({ traceId, canWrite, isAdmin, onBack }: TraceDet
       <div className="space-y-3">
         {back}
         <div className="card space-y-3" role="alert">
-          <p className="error">{errorMessage(q.error)}</p>
+          <ErrorBanner error={q.error} />
           <button type="button" className="btn-secondary" onClick={() => void q.refetch()}>
             {t('actions.retry')}
           </button>
