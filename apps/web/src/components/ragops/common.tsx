@@ -72,7 +72,7 @@ export function useRun<R = Record<string, unknown>>(runId: string | null | undef
   });
 }
 
-export function RunBanner({ run, onCancel }: { run: RagRun; onCancel?: () => void }) {
+export function RunBanner({ run, onCancel }: { run: RagRun<object>; onCancel?: () => void }) {
   const tt = useT();
   const { done, failed, total } = run.progress;
   const tone =
