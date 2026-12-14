@@ -53,9 +53,12 @@ const (
 	MaxPeople       = 200
 	MaxPreviews     = 20
 	MaxPreviewText  = 2000
-	MaxNote         = 500
-	MaxKnowledge    = 100
-	MaxProposed     = 100
+	// A practice try is cheap by design: one try may cost up to MaxPreviewCostMicro (micro-USD) and a draft up to MaxDraftCostMicro in all.
+	MaxPreviewCostMicro = 100_000
+	MaxDraftCostMicro   = 1_000_000
+	MaxNote             = 500
+	MaxKnowledge        = 100
+	MaxProposed         = 100
 )
 
 // ToolRef is one capability of one connection of the department.
@@ -158,6 +161,8 @@ type Draft struct {
 	Note       string     `json:"note,omitempty"`
 	AgentID    string     `json:"agent_id,omitempty"`
 	Previews   int        `json:"previews"`
+	// PreviewCostMicro is what the tries of this draft have cost so far, in millionths of a dollar.
+	PreviewCostMicro int64 `json:"preview_cost_micro"`
 }
 
 // Imported reports whether the draft came from another platform.

@@ -29,6 +29,9 @@ const SETS = [
   ["voice test lines", "bz.voice.c.", uniq(all(read("contentops/voice.go"), /VoiceCheck\{Rule: "(\w+)"/g).concat(all(read("contentops/voice.go"), /Code: "(\w+)"/g)).filter((c) => c !== "formality"))],
   ["portfolio reasons", "bz.pf.w.", uniq(all(read("directionops/status.go"), /Why\{Code: "(\w+)"/g))],
   ["portfolio decisions", "bz.pf.d.", uniq(all(read("directionops/status.go"), /DecisionItem\{Project: f\.Name, Code: "(\w+)"/g))],
+  ["agent builder codes", "builder.code.", uniq([...all(read("agentbuilder/service.go"), /Code\w+\s+= "(\w+)"/g), ...all(read("agentimport/agentimport.go"), /Code\w+\s+= "(\w+)"/g), "other"])],
+  ["agent builder text findings", "builder.finding.", uniq([...all(read("agentbuilder/scan.go"), /Find\w+\s+= "(\w+)"/g), "other"])],
+  ["agent import report", "builder.unmapped.", uniq([...all(read("agentimport/agentimport.go"), /\bun\("(\w+)"/g), ...all(read("agentimport/agentimport.go"), /Unmapped\{Code: "(\w+)"/g), "other"])],
 ];
 
 for (const [what, prefix, codes] of SETS) {
