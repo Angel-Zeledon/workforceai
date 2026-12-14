@@ -198,6 +198,8 @@ TOOL_SCOPES = {
     "get_metric_definition": "read",
     "get_model_validation": "read",
     "list_notebook_servers": "read",
+    # base fix (agents-ship found it): the tool existed without its scope, so no server could be built.
+    "get_notebook_server_connect": "read",
     "list_notebook_runs": "read",
     "get_notebook_run": "read",
     "get_automl_insights": "read",
