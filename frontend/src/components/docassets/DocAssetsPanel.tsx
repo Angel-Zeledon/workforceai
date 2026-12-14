@@ -153,7 +153,7 @@ function TemplateCard({ office }: { office: string }) {
     if (p) { setMsg({ ok: false, text: t(`template.problem.${p}`) }); return; }
     setBusy(true); setMsg(null);
     try { await docAssetsApi.uploadTemplate(office, f); setMsg({ ok: true, text: t("template.saved") }); load(); }
-    catch (e) { setMsg({ ok: false, text: e instanceof Error && e.message === "upload" ? t("template.error") : errorText(e) }); }
+    catch (e) { setMsg({ ok: false, text: errorText(e) }); }
     finally { setBusy(false); if (input.current) input.current.value = ""; }
   }
   async function remove() {
