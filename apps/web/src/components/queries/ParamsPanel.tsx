@@ -25,6 +25,16 @@ export function ParamsPanel({ defs, values, onDefs, onValues }: Props) {
       <h3 id="query-params" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
         {t('params.title')} <HelpTip id="data.queryParams" />
       </h3>
+      {defs.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-ink-500">
+          <span className="inline-flex items-center gap-1">
+            {t('params.typeHeader')} <HelpTip id="data.queryParamType" />
+          </span>
+          <span className="inline-flex items-center gap-1">
+            {t('params.default')} <HelpTip id="data.queryParamDefault" />
+          </span>
+        </p>
+      ) : null}
       {defs.length === 0 ? (
         <p className="text-xs text-ink-500">{t('params.none')}</p>
       ) : (

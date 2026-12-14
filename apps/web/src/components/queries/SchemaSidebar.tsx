@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Table2 } from 'lucide-react';
 import { queriesApi } from '@/api/endpoints';
+import { HelpTip } from '@/components/ui/HelpTip';
 import type { QueryColumn, QuerySchema, QuerySource } from '@/api/queryTypes';
 
 interface Props {
@@ -85,8 +86,8 @@ export function SchemaSidebar(props: Props) {
   });
   return (
     <section aria-labelledby="query-schema" className="space-y-2">
-      <h3 id="query-schema" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-        {t('schema.title')}
+      <h3 id="query-schema" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
+        {t('schema.title')} <HelpTip id="data.queryTables" />
       </h3>
       {schema.isError ? <p className="text-xs text-red-600">{t('schema.loadFailed')}</p> : null}
       {schema.data && schema.data.tables.length === 0 ? <p className="text-xs text-ink-500">{t('schema.empty')}</p> : null}

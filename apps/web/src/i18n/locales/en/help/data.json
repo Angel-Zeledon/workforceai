@@ -622,5 +622,69 @@
   "querySaved": {
     "title": "Saved queries",
     "body": "A saved query keeps its text or design, parameters and source. Every change to the query itself creates a new version you can load or run again. Anyone in the workspace can read and run it; its owner or an admin edits it."
+  },
+  "querySource": {
+    "title": "Where it runs",
+    "body": "The database connection or uploaded file the query reads. A connection runs your SQL on that database; an uploaded file is one table named data. Only read-only queries are allowed."
+  },
+  "queryMode": {
+    "title": "SQL or visual",
+    "body": "Write the SQL yourself, or design the query by choosing a table, columns, totals and filters. The visual design is turned into SQL, and you can edit that SQL by hand afterwards."
+  },
+  "queryTables": {
+    "title": "Tables and columns",
+    "body": "What the source holds. Open a table to see its columns and their types, and click a name to put it in the query."
+  },
+  "queryParamType": {
+    "title": "Parameter type",
+    "body": "How the value is read: text, number, date, true/false or a list. The value is checked against the type before it runs, so a wrong value is rejected instead of changing the query."
+  },
+  "queryParamDefault": {
+    "title": "Default value",
+    "body": "The value used when you leave the field empty. A saved query keeps its defaults so others can run it without typing anything."
+  },
+  "queryResults": {
+    "title": "Results",
+    "body": "The rows the query returned, with the type of each column. Results are capped at a row limit; when the cap is hit a notice says so. Download CSV saves every returned row."
+  },
+  "queryColumns": {
+    "title": "Columns to show",
+    "body": "The columns that appear in the result. Leave all unticked to show every column of the table."
+  },
+  "queryTotals": {
+    "title": "Totals",
+    "body": "Calculations over many rows, such as count, sum or average. Combine them with Group by to get one line per group, for example units per region."
+  },
+  "queryFilters": {
+    "title": "Filters",
+    "body": "Conditions a row must meet to be included, such as units greater than 10. A filter can read its value from a parameter so the same query works for different values."
+  },
+  "queryFilterParam": {
+    "title": "Value from a parameter",
+    "body": "Uses a named parameter instead of a typed value. The parameter is filled in each time the query runs, and in saved queries it keeps its type and default."
+  },
+  "queryGroupBy": {
+    "title": "Group by",
+    "body": "Collapses rows that share the same value in the chosen columns into one line, so totals are calculated per group."
+  },
+  "querySort": {
+    "title": "Sort by",
+    "body": "Orders the rows by a column or by the name of a total, ascending or descending."
+  },
+  "queryLimit": {
+    "title": "Row limit",
+    "body": "The most rows this query returns. The workspace may set a lower ceiling, and a notice appears when results are cut."
+  },
+  "queryName": {
+    "title": "Saved query name",
+    "body": "A short unique name in the workspace. Others find the query by it, so describe what it answers."
+  },
+  "queryNote": {
+    "title": "What changed",
+    "body": "An optional line stored with the new version, so the history says why the query changed."
+  },
+  "queryHistory": {
+    "title": "Version history",
+    "body": "Every change to the query makes a new version. Load an older one to look at it or run it again; older versions are never overwritten."
   }
 }

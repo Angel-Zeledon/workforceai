@@ -55,6 +55,9 @@ export function SavedList({ wsId, activeId, canWrite, onOpen, onLoadVersion, onD
       <h3 id="query-saved" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
         {t('saved.title')} <HelpTip id="data.querySaved" />
       </h3>
+      <p className="flex items-center gap-1 text-xs text-ink-500">
+        {t('saved.history')} <HelpTip id="data.queryHistory" />
+      </p>
       <input
         aria-label={t('saved.search')}
         placeholder={t('saved.search')}

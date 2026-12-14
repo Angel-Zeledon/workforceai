@@ -319,27 +319,36 @@ export function Queries() {
             <div className="space-y-3">
               <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
                 <div className="space-y-1">
-                  <label htmlFor="query-source" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-                    {t('source.label')}
-                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="query-source" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+                      {t('source.label')}
+                    </label>
+                    <HelpTip id="data.querySource" />
+                  </div>
                   <Select id="query-source" options={sourceOptions} value={sourceKey} onChange={setSourceKey} />
                 </div>
-                <SegmentedControl
-                  aria-label={t('tabs.label')}
-                  value={mode}
-                  onChange={(v) => setMode(v as Mode)}
-                  options={[
-                    { value: 'sql', label: t('tabs.sql') },
-                    { value: 'visual', label: t('tabs.visual') },
-                  ]}
-                />
+                <div className="flex items-center gap-1.5">
+                  <SegmentedControl
+                    aria-label={t('tabs.label')}
+                    value={mode}
+                    onChange={(v) => setMode(v as Mode)}
+                    options={[
+                      { value: 'sql', label: t('tabs.sql') },
+                      { value: 'visual', label: t('tabs.visual') },
+                    ]}
+                  />
+                  <HelpTip id="data.queryMode" />
+                </div>
               </div>
 
               {mode === 'sql' ? (
                 <div className="space-y-1">
-                  <label htmlFor="query-sql" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
-                    {t('editor.label')} <HelpTip id="data.queryReadOnly" />
-                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="query-sql" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+                      {t('editor.label')}
+                    </label>
+                    <HelpTip id="data.queryReadOnly" />
+                  </div>
                   <textarea
                     id="query-sql"
                     spellCheck={false}
@@ -413,7 +422,7 @@ export function Queries() {
             </div>
           </Card>
 
-          <Card header={t('results.title')}>
+          <Card header={<span className="inline-flex items-center gap-1.5">{t('results.title')} <HelpTip id="data.queryResults" /></span>}>
             <ResultsGrid result={result} />
           </Card>
         </div>
@@ -434,7 +443,10 @@ export function Queries() {
       >
         <div className="space-y-3">
           <div className="space-y-1">
-            <label htmlFor="sq-name" className="text-sm font-medium">{t('saved.nameLabel')}</label>
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="sq-name" className="text-sm font-medium">{t('saved.nameLabel')}</label>
+              <HelpTip id="data.queryName" />
+            </div>
             <input id="sq-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120}
               className="w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] dark:border-ink-700 dark:bg-ink-900" />
           </div>
@@ -445,7 +457,10 @@ export function Queries() {
           </div>
           {active && !saveAsNew ? (
             <div className="space-y-1">
-              <label htmlFor="sq-note" className="text-sm font-medium">{t('saved.noteLabel')}</label>
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="sq-note" className="text-sm font-medium">{t('saved.noteLabel')}</label>
+                <HelpTip id="data.queryNote" />
+              </div>
               <input id="sq-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300}
                 className="w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] dark:border-ink-700 dark:bg-ink-900" />
             </div>

@@ -45,7 +45,8 @@
       "list_number": "Lista de números"
     },
     "add": "Añadir parámetro",
-    "addPlaceholder": "nombre"
+    "addPlaceholder": "nombre",
+    "typeHeader": "Tipo"
   },
   "results": {
     "title": "Resultados",

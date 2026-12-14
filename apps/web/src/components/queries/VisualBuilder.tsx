@@ -34,7 +34,7 @@ export function VisualBuilder({ tables, columns, state, params, onChange, onTabl
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <label htmlFor="vb-table" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
           {t('visual.table')}
         </label>
@@ -48,7 +48,9 @@ export function VisualBuilder({ tables, columns, state, params, onChange, onTabl
       />
 
       <fieldset className="space-y-1">
-        <legend className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('visual.columns')}</legend>
+        <legend className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
+          {t('visual.columns')} <HelpTip id="data.queryColumns" />
+        </legend>
         <p className="text-xs text-ink-500">{t('visual.columnsHint')}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {columns.map((c) => (
@@ -65,7 +67,9 @@ export function VisualBuilder({ tables, columns, state, params, onChange, onTabl
       </fieldset>
 
       <section className="space-y-2" aria-label={t('visual.aggregates')}>
-        <h4 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('visual.aggregates')}</h4>
+        <h4 className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
+          {t('visual.aggregates')} <HelpTip id="data.queryTotals" />
+        </h4>
         {state.aggregates.map((a, i) => (
           <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]">
             <Select
@@ -107,7 +111,12 @@ export function VisualBuilder({ tables, columns, state, params, onChange, onTabl
       </section>
 
       <section className="space-y-2" aria-label={t('visual.filters')}>
-        <h4 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('visual.filters')}</h4>
+        <h4 className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
+          {t('visual.filters')} <HelpTip id="data.queryFilters" />
+          <span className="font-normal text-ink-500">
+            ({t('visual.filterParam')} <HelpTip id="data.queryFilterParam" />)
+          </span>
+        </h4>
         {state.filters.map((f, i) => {
           const patch = (p: Partial<typeof f>) =>
             set({ filters: state.filters.map((x, j) => (j === i ? { ...x, ...p } : x)) });
@@ -168,7 +177,9 @@ export function VisualBuilder({ tables, columns, state, params, onChange, onTabl
       </section>
 
       <fieldset className="space-y-1">
-        <legend className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('visual.groupBy')}</legend>
+        <legend className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
+          {t('visual.groupBy')} <HelpTip id="data.queryGroupBy" />
+        </legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {columns.map((c) => (
             <label key={c.name} className="flex items-center gap-1.5 text-[13px] text-ink-700 dark:text-ink-200">
@@ -184,7 +195,9 @@ export function VisualBuilder({ tables, columns, state, params, onChange, onTabl
       </fieldset>
 
       <section className="space-y-2" aria-label={t('visual.orderBy')}>
-        <h4 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('visual.orderBy')}</h4>
+        <h4 className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
+          {t('visual.orderBy')} <HelpTip id="data.querySort" />
+        </h4>
         {state.orderBy.map((o, i) => (
           <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_10rem_auto]">
             <input
@@ -223,9 +236,12 @@ export function VisualBuilder({ tables, columns, state, params, onChange, onTabl
       </section>
 
       <div className="max-w-[10rem] space-y-1">
-        <label htmlFor="vb-limit" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-          {t('visual.limit')}
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor="vb-limit" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+            {t('visual.limit')}
+          </label>
+          <HelpTip id="data.queryLimit" />
+        </div>
         <input
           id="vb-limit"
           inputMode="numeric"

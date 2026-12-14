@@ -45,7 +45,8 @@
       "list_number": "List of numbers"
     },
     "add": "Add parameter",
-    "addPlaceholder": "name"
+    "addPlaceholder": "name",
+    "typeHeader": "Type"
   },
   "results": {
     "title": "Results",
