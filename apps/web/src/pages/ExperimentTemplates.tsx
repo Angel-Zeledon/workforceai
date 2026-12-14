@@ -19,6 +19,7 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
 
@@ -273,7 +274,7 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
           {create.isPending ? t('experimentTemplates.submitting') : t('experimentTemplates.submit')}
         </button>
         {create.error && (
-          <p className="error">{errorMessage(create.error)}</p>
+          <ErrorBanner error={create.error} />
         )}
       </div>
     </section>

@@ -4,7 +4,7 @@
     "subtitle": "Credentialed links to data backends. Data sources reference a connection and a table.",
     "newButton": "New connection",
     "emptyTitle": "No connections",
-    "emptyBody": "Register a Postgres or S3 backend so DataSources can target it.",
+    "emptyBody": "Register a database or object-storage backend (Postgres, S3 and more) that data sources can use.",
     "deleteTitle": "Delete connection",
     "deleting": "Deleting…",
     "deleteInUse_one": "{{count}} data source uses this connection. It will stay, but will stop working:",
@@ -296,7 +296,7 @@
     "submitting": "Creating…",
     "yourKeys": "Your keys",
     "total": "{{total}} total",
-    "empty": "No API keys yet. Create one above.",
+    "empty": "Create a key with the form above to call the API from scripts, notebooks or CI.",
     "prefixColumn": "Prefix",
     "expiresColumn": "Expires",
     "actionColumn": "Action",
@@ -311,14 +311,14 @@
     "onlyWorkspace": "Only {{name}}",
     "usageHint": "Send the key in the header:",
     "scopesLabel": "Scopes",
-    "scopesHint": "Pick at least one. Read views data; write also changes things (includes read and predict); predict only calls deployed models.",
+    "scopesHint": "Pick at least one. Read views data; write also changes things (includes read and predict); predict only calls endpoints.",
     "scopesColumn": "Scopes",
     "lastUsedColumn": "Last used",
     "neverUsed": "Never",
     "scope": {
       "read": "read (view projects, runs and models)",
       "write": "write (create and change things; includes read and predict)",
-      "predict": "predict (call deployed models)",
+      "predict": "predict (call endpoints)",
       "llm": "llm (call LLM endpoints; spends your budget)",
       "admin": "admin (platform administration, superusers only)",
       "track": "track (log runs from your code; nothing else)"
@@ -334,7 +334,8 @@
       "track": "track"
     },
     "revokeTitle": "Revoke API key",
-    "revoking": "Revoking…"
+    "revoking": "Revoking…",
+    "emptyTitle": "No API keys yet"
   },
   "usagePlan": {
     "title": "Usage & limits",
@@ -357,7 +358,7 @@
       "concurrentTrials": "Concurrent trials",
       "members": "Members",
       "projects": "Projects",
-      "deployments": "Deployments",
+      "deployments": "Endpoints",
       "trainingMinutes": "Training minutes this month",
       "endpointPredictions": "Endpoint predictions this month",
       "automlRunsToday": "AutoML runs today (whole workspace)",
@@ -465,7 +466,7 @@
     "gpuHint": "For a GPU machine, add --gpus all after docker run.",
     "copyCommand": "Copy command",
     "savedIt": "I have run it",
-    "empty": "No machines yet. Add one to train on your own hardware.",
+    "empty": "Add a machine to train on your own hardware.",
     "listLabel": "Your machines",
     "status": {
       "online": "Online",
@@ -500,7 +501,8 @@
       "custom_train": "Training jobs",
       "pkg_serve": "Model serving",
       "pkg_batch": "Batch scoring"
-    }
+    },
+    "emptyTitle": "No machines yet"
   },
   "agency": {
     "title": "Clients",
@@ -866,7 +868,7 @@
     "kinds": {
       "trial": "Training",
       "notebook": "Notebooks",
-      "deployment": "Deployments",
+      "deployment": "Endpoints",
       "llm": "AI gateway"
     },
     "summary": {
@@ -902,7 +904,7 @@
         "server": "This server",
         "agent": "Any compute agent",
         "notebook": "Notebook sessions",
-        "deployment": "Deployments"
+        "deployment": "Endpoints"
       },
       "adminOnly": "Only workspace admins can change prices."
     },
@@ -1697,7 +1699,7 @@
     "usedMetrics": "Governed metrics used: {{list}}"
   },
   "scheduledReports": {
-    "title": "Scheduled reports and alerts",
+    "title": "Subscriptions and alerts",
     "subtitle": "Mail a governed metric or a saved question on a timetable, or get a message only when a number crosses a line.",
     "new": "New report",
     "newTitle": "New scheduled report",

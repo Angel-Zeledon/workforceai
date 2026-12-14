@@ -7,7 +7,6 @@ import { formatDate, formatDateTime, formatInteger } from '@/i18n/format';
 import { ErrorLine, Field, Pre, Th } from './shipCommon';
 import { inputCls, prettyJson, rowCls, tableCls, theadCls, useShipT } from './shipHelpers';
 import { useConfirmAction } from '@/components/useConfirmAction';
-import { useConfirmAction } from '@/components/useConfirmAction';
 
 function Threads({ wsId, agentId, canWrite }: { wsId: string; agentId: string; canWrite: boolean }) {
   const { ask, dialog } = useConfirmAction();

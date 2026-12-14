@@ -4,11 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, X } from 'lucide-react';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { HelpTip } from '@/components/ui/HelpTip';
-import { errorMessage } from '@/api/client';
 import { evalApi } from '@/api/llmEval';
 import type { EvalCandidate, EvalResult } from '@/api/llmEval';
 import { formatInteger } from '@/i18n/format';
 import { ACTIVE, bestCandidate, pct, usd } from './format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Tt = (key: string, options?: Record<string, unknown>) => string;
 
@@ -146,7 +146,7 @@ export function RunView({ runId, onBack }: { runId: string; onBack: () => void }
         <ArrowLeft className="mr-1 inline h-4 w-4" aria-hidden />
         {t('eval.back')}
       </button>
-      {run.isError && <p role="alert" className="error">{errorMessage(run.error)}</p>}
+      {run.isError && <ErrorBanner error={run.error} />}
       {r && (
         <>
           <header className="flex flex-wrap items-center justify-between gap-2">

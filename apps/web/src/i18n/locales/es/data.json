@@ -71,7 +71,7 @@
     "versionsLoading": "Cargando versiones…",
     "versionsEmptyTitle": "Aún no hay versiones",
     "versionsEmptyBody": "Actualiza ahora para capturar la primera versión de esta fuente de datos.",
-    "emptyNextStep": "Crea un pipeline con estos datos",
+    "emptyNextStep": "Crea una receta con estos datos",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} fila",
     "rows_other": "{{n}} filas",
@@ -710,7 +710,7 @@
     },
     "linked": "Lo usan",
     "linkedPipelines": "Pipelines",
-    "linkedDeployments": "Despliegues",
+    "linkedDeployments": "Endpoints",
     "linkedNone": "Nada usa estos datos todavía.",
     "saveError": "No se pudo guardar: {{error}}",
     "reasons": {
@@ -1068,7 +1068,7 @@
     "title": "Preparar datos",
     "editTitle": "Preparar datos: {{name}}",
     "subtitle": "Combina y reorganiza tus datasets en uno nuevo, paso a paso.",
-    "note": "Estos pasos se ejecutan una sola vez, antes de entrenar, y crean un dataset nuevo. No son los pasos de entrenamiento de un pipeline (esos se aprenden solo con las filas de entrenamiento). Cuida de no usar la respuesta que quieres predecir, ni fechas posteriores a cada fila, para crear columnas nuevas.",
+    "note": "Estos pasos se ejecutan una sola vez, antes de entrenar, y crean un dataset nuevo. No son los pasos de entrenamiento de una receta (esos se aprenden solo con las filas de entrenamiento). Cuida de no usar la respuesta que quieres predecir, ni fechas posteriores a cada fila, para crear columnas nuevas.",
     "stale": "Uno de los datasets con que se construyó este ha cambiado. Reconstrúyelo para ponerlo al día.",
     "warnings": "Avisos",
     "inputs": {
@@ -2268,7 +2268,7 @@
         "trainingSets": "Conjuntos de entrenamiento",
         "experiments": "Experimentos y pipelines",
         "models": "Modelos",
-        "deployments": "Despliegues",
+        "deployments": "Endpoints",
         "trainedOn": "entrenado con ella",
         "onlineLookup": "la lee al predecir"
       },

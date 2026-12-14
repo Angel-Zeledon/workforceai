@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Saved models",
+    "title": "Models",
     "subtitle": "Named, versioned references a Deployment points at.",
     "newModel": "New model",
     "emptyTitle": "No registered models yet",
@@ -527,7 +527,7 @@
       "impactNone": "Nothing reads this column.",
       "impactSpecs": "Recipes",
       "impactModels": "Model versions",
-      "impactDeployments": "Deployments",
+      "impactDeployments": "Endpoints",
       "crossTitle": "Across workspaces",
       "crossEmpty": "No model has moved in or out of this workspace.",
       "crossIn": "Came from",

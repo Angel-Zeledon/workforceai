@@ -4,7 +4,7 @@
     "subtitle": "Vínculos con credenciales a backends de datos. Las fuentes de datos apuntan a una conexión y una tabla.",
     "newButton": "Nueva conexión",
     "emptyTitle": "No hay conexiones",
-    "emptyBody": "Registra un backend de Postgres o S3 para que las fuentes de datos puedan usarlo.",
+    "emptyBody": "Registra una base de datos o un almacenamiento de objetos (Postgres, S3 y más) que las fuentes de datos puedan usar.",
     "deleteTitle": "Eliminar conexión",
     "deleting": "Eliminando…",
     "deleteInUse_one": "{{count}} fuente de datos usa esta conexión. Se conservará, pero dejará de funcionar:",
@@ -296,7 +296,7 @@
     "submitting": "Creando…",
     "yourKeys": "Tus claves",
     "total": "{{total}} en total",
-    "empty": "Todavía no tienes claves de API. Crea una arriba.",
+    "empty": "Crea una clave con el formulario de arriba para llamar a la API desde scripts, notebooks o CI.",
     "prefixColumn": "Prefijo",
     "expiresColumn": "Vence",
     "actionColumn": "Acción",
@@ -311,14 +311,14 @@
     "onlyWorkspace": "Solo {{name}}",
     "usageHint": "Envía la clave en la cabecera:",
     "scopesLabel": "Alcances",
-    "scopesHint": "Elige al menos uno. Lectura consulta datos; escritura también modifica (incluye lectura y predicción); predicción solo llama a modelos desplegados.",
+    "scopesHint": "Elige al menos uno. Lectura consulta datos; escritura también modifica (incluye lectura y predicción); predicción solo llama a endpoints.",
     "scopesColumn": "Permisos",
     "lastUsedColumn": "Último uso",
     "neverUsed": "Nunca",
     "scope": {
       "read": "read (ver proyectos, ejecuciones y modelos)",
       "write": "write (crear y modificar; incluye read y predict)",
-      "predict": "predict (llamar a modelos desplegados)",
+      "predict": "predict (llamar a endpoints)",
       "llm": "llm (llamar endpoints LLM; gasta tu presupuesto)",
       "admin": "admin (administración de la plataforma, solo superusuarios)",
       "track": "track (registrar ejecuciones desde tu código; nada más)"
@@ -334,7 +334,8 @@
       "track": "track"
     },
     "revokeTitle": "Revocar clave de API",
-    "revoking": "Revocando…"
+    "revoking": "Revocando…",
+    "emptyTitle": "Aún no hay claves de API"
   },
   "usagePlan": {
     "title": "Uso y límites",
@@ -357,7 +358,7 @@
       "concurrentTrials": "Entrenamientos simultáneos",
       "members": "Miembros",
       "projects": "Proyectos",
-      "deployments": "Despliegues",
+      "deployments": "Endpoints",
       "trainingMinutes": "Minutos de entrenamiento este mes",
       "endpointPredictions": "Predicciones de endpoints este mes",
       "automlRunsToday": "Ejecuciones AutoML hoy (todo el espacio de trabajo)",
@@ -465,7 +466,7 @@
     "gpuHint": "Para una máquina con GPU, añade --gpus all después de docker run.",
     "copyCommand": "Copiar comando",
     "savedIt": "Ya la ejecuté",
-    "empty": "Aún no hay máquinas. Añade una para entrenar con tu propio hardware.",
+    "empty": "Añade una máquina para entrenar con tu propio hardware.",
     "listLabel": "Tus máquinas",
     "status": {
       "online": "En línea",
@@ -500,7 +501,8 @@
       "custom_train": "Trabajos de entrenamiento",
       "pkg_serve": "Servir modelos",
       "pkg_batch": "Puntuación por lotes"
-    }
+    },
+    "emptyTitle": "Aún no hay máquinas"
   },
   "agency": {
     "title": "Clientes",
@@ -866,7 +868,7 @@
     "kinds": {
       "trial": "Entrenamiento",
       "notebook": "Notebooks",
-      "deployment": "Despliegues",
+      "deployment": "Endpoints",
       "llm": "Pasarela de IA"
     },
     "summary": {
@@ -902,7 +904,7 @@
         "server": "Este servidor",
         "agent": "Cualquier agente de cómputo",
         "notebook": "Sesiones de notebook",
-        "deployment": "Despliegues"
+        "deployment": "Endpoints"
       },
       "adminOnly": "Solo los administradores del espacio pueden cambiar los precios."
     },
@@ -1697,7 +1699,7 @@
     "usedMetrics": "Métricas gobernadas usadas: {{list}}"
   },
   "scheduledReports": {
-    "title": "Informes programados y alertas",
+    "title": "Suscripciones y alertas",
     "subtitle": "Envía por correo una métrica gobernada o una pregunta guardada en un horario, o recibe un aviso solo cuando un número cruza un umbral.",
     "new": "Nuevo informe",
     "newTitle": "Nuevo informe programado",

@@ -11,6 +11,7 @@ import { evalApi } from '@/api/llmEval';
 import type { MonitorSettings } from '@/api/llmEval';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { parseNumber, rate } from './format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Tt = (key: string, options?: Record<string, unknown>) => string;
 
@@ -168,7 +169,7 @@ export function EndpointQuality({ wsId, endpointId, isAdmin, canWrite }: { wsId:
     <section aria-labelledby="llm-quality-h" className="space-y-3">
       <h3 id="llm-quality-h" className="text-sm font-semibold">{t('quality.title')}</h3>
       <p className="hint">{t('quality.intro')}</p>
-      {mon.isError && <p role="alert" className="error">{errorMessage(mon.error)}</p>}
+      {mon.isError && <ErrorBanner error={mon.error} />}
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Stat label={t('quality.stat.calls')} value={formatInteger(d?.totals.calls ?? 0)} />
         <Stat label={t('quality.stat.errorRate')} value={rate(d?.totals.error_rate)} />

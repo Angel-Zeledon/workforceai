@@ -19,7 +19,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { formatFixed } from '@/i18n/format';
 import { parseRows } from '@/components/deploy/rowsInput';
 import { isImageEndpoint } from '@/components/deploy/endpoint.helpers';
@@ -29,6 +28,7 @@ import { ContributionBars } from '@/components/rai/ContributionBars';
 import { ExplanationErrorNote } from '@/components/rai/ExplanationErrorNote';
 import { Checkbox } from '@/components/ui/Checkbox';
 import type { ExplanationInfo, ExplanationItem } from '@/api/rai';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const PROBLEM_KEY = {
   json: 'tester.jsonError',
@@ -190,7 +190,7 @@ function RowsPredictTester({ endpointSlug, pipelineId, active = true }: PredictT
           {t('tester.inactive')}
         </p>
       )}
-      {predict.error && <p className="error">{errorMessage(predict.error)}</p>}
+      {predict.error && <ErrorBanner error={predict.error} />}
 
       <button
         className="btn-primary w-full"

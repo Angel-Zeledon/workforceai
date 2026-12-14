@@ -32,6 +32,7 @@ import { batchFilename, exampleRows, parsePredictRows } from '@/components/train
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { EMPTY_VALUE, formatBytes, formatDate, formatDateTime, formatInteger } from '@/i18n/format';
 import { ServingPill } from '@/pages/ModelPackages';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const LINK = 'font-medium text-accent-700 hover:underline dark:text-accent-300';
 const H2 = 'text-sm font-semibold text-ink-900 dark:text-ink-50';
@@ -219,7 +220,7 @@ function PredictCard({ pkg }: { pkg: ModelPackage }) {
         <p className="hint mt-1">{ready ? t('pkg.predict.hint') : t('pkg.predict.needsServing')}</p>
       </div>
       {local ? <p className="error">{t(`pkg.predict.${local}`)}</p> : null}
-      {predict.error ? <p role="alert" className="error">{errorMessage(predict.error)}</p> : null}
+      {predict.error ? <ErrorBanner error={predict.error} /> : null}
       <div className="flex justify-end">
         <button
           type="button"
@@ -315,7 +316,7 @@ function BatchCard({ pkg, canWrite }: { pkg: ModelPackage; canWrite: boolean }) 
         </p>
       ) : null}
       {start.error ? <PlanLimitNotice error={start.error} workspaceId={pkg.workspace_id} /> : null}
-      {downloadError ? <p role="alert" className="error">{errorMessage(downloadError)}</p> : null}
+      {downloadError ? <ErrorBanner error={downloadError} /> : null}
       <h3 className="pt-1 text-xs font-medium text-ink-500 dark:text-ink-400">{t('pkg.batch.list')}</h3>
       {batches.data && rows.length === 0 ? (
         <p className="hint">{t('pkg.batch.empty')}</p>

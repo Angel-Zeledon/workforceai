@@ -62,6 +62,7 @@ import {
   useRunResults,
   type RunTabId,
 } from './useRunResults';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -382,7 +383,7 @@ export function RunPage() {
           onClose={() => setRegisterOpen(false)}
         />
       )}
-      {cancel.error && <p className="error">{errorMessage(cancel.error)}</p>}
+      {cancel.error && <ErrorBanner error={cancel.error} />}
 
       <div {...tab.panelProps} className="space-y-5">
         {tab.value === 'leaderboard' && (

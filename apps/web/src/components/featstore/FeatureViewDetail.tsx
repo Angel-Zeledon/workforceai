@@ -7,7 +7,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Archive, ArchiveRestore, RefreshCw, Trash2 } from 'lucide-react';
-import { errorMessage } from '@/api/client';
 import { featureStoreApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -27,6 +26,7 @@ import {
   useScheduleLabel,
 } from './featstoreUi';
 import { useConfirmAction } from '@/components/useConfirmAction';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type DetailTab = 'features' | 'freshness' | 'store' | 'streams' | 'versions' | 'lineage' | 'try';
 
@@ -151,9 +151,9 @@ export function FeatureViewDetail({
           <p className="text-xs text-warn-700 dark:text-warn-400">{t('featureStore.detail.notLatest', { version: v.version })}</p>
         ) : null}
         {!v.online_enabled ? <p className="text-xs text-ink-500">{t('featureStore.detail.offline')}</p> : null}
-        {materialize.isError ? <p className="error">{errorMessage(materialize.error)}</p> : null}
-        {update.isError ? <p className="error">{errorMessage(update.error)}</p> : null}
-        {remove.isError ? <p className="error">{errorMessage(remove.error)}</p> : null}
+        {materialize.isError ? <ErrorBanner error={materialize.error} /> : null}
+        {update.isError ? <ErrorBanner error={update.error} /> : null}
+        {remove.isError ? <ErrorBanner error={remove.error} /> : null}
 
         <Tabs<DetailTab>
           aria-label={v.name}
@@ -509,7 +509,7 @@ function TryPanel({ view }: { view: FeatureView }) {
           {t('featureStore.detail.try.read')}
         </Button>
       </form>
-      {read.isError ? <p className="error">{errorMessage(read.error)}</p> : null}
+      {read.isError ? <ErrorBanner error={read.error} /> : null}
       {row ? (
         <div className="space-y-1" data-testid="online-result">
           <span className={row.status === 'found' ? 'pill-success' : 'pill-neutral'}>{t(ONLINE_STATUS_LABEL[row.status])}</span>

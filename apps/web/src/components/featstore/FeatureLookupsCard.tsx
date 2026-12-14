@@ -7,7 +7,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Plus, X } from 'lucide-react';
-import { errorMessage } from '@/api/client';
 import { featureStoreApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -16,6 +15,7 @@ import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { Select } from '@/components/ui/Select';
 import type { FeatureLookupInput } from './featstoreTypes';
 import { FreshnessPill } from './FreshnessPill';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 interface Draft extends FeatureLookupInput {
   key_map: Record<string, string>;
@@ -175,7 +175,7 @@ export function FeatureLookupsCard({
             </Button>
           </div>
         ) : null}
-        {save.isError ? <p className="error">{errorMessage(save.error)}</p> : null}
+        {save.isError ? <ErrorBanner error={save.error} /> : null}
       </div>
     </Card>
   );

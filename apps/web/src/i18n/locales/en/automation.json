@@ -3,7 +3,7 @@
     "title": "Schedules",
     "subtitle": "Tasks that run on their own at a fixed frequency: retrain an experiment, check your alert rules, predict in batches or refresh a dataset. They run in UTC.",
     "activeTitle": "Active schedules",
-    "empty": "No schedules yet — create one above to start monitoring drift or retraining a model on a cadence.",
+    "empty": "Create one with the form to retrain a model, check drift or refresh data on a cadence.",
     "columns": {
       "kind": "Kind",
       "target": "Target",
@@ -108,7 +108,8 @@
       "noTargets_dataset_refresh": "There are no data sources yet. Add one under Data first.",
       "noTargets_drift_check": "This workspace cannot be scheduled right now. Reload the page."
     },
-    "statusOther": "Unknown"
+    "statusOther": "Unknown",
+    "emptyTitle": "No schedules yet"
   },
   "experimentTemplates": {
     "title": "Experiment templates",
@@ -149,8 +150,8 @@
   "webhooks": {
     "title": "Webhooks",
     "subtitle": "Outgoing HTTP POSTs on platform events, HMAC-SHA256 signed via the configured secret.",
-    "subscriptionsTitle": "Subscriptions",
-    "empty": "No webhooks yet — subscribe to platform events to integrate Slack, PagerDuty, or your own service.",
+    "subscriptionsTitle": "Registered webhooks",
+    "empty": "Add a webhook with the form to send run, endpoint and drift events to Slack, PagerDuty or your own service.",
     "columns": {
       "url": "URL",
       "events": "Events",
@@ -199,7 +200,8 @@
       "webhook_http_error": "The receiving server answered HTTP {{status}}.",
       "webhook_unreachable": "The receiving server could not be reached. Check the URL and that it is online."
     },
-    "urlDuplicate": "There is already a webhook for this address. Edit or delete that one instead of adding it twice."
+    "urlDuplicate": "There is already a webhook for this address. Edit or delete that one instead of adding it twice.",
+    "emptyTitle": "No webhooks yet"
   },
   "approvals": {
     "title": "Approvals",
@@ -345,7 +347,7 @@
     }
   },
   "pipelines": {
-    "title": "DAG pipelines",
+    "title": "Workflows",
     "subtitle": "Workflows of steps that run in order: refresh data, validate, train, check against the current model, register, ask for approval and deploy. Start them by hand, on a schedule or from an event.",
     "loading": "Loading…",
     "new": "New pipeline",

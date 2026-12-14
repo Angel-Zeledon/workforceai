@@ -4,12 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, KeyRound, Plug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiKeysApi, deploymentsApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CopyField } from '@/components/deploy/CopyField';
 import { modelSummary } from '@/components/deploy/modelIdentity';
 import { buildSnippets, isImageEndpoint, needsKey, type SnippetLang } from '@/components/deploy/endpoint.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const LANGS: SnippetLang[] = ['curl', 'python', 'javascript'];
 
@@ -59,7 +59,7 @@ export function UseEndpointCard({
     return (
       <Card header={header}>
         {info.error ? (
-          <p className="error">{errorMessage(info.error)}</p>
+          <ErrorBanner error={info.error} />
         ) : (
           <p className="hint">{t('states.loading', { ns: 'common' })}</p>
         )}
@@ -122,7 +122,7 @@ export function UseEndpointCard({
                     {createKey.isPending ? t('endpoint.creatingKey') : t('endpoint.createKey')}
                   </Button>
                 )}
-                {createKey.error && <p className="error">{errorMessage(createKey.error)}</p>}
+                {createKey.error && <ErrorBanner error={createKey.error} />}
               </div>
             )}
 

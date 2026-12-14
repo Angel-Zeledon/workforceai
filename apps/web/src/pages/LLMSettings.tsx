@@ -34,6 +34,7 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger, formatRelativeTime } from '@/i18n/format';
 import { llmFixKind } from '@/pages/llmTestHint';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type ProviderChoice = {
   value: LLMProviderName;
@@ -260,7 +261,7 @@ export function LLMSettings() {
             </div>
           )}
           {test.error && (
-            <p className="error">{errorMessage(test.error)}</p>
+            <ErrorBanner error={test.error} />
           )}
         </div>
 
@@ -393,7 +394,7 @@ export function LLMSettings() {
             <HelpTip id="deploy.llmEnabled" />
           </div>
 
-          {save.error && <p className="error">{errorMessage(save.error)}</p>}
+          {save.error && <ErrorBanner error={save.error} />}
 
           {isAdmin && (
             <div className="flex items-center justify-end gap-2">

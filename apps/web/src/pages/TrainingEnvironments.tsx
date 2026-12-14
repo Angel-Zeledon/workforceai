@@ -27,6 +27,7 @@ import { formatDate } from '@/i18n/format';
 import { groupEnvironments } from '@/components/training/training.helpers';
 import { EnvironmentBuilds } from '@/components/training/EnvironmentBuilds';
 import { RegistryPanel } from '@/components/training/RegistryPanel';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 interface Draft {
   name: string;
@@ -330,7 +331,7 @@ export function TrainingEnvironments() {
 
       <section aria-label={t('env.listLabel')} className="space-y-3">
         {envs.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-        {envs.error && <p className="error">{errorMessage(envs.error)}</p>}
+        {envs.error && <ErrorBanner error={envs.error} />}
         {envs.data && groups.length === 0 && (
           <div className="card flex items-center gap-2 text-sm text-ink-500">
             <Layers size={16} aria-hidden /> {t('env.empty')}

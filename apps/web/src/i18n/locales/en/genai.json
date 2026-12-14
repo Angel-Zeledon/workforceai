@@ -2,7 +2,7 @@
   "actions": {
     "cancel": "Cancel",
     "close": "Close",
-    "retry": "Try again"
+    "retry": "Retry"
   },
   "kind": {
     "text": "Text",

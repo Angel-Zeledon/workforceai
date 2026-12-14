@@ -773,7 +773,7 @@ function DeployDialog({
           </select>
         </div>
 
-        {deploy.error && <p className="error">{errorMessage(deploy.error)}</p>}
+        {deploy.error && <ErrorBanner error={deploy.error} />}
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-secondary">

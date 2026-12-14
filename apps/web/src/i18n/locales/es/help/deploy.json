@@ -1,6 +1,6 @@
 {
   "deployment": {
-    "title": "Despliegue",
+    "title": "Endpoint (modelo desplegado)",
     "body": "Un modelo puesto a trabajar. Tiene su propia dirección web que otros programas pueden llamar para pedir predicciones. Pausarlo o borrarlo deja de responder en esa dirección; tu modelo sigue a salvo."
   },
   "endpoint": {

@@ -5,11 +5,11 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { trainingEnvironmentsApi } from '@/api/training';
 import { CopyField } from '@/components/deploy/CopyField';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { formatBytes } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function EnvironmentBuilds({ environmentId }: { environmentId: string }) {
   const { t } = useTranslation('training');
@@ -23,7 +23,7 @@ export function EnvironmentBuilds({ environmentId }: { environmentId: string }) 
         <WithHelp id="training.imageDigest">{t('env.builds.title')}</WithHelp>
       </h4>
       {q.isLoading && <p className="hint">{t('env.builds.loading')}</p>}
-      {q.error && <p className="error">{errorMessage(q.error)}</p>}
+      {q.error && <ErrorBanner error={q.error} />}
       {q.data && q.data.length === 0 && <p className="hint">{t('env.builds.empty')}</p>}
       <ul className="space-y-3">
         {(q.data ?? []).map((b) => (

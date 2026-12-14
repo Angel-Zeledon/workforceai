@@ -371,6 +371,11 @@
       "title": "Archive {{name}}?",
       "body": "It no longer appears in lists or gets used for new work.",
       "action": "Archive"
+    },
+    "stop": {
+      "title": "Stop {{name}}?",
+      "body": "Work in progress on it is interrupted. You can start it again later.",
+      "action": "Stop"
     }
   }
 }

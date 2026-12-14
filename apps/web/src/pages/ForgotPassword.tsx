@@ -5,8 +5,8 @@ import { Link } from 'react-router-dom';
 import { MailCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { AuthShell } from '@/pages/Login';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Public page: request a password-reset email. Never reveals if the address exists. */
 export function ForgotPassword() {
@@ -68,7 +68,7 @@ export function ForgotPassword() {
               required
             />
           </div>
-          {send.error && <p role="alert" className="error">{errorMessage(send.error)}</p>}
+          {send.error && <ErrorBanner error={send.error} />}
           <button
             type="submit"
             className="btn-accent w-full"

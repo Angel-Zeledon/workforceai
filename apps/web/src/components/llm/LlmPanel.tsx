@@ -20,6 +20,7 @@ import { LlmEvalPanel } from '@/components/llmeval/LlmEvalPanel';
 import { EndpointDetail } from './EndpointDetail';
 import { EndpointDialog } from './EndpointDialog';
 import { ProviderDialog, TestResult } from './ProviderDialog';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const usd = (v: number) => `$${v < 1 ? v.toFixed(4) : v.toFixed(2)}`;
 
@@ -305,7 +306,7 @@ function PricesSection({ wsId, isAdmin }: { wsId: string; isAdmin: boolean }) {
             {t('prices.save')}
           </button>
           {put.error && (
-            <p role="alert" className="error w-full">{errorMessage(put.error)}</p>
+            <ErrorBanner error={put.error} />
           )}
         </form>
       ) : (

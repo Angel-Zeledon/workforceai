@@ -132,7 +132,7 @@ export function OptimizationStudy() {
           access.canWrite ? (
             <div className="flex flex-wrap items-center gap-2">
               {live || s.status === 'created' ? (
-                <Button onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+                <Button onClick={() => ask({ kind: 'stop', onConfirm: () => cancel.mutate() })} disabled={cancel.isPending}>
                   {t('detail.cancel')}
                 </Button>
               ) : (

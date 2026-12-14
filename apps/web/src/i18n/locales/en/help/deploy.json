@@ -1,6 +1,6 @@
 {
   "deployment": {
-    "title": "Deployment",
+    "title": "Endpoint (deployed model)",
     "body": "A model put to work. It gets its own web address that other programs can call to ask for predictions. Pausing or deleting it stops that address from answering; your model stays safe."
   },
   "endpoint": {

@@ -23,6 +23,7 @@ import { Switch } from '@/components/ui/Switch';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type SourceKind = 'attr' | 'role' | 'user' | 'literal';
 
@@ -153,7 +154,7 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
       }
     >
       <p className="mb-4 text-sm text-ink-500 dark:text-ink-400">{t('security.rls.intro')}</p>
-      {policies.error && <p role="alert" className="error mb-3">{errorMessage(policies.error)}</p>}
+      {policies.error && <ErrorBanner error={policies.error} className="mb-3" />}
       {policies.data && policies.data.length === 0 && <p className="hint mb-3">{t('security.rls.none')}</p>}
       {policies.data && policies.data.length > 0 && (
         <div className="table-scroll mb-4 overflow-x-auto">
@@ -287,7 +288,7 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
           </Button>
           <span className="hint">{t('security.rls.limitHint')}</span>
         </div>
-        {create.error && <p role="alert" className="error md:col-span-3">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
       </form>
 
       <div className="mt-6 border-t border-[#f1f1f3] pt-4 dark:border-ink-800">
@@ -317,7 +318,7 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
           </Button>
           {attrNote && <span role="status" className="text-sm text-ink-600 dark:text-ink-300">{attrNote}</span>}
         </div>
-        {saveAttrs.error && <p role="alert" className="error mt-2">{errorMessage(saveAttrs.error)}</p>}
+        {saveAttrs.error && <ErrorBanner error={saveAttrs.error} className="mt-2" />}
       </div>
 
       <div className="mt-6 border-t border-[#f1f1f3] pt-4 dark:border-ink-800">
@@ -351,7 +352,7 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
             </Button>
           </div>
         </div>
-        {view.error && <p role="alert" className="error mt-2">{errorMessage(view.error)}</p>}
+        {view.error && <ErrorBanner error={view.error} className="mt-2" />}
         {preview && (
           <p role="status" className="mt-3 text-sm">
             {!preview.protected

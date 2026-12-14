@@ -1089,8 +1089,8 @@
       "metric": "Métrica"
     },
     "emptyTitle": "Aún no hay ejecuciones",
-    "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline. Abre Pipelines y pulsa Entrenar para lanzar la primera.",
-    "emptyCta": "Ir a Pipelines",
+    "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una receta. Abre Recetas y pulsa Entrenar para lanzar la primera.",
+    "emptyCta": "Ir a Recetas",
     "noMatch": "Ninguna ejecución coincide con estos filtros.",
     "error": "No se pudieron cargar las ejecuciones.",
     "loading": "Cargando ejecuciones"

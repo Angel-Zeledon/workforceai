@@ -8,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import {
   customersApi,
   dataSourcesApi,
@@ -30,6 +29,7 @@ import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type TabId = 'overview' | 'segments' | 'abc' | 'cohorts' | 'watch';
 const ROLES: CustomerRole[] = ['customer', 'date', 'amount', 'order_id', 'product', 'channel'];
@@ -244,7 +244,7 @@ export function Customers() {
             </Button>
           ) : null}
         </div>
-        {err ? <p className="error mt-3">{errorMessage(err)}</p> : null}
+        {err ? <ErrorBanner error={err} className="mt-3" /> : null}
       </Card>
 
       {result ? (

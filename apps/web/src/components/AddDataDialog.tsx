@@ -41,6 +41,7 @@ import { planLimitFromError } from '@/api/planLimit';
 import { formatInteger, formatPercent } from '@/i18n/format';
 import { ImageUploadPanel } from '@/components/images/ImageUploadPanel';
 import { useImageCapabilities } from '@/hooks/useImageCapabilities';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // --------------------------------------------------------------- file helpers
 
@@ -636,7 +637,7 @@ function DatabasePanel({
           <WithHelp id="data.connector">{t('addData.connector')}</WithHelp>
         </h3>
         {kinds.isLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
-        {kinds.error && <p className="error">{errorMessage(kinds.error)}</p>}
+        {kinds.error && <ErrorBanner error={kinds.error} />}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {catalogue.map((c) => {
             const installed = c.available !== false;
@@ -779,7 +780,7 @@ function DatabasePanel({
             <div>
               <span className="field"><WithHelp id="data.adTable">{t('addData.table')}</WithHelp></span>
               {tables.isLoading && <p className="text-sm text-ink-500">{t('addData.tablesLoading')}</p>}
-              {tables.error && <p className="error">{errorMessage(tables.error)}</p>}
+              {tables.error && <ErrorBanner error={tables.error} />}
               {tables.data && (
                 <Select
                   aria-label={t('addData.table')}
@@ -829,7 +830,7 @@ function DatabasePanel({
             </Button>
           </div>
           <p className="text-xs text-ink-500">{t('addData.previewHint')}</p>
-          {previewMut.error && <p className="error">{errorMessage(previewMut.error)}</p>}
+          {previewMut.error && <ErrorBanner error={previewMut.error} />}
           {preview && <PreviewTable preview={preview} />}
 
           <HelpLabel help="data.adDataSourceName" label={<span className="field">{t('addData.dataSourceName')}</span>} className="block">
@@ -847,7 +848,7 @@ function DatabasePanel({
           </HelpLabel>
           {dsNameProblem && <p className="error">{dsNameProblem}</p>}
           {register.isPending && <p className="text-xs text-ink-500">{t('addData.copying')}</p>}
-          {register.error && <p className="error">{errorMessage(register.error)}</p>}
+          {register.error && <ErrorBanner error={register.error} />}
           <p className="text-xs text-ink-500">{t('addData.afterAddHint')}</p>
         </section>
       )}

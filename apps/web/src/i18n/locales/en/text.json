@@ -14,7 +14,7 @@
   "prepare": {
     "action": "Prepare text",
     "starting": "Starting...",
-    "retry": "Try again",
+    "retry": "Retry",
     "failedGeneric": "The texts could not be prepared."
   },
   "progress": {

@@ -2745,7 +2745,7 @@
     "lead": "What we found by trying these settings on the dataset, before training.",
     "checking": "Checking these settings on your data…",
     "failed": "The check could not run: {{reason}}",
-    "retry": "Try again",
+    "retry": "Retry",
     "clean_one": "Checked on {{count}} row: no problems found.",
     "clean_other": "Checked on {{count}} rows: no problems found.",
     "groups": {

@@ -10,7 +10,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Blend, Database, History, Images, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { buttonClass } from './ui/buttonStyles';
@@ -341,7 +340,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         {usage.isError && (
           <p className="mb-3 text-sm text-ink-500">{t('sources.usageUnknown')}</p>
         )}
-        {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
+        {remove.error && <ErrorBanner error={remove.error} className="mb-3" />}
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" onClick={closeDelete}>
             {t('actions.cancel', { ns: 'common' })}

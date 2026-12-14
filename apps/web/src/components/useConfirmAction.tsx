@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 
-export type ConfirmKind = 'delete' | 'remove' | 'revoke' | 'archive';
+export type ConfirmKind = 'delete' | 'remove' | 'revoke' | 'archive' | 'stop';
 
 export interface ConfirmRequest {
   /** Picks the default title, consequence and button verb (`common:confirm.<kind>.*`). */

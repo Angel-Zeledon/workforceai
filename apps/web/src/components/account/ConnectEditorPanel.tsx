@@ -12,7 +12,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { apiKeysApi, workspacesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { WithHelp } from '@/components/ui/HelpTip';
 import {
@@ -22,6 +21,7 @@ import {
   mcpUrl,
   type EditorClient,
 } from './connectEditor.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 function CopyButton({ text }: { text: string }) {
   const { t } = useTranslation('common');
@@ -95,7 +95,7 @@ export function ConnectEditorPanel() {
             </select>
           </div>
           <p className="hint">{t('connect.scopes')}</p>
-          {create.error && <p className="error">{errorMessage(create.error)}</p>}
+          {create.error && <ErrorBanner error={create.error} />}
           {token && (
             <p className="hint" role="status">
               {t('connect.created')}

@@ -15,6 +15,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import { KeyRound } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog } from '@/components/Dialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { errorMessage } from '@/api/client';
@@ -95,10 +97,12 @@ export function Secrets() {
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.data && list.data.length === 0 && (
-        <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h2 className="text-base font-semibold">{t('secrets.emptyTitle')}</h2>
-          <p className="mt-1 text-sm text-ink-500">{t('secrets.emptyBody')}</p>
-        </div>
+        <EmptyState
+          icon={KeyRound}
+          title={t('secrets.emptyTitle')}
+          description={t('secrets.emptyBody')}
+          action={canWrite ? { label: t('secrets.newButton'), onClick: () => { create.reset(); setCreateOpen(true); } } : undefined}
+        />
       )}
       {list.data && list.data.length > 0 && (
         <div className="card overflow-hidden p-0">

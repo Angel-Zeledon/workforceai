@@ -6,7 +6,6 @@ import { ArrowUpRight, FlaskConical, Rocket } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import type { Deployment, Run } from '@/api/types';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { authLabel, statusLabel, statusTone } from '@/components/deploy/deploymentStatus';
@@ -21,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { usePipelineDeployments } from '@/hooks/usePipelineDeployments';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { useRunResults } from '@/pages/useRunResults';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface PipelineDeployStageProps {
   wsId: string;
@@ -77,7 +77,7 @@ export function PipelineDeployStage({
           {t('deployStage.existing', { count: deployments.items.length })}
         </h3>
         {deployments.error ? (
-          <p className="error">{errorMessage(deployments.error)}</p>
+          <ErrorBanner error={deployments.error} />
         ) : deployments.items.length === 0 ? (
           <p className="text-[13px] text-ink-600 dark:text-ink-300">
             {deployments.isLoading ? t('states.loading', { ns: 'common' }) : t('deployStage.noDeployments')}

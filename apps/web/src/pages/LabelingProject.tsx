@@ -31,6 +31,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 type Tab = 'work' | 'review' | 'progress' | 'setup';
 
@@ -446,6 +447,7 @@ function Progress({ project }: { project: Project }) {
 // ----------------------------------------------------------------- setup
 
 function Setup({ project }: { project: Project }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const members = useQuery({ queryKey: ['labeling-members', project.id], queryFn: () => labelingApi.members(project.id) });
@@ -470,13 +472,15 @@ function Setup({ project }: { project: Project }) {
   const exp = useMutation({ mutationFn: () => labelingApi.exportLabels(project.id, { column, only_labeled: true }), onSuccess: refresh });
   const field = 'rounded-md border border-ink-300 px-2 py-1 text-sm dark:bg-ink-900';
   return (
+    <>
+      {dialog}
     <div className="space-y-3">
       <Card header={<span className="inline-flex items-center gap-1">{t('labeling.setup.team')} <HelpTip id="data.labelingAnnotators" /></span>}>
         <ul className="mb-3 text-sm">
           {(members.data ?? []).map((m) => (
             <li key={m.user_id} className="flex items-center justify-between">
               <span>{m.name ?? m.email} · {t(`labeling.role.${m.role}`)} · {m.answered}</span>
-              <Button onClick={() => drop.mutate(m.user_id)}>{t('labeling.setup.remove')}</Button>
+              <Button onClick={() => ask({ kind: 'remove', onConfirm: () => drop.mutate(m.user_id) })}>{t('labeling.setup.remove')}</Button>
             </li>
           ))}
         </ul>
@@ -518,5 +522,6 @@ function Setup({ project }: { project: Project }) {
         {exp.isError ? <ErrorBanner error={exp.error} /> : null}
       </Card>
     </div>
+    </>
   );
 }

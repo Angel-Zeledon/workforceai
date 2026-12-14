@@ -17,13 +17,13 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { auditApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import type { AuditLogRead } from '@/api/types';
 import { EMPTY_VALUE, formatDateTime, formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const PAGE_SIZE = 25;
 const FILTER_DEBOUNCE_MS = 300;
@@ -136,7 +136,7 @@ export function AuditLogPanel({ workspaceId }: { workspaceId?: string } = {}) {
       </section>
 
       {rows.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-      {rows.error && <p className="error">{errorMessage(rows.error)}</p>}
+      {rows.error && <ErrorBanner error={rows.error} />}
 
       {rows.data && (
         <section className="card p-0 overflow-hidden">

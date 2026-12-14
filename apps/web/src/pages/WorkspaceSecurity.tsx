@@ -23,6 +23,7 @@ import { RowSecurityCard } from '@/components/workspace/RowSecurityCard';
 import { EmbedTokensCard } from '@/components/workspace/EmbedTokensCard';
 import { formatDate } from '@/i18n/format';
 import { parseDomains } from './workspaceSecurityDomains';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const ROLES: SsoRole[] = ['viewer', 'member', 'data_scientist', 'ml_engineer'];
 
@@ -99,7 +100,7 @@ function SsoCard({ wsId }: { wsId: string }) {
       }
     >
       <p className="mb-4 text-sm text-ink-500 dark:text-ink-400">{t('security.sso.intro')}</p>
-      {cfg.error && <p role="alert" className="error mb-3">{errorMessage(cfg.error)}</p>}
+      {cfg.error && <ErrorBanner error={cfg.error} className="mb-3" />}
       {c && !c.available && <p className="hint mb-3">{t('security.sso.notAvailable')}</p>}
       {c?.redirect_uri && (
         <div className="mb-4">
@@ -343,7 +344,7 @@ function AuditCard({ wsId }: { wsId: string }) {
           </Button>
         </div>
       </form>
-      {exportLog.error && <p role="alert" className="error mt-3">{errorMessage(exportLog.error)}</p>}
+      {exportLog.error && <ErrorBanner error={exportLog.error} className="mt-3" />}
 
       <form
         className="mt-6 flex flex-wrap items-end gap-3 border-t border-[#f1f1f3] pt-4 dark:border-ink-800"
@@ -371,7 +372,7 @@ function AuditCard({ wsId }: { wsId: string }) {
         </Button>
         <p className="hint w-full">{t('security.audit.retentionHint')}</p>
       </form>
-      {saveRetention.error && <p role="alert" className="error mt-2">{errorMessage(saveRetention.error)}</p>}
+      {saveRetention.error && <ErrorBanner error={saveRetention.error} className="mt-2" />}
       {note && <p role="status" className="mt-3 text-sm text-ink-600 dark:text-ink-300">{note}</p>}
     </Card>
   );
@@ -406,7 +407,7 @@ function KeysCard({ wsId }: { wsId: string }) {
       }
     >
       <p className="mb-3 text-sm text-ink-500 dark:text-ink-400">{t('security.keys.intro')}</p>
-      {keys.error && <p role="alert" className="error">{errorMessage(keys.error)}</p>}
+      {keys.error && <ErrorBanner error={keys.error} />}
       {keys.data && keys.data.length === 0 && <p className="hint">{t('security.keys.empty')}</p>}
       {keys.data && keys.data.length > 0 && (
         <div className="overflow-x-auto table-scroll">

@@ -371,6 +371,11 @@
       "title": "¿Archivar {{name}}?",
       "body": "Deja de aparecer en las listas y de usarse para trabajo nuevo.",
       "action": "Archivar"
+    },
+    "stop": {
+      "title": "¿Detener {{name}}?",
+      "body": "El trabajo en curso se interrumpe. Puedes iniciarlo de nuevo más tarde.",
+      "action": "Detener"
     }
   }
 }

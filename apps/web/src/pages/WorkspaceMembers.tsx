@@ -12,7 +12,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { membersApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { ADMIN_WORKSPACE_ROLES, type CustomRole, type InviteRequest, type MemberRead, type PatchRoleRequest, type WorkspaceRole } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
@@ -23,6 +22,7 @@ import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { formatDate } from '@/i18n/format';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const ROLE_OPTIONS: WorkspaceRole[] = [
   'owner',
@@ -244,7 +244,7 @@ export function WorkspaceMembers() {
           <span className="hint">{t('workspaceMembers.total', { count: members.data?.length ?? 0 })}</span>
         </header>
         {members.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-        {members.error && <p className="error">{errorMessage(members.error)}</p>}
+        {members.error && <ErrorBanner error={members.error} />}
 
         {members.data && members.data.length > 0 && (
           <div className="card p-0 overflow-hidden">
@@ -294,9 +294,9 @@ export function WorkspaceMembers() {
         )}
         <Pagination page={page} total={members.data?.length ?? 0} onPage={setPage} />
         {changeRole.error && (
-          <p className="error mt-3">{errorMessage(changeRole.error)}</p>
+          <ErrorBanner error={changeRole.error} className="mt-3" />
         )}
-        {remove.error && <p className="error mt-3">{errorMessage(remove.error)}</p>}
+        {remove.error && <ErrorBanner error={remove.error} className="mt-3" />}
       </section>
 
       <Dialog

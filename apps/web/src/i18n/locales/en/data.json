@@ -71,7 +71,7 @@
     "versionsLoading": "Loading versions…",
     "versionsEmptyTitle": "No snapshots yet",
     "versionsEmptyBody": "Refresh now to capture the first version of this data source.",
-    "emptyNextStep": "Build a pipeline from it",
+    "emptyNextStep": "Build a recipe from it",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} row",
     "rows_other": "{{n}} rows",
@@ -710,7 +710,7 @@
     },
     "linked": "Used by",
     "linkedPipelines": "Pipelines",
-    "linkedDeployments": "Deployments",
+    "linkedDeployments": "Endpoints",
     "linkedNone": "Nothing uses this data yet.",
     "saveError": "Could not save: {{error}}",
     "reasons": {
@@ -1068,7 +1068,7 @@
     "title": "Prepare data",
     "editTitle": "Prepare data: {{name}}",
     "subtitle": "Combine and reshape your datasets into a new one, step by step.",
-    "note": "These steps run once, before training, and produce a new dataset. They are not the training steps of a pipeline (those are learned on the training rows only). Be careful not to use the answer you want to predict, or dates after each row, to build new columns.",
+    "note": "These steps run once, before training, and produce a new dataset. They are not the training steps of a recipe (those are learned on the training rows only). Be careful not to use the answer you want to predict, or dates after each row, to build new columns.",
     "stale": "One of the datasets this one is built from has changed. Rebuild it to bring it up to date.",
     "warnings": "Warnings",
     "inputs": {
@@ -1369,7 +1369,7 @@
     "lead": "Checks the data before you train and says, in plain words, what could go wrong.",
     "checking": "Checking the data...",
     "failed": "The data could not be checked: {{reason}}",
-    "retry": "Try again",
+    "retry": "Retry",
     "cleanRows_one": "No problems found in {{count}} row.",
     "cleanRows_other": "No problems found in {{count}} rows.",
     "summary": {
@@ -2268,7 +2268,7 @@
         "trainingSets": "Training sets",
         "experiments": "Experiments and pipelines",
         "models": "Models",
-        "deployments": "Deployments",
+        "deployments": "Endpoints",
         "trainedOn": "trained on it",
         "onlineLookup": "reads it at prediction time"
       },

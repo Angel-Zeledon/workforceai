@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
 import { projectAccessQuery } from '@/hooks/useProjectAccess';
 import { settingsPath } from '@/nav/settingsSections';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface ProjectMembersSectionProps {
   workspaceId: string;
@@ -130,7 +131,7 @@ export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembers
       </div>
 
       {members.isLoading && <p className="text-sm text-ink-500">{t('members.loading')}</p>}
-      {members.error && <p className="error">{errorMessage(members.error)}</p>}
+      {members.error && <ErrorBanner error={members.error} />}
       {members.data && items.length === 0 && (
         <EmptyState icon={Users} title={t('members.emptyTitle')} description={t('members.emptyBody')} />
       )}
