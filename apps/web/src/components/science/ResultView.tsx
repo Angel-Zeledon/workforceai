@@ -16,6 +16,7 @@ function csvCell(v: string): string {
 }
 
 /** Plain CSV of a table block (numbers keep full precision). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function tableToCsv(b: TableBlock, lang: Lang): string {
   const cell = (v: unknown) => csvCell(typeof v === 'number' ? String(v) : v == null ? '' : typeof v === 'object' ? loc(v as Label, lang) : String(v));
   return [b.columns.map((c) => csvCell(loc(c, lang))).join(','), ...b.rows.map((r) => r.map(cell).join(','))].join('\n');

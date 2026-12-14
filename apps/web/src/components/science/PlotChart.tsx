@@ -6,6 +6,7 @@ import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import { logTicks, niceTicks, pad, scale, usable, type Axis } from './chartMath';
 import { fmtNum, langOf, loc } from './localized';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const SERIES_COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
 const W = 640;
 const H = 340;

@@ -6,6 +6,7 @@ import { heatFill, matrixRange } from '@/components/dashboards/depth.helpers';
 import { activateKey, type ChartCtx } from '@/components/dashboards/charts/ctx';
 
 /** The label of the data row a region stands for (what a click selects): the row whose label names the region. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function regionLabel(p: Pick<PanelResult, 'rows'>, region: { id: string; name: string }, a3?: string): string {
   const want = new Set([region.id, region.name, a3 ?? ''].filter(Boolean).map((s) => s.toLowerCase()));
   for (const r of p.rows ?? []) {

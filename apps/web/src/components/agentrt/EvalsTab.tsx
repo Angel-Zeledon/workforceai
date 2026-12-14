@@ -479,7 +479,7 @@ export function EvalsTab({
   catalog: AgentCatalog | undefined;
   canWrite: boolean;
 }) {
-  const { ask, dialog } = useConfirmAction();
+  const { ask, dialog: confirmDialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<{ editing: EvalSet | null } | null>(null);
@@ -504,7 +504,7 @@ export function EvalsTab({
   const runRows = runs.data ?? [];
   return (
     <>
-      {dialog}
+      {confirmDialog}
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-1">

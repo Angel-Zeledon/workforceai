@@ -4,7 +4,7 @@
   try {
     var saved = localStorage.getItem('pycaret-lang');
     lang = saved === 'es' || saved === 'en' ? saved : (navigator.language || 'en').slice(0, 2) === 'es' ? 'es' : 'en';
-  } catch (e) {
+  } catch {
     /* storage unavailable: English */
   }
   document.documentElement.lang = lang;

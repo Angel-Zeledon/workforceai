@@ -15,7 +15,6 @@ import type { AskSchema } from '@/api/askTypes';
 import { semanticApi } from '@/api/semantic';
 import type {
   SemanticCardinality,
-  SemanticDimension,
   SemanticHierarchy,
   SemanticLevel,
   SemanticQuery,

@@ -2450,7 +2450,7 @@ export interface UsageItem {
     | 'open_requests'
     | 'materializations'
     | 'rag_sources'
-    | 'gateway_cache_entries';
+    | 'gateway_cache_entries'
     | 'pred_sinks'
     | 'pred_sink_rows_today'
     | 'access_groups'

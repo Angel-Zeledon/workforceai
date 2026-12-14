@@ -14,7 +14,7 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { TFunction } from 'i18next';
-import { CircleAlert, CircleCheck, Webhook } from 'lucide-react';
+import { CircleAlert, CircleCheck, Webhook as WebhookIcon } from 'lucide-react';
 import { webhooksApi, type Webhook } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
@@ -191,7 +191,7 @@ export function Webhooks() {
               </button>
             </div>
           ) : items.length === 0 ? (
-            <EmptyState icon={Webhook} title={t('webhooks.emptyTitle')} description={t('webhooks.empty')} />
+            <EmptyState icon={WebhookIcon} title={t('webhooks.emptyTitle')} description={t('webhooks.empty')} />
           ) : (
             <div className="card overflow-hidden p-0">
               <div className="overflow-x-auto table-scroll">

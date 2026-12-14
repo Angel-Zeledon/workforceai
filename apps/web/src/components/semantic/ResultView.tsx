@@ -6,6 +6,7 @@ import { semanticChart } from '@/components/explore/pivotChart';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDecimal } from '@/i18n/format';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function formatCell(v: string | number | null, col: SemanticResult['columns'][number]): string {
   if (v === null || v === undefined) return '—';
   if (typeof v === 'number') {

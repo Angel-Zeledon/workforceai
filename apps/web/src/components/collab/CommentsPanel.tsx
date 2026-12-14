@@ -19,8 +19,10 @@ export interface CellInfo {
   firstLine: string;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const commentsKey = (notebookId: string) => ['collab', 'comments', notebookId] as const;
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useCollabComments(notebookId: string, tick: number) {
   return useQuery({
     queryKey: [...commentsKey(notebookId), tick],

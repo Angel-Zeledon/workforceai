@@ -13,7 +13,7 @@ class FakeServer {
   socks: FakeSocket[] = [];
   roles: CollabRole[] = [];
   compactHint = false;
-  received: Record<string, any>[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  received: Record<string, any>[] = [];
   n = 0;
 
   create(): FakeSocket {

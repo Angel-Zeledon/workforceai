@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 /** `key=value` lines -> object; `null` when a line has no `=`. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function parseSelector(text: string): Record<string, string> | null {
   const out: Record<string, string> = {};
   for (const line of text.split('\n')) {

@@ -22,6 +22,7 @@ const FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-ink-900';
 
 /** Where an item of a sample pack opens. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function packItemPath(w: string, item: PackItem): string | null {
   if (!item.id || item.status === 'failed') return null;
   const x = item.extra ?? {};
@@ -46,7 +47,7 @@ export function OnboardingCard({ wsId, persona }: { wsId: string; persona: Perso
   const { t, i18n } = useTranslation('onboarding');
   const { canWrite } = useWorkspaceAccess(wsId);
   const personaName = useUiPersonaName(persona);
-  const { query, progress, patch, pack } = usePersonaOnboarding(wsId, persona, canWrite);
+  const { progress, patch, pack } = usePersonaOnboarding(wsId, persona, canWrite);
   const cfg = PERSONA_ONBOARDING[persona];
   const w = `/workspaces/${wsId}`;
   const byKey = useMemo(() => new Map((progress?.steps ?? []).map((s) => [s.key, s])), [progress]);

@@ -31,6 +31,7 @@ const list = (s: string) =>
     .filter(Boolean);
 
 /** The spec the server expects; empty parts are left out. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function buildSpec(columns: string, filters: FilterRow[], groupBy: string, aggs: AggRow[]): Partial<PushdownSpec> {
   const spec: Partial<PushdownSpec> = {};
   if (list(columns).length) spec.columns = list(columns);

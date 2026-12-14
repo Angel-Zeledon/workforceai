@@ -23,6 +23,7 @@ import type { CollabPeer, Presence } from '@/collab/provider';
 import { diffText } from '@/collab/textdiff';
 import { HelpTip } from '@/components/ui/HelpTip';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useDocCells(doc: Y.Doc | null): CellView[] {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {

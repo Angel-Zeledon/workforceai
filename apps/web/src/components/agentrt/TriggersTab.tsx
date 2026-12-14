@@ -261,7 +261,7 @@ export function TriggersTab({
   canWrite: boolean;
   versions: AgentVersion[];
 }) {
-  const { ask, dialog } = useConfirmAction();
+  const { ask, dialog: confirmDialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -296,7 +296,7 @@ export function TriggersTab({
   const rows = list.data ?? [];
   return (
     <>
-      {dialog}
+      {confirmDialog}
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-1">

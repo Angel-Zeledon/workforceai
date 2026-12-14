@@ -15,6 +15,7 @@ const DOT: Record<CollabStatus, string> = {
   full: 'bg-warning-500',
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '')).toUpperCase();

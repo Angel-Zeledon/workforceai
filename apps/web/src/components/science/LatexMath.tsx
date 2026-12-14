@@ -38,6 +38,7 @@ export interface MathPart {
 }
 
 /** Splits text into plain parts and `$..$` / `$$..$$` math parts. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function splitMath(text: string): MathPart[] {
   const out: MathPart[] = [];
   const re = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;

@@ -245,7 +245,7 @@ export class CollabProvider {
   }
 
   private handle(text: string): void {
-    let f: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    let f: Record<string, any>;
     try {
       f = JSON.parse(text);
     } catch {
@@ -299,7 +299,7 @@ export class CollabProvider {
     }
   }
 
-  private async onReady(f: Record<string, any>): Promise<void> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  private async onReady(f: Record<string, any>): Promise<void> {
     if (f.reset || (this.epoch !== null && f.epoch !== this.epoch)) this.replaceDoc();
     this.epoch = f.epoch;
     this.attempt = 0;

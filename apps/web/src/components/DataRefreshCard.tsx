@@ -31,6 +31,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const MAX_SLA_HOURS = 8760;
 
 /** The freshness limit typed in the box: '' = no limit, a whole number 1..8760, or invalid. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function parseSla(text: string): { value: number | null; valid: boolean } {
   const v = text.trim();
   if (!v) return { value: null, valid: true };
@@ -40,6 +41,7 @@ export function parseSla(text: string): { value: number | null; valid: boolean }
 }
 
 /** Whole hours since a timestamp (never negative); null when there is none. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function ageHours(iso: string | null, now: number = Date.now()): number | null {
   if (!iso) return null;
   const t = Date.parse(iso);
