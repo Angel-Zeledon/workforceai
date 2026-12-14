@@ -393,7 +393,8 @@
       "modelUploads": "Models imported today",
       "rlsPolicies": "Row-security policies",
       "embedTokens": "Active embed tokens",
-      "semanticModels": "Semantic models"
+      "semanticModels": "Semantic models",
+      "dashboards": "Dashboards"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

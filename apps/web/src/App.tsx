@@ -55,6 +55,8 @@ const TrackingCompare = lazy(() => import('@/pages/TrackingCompare').then((m) =>
 // Run charts: the trackcompat run-metric boards (BI dashboards own /dashboards).
 const RunCharts = lazy(() => import('@/pages/RunBoards').then((m) => ({ default: m.RunBoards })));
 const RunChartView = lazy(() => import('@/pages/RunBoardView').then((m) => ({ default: m.RunBoardView })));
+const Dashboards = lazy(() => import('@/pages/Dashboards').then((m) => ({ default: m.Dashboards })));
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const Reports = lazy(() => import('@/pages/Reports').then((m) => ({ default: m.Reports })));
 const ReportEditor = lazy(() => import('@/pages/ReportEditor').then((m) => ({ default: m.ReportEditor })));
 const WorkspaceRuns = lazy(() => import('@/pages/WorkspaceRuns').then((m) => ({ default: m.WorkspaceRuns })));
@@ -192,6 +194,8 @@ function AppRoutes() {
         {/* Workspace-wide lists: where the sidebar lands when no project can be resolved. */}
         <Route path="/workspaces/:wsId/runs" element={<WorkspaceRuns />} />
         <Route path="/workspaces/:wsId/pipelines" element={<WorkspacePipelines />} />
+        <Route path="/workspaces/:wsId/dashboards" element={<Dashboards />} />
+        <Route path="/workspaces/:wsId/dashboards/:dashboardId" element={<DashboardPage />} />
         <Route path="/workspaces/:wsId/reports" element={<Reports />} />
         <Route path="/workspaces/:wsId/runs/charts" element={<RunCharts />} />
         <Route path="/workspaces/:wsId/runs/charts/:dashId" element={<RunChartView />} />
@@ -199,7 +203,6 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/requests" element={<AreaPlaceholder area="requests" />} />
         <Route path="/workspaces/:wsId/queries" element={<AreaPlaceholder area="queries" />} />
         <Route path="/workspaces/:wsId/explore" element={<AreaPlaceholder area="explore" />} />
-        <Route path="/workspaces/:wsId/dashboards" element={<AreaPlaceholder area="dashboards" />} />
         <Route path="/workspaces/:wsId/semantic-models" element={<SemanticModelsPage />} />
         <Route path="/workspaces/:wsId/subscriptions" element={<AreaPlaceholder area="subscriptions" />} />
         <Route path="/workspaces/:wsId/agents" element={<AreaPlaceholder area="agents" />} />

@@ -2191,6 +2191,7 @@ export interface ExternalDeploymentWithKey extends ExternalDeployment {
 export type PlanId = 'self_hosted' | 'evaluation' | 'free' | 'pro' | 'team';
 
 export interface PlanLimits {
+  max_dashboards?: number | null;
   max_dataset_bytes: number | null;
   max_datasets: number | null;
   max_concurrent_trials: number | null;
@@ -2364,7 +2365,8 @@ export interface UsageItem {
     | 'manual_links'
     | 'rls_policies'
     | 'embed_tokens'
-    | 'semantic_models';
+    | 'semantic_models'
+    | 'dashboards';
   label: string;
   current: number;
   /** `null` means unlimited. */

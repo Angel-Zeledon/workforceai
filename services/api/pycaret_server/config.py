@@ -270,6 +270,8 @@ class PlanLimits(BaseModel):
     # joining and windowing. ``None`` = unlimited / the install default.
     max_semantic_models: int | None = Field(default=None, ge=0)
     max_semantic_join_rows: int | None = Field(default=None, ge=1)
+    # Dashboards (not archived) a workspace may keep. ``None`` = unlimited.
+    max_dashboards: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -387,6 +389,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_embed_tokens": 25,
         "max_semantic_models": 5,
         "max_semantic_join_rows": 5_000_000,
+        "max_dashboards": 10,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -1537,6 +1540,15 @@ class Settings(BaseSettings):
     ask_concurrency: int = Field(2, ge=1, le=32)
     ask_wait_seconds: float = Field(3.0, ge=0)
     ask_schema_cache_seconds: int = Field(60, ge=0)
+    # Dashboards (package ``dashboards``): whole-render deadline, rows kept per panel, renders per
+    # user and window, versions kept per dashboard, public links per workspace.
+    dashboard_render_seconds: float = Field(20.0, gt=0)
+    dashboard_panel_max_rows: int = Field(100, ge=1, le=200)
+    rate_limit_dashboard_render_user: int = Field(120, ge=0)
+    rate_limit_dashboard_render_window_seconds: int = Field(300, ge=1)
+    dashboard_versions_keep: int = Field(30, ge=2, le=500)
+    dashboard_share_max_active: int = Field(25, ge=1)
+    dashboard_share_max_bytes: int = Field(1_000_000, ge=10_000)
     # Data doctor checks (read the dataset and run the rules), per user. 0 disables.
     rate_limit_doctor_user: int = Field(60, ge=0)
     rate_limit_doctor_window_seconds: int = Field(300, ge=1)

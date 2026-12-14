@@ -849,6 +849,11 @@ def create_app() -> FastAPI:
 
     app.include_router(bi_security_api.router, prefix="/api/v1")
     app.include_router(bi_security_api.public_router, prefix="/api/v1")
+    # Dashboards: panels over governed metrics, public read-only snapshot links (/s/d/<token>).
+    from pycaret_server.api import dashboards as dashboards_api
+
+    app.include_router(dashboards_api.router, prefix="/api/v1")
+    app.include_router(dashboards_api.pages_router)
     # Governed metric definitions used by Ask your data and the key drivers.
     from pycaret_server.api import metrics as metrics_api
 

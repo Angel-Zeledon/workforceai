@@ -205,7 +205,8 @@
   "subItems": {
     "featureStore": "Almacén de variables",
     "inbox": "Bandeja",
-    "transforms": "Modelos SQL"
+    "transforms": "Modelos SQL",
+    "dashboards": "Paneles de control"
   },
   "groups": {
     "home": "Inicio",

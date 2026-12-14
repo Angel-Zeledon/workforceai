@@ -1,0 +1,335 @@
+"""Compute a dashboard: every panel is an Ask-your-data plan run by our own pandas code.
+
+Metric panels become a plan with the ``metric`` aggregation; plan panels are the saved plan. Global
+filters are added to each panel's plan as ordinary Ask filters. Nothing here evaluates text as code.
+Per-panel failures are reported on the panel (``error``), never as a failed render. One concurrency
+slot is held for the whole render, each data source is loaded once and released after its last panel,
+and a whole-render deadline turns the remaining panels into coded errors.
+"""
+
+from __future__ import annotations
+
+import time
+from contextlib import ExitStack
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from fastapi import status
+from sqlalchemy.orm import Session
+
+from pycaret_server.api import ask_data as ask_api
+from pycaret_server.ask_data import dsl, executor
+from pycaret_server.config import get_settings
+from pycaret_server.dashboards import query_seam, spec as specmod
+from pycaret_server.errors import ApiError
+from pycaret_server.metrics import service as metric_service
+
+
+def _panel_deadline(seconds: float) -> ApiError:
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "dashboard_panel_deadline",
+        f"the dashboard took longer than {seconds:g} seconds; this panel was not computed",
+        seconds=seconds,
+    )
+
+
+def _not_chartable() -> ApiError:
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "dashboard_panel_not_chartable",
+        "this panel has no numeric result to draw",
+    )
+
+
+def _too_many_filters() -> ApiError:
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "dashboard_panel_filter_limit",
+        "this panel has too many filters once the dashboard filters are added",
+        max=dsl.MAX_FILTERS,
+    )
+
+
+def _source_elsewhere() -> ApiError:
+    return ApiError(
+        status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found"
+    )
+
+
+# ---------------------------------------------------------------- filters
+
+
+def effective_filters(spec: dict[str, Any], request: dict[str, Any]) -> dict[str, Any]:
+    """Merge request values over the defaults; ``{"date": {...}|None, "values": {id: [..]}}``."""
+    date_def = next((f for f in spec["filters"] if f["type"] == "date_range"), None)
+    date_val = request.get("date")
+    if date_val is None and date_def is not None:
+        date_val = date_def.get("default")
+    values: dict[str, list[str]] = {}
+    for f in spec["filters"]:
+        if f["type"] != "categorical":
+            continue
+        v = request.get("values", {}).get(f["id"])
+        if v is None:
+            v = f.get("default")
+        if v:
+            values[f["id"]] = v
+    return {"date": date_val or None, "date_filter": date_def, "values": values}
+
+
+def _date_bounds(value: dict[str, Any] | None, today: date) -> tuple[str | None, str | None]:
+    """``(from, to_exclusive)`` ISO dates of a date value."""
+    if not value:
+        return None, None
+    if "last_days" in value:
+        return (today - timedelta(days=int(value["last_days"]) - 1)).isoformat(), None
+    lo = value.get("from")
+    hi = value.get("to")
+    hi_excl = (date.fromisoformat(hi) + timedelta(days=1)).isoformat() if hi else None
+    return lo, hi_excl
+
+
+def panel_filters(
+    panel: dict[str, Any],
+    spec: dict[str, Any],
+    eff: dict[str, Any],
+    kinds: dict[str, str],
+    metric_time: str | None,
+    today: date,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Ask filters for the global filters of this panel, and the ids skipped (column missing)."""
+    out: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    date_def = eff["date_filter"]
+    if eff["date"] and date_def is not None:
+        column = date_def.get("column") or panel.get("date_column") or metric_time
+        if column is None or kinds.get(column) != "datetime":
+            skipped.append(date_def["id"])
+        else:
+            lo, hi = _date_bounds(eff["date"], today)
+            if lo:
+                out.append({"column": column, "op": "gte", "value": lo})
+            if hi:
+                out.append({"column": column, "op": "lt", "value": hi})
+    for f in spec["filters"]:
+        if f["type"] != "categorical" or f["id"] not in eff["values"]:
+            continue
+        if kinds.get(f["column"]) != "categorical":
+            skipped.append(f["id"])
+            continue
+        out.append({"column": f["column"], "op": "in", "value": eff["values"][f["id"]]})
+    return out, skipped
+
+
+# ---------------------------------------------------------------- plans
+
+
+def build_plan(panel: dict[str, Any], extra: list[dict[str, Any]], columns: list[dsl.Column], names: dict[str, str]) -> dict:
+    """The validated plan of a panel (raises :class:`dsl.PlanError`)."""
+    limit = panel.get("limit", specmod.DEFAULT_LIMIT)
+    if "plan" in panel:
+        raw = dict(panel["plan"])
+        raw["filters"] = list(raw.get("filters") or []) + extra
+        if len(raw["filters"]) > dsl.MAX_FILTERS:
+            raise _too_many_filters()
+        if raw.get("limit") is None:
+            raw["limit"] = limit
+        return dsl.validate_plan(raw, columns, names)
+    agg = {"fn": "metric", "metric": panel["metric"]}
+    raw = {"filters": extra, "aggregations": [agg], "limit": limit}
+    if len(extra) > dsl.MAX_FILTERS:
+        raise _too_many_filters()
+    if panel.get("group_by"):
+        raw["group_by"] = [dict(panel["group_by"])]
+    first = dsl.validate_plan(raw, columns, names)
+    if first.get("group_by"):
+        label = dsl.group_label(first["group_by"][0])
+        value = first["aggregations"][0]["as"]
+        sort = panel.get("sort", "value_desc")
+        raw["sort"] = [{"by": value, "direction": "asc"}] if sort == "value_asc" else (
+            [{"by": label, "direction": "asc"}] if sort == "label_asc" else [{"by": value, "direction": "desc"}]
+        )
+        return dsl.validate_plan(raw, columns, names)
+    return first
+
+
+def _execute(prepared: executor.Prepared, plan: dict, limits: executor.Limits, catalog: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return executor.execute(prepared, plan, limits, catalog).as_dict()
+    except executor.ExecutionError as exc:
+        if exc.kind == "time":
+            seconds = exc.params.get("seconds", 0)
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "ask_time_exceeded",
+                f"the question took longer than {seconds} seconds",
+                seconds=seconds,
+            ) from exc
+        if exc.kind == "too_large":
+            max_mb = get_settings().ask_max_memory_mb
+            raise ApiError(
+                status.HTTP_413_CONTENT_TOO_LARGE,
+                "ask_data_too_large",
+                f"the data is too large to query (limit {max_mb} MB in memory)",
+                max_mb=max_mb,
+            ) from exc
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "ask_query_failed",
+            "this question cannot be computed on this data; change a filter or a column",
+        ) from exc
+    except MemoryError as exc:
+        max_mb = get_settings().ask_max_memory_mb
+        raise ApiError(
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            "ask_data_too_large",
+            f"the data is too large to query (limit {max_mb} MB in memory)",
+            max_mb=max_mb,
+        ) from exc
+
+
+def _shape(panel: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    """Turn a result table into what the panel kind shows."""
+    columns, kinds, rows = result["columns"], result["kinds"], result["rows"]
+    out: dict[str, Any] = {"columns": columns, "kinds": kinds, "rows": rows}
+    kind = panel["kind"]
+    if kind == "kpi":
+        if not rows or not columns:
+            out["value"] = None
+        else:
+            out["value"] = rows[0][-1]
+        out["label"] = columns[-1] if columns else None
+    elif kind in ("bar", "line", "pie"):
+        series = [c for c in columns[1:] if kinds.get(c) == "numeric"]
+        if not series or len(columns) < 2:
+            raise _not_chartable()
+        if kind == "pie":
+            series = series[:1]
+        out["x"] = columns[0]
+        out["series"] = series
+    return out
+
+
+# ---------------------------------------------------------------- render
+
+
+def _error(exc: ApiError) -> dict[str, Any]:
+    return {"code": exc.code, "params": exc.params}
+
+
+def render(
+    db: Session,
+    user: Any,
+    workspace_id: str,
+    spec: dict[str, Any],
+    request_values: dict[str, Any],
+    *,
+    now: datetime | None = None,
+    viewer: Any = None,
+) -> dict[str, Any]:
+    """Run every panel of ``spec``; returns ``{"panels": [...], "filters": {...}, "elapsed_ms": n}``.
+
+    ``viewer`` is the row-security viewer (bi-rls) whose rows the panels show: the signed-in
+    user's by default, an embed token's for an embedded dashboard.
+    """
+    from pycaret_server import bi_security
+
+    if viewer is None:
+        viewer = bi_security.viewer_for(db, user, workspace_id)
+    settings = get_settings()
+    started = time.monotonic()
+    today = (now or datetime.now(UTC)).date()
+    eff = effective_filters(spec, request_values)
+    last_use: dict[str, int] = {}
+    for i, p in enumerate(spec["panels"]):
+        if p["kind"] != "text" and "saved_query_id" not in p:
+            last_use[p["data_source_id"]] = i
+    cache: dict[str, tuple[Any, executor.Prepared, dict[str, Any]] | ApiError] = {}
+    out_panels: list[dict[str, Any]] = []
+    with ExitStack() as stack:
+        slot_held = False
+        for i, panel in enumerate(spec["panels"]):
+            base = {k: panel[k] for k in ("id", "kind", "title", "width", "height")}
+            if panel["kind"] == "text":
+                out_panels.append({**base, "text": panel["text"], "error": None})
+                continue
+            res: dict[str, Any] = {**base, "error": None, "skipped_filters": [], "metric": None}
+            try:
+                remaining = settings.dashboard_render_seconds - (time.monotonic() - started)
+                if remaining <= 0:
+                    raise _panel_deadline(settings.dashboard_render_seconds)
+                if "saved_query_id" in panel:
+                    runner = query_seam.get_runner()
+                    if runner is None:
+                        raise ApiError(
+                            status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            "dashboard_saved_query_unavailable",
+                            "saved queries are not available on this server",
+                        )
+                    cap = min(panel["limit"], settings.dashboard_panel_max_rows)
+                    got = runner.run(db, user, workspace_id, panel["saved_query_id"], limit=cap)
+                    res.update(_shape(panel, {"columns": got["columns"], "kinds": got["kinds"], "rows": got["rows"][:cap]}))
+                    # Global filters are Ask-plan filters; a saved query keeps its own parameters.
+                    res["skipped_filters"] = [f["id"] for f in spec["filters"]]
+                    out_panels.append(res)
+                    continue
+                dsid = panel["data_source_id"]
+                if dsid not in cache:
+                    if not slot_held:
+                        stack.enter_context(ask_api._slot())  # noqa: SLF001
+                        slot_held = True
+                    try:
+                        ds = ask_api._data_source(db, user, dsid)  # noqa: SLF001
+                        if ds.workspace_id != workspace_id:
+                            raise _source_elsewhere()
+                        prepared = ask_api._prepare(ds, user, db, viewer)  # noqa: SLF001
+                        catalog = metric_service.load_catalog(db, workspace_id, ds.id)
+                        cache[dsid] = (ds, prepared, catalog)
+                    except ApiError as exc:
+                        cache[dsid] = exc
+                hit = cache[dsid]
+                if isinstance(hit, ApiError):
+                    raise hit
+                _ds, prepared, catalog = hit
+                kinds = {c.name: c.kind for c in prepared.columns}
+                resolved = catalog.get(panel.get("metric", "")) if "metric" in panel else None
+                if "metric" in panel and resolved is None:
+                    raise ApiError(
+                        status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        "dashboard_metric_unavailable",
+                        f"{panel['metric']!r} is not an approved metric of this data source",
+                        metric=str(panel["metric"])[:48],
+                    )
+                metric_time = (resolved.spec or {}).get("time_column") if resolved is not None else None
+                extra, skipped = panel_filters(panel, spec, eff, kinds, metric_time, today)
+                res["skipped_filters"] = skipped
+                try:
+                    plan = build_plan(panel, extra, prepared.columns, {k: v.name for k, v in catalog.items()})
+                except dsl.PlanError as exc:
+                    raise ask_api._plan_api_error(exc) from exc  # noqa: SLF001
+                limits = ask_api._limits(user)  # noqa: SLF001
+                limits.time_limit_s = max(0.1, min(limits.time_limit_s, remaining))
+                limits.max_result_rows = settings.dashboard_panel_max_rows
+                result = _execute(prepared, plan, limits, catalog)
+                res.update(_shape(panel, result))
+                res["matched_rows"] = result["matched_rows"]
+                res["input_rows"] = result["input_rows"]
+                res["truncated_input"] = result["truncated_input"]
+                if resolved is not None:
+                    res["metric"] = {"slug": resolved.slug, "name": resolved.name, "version": resolved.version}
+                    res["unit"] = resolved.spec.get("unit")
+                    res["currency"] = resolved.spec.get("currency")
+            except ApiError as exc:
+                res["error"] = _error(exc)
+            out_panels.append(res)
+            for ds_id in [k for k, v in last_use.items() if v == i]:
+                cache.pop(ds_id, None)
+    return {
+        "panels": out_panels,
+        "filters": {
+            "date": eff["date"],
+            "values": eff["values"],
+        },
+        "elapsed_ms": int((time.monotonic() - started) * 1000),
+    }

@@ -125,6 +125,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'modeling/metrics',
       'modeling/compare-runs',
       'modeling/extra-models-and-metrics',
+      'modeling/dashboards',
     ],
   },
   {

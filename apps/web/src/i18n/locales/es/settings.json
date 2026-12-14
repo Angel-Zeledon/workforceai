@@ -393,7 +393,8 @@
       "modelUploads": "Modelos importados hoy",
       "rlsPolicies": "Políticas de seguridad por fila",
       "embedTokens": "Tokens de incrustación activos",
-      "semanticModels": "Modelos semánticos"
+      "semanticModels": "Modelos semánticos",
+      "dashboards": "Paneles"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

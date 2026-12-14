@@ -37,6 +37,7 @@ import {
   Timer,
   Users,
   Wallet,
+  LayoutDashboard,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -81,6 +82,7 @@ const USAGE_LABEL_KEYS = {
   transform_models: 'usagePlan.usageLabels.transformModels',
   transform_runs_today: 'usagePlan.usageLabels.transformRunsToday',
   data_contracts: 'usagePlan.usageLabels.dataContracts',
+  dashboards: 'usagePlan.usageLabels.dashboards',
   traces: 'usagePlan.usageLabels.traces',
   training_jobs: 'usagePlan.usageLabels.trainingJobs',
   training_gpu_hours: 'usagePlan.usageLabels.trainingGpuHours',
@@ -126,6 +128,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   transform_models: Layers,
   transform_runs_today: Activity,
   data_contracts: Table2,
+  dashboards: LayoutDashboard,
   traces: Activity,
   training_jobs: Cpu,
   training_gpu_hours: Gauge,
@@ -166,6 +169,10 @@ const QUOTA_HELP = {
   activity_events: 'inbox.quotaEvents',
   inbox_routes: 'inbox.quotaRoutes',
   watches: 'inbox.quotaWatches',
+  transform_models: 'transforms.quotaModels',
+  transform_runs_today: 'transforms.quotaRunsToday',
+  data_contracts: 'transforms.quotaContracts',
+  dashboards: 'data.dashboardUsage',
   traces: 'workspace.quotaTraces',
   training_jobs: 'training.quotaTrainingJobs',
   training_gpu_hours: 'training.quotaGpuHours',

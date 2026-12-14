@@ -47,6 +47,7 @@ from pycaret_server.billing import account_limits
 from pycaret_server.activity import limits as activity_limits
 from pycaret_server.costs import limits as cost_limits
 from pycaret_server.semantic import service as semantic_service
+from pycaret_server.dashboards import limits as dashboard_limits
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -115,6 +116,7 @@ class UsageItem(BaseModel):
         "data_contracts",
         "rls_policies",
         "embed_tokens",
+        "dashboards",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -153,6 +155,7 @@ class PlanLimitsRead(BaseModel):
     max_embed_tokens: int | None = None
     max_semantic_models: int | None = None
     max_semantic_join_rows: int | None = None
+    max_dashboards: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -803,6 +806,13 @@ def get_billing(
                 max=cap("max_online_evals_per_day"),
                 unit="count",
                 period="day",
+            ),
+            UsageItem(
+                key="dashboards",
+                label="Dashboards",
+                current=dashboard_limits.dashboard_count(db, ws.id),
+                max=cap("max_dashboards"),
+                unit="count",
             ),
             UsageItem(
                 key="cost_budgets",

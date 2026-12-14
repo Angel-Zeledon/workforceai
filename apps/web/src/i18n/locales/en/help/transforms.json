@@ -138,5 +138,17 @@
   "cursor": {
     "title": "Cursor column",
     "body": "A column that only grows, like updated_at or an auto-increment id. The next refresh asks the database only for rows with a larger value."
+  },
+  "quotaModels": {
+    "title": "SQL models",
+    "body": "How many SQL models this workspace keeps out of the maximum for evaluation accounts. Delete a model you no longer use to make room."
+  },
+  "quotaRunsToday": {
+    "title": "Model runs today",
+    "body": "How many SQL model runs started today out of the daily maximum for evaluation accounts. The count starts again at midnight UTC."
+  },
+  "quotaContracts": {
+    "title": "Data contracts",
+    "body": "How many data contracts this workspace keeps out of the maximum for evaluation accounts. Remove a contract you no longer need to add another."
   }
 }

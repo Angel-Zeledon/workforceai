@@ -1140,5 +1140,130 @@
   "semanticPreview": {
     "title": "Preview",
     "body": "Runs the saved model on the current data. Pick measures and one column to group by. Numbers use the same definitions everyone else gets."
+  },
+  "dashboardBuilder": {
+    "title": "Dashboard",
+    "body": "A page of panels (numbers, tables, charts, notes) over your approved metrics and saved questions. Every save makes a new version you can restore. Numbers are computed on the server from the data when you open it."
+  },
+  "dashboardPanel": {
+    "title": "Panel",
+    "body": "One number, table or chart. Base it on an approved metric, so everyone sees the same definition, or on a saved question from Ask your data. Charts need a column to group by, such as month or region."
+  },
+  "dashboardFilters": {
+    "title": "Dashboard filters",
+    "body": "A date range or a category list that applies to every panel that has that column. A panel without the column ignores the filter and says so. Defaults are saved with the dashboard; viewers can change them.",
+    "example": "Example: Region = north, south"
+  },
+  "dashboardPlan": {
+    "title": "Saved question",
+    "body": "The query plan Ask your data shows under \"How this was computed\". Paste it to reuse that exact question here. Our own code runs it on the stored data: no SQL, no scripts."
+  },
+  "dashboardShare": {
+    "title": "Read-only link",
+    "body": "A secret link to a frozen snapshot of this dashboard with the filters set now. Anyone with it can see the numbers shown, without signing in, until it expires or you turn it off. It never opens your data sources."
+  },
+  "dashboardName": {
+    "title": "Dashboard name",
+    "body": "The name shown in the list and at the top of the page. Rename it any time; each save keeps the older versions."
+  },
+  "dashboardDescription": {
+    "title": "Description",
+    "body": "One short line under the title that tells viewers what this page is for. Plain text."
+  },
+  "dashboardPanelKind": {
+    "title": "Panel kind",
+    "body": "Number shows one value; table shows rows; bar, line and pie draw a value per group; text is a note. Pick the one that answers the question fastest."
+  },
+  "dashboardWidth": {
+    "title": "Panel width",
+    "body": "How many of the 12 columns of the page this panel takes. 3 fits four numbers in a row; 12 takes the full width. Small screens show one per row."
+  },
+  "dashboardText": {
+    "title": "Panel text",
+    "body": "A note for the viewers, such as how to read the numbers. It is shown as plain text: nothing in it is run or formatted."
+  },
+  "dashboardPanelTitle": {
+    "title": "Panel title",
+    "body": "The heading of this panel. Short and specific, such as Net sales this month. Screen readers use it to name the panel."
+  },
+  "dashboardSource": {
+    "title": "Data source",
+    "body": "The table or file the panel reads. Metrics and saved questions belong to one data source, so pick it first."
+  },
+  "dashboardMode": {
+    "title": "Based on",
+    "body": "An approved metric gives everyone the same definition of a number. A saved question is a query plan from Ask your data for anything a metric does not cover."
+  },
+  "dashboardMetric": {
+    "title": "Metric",
+    "body": "An approved, versioned definition such as net sales. If the list is empty, nobody has approved a metric on this data source yet."
+  },
+  "dashboardGroup": {
+    "title": "Group by",
+    "body": "The column that splits the metric into bars, points or slices, such as region or month. Charts need one; numbers and tables do not."
+  },
+  "dashboardDatePart": {
+    "title": "Date part",
+    "body": "For a date column: group by year, quarter, month, day, weekday or hour instead of every exact value. Month turns daily rows into one bar per month."
+  },
+  "dashboardSort": {
+    "title": "Order",
+    "body": "Which groups come first: the largest value, the smallest, or alphabetical by label. Use alphabetical for months or dates."
+  },
+  "dashboardRows": {
+    "title": "Rows",
+    "body": "The most groups or rows this panel shows, up to 100. A pie shows at most 12 slices, so small ones stay readable."
+  },
+  "dashboardDateColumn": {
+    "title": "Date column",
+    "body": "The column the dashboard date filter applies to in this panel. Leave it empty to use the metric's own time column."
+  },
+  "dashboardLastDays": {
+    "title": "Last N days",
+    "body": "Shows only the most recent N days up to today, such as 30. Setting it clears the From and To dates."
+  },
+  "dashboardFrom": {
+    "title": "From date",
+    "body": "The first day to include. Leave it empty for no start. Only panels with a date column are filtered."
+  },
+  "dashboardTo": {
+    "title": "To date",
+    "body": "The last day to include. Leave it empty for no end. Only panels with a date column are filtered."
+  },
+  "dashboardCategoryFilter": {
+    "title": "Category filter",
+    "body": "Type one or more values separated by commas, such as north, south. Only rows with those values are counted in panels that have the column."
+  },
+  "dashboardFilterLabel": {
+    "title": "Filter label",
+    "body": "The name viewers see for this filter, such as Region. Plain text."
+  },
+  "dashboardFilterColumn": {
+    "title": "Filter column",
+    "body": "The column this filter acts on. For a date range, leave it empty to use each panel's own date column."
+  },
+  "dashboardFilterDefs": {
+    "title": "Filters of this dashboard",
+    "body": "The filters shown to viewers. One date range and a few category filters apply to every panel that has the column, and are saved with the dashboard."
+  },
+  "dashboardVersions": {
+    "title": "Versions",
+    "body": "Every save adds a version; the newest is current. Restoring an old one adds a new version with that content, so nothing is lost."
+  },
+  "dashboardExpiry": {
+    "title": "Link expiry",
+    "body": "After this time the link stops working. You can also turn a link off earlier from the list of active links."
+  },
+  "dashboardLinks": {
+    "title": "Active links",
+    "body": "Links that are still open. Each one shows the snapshot taken when it was created; turning it off ends access at once."
+  },
+  "dashboardUsage": {
+    "title": "Dashboards used",
+    "body": "How many dashboards this workspace keeps out of the maximum for evaluation accounts. Delete one you no longer use to make room."
+  },
+  "dashboardPanels": {
+    "title": "Panels",
+    "body": "How many panels this dashboard holds. A dashboard may have up to 24."
   }
 }

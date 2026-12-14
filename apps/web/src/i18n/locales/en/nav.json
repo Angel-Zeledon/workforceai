@@ -205,7 +205,8 @@
   "subItems": {
     "featureStore": "Feature store",
     "inbox": "Inbox",
-    "transforms": "SQL models"
+    "transforms": "SQL models",
+    "dashboards": "Dashboards"
   },
   "groups": {
     "home": "Home",

@@ -14,7 +14,7 @@ from typing import Any
 
 REDACTED = "<redacted>"
 _PATTERN = re.compile(
-    r"(/s/|/f/|/c/|/api/v1/public/shares/|/api/v1/public/forms/|/api/v1/public/clients/|/api/v1/public/embed/|/p/(?=[A-Za-z0-9_-]{32,}))[^/?#\s\"']+"
+    r"(/embed/d/|/s/d/|/s/|/f/|/c/|/api/v1/public/dashboards/|/api/v1/public/shares/|/api/v1/public/forms/|/api/v1/public/clients/|/api/v1/public/embed/|/p/(?=[A-Za-z0-9_-]{32,}))[^/?#\s\"']+"
 )
 
 

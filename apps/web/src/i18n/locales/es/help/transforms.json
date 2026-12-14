@@ -138,5 +138,17 @@
   "cursor": {
     "title": "Columna cursor",
     "body": "Una columna que solo crece, como updated_at o un id autoincremental. La siguiente actualización pide a la base solo las filas con un valor mayor."
+  },
+  "quotaModels": {
+    "title": "Modelos SQL",
+    "body": "Cuántos modelos SQL guarda este espacio de trabajo frente al máximo de las cuentas de evaluación. Borra un modelo que ya no uses para hacer sitio."
+  },
+  "quotaRunsToday": {
+    "title": "Ejecuciones de modelos hoy",
+    "body": "Cuántas ejecuciones de modelos SQL empezaron hoy frente al máximo diario de las cuentas de evaluación. La cuenta vuelve a cero a medianoche UTC."
+  },
+  "quotaContracts": {
+    "title": "Contratos de datos",
+    "body": "Cuántos contratos de datos guarda este espacio de trabajo frente al máximo de las cuentas de evaluación. Quita un contrato que ya no necesites para añadir otro."
   }
 }
