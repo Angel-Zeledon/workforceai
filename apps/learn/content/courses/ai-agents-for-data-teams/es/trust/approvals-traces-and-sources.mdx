@@ -1,0 +1,64 @@
+---
+sourceHash: "46ff9cc07bbc"
+title: "Aprobaciones, trazas y la fuente de cada cifra"
+description: "Cómo las acciones de riesgo esperan a una persona, cómo leer paso a paso lo que hizo un agente y cómo comprobar de dónde salió un número."
+kind: concept
+minutes: 10
+theory: []
+docs: []
+checkpoint: "Deberías ver una aprobación pendiente que decidiste, un historial de conversación con sus pasos (agente, herramienta, aprobación, costo), una cifra que abriste hasta su archivo, celda o página, y una exportación de la auditoría con el resultado de la comprobación de la cadena."
+---
+
+En este paso aprenderás a confiar en lo que un agente te entrega y a demostrarlo después. Importa porque una cifra en un informe vale lo que vale el camino que la produjo, y un auditor pedirá ese camino.
+
+## La idea
+
+**Clases de riesgo.** Cada herramienta que un agente puede usar tiene una clase: **Solo lee**, **Prepara borradores**, **Cambia datos** (con aprobación) o **Borra o mueve dinero con aprobación**. En el producto corresponden a leer, borrador, escribir y destruir. Leer y preparar borradores se ejecutan sin interrumpir a nadie. Cambiar algo, o cualquier cosa que salga de la empresa, espera a una persona. El nivel de autonomía del agente nunca baja esa regla.
+
+**Aprobaciones.** Las acciones pendientes llegan a **Pendientes**, con **Quién** las pidió, **Qué** quiere hacer, el **Costo IA de la tarea** y el **Proyecto**. Una persona con el rol adecuado decide con **Aprobar** o **Rechazar**. La decisión se retiene unos segundos para que puedas **Deshacer**; una vez enviada es definitiva. Una acción de riesgo alto nunca se aprueba con un deslizamiento o una tecla sin una confirmación adicional. Algunas aprobaciones necesitan a dos personas distintas, y quien pidió no puede aprobar su propia petición.
+
+**Trazas.** Cada conversación queda registrada paso a paso: el pedido, a quién se asignó, cada consulta al modelo, cada uso de herramienta, cada aprobación y el entregable. El historial muestra los totales (consultas al modelo, usos de herramientas, aprobaciones y costo) y oculta los datos personales. Para una lectura sencilla, **Ver qué hizo** convierte los pasos en frases: quién leyó qué archivo y en qué versión, qué conexión consultó y quién aprobó un envío.
+
+**Fuentes.** Una cifra de una respuesta puede llevar una fuente. El sistema comprueba la cita contra lo que la tarea realmente leyó y avisa cuando no coincide: no se leyó la fuente, la cifra no está en la página o celda citada, o el documento está vencido. Una cifra sin fuente verificable se lista aparte para que la revises a mano.
+
+**El registro de auditoría.** Detrás de todo esto hay un registro en el que cada entrada compromete a la anterior, así que cualquier cambio en la historia se detecta. Un administrador puede verificar la cadena y exportarla, y la empresa puede enviar el mismo registro, en orden, a su propio sistema de seguridad.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Pendientes**. Lee **Quién**, **Qué**, **Costo IA de la tarea** y **Proyecto** en cada elemento. Usa **Ver detalle** si necesitas más y filtra con **Las que puedo decidir** o **Las que pedí yo**.
+2. Pulsa **Aprobar** o **Rechazar**. Durante la ventana de retención pulsa **Deshacer** si cambiaste de opinión. Si es una acción de riesgo alto, confirma en el cuadro **¿Aprobar una acción de riesgo alto?**.
+3. Usa **No volver a preguntar por esta clase de acción** solo para cambios internos que se pueden deshacer. Enviar, publicar, pagar, borrar y ejecutar código siempre piden aprobación, marques lo que marques.
+4. Abre **Historial de conversaciones** (la página de trazas). Elige qué conversaciones ver: **Las mías**, **De mi departamento** o **Toda la empresa**, según tu rol. Selecciona una conversación y lee sus pasos: **Pedido**, **Se asignó a**, **Consulta al modelo**, **Uso de herramienta**, **Aprobación**, **Traspaso a otro agente** y **Entregable**, cada uno con el agente, la herramienta, la hora y el costo.
+5. Pulsa **Descargar en hoja de cálculo** o **Descargar completo** para guardar la traza, o **Ver qué hizo** desde una conversación para leerla en frases sencillas. **Detalle técnico** muestra la herramienta, el modelo, el texto procesado, el costo y el riesgo.
+6. En la respuesta de un agente, selecciona una cifra subrayada, o abre **De dónde sale cada cifra**. Pulsa **Ver en el archivo** para ver el pasaje: la página, la diapositiva, o la hoja y la celda. Lee **Cifras citadas sin fuente verificable** y comprueba esas a mano.
+7. Como administrador o auditor, abre la **Consola de administración** y luego **Auditoría**. En **Exportar la auditoría**, filtra por **Actor** o **Acción**, pulsa **Ver entradas** y después **Verificar cadena**. Exporta como **CSV**, **JSON con verificación** o **ZIP (CSV + verificación)**. La pantalla te dice si la cadena está íntegra o rota en una entrada concreta.
+8. Para enviar el registro a tu equipo de seguridad, abre **Ajustes** y elige **Registro de auditoría hacia tu SIEM**. Añade un destino (OpenTelemetry, syslog seguro o un webhook firmado) y elige cómo se tratan los datos personales: **Datos personales ocultos**, **Solo lo esencial** o **Detalle completo**. La pantalla muestra **Al día** o cuánto va atrasado. Si la cadena fue alterada, el envío se detiene hasta que alguien lo revise.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación. No apruebes envíos reales de tu empresa mientras practicas: usa datos de práctica y una cuenta de prueba.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** Te ocuparás sobre todo de la exportación de la auditoría y del destino al SIEM. Comprueba **Al día** después de cualquier cambio en la red y mantén el modo de datos personales tan estricto como pida tu política.
+- **Científicos de datos.** Usa las trazas para ver qué consulta al modelo y qué herramienta produjeron un resultado, y el costo de cada paso. Lleva los fallos que encuentres a tus conjuntos de evaluación.
+- **Analistas de datos.** No pegues una cifra en un informe hasta haber abierto su fuente. Si la pantalla dice que la cifra no está en el lugar citado, trátala como no verificada, por plausible que parezca.
+
+## Errores comunes
+
+- Aprobar en bloque sin leer el **Qué**. Quien aprueba es el control.
+- Suponer que una traza se lo muestra todo a todos. Cada persona ve sus propias conversaciones; los líderes ven además las de su departamento; el servidor decide el resto.
+- Leer una cifra sin fuente verificable como «errónea». Puede ser correcta, pero el sistema no pudo confirmarla, así que debes comprobarla a mano.
+- Marcar **No volver a preguntar** para algo que no es un cambio interno y reversible. Seguirá preguntando, y debe hacerlo.
+- Exportar la auditoría sin mirar el resultado de la cadena. Una exportación con la cadena rota exige investigar primero.
+
+## Si vienes de…
+
+- **El linaje de datos.** El linaje te dice qué tabla alimentó a cuál. Una traza te dice qué agente, herramienta, versión de archivo y aprobación produjeron una respuesta, y la comprobación de fuentes une una sola cifra con una página o una celda.
+- **dbt y los registros de auditoría de un almacén.** Esos registran qué se ejecutó y quién lo ejecutó. Este registro también anota quién aprobó, y sus entradas están encadenadas para que reescribir la historia sea detectable.
+- **El historial de Copilot y ChatGPT.** Un historial de chat sirve para encontrar una conversación. Aquí el historial está pensado como evidencia: por pasos, con costo y con los datos personales ocultos.
+- **Las aprobaciones de cambios en un sistema de tickets.** La idea es la misma: decide una segunda persona. La diferencia es que la petición llega de un agente en mitad de su trabajo y se clasifica por el riesgo de la herramienta.

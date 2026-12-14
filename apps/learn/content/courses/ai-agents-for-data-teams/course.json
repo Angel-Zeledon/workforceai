@@ -1,0 +1,87 @@
+{
+  "id": "ai-agents-for-data-teams",
+  "level": "beginner",
+  "hours": 2,
+  "title": {
+    "en": "AI agents for data teams",
+    "es": "Agentes de IA para equipos de datos"
+  },
+  "summary": {
+    "en": "Use the company's AI agents in your data work, whether you are a data engineer, a data scientist or a data analyst: one chat that sends each request to the right department agent, data connections that act with your own permissions, the platform driven from Claude, ChatGPT, Cursor or Copilot over MCP, agents you build or import, approvals and traces for every action, evaluations before an agent reaches production, the model your company chooses (its own keys or a local model), data protection, and voice. Every lesson says what changes for each profession and ends with a comparison for people who come from Copilot, ChatGPT Enterprise, Copilot Studio, Fivetran, dbt or the MLflow registry.",
+    "es": "Usa los agentes de IA de la empresa en tu trabajo con datos, seas ingeniero de datos, científico de datos o analista: un chat que manda cada pedido al agente del departamento adecuado, conexiones de datos que actúan con tus propios permisos, la plataforma manejada desde Claude, ChatGPT, Cursor o Copilot por MCP, agentes que creas o importas, aprobaciones y trazas de cada acción, evaluaciones antes de que un agente llegue a producción, el modelo que elige tu empresa (sus propias claves o un modelo local), la protección de datos y la voz. Cada lección dice qué cambia para cada profesión y termina con una comparación para quien viene de Copilot, ChatGPT Enterprise, Copilot Studio, Fivetran, dbt o el registro de MLflow."
+  },
+  "outcomes": {
+    "en": [
+      "Ask the right agent for data work from one chat and know which agent answered",
+      "Connect data sources that agents read with your own permissions",
+      "Drive the platform from your AI tool over MCP, safely",
+      "Build or import an agent and promote it only after it passes evaluations",
+      "Read approvals, traces and the sources behind every answer",
+      "Know which model runs, what data leaves the company and what is masked"
+    ],
+    "es": [
+      "Pedir trabajo de datos al agente adecuado desde un solo chat y saber qué agente respondió",
+      "Conectar fuentes de datos que los agentes leen con tus propios permisos",
+      "Manejar la plataforma desde tu herramienta de IA por MCP, con seguridad",
+      "Crear o importar un agente y promoverlo solo cuando pasa las evaluaciones",
+      "Leer las aprobaciones, las trazas y las fuentes de cada respuesta",
+      "Saber qué modelo se usa, qué datos salen de la empresa y qué se enmascara"
+    ]
+  },
+  "modules": [
+    {
+      "id": "agents-at-work",
+      "title": { "en": "Agents at work", "es": "Agentes en el trabajo" },
+      "description": {
+        "en": "One chat for every request, department agents and the three views of the company.",
+        "es": "Un chat para cada pedido, agentes por departamento y las tres vistas de la empresa."
+      },
+      "steps": ["one-chat-for-every-request"]
+    },
+    {
+      "id": "connect",
+      "title": { "en": "Data and tools", "es": "Datos y herramientas" },
+      "description": {
+        "en": "Connect sources with your own permissions and drive the platform from your AI tool over MCP.",
+        "es": "Conecta fuentes con tus propios permisos y maneja la plataforma desde tu herramienta de IA por MCP."
+      },
+      "steps": ["connect-your-data-sources", "drive-the-platform-over-mcp"]
+    },
+    {
+      "id": "build",
+      "title": { "en": "Build and promote agents", "es": "Crear y promover agentes" },
+      "description": {
+        "en": "Build or import an agent, then evaluate it before it reaches production.",
+        "es": "Crea o importa un agente y evalúalo antes de que llegue a producción."
+      },
+      "steps": ["build-or-import-an-agent", "evaluate-and-promote-an-agent"]
+    },
+    {
+      "id": "trust",
+      "title": { "en": "Control and traceability", "es": "Control y trazabilidad" },
+      "description": {
+        "en": "Approvals by risk, traces of every action and the sources behind every figure.",
+        "es": "Aprobaciones según el riesgo, trazas de cada acción y las fuentes de cada cifra."
+      },
+      "steps": ["approvals-traces-and-sources"]
+    },
+    {
+      "id": "models-and-data",
+      "title": { "en": "Models and data protection", "es": "Modelos y protección de datos" },
+      "description": {
+        "en": "The model your company chooses, on its own keys or on its own servers, and what never leaves.",
+        "es": "El modelo que elige tu empresa, con sus claves o en sus servidores, y lo que nunca sale."
+      },
+      "steps": ["choose-the-model", "protect-sensitive-data"]
+    },
+    {
+      "id": "everyday",
+      "title": { "en": "Everyday work", "es": "El día a día" },
+      "description": {
+        "en": "Voice mode, voice control of the screens, and deliverables in your team's own templates.",
+        "es": "Modo voz, control de las pantallas por voz y entregables en las plantillas de tu equipo."
+      },
+      "steps": ["voice-mode-and-voice-control", "templates-glossary-and-calendar"]
+    }
+  ]
+}
