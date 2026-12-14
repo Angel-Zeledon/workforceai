@@ -29,6 +29,8 @@ import {
 } from '@/components/orchestration/graph';
 import { FALLBACK_STEP_TYPES } from '@/components/orchestration/starter';
 import { usePt } from '@/components/orchestration/usePt';
+import { BackfillDialog } from '@/components/transforms/BackfillDialog';
+import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -61,6 +63,8 @@ export function OrchestrationDetail() {
   const [newType, setNewType] = useState('');
   const [runParams, setRunParams] = useState<Record<string, string>>({});
   const [showRun, setShowRun] = useState(false);
+  const [showBackfill, setShowBackfill] = useState(false);
+  const { t: tTransforms } = useTranslation('transforms');
   const loaded = useRef(false);
 
   const pipeline = useQuery({ queryKey: ['orch-pipeline', id], queryFn: () => orchestrationApi.get(id) });
@@ -200,6 +204,7 @@ export function OrchestrationDetail() {
         overflow={
           canWrite
             ? [
+                { label: tTransforms('runs.backfill'), onSelect: () => setShowBackfill(true) },
                 { label: t('pipelines.clearCache'), onSelect: () => clearCache.mutate() },
                 ...(access.isAdmin ? [{ label: t('pipelines.delete'), onSelect: () => { if (window.confirm(t('pipelines.deleteConfirm'))) remove.mutate(); }, destructive: true }] : []),
               ]
@@ -221,6 +226,7 @@ export function OrchestrationDetail() {
           />
         }
       />
+      {showBackfill && <BackfillDialog open wsId={ws} pipelineId={id} onClose={() => setShowBackfill(false)} />}
       {notice && (
         <p role={notice.tone === 'error' ? 'alert' : 'status'} className={notice.tone === 'error' ? 'text-danger-600' : 'text-success-700'}>
           {notice.text}

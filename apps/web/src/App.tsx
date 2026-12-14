@@ -76,6 +76,7 @@ const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then(
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const StartFlow = lazy(() => import('@/pages/StartFlow').then((m) => ({ default: m.StartFlow })));
+const Transforms = lazy(() => import('@/pages/Transforms').then((m) => ({ default: m.Transforms })));
 const RagOps = lazy(() => import('@/pages/RagOps').then((m) => ({ default: m.RagOps })));
 const NotebookServers = lazy(() => import('@/pages/NotebookServers').then((m) => ({ default: m.NotebookServers })));
 const DeviceApprove = lazy(() => import('@/pages/DeviceApprove').then((m) => ({ default: m.DeviceApprove })));
@@ -195,7 +196,6 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/runs/charts/:dashId" element={<RunChartView />} />
         {/* nav-personas: areas arriving with in-flight branches (swap the element when they merge, see nav/areas.ts). */}
         <Route path="/workspaces/:wsId/requests" element={<AreaPlaceholder area="requests" />} />
-        <Route path="/workspaces/:wsId/transforms" element={<AreaPlaceholder area="transforms" />} />
         <Route path="/workspaces/:wsId/queries" element={<AreaPlaceholder area="queries" />} />
         <Route path="/workspaces/:wsId/explore" element={<AreaPlaceholder area="explore" />} />
         <Route path="/workspaces/:wsId/dashboards" element={<AreaPlaceholder area="dashboards" />} />
@@ -348,6 +348,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/feature-store" element={<FeatureStore />} />
         <Route path="/workspaces/:wsId/inbox" element={<Inbox />} />
         <Route path="/workspaces/:wsId/rag" element={<RagOps />} />
+        <Route path="/workspaces/:wsId/transforms" element={<Transforms />} />
         <Route
           path="/workspaces/:wsId/datasets/:dataSourceId"
           element={<Datasets />}

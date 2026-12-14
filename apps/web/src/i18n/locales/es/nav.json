@@ -204,7 +204,8 @@
   "serviceStatus": "Estado del servicio",
   "subItems": {
     "featureStore": "Almacén de variables",
-    "inbox": "Bandeja"
+    "inbox": "Bandeja",
+    "transforms": "Modelos SQL"
   },
   "groups": {
     "home": "Inicio",

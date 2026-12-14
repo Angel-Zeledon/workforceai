@@ -161,6 +161,13 @@ class PlanLimits(BaseModel):
     max_validation_suites: int | None = Field(default=None, ge=0)
     max_validation_runs_per_day: int | None = Field(default=None, ge=0)
 
+    # w1-de-transforms: SQL models (all versions of a workspace), model runs per UTC day, the
+    # most partitions one backfill may hold, and stored data contracts. ``None`` = unlimited.
+    max_transform_models: int | None = Field(default=None, ge=0)
+    max_transform_runs_per_day: int | None = Field(default=None, ge=0)
+    max_backfill_partitions: int | None = Field(default=None, ge=1)
+    max_data_contracts: int | None = Field(default=None, ge=0)
+
     # Feature store: feature views (latest versions, not archived) and rows
     # held in the online store, per workspace. ``None`` = unlimited.
     max_feature_views: int | None = Field(default=None, ge=0)
@@ -318,6 +325,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_labeling_items": 2_000,
         "max_validation_suites": 10,
         "max_validation_runs_per_day": 50,
+        "max_transform_models": 10,
+        "max_transform_runs_per_day": 50,
+        "max_backfill_partitions": 31,
+        "max_data_contracts": 10,
         "max_feature_views": 10,
         "max_online_feature_rows": 100_000,
         "max_feature_stream_ingests": 2,
@@ -1576,6 +1587,16 @@ class Settings(BaseSettings):
     ragops_hashing_dim: int = Field(384, ge=64, le=2048)
     ragops_guardrail_event_days: int = Field(30, ge=1)
     ragops_guardrail_judge_timeout_seconds: float = Field(20.0, gt=0)
+    # --- Transform layer (package ``transforms``): SQL models, incremental sync, backfill ---
+    # Kill switch (PYCARET_TRANSFORMS_ENABLED); rows a model reads / writes per run; the time one
+    # model run may take; models per workspace; partitions of one backfill.
+    transforms_enabled: bool = True
+    transform_max_input_rows: int = Field(2_000_000, ge=1)
+    transform_max_output_rows: int = Field(2_000_000, ge=1)
+    transform_timeout_seconds: int = Field(300, ge=5, le=3600)
+    transform_max_models: int = Field(500, ge=1)
+    transform_backfill_max_partitions: int = Field(366, ge=1)
+    transform_backfill_max_concurrency: int = Field(4, ge=1, le=16)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False

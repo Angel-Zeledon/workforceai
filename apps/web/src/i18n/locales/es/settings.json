@@ -386,7 +386,10 @@
       "manualLinks": "Vínculos manuales",
       "activityEvents": "Eventos de actividad guardados",
       "inboxRoutes": "Rutas a chat y avisos",
-      "watches": "Elementos seguidos"
+      "watches": "Elementos seguidos",
+      "transformModels": "Modelos SQL",
+      "transformRunsToday": "Ejecuciones de modelos hoy",
+      "dataContracts": "Contratos de datos"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

@@ -386,7 +386,10 @@
       "manualLinks": "Links added by hand",
       "activityEvents": "Activity events kept",
       "inboxRoutes": "Chat and paging routes",
-      "watches": "Followed items"
+      "watches": "Followed items",
+      "transformModels": "SQL models",
+      "transformRunsToday": "Model runs today",
+      "dataContracts": "Data contracts"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

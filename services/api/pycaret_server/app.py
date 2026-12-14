@@ -263,6 +263,9 @@ async def _lifespan(app: FastAPI):
 
         scheduler_lock.schedule_heartbeat()
         pipedag_engine.schedule_sweep()
+        from pycaret_server.transforms import schedule as transforms_schedule
+
+        transforms_schedule.schedule_backfill_sweep()
     except Exception:  # noqa: BLE001
         import logging
 
@@ -909,6 +912,13 @@ def create_app() -> FastAPI:
     app.include_router(ragops_api.router, prefix="/api/v1")
     app.include_router(ragops_guard_api.router, prefix="/api/v1")
     app.include_router(ragops_agents_api.router, prefix="/api/v1")
+
+    # w1-de-transforms: SQL models, DAG, backfill, stored data contracts.
+    from pycaret_server.api import data_contracts as data_contracts_api
+    from pycaret_server.api import transforms as transforms_api
+
+    app.include_router(transforms_api.router, prefix="/api/v1")
+    app.include_router(data_contracts_api.stored_router, prefix="/api/v1")
 
     # Registry governance: aliases, transfers between workspaces / installations, CI status,
     # column-level lineage, OpenLineage export, catalog sync, audit streams.

@@ -669,6 +669,14 @@ def run_data_validation(job_id: str) -> None:
 
 
 @_emits_schedule_failed
+def run_data_contract_check(job_id: str) -> None:
+    """Scheduled check of a stored data contract (target = the contract id)."""
+    from pycaret_server.contracts.service import run_scheduled
+
+    run_scheduled(job_id)
+
+
+@_emits_schedule_failed
 def run_fairness_check(job_id: str) -> None:
     """Check the fairness of a deployment's recent decisions (`fairness.monitor`)."""
     from pycaret_server.fairness.monitor import run_check
@@ -713,6 +721,7 @@ JOB_HANDLERS = {
     "validation_monitor": run_validation_monitor,
     "fairness_check": run_fairness_check,
     "data_validation": run_data_validation,
+    "data_contract_check": run_data_contract_check,
     "feature_materialize": run_feature_materialize,
     "model_monitor": run_model_monitor,
     "pipedag_run": run_pipedag,

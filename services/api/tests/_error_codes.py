@@ -40,6 +40,8 @@ HELPERS = {
     "FormulaError",
     "MetricExprError",
     "StepError",
+    "TransformError",
+    "RefError",
     "InteropError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
@@ -114,6 +116,10 @@ EXTRA = {
     "contract_dates_unparseable": "A date column has values that cannot be read as dates.",
     "contract_too_few_rows": "The data has fewer rows than the contract requires.",
     "contract_stale_data": "The newest date in the data is older than the contract allows.",
+    "contract_too_many_rows": "The data has more rows than the contract allows.",
+    "contract_volume_change": "The number of rows changed by more than the contract allows since the last check.",
+    "contract_sla_missed": "The data was not brought up to date within the freshness limit of the contract.",
+    "contract_unreadable": "The dataset could not be read for the check.",
 }
 #: Errors raised with ``code=`` + params kwargs by the engine and the API domain
 #: layer; the API forwards them (``errors.from_exception``). ``StepValidationError``

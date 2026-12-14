@@ -103,6 +103,9 @@ class UsageItem(BaseModel):
         "activity_events",
         "inbox_routes",
         "watches",
+        "transform_models",
+        "transform_runs_today",
+        "data_contracts",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -215,6 +218,11 @@ class PlanLimitsRead(BaseModel):
     max_labeling_items: int | None = None
     max_validation_suites: int | None = None
     max_validation_runs_per_day: int | None = None
+    # w1-de-transforms.
+    max_transform_models: int | None = None
+    max_transform_runs_per_day: int | None = None
+    max_backfill_partitions: int | None = None
+    max_data_contracts: int | None = None
     max_tracking_imports_per_day: int | None = None
     max_explained_rows_per_day: int | None = None
     # INT21c: scale and cloud integrations.
@@ -392,6 +400,24 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
     from pycaret_server.genai.online import evals_today
 
     return evals_today(db, workspace_id)
+
+
+def _transform_models(db: Session, workspace_id: str) -> int:
+    from pycaret_server.transforms.limits import model_count
+
+    return model_count(db, workspace_id)
+
+
+def _transform_runs_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.transforms.limits import runs_today
+
+    return runs_today(db, workspace_id)
+
+
+def _data_contracts(db: Session, workspace_id: str) -> int:
+    from pycaret_server.contracts.service import contract_count
+
+    return contract_count(db, workspace_id)
 
 
 def _limits_read(plan: str) -> PlanLimitsRead | None:
@@ -652,6 +678,28 @@ def get_billing(
                 label="Followed items",
                 current=activity_limits.watch_count(db, ws.id),
                 max=cap("max_watches"),
+                unit="count",
+            ),
+            UsageItem(
+                key="transform_models",
+                label="SQL models",
+                current=_transform_models(db, ws.id),
+                max=cap("max_transform_models"),
+                unit="count",
+            ),
+            UsageItem(
+                key="transform_runs_today",
+                label="Model runs today",
+                current=_transform_runs_today(db, ws.id),
+                max=cap("max_transform_runs_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
+                key="data_contracts",
+                label="Data contracts",
+                current=_data_contracts(db, ws.id),
+                max=cap("max_data_contracts"),
                 unit="count",
             ),
             UsageItem(

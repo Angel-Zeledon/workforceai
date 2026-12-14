@@ -204,7 +204,8 @@
   "serviceStatus": "Service status",
   "subItems": {
     "featureStore": "Feature store",
-    "inbox": "Inbox"
+    "inbox": "Inbox",
+    "transforms": "SQL models"
   },
   "groups": {
     "home": "Home",

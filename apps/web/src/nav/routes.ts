@@ -480,7 +480,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
     items: [
       { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data', scope: 'either' },
       { section: 'prepare', label: 'prepare', icon: Wand2, routeId: 'workspace.prepare', scope: 'either' },
-      ws('transforms', 'transforms', Shapes, 'workspace.transforms', { placeholder: true }),
+      ws('transforms', 'transforms', Shapes, 'workspace.transforms'),
       { section: 'featureStore', label: 'featureStore', icon: Layers, routeId: 'workspace.featureStore', scope: 'either' },
       { section: 'labeling', label: 'labeling', icon: Tag, routeId: 'workspace.labeling', scope: 'either' },
     ],

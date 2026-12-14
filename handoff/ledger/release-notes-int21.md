@@ -370,6 +370,7 @@ Seams:
 Migration c4e6a8b0d2f1 (down a8c2e4f6b1d3). See task-analyst-dash-report.md. API 59 tests and web 79 tests passed in Docker.
 
 - ADDED Dashboards: versioned documents of kpi/table/bar/line/pie/text panels over approved metrics, saved query plans or (via seam) saved SQL queries; global date and category filters; read-only snapshot links; Reports > Dashboards pages en+es; docs en+es; evaluation cap 10 dashboards per workspace.
+
 ## w1 de-transforms (2026-12-13)
 
 - ADDED: SQL models: SELECT statements that read each other (`[[model:]]`, `[[data:]]`, `[[table:]]`, `[[var:]]`), DAG with cycle check, view / table / incremental results kept as dataset versions, versions of the SQL, tests that gate the output, generated docs, run history, preview. Local DuckDB (SQLite fallback) or pushed down to one SQL connection.

@@ -557,6 +557,16 @@ def _handle_autofe(job: Job, session) -> None:
     handle_job(job, session)
 
 
+def _handle_transform_run(job: Job, session) -> None:
+    """Run the SQL models of a transform run (``pycaret_server.transforms``)."""
+    from pycaret_server.transforms.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("transform_run", _handle_transform_run)
+
+
 def _handle_dataprep_run(job: Job, session) -> None:
     """Build a derived dataset from its recipe (Prepare data)."""
     from pycaret_server.dataprep.service import handle_job

@@ -14,6 +14,7 @@ import type helpStudio from '@/i18n/locales/en/help/studio.json';
 import type helpTerms from '@/i18n/locales/en/help/terms.json';
 import type helpValreport from '@/i18n/locales/en/help/valreport.json';
 import type helpTraining from '@/i18n/locales/en/help/training.json';
+import type helpTransforms from '@/i18n/locales/en/help/transforms.json';
 import type helpWorkspace from '@/i18n/locales/en/help/workspace.json';
 import { InfoTooltip } from './InfoTooltip';
 
@@ -33,7 +34,8 @@ export type HelpId =
   | `inbox.${Extract<keyof typeof helpInbox, string>}`
   | `account.${Extract<keyof typeof helpAccount, string>}`
   | `analysis.${Extract<keyof typeof helpAnalysis, string>}`
-  | `platform.${Extract<keyof typeof helpPlatform, string>}`;
+  | `platform.${Extract<keyof typeof helpPlatform, string>}`
+  | `transforms.${Extract<keyof typeof helpTransforms, string>}`;
 
 export interface HelpTipProps {
   /** Entry with `title`, `body` and optionally `example`. */
