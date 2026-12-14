@@ -198,7 +198,7 @@ class PlanLimits(BaseModel):
     max_pivot_cells: int | None = Field(default=None, ge=1)
     max_saved_pivots: int | None = Field(default=None, ge=0)
     # Rows one pivot reads from a dataset (the rest is left out and the result says so).
-    max_pivot_rows: int | None = Field(default=None, ge=1000)
+    max_pivot_rows: int | None = Field(default=None, ge=1)
 
     # Model serving (``serving_ops``): dedicated serving runtimes a workspace may keep, the
     # replicas one runtime may ask for, stream consumers, async predictions waiting at once and
