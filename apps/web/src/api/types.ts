@@ -4859,6 +4859,8 @@ export interface EdgeExportPreview {
   effect?: string | null;
   parity: { agreement?: number | null; normalised_error?: number | null; passed: boolean };
   accepted?: boolean;
+}
+
 // ──────────────────────────────────────────────────────────── two-factor authentication
 
 export type MfaFactorKind = 'totp' | 'webauthn';
