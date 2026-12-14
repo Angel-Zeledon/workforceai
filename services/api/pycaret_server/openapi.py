@@ -153,6 +153,10 @@ TAGS: list[dict[str, str]] = [
         "train a classifier and classify new photos over HTTP.",
     },
     {
+        "name": "ui-state",
+        "description": "The caller's own shell state: persona preset, recently opened items, pins and sidebar groups.",
+    },
+    {
         "name": "project-state",
         "description": "Per-user state of a project, such as the last step reached.",
     },
