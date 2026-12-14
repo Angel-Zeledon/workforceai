@@ -1,0 +1,46 @@
+---
+sourceHash: "6e6adc7256c5"
+title: "Crea un agente con herramientas, clases de riesgo y aprobaciones"
+description: "Define un agente con instrucciones y herramientas, entiende las clases de riesgo de lectura, escritura y destructiva, y aprueba o rechaza los pasos que cambian algo."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/ai-agents", "api/agent-operations"]
+checkpoint: "Deberías ver un agente con una versión guardada, una ejecución cuyos pasos listan las llamadas a herramientas y un paso de escritura esperando en la bandeja de aprobaciones, que puedes aprobar o rechazar con un motivo."
+---
+
+En este paso crearás un agente que trabaja hacia un objetivo por pasos, y mantendrás el control de los pasos que cambian algo. Importa porque un modelo de lenguaje propone acciones, y la plataforma, no el modelo, decide cuáles se ejecutan.
+
+## La idea
+
+Un **agente** tiene un nombre y una lista de **versiones**. Una versión guarda sus instrucciones, sus herramientas, sus límites y sus reglas de aprobación, y nunca cambia; al guardar de nuevo se crea la versión siguiente, y cada ejecución registra la versión que usó. En cada paso el modelo responde con una decisión: llamar a una herramienta o dar la respuesta final. La plataforma comprueba la decisión, ejecuta la herramienta y registra el paso. Cada herramienta tiene una clase de riesgo. Las herramientas de **lectura** solo miran y se ejecutan solas, como listar despliegues o predecir. Las de **escritura** cambian algo pequeño que se puede deshacer, como un comentario, y esperan aprobación salvo que la versión permita ejecutarlas solas. Las **destructivas** cambian lo que otros usan, como apuntar un despliegue a otro modelo; siempre esperan a un aprobador o se rechazan. Una aprobación es una llamada en espera que una persona acepta o rechaza; un rechazo muestra su motivo al modelo, que puede probar otra cosa.
+
+Las herramientas se ejecutan como la persona que inició la ejecución, salvo que el agente tenga identidad propia. Cada ejecución puede tener además un tope de coste y un límite de pasos.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos**, luego **Agentes**, y crea un agente con un nombre e instrucciones claras sobre lo que puede y no puede hacer.
+2. Añade herramientas del catálogo. Revisa la clase de riesgo de cada una antes de añadirla, y deja fuera las que la tarea no necesita.
+3. Fija las reglas de aprobación y los límites: pasos, llamadas a herramientas, llamadas de escritura y coste por ejecución.
+4. Guarda. Inicia una ejecución con una tarea y abre sus pasos para leer cada decisión y cada resultado.
+5. Cuando un paso espere, abre la bandeja de aprobaciones, lee los argumentos y aprueba o rechaza con un motivo.
+6. Si una ejecución falla, lee su código de error. Una llamada de solo lectura se repite; una llamada que cambió algo nunca la repite la plataforma por sí sola, así que revisa su efecto antes de volver a ejecutar.
+
+</Steps>
+
+## Errores comunes
+
+- Dar al agente todas las herramientas. Cada herramienta extra es otra forma de actuar mal.
+- Poner una herramienta de escritura para que se ejecute sola sin pensar en deshacerla.
+- Volver a ejecutar tras un fallo en una llamada que cambia algo sin comprobar lo que ya hizo.
+
+## Si vienes de…
+
+- **OpenAI Agents SDK o LangGraph.** Escribes el bucle en código. Aquí el bucle, las clases de riesgo y la bandeja de aprobaciones forman parte de la plataforma, y las versiones se guardan.
+- **AWS Bedrock Agents.** Los grupos de acciones hacen el papel de herramientas. Aquí las aprobaciones y las clases de riesgo son explícitas por herramienta, y cada ejecución guarda una traza.
+- **Automatizaciones tipo Zapier.** Ejecutan pasos fijos. Un agente elige sus pasos, así que las reglas de aprobación son lo que lo mantiene dentro de límites.

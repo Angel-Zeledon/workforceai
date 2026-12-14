@@ -1,0 +1,46 @@
+---
+sourceHash: "643cc6982203"
+title: "Deja que un agente llame a tu modelo desplegado como herramienta"
+description: "Cada modelo desplegado puede convertirse en una herramienta que un agente usa para responder preguntas. Lee su manifiesto, revisa su riesgo y haz una prueba antes de fiarte de sus respuestas."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/ai-agents", "api/agent-operations"]
+checkpoint: "Deberías ver un modelo desplegado listado como herramienta de agente con su esquema de entrada y su clase de riesgo de lectura, y una ejecución de prueba de un agente que pidió predicciones al modelo y dio la respuesta con su traza."
+---
+
+En este paso dejarás que un agente pida predicciones a uno de tus modelos, y mantendrás a la vista los límites de ese permiso. Importa porque un modelo que responde preguntas es útil, pero solo si el agente no puede cambiar nada de lo que forma parte del modelo.
+
+## La idea
+
+Un **agente** trabaja hacia un objetivo en pasos. En cada paso un modelo de lenguaje elige una herramienta o la respuesta final; la plataforma comprueba la elección, pregunta a una persona cuando el paso cambia algo, ejecuta la herramienta y lo registra. El modelo nunca ejecuta nada por sí solo. Cada modelo desplegado puede exponerse como herramienta propia, con el nombre `deployment:<endpoint>`. Su **manifiesto de herramienta** describe su nombre, su esquema de entrada (filas con una propiedad por columna de entrada, con las categorías listadas cuando la columna tiene pocos valores) y su clase de riesgo. Llamar a `predict` es un paso de **lectura**, así que se ejecuta sin aprobación; cualquier cosa que cambie un despliegue es un paso **destructivo** y siempre espera a un aprobador.
+
+Las herramientas se ejecutan como la persona que inició la ejecución, salvo que el agente tenga identidad propia. Cada paso aparece en la traza de la ejecución.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos** y elige **Agentes**. Crea un agente con instrucciones claras y añade la herramienta de tu modelo desplegado, la entrada `deployment:` que corresponde a su endpoint.
+2. Revisa el manifiesto de la herramienta: las columnas de entrada, sus tipos y la clase de riesgo **lectura**.
+3. Guarda el agente. Cada guardado crea una versión nueva, y una ejecución registra la versión que usó.
+4. Inicia una ejecución de prueba con una tarea que necesite una predicción, por ejemplo "puntúa este cliente y explica el resultado con las filas que recibiste".
+5. Abre los pasos de la ejecución. Comprueba que el agente envió filas con las columnas correctas, lee la predicción y mira la respuesta final.
+6. Mantén solo herramientas de lectura en un agente que responde preguntas. Añade una herramienta de escritura o destructiva solo con un paso de aprobación.
+
+</Steps>
+
+## Errores comunes
+
+- Enviar al agente filas con nombres de columna distintos. La herramienta rechaza las filas que no coinciden con el esquema, y el paso muestra el error.
+- Dar al agente una herramienta que no necesita. Menos herramientas significan menos formas de equivocarse.
+- Fiarse de la respuesta del modelo sin ver sus entradas. Abre la traza y revisa las filas que se enviaron.
+
+## Si vienes de…
+
+- **Amazon Bedrock Agents.** Los grupos de acciones y sus esquemas hacen el papel de herramientas. Aquí la herramienta sale del manifiesto de un modelo desplegado, y la clase de riesgo decide si una persona debe aprobar un paso.
+- **LangChain.** Una herramienta es una función de Python que llama el agente. Aquí las herramientas se declaran en la plataforma, con esquemas y clases de riesgo, y las llamadas pasan por su API.
+- **Llamada de funciones de OpenAI.** El modelo elige una función con argumentos, como aquí. La diferencia es que la plataforma comprueba cada llamada antes de ejecutarla.

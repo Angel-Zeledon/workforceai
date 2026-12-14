@@ -1,0 +1,43 @@
+---
+title: "Deploy a model and roll out a new one with shadow, canary or blue/green"
+description: "Test an endpoint, add a challenger, compare it on real traffic in shadow mode and move traffic in steps with an automatic rollback."
+kind: app
+minutes: 10
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/deploy-and-test", "guides/deployments/rollouts"]
+checkpoint: "You should see an endpoint with a test prediction, a challenger in shadow mode with agreement numbers, and a rollout card showing the current step, its share of traffic and the errors and latency of the new model."
+---
+
+In this step you will replace the model behind an endpoint without changing its address and without a bad model reaching everyone. It matters because a rollout that goes wrong should cost a few requests, not a day of wrong answers.
+
+## The idea
+
+An endpoint has a stable URL and one serving model. A **challenger** is a second model attached to the endpoint. A **rollout** moves traffic to a challenger in one of three ways. In **shadow** mode the challenger scores a copy of each request and its answers are only recorded, so callers always get the current model. A **canary** gives the challenger a growing share of requests, for example 10%, then 25%, 50% and all. **Blue/green** switches all requests at once while the old model stays loaded for an instant rollback. During a rollout the platform measures errors and latency on the new model and returns the old one by itself if it gets worse. If the new model fails a request, the current model answers it, so callers do not see an error caused by the rollout.
+
+## Step by step
+
+<Steps>
+
+1. Open the endpoint from **Deployments** and use the test panel on the **Serving** tab with a real sample row. Check the answer before you go further.
+2. Open the **Challengers** tab and add the new model. Start in **Shadow** mode and let it run on real traffic.
+3. Compare the two models' answers in the challenger's card: how often they agree and how far their scores differ.
+4. On the **Serving** tab, under **Rollout**, select **Start rollout**. Pick the challenger and the strategy. For a canary, set the steps (for example `10, 25, 50`) and how long each step lasts. For blue/green, set how long to watch after the switch.
+5. Follow the card: the current step, its share of traffic, the errors and latency measured on the new model, and the history of steps.
+6. When the last step finishes, the new model becomes the endpoint's model and the old one stays as a paused former champion.
+
+</Steps>
+
+## Common mistakes
+
+- Skipping shadow mode for a model that disagrees often with the current one. Find out why before callers see it.
+- Starting a rollout without enough requests in each step. A step ends on time, and a small sample tells you little.
+- Expecting a routing key to change the split. Send the `X-Routing-Key` header so the same caller keeps meeting the same model during a canary.
+
+## If you come from…
+
+- **SageMaker production variants.** Traffic weights between variants are the closest match to a canary. Here the steps and the automatic rollback are part of the rollout.
+- **Kubernetes ingress canaries.** These split traffic by annotation. Here the split, the metrics and the rollback are set in the platform, not in the cluster.
+- **Vertex AI traffic split.** The split between deployed models is similar. The shadow mode here compares answers without serving them.

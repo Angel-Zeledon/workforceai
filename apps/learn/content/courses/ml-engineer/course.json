@@ -1,0 +1,132 @@
+{
+  "id": "ml-engineer",
+  "level": "intermediate",
+  "hours": 3,
+  "title": {
+    "en": "mymlflow for ML engineers",
+    "es": "mymlflow para ingenieros de ML"
+  },
+  "summary": {
+    "en": "Take a model from a file or a run to a safe production endpoint, task first: import and check a model, register it with approvals, roll it out with shadow, canary or blue/green, deploy to your cloud or Kubernetes target, watch drift and accuracy, set SLOs and manage a fleet, run training on your own compute agents, and trace each prediction back to its model file. Every lesson ends with a comparison for people who come from SageMaker, Vertex AI, Kubernetes or Prometheus. An evaluation account has every feature, with clear volume limits.",
+    "es": "Lleva un modelo desde un archivo o una ejecución hasta un endpoint de producción seguro, empezando por la tarea: importa y comprueba un modelo, regístralo con aprobaciones, despliégalo en modo sombra, canario o azul/verde, publícalo en tu destino de nube o de Kubernetes, vigila la deriva y la precisión, fija SLO y gestiona una flota, entrena en tus propios agentes de cómputo y traza cada predicción hasta su archivo de modelo. Cada lección termina con una comparación para quien viene de SageMaker, Vertex AI, Kubernetes o Prometheus. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
+  },
+  "outcomes": {
+    "en": [
+      "Import a trained model and check it before it serves",
+      "Register versions and require approval before go-live",
+      "Roll out a new model with shadow, canary or blue/green and a rollback",
+      "Connect a cloud or Kubernetes target and deploy to it",
+      "Watch drift, data quality and accuracy, and set SLO alerts",
+      "Run training on your own machines and trace predictions to their model file"
+    ],
+    "es": [
+      "Importar un modelo entrenado y comprobarlo antes de servir",
+      "Registrar versiones y exigir aprobación antes de publicar",
+      "Cambiar a un modelo nuevo con sombra, canario o azul/verde y una vuelta atrás",
+      "Conectar un destino de nube o Kubernetes y desplegar en él",
+      "Vigilar la deriva, la calidad de los datos y la precisión, y fijar alertas de SLO",
+      "Entrenar en tus propias máquinas y trazar las predicciones hasta su archivo de modelo"
+    ]
+  },
+  "modules": [
+    {
+      "id": "models",
+      "title": {
+        "en": "Import and check",
+        "es": "Importar y comprobar"
+      },
+      "description": {
+        "en": "Bring a model trained elsewhere into the registry and check it in a sandbox.",
+        "es": "Trae a registro un modelo entrenado fuera y compruébalo en un entorno aislado."
+      },
+      "steps": [
+        "import-and-check-a-model"
+      ]
+    },
+    {
+      "id": "registry",
+      "title": {
+        "en": "Registry and approvals",
+        "es": "Registro y aprobaciones"
+      },
+      "description": {
+        "en": "Manage versions and statuses, and put a second person between a model and production.",
+        "es": "Gestiona versiones y estados, y pon a una segunda persona entre el modelo y producción."
+      },
+      "steps": [
+        "registry-and-approvals"
+      ]
+    },
+    {
+      "id": "serving",
+      "title": {
+        "en": "Serve and roll out",
+        "es": "Servir y cambiar"
+      },
+      "description": {
+        "en": "Deploy an endpoint and move traffic to a new model step by step.",
+        "es": "Despliega un endpoint y mueve el tráfico a un modelo nuevo paso a paso."
+      },
+      "steps": [
+        "deploy-canary-and-shadow"
+      ]
+    },
+    {
+      "id": "targets",
+      "title": {
+        "en": "Cloud targets",
+        "es": "Destinos en la nube"
+      },
+      "description": {
+        "en": "Connect the platforms you run and let mymlflow deploy, sync and roll back there.",
+        "es": "Conecta las plataformas que gestionas y deja que mymlflow despliegue, sincronice y vuelva atrás."
+      },
+      "steps": [
+        "deploy-targets-in-the-cloud"
+      ]
+    },
+    {
+      "id": "operations",
+      "title": {
+        "en": "Operate",
+        "es": "Operar"
+      },
+      "description": {
+        "en": "Watch drift and accuracy, set SLOs and act on a fleet of endpoints.",
+        "es": "Vigila la deriva y la precisión, fija SLO y actúa sobre una flota de endpoints."
+      },
+      "steps": [
+        "drift-and-model-monitoring",
+        "slos-fleet-and-autoscaling"
+      ]
+    },
+    {
+      "id": "compute",
+      "title": {
+        "en": "Compute",
+        "es": "Cómputo"
+      },
+      "description": {
+        "en": "Run training on your own machines and place models on Kubernetes.",
+        "es": "Entrena en tus propias máquinas y coloca modelos en Kubernetes."
+      },
+      "steps": [
+        "compute-agents-and-kubernetes"
+      ]
+    },
+    {
+      "id": "trust",
+      "title": {
+        "en": "Trust",
+        "es": "Confianza"
+      },
+      "description": {
+        "en": "Trace each prediction to its model version and check model files before loading.",
+        "es": "Traza cada predicción hasta su versión de modelo y comprueba los archivos antes de cargarlos."
+      },
+      "steps": [
+        "prediction-tracing-and-artifact-integrity"
+      ]
+    }
+  ]
+}

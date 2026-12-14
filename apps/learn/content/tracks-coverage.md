@@ -48,6 +48,15 @@ the `app` block, and moving it into the module where it belongs.
 | Start with a question | | | `questions/start-with-a-question` |
 | Ask your data and builder | | | `questions/ask-your-data` |
 | My customers (segments, best customers, cohorts, overdue) | | | `know-your-data/my-customers` |
+| SQL models, references, materialisation and backfill | `transforms/sql-models-and-backfill` | | |
+| Connectors and incremental sync (cursor and keys) | `sources/connectors-and-incremental-sync` | | |
+| Stored data contracts, freshness and breach alerts | `freshness/data-contracts` | | |
+| Catalog, owners, sensitivity, glossary and certification | `governance/catalog-and-glossary` | | |
+| Global search, lineage side panel, manual links and inbox | `governance/search-lineage-and-inbox` | | |
+| Model upload (joblib, pickle, boosters, ONNX) and sandbox check | | `handoff/upload-a-trained-model` | |
+| Run diff, what probably moved a metric | | `tracking/compare-two-runs` | |
+| Time and cost estimate before a run, training job ceiling | | `reproducibility/estimate-before-you-train` | |
+| Deployed models as agent tools (read risk, trace) | | `agents/models-as-agent-tools` | |
 | Metric definitions | `handoff/hand-data-to-ds-and-da` (suggest drafts) | | `governed-metrics/governed-metrics` |
 | Why it changed, recurring summaries | | | `governed-metrics/why-it-changed` |
 | Chart types, public read-only share links | | | `share/charts-and-shared-results` |
@@ -56,19 +65,38 @@ the `app` block, and moving it into the module where it belongs.
 | Batch predictions | | | `predictions-tables/batch-predictions-as-tables` |
 | Scheduled predictions, private link, webhook | | | `predictions-tables/scheduled-lists-and-exports` |
 | Impact, action rule, control group, real results | | | `impact/measure-business-impact` |
+| SQL editor, parameters, saved queries and their versions | | | `workbench/sql-editor-and-saved-queries` |
+| Pivots, segment comparison, cohorts and funnels | | | `workbench/pivots-cohorts-and-funnels` |
+| Dashboards, filters, versions and snapshot links | | | `workbench/dashboards-and-snapshots` |
+| Semantic model (tables, relationships, measures) | | | `governed-metrics/semantic-models` |
+| Row security and View as | | | `share/row-security` |
+| Scheduled reports and alerts (email, webhook) | | | `predictions-tables/scheduled-reports-and-alerts` |
 
 ## Coming soon (placeholders, fill when each feature lands)
 
-| Feature (in flight) | Placeholder | Where to add the real lesson |
-|---|---|---|
-| SQL transforms (models, refs, materialisation, backfill) | `data-engineer`: `coming-soon/sql-transforms` | `data-engineer` module `freshness` or a new module after `quality`; also mention in `handoff/hand-data-to-ds-and-da` |
-| Connector gallery and incremental sync, entity-graph lineage, global search, inbox, persona homes | `data-engineer`: `coming-soon/connectors-graph-and-inbox` | `sources/connect-a-source` (gallery), `governance/lineage-and-contracts` (graph), plus a short lesson for inbox and search; add the same links to the DS and DA tracks |
-| Model upload (joblib, pickle, boosters, ONNX), run diff, cost and time estimate, agents runtime and model-as-tool, persona home | `data-scientist`: `coming-soon/upload-run-diff-and-agents` | `handoff` (upload), `tracking/compare-and-report` (run diff), `reproducibility/reproduce-and-cost` (estimate) |
-| SQL editor, visual query builder, saved queries, dashboards, pivots, cohorts and funnels | `data-analyst`: `coming-soon/dashboards-sql-and-pivots` | new module between `know-your-data` and `governed-metrics`; update `share/charts-and-shared-results` |
-| Semantic model, row-level security, scheduled reports and alerts, predictions as a data source | `data-analyst`: `coming-soon/semantic-model-security-and-reports` | `governed-metrics` (semantic model), `share` (row security), `predictions-tables` (reports and data source) |
+No placeholders remain: every feature in the tracks has a lesson. A new placeholder goes in its course's `coming-soon` module.
 
-When a placeholder is filled in: remove it from `course.json`, delete both locale files of the placeholder, update the
-tables above, and run `node scripts/i18n.mjs stamp` equivalents (or recompute `sourceHash`) for the Spanish file.
+## Engineering tracks (`ml-engineer`, `agentic-engineer`)
+
+| Feature | Course | Lesson |
+|---|---|---|
+| Import and sandbox check of a trained model | `ml-engineer` | `models/import-and-check-a-model` |
+| Registry versions, approvals and rejections | `ml-engineer` | `registry/registry-and-approvals` |
+| Endpoints, challengers, shadow, canary, blue/green rollouts | `ml-engineer` | `serving/deploy-canary-and-shadow` |
+| Deploy targets (Kubernetes, SageMaker, Azure ML, Vertex AI, Cloud Run) | `ml-engineer` | `targets/deploy-targets-in-the-cloud` |
+| Drift, data quality, real accuracy, monitoring windows | `ml-engineer` | `operations/drift-and-model-monitoring` |
+| SLOs, error budgets, Fleet, autoscaling, GPU pools | `ml-engineer` | `operations/slos-fleet-and-autoscaling` |
+| Compute agents, distributed training, Kubernetes manifests | `ml-engineer` | `compute/compute-agents-and-kubernetes` |
+| Prediction tracing and artifact integrity | `ml-engineer` | `trust/prediction-tracing-and-artifact-integrity` |
+| LLM gateway, endpoints, budgets | `agentic-engineer` | `gateway/llm-endpoints-and-budgets` |
+| Guardrails, answer cache, routing | `agentic-engineer` | `gateway/guardrails-cache-and-routing` |
+| Prompt registry, versions and aliases | `agentic-engineer` | `knowledge/prompt-registry` |
+| RAG sources, pipelines and retrieval | `agentic-engineer` | `knowledge/rag-sources-and-retrieval` |
+| Agent builder, tools, risk classes, approvals | `agentic-engineer` | `agents/build-an-agent` |
+| Publishing agents (endpoint, chat page, MCP) | `agentic-engineer` | `agents/publish-an-agent` |
+| Test sets, judges, red team | `agentic-engineer` | `quality/test-sets-and-red-team` |
+| Traces, sessions and MLflow-protocol clients | `agentic-engineer` | `observe/traces-and-mlflow-clients` |
+| Costs, budgets and caps | `agentic-engineer` | `observe/costs-and-caps` |
 
 ## AI agents for data teams (`ai-agents-for-data-teams`)
 

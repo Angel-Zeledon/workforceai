@@ -1,0 +1,45 @@
+---
+title: "Build a RAG pipeline from documents and keep it fed from a source"
+description: "Choose how documents are cut, embedded and retrieved, connect a storage folder, a web site or a REST API as a source that syncs on a schedule, and serve the pipeline's answers."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/rag-pipelines", "api/rag-sources"]
+checkpoint: "You should see a RAG pipeline with its chunking, embedding and retrieval settings, a source attached and synced, and a test question answered with numbered sources."
+---
+
+In this step you will build a pipeline that answers questions from your own documents and keeps its index in step with where the documents live. It matters because an answer is only as good as the passages it retrieves, and stale documents give confident wrong answers.
+
+## The idea
+
+A **RAG pipeline** cuts documents into passages, indexes them, finds the passages closest to a question and passes them to a language model that writes the answer with numbered sources. One JSON config holds the choices: **chunking** (`paragraph`, `sentence`, `fixed` or `markdown`, with a size, default 900 characters, and an overlap, default 150), **embedding** (`hashing`, `texts`, an endpoint, or none), **index** backend, **retrieval** (`hybrid` by default, `dense` or `keyword`, with the number of passages returned) and **generation** (the endpoint and prompt that write the answer). Language models are called through the workspace's LLM endpoints, so budgets and guardrails apply.
+
+A **source** keeps a pipeline fed. It can read a folder of an S3, Google Cloud Storage or Azure Blob bucket through a connection, crawl a web site (public addresses only, `robots.txt` obeyed), read a sitemap, or read a REST API with a secret. Sync runs on a worker, bounded in documents, bytes and time, and is incremental.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models** and find the RAG area. Create a pipeline with a name, and upload a few documents to test.
+2. Set the chunking size and overlap. Start with the defaults and change them only after a retrieval test shows a problem.
+3. Choose retrieval **hybrid** to combine keywords and vectors, and set the number of passages.
+4. Attach a source: pick a bucket connection, a site with a page limit, or a REST API with its secret. Run the first sync and read how many documents it added.
+5. Ask a test question. Read the answer and check that each numbered source contains the fact it cites.
+6. Measure retrieval with a test set when you change the settings, to compare recall and reciprocal rank.
+
+</Steps>
+
+## Common mistakes
+
+- Chunking too small, so the answer lacks its context.
+- Attaching a site that you do not own. Crawls can take a lot of pages; set the page limit first.
+- Trusting an answer without its sources. Check the cited passage.
+
+## If you come from…
+
+- **LlamaIndex or LangChain.** These are libraries you assemble yourself. Here the same parts are one config, and sources sync on a schedule without code.
+- **Azure AI Search or Vertex AI Search.** Managed search services with connectors. Here the index, the sources and the answer generation are one pipeline on your gateway.
+- **Plain keyword search.** Keyword retrieval is one of the three modes. Hybrid usually beats it on questions that use other words than the documents.

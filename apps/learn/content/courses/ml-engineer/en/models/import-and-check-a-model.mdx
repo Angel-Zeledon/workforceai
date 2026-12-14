@@ -1,0 +1,43 @@
+---
+title: "Import a model trained elsewhere and check it before it serves"
+description: "Upload an ONNX, scikit-learn, XGBoost, LightGBM or CatBoost file, read the check report, and know which formats only admins may import and why."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["guides/models/import-models", "security/artifact-integrity"]
+checkpoint: "You should see a check report for an uploaded file with its format, input columns, classes and library versions, and a new version in staging that you can deploy."
+---
+
+In this step you will bring a model trained outside the platform into the registry and check it the way the platform checks every file. It matters because a model file is loaded before it answers any request, and some formats can run code when they are opened.
+
+## The idea
+
+The check runs in a separate process. It reads the model type, the input columns and the classes, runs `predict` (and `predict_proba` when present) on your sample rows, and compares the library versions recorded in the file with the ones installed on the server. Formats differ in who may import them. ONNX files are read as a description of a computation and are open to members who can write. Pickle, joblib and similar files can run code when loaded, so only workspace admins may import them, and they are only ever opened in the sandbox. The platform signs model files it saves, and checks the signature before serving a model.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models** and select **Import model**.
+2. Choose the file and add a few sample rows with the real column names. The sample becomes the first reference for drift.
+3. If the file does not record its input columns, type them. For a booster that stores class positions, type the labels in order.
+4. Select **Check model** and read the report: format, framework, task, columns, classes, predictions and warnings. A version mismatch is a warning, and it is worth fixing before you deploy.
+5. Correct anything wrong and select **Check again with these details**.
+6. Register the model under a name. It is a new version in **staging**. Deploy it from there, or from the model's page later.
+
+</Steps>
+
+## Common mistakes
+
+- Importing without a sample. Rows of zeros prove that the file loads, not that the model is right.
+- Ignoring a library version warning. Export again with the versions the server runs.
+- Assuming PyTorch or Keras files load. They are not supported yet.
+
+## If you come from…
+
+- **SageMaker.** Its model artifacts go to a bucket and then to an inference container you maintain. Here the check and the sandbox are part of the import.
+- **Vertex AI.** A model upload creates a registry resource from an artifact. The check report here is the piece you would otherwise write yourself.
+- **Triton or BentoML.** You package the model in a serving image. Here the platform serves the file after its check, without a separate image for each model.

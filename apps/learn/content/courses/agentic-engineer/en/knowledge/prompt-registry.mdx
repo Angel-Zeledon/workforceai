@@ -1,0 +1,43 @@
+---
+title: "Version your prompts and release them with an alias"
+description: "Store prompts with numbered versions, use variables and model settings, move an alias such as production to release or roll back, and see which apps use each version."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/prompts"]
+checkpoint: "You should see a prompt with two versions, a production alias pointing at one of them, a variable list on the version, and a load of the prompt by alias that returns the current wording."
+---
+
+In this step you will stop hard-coding prompts in your code and start releasing them the way you release software. It matters because a prompt change is a behaviour change, and you need to know which wording was live when an answer was given.
+
+## The idea
+
+A prompt has a unique name in the workspace and an optional description and tags. Its content lives in **versions**. A version is either `text` (one template string, for completion-style calls or a single system prompt) or `chat` (a list of messages with roles `system`, `user`, `assistant` and `tool`). Mark the parts that change on every call with double braces, such as `{{ customer_name }}`; the registry lists the variables in order. A version can also carry model settings you intend to use with it, such as the endpoint and the temperature. Versions never change. Your application asks for an **alias**, such as `production`, and moving that alias releases a new wording; moving it back rolls it back. The registry also shows which applications, evaluations and endpoints use each version.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models** and find the prompts area. Create a prompt with a name and a short description.
+2. Write the first version. Choose the kind, use `{{ variable }}` for changing parts, and set the model settings.
+3. Save. Each save creates the next numbered version, and the variable list updates itself.
+4. Write a second version to test a new wording. Run it side by side with the first one in an evaluation before you release it.
+5. Move the alias `production` to the version you want. Applications that load the prompt by alias get the new wording on their next call.
+6. To roll back, move the alias to the previous version number.
+
+</Steps>
+
+## Common mistakes
+
+- Editing a version and expecting the old answers to change. Versions are fixed, so a new wording needs a new version.
+- Forgetting a variable in the template. The call fails or sends the braces as text.
+- Releasing without an evaluation. A wording that reads well can score worse on your test set.
+
+## If you come from…
+
+- **LangSmith or Langfuse prompt management.** Both keep versions and labels for prompts. The same idea applies here, with the alias linked to usage in applications, evaluations and endpoints.
+- **Git for prompt files.** Git gives you history but not a release pointer that applications read at run time. An alias does that without a redeploy.
+- **Hard-coded strings.** Moving text into the registry means a wording change does not need a code deploy.

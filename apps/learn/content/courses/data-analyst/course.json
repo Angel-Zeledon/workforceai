@@ -7,8 +7,8 @@
     "es": "mymlflow para analistas de datos"
   },
   "summary": {
-    "en": "Do an analyst's job in mymlflow, task first: ask your data in plain words, read a profile, understand customers, define governed metrics, explain why a number moved, chart and share results, give clients a read-only view, predict from Google Sheets or Excel with =PREDECIR(), score files and schedule lists, and measure whether acting on a model pays off. Every lesson ends with a comparison for people who come from Excel, Power BI, Tableau, Metabase or Looker. Dashboards, SQL, pivots and scheduled reports are marked Coming soon. An evaluation account has every feature, with clear volume limits.",
-    "es": "Haz el trabajo de un analista en mymlflow, empezando por la tarea: pregunta a tus datos con palabras sencillas, lee un perfil, entiende a tus clientes, define métricas gobernadas, explica por qué se movió un número, haz gráficos y comparte resultados, da a los clientes una vista de solo lectura, predice desde Google Sheets o Excel con =PREDECIR(), puntúa archivos y programa listas, y mide si actuar según un modelo compensa. Cada lección termina con una comparación para quien viene de Excel, Power BI, Tableau, Metabase o Looker. Los paneles, el SQL, las tablas dinámicas y los informes programados están marcados como Próximamente. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
+    "en": "Do an analyst's job in mymlflow, task first: ask your data in plain words, read a profile, understand customers, define governed metrics, explain why a number moved, chart and share results, give clients a read-only view, predict from Google Sheets or Excel with =PREDECIR(), score files and schedule lists, and measure whether acting on a model pays off. Every lesson ends with a comparison for people who come from Excel, Power BI, Tableau, Metabase or Looker. An evaluation account has every feature, with clear volume limits.",
+    "es": "Haz el trabajo de un analista en mymlflow, empezando por la tarea: pregunta a tus datos con palabras sencillas, lee un perfil, entiende a tus clientes, define métricas gobernadas, explica por qué se movió un número, haz gráficos y comparte resultados, da a los clientes una vista de solo lectura, predice desde Google Sheets o Excel con =PREDECIR(), puntúa archivos y programa listas, y mide si actuar según un modelo compensa. Cada lección termina con una comparación para quien viene de Excel, Power BI, Tableau, Metabase o Looker. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
   },
   "outcomes": {
     "en": [
@@ -60,6 +60,22 @@
       ]
     },
     {
+      "id": "workbench",
+      "title": {
+        "en": "Workbench",
+        "es": "Espacio de trabajo"
+      },
+      "description": {
+        "en": "Query your data with the SQL editor, build pivots, cohorts and funnels, and assemble dashboards.",
+        "es": "Consulta tus datos con el editor SQL, crea tablas dinámicas, cohortes y embudos, y arma paneles de control."
+      },
+      "steps": [
+        "sql-editor-and-saved-queries",
+        "pivots-cohorts-and-funnels",
+        "dashboards-and-snapshots"
+      ]
+    },
+    {
       "id": "governed-metrics",
       "title": {
         "en": "Governed metrics",
@@ -71,7 +87,8 @@
       },
       "steps": [
         "governed-metrics",
-        "why-it-changed"
+        "why-it-changed",
+        "semantic-models"
       ]
     },
     {
@@ -86,7 +103,8 @@
       },
       "steps": [
         "charts-and-shared-results",
-        "client-portal"
+        "client-portal",
+        "row-security"
       ]
     },
     {
@@ -115,7 +133,8 @@
       },
       "steps": [
         "batch-predictions-as-tables",
-        "scheduled-lists-and-exports"
+        "scheduled-lists-and-exports",
+        "scheduled-reports-and-alerts"
       ]
     },
     {
@@ -130,21 +149,6 @@
       },
       "steps": [
         "measure-business-impact"
-      ]
-    },
-    {
-      "id": "coming-soon",
-      "title": {
-        "en": "Coming soon",
-        "es": "Próximamente"
-      },
-      "description": {
-        "en": "Placeholders for dashboards, SQL, pivots, the semantic model, row security and scheduled reports.",
-        "es": "Marcadores para paneles, SQL, tablas dinámicas, el modelo semántico, la seguridad por fila y los informes programados."
-      },
-      "steps": [
-        "dashboards-sql-and-pivots",
-        "semantic-model-security-and-reports"
       ]
     }
   ]

@@ -1,0 +1,45 @@
+---
+title: "Watch drift, data quality and real accuracy hour by hour"
+description: "Read the monitoring windows of a deployment, set alerts that wait for several bad windows in a row, and send the real answers back to measure accuracy."
+kind: app
+minutes: 10
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/model-monitoring", "monitoring/real-results", "monitoring/drift-and-alerts"]
+checkpoint: "You should see a monitoring window list for an endpoint with drift and quality metrics, an alert rule with a number of windows to wait for, and an accuracy value that appears after real answers are sent."
+---
+
+In this step you will watch a deployed model with numbers that change over time, and be told when one goes wrong. It matters because a model rarely breaks in one dramatic moment; its inputs drift, its data gets dirty, and its accuracy slips without a single error.
+
+## The idea
+
+Model monitoring turns the live traffic of a deployment into **windows**: one per hour, day or week. Only calls to the endpoint count, not test calls. Each window holds a set of metrics in families. **Volume** counts the predictions. **Quality** tracks failed calls, empty inputs, out-of-range numbers, unseen categories and schema violations. **Prediction drift** compares the share of each class, or the spread of a number, with the baseline. **Input drift** shows the largest shift among all inputs and the top five. **Performance** uses the real answers you send back, so you get accuracy, precision, recall and F1 for classification, or error and R-squared for regression. A metric that cannot be computed is left empty, not reported as zero. A window needs at least 100 rows by default before drift is judged.
+
+Alerts are built on the windows. A rule can wait for several bad windows in a row before it speaks, so one noisy hour does not wake anyone.
+
+## Step by step
+
+<Steps>
+
+1. Open the endpoint from **Deployments** and find the monitoring windows in its page. Pick a time range and the windows you want to compare.
+2. Read the drift and quality metrics of the latest windows against the earlier ones. Open the input drift to see which input moved.
+3. Send the real results of past predictions, matched by customer id. The performance metrics appear once enough labelled rows are in a window.
+4. Create a custom metric, a formula over a window, if you need a number the platform does not compute, such as the share of a risky segment. Alert rules use it as `custom:<name>`.
+5. Create an alert rule on a metric, set the threshold and the number of windows that must breach before it fires.
+6. Decide what the alert does: a notification, a webhook, or a pipeline that starts a retrain.
+
+</Steps>
+
+## Common mistakes
+
+- Judging drift on a window with few rows. Wait for the minimum rows, or widen the window.
+- Setting an alert on one window. A single bad hour is usually noise.
+- Forgetting that accuracy needs real answers. Without them, only the prediction and input metrics move.
+
+## If you come from…
+
+- **SageMaker Model Monitor.** It compares captured data with a baseline on a schedule. Here the windows are built into the endpoint, and accuracy comes from answers you send back.
+- **Evidently.** It produces drift reports you run yourself. Here the same kinds of checks are kept as a time series that alerts can use.
+- **Datadog-style alerts.** They evaluate a metric over a window. Here the window is a model window, so the rule speaks about predictions and drift, not only latency.

@@ -1,0 +1,44 @@
+---
+sourceHash: "20402e1e7f25"
+title: "Compara dos ejecuciones y mira qué movió probablemente la métrica"
+description: "Lee la métrica principal una al lado de la otra, las áreas que cambiaron (datos, variables, hiperparámetros, ajustes, semilla) y los detalles de cada una antes de decidir qué conservar."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["modeling/compare-runs"]
+checkpoint: "Deberías ver la pestaña Cambios de una ejecución frente a otra del mismo experimento, con la diferencia de la métrica principal, una lista de áreas cambiadas en orden y una tarjeta de detalle con recuentos de filas o hiperparámetros."
+---
+
+En este paso compararás dos ejecuciones y descubrirás qué cambio probablemente causó la diferencia. Importa porque una métrica que cambia tras volver a ejecutar solo sirve si sabes si fueron los datos, las variables o un ajuste.
+
+## La idea
+
+La pestaña **Cambios** de una ejecución la compara con otra ejecución del mismo experimento. Muestra la **métrica principal** de cada una, la diferencia y si mejoró o empeoró (en un error, menor es mejor). Debajo, **Qué probablemente la movió** lista las áreas que cambiaron: datos, variables, hiperparámetros, otros ajustes y la semilla aleatoria, en un orden orientativo en el que los cambios de datos suelen importar más que los de variables, y estos más que los hiperparámetros. Cada área tiene detalles: recuentos de filas y celdas vacías, columnas cuyo promedio o dispersión cambió, variables añadidas o quitadas y los ajustes que difieren. No es una prueba de causa, y una semilla distinta puede mover una métrica un poco por sí sola.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una ejecución terminada y elige la pestaña **Cambios**. Si vienes de los resultados de un pipeline, abre su lista de **Ejecuciones**.
+2. Elige la otra ejecución del mismo experimento con la que comparar.
+3. Lee primero la métrica principal: los dos valores, la diferencia y la dirección.
+4. Lee **Qué probablemente la movió** desde arriba. Abre los detalles del primer área que cambió.
+5. Pulsa **Intercambiar base y otra** para leer los mismos cambios en sentido inverso.
+6. Decide: si cambiaron los datos, revísalos antes de culpar al modelo. Si solo cambió una semilla, vuelve a ejecutar con algunas semillas más antes de quedarte con cualquiera de los dos resultados.
+
+</Steps>
+
+## Errores comunes
+
+- Tomar la primera causa de la lista como respuesta. Es un ranking de causas probables, no una prueba.
+- Comparar ejecuciones de experimentos distintos. La comparación funciona dentro de un mismo experimento.
+- Ignorar diferencias pequeñas. Unas milésimas de una métrica pueden ser ruido.
+
+## Si vienes de…
+
+- **MLflow.** Comparar ejecuciones en su interfaz es parecido; aquí la página también nombra la causa probable a partir de datos, variables y ajustes.
+- **Weights & Biases.** Su comparación de ejecuciones muestra diferencias de configuración y de métricas. Aquí las diferencias se agrupan en áreas con un orden indicado.
+- **Excel.** Comparar dos ejecuciones pegando números uno al lado del otro es lo que esto hace de forma automática, con los datos y ajustes detrás de cada número.

@@ -1,0 +1,45 @@
+---
+sourceHash: "7439216bcad5"
+title: "Consulta tus datos con el editor SQL y guarda la consulta"
+description: "Escribe un único SELECT de solo lectura con parámetros, diseña una consulta sin SQL, ejecútala, exporta las filas y guárdala con su historial."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/sql-editor"]
+checkpoint: "Deberías ver una tabla de resultados de una consulta que escribiste o diseñaste, un valor puesto en el panel Parámetros, una descarga en CSV y una consulta guardada con una entrada en Historial después de cambiarla."
+---
+
+En este paso harás una pregunta a tus datos con una consulta y la guardarás para más tarde. Importa porque una consulta que cualquiera puede volver a ejecutar sirve más que un número copiado de una pantalla.
+
+## La idea
+
+El **Editor SQL** ejecuta una sola sentencia `SELECT` (o `WITH`) de solo lectura a la vez. Lee una conexión de base de datos que habla SQL, o un archivo subido, que aparece como una tabla llamada `data`. Cualquier cosa que escriba, cambie o borre datos se rechaza antes de llegar a la base de datos. Cada ejecución tiene un límite de tiempo y de filas; si el resultado se corta, un aviso lo indica. Una consulta guardada conserva su texto o diseño, sus parámetros y su origen. Cada cambio en la consulta crea una versión nueva.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos** y luego **Editor SQL**. En la lista de orígenes, elige una conexión de base de datos o un archivo subido.
+2. Abre el panel **Tablas** y selecciona una tabla para ver sus columnas. Pulsa un nombre de columna para insertarlo en la consulta.
+3. Escribe la consulta. Pon `:nombre` donde vaya un valor, por ejemplo `WHERE unidades > :min_unidades`. Cada parámetro aparece en el panel **Parámetros**, donde eliges su tipo, un valor por defecto opcional y el valor para esta ejecución.
+4. Ejecuta la consulta. Revisa las columnas con su tipo y el tiempo que tardó. Usa **Descargar CSV** para todas las filas devueltas, o **Copiar como CSV** para el portapapeles.
+5. Para diseñar la consulta sin SQL, cambia a **Constructor visual**: elige una tabla, las columnas a mostrar, los totales, los filtros, la agrupación, el orden y un límite de filas. **Editar como SQL** convierte el diseño en SQL que puedes seguir escribiendo a mano.
+6. Pulsa **Guardar**. Más tarde, abre **Historial** en la consulta guardada para cargar una versión anterior.
+
+</Steps>
+
+## Errores comunes
+
+- Escribir dos sentencias, o una que cambie datos. Solo se ejecuta un `SELECT`, y las escrituras se rechazan.
+- Escribir un valor en el texto de la consulta en lugar de usar un parámetro. Los parámetros se comprueban según su tipo, así que un valor siempre es solo un valor.
+- No ver que el resultado se cortó. Lee el aviso antes de fiarte de un total.
+
+## Si vienes de…
+
+- **Excel.** Una consulta lee una tabla entera de una vez, mientras que una fórmula lee celdas. Los parámetros sustituyen las celdas que cambiabas a mano, y su tipo se comprueba.
+- **Power BI.** Power BI puede usar SQL como origen. Aquí el editor es de solo lectura por diseño, así que una consulta guardada no puede cambiar los datos que lee.
+- **Tableau.** El SQL personalizado de un origen de datos es parecido. Aquí cada ejecución muestra su límite de tiempo y de filas.
+- **Metabase.** Las preguntas nativas con variables son la comparación más cercana. La diferencia es que los valores de los parámetros se tipan antes de ejecutarse.

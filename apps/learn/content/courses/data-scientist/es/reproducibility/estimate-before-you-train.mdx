@@ -1,0 +1,45 @@
+---
+sourceHash: "373079682a3a"
+title: "Calcula el tiempo y el coste de una ejecución antes de empezarla"
+description: "Lee la tarjeta de estimación sobre Crear y ejecutar, entiende de dónde sale su rango y revisa el techo de un trabajo de entrenamiento antes de pulsar iniciar."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["modeling/compare-runs", "guides/settings/costs"]
+checkpoint: "Deberías ver la tarjeta de estimación sobre Crear y ejecutar con un rango de tiempo, un rango de coste si hay precios configurados y una nota que indica si se basa en ejecuciones terminadas o en una suposición, además del techo mostrado para un trabajo de entrenamiento."
+---
+
+En este paso verás cuánto tardará probablemente una ejecución y cuánto costará antes de empezarla. Importa porque una ejecución grande que lanzas por error puede ocupar tu cómputo durante horas, y un presupuesto que detiene las ejecuciones nuevas solo sirve si ves venir el coste.
+
+## La idea
+
+Al crear un experimento, una tarjeta sobre **Crear y ejecutar** muestra un rango de tiempo y, si tu administrador ha fijado precios, un rango de coste. El rango sale de las ejecuciones terminadas de este espacio de trabajo para la misma tarea. Con menos de tres ejecuciones terminadas, usa una suposición aproximada y lo indica. La estimación nunca bloquea el inicio. El mismo cálculo está disponible desde código en `POST /api/v1/runs/estimate`, con las filas, columnas y tipos de modelo que piensas entrenar.
+
+Un trabajo de entrenamiento muestra otro número: lo máximo que puede usar, nodos por GPUs o núcleos por el límite de tiempo. Es un techo, porque un trabajo que termina antes cuesta menos. Los precios salen de **Ajustes**, luego **Costes**, donde cada destino (el servidor, tus agentes de cómputo, los cuadernos y los despliegues) tiene su propio precio unitario por hora de CPU, por hora de GPU y por hora de GB.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el formulario del experimento y define los datos, el objetivo y los modelos que quieres probar.
+2. Lee la tarjeta de estimación antes de pulsar **Crear y ejecutar**. Fíjate en si el tiempo viene de ejecuciones terminadas o de una suposición.
+3. Si el coste es mayor de lo esperado, reduce los modelos, los pliegues de validación cruzada o los datos, y vuelve a leer la tarjeta.
+4. En un trabajo de entrenamiento, revisa el techo en el formulario. Fija el límite de tiempo en lo que necesite el trabajo, porque el límite forma parte del techo.
+5. Abre **Ajustes**, luego **Costes**, para ver lo que han costado las ejecuciones de este mes y si un presupuesto está cerca de su límite.
+
+</Steps>
+
+## Errores comunes
+
+- Tomar la estimación como una promesa. Es un rango a partir de ejecuciones pasadas, y un conjunto de datos nuevo puede cambiarlo.
+- Leer el techo como el coste esperado. Un trabajo que termina antes cuesta menos.
+- Olvidar que un presupuesto con **Pausar nuevas ejecuciones al agotarse** rechaza las ejecuciones nuevas hasta el mes siguiente, incluidas las reproducciones.
+
+## Si vienes de…
+
+- **SageMaker.** Sus trabajos de entrenamiento cobran el tiempo de instancia que pides. Aquí el techo y la estimación se muestran antes de empezar, con tus propios precios unitarios.
+- **Vertex AI.** El entrenamiento personalizado muestra costes por hora de máquina en su consola. Aquí las mismas cifras salen de tu propia lista de precios, así que las fijas tú.
+- **Weights & Biases.** Sus ejecuciones muestran el tiempo y el uso de recursos cuando ya han corrido. Aquí la estimación está disponible antes del primer paso.

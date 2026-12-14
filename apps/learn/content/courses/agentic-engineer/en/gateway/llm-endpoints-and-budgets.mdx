@@ -1,0 +1,43 @@
+---
+title: "Put your model keys behind one endpoint with a fallback and a monthly budget"
+description: "Add a provider with your own key, test the connection, create an endpoint that applications call by name, and set the fallback and the budget that stop spending."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/llm-endpoints"]
+checkpoint: "You should see a provider that passes its connection test, an enabled LLM endpoint with a fallback, a call through its OpenAI-compatible address returning an answer, and a monthly budget on the endpoint."
+---
+
+In this step you will set up one address that your applications use for every language model call. It matters because keys, providers and spending limits then live in one place, and a provider outage does not take your application down with it.
+
+## The idea
+
+An **LLM endpoint** is a name your applications send as the `model` field of an OpenAI-compatible call. The platform forwards the call to the provider and model you chose, tries the fallback if the first one fails, and stops when the monthly budget is spent. You bring your own keys or servers; the platform does not sell tokens or run models for you. Providers are servers that run models: OpenAI, Anthropic, Google Gemini through its OpenAI-compatible address, DeepSeek, or a local or self-hosted server such as Ollama, vLLM or LiteLLM. Keys are encrypted when saved and never shown again. The feature is switched on by the server administrator.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models** and select the **LLMs** tab. An admin adds a provider with its base URL and key.
+2. Select **Test connection**. It asks the server for its model list and tells you what to fix when it cannot connect.
+3. Create an endpoint: give it a name, choose the provider and model, and choose a fallback provider and model.
+4. Call the endpoint from your application with the endpoint's name as `model`, through its OpenAI-compatible address and a key with the `llm` scope.
+5. Set a **monthly budget** on the endpoint. When it is used up, new calls stop until next month or until you raise it.
+6. Open the endpoint's usage log to see calls, tokens and cost.
+
+</Steps>
+
+## Common mistakes
+
+- Using a local model server on your laptop with the hosted app. The hosted app does not connect to private addresses; expose the server over https, or use a self-hosted install.
+- Setting no fallback. One provider outage then stops every caller.
+- Expecting the budget to count calls rather than money. It counts the cost of the calls.
+
+## If you come from…
+
+- **LiteLLM or an API gateway.** The same idea: one address, many providers, fallbacks. Here the keys, budgets and usage logs are part of the platform, with a test panel.
+- **OpenAI directly.** The client code barely changes: you set the base address and use the endpoint name as the model.
+- **Cloud model services.** Their quotas are set in the cloud account. Here the budget is set per endpoint, and the platform stops calls itself.

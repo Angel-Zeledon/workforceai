@@ -1,0 +1,46 @@
+---
+sourceHash: "8de21416eadc"
+title: "Añade barreras, una caché de respuestas y enrutamiento de lo barato primero a un endpoint"
+description: "Enmascara datos personales, bloquea intentos de jailbreak, exige respuestas en JSON, guarda en caché las respuestas repetidas con seguridad y lee lo que ha ahorrado la pasarela."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/guardrails", "api/gateway-cache-routing"]
+checkpoint: "Deberías ver una barrera que enmascara un correo en la entrada, una respuesta en caché marcada como acierto en la segunda llamada idéntica y el ahorro en la vista Costes de la pestaña LLMs."
+---
+
+En este paso añadirás comprobaciones alrededor de un endpoint y reducirás su factura sin cambiar cómo lo usan quienes llaman. Importa porque la respuesta más barata es la que no pagas dos veces, y un dato personal nunca debería llegar a un proveedor que no lo necesitaba.
+
+## La idea
+
+Las barreras son reglas fijadas **por endpoint**. Cada regla comprueba la entrada antes del modelo, la respuesta después, o ambas. Los **datos personales** buscan correos, teléfonos, tarjetas (comprobadas con el algoritmo de Luhn), IBAN, documentos de identidad nacionales y secretos, y pueden marcar, enmascarar (sustituir por una etiqueta como `[EMAIL]`) o bloquear. Las comprobaciones de **toxicidad** y de **jailbreak** son heurísticas de palabras y patrones en inglés y español; la de **esquema JSON** exige que la respuesta cumpla un esquema. Un bloqueo en la entrada detiene la llamada antes del proveedor, así que no cuesta nada. Estas comprobaciones son una primera línea de defensa, no una garantía.
+
+La **caché de respuestas** es opcional por endpoint. En modo **exacto** reutiliza una respuesta para la misma última pregunta; en modo **semántico** reutiliza también una muy parecida, por encima de un umbral de similitud. Un acierto necesita el mismo endpoint, las mismas instrucciones, los mismos turnos anteriores y las mismas opciones. Nunca se cachean los flujos en streaming, las llamadas con herramientas, las de temperatura alta ni cualquier petición con datos personales. El **enrutamiento** puede probar primero un modelo más barato y pasar al modelo propio del endpoint cuando haga falta. Ambos funcionan dentro de la pasarela, así que los presupuestos y los registros de uso siguen aplicando.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el endpoint en **Modelos**, luego **LLMs**, y abre sus ajustes de barreras. Activa **pii** para entrada y salida, pon la acción en **enmascarar** y elige los tipos, como correo y tarjeta.
+2. Activa **jailbreak** primero con la acción **marcar**, y lee los eventos que registra antes de bloquear nada.
+3. Añade una regla de **esquema JSON** para un endpoint que debe devolver datos estructurados, con acción **bloquear**.
+4. Activa la caché de respuestas con una vida de una hora, ámbito **endpoint** para respuestas compartidas o **usuario** para las privadas, y una temperatura máxima de unos 0,3.
+5. Envía dos veces la misma pregunta. La cabecera de la respuesta indica `hit` en la segunda llamada; el coste se ahorra.
+6. Abre la vista **Costes** de la pestaña LLMs para ver el gasto, los ahorros y los respaldos.
+
+</Steps>
+
+## Errores comunes
+
+- Tratar las heurísticas como prueba. Lee las trazas marcadas; no te fíes solo de una lista de palabras tóxicas.
+- Cachear un endpoint compartido cuyas respuestas dependen del usuario. Usa el ámbito **usuario**.
+- Bloquear una salida cuando el proveedor ya cobró por ella. Usa el bloqueo de entrada siempre que puedas.
+
+## Si vienes de…
+
+- **Bedrock Guardrails o filtros de contenido de Azure.** Categorías de comprobación parecidas. Aquí eliges la acción por regla y por endpoint, y los hallazgos aparecen en la traza.
+- **Cachés de Redis.** Una caché clave-valor simple solo acierta con texto idéntico. El modo semántico también acierta con preguntas parecidas, por eso los datos personales se excluyen de las claves.
+- **Caché de prompts del proveedor.** Reduce el coste de entrada dentro de un proveedor. Esta caché evita la llamada entera, pero solo para preguntas repetidas.
