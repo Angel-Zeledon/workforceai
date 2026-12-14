@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, FileText, Info, Languages } from 'lucide-react';
 
 import { Wordmark } from '@/components/Wordmark';
-import { decide, entryApp, readChoice, saveAuto, saveLast } from '@/lib/choice.mjs';
+import { decide, readChoice, saveAuto, saveLast } from '@/lib/choice.mjs';
 import { fill, localePrefix, t, type Locale } from '@/lib/i18n';
 import { LABS_URL, LEARN_URL, OFFICE_URL, SALES_URL, SITE_URL } from '@/lib/urls';
 
@@ -50,7 +50,6 @@ export default function PortalView({ locale }: { locale: Locale }) {
     setAuto(v);
     saveAuto(window.localStorage, v);
   };
-  const entry: AppId = entryApp(last); // no saved choice: Office is the default
   const other = locale === 'es' ? '/' : '/es/';
   const name = (a: AppId) => s.apps[a].name;
 
@@ -82,16 +81,16 @@ export default function PortalView({ locale }: { locale: Locale }) {
           </div>
         )}
 
-        {!redirecting && (
+        {last && !redirecting && (
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3">
             <a
-              href={ORIGIN[entry]}
-              onClick={() => choose(entry)}
+              href={ORIGIN[last]}
+              onClick={() => choose(last)}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-medium text-white hover:bg-accent-700"
             >
-              {fill(s.enterLast, { app: name(entry) })} <ArrowRight size={16} aria-hidden />
+              {fill(s.enterLast, { app: name(last) })} <ArrowRight size={16} aria-hidden />
             </a>
-            {last && <span className="text-sm text-ink-600">{s.lastHint}</span>}
+            <span className="text-sm text-ink-600">{s.lastHint}</span>
           </div>
         )}
 
