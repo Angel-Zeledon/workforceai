@@ -3996,6 +3996,8 @@ export const computePoolsApi = {
     api.put<ProjectComputeQuota>(`/projects/${projectId}/compute-quota`, body).then((r) => r.data),
   deleteQuota: (projectId: string) =>
     api.delete<void>(`/projects/${projectId}/compute-quota`).then((r) => r.data),
+};
+
 /** SQL editor: read-only runs on a connection or an uploaded file, visual designs, saved queries. */
 export const queriesApi = {
   run: (workspace_id: string, body: QueryRunBody) =>
