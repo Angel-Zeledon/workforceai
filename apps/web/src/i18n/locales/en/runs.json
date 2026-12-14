@@ -1089,8 +1089,8 @@
       "metric": "Metric"
     },
     "emptyTitle": "No runs yet",
-    "emptyBody": "Runs appear here once you train a pipeline. Open Pipelines and press Train to start your first one.",
-    "emptyCta": "Go to Pipelines",
+    "emptyBody": "Runs appear here once you train a recipe. Open Recipes and press Train to start your first one.",
+    "emptyCta": "Go to Recipes",
     "noMatch": "No runs match these filters.",
     "error": "Could not load runs.",
     "loading": "Loading runs"
@@ -1715,7 +1715,13 @@
       "turnOff": "Turn off",
       "checkNow": "Check now",
       "checking": "Checking...",
-      "needTestOnly": "Choose the separate file and its columns above first."
+      "needTestOnly": "Choose the separate file and its columns above first.",
+      "history": "Past checks",
+      "loadMore": "Load more",
+      "source": {
+        "manual": "manual",
+        "schedule": "scheduled"
+      }
     }
   },
   "fairness": {
@@ -2020,5 +2026,68 @@
     "close": "Close",
     "done": "Exported ({{points}} metric points).",
     "menu": "Export to W&B or Comet"
+  },
+  "agentArtifacts": {
+    "title": "Files from the compute agent",
+    "lead": "What your compute agent sent for this model and what the server did with each file. The model file itself is never opened on the server.",
+    "download": "Download ONNX",
+    "status": {
+      "quarantined": "Quarantined",
+      "verified": "Verified",
+      "rejected": "Rejected",
+      "unverified": "Not checked"
+    },
+    "hint": {
+      "quarantined": "Kept as a file that nobody on the server opens. It stays on your agent's side of the trust line.",
+      "verified": "Parsed safely and found valid. It can be downloaded.",
+      "rejected": "The check found a problem, so it is kept out of use.",
+      "unverified": "Stored but not checked yet."
+    }
+  },
+  "trialExplain": {
+    "title": "What the model relies on",
+    "lead": "How much the score drops on held-out rows when a column is shuffled. Longer bar, more the model depends on that column.",
+    "none": "No explanation was stored for this model. It is computed when a run finishes training, and can be missing for very small or custom models.",
+    "state": {
+      "failed": "The explanation could not be computed for this model.",
+      "skipped": "The explanation was skipped for this model."
+    },
+    "overfitOk": "{{metric}}: {{train}} on training rows, {{holdout}} on held-out rows. No sign of overfitting.",
+    "overfitFlag": "{{metric}}: {{train}} on training rows but {{holdout}} on held-out rows. The model may be memorising its training data.",
+    "shapNote": "A per-feature SHAP summary is also stored for this model."
+  },
+  "fairnessSummary": {
+    "title": "Summary for reports",
+    "lead": "The fairness evidence stored for this model in one stable format, the one validation reports and evidence packs read. Nothing is recomputed here. It is screening evidence, not a legal determination.",
+    "overall": "Overall:",
+    "generated": "Generated {{date}}",
+    "parity": "Group parity",
+    "decision": "At the decision",
+    "monitoring": "Monitoring",
+    "monitoringLine": "Latest check: {{status}}. {{count}} checks stored.",
+    "air": "lowest ratio {{value}}",
+    "flags": "{{count}} flags",
+    "empty": "No fairness analysis has been run for this model yet.",
+    "download": "Download JSON",
+    "value": {
+      "flag": "Flag",
+      "inconclusive": "Not conclusive",
+      "ok": "OK",
+      "insufficient": "Too few rows",
+      "not_assessed": "Not assessed",
+      "review": "Review",
+      "risk": "At risk"
+    },
+    "advisory": {
+      "review_cutoff": "Review the cut-off.",
+      "check_labels": "Check the labels the model learned from.",
+      "human_review": "Have a person review the decisions.",
+      "collect_more_data": "Collect more data and check again."
+    },
+    "limit": {
+      "screening_not_legal_determination": "Screening evidence, not a legal determination.",
+      "holdout_or_recent_decisions_only": "Based on the holdout or recent decisions only.",
+      "protected_attributes_supplied_by_customer": "Protected attributes are supplied by you."
+    }
   }
 }

@@ -18,6 +18,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { formatDecimal, formatFixed, formatPercent } from '@/i18n/format';
 import { modelSummary } from './modelIdentity';
 import { parsePayload, topClass } from './dryRun.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface DryRunPanelProps {
   deploymentId: string;
@@ -88,7 +89,7 @@ export function DryRunPanel({ deploymentId, endpointSlug, active }: DryRunPanelP
           {t('dryRun.contract')} <HelpTip id="deploy.payloadContract" />
         </h3>
         {info.isLoading ? <p className="text-sm text-ink-500">{t('dryRun.loading')}</p> : null}
-        {info.isError ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(info.error)}</p> : null}
+        {info.isError ? <ErrorBanner error={info.error} /> : null}
         {info.data && info.data.columns.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" aria-label={t('dryRun.contract')}>
@@ -164,7 +165,7 @@ export function DryRunPanel({ deploymentId, endpointSlug, active }: DryRunPanelP
               </div>
             </div>
           ) : (
-            <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(run.error)}</p>
+            <ErrorBanner error={run.error} />
           )
         ) : null}
         {d ? (

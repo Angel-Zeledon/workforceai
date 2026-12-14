@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { FolderKanban, Plus, Settings2 } from 'lucide-react';
 import { projectsApi, workspacesApi } from '@/api/endpoints';
+import { OnboardingCard } from '@/components/onboarding/OnboardingCard';
 import { PersonaPicker } from '@/components/personas/PersonaPicker';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -113,6 +114,7 @@ export function WorkspaceHome() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          {current && wsId ? <OnboardingCard wsId={wsId} persona={current} /> : null}
           {Role && wsId ? <Role wsId={wsId} /> : null}
           <HomeSection
             title={t('projects.title')}

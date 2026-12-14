@@ -15,6 +15,8 @@ import { formatDateTime } from '@/i18n/format';
 import { DagCanvas } from './DagCanvas';
 import { foldStatus, statusTone } from './graph';
 import { usePt } from './usePt';
+import { Link, useParams } from 'react-router-dom';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function runTone(status: RunStatus) {
@@ -67,6 +69,7 @@ export interface RunViewProps {
 
 export function RunView({ runId, canWrite, onOpenRun }: RunViewProps) {
   const { t } = usePt();
+  const { wsId } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -102,7 +105,7 @@ export function RunView({ runId, canWrite, onOpenRun }: RunViewProps) {
   });
 
   if (run.isLoading) return <p className="muted">{t('pipelines.loading')}</p>;
-  if (run.error || !data) return <p role="alert" className="text-danger-600">{errorMessage(run.error)}</p>;
+  if (run.error || !data) return <ErrorBanner error={run.error} />;
   const active = ACTIVE_RUN_STATUSES.includes(data.status);
   const failedBase = (data.steps ?? []).find((s) => s.status === 'failed')?.base_id;
 
@@ -182,6 +185,7 @@ export function RunView({ runId, canWrite, onOpenRun }: RunViewProps) {
               </ul>
             </div>
           )}
+          <KeptDataset output={current.output} wsId={wsId} />
           <div>
             <h4 className="m-0 mb-1 text-sm font-semibold">{t('pipelines.runs.output')}</h4>
             <pre className="m-0 max-h-60 overflow-auto rounded bg-ink-50 p-2 text-xs dark:bg-ink-900">
@@ -196,6 +200,27 @@ export function RunView({ runId, canWrite, onOpenRun }: RunViewProps) {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+/** The dataset version a Python step kept (DE-8), linked to its profile page. */
+function KeptDataset({ output, wsId }: { output: unknown; wsId?: string }) {
+  const { t } = usePt();
+  const d = (output as { dataset?: { data_source_id?: string; version?: number; rows?: number; status?: string } } | null)
+    ?.dataset;
+  if (!d?.data_source_id || !wsId) return null;
+  return (
+    <div>
+      <h4 className="m-0 mb-1 text-sm font-semibold">{t('pipelines.runs.datasetKept')}</h4>
+      <Link className="text-sm underline" to={`/workspaces/${wsId}/datasets/${d.data_source_id}/profile`}>
+        {t('pipelines.runs.datasetVersion', {
+          id: d.data_source_id.slice(0, 8),
+          version: d.version ?? 1,
+          rows: d.rows ?? 0,
+          status: d.status ?? '',
+        })}
+      </Link>
     </div>
   );
 }

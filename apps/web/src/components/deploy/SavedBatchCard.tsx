@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { PredictionSinkHint } from '@/components/deploy/PredictionSinkCard';
 import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -24,6 +25,7 @@ export function SavedBatchCard({
   active: boolean;
   canWrite: boolean;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const [name, setName] = useState('');
@@ -61,6 +63,8 @@ export function SavedBatchCard({
   });
   const error = create.error ?? remove.error ?? run.error;
   return (
+    <>
+      {dialog}
     <Card
       header={
         <>
@@ -117,7 +121,7 @@ export function SavedBatchCard({
                       type="button"
                       aria-label={t('savedBatch.delete')}
                       className="rounded p-1 text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800"
-                      onClick={() => remove.mutate(s.id)}
+                      onClick={() => ask({ kind: 'delete', onConfirm: () => remove.mutate(s.id) })}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden />
                     </button>
@@ -162,5 +166,6 @@ export function SavedBatchCard({
         )}
       </div>
     </Card>
+    </>
   );
 }

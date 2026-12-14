@@ -35,6 +35,8 @@ import { ValidationInbox } from '@/components/deploy/ValidationPanel';
 import { LineagePanel } from '@/pages/Lineage';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { ImportModelDialog } from '@/components/models/ImportModelDialog';
+import { PageTour } from '@/components/onboarding/PageTour';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 export type ModelsTab = 'registry' | 'approvals' | 'lineage';
 
@@ -140,6 +142,7 @@ function ModelRegistry() {
         ]}
         tabs={<Tabs {...tab.tabsProps} />}
       />
+      <PageTour id="models" />
 
       <div {...tab.panelProps} className="space-y-5">
         {tab.value === 'approvals' && <ApprovalsPanel />}
@@ -179,6 +182,7 @@ function ModelRegistry() {
                 title={t('registeredModels.emptyTitle')}
                 description={t('registeredModels.emptyBody')}
                 nextStep={{ label: t('registeredModels.emptyNextStep'), to: `/workspaces/${wsId}` }}
+                extra={<EmptyNext wsId={wsId} />}
                 action={
                   canWrite
                     ? { label: t('registeredModels.newModel'), onClick: () => setNewOpen(true) }

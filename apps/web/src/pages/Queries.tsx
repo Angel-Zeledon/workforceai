@@ -41,6 +41,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { DesktopHint } from '@/components/ui/DesktopHint';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
@@ -290,6 +291,7 @@ export function Queries() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('title')} meta={<span>{t('meta')}</span>} />
+      <DesktopHint id="sql-editor" />
       {noSource ? <p className="rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-600 dark:bg-ink-900 dark:text-ink-300">{t('source.none')}</p> : null}
       {notice ? (
         <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">

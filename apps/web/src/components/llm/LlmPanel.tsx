@@ -4,6 +4,7 @@
  * prices are admin-only (the API enforces the same).
  */
 
+import { CostsPanel } from './CostsPanel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +21,7 @@ import { LlmEvalPanel } from '@/components/llmeval/LlmEvalPanel';
 import { EndpointDetail } from './EndpointDetail';
 import { EndpointDialog } from './EndpointDialog';
 import { ProviderDialog, TestResult } from './ProviderDialog';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const usd = (v: number) => `$${v < 1 ? v.toFixed(4) : v.toFixed(2)}`;
 
@@ -305,7 +307,7 @@ function PricesSection({ wsId, isAdmin }: { wsId: string; isAdmin: boolean }) {
             {t('prices.save')}
           </button>
           {put.error && (
-            <p role="alert" className="error w-full">{errorMessage(put.error)}</p>
+            <ErrorBanner error={put.error} />
           )}
         </form>
       ) : (
@@ -315,13 +317,16 @@ function PricesSection({ wsId, isAdmin }: { wsId: string; isAdmin: boolean }) {
   );
 }
 
-function ViewSwitch({ eval: isEval, onChange }: { eval: boolean; onChange: (v: 'endpoints' | 'eval') => void }) {
+type LlmView = 'endpoints' | 'eval' | 'costs';
+
+function ViewSwitch({ view, onChange }: { view: LlmView; onChange: (v: LlmView) => void }) {
   const { t } = useTranslation('llm');
   const cls = (on: boolean) => (on ? 'btn-primary text-xs' : 'btn-secondary text-xs');
   return (
     <div className="flex gap-2" role="group" aria-label={t('eval.viewSwitch')}>
-      <button type="button" className={cls(!isEval)} aria-pressed={!isEval} onClick={() => onChange('endpoints')}>{t('eval.viewEndpoints')}</button>
-      <button type="button" className={cls(isEval)} aria-pressed={isEval} onClick={() => onChange('eval')}>{t('eval.viewEval')}</button>
+      <button type="button" className={cls(view === 'endpoints')} aria-pressed={view === 'endpoints'} onClick={() => onChange('endpoints')}>{t('eval.viewEndpoints')}</button>
+      <button type="button" className={cls(view === 'eval')} aria-pressed={view === 'eval'} onClick={() => onChange('eval')}>{t('eval.viewEval')}</button>
+      <button type="button" className={cls(view === 'costs')} aria-pressed={view === 'costs'} onClick={() => onChange('costs')}>{t('costs.view')}</button>
     </div>
   );
 }
@@ -364,11 +369,11 @@ export function LlmPanel({ wsId }: { wsId: string }) {
     return <EmptyState icon={Plug} title={t('off.title')} description={t('off.body')} />;
   }
 
-  const setView = (v: 'endpoints' | 'eval') =>
+  const setView = (v: LlmView) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (v === 'eval') next.set('view', 'eval');
+        if (v !== 'endpoints') next.set('view', v);
         else next.delete('view');
         next.delete('endpoint');
         return next;
@@ -394,8 +399,17 @@ export function LlmPanel({ wsId }: { wsId: string }) {
   if (params.get('view') === 'eval') {
     return (
       <div className="space-y-4">
-        <ViewSwitch eval onChange={setView} />
+        <ViewSwitch view="eval" onChange={setView} />
         <LlmEvalPanel wsId={wsId} canWrite={canWrite} />
+      </div>
+    );
+  }
+
+  if (params.get('view') === 'costs') {
+    return (
+      <div className="space-y-4">
+        <ViewSwitch view="costs" onChange={setView} />
+        <CostsPanel wsId={wsId} />
       </div>
     );
   }
@@ -404,7 +418,7 @@ export function LlmPanel({ wsId }: { wsId: string }) {
   const noProviders = (providers.data ?? []).length === 0;
   return (
     <div className="space-y-8">
-      <ViewSwitch eval={false} onChange={setView} />
+      <ViewSwitch view="endpoints" onChange={setView} />
       <p className="hint max-w-3xl">{t('subtitle')}</p>
       <ProvidersSection wsId={wsId} isAdmin={isAdmin} />
       <section aria-labelledby="llm-endpoints-h" className="space-y-3">

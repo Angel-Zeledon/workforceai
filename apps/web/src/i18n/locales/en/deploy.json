@@ -54,13 +54,13 @@
       "recommender": "Recommender"
     },
     "breadcrumbWorkspaces": "Workspaces",
-    "title": "Deployments",
-    "subtitle": "Live prediction endpoints. Open one to test it, run a batch file or watch drift.",
-    "emptyTitle": "No deployments yet",
-    "emptyBody": "Deploy a registered model version to get a live prediction endpoint.",
+    "title": "Endpoints",
+    "subtitle": "Models served for predictions. Open an endpoint to test it, run a batch file or watch drift.",
+    "emptyTitle": "No endpoints yet",
+    "emptyBody": "Deploy a model version to get an endpoint that answers predictions.",
     "emptyNextStep": "Open a project and deploy its best model from a run",
     "emptyAction": "Open model registry",
-    "listAria": "Deployments",
+    "listAria": "Endpoints",
     "rowPredictions_one": "{{formatted}} prediction",
     "rowPredictions_other": "{{formatted}} predictions",
     "rowErrors_one": "{{formatted}} error",
@@ -75,9 +75,9 @@
     "colLastPrediction": "Last prediction",
     "colModel": "Model",
     "searchPlaceholder": "Search by endpoint or model",
-    "searchAria": "Search deployments",
-    "noMatches": "No deployment matches \"{{query}}\".",
-    "loadError": "Could not load the deployments."
+    "searchAria": "Search endpoints",
+    "noMatches": "No endpoint matches \"{{query}}\".",
+    "loadError": "Could not load the endpoints."
   },
   "detail": {
     "decision": {
@@ -102,7 +102,7 @@
     "model": "Model <link/>",
     "breadcrumbAria": "Breadcrumb",
     "breadcrumbWorkspaces": "Workspaces",
-    "breadcrumbDeployments": "Deployments",
+    "breadcrumbDeployments": "Endpoints",
     "deleteTitle": "Delete deployment?",
     "deleteConfirm": "Delete deployment \"{{slug}}\"? The underlying pipeline is not deleted.",
     "deleting": "Deleting...",
@@ -188,7 +188,7 @@
     "active": "active",
     "rollbackConfirm": "Rollback to v{{version}}?",
     "rollback": "Rollback to v{{version}}",
-    "loadError": "Could not load the versions of this deployment.",
+    "loadError": "Could not load the versions of this endpoint.",
     "rollbackTitle": "Roll back this deployment?",
     "rollingBack": "Rolling back…"
   },
@@ -224,7 +224,7 @@
     "filterOk": "Successful",
     "filterError": "Errors",
     "loadError": "Could not load prediction logs.",
-    "empty": "No predictions yet for this deployment. Use the tester above to send one.",
+    "empty": "No predictions yet for this endpoint. Use the tester above to send one.",
     "colWhen": "When",
     "colRows": "Rows",
     "colLatency": "Latency",
@@ -358,7 +358,23 @@
     "onnxUnavailable": "ONNX is not available for this model. Download it as a Python file or use the API.",
     "preparing": "Preparing...",
     "failed": "Download failed: {{error}}",
-    "trustWarning": "Model files run code when loaded - only load files you trust."
+    "trustWarning": "Model files run code when loaded - only load files you trust.",
+    "edge": {
+      "title": "Edge bundle (quantized ONNX)",
+      "hint": "A smaller ONNX model for phones and devices, with an optional ORT format.",
+      "quantization": "Quantization",
+      "quant": {
+        "dynamic_int8": "Dynamic int8",
+        "dynamic_uint8": "Dynamic uint8",
+        "none": "None"
+      },
+      "ort": "ORT format",
+      "preview": "Preview",
+      "sizes": "Size {{before}} → {{after}}",
+      "agreement": "agrees with the original on {{value}}",
+      "accept": "The quantized model disagrees with the original. Download it anyway.",
+      "downloadAria": "Download edge bundle"
+    }
   },
   "anywhere": {
     "inHouseTitle": "Deploy on mymlflow",
@@ -451,7 +467,26 @@
     "rotateBody": "The current key for {{name}} stops working immediately. Update your serving environment with the new key.",
     "deleteTitle": "Delete external deployment",
     "deleteSubmit": "Delete deployment",
-    "deleteBody": "This removes {{name}} and every prediction logged for it. Its ingestion key stops working immediately."
+    "deleteBody": "This removes {{name}} and every prediction logged for it. Its ingestion key stops working immediately.",
+    "modeLabel": "What to register",
+    "mode": {
+      "trial": "This trial",
+      "ref": "A model reference"
+    },
+    "source": {
+      "trial": "From a trial",
+      "reference": "Model reference"
+    },
+    "ref": {
+      "version": "Version",
+      "uri": "Model URI",
+      "framework": "Framework",
+      "task": "Task",
+      "target": "Target column",
+      "columns": "Input columns",
+      "columnsHint": "One per line as name:dtype, for example age:int.",
+      "columnsInvalid": "Each line must look like name:dtype."
+    }
   },
   "endpoint": {
     "title": "Use this endpoint",
@@ -1560,6 +1595,9 @@
     }
   },
   "scaleBatch": {
+    "register": "Register the output as a data source",
+    "outputName": "Name of the output data source",
+    "openOutput": "Open {{name}}",
     "title": "Score a large dataset",
     "lead": "Score a data source that was prepared for large data. It is split into partitions that run in parallel and can be resumed.",
     "source": "Data source",
@@ -2027,7 +2065,7 @@
     },
     "runtimes": {
       "title": "Serving runtimes",
-      "subtitle": "Separate serving processes that deployments can run on, each with its own replicas, scaling and resources.",
+      "subtitle": "Separate serving processes that endpoints can run on, each with its own replicas, scaling and resources.",
       "add": "Add runtime",
       "addTitle": "Add a serving runtime",
       "editTitle": "Edit serving runtime",
@@ -2036,7 +2074,7 @@
       "removeTitle": "Delete this runtime?",
       "removeBody": "{{name}} is deleted. Deployments on it go back to answering inside the app.",
       "listLabel": "Serving runtimes",
-      "empty": "No serving runtimes yet. Deployments answer inside the app.",
+      "empty": "No serving runtimes yet. Endpoints answer inside the app.",
       "limits": "{{used}} of {{max}} runtimes, up to {{replicas}} replicas each.",
       "resources": "{{cpu}} CPU, {{memory}} MB, up to {{models}} models",
       "scaleOn": "scales on {{metric}} (target {{target}})",
@@ -2073,6 +2111,212 @@
       "cpu": "CPU cores",
       "memory": "Memory (MB)",
       "maxModels": "Most models loaded"
+    }
+  },
+  "targets": {
+    "title": "Deploy targets",
+    "subtitle": "Kubernetes clusters and cloud accounts where you run models. Credentials are stored encrypted and never shown again.",
+    "add": "Connect target",
+    "listLabel": "Deploy targets",
+    "empty": "No deploy targets yet. Connect a cluster or a cloud account to run models there.",
+    "limits": "{{targets}} of {{max}} targets, {{deployments}} of {{maxDeployments}} deployed models, up to {{replicas}} replicas each in the evaluation.",
+    "kind": {
+      "kubernetes": "Kubernetes",
+      "sagemaker": "AWS SageMaker",
+      "azureml": "Azure ML",
+      "vertex": "Google Vertex AI",
+      "cloudrun": "Google Cloud Run"
+    },
+    "status": {
+      "unknown": "Not tested",
+      "ok": "Connected",
+      "error": "Failed",
+      "failed": "Failed"
+    },
+    "credentials": {
+      "stored": "Stored credentials",
+      "ambient": "Server's own identity"
+    },
+    "lastTest": "last test {{date}}",
+    "neverTested": "Never tested",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "testOk": "Connection works. Identity: {{identity}}",
+    "testFailed": "Connection failed. {{detail}}",
+    "deployModel": "Deploy a model",
+    "remove": "Disconnect",
+    "removeTitle": "Disconnect this target?",
+    "removeBody": "{{name}} is disconnected and its stored credentials are deleted. Models already running there are not touched.",
+    "connect": {
+      "title": "Connect a deploy target",
+      "name": "Name",
+      "kind": "Where",
+      "mode": "Kubernetes mode",
+      "modeDeployment": "Deployment",
+      "modeKserve": "KServe",
+      "ambient": "Use the server's own credentials",
+      "ambientHint": "No secrets are stored. The server uses the identity it already runs with.",
+      "save": "Connect",
+      "saving": "Connecting…",
+      "secretsHint": "Secrets are encrypted on the server and cannot be read back. Enter them again to replace them.",
+      "field": {
+        "api_server": "Cluster address (https)",
+        "namespace": "Namespace",
+        "ca_cert": "Cluster CA certificate (PEM)",
+        "token": "Access token",
+        "region": "Region",
+        "execution_role_arn": "Execution role ARN",
+        "instance_type": "Instance type",
+        "access_key_id": "Access key ID",
+        "secret_access_key": "Secret access key",
+        "subscription_id": "Subscription ID",
+        "resource_group": "Resource group",
+        "workspace_name": "Azure ML workspace",
+        "tenant_id": "Tenant ID",
+        "client_id": "Client ID",
+        "client_secret": "Client secret",
+        "project": "Project",
+        "service_account_json": "Service account key (JSON)"
+      }
+    },
+    "engine": {
+      "kit": "Packaged model",
+      "vllm": "vLLM (language model)",
+      "image": "Container image"
+    },
+    "state": {
+      "pending": "Pending",
+      "deploying": "Deploying",
+      "ready": "Ready",
+      "degraded": "Degraded",
+      "failed": "Failed",
+      "deleting": "Deleting"
+    },
+    "revisionState": {
+      "live": "Live",
+      "retired": "Retired",
+      "failed": "Failed"
+    },
+    "metric": {
+      "cpu": "CPU use",
+      "rps": "Requests per second",
+      "concurrency": "Concurrent requests",
+      "gpu": "GPU use",
+      "none": "Fixed replicas"
+    },
+    "models": {
+      "title": "Models on this target",
+      "none": "Nothing deployed here yet.",
+      "synced": "synced {{date}}",
+      "endpoint": "Endpoint:",
+      "revisions": "Revisions",
+      "rev": "Revision",
+      "slot": "Slot",
+      "revState": "State",
+      "traffic": "Traffic",
+      "note": "Note",
+      "revNumber": "#{{n}}",
+      "current": "current",
+      "sync": "Sync",
+      "newRevision": "New revision",
+      "trafficAction": "Traffic split",
+      "rollback": "Roll back",
+      "scaling": "Scaling",
+      "remove": "Remove"
+    },
+    "deploy": {
+      "title": "Deploy a model to {{name}}",
+      "name": "Deployment name",
+      "engine": "What to run",
+      "version": "Registered model version ID",
+      "trial": "Or trial ID",
+      "sourceHint": "Give a registered model version or a trial. The model must be approved and validated first.",
+      "image": "Container image",
+      "gpuType": "GPU type",
+      "instanceType": "Instance type",
+      "metricTarget": "Target value",
+      "replicaCap": "Up to {{max}} replicas in the evaluation.",
+      "gpuPool": "GPU pool",
+      "noPool": "No pool",
+      "vllmModel": "Model (name or path)",
+      "vllmMaxLen": "Max context length",
+      "vllmDtype": "Data type",
+      "vllmQuant": "Quantization",
+      "noQuant": "None",
+      "monitor": "Monitor this deployment",
+      "monitorHint": "Creates an ingestion key so predictions can be sent for drift monitoring. The key is shown once.",
+      "submit": "Deploy",
+      "deploying": "Deploying…",
+      "keyTitle": "Copy the monitoring key now",
+      "keyBody": "{{name}} is deploying. This key will not be shown again."
+    },
+    "revision": {
+      "title": "New revision of {{name}}",
+      "percent": "Traffic to the new revision (%)",
+      "noPartial": "This target switches all traffic at once. Partial splits need KServe, SageMaker, Azure ML, Vertex or Cloud Run.",
+      "note": "Note",
+      "submit": "Create revision"
+    },
+    "traffic": {
+      "title": "Traffic split",
+      "split": "Share for the older revision",
+      "sliderAria": "Share of traffic for revision {{n}}",
+      "row": "Revision #{{n}}: {{percent}}%",
+      "apply": "Apply split",
+      "hint": "The two live revisions always add up to 100%. Raising traffic on a new revision needs it to be approved."
+    },
+    "rollback": {
+      "title": "Roll back?",
+      "body": "{{name}} goes back to its previous revision and all traffic moves to it."
+    },
+    "removeModel": {
+      "title": "Remove this deployment?",
+      "body": "{{name}} is deleted from the target.",
+      "forget": "Only forget it here",
+      "forgetHint": "Keeps whatever is running on the target and stops tracking it from this app."
+    },
+    "scaling": {
+      "title": "Scaling of {{name}}"
+    },
+    "gpuPools": {
+      "title": "GPU pools",
+      "subtitle": "Named GPU capacity that language-model runtimes and deployments draw from.",
+      "add": "Add pool",
+      "addTitle": "Add a GPU pool",
+      "editTitle": "Edit GPU pool",
+      "empty": "No GPU pools yet.",
+      "name": "Name",
+      "accelerator": "Accelerator",
+      "capacity": "GPUs in the pool",
+      "capacityBelowUsed": "{{used}} GPUs are in use. Capacity cannot go lower.",
+      "selector": "Node selector",
+      "selectorHint": "One key=value per line. Pods land on nodes with these labels.",
+      "selectorInvalid": "Use key=value on each line.",
+      "usage": "{{used}} of {{capacity}} GPUs used, {{free}} free",
+      "option": "{{name}} ({{free}} free)",
+      "removeTitle": "Delete this pool?",
+      "removeBody": "{{name}} is deleted. Nothing may be using it."
+    },
+    "runtime": {
+      "engine": "Engine",
+      "engineStandard": "Standard",
+      "engineVllm": "vLLM",
+      "applyToTarget": "Apply to a Kubernetes target",
+      "applyTitle": "Apply {{name}} to a Kubernetes target",
+      "target": "Kubernetes target",
+      "image": "Image (optional)",
+      "applySubmit": "Apply",
+      "applying": "Applying…",
+      "applied": "Applied in {{namespace}}: {{list}}",
+      "noK8s": "Connect a Kubernetes target first.",
+      "llmSettings": "LLM gateway settings",
+      "llmTitle": "LLM gateway settings for {{name}}",
+      "llmIntro": "Add this runtime as a provider in the LLM gateway.",
+      "llmBaseUrl": "Base URL",
+      "llmServedName": "Served model name",
+      "llmModel": "Model",
+      "llmRuntimeUrl": "Runtime URL",
+      "llmProtocol": "Provider type {{kind}}, protocol {{protocol}}."
     }
   }
 }

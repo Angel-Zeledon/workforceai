@@ -10,7 +10,7 @@ import { lockPageScroll } from '@/hooks/scrollLock';
  * side panels eating viewport space).
  *
  * Conventions:
- *   - Centered, max-w-lg by default; pass `size="md"` / `"lg"` to widen
+ *   - Full-screen on phones (below sm), centered card from sm up; max-w-lg by default; pass `size="md"` / `"lg"` to widen
  *   - Backdrop click + Escape close. With stacked dialogs only the topmost
  *     one reacts to Escape and owns the Tab trap.
  *   - Focus moves into the dialog on open (`initialFocusRef`, then the first
@@ -187,7 +187,7 @@ export function Dialog({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center sm:p-6">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-ink-950/30 backdrop-blur-sm"
@@ -204,11 +204,10 @@ export function Dialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         data-dialog-panel
-        className={`relative w-full ${sizeClass[size]} rounded-xl bg-white dark:bg-ink-900 shadow-soft-3 border border-ink-200 dark:border-ink-800 flex flex-col focus:outline-none`}
-        style={{ maxHeight: 'calc(100vh - 3rem)' }}
+        className={`relative w-full ${sizeClass[size]} flex flex-col bg-white focus:outline-none dark:bg-ink-900 max-sm:h-[100dvh] max-sm:max-w-none max-sm:pt-[env(safe-area-inset-top)] sm:rounded-xl sm:border sm:border-ink-200 sm:shadow-soft-3 sm:max-h-[calc(100vh-3rem)] sm:dark:border-ink-800`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3 border-b border-ink-100 dark:border-ink-800 shrink-0">
+        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 pt-5 pb-3 border-b border-ink-100 dark:border-ink-800 shrink-0">
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="text-base font-semibold text-ink-900 dark:text-ink-50">
               {title}
@@ -224,7 +223,7 @@ export function Dialog({
             data-dialog-close
             onClick={onClose}
             aria-label={t('dialog.close')}
-            className="text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors -mt-1 -mr-1 p-1 rounded-md"
+            className="text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 inline-flex h-11 w-11 items-center justify-center sm:h-auto sm:w-auto sm:p-1 rounded-md"
           >
             <X size={18} aria-hidden />
           </button>
@@ -237,7 +236,7 @@ export function Dialog({
             parent's height comes from flex sizing — a real Chrome quirk). */}
         <div
           className={`flex-1 min-h-0 ${
-            noBodyPadding ? 'flex flex-col' : 'px-6 py-5 overflow-y-auto'
+            noBodyPadding ? 'flex flex-col' : 'px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto'
           }`}
         >
           {children}
@@ -245,7 +244,7 @@ export function Dialog({
 
         {/* Footer (optional) */}
         {footer && (
-          <div className="px-6 py-4 border-t border-ink-100 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 rounded-b-xl flex items-center justify-end gap-2 shrink-0">
+          <div className="px-4 sm:px-6 py-3 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-ink-100 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 sm:rounded-b-xl flex flex-wrap items-center justify-end gap-2 shrink-0">
             {footer}
           </div>
         )}

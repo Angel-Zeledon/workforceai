@@ -31,6 +31,7 @@ import {
   syntheticName,
 } from './addData.helpers';
 import { formatInteger } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const SYNTHETIC_MIN_ROWS = 10;
 
@@ -305,7 +306,7 @@ export function SamplesPanel({
         </label><HelpTip id="data.adAlsoPipeline" /></span>
       )}
       {gallery.isLoading && <p className="text-sm text-ink-500">{t('addData.samples.loading')}</p>}
-      {gallery.error && <p className="error">{errorMessage(gallery.error)}</p>}
+      {gallery.error && <ErrorBanner error={gallery.error} />}
       <ul
         className="max-h-[22rem] divide-y divide-[#f1f1f3] overflow-y-auto rounded-xl border border-[#ececef] dark:divide-ink-800 dark:border-ink-800"
         aria-label={t('addData.samples.listAria')}

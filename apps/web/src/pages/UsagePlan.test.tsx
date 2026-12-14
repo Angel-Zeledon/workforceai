@@ -128,6 +128,25 @@ describe('<UsagePlan>', () => {
     expect(screen.getAllByRole('meter')).toHaveLength(9);
   });
 
+  it('evaluation: shows the dashboard template and export caps as numbers', async () => {
+    const base = evaluation();
+    getMock.mockResolvedValue({
+      ...base,
+      usage: [
+        ...base.usage,
+        { key: 'dashboard_templates', label: 'Dashboard templates', current: 3, max: 10, unit: 'count' },
+        { key: 'dashboard_exports', label: 'Dashboard exports today', current: 50, max: 50, unit: 'count', period: 'day' },
+      ],
+    });
+    render(wrap());
+    const tpl = await screen.findByRole('meter', { name: 'Dashboard templates usage' });
+    expect(tpl).toHaveAttribute('aria-valuenow', '3');
+    expect(tpl).toHaveAttribute('aria-valuemax', '10');
+    const exp = screen.getByRole('meter', { name: 'Dashboard exports today usage' });
+    expect(exp).toHaveAttribute('aria-valuetext', '50 of 50, at limit');
+    expect(screen.queryByText(/upgrade|contact sales/i)).not.toBeInTheDocument();
+  });
+
   it('evaluation: no plan picker, checkout or upgrade; a license call to action instead', async () => {
     getMock.mockResolvedValue(evaluation());
     render(wrap());

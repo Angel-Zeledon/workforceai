@@ -44,6 +44,7 @@ import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -221,7 +222,7 @@ export function RegisteredModelDetail() {
     return (
       <div className="space-y-3 py-6" role="alert">
         <h1 className="text-lg font-semibold">{t('modelDetail.loadErrorTitle')}</h1>
-        <p className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(model.error)}</p>
+        <ErrorBanner error={model.error} />
         <Button onClick={() => void model.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
       </div>
     );
@@ -772,7 +773,7 @@ function DeployDialog({
           </select>
         </div>
 
-        {deploy.error && <p className="error">{errorMessage(deploy.error)}</p>}
+        {deploy.error && <ErrorBanner error={deploy.error} />}
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-secondary">

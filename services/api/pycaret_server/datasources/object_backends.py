@@ -24,7 +24,7 @@ from pycaret_server.datasources import connect_errors as ce
 from pycaret_server.datasources.object_errors import IntegrationError, raise_translated
 from pycaret_server.security.egress import checked_bucket
 
-KINDS = ("s3", "gcs", "azure_blob")
+KINDS = ("s3", "gcs", "azure_blob", "adls_gen2")
 
 #: Seconds before a cloud call gives up (connect / read).
 CONNECT_TIMEOUT_S = 10
@@ -593,6 +593,6 @@ def build_backend(kind: str, config: dict[str, Any], secret: str | None) -> Obje
         return S3Backend(_s3_client(config, secret), checked_bucket(config.get("bucket")))
     if kind == "gcs":
         return GcsBackend(_gcs_client(config, secret), checked_bucket(config.get("bucket")))
-    if kind == "azure_blob":
+    if kind in ("azure_blob", "adls_gen2"):  # ADLS Gen2 is read through the same blob endpoint
         return AzureBackend(_azure_container(config, secret))
     raise IntegrationError(ce.INVALID_CONFIG, f"{kind} is not an object storage kind.", detail=True)

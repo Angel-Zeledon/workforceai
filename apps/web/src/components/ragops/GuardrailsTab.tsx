@@ -11,6 +11,7 @@ import { ragopsApi } from '@/api/ragops';
 import type { GuardAction, GuardrailConfig, GuardrailTry, RagSummary } from '@/api/ragops';
 import { formatDateTime } from '@/i18n/format';
 import { ErrorLine, Field, inputCls, useT } from './common';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const PII_KINDS = ['email', 'phone', 'card', 'iban', 'ssn', 'ip', 'id_es', 'secret'] as const;
 
@@ -29,6 +30,7 @@ function getRule(cfg: GuardrailConfig, d: Direction, r: RuleName): RuleBody {
 }
 
 export function GuardrailsTab({ wsId, summary }: { wsId: string; summary: RagSummary }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useT();
   const qc = useQueryClient();
   const canWrite = summary.can_write;
@@ -114,6 +116,8 @@ export function GuardrailsTab({ wsId, summary }: { wsId: string; summary: RagSum
   const active = new Map((list.data ?? []).map((r) => [r.endpoint_id, r.active]));
 
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <p className="text-[13px] text-ink-600 dark:text-ink-300">{tt('guard.intro')}</p>
       <p className="text-[12px] text-ink-500">{tt('guard.heuristicNote')}</p>
@@ -204,7 +208,7 @@ export function GuardrailsTab({ wsId, summary }: { wsId: string; summary: RagSum
                 <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>
                   {save.isPending ? tt('common.saving') : tt('common.save')}
                 </Button>
-                {current.data?.configured ? <Button disabled={remove.isPending} onClick={() => remove.mutate()}>{tt('guard.remove')}</Button> : null}
+                {current.data?.configured ? <Button disabled={remove.isPending} onClick={() => ask({ kind: 'remove', onConfirm: () => remove.mutate() })}>{tt('guard.remove')}</Button> : null}
               </div>
             ) : (
               <p className="text-[12px] text-ink-500">{tt('guard.viewerNote')}</p>
@@ -294,5 +298,6 @@ export function GuardrailsTab({ wsId, summary }: { wsId: string; summary: RagSum
         </>
       ) : null}
     </div>
+    </>
   );
 }

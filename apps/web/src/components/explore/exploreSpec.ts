@@ -6,6 +6,7 @@
  * functions, so they are tested without a DOM.
  */
 import type { FieldKind, PivotColumn, PivotKind, PivotSpec } from '@/api/pivot';
+import { isChartType, type ChartType } from './pivotChart';
 
 export type Shape = 'none' | 'bucket' | 'part' | 'bins';
 export type MeasureKind = 'fn' | 'ratio' | 'metric';
@@ -60,6 +61,8 @@ export interface ExploreState {
   cohortPercent: boolean;
   cohortValue: string;
   steps: SegmentState[];
+  /** Chart type saved with the exploration ('' = the server's suggestion); only pivots and segment comparisons keep it. */
+  chartType: '' | ChartType;
 }
 
 export const emptyDim = (column = ''): DimState => ({ column, shape: 'none', unit: '', bins: 10, topN: '', other: true });
@@ -98,6 +101,7 @@ export function initialState(): ExploreState {
       { name: '1', filters: [] },
       { name: '2', filters: [] },
     ],
+    chartType: '',
   };
 }
 
@@ -216,13 +220,15 @@ export function buildSpec(s: ExploreState, columns: PivotColumn[]): PivotSpec {
     return spec;
   }
   if (s.kind === 'segment_compare') {
-    return {
+    const spec: PivotSpec = {
       kind: 'segment_compare',
       segments: s.segments.map((g) => ({ name: g.name.trim(), filters: filtersSpec(g.filters, columns) })),
       rows: s.rows.map(dimSpec),
       measures,
       filters,
     };
+    if (s.chartType) spec.chart = { type: s.chartType };
+    return spec;
   }
   const spec: PivotSpec = {
     kind: 'pivot',
@@ -233,6 +239,7 @@ export function buildSpec(s: ExploreState, columns: PivotColumn[]): PivotSpec {
     totals: { rows: s.totalRows, columns: s.totalColumns, subtotals: s.subtotals && s.rows.length > 1 },
   };
   if (s.percentOf) spec.percent_of = s.percentOf;
+  if (s.chartType) spec.chart = { type: s.chartType };
   return spec;
 }
 
@@ -271,7 +278,7 @@ function measureState(raw: Obj): MeasureState {
   return { ...m, fn: str(raw.fn, 'count'), column: str(raw.column) };
 }
 
-function filterState(raw: Obj): FilterState {
+export function filterState(raw: Obj): FilterState {
   const f = emptyFilter(str(raw.column));
   f.op = str(raw.op, 'eq');
   const v = raw.value;
@@ -290,6 +297,8 @@ export function stateFromSpec(spec: PivotSpec): ExploreState {
   const kind = str(raw.kind, 'pivot') as PivotKind;
   s.kind = kind;
   s.filters = arr(raw.filters).map(filterState);
+  const ct = obj(raw.chart).type;
+  if (kind !== 'cohort' && kind !== 'funnel' && isChartType(ct)) s.chartType = ct;
   if (kind === 'cohort') {
     s.entity = str(raw.entity);
     s.date = str(raw.date);

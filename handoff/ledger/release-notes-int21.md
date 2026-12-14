@@ -244,6 +244,18 @@ _Drafted at INT21b from the branch report._
 ### INTERNAL
 - `pycaret_server/seams.py` installs the integration defaults once (never over an explicit `set_*`); dltrain exposes log/finish listener hooks.
 
+## WAVE14 deploytargets (branch feat/studio-v2-deploytargets)
+
+- `ADDED` **Deploy targets.** Connect Kubernetes (plain or KServe), AWS SageMaker, Azure ML, Google Vertex AI or Google Cloud Run; the platform applies a customer-built deployment-kit image, syncs status, moves traffic between at most two live revisions (canary / blue-green), and rolls back to a stored spec. Credentials are Fernet-sealed; server ambient credentials are off by default. Webhooks `deploy_target.deployed|failed|rolled_back`.
+- `ADDED` **Gates.** Every deploy, revision, traffic increase and rollback calls `validation.require_validated` (emergency override supported); approvals (`target_model_not_approved`) apply when workspace approvals are on, rollbacks exempt.
+- `ADDED` **Autoscaling and GPU pools.** Platform-applied autoscale settings per kind (capability matrix refused with `target_autoscale_unsupported`), GPU pools with used/free accounting, vLLM engine for deploy targets and serving runtimes (manifests, node selector, gateway provider via `GET /serving-runtimes/{id}/llm`, apply-to-target).
+- `ADDED` **External deployments by model reference** (`model_ref`, platforms azure-ml and gcp-vertex) without a platform trial.
+- `ADDED` **Edge export** `GET /runs/{run}/trials/{trial}/edge-export[/preview]`: dynamic int8 ONNX quantization, parity check (`edge_quantization_mismatch`), optional ORT format.
+- `ADDED` **Caps** (evaluation) `max_deploy_targets` 1, `max_target_deployments` 2, `max_target_replicas` 2, `max_gpu_pool_gpus` 2. Settings `PYCARET_DEPLOY_TARGET_AMBIENT_CREDENTIALS`, `_RUN_INLINE`, `_SYNC_SECONDS`, `_SYNC_BATCH`, `PYCARET_DEPLOY_VLLM_IMAGE`.
+- `DEPS` optional extras deploy-k8s, deploy-aws, deploy-azure, deploy-gcp (see report for licenses).
+- `INTERNAL` Migration `b715b3d3e5b2` (down `n1b3d5f7a9c2`). Tick step `deploy_targets`.
+- `DOCS` five pages en+es (deploy-targets, autoscaling-and-gpu-pools, llms-with-vllm, edge-export, self-hosting/deploy-targets); 52 error codes and 24 help entries en+es.
+- `TESTS` `test_deploy_targets_api.py` (+ `_fake_target.py`), SDK and MCP tests, vitest for DeployTargets, EdgeExportCard, MonitorTab model-ref, ServingRuntimes.
 ## INT21c (integration work, branch feat/studio-v2-int21)
 
 Merged here. The full release-note text of each branch is in its `task-<name>-report.md`:
@@ -486,6 +498,35 @@ Builds on agentcore (merged into the branch). Migration `0d0593f1f307` (merges t
 - DOCS: guide "Requests to data science" (en+es).
 - INTERNAL: migration `e56a92c1cb12` merges the four heads present after the analyst-sql, analyst-pivot and bi-rls merges (`b3d5f7a9c1e2`, `c4e6a8b0d2f5`, `c4e8a2d6f0b7`, `e7b3d9f1a5c8`) and creates `data_requests`, `data_request_events`, `materializations`. Tables live in `pycaret_server/requests/models.py`.
 
+## w2 catalog (2026-12-14, branch feat/w2-catalog)
+
+Migration `7141635a6d88` (down `18ee2bef8677`, the head of int22 when merged). Own tables in `catalog/models.py`.
+
+- ADDED: trusted-data catalog on top of the existing datasets, data contracts, validation suites and entity graph: owner and steward, tags, description (stored in `data_sources.description`), certification (`certified` / `deprecated` with a note and a replacement) with a gate (description plus owner or steward; only an admin, the owner or the steward may certify), column notes, glossary terms.
+- ADDED: column index (`catalog_columns`, one row per column of the newest active version, written in the same transaction as the dataset version, rebuilt lazily for older datasets) and two entity kinds, `catalog_column` and `glossary_term`; the command palette and `GET /workspaces/{id}/search` now find columns and terms. Closes DE-17 and DA-26.
+- ADDED: catalog search `GET /workspaces/{id}/catalog/search` (entity-graph search regrouped by dataset, with what matched) and list `GET /workspaces/{id}/catalog` with facets (certification, sensitivity, freshness, tag, owner, steward, glossary term) and counts.
+- ADDED: sensitivity classes (`public`, `internal`, `confidential`, `pii`, `phi`, `financial`, `credential`) with rule suggestions (English and Spanish names, stored sample values, Luhn-checked card numbers) and an optional advisory LLM suggestion (column names and types only); nothing is applied until accepted.
+- ADDED: trust score 0-100 explained part by part (freshness and contract from `contracts`, descriptions, ownership, validation suites from `dataval`), usage (views per person per day, consumers from the entity graph), lineage panel (the existing `LineageSidePanel`).
+- ADDED: glossary terms linked to columns, datasets and metrics as ordinary entity-graph edges (`glossary_term --defines-->`), so they appear in lineage too.
+- ADDED: Purview sync publishes dataset descriptions, a one-line summary and labels (tags, certification, sensitivity) for datasets with catalog notes. Unity Catalog carries models only, so it gets no dataset tags.
+- ADDED: web page Data catalog (`/workspaces/{ws}/catalog`, datasets and glossary tabs), catalog card on the dataset page, certification badge in the datasets list; en+es, "(?)" tips, coded errors en+es.
+- ADDED: evaluation caps `max_glossary_terms` 100 and `max_catalog_llm_per_day` 20 with usage rows.
+- DOCS: api/data-catalog en+es.
+- TESTS: `services/api/tests/test_catalog.py`, `apps/web/src/components/catalog/catalog.test.tsx`, `catalog.i18n.test.ts`.
+## rag-connectors (WAVE 2, personas): document sources, retrieval upgrades, cheaper gateway (`feat/w2-rag-connectors`)
+
+- ADDED: RAG document sources (`ragops/sources.py`, tag `rag-sources`): object-storage prefixes (S3, GCS, Azure Blob through the existing `object_backends` and a workspace connection), web crawl (robots.txt incl. crawl-delay, 5xx = stay out, noindex / nofollow, same-host only, page and depth caps, egress guard public-only), sitemaps (lastmod change tokens, DOCTYPE refused) and a generic REST connector (bearer / header / basic from a workspace secret, link or cursor paging, dotted paths, plain or HTML text). Google Drive, SharePoint (Graph), Confluence and Notion have no permissively licensed client worth shipping, so they are REST presets returned by `GET /workspaces/{ws}/ragops/source-kinds` (documented limits: Drive / SharePoint libraries return metadata, export files to a bucket).
+- ADDED: incremental sync. Per-document change token + content hash (`ragops_source_items`), unchanged documents are not fetched or re-cut, changed ones are replaced and only changed passages are embedded (vector reuse by text hash, also on pipeline rebuild), removals only after a complete listing, per-item failures isolated, history in `ragops_source_runs`. Sync runs on a worker thread (`POST /ragops/sources/{id}/sync` returns 202) and on a 5-minute scheduler tick (`system:rag-sources`, a few sources per tick, stale runs repaired).
+- ADDED: HTML documents (sandboxed parse child, stdlib only), chunking strategies `recursive` and `semantic`, document metadata and `filters` on query / ask, reranking (`lexical`, `mmr`, `endpoint` through the gateway, optional `cross_encoder` with lexical fallback), advisory query rewriting (`POST /ragops/pipelines/{id}/rewrite-query`).
+- ADDED: knowledge base mirrors into the default `knowledge` pipeline (on upload / delete, `POST /workspaces/{ws}/ragops/knowledge-pipeline` backfill, migration creates the empty pipeline for workspaces with knowledge documents). The Knowledge page keeps answering with its own retrieval (not yet switched over).
+- ADDED: gateway answer cache per endpoint (`llm_endpoints/optimizer.py`, tag `llm-optimizer`): exact and semantic (hashed word vectors, same instructions and options required), opt-in, scope endpoint or user, TTL, entry caps, never for streams / tools / hot temperature / requests with PII, hash-only keys; headers `x-mlflow-cache`. Cheap-first routing with escalation on error / empty / refusal (cheap attempt billed to the call), `x-mlflow-routed`. Cost dashboard `GET /workspaces/{ws}/llm/costs` and a Costs view in the LLMs tab; `llm_usage` gains `cache_hit`, `routed`, `saved_micro`.
+- ADDED: web: Sources tab with dialog, preview, sync, history; rerank / filters / query suggestion in Try it; rerank policy in the pipeline dialog; Cache and Routing cards in the endpoint detail; Costs view; Knowledge page note; en+es, (?) help tips on every field.
+- ADDED: evaluation caps `max_rag_sources` 5, `max_rag_source_items` 100, `max_gateway_cache_entries` 500 (PlanLimits, PlanLimitsRead, web type, Usage rows `rag_sources` / `gateway_cache_entries`); settings `PYCARET_RAG_SOURCE_*`, `PYCARET_GATEWAY_CACHE_*`.
+- ADDED: 22 coded errors `ragops_source_*` / `llm_cache_*` / `llm_route_*` en+es; RBAC tags `rag-sources` (experiment.write) and `llm-optimizer` (llm.manage); docs pages `api/rag-sources`, `api/gateway-cache-routing` en+es.
+- CHANGED: the `knowledge` pipeline counts against the pipeline cap. Existing configs get `retrieval.rerank` defaults on the next save.
+- INTERNAL: migration `c56ac0cde771` (down `e56a92c1cb12`): tables in `ragops/sources_models.py` and `llm_endpoints/optimizer_models.py`; no new dependencies (cross-encoder is an optional Apache-2.0 extra loaded lazily, not added to pyproject).
+- TESTS: `test_ragops_sources.py`, `test_llm_optimizer.py`, `OptimizerPanel.test.tsx`, `SourcesCard.test.tsx`.
+
 ## WAVE1 pred-to-data: predictions and model health as data (`feat/w1-pred-to-data`)
 
 Base: int22 plus analyst-dash, analyst-sql, analyst-reports and bi-rls merged into the branch (trackcompat `Dashboards` page renamed `RunBoards`, route `/runboards`; nav-personas names it "Run charts", the integrator picks one). Migration `18ee2bef8677` merges the five open heads (`b3d5f7a9c1e2`, `c4e6a8b0d2f1`, `c4e8a2d6f0b7`, `d5f7a9c1e3b5`, `e7b3d9f1a5c8`) and adds the tables below.
@@ -518,3 +559,94 @@ Base: `feat/studio-v2-int22` (e96d35a25). Decision: `decisions-2026-12-13.md` #2
 - `BUILD` nginx: WebSocket upgrade for `/api/v1/notebooks/*/collab/ws`; `Dockerfile.notebooks` copies `collab.js` next to the other bridge modules.
 - `INTERNAL` Migration `0400a4b39118` (down `18ee2bef8677`, the single head on int22b); new tables in `collab/models.py`, not in `db/models.py`. Rooms live in one process: run one API worker when it is on.
 - `TESTS` `test_collab_notebooks.py` (relay, ordering, presence, caps, reconnect, compaction, reset, snapshots, comments, access, classification, migration); web vitest `collab/*.test.ts`, `components/collab/collab.test.tsx`, `notebooks/collabBridge.test.ts`.
+
+## w1-connectors (2026-12-13)
+
+- ADDED: connector catalogue (`GET /connectors/catalog`), gallery grouped by Files / Databases / AWS / Azure / Google / NoSQL / Warehouses / APIs with search, text badges, spec-driven forms with "(?)" help (en+es) and a schema browser (`GET .../connections/{id}/describe`).
+- ADDED: sources MariaDB, SQLite, DuckDB, ClickHouse, Trino, Presto, generic ODBC; MongoDB, Cassandra, Elasticsearch, OpenSearch, Redis; RDS / Aurora, Athena, DynamoDB, Azure SQL, Synapse, Azure PostgreSQL / MySQL, Cosmos DB, Data Lake Gen2, Cloud SQL, Spanner, Firestore, Bigtable, Google Sheets.
+- ADDED: file formats ODS, Avro, ORC, XML, legacy .xls, .gz / .zip; delimiter, encoding, decimal, header row, sheet, zip member and record path (`inspect-file`, `upload-file`); SQLite / DuckDB database files (`connections/upload-database`).
+- ADDED: incremental sync option (`incremental_key`), plan caps `max_connections` and `max_connector_import_rows` with a Usage row, ten new coded connection errors, `client.connectors` in the SDK, docs en+es.
+- CHANGED: `sql_guard` knows nine more dialects and kind aliases; existing SQL drivers narrow to new rows when an incremental key is set; BigQuery accepts `location`; Redshift accepts IAM sign-in.
+- DEPS: optional extras only (pymongo, cassandra-driver, clickhouse-connect, trino, presto-python-client, pyathena, azure-cosmos, cloud-sql-python-connector, google-cloud-spanner / firestore / bigtable, fastavro, xlrd ...), all MIT / BSD / Apache-2.0; SFTP and native Db2 are licence gaps.
+- TESTS: unit and real-container tests written; web tests pending (see the report).
+## WAVE2 api-ui-rest: a screen for every backend route that had none (`feat/w2-api-ui-rest`)
+
+Base a889e593e (INT22b). No migration (`cb99a24d08f8` unused) and no new route: every screen reads or writes an existing route. One additive field (`compute_pool_id` in the serving runtime payload).
+
+- `ADDED` **DE-8:** a `python` pipeline step takes `output_dataset` (`file` of its job's tracking run, `.csv` or `.parquet`; `name`; `data_source_id` of an existing derived dataset). The file becomes the next version of a `derived` data source (`pipedag/dataset_output.py`): unchanged content adds no version, a blocking validation suite holds it aside, snapshots are pruned, lineage `run --produced--> dataset_version`. Step output carries `dataset {data_source_id, dataset_id, version, rows, status}`; the run view links to it. Coded errors `pipeline_output_*` (en+es). Step form group with help tips.
+- `ADDED` **Run estimate card** in the Train stage of the pipeline studio (`RunEstimateCard`, same card as New experiment).
+- `ADDED` **Data at scale:** column profile, push-down builder with SQL preview (and the same selection used by Prepare), training-sample drawing, "Run at scale" for data-prep recipes with progress and "Register as a data source", register the output of a partitioned batch.
+- `ADDED` **Backtest limits** panel (minimum rows per kind of model, margin, maximum rows). The pre-flight route already had a screen.
+- `ADDED` **Fine-tune:** serve a finished job through the gateway (`/finetune/jobs/{id}/deploy`), evaluate base against tuned with an LLM check (`/evaluate`, hosted jobs), hub-model license lookup (`/foundation-models/lookup`).
+- `ADDED` **Trial pages:** compute-agent artifacts card with the verified ONNX download; stored explainability card (permutation importance, overfit signal); fairness "Summary for reports" with JSON download; deployment fairness-check history.
+- `ADDED` **Small screens:** audit-log chain check (Audit log page), emergency overrides list (Model validation settings), "How row security applies to me" (Security page), agent tool definition card (deployment overview), "Download as Python script" (notebook row menu), "Revoke key" for external deployments, "Run on a compute pool" for serving runtimes, data quality overview (top of Datasets).
+- `CHANGED` `GET /serving-runtimes` items now include `compute_pool_id`.
+- `DOCS` en+es sections in orchestration, data-quality, large-data, fine-tuning, fairness-at-the-decision, responsible-ai, security overview, row security, serving runtimes, ai-agents, notebooks, external models, independent validation.
+- `TESTS` see the report for the Docker labels.
+## w2 bi-depth (analyst parity extras, 2026-12-14)
+
+- ADDED dashboards: kinds scatter, area, stacked bar/area, combo, heatmap, funnel, gauge, map (bundled world/US geometry, Natural Earth), retention; per-dashboard calculated fields; conditional formatting; themes; templates (3 built-in, saved, cap 10); cross-filter, drill-through rows, drill to dashboard; stale-data badge; mobile order/hide; comments and annotations (`comments.anchor`); PNG/PDF export by a bounded child process (cap 50/day).
+- ADDED panel sources: semantic model request, saved pivot, inline pivot spec (funnel / cohort retention).
+- ADDED semantic: ask in words (advisory), data source lists its models, SDK `client.semantic`, MCP `list/describe/query/ask_semantic_model`; web: role and measure-filter editor, chart preview, Explore chart view, pivot rename/update/copy.
+- ADDED `google_sheets` source (link, API key, service account); freshness limit per source with once-per-outage alert; failed refresh reaches the inbox.
+- DEPS none. MIGRATION 08e28c20ab25 (dashboard_templates, comments.anchor).
+## onboarding-personas (wave 2, branch feat/w2-onboarding-personas)
+
+Migration `86b86dbb1d6b` (down `18ee2bef8677`): `onboarding_states`.
+
+### ADDED
+- Guided start per persona (DE, DS, DA, MLE, AE): steps tick from COUNT queries on real workspace data; skipped steps, tours seen, card dismissed and the last sample pack are stored per person, workspace and persona. Routes `GET` and `PATCH /workspaces/{ws}/onboarding/{persona}`, `POST .../sample-pack` (tag `onboarding`; reads and own choices open to members, sample pack `data.write`).
+- Idempotent sample packs: DE source plus check suite, DS and MLE sample project with baseline pipeline, DA source plus saved pivot, AE prompt. A refused item is reported as failed and the rest go ahead.
+- Web: guided-start card on every persona home (tips, lesson links into apps/learn, "Not for me", sample pack), page tours on 10 pages, "What to do next" on 9 empty states (`EmptyState.extra`), namespace `onboarding` and `help/onboarding.json` en+es.
+- DOCS: guides/guided-start en+es. Error codes `onboarding_*` en+es.
+
+### TESTS
+- `services/api/tests/test_onboarding_personas.py` (green in Docker, label w2-onb-py-1: 103 passed with error-codes, authz routes, quickstart, migration chain); vitest for card, tours, empty-next, persona config.
+## ui-review (wave 3, branch feat/w3-ui-review)
+
+No migration, no API change (web only).
+
+- `ErrorBanner` (`components/ui/ErrorBanner.tsx`): the one way to show a failed request, inline or card variant. Localised sentence plus a "how to fix" line for 400, 403, 404, 413, 422 and 5xx (`errors:fix.*`, en+es). `RetryErrorCard` delegates to it.
+- `FormSection` (`components/ui/FormSection.tsx`): titled field group with a "(?)" beside the title and an `advancedId` option that tucks it behind "Advanced options".
+- `useConfirmAction` (`components/useConfirmAction.tsx`): `ask({ kind: delete | remove | revoke | archive | stop, name, onConfirm })` over the app `ConfirmDialog`; strings in `common:confirm.*` en+es.
+- UI glossary: `apps/web/src/i18n/glossary.ts` (canonical nouns and verbs, en+es) pinned by `glossary.test.ts`; `handoff/ledger/ui-glossary.md`; review in `handoff/ledger/ui-review-findings.md`.
+- Help entries `terms.recipe` and `terms.run`, wired to the Recipes and Runs page headers.
+
+### CHANGED
+- About 200 hand-built error lines now render through `ErrorBanner` (105 files).
+- All 15 `window.confirm` calls and 34 one-click destructive buttons (revoke, remove, delete, archive, stop) ask in the in-app dialog first.
+- Terminology en+es to the glossary: Recipes, Endpoints, Models, Statistical tests, Workflows, "Registered webhooks" (was Subscriptions), Retry (was Try again) in page titles, subtitles, empty states, scopes, meters and tips.
+- Empty states with next step: Secrets, Connections (open the create dialog), Webhooks, Schedules, API keys, Machines.
+- NotebookServers start form: worker, access, idle time and SSH keys behind "Advanced options".
+
+### FIXED
+- Run charts board lost unsaved panel edits on navigation; it now asks before leaving (`useLeaveGuard`).
+- AdminIntegrations said SSO was "Coming in V2"; it now links to Settings > SSO & provisioning (OIDC, SAML and SCIM ship).
+
+- `components/ui/uiReview.test.tsx`, `i18n/glossary.test.ts`; existing tests updated for the renamed strings (deploy, models, studio, workspaces, settings, automation, productionPages, preflight, text, ProjectRuns).
+## WAVE3 pwa-mobile: installable app and mobile-first screens (`feat/w3-pwa-mobile`)
+
+Base: `feat/studio-v2-int22` at e96d35a25. Web + infra only: no API change, no migration (the reserved id `fda9f44753ee` is unused), no new dependency (the service worker is a plain file, the build stamp is a 15-line inline Vite plugin).
+
+- `ADDED` **Installable PWA** (`apps/web`): complete manifest (id, standalone, scope, start_url `/?source=pwa`, theme/background `#0f1e45`, icons 192/512 `any` + 192/512 `maskable` made from the brand tile, shortcuts Home / Inbox / Monitoring / Approvals through `/go/...`), iOS meta tags and `viewport-fit=cover`.
+- `ADDED` **Service worker** (`public/sw.js`): caches the app shell and static files only (offline page, icons, manifest, hashed `/assets/*`). Never touches `/api`, `/ws`, `/llm`, `/mcp`, `/s`, `/f`, `/p`, `/a`, `/healthz`, `/.well-known`, non-GET, Range or Authorization requests, and never stores `no-store` / `private` responses. Caches are versioned by build id (`SW_VERSION` env or build time); activation deletes older `mymlflow-*` caches. A new worker waits until the person taps Reload.
+- `ADDED` Prompts: "New version available - Reload / Later" (checks for updates every 30 min and on tab focus) and an install prompt (Chromium event, or the "Share > Add to Home Screen" hint on iPhone Safari); signed-in people only, never inside the installed app, "Not now" snoozes 30 days. en+es.
+- `ADDED` Offline page `offline.html` (en+es, follows the saved language, retry button, reloads on reconnect). Navigations that fail go there; no user data is ever cached.
+- `ADDED` `/go/inbox` deep link (used by the Inbox shortcut).
+- `CHANGED` nginx (`infra/docker/nginx.ui.conf`): `sw.js` is `no-cache, no-store, must-revalidate` + `Service-Worker-Allowed: /`; `site.webmanifest`, `offline.html`, `offline.js`, `theme-init.js` are `no-cache` with the right MIME types.
+- `ADDED` **`ResponsiveTable`** (`components/ui`): real table from `md`, one card per row below (title line, label/value pairs, 44px action buttons). Used by alert rules and the orchestration runs list; run lists (project and workspace) use a new `RunCard` below `md`.
+- `ADDED` **`DesktopHint`** ("Better on desktop", dismissible per session, phones only) on the pipeline studio, SQL editor, semantic model editor and notebook editor. The editors stay usable.
+- `CHANGED` **Dialogs are full-screen below `sm`** (100dvh, safe-area padding, 44px close button, wrapping footer) and centered cards from `sm` up.
+- `CHANGED` Touch: on coarse pointers `.btn` / `.nav-link` / `.input` are at least 44px and form text is 16px (no iOS zoom on focus); the top bar buttons are 44px under `md`; the "Move" button in the experiment form was hover-only and is now visible on touch; header and content respect the safe areas in the installed app.
+- `TESTS` vitest: `ResponsiveTable`, `pwaStore`, `PwaPrompts`, `sw.js` (sandboxed: network-only paths, offline fallback, cache cleanup, skip-waiting only on message), manifest (icons exist, shortcuts resolve to known `/go` sections, offline page en+es).
+- `INTERNAL` `handoff/testrig/pw-widths.mjs`: Playwright audit at 360/390/768/1024/1440 (screenshots, horizontal overflow, small touch targets, PWA basics). Not run here (needs a live stack): pending in prod / the next smoke run.
+## W3 science-tools (feat/w3-science-tools)
+- `ADDED` Science area: ~70 typed, bilingual tools in 9 areas (statistics incl. GLM, mixed models, power, Bayesian; symbolic math with LaTeX/MathML; ODE/BVP/PDE/optimisation/LP solvers; units + uncertainty propagation (GUM and Monte Carlo); design of experiments; molecules (RDKit optional, formula/stoichiometry without it); spectra and signals; curve fitting; instrument files (JCAMP-DX, mzML, delimited, plate, XY)). Backend `pycaret_server/science/`, routes in `api/science.py` (tag `science`), page `/workspaces/:wsId/science`, SDK `client.science.*`.
+- `ADDED` Safety: every run is a child process (`science/child.py`: scrubbed env, empty cwd, address-space/CPU/time limits, no network, capped output, concurrency slot); formulas go through `science/expr.py` (own tokenizer + parser, function whitelist, size/depth/power caps), never eval/exec/sympify.
+- `ADDED` Results: stored history (`science_runs`), "save to tracking" (params, metrics, `result.json`, `result.tex`), reports (`science_reports`) exported as Markdown / LaTeX / self-contained HTML with MathML; LaTeX-subset to MathML converter (`science/latex.py`).
+- `ADDED` Sweeps (`science_sweeps`, `science_sweep_points`): grid / Latin hypercube / Sobol / random, run locally in bounded children or leased by compute agents through `/agent/science/*` (agents advertise `frameworks.science_v1`; lease + heartbeat + cancel; results are numbers only).
+- `ADDED` Migration `fcb25f86b2c5` (down `18ee2bef8677`): four tables. Extra `science` (scipy, statsmodels, sympy, rdkit, pint; all BSD) in `services/api/pyproject.toml`; `uv.lock` regenerated with uv 0.11.7 (adds rdkit, pint, flexcache, flexparser).
+- `ADDED` Caps (`PlanLimits` + `PlanLimitsRead`): `max_science_sweep_points` 200, `max_saved_science_reports` 20, `max_science_seconds` 20 on evaluation; absent = unlimited. Settings `PYCARET_SCIENCE_*` (seconds, memory, concurrency, rows, input/output bytes, history, sweep ceiling and parallelism, lease).
+- `ADDED` RBAC: tag `science` -> `analysis.write` (reads `workspace.read`); agent routes use the agent token. Error codes `science_*` (17) with en+es strings; tool errors carry `detail` / `detail_es`.
+- `CHANGED` Compute agent client advertises `science_v1` and claims science points before scale partitions (additive; older servers answer 404 and the agent continues).
+- `DOCS` `guides/science/*` (overview, 9 areas, reports-sweeps) en+es. `TESTS` `test_science_{core,api,stats,cas,numeric,units,doe,fitting,chem,signal,labio}.py`, SDK `test_science.py`, web vitest (see report).

@@ -71,6 +71,13 @@ class AutoRefreshBody(BaseModel):
     )
     notify: bool | None = None
     on_change: OnChange | None = None
+    freshness_sla_hours: int | None = Field(
+        default=None,
+        ge=1,
+        le=8760,
+        description="Alert (inbox, mail, webhook) and show a stale badge on dashboards when the last good "
+        "refresh is older than this many hours. Send null to remove the limit.",
+    )
 
 
 def _minute_for(ds_id: str) -> int:
@@ -170,7 +177,7 @@ def serialise_state(db: Session, ds: DataSource, user: Any, membership: Any) -> 
         }
         if sched
         else None,
-        "settings": settings,
+        "settings": {**settings, "freshness_sla_hours": engine.freshness_sla_hours(ds)},
         "held": _history_row(held) if held else None,
         "history": [_history_row(d) for d in history],
         "linked": {
@@ -252,6 +259,15 @@ def put_auto_refresh(
             "this data source has no link or connection to refresh from; "
             "add it again from a link or a database",
         )
+    if "freshness_sla_hours" in body.model_fields_set:
+        cfg = dict(ds.config or {})
+        if body.freshness_sla_hours is None:
+            cfg.pop("freshness_sla_hours", None)
+            cfg.pop("stale_alerted_for", None)
+        else:
+            cfg["freshness_sla_hours"] = body.freshness_sla_hours
+        ds.config = cfg
+        db.commit()
     sched = engine.refresh_schedule(db, ds)
     if sched is None and body.frequency == "off":
         return serialise_state(db, ds, user, _require_access(user, db, ds.workspace_id))

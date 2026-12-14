@@ -1,0 +1,38 @@
+---
+sourceHash: "1f2b9ee128b1"
+title: "LLM con vLLM"
+description: "Sirve modelos de lenguaje base o ajustados con vLLM en tu propio Kubernetes o nube, y úsalos desde la pasarela de LLM."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+[vLLM](https://github.com/vllm-project/vllm) (Apache-2.0) es un servidor de modelos de lenguaje compatible con OpenAI. mymlflow no lo ejecuta: describe el contenedor (imagen por defecto `vllm/vllm-openai:latest`, puerto 8000, comprobación de salud `/health`) y lo aplica a tu plataforma, donde están tus GPU.
+
+## Dos formas de empezar
+
+- **En un destino de despliegue.** Despliega con `engine` igual a `vllm` y un bloque `vllm`: `model`, `max_model_len`, `dtype`, `quantization`, `tensor_parallel_size`, `gpu_memory_utilization`, `served_model_name`. Elige un [pool de GPU](/docs/guides/deployments/autoscaling-and-gpu-pools/) para las GPU.
+- **Desde un runtime de servicio.** Crea un [runtime de servicio](/docs/guides/deployments/serving-runtimes/) con `engine` `vllm` y su `engine_config` (mismos campos, más una `image` opcional). Un runtime vLLM es un contenedor, así que no se puede arrancar en la propia aplicación (`serving_vllm_needs_container`). Aplícalo a un destino Kubernetes:
+
+<Endpoint method="POST" path="/api/v1/serving-runtimes/{id}/apply-to-target" />
+
+```json
+{ "target_id": "tgt_123", "image": "vllm/vllm-openai:latest" }
+```
+
+La respuesta trae el `namespace` y lo `applied`. Solo funciona con destinos Kubernetes.
+
+## Úsalo desde la pasarela de LLM
+
+<Endpoint method="GET" path="/api/v1/serving-runtimes/{id}/llm" />
+
+devuelve los ajustes del proveedor: `{"provider": {"kind": "vllm", "protocol": "openai", "base_url", "model"}, "served_model_name", "model", "runtime_url"}`. Regístralo como proveedor de la pasarela de LLM con tipo `vllm` y el modelo responde como cualquier otro proveedor.
+
+## Mantenlo privado
+
+No expongas el puerto de vLLM a internet; déjalo dentro de tu clúster o red y deja que la pasarela lo llame. Para modelos que piden inicio de sesión en Hugging Face, pon tú mismo `HF_TOKEN` en el entorno del despliegue: mymlflow no aporta ninguno.
+
+<CardGrid>
+<Card title="Destinos de despliegue" href="/docs/guides/deployments/deploy-targets/">Conecta primero la plataforma.</Card>
+<Card title="Autoescalado y pools de GPU" href="/docs/guides/deployments/autoscaling-and-gpu-pools/">Reserva las GPU.</Card>
+</CardGrid>

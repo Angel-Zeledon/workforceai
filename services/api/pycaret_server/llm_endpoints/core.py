@@ -29,6 +29,7 @@ from pycaret_server.db import ApiKey, User, Workspace
 from pycaret_server.errors import ApiError
 from pycaret_server.llm_endpoints.models import LlmEndpoint, LlmPrice, LlmProvider, LlmUsage
 from pycaret_server.llm_eval.models import LlmMonitorSetting
+from pycaret_server.llm_endpoints import optimizer
 from pycaret_server.llm_endpoints.prices import (
     Price,
     cost_micro,
@@ -65,6 +66,8 @@ class Attempt:
     provider: ProviderRT
     model: str
     price: Price | None
+    #: ``primary`` (the endpoint's own models) or ``cheap`` (the optimizer's cheap-first model).
+    tier: str = "primary"
 
 
 @dataclass
@@ -101,6 +104,14 @@ class Plan:
     guard_flags: list[str] = field(default_factory=list)
     #: Set when the call went through a deployed RAG pipeline: ``{"pipeline", "sources", ...}``.
     rag_meta: dict[str, Any] | None = None
+    #: Active optimizer settings of the endpoint (``llm_endpoints.optimizer``), ``None`` when off.
+    cache: dict[str, Any] | None = None
+    route: dict[str, Any] | None = None
+    cache_hit: bool = False
+    #: Micro-USD the optimizer saved on this call (a cache hit's original cost, or cheap vs own model).
+    saved_micro: int = 0
+    #: Cost of cheap answers that were thrown away before the model that answered (billed to the call).
+    extra_cost_micro: int = 0
 
     def cost_for(self, attempt: Attempt | None, tokens_in: int, tokens_out: int) -> int:
         if attempt is None or attempt.price is None:
@@ -132,6 +143,25 @@ def workspace_of(db: Session, api_key_id: str | None, workspace_header: str | No
             "send the workspace id in the X-Workspace-Id header (or use a key bound to a workspace)",
         )
     return workspace_id
+
+
+def new_request_id_hint(req: dict[str, Any]) -> str:
+    """A stable-enough seed for the percentage roll-out of routing (the request id is created later)."""
+    return uuid.uuid4().hex
+
+
+def _cheap_attempt(db: Session, route: dict[str, Any], workspace_id: str, overrides: dict[str, tuple[float, float]]) -> Attempt | None:
+    prov = db.get(LlmProvider, route["cheap_provider_id"])
+    if prov is None or not prov.enabled or prov.workspace_id != workspace_id:
+        return None
+    preset = PRESETS.get(prov.kind)
+    key_plain = decrypt(prov.api_key_encrypted) if prov.api_key_encrypted else None
+    return Attempt(
+        ProviderRT(prov.id, prov.name, prov.kind, prov.protocol, prov.base_url, key_plain),
+        route["cheap_model"],
+        price_for(route["cheap_model"], overrides, local=bool(preset and preset.local)),
+        tier="cheap",
+    )
 
 
 def prepare(
@@ -234,6 +264,15 @@ def prepare(
                     "add a price for this model before setting a budget",
                     model=a.model,
                 )
+    cache_cfg, route_cfg = optimizer.load(db, ep.id)
+    if route_cfg is not None and kind == "chat":
+        cheap = _cheap_attempt(db, route_cfg, workspace_id, overrides)
+        if cheap is not None and optimizer.route_eligible(route_cfg, req, estimate_input_tokens(req), new_request_id_hint(req)):
+            attempts.insert(0, cheap)
+        else:
+            route_cfg = None
+    else:
+        route_cfg = None
     mon = db.scalar(select(LlmMonitorSetting).where(LlmMonitorSetting.endpoint_id == ep.id))
     cap = ep.max_output_tokens
     est_in = estimate_input_tokens(req)
@@ -264,6 +303,8 @@ def prepare(
             else None
         ),
     )
+    plan.cache = cache_cfg if kind == "chat" and not stream else None
+    plan.route = route_cfg
     if kind == "chat" and get_settings().ragops_enabled:
         from pycaret_server.ragops import guardrails
 
@@ -393,6 +434,9 @@ def _write_settlement(
                 cost_micro=cost,
                 latency_ms=latency_ms,
                 fallback_used=fallback_used,
+                cache_hit=plan.cache_hit,
+                routed=bool(plan.route) and attempt is not None and attempt.tier == "cheap" or plan.extra_cost_micro > 0,
+                saved_micro=plan.saved_micro,
                 source=plan.source,
                 empty=quality.get("empty"),
                 refusal=quality.get("refusal"),
@@ -440,7 +484,10 @@ def finalize(
     """Release the reservation, add the real cost, write the usage row. Returns micro-USD."""
     tokens_in = max(0, min(int(tokens_in), MAX_TOKENS))
     tokens_out = max(0, min(int(tokens_out), MAX_TOKENS))
-    cost = plan.cost_for(attempt, tokens_in, tokens_out)
+    cost = plan.cost_for(attempt, tokens_in, tokens_out) + plan.extra_cost_micro
+    if attempt is not None and attempt.tier == "cheap" and not plan.cache_hit:
+        own = next((a for a in plan.attempts if a.tier == "primary"), None)
+        plan.saved_micro = max(0, plan.cost_for(own, tokens_in, tokens_out) - cost) if own is not None else 0
     # The user or key may have been deleted while the call ran (their FK is SET NULL):
     # keep the cost and the row, drop the pseudonymous ids.
     for user_id, key_id in ((plan.user_id, plan.api_key_id), (None, None)):
@@ -716,6 +763,7 @@ def run_maintenance() -> None:
         purge_old_usage,
         alerts.purge_expired_samples,
         alerts.evaluate_if_due,
+        optimizer.purge_expired,
     ):
         try:
             fn()

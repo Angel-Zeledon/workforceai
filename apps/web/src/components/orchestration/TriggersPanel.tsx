@@ -7,6 +7,8 @@ import { errorMessage } from '@/api/errors';
 import { TRIGGER_KINDS, type OrchTrigger, type TriggerKind } from '@/api/orchestrationTypes';
 import { formatDateTime } from '@/i18n/format';
 import { usePt } from './usePt';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 /** The `config` object a trigger kind needs, from the form's fields. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -45,6 +47,7 @@ export function triggerFormValid(kind: TriggerKind, config: Record<string, unkno
 }
 
 export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = usePt();
   const qc = useQueryClient();
   const key = ['orch-triggers', pipelineId];
@@ -91,6 +94,8 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       {secret && (
         <div role="status" className="card space-y-1 border-warn-500">
@@ -108,7 +113,7 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
       )}
       {error && <p role="alert" className="text-danger-600">{error}</p>}
       {list.isLoading && <p className="muted">{t('pipelines.loading')}</p>}
-      {list.error && <p role="alert" className="text-danger-600">{errorMessage(list.error)}</p>}
+      {list.error && <ErrorBanner error={list.error} />}
       {(list.data?.items ?? []).length === 0 && !list.isLoading && <p className="muted">{t('pipelines.triggers.empty')}</p>}
       <ul className="m-0 list-none space-y-2 p-0">
         {(list.data?.items ?? []).map((tr) => (
@@ -133,7 +138,7 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
                     {t('pipelines.triggers.rotate')}
                   </button>
                 )}
-                <button type="button" className="btn-secondary text-danger-600" onClick={() => remove.mutate(tr.id)}>
+                <button type="button" className="btn-secondary text-danger-600" onClick={() => ask({ kind: 'delete', onConfirm: () => remove.mutate(tr.id) })}>
                   {t('pipelines.triggers.remove')}
                 </button>
               </>
@@ -200,5 +205,6 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
         </form>
       )}
     </div>
+    </>
   );
 }

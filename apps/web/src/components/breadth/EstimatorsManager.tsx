@@ -14,6 +14,8 @@ import { EnvironmentPicker } from '@/components/training/EnvironmentPicker';
 import { Button } from '@/components/ui/Button';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { EMPTY, buildEstimator, estimatorProblem, type EstimatorForm } from './estimators.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 function Check({ e, wsId }: { e: CustomEstimator; wsId: string }) {
   const { t } = useTranslation('settings');
@@ -38,6 +40,7 @@ function Check({ e, wsId }: { e: CustomEstimator; wsId: string }) {
 }
 
 export function EstimatorsManager({ wsId }: { wsId: string }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['custom-estimators', wsId], queryFn: () => modelBreadthApi.estimators(wsId) });
@@ -57,6 +60,8 @@ export function EstimatorsManager({ wsId }: { wsId: string }) {
   const set = (patch: Partial<EstimatorForm>) => setF((p) => ({ ...p, ...patch }));
 
   return (
+    <>
+      {dialog}
     <div className="space-y-3">
       <h3 className="flex items-center gap-1 font-medium">
         {t('breadth.estimators.title')} <HelpTip id="runs.ownEstimator" />
@@ -72,7 +77,7 @@ export function EstimatorsManager({ wsId }: { wsId: string }) {
                 <span className="text-xs text-ink-500">{t(`breadth.vision.task.${e.task as 'classification'}`)}</span>
                 {e.last_check?.ok === true ? <span className="pill-success">{t('breadth.estimators.checkOk')}</span> : null}
                 {e.last_check?.ok === false ? <span className="pill-danger">{t('breadth.estimators.checkFailed')}</span> : null}
-                <Button variant="ghost" onClick={() => archive.mutate(e.id)} disabled={archive.isPending}>{t('breadth.metrics.archive')}</Button>
+                <Button variant="ghost" onClick={() => ask({ kind: 'archive', name: e.name, onConfirm: () => archive.mutate(e.id) })} disabled={archive.isPending}>{t('breadth.metrics.archive')}</Button>
               </div>
               {e.last_check?.ok === false && e.last_check.error ? (
                 <p className="text-xs text-danger-700 dark:text-danger-400" data-i18n-ignore>{e.last_check.error}</p>
@@ -122,11 +127,12 @@ export function EstimatorsManager({ wsId }: { wsId: string }) {
         {tried && problem ? (
           <p role="alert" className="text-sm text-danger-700 dark:text-danger-400 sm:col-span-2">{t(`breadth.estimators.problem.${problem}`)}</p>
         ) : null}
-        {create.error ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400 sm:col-span-2">{errorMessage(create.error)}</p> : null}
+        {create.error ? <ErrorBanner error={create.error} /> : null}
         <div className="sm:col-span-2">
           <Button type="submit" variant="primary" disabled={create.isPending}>{t('breadth.estimators.add')}</Button>
         </div>
       </form>
     </div>
+    </>
   );
 }

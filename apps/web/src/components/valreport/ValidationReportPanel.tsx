@@ -33,6 +33,7 @@ import {
   type TestKey,
   type TextKey,
 } from './valreportTypes';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 export type ReportScope =
   | { kind: 'trial'; runId: string; trialId: string }
@@ -231,6 +232,7 @@ function ReportEditor({
   onNewVersion: (from: string) => void;
   onDeleted: () => void;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('valreport');
   const qc = useQueryClient();
   const rkey = ['valreport', 'report', reportId];
@@ -328,6 +330,8 @@ function ReportEditor({
   };
 
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <Card
         header={
@@ -362,7 +366,7 @@ function ReportEditor({
               <Button
                 disabled={busy || !r.results || !texts.conclusion.trim()}
                 onClick={() => {
-                  if (window.confirm(t('finalizeConfirm'))) finalize.mutate();
+                  ask({ title: t('finalize'), body: t('finalizeConfirm'), confirmLabel: t('finalize'), danger: false, onConfirm: () => finalize.mutate() });
                 }}
               >
                 <Lock className="h-3.5 w-3.5" aria-hidden />
@@ -395,7 +399,7 @@ function ReportEditor({
               className="ml-auto"
               disabled={busy}
               onClick={() => {
-                if (window.confirm(t('deleteConfirm'))) remove.mutate();
+                ask({ kind: 'delete', body: t('deleteConfirm'), onConfirm: () => remove.mutate() });
               }}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -504,6 +508,7 @@ function ReportEditor({
         </p>
       )}
     </div>
+    </>
   );
 }
 

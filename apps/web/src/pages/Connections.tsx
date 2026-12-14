@@ -15,17 +15,29 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import { Plug } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import { isTestWarning, useConnectionTestError } from '@/components/connectionTestError';
 import { Button } from '@/components/ui/Button';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
+import { ConnectorForm, FILE_FIELD } from '@/components/connectors/ConnectorForm';
+import { ConnectorGallery } from '@/components/connectors/ConnectorGallery';
+import {
+  buildSpecConfig,
+  missingSpecFields,
+  useConnectorCatalog,
+} from '@/components/connectors/connectors.helpers';
+import type { ConnectorCatalog } from '@/api/connectorsApi';
 import { ShopifyRedirectHint } from '@/components/ShopifyRedirectHint';
 import {
   buildConnectionConfig,
   missingRequiredFields,
+  kindUsesSecret,
   needsShopifyAuthorization,
+  secretIsRequired,
   secretKindFor,
   useKindLabel,
   useMaturity,
@@ -38,6 +50,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function Connections() {
   const { t } = useTranslation('settings');
@@ -147,10 +160,12 @@ export function Connections() {
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.data && list.data.length === 0 && (
-        <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h2 className="text-base font-semibold">{t('connections.emptyTitle')}</h2>
-          <p className="mt-1 text-sm text-ink-500">{t('connections.emptyBody')}</p>
-        </div>
+        <EmptyState
+          icon={Plug}
+          title={t('connections.emptyTitle')}
+          description={t('connections.emptyBody')}
+          action={canWrite ? { label: t('connections.newButton'), onClick: () => setCreateOpen(true) } : undefined}
+        />
       )}
       {list.data && list.data.length > 0 && (
         <ul className="space-y-2">
@@ -210,7 +225,7 @@ export function Connections() {
             )}
           </div>
         )}
-        {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
+        {remove.error && <ErrorBanner error={remove.error} className="mb-3" />}
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" onClick={closeDelete}>
             {t('actions.cancel', { ns: 'common' })}
@@ -504,7 +519,7 @@ function BrowseTablesDialog({
           </div>
         )}
         {register.error && (
-          <p className="error">{errorMessage(register.error)}</p>
+          <ErrorBanner error={register.error} />
         )}
 
         <div className="flex justify-end gap-2 pt-2">
@@ -541,6 +556,7 @@ const NEW_CONNECTION_KINDS = [
   'hubspot',
   'klaviyo',
   'holded',
+  'google_sheets',
   'http',
   'csv_upload',
 ];
@@ -564,26 +580,39 @@ function NewConnectionDialog({
   const [values, setValues] = useState<Record<string, string>>({});
   const [secretId, setSecretId] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [databaseFile, setDatabaseFile] = useState<File | null>(null);
+  const { t: tc } = useTranslation('connectors');
+  // The grouped gallery and generated forms when the catalogue endpoint answers; else the old list.
+  const { catalog, isFull } = useConnectorCatalog(new Set(), new Set(['huggingface', 'wandb', 'comet']));
+  const connectable: ConnectorCatalog | undefined = catalog && {
+    ...catalog,
+    connectors: catalog.connectors.filter((c) => !c.upload_format && c.registered !== false),
+  };
+  const spec = isFull ? connectable?.connectors.find((c) => c.kind === kind) : undefined;
+  const useSpec = !!spec && !spec.legacy_form;
 
   const save = useMutation({
     mutationFn: async () => {
       let sid = secretId;
       let createdSecret: string | null = null;
-      if (!sid && newPassword) {
+      if (!sid && newPassword && kindUsesSecret(kind, values)) {
         const secret = await secretsApi.create(wsId, {
           name: `${name.trim()}-credentials`,
           value: newPassword,
-          kind: secretKindFor(kind),
+          kind: secretKindFor(kind, values),
         });
         sid = secret.id;
         createdSecret = secret.id;
       }
       try {
+        if (useSpec && spec && spec.fields.some((f) => f.key === FILE_FIELD) && databaseFile) {
+          return await connectionsApi.uploadDatabase(wsId, databaseFile, name.trim(), kind);
+        }
         return await connectionsApi.create(wsId, {
           name: name.trim(),
           kind,
-          config: buildConnectionConfig(kind, values),
-          secret_id: sid || undefined,
+          config: useSpec && spec ? buildSpecConfig(spec, values) : buildConnectionConfig(kind, values),
+          secret_id: kindUsesSecret(kind, values) ? sid || undefined : undefined,
         });
       } catch (err) {
         // Don't leave an orphan secret behind; a retry would stack duplicates.
@@ -596,16 +625,26 @@ function NewConnectionDialog({
       setValues({});
       setSecretId('');
       setNewPassword('');
+      setDatabaseFile(null);
       onSaved();
     },
   });
 
-  const missing = missingRequiredFields(kind, values);
+  const missingSpec =
+    useSpec && spec
+      ? missingSpecFields(spec, values).filter((k) => !(k === FILE_FIELD && databaseFile))
+      : [];
+  const missing = useSpec ? missingSpec : missingRequiredFields(kind, values);
+  const needsKey = secretIsRequired(kind, values) && !secretId && !newPassword.trim();
   const missingHint =
     missing.length > 0
-      ? t('connections.create.missing', {
-          fields: missing.map((l) => t(`connectionForm.fields.${l}`)).join(', '),
-        })
+      ? useSpec
+        ? tc('form.missing', { fields: missing.join(', ') })
+        : t('connections.create.missing', {
+            fields: (missing as ReturnType<typeof missingRequiredFields>)
+              .map((l) => t(`connectionForm.fields.${l}`))
+              .join(', '),
+          })
       : undefined;
 
   return (
@@ -620,35 +659,62 @@ function NewConnectionDialog({
             autoFocus
           />
         </HelpLabel>
-        <HelpLabel help="data.connector" label=<span className="muted small">{t('connections.create.kindLabel')}</span> className="field">
-          <select
-            className="input w-full"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
+        {isFull && connectable ? (
+          <ConnectorGallery
+            catalog={connectable}
+            selected={kind}
+            onSelect={(c) => {
+              setKind(c.kind);
               setValues({});
+              setDatabaseFile(null);
             }}
-          >
-            {NEW_CONNECTION_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {kindLabel(k)}
-              </option>
-            ))}
-          </select>
-          <MaturityBadge maturity={maturityOf(kind)} />
-        </HelpLabel>
-        <ConnectionFields
-          wsId={wsId}
-          kind={kind}
-          values={values}
-          onValuesChange={setValues}
-          secretId={secretId}
-          onSecretIdChange={setSecretId}
-          newPassword={newPassword}
-          onNewPasswordChange={setNewPassword}
-        />
+          />
+        ) : (
+          <HelpLabel help="data.connector" label={<span className="muted small">{t('connections.create.kindLabel')}</span>} className="field">
+            <select
+              className="input w-full"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                setValues({});
+              }}
+            >
+              {NEW_CONNECTION_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {kindLabel(k)}
+                </option>
+              ))}
+            </select>
+            <MaturityBadge maturity={maturityOf(kind)} />
+          </HelpLabel>
+        )}
+        {useSpec && spec ? (
+          <ConnectorForm
+            wsId={wsId}
+            spec={spec}
+            values={values}
+            onValuesChange={setValues}
+            secretId={secretId}
+            onSecretIdChange={setSecretId}
+            newPassword={newPassword}
+            onNewPasswordChange={setNewPassword}
+            databaseFile={databaseFile}
+            onDatabaseFileChange={setDatabaseFile}
+          />
+        ) : (
+          <ConnectionFields
+            wsId={wsId}
+            kind={kind}
+            values={values}
+            onValuesChange={setValues}
+            secretId={secretId}
+            onSecretIdChange={setSecretId}
+            newPassword={newPassword}
+            onNewPasswordChange={setNewPassword}
+          />
+        )}
         {save.error && (
-          <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
+          <ErrorBanner error={save.error} />
         )}
         {missingHint && name.trim() && <p className="text-xs text-ink-500">{missingHint}</p>}
         <div className="flex justify-end gap-2">
@@ -658,7 +724,7 @@ function NewConnectionDialog({
           <button
             type="button"
             className="btn-primary"
-            disabled={!name.trim() || missing.length > 0 || save.isPending}
+            disabled={!name.trim() || missing.length > 0 || needsKey || save.isPending}
             title={missingHint}
             onClick={() => save.mutate()}
           >

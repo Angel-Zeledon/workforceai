@@ -1,5 +1,5 @@
 ---
-sourceHash: "d1b07516a8c2"
+sourceHash: "ecd2245ee693"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -84,6 +84,7 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_model_packages` | Lista los [paquetes de modelo](/docs/training/model-packages/) de un espacio de trabajo: tipo de modelo (flavor), origen, estado del servicio y versión en el registro de modelos | `read` |
 | `list_training_environments` | Lista los [entornos](/docs/training/environments/) de un espacio de trabajo y sus versiones: tipo, versión de Python, GPU y si están archivados | `read` |
 | `get_serving_status` | Muestra dónde se ejecuta un endpoint (en el proceso o en un [runtime de servicio](/docs/guides/deployments/serving-runtimes/)), la salud del runtime, el estado del SLO y el despliegue gradual activo | `read` |
+| `list_deploy_targets`, `list_target_deployments`, `get_target_deployment`, `list_gpu_pools` | Leen los [destinos de despliegue](/docs/guides/deployments/deploy-targets/) conectados, los modelos desplegados en ellos (estado, revisiones, tráfico) y los pools de GPU. Nunca devuelven credenciales | `read` |
 | `list_stream_consumers` | Lista los [consumidores de streams](/docs/guides/deployments/async-and-streaming/) de un endpoint con sus contadores | `read` |
 | `get_async_prediction` | Muestra el estado y, cuando termina, el resultado de una predicción asíncrona | `read` |
 | `list_rag_pipelines` | Lista los [pipelines RAG](/docs/api/rag-pipelines/) de un espacio de trabajo: estado, backend del índice, documentos y si se sirven en el gateway | `read` |
@@ -96,6 +97,10 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_sessions` | Lista las conversaciones encontradas en trazas con sus últimas puntuaciones de juez ([guía](/docs/api/agent-evaluation/)) | `read` |
 | `get_session` | Muestra una conversación: sus turnos (recortados), las puntuaciones de juez con sus razones y las herramientas llamadas | `read` |
 | `get_tool_metrics` | Por herramienta llamada por agentes: llamadas, tasa de error y latencia p50 / p95 | `read` |
+| `list_semantic_models` | Lista los [modelos semánticos](/docs/guides/data/semantic-models/) de un espacio de trabajo: tablas, medidas y versión | `read` |
+| `describe_semantic_model` | Muestra lo que se puede preguntar a un modelo: tablas y columnas visibles, medidas con unidades y descripciones, jerarquías | `read` |
+| `query_semantic_model` | Ejecuta medidas por dimensiones con filtros, orden y límite; se aplican las uniones, las métricas gobernadas y la seguridad por filas | `read` |
+| `ask_semantic_model` | Responde una pregunta en palabras: el modelo de IA propone una petición y el servidor la ejecuta; la petición se muestra y es orientativa | `llm` o `write` |
 
 No hay herramientas que eliminen nada.
 

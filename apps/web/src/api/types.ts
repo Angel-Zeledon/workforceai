@@ -173,7 +173,8 @@ export type CommentTargetType =
   | 'pipeline_spec'
   | 'run'
   | 'registered_model'
-  | 'deployment';
+  | 'deployment'
+  | 'dashboard';
 
 export interface CommentRead {
   id: string;
@@ -452,6 +453,8 @@ export interface RefreshHistoryRow {
 }
 
 export interface RefreshSettings {
+  /** Hours a copy may go without a good refresh before it is Stale (null/absent = no limit). */
+  freshness_sla_hours?: number | null;
   keep: number;
   schema_policy: 'pause' | 'accept';
   notify: boolean;
@@ -493,6 +496,8 @@ export interface AutoRefreshState {
 }
 
 export interface AutoRefreshBody {
+  /** 1..8760, or null to remove the limit; leave out to keep what is saved. */
+  freshness_sla_hours?: number | null;
   frequency: 'off' | 'hourly' | 'daily' | 'weekly';
   hour?: number;
   weekday?: number;
@@ -2180,6 +2185,20 @@ export interface ExternalDeployment {
   record_count: number;
   created_at: string | null;
   monitor_url: string;
+  /** Set when registered from a model reference instead of a trial. */
+  model_ref?: ExternalModelRef | null;
+  source?: 'trial' | 'reference';
+}
+
+/** A model that lives elsewhere, described by hand (no trial needed). */
+export interface ExternalModelRef {
+  name: string;
+  version?: string | null;
+  uri?: string | null;
+  framework?: string | null;
+  task?: string | null;
+  target?: string | null;
+  columns?: Array<{ name: string; dtype: string }>;
 }
 
 /** Create / rotate-key response: the plaintext ingestion key is shown once. */
@@ -2199,8 +2218,15 @@ export interface PlanLimits {
   min_report_interval_seconds?: number | null;
   max_saved_pivots?: number | null;
   max_pivot_rows?: number | null;
+  max_science_sweep_points?: number | null;
+  max_saved_science_reports?: number | null;
+  max_science_seconds?: number | null;
   max_pivot_cells?: number | null;
   max_dashboards?: number | null;
+  /** Dashboard templates a workspace may keep. */
+  max_dashboard_templates?: number | null;
+  /** PNG/PDF dashboard exports per workspace per UTC day. */
+  max_dashboard_exports_per_day?: number | null;
   max_dataset_bytes: number | null;
   max_datasets: number | null;
   max_concurrent_trials: number | null;
@@ -2260,6 +2286,10 @@ export interface PlanLimits {
   max_serving_runtimes?: number | null;
   max_runtime_replicas?: number | null;
   max_stream_consumers?: number | null;
+  max_deploy_targets?: number | null;
+  max_target_deployments?: number | null;
+  max_target_replicas?: number | null;
+  max_gpu_pool_gpus?: number | null;
   max_async_pending?: number | null;
   max_load_test_requests?: number | null;
   /** Caps listed since INT21b (pipelines, notebooks, labeling, data validation, explanations, ...). */
@@ -2301,6 +2331,8 @@ export interface PlanLimits {
   max_transform_runs_per_day?: number | null;
   max_backfill_partitions?: number | null;
   max_data_contracts?: number | null;
+  max_glossary_terms?: number | null;
+  max_catalog_llm_per_day?: number | null;
   max_explained_rows_per_day?: number | null;
   agency?: boolean | null;
   model_approvals?: boolean | null;
@@ -2315,6 +2347,9 @@ export interface PlanLimits {
   max_open_requests?: number | null;
   max_materializations?: number | null;
   max_materialize_rows?: number | null;
+  max_rag_sources?: number | null;
+  max_rag_source_items?: number | null;
+  max_gateway_cache_entries?: number | null;
   max_pred_sinks?: number | null;
   max_pred_sink_rows_per_day?: number | null;
   max_pred_sink_retention_days?: number | null;
@@ -2338,6 +2373,9 @@ export interface PlanLimits {
   /** Cloud connections (buckets, hubs, Databricks) and bytes one import may bring in. */
   max_integration_connections?: number | null;
   max_integration_import_bytes?: number | null;
+  /** Every connection of a workspace, and rows one connector import may read. */
+  max_connections?: number | null;
+  max_connector_import_rows?: number | null;
   /** Agent runtime: agents kept, runs started per UTC day, steps (model decisions) of one run. */
   max_agents?: number | null;
   max_agent_runs_per_day?: number | null;
@@ -2372,6 +2410,8 @@ export interface UsageItem {
     | 'transform_models'
     | 'transform_runs_today'
     | 'data_contracts'
+    | 'glossary_terms'
+    | 'catalog_llm_today'
     | 'traces'
     | 'training_jobs'
     | 'training_gpu_hours'
@@ -2381,12 +2421,15 @@ export interface UsageItem {
     | 'model_uploads'
     | 'serving_runtimes'
     | 'stream_consumers'
+    | 'deploy_targets'
+    | 'target_deployments'
     | 'online_evals'
     | 'automl_runs_today'
     | 'automl_minutes_today'
     | 'reproductions'
     | 'cost_budgets'
     | 'integration_connections'
+    | 'connections'
     | 'compute_pools'
     | 'pool_nodes'
     | 'manual_links'
@@ -2394,6 +2437,8 @@ export interface UsageItem {
     | 'embed_tokens'
     | 'semantic_models'
     | 'dashboards'
+    | 'dashboard_templates'
+    | 'dashboard_exports'
     | 'saved_queries'
     | 'ai_agents'
     | 'agent_runs_today'
@@ -2402,6 +2447,8 @@ export interface UsageItem {
     | 'agent_memory_items'
     | 'open_requests'
     | 'materializations'
+    | 'rag_sources'
+    | 'gateway_cache_entries';
     | 'pred_sinks'
     | 'pred_sink_rows_today';
   label: string;
@@ -4162,11 +4209,30 @@ export interface ServingRuntime {
   cpu: number;
   memory_mb: number;
   max_models: number;
+  /** The compute pool the runtime runs on (null: not placed on a pool). */
+  compute_pool_id?: string | null;
   status: ServingRuntimeStatus;
   status_detail: string | null;
   checked_at: string | null;
   created_at: string;
   deployments: { id: string; endpoint_slug: string; status: string }[];
+  engine?: ServingRuntimeEngine;
+  engine_config?: VllmEngineConfig | null;
+  gpu_pool_id?: string | null;
+}
+
+export type ServingRuntimeEngine = 'standard' | 'vllm';
+
+export interface VllmEngineConfig {
+  model?: string;
+  served_model_name?: string;
+  max_model_len?: number | null;
+  dtype?: 'auto' | 'half' | 'float16' | 'bfloat16' | 'float32';
+  quantization?: 'awq' | 'gptq' | 'fp8' | 'bitsandbytes' | null;
+  tensor_parallel_size?: number;
+  gpu_memory_utilization?: number;
+  image?: string | null;
+  registered_model_version_id?: string | null;
 }
 
 export interface ServingRuntimeList {
@@ -4192,6 +4258,22 @@ export interface ServingRuntimeBody {
   cpu?: number;
   memory_mb?: number;
   max_models?: number;
+  engine?: ServingRuntimeEngine;
+  engine_config?: VllmEngineConfig | null;
+  gpu_pool_id?: string | null;
+}
+
+export interface ServingRuntimeLlm {
+  provider: { kind: string; protocol: string; base_url: string; model: string };
+  served_model_name: string;
+  model: string;
+  runtime_url: string;
+}
+
+export interface ApplyToTargetResult {
+  target_id: string;
+  namespace: string;
+  applied: string[];
 }
 
 export interface ServingRuntimeHealth {
@@ -4619,6 +4701,195 @@ export interface NotebookPipelineStep {
 export interface DeviceApproveResult {
   status: 'approved' | 'denied';
   client_name: string;
+}
+
+
+// ─── Deploy targets: where the customer runs the model ───
+
+export type DeployTargetKind = 'kubernetes' | 'sagemaker' | 'azureml' | 'vertex' | 'cloudrun';
+export type TargetAutoscaleMetric = 'cpu' | 'rps' | 'concurrency' | 'gpu' | 'none';
+export type TargetDeploymentEngine = 'kit' | 'vllm' | 'image';
+export type TargetDeploymentState = 'pending' | 'deploying' | 'ready' | 'degraded' | 'failed' | 'deleting';
+
+export interface DeployTarget {
+  id: string;
+  workspace_id: string;
+  name: string;
+  kind: DeployTargetKind;
+  /** Non-secret settings (api_server, namespace, region, project...). */
+  config: Record<string, unknown>;
+  credentials: 'stored' | 'ambient';
+  status: 'unknown' | 'ok' | 'failed' | string;
+  status_detail?: string | null;
+  checked_at?: string | null;
+  deployments?: number | null;
+  kit_target?: string;
+  autoscale_metrics: TargetAutoscaleMetric[];
+  scale_to_zero: boolean;
+  partial_traffic: boolean;
+  created_at?: string | null;
+}
+
+export interface DeployTargetList {
+  items: DeployTarget[];
+  limits: {
+    max_deploy_targets: number | null;
+    max_target_deployments: number | null;
+    max_target_replicas: number | null;
+    max_gpu_pool_gpus: number | null;
+    targets: number;
+    deployments: number;
+    ambient_credentials: boolean;
+  };
+  kinds: Array<{ kind: DeployTargetKind; kit_target: string; autoscale_metrics: TargetAutoscaleMetric[] }>;
+}
+
+export interface DeployTargetCreateBody {
+  name: string;
+  kind: DeployTargetKind;
+  config: Record<string, unknown>;
+  /** Secrets object, or `"ambient"` to use the server's own identity. */
+  credentials: Record<string, string> | 'ambient';
+}
+
+export interface DeployTargetTestResult {
+  ok: boolean;
+  detail?: string | null;
+  identity?: string | null;
+  code?: string | null;
+}
+
+export interface TargetAutoscale {
+  min_replicas: number;
+  max_replicas: number;
+  metric: TargetAutoscaleMetric;
+  target?: number | null;
+  scale_to_zero?: boolean;
+}
+
+export interface TargetResources {
+  cpu?: number | null;
+  memory_mb?: number | null;
+  gpu_count?: number | null;
+  gpu_type?: string | null;
+  instance_type?: string | null;
+}
+
+export interface TargetRevision {
+  id: string;
+  seq: number;
+  slot: string;
+  label: string | null;
+  ids: Record<string, unknown>;
+  image: string | null;
+  args: string[];
+  env_names: string[];
+  percent: number;
+  state: 'live' | 'retired' | 'failed';
+  note: string | null;
+  created_at?: string | null;
+}
+
+export interface TargetDeployment {
+  id: string;
+  target_id: string;
+  workspace_id: string;
+  name: string;
+  engine: TargetDeploymentEngine;
+  state: TargetDeploymentState;
+  state_detail?: string | null;
+  target_name?: string | null;
+  target_kind?: DeployTargetKind | null;
+  last_sync_at?: string | null;
+  endpoint_url: string | null;
+  autoscale: TargetAutoscale | null;
+  resources: TargetResources | null;
+  gpu_pool_id: string | null;
+  current_revision_id: string | null;
+  external_deployment_id: string | null;
+  observed?: Record<string, unknown> | null;
+  revisions?: TargetRevision[];
+  created_at?: string | null;
+}
+
+export interface TargetDeploymentList {
+  items: TargetDeployment[];
+  limits?: DeployTargetList['limits'];
+}
+
+export interface VllmDeployFields {
+  model: string;
+  max_model_len?: number | null;
+  dtype?: VllmEngineConfig['dtype'];
+  quantization?: VllmEngineConfig['quantization'];
+}
+
+export interface TargetDeployBody {
+  name: string;
+  engine: TargetDeploymentEngine;
+  registered_model_version_id?: string;
+  trial_id?: string;
+  image?: string;
+  resources?: TargetResources;
+  autoscale?: TargetAutoscale;
+  gpu_pool_id?: string | null;
+  vllm?: VllmDeployFields;
+  monitor?: boolean;
+  note?: string;
+}
+
+/** Deploy answer; `monitor.key` shows once. */
+export interface TargetDeploymentCreated extends TargetDeployment {
+  monitor?: { id: string; key: string; key_prefix: string } | null;
+}
+
+export interface TargetRevisionBody {
+  registered_model_version_id?: string;
+  trial_id?: string;
+  image?: string;
+  traffic_percent: number;
+  note?: string;
+}
+
+export interface TargetScalingBody {
+  autoscale?: TargetAutoscale;
+  resources?: TargetResources;
+  gpu_pool_id?: string | null;
+}
+
+export interface GpuPool {
+  id: string;
+  workspace_id: string;
+  name: string;
+  accelerator: string;
+  gpu_capacity: number;
+  gpus_used: number;
+  gpus_free: number;
+  node_selector: Record<string, string>;
+  created_at?: string | null;
+}
+
+export interface GpuPoolList {
+  items: GpuPool[];
+  limits?: { max_gpu_pool_gpus: number | null };
+}
+
+export interface GpuPoolBody {
+  name?: string;
+  accelerator?: string;
+  gpu_capacity?: number;
+  node_selector?: Record<string, string>;
+}
+
+export type EdgeQuantization = 'none' | 'dynamic_int8' | 'dynamic_uint8';
+
+export interface EdgeExportPreview {
+  size_before: number;
+  size_after: number;
+  ratio: number;
+  effect?: string | null;
+  parity: { agreement?: number | null; normalised_error?: number | null; passed: boolean };
+  accepted?: boolean;
 }
 
 // ──────────────────────────────────────────────────────────── two-factor authentication

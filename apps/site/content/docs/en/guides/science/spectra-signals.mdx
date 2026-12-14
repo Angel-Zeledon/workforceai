@@ -1,0 +1,28 @@
+---
+title: "Spectra and signals"
+description: "Filter, find peaks, correct baselines and transform spectra and time signals."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Choose the x and y columns of a table (time, wavelength, wavenumber, 2-theta...).
+
+## Tools
+
+- **Frequency**: amplitude spectrum and Welch power spectral density with a window of your choice, dominant frequencies, spectrogram.
+- **Clean**: Butterworth low, high, band-pass and band-stop (zero phase), Savitzky-Golay, moving average and median filters; baseline correction (asymmetric least squares, polynomial, rolling minimum); normalisation (min-max, area, SNV, vector).
+- **Measure**: peak finding with position, height, prominence, FWHM and area; integration between limits; Savitzky-Golay derivatives; noise and signal-to-noise estimates; cross-correlation lag.
+- **Reshape**: resample to a uniform grid or decimate with anti-aliasing.
+
+## Good to know
+
+Filters run forward and backward so peaks do not shift. Plots are thinned to a sensible number of points; calculations use all of them.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("signal.find_peaks", ...)`.

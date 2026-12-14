@@ -73,3 +73,36 @@ No Python or npm manifest changed in any INT22 branch (`pyproject.toml`, `packag
 
 featstore2, ragops, govern2, sitecontent, enterprise, ent-*, llmbase, leaderlock: no dependency.
 Flag for the owner: torchvision *pretrained weights* terms are not verified (dlauto ships none).
+
+## w1-connectors (2026-12-13)
+
+`uv.lock` regenerated in Docker (`uv lock`, exit 0). Licenses read from the installed package metadata in the test image on 2026-12-13. Every new package is an optional extra of `pycaret-server`; none is imported at start-up (each client is imported inside the driver method that needs it). Elasticsearch, OpenSearch, the REST connector and Google Sheets use `httpx` (core); SQLite uses the standard library; ODS and XML are read with `zipfile` + `ElementTree`; ORC uses `pyarrow` (core).
+
+| Package | Locked | License | Extra | Source it serves |
+|---|---|---|---|---|
+| pymongo | 4.20.3 | Apache-2.0 | `mongodb` | MongoDB |
+| cassandra-driver | 3.30.1 | Apache-2.0 | `cassandra` | Cassandra |
+| clickhouse-connect | 1.14.0 | Apache-2.0 | `clickhouse` | ClickHouse |
+| trino | 0.341.0 | Apache-2.0 | `trino` | Trino |
+| presto-python-client | 0.8.4 | Apache-2.0 | `presto` | Presto |
+| pyathena | 3.40.0 | MIT | `athena` | Athena |
+| azure-cosmos | 4.17.1 | MIT | `cosmos` | Cosmos DB |
+| cloud-sql-python-connector | 1.24.2 | Apache-2.0 | `cloudsql` | Cloud SQL connector mode |
+| pg8000 (+ scramp MIT-0) | 1.31.8 | BSD-3-Clause | `cloudsql` | Cloud SQL PostgreSQL |
+| python-tds | 1.17.1 | MIT | `cloudsql` | Cloud SQL SQL Server |
+| google-cloud-spanner (+ sqlparse BSD) | 3.72.3 | Apache-2.0 | `spanner` | Spanner |
+| google-cloud-firestore | 2.34.3 | Apache-2.0 | `firestore` | Firestore |
+| google-cloud-bigtable | 2.52.0 | Apache-2.0 | `bigtable` | Bigtable |
+| fastavro | 1.14.0 | MIT | `avro` | Avro files |
+| xlrd | 2.0.2 | BSD-3-Clause | `excel-legacy` | legacy .xls |
+| google-auth | 2.56.0 | Apache-2.0 | `sheets` | Google Sheets |
+| duckdb | 2.0.1 | MIT | `duckdb` (already in `scale`) | DuckDB files |
+| pymysql, pyodbc, boto3, redis | existing | MIT / MIT / Apache-2.0 / MIT | `mariadb`, `odbc`, `aws`, `redis` | MariaDB, ODBC, DynamoDB + IAM, Redis |
+
+Bundles: `connectors-all` pulls every connector extra. The existing `connectors` bundle is unchanged.
+
+Not shipped because of license (documented as gaps in the product and the docs):
+- **SFTP**: paramiko is LGPL-2.1, asyncssh EPL-2.0 / GPL, ssh2-python LGPL. Use a bucket, an HTTPS link or an upload.
+- **IBM Db2 (native)**: `ibm_db` is Apache-2.0 but installs IBM's proprietary CLI driver. Reach Db2 through the generic ODBC connector with the driver the operator installed.
+
+Pre-existing, flagged again for the owner: `psycopg` (PostgreSQL, Redshift, RDS/Azure/Cloud SQL PostgreSQL in IP mode) is LGPL-3.0. It is not new, and the new connectors reuse it.

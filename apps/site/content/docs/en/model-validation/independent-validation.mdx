@@ -50,6 +50,8 @@ A workspace **owner** can put a model live without validation by adding a writte
 - an `override` event is written to the validation log and to the audit log, owners and admins get an email, and the `validation.override` webhook fires;
 - the model card PDF prints the override in its **Independent validation** section.
 
+The overrides used so far are listed under **Settings > Model validation > Emergency overrides** (when, model, action, reason, who), the same list as `GET /workspaces/{id}/validation-overrides`.
+
 ## Evidence
 
 Every request, finding, response, re-check, decision and override is an append-only entry with who, when and what. Entries are chained with a SHA-256 hash, and each one is also anchored in the workspace audit-log hash chain (see [Audit log integrity](/docs/model-validation/audit-log-integrity/)), so a changed or removed entry is detected (`chain_ok` in the validation). The same facts appear in the audit log, in the model card and through the MCP tool `get_model_validation`.

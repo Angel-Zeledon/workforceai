@@ -1,0 +1,62 @@
+---
+sourceHash: "62858e293876"
+title: "Fuentes de Azure"
+description: "Conecta Azure SQL, Synapse, Azure Database for PostgreSQL y MySQL, Cosmos DB y Data Lake Storage con contraseña, Microsoft Entra o una entidad de servicio."
+status: complete
+updated: "2026-12-13"
+---
+
+Todas las fuentes de Azure son de solo lectura.
+
+## Iniciar sesión
+
+Las fuentes SQL tienen un campo **Autenticación** (`auth`). El secreto guarda lo que necesita el método elegido.
+
+| Método | Sirve para | El secreto guarda |
+|---|---|---|
+| Contraseña | Todas las fuentes SQL | La contraseña de la base de datos. |
+| Contraseña de Microsoft Entra | Azure SQL, Synapse | La contraseña de Entra del usuario. |
+| Entidad de servicio de Entra | Todas las fuentes SQL, Cosmos DB, ADLS | JSON con `tenant_id`, `client_id` y `client_secret`. |
+| Identidad administrada de Entra | Todas las fuentes SQL | Nada. Se usa la identidad administrada del propio servidor, **solo si el operador lo permitió** (`PYCARET_OBJECT_ALLOW_AMBIENT_CREDENTIALS`). El **Client ID** opcional elige una identidad asignada al usuario. |
+| Token de acceso de Entra | Azure Database for PostgreSQL y MySQL | Un token que creaste. Caduca, así que lo reemplazas a mano (`token_expired`). |
+
+En Azure Database for PostgreSQL y MySQL, el inicio de sesión con Entra usa un token de acceso como contraseña y exige TLS. Necesita el extra `azure`. En las fuentes de la familia SQL Server, el inicio de sesión se pasa a ODBC Driver 18, que debe estar instalado en el servidor.
+
+## Azure SQL Database y Managed Instance
+
+Host (`miservidor.database.windows.net`; una Managed Instance tiene su propio nombre de host), base de datos, usuario, esquema (por defecto `dbo`). Necesita ODBC Driver 18 for SQL Server en el servidor.
+
+## Azure Synapse Analytics
+
+Pools SQL dedicados y sin servidor, con los mismos campos que Azure SQL. Se aplican las reglas de T-SQL: una consulta no puede empezar con `WITH`; envuélvela en una subconsulta o selecciona desde una vista.
+
+## Azure Database for PostgreSQL y MySQL
+
+Host (`miservidor.postgres.database.azure.com` o `miservidor.mysql.database.azure.com`), base de datos, usuario. En PostgreSQL Single Server el usuario puede necesitar la forma `usuario@servidor`. Pon el **Modo SSL** en `require` o `verify` cuando el servidor imponga TLS.
+
+## Azure Cosmos DB
+
+La **API NoSQL (SQL)**: indica el nombre de la **cuenta** y la **base de datos**; cada contenedor se convierte en una tabla. El secreto es la clave de la cuenta o un JSON de entidad de servicio. Para la API de MongoDB de Cosmos DB usa el conector de [MongoDB](/docs/guides/data/connectors/nosql/). El esquema se infiere de una muestra de documentos.
+
+## Azure Blob Storage y Data Lake Storage Gen2
+
+Los archivos se leen a través del endpoint Blob de la cuenta (se aceptan rutas `abfss://`). Indica la **cuenta**, el **contenedor** (campo **bucket**), un **prefijo** opcional y, si la detección automática falla, un **formato**: `csv`, `parquet`, `json`, `jsonl`, `excel` o `delta` (una carpeta de tabla Delta Lake). La escritura de vuelta está desactivada salvo que marques **allow_write** e indiques un **prefijo de escritura**. El secreto es una clave de cuenta, un token SAS o un JSON de entidad de servicio; no se aceptan cadenas de conexión. Consulta [Conectar S3, GCS y Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Errores de la prueba de conexión
+
+| Código | Causa típica aquí | Qué hacer |
+|---|---|---|
+| `iam_auth_failed` | Inquilino, cliente o secreto equivocados; un secreto sin los tres campos de la entidad de servicio; un inicio de sesión de Entra que falló | Revisa los campos del secreto y que la entidad exista en el inquilino correcto. |
+| `token_expired` | Un token de acceso de Entra que pegaste ha caducado | Crea un token nuevo y actualiza el secreto. |
+| `auth_failed` | Usuario o contraseña incorrectos | Revísalos. |
+| `permission_denied` | Se inició sesión, pero sin permiso en esa base de datos | Añade el usuario o la entidad a la base de datos con permisos de lectura. |
+| `host_unreachable` / `timeout` | El firewall del servidor no permite la dirección de mymlflow | Permite la dirección en el firewall del servidor. |
+| `ssl_failed` | Los ajustes de TLS no coinciden con el servidor | Cambia el **Modo SSL**. |
+| `odbc_driver_missing` | ODBC Driver 18 no está instalado en el servidor | Instálalo. |
+| `ambient_credentials_disabled` | Se eligió identidad administrada, pero el operador no la ha permitido | Usa una entidad de servicio o pregunta al operador. |
+
+Consulta [Usar conexiones](/docs/guides/data/connectors/using-connections/#probar-la-conexión-y-códigos-de-error) para ver todos los códigos.
+
+<Note title="Qué está verificado">
+Los conectores de Azure se construyen según las interfaces documentadas por el proveedor y se prueban con clientes simulados. No se han ejecutado contra una suscripción real de Azure, así que pruébalos primero con datos no críticos.
+</Note>

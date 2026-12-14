@@ -30,6 +30,10 @@ When a suite fails or only warns, the webhook events `data_validation.failed` an
 
 Evaluation accounts include up to 10 suites and 50 runs a day. Past that, creating a suite or running one by hand is refused with a clear message; the automatic steps are skipped instead of stopping your work.
 
+## Overview of the workspace
+
+The top of **Datasets** shows the latest result of every suite of the workspace: how many pass, warn, fail, could not run or never ran, the failing ones first with the rows set aside, and the evaluation limits in use. It is `GET /api/v1/workspaces/{id}/validation/summary`.
+
 ## Versions
 
 Every refresh keeps a version that never changes: a fingerprint of the content, the rows and columns, the version it came from and where it came from. Choose **Versions** to see them. To compare two, pick them under **Compare two versions**. Add key columns (for example `id`) to also see how many rows were added, removed or changed. Without the stored files only columns and totals are compared.

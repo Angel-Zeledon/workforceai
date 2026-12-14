@@ -28,6 +28,16 @@ export const CONNECTION_TEST_ERROR_CODES = [
   'shopify_shop_not_permitted',
   'shopify_orders_limited_60d',
   'shopify_missing_scopes',
+  'collection_not_found',
+  'invalid_filter',
+  'iam_auth_failed',
+  'api_not_enabled',
+  'quota_exceeded',
+  'sheet_not_shared',
+  'odbc_driver_missing',
+  'token_expired',
+  'file_format_unreadable',
+  'row_limit_reached',
 ] as const;
 
 /** Codes of a test that passed but warns: the connection cannot see everything. */

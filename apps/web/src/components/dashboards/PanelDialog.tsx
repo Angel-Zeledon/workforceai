@@ -3,17 +3,23 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { askDataApi, dataSourcesApi, deploymentsApi, queriesApi } from '@/api/endpoints';
+import { dashboardsDepthApi } from '@/api/dashboardsDepth';
+import { pivotApi } from '@/api/pivot';
 import { HEALTH_MEASURES } from '@/api/predSinkTypes';
 import { metricsApi } from '@/api/metrics';
-import type { DashboardPanelSpec, DatePart, PanelKind, PanelSort } from '@/api/dashboardTypes';
+import type { DashboardCalc, DashboardPanelSpec, DatePart, PanelKind, PanelResult, PanelSort } from '@/api/dashboardTypes';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { Select } from '@/components/ui/Select';
+import { PanelOptions } from '@/components/dashboards/PanelOptions';
+import { SemanticSource } from '@/components/dashboards/SemanticSource';
 import {
   PANEL_KINDS,
+  SINGLE_KINDS,
   WIDTHS,
   defaultPanel,
+  isGrouped,
   panelProblems,
   parsePlan,
   slugId,
@@ -31,12 +37,20 @@ export interface PanelDialogProps {
   /** The panel being edited; `null` adds a new one. */
   initial: DashboardPanelSpec | null;
   takenIds: readonly string[];
+  /** The dashboard's calculated fields (a panel may append them as columns). */
+  calcs?: readonly DashboardCalc[];
+  /** Other dashboards of the workspace (drill targets). */
+  dashboards?: ReadonlyArray<{ id: string; name: string }>;
+  /** The last render of this panel (to pick series and columns from). */
+  rendered?: PanelResult | null;
   onSave: (panel: DashboardPanelSpec) => void;
   onClose: () => void;
 }
 
-export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onClose }: PanelDialogProps) {
+export function PanelDialog({ open, workspaceId, initial, takenIds, calcs = [], dashboards = [], rendered = null, onSave, onClose }: PanelDialogProps) {
   const { t } = useTranslation('dashboards');
+  const { t: td } = useTranslation('dashboardsDepth');
+  const dashSchema = useQuery({ queryKey: ['dashboard-schema'], queryFn: () => dashboardsDepthApi.schema(), enabled: open, staleTime: 3_600_000 });
   const { t: tc } = useTranslation('common');
   const [panel, setPanel] = useState<DashboardPanelSpec>(() => initial ?? defaultPanel('kpi', 'panel'));
   const [mode, setMode] = useState<PanelMode>('metric');
@@ -49,7 +63,19 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
     if (!open) return;
     const start = initial ?? defaultPanel('kpi', slugId('panel', takenIds));
     setPanel(start);
-    setMode(start.saved_query_id ? 'query' : start.kpi_source ? 'deployment' : start.plan ? 'plan' : 'metric');
+    setMode(
+      start.saved_query_id
+        ? 'query'
+        : start.kpi_source
+          ? 'deployment'
+          : start.semantic
+            ? 'semantic'
+            : start.pivot_id
+              ? 'pivot'
+              : start.plan
+                ? 'plan'
+                : 'metric',
+    );
     setPlanText(start.plan ? JSON.stringify(start.plan, null, 2) : '');
     setPlanBad(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the dialog opens
@@ -59,7 +85,12 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   const sources = useQuery({
     queryKey: ['data-sources', workspaceId],
     queryFn: () => dataSourcesApi.list(workspaceId),
-    enabled: open && !isText && mode !== 'deployment',
+    enabled: open && !isText && (mode === 'metric' || mode === 'plan'),
+  });
+  const pivots = useQuery({
+    queryKey: ['pivots', workspaceId],
+    queryFn: () => pivotApi.list(workspaceId),
+    enabled: open && !isText && mode === 'pivot',
   });
   const deployments = useQuery({
     queryKey: ['deployments', workspaceId],
@@ -80,46 +111,65 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   const schema = useQuery({
     queryKey: ['ask-schema', dsId],
     queryFn: () => askDataApi.schema(dsId),
-    enabled: open && !isText && !!dsId && mode !== 'query',
+    enabled: open && !isText && !!dsId && (mode === 'metric' || mode === 'plan'),
   });
   const approved = useMemo(() => (metrics.data?.items ?? []).filter((m) => m.status === 'approved'), [metrics.data]);
   const columns = schema.data?.columns ?? [];
   const dateColumns = columns.filter((c) => c.kind === 'datetime');
-  const grouped = panel.kind === 'bar' || panel.kind === 'line' || panel.kind === 'pie';
+  const grouped = isGrouped(panel.kind);
   const groupCol = columns.find((c) => c.name === panel.group_by?.column);
 
   const set = (patch: Partial<DashboardPanelSpec>) => setPanel((p) => ({ ...p, ...patch }));
   const setKind = (kind: PanelKind) => {
     const base = defaultPanel(kind, panel.id, panel.data_source_id ?? '');
     setPanel({
-      ...base,
-      title: panel.title,
+      ...panel,
+      kind,
+      width: base.width,
+      limit: base.limit,
       text: kind === 'text' ? (panel.text ?? '') : undefined,
       data_source_id: kind === 'text' ? undefined : panel.data_source_id,
-      metric: panel.metric,
-      group_by: kind === 'bar' || kind === 'line' || kind === 'pie' ? (panel.group_by ?? { column: '' }) : undefined,
-      plan: panel.plan,
-      kpi_source: panel.kpi_source,
+      group_by: isGrouped(kind) ? (panel.group_by ?? { column: '' }) : undefined,
     });
   };
 
   const draft = useMemo<DashboardPanelSpec>(() => {
     const out: DashboardPanelSpec = { ...panel };
-    if (isText) return out;
+    // Options that belong to one kind only go away when the kind changes.
+    if (out.kind !== 'gauge') delete out.gauge;
+    if (out.kind !== 'map') delete out.map_region;
+    if (out.kind !== 'combo') delete out.line_series;
+    if (isText) {
+      for (const k of ['format', 'calc', 'on_click', 'drill', 'stale_after_hours'] as const) delete out[k];
+      return out;
+    }
+    if (!out.on_click) delete out.drill;
+    const drop = (keys: ReadonlyArray<keyof DashboardPanelSpec>) => {
+      for (const k of keys) delete out[k];
+    };
     if (mode === 'query') {
-      for (const k of ['data_source_id', 'metric', 'plan', 'group_by', 'sort', 'date_column', 'kpi_source'] as const) delete out[k];
+      drop(['data_source_id', 'metric', 'plan', 'group_by', 'sort', 'date_column', 'kpi_source', 'semantic', 'pivot_id']);
       return out;
     }
     if (mode === 'deployment') {
-      for (const k of ['metric', 'plan', 'group_by', 'sort', 'data_source_id', 'date_column', 'saved_query_id'] as const) delete out[k];
+      drop(['metric', 'plan', 'group_by', 'sort', 'data_source_id', 'date_column', 'saved_query_id', 'semantic', 'pivot_id']);
       out.kpi_source = panel.kpi_source ?? { deployment_id: '', measure: 'volume', days: 30 };
       return out;
     }
-    delete out.saved_query_id;
-    delete out.kpi_source;
+    if (mode === 'semantic') {
+      drop(['data_source_id', 'metric', 'plan', 'group_by', 'sort', 'saved_query_id', 'kpi_source', 'pivot_id']);
+      if (!out.date_column) delete out.date_column;
+      return out;
+    }
+    if (mode === 'pivot') {
+      drop(['data_source_id', 'metric', 'plan', 'group_by', 'sort', 'saved_query_id', 'kpi_source', 'semantic']);
+      if (!out.date_column) delete out.date_column;
+      return out;
+    }
+    drop(['saved_query_id', 'kpi_source', 'semantic', 'pivot_id']);
     if (mode === 'metric') {
       delete out.plan;
-      if (!grouped && panel.kind !== 'table') delete out.group_by;
+      if (!grouped) delete out.group_by;
       else if (!out.group_by?.column) delete out.group_by;
     } else {
       delete out.metric;
@@ -138,10 +188,12 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
     { value: '', label: t('panel.pickSource') },
     ...(sources.data ?? []).map((s) => ({ value: s.id, label: s.name })),
   ];
+  const pivotOptions = (pivots.data ?? []).filter((v) => panel.kind !== 'retention' || v.kind === 'cohort');
+  const srcMode = mode === 'metric' || mode === 'plan';
 
   const submit = () => {
     if (mode === 'deployment' && !problems.length) {
-      onSave({ ...draft, limit: draft.kind === 'kpi' ? 1 : (draft.limit ?? 30) });
+      onSave({ ...draft, limit: SINGLE_KINDS.includes(draft.kind) ? 1 : (draft.limit ?? 30) });
       return;
     }
     if (mode === 'plan' && !parsePlan(planText).ok) {
@@ -150,7 +202,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
     }
     if (problems.length) return;
     const cleaned = { ...draft };
-    if (cleaned.kind !== 'text' && mode === 'metric' && cleaned.kind === 'kpi') cleaned.limit = 1;
+    if (SINGLE_KINDS.includes(cleaned.kind) && cleaned.kind !== 'text') cleaned.limit = 1;
     onSave(cleaned);
   };
 
@@ -188,6 +240,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
               onChange={(v) => setKind(v as PanelKind)}
               options={PANEL_KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) }))}
             />
+            <p className="mt-1 text-xs text-ink-500">{td(`kindHints.${panel.kind}`)}</p>
           </div>
           <div>
             <HelpLabel htmlFor="dp-width" help="data.dashboardWidth">
@@ -218,7 +271,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
 </HelpLabel>
               <input id="dp-title" maxLength={120} className={INPUT} value={panel.title} onChange={(e) => set({ title: e.target.value })} />
             </div>
-            {mode !== 'query' && mode !== 'deployment' ? (
+            {srcMode ? (
             <div>
               <HelpLabel htmlFor="dp-source" help="data.dashboardSource">
 {t('panel.source')}
@@ -246,6 +299,8 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                   { value: 'metric', label: t('panel.modeMetric') },
                   { value: 'plan', label: t('panel.modePlan') },
                   { value: 'query', label: t('panel.modeQuery') },
+                  { value: 'semantic', label: td('semantic.mode') },
+                  { value: 'pivot', label: td('pivot.mode') },
                   { value: 'deployment', label: tp('kpi.kind') },
                 ]}
               />
@@ -294,6 +349,25 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                     }
                   />
                 </div>
+              </div>
+            ) : mode === 'semantic' ? (
+              <SemanticSource workspaceId={workspaceId} value={panel.semantic} onChange={(semantic) => set({ semantic })} />
+            ) : mode === 'pivot' ? (
+              <div>
+                <HelpLabel htmlFor="dp-pivot" help="bidash.pivotSource">
+                  {td('pivot.pick')}
+                </HelpLabel>
+                <Select
+                  id="dp-pivot"
+                  value={panel.pivot_id ?? ''}
+                  onChange={(v) => set({ pivot_id: v || undefined })}
+                  options={[{ value: '', label: td('pivot.choose') }, ...pivotOptions.map((v) => ({ value: v.id, label: `${v.name} (${td(`pivot.kinds.${v.kind}`)})` }))]}
+                />
+                {pivots.isSuccess && pivotOptions.length === 0 ? (
+                  <p className="mt-1 text-xs text-warn-700 dark:text-warn-400">{panel.kind === 'retention' ? td('pivot.noCohort') : td('pivot.none')}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-ink-500">{td('pivot.hint')}</p>
+                )}
               </div>
             ) : mode === 'metric' ? (
               <>
@@ -401,7 +475,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
               </div>
             )}
 
-            {panel.kind !== 'kpi' && mode !== 'deployment' ? (
+            {!SINGLE_KINDS.includes(panel.kind) && mode !== 'deployment' && mode !== 'pivot' ? (
               <div>
                 <HelpLabel htmlFor="dp-limit" help="data.dashboardRows">
 {t('panel.limit')}
@@ -417,7 +491,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                 />
               </div>
             ) : null}
-            {mode !== 'query' && dateColumns.length > 0 ? (
+            {srcMode && dateColumns.length > 0 ? (
               <div>
                 <HelpLabel htmlFor="dp-date" help="data.dashboardDateColumn">
 {t('panel.dateColumn')}
@@ -432,6 +506,15 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
             ) : null}
           </>
         )}
+        <PanelOptions
+          panel={draft}
+          set={set}
+          schema={dashSchema.data}
+          calcs={calcs}
+          dashboards={dashboards}
+          resultSeries={rendered?.series}
+          resultColumns={rendered?.columns}
+        />
       </div>
     </Dialog>
   );

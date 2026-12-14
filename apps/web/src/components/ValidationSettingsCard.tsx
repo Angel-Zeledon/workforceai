@@ -15,6 +15,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ValidationOverridesCard } from '@/components/restgaps/ValidationOverridesCard';
 
 export function ValidationSettingsCard() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -193,6 +194,7 @@ export function ValidationSettingsCard() {
           )}
         </>
       )}
+      <ValidationOverridesCard wsId={wsId} />
     </section>
   );
 }

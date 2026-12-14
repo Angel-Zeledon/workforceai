@@ -1,0 +1,122 @@
+{
+  "groups": {
+    "files": "Archivos",
+    "databases": "Bases de datos",
+    "aws": "Nube: AWS",
+    "azure": "Nube: Azure",
+    "google": "Nube: Google",
+    "nosql": "NoSQL",
+    "warehouses": "Almacenes",
+    "apis": "APIs"
+  },
+  "gallery": {
+    "title": "Elige un origen",
+    "searchLabel": "Buscar orígenes",
+    "searchPlaceholder": "Buscar: mongo, aws, sql, excel...",
+    "noResults": "Ningún origen coincide con \"{{query}}\".",
+    "loading": "Cargando orígenes...",
+    "notInstalled": "No instalado en este servidor: {{package}}",
+    "connectTo": "Conectar a {{label}}",
+    "groupAria": "Orígenes de {{group}}",
+    "gapsTitle": "No disponibles",
+    "gapsAlternative": "Usa en su lugar: {{text}}",
+    "docs": "Documentación",
+    "capabilities": {
+      "sql": "SQL",
+      "browse": "Explorar",
+      "describe": "Esquema",
+      "incremental": "Incremental",
+      "write": "Exportar"
+    }
+  },
+  "form": {
+    "required": "obligatorio",
+    "requiredMark": "Obligatorio",
+    "missing": "Completa: {{fields}}",
+    "advanced": "Ajustes avanzados",
+    "advancedHint": "ajuste opcional",
+    "yes": "Sí",
+    "no": "No",
+    "choose": "Elige...",
+    "credentials": "Credenciales",
+    "secretOptional": "{{label}} (opcional)",
+    "secretNone": "Este origen no necesita credenciales.",
+    "savedAsSecret": "Se guarda como secreto cifrado del espacio de trabajo; no se vuelve a mostrar.",
+    "connectionName": "Nombre de la conexión",
+    "connectionNamePlaceholder": "p. ej. almacen-ventas",
+    "secretPicker": "Usar un secreto guardado",
+    "secretNew": "Escribir una credencial nueva"
+  },
+  "schema": {
+    "title": "Qué hay en esta conexión",
+    "loading": "Leyendo la lista...",
+    "empty": "No hay nada que leer aquí. Comprueba que este usuario pueda ver tablas o colecciones.",
+    "show": "Ver columnas",
+    "hide": "Ocultar columnas",
+    "describing": "Leyendo columnas...",
+    "noColumns": "No se encontraron columnas.",
+    "column": "Columna",
+    "type": "Tipo",
+    "nullable": "Admite vacíos",
+    "yes": "Sí",
+    "no": "No",
+    "sampleNote": "Las columnas se infieren de una muestra de documentos.",
+    "pick": "Usar esta {{target}}",
+    "selected": "Seleccionada: {{name}}"
+  },
+  "target": {
+    "table": "tabla",
+    "collection": "colección",
+    "tableTitle": "Tabla",
+    "collectionTitle": "Colección",
+    "pickTable": "Elige una tabla",
+    "pickCollection": "Elige una colección"
+  },
+  "options": {
+    "title": "Opciones de importación",
+    "incrementalTitle": "Sincronización incremental",
+    "incrementalHint": "Trae solo las filas nuevas en cada refresco.",
+    "key": "Clave incremental",
+    "uniqueKey": "Clave única para cambios",
+    "full": "Refresco completo",
+    "limit": "Límite de filas",
+    "sampleSize": "Tamaño de muestra",
+    "keyPlaceholder": "p. ej. updated_at",
+    "limitPlaceholder": "Todas las filas"
+  },
+  "upload": {
+    "reading": "Leyendo el archivo...",
+    "detected": "Detectado: delimitador {{delimiter}}, codificación {{encoding}}, decimal {{decimal}}",
+    "auto": "Detectar automáticamente",
+    "delimiters": {
+      "auto": "Detectar automáticamente",
+      "comma": "Coma ,",
+      "semicolon": "Punto y coma ;",
+      "tab": "Tabulador",
+      "pipe": "Barra vertical |"
+    },
+    "decimals": {
+      "auto": "Detectar automáticamente",
+      "point": "Punto (1.5)",
+      "comma": "Coma (1,5)"
+    },
+    "encodings": {
+      "auto": "Detectar automáticamente",
+      "utf-8": "UTF-8",
+      "cp1252": "Windows-1252",
+      "latin-1": "Latin-1",
+      "utf-16": "UTF-16"
+    },
+    "headerRow": "Fila de encabezado",
+    "headerPlaceholder": "1",
+    "member": "Archivo dentro del comprimido",
+    "recordPath": "Ruta de registros",
+    "recordPlaceholder": "p. ej. data.items",
+    "previewTitle": "Vista previa",
+    "previewColumns": "{{count}} columnas",
+    "previewEmpty": "No hay filas que mostrar con estos ajustes.",
+    "inspectFailed": "No se pudo previsualizar el archivo: {{message}}",
+    "formatLabel": "Formato: {{format}}",
+    "settings": "Ajustes de lectura"
+  }
+}

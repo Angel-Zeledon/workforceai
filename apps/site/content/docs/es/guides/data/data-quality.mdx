@@ -30,6 +30,10 @@ Cuando una suite falla o solo avisa, se disparan los eventos de webhook `data_va
 
 Las cuentas de evaluación incluyen hasta 10 suites y 50 ejecuciones al día. Pasado el límite, crear una suite o ejecutarla a mano se rechaza con un mensaje claro; los pasos automáticos se omiten en lugar de detener tu trabajo.
 
+## Resumen del espacio
+
+La parte superior de **Datasets** muestra el último resultado de cada suite del espacio: cuántas pasan, avisan, fallan, no se pudieron ejecutar o nunca se ejecutaron, las que fallan primero con las filas apartadas, y los límites de evaluación en uso. Es `GET /api/v1/workspaces/{id}/validation/summary`.
+
 ## Versiones
 
 Cada actualización guarda una versión que nunca cambia: una huella del contenido, las filas y columnas, la versión de la que viene y su origen. Elige **Versiones** para verlas. Para comparar dos, elígelas en **Comparar dos versiones**. Añade columnas clave (por ejemplo `id`) para ver también cuántas filas se añadieron, eliminaron o modificaron. Sin los archivos guardados solo se comparan columnas y totales.

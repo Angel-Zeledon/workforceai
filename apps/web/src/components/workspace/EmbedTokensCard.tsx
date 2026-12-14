@@ -19,6 +19,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { formatDate } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const HOURS = [1, 8, 24, 168, 720];
 
@@ -97,7 +98,7 @@ export function EmbedTokensCard({ wsId }: { wsId: string }) {
         </div>
       )}
 
-      {tokens.error && <p role="alert" className="error mb-3">{errorMessage(tokens.error)}</p>}
+      {tokens.error && <ErrorBanner error={tokens.error} className="mb-3" />}
       {tokens.data && tokens.data.length === 0 && <p className="hint mb-3">{t('security.embed.none')}</p>}
       {tokens.data && tokens.data.length > 0 && (
         <div className="table-scroll mb-4 overflow-x-auto">
@@ -187,7 +188,7 @@ export function EmbedTokensCard({ wsId }: { wsId: string }) {
             {create.isPending ? t('security.embed.creating') : t('security.embed.create')}
           </Button>
         </div>
-        {create.error && <p role="alert" className="error md:col-span-3">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
       </form>
 
       <ConfirmDialog

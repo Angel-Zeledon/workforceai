@@ -1,0 +1,85 @@
+---
+title: "Files"
+description: "Upload or link CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC and XML files, inspect them first and fix the delimiter, encoding, sheet or header row."
+status: complete
+updated: "2026-12-13"
+---
+
+Files are the simplest source: upload one, paste a link or pick it from a bucket. mymlflow reads the file into one table and stores it as a data source.
+
+## Supported formats
+
+| Format | Notes |
+|---|---|
+| CSV, TSV | Delimiter, encoding and decimal mark are detected. |
+| Excel `.xlsx`, `.xlsm` | Pick the sheet and the header row. |
+| Excel `.xls` (legacy) | Needs the optional xlrd package on the server (`excel-legacy` extra). Otherwise save the file as `.xlsx`. |
+| OpenDocument `.ods` | Pick the sheet and the header row. |
+| JSON | An array of objects, or an object that holds one; use **Record path** (for example `data.items`) when the rows are nested. |
+| JSON Lines (`.jsonl`, `.ndjson`) | One object per line. |
+| Parquet, ORC | Read as they are. |
+| Avro | Needs the optional fastavro package (`avro` extra). |
+| XML (simple tables) | Repeated records become rows; give **Record path** if the file has several kinds of element. A file with a `DOCTYPE` or `ENTITY` is refused. |
+
+The format is detected from the first bytes of the file and then from its name, so a file with the wrong extension usually still opens. Anything else is rejected with the message *This file type is not supported*.
+
+### Compressed files
+
+A `.gz` file, or a `.zip` that holds one data file, is opened for you (for example `sales.csv.gz`). If a `.zip` holds several files, choose one with **Member**. Only one layer is opened: an archive inside an archive is refused. Archives are checked against a decompressed-size limit before they are expanded.
+
+## Inspect before you upload
+
+When you choose a file in **Add data**, mymlflow first inspects it without storing it. The dialog shows the detected format, the sheets of a workbook, the settings it detected and a sample of rows. If the sample looks wrong, change a setting and the sample refreshes. Upload only when it looks right.
+
+<Steps>
+
+### Choose the file
+
+In **Add data**, drop the file or pick it. Nothing is saved yet.
+
+### Check the sample
+
+Look at the columns and the first rows. Numbers with a decimal comma, accented letters and a title above the header are the usual causes of a bad sample.
+
+### Fix the settings
+
+Change the **Delimiter**, **Encoding**, **Decimal mark**, **Sheet**, **Header row** or **Record path** until the sample is right.
+
+### Upload
+
+Select **Add data source**. The settings you chose are kept with the data source, so a refresh reads the file the same way.
+
+</Steps>
+
+## CSV and TSV settings
+
+| Setting | Options | Default |
+|---|---|---|
+| Delimiter | comma, semicolon, tab, pipe | Detected from the text. A TSV file always uses tab. |
+| Encoding | utf-8, cp1252, latin-1, utf-16 | utf-16 when the file starts with a byte-order mark, else utf-8, else cp1252. |
+| Decimal mark | `.` or `,` | With a delimiter other than a comma, a comma is used when a column looks like `12,5`. |
+| Header row | A number, counted from 1 | 1 |
+| Member | The file name inside a `.zip` | The only data file of the archive. |
+
+## Excel and ODS settings
+
+- **Sheet**: the name of the sheet. Without it the first sheet is read.
+- **Header row**: the row that holds the column names, counted from 1. Rows above it are dropped. An empty header cell becomes `column_N`, and a repeated name gets a numeric suffix.
+
+Empty rows and empty columns are removed from every format.
+
+## Links and buckets
+
+- **Link (HTTPS)**: paste a public or shared link to a file in any format above. The sheet and header-row settings apply as for an upload.
+- **Bucket (S3, GCS, Azure)**: opens your cloud storage connections, where you pick a file or a folder. See [AWS](/docs/guides/data/connectors/aws/), [Azure](/docs/guides/data/connectors/azure/), [Google](/docs/guides/data/connectors/google/) and [Connect S3, GCS and Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Limits and errors
+
+- A file with more rows than the server accepts is refused (`upload_too_many_rows`): split it or filter it first.
+- A file with no data is refused as empty.
+- A header row beyond the end of the file, a delimiter that is not one character, or an encoding that cannot decode the file each give a message that names the setting to change.
+- On the hosted evaluation, imports are also held to the rows limit of the account. See [Using connections](/docs/guides/data/connectors/using-connections/#evaluation-limits).
+
+<Note title="SFTP">
+SFTP is not offered because the available Python clients are LGPL, EPL or GPL licensed. Copy the file to a bucket or an HTTPS link, or upload it.
+</Note>

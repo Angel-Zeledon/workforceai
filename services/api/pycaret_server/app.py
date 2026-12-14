@@ -47,6 +47,7 @@ from pycaret_server.api import (
     compliance as compliance_api,
     evidence as evidence_api,
     connections,
+    connectors as connectors_api,
     customers,
     data_import,
     data_prep,
@@ -61,6 +62,7 @@ from pycaret_server.api import (
     automl_forecast,
     challengers as challengers_api,
     serving as serving_api,
+    deploy_targets as deploy_targets_api,
     model_approvals as model_approvals_api,
     model_validation as model_validation_api,
     deployments,
@@ -167,11 +169,13 @@ from pycaret_server.scheduler import (
     schedule_notebook_reaper,
     schedule_scale_sweep,
     schedule_demo_purge,
+    schedule_freshness_check,
     schedule_genai_maintenance,
     schedule_genai_online,
     schedule_cost_accrual,
     schedule_notebook_idle_stop,
     schedule_llm_maintenance,
+    schedule_rag_sources,
     schedule_onvo_sync,
     schedule_reconcile,
     schedule_record_retention,
@@ -297,6 +301,15 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).exception("notebook idle stop scheduling failed")
     try:
+        from pycaret_server.ragops.sources import set_app as _rag_sources_app
+
+        _rag_sources_app(app)
+        schedule_rag_sources()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("rag sources scheduling failed")
+    try:
         schedule_llm_maintenance()
     except Exception:  # noqa: BLE001
         import logging
@@ -387,6 +400,12 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).exception("audit retention scheduling failed")
     try:
+        schedule_freshness_check()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("freshness check scheduling failed")
+    try:
         schedule_share_purge()
     except Exception:  # noqa: BLE001
         import logging
@@ -460,6 +479,9 @@ async def _lifespan(app: FastAPI):
 
             _stream_supervisor.stop_in_api()
             _serving_launcher.reset_launcher()
+            from pycaret_server.deploytargets import service as _target_service
+
+            _target_service.shutdown()
             _serving_gateway.reset_client()
         except Exception:  # noqa: BLE001
             import logging
@@ -643,6 +665,8 @@ def create_app() -> FastAPI:
         challengers_api.router,
         # Model serving: dedicated runtimes, rollouts, SLOs, async + streaming inference.
         serving_api.router,
+        # Deploy where the customer runs: target connections, revisions, GPU pools, edge export.
+        deploy_targets_api.router,
         # AutoML: leaderboard insights, search log, blueprint, compare, quick challenger, forecast backtest.
         automl_api.router,
         automl_forecast.router,
@@ -683,6 +707,7 @@ def create_app() -> FastAPI:
         admin.router,
         # Phase 4 — data catalog (secrets, connections, datasets, lineage).
         connections.router,
+        connectors_api.router,
         # Phase 5 — git integration.
         git_repos.router,
         # Phase 7 — model registry v2.
@@ -786,7 +811,10 @@ def create_app() -> FastAPI:
     from pycaret_server.llm_endpoints import gateway as llm_gateway
     from pycaret_server.llm_endpoints import manage as llm_manage
 
+    from pycaret_server.llm_endpoints import optimizer_api as llm_optimizer_api
+
     app.include_router(llm_manage.router, prefix="/api/v1")
+    app.include_router(llm_optimizer_api.router, prefix="/api/v1")
     app.include_router(llm_gateway.router)
     # LLM vs classic models on the same holdout (needs the endpoints above).
     from pycaret_server.api import llm_vs as llm_vs_api
@@ -862,7 +890,9 @@ def create_app() -> FastAPI:
     app.include_router(bi_security_api.public_router, prefix="/api/v1")
     # Dashboards: panels over governed metrics, public read-only snapshot links (/s/d/<token>).
     from pycaret_server.api import dashboards as dashboards_api
+    from pycaret_server.api import dashboards_depth as dashboards_depth_api
 
+    app.include_router(dashboards_depth_api.router, prefix="/api/v1")
     app.include_router(dashboards_api.router, prefix="/api/v1")
     app.include_router(dashboards_api.pages_router)
     # SQL editor: read-only queries, visual builder, saved queries with parameters.
@@ -891,6 +921,16 @@ def create_app() -> FastAPI:
     from pycaret_server.api import pivot as pivot_api
 
     app.include_router(pivot_api.router, prefix="/api/v1")
+    # onboarding-personas: guided first run per persona (steps from real data, sample packs).
+    from pycaret_server.api import onboarding as onboarding_api
+
+    app.include_router(onboarding_api.router, prefix="/api/v1")
+    # Science tools: statistics, symbolic maths, solvers, units, DoE, molecules, signals, fitting.
+    from pycaret_server.api import science as science_api
+    from pycaret_server.api import science_agent as science_agent_api
+
+    app.include_router(science_api.router, prefix="/api/v1")
+    app.include_router(science_agent_api.router, prefix="/api/v1")
     # Zero-shot labeling and field extraction on a text column.
     from pycaret_server.api import llm_extract as llm_extract_api
 
@@ -956,7 +996,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import ragops_agents as ragops_agents_api
     from pycaret_server.api import ragops_guard as ragops_guard_api
 
+    from pycaret_server.api import ragops_sources as ragops_sources_api
+
     app.include_router(ragops_api.router, prefix="/api/v1")
+    app.include_router(ragops_sources_api.router, prefix="/api/v1")
     app.include_router(ragops_guard_api.router, prefix="/api/v1")
     app.include_router(ragops_agents_api.router, prefix="/api/v1")
 
@@ -966,6 +1009,11 @@ def create_app() -> FastAPI:
 
     app.include_router(transforms_api.router, prefix="/api/v1")
     app.include_router(data_contracts_api.stored_router, prefix="/api/v1")
+
+    # w2-catalog: owners, tags, certification, column notes, glossary, catalog search.
+    from pycaret_server.api import catalog as catalog_api
+
+    app.include_router(catalog_api.router, prefix="/api/v1")
 
     # Registry governance: aliases, transfers between workspaces / installations, CI status,
     # column-level lineage, OpenLineage export, catalog sync, audit streams.

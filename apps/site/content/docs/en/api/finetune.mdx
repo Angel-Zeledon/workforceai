@@ -49,3 +49,11 @@ The evaluation account can start 3 fine-tuning jobs per month. Failed and delete
 | `GET /finetune/jobs/{id}/compare` | Base against fine-tuned |
 
 The Python client exposes them as `client.foundation_models` and `client.finetuning` (`create`, `wait`, `compare`). The assistant tools `list_foundation_models` and `list_finetune_jobs` read the same data.
+
+## In the app
+
+In the fine-tuning panel a succeeded job has more buttons:
+
+- **Serve through the gateway** (`POST /finetune/jobs/{id}/deploy`) creates an LLM endpoint. A hosted job needs only the endpoint name. A model you trained yourself needs the address of the OpenAI-compatible server you run, plus an optional key.
+- **Evaluate with an LLM check** (`POST /finetune/jobs/{id}/evaluate`, hosted jobs) scores the job's evaluation rows through a base endpoint and a tuned endpoint. Results appear under LLM endpoints.
+- **Check a model on the hub** (`GET /workspaces/{id}/foundation-models/lookup?hub_id=owner/name`) shows the license, whether access must be requested and whether the model is in the catalog, before you import it.

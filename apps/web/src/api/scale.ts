@@ -77,15 +77,77 @@ export interface ScaleBatchProgress {
   output_dataset_id: string | null;
 }
 
+export interface ScaleColumnStats {
+  name: string;
+  type: 'number' | 'text' | 'bool' | 'date';
+  count: number;
+  missing: number;
+  missing_pct: number;
+  distinct: number;
+  distinct_exact: boolean;
+  min?: number | string | null;
+  max?: number | string | null;
+  mean?: number;
+  std?: number;
+  top_values?: { value: string | number | boolean | null; count: number; pct: number }[];
+  top_values_exact?: boolean;
+  histogram?: { min: number | null; max: number | null; counts: number[] };
+}
+
+export interface ScaleProfile {
+  rows: number;
+  columns: ScaleColumnStats[];
+  partitions: number;
+  truncated: boolean;
+  method: string;
+  cached: boolean;
+}
+
+export type PushdownOp = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'in' | 'not_in' | 'is_null' | 'not_null';
+export type PushdownFn = 'count' | 'sum' | 'mean' | 'min' | 'max' | 'nunique';
+
+export interface PushdownSpec {
+  columns: string[];
+  filters: { column: string; op: string; value?: unknown }[];
+  group_by: string[];
+  aggregations: { fn: string; column: string; as?: string }[];
+}
+
+export interface PushdownPreview {
+  sql: string | null;
+  columns: string[];
+  rows: unknown[][];
+  pushdown: PushdownSpec;
+}
+
+export interface SampleDraw {
+  ready: boolean;
+  job_id: string | null;
+}
+
 export const scaleApi = {
   limits: (workspaceId: string) =>
     api.get<ScaleLimits>(`/workspaces/${workspaceId}/scale/limits`).then((r) => r.data),
   source: (dataSourceId: string) =>
     api.get<ScaleSource>(`/data-sources/${dataSourceId}/scale`).then((r) => r.data),
-  materialize: (dataSourceId: string, onCap: 'fail' | 'truncate') =>
+  materialize: (dataSourceId: string, onCap: 'fail' | 'truncate', spec?: Partial<PushdownSpec>) =>
     api
-      .post<ScaleDataset>(`/data-sources/${dataSourceId}/scale/materialize`, { on_cap: onCap })
+      .post<ScaleDataset>(`/data-sources/${dataSourceId}/scale/materialize`, { on_cap: onCap, ...(spec ?? {}) })
       .then((r) => r.data),
+  pushdownPreview: (dataSourceId: string, spec: Partial<PushdownSpec>, limit = 20) =>
+    api
+      .post<PushdownPreview>(`/data-sources/${dataSourceId}/scale/pushdown-preview`, { ...spec, limit })
+      .then((r) => r.data),
+  profile: (id: string, refresh = false) =>
+    api
+      .get<ScaleProfile>(`/scale-datasets/${id}/profile`, { params: refresh ? { refresh: true } : {} })
+      .then((r) => r.data),
+  trainingSample: (id: string, body: { rows?: number; task?: string; target?: string; strategy?: string }) =>
+    api.post<SampleDraw>(`/scale-datasets/${id}/training-sample`, body).then((r) => r.data),
+  prepare: (id: string, body: { recipe: unknown; name?: string }) =>
+    api.post<ScaleDataset>(`/scale-datasets/${id}/prepare`, body).then((r) => r.data),
+  register: (id: string, name: string) =>
+    api.post<{ id: string; name: string }>(`/scale-datasets/${id}/register`, { name }).then((r) => r.data),
   dataset: (id: string) => api.get<ScaleDataset>(`/scale-datasets/${id}`).then((r) => r.data),
   remove: (id: string) => api.delete(`/scale-datasets/${id}`).then(() => undefined),
   samplePreview: (id: string, body: { rows?: number; task?: string; target?: string; strategy?: string }) =>

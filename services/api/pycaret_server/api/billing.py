@@ -97,6 +97,8 @@ class UsageItem(BaseModel):
         "model_uploads",
         "serving_runtimes",
         "stream_consumers",
+        "deploy_targets",
+        "target_deployments",
         "online_evals",
         "dashboards",
         "saved_queries",
@@ -104,6 +106,7 @@ class UsageItem(BaseModel):
         "cost_budgets",
         "semantic_models",
         "integration_connections",
+        "connections",
         "compute_pools",
         "pool_nodes",
         "feature_stream_ingests",
@@ -116,6 +119,8 @@ class UsageItem(BaseModel):
         "transform_models",
         "transform_runs_today",
         "data_contracts",
+        "glossary_terms",
+        "catalog_llm_today",
         "rls_policies",
         "pred_sinks",
         "pred_sink_rows_today",
@@ -132,6 +137,8 @@ class UsageItem(BaseModel):
         "collab_comments",
         "open_requests",
         "materializations",
+        "rag_sources",
+        "gateway_cache_entries",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -171,10 +178,15 @@ class PlanLimitsRead(BaseModel):
     max_semantic_models: int | None = None
     max_semantic_join_rows: int | None = None
     max_dashboards: int | None = None
+    max_dashboard_templates: int | None = None
+    max_dashboard_exports_per_day: int | None = None
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
     max_open_requests: int | None = None
     max_materializations: int | None = None
+    max_rag_sources: int | None = None
+    max_rag_source_items: int | None = None
+    max_gateway_cache_entries: int | None = None
     max_materialize_rows: int | None = None
     max_pred_sinks: int | None = None
     max_pred_sink_rows_per_day: int | None = None
@@ -218,6 +230,9 @@ class PlanLimitsRead(BaseModel):
     max_pivot_cells: int | None = None
     max_saved_pivots: int | None = None
     max_pivot_rows: int | None = None
+    max_science_sweep_points: int | None = None
+    max_saved_science_reports: int | None = None
+    max_science_seconds: int | None = None
 
     # Model serving (serving_ops).
     max_serving_runtimes: int | None = None
@@ -225,6 +240,12 @@ class PlanLimitsRead(BaseModel):
     max_stream_consumers: int | None = None
     max_async_pending: int | None = None
     max_load_test_requests: int | None = None
+
+    # Deploy targets (deploytargets).
+    max_deploy_targets: int | None = None
+    max_target_deployments: int | None = None
+    max_target_replicas: int | None = None
+    max_gpu_pool_gpus: int | None = None
 
     # INT21b: every evaluation cap is readable (labeling, data validation, pipelines, notebooks,
     # tracking imports, explanations, and the older ones the page did not list yet).
@@ -271,6 +292,9 @@ class PlanLimitsRead(BaseModel):
     max_transform_runs_per_day: int | None = None
     max_backfill_partitions: int | None = None
     max_data_contracts: int | None = None
+    # w2-catalog.
+    max_glossary_terms: int | None = None
+    max_catalog_llm_per_day: int | None = None
     max_tracking_imports_per_day: int | None = None
     max_model_upload_bytes: int | None = None
     max_model_uploads_per_day: int | None = None
@@ -280,6 +304,8 @@ class PlanLimitsRead(BaseModel):
     max_scale_batch_rows: int | None = None
     max_integration_connections: int | None = None
     max_integration_import_bytes: int | None = None
+    max_connections: int | None = None
+    max_connector_import_rows: int | None = None
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
     # Agent runtime: agents kept, runs started per UTC day, steps of one run.
@@ -486,6 +512,18 @@ def _data_contracts(db: Session, workspace_id: str) -> int:
     return contract_count(db, workspace_id)
 
 
+def _glossary_terms(db: Session, workspace_id: str) -> int:
+    from pycaret_server.catalog.limits import term_count
+
+    return term_count(db, workspace_id)
+
+
+def _catalog_llm_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.catalog.limits import llm_today
+
+    return llm_today(db, workspace_id)
+
+
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
@@ -507,6 +545,18 @@ def _materializations(db: Session, workspace_id: str) -> int:
     from pycaret_server.requests.limits import materialization_count
 
     return materialization_count(db, workspace_id)
+def _rag_sources(db: Session, workspace_id: str) -> int:
+    from pycaret_server.ragops.source_limits import source_count
+
+    return source_count(db, workspace_id)
+
+
+def _gateway_cache_entries(db: Session, workspace_id: str) -> int:
+    from pycaret_server.llm_endpoints.optimizer_limits import cache_entry_count
+
+    return cache_entry_count(db, workspace_id)
+
+
 
 
 def _pred_sink_count(db: Session, workspace_id: str) -> int:
@@ -542,6 +592,13 @@ def _integration_connections(db: Session, workspace_id: str) -> int:
     )
 
 
+def _connection_count(db: Session, workspace_id: str) -> int:
+    """Every connection of the workspace (usage page, ``max_connections``)."""
+    from pycaret_server.connectors import limits as connector_limits
+
+    return connector_limits.connection_count(db, workspace_id)
+
+
 def _compute_count(db: Session, workspace_id: str, what: str) -> int:
     from sqlalchemy import func as _f
 
@@ -562,6 +619,18 @@ def _serving_count(db: Session, workspace_id: str, what: str) -> int:
     from pycaret_server.serving_ops.models import ServingRuntime, StreamConsumer
 
     model = ServingRuntime if what == "runtimes" else StreamConsumer
+    return int(
+        db.scalar(select(func.count()).select_from(model).where(model.workspace_id == workspace_id)) or 0
+    )
+
+
+def _target_count(db: Session, workspace_id: str, what: str) -> int:
+    """Deploy targets or models deployed to them (usage page)."""
+    from sqlalchemy import func
+
+    from pycaret_server.deploytargets.models import DeployTarget, TargetDeployment
+
+    model = DeployTarget if what == "targets" else TargetDeployment
     return int(
         db.scalar(select(func.count()).select_from(model).where(model.workspace_id == workspace_id)) or 0
     )
@@ -828,6 +897,21 @@ def get_billing(
                 unit="count",
             ),
             UsageItem(
+                key="glossary_terms",
+                label="Glossary terms",
+                current=_glossary_terms(db, ws.id),
+                max=cap("max_glossary_terms"),
+                unit="count",
+            ),
+            UsageItem(
+                key="catalog_llm_today",
+                label="Catalog suggestions today",
+                current=_catalog_llm_today(db, ws.id),
+                max=cap("max_catalog_llm_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
                 key="traces",
                 label="LLM traces today",
                 current=_traces_today(db, ws.id),
@@ -907,6 +991,20 @@ def get_billing(
                 unit="count",
             ),
             UsageItem(
+                key="deploy_targets",
+                label="Deploy targets",
+                current=_target_count(db, ws.id, "targets"),
+                max=cap("max_deploy_targets"),
+                unit="count",
+            ),
+            UsageItem(
+                key="target_deployments",
+                label="Models on deploy targets",
+                current=_target_count(db, ws.id, "deployments"),
+                max=cap("max_target_deployments"),
+                unit="count",
+            ),
+            UsageItem(
                 key="online_evals",
                 label="Online evaluations today",
                 current=_online_evals_today(db, ws.id),
@@ -922,6 +1020,21 @@ def get_billing(
                 current=dashboard_limits.dashboard_count(db, ws.id),
                 max=cap("max_dashboards"),
                 unit="count",
+            ),
+            UsageItem(
+                key="dashboard_templates",
+                label="Dashboard templates",
+                current=dashboard_limits.template_count(db, ws.id),
+                max=cap("max_dashboard_templates"),
+                unit="count",
+            ),
+            UsageItem(
+                key="dashboard_exports",
+                label="Dashboard exports today",
+                current=dashboard_limits.exports_today(db, ws.id),
+                max=cap("max_dashboard_exports_per_day"),
+                unit="count",
+                period="day",
             ),
             UsageItem(
                 key="cost_budgets",
@@ -942,6 +1055,13 @@ def get_billing(
                 label="Cloud connections",
                 current=_integration_connections(db, ws.id),
                 max=cap("max_integration_connections"),
+                unit="count",
+            ),
+            UsageItem(
+                key="connections",
+                label="Connections",
+                current=_connection_count(db, ws.id),
+                max=cap("max_connections"),
                 unit="count",
             ),
             UsageItem(
@@ -1002,6 +1122,21 @@ def get_billing(
                 label="Materialised datasets",
                 current=_materializations(db, ws.id),
                 max=cap("max_materializations"),
+                unit="count",
+            ),
+            # rag-connectors
+            UsageItem(
+                key="rag_sources",
+                label="RAG document sources",
+                current=_rag_sources(db, ws.id),
+                max=cap("max_rag_sources"),
+                unit="count",
+            ),
+            UsageItem(
+                key="gateway_cache_entries",
+                label="Gateway cache entries",
+                current=_gateway_cache_entries(db, ws.id),
+                max=cap("max_gateway_cache_entries"),
                 unit="count",
             ),
             UsageItem(

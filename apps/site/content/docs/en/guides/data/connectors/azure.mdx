@@ -1,0 +1,61 @@
+---
+title: "Azure sources"
+description: "Connect Azure SQL, Synapse, Azure Database for PostgreSQL and MySQL, Cosmos DB and Data Lake Storage with a password, Microsoft Entra or a service principal."
+status: complete
+updated: "2026-12-13"
+---
+
+All Azure sources are read-only.
+
+## Signing in
+
+The SQL sources have an **Authentication** field (`auth`). The secret holds what the chosen method needs.
+
+| Method | Works for | The secret holds |
+|---|---|---|
+| Password | All SQL sources | The database password. |
+| Microsoft Entra password | Azure SQL, Synapse | The user's Entra password. |
+| Entra service principal | All SQL sources, Cosmos DB, ADLS | JSON with `tenant_id`, `client_id` and `client_secret`. |
+| Entra managed identity | All SQL sources | Nothing. The server's own managed identity is used, **only if the operator allowed it** (`PYCARET_OBJECT_ALLOW_AMBIENT_CREDENTIALS`). Optional **Client ID** picks a user-assigned identity. |
+| Entra access token | Azure Database for PostgreSQL and MySQL | A token you created. It expires, so you replace it by hand (`token_expired`). |
+
+For Azure Database for PostgreSQL and MySQL, Entra sign-in uses an access token as the password and requires TLS. This needs the `azure` extra. For SQL Server family sources the sign-in is passed to ODBC Driver 18, which must be installed on the server.
+
+## Azure SQL Database and Managed Instance
+
+Host (`myserver.database.windows.net`; a Managed Instance has its own host name), database, user, schema (default `dbo`). Needs ODBC Driver 18 for SQL Server on the server.
+
+## Azure Synapse Analytics
+
+Dedicated and serverless SQL pools, same fields as Azure SQL. T-SQL rules apply: a query cannot start with `WITH`; wrap it in a subquery or select from a view.
+
+## Azure Database for PostgreSQL and MySQL
+
+Host (`myserver.postgres.database.azure.com` or `myserver.mysql.database.azure.com`), database, user. On PostgreSQL Single Server the user may need the `user@server` form. Set **SSL mode** to `require` or `verify` when the server enforces TLS.
+
+## Azure Cosmos DB
+
+The **NoSQL (SQL) API**: give the **account** name and the **database**; each container becomes a table. The secret is the account key or a service principal JSON. For the MongoDB API of Cosmos DB use the [MongoDB](/docs/guides/data/connectors/nosql/) connector. The schema is inferred from a sample of documents.
+
+## Azure Blob Storage and Data Lake Storage Gen2
+
+Files are read through the account's Blob endpoint (`abfss://` paths are accepted). Give the **account**, the **container** (field **bucket**), an optional **prefix** and, if auto-detection is wrong, a **format**: `csv`, `parquet`, `json`, `jsonl`, `excel` or `delta` (a Delta Lake table folder). Writing back is off unless **allow_write** is set and a **write prefix** given. The secret is an account key, a SAS token or a service principal JSON; connection strings are not accepted. See [Connect S3, GCS and Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Test connection errors
+
+| Code | Typical cause here | What to do |
+|---|---|---|
+| `iam_auth_failed` | Wrong tenant, client or secret; a secret without all three service principal fields; an Entra login that failed | Check the secret's fields and that the principal exists in the right tenant. |
+| `token_expired` | An Entra access token you pasted has expired | Create a new token and update the secret. |
+| `auth_failed` | Wrong user or password | Check them. |
+| `permission_denied` | Signed in, but not allowed in that database | Add the user or principal to the database with read rights. |
+| `host_unreachable` / `timeout` | The firewall of the server does not allow mymlflow's address | Allow the address in the server's firewall. |
+| `ssl_failed` | TLS settings do not match the server | Change **SSL mode**. |
+| `odbc_driver_missing` | ODBC Driver 18 is not installed on the server | Install it. |
+| `ambient_credentials_disabled` | Managed identity chosen, but the operator has not allowed it | Use a service principal, or ask the operator. |
+
+See [Using connections](/docs/guides/data/connectors/using-connections/#test-connection-and-error-codes) for every code.
+
+<Note title="What is verified">
+The Azure connectors are built against the vendors' documented interfaces and tested with simulated clients. They have not been run against a live Azure subscription, so try them on non-critical data first.
+</Note>

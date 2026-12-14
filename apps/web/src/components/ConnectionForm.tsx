@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { WithHelp } from '@/components/ui/HelpTip';
+import type { HelpId } from '@/components/ui/HelpTip';
 
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
@@ -21,10 +22,22 @@ import {
   kindUsesSecret,
   readOnlyLoginHint,
   secretIsOptional,
+  secretIsRequired,
   secretLabel,
   selectChoices,
+  serviceAccountEmail,
   storeKeyHint,
 } from './connectionForm.helpers';
+
+/** Help entries (`help/connectors.json`) of the hand-written fields that had no "(?)" yet. */
+const LEGACY_HELP: Record<string, HelpId> = Object.fromEntries(
+  [
+    'host', 'port', 'database', 'user', 'schema', 'service_name', 'account', 'project_id', 'dataset',
+    'bucket', 'region', 'prefix', 'url', 'records_path', 'format', 'provider', 'endpoint_url',
+    'allow_write', 'write_prefix', 'since', 'cluster_id', 'server_hostname', 'http_path', 'catalog',
+    'account_id', 'base_url', 'workspace', 'shop', 'site_url', 'path', 'ssl_mode',
+  ].map((k) => [k, `connectors.${k}` as HelpId]),
+);
 
 /** Pill shown next to connector kinds that have not been proven against the
  *  real service. Renders nothing for stable kinds. */
@@ -74,7 +87,7 @@ export function ConnectionFields({
   const secrets = useQuery({
     queryKey: ['secrets', wsId],
     queryFn: () => secretsApi.list(wsId),
-    enabled: !!wsId && kindUsesSecret(kind),
+    enabled: !!wsId && kindUsesSecret(kind, values),
   });
   const secretOptions = useMemo(
     () => [
@@ -90,7 +103,11 @@ export function ConnectionFields({
   );
   const schema = KIND_SCHEMAS[kind] ?? [];
   const loginHint = readOnlyLoginHint(kind);
-  const keyHint = storeKeyHint(kind);
+  const keyHint = storeKeyHint(kind, values);
+  const usesSecret = kindUsesSecret(kind, values);
+  const sheets = kind === 'google_sheets';
+  const saEmail =
+    sheets && values.auth === 'service_account' ? serviceAccountEmail(newPassword) : undefined;
 
   return (
     <div className="space-y-3">
@@ -98,7 +115,7 @@ export function ConnectionFields({
         f.type === 'select' ? (
           <div key={f.key}>
             <span className="field">
-              <WithHelp id={selectChoices(f.key).help}>
+              <WithHelp id={selectChoices(f.key, kind).help}>
                 {t(`connectionForm.fields.${f.label}`)}
               </WithHelp>
             </span>
@@ -106,22 +123,29 @@ export function ConnectionFields({
               aria-label={t(`connectionForm.fields.${f.label}`)}
               value={values[f.key] ?? ''}
               onChange={(v) => onValuesChange({ ...values, [f.key]: v })}
-              options={selectChoices(f.key).options.map((o) => ({
+              options={selectChoices(f.key, kind).options.map((o) => ({
                 value: o.value,
                 label: t(o.label),
               }))}
             />
           </div>
         ) : (
-          <HelpLabel key={f.key} help={f.help ?? 'data.connection'} label={<span className="field">{t(`connectionForm.fields.${f.label}`)}</span>} className="block">
+          <div key={f.key}>
+            <HelpLabel
+              htmlFor={`conn-field-${f.key}`}
+              help={(f.help ?? LEGACY_HELP[f.key] ?? 'data.connection') as HelpId}
+            >
+              {t(`connectionForm.fields.${f.label}`)}
+            </HelpLabel>
             <input
+              id={`conn-field-${f.key}`}
               className="input w-full"
               type={f.type ?? 'text'}
               placeholder={f.placeholder}
               value={values[f.key] ?? ''}
               onChange={(e) => onValuesChange({ ...values, [f.key]: e.target.value })}
             />
-          </HelpLabel>
+          </div>
         ),
       )}
       {kind === 'spark' && (
@@ -140,7 +164,7 @@ export function ConnectionFields({
         </p>
       )}
       {kind === 'shopify' && values.auth === 'oauth' && <ShopifyRedirectHint />}
-      {kindUsesSecret(kind) && (
+      {usesSecret && (
         <>
           <AdvancedSection
             formId="connection"
@@ -161,16 +185,19 @@ export function ConnectionFields({
           </AdvancedSection>
           {!secretId && (
             <div>
-              <HelpLabel htmlFor="connection-password" help={keyHint ? 'data.storeKey' : 'data.credentials'}>
+              <HelpLabel
+                htmlFor="connection-password"
+                help={sheets ? 'bidata.sheetsSecret' : keyHint ? 'data.storeKey' : 'data.credentials'}
+              >
                 {keyHint ? (
-                  t(secretLabel(kind))
+                  t(secretLabel(kind, values))
                 ) : secretIsOptional(kind) ? (
                   t('connectionForm.secretOptional', { label: t(secretLabel(kind)) })
                 ) : (
                   t(secretLabel(kind))
                 )}
               </HelpLabel>
-              {kind === 'bigquery' ? (
+              {kind === 'bigquery' || values.auth === 'service_account' ? (
                 <textarea
                   id="connection-password"
                   className="input w-full font-mono text-xs"
@@ -188,6 +215,16 @@ export function ConnectionFields({
                   value={newPassword}
                   onChange={(e) => onNewPasswordChange(e.target.value)}
                 />
+              )}
+              {sheets && values.auth === 'service_account' && newPassword.trim() && (
+                <p className="mt-1 text-xs text-ink-600 dark:text-ink-300" data-testid="sheets-share-with">
+                  {saEmail
+                    ? t('connectionForm.sheetsShareWith', { email: saEmail })
+                    : t('connectionForm.sheetsKeyNoEmail')}
+                </p>
+              )}
+              {secretIsRequired(kind, values) && !newPassword.trim() && (
+                <p className="mt-1 text-xs text-ink-500">{t('connectionForm.secretRequiredHint')}</p>
               )}
               <span className="mt-1 block text-xs text-ink-500">
                 {secretIsOptional(kind) ? `${t('connectionForm.googleFallbackHint')} ` : ''}

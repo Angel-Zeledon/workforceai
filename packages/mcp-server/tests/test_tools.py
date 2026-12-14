@@ -110,6 +110,10 @@ READ_ONLY = {
     "get_neural_networks_status",
     "list_vision_finetunes",
     "get_serving_status",
+    "list_deploy_targets",
+    "list_target_deployments",
+    "get_target_deployment",
+    "list_gpu_pools",
     "list_stream_consumers",
     "get_async_prediction",
     "get_model_monitor",
@@ -2333,6 +2337,50 @@ def test_validation_report_tools_are_read_only_gets():
     assert out["tests"][0]["key"] == "auc" and out["tests"][0]["light"] == "green"
     assert out["conclusion"] == "Fit for use." and out["integrity_ok"] is True
     assert out["positive_class"] == "bad"
+
+
+@respx.mock
+def test_deploy_target_read_tools():
+    respx.get(f"{API}/workspaces/w1/deploy-targets").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [{"id": "t1", "name": "prod", "kind": "kubernetes", "status": "ok", "credentials": "stored", "deployments": 1, "config": {"x": 1}}],
+                "limits": {"max_deploy_targets": 1},
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "list_deploy_targets", {"workspace_id": "w1"}))
+    assert out["targets"][0]["kind"] == "kubernetes" and "config" not in out["targets"][0]
+    assert out["limits"]["max_deploy_targets"] == 1
+
+    respx.get(f"{API}/workspaces/w1/target-deployments").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": "d1", "name": "churn", "state": "ready", "engine": "kit"}]})
+    )
+    out = payload(call(build_server(CFG), "list_target_deployments", {"workspace_id": "w1"}))
+    assert out["deployments"][0]["state"] == "ready"
+
+    respx.get(f"{API}/target-deployments/d1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "d1",
+                "name": "churn",
+                "state": "ready",
+                "autoscale": {"metric": "cpu"},
+                "revisions": [{"id": "r2", "seq": 2, "percent": 10, "state": "live", "spec": {"secret": 1}}, {"id": "r1", "seq": 1, "percent": 90, "state": "live"}],
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_target_deployment", {"deployment_id": "d1"}))
+    assert [r["percent"] for r in out["revisions"]] == [10, 90] and "spec" not in out["revisions"][0]
+    assert call(build_server(CFG), "get_target_deployment", {"deployment_id": "../x"}).is_error
+
+    respx.get(f"{API}/workspaces/w1/gpu-pools").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": "g1", "name": "a100", "gpu_capacity": 2, "gpus_free": 1}], "limits": {"max_gpu_pool_gpus": 2}})
+    )
+    out = payload(call(build_server(CFG), "list_gpu_pools", {"workspace_id": "w1"}))
+    assert out["pools"][0]["gpus_free"] == 1
 
 
 @respx.mock

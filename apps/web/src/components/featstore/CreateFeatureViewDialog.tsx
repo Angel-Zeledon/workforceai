@@ -5,7 +5,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { dataSourcesApi, featureStoreApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +14,7 @@ import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import type { FeatureViewCreated } from './featstoreTypes';
 import { LOOKBACK_OPTIONS, SCHEDULE_OPTIONS, parseTags } from './featstoreUi';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const NAME_MAX = 120;
 
@@ -182,7 +182,7 @@ export function CreateFeatureViewDialog({
         {sourceId && profile.isLoading ? (
           <p className="text-xs text-ink-500">{t('featureStore.create.loadingColumns')}</p>
         ) : null}
-        {profile.isError ? <p className="error">{errorMessage(profile.error)}</p> : null}
+        {profile.isError ? <ErrorBanner error={profile.error} /> : null}
 
         {columns.length > 0 ? (
           <>
@@ -288,7 +288,7 @@ export function CreateFeatureViewDialog({
           </div>
         </div>
 
-        {create.isError ? <p className="error">{errorMessage(create.error)}</p> : null}
+        {create.isError ? <ErrorBanner error={create.error} /> : null}
       </div>
     </Dialog>
   );

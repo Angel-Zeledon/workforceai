@@ -4,7 +4,7 @@
     "subtitle": "Vínculos con credenciales a backends de datos. Las fuentes de datos apuntan a una conexión y una tabla.",
     "newButton": "Nueva conexión",
     "emptyTitle": "No hay conexiones",
-    "emptyBody": "Registra un backend de Postgres o S3 para que las fuentes de datos puedan usarlo.",
+    "emptyBody": "Registra una base de datos o un almacenamiento de objetos (Postgres, S3 y más) que las fuentes de datos puedan usar.",
     "deleteTitle": "Eliminar conexión",
     "deleting": "Eliminando…",
     "deleteInUse_one": "{{count}} fuente de datos usa esta conexión. Se conservará, pero dejará de funcionar:",
@@ -40,7 +40,17 @@
       "object_not_found": "No se encontró el archivo o la carpeta.",
       "credentials_missing": "No se indicaron credenciales. Añade un secreto a esta conexión.",
       "ambient_credentials_disabled": "Este servidor no permite usar sus propias credenciales cloud. Añade un secreto a la conexión.",
-      "warehouse_unavailable": "El SQL warehouse está detenido o no disponible. Inícialo en Databricks e inténtalo de nuevo."
+      "warehouse_unavailable": "El SQL warehouse está detenido o no disponible. Inícialo en Databricks e inténtalo de nuevo.",
+      "collection_not_found": "No se encontró la tabla, colección, índice u hoja. Revisa el nombre y que este usuario pueda verla.",
+      "invalid_filter": "El filtro no es JSON válido o usa un operador no permitido (se rechazan scripts y escrituras).",
+      "iam_auth_failed": "Falló el inicio de sesión en la nube (IAM, Microsoft Entra o cuenta de servicio). Revisa el rol o la identidad, la región y que el token no haya caducado.",
+      "api_not_enabled": "La API del servicio no está activada para este proyecto o cuenta. Actívala en la consola de la nube e inténtalo de nuevo.",
+      "quota_exceeded": "El servicio rechazó la petición porque se alcanzó una cuota o un límite de uso. Espera un momento e inténtalo de nuevo.",
+      "sheet_not_shared": "La hoja de cálculo no está compartida con esta cuenta de servicio. Compártela (basta con lector) con el correo que aparece en el archivo de clave.",
+      "odbc_driver_missing": "El driver ODBC indicado en la conexión no está instalado en este servidor. Instálalo o elige uno de los instalados.",
+      "token_expired": "El token de acceso ha caducado. Crea un token nuevo y actualiza el secreto.",
+      "file_format_unreadable": "No se pudo leer el archivo en el formato elegido. Revisa el formato, el delimitador, la codificación y la fila de encabezado.",
+      "row_limit_reached": "La importación se detuvo en el límite de filas de esta cuenta. Añade un filtro o un rango menor, o importa por partes."
     },
     "browse": {
       "title": "Explorar tablas · {{name}}",
@@ -141,7 +151,11 @@
       "writePrefix": "Carpeta permitida para escribir (opcional)",
       "clusterId": "ID del clúster de Databricks (opcional)",
       "klaviyoMetric": "Métrica a leer como eventos (opcional)",
-      "holdedCancelled": "Valores de estado anulado (opcional)"
+      "holdedCancelled": "Valores de estado anulado (opcional)",
+      "sheetsSpreadsheet": "Hoja de cálculo (enlace o id)",
+      "sheetsTab": "Pestaña de la hoja (opcional)",
+      "sheetsRange": "Rango (opcional, por ejemplo A1:F200)",
+      "sheetsAuth": "Cómo lee mlflow la hoja"
     },
     "secretLabels": {
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
@@ -152,7 +166,9 @@
       "databricks": "Token de acceso personal",
       "spark": "Token de acceso (opcional)",
       "klaviyo": "Clave privada de API (pk_...)",
-      "holded": "Clave de API de Holded"
+      "holded": "Clave de API de Holded",
+      "sheetsApiKey": "Clave de API de Google (limitada a la API de Sheets)",
+      "sheetsServiceAccount": "Clave JSON de la cuenta de servicio"
     },
     "storeHints": {
       "shopify": "En el Dev Dashboard de Shopify crea una app con acceso de lectura a pedidos (y a todos los pedidos), clientes y productos, instálala en la tienda y pega su ID de cliente, dos puntos y su secreto de cliente. También sirve el token de una app creada en el panel antes de 2026. Para la tienda de un cliente, elige 'La tienda de un cliente' y pulsa Autorizar en Shopify.",
@@ -197,7 +213,20 @@
       "readOnly": "Solo lectura",
       "write": "Permitir escribir resultados y exportaciones"
     },
-    "sparkLead": "Se conecta por Spark Connect, así que las tablas grandes se leen por trozos."
+    "sparkLead": "Se conecta por Spark Connect, así que las tablas grandes se leen por trozos.",
+    "sheetsAuthModes": {
+      "link": "Cualquiera con el enlace puede ver (sin clave)",
+      "api_key": "Clave de API de Google",
+      "service_account": "Cuenta de servicio (hoja privada)"
+    },
+    "sheetsHints": {
+      "link": "En Google Sheets pulsa Compartir, pon Acceso general en \"Cualquier persona con el enlace\" como Lector y pega el enlace arriba. No se puede llegar a nada más de tu cuenta de Google. Elige la pestaña y el rango solo si quieres una parte de la hoja; la primera fila debe tener los nombres de las columnas.",
+      "api_key": "En Google Cloud Console activa la API de Google Sheets, crea una clave de API y límitala a esa API. La hoja debe seguir compartida como \"Cualquier persona con el enlace\" (Lector). Pega la clave abajo; se guarda cifrada y no se vuelve a mostrar.",
+      "service_account": "En Google Cloud Console crea una cuenta de servicio, añade una clave JSON y pégala abajo. Después abre la hoja, pulsa Compartir y añade el e-mail de la cuenta de servicio como Lector. La clave solo puede leer hojas de cálculo; la hoja sigue siendo privada."
+    },
+    "sheetsShareWith": "Comparte la hoja con {{email}} como Lector y prueba la conexión.",
+    "sheetsKeyNoEmail": "Esto no parece una clave de cuenta de servicio de Google (no tiene client_email).",
+    "secretRequiredHint": "Este modo de acceso necesita una clave."
   },
   "secrets": {
     "title": "Secretos",
@@ -296,7 +325,7 @@
     "submitting": "Creando…",
     "yourKeys": "Tus claves",
     "total": "{{total}} en total",
-    "empty": "Todavía no tienes claves de API. Crea una arriba.",
+    "empty": "Crea una clave con el formulario de arriba para llamar a la API desde scripts, notebooks o CI.",
     "prefixColumn": "Prefijo",
     "expiresColumn": "Vence",
     "actionColumn": "Acción",
@@ -311,14 +340,14 @@
     "onlyWorkspace": "Solo {{name}}",
     "usageHint": "Envía la clave en la cabecera:",
     "scopesLabel": "Alcances",
-    "scopesHint": "Elige al menos uno. Lectura consulta datos; escritura también modifica (incluye lectura y predicción); predicción solo llama a modelos desplegados.",
+    "scopesHint": "Elige al menos uno. Lectura consulta datos; escritura también modifica (incluye lectura y predicción); predicción solo llama a endpoints.",
     "scopesColumn": "Permisos",
     "lastUsedColumn": "Último uso",
     "neverUsed": "Nunca",
     "scope": {
       "read": "read (ver proyectos, ejecuciones y modelos)",
       "write": "write (crear y modificar; incluye read y predict)",
-      "predict": "predict (llamar a modelos desplegados)",
+      "predict": "predict (llamar a endpoints)",
       "llm": "llm (llamar endpoints LLM; gasta tu presupuesto)",
       "admin": "admin (administración de la plataforma, solo superusuarios)",
       "track": "track (registrar ejecuciones desde tu código; nada más)"
@@ -334,7 +363,8 @@
       "track": "track"
     },
     "revokeTitle": "Revocar clave de API",
-    "revoking": "Revocando…"
+    "revoking": "Revocando…",
+    "emptyTitle": "Aún no hay claves de API"
   },
   "usagePlan": {
     "title": "Uso y límites",
@@ -357,7 +387,7 @@
       "concurrentTrials": "Entrenamientos simultáneos",
       "members": "Miembros",
       "projects": "Proyectos",
-      "deployments": "Despliegues",
+      "deployments": "Endpoints",
       "trainingMinutes": "Minutos de entrenamiento este mes",
       "endpointPredictions": "Predicciones de endpoints este mes",
       "automlRunsToday": "Ejecuciones AutoML hoy (todo el espacio de trabajo)",
@@ -404,7 +434,16 @@
       "openRequests": "Solicitudes abiertas a ciencia de datos",
       "materializations": "Conjuntos de datos materializados",
       "predSinks": "Tablas de predicciones",
-      "predSinkRows": "Filas de predicciones guardadas hoy"
+      "predSinkRows": "Filas de predicciones guardadas hoy",
+      "connections": "Conexiones",
+      "deployTargets": "Destinos de despliegue",
+      "targetDeployments": "Modelos en destinos de despliegue",
+      "glossaryTerms": "Términos del glosario",
+      "catalogLlmToday": "Sugerencias de catálogo hoy",
+      "dashboardTemplates": "Plantillas de panel de control",
+      "dashboardExports": "Exportaciones de paneles de control hoy",
+      "ragSources": "Fuentes de documentos RAG",
+      "gatewayCacheEntries": "Entradas de caché del gateway"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
@@ -465,7 +504,7 @@
     "gpuHint": "Para una máquina con GPU, añade --gpus all después de docker run.",
     "copyCommand": "Copiar comando",
     "savedIt": "Ya la ejecuté",
-    "empty": "Aún no hay máquinas. Añade una para entrenar con tu propio hardware.",
+    "empty": "Añade una máquina para entrenar con tu propio hardware.",
     "listLabel": "Tus máquinas",
     "status": {
       "online": "En línea",
@@ -500,7 +539,8 @@
       "custom_train": "Trabajos de entrenamiento",
       "pkg_serve": "Servir modelos",
       "pkg_batch": "Puntuación por lotes"
-    }
+    },
+    "emptyTitle": "Aún no hay máquinas"
   },
   "agency": {
     "title": "Clientes",
@@ -842,7 +882,9 @@
     "closest": "Fragmentos más cercanos encontrados",
     "retrievalKeyword": "Búsqueda por palabras",
     "retrievalHybrid": "Búsqueda por palabras y significado",
-    "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos."
+    "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos.",
+    "pipelineNote": "Cada archivo que añadas aquí también se copia en el pipeline RAG \"knowledge\", que añade reordenación, filtros de metadatos, fuentes de documentos y despliegue en el gateway.",
+    "pipelineLink": "Abrir pipelines RAG"
   },
   "costs": {
     "title": "Costes",
@@ -866,7 +908,7 @@
     "kinds": {
       "trial": "Entrenamiento",
       "notebook": "Notebooks",
-      "deployment": "Despliegues",
+      "deployment": "Endpoints",
       "llm": "Pasarela de IA"
     },
     "summary": {
@@ -902,7 +944,7 @@
         "server": "Este servidor",
         "agent": "Cualquier agente de cómputo",
         "notebook": "Sesiones de notebook",
-        "deployment": "Despliegues"
+        "deployment": "Endpoints"
       },
       "adminOnly": "Solo los administradores del espacio pueden cambiar los precios."
     },
@@ -1694,10 +1736,73 @@
     "run": "Ejecutar",
     "rowCount": "Filas: {{count}}",
     "truncated": "se muestran las primeras filas",
-    "usedMetrics": "Métricas gobernadas usadas: {{list}}"
+    "usedMetrics": "Métricas gobernadas usadas: {{list}}",
+    "chart": "Gráfico",
+    "noChart": "Este resultado no tiene gráfico: un gráfico necesita una fecha o una categoría para agrupar. La tabla muestra todo.",
+    "currency": "Moneda",
+    "decimals": "Decimales",
+    "measureFilters": "Contar solo las filas donde",
+    "keptFilters": "Se conservan tal cual {{count}} filtro(s) sobre partes de fecha.",
+    "filtersNeedSource": "Elige una tabla con un origen de datos para añadir filtros.",
+    "columns": {
+      "title": "Columnas de {{entity}}",
+      "count": "Columnas: {{count}}",
+      "auto": "todas las columnas, roles por defecto",
+      "pickSource": "Elige primero un origen de datos para ver sus columnas.",
+      "autoHint": "Sin lista se usan todas las columnas con un rol por defecto: los números son medidas, las fechas son fechas y el resto son dimensiones.",
+      "customize": "Definir roles de columnas",
+      "misfit": "Estas columnas ya no encajan con su rol: {{list}}. Una medida debe ser numérica y una fecha debe ser una columna de fecha.",
+      "role": "Rol",
+      "hidden": "Oculta",
+      "roleOf": "Rol de {{name}}",
+      "labelOf": "Etiqueta de {{name}}",
+      "hiddenOf": "Ocultar {{name}}",
+      "removeOf": "Quitar {{name}}",
+      "add": "Añadir una columna",
+      "roles": {
+        "dimension": "Dimensión",
+        "measure": "Medida",
+        "date": "Fecha",
+        "key": "Clave"
+      },
+      "kinds": {
+        "numeric": "número",
+        "categorical": "texto",
+        "boolean": "sí/no",
+        "datetime": "fecha"
+      }
+    },
+    "ask": {
+      "title": "Pregunta con palabras",
+      "unavailable": "Este espacio no tiene un modelo de IA configurado, así que las preguntas con palabras están desactivadas. Usa la vista previa de abajo: elige medidas y una agrupación y ejecútala.",
+      "hint": "Escribe una pregunta sobre las medidas y columnas de este modelo. El modelo de IA solo propone una consulta; la ves antes de usarla y no se guarda nada.",
+      "question": "Tu pregunta",
+      "placeholder": "Por ejemplo: ingresos por mes de este año",
+      "asking": "Preguntando...",
+      "send": "Preguntar",
+      "vocabulary": "¿Sobre qué puedo preguntar?",
+      "vocabMeasures": "Medidas: {{list}}",
+      "vocabColumns": "Columnas: {{list}}",
+      "unanswerable": "Este modelo no puede responder a esa pregunta.",
+      "request": "La consulta propuesta",
+      "openBuilder": "Abrir en el constructor",
+      "advisory": "Es una propuesta. Abrirla en el constructor solo rellena la vista previa; tú decides si la ejecutas.",
+      "loaded": "El constructor se rellenó desde una pregunta. Revísalo y ejecútalo.",
+      "extras": "También de la pregunta: {{dims}} agrupación(es) más, {{filters}} filtro(s), {{order}} orden(es).",
+      "clearExtras": "Quitar estos",
+      "words": {
+        "measures": "Medidas",
+        "groupBy": "Agrupado por",
+        "filters": "Filtros",
+        "order": "Ordenado por",
+        "limit": "Hasta filas",
+        "asc": "ascendente",
+        "desc": "descendente"
+      }
+    }
   },
   "scheduledReports": {
-    "title": "Informes programados y alertas",
+    "title": "Suscripciones y alertas",
     "subtitle": "Envía por correo una métrica gobernada o una pregunta guardada en un horario, o recibe un aviso solo cuando un número cruza un umbral.",
     "new": "Nuevo informe",
     "newTitle": "Nuevo informe programado",

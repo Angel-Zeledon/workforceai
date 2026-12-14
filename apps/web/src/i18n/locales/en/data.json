@@ -71,7 +71,7 @@
     "versionsLoading": "Loading versions…",
     "versionsEmptyTitle": "No snapshots yet",
     "versionsEmptyBody": "Refresh now to capture the first version of this data source.",
-    "emptyNextStep": "Build a pipeline from it",
+    "emptyNextStep": "Build a recipe from it",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} row",
     "rows_other": "{{n}} rows",
@@ -112,7 +112,7 @@
     "parquetMissing": "Parquet support isn't installed on this server. Ask an administrator to install the parquet extra (pycaret-server[parquet]).",
     "pickFileFirst": "Pick a file first.",
     "dropHint": "Drag a file here, or choose one from disk.",
-    "formatsHint": "CSV, Excel (.xlsx), Parquet or JSON. Everything is stored as a table, so every feature works the same.",
+    "formatsHint": "CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC, XML, or a .gz / .zip of one. Everything is stored as a table, so every feature works the same.",
     "fileAria": "Data file",
     "chooseFile": "Choose file",
     "chooseOther": "Choose a different file",
@@ -710,7 +710,7 @@
     },
     "linked": "Used by",
     "linkedPipelines": "Pipelines",
-    "linkedDeployments": "Deployments",
+    "linkedDeployments": "Endpoints",
     "linkedNone": "Nothing uses this data yet.",
     "saveError": "Could not save: {{error}}",
     "reasons": {
@@ -720,6 +720,18 @@
       "link_not_stored": "The link of this data source is no longer stored. Add it again from the link.",
       "upload_not_refreshable": "Uploaded file.",
       "customers_orders_missing": "The orders this table is made from no longer exist."
+    },
+    "freshness": {
+      "label": "Freshness limit (hours, optional)",
+      "placeholder": "No limit",
+      "hint": "How many hours a copy may go without a good refresh before it is marked Stale. Empty means no limit; 1 to 8760.",
+      "invalid": "Enter a whole number of hours from 1 to 8760, or leave it empty.",
+      "line": "Last refreshed {{when}} ({{age}} h ago), limit {{limit}} h",
+      "lineNoLimit": "Last refreshed {{when}} ({{age}} h ago), no limit set",
+      "neverRefreshed": "Never refreshed yet",
+      "stale": "Stale",
+      "failed": "Last refresh failed ({{code}})",
+      "notifies": "A failed refresh or a stale source notifies the owner: in the inbox, by e-mail and with the data_source.refresh_failed and data_source.stale webhook events."
     }
   },
   "customers": {
@@ -1061,14 +1073,15 @@
       "usingNoApprover": "Using definition: {{name}} (v{{version}})",
       "adhoc": "No approved definition was used: this number was computed directly from the columns. Check it before you share it.",
       "adhocMissed": "A definition exists for this word but the answer did not use it, so this number was computed ad hoc. Ask again or check it before you share it."
-    }
+    },
+    "throughModel": "Ask through a semantic model:"
   },
   "prepare": {
     "loading": "Loading…",
     "title": "Prepare data",
     "editTitle": "Prepare data: {{name}}",
     "subtitle": "Combine and reshape your datasets into a new one, step by step.",
-    "note": "These steps run once, before training, and produce a new dataset. They are not the training steps of a pipeline (those are learned on the training rows only). Be careful not to use the answer you want to predict, or dates after each row, to build new columns.",
+    "note": "These steps run once, before training, and produce a new dataset. They are not the training steps of a recipe (those are learned on the training rows only). Be careful not to use the answer you want to predict, or dates after each row, to build new columns.",
     "stale": "One of the datasets this one is built from has changed. Rebuild it to bring it up to date.",
     "warnings": "Warnings",
     "inputs": {
@@ -1369,7 +1382,7 @@
     "lead": "Checks the data before you train and says, in plain words, what could go wrong.",
     "checking": "Checking the data...",
     "failed": "The data could not be checked: {{reason}}",
-    "retry": "Try again",
+    "retry": "Retry",
     "cleanRows_one": "No problems found in {{count}} row.",
     "cleanRows_other": "No problems found in {{count}} rows.",
     "summary": {
@@ -1874,7 +1887,54 @@
     "refitHint": "Refit the best model on every row",
     "refitQueued": "Refit queued. A new model appears in the leaderboard when it finishes.",
     "sampleOnly": "This algorithm learns from the sample only.",
-    "needsDask": "This algorithm needs a Dask cluster, which is not set up on this server."
+    "needsDask": "This algorithm needs a Dask cluster, which is not set up on this server.",
+    "drawSample": "Draw the training sample",
+    "sampleDrawing": "Drawing the sample in the background...",
+    "sampleReady": "The sample is ready: a run can start.",
+    "register": "Register as a data source",
+    "profile": {
+      "show": "Show column statistics",
+      "hide": "Hide column statistics",
+      "refresh": "Recompute",
+      "loading": "Reading the partitions...",
+      "summary": "{{rows}} rows in {{partitions}} partitions.",
+      "cached": "Stored result.",
+      "column": "Column",
+      "type": "Type",
+      "missing": "Missing",
+      "distinct": "Distinct",
+      "range": "Min - max",
+      "mean": "Mean",
+      "types": { "number": "number", "text": "text", "bool": "yes/no", "date": "date" }
+    },
+    "pushdown": {
+      "use": "Choose columns, filters and totals that run in the database",
+      "lead": "Only what you choose here is copied. The database does the filtering and the totals.",
+      "columns": "Columns to keep",
+      "columnsPlaceholder": "all columns, or: a, b, c",
+      "filters": "Filters",
+      "filterColumn": "Filter column",
+      "filterOp": "Filter operator",
+      "filterValue": "Filter value",
+      "addFilter": "Add a filter",
+      "remove": "Remove",
+      "groupBy": "Group by",
+      "aggs": "Totals",
+      "aggFn": "Total",
+      "aggColumn": "Column of the total",
+      "addAgg": "Add a total",
+      "preview": "Preview the SQL and first rows",
+      "ops": { "eq": "equals", "ne": "is not", "gt": "greater than", "gte": "at least", "lt": "less than", "lte": "at most", "contains": "contains", "in": "is one of", "not_in": "is none of", "is_null": "is empty", "not_null": "is not empty" },
+      "fns": { "count": "count", "sum": "sum", "mean": "mean", "min": "minimum", "max": "maximum", "nunique": "distinct count" }
+    },
+    "prepareRecipe": {
+      "title": "Run at scale",
+      "lead": "Every input of this recipe has a large copy. Run the steps piece by piece on the server; the result is a large dataset you can register as a data source.",
+      "name": "Name of the result",
+      "run": "Run at scale",
+      "ready": "Done: {{rows}} rows.",
+      "open": "Open {{name}}"
+    }
   },
   "labeling": {
     "title": "Data labeling",
@@ -2268,7 +2328,7 @@
         "trainingSets": "Training sets",
         "experiments": "Experiments and pipelines",
         "models": "Models",
-        "deployments": "Deployments",
+        "deployments": "Endpoints",
         "trainedOn": "trained on it",
         "onlineLookup": "reads it at prediction time"
       },

@@ -961,6 +961,30 @@ def schedule_llm_maintenance() -> None:
     )
 
 
+#: APScheduler id of the data freshness check (sources that set a freshness limit).
+FRESHNESS_JOB_ID = "system:data-freshness"
+
+
+def run_freshness_check() -> None:
+    """Alert on sources that are older than their ``freshness_sla_hours`` (once per outage)."""
+    from pycaret_server.data_refresh import check_freshness
+
+    with get_session() as s:
+        check_freshness(s)
+
+
+def schedule_freshness_check() -> None:
+    """Run :func:`run_freshness_check` every 10 minutes."""
+    get_scheduler().add_job(
+        run_freshness_check,
+        IntervalTrigger(minutes=10),
+        id=FRESHNESS_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the GenAI ops maintenance (expired traces, interrupted judge jobs).
 GENAI_MAINTENANCE_JOB_ID = "system:genai-maintenance"
 
@@ -1209,3 +1233,31 @@ def schedule_notebook_idle_stop() -> bool:
         coalesce=True,
     )
     return True
+
+
+#: APScheduler id of the RAG document-source sync tick.
+RAG_SOURCES_JOB_ID = "system:rag-sources"
+
+
+def run_rag_sources() -> None:
+    """Sync the document sources that are due (a few per tick) and repair syncs a crash left running."""
+    from pycaret_server.ragops import sources
+
+    sources.reap_stale()
+    sources.run_due()
+
+
+def schedule_rag_sources() -> None:
+    """Run :func:`run_rag_sources` every 5 minutes while RAG pipelines are enabled."""
+    from pycaret_server.config import get_settings
+
+    if not get_settings().ragops_enabled:
+        return
+    get_scheduler().add_job(
+        run_rag_sources,
+        IntervalTrigger(minutes=5),
+        id=RAG_SOURCES_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )

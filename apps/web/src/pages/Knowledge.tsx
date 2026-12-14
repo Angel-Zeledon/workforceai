@@ -5,7 +5,7 @@
 import { Fragment, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, FileText, Search, Trash2, Upload } from 'lucide-react';
 import { errorMessage } from '@/api/client';
@@ -148,6 +148,18 @@ export function Knowledge() {
   return (
     <div className="space-y-6">
       <SectionHeader title={t('knowledge.title')} description={t('knowledge.subtitle')} />
+      <p className="text-[12.5px] text-ink-600 dark:text-ink-300">
+        {t('knowledge.pipelineNote')}{' '}
+        <Link className="text-accent-700 underline dark:text-accent-300" to={`/workspaces/${wsId}/rag`}>
+          {t('knowledge.pipelineLink')}
+        </Link>
+      </p>
+      <p className="text-[12.5px] text-ink-600 dark:text-ink-300">
+        {t('knowledge.pipelineNote')}{' '}
+        <Link className="text-accent-700 underline dark:text-accent-300" to={`/workspaces/${wsId}/rag`}>
+          {t('knowledge.pipelineLink')}
+        </Link>
+      </p>
 
       <Card className="space-y-3 p-4">
         <div className="flex items-center gap-1.5">
@@ -215,7 +227,7 @@ export function Knowledge() {
               ref={fileRef}
               type="file"
               hidden
-              accept=".pdf,.docx,.txt,.md,.markdown"
+              accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown"
               aria-label={t('knowledge.choose')}
               onChange={(e) => {
                 const f = e.target.files?.[0];

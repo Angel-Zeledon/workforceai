@@ -88,7 +88,7 @@
     "body_other": "The server turns each of your {{n}} photos into a list of numbers that describes what it looks like. This is done once; it takes from seconds to a few minutes.",
     "action": "Prepare images",
     "starting": "Starting…",
-    "retry": "Try again",
+    "retry": "Retry",
     "continue": "Continue preparing",
     "failedGeneric": "The images could not be prepared.",
     "resumable": "Nothing is lost: it continues where it stopped."

@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Saved models",
+    "title": "Models",
     "subtitle": "Named, versioned references a Deployment points at.",
     "newModel": "New model",
     "emptyTitle": "No registered models yet",
@@ -246,7 +246,52 @@
       "expected": "Expected"
     },
     "error": "Failed: {{code}}",
-    "progress": "{{pct}}% done"
+    "progress": "{{pct}}% done",
+    "deploy": {
+      "open_btn": "Serve through the gateway",
+      "title": "Serve this model through the gateway",
+      "go": "Create endpoint",
+      "leadHosted": "The tuned model lives at the provider that trained it. This adds a gateway endpoint that calls it, with the budget and rate caps of your account.",
+      "leadOwn": "A model you trained yourself is served by an OpenAI-compatible server that you run. Give its address and the gateway endpoint will call it.",
+      "name": "Endpoint name",
+      "url": "Server address",
+      "key": "Server key (optional)",
+      "kind": "Server type",
+      "kinds": {
+        "vllm": "vLLM",
+        "openai_compatible": "Other OpenAI-compatible server",
+        "ollama": "Ollama"
+      },
+      "done": "Endpoint \"{{name}}\" created.",
+      "open": "Open LLM endpoints"
+    },
+    "evaluate": {
+      "open_btn": "Evaluate with an LLM check",
+      "title": "Compare base and tuned with an evaluation",
+      "go": "Start evaluation",
+      "lead": "Runs the job's evaluation rows through two gateway endpoints and scores both. Deploy the tuned model first so it has an endpoint.",
+      "none": "No enabled gateway endpoints yet. Create one for the base model and one for the tuned model.",
+      "pick": "Choose an endpoint",
+      "base": "Base model endpoint",
+      "tuned": "Fine-tuned model endpoint",
+      "check": "How to score",
+      "checks": {
+        "exact": "Answer equals the expected text",
+        "json_valid": "Answer is valid JSON"
+      },
+      "done": "Evaluation started on {{rows}} rows.",
+      "open": "See results in LLM endpoints"
+    },
+    "lookup": {
+      "label": "Check a model on the hub",
+      "go": "Check",
+      "unknown": "unknown license",
+      "result": "License: {{license}}. {{use}}. {{gated}}. {{catalog}}.",
+      "gatedYes": "Access request needed",
+      "gatedNo": "Open download",
+      "inCatalog": "In the catalog",
+      "notInCatalog": "Not in the catalog"
+    }
   },
   "govern2": {
     "events": {
@@ -527,7 +572,7 @@
       "impactNone": "Nothing reads this column.",
       "impactSpecs": "Recipes",
       "impactModels": "Model versions",
-      "impactDeployments": "Deployments",
+      "impactDeployments": "Endpoints",
       "crossTitle": "Across workspaces",
       "crossEmpty": "No model has moved in or out of this workspace.",
       "crossIn": "Came from",

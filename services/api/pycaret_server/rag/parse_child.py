@@ -1,4 +1,4 @@
-"""Child process that extracts text from one uploaded document (PDF, DOCX, TXT, MD).
+"""Child process that extracts text from one uploaded document (PDF, DOCX, HTML, TXT, MD).
 
 Run as a SCRIPT by ``python -I parse_child.py ...``: it imports nothing of the server
 (no settings, no database, no secrets), only the standard library and, for PDFs, ``pypdf``.
@@ -86,6 +86,72 @@ def _bounded(zf: zipfile.ZipFile, name: str) -> bytes:
     return data
 
 
+_SKIP_TAGS = {"script", "style", "noscript", "template", "svg", "head", "iframe", "object", "embed", "canvas", "form", "nav", "footer", "aside"}
+_BLOCK_TAGS = {
+    "p", "div", "section", "article", "main", "br", "hr", "li", "ul", "ol", "table", "tr", "blockquote", "pre",
+    "h1", "h2", "h3", "h4", "h5", "h6", "dd", "dt", "dl", "figcaption", "header", "details", "summary",
+}  # fmt: skip
+
+
+def parse_html(raw: bytes, _max_pages: int) -> list[tuple[int | None, str]]:
+    """Visible text of an HTML page: scripts, styles and page chrome dropped, headings kept as markdown."""
+    from html.parser import HTMLParser
+
+    text = _decode(raw)
+
+    class _Text(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=True)
+            self.out: list[str] = []
+            self.skip = 0
+            self.title = ""
+            self._in_title = False
+            self._heading = 0
+
+        def handle_starttag(self, tag: str, attrs: list) -> None:
+            if tag == "title":
+                self._in_title = True
+            if tag in _SKIP_TAGS:
+                self.skip += 1
+                return
+            if self.skip:
+                return
+            if tag in _BLOCK_TAGS:
+                self.out.append("\n\n")
+            if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+                self.out.append("#" * int(tag[1]) + " ")
+            if tag == "li":
+                self.out.append("- ")
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag == "title":
+                self._in_title = False
+            if tag in _SKIP_TAGS:
+                self.skip = max(0, self.skip - 1)
+                return
+            if not self.skip and tag in _BLOCK_TAGS:
+                self.out.append("\n\n")
+
+        def handle_data(self, data: str) -> None:
+            if self._in_title and not self.title:
+                self.title = data.strip()
+            if not self.skip:
+                self.out.append(data)
+
+    p = _Text()
+    try:
+        p.feed(text)
+        p.close()
+    except Exception as exc:  # noqa: BLE001 - html.parser raises on a few malformed inputs
+        raise Refuse("rag_file_corrupt") from exc
+    body = re.sub(r"[ \t\r\f\v]+", " ", "".join(p.out))
+    body = re.sub(r"\n[ ]+", "\n", body)
+    body = re.sub(r"\n{3,}", "\n\n", body).strip()
+    if p.title and not body.startswith("#"):
+        body = f"# {p.title}\n\n{body}"
+    return [(None, body)]
+
+
 def parse_docx(raw: bytes, _max_pages: int) -> list[tuple[int | None, str]]:
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
@@ -158,7 +224,7 @@ def parse_pdf(raw: bytes, max_pages: int) -> list[tuple[int | None, str]]:
         raise Refuse("rag_file_corrupt") from exc
 
 
-PARSERS = {"txt": parse_text, "md": parse_text, "docx": parse_docx, "pdf": parse_pdf}
+PARSERS = {"txt": parse_text, "md": parse_text, "html": parse_html, "docx": parse_docx, "pdf": parse_pdf}
 
 
 def main() -> int:

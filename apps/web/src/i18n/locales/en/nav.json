@@ -68,6 +68,7 @@
     "start": "Ask a question",
     "queries": "SQL",
     "explore": "Explore",
+    "science": "Science",
     "dashboards": "Dashboards",
     "metrics": "Metrics",
     "semantic": "Semantic models",
@@ -97,7 +98,8 @@
     "costs": "Costs",
     "workflows": "Workflows",
     "schedules": "Schedules",
-    "settings": "Settings"
+    "settings": "Settings",
+    "catalog": "Data catalog"
   },
   "crumbs": {
     "workspaces": "Workspaces",
@@ -189,6 +191,7 @@
     "requests": "Requests",
     "queries": "SQL",
     "explore": "Explore",
+    "science": "Science",
     "semantic": "Semantic models",
     "subscriptions": "Subscriptions",
     "transforms": "Transformations",
@@ -202,7 +205,8 @@
     "runChart": "Run chart",
     "agent": "Agent",
     "runBoards": "Run charts",
-    "runBoard": "Run chart"
+    "runBoard": "Run chart",
+    "catalog": "Data catalog"
   },
   "serviceStatus": "Service status",
   "subItems": {
@@ -261,6 +265,7 @@
       "transforms": "SQL models that build tables from other tables, with tests, incremental runs and a graph built from their references. Each run makes a dataset version.",
       "queries": "A SQL editor with a schema browser, saved and parameterised queries and results you can chart or download.",
       "explore": "Pivot any dataset: rows, columns, measures, date buckets, top-N and totals, without writing SQL.",
+      "science": "Statistics, symbolic math, numerics, units, chemistry, signals, curve fitting and lab files, with history, sweeps and reports.",
       "dashboards": "Dashboards of charts and numbers from datasets, saved queries and metrics, with global filters, versions and read-only share links.",
       "semantic": "Shared definitions of entities, relationships and measures, so every dashboard and question counts the same way.",
       "subscriptions": "Send a dashboard, query or metric by email or webhook on a timetable, or when a threshold is crossed.",

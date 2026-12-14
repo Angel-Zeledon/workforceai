@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { errorMessage } from '@/api/errors';
 import { datavalApi, type Suite } from '@/api/dataval';
 import { Button } from '@/components/ui/Button';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { formatInteger } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function QuarantinePanel({ suite, canWrite, workspaceId }: { suite: Suite; canWrite: boolean; workspaceId?: string }) {
   const { t } = useTranslation('data');
@@ -104,7 +104,7 @@ export function QuarantinePanel({ suite, canWrite, workspaceId }: { suite: Suite
           ) : null}
         </p>
       ) : null}
-      {error ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(error)}</p> : null}
+      {error ? <ErrorBanner error={error} /> : null}
     </section>
   );
 }

@@ -939,8 +939,11 @@ def read_source_frame(db: Session, ds: DataSource):
             kind=ds.kind,
         ) from exc
     read_config, secret_value = resolve_datasource_read(db, ds)
+    from pycaret_server.datasources.sql_guard import row_cap_scope
+
     try:
-        df = driver.read_full(config=read_config, secret_value=secret_value)
+        with row_cap_scope(read_config):
+            df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
         raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except DatasourceDriverError as exc:
@@ -1473,3 +1476,144 @@ def delete_data_source(
     _digests.unschedule_where(db, DriverDigest.data_source_id == data_source_id)
     db.delete(ds)
     db.commit()
+
+
+# ------------------------------------------------------------- w1-connectors: any file
+#
+# One pair of routes for every file format (CSV / TSV with explicit delimiter, encoding and
+# decimal, Excel .xlsx / .xlsm / .xls with sheet and header row, ODS, JSON / JSON Lines, Parquet,
+# Avro, ORC, XML, and a .gz / .zip around any of them). The file is normalised to CSV at ingest
+# like the Excel / Parquet / JSON routes above; see ``connectors/formats.py``.
+
+_FILE_OPTION_KEYS = (
+    "sheet_name",
+    "header_row",
+    "skip_rows",
+    "delimiter",
+    "encoding",
+    "decimal",
+    "member",
+    "record_path",
+)
+
+
+def _file_options(**raw: Any) -> Any:
+    from pycaret_server.connectors.formats import FileOptions
+
+    return FileOptions.from_mapping(raw)
+
+
+def file_converter(fmt: str | None, options: Any, filename: str | None) -> Any:
+    """``convert`` callable for :func:`register_received` (any supported file format)."""
+    from pycaret_server.datasources.normalize import file_to_csv
+
+    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:  # noqa: ARG001
+        file_to_csv(received, target, fmt, options, filename=filename)
+        return {}
+
+    return convert
+
+
+@router.post("/workspaces/{workspace_id}/data-sources/inspect-file")
+async def inspect_file_upload(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File()],
+    format: Annotated[str | None, Form()] = None,  # noqa: A002
+    sheet_name: Annotated[str | None, Form()] = None,
+    header_row: Annotated[str | None, Form()] = None,
+    skip_rows: Annotated[str | None, Form()] = None,
+    delimiter: Annotated[str | None, Form()] = None,
+    encoding: Annotated[str | None, Form()] = None,
+    decimal: Annotated[str | None, Form()] = None,
+    member: Annotated[str | None, Form()] = None,
+    record_path: Annotated[str | None, Form()] = None,
+) -> dict:
+    """What a file holds, without storing it: format, sheets, detected CSV settings, a sample.
+
+    The web app calls this when a file is chosen so the person can fix the delimiter, the
+    sheet or the header row before uploading.
+    """
+    from pycaret_server.connectors import formats
+
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    require_workspace_writer(user, db, ws.id)
+    try:
+        opts = _file_options(
+            sheet_name=sheet_name, header_row=header_row, skip_rows=skip_rows,
+            delimiter=delimiter, encoding=encoding, decimal=decimal, member=member,
+            record_path=record_path,
+        )
+    except NormalizeError as exc:
+        raise _normalize_error(exc) from exc
+    with _staging_dir() as staging:
+        received = staging / "inspect.upload"
+        await _stream_upload_to_disk(file, received)
+        try:
+            return await run_in_threadpool(
+                formats.inspect, received, file.filename, opts, fmt=format
+            )
+        except NormalizeError as exc:
+            raise _normalize_error(exc) from exc
+        except DecompressedTooLarge as exc:
+            raise _table_too_large(exc) from exc
+
+
+@router.post(
+    "/workspaces/{workspace_id}/data-sources/upload-file",
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_file(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File()],
+    name: Annotated[str, Form()],
+    description: Annotated[str | None, Form()] = None,
+    format: Annotated[str | None, Form()] = None,  # noqa: A002
+    sheet_name: Annotated[str | None, Form()] = None,
+    header_row: Annotated[str | None, Form()] = None,
+    skip_rows: Annotated[str | None, Form()] = None,
+    delimiter: Annotated[str | None, Form()] = None,
+    encoding: Annotated[str | None, Form()] = None,
+    decimal: Annotated[str | None, Form()] = None,
+    member: Annotated[str | None, Form()] = None,
+    record_path: Annotated[str | None, Form()] = None,
+) -> dict:
+    """Upload a file in any supported format; it is stored as a ``csv_upload``.
+
+    ``format`` is detected from the bytes and the name when blank. The chosen options are kept
+    in the data source's config (``source_format``, ``sheet_name``, ``header_row``, ...).
+    """
+    raw = {
+        "sheet_name": sheet_name, "header_row": header_row, "skip_rows": skip_rows,
+        "delimiter": delimiter, "encoding": encoding, "decimal": decimal, "member": member,
+        "record_path": record_path,
+    }
+    try:
+        opts = _file_options(**raw)
+    except NormalizeError as exc:
+        raise _normalize_error(exc) from exc
+    fmt = None if not format or format == "auto" else format
+    kept = {k: v for k, v in raw.items() if v not in (None, "")}
+    return await _register_normalized(
+        workspace_id=workspace_id,
+        user=user,
+        db=db,
+        file=file,
+        name=name,
+        description=description,
+        source_format=fmt or "file",
+        convert=_with_config(file_converter(fmt, opts, file.filename), kept),
+    )
+
+
+def _with_config(convert: Any, kept: dict[str, Any]) -> Any:
+    def wrapped(received: Path, target: Path, cap: int) -> dict[str, Any]:
+        extra = convert(received, target, cap) or {}
+        return {**kept, **extra}
+
+    return wrapped

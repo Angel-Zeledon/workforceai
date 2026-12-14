@@ -1,0 +1,28 @@
+---
+title: "Diseño de experimentos"
+description: "Arma planes de experimentos (factoriales, superficie de respuesta, llenado de espacio) y lee sus efectos."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Planifica las corridas antes de hacerlas y luego analiza los resultados.
+
+## Tools
+
+- **Cribado y factoriales**: factorial completo con puntos centrales y réplicas, factorial fraccionado a partir de generadores como D=ABC con la estructura de alias, y diseños de cribado tipo Plackett-Burman.
+- **Superficie de respuesta**: Box-Behnken y compuesto central (circunscrito, inscrito, centrado en las caras, rotable).
+- **Llenado de espacio**: hipercubo latino y secuencias de Sobol escaladas a tus límites, y diseños D-óptimos con su D-eficiencia.
+- **Analizar**: efectos principales e interacciones sobre factores codificados, tabla de efectos, datos half-normal, ANOVA y ajuste cuadrático de superficie de respuesta con el óptimo previsto.
+
+## Conviene saber
+
+El orden de las corridas se aleatoriza con una semilla repetible. Los diseños salen en unidades codificadas (-1, +1) y en tus unidades reales.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("doe.full_factorial", ...)`.

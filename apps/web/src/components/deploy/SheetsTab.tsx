@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { CopyField } from '@/components/deploy/CopyField';
 import { safeStem } from '@/components/deploy/deployExport.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /**
  * "Use in Sheets / Excel": install steps with the Apps Script prefilled with
@@ -58,7 +59,7 @@ export function SheetsTab({ deploymentId, slug }: { deploymentId: string; slug: 
     return (
       <Card header={header}>
         {kit.error ? (
-          <p className="error">{errorMessage(kit.error)}</p>
+          <ErrorBanner error={kit.error} />
         ) : (
           <p className="hint">{t('states.loading', { ns: 'common' })}</p>
         )}
@@ -110,7 +111,7 @@ export function SheetsTab({ deploymentId, slug }: { deploymentId: string; slug: 
                   {createKey.isPending ? t('sheets.key.creating') : t('sheets.key.create')}
                 </Button>
               )}
-              {createKey.error && <p className="error">{errorMessage(createKey.error)}</p>}
+              {createKey.error && <ErrorBanner error={createKey.error} />}
             </>
           )}
         </div>

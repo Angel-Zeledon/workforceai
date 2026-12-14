@@ -517,7 +517,7 @@
     "body": "Cuántos consumidores de streams puede tener este espacio de trabajo en la evaluación, entre todos sus despliegues."
   },
   "pipelineDag": {
-    "title": "Pipeline en DAG",
+    "title": "Flujo (DAG)",
     "body": "Un flujo de pasos con dependencias. Los pasos que no dependen entre sí se ejecutan en paralelo; cada paso tiene su estado, registro y resultados, y una ejecución fallida puede reiniciarse desde el paso que falló.",
     "example": "Ejemplo: cargar datos, validar, entrenar, comparar con el modelo en vivo, pedir aprobación y desplegar."
   },
@@ -1488,6 +1488,78 @@
   "quotaDashboards": {
     "title": "Paneles",
     "body": "Paneles que conserva este espacio (los archivados no cuentan)."
+  },
+  "quotaConnections": {
+    "title": "Conexiones",
+    "body": "Cuántas conexiones a bases de datos, servicios en la nube, almacenes NoSQL y APIs puede tener este espacio de trabajo en la evaluación. Elimina una que ya no uses para añadir otra."
+  },
+  "quotaDeployTargets": {
+    "title": "Destinos de despliegue",
+    "body": "Cuántos clústeres o cuentas cloud puede conectar este espacio de trabajo en la evaluación."
+  },
+  "quotaTargetDeployments": {
+    "title": "Modelos en destinos de despliegue",
+    "body": "Cuántos modelos puede ejecutar este espacio de trabajo en sus destinos de despliegue en la evaluación y cuántas réplicas puede usar cada uno."
+  },
+  "llmCache": {
+    "title": "Caché de respuestas",
+    "body": "Reutiliza una respuesta anterior en lugar de pagar otra vez al modelo. Solo se aplica con instrucciones y opciones idénticas, y nunca a peticiones con datos personales."
+  },
+  "llmCacheMode": {
+    "title": "Coincidencia de caché",
+    "body": "La misma pregunta reutiliza respuestas de preguntas idénticas sin contar espacios ni mayúsculas. Las muy parecidas también las reutilizan cuando su redacción es lo bastante cercana."
+  },
+  "llmCacheScope": {
+    "title": "Quién comparte respuestas",
+    "body": "Todos comparten una caché por endpoint, lo que más ahorra. Solo quien preguntó mantiene las respuestas privadas para cada persona."
+  },
+  "llmCacheTtl": {
+    "title": "Conservar durante",
+    "body": "Segundos que una respuesta sigue siendo reutilizable. Menos mantiene las respuestas más frescas; más ahorra más."
+  },
+  "llmCacheThreshold": {
+    "title": "Parecido necesario",
+    "body": "Cuánto debe parecerse una pregunta nueva a una guardada, de 0,80 a 0,999. Más alto es más seguro, más bajo ahorra más."
+  },
+  "llmCacheEntries": {
+    "title": "Máximo de respuestas guardadas",
+    "body": "Se descartan las respuestas más antiguas cuando el endpoint guarda más que esto."
+  },
+  "llmCacheTemperature": {
+    "title": "Límite de temperatura",
+    "body": "Las llamadas que piden más aleatoriedad que esto nunca se guardan, porque quien llama quiere respuestas distintas cada vez."
+  },
+  "llmRouting": {
+    "title": "Enrutado al modelo barato primero",
+    "body": "Envía las llamadas cortas y simples a un modelo más barato y reserva el modelo propio del endpoint para las difíciles o como respaldo."
+  },
+  "llmRouteCheap": {
+    "title": "Modelo barato",
+    "body": "Un modelo de alguno de tus proveedores que cueste menos que el propio del endpoint. Las llamadas que no pueda responder pasan al modelo del endpoint."
+  },
+  "llmRouteSize": {
+    "title": "Límite de tamaño",
+    "body": "Solo se prueban en el modelo barato las llamadas cuya entrada estimada sea de como máximo estos tokens."
+  },
+  "llmRoutePercent": {
+    "title": "Parte de las llamadas",
+    "body": "Despliega el enrutado poco a poco: solo este porcentaje de las llamadas elegibles va al modelo barato."
+  },
+  "llmRouteEscalate": {
+    "title": "Cuándo cambiar",
+    "body": "Un error siempre pasa al modelo del endpoint. También puedes cambiar cuando la respuesta barata sea vacía o una negativa."
+  },
+  "llmCosts": {
+    "title": "Costes del gateway",
+    "body": "Gasto por día, endpoint y modelo, con lo que ahorraron la caché y el enrutado y cuántas veces hizo falta un modelo de respaldo. Solo se leen metadatos, nunca los mensajes."
+  },
+  "quotaRagSources": {
+    "title": "Fuentes de documentos RAG",
+    "body": "Conectores que sincronizan documentos en los pipelines RAG. Las cuentas de evaluación tienen un límite; una instalación con licencia no."
+  },
+  "quotaGatewayCache": {
+    "title": "Entradas de caché del gateway",
+    "body": "Respuestas guardadas por las cachés de endpoint de este espacio de trabajo. Se descartan las más antiguas al llegar al límite."
   },
   "collabLive": {
     "title": "Edición conjunta en vivo",

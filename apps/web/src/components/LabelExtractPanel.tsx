@@ -33,6 +33,7 @@ import {
 } from './labelExtract.helpers';
 import { BandBadge, Reasons, useReasonText } from './ExtractBand';
 import { CalibrationSummary, ExtractReviewPanel } from './ExtractReviewPanel';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const FIELD_TYPES: ExtractFieldType[] = ['text', 'number', 'date', 'enum'];
 
@@ -41,6 +42,7 @@ export interface LabelExtractPanelProps {
 }
 
 export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const reasonText = useReasonText();
   const qc = useQueryClient();
@@ -156,6 +158,8 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
     setFields((fs) => fs.map((f) => (f.key === key ? { ...f, ...patch } : f)));
 
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <Card
         header={
@@ -590,7 +594,7 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
                     type="button"
                     className="btn-ghost !px-2 !py-0.5"
                     aria-label={t('extract.delete')}
-                    onClick={() => remove.mutate(j.id)}
+                    onClick={() => ask({ kind: 'delete', onConfirm: () => remove.mutate(j.id) })}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   </button>
@@ -601,5 +605,6 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
         )}
       </Card>
     </div>
+    </>
   );
 }

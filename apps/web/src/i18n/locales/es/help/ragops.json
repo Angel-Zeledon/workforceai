@@ -47,5 +47,61 @@
   "playground": {
     "title": "Playground",
     "body": "Envía un mensaje a hasta tres configuraciones, cada una un endpoint con un prompt opcional del registro, y compara las respuestas. Cada ejecución es una llamada al gateway y se guarda como traza."
+  },
+  "sources": {
+    "title": "Fuentes de documentos",
+    "body": "Conectores que mantienen este pipeline al día con archivos de otros sitios: carpetas de almacenamiento, sitios web, sitemaps y APIs REST. Las sincronizaciones son incrementales: se omiten los documentos sin cambios y solo se recalculan los pasajes modificados."
+  },
+  "sourceKind": {
+    "title": "Tipo de fuente",
+    "body": "Dónde viven los documentos. Las carpetas de almacenamiento usan una conexión del espacio de trabajo y sus credenciales. Las fuentes web, sitemap y REST solo llegan a direcciones públicas y pueden usar un secreto como token."
+  },
+  "sourceConnection": {
+    "title": "Conexión de almacenamiento",
+    "body": "La conexión del espacio de trabajo que nombra el bucket y guarda sus credenciales. La fuente solo añade la carpeta que se lee."
+  },
+  "sourcePrefix": {
+    "title": "Prefijo de carpeta",
+    "body": "Solo se leen los objetos bajo esta ruta, por ejemplo docs/manual/. Déjalo vacío para todo el bucket."
+  },
+  "sourceWeb": {
+    "title": "Rastreo web",
+    "body": "Empieza en las páginas que indiques y sigue enlaces dentro de los mismos sitios, hasta los límites de páginas y profundidad. Se respetan las reglas de robots.txt, su retardo y las páginas noindex."
+  },
+  "sourceCaps": {
+    "title": "Límites de páginas y profundidad",
+    "body": "El rastreo se detiene tras tantas páginas o saltos de enlace, y una sincronización nunca dura más de lo que permite el servidor. Los documentos no alcanzados se conservan, no se borran."
+  },
+  "sourceExclude": {
+    "title": "Direcciones omitidas",
+    "body": "No se visitan las direcciones que contengan alguno de estos textos, por ejemplo /blog/ o ?print=1."
+  },
+  "sourceRest": {
+    "title": "Fuente de API REST",
+    "body": "Cualquier API JSON puede aportar documentos: indica dónde está la lista, qué campos tienen el id, el título y el texto, y cómo se encadenan las páginas. Hay ejemplos para Confluence, Notion, Drive y SharePoint."
+  },
+  "sourceSecret": {
+    "title": "Secreto con el token",
+    "body": "Un secreto del espacio de trabajo enviado como token bearer, cabecera o credenciales básicas, según los ajustes REST. No se vuelve a mostrar y nunca se envía a otro servidor."
+  },
+  "sourceSchedule": {
+    "title": "Horario de sincronización",
+    "body": "Minutos entre sincronizaciones automáticas. Déjalo vacío para sincronizar solo al pulsar Sincronizar ahora. No se permiten intervalos muy cortos."
+  },
+  "sourceTags": {
+    "title": "Etiquetas",
+    "body": "Etiquetas guardadas en los metadatos de cada documento. Úsalas para limitar una consulta a una fuente o un tema."
+  },
+  "rerank": {
+    "title": "Reordenación",
+    "body": "Una segunda pasada que reordena a los mejores candidatos. Frase y cercanía no necesita modelo, pasajes variados evita casi-duplicados, un modelo del gateway o un cross-encoder juzga la relevancia. Si alguno no está disponible se usa el orden léxico."
+  },
+  "filters": {
+    "title": "Filtros de metadatos",
+    "body": "Limita la búsqueda a documentos cuyos campos coincidan, como source=manual o kind=pdf|md. Deben coincidir todas las claves; vale cualquiera de los valores listados."
+  },
+  "rewrite": {
+    "title": "Sugerencia de consulta",
+    "body": "Un modelo propone una consulta de búsqueda más clara a partir de tu pregunta. Es solo una sugerencia: no se busca con ella hasta que la aceptes."
   }
 }

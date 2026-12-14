@@ -1,0 +1,28 @@
+---
+title: "Solvers numéricos"
+description: "Resuelve ecuaciones diferenciales, optimiza, halla raíces e integra numéricamente."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Úsalos cuando no hay forma cerrada. Las funciones y ecuaciones se escriben como fórmulas en variables y parámetros con nombre.
+
+## Tools
+
+- **EDO**: problemas de valor inicial para sistemas (RK45, Radau, BDF, LSODA) con gráfico de cada estado y retrato de fase; problemas de valores en la frontera.
+- **EDP**: calor 1-D (Crank-Nicolson), onda 1-D (con verificación de estabilidad), advección-difusión 1-D (con avisos de Peclet y CFL) y Poisson / Laplace 2-D en un rectángulo, mostrados como mapas de calor.
+- **Optimización**: minimizar una expresión con cotas y restricciones (L-BFGS-B, SLSQP, Nelder-Mead, evolución diferencial) y programas lineales con precios sombra.
+- **Raíces, integrales, interpolación, sensibilidad**: raíces escalares y de sistemas, integrales definidas e impropias con estimación de error, splines y sensibilidades locales de un modelo respecto de sus parámetros.
+
+## Conviene saber
+
+Las mallas, los pasos y las evaluaciones de la función tienen tope. Si una resolución no converge devuelve el mejor resultado con un aviso; un fallo explica qué cambiar.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("numeric.ode_ivp", ...)`.

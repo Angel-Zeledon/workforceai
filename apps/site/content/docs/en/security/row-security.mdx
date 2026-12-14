@@ -43,6 +43,10 @@ Values are never run as code or placed in SQL text. Filters and counts are compu
 
 Evaluation accounts can keep a limited number of rules; the limit is shown in Usage.
 
+## How it applies to me
+
+Any member can open **Settings > Security** and read **How row security applies to me**: whether their view is filtered, their attributes and the data sources that filter them. It is the same answer as `GET /api/v1/workspaces/{id}/rls/me`.
+
 ## View as
 
 **View as** shows, for a member and a data source, which rules apply and how many rows the member gets, or why they are refused. Nothing is saved and the member is not notified. Admins can also pass the member to the query endpoints with `view_as=<user id>` to run a real query as that member; those runs are not stored in your history.

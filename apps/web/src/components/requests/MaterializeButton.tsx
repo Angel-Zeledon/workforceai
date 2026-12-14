@@ -16,6 +16,7 @@ import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -34,6 +35,7 @@ function resultNote(t: Translate, m: Materialization): string | null {
 }
 
 export function MaterializeButton({ wsId, source }: { wsId: string; source: MaterializeSource }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('requests');
   const { canWrite } = useWorkspaceAccess(wsId);
   const qc = useQueryClient();
@@ -103,6 +105,8 @@ export function MaterializeButton({ wsId, source }: { wsId: string; source: Mate
   const hourOptions = Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }));
 
   return (
+    <>
+      {dialog}
     <>
       <Button
         icon={Database}
@@ -211,7 +215,7 @@ export function MaterializeButton({ wsId, source }: { wsId: string; source: Mate
                       </Link>
                     ) : null}
                     <Button variant="ghost" onClick={() => takeOver.mutate(m.id)}>{t('materialize.takeOver')}</Button>
-                    <Button variant="ghost" onClick={() => remove.mutate(m.id)}>{t('materialize.delete')}</Button>
+                    <Button variant="ghost" onClick={() => ask({ kind: 'delete', onConfirm: () => remove.mutate(m.id) })}>{t('materialize.delete')}</Button>
                   </div>
                 </li>
               ))}
@@ -219,6 +223,7 @@ export function MaterializeButton({ wsId, source }: { wsId: string; source: Mate
           </section>
         </div>
       </Dialog>
+    </>
     </>
   );
 }

@@ -175,6 +175,11 @@ class PlanLimits(BaseModel):
     max_backfill_partitions: int | None = Field(default=None, ge=1)
     max_data_contracts: int | None = Field(default=None, ge=0)
 
+    # w2-catalog: glossary terms of a workspace, and advisory LLM sensitivity suggestions per UTC day.
+    # ``None`` = unlimited.
+    max_glossary_terms: int | None = Field(default=None, ge=0)
+    max_catalog_llm_per_day: int | None = Field(default=None, ge=0)
+
     # Feature store: feature views (latest versions, not archived) and rows
     # held in the online store, per workspace. ``None`` = unlimited.
     max_feature_views: int | None = Field(default=None, ge=0)
@@ -235,6 +240,12 @@ class PlanLimits(BaseModel):
     # Rows one pivot reads from a dataset (the rest is left out and the result says so).
     max_pivot_rows: int | None = Field(default=None, ge=1)
 
+    # Science tools (``science``): points of one parameter sweep, saved science reports per
+    # workspace and wall-clock seconds of one tool run. ``None`` = the server's own ceilings only.
+    max_science_sweep_points: int | None = Field(default=None, ge=1)
+    max_saved_science_reports: int | None = Field(default=None, ge=0)
+    max_science_seconds: int | None = Field(default=None, ge=1)
+
     # Model serving (``serving_ops``): dedicated serving runtimes a workspace may keep, the
     # replicas one runtime may ask for, stream consumers, async predictions waiting at once and
     # requests of one load test. ``None`` = unlimited.
@@ -243,6 +254,13 @@ class PlanLimits(BaseModel):
     max_stream_consumers: int | None = Field(default=None, ge=0)
     max_async_pending: int | None = Field(default=None, ge=0)
     max_load_test_requests: int | None = Field(default=None, ge=1)
+
+    # Deploy targets (``deploytargets``): connections a workspace keeps, models deployed to them,
+    # replicas one target deployment may ask for, and GPUs one GPU pool may hold. ``None`` = unlimited.
+    max_deploy_targets: int | None = Field(default=None, ge=0)
+    max_target_deployments: int | None = Field(default=None, ge=0)
+    max_target_replicas: int | None = Field(default=None, ge=1)
+    max_gpu_pool_gpus: int | None = Field(default=None, ge=0)
 
     # Rows explained per UTC day (``explain=true`` on predictions, sampled production
     # explanations, the explain routes). ``None`` = unlimited.
@@ -255,6 +273,10 @@ class PlanLimits(BaseModel):
     # workspace may keep, and the most bytes one read / import from them may bring in.
     max_integration_connections: int | None = Field(default=None, ge=0)
     max_integration_import_bytes: int | None = Field(default=None, ge=1)
+    # w1-connectors: every connection of a workspace (databases, NoSQL, cloud, APIs) and the most
+    # rows one import from a connector may read. ``None`` = unlimited.
+    max_connections: int | None = Field(default=None, ge=0)
+    max_connector_import_rows: int | None = Field(default=None, ge=1)
     # Agent runtime (``agent_runtime``): agents a workspace may keep, agent runs it may start
     # per UTC day, and the most steps (model decisions) one run may take. ``None`` = unlimited.
     max_agents: int | None = Field(default=None, ge=0)
@@ -303,6 +325,9 @@ class PlanLimits(BaseModel):
     max_semantic_join_rows: int | None = Field(default=None, ge=1)
     # Dashboards (not archived) a workspace may keep. ``None`` = unlimited.
     max_dashboards: int | None = Field(default=None, ge=0)
+    # bi-depth: dashboard templates a workspace keeps, and PNG / PDF exports of dashboards per day.
+    max_dashboard_templates: int | None = Field(default=None, ge=0)
+    max_dashboard_exports_per_day: int | None = Field(default=None, ge=0)
     # Analyst SQL: saved queries a workspace may keep and the most rows one query run returns.
     max_saved_queries: int | None = Field(default=None, ge=0)
     max_query_rows: int | None = Field(default=None, ge=1)
@@ -311,6 +336,11 @@ class PlanLimits(BaseModel):
     max_open_requests: int | None = Field(default=None, ge=0)
     max_materializations: int | None = Field(default=None, ge=0)
     max_materialize_rows: int | None = Field(default=None, ge=1)
+    # rag-connectors: document sources a workspace may keep, documents / pages one sync may read,
+    # and the answers the gateway's semantic cache may hold per workspace.
+    max_rag_sources: int | None = Field(default=None, ge=0)
+    max_rag_source_items: int | None = Field(default=None, ge=1)
+    max_gateway_cache_entries: int | None = Field(default=None, ge=0)
     # Prediction sinks (pred-to-data): deployments publishing predictions as data, rows kept per
     # day (the rest of a day's rows are not kept), retention in days and write-back destinations.
     max_pred_sinks: int | None = Field(default=None, ge=0)
@@ -390,6 +420,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_transform_runs_per_day": 50,
         "max_backfill_partitions": 31,
         "max_data_contracts": 10,
+        "max_glossary_terms": 100,
+        "max_catalog_llm_per_day": 20,
         "max_feature_views": 10,
         "max_online_feature_rows": 100_000,
         "max_feature_stream_ingests": 2,
@@ -409,11 +441,18 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_pivot_cells": 20_000,
         "max_saved_pivots": 50,
         "max_pivot_rows": 200_000,
+        "max_science_sweep_points": 200,
+        "max_saved_science_reports": 20,
+        "max_science_seconds": 20,
         "max_serving_runtimes": 1,
         "max_runtime_replicas": 1,
         "max_stream_consumers": 2,
         "max_async_pending": 20,
         "max_load_test_requests": 200,
+        "max_deploy_targets": 1,
+        "max_target_deployments": 2,
+        "max_target_replicas": 2,
+        "max_gpu_pool_gpus": 2,
         "max_explained_rows_per_day": 2_000,
         "max_pipelines": 5,
         "max_pipeline_steps": 20,
@@ -430,6 +469,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_scale_batch_rows": 1_000_000,
         "max_integration_connections": 10,
         "max_integration_import_bytes": 200 * _MB,
+        "max_connections": 15,
+        "max_connector_import_rows": 250_000,
         "max_agents": 5,
         "max_agent_runs_per_day": 50,
         "max_agent_steps": 12,
@@ -453,11 +494,16 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_semantic_models": 5,
         "max_semantic_join_rows": 5_000_000,
         "max_dashboards": 10,
+        "max_dashboard_templates": 10,
+        "max_dashboard_exports_per_day": 50,
         "max_saved_queries": 50,
         "max_query_rows": 10_000,
         "max_open_requests": 20,
         "max_materializations": 10,
         "max_materialize_rows": 50_000,
+        "max_rag_sources": 5,
+        "max_rag_source_items": 100,
+        "max_gateway_cache_entries": 500,
         "max_pred_sinks": 5,
         "max_pred_sink_rows_per_day": 100_000,
         "max_pred_sink_retention_days": 90,
@@ -1132,6 +1178,19 @@ class Settings(BaseSettings):
     serving_metrics_open: bool = False
     # How often rollouts advance, SLOs are evaluated and runtimes are probed.
     serving_tick_seconds: int = Field(30, ge=5)
+    # --- Deploy targets (deploytargets) ---
+    # A target connection without stored credentials may use the server's own cloud identity
+    # (instance profile, workload identity, in-cluster service account) only when this is on.
+    deploy_target_ambient_credentials: bool = False
+    # Run the apply / teardown of a target deployment in the request instead of a worker thread
+    # (tests, single-process development).
+    deploy_target_run_inline: bool = False
+    # Minimum seconds between two status syncs of one target deployment.
+    deploy_target_sync_seconds: int = Field(60, ge=5)
+    # Target deployments synced per serving tick.
+    deploy_target_sync_batch: int = Field(25, ge=1)
+    # Container image of the vLLM engine (Apache-2.0); pin a tag in production.
+    deploy_vllm_image: str = "vllm/vllm-openai:latest"
     # Async predictions: rows per request, how long a result is kept, and the
     # self-hosted ceiling of requests waiting per workspace.
     async_predict_max_rows: int = Field(10_000, ge=1)
@@ -1660,6 +1719,12 @@ class Settings(BaseSettings):
     # user and window, versions kept per dashboard, public links per workspace.
     dashboard_render_seconds: float = Field(20.0, gt=0)
     dashboard_panel_max_rows: int = Field(100, ge=1, le=200)
+    # PNG / PDF export: the picture is drawn by a child process bounded in time and memory.
+    dashboard_export_seconds: float = Field(40.0, gt=0)
+    dashboard_export_memory_mb: int = Field(768, ge=128)
+    dashboard_export_concurrency: int = Field(1, ge=1, le=8)
+    rate_limit_dashboard_export_user: int = Field(20, ge=0)
+    rate_limit_dashboard_export_window_seconds: int = Field(300, ge=1)
     rate_limit_dashboard_render_user: int = Field(120, ge=0)
     rate_limit_dashboard_render_window_seconds: int = Field(300, ge=1)
     dashboard_versions_keep: int = Field(30, ge=2, le=500)
@@ -1667,6 +1732,26 @@ class Settings(BaseSettings):
     dashboard_share_max_bytes: int = Field(1_000_000, ge=10_000)
     # Pivot tables: hard ceiling of cells one result may hold (the account cap may be lower).
     pivot_max_cells_ceiling: int = Field(200_000, ge=100)
+    # Science tools: every run is a child process (science/runner.py). Wall-clock seconds of a
+    # run (the account cap may be lower), memory of the child, runs at once in this process,
+    # how long a request waits for a slot, rows a dataset may feed a tool, bytes of one input
+    # (a pasted table or an instrument file), runs kept per workspace, points of a sweep and
+    # how many run at once locally, and the seconds a compute agent may hold a sweep point.
+    science_max_seconds: int = Field(60, ge=1, le=900)
+    science_default_seconds: int = Field(20, ge=1, le=900)
+    science_memory_mb: int = Field(1536, ge=256)
+    science_concurrency: int = Field(2, ge=1, le=32)
+    science_wait_seconds: float = Field(10.0, ge=0)
+    science_max_rows: int = Field(200_000, ge=100)
+    science_max_input_bytes: int = Field(8 * 1024 * 1024, ge=10_000)
+    science_max_output_bytes: int = Field(4 * 1024 * 1024, ge=10_000)
+    science_history_keep: int = Field(300, ge=10)
+    science_sweep_points_ceiling: int = Field(2000, ge=1)
+    science_sweep_local_parallelism: int = Field(2, ge=1, le=16)
+    science_sweep_lease_seconds: int = Field(300, ge=15)
+    science_reports_ceiling: int = Field(500, ge=1)
+    rate_limit_science_user: int = Field(120, ge=0)
+    rate_limit_science_window_seconds: int = Field(300, ge=1)
     # Data doctor checks (read the dataset and run the rules), per user. 0 disables.
     rate_limit_doctor_user: int = Field(60, ge=0)
     rate_limit_doctor_window_seconds: int = Field(300, ge=1)
@@ -1743,6 +1828,21 @@ class Settings(BaseSettings):
     ragops_hashing_dim: int = Field(384, ge=64, le=2048)
     ragops_guardrail_event_days: int = Field(30, ge=1)
     ragops_guardrail_judge_timeout_seconds: float = Field(20.0, gt=0)
+    # --- rag-connectors: document sources (object storage, web crawl, REST), scheduled sync ---
+    # Documents / pages one sync may read, bytes per fetched document, crawl depth, wall-clock of one sync,
+    # sources one scheduler tick may run, the default delay between two requests to one site.
+    rag_source_max_items: int = Field(500, ge=1)
+    rag_source_max_item_bytes: int = Field(10 * 1024 * 1024, ge=1024)
+    rag_source_max_depth: int = Field(3, ge=0, le=10)
+    rag_source_sync_seconds: int = Field(900, ge=10, le=7200)
+    rag_source_ticks_per_run: int = Field(2, ge=1, le=20)
+    rag_source_crawl_delay_seconds: float = Field(0.5, ge=0, le=30)
+    rag_source_user_agent: str = "mlflow-es-rag-crawler/1.0"
+    # --- gateway semantic cache (llm_endpoints.optimizer) ---
+    # Kill switch, and the longest entry lifetime / most entries one endpoint may ask for.
+    gateway_cache_enabled: bool = True
+    gateway_cache_max_ttl_seconds: int = Field(7 * 86400, ge=60)
+    gateway_cache_max_entries_endpoint: int = Field(5000, ge=10)
     # --- Transform layer (package ``transforms``): SQL models, incremental sync, backfill ---
     # Kill switch (PYCARET_TRANSFORMS_ENABLED); rows a model reads / writes per run; the time one
     # model run may take; models per workspace; partitions of one backfill.

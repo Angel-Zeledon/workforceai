@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { Switch } from '@/components/ui/Switch';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -84,11 +85,14 @@ function DestinationRow({
   canWrite: boolean;
   onChanged: () => void;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('predsink');
   const push = useMutation({ mutationFn: () => predSinkApi.push(d.id), onSuccess: onChanged });
   const remove = useMutation({ mutationFn: () => predSinkApi.removeDestination(d.id), onSuccess: onChanged });
   const err = push.error ?? remove.error;
   return (
+    <>
+      {dialog}
     <li className="space-y-1 rounded-lg border border-ink-100 px-3 py-2 text-[13px] dark:border-ink-800">
       <div className="flex flex-wrap items-center gap-2">
         <Database className="h-4 w-4 text-ink-500" aria-hidden />
@@ -113,7 +117,7 @@ function DestinationRow({
             <Button icon={Send} disabled={push.isPending} onClick={() => push.mutate()}>
               {t('dest.push')}
             </Button>
-            <Button icon={Trash2} aria-label={t('dest.remove')} disabled={remove.isPending} onClick={() => remove.mutate()}>
+            <Button icon={Trash2} aria-label={t('dest.remove')} disabled={remove.isPending} onClick={() => ask({ kind: 'remove', onConfirm: () => remove.mutate() })}>
               {t('dest.remove')}
             </Button>
           </span>
@@ -125,6 +129,7 @@ function DestinationRow({
         </p>
       )}
     </li>
+    </>
   );
 }
 

@@ -14,6 +14,7 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatNumber } from '@/i18n/format';
 import { StatusPill } from '@/pages/Optimization';
 import { CurvesPlot, HistoryPlot, ParallelPlot, ParetoPlot } from '@/pages/HpoCharts';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 export function ImportanceBars({ importance }: { importance: Record<string, number> }) {
   const { t } = useTranslation('hpo');
@@ -72,6 +73,7 @@ function TrialsTable({ trials }: { trials: HpoTrial[] }) {
 }
 
 export function OptimizationStudy() {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('hpo');
   const { wsId = '', projectId = '', studyId = '' } = useParams();
   const nav = useNavigate();
@@ -113,6 +115,8 @@ export function OptimizationStudy() {
   const finished = s.counts.complete + s.counts.pruned + s.counts.fail;
   const stop = s.stop_reason ? ` - ${t(`stop.${s.stop_reason}` as 'stop.max_trials', { defaultValue: s.stop_reason })}` : '';
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <Link className="text-sm text-brand-600 hover:underline" to={`/workspaces/${wsId}/projects/${projectId}/optimization`}>
         {t('detail.back')}
@@ -128,7 +132,7 @@ export function OptimizationStudy() {
           access.canWrite ? (
             <div className="flex flex-wrap items-center gap-2">
               {live || s.status === 'created' ? (
-                <Button onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+                <Button onClick={() => ask({ kind: 'stop', onConfirm: () => cancel.mutate() })} disabled={cancel.isPending}>
                   {t('detail.cancel')}
                 </Button>
               ) : (
@@ -144,7 +148,7 @@ export function OptimizationStudy() {
                   <Button onClick={() => resume.mutate()} disabled={resume.isPending}>
                     {t('detail.resume')}
                   </Button>
-                  <Button onClick={() => remove.mutate()} disabled={remove.isPending}>
+                  <Button onClick={() => ask({ kind: 'delete', onConfirm: () => remove.mutate() })} disabled={remove.isPending}>
                     {t('detail.delete')}
                   </Button>
                 </>
@@ -235,5 +239,6 @@ export function OptimizationStudy() {
         </Card>
       ) : null}
     </div>
+    </>
   );
 }

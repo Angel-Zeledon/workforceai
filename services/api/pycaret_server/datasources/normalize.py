@@ -209,3 +209,60 @@ def _clean_frame(df):
 
 def _write_csv(df, out: Path) -> None:
     df.to_csv(out, index=False, encoding="utf-8")
+
+
+# ---------------------------------------------------------------- w1-connectors
+# More formats (ODS, Avro, ORC, XML, legacy .xls, delimiter / header-row options, .gz / .zip).
+# The readers live in ``pycaret_server.connectors.formats``; these wrappers keep the converter
+# style of this module: read one table, write the canonical CSV, return the row count.
+#
+# New NormalizeError codes: file_format_unsupported, avro_unreadable, orc_unreadable,
+# xml_unreadable, ods_unreadable, xls_unreadable, xls_needs_xlrd, zip_member_required,
+# zip_member_not_found, compressed_unreadable, header_row_out_of_range, encoding_unreadable,
+# delimiter_unreadable, upload_too_many_rows.
+
+
+def file_to_csv(
+    path: Path,
+    out: Path,
+    fmt: str | None = None,
+    options: Any = None,
+    *,
+    filename: str | None = None,
+) -> int:
+    """Read ``path`` as ``fmt`` (``None``: detect) with ``options`` and write the CSV; returns rows."""
+    from pycaret_server.connectors import formats
+
+    df = formats.read_table(path, fmt, options, filename=filename)
+    _write_csv(df, out)
+    return int(len(df))
+
+
+def ods_to_csv(path: Path, out: Path, sheet_name: str | None = None, header_row: int = 1) -> int:
+    from pycaret_server.connectors.formats import FileOptions
+
+    return file_to_csv(path, out, "ods", FileOptions(sheet_name=sheet_name, header_row=header_row))
+
+
+def avro_to_csv(path: Path, out: Path) -> int:
+    return file_to_csv(path, out, "avro")
+
+
+def orc_to_csv(path: Path, out: Path) -> int:
+    return file_to_csv(path, out, "orc")
+
+
+def xml_to_csv(path: Path, out: Path, record_path: str | None = None) -> int:
+    from pycaret_server.connectors.formats import FileOptions
+
+    return file_to_csv(path, out, "xml", FileOptions(record_path=record_path))
+
+
+def xls_to_csv(path: Path, out: Path, sheet_name: str | None = None, header_row: int = 1) -> int:
+    from pycaret_server.connectors.formats import FileOptions
+
+    return file_to_csv(path, out, "excel", FileOptions(sheet_name=sheet_name, header_row=header_row))
+
+
+def delimited_to_csv(path: Path, out: Path, options: Any = None, fmt: str = "csv") -> int:
+    return file_to_csv(path, out, fmt, options)

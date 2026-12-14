@@ -134,7 +134,12 @@ TAGS: list[dict[str, str]] = [
     {"name": "costs", "description": "Cost of your own compute: unit prices per target, usage and cost by project, user and day, budgets with alerts, idle resources, CSV export."},
     {"name": "data-sources", "description": "Upload files or register datasets to train on."},
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
+    {"name": "connectors", "description": "The catalogue of every source you can connect to (files, databases, cloud services, NoSQL, warehouses, APIs) and the schema browser of a connection."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
+    {
+        "name": "onboarding",
+        "description": "Guided first run per persona (data engineer, scientist, analyst, ML engineer, agentic engineer): steps that tick from the workspace's real data, skipped steps and tours seen, and one small sample pack each.",
+    },
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "reason-codes", "description": "Adverse-action reason codes: map model inputs to customer-facing reasons (English and Spanish), give the top reasons for every denied decision, check they are informative and stable, and print a notice of reasons."},
     {"name": "recommenders", "description": "Product recommenders: suggest what to offer each customer, with an offline test against best sellers."},
@@ -272,6 +277,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Pivot tables, segment comparisons, cohort tables and funnels over a dataset, with saved pivots.",
     },
     {
+        "name": "science",
+        "description": "Science tools (statistics, symbolic maths, solvers, units, design of experiments, molecules, signals, curve fitting, instrument files): bounded runs, history, sweeps on local children or compute agents, reports with LaTeX / MathML export.",
+    },
+    {
         "name": "requests",
         "description": "Requests to the data-science team: a question with its context (query, pivot, dashboard, dataset), triage, delivery links, comments and an advisory brief draft.",
     },
@@ -304,6 +313,11 @@ TAGS: list[dict[str, str]] = [
         "name": "data-contracts",
         "description": "Check a dataset against a data contract (columns, types, empty cells, ranges, "
         "allowed values, minimum rows, freshness) and get violations with stable codes.",
+    },
+    {
+        "name": "catalog",
+        "description": "Trusted-data catalog: owners and stewards, tags, certification and deprecation, column notes and "
+        "sensitivity classes, glossary terms, search by column, trust score, freshness and usage of each dataset.",
     },
     {
         "name": "contracts",
@@ -479,9 +493,18 @@ TAGS: list[dict[str, str]] = [
         "LLM traces received over OpenTelemetry OTLP/HTTP and from the platform's own AI calls, "
         "human feedback, LLM judges on traces, exports and test sets built from traces.",
     },
+    {"name": "deploy-targets", "description": "Deploy where the customer runs: connect Kubernetes (plain or KServe), AWS SageMaker, Azure ML, Google Vertex AI or Cloud Run, apply the deployment kit or a vLLM model, sync status, move traffic between revisions (canary, blue/green), roll back, set autoscaling and GPU pools, and export quantized ONNX bundles for the edge."},
     {
         "name": "rag-pipelines",
         "description": "RAG pipeline builder: chunking and embedding policies, a vector index (pgvector when PostgreSQL has it, else hnswlib or an exact scan), retrieval evaluation (recall@k, MRR, nDCG, judged groundedness) and deployment of a pipeline as a model on the LLM gateway.",
+    },
+    {
+        "name": "rag-sources",
+        "description": "Document sources of a RAG pipeline: object-storage prefixes (S3, GCS, Azure Blob), web crawls that honour robots.txt, sitemaps and generic REST APIs, synced on a schedule and incrementally (only changed documents are read and re-embedded), with metadata filters, reranking and advisory query rewriting on retrieval.",
+    },
+    {
+        "name": "llm-optimizer",
+        "description": "Cheaper gateway calls: a per-endpoint exact and semantic answer cache (opt-in, PII-free keys, capped), cheap-first routing with escalation to the endpoint's own model, and the cost dashboard (spend, cache and routing savings, fallbacks) per day, endpoint and model.",
     },
     {
         "name": "guardrails",

@@ -10,7 +10,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Blend, Database, History, Images, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { buttonClass } from './ui/buttonStyles';
@@ -22,6 +21,8 @@ import { AddDataDialog } from './AddDataDialog';
 import type { AddDataTab } from './AddDataDialog';
 import { SourceOriginBadge } from './AddDataImport';
 import { useKindLabel } from './connectionForm.helpers';
+import { catalogApi } from '@/api/catalog';
+import { CertBadge } from '@/components/catalog/common';
 import { contractsApi } from '@/api/transforms';
 import { FreshnessPill } from '@/components/transforms/FreshnessPill';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
@@ -33,6 +34,8 @@ import { formatBytes, formatInteger } from '@/i18n/format';
 import { isImageDataSource } from '@/api/imageEndpoints';
 import type { DataSource } from '@/api/types';
 import { useProjectQuery } from '@/nav/useProjectQuery';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -79,6 +82,13 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
     retry: false,
   });
   const freshById = new Map((freshness.data ?? []).map((f) => [f.data_source_id, f]));
+  // Certified / deprecated badge per dataset (trusted-data catalog).
+  const certs = useQuery({
+    queryKey: ['catalog', workspaceId, 'badges'],
+    queryFn: () => catalogApi.list(workspaceId, { limit: 200 }),
+    retry: false,
+  });
+  const certById = new Map((certs.data?.items ?? []).map((i) => [i.id, i.certification]));
   const usage = useQuery({
     queryKey: ['data-sources', workspaceId, deleting?.id, 'usage'],
     queryFn: () => dataSourcesApi.usage((deleting as { id: string }).id),
@@ -155,7 +165,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       )}
       {list.error && (
         <Card>
-          <p className="text-sm text-red-600 dark:text-red-400">{errorMessage(list.error)}</p>
+          <ErrorBanner error={list.error} />
         </Card>
       )}
 
@@ -181,6 +191,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
             </>
           }
           nextStep={{ label: t('sources.emptyNextStep'), to: `/workspaces/${workspaceId}` }}
+          extra={<EmptyNext wsId={workspaceId} />}
           action={
             canWrite ? { label: t('sources.addData'), onClick: () => openAdd() } : undefined
           }
@@ -246,6 +257,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
                   {freshById.has(d.id) && freshById.get(d.id)?.status !== 'unknown' ? <FreshnessPill value={freshById.get(d.id)} /> : null}
+                  {certById.get(d.id) && certById.get(d.id) !== 'none' ? <CertBadge value={certById.get(d.id)!} /> : null}
                   <Link
                     to={`/workspaces/${workspaceId}/datasets/${d.id}/profile${projectQuery}`}
                     className={ROW_ACTION}
@@ -340,7 +352,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         {usage.isError && (
           <p className="mb-3 text-sm text-ink-500">{t('sources.usageUnknown')}</p>
         )}
-        {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
+        {remove.error && <ErrorBanner error={remove.error} className="mb-3" />}
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" onClick={closeDelete}>
             {t('actions.cancel', { ns: 'common' })}

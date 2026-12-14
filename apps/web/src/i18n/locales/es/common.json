@@ -305,6 +305,7 @@
       "labeling": "Etiquetado de datos",
       "labelingProject": "Etiquetado de datos",
       "explore": "Explorar",
+      "science": "Ciencia",
       "featureStore": "Almacén de variables",
       "dashboards": "Paneles",
       "trainingJobs": "Trabajos de entrenamiento",
@@ -340,7 +341,8 @@
       "agent": "Agente de IA",
       "agentChat": "Chat",
       "runBoards": "Gráficos de ejecuciones",
-      "runBoard": "Gráfico de ejecuciones"
+      "runBoard": "Gráfico de ejecuciones",
+      "catalog": "Catálogo de datos"
     }
   },
   "access": {
@@ -349,5 +351,47 @@
   "typedConfirm": {
     "label": "Escribe «{{name}}» para confirmar"
   },
-  "about": "Qué es {{term}}"
+  "about": "Qué es {{term}}",
+  "confirm": {
+    "thisItem": "este elemento",
+    "delete": {
+      "title": "¿Eliminar {{name}}?",
+      "body": "Esto no se puede deshacer.",
+      "action": "Eliminar"
+    },
+    "remove": {
+      "title": "¿Quitar {{name}}?",
+      "body": "Deja de usarse aquí. Puedes agregarlo de nuevo más tarde.",
+      "action": "Quitar"
+    },
+    "revoke": {
+      "title": "¿Revocar {{name}}?",
+      "body": "Todo lo que lo use deja de funcionar de inmediato. Esto no se puede deshacer.",
+      "action": "Revocar"
+    },
+    "archive": {
+      "title": "¿Archivar {{name}}?",
+      "body": "Deja de aparecer en las listas y de usarse para trabajo nuevo.",
+      "action": "Archivar"
+    },
+    "stop": {
+      "title": "¿Detener {{name}}?",
+      "body": "El trabajo en curso se interrumpe. Puedes iniciarlo de nuevo más tarde.",
+      "action": "Detener"
+    }
+  },
+  "pwa": {
+    "updateTitle": "Hay una versión nueva",
+    "updateBody": "Recarga para tener el mymlflow más reciente. El trabajo sin guardar en esta página puede perderse.",
+    "reload": "Recargar",
+    "later": "Después",
+    "installTitle": "Instalar mymlflow",
+    "installBody": "Agrégalo a tu pantalla de inicio para abrirlo como una app y ver alertas y aprobaciones más rápido.",
+    "install": "Instalar",
+    "notNow": "Ahora no",
+    "iosBody": "Para instalar: toca el botón Compartir y luego \"Agregar a pantalla de inicio\".",
+    "regionLabel": "Avisos de la app",
+    "desktopHint": "Mejor en escritorio",
+    "desktopHintBody": "Este editor funciona mejor en una pantalla grande. Puedes mirar aquí, pero usa un computador para editar."
+  }
 }

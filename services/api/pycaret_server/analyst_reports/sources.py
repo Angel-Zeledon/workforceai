@@ -491,7 +491,10 @@ class DashboardSource:
             if p.get("error"):
                 notes.append(f"{p['title']}: {p['error'].get('code')}")
                 continue
-            if p["kind"] == "kpi":
+            fr = p.get("freshness") or {}
+            if fr.get("stale") or fr.get("refresh_failed"):
+                notes.append(f"{p['title']}: stale_data")
+            if p["kind"] in ("kpi", "gauge"):
                 rows.append([p["title"], p.get("label"), p.get("value")])
                 continue
             for r in (p.get("rows") or [])[:DASHBOARD_ROWS_PER_PANEL]:

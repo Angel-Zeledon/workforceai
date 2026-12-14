@@ -305,6 +305,7 @@
       "labeling": "Data labeling",
       "labelingProject": "Data labeling",
       "explore": "Explore",
+      "science": "Science",
       "featureStore": "Feature store",
       "dashboards": "Dashboards",
       "trainingJobs": "Training jobs",
@@ -340,7 +341,8 @@
       "agent": "AI agent",
       "agentChat": "Chat",
       "runBoards": "Run charts",
-      "runBoard": "Run chart"
+      "runBoard": "Run chart",
+      "catalog": "Data catalog"
     }
   },
   "access": {
@@ -349,5 +351,47 @@
   "typedConfirm": {
     "label": "Type \"{{name}}\" to confirm"
   },
-  "about": "About {{term}}"
+  "about": "About {{term}}",
+  "confirm": {
+    "thisItem": "this item",
+    "delete": {
+      "title": "Delete {{name}}?",
+      "body": "This cannot be undone.",
+      "action": "Delete"
+    },
+    "remove": {
+      "title": "Remove {{name}}?",
+      "body": "It stops being used here. You can add it again later.",
+      "action": "Remove"
+    },
+    "revoke": {
+      "title": "Revoke {{name}}?",
+      "body": "Anything using it stops working right away. This cannot be undone.",
+      "action": "Revoke"
+    },
+    "archive": {
+      "title": "Archive {{name}}?",
+      "body": "It no longer appears in lists or gets used for new work.",
+      "action": "Archive"
+    },
+    "stop": {
+      "title": "Stop {{name}}?",
+      "body": "Work in progress on it is interrupted. You can start it again later.",
+      "action": "Stop"
+    }
+  },
+  "pwa": {
+    "updateTitle": "New version available",
+    "updateBody": "Reload to get the latest mymlflow. Unsaved work on this page may be lost.",
+    "reload": "Reload",
+    "later": "Later",
+    "installTitle": "Install mymlflow",
+    "installBody": "Add it to your home screen to open it like an app and check alerts and approvals faster.",
+    "install": "Install",
+    "notNow": "Not now",
+    "iosBody": "To install: tap the Share button, then \"Add to Home Screen\".",
+    "regionLabel": "App notices",
+    "desktopHint": "Better on desktop",
+    "desktopHintBody": "This editor works best on a larger screen. You can look around here, but use a computer to edit."
+  }
 }

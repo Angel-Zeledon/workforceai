@@ -48,6 +48,8 @@ Roles: any project member who can edit can create, change and start notebooks. V
 Use a notebook to explore, then move what works into a pipeline. Pipelines are versioned and repeatable, and notebooks are not. Anything you want to deploy should end up in a pipeline.
 </Tip>
 
+To keep the code of a notebook outside the platform, open the row menu and choose **Download as Python script**: the code cells become one `.py` file (`GET /notebooks/{id}/export.py`).
+
 ## Analyses
 
 An **analysis** is a statistical procedure applied to a data source. It answers questions such as "do the two groups have different averages?" or "does this variable predict that one?". mymlflow computes the test statistic, the p-value, an effect size and a confidence interval, draws a chart, and writes a short interpretation.

@@ -358,10 +358,10 @@ describe('no raw literals: Pipeline Studio list', () => {
   it('empty state, then the create dialog', async () => {
     const user = userEvent.setup();
     renderPseudo(list());
-    expect(await screen.findByText(pseudo('No pipelines yet'))).toBeInTheDocument();
+    expect(await screen.findByText(pseudo('No recipes yet'))).toBeInTheDocument();
     expect(await screen.findByText(pseudo('No templates yet. Use "Save as template" on a pipeline above to reuse its steps and model selection.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
-    await user.click(screen.getByRole('button', { name: pseudo('Create your first pipeline') }));
+    await user.click(screen.getByRole('button', { name: pseudo('Create your first recipe') }));
     expect(await screen.findByText(pseudo('No data sources in this workspace yet — add one first.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
@@ -543,9 +543,9 @@ describe('Spanish', () => {
   it('the Pipeline Studio list renders in Spanish', async () => {
     await act(() => setLanguage('es'));
     render(list());
-    expect(await screen.findByRole('heading', { name: 'Aún no hay pipelines' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Aún no hay recetas' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Nuevo' }));
-    expect(screen.getByRole('menuitem', { name: 'Nuevo pipeline' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Nueva receta' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Asistente de entrenamiento rápido' })).toBeInTheDocument();
   });
 });

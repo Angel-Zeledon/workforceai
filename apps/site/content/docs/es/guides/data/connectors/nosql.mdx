@@ -1,0 +1,66 @@
+---
+sourceHash: "2bed4182631e"
+title: "Fuentes NoSQL"
+description: "Lee MongoDB, Cassandra, Elasticsearch, OpenSearch, Redis, DynamoDB, Firestore, Cosmos DB y Bigtable como tablas planas, con filtros y un esquema basado en una muestra."
+status: complete
+updated: "2026-12-13"
+---
+
+Una fuente NoSQL no tiene columnas fijas, así que mymlflow convierte una **colección** (o índice, tabla, contenedor o patrón de claves) en una tabla plana:
+
+- Los objetos anidados se convierten en columnas llamadas `a.b.c`, hasta cuatro niveles de profundidad. Las listas quedan como texto JSON.
+- El **esquema se infiere de una muestra** de documentos (**Tamaño de muestra**, 200 por defecto, máximo 5 000). Un campo que nunca aparece en la muestra no está en la vista previa ni en el explorador de esquemas. La importación lee todos los documentos hasta el límite de filas, y sus columnas son la unión de lo que leyó.
+- Las columnas aparecen en el orden en que se ven por primera vez. Los valores que una tabla no puede guardar (fechas, decimales, binarios, ids de objeto) se escriben como texto o números.
+- Todo es de solo lectura, y el **Límite** propio de quien importa puede hacer la importación más pequeña a propósito.
+
+Las fuentes NoSQL que son servicios de una nube también se describen en las páginas de [AWS](/docs/guides/data/connectors/aws/), [Azure](/docs/guides/data/connectors/azure/) y [Google](/docs/guides/data/connectors/google/).
+
+## MongoDB
+
+Campos: **Host** (una lista separada por comas para un replica set), **Puerto** (27017), **Base de datos**, **Usuario**, **Auth source** (por defecto `admin`), **TLS** y **SRV** (para `mongodb+srv`, que admite exactamente un nombre de host). La contraseña es el secreto. El cliente se construye con estas partes, nunca con un URI pegado, así que una conexión no puede añadir opciones ni otros hosts.
+
+En cada importación puedes definir:
+
+- **Filtro**: un objeto JSON con la sintaxis de consulta de MongoDB, por ejemplo `{"status": "paid", "total": {"$gt": 100}}`.
+- **Proyección**: los nombres de campo a leer, como lista JSON o separados por comas.
+
+<Warning title="Operadores bloqueados">
+Un filtro no puede ejecutar código en el servidor ni escribir. Estos operadores se rechazan en cualquier parte del filtro: `$where`, `$function`, `$accumulator`, `$out`, `$merge`, `$eval`. Un filtro que no es JSON válido, o que usa alguno de ellos, falla con `invalid_filter`.
+</Warning>
+
+## Apache Cassandra
+
+Campos: host, puerto (9042), **Keyspace**, usuario, **Datacenter local** y **Permitir filtrado**. Una tabla se lee completa con un `SELECT` fijo; no hay filtro libre, porque CQL no tiene una forma segura de aceptarlo. Una clave incremental debe ser una columna indexada, o debes activar **Permitir filtrado** (que puede ser lento en tablas grandes).
+
+## Elasticsearch y OpenSearch
+
+Ambos se leen por HTTPS sin ningún paquete extra. Campos: host, puerto, **Esquema**, **Verificar TLS**, **Incluir ocultos** (índices ocultos), tamaño de muestra. El secreto es una **clave de API** (`id:clave` en base64) o `usuario:contraseña` en Elasticsearch, y `usuario:contraseña` o un token bearer en OpenSearch. En cada importación puedes dar un **Filtro** (una consulta en Query DSL como JSON, por defecto coincide con todo) y una **Proyección**. Solo se usan endpoints de lectura, y las consultas que ejecutan scripts (`script`, `script_fields`, `runtime_mappings`, `script_score` y similares) se rechazan con `invalid_filter`. Los resultados grandes se paginan con un scroll.
+
+## Redis
+
+Campos: host, puerto (6379), **número de base de datos**, usuario, **TLS**. El secreto es la contraseña. El **Patrón de claves** (por defecto `*`) selecciona claves con `SCAN`, nunca con `KEYS`, para no bloquear el servidor. Cada clave se convierte en una fila: una cadena es `{key, type, value}`, un hash pone sus campos en columnas, y las listas, conjuntos, conjuntos ordenados y streams ponen su contenido en `value` como JSON. Redis **no tiene clave incremental**.
+
+## Amazon DynamoDB, Azure Cosmos DB, Firestore y Bigtable
+
+| Fuente | Una tabla es | Opciones por importación | Incremental |
+|---|---|---|---|
+| DynamoDB | Una tabla (leída con Scan) | Proyección | Sí |
+| Cosmos DB (API NoSQL) | Un contenedor | ninguna | Sí |
+| Firestore | Una colección | Filtro (lista JSON de `field`, `op`, `value`) | Sí |
+| Bigtable | Una tabla, una columna por `familia:calificador` | Prefijo de fila, clave de inicio y de fin, familias | No |
+
+## Límites que debes conocer
+
+- El esquema describe la muestra, no todos los documentos. Si los documentos varían mucho, sube el **Tamaño de muestra** o usa una proyección para elegir los campos que necesitas.
+- No hay SQL en las fuentes NoSQL. Usa el filtro y la proyección.
+- Una lectura se detiene con un error claro, nunca con un corte silencioso, si superaría el límite de filas (`row_limit_reached`). Consulta [Usar conexiones](/docs/guides/data/connectors/using-connections/).
+
+## Errores de la prueba de conexión
+
+| Código | Causa típica aquí | Qué hacer |
+|---|---|---|
+| `auth_failed` | Usuario, contraseña o clave incorrectos, o un **Auth source** equivocado | Revísalos. |
+| `host_unreachable` | No se llega al servidor (un replica set que no se puede seleccionar, un host de Cassandra caído) | Revisa host, puerto y firewall. |
+| `collection_not_found` | La colección, el índice, la tabla del keyspace o la clave no existe | Revisa el nombre. |
+| `invalid_filter` | El filtro no es JSON válido, o usa un operador bloqueado | Corrige el JSON o quita el operador. |
+| `permission_denied` | El usuario puede iniciar sesión pero no leer | Concede acceso de lectura. |

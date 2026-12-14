@@ -172,6 +172,11 @@ STEP_TYPES: dict[str, dict[str, Any]] = {
             _p("agent_id", description="compute agent; default any usable agent"),
             _p("project_id", description="project the training job is filed in; default the oldest"),
             _p("environment_id", description="training environment version; default the agent's Python"),
+            _p(
+                "output_dataset",
+                "object",
+                description="keep a file the job logged as a dataset version: {file, name, data_source_id}",
+            ),
         ],
     },
     "notebook": {

@@ -1,0 +1,404 @@
+{
+  "card": {
+    "title": "Empieza como {{persona}}",
+    "progress": "{{done}} de {{total}} hechos",
+    "progressAria": "Progreso del inicio guiado",
+    "listAria": "Pasos del inicio guiado",
+    "doneSr": "(hecho)",
+    "skippedSr": "(omitido)",
+    "next": "Siguiente",
+    "go": "Abrir",
+    "learn": "Aprende cómo",
+    "skip": "No es para mí",
+    "unskip": "Volver a añadir",
+    "dismiss": "Ocultar esta tarjeta",
+    "show": "Mostrar el inicio guiado",
+    "complete": "Has cubierto los primeros pasos de este rol.",
+    "completeHint": "Sigue con el itinerario completo en el sitio de aprendizaje.",
+    "track": "Abrir el itinerario de {{persona}}"
+  },
+  "pack": {
+    "title": "Empieza con datos de ejemplo",
+    "load": "Cargar el ejemplo",
+    "loading": "Cargando el ejemplo…",
+    "loaded": "Ejemplo listo",
+    "again": "Cargarlo de nuevo",
+    "open": "Abrir",
+    "failed": "No se pudo crear este elemento",
+    "status": {
+      "created": "Creado",
+      "existing": "Ya estaba",
+      "failed": "No creado"
+    },
+    "kind": {
+      "data_source": "Fuente de datos",
+      "suite": "Conjunto de comprobaciones",
+      "project": "Proyecto",
+      "pipeline": "Pipeline",
+      "pivot": "Pivote guardado",
+      "prompt": "Prompt"
+    },
+    "note": "Solo añade elementos con nombres fijos. Nada de lo que tienes cambia, y cargarlo dos veces no añade nada dos veces."
+  },
+  "personas": {
+    "de": {
+      "intro": "Conecta una fuente, compruébala y ponla en un calendario.",
+      "pack": "Añade una fuente de datos de ejemplo con comprobaciones iniciales, para que veas el perfilado y las comprobaciones funcionando antes de conectar tus datos.",
+      "steps": {
+        "source": {
+          "title": "Conecta una fuente de datos",
+          "hint": "Añade un archivo, una tabla de base de datos o una consulta como fuente con versiones."
+        },
+        "check": {
+          "title": "Añade comprobaciones",
+          "hint": "Escribe reglas que los datos deben cumplir y decide si un fallo avisa o bloquea."
+        },
+        "transform": {
+          "title": "Crea una transformación",
+          "hint": "Convierte una fuente en una tabla limpia y con nombre mediante un modelo SQL o visual."
+        },
+        "workflow": {
+          "title": "Crea un flujo de trabajo",
+          "hint": "Encadena actualizaciones, comprobaciones y transformaciones en un solo pipeline."
+        },
+        "schedule": {
+          "title": "Prográmalo",
+          "hint": "Ejecuta un flujo o una actualización en un calendario para que los datos estén al día."
+        },
+        "features": {
+          "title": "Publica variables",
+          "hint": "Comparte columnas ya preparadas para entrenar y para servir."
+        }
+      }
+    },
+    "ds": {
+      "intro": "Carga datos, crea un pipeline, entrena y compara.",
+      "pack": "Añade un proyecto de ejemplo con sus datos y un pipeline base, listo para entrenar.",
+      "steps": {
+        "dataset": {
+          "title": "Añade un conjunto de datos",
+          "hint": "Sube un archivo o conecta una fuente para entrenar."
+        },
+        "pipeline": {
+          "title": "Crea un pipeline",
+          "hint": "Elige el objetivo, los pasos de preparación y los algoritmos."
+        },
+        "train": {
+          "title": "Entrena modelos",
+          "hint": "Lanza una ejecución y deja que pruebe los algoritmos elegidos."
+        },
+        "review": {
+          "title": "Lee la clasificación",
+          "hint": "Compara los modelos y abre el mejor para ver por qué funciona."
+        },
+        "register": {
+          "title": "Registra un modelo",
+          "hint": "Guarda el modelo en el que confías para que otros lo aprueben y lo desplieguen."
+        }
+      }
+    },
+    "da": {
+      "intro": "Haz preguntas a tus datos y comparte lo que encuentres.",
+      "pack": "Añade una fuente de datos de ejemplo y un pivote guardado que puedes abrir, cambiar y ejecutar.",
+      "steps": {
+        "source": {
+          "title": "Añade los datos que analizas",
+          "hint": "Sube un archivo o conecta una fuente y lee su perfil."
+        },
+        "ask": {
+          "title": "Haz una pregunta",
+          "hint": "Escribe una pregunta con tus palabras y obtén una tabla o un gráfico."
+        },
+        "pivot": {
+          "title": "Resume con un pivote o una consulta",
+          "hint": "Agrupa y compara los datos y guarda la vista."
+        },
+        "dashboard": {
+          "title": "Crea un panel",
+          "hint": "Reúne gráficos y cifras en una página que cualquiera pueda leer."
+        },
+        "share": {
+          "title": "Compártelo",
+          "hint": "Envía un enlace a una instantánea del panel."
+        }
+      }
+    },
+    "mle": {
+      "intro": "Lleva un modelo entrenado a un endpoint vigilado.",
+      "pack": "Añade un proyecto de ejemplo con sus datos y un pipeline base, listo para entrenar y desplegar.",
+      "steps": {
+        "train": {
+          "title": "Consigue un modelo entrenado",
+          "hint": "Termina una ejecución con éxito o trae un modelo entrenado en otro sitio."
+        },
+        "register": {
+          "title": "Regístralo",
+          "hint": "Dale al modelo un nombre y una versión en el registro."
+        },
+        "deploy": {
+          "title": "Despliégalo",
+          "hint": "Publica la versión como un endpoint con su propia dirección."
+        },
+        "monitor": {
+          "title": "Vigílalo",
+          "hint": "Observa la calidad, la deriva y el tráfico cuando esté en marcha."
+        },
+        "automate": {
+          "title": "Automatiza la puntuación o el reentrenamiento",
+          "hint": "Puntúa datos nuevos en un calendario y decide cuándo reentrenar."
+        }
+      }
+    },
+    "ae": {
+      "intro": "Conecta un modelo, escribe prompts, ancla las respuestas y traza lo que ocurre.",
+      "pack": "Añade un prompt de ejemplo con una variable, listo para abrir en el área de pruebas.",
+      "steps": {
+        "endpoint": {
+          "title": "Crea un endpoint de modelo",
+          "hint": "Apunta a un proveedor para que todas las llamadas pasen por una dirección gobernada."
+        },
+        "prompt": {
+          "title": "Escribe un prompt",
+          "hint": "Guarda los prompts como plantillas con nombre, variables y versiones."
+        },
+        "knowledge": {
+          "title": "Añade conocimiento",
+          "hint": "Indexa tus documentos para que las respuestas puedan citarlos."
+        },
+        "agent": {
+          "title": "Crea un agente",
+          "hint": "Dale a un modelo herramientas y reglas, y decide qué requiere aprobación."
+        },
+        "evaluate": {
+          "title": "Evalúa las respuestas",
+          "hint": "Puntúa las respuestas con ejemplos antes de publicar."
+        },
+        "trace": {
+          "title": "Mira una traza",
+          "hint": "Ve cada paso, llamada y coste de una petición."
+        }
+      }
+    }
+  },
+  "tours": {
+    "offer": "¿Nuevo en esta página? Haz un recorrido de un minuto.",
+    "start": "Empezar el recorrido",
+    "later": "Ahora no",
+    "never": "No ofrecer recorridos aquí",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "done": "Hecho",
+    "close": "Cerrar el recorrido",
+    "step": "Paso {{n}} de {{total}}",
+    "dialog": "Recorrido de la página",
+    "datasets": {
+      "steps": {
+        "what": {
+          "title": "Aquí viven tus datos",
+          "body": "Cada archivo, tabla o consulta que añades se convierte en una fuente con versiones, un perfil y un historial."
+        },
+        "add": {
+          "title": "Añade datos",
+          "body": "Sube un archivo, conecta una base de datos o carga un ejemplo para probar primero."
+        },
+        "versions": {
+          "title": "Versiones y comprobaciones",
+          "body": "Cada actualización crea una versión nueva. Abre una fuente para comparar versiones y añadir comprobaciones."
+        },
+        "next": {
+          "title": "Luego, úsalos",
+          "body": "Desde una fuente puedes perfilarla, prepararla, hacerle preguntas o entrenar con ella."
+        }
+      }
+    },
+    "studio": {
+      "steps": {
+        "what": {
+          "title": "Un pipeline es una receta",
+          "body": "Guarda el objetivo, los pasos de preparación y los algoritmos. Guardarlo nunca entrena nada."
+        },
+        "steps": {
+          "title": "Pasos de preparación",
+          "body": "Cada paso muestra qué cambia. Puedes revisar un paso con una muestra antes de ejecutar."
+        },
+        "train": {
+          "title": "Entrena",
+          "body": "Al lanzar una ejecución se entrenan los modelos elegidos y se guarda cada resultado para compararlo."
+        },
+        "next": {
+          "title": "Luego, compara",
+          "body": "Abre la ejecución para leer la clasificación y registra el modelo en el que confías."
+        }
+      }
+    },
+    "orchestration": {
+      "steps": {
+        "what": {
+          "title": "Los flujos encadenan trabajo",
+          "body": "Un flujo es un grafo de pasos como actualizaciones, comprobaciones, transformaciones y entrenamiento."
+        },
+        "steps": {
+          "title": "Pasos y orden",
+          "body": "Un paso se ejecuta cuando termina aquello de lo que depende. Los pasos fallidos aparecen primero."
+        },
+        "triggers": {
+          "title": "Disparadores",
+          "body": "Inicia un flujo a mano, en un calendario o cuando cambian los datos."
+        },
+        "next": {
+          "title": "Luego, vigílalo",
+          "body": "Abre una ejecución para ver cada paso, sus registros y cuánto tardó."
+        }
+      }
+    },
+    "dashboards": {
+      "steps": {
+        "what": {
+          "title": "Los paneles son páginas guardadas",
+          "body": "Cada panel es una pregunta sobre tus datos, así que la página sigue al día cuando los datos cambian."
+        },
+        "panels": {
+          "title": "Paneles y filtros",
+          "body": "Añade gráficos y cifras, y filtros que se aplican a todos."
+        },
+        "share": {
+          "title": "Comparte",
+          "body": "Un enlace muestra una instantánea de la página. La seguridad por filas sigue aplicándose a lo que está en vivo."
+        },
+        "next": {
+          "title": "Luego, mantenlo al día",
+          "body": "Programa un informe para que la página llegue a la gente sin que nadie la abra."
+        }
+      }
+    },
+    "deployments": {
+      "steps": {
+        "what": {
+          "title": "Un endpoint sirve una versión",
+          "body": "Cada despliegue apunta a una versión concreta del modelo, así que una dirección nunca cambia por debajo."
+        },
+        "versions": {
+          "title": "Cambia de versión con seguridad",
+          "body": "Pon una versión nueva junto a la anterior, envíale parte del tráfico y luego promuévela o vuelve atrás."
+        },
+        "monitor": {
+          "title": "Vigílalo",
+          "body": "La latencia, los errores y la deriva se siguen por endpoint y pueden avisarte."
+        },
+        "next": {
+          "title": "Luego, cierra el ciclo",
+          "body": "Devuelve resultados reales para medir la calidad y decidir el reentrenamiento."
+        }
+      }
+    },
+    "models": {
+      "steps": {
+        "what": {
+          "title": "El registro es tu estantería de modelos",
+          "body": "Un modelo tiene versiones numeradas. Cada versión conserva la ejecución, los datos y las métricas de las que viene."
+        },
+        "versions": {
+          "title": "Versiones",
+          "body": "Una versión nueva nunca reemplaza a una anterior. Tú eliges cuál está en marcha."
+        },
+        "approval": {
+          "title": "Aprobación",
+          "body": "Los equipos pueden exigir una revisión antes de desplegar una versión."
+        },
+        "next": {
+          "title": "Luego, despliega",
+          "body": "Abre una versión para desplegarla como endpoint o usarla en puntuación por lotes."
+        }
+      }
+    },
+    "features": {
+      "steps": {
+        "what": {
+          "title": "Las variables son columnas compartidas",
+          "body": "Una vista de variables define las columnas una vez, para que el entrenamiento y el servicio las calculen igual."
+        },
+        "views": {
+          "title": "Vistas de variables",
+          "body": "Cada vista tiene una clave, una marca de tiempo y una frescura que puedes vigilar."
+        },
+        "training": {
+          "title": "Conjuntos de entrenamiento",
+          "body": "Crea un conjunto con la fecha de cada fila, para que el futuro nunca se filtre al pasado."
+        },
+        "next": {
+          "title": "Luego, sirve",
+          "body": "Lee los valores en línea o adjúntalos a un despliegue."
+        }
+      }
+    },
+    "prompts": {
+      "steps": {
+        "what": {
+          "title": "Los prompts son plantillas con versiones",
+          "body": "Un prompt tiene nombre, variables y versiones numeradas, así que un cambio nunca pasa en silencio."
+        },
+        "versions": {
+          "title": "Versiones",
+          "body": "Cada guardado añade una versión. Compáralas y vuelve atrás cuando lo necesites."
+        },
+        "aliases": {
+          "title": "Alias",
+          "body": "Apunta un nombre como producción a una versión. Las apps piden el alias, no el número."
+        },
+        "next": {
+          "title": "Luego, evalúa",
+          "body": "Ejecuta un prompt con ejemplos y lee las trazas de llamadas reales."
+        }
+      }
+    },
+    "agents": {
+      "steps": {
+        "what": {
+          "title": "Un agente es un modelo con herramientas",
+          "body": "Tú eliges las instrucciones, las herramientas que puede usar y su presupuesto."
+        },
+        "tools": {
+          "title": "Herramientas",
+          "body": "Cada herramienta indica qué puede leer o cambiar, para que sepas qué puede hacer el agente."
+        },
+        "approvals": {
+          "title": "Aprobaciones",
+          "body": "Todo lo que cambia algo espera a que una persona lo apruebe."
+        },
+        "next": {
+          "title": "Luego, prueba y publica",
+          "body": "Ejecútalo con ejemplos, lee los pasos que dio y publícalo detrás de una clave."
+        }
+      }
+    },
+    "rag": {
+      "steps": {
+        "what": {
+          "title": "El conocimiento ancla las respuestas",
+          "body": "Un pipeline divide tus documentos, los indexa y encuentra los pasajes que responden a una pregunta."
+        },
+        "sources": {
+          "title": "Fuentes",
+          "body": "Añade archivos o conecta una fuente. Cada documento conserva su origen."
+        },
+        "ask": {
+          "title": "Pregunta y comprueba",
+          "body": "Haz una pregunta y mira qué pasajes se usaron, para juzgar la respuesta."
+        },
+        "next": {
+          "title": "Luego, evalúa",
+          "body": "Puntúa las respuestas con un conjunto de preguntas antes de que nadie dependa de ellas."
+        }
+      }
+    }
+  },
+  "empty": {
+    "title": "Qué hacer ahora",
+    "step": "Lo siguiente para ti: {{step}}",
+    "load": "Cargar el ejemplo",
+    "loading": "Cargando…",
+    "loadError": "No se pudo cargar el ejemplo: {{error}}",
+    "learn": "Aprende cómo",
+    "open": "Ir"
+  }
+}

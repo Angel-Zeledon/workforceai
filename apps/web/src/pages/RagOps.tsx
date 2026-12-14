@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { useUrlTab } from '@/nav/useUrlTab';
+import { PageTour } from '@/components/onboarding/PageTour';
 
 export type RagOpsTab = 'pipelines' | 'guardrails' | 'conversations' | 'playground';
 
@@ -36,6 +37,7 @@ export function RagOps() {
   return (
     <div className="space-y-5">
       <PageHeader title={tt('page.title')} meta={tt('page.subtitle')} tabs={<Tabs {...tab.tabsProps} />} />
+      <PageTour id="rag" />
       <div {...tab.panelProps} className="space-y-5">
         {summary.isError ? <ErrorLine error={summary.error} /> : null}
         {summary.isLoading ? <p className="text-[13px] text-ink-500">{tt('common.loading')}</p> : null}

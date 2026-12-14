@@ -517,7 +517,7 @@
     "body": "How many stream consumers this workspace can keep in the evaluation, across all its deployments."
   },
   "pipelineDag": {
-    "title": "DAG pipeline",
+    "title": "Workflow (DAG)",
     "body": "A workflow of steps with dependencies. Steps that do not depend on each other run in parallel; each step has its own status, logs and results, and a failed run can restart from the failed step.",
     "example": "Example: load data, validate, train, compare with the live model, ask for approval, deploy."
   },
@@ -1488,6 +1488,78 @@
   "quotaDashboards": {
     "title": "Dashboards",
     "body": "Dashboards this workspace keeps (archived ones do not count)."
+  },
+  "quotaConnections": {
+    "title": "Connections",
+    "body": "How many connections to databases, cloud services, NoSQL stores and APIs this workspace can keep in the evaluation. Delete one you no longer use to add another."
+  },
+  "quotaDeployTargets": {
+    "title": "Deploy targets",
+    "body": "How many clusters or cloud accounts this workspace can connect in the evaluation."
+  },
+  "quotaTargetDeployments": {
+    "title": "Models on deploy targets",
+    "body": "How many models this workspace can run on its deploy targets in the evaluation, and how many replicas each can use."
+  },
+  "llmCache": {
+    "title": "Answer cache",
+    "body": "Reuses an earlier answer instead of paying for the model again. It only applies when the instructions and options are identical, and never to requests with personal data."
+  },
+  "llmCacheMode": {
+    "title": "Cache match",
+    "body": "Same question reuses answers for identical questions after trimming spaces and case. Very similar questions also reuse them when their wording is close enough."
+  },
+  "llmCacheScope": {
+    "title": "Who shares answers",
+    "body": "Everyone shares one cache per endpoint, which saves most. Only the person who asked keeps answers private to each caller."
+  },
+  "llmCacheTtl": {
+    "title": "Keep for",
+    "body": "Seconds an answer stays reusable. Shorter keeps answers fresher; longer saves more."
+  },
+  "llmCacheThreshold": {
+    "title": "Similarity needed",
+    "body": "How close a new question must be to a stored one, from 0.80 to 0.999. Higher is safer, lower saves more."
+  },
+  "llmCacheEntries": {
+    "title": "Most stored answers",
+    "body": "The oldest answers are dropped when the endpoint holds more than this."
+  },
+  "llmCacheTemperature": {
+    "title": "Temperature limit",
+    "body": "Calls asking for more randomness than this are never cached, because the user wants different answers each time."
+  },
+  "llmRouting": {
+    "title": "Cheap-first routing",
+    "body": "Sends short, simple calls to a cheaper model and keeps the endpoint's own model for hard ones or as the fallback."
+  },
+  "llmRouteCheap": {
+    "title": "Cheap model",
+    "body": "A model of one of your providers that costs less than the endpoint's own. Calls that it cannot answer go to the endpoint's model."
+  },
+  "llmRouteSize": {
+    "title": "Size limit",
+    "body": "Only calls whose estimated input is at most this many tokens are tried on the cheap model."
+  },
+  "llmRoutePercent": {
+    "title": "Share of calls",
+    "body": "Roll routing out gradually: only this percentage of eligible calls goes to the cheap model."
+  },
+  "llmRouteEscalate": {
+    "title": "When to switch",
+    "body": "An error always switches to the endpoint's model. You can also switch when the cheap answer is empty or a refusal."
+  },
+  "llmCosts": {
+    "title": "Gateway costs",
+    "body": "Spend per day, endpoint and model, with what the cache and routing saved and how often a fallback model was needed. Only metadata is read, never prompts."
+  },
+  "quotaRagSources": {
+    "title": "RAG document sources",
+    "body": "Connectors that sync documents into RAG pipelines. Evaluation accounts have a limit; a licensed install has none."
+  },
+  "quotaGatewayCache": {
+    "title": "Gateway cache entries",
+    "body": "Answers stored by the endpoint caches of this workspace. The oldest are dropped when the limit is reached."
   },
   "collabLive": {
     "title": "Live co-editing",

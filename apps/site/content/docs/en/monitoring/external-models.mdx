@@ -35,6 +35,27 @@ The card **Copy this key now - you won't see this again.** shows the **Ingestion
 
 </Steps>
 
+### Or register by model reference
+
+You do not need a training run in mymlflow. Register the model by reference and nothing else is needed on the platform:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{id}/external-deployments" />
+
+```json
+{
+  "name": "churn-prod",
+  "platform": "azure-ml",
+  "url": "https://churn.example.com/score",
+  "model_ref": {
+    "name": "churn", "version": "3", "framework": "sklearn", "task": "classification",
+    "target": "churned",
+    "columns": [{"name": "tenure", "dtype": "int"}, {"name": "plan", "dtype": "str"}]
+  }
+}
+```
+
+Send either `trial_id` or `model_ref`, not both. The answer has `source` (`trial` or `reference`) and the ingestion key once. The platforms include `azure-ml` and `gcp-vertex`. With a reference, drift compares your recent records with the first ones received, since there is no training data.
+
 <Screenshot src="/docs/img/external-models-register.png" alt="The Monitor it tab with the one-time ingestion key, monitor URL and Python snippet" />
 
 Registered deployments are listed under **Registered deployments for this model**, with the platform, the key prefix and the number of records received.
@@ -48,6 +69,8 @@ The ingestion key is separate from your personal API keys. It starts with `pcm_`
 - Deleting the deployment (**Delete deployment**) removes the registration and every record sent for it, and the key stops working.
 
 If a key is revoked or wrong, the ingestion address answers `401`.
+
+To stop a system from sending records at once, press **Revoke key** on its row (after a confirmation). Ingestion is refused with `401` until you create a new key with **Rotate key**. Records already stored stay. The route is `DELETE /external-deployments/{id}/key`.
 
 ## Send predictions and actuals
 

@@ -24,11 +24,13 @@ import type {
   NotebookServerStatus,
   NotebookServerUsage,
 } from '@/api/types';
+import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { Button } from '@/components/ui/Button';
 import { CopyField } from '@/components/deploy/CopyField';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { formatDateTime } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 /** One OpenSSH public key per line; blank lines are ignored (none = SSH stays off). */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -71,6 +73,7 @@ const TONE: Record<NotebookServerStatus, string> = {
 };
 
 export function NotebookServers() {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('nbservers');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
@@ -152,6 +155,8 @@ export function NotebookServers() {
   const chosen = sizes.data?.sizes.find((s) => s.name === size);
 
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <PageHeader title={t('title')} meta={t('subtitle')} />
 
@@ -171,7 +176,7 @@ export function NotebookServers() {
           opening={open.isPending}
           stopping={stop.isPending}
           onOpen={() => open.mutate(current.id)}
-          onStop={() => stop.mutate(current.id)}
+          onStop={() => ask({ kind: 'stop', onConfirm: () => stop.mutate(current.id) })}
         />
       ) : (
         sizes.data && (
@@ -211,6 +216,8 @@ export function NotebookServers() {
                 </select>
                 <span className="text-xs text-ink-500 dark:text-ink-400">{t(`flavorHelp.${flavor}`)}</span>
               </HelpLabel>
+              <AdvancedSection formId="notebook-server-start" className="sm:col-span-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <HelpLabel help="workspace.computeAgent" label={<span className="muted small">{t('start.agent')}</span>} className="field">
                 <select
                   className="input w-full"
@@ -266,6 +273,8 @@ export function NotebookServers() {
                 />
                 <span className="text-xs text-ink-500 dark:text-ink-400">{t('start.sshKeysHelp')}</span>
               </label>
+              </div>
+              </AdvancedSection>
             </div>
 
             {start.isError && (
@@ -306,6 +315,7 @@ export function NotebookServers() {
       )}
       <p className="text-xs text-ink-500 dark:text-ink-400">{t('isolationNote')}</p>
     </div>
+    </>
   );
 }
 

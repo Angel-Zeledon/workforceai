@@ -163,6 +163,11 @@ TOOL_SCOPES = {
     # agents-ship: published AI agents (asking one needs an ``agent``, ``llm`` or ``write`` key).
     "list_published_agents": "read",
     "ask_agent": "agent",
+    # bi-depth: semantic models (a question over a model spends the workspace's AI budget: ``llm``).
+    "list_semantic_models": "read",
+    "describe_semantic_model": "read",
+    "query_semantic_model": "read",
+    "ask_semantic_model": "llm",
     "list_rag_runs": "read",
     "get_rag_run": "read",
     "get_guardrails": "read",
@@ -185,6 +190,10 @@ TOOL_SCOPES = {
     "get_neural_networks_status": "read",
     "list_vision_finetunes": "read",
     "get_serving_status": "read",
+    "list_deploy_targets": "read",
+    "list_target_deployments": "read",
+    "get_target_deployment": "read",
+    "list_gpu_pools": "read",
     "list_stream_consumers": "read",
     "get_async_prediction": "read",
     "list_dag_pipelines": "read",
@@ -286,6 +295,8 @@ list_monitor_alerts and list_prediction_explanations read its model monitoring, 
 get_rai_overview / get_rai_scorecard read the Responsible AI view of a model.
 get_serving_status shows where a deployment runs, its SLO state and any rollout;
 list_stream_consumers and get_async_prediction read streaming and async predictions.
+list_deploy_targets, list_target_deployments, get_target_deployment and list_gpu_pools read
+the models deployed to customer platforms (Kubernetes, SageMaker, Azure ML, Vertex AI, Cloud Run).
 list_optimization_studies and get_optimization_study read hyperparameter searches:
 progress, best settings, importance of each setting.
 list_custom_metrics, list_custom_estimators, get_neural_networks_status and
@@ -300,6 +311,11 @@ gateway guardrails of an endpoint (PII, toxicity, jailbreak, JSON-schema output)
 they caught. list_sessions -> get_session read multi-turn conversations found in traces,
 with judge scores; get_tool_metrics reads tool-call counts, errors and latency. All of
 these only read, and judge scores are advisory.
+
+Semantic models: list_semantic_models -> describe_semantic_model (entities, measures with units and
+descriptions, hierarchies) -> query_semantic_model (measures by dimensions with filters; joins, governed
+metrics and row security are applied for you) or ask_semantic_model (a question in words; the answer is
+the proposed request and its result, advisory). Numbers always come from the data, never from the model.
 
 Published AI agents: list_published_agents shows the agents a workspace published for MCP
 (alias, version); ask_agent sends one message and returns the agent's answer, or says it waits
@@ -2615,6 +2631,67 @@ def build_server(
                 ),
             }
 
+    @tool(title="List deploy targets", annotations=read_only)
+    def list_deploy_targets(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Connections to the customer's own platforms (Kubernetes, AWS SageMaker, Azure ML,
+        Google Vertex AI, Cloud Run): kind, last connection test, how many models each runs,
+        and the workspace caps. Credentials are never returned."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/workspaces/{workspace_id}/deploy-targets") or {}
+            return {
+                "targets": [
+                    {k: t.get(k) for k in ("id", "name", "kind", "status", "status_detail", "checked_at", "credentials", "deployments", "scale_to_zero", "partial_traffic", "autoscale_metrics")}
+                    for t in body.get("items") or []
+                ],
+                "limits": body.get("limits"),
+            }
+
+    @tool(title="List models on deploy targets", annotations=read_only)
+    def list_target_deployments(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Models deployed to deploy targets in a workspace: name, engine (kit, vllm, image),
+        state (deploying, ready, degraded, failed), endpoint URL and last status sync."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/workspaces/{workspace_id}/target-deployments") or {}
+            return {
+                "deployments": [
+                    {k: d.get(k) for k in ("id", "name", "target_id", "target_name", "target_kind", "engine", "state", "state_detail", "endpoint_url", "last_sync_at")}
+                    for d in body.get("items") or []
+                ]
+            }
+
+    @tool(title="Get a model deployed to a target", annotations=read_only)
+    def get_target_deployment(
+        ctx: Context,
+        deployment_id: Annotated[str, Field(description="Target deployment id, from list_target_deployments.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """One model on a deploy target: state, endpoint URL, autoscaling, resources, the
+        revisions with their share of traffic, and what the target reports per revision."""
+        with sdk(ctx) as c:
+            d = c.request("GET", f"/target-deployments/{deployment_id}") or {}
+            return {
+                **{k: d.get(k) for k in ("id", "name", "target_name", "target_kind", "engine", "state", "state_detail", "endpoint_url", "autoscale", "resources", "gpu_pool_id", "current_revision_id", "last_sync_at", "observed")},
+                "revisions": [
+                    {k: r.get(k) for k in ("id", "seq", "slot", "label", "image", "percent", "state", "created_at")}
+                    for r in d.get("revisions") or []
+                ],
+            }
+
+    @tool(title="List GPU pools", annotations=read_only)
+    def list_gpu_pools(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """GPU pools of a workspace: accelerator, capacity, GPUs used and free."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/workspaces/{workspace_id}/gpu-pools") or {}
+            return {"pools": body.get("items") or [], "limits": body.get("limits")}
+
     @tool(title="List stream consumers", annotations=read_only)
     def list_stream_consumers(
         ctx: Context,
@@ -3855,6 +3932,119 @@ def build_server(
         }
 
     # --------------------------------------------- RAG pipelines, guardrails, sessions
+
+    # --------------------------------------------- semantic models (bi-depth)
+
+    @tool(title="List semantic models", annotations=read_only)
+    def list_semantic_models(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """The semantic models of a workspace: tables joined once, with named measures (revenue, growth)
+        that every dashboard and question can reuse."""
+        with sdk(ctx) as c:
+            rows = c.semantic.list(workspace_id)
+        return {
+            "models": [
+                {
+                    "model_id": m.get("id"),
+                    "name": m.get("name"),
+                    "description": clean_text(m.get("description") or "", 300) or None,
+                    "version": m.get("current_version"),
+                }
+                for m in rows[:100]
+            ]
+        }
+
+    @tool(title="Describe a semantic model", annotations=read_only)
+    def describe_semantic_model(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        model_id: Annotated[str, Field(description="Model id, from list_semantic_models.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """What you can ask of a model: entities with their visible columns and roles, measures with
+        units and descriptions, and date hierarchies. Use these names in query_semantic_model."""
+        with sdk(ctx) as c:
+            v = c.semantic.vocabulary(workspace_id, model_id)
+        return {
+            "entities": [
+                {
+                    "entity": e["key"],
+                    "label": e.get("label"),
+                    "columns": [{"column": x["name"], "role": x["role"]} for x in e.get("columns", [])][:MAX_COLUMNS],
+                }
+                for e in v.get("entities", [])
+            ],
+            "measures": [
+                {
+                    "measure": m["key"],
+                    "label": m.get("label"),
+                    "unit": m.get("unit"),
+                    "description": clean_text(m.get("description") or "", 300) or None,
+                }
+                for m in v.get("measures", [])
+            ],
+            "hierarchies": v.get("hierarchies", []),
+            "can_ask_in_words": bool(v.get("llm_available")),
+        }
+
+    @tool(title="Query a semantic model", annotations=read_only)
+    def query_semantic_model(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        model_id: Annotated[str, Field(description="Model id, from list_semantic_models.", pattern=_ID)],
+        measures: Annotated[list[str], Field(description="Measure keys (1 to 6).", min_length=1, max_length=6)],
+        dimensions: Annotated[
+            list[dict[str, Any]] | None,
+            Field(
+                description='Group by, e.g. [{"entity": "orders", "column": "region"}] or '
+                '[{"entity": "orders", "column": "created_at", "level": "month"}] (at most 4).',
+                max_length=4,
+            ),
+        ] = None,
+        filters: Annotated[
+            list[dict[str, Any]] | None,
+            Field(
+                description='e.g. [{"entity": "orders", "column": "status", "op": "eq", "value": "paid"}] (at most 12).',
+                max_length=12,
+            ),
+        ] = None,
+        limit: Annotated[int, Field(description="Rows to return (1 to 200).", ge=1, le=200)] = 50,
+    ) -> dict[str, Any]:
+        """Measures by dimensions with filters. Joins follow the model, governed metrics keep their
+        approved definition and row security applies to you. The numbers are computed from the data."""
+        with sdk(ctx) as c:
+            out = c.semantic.query(
+                workspace_id, model_id, measures=measures, dimensions=dimensions or [], filters=filters or [], limit=limit
+            )
+        return {
+            "columns": [{"key": x["key"], "label": x["label"], "role": x["role"], "unit": x.get("unit")} for x in out["columns"]],
+            "rows": out["rows"][:200],
+            "row_count": out["row_count"],
+            "truncated": out["truncated"],
+            "warnings": out.get("warnings", []),
+        }
+
+    @tool(
+        title="Ask a semantic model",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False, idempotent_hint=False),
+    )
+    def ask_semantic_model(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        model_id: Annotated[str, Field(description="Model id, from list_semantic_models.", pattern=_ID)],
+        question: Annotated[str, Field(description="The question, in plain words.", min_length=1, max_length=500)],
+    ) -> dict[str, Any]:
+        """A question in words over a model. The workspace's AI model proposes a request, the server runs
+        it, and you get the request, the result table and one sentence. The request and the sentence are
+        advisory; check the table. Needs an AI model set up in the workspace."""
+        with sdk(ctx) as c:
+            out = c.semantic.ask(workspace_id, model_id, question)
+        result = out.get("result") or {}
+        return {
+            "request": out.get("request"),
+            "columns": [x["label"] for x in result.get("columns", [])],
+            "rows": (result.get("rows") or [])[:100],
+            "summary": clean_text(out.get("summary") or "", 400) or None,
+            "unanswerable": out.get("error_code") == "ask_unanswerable",
+        }
 
     # --------------------------------------------- published AI agents (agents-ship)
 

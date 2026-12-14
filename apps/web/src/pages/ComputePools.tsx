@@ -26,6 +26,7 @@ import type {
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const PURPOSES: ComputePurpose[] = ['training', 'automl', 'notebooks', 'serving'];
 const PRIORITIES: ComputePriority[] = ['low', 'normal', 'high'];
@@ -145,7 +146,7 @@ function ClusterRow({ wsId, c, onDelete }: { wsId: string; c: ComputeCluster; on
           {c.server_version ? ` · ${c.server_version}` : ''}
         </p>
         {c.status_detail && <p className="text-xs text-danger-600">{c.status_detail}</p>}
-        {check.error && <p className="error text-xs">{errorMessage(check.error)}</p>}
+        {check.error && <ErrorBanner error={check.error} />}
       </div>
       <div className="flex shrink-0 gap-2">
         <button type="button" className="btn-ghost text-xs" onClick={() => check.mutate()} disabled={check.isPending}>
@@ -360,7 +361,7 @@ function PoolRow({ wsId, pool, clusterName, onDelete }: { wsId: string; pool: Co
             {' · '}
             {t('pools.activeLine', { nodes: pool.nodes_active, queued: pool.queued })}
           </p>
-          {err && <p className="error text-xs">{errorMessage(err)}</p>}
+          {err && <ErrorBanner error={err} />}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           <button type="button" className="btn-ghost text-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -468,7 +469,7 @@ function QuotaTable({ wsId }: { wsId: string }) {
       {usage.data && (
         <Meter label={t('pools.nodesRunning')} used={usage.data.nodes_active} max={usage.data.max_pool_nodes} />
       )}
-      {usage.error && <p className="error">{errorMessage(usage.error)}</p>}
+      {usage.error && <ErrorBanner error={usage.error} />}
       {usage.data && rows.length === 0 && <p className="hint">{t('pools.noProjects')}</p>}
       <ul className="space-y-2">
         {rows.map((r) => (
@@ -550,7 +551,7 @@ export function ComputePools() {
         {data && !data.server.api_url_configured && <p className="hint mt-1 text-amber-600">{t('pools.noApiUrl')}</p>}
       </div>
       {overview.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-      {overview.error && <p className="error">{errorMessage(overview.error)}</p>}
+      {overview.error && <ErrorBanner error={overview.error} />}
 
       <section aria-label={t('pools.clustersTitle')} className="space-y-2">
         <div className="flex items-center justify-between">

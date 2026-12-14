@@ -83,6 +83,7 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_model_packages` | Lists the [model packages](/docs/training/model-packages/) of a workspace: flavor, origin, serving status and registry version | `read` |
 | `list_training_environments` | Lists the [environments](/docs/training/environments/) of a workspace and their versions: kind, Python version, GPU and whether they are archived | `read` |
 | `get_serving_status` | Shows where an endpoint runs (in-process or a [serving runtime](/docs/guides/deployments/serving-runtimes/)), the runtime health, the SLO state and the active rollout | `read` |
+| `list_deploy_targets`, `list_target_deployments`, `get_target_deployment`, `list_gpu_pools` | Read the [deploy targets](/docs/guides/deployments/deploy-targets/) you connected, the models deployed to them (state, revisions, traffic) and the GPU pools. Credentials are never returned | `read` |
 | `list_stream_consumers` | Lists the [stream consumers](/docs/guides/deployments/async-and-streaming/) of an endpoint with their counters | `read` |
 | `get_async_prediction` | Shows the status and, when finished, the result of an async prediction | `read` |
 | `list_rag_pipelines` | Lists the [RAG pipelines](/docs/api/rag-pipelines/) of a workspace: status, index backend, documents and whether they are served on the gateway | `read` |
@@ -95,6 +96,10 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_sessions` | Lists the conversations found in traces with their latest judge scores ([guide](/docs/api/agent-evaluation/)) | `read` |
 | `get_session` | Shows one conversation: its turns (cut), judge scores with reasons and the tools called | `read` |
 | `get_tool_metrics` | Per tool called by agents: calls, error rate and p50 / p95 latency | `read` |
+| `list_semantic_models` | Lists the [semantic models](/docs/guides/data/semantic-models/) of a workspace: tables, measures and version | `read` |
+| `describe_semantic_model` | Shows what a model can be asked: tables and visible columns, measures with units and descriptions, hierarchies | `read` |
+| `query_semantic_model` | Runs measures by dimensions with filters, order and limit; joins, governed metrics and row security are applied | `read` |
+| `ask_semantic_model` | Answers a question in words: the AI model proposes a request, the server runs it; the request is shown and advisory | `llm` or `write` |
 
 There are no tools that delete anything.
 

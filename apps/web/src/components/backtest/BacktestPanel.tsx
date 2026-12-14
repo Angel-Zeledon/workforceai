@@ -24,6 +24,7 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { formatDecimal, formatInteger, formatPercent } from '@/i18n/format';
+import { BacktestLimits } from './BacktestLimits';
 import {
   VERDICT_TONE,
   canRetrain,
@@ -157,6 +158,7 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
         <p className="text-[13px] text-ink-600 dark:text-ink-300">{t('backtest.intro')}</p>
         {!canWrite && <p className="text-[12.5px] text-ink-500">{t('backtest.viewOnly')}</p>}
 
+        <BacktestLimits />
         {canWrite && (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="sm:col-span-3">

@@ -65,6 +65,35 @@ body,
   }
 }
 
+/* Touch screens (phones, tablets): 44px targets, 16px form text (iOS zooms the
+ * page on focus below 16px), no grey tap flash, safe areas in the installed app. */
+@media (pointer: coarse) {
+  .btn,
+  .nav-link {
+    min-height: 44px;
+  }
+  .input,
+  select.input,
+  textarea.input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 20px;
+    min-height: 20px;
+  }
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
 /* Subtle focus ring — accessible without being clown-like. */
 :focus-visible {
   outline: 2px solid theme('colors.accent.500');

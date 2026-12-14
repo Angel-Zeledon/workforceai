@@ -10,7 +10,6 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 import { computeAgentsApi, projectsApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/errors';
 import { modelBreadthApi, type VisionFinetune } from '@/api/modelBreadth';
 import { MAX_CODE_BUNDLE_BYTES, trainingCodeApi } from '@/api/training';
 import { HelpField } from '@/components/HelpField';
@@ -32,6 +31,7 @@ import {
   type VisionTask,
   type WizardState,
 } from './visionft.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const HYPER_HELP: Record<HyperKey, HelpId> = {
   epochs: 'runs.visionEpochs',
@@ -135,7 +135,7 @@ export function VisionFinetuneWizard({ wsId }: { wsId: string }) {
         ))}
       </ol>
 
-      {catalog.isError ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(catalog.error)}</p> : null}
+      {catalog.isError ? <ErrorBanner error={catalog.error} /> : null}
 
       {step === 'model' && c ? (
         <fieldset className="space-y-3">
@@ -218,7 +218,7 @@ export function VisionFinetuneWizard({ wsId }: { wsId: string }) {
           {fileError === 'big' ? (
             <p role="alert" className="text-danger-700 dark:text-danger-400">{t('breadth.finetune.tooBig', { size: formatBytes(MAX_CODE_BUNDLE_BYTES) })}</p>
           ) : null}
-          {upload.error ? <p role="alert" className="text-danger-700 dark:text-danger-400">{errorMessage(upload.error)}</p> : null}
+          {upload.error ? <ErrorBanner error={upload.error} /> : null}
           {s.bundleId ? (
             <p className="text-success-700 dark:text-success-400">
               {t('breadth.finetune.uploaded')} <span data-i18n-ignore>{s.bundleName}</span>
@@ -310,7 +310,7 @@ export function VisionFinetuneWizard({ wsId }: { wsId: string }) {
       ) : null}
 
       {tried && problem ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{t(`breadth.finetune.problem.${problem}`)}</p> : null}
-      {start.error ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(start.error)}</p> : null}
+      {start.error ? <ErrorBanner error={start.error} /> : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => setStep(STEPS[Math.max(idx - 1, 0)]!)} disabled={idx === 0}>{t('breadth.finetune.back')}</Button>

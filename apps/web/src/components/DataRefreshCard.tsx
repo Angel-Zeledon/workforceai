@@ -22,10 +22,29 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Frequency = 'off' | 'hourly' | 'daily' | 'weekly';
 const KEEP_CHOICES = [1, 3, 5, 10, 20];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+const MAX_SLA_HOURS = 8760;
+
+/** The freshness limit typed in the box: '' = no limit, a whole number 1..8760, or invalid. */
+export function parseSla(text: string): { value: number | null; valid: boolean } {
+  const v = text.trim();
+  if (!v) return { value: null, valid: true };
+  if (!/^\d+$/.test(v)) return { value: null, valid: false };
+  const n = Number(v);
+  return n >= 1 && n <= MAX_SLA_HOURS ? { value: n, valid: true } : { value: null, valid: false };
+}
+
+/** Whole hours since a timestamp (never negative); null when there is none. */
+export function ageHours(iso: string | null, now: number = Date.now()): number | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? null : Math.max(0, Math.floor((now - t) / 3_600_000));
+}
 
 /** One sentence per column change ("Removed city", "city is now town", ...). */
 export function SchemaChangeList({ changes }: { changes: SchemaChange[] }) {
@@ -89,6 +108,7 @@ export function DataRefreshCard({
   const [drift, setDrift] = useState(false);
   const [retrain, setRetrain] = useState<string[]>([]);
   const [rerun, setRerun] = useState<string[]>([]);
+  const [sla, setSla] = useState('');
   const [saved, setSaved] = useState(false);
 
   // Start the form from what the server has (and again after a save).
@@ -101,6 +121,7 @@ export function DataRefreshCard({
     setKeep(data.settings.keep);
     setPolicy(data.settings.schema_policy);
     setNotify(data.settings.notify);
+    setSla(data.settings.freshness_sla_hours ? String(data.settings.freshness_sla_hours) : '');
     setDrift(data.settings.on_change.drift_check);
     setRetrain(data.settings.on_change.retrain_deployment_ids);
     setRerun(data.settings.on_change.rerun_pipeline_ids);
@@ -119,6 +140,11 @@ export function DataRefreshCard({
           drift_check: drift,
         },
       };
+      // Only sent when changed, so saving a schedule never touches a limit set elsewhere.
+      const typed = parseSla(sla);
+      if (typed.valid && typed.value !== (data?.settings.freshness_sla_hours ?? null)) {
+        body.freshness_sla_hours = typed.value;
+      }
       if (frequency === 'daily' || frequency === 'weekly') body.hour = hour;
       if (frequency === 'weekly') body.weekday = weekday;
       return autoRefreshApi.put(dataSourceId, body);
@@ -170,6 +196,10 @@ export function DataRefreshCard({
         : i18n.exists(`errors:codes.${code}`)
           ? tErrors(`codes.${code}` as 'status.default')
           : code;
+  const limit = data.settings.freshness_sla_hours ?? null;
+  const age = ageHours(data.last_refreshed_at);
+  const stale = limit !== null && age !== null && age >= limit;
+  const slaCheck = parseSla(sla);
   const linkedAny = data.linked.pipelines.length > 0 || data.linked.deployments.length > 0;
   const edit = isAdmin && data.refreshable;
 
@@ -200,11 +230,43 @@ export function DataRefreshCard({
                 >
                   {accept.isPending ? t('refresh.held.accepting') : t('refresh.held.accept')}
                 </Button>
-                {accept.error && <p className="error mt-1">{errorMessage(accept.error)}</p>}
+                {accept.error && <ErrorBanner error={accept.error} className="mt-1" />}
               </div>
             )}
           </div>
         )}
+
+        <div
+          className="space-y-1 rounded-lg border border-ink-200 px-3 py-2 text-sm dark:border-ink-700"
+          data-testid="freshness-status"
+        >
+          <p className="flex flex-wrap items-center gap-2">
+            <WithHelp id="bidata.freshnessStatus">
+              {age === null
+                ? t('refresh.freshness.neverRefreshed')
+                : limit
+                  ? t('refresh.freshness.line', {
+                      when: formatDateTime(data.last_refreshed_at as string),
+                      age: formatInteger(age),
+                      limit: formatInteger(limit),
+                    })
+                  : t('refresh.freshness.lineNoLimit', {
+                      when: formatDateTime(data.last_refreshed_at as string),
+                      age: formatInteger(age),
+                    })}
+            </WithHelp>
+            {stale && <span className="pill-warn">{t('refresh.freshness.stale')}</span>}
+          </p>
+          {failing && (
+            <p className="flex items-start gap-1.5 text-red-600 dark:text-red-400">
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>{t('refresh.freshness.failed', { code: code ?? 'unknown' })}</span>
+            </p>
+          )}
+          <p className="text-xs text-ink-500">
+            <WithHelp id="bidata.staleAlerts">{t('refresh.freshness.notifies')}</WithHelp>
+          </p>
+        </div>
 
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div>
@@ -324,6 +386,31 @@ export function DataRefreshCard({
             </div>
             <p className="text-xs text-ink-500">{t('refresh.keepHint')}</p>
 
+            <div className="max-w-xs">
+              <div className="flex items-center gap-1">
+                <label className="field" htmlFor="refresh-sla">
+                  {t('refresh.freshness.label')}
+                </label>
+                <HelpTip id="bidata.freshnessLimit" />
+              </div>
+              <input
+                id="refresh-sla"
+                className="input w-full"
+                inputMode="numeric"
+                placeholder={t('refresh.freshness.placeholder')}
+                value={sla}
+                aria-invalid={!slaCheck.valid}
+                aria-describedby="refresh-sla-hint"
+                onChange={(e) => setSla(e.target.value)}
+              />
+              <p
+                id="refresh-sla-hint"
+                className={`mt-1 text-xs ${slaCheck.valid ? 'text-ink-500' : 'text-red-600 dark:text-red-400'}`}
+              >
+                {slaCheck.valid ? t('refresh.freshness.hint') : t('refresh.freshness.invalid')}
+              </p>
+            </div>
+
             <div className="space-y-2">
               <h3 className="field">{t('refresh.whenChanges')}</h3>
               {!linkedAny && <p className="text-xs text-ink-500">{t('refresh.noneLinked')}</p>}
@@ -424,7 +511,7 @@ export function DataRefreshCard({
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="primary"
-                  disabled={save.isPending}
+                  disabled={save.isPending || !slaCheck.valid}
                   onClick={() => {
                     setSaved(false);
                     save.mutate();

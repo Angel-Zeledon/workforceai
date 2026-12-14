@@ -1,5 +1,5 @@
 ---
-sourceHash: "0633ea8e08e6"
+sourceHash: "bb6c7b83fedf"
 title: "Monitorear modelos desplegados en otro lugar"
 description: "Envía predicciones y resultados reales de un modelo que ejecutas fuera de mymlflow y monitoréalo aquí."
 status: complete
@@ -36,6 +36,27 @@ La tarjeta **Copia esta clave ahora: no volverás a verla.** muestra la **Clave 
 
 </Steps>
 
+### O registra por referencia de modelo
+
+No necesitas un entrenamiento en mymlflow. Registra el modelo por referencia y no hace falta nada más en la plataforma:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{id}/external-deployments" />
+
+```json
+{
+  "name": "churn-prod",
+  "platform": "azure-ml",
+  "url": "https://churn.example.com/score",
+  "model_ref": {
+    "name": "churn", "version": "3", "framework": "sklearn", "task": "classification",
+    "target": "churned",
+    "columns": [{"name": "tenure", "dtype": "int"}, {"name": "plan", "dtype": "str"}]
+  }
+}
+```
+
+Envía `trial_id` o `model_ref`, no ambos. La respuesta trae `source` (`trial` o `reference`) y la clave de ingesta una sola vez. Las plataformas incluyen `azure-ml` y `gcp-vertex`. Con una referencia, el drift compara tus registros recientes con los primeros recibidos, ya que no hay datos de entrenamiento.
+
 <Screenshot src="/docs/img/external-models-register.png" alt="La pestaña Monitorearlo con la clave de ingesta de un solo uso, la URL de monitoreo y el fragmento de Python" />
 
 Los despliegues registrados aparecen en **Despliegues registrados para este modelo**, con la plataforma, el prefijo de la clave y el número de registros recibidos.
@@ -49,6 +70,8 @@ La clave de ingesta es independiente de tus claves de API personales. Empieza co
 - Eliminar el despliegue (**Eliminar despliegue**) borra el registro y todos los registros enviados para él, y la clave deja de funcionar.
 
 Si una clave está revocada o es incorrecta, la dirección de ingesta responde `401`.
+
+Para que un sistema deje de enviar registros al instante, pulsa **Revocar clave** en su fila (tras una confirmación). La ingesta se rechaza con `401` hasta que crees una clave nueva con **Rotar clave**. Los registros ya guardados se conservan. La ruta es `DELETE /external-deployments/{id}/key`.
 
 ## Enviar predicciones y resultados reales
 

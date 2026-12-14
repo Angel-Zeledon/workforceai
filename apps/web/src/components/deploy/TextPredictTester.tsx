@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { textPredictApi } from '@/api/textEndpoints';
 import { modelSummary } from '@/components/deploy/modelIdentity';
 import { Button } from '@/components/ui/Button';
 import { formatFixed, formatPercent } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** The most likely labels, most likely first. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -59,7 +59,7 @@ export function TextPredictTester({
       <Button variant="primary" disabled={!canSend} onClick={() => predict.mutate()}>
         {predict.isPending ? t('tester.sending') : t('tester.send')}
       </Button>
-      {predict.isError && <p role="alert" className="error">{errorMessage(predict.error)}</p>}
+      {predict.isError && <ErrorBanner error={predict.error} />}
       {first && (
         <div className="space-y-2" aria-live="polite" data-testid="text-answer">
           <p className="text-sm">

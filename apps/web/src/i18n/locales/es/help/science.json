@@ -1,0 +1,50 @@
+{
+  "what": {
+    "title": "Herramientas de ciencia",
+    "body": "Cálculos listos para estadística, matemáticas simbólicas, cálculo numérico, unidades, química, señales y ajuste de curvas. Cada ejecución se guarda, se puede barrer sobre sus datos y añadir a un informe."
+  },
+  "tabs": {
+    "title": "Secciones de Ciencia",
+    "body": "Herramientas ejecuta un cálculo. Historial guarda cada ejecución. Barridos repite una herramienta cambiando algunos números. Informes reúne texto, ecuaciones y resultados para exportar."
+  },
+  "history": {
+    "title": "Historial de ejecuciones",
+    "body": "Cada ejecución se guarda con sus datos y su resultado. Ábrela para volver a cargar los datos en el formulario y ver el resultado guardado sin ejecutarla otra vez."
+  },
+  "sweeps": {
+    "title": "Barrido",
+    "body": "Ejecuta una herramienta muchas veces cambiando los números elegidos y dibuja una métrica de salida frente a ellos. Un número que cambia dibuja una línea; dos dibujan un mapa de calor."
+  },
+  "sweepMethod": {
+    "title": "Método del barrido",
+    "body": "La malla prueba todas las combinaciones de los pasos que das. Hipercubo latino, Sobol y aleatorio sacan un número fijo de puntos repartidos por los rangos, más barato con muchos parámetros."
+  },
+  "sweepBackend": {
+    "title": "Dónde se ejecuta un barrido",
+    "body": "Este servidor ejecuta pocos puntos a la vez con límites estrictos. Los agentes de cómputo son máquinas que conectaste al espacio de trabajo: recogen los puntos y los ejecutan sin cargar el servidor."
+  },
+  "reports": {
+    "title": "Informes",
+    "body": "Un informe es una lista de bloques: títulos, texto con matemáticas, ecuaciones y resultados de ejecuciones. Se exporta a Markdown, LaTeX o HTML, con la herramienta, los datos y la hora de cada resultado."
+  },
+  "reportBlocks": {
+    "title": "Bloques de informe",
+    "body": "El texto admite Markdown y matemáticas entre $...$ (en línea) o $$...$$ (en bloque). Un bloque de ejecución incrusta el resultado guardado, así el informe se puede repetir."
+  },
+  "saveTracking": {
+    "title": "Guardar en seguimiento",
+    "body": "Crea una ejecución de seguimiento en un proyecto con los datos como parámetros, los números como métricas y el resultado como archivos, para compararla con tus experimentos."
+  },
+  "caps": {
+    "title": "Límites de evaluación",
+    "body": "Esta instalación limita los segundos por ejecución, los puntos por barrido y los informes guardados. Al llegar a un límite, el mensaje dice cuál. Los límites no borran lo ya guardado."
+  },
+  "formula": {
+    "title": "Sintaxis de fórmulas",
+    "body": "Escribe fórmulas como 2*x^2 + sin(x) / y. Usa * para multiplicar y ^ o ** para potencias. Funciones: sin, cos, tan, exp, log, sqrt, abs. Constantes: pi, e. No se ejecuta otro código."
+  },
+  "tableInput": {
+    "title": "Entrada de tabla",
+    "body": "Pega texto CSV o separado por tabuladores (la primera fila puede ser la cabecera), o elige un conjunto de datos de este espacio y sus columnas. El texto pegado se lee en tu navegador."
+  }
+}

@@ -70,6 +70,12 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Pivot tables only read the data (nothing is stored); saving a pivot needs ``write``.
     ("POST", "/api/v1/workspaces/{workspace_id}/datasets/{data_source_id}/pivot"): frozenset({"read"}),
     ("POST", "/api/v1/workspaces/{workspace_id}/pivots/{pivot_id}/run"): frozenset({"read"}),
+    # bi-depth: a semantic-model query reads; asking in words is a paid AI call (an ``llm`` or ``write`` key);
+    # the rows behind a dashboard panel and an export of one read.
+    ("POST", "/api/v1/workspaces/{workspace_id}/semantic-models/{model_id}/query"): frozenset({"read"}),
+    ("POST", "/api/v1/llm/workspaces/{workspace_id}/semantic-models/{model_id}/ask"): frozenset({"llm", "write"}),
+    ("POST", "/api/v1/dashboards/{dashboard_id}/panels/{panel_id}/rows"): frozenset({"read"}),
+    ("POST", "/api/v1/dashboards/{dashboard_id}/export"): frozenset({"read"}),
     # Checking an uploaded evidence pack only reads it (nothing is stored).
     ("POST", "/api/v1/evidence/verify"): frozenset({"read"}),
     # Deployment inference: what a ``predict`` key exists for.

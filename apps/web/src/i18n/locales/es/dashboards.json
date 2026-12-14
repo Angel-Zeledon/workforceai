@@ -67,7 +67,17 @@
     "bar": "Gráfico de barras",
     "line": "Gráfico de líneas",
     "pie": "Gráfico circular",
-    "text": "Texto"
+    "text": "Texto",
+    "gauge": "Indicador",
+    "scatter": "Dispersión",
+    "area": "Gráfico de áreas",
+    "stacked_bar": "Barras apiladas",
+    "stacked_area": "Áreas apiladas",
+    "combo": "Barras y líneas",
+    "heatmap": "Mapa de calor",
+    "funnel": "Embudo",
+    "map": "Mapa",
+    "retention": "Matriz de retención"
   },
   "panel": {
     "title": "Título del panel",
@@ -110,7 +120,12 @@
       "deploymentKind": "un panel KPI, de líneas o de barras",
       "deployment": "despliegue",
       "measure": "número",
-      "days": "días (1 a 365)"
+      "days": "días (1 a 365)",
+      "semanticModel": "modelo semántico",
+      "semanticMeasures": "al menos una medida",
+      "pivot": "tabla dinámica guardada",
+      "retentionPivot": "una tabla de cohortes guardada (en \"Basado en\" elige una tabla dinámica guardada)",
+      "planKind": "una pregunta guardada (en \"Basado en\" elige una pregunta guardada)"
     },
     "save": "Guardar panel",
     "modeQuery": "Una consulta SQL guardada",

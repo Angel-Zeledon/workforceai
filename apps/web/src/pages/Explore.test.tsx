@@ -11,12 +11,15 @@ const m = vi.hoisted(() => ({
   run: vi.fn(),
   list: vi.fn(),
   create: vi.fn(),
+  update: vi.fn(),
   remove: vi.fn(),
   canWrite: true,
 }));
 vi.mock('@/api/endpoints', async (orig) => ({
   ...(await orig<typeof import('@/api/endpoints')>()),
-  dataSourcesApi: { list: (...a: unknown[]) => m.sources(...a) },
+  dataSourcesApi: { list: (...a: unknown[]) => m.sources(...a), get: vi.fn(async () => ({ id: 'ds1', name: 'sales' })) },
+  // The shell's breadcrumb reads these; mocked so the tests never touch the network.
+  workspacesApi: { get: vi.fn(async () => ({ id: 'w1', name: 'Studio' })) },
 }));
 vi.mock('@/api/pivot', async (orig) => ({
   ...(await orig<typeof import('@/api/pivot')>()),
@@ -25,6 +28,10 @@ vi.mock('@/api/pivot', async (orig) => ({
     run: (...a: unknown[]) => m.run(...a),
     list: (...a: unknown[]) => m.list(...a),
     create: (...a: unknown[]) => m.create(...a),
+    update: (...a: unknown[]) => m.update(...a),
+    get: vi.fn(async () => {
+      throw new Error('not found');
+    }),
     remove: (...a: unknown[]) => m.remove(...a),
   },
 }));
@@ -82,16 +89,16 @@ const RESULT = {
       { type: 'total', keys: [], cells: [42] },
     ],
     measures: [{ alias: 'rows', fn: 'count', percent: false, value: 'number' }],
-    chart: { x: [], x_kind: 'category', series: [], suggested: 'bar', truncated_series: false },
+    chart: { x: ['north', 'south'], x_kind: 'category', series: [{ name: 'rows', values: [30, 12] }], suggested: 'bar', truncated_series: false },
     meta: { input_rows: 120, matched_rows: 120, truncated_input: true, elapsed_ms: 3, cells: 3, metrics: [] },
   },
 };
 
-function renderPage() {
+function renderPage(url = '/workspaces/w1/explore') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/workspaces/w1/explore']}>
+      <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/workspaces/:wsId/explore" element={<Explore />} />
           <Route path="/workspaces/:wsId/datasets" element={<p>datasets page</p>} />
@@ -188,5 +195,108 @@ describe('Explore', () => {
     await waitFor(() => expect(m.run).toHaveBeenCalled());
     expect(m.run.mock.calls[0]![2]).toMatchObject({ rows: [{ column: 'region' }] });
     expect(await screen.findByLabelText('Rows field 1')).toHaveValue('region');
+  });
+
+  async function runRegion(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Add a row field' }));
+    await user.selectOptions(screen.getByLabelText('Rows field 1'), 'region');
+    await user.click(screen.getByRole('button', { name: 'Run' }));
+    await screen.findByTestId('pivot-grid');
+  }
+
+  it('switches to a chart, picks a type and stores it in the saved spec', async () => {
+    m.create.mockResolvedValue({ id: 'p9', name: 'Chart', kind: 'pivot', data_source_id: 'ds1', spec: {} });
+    const user = userEvent.setup();
+    renderPage();
+    await runRegion(user);
+    await user.click(screen.getByRole('radio', { name: 'Chart' }));
+    expect(await screen.findByTestId('pivot-chart')).toHaveAttribute('aria-label', expect.stringContaining('Bars chart'));
+    await user.selectOptions(screen.getByLabelText('Chart type'), 'line');
+    expect(screen.getByTestId('pivot-chart')).toHaveAttribute('aria-label', expect.stringContaining('Lines chart'));
+    await user.type(screen.getByLabelText('Name to save'), 'Chart');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(m.create).toHaveBeenCalled());
+    expect(m.create.mock.calls[0]![1].spec).toMatchObject({ chart: { type: 'line' } });
+  });
+
+  const SAVED = {
+    id: 'p1',
+    name: 'Weekly',
+    kind: 'pivot',
+    data_source_id: 'ds1',
+    owner: { id: 'u1', name: 'Ana' },
+    updated_at: '2026-12-01T10:00:00Z',
+    spec: { kind: 'pivot', rows: [{ column: 'region' }], measures: [{ fn: 'count' }], chart: { type: 'area' } },
+  };
+
+  it('shows the owner, opens a saved pivot on its chart and renames it inline', async () => {
+    m.list.mockResolvedValue([SAVED]);
+    m.update.mockResolvedValue({ ...SAVED, name: 'Weekly sales' });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText(/Owner: Ana/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rename Weekly' }));
+    const box = screen.getByLabelText('New name for Weekly');
+    await user.clear(box);
+    await user.type(box, 'Weekly sales');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await waitFor(() => expect(m.update).toHaveBeenCalledWith('w1', 'p1', { name: 'Weekly sales' }));
+    await user.click(screen.getByRole('button', { name: /^Weekly/ }));
+    expect(await screen.findByTestId('pivot-chart')).toHaveAttribute('aria-label', expect.stringContaining('Area chart'));
+  });
+
+  it('shows the coded error when a rename name is taken', async () => {
+    m.list.mockResolvedValue([SAVED]);
+    m.update.mockRejectedValue(Object.assign(new Error('x'), { response: { status: 409, data: { code: 'pivot_name_taken', params: {}, detail: 'x' } } }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Rename Weekly' }));
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already exists on this data source/);
+  });
+
+  it('updates the saved spec, or saves a copy under a new name', async () => {
+    m.list.mockResolvedValue([SAVED]);
+    m.update.mockResolvedValue(SAVED);
+    m.create.mockResolvedValue({ ...SAVED, id: 'p2', name: 'Copy' });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /^Weekly/ }));
+    await screen.findByTestId('pivot-chart');
+    await user.click(screen.getByRole('button', { name: 'Update saved' }));
+    await waitFor(() => expect(m.update).toHaveBeenCalledWith('w1', 'p1', { spec: expect.objectContaining({ kind: 'pivot', chart: { type: 'area' } }) }));
+    expect(await screen.findByText(/"Weekly" was updated/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Name to save'), 'Copy');
+    await user.click(screen.getByRole('button', { name: 'Save as copy' }));
+    await waitFor(() => expect(m.create).toHaveBeenCalled());
+    expect(m.create.mock.calls[0]![1]).toMatchObject({ name: 'Copy', data_source_id: 'ds1' });
+  });
+
+  it('shows the owner-only error when updating someone else\'s pivot', async () => {
+    m.list.mockResolvedValue([SAVED]);
+    m.update.mockRejectedValue(Object.assign(new Error('x'), { response: { status: 403, data: { code: 'pivot_owner_only', params: {}, detail: 'x' } } }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /^Weekly/ }));
+    await screen.findByTestId('pivot-chart');
+    await user.click(screen.getByRole('button', { name: 'Update saved' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Only the owner of this pivot/);
+  });
+
+  it('opens on the dataset and equality filters of a dashboard drill link', async () => {
+    m.sources.mockResolvedValue([
+      { id: 'ds0', name: 'other' },
+      { id: 'ds1', name: 'sales' },
+    ]);
+    const user = userEvent.setup();
+    renderPage('/workspaces/w1/explore?dataset=ds1&filter=region:north&filter=date:2026-01-01T10:00');
+    expect(await screen.findByLabelText('Dataset')).toHaveValue('ds1');
+    expect(await screen.findByLabelText('Filters filter 1 field')).toHaveValue('region');
+    expect(screen.getByLabelText('Filters filter 1 value')).toHaveValue('north');
+    await user.click(await screen.findByRole('button', { name: 'Add a row field' }));
+    await user.selectOptions(screen.getByLabelText('Rows field 1'), 'region');
+    await user.click(screen.getByRole('button', { name: 'Run' }));
+    await waitFor(() => expect(m.run).toHaveBeenCalled());
+    expect(m.run.mock.calls[0]![2]).toMatchObject({ filters: [{ column: 'region', op: 'eq', value: 'north' }, { column: 'date', op: 'eq', value: '2026-01-01T10:00' }] });
   });
 });

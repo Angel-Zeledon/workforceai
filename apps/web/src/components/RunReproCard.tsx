@@ -8,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, RotateCcw } from 'lucide-react';
-import { errorMessage } from '@/api/client';
 import {
   costsApi,
   downloadFile,
@@ -23,6 +22,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDecimal } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const ENV_FILES: Record<EnvFormat, string> = {
   requirements: 'requirements.txt',
@@ -244,7 +244,7 @@ export function RunReproCard({ runId, terminal }: { runId: string; terminal: boo
       }
     >
       <p className="mb-2 text-xs text-ink-500 dark:text-ink-400">{t('repro.hint')}</p>
-      {repro.error && <p className="error">{errorMessage(repro.error)}</p>}
+      {repro.error && <ErrorBanner error={repro.error} />}
       {data && !data.recorded && <p className="text-sm">{t('repro.notRecorded')}</p>}
       {data?.run && <Record rec={data.run} />}
       {data && data.environments_used > 1 && (
@@ -276,7 +276,7 @@ export function RunReproCard({ runId, terminal }: { runId: string; terminal: boo
         <HelpTip id="runs.reproduce" />
       </div>
       {go.isSuccess && <p className="mt-2 text-sm text-success-600">{t('repro.started')}</p>}
-      {go.error && <p className="error mt-2">{errorMessage(go.error)}</p>}
+      {go.error && <ErrorBanner error={go.error} className="mt-2" />}
       {reps.data && reps.data.length > 0 && (
         <div className="mt-4">
           <h3 className="h-section">{t('repro.history')}</h3>

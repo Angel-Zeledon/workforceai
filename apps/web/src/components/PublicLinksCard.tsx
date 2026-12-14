@@ -14,8 +14,10 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Switch } from '@/components/ui/Switch';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 export function PublicLinksCard() {
+  const { ask, dialog } = useConfirmAction();
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { t } = useTranslation('settings');
   const { t: tr } = useTranslation('runs');
@@ -37,6 +39,8 @@ export function PublicLinksCard() {
   const enabled = toggle.isPending ? !!toggle.variables : list.data?.sharing_enabled !== false;
 
   return (
+    <>
+      {dialog}
     <section className="space-y-4" aria-labelledby="public-links-title">
       <SectionHeader
         id="public-links-title"
@@ -108,7 +112,7 @@ export function PublicLinksCard() {
                         icon={Trash2}
                         disabled={revoke.isPending}
                         aria-label={t('sharing.revokeAria', { name })}
-                        onClick={() => revoke.mutate(l.id)}
+                        onClick={() => ask({ kind: 'revoke', name: name, onConfirm: () => revoke.mutate(l.id) })}
                       >
                         {t('sharing.revoke')}
                       </Button>
@@ -126,5 +130,6 @@ export function PublicLinksCard() {
         </>
       )}
     </section>
+    </>
   );
 }

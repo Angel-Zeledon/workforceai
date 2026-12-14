@@ -16,6 +16,8 @@ import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { KeyRound } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { apiKeysApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { ApiKeyCreateResponse } from '@/api/types';
@@ -27,6 +29,7 @@ import { CodeBox } from '@/components/ui/CodeBox';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 function isActive(k: {
   revoked_at: string | null;
@@ -222,7 +225,7 @@ export function ApiKeysPanel() {
                   </p>
                 )}
               </fieldset>
-              {create.error && <p className="error">{errorMessage(create.error)}</p>}
+              {create.error && <ErrorBanner error={create.error} />}
               <button
                 type="submit"
                 className="btn-primary"
@@ -242,12 +245,10 @@ export function ApiKeysPanel() {
           </header>
 
           {keys.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-          {keys.error && <p className="error">{errorMessage(keys.error)}</p>}
+          {keys.error && <ErrorBanner error={keys.error} />}
 
           {keys.data && keys.data.length === 0 && (
-            <div className="card text-sm text-ink-500">
-              {t('apiKeys.empty')}
-            </div>
+            <EmptyState icon={KeyRound} title={t('apiKeys.emptyTitle')} description={t('apiKeys.empty')} />
           )}
 
           {keys.data && keys.data.length > 0 && (

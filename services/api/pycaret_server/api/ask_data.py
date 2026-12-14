@@ -401,6 +401,21 @@ def _store(db: Session, ds: DataSource, user: Any, **values: Any) -> DataChatTur
     return turn
 
 
+def _models_over(db: Session, ds: DataSource) -> list[dict[str, str]]:
+    """Semantic models that read this data source: the UI offers asking through them (joins, measures)."""
+    try:
+        from pycaret_server.semantic import service as sem
+
+        out = []
+        for m in sem.active_models(db, ds.workspace_id):
+            v = sem.version(db, m)
+            if v is not None and any(e["data_source_id"] == ds.id for e in v.spec["entities"]):
+                out.append({"id": m.id, "name": m.name})
+        return out[:20]
+    except Exception:  # noqa: BLE001 - a hint, never a reason to fail the schema call
+        return []
+
+
 def llm_available(db: Session, workspace_id: str) -> bool:
     """A usable model: enabled with a key, or a local / self-hosted endpoint that needs none."""
     return setting_usable(get_router().get_active_setting(db, workspace_id))
@@ -447,6 +462,7 @@ def ask_schema(
             "max_rows_read": facts["max_rows_read"],
         },
         "llm_available": llm_available(db, ds.workspace_id) and not demo.is_demo(user),
+        "semantic_models": _models_over(db, ds),
         "metrics": [
             {
                 "slug": m.slug,

@@ -15,6 +15,7 @@ import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDate, formatDateTime } from '@/i18n/format';
 import { useAuthStore } from '@/state/auth';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -81,7 +82,7 @@ export function RequestDetail({ wsId, requestId, onClose }: { wsId: string; requ
   });
 
   const r = req.data;
-  if (req.isError) return <p role="alert" className="text-sm text-red-700 dark:text-red-300">{errorMessage(req.error)}</p>;
+  if (req.isError) return <ErrorBanner error={req.error} />;
   if (!r) return null;
 
   const isTeam = isAdmin || (team.data ?? []).some((u) => u.id === me?.id);

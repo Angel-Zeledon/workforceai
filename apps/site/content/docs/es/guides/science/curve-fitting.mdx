@@ -1,0 +1,28 @@
+---
+title: "Ajuste de curvas"
+description: "Ajusta modelos a mediciones con intervalos de confianza y compáralos."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Ajusta un modelo incorporado o escribe tu propia fórmula en x y parámetros con nombre.
+
+## Tools
+
+- **Biblioteca de modelos**: lineal, polinómico, decaimiento y crecimiento exponencial, biexponencial, ley de potencias, logarítmico, gaussiano, lorentziano, pseudo-Voigt, logístico, Hill, Michaelis-Menten, Arrhenius, Langmuir, Boltzmann, seno y `custom`.
+- **Resultados**: parámetros con error estándar e intervalo del 95%, R2, R2 ajustado, RMSE, chi-cuadrado si das incertidumbres, AIC y BIC, gráfico de residuos, gráfico del ajuste con banda de confianza, correlación de parámetros y la fórmula ajustada en LaTeX. Intervalos bootstrap opcionales.
+- **Comparar modelos** por AIC, BIC y pesos de Akaike sobre los mismos datos; **ajustes globales** que comparten parámetros entre conjuntos; **ajustes de varios picos** iniciados desde los picos detectados.
+- **Predecir** con un modelo ajustado y construir **curvas de calibración** con predicción inversa, LOD y LOQ.
+
+## Conviene saber
+
+Las cotas y los parámetros fijos ayudan a un ajuste difícil; si no converge, el mensaje indica cómo mejorar los valores iniciales.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("fitting.curve_fit", ...)`.

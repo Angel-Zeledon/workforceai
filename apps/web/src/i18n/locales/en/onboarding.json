@@ -1,0 +1,404 @@
+{
+  "card": {
+    "title": "Get started as {{persona}}",
+    "progress": "{{done}} of {{total}} done",
+    "progressAria": "Guided start progress",
+    "listAria": "Guided start steps",
+    "doneSr": "(done)",
+    "skippedSr": "(skipped)",
+    "next": "Next",
+    "go": "Open",
+    "learn": "Learn how",
+    "skip": "Not for me",
+    "unskip": "Add back",
+    "dismiss": "Hide this card",
+    "show": "Show the guided start",
+    "complete": "You have covered the first steps of this role.",
+    "completeHint": "Keep going with the full track on the learning site.",
+    "track": "Open the {{persona}} track"
+  },
+  "pack": {
+    "title": "Start with sample data",
+    "load": "Load the sample",
+    "loading": "Loading the sample…",
+    "loaded": "Sample ready",
+    "again": "Load it again",
+    "open": "Open",
+    "failed": "Could not make this one",
+    "status": {
+      "created": "Created",
+      "existing": "Already there",
+      "failed": "Not created"
+    },
+    "kind": {
+      "data_source": "Data source",
+      "suite": "Check suite",
+      "project": "Project",
+      "pipeline": "Pipeline",
+      "pivot": "Saved pivot",
+      "prompt": "Prompt"
+    },
+    "note": "It only adds items with fixed names. Nothing you have is changed, and loading it twice adds nothing twice."
+  },
+  "personas": {
+    "de": {
+      "intro": "Connect a source, check it, and put it on a schedule.",
+      "pack": "Adds a sample data source with a set of starter checks, so you can see profiling and checks working before you connect your own data.",
+      "steps": {
+        "source": {
+          "title": "Connect a data source",
+          "hint": "Add a file, a database table or a query as a versioned source."
+        },
+        "check": {
+          "title": "Add data checks",
+          "hint": "Write rules the data must satisfy and decide whether a break warns or blocks."
+        },
+        "transform": {
+          "title": "Build a transformation",
+          "hint": "Turn a source into a clean, named table with a SQL or visual model."
+        },
+        "workflow": {
+          "title": "Create a workflow",
+          "hint": "Chain refreshes, checks and transformations into one pipeline."
+        },
+        "schedule": {
+          "title": "Schedule it",
+          "hint": "Run a workflow or a refresh on a timetable so data stays fresh."
+        },
+        "features": {
+          "title": "Publish features",
+          "hint": "Share ready-made columns for training and for serving."
+        }
+      }
+    },
+    "ds": {
+      "intro": "Load data, build a pipeline, train and compare.",
+      "pack": "Adds a sample project with its data and a baseline pipeline, ready to train.",
+      "steps": {
+        "dataset": {
+          "title": "Add a dataset",
+          "hint": "Upload a file or connect a source to train on."
+        },
+        "pipeline": {
+          "title": "Build a pipeline",
+          "hint": "Choose the target, the preparation steps and the algorithms."
+        },
+        "train": {
+          "title": "Train models",
+          "hint": "Start a run and let it try the algorithms you chose."
+        },
+        "review": {
+          "title": "Read the leaderboard",
+          "hint": "Compare the models and open the best one to see why it works."
+        },
+        "register": {
+          "title": "Register a model",
+          "hint": "Save the model you trust so others can approve and deploy it."
+        }
+      }
+    },
+    "da": {
+      "intro": "Ask questions of your data and share what you find.",
+      "pack": "Adds a sample data source and a saved pivot you can open, change and run.",
+      "steps": {
+        "source": {
+          "title": "Add the data you analyse",
+          "hint": "Upload a file or connect a source and read its profile."
+        },
+        "ask": {
+          "title": "Ask a question",
+          "hint": "Type a question in plain words and get a table or a chart."
+        },
+        "pivot": {
+          "title": "Summarise with a pivot or a query",
+          "hint": "Group and compare the data, then save the view."
+        },
+        "dashboard": {
+          "title": "Build a dashboard",
+          "hint": "Put charts and numbers on one page that anyone can read."
+        },
+        "share": {
+          "title": "Share it",
+          "hint": "Send a link to a snapshot of the dashboard."
+        }
+      }
+    },
+    "mle": {
+      "intro": "Take a trained model to a monitored endpoint.",
+      "pack": "Adds a sample project with its data and a baseline pipeline, ready to train and deploy.",
+      "steps": {
+        "train": {
+          "title": "Get a trained model",
+          "hint": "Finish a run that succeeds, or bring a model you trained elsewhere."
+        },
+        "register": {
+          "title": "Register it",
+          "hint": "Give the model a name and a version in the registry."
+        },
+        "deploy": {
+          "title": "Deploy it",
+          "hint": "Publish the version as an endpoint with its own address."
+        },
+        "monitor": {
+          "title": "Monitor it",
+          "hint": "Watch quality, drift and traffic once it is live."
+        },
+        "automate": {
+          "title": "Automate scoring or retraining",
+          "hint": "Score new data on a schedule and decide when to retrain."
+        }
+      }
+    },
+    "ae": {
+      "intro": "Connect a model, write prompts, ground answers and trace what happens.",
+      "pack": "Adds a sample prompt with a variable, ready to open in the playground.",
+      "steps": {
+        "endpoint": {
+          "title": "Create a model endpoint",
+          "hint": "Point to a provider so every call goes through one governed address."
+        },
+        "prompt": {
+          "title": "Write a prompt",
+          "hint": "Keep prompts as named, versioned templates with variables."
+        },
+        "knowledge": {
+          "title": "Add knowledge",
+          "hint": "Index your documents so answers can cite them."
+        },
+        "agent": {
+          "title": "Build an agent",
+          "hint": "Give a model tools and rules, and decide what needs approval."
+        },
+        "evaluate": {
+          "title": "Evaluate answers",
+          "hint": "Score answers against examples before you ship."
+        },
+        "trace": {
+          "title": "Look at a trace",
+          "hint": "See every step, call and cost of one request."
+        }
+      }
+    }
+  },
+  "tours": {
+    "offer": "New to this page? Take a one-minute tour.",
+    "start": "Start the tour",
+    "later": "Not now",
+    "never": "Don't offer tours here",
+    "next": "Next",
+    "back": "Back",
+    "done": "Done",
+    "close": "Close the tour",
+    "step": "Step {{n}} of {{total}}",
+    "dialog": "Page tour",
+    "datasets": {
+      "steps": {
+        "what": {
+          "title": "Your data lives here",
+          "body": "Every file, table or query you add becomes a data source with versions, a profile and a history."
+        },
+        "add": {
+          "title": "Add data",
+          "body": "Upload a file, connect a database, or load a sample to try things first."
+        },
+        "versions": {
+          "title": "Versions and checks",
+          "body": "Each refresh creates a new version. Open a source to compare versions and to add checks."
+        },
+        "next": {
+          "title": "Then use it",
+          "body": "From a source you can profile it, prepare it, ask questions or train on it."
+        }
+      }
+    },
+    "studio": {
+      "steps": {
+        "what": {
+          "title": "A pipeline is a recipe",
+          "body": "It holds the target, the preparation steps and the algorithms. Saving it never trains anything."
+        },
+        "steps": {
+          "title": "Preparation steps",
+          "body": "Each step shows what it changes. You can check a step on a sample before you run."
+        },
+        "train": {
+          "title": "Train",
+          "body": "Starting a run trains the models you chose and keeps every result for comparison."
+        },
+        "next": {
+          "title": "Then compare",
+          "body": "Open the run to read the leaderboard, then register the model you trust."
+        }
+      }
+    },
+    "orchestration": {
+      "steps": {
+        "what": {
+          "title": "Workflows chain work",
+          "body": "A workflow is a graph of steps such as refreshes, checks, transformations and training."
+        },
+        "steps": {
+          "title": "Steps and order",
+          "body": "A step runs when what it depends on has finished. Failed steps are shown first."
+        },
+        "triggers": {
+          "title": "Triggers",
+          "body": "Start a workflow by hand, on a timetable, or when data changes."
+        },
+        "next": {
+          "title": "Then watch it",
+          "body": "Open a run to see each step, its logs and how long it took."
+        }
+      }
+    },
+    "dashboards": {
+      "steps": {
+        "what": {
+          "title": "Dashboards are saved pages",
+          "body": "Each panel is a question over your data, so the page stays current when the data changes."
+        },
+        "panels": {
+          "title": "Panels and filters",
+          "body": "Add charts and numbers, and filters that apply to all of them."
+        },
+        "share": {
+          "title": "Share",
+          "body": "A link shows a snapshot of the page. Row security still applies to anything live."
+        },
+        "next": {
+          "title": "Then keep it fresh",
+          "body": "Schedule a report so the page reaches people without anyone opening it."
+        }
+      }
+    },
+    "deployments": {
+      "steps": {
+        "what": {
+          "title": "An endpoint serves one version",
+          "body": "Each deployment points at one specific model version, so an address never changes underneath you."
+        },
+        "versions": {
+          "title": "Change versions safely",
+          "body": "Put a new version beside the old one, send it a share of traffic, then promote or roll back."
+        },
+        "monitor": {
+          "title": "Watch it",
+          "body": "Latency, errors and drift are tracked per endpoint and can alert you."
+        },
+        "next": {
+          "title": "Then close the loop",
+          "body": "Feed back real outcomes so quality can be measured and retraining can be decided."
+        }
+      }
+    },
+    "models": {
+      "steps": {
+        "what": {
+          "title": "The registry is your shelf of models",
+          "body": "A model has numbered versions. Each version keeps the run, the data and the metrics it came from."
+        },
+        "versions": {
+          "title": "Versions",
+          "body": "A new version never replaces an old one. You choose which one is live."
+        },
+        "approval": {
+          "title": "Approval",
+          "body": "Teams can require a review before a version can be deployed."
+        },
+        "next": {
+          "title": "Then deploy",
+          "body": "Open a version to deploy it as an endpoint or to use it for batch scoring."
+        }
+      }
+    },
+    "features": {
+      "steps": {
+        "what": {
+          "title": "Features are shared columns",
+          "body": "A feature view defines columns once, so training and serving compute them the same way."
+        },
+        "views": {
+          "title": "Feature views",
+          "body": "Each view has a key, a timestamp and a freshness you can monitor."
+        },
+        "training": {
+          "title": "Training sets",
+          "body": "Build a training set as of each row's own date, so the future never leaks into the past."
+        },
+        "next": {
+          "title": "Then serve",
+          "body": "Read values online, or attach them to a deployment."
+        }
+      }
+    },
+    "prompts": {
+      "steps": {
+        "what": {
+          "title": "Prompts are versioned templates",
+          "body": "A prompt has a name, variables and numbered versions, so a change is never silent."
+        },
+        "versions": {
+          "title": "Versions",
+          "body": "Each save adds a version. Compare them and go back whenever you need."
+        },
+        "aliases": {
+          "title": "Aliases",
+          "body": "Point a name such as production at a version. Apps ask for the alias, not the number."
+        },
+        "next": {
+          "title": "Then evaluate",
+          "body": "Run a prompt against examples, and read the traces of real calls."
+        }
+      }
+    },
+    "agents": {
+      "steps": {
+        "what": {
+          "title": "An agent is a model with tools",
+          "body": "You choose the instructions, the tools it may use and its budget."
+        },
+        "tools": {
+          "title": "Tools",
+          "body": "Each tool is listed with what it can read or change, so you know what the agent can do."
+        },
+        "approvals": {
+          "title": "Approvals",
+          "body": "Anything that changes something waits for a person to approve it."
+        },
+        "next": {
+          "title": "Then test and publish",
+          "body": "Run it on examples, read the steps it took, then publish it behind a key."
+        }
+      }
+    },
+    "rag": {
+      "steps": {
+        "what": {
+          "title": "Knowledge grounds answers",
+          "body": "A pipeline splits your documents, indexes them and finds the passages that match a question."
+        },
+        "sources": {
+          "title": "Sources",
+          "body": "Add files or connect a source. Each document keeps where it came from."
+        },
+        "ask": {
+          "title": "Ask and check",
+          "body": "Ask a question and see which passages were used, so you can judge the answer."
+        },
+        "next": {
+          "title": "Then evaluate",
+          "body": "Score answers on a set of questions before you let anyone rely on them."
+        }
+      }
+    }
+  },
+  "empty": {
+    "title": "What to do next",
+    "step": "Next for you: {{step}}",
+    "load": "Load the sample",
+    "loading": "Loading…",
+    "loadError": "Could not load the sample: {{error}}",
+    "learn": "Learn how",
+    "open": "Go"
+  }
+}

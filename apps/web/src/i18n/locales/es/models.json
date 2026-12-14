@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Modelos guardados",
+    "title": "Modelos",
     "subtitle": "Referencias con nombre y versión a las que apunta un despliegue.",
     "newModel": "Nuevo modelo",
     "emptyTitle": "Todavía no hay modelos registrados",
@@ -246,7 +246,52 @@
       "expected": "Esperado"
     },
     "error": "Falló: {{code}}",
-    "progress": "{{pct}}% completado"
+    "progress": "{{pct}}% completado",
+    "deploy": {
+      "open_btn": "Servir por la pasarela",
+      "title": "Servir este modelo por la pasarela",
+      "go": "Crear endpoint",
+      "leadHosted": "El modelo ajustado vive en el proveedor que lo entrenó. Esto añade un endpoint de la pasarela que lo llama, con los topes de presupuesto y de ritmo de tu cuenta.",
+      "leadOwn": "Un modelo que entrenaste tú lo sirve un servidor compatible con OpenAI que ejecutas tú. Indica su dirección y el endpoint de la pasarela lo llamará.",
+      "name": "Nombre del endpoint",
+      "url": "Dirección del servidor",
+      "key": "Clave del servidor (opcional)",
+      "kind": "Tipo de servidor",
+      "kinds": {
+        "vllm": "vLLM",
+        "openai_compatible": "Otro servidor compatible con OpenAI",
+        "ollama": "Ollama"
+      },
+      "done": "Endpoint \"{{name}}\" creado.",
+      "open": "Abrir endpoints LLM"
+    },
+    "evaluate": {
+      "open_btn": "Evaluar con una prueba LLM",
+      "title": "Comparar base y ajustado con una evaluación",
+      "go": "Iniciar evaluación",
+      "lead": "Pasa las filas de evaluación del trabajo por dos endpoints de la pasarela y puntúa ambos. Despliega antes el modelo ajustado para que tenga endpoint.",
+      "none": "Aún no hay endpoints de la pasarela activos. Crea uno para el modelo base y otro para el ajustado.",
+      "pick": "Elige un endpoint",
+      "base": "Endpoint del modelo base",
+      "tuned": "Endpoint del modelo ajustado",
+      "check": "Cómo puntuar",
+      "checks": {
+        "exact": "La respuesta es igual al texto esperado",
+        "json_valid": "La respuesta es JSON válido"
+      },
+      "done": "Evaluación iniciada con {{rows}} filas.",
+      "open": "Ver resultados en endpoints LLM"
+    },
+    "lookup": {
+      "label": "Consultar un modelo del hub",
+      "go": "Consultar",
+      "unknown": "licencia desconocida",
+      "result": "Licencia: {{license}}. {{use}}. {{gated}}. {{catalog}}.",
+      "gatedYes": "Requiere pedir acceso",
+      "gatedNo": "Descarga abierta",
+      "inCatalog": "Está en el catálogo",
+      "notInCatalog": "No está en el catálogo"
+    }
   },
   "govern2": {
     "events": {
@@ -527,7 +572,7 @@
       "impactNone": "Nada lee esta columna.",
       "impactSpecs": "Recetas",
       "impactModels": "Versiones de modelo",
-      "impactDeployments": "Despliegues",
+      "impactDeployments": "Endpoints",
       "crossTitle": "Entre espacios de trabajo",
       "crossEmpty": "Ningún modelo ha entrado ni salido de este espacio de trabajo.",
       "crossIn": "Viene de",

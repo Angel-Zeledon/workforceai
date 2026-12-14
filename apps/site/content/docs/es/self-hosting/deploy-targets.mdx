@@ -1,0 +1,56 @@
+---
+sourceHash: "cec310f84572"
+title: "Destinos de despliegue para operadores"
+description: "Instala los extras opcionales de nube, los ajustes y los permisos mínimos que dar a mymlflow en Kubernetes, AWS, Azure y Google Cloud."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Esta página es para operadores. Prepara tu instalación para los [destinos de despliegue](/docs/guides/deployments/deploy-targets/). Los SDK de nube son extras opcionales, así que una instalación básica sigue siendo pequeña.
+
+## Instalar los extras
+
+| Extra | Instala | Licencia |
+|---|---|---|
+| `deploy-k8s` | `kubernetes` | Apache-2.0 |
+| `deploy-aws` | `boto3` | Apache-2.0 |
+| `deploy-azure` | `azure-ai-ml`, `azure-identity`, `azure-mgmt-monitor` | MIT |
+| `deploy-gcp` | `google-cloud-aiplatform`, `google-cloud-run`, `google-auth` | Apache-2.0 |
+
+```bash
+pip install "pycaret-server[deploy-k8s,deploy-aws]"
+```
+
+Sin el extra, conectar ese tipo responde `deploy_target_sdk_missing`.
+
+## Ajustes
+
+Se escriben como `MLFLOW_<NOMBRE>` o `PYCARET_<NOMBRE>`.
+
+| Ajuste | Por defecto | Qué hace |
+|---|---|---|
+| `PYCARET_DEPLOY_TARGET_AMBIENT_CREDENTIALS` | `false` | Permite a los administradores usar la identidad del propio servidor (rol de instancia, workload identity) con `"credentials": "ambient"`. Desactivado responde `deploy_target_ambient_disabled`. |
+| `PYCARET_DEPLOY_TARGET_RUN_INLINE` | `false` | Aplica dentro de la petición en vez de en un hilo de trabajo. Para pruebas. |
+| `PYCARET_DEPLOY_TARGET_SYNC_SECONDS` | 60 | Cada cuánto se leen los estados de las plataformas. |
+| `PYCARET_DEPLOY_TARGET_SYNC_BATCH` | 25 | Cuántos despliegues se sincronizan por ronda. |
+| `PYCARET_DEPLOY_VLLM_IMAGE` | `vllm/vllm-openai:latest` | Imagen por defecto para [vLLM](/docs/guides/deployments/llms-with-vllm/). Fija una versión. |
+
+## Permisos mínimos
+
+Es una orientación; contrástala con tus propias políticas.
+
+| Tipo | Da a la credencial |
+|---|---|
+| Kubernetes | Una cuenta de servicio en un solo namespace que pueda crear, leer, actualizar, parchear y borrar `Deployments`, `Services` y `HorizontalPodAutoscalers` y, para KServe, `InferenceServices`. |
+| SageMaker | Crear, describir, actualizar y borrar modelos, configuraciones de endpoint y endpoints, application autoscaling sobre el endpoint, y `iam:PassRole` solo para el rol de ejecución. |
+| Azure ML | Un rol como AzureML Data Scientist en el workspace, más permisos de ajustes de monitor para el autoescalado. |
+| Vertex AI | Vertex AI User en el proyecto y Service Account User sobre la cuenta de servicio. |
+| Cloud Run | Cloud Run Admin en el proyecto y Service Account User sobre la cuenta de ejecución. |
+
+Permite que el servidor llegue a la API de la plataforma; la dirección de Kubernetes debe ser https y se comprueba su salida de red.
+
+<CardGrid>
+<Card title="Configuración" href="/docs/self-hosting/configuration/">El resto de ajustes.</Card>
+<Card title="Runtimes de servicio dedicados" href="/docs/self-hosting/serving-runtimes/">Ejecuta runtimes en tu propio clúster.</Card>
+</CardGrid>

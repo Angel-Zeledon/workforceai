@@ -403,6 +403,14 @@
     "intro": "¿Sigue este modelo igual de bueno que cuando se entrenó? Elige datos nuevos que incluyan lo que realmente pasó. No se entrena ni se reemplaza nada.",
     "dataset": "Datos nuevos",
     "pickDataset": "Elige un conjunto de datos…",
+    "limits": {
+      "toggle": "Qué necesita esta comprobación",
+      "minRows": "Al menos {{rows}} filas para {{task}}.",
+      "perClass": "Una clase necesita al menos {{rows}} filas para poder juzgarla.",
+      "margin": "Un resultado cuenta como peor solo si está más de un {{pct}}% por debajo del original.",
+      "maxRows": "Se puntúan como máximo {{rows}} filas.",
+      "tasks": { "classification": "modelos de sí/no y categorías", "regression": "modelos de números", "time_series": "pronósticos (puntos de historia)" }
+    },
     "upload": "Subir un CSV",
     "uploading": "Subiendo…",
     "target": "Columna de resultado",

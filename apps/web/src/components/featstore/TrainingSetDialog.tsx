@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { dataSourcesApi, featureStoreApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -16,6 +15,7 @@ import { Select } from '@/components/ui/Select';
 import { formatInteger } from '@/i18n/format';
 import { featPlatformApi, type JoinEngine, type TrainingSetSql } from '@/api/featPlatform';
 import type { TrainingSet, TrainingSetBody, TrainingSetPreview } from './featstoreTypes';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const PREVIEW_COLUMNS = 12;
 
@@ -293,7 +293,7 @@ export function TrainingSetDialog({
                 {t('featureStore.platform.engine.showSql')}
               </Button>
             </div>
-            {sqlRun.isError ? <p className="error">{errorMessage(sqlRun.error)}</p> : null}
+            {sqlRun.isError ? <ErrorBanner error={sqlRun.error} /> : null}
             {sqlPlan ? (
               sqlPlan.pushable && sqlPlan.sql ? (
                 <pre className="max-h-48 overflow-auto rounded bg-ink-50 p-2 text-[12px] dark:bg-ink-800" data-testid="warehouse-sql">
@@ -363,8 +363,8 @@ export function TrainingSetDialog({
           </div>
         ) : null}
 
-        {previewRun.isError ? <p className="error">{errorMessage(previewRun.error)}</p> : null}
-        {build.isError ? <p className="error">{errorMessage(build.error)}</p> : null}
+        {previewRun.isError ? <ErrorBanner error={previewRun.error} /> : null}
+        {build.isError ? <ErrorBanner error={build.error} /> : null}
       </div>
     </Dialog>
   );

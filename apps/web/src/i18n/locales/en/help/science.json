@@ -1,0 +1,50 @@
+{
+  "what": {
+    "title": "Science tools",
+    "body": "Ready-made calculations for statistics, symbolic math, numerics, units, chemistry, signals and curve fitting. Every run is saved, can be swept over inputs and added to a report."
+  },
+  "tabs": {
+    "title": "Science sections",
+    "body": "Tools runs one calculation. History keeps every run. Sweeps repeat a tool while some numbers change. Reports gather text, equations and results to export."
+  },
+  "history": {
+    "title": "Run history",
+    "body": "Every run is stored with its inputs and result. Open one to load the inputs back into the form and see the stored result without running it again."
+  },
+  "sweeps": {
+    "title": "Sweep",
+    "body": "Runs one tool many times while chosen numbers change, then charts one output metric against them. One changing number draws a line; two draw a heat map."
+  },
+  "sweepMethod": {
+    "title": "Sweep method",
+    "body": "Grid tries every combination of the steps you give. Latin hypercube, Sobol and random draw a fixed number of points that spread over the ranges, which is cheaper with many parameters."
+  },
+  "sweepBackend": {
+    "title": "Where a sweep runs",
+    "body": "This server runs a few points at a time with strict limits. Compute agents are machines you connected to the workspace; they pick up the points and run them without loading the server."
+  },
+  "reports": {
+    "title": "Reports",
+    "body": "A report is a list of blocks: headings, text with math, equations and results of runs. It exports to Markdown, LaTeX or HTML, with the tool, inputs and time of each result."
+  },
+  "reportBlocks": {
+    "title": "Report blocks",
+    "body": "Text accepts Markdown and math between $...$ (inline) or $$...$$ (display). A run block embeds the stored result of a run, so the report can be repeated."
+  },
+  "saveTracking": {
+    "title": "Save to tracking",
+    "body": "Creates a tracking run in a project with the inputs as parameters, the numbers as metrics and the result as files, so you can compare it with your experiments."
+  },
+  "caps": {
+    "title": "Evaluation limits",
+    "body": "This installation limits the seconds per run, the points per sweep and the saved reports. When a limit is reached the message says which one. Limits do not remove saved work."
+  },
+  "formula": {
+    "title": "Formula syntax",
+    "body": "Write formulas like 2*x^2 + sin(x) / y. Use * for products and ^ or ** for powers. Functions: sin, cos, tan, exp, log, sqrt, abs. Constants: pi, e. No other code is run."
+  },
+  "tableInput": {
+    "title": "Table input",
+    "body": "Paste CSV or tab-separated text (the first row may be the headers), or pick a dataset of this workspace and its columns. Pasted text is read in your browser."
+  }
+}

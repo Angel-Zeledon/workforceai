@@ -15,8 +15,8 @@ import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 import { llmApi } from '@/api/endpoints';
 import { RiskFlagPills } from '@/components/RiskFlagPills';
-import { errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface RunExplainerCardProps {
   runId: string;
@@ -55,7 +55,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
         </button>
       </header>
 
-      {explain.error && <p className="error">{errorMessage(explain.error)}</p>}
+      {explain.error && <ErrorBanner error={explain.error} />}
 
       {advice && (
         <div className="space-y-4 border-t border-ink-200 dark:border-ink-800 pt-4">

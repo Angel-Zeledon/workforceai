@@ -18,6 +18,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { CopyButton, ErrorLine, Field, OnceSecret, Pre } from './shipCommon';
 import { errorCode, errorParams, iframeSnippet, inputCls, monoCls, pythonSnippet, useShipT } from './shipHelpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const fmtScore = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(3));
 
@@ -199,6 +200,7 @@ function PublicationCard({
   canWrite: boolean;
   onToken: (p: AgentPublication) => void;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -230,6 +232,8 @@ function PublicationCard({
   const baseUrl = `${origin}${pub.openai_base_url}`;
   const snippet = pythonSnippet(baseUrl, pub.alias, wsId);
   return (
+    <>
+      {dialog}
     <li className="space-y-3 rounded-md border border-ink-200 p-3 text-[13px] dark:border-ink-700">
       <div className="flex flex-wrap items-center gap-2">
         <code className="text-sm font-semibold">{pub.alias}</code>
@@ -351,7 +355,7 @@ function PublicationCard({
               type="button"
               className="btn-ghost text-red-600 dark:text-red-400"
               onClick={() => {
-                if (window.confirm(tt('publish.confirmDelete', { alias: pub.alias }))) remove.mutate();
+                ask({ kind: 'remove', name: pub.alias, confirmLabel: tt('publish.unpublish'), body: tt('publish.confirmDelete', { alias: pub.alias }), onConfirm: () => remove.mutate() });
               }}
             >
               {tt('publish.unpublish')}
@@ -361,6 +365,7 @@ function PublicationCard({
       ) : null}
       <ErrorLine error={patch.error ?? check.error ?? token.error ?? remove.error} />
     </li>
+    </>
   );
 }
 

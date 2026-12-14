@@ -9,6 +9,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { dyn } from './inbox.helpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const FIELD =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -17,6 +18,7 @@ const SEVERITIES: Severity[] = ['info', 'warning', 'error'];
 
 /** Admins: send the workspace's events to Slack, Teams, PagerDuty or a webhook. */
 export function InboxRoutes({ workspaceId, isAdmin }: { workspaceId: string; isAdmin: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t: tt } = useTranslation('inbox');
   const t = dyn(tt);
   const qc = useQueryClient();
@@ -67,6 +69,8 @@ export function InboxRoutes({ workspaceId, isAdmin }: { workspaceId: string; isA
   const err = create.error ?? patch.error ?? remove.error ?? test.error;
 
   return (
+    <>
+      {dialog}
     <section aria-label={t('routes.title')} className="space-y-4">
       <div>
         <h2 className="inline-flex items-center gap-1 text-[14px] font-semibold text-ink-900 dark:text-ink-50">
@@ -114,7 +118,7 @@ export function InboxRoutes({ workspaceId, isAdmin }: { workspaceId: string; isA
                 <Button disabled={test.isPending} onClick={() => test.mutate(r.id)}>
                   {t('routes.test')}
                 </Button>
-                <Button disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>
+                <Button disabled={remove.isPending} onClick={() => ask({ kind: 'remove', onConfirm: () => remove.mutate(r.id) })}>
                   {t('routes.remove')}
                 </Button>
               </div>
@@ -195,5 +199,6 @@ export function InboxRoutes({ workspaceId, isAdmin }: { workspaceId: string; isA
         </p>
       )}
     </section>
+    </>
   );
 }

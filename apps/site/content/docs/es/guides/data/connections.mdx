@@ -1,5 +1,5 @@
 ---
-sourceHash: "afaeed67ae45"
+sourceHash: "eb134e49ea28"
 title: "Conectar una base de datos"
 description: "Conecta PostgreSQL, MySQL y otras fuentes, guarda las credenciales como secretos y consulta tablas en solo lectura."
 status: complete
@@ -32,6 +32,7 @@ Dos cosas hacen esto posible:
 | HubSpot | Experimental |
 | Klaviyo | Experimental |
 | Holded | Beta |
+| Google Sheets | Experimental ([guía](/docs/guides/data/connect-google-sheets/)) |
 
 **Beta** (Holded) significa que sigue la API documentada del proveedor pero algunas respuestas aún se suponen: compara sus cifras con las tuyas. **Estable** significa que el conector se prueba contra una base de datos real. Los conectores **Experimental** están construidos según la interfaz documentada del proveedor, pero todavía no se verificaron contra el servicio real. La aplicación muestra una insignia **Experimental** junto a ellos. Pruébalos primero con datos no críticos.
 
@@ -231,6 +232,15 @@ Escribe un **Nombre de la fuente de datos** y selecciona **Agregar fuente de dat
 </Steps>
 
 Para obtener datos más recientes después, abre **Versiones** en la fuente de datos y selecciona **Actualizar ahora**. Esto vuelve a leer la tabla o a ejecutar la consulta, y guarda una nueva versión, de modo que las ejecuciones conservan un registro de los datos exactos que usaron.
+
+## Mantener los datos al día
+
+Una fuente de datos que viene de un enlace o de una conexión se puede actualizar de forma programada: ábrela y usa **Mantener estos datos al día** para elegir cada hora, día o semana. Dos cosas te avisan cuando deja de estar al día:
+
+- **Límite de frescura (horas, opcional).** Lo máximo que una copia puede pasar sin una actualización correcta, de 1 a 8760 horas. Déjalo vacío para no tener límite. La tarjeta muestra *Última actualización ..., hace N h, límite M h* y una insignia ámbar **Obsoleto** cuando la copia supera el límite. Los paneles de control que leen la fuente muestran la misma insignia en sus paneles.
+- **Una actualización fallida.** La tarjeta muestra *Falló la última actualización* con el código de error, y la copia anterior sigue en uso.
+
+Se avisa al propietario una vez por problema, en la bandeja de entrada y por e-mail, y se dispara un evento de webhook si tienes uno configurado: `data_source.stale` cuando se pasa el límite y `data_source.refresh_failed` cuando falla una actualización programada. El aviso vuelve a activarse solo después de la siguiente actualización correcta. Solo los administradores del espacio de trabajo pueden cambiar el límite.
 
 ## Límites
 

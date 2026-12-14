@@ -41,6 +41,9 @@ from pycaret_server.billing.account_limits import check_endpoint_predictions
 from pycaret_server.config import get_settings
 from pycaret_server.crypto import encrypt
 from pycaret_server.db import Deployment, DeploymentChallenger, Pipeline, get_db
+from pycaret_server.deploytargets import service as target_service
+from pycaret_server.deploytargets import vllm
+from pycaret_server.deploytargets.spec import clean_image
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import enforce_limit
 from pycaret_server.serving_ops import async_predict, gateway, launcher, loadtest, manifests, rollouts, slo
@@ -127,6 +130,10 @@ def serialise_runtime(db: Session, rt: ServingRuntime) -> dict[str, Any]:
         "cpu": rt.cpu,
         "memory_mb": rt.memory_mb,
         "max_models": rt.max_models,
+        "engine": rt.engine,
+        "engine_config": rt.engine_config,
+        "gpu_pool_id": rt.gpu_pool_id,
+        "compute_pool_id": rt.compute_pool_id,
         "status": rt.status,
         "status_detail": rt.status_detail,
         "checked_at": _iso(rt.checked_at),
@@ -205,6 +212,31 @@ def _apply_runtime_fields(db: Session, rt: ServingRuntime, payload: dict, *, cre
         rt.memory_mb = _num(payload, "memory_mb", 128, 262_144, integer=True)
     if "max_models" in payload:
         rt.max_models = _num(payload, "max_models", 1, settings.serving_runtime_max_models, integer=True)
+    if "engine" in payload:
+        if payload.get("engine") not in ("standard", "vllm"):
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "serving_engine_invalid",
+                "engine must be standard or vllm",
+            )
+        rt.engine = payload["engine"]
+    if rt.engine == "vllm":
+        rt.gpu = True
+        if not rt.gpu_count:
+            rt.gpu_count = 1
+        if "engine_config" in payload or not rt.engine_config:
+            rt.engine_config = vllm.clean_config(payload.get("engine_config"), gpu_count=int(rt.gpu_count))
+            raw_img = (payload.get("engine_config") or {}).get("image")
+            if raw_img:
+                rt.engine_config = {**rt.engine_config, "image": clean_image(raw_img)}
+            raw_ver = (payload.get("engine_config") or {}).get("registered_model_version_id")
+            if raw_ver:
+                rt.engine_config = {**rt.engine_config, "registered_model_version_id": str(raw_ver)[:36]}
+    elif "engine" in payload:
+        rt.engine_config = None
+    if "gpu_pool_id" in payload:
+        pool = target_service.get_pool(db, rt.workspace_id, payload.get("gpu_pool_id"))
+        rt.gpu_pool_id = pool.id if pool else None
     if rt.gpu and not rt.gpu_count:
         rt.gpu_count = 1
     if not rt.gpu:
@@ -218,6 +250,11 @@ def _apply_runtime_fields(db: Session, rt: ServingRuntime, payload: dict, *, cre
             status.HTTP_400_BAD_REQUEST,
             "serving_replicas_invalid",
             "max_replicas must be at least min_replicas",
+        )
+    if rt.gpu_pool_id:
+        pool = target_service.get_pool(db, rt.workspace_id, rt.gpu_pool_id)
+        target_service.require_pool_room(
+            db, pool, int(rt.gpu_count or 0) * int(rt.max_replicas), exclude_runtime=rt.id
         )
     cap = caps["max_runtime_replicas"]
     if cap is not None and rt.max_replicas > cap:
@@ -369,6 +406,12 @@ def start_runtime(runtime_id: str, user: CurrentUser, db: Annotated[Session, Dep
     """Start the runtime's local process (servers with the ``process`` launcher)."""
     rt = _get_runtime(db, runtime_id)
     _require_admin(user, db, rt.workspace_id)
+    if rt.engine == "vllm":
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "serving_vllm_needs_container",
+            "a vLLM runtime runs as a container on a GPU node; apply its manifests or send it to a deploy target",
+        )
     _require_process_launcher()
     launcher.get_launcher().ensure(rt.id, name=rt.name, max_models=rt.max_models)
     rt.status = "starting"
@@ -399,10 +442,11 @@ def runtime_manifests(
     rt = _get_runtime(db, runtime_id)
     _require_access(user, db, rt.workspace_id)
     ext = "yaml"
+    pool = target_service.get_pool(db, rt.workspace_id, rt.gpu_pool_id)
     return {
         "format": format,
         "filename": f"serving-{rt.name}-{format}.{ext}",
-        "content": manifests.render(rt, format),
+        "content": manifests.render(rt, format, node_selector=(pool.node_selector if pool else None)),
     }
 
 

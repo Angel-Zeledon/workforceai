@@ -46,6 +46,8 @@ export interface ReviewStageProps {
   preflight?: ReactNode;
   /** Where to train (`ComputeTargetPicker`). */
   compute?: ReactNode;
+  /** Time and cost before launching (`RunEstimateCard`). */
+  estimate?: ReactNode;
   /** Opens the Results step; left out when nothing was trained. */
   onResults: (() => void) | null;
   children?: ReactNode;
@@ -74,6 +76,7 @@ export function ReviewStage({
   doctor,
   preflight,
   compute,
+  estimate,
   onResults,
   children,
 }: ReviewStageProps) {
@@ -194,6 +197,7 @@ export function ReviewStage({
       )}
 
       {compute}
+      {estimate}
       {!blocker && dirty && !runInFlight && (
         <p data-testid="train-saves" className="mt-4 text-[13px] text-ink-600 dark:text-ink-300">
           {t('reviewStage.saves')}

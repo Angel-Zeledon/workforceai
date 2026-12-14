@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { govern2Api, type CiLink } from '@/api/govern2';
 import { gitApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +9,8 @@ import { Switch } from '@/components/ui/Switch';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime } from '@/i18n/format';
 import { CI_EVENTS, isCommitSha } from './govern2.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 /** GitHub commit status links: registry events reported next to the commit a model came from. */
 export function CiLinksCard({
@@ -21,6 +22,7 @@ export function CiLinksCard({
   modelId: string;
   canAdmin: boolean;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('models');
   const qc = useQueryClient();
   const key = ['registry-ci-links', wsId];
@@ -65,6 +67,8 @@ export function CiLinksCard({
   const err = create.error ?? patch.error ?? remove.error ?? test.error ?? links.error;
 
   return (
+    <>
+      {dialog}
     <section aria-labelledby="g2-ci" className="space-y-3">
       <SectionHeader id="g2-ci" title={t('govern2.ci.title')} description={t('govern2.ci.subtitle')} />
       {visible.length === 0 && <p className="text-sm text-ink-500">{t('govern2.ci.empty')}</p>}
@@ -94,7 +98,7 @@ export function CiLinksCard({
                     <Button
                       variant="ghost"
                       aria-label={t('govern2.ci.removeAria', { repo: repoName(l) })}
-                      onClick={() => remove.mutate(l.id)}
+                      onClick={() => ask({ kind: 'remove', name: repoName(l), onConfirm: () => remove.mutate(l.id) })}
                     >
                       {t('govern2.ci.remove')}
                     </Button>
@@ -203,8 +207,9 @@ export function CiLinksCard({
         </div>
       )}
       {err && (
-        <p role="alert" className="text-[12.5px] text-red-600 dark:text-red-400">{errorMessage(err)}</p>
+        <ErrorBanner error={err} />
       )}
     </section>
+    </>
   );
 }

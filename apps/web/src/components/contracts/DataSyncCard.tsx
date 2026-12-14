@@ -8,8 +8,10 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { ErrorLine, Field, inputCls, useT } from '@/components/transforms/common';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 export function DataSyncCard({ dataSourceId, canWrite }: { dataSourceId: string; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['sync', dataSourceId], queryFn: () => syncApi.get(dataSourceId) });
@@ -38,6 +40,8 @@ export function DataSyncCard({ dataSourceId, canWrite }: { dataSourceId: string;
   if (!q.data?.supported) return null; // only databases and warehouses can sync incrementally
   const st = q.data.state;
   return (
+    <>
+      {dialog}
     <Card>
       <div className="space-y-3">
         <div className="flex items-center gap-1.5">
@@ -70,10 +74,11 @@ export function DataSyncCard({ dataSourceId, canWrite }: { dataSourceId: string;
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>{tt('sync.save')}</Button>
             {mode !== 'full' ? <Button disabled={full.isPending} onClick={() => full.mutate()}>{tt('sync.readAll')}</Button> : null}
-            {st ? <Button disabled={reset.isPending} onClick={() => reset.mutate()}>{tt('sync.reset')}</Button> : null}
+            {st ? <Button disabled={reset.isPending} onClick={() => ask({ kind: 'remove', onConfirm: () => reset.mutate() })}>{tt('sync.reset')}</Button> : null}
           </div>
         ) : null}
       </div>
     </Card>
+    </>
   );
 }

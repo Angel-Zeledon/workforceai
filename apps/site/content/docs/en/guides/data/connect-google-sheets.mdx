@@ -1,0 +1,78 @@
+---
+title: "Connect a Google Sheet"
+description: "Read a Google Sheet as a live data source: shared by link, with an API key, or with a read-only service account, then refresh it on a schedule."
+status: complete
+updated: "2026-12-14"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+A **Google Sheets** connection reads one spreadsheet as a table, every time you refresh it. It is a live source: unlike an uploaded file, it can be refreshed on a schedule and kept honest with a [freshness limit](/docs/guides/data/connections/). mlflow only reads; it never writes to your sheet.
+
+Open **Data > Add data > Connect a database**, pick **Google Sheets** (or use **Settings > Connections > New connection**), and fill in:
+
+| Field | What to enter |
+|---|---|
+| **Spreadsheet (link or id)** | The address of the sheet (`https://docs.google.com/spreadsheets/d/...`) or just its id. Only Google addresses are accepted. |
+| **Sheet tab (optional)** | The tab to read. Empty reads the first tab. |
+| **Range (optional)** | Part of the tab in A1 style, for example `A1:F200`. Empty reads the whole tab. |
+| **How mlflow reads the sheet** | One of the three modes below. |
+
+The first row of the tab (or of the range) must hold the column names. A column with no name is called `column_1`, `column_2` and so on, and repeated names get a suffix. A sheet may have up to 500,000 rows; choose a smaller range for bigger ones.
+
+## Three ways to give access
+
+<Tabs>
+<Tab label="Anyone with the link">
+
+No key at all. This is the default.
+
+1. In Google Sheets press **Share**.
+2. Under **General access** choose **Anyone with the link** and set the role to **Viewer**.
+3. Paste the link into **Spreadsheet** and press **Test connection**.
+
+The secret field does not appear in this mode. Only the tab you name is offered as a table, because the sheet cannot be asked for its list of tabs without a key.
+
+</Tab>
+<Tab label="Google API key">
+
+For a sheet that is already shared by link, read through the Google Sheets API.
+
+1. In Google Cloud Console enable the **Google Sheets API** and create an **API key**.
+2. Restrict the key to the Google Sheets API.
+3. Choose **Google API key** and paste the key. It is required in this mode.
+
+The key is stored encrypted as a workspace secret and is never shown again. With a key, every tab of the spreadsheet is offered as a table.
+
+</Tab>
+<Tab label="Service account">
+
+For a private sheet.
+
+1. In Google Cloud Console create a **service account** and add a **JSON key**.
+2. Choose **Service account (private sheet)** and paste the whole JSON key. It is required in this mode.
+3. The form reads the account's e-mail from the key and shows it: **Share the sheet with that e-mail as Viewer**.
+4. In Google Sheets press **Share**, add that e-mail with the **Viewer** role, and press **Test connection**.
+
+Every tab the account can see is offered as a table.
+
+</Tab>
+</Tabs>
+
+## Add the data
+
+After a successful test, pick the tab from the **Table** list (each tab is one table), check it with **Preview rows**, name it and press **Add data source**. From then on it works like any data source: Explore, metrics, dashboards and training all read it.
+
+## Keep it fresh
+
+Open the data source and use **Keep this data up to date** to refresh it every hour, day or week. Set a **Freshness limit** in hours and mlflow marks the data **Stale**, and tells the owner, when the last good refresh is older than that. A failed refresh keeps the previous copy in use and also tells the owner. See [Connect a database](/docs/guides/data/connections/) and [Dashboards in depth](/docs/modeling/dashboards-in-depth/).
+
+## Security notes
+
+- **Read-only.** The service account key is asked for the `spreadsheets.readonly` scope only, so it can read sheets and nothing else. Share the sheet as **Viewer**; the account never needs more.
+- **Only Google is contacted.** mlflow builds the address from the sheet id itself and never follows an address taken from your input. It talks to `docs.google.com`, `sheets.googleapis.com` and Google's sign-in token address, and follows at most two redirects, only inside Google.
+- **Not shared is reported as not shared.** If Google asks for a sign-in, the test says the sheet is not shared and tells you how to share it.
+- **Keys are secrets.** The API key or the JSON key is encrypted in the workspace and never shown again. Delete the key in Google Cloud Console to cut access at once.
+- **Size.** Each read is limited in bytes and in rows, so a very large sheet is refused with a message instead of slowing the server.
+
+Back to [Connect a database](/docs/guides/data/connections/).

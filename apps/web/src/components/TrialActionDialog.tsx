@@ -26,7 +26,6 @@ import { Dialog } from './Dialog';
 import { hpoApi, runsApi } from '@/api/endpoints';
 import type { HpoDefaults } from '@/api/types';
 import { useNavigate } from 'react-router-dom';
-import { errorMessage } from '@/api/client';
 import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText';
 import { MAX_ESTIMATORS, MIN_ESTIMATORS, clampEstimators } from './trialActionLimits';
 import { formatFixed } from '@/i18n/format';
@@ -34,6 +33,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { HpoRunOptions } from '@/components/HpoRunOptions';
 import { HpoSpaceEditor } from '@/components/HpoSpaceEditor';
 import { cleanSpace, validateSpace } from '@/components/hpoSpace';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // ─── Tune ────────────────────────────────────────────────────────
 
@@ -251,7 +251,7 @@ function HpoTuneDialog({
           canTrainBest={defaults.objectives.length === 1}
         />
         {mut.error && (
-          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+          <ErrorBanner error={mut.error} />
         )}
         <DialogFooter
           onClose={onClose}
@@ -375,7 +375,7 @@ function LegacyTuneDialog({
           </div>
         </div>
         {mut.error && (
-          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+          <ErrorBanner error={mut.error} />
         )}
         <DialogFooter
           onClose={onClose}
@@ -480,7 +480,7 @@ export function EnsembleDialog({
           </div>
         </div>
         {mut.error && (
-          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+          <ErrorBanner error={mut.error} />
         )}
         <DialogFooter
           onClose={onClose}
@@ -571,7 +571,7 @@ export function CalibrateDialog({
           </div>
         </fieldset>
         {mut.error && (
-          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+          <ErrorBanner error={mut.error} />
         )}
         <DialogFooter
           onClose={onClose}

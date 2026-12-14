@@ -67,7 +67,17 @@
     "bar": "Bar chart",
     "line": "Line chart",
     "pie": "Pie chart",
-    "text": "Text"
+    "text": "Text",
+    "gauge": "Gauge",
+    "scatter": "Scatter plot",
+    "area": "Area chart",
+    "stacked_bar": "Stacked bars",
+    "stacked_area": "Stacked areas",
+    "combo": "Bars and lines",
+    "heatmap": "Heat map",
+    "funnel": "Funnel",
+    "map": "Map",
+    "retention": "Retention matrix"
   },
   "panel": {
     "title": "Panel title",
@@ -110,7 +120,12 @@
       "deploymentKind": "a KPI, line or bar panel",
       "deployment": "deployment",
       "measure": "number",
-      "days": "days (1 to 365)"
+      "days": "days (1 to 365)",
+      "semanticModel": "semantic model",
+      "semanticMeasures": "at least one measure",
+      "pivot": "saved pivot",
+      "retentionPivot": "a saved cohort pivot (set \"Based on\" to a saved pivot)",
+      "planKind": "a saved question (set \"Based on\" to a saved question)"
     },
     "save": "Save panel",
     "modeQuery": "A saved SQL query",

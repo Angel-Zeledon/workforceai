@@ -227,7 +227,7 @@ describe('no raw literals', () => {
   it('project card next step follows real run stats', async () => {
     api.experimentsList.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1', '/workspaces/:id', <WorkspaceDetail />));
-    expect((await screen.findAllByText(pseudo('Next: add data and build a pipeline'))).length).toBe(2);
+    expect((await screen.findAllByText(pseudo('Next: add data and build a recipe'))).length).toBe(2);
   });
 
   it('get-started checklist error state', async () => {
@@ -264,7 +264,7 @@ describe('no raw literals', () => {
     renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
     await screen.findByText(pseudo('No runs yet'));
     expect(screen.getByText(pseudo('Read-only'))).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: pseudo('New pipeline') })).toBeNull();
+    expect(screen.queryByRole('link', { name: pseudo('New recipe') })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: pseudo('More actions') }));
     await userEvent.click(screen.getByRole('menuitem', { name: pseudo('Members and access') }));
     const dialog = await screen.findByRole('dialog');

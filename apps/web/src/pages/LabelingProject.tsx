@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/client';
 import { membersApi } from '@/api/endpoints';
 import {
   labelingApi,
@@ -31,6 +30,8 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 type Tab = 'work' | 'review' | 'progress' | 'setup';
 
@@ -152,7 +153,7 @@ function Work({ project }: { project: Project }) {
           })}
         </div>
       ) : null}
-      {send.isError ? <p className="mt-2 text-sm text-red-600">{errorMessage(send.error)}</p> : null}
+      {send.isError ? <ErrorBanner error={send.error} className="mt-2" /> : null}
       <div className="mt-4 flex gap-2">
         <Button variant="primary" disabled={!canSubmit(project.task, value) || send.isPending} onClick={() => send.mutate(false)}>
           {t('labeling.work.submit')} <kbd className="ml-1 text-xs opacity-70">Enter</kbd>
@@ -395,7 +396,7 @@ function Review({ project }: { project: Project }) {
         </Card>
       ))}
       {q.data && q.data.items.length === 0 ? <p className="text-sm text-ink-500">{t('labeling.review.none')}</p> : null}
-      {decide.isError ? <p className="text-sm text-red-600">{errorMessage(decide.error)}</p> : null}
+      {decide.isError ? <ErrorBanner error={decide.error} /> : null}
     </div>
   );
 }
@@ -446,6 +447,7 @@ function Progress({ project }: { project: Project }) {
 // ----------------------------------------------------------------- setup
 
 function Setup({ project }: { project: Project }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const members = useQuery({ queryKey: ['labeling-members', project.id], queryFn: () => labelingApi.members(project.id) });
@@ -470,13 +472,15 @@ function Setup({ project }: { project: Project }) {
   const exp = useMutation({ mutationFn: () => labelingApi.exportLabels(project.id, { column, only_labeled: true }), onSuccess: refresh });
   const field = 'rounded-md border border-ink-300 px-2 py-1 text-sm dark:bg-ink-900';
   return (
+    <>
+      {dialog}
     <div className="space-y-3">
       <Card header={<span className="inline-flex items-center gap-1">{t('labeling.setup.team')} <HelpTip id="data.labelingAnnotators" /></span>}>
         <ul className="mb-3 text-sm">
           {(members.data ?? []).map((m) => (
             <li key={m.user_id} className="flex items-center justify-between">
               <span>{m.name ?? m.email} · {t(`labeling.role.${m.role}`)} · {m.answered}</span>
-              <Button onClick={() => drop.mutate(m.user_id)}>{t('labeling.setup.remove')}</Button>
+              <Button onClick={() => ask({ kind: 'remove', onConfirm: () => drop.mutate(m.user_id) })}>{t('labeling.setup.remove')}</Button>
             </li>
           ))}
         </ul>
@@ -495,7 +499,7 @@ function Setup({ project }: { project: Project }) {
           <HelpTip id="data.lblRole" />
           <Button disabled={!who} onClick={() => add.mutate()}>{t('labeling.setup.add')}</Button>
         </div>
-        {add.isError ? <p className="text-sm text-red-600">{errorMessage(add.error)}</p> : null}
+        {add.isError ? <ErrorBanner error={add.error} /> : null}
       </Card>
       <Card header={<span className="inline-flex items-center gap-1">{t('labeling.setup.active')} <HelpTip id="data.labelingActive" /></span>}>
         <p className="text-sm text-ink-500">{t('labeling.setup.activeBody', { labeled: al.data?.labeled ?? 0 })}</p>
@@ -505,7 +509,7 @@ function Setup({ project }: { project: Project }) {
           </Button>
           <Button onClick={() => rank.mutate()}>{t('labeling.setup.rank')}</Button>
         </div>
-        {rank.isError ? <p className="text-sm text-red-600">{errorMessage(rank.error)}</p> : null}
+        {rank.isError ? <ErrorBanner error={rank.error} /> : null}
       </Card>
       <Card header={<WithHelp id="data.lblExport">{t('labeling.setup.export')}</WithHelp>}>
         <p className="text-sm text-ink-500">{t('labeling.setup.exportBody')}</p>
@@ -515,8 +519,9 @@ function Setup({ project }: { project: Project }) {
           <Button variant="primary" onClick={() => exp.mutate()} disabled={!column || exp.isPending}>{t('labeling.setup.exportNow')}</Button>
         </div>
         {exp.data ? <p className="mt-2 text-sm">{t('labeling.setup.exported', { rows: exp.data.rows, version: exp.data.version })}</p> : null}
-        {exp.isError ? <p className="text-sm text-red-600">{errorMessage(exp.error)}</p> : null}
+        {exp.isError ? <ErrorBanner error={exp.error} /> : null}
       </Card>
     </div>
+    </>
   );
 }

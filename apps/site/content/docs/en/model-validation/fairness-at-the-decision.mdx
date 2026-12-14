@@ -125,3 +125,8 @@ Body of the POST: `columns`, `custom_groups`, `test_only` (`data_source_id`, `id
 ## Limits
 
 Fairness numbers can point at a problem; they cannot prove a model is fair. A small or noisy group gives no conclusion, a proxy column can carry a protected attribute into the model, and past decisions can make labels unequal. Keep a person responsible for the decision, as the EU AI Act expects for credit scoring.
+
+## In the app: summary and history
+
+- The model's Fairness tab ends with **Summary for reports**: the stored result in the format above (`GET /runs/{run}/trials/{trial}/fairness/summary`), with the status per attribute, the monitoring history and the limits. **Download JSON** saves it as a file.
+- Under the scheduled check, **Past checks** lists every check of the deployment, newest first, with its status and number of flags (`GET /deployments/{id}/fairness-checks`). **Load more** shows older ones.

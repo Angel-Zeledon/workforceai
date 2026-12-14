@@ -23,6 +23,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { ErrorLine, Field, StatusText, Th } from './shipCommon';
 import { codeText, inputCls, monoCls, rowCls, tableCls, theadCls, usd, useShipT } from './shipHelpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 // ------------------------------------------------------------------ check editor
 
@@ -478,6 +479,7 @@ export function EvalsTab({
   catalog: AgentCatalog | undefined;
   canWrite: boolean;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<{ editing: EvalSet | null } | null>(null);
@@ -501,6 +503,8 @@ export function EvalsTab({
   const endpoints = (catalog?.resources?.llm_endpoints ?? []).map((e) => e.name);
   const runRows = runs.data ?? [];
   return (
+    <>
+      {dialog}
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-1">
@@ -559,7 +563,7 @@ export function EvalsTab({
                     type="button"
                     className="btn-ghost text-red-600 dark:text-red-400"
                     onClick={() => {
-                      if (window.confirm(tt('evals.confirmDelete', { name: s.name }))) remove.mutate(s.id);
+                      ask({ kind: 'delete', name: s.name, body: tt('evals.confirmDelete', { name: s.name }), onConfirm: () => remove.mutate(s.id) });
                     }}
                   >
                     {tt('common.delete')}
@@ -637,5 +641,6 @@ export function EvalsTab({
         {openRun ? <EvalRunDetail wsId={wsId} runId={openRun} /> : null}
       </Dialog>
     </div>
+    </>
   );
 }

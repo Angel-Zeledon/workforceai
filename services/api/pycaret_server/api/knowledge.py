@@ -89,7 +89,7 @@ def knowledge_summary(
             "max_chunks": s.rag_max_chunks_workspace,
             "max_file_mb": s.rag_max_file_bytes // (1024 * 1024),
             "max_pages": s.rag_max_pages,
-            "kinds": list(("pdf", "docx", "txt", "md")),
+            "kinds": ["pdf", "docx", "html", "txt", "md"],
             "max_question_chars": s.rag_question_max_chars,
         },
         "llm_available": llm_available(db, workspace_id),
@@ -133,6 +133,9 @@ def add_document(
     doc = service.index_document(
         db, workspace_id=workspace_id, user_id=user.id, filename=file.filename or "document", raw=raw
     )
+    from pycaret_server.ragops import knowledge_bridge
+
+    knowledge_bridge.mirror(db, workspace_id, doc.id, app=request.app, user_id=user.id)
     return _doc(doc)
 
 
@@ -147,7 +150,12 @@ def delete_document(
 ) -> None:
     """Delete a document with all its passages and vectors. Needs a workspace role that can write."""
     require_workspace_writer(user, db, workspace_id)
-    service.delete_document(db, _own_doc(db, workspace_id, document_id))
+    doc = _own_doc(db, workspace_id, document_id)
+    sha = doc.sha256
+    service.delete_document(db, doc)
+    from pycaret_server.ragops import knowledge_bridge
+
+    knowledge_bridge.unmirror(db, workspace_id, sha)
 
 
 @router.post("/llm/workspaces/{workspace_id}/knowledge/ask")

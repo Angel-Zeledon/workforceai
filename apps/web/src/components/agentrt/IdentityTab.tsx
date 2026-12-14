@@ -6,11 +6,13 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
 import { ErrorLine, Field } from './shipCommon';
 import { errorCode, inputCls, useShipT } from './shipHelpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const ROLES: IdentityRole[] = ['service_account', 'viewer', 'member'];
 const SCOPES: IdentityScope[] = ['read', 'predict', 'write'];
 
 export function IdentityTab({ wsId, agentId, isAdmin, runsAsAgent }: { wsId: string; agentId: string; isAdmin: boolean; runsAsAgent: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const ident = useQuery({ queryKey: ['agent-identity', wsId, agentId], queryFn: () => agentShipApi.identity(wsId, agentId) });
@@ -31,6 +33,8 @@ export function IdentityTab({ wsId, agentId, isAdmin, runsAsAgent }: { wsId: str
   const remove = useMutation({ mutationFn: () => agentShipApi.deleteIdentity(wsId, agentId), onSuccess: refresh });
   const adminOnly = [put.error, remove.error].some((e) => errorCode(e) === 'agent_identity_admin_only');
   return (
+    <>
+      {dialog}
     <div className="max-w-2xl space-y-4">
       <div className="flex items-start gap-1">
         <p className="hint">{tt('identity.intro')}</p>
@@ -93,7 +97,7 @@ export function IdentityTab({ wsId, agentId, isAdmin, runsAsAgent }: { wsId: str
                 type="button"
                 className="btn-ghost text-red-600 dark:text-red-400"
                 onClick={() => {
-                  if (window.confirm(tt('identity.confirmRemove'))) remove.mutate();
+                  ask({ kind: 'remove', body: tt('identity.confirmRemove'), onConfirm: () => remove.mutate() });
                 }}
               >
                 {tt('identity.remove')}
@@ -112,5 +116,6 @@ export function IdentityTab({ wsId, agentId, isAdmin, runsAsAgent }: { wsId: str
         <ErrorLine error={put.error ?? remove.error} />
       )}
     </div>
+    </>
   );
 }

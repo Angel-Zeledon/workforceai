@@ -52,7 +52,12 @@ def maturity(kind: str) -> str:
     """Return ``"stable"``, ``"beta"`` or ``"experimental"`` for a driver kind."""
     if kind in _BETA_KINDS:
         return "beta"
-    return "stable" if kind in _STABLE_KINDS else "experimental"
+    if kind in _STABLE_KINDS:
+        return "stable"
+    from pycaret_server.connectors.spec import spec_for
+
+    spec = spec_for(kind)
+    return spec.maturity if spec is not None and not spec.legacy_form else "experimental"
 
 
 # The Python module a kind needs at connection time (``None``: nothing optional).
@@ -99,6 +104,7 @@ _CATEGORIES: dict[str, str] = {
     "woocommerce": "store",
     "hubspot": "store",
     "http": "http",
+    "google_sheets": "http",
     "huggingface": "hub",
     "wandb": "tracker",
     "comet": "tracker",
@@ -106,11 +112,23 @@ _CATEGORIES: dict[str, str] = {
 #: Kinds that hold a token only: they have no table to read.
 NON_TABLE_KINDS = frozenset({"huggingface", "wandb", "comet"})
 #: Kinds that read files from a bucket (path / format config, browse, export).
-OBJECT_KINDS = frozenset({"s3", "gcs", "azure_blob"})
+OBJECT_KINDS = frozenset({"s3", "gcs", "azure_blob", "adls_gen2"})
 
 
 def category(kind: str) -> str:
-    return _CATEGORIES.get(kind, "other")
+    if kind in _CATEGORIES:
+        return _CATEGORIES[kind]
+    # w1-connectors: kinds added by ``pycaret_server.connectors`` take their category from the spec.
+    from pycaret_server.connectors.spec import spec_for
+
+    spec = spec_for(kind)
+    if spec is None:
+        return "other"
+    if spec.upload_format:
+        return "file"
+    if spec.sql:
+        return "sql"
+    return "nosql" if spec.group == "nosql" else ("http" if spec.group == "apis" else "sql")
 
 
 def availability(kind: str) -> tuple[bool, str | None]:
@@ -120,6 +138,12 @@ def availability(kind: str) -> tuple[bool, str | None]:
     import importlib.util
 
     need = _REQUIRES.get(kind)
+    if need is None:
+        from pycaret_server.connectors.spec import spec_for
+
+        spec = spec_for(kind)
+        if spec is not None and spec.module:
+            need = (spec.module, spec.package or spec.module)
     if need is None:
         return True, None
     module, package = need
@@ -132,18 +156,23 @@ def availability(kind: str) -> tuple[bool, str | None]:
 
 def catalogue() -> list[dict[str, object]]:
     """Registered kinds with their maturity label and whether they are installed."""
+    from pycaret_server.connectors.spec import spec_for
+
     out: list[dict[str, object]] = []
     for k in list_kinds():
         ok, package = availability(k)
-        out.append(
-            {
-                "kind": k,
-                "maturity": maturity(k),
-                "available": ok,
-                "missing_package": package,
-                "category": category(k),
-            }
-        )
+        row: dict[str, object] = {
+            "kind": k,
+            "maturity": maturity(k),
+            "available": ok,
+            "missing_package": package,
+            "category": category(k),
+        }
+        spec = spec_for(k)
+        if spec is not None:
+            # The gallery (grouped, searchable) and the generic forms read these.
+            row["spec"] = spec.as_dict()
+        out.append(row)
     return out
 
 
@@ -160,6 +189,7 @@ def _bootstrap() -> None:
     from pycaret_server.datasources.parquet_driver import ParquetUploadDriver
     from pycaret_server.datasources.postgres_driver import PostgresDriver
     from pycaret_server.datasources.redshift_driver import RedshiftDriver
+    from pycaret_server.datasources.gsheets_driver import GoogleSheetsDriver
     from pycaret_server.datasources.holded_driver import HoldedDriver
     from pycaret_server.datasources.hubspot_driver import HubSpotDriver
     from pycaret_server.datasources.klaviyo_driver import KlaviyoDriver
@@ -185,6 +215,7 @@ def _bootstrap() -> None:
     register("hubspot", HubSpotDriver())
     register("klaviyo", KlaviyoDriver())
     register("holded", HoldedDriver())
+    register("google_sheets", GoogleSheetsDriver())
     # Data at scale: partitioned Parquet datasets and Spark Connect (``scale/``).
     from pycaret_server.scale.driver import ParquetDatasetDriver
     from pycaret_server.scale.spark import SparkDriver
@@ -203,6 +234,11 @@ def _bootstrap() -> None:
     register("huggingface", HuggingFaceDriver())
     register("wandb", WandbDriver())
     register("comet", CometDriver())
+
+    # w1-connectors: the drivers of every other source (files, SQL engines, cloud variants, NoSQL).
+    from pycaret_server.connectors import register_all
+
+    register_all()
 
 
 _bootstrap()

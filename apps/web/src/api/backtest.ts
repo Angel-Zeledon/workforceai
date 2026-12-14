@@ -165,6 +165,14 @@ export interface BacktestPreflight {
   warnings: BacktestWarning[];
 }
 
+export interface BacktestLimits {
+  max_rows: number;
+  min_rows: Record<string, number>;
+  min_per_class: number;
+  margin_pct: number;
+  tasks: string[];
+}
+
 function base(t: BacktestTarget): string {
   return t.kind === 'trial'
     ? `/runs/${t.runId}/trials/${t.trialId}/backtests`
@@ -172,6 +180,7 @@ function base(t: BacktestTarget): string {
 }
 
 export const backtestApi = {
+  limits: () => api.get<BacktestLimits>('/backtests/limits').then((r) => r.data),
   start: (t: BacktestTarget, body: BacktestStart) =>
     api.post<Backtest>(base(t), body).then((r) => r.data),
   list: (t: BacktestTarget) => api.get<Backtest[]>(base(t)).then((r) => r.data),

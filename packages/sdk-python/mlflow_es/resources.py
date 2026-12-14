@@ -3596,6 +3596,207 @@ class Notebooks(_Resource):
         return self._http.json("POST", f"/workspaces/{workspace_id}/notebook-lite-key")
 
 
+class DeployTargets(_Resource):
+    """Deploy where you run: connections to Kubernetes, SageMaker, Azure ML, Vertex AI and
+    Cloud Run, the models deployed to them (revisions, traffic, rollback, autoscaling),
+    GPU pools, serving runtimes applied to Kubernetes, and edge export."""
+
+    # ------------------------------------------------------------ connections
+
+    def list(self, workspace_id: str) -> dict[str, Any]:
+        """``{items, limits, kinds}`` of the workspace's deploy targets."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/deploy-targets") or {"items": []})
+
+    def create(
+        self,
+        workspace_id: str,
+        name: str,
+        kind: str,
+        config: Mapping[str, Any],
+        credentials: Mapping[str, Any] | str,
+    ) -> dict[str, Any]:
+        """Connect a target (admins). ``kind``: kubernetes, sagemaker, azureml, vertex, cloudrun.
+        ``credentials`` are sealed server-side; ``"ambient"`` uses the server's own identity
+        when the operator allowed it."""
+        body = {"name": name, "kind": kind, "config": dict(config), "credentials": credentials}
+        path = f"/workspaces/{workspace_id}/deploy-targets"
+        return dict(self._http.json("POST", path, json=body) or {})
+
+    def get(self, target_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/deploy-targets/{target_id}") or {})
+
+    def update(self, target_id: str, **fields: Any) -> dict[str, Any]:
+        """Change ``name``, ``config`` or replace ``credentials``."""
+        return dict(self._http.json("PATCH", f"/deploy-targets/{target_id}", json=dict(fields)) or {})
+
+    def delete(self, target_id: str) -> None:
+        self._http.request("DELETE", f"/deploy-targets/{target_id}")
+
+    def test(self, target_id: str) -> dict[str, Any]:
+        """Call the platform with the stored credentials: ``{ok, detail, identity}``."""
+        return dict(self._http.json("POST", f"/deploy-targets/{target_id}/test") or {})
+
+    # ------------------------------------------------------------ deployments
+
+    def list_deployments(self, target_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/deploy-targets/{target_id}/deployments") or {"items": []})
+
+    def list_workspace_deployments(self, workspace_id: str) -> dict[str, Any]:
+        path = f"/workspaces/{workspace_id}/target-deployments"
+        return dict(self._http.json("GET", path) or {"items": []})
+
+    def deploy(self, target_id: str, name: str, **settings: Any) -> dict[str, Any]:
+        """Deploy to a target. ``settings``: ``engine`` (kit, vllm, image), ``image``,
+        ``registered_model_version_id`` or ``trial_id``, ``env``, ``resources``, ``autoscale``,
+        ``gpu_pool_id``, ``vllm``, ``monitor``, ``emergency_override``."""
+        body = {"name": name, **settings}
+        return dict(self._http.json("POST", f"/deploy-targets/{target_id}/deployments", json=body) or {})
+
+    def get_deployment(self, deployment_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/target-deployments/{deployment_id}") or {})
+
+    def sync(self, deployment_id: str) -> dict[str, Any]:
+        """Read the state, URL and traffic from the target now."""
+        return dict(self._http.json("POST", f"/target-deployments/{deployment_id}/sync") or {})
+
+    def add_revision(self, deployment_id: str, *, traffic_percent: int = 100, **settings: Any) -> dict[str, Any]:
+        """A new revision; ``traffic_percent`` below 100 makes it a canary."""
+        body = {"traffic_percent": traffic_percent, **settings}
+        path = f"/target-deployments/{deployment_id}/revisions"
+        return dict(self._http.json("POST", path, json=body) or {})
+
+    def set_traffic(self, deployment_id: str, traffic: Mapping[str, int], **extra: Any) -> dict[str, Any]:
+        """``{revision_id: percent}`` adding up to 100."""
+        body = {"traffic": dict(traffic), **extra}
+        return dict(self._http.json("PUT", f"/target-deployments/{deployment_id}/traffic", json=body) or {})
+
+    def rollback(self, deployment_id: str, to_revision_id: str | None = None) -> dict[str, Any]:
+        body = {"to_revision_id": to_revision_id} if to_revision_id else {}
+        return dict(self._http.json("POST", f"/target-deployments/{deployment_id}/rollback", json=body) or {})
+
+    def scaling(
+        self,
+        deployment_id: str,
+        *,
+        autoscale: Mapping[str, Any] | None = None,
+        resources: Mapping[str, Any] | None = None,
+        gpu_pool_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Change autoscaling and/or resources; the platform applies them to the target."""
+        body: dict[str, Any] = {}
+        if autoscale is not None:
+            body["autoscale"] = dict(autoscale)
+        if resources is not None:
+            body["resources"] = dict(resources)
+        if gpu_pool_id is not None:
+            body["gpu_pool_id"] = gpu_pool_id
+        return dict(self._http.json("PATCH", f"/target-deployments/{deployment_id}/scaling", json=body) or {})
+
+    def delete_deployment(self, deployment_id: str, *, forget: bool = False) -> None:
+        """Remove the endpoint on the target (``forget=True`` drops only the record)."""
+        self._http.request(
+            "DELETE", f"/target-deployments/{deployment_id}", params={"forget": "true"} if forget else None
+        )
+
+    def wait_ready(
+        self, deployment_id: str, *, timeout: float = 1800.0, poll_interval: float = 10.0
+    ) -> dict[str, Any]:
+        """Poll until the deployment is ``ready``; raises ``MlflowEsError`` on ``failed``."""
+
+        def done(d: Any) -> bool:
+            if d.get("state") == "failed":
+                raise MlflowEsError(str(d.get("state_detail") or "deployment failed"))
+            return d.get("state") == "ready"
+
+        return _poll(
+            lambda: self.get_deployment(deployment_id),
+            done,
+            timeout=timeout,
+            poll_interval=poll_interval,
+            max_poll_interval=60.0,
+            backoff=1.5,
+            sleep=self._http.sleep,
+            what=f"deployment {deployment_id}",
+        )
+
+    # ------------------------------------------------------------ GPU pools + runtimes
+
+    def list_gpu_pools(self, workspace_id: str) -> dict[str, Any]:
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/gpu-pools") or {"items": []})
+
+    def create_gpu_pool(
+        self, workspace_id: str, name: str, accelerator: str, gpu_capacity: int, node_selector: Mapping[str, str] | None = None
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"name": name, "accelerator": accelerator, "gpu_capacity": gpu_capacity}
+        if node_selector:
+            body["node_selector"] = dict(node_selector)
+        return dict(self._http.json("POST", f"/workspaces/{workspace_id}/gpu-pools", json=body) or {})
+
+    def update_gpu_pool(self, pool_id: str, **fields: Any) -> dict[str, Any]:
+        return dict(self._http.json("PATCH", f"/gpu-pools/{pool_id}", json=dict(fields)) or {})
+
+    def delete_gpu_pool(self, pool_id: str) -> None:
+        self._http.request("DELETE", f"/gpu-pools/{pool_id}")
+
+    def apply_runtime(self, runtime_id: str, target_id: str, image: str | None = None) -> dict[str, Any]:
+        """Apply a serving runtime's manifests to a Kubernetes target."""
+        body: dict[str, Any] = {"target_id": target_id}
+        if image:
+            body["image"] = image
+        return dict(self._http.json("POST", f"/serving-runtimes/{runtime_id}/apply-to-target", json=body) or {})
+
+    def runtime_llm(self, runtime_id: str) -> dict[str, Any]:
+        """Gateway provider settings of a vLLM runtime."""
+        return dict(self._http.json("GET", f"/serving-runtimes/{runtime_id}/llm") or {})
+
+    # ------------------------------------------------------------ edge export
+
+    def edge_preview(self, run_id: str, trial_id: str, quantization: str = "dynamic_int8") -> dict[str, Any]:
+        """Size before/after quantization and how the quantized model agrees with the original."""
+        path = f"/runs/{run_id}/trials/{trial_id}/edge-export/preview"
+        return dict(self._http.json("GET", path, params={"quantization": quantization}) or {})
+
+    def edge_export(
+        self,
+        run_id: str,
+        trial_id: str,
+        *,
+        quantization: str = "dynamic_int8",
+        ort_format: bool = False,
+        accept_mismatch: bool = False,
+    ) -> bytes:
+        """The edge bundle (zip bytes)."""
+        params = {
+            "quantization": quantization,
+            "ort_format": "true" if ort_format else "false",
+            "accept_mismatch": "true" if accept_mismatch else "false",
+        }
+        return self._http.download(f"/runs/{run_id}/trials/{trial_id}/edge-export", params=params).content
+
+    # ------------------------------------------------------------ monitoring by model reference
+
+    def register_external(
+        self,
+        workspace_id: str,
+        name: str,
+        platform: str,
+        *,
+        trial_id: str | None = None,
+        model_ref: Mapping[str, Any] | None = None,
+        url: str | None = None,
+    ) -> dict[str, Any]:
+        """Register a model hosted elsewhere for monitoring: a platform ``trial_id`` or a
+        ``model_ref`` (name, version, uri, framework, task, target, columns). The ingestion
+        key is in the answer once."""
+        body: dict[str, Any] = {"name": name, "platform": platform}
+        if trial_id:
+            body["trial_id"] = trial_id
+        if model_ref is not None:
+            body["model_ref"] = dict(model_ref)
+        if url:
+            body["url"] = url
+        path = f"/workspaces/{workspace_id}/external-deployments"
+        return dict(self._http.json("POST", path, json=body) or {})
 class Scale(_Resource):
     """Data that does not fit in memory: partitioned copies, samples and partitioned batch scoring.
 

@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { LayoutDashboard, Plus } from 'lucide-react';
+import { LayoutDashboard, LayoutTemplate, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { dashboardsApi } from '@/api/endpoints';
@@ -13,13 +13,16 @@ import type { DashboardSummary } from '@/api/dashboardTypes';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { emptySpec } from '@/components/dashboards/dashboards.helpers';
 import { Dialog } from '@/components/Dialog';
+import { TemplateDialog } from '@/components/dashboards/TemplateDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
+import { PageTour } from '@/components/onboarding/PageTour';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 export function Dashboards() {
   const { t } = useTranslation('dashboards');
@@ -28,7 +31,9 @@ export function Dashboards() {
   const { canWrite } = useWorkspaceAccess(wsId);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { t: td } = useTranslation('dashboardsDepth');
   const [creating, setCreating] = useState(false);
+  const [fromTemplate, setFromTemplate] = useState(false);
   const [name, setName] = useState('');
   const [toDelete, setToDelete] = useState<DashboardSummary | null>(null);
 
@@ -69,13 +74,23 @@ export function Dashboards() {
         }
         actions={
           writable ? (
-            <button type="button" className="btn-primary inline-flex items-center gap-1.5" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
-              {t('new')}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1">
+                <button type="button" className="btn-secondary inline-flex items-center gap-1.5" onClick={() => setFromTemplate(true)}>
+                  <LayoutTemplate className="h-4 w-4" aria-hidden />
+                  {td('templates.open')}
+                </button>
+                <HelpTip id="bidash.templates" />
+              </span>
+              <button type="button" className="btn-primary inline-flex items-center gap-1.5" onClick={() => setCreating(true)}>
+                <Plus className="h-4 w-4" aria-hidden />
+                {t('new')}
+              </button>
+            </div>
           ) : undefined
         }
       />
+      <PageTour id="dashboards" />
 
       {list.isLoading ? (
         <p className="text-sm text-ink-500">{tc('states.loading')}</p>
@@ -86,6 +101,7 @@ export function Dashboards() {
           icon={LayoutDashboard}
           title={t('emptyTitle')}
           description={t('emptyBody')}
+          extra={<EmptyNext wsId={wsId} />}
           action={writable ? { label: t('new'), onClick: () => setCreating(true), icon: Plus } : undefined}
         />
       ) : (
@@ -147,6 +163,17 @@ export function Dashboards() {
           ) : null}
         </form>
       </Dialog>
+
+      <TemplateDialog
+        open={fromTemplate}
+        workspaceId={wsId}
+        canWrite={writable}
+        onClose={() => setFromTemplate(false)}
+        onCreated={(d) => {
+          setFromTemplate(false);
+          navigate(`/workspaces/${wsId}/dashboards/${d.id}`);
+        }}
+      />
 
       <ConfirmDialog
         open={toDelete !== null}

@@ -100,7 +100,7 @@ def _quote_ident(name: str) -> str:
     return "`" + name + "`"
 
 
-def _resolve_query(config: dict[str, Any]) -> str:
+def _resolve_query_base(config: dict[str, Any]) -> str:
     q = resolve_user_query(config, "mysql")
     if q:
         return q
@@ -110,13 +110,26 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_quote_ident(table)}"
 
 
+def _resolve_query(config: dict[str, Any]) -> str:
+    """The query to run; an incremental key (see ``connectors.incremental``) narrows it to new rows."""
+    from pycaret_server.connectors import incremental
+
+    return incremental.wrap_query(_resolve_query_base(config), config, "mysql", _quote_ident)
+
+
 class MySQLDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
     kind = "mysql"
+    #: SQL dialect passed to ``sql_guard`` (the MariaDB subclass sets ``"mariadb"``).
+    dialect = "mysql"
+
+    def _url(self, config: dict[str, Any], secret_value: str | None) -> Any:
+        """The SQLAlchemy URL; managed variants (``connectors``) override it to add their sign-in."""
+        return _build_url(config, secret_value)
 
     def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
         from sqlalchemy import text
 
-        eng = make_engine(_build_url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             conn.execute(text("SELECT 1"))
 
@@ -126,7 +139,7 @@ class MySQLDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
         db = config.get("database")
         if not db:
             raise DatasourceDriverError("mysql config missing 'database'")
-        eng = make_engine(_build_url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             rows = conn.execute(
                 text(
@@ -151,8 +164,8 @@ class MySQLDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
         query = _resolve_query(config)
         if config.get("query"):
             cols, rows, total = sql_guard.run_guarded_query(
-                _build_url(config, secret_value),
-                "mysql",
+                self._url(config, secret_value),
+                self.dialect,
                 query,
                 limit=int(sample_rows),
                 with_count=not config.get("_no_count"),
@@ -164,7 +177,7 @@ class MySQLDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
                 byte_count=None,
                 sample_rows=sample_rows_from_dataframe(qdf),
             )
-        eng = make_engine(_build_url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             df = pd.read_sql(f"{query} LIMIT {int(sample_rows)}", conn)
             count = pd.read_sql(f"SELECT COUNT(*) AS c FROM ({query}) AS src", conn)
@@ -184,8 +197,8 @@ class MySQLDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
         # Table mode too: the generated ``SELECT *`` runs in the read-only,
         # time-bounded session and is capped at ``sql_query_max_rows`` (DC-8).
         cols, rows, _ = sql_guard.run_guarded_query(
-            _build_url(config, secret_value),
-            "mysql",
+            self._url(config, secret_value),
+            self.dialect,
             _resolve_query(config),
             limit=None,
             with_count=False,

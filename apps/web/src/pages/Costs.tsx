@@ -29,6 +29,8 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDecimal } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Period = 'month' | 'days30' | 'days90';
 type Group = 'kind' | 'project' | 'experiment' | 'user' | 'target' | 'day' | 'month';
@@ -100,7 +102,7 @@ function Summary({ wsId }: { wsId: string }) {
           </select>
         </HelpLabel>
       </div>
-      {q.error && <p className="error">{errorMessage(q.error)}</p>}
+      {q.error && <ErrorBanner error={q.error} />}
       {data && (
         <>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -165,6 +167,7 @@ const PRICE_HELP = {
 } as const;
 
 function PriceRow({ wsId, target, price }: { wsId: string; target: string; price?: CostPrice }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
   const [form, setForm] = useState({
@@ -197,6 +200,8 @@ function PriceRow({ wsId, target, price }: { wsId: string; target: string; price
     </HelpLabel>
   );
   return (
+    <>
+      {dialog}
     <div className="flex flex-wrap items-end gap-3 border-t border-ink-100 py-3 dark:border-ink-800">
       <div className="w-44 text-sm font-medium">{t(`costs.prices.targets.${target as 'default'}`)}</div>
       {num('cpu_hour', t('costs.prices.cpuHour'))}
@@ -221,13 +226,14 @@ function PriceRow({ wsId, target, price }: { wsId: string; target: string; price
         {t('costs.prices.save')}
       </Button>
       {price && (
-        <Button onClick={() => remove.mutate()} disabled={remove.isPending}>
+        <Button onClick={() => ask({ kind: 'remove', onConfirm: () => remove.mutate() })} disabled={remove.isPending}>
           {t('costs.prices.remove')}
         </Button>
       )}
       {save.isSuccess && <span className="text-xs text-success-600">{t('costs.prices.saved')}</span>}
       {(save.error || remove.error) && <p className="error w-full">{errorMessage(save.error ?? remove.error)}</p>}
     </div>
+    </>
   );
 }
 
@@ -243,7 +249,7 @@ function Prices({ wsId }: { wsId: string }) {
         description={t('costs.prices.hint')}
         help={<HelpTip id="workspace.costPrices" />}
       />
-      {q.error && <p className="error">{errorMessage(q.error)}</p>}
+      {q.error && <ErrorBanner error={q.error} />}
       {q.data &&
         TARGETS.map((target) => (
           <PriceRow key={`${target}:${byTarget.get(target)?.id ?? 'new'}`} wsId={wsId} target={target} price={byTarget.get(target)} />
@@ -253,6 +259,7 @@ function Prices({ wsId }: { wsId: string }) {
 }
 
 function BudgetCard({ wsId, b }: { wsId: string; b: CostBudget }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
   const del = useMutation({
@@ -260,6 +267,8 @@ function BudgetCard({ wsId, b }: { wsId: string; b: CostBudget }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['costs', wsId] }),
   });
   return (
+    <>
+      {dialog}
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
@@ -289,11 +298,12 @@ function BudgetCard({ wsId, b }: { wsId: string; b: CostBudget }) {
           })}
         </span>
         {b.blocking && <span className="text-danger-600">{t('costs.budgets.blocking')}</span>}
-        <Button onClick={() => del.mutate()} disabled={del.isPending}>
+        <Button onClick={() => ask({ kind: 'delete', name: b.name, onConfirm: () => del.mutate() })} disabled={del.isPending}>
           {t('costs.budgets.delete')}
         </Button>
       </div>
     </Card>
+    </>
   );
 }
 
@@ -325,7 +335,7 @@ function Budgets({ wsId }: { wsId: string }) {
         description={t('costs.budgets.hint')}
         help={<HelpTip id="workspace.costBudgets" />}
       />
-      {budgets.error && <p className="error">{errorMessage(budgets.error)}</p>}
+      {budgets.error && <ErrorBanner error={budgets.error} />}
       {budgets.data && budgets.data.length === 0 && (
         <p className="text-sm text-ink-500 dark:text-ink-400">{t('costs.budgets.empty')}</p>
       )}
@@ -407,7 +417,7 @@ function Budgets({ wsId }: { wsId: string }) {
           <Button type="submit" variant="primary" disabled={create.isPending || !form.name.trim()}>
             {t('costs.budgets.create')}
           </Button>
-          {create.error && <p className="error w-full">{errorMessage(create.error)}</p>}
+          {create.error && <ErrorBanner error={create.error} />}
         </form>
       )}
       {alerts.data && alerts.data.length > 0 && (
@@ -443,7 +453,7 @@ function Idle({ wsId }: { wsId: string }) {
         description={t('costs.idle.hint')}
         help={<HelpTip id="workspace.costIdle" />}
       />
-      {q.error && <p className="error">{errorMessage(q.error)}</p>}
+      {q.error && <ErrorBanner error={q.error} />}
       {d && d.deployments.length === 0 && d.notebooks.length === 0 && (
         <p className="text-sm text-ink-500 dark:text-ink-400">{t('costs.idle.empty')}</p>
       )}

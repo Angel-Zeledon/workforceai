@@ -13,13 +13,26 @@ import { Select } from '@/components/ui/Select';
 import { errorMessage } from '@/api/client';
 import { knowledgeApi } from '@/api/knowledge';
 import { ragopsApi } from '@/api/ragops';
-import type { RagAnswer, RagDoc, RagPipeline, RagQueryResult, RagSummary, RetrievalMode } from '@/api/ragops';
+import type { RagAnswer, RagDoc, RagPipeline, RagQueryResult, RagSummary, RerankKind, RetrievalMode, RewriteProposal } from '@/api/ragops';
 import { formatInteger, formatDateTime } from '@/i18n/format';
 import { ErrorLine, Field, inputCls, useT } from './common';
 import { EvaluationPanel } from './EvaluationPanel';
 import { PipelineDialog } from './PipelineDialog';
+import { SourcesCard } from './SourcesCard';
 
-type Section = 'build' | 'try' | 'evaluate' | 'deploy';
+/** `key=value, key=a|b` to a filter object (empty text: no filter). */
+function parseFilters(text: string): Record<string, string | string[]> | null {
+  const out: Record<string, string | string[]> = {};
+  for (const part of text.split(',')) {
+    const [k, ...rest] = part.split('=');
+    const v = rest.join('=').trim();
+    if (!k.trim() || !v) continue;
+    out[k.trim()] = v.includes('|') ? v.split('|').map((x) => x.trim()) : v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+type Section = 'build' | 'sources' | 'try' | 'evaluate' | 'deploy';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function statusPill(status: string) {
@@ -69,7 +82,7 @@ function DocsCard({ wsId, pipeline, canWrite }: { wsId: string; pipeline: RagPip
             ref={fileRef}
             type="file"
             hidden
-            accept=".pdf,.docx,.txt,.md,.markdown"
+            accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown"
             aria-label={tt('docs.choose')}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -135,23 +148,33 @@ function TryCard({ pipeline, canAsk }: { pipeline: RagPipeline; canAsk: boolean 
   const tt = useT();
   const [q, setQ] = useState('');
   const [mode, setMode] = useState<RetrievalMode | ''>('');
+  const [filters, setFilters] = useState('');
+  const [rerank, setRerank] = useState<RerankKind | ''>('');
+  const [proposal, setProposal] = useState<RewriteProposal | null>(null);
   const [found, setFound] = useState<RagQueryResult | null>(null);
   const [answer, setAnswer] = useState<RagAnswer | null>(null);
   const ready = pipeline.status === 'ready';
   const query = useMutation({
-    mutationFn: () => ragopsApi.query(pipeline.id, { query: q.trim(), ...(mode ? { mode } : {}) }),
+    mutationFn: () =>
+      ragopsApi.query(pipeline.id, {
+        query: q.trim(),
+        ...(mode ? { mode } : {}),
+        ...(parseFilters(filters) ? { filters: parseFilters(filters) } : {}),
+        ...(rerank ? { rerank: { kind: rerank, endpoint: pipeline.config.retrieval.rerank?.endpoint ?? pipeline.config.generation.endpoint } } : {}),
+      }),
     onSuccess: (r) => {
       setFound(r);
       setAnswer(null);
     },
   });
   const ask = useMutation({
-    mutationFn: () => ragopsApi.ask(pipeline.id, { question: q.trim() }),
+    mutationFn: () => ragopsApi.ask(pipeline.id, { question: q.trim(), ...(parseFilters(filters) ? { filters: parseFilters(filters) } : {}) }),
     onSuccess: (r) => {
       setAnswer(r);
       setFound(null);
     },
   });
+  const rewrite = useMutation({ mutationFn: () => ragopsApi.rewriteQuery(pipeline.id, { question: q.trim() }), onSuccess: setProposal });
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (q.trim()) query.mutate();
@@ -175,6 +198,16 @@ function TryCard({ pipeline, canAsk }: { pipeline: RagPipeline; canAsk: boolean 
               />
             </Field>
           </div>
+          <div className="w-44">
+            <Field label={tt('try.rerank')} htmlFor="rp-qrerank" help="ragops.rerank">
+              <Select
+                id="rp-qrerank"
+                value={rerank}
+                onChange={(v) => setRerank(v as RerankKind | '')}
+                options={[{ value: '', label: tt('try.modeDefault') }, ...(['lexical', 'mmr', 'endpoint', 'cross_encoder'] as const).map((k) => ({ value: k, label: tt(`policy.rerank.${k}`) }))]}
+              />
+            </Field>
+          </div>
           <Button type="submit" icon={Search} disabled={!ready || !q.trim() || query.isPending}>
             {tt('try.find')}
           </Button>
@@ -182,12 +215,45 @@ function TryCard({ pipeline, canAsk }: { pipeline: RagPipeline; canAsk: boolean 
             {ask.isPending ? tt('try.asking') : tt('try.ask')}
           </Button>
         </div>
+        <Field label={tt('try.filters')} htmlFor="rp-qfilters" help="ragops.filters" hint={tt('try.filtersHint')}>
+          <input id="rp-qfilters" className={inputCls} value={filters} onChange={(e) => setFilters(e.target.value)} placeholder="source=handbook, kind=pdf" />
+        </Field>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={!q.trim() || rewrite.isPending || !pipeline.config.generation.endpoint} onClick={() => rewrite.mutate()}>
+            {tt('try.rewrite')}
+          </Button>
+          <HelpTip id="ragops.rewrite" />
+        </div>
+        {proposal ? (
+          <div role="status" className="rounded-md border border-ink-200 p-2.5 text-[12.5px] dark:border-ink-700">
+            <p className="font-medium">{proposal.changed ? tt('try.proposal') : tt('try.sameQuery')}</p>
+            <p className="mt-0.5 italic">{proposal.proposed}</p>
+            {proposal.changed ? (
+              <Button
+                className="mt-2"
+                onClick={() => {
+                  setQ(proposal.proposed);
+                  setProposal(null);
+                }}
+              >
+                {tt('try.useProposal')}
+              </Button>
+            ) : null}
+            <p className="mt-1 text-ink-500">{tt('try.advisory')}</p>
+          </div>
+        ) : null}
         {!pipeline.config.generation.endpoint ? <p className="text-[12px] text-ink-500">{tt('try.noEndpoint')}</p> : null}
       </form>
-      <ErrorLine error={query.error ?? ask.error} />
+      <ErrorLine error={query.error ?? ask.error ?? rewrite.error} />
       {found ? (
         <div className="space-y-2">
           <p className="text-[12px] text-ink-500">{tt('try.served', { backend: found.backend, mode: found.mode, ms: found.took_ms })}</p>
+          {found.rerank?.applied ? (
+            <p className="text-[12px] text-ink-500">
+              {tt('try.reranked', { kind: tt(`policy.rerank.${found.rerank.used ?? found.rerank.kind}`) })}
+              {found.rerank.fallback ? ` ${tt('try.rerankFallback')}` : ''}
+            </p>
+          ) : null}
           {found.passages.length === 0 ? <p className="text-[13px]">{tt('try.nothing')}</p> : null}
           <ol className="space-y-2">
             {found.passages.map((p, i) => (
@@ -327,7 +393,7 @@ export function PipelineDetail({
         aria-label={tt('pipeline.sections')}
         value={section}
         onChange={setSection}
-        options={(['build', 'try', 'evaluate', 'deploy'] as const).map((s) => ({ value: s, label: tt(`pipeline.section.${s}`) }))}
+        options={(['build', 'sources', 'try', 'evaluate', 'deploy'] as const).map((s) => ({ value: s, label: tt(`pipeline.section.${s}`) }))}
       />
       {section === 'build' ? (
         <>
@@ -339,6 +405,7 @@ export function PipelineDetail({
           ) : null}
         </>
       ) : null}
+      {section === 'sources' ? <SourcesCard wsId={wsId} pipeline={pipeline} canWrite={canWrite} /> : null}
       {section === 'try' ? <TryCard pipeline={pipeline} canAsk={summary.llm_endpoints_enabled} /> : null}
       {section === 'evaluate' ? <EvaluationPanel wsId={wsId} pipeline={pipeline} summary={summary} /> : null}
       {section === 'deploy' ? <DeployCard pipeline={pipeline} canWrite={canWrite} onChange={refresh} /> : null}

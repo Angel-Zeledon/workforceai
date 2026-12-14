@@ -68,9 +68,16 @@ _EXTENSIONS: tuple[tuple[str, str, bool], ...] = (
     (".ndjson", "jsonl", False),
     (".json", "json", False),
     (".xlsx", "excel", False),
+    (".xlsm", "excel", False),
     (".xls", "excel", False),
+    # w1-connectors: more formats, read by ``connectors.formats``.
+    (".avro", "avro", False),
+    (".orc", "orc", False),
+    (".xml", "xml", False),
+    (".ods", "ods", False),
 )
-FORMATS = ("auto", "csv", "parquet", "json", "jsonl", "excel", "delta")
+FORMATS = ("auto", "csv", "parquet", "json", "jsonl", "excel", "delta", "avro", "orc", "xml", "ods")
+_FORMATS_OPTIONS = ("encoding", "decimal", "header_row", "skip_rows", "record_path")
 CONTENT_TYPES = {
     "csv": "text/csv",
     "parquet": "application/vnd.apache.parquet",
@@ -279,6 +286,10 @@ def parse_bytes(
     if gz:
         data = _gunzip_capped(data, int(s.upload_max_decompressed_bytes))
     row_cap = int(s.upload_max_rows)
+    if fmt in ("avro", "orc", "xml", "ods") or (
+        fmt in ("csv", "tsv", "excel") and any(config.get(k) not in (None, "") for k in _FORMATS_OPTIONS)
+    ):
+        return _parse_with_formats(data, fmt, config, nrows)
     if fmt in ("csv", "tsv"):
         check_table_shape(0, csv_header_columns(data))
         sep = str(config.get("delimiter") or ("\t" if fmt == "tsv" else ","))
@@ -321,6 +332,22 @@ def parse_bytes(
         check_table_shape(len(df), df.shape[1], objects=True)
         return df.head(nrows) if nrows is not None else df
     raise IntegrationError(ce.INVALID_CONFIG, f"Cannot read the format {fmt!r}.", detail=True)
+
+
+def _parse_with_formats(data: bytes, fmt: str, config: dict[str, Any], nrows: int | None) -> Any:
+    """Formats the pandas shortcuts above do not cover, with the reader's file options."""
+    from dataclasses import replace
+
+    from pycaret_server.connectors import formats
+    from pycaret_server.datasources.normalize import NormalizeError
+
+    opts = formats.FileOptions.from_mapping(config)
+    if nrows is not None:
+        opts = replace(opts, max_rows=nrows)
+    try:
+        return formats.read_table(data, fmt, opts)
+    except NormalizeError as exc:
+        raise IntegrationError(ce.INVALID_CONFIG, exc.message, detail=True) from exc
 
 
 def _hive_columns(key: str, root: str) -> dict[str, str]:
@@ -506,7 +533,7 @@ def _delta_options(config: dict[str, Any], secret: str | None) -> dict[str, str]
             opts["GOOGLE_SERVICE_ACCOUNT_KEY"] = json.dumps(info)
         else:
             ambient_allowed(str(config.get("bucket")))
-    elif kind == "azure_blob":
+    elif kind in ("azure_blob", "adls_gen2"):
         creds_az = parse_azure_secret(secret)
         opts["AZURE_STORAGE_ACCOUNT_NAME"] = str(config.get("account") or "")
         if creds_az is None:

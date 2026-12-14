@@ -24,7 +24,6 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataValidationPanel } from '@/components/DataValidationPanel';
 import { DataVersionsPanel } from '@/components/DataVersionsPanel';
@@ -60,6 +59,7 @@ import type {
   DatasetColumnKind,
   DatasetProfile,
 } from '@/api/endpoints';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Tab =
   | 'overview'
@@ -185,7 +185,7 @@ export function DataProfile() {
       )}
       {profile.error && (
         <Card>
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorMessage(profile.error)}</p>
+          <ErrorBanner error={profile.error} />
           <button type="button" className="btn-secondary mt-2" onClick={() => void profile.refetch()}>
             {t('datasets.retry')}
           </button>

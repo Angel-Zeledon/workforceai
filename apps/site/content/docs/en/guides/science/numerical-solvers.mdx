@@ -1,0 +1,28 @@
+---
+title: "Numerical solvers"
+description: "Solve differential equations, optimise, find roots and integrate numerically."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Use these when there is no closed form. Functions and equations are typed as formulas in named variables and parameters.
+
+## Tools
+
+- **ODEs**: initial value problems for systems (RK45, Radau, BDF, LSODA) with a plot of every state and a phase plot; boundary value problems.
+- **PDEs**: 1-D heat (Crank-Nicolson), 1-D wave (with a stability check), 1-D advection-diffusion (with Peclet and CFL warnings) and 2-D Poisson / Laplace on a rectangle, shown as heat maps.
+- **Optimisation**: minimise an expression with bounds and constraints (L-BFGS-B, SLSQP, Nelder-Mead, differential evolution) and linear programs with shadow prices.
+- **Roots, integrals, interpolation, sensitivity**: scalar and system roots, definite and improper integrals with an error estimate, splines, and local sensitivities of a model to its parameters.
+
+## Good to know
+
+Grids, steps and function evaluations are capped. A solve that does not converge returns the best result with a warning; a failure explains what to change.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("numeric.ode_ivp", ...)`.

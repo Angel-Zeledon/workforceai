@@ -23,6 +23,7 @@ import { displayExperimentName } from '@/nav/routes';
 import { openInPipelineHref } from '@/nav/runLinks';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { useUrlState } from '@/nav/useUrlState';
+import { useIsDesktop } from '@/hooks/useMediaQuery';
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
 const COLUMNS = ['run', 'status', 'bestModel', 'metric'] as const;
@@ -31,6 +32,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export function ProjectRuns() {
   const { t } = useTranslation('runs');
+  const desktop = useIsDesktop();
   const { t: tt } = useTranslation('tracking');
   const { t: tj } = useTranslation('training');
   const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
@@ -81,7 +83,7 @@ export function ProjectRuns() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('projectRuns.title')}
+        title={<WithHelp id="terms.run">{t('projectRuns.title')}</WithHelp>}
         meta={t('projectRuns.subtitle')}
         primary={train}
         secondary={[
@@ -155,7 +157,21 @@ export function ProjectRuns() {
       {list.data && items.length === 0 && !pristine && (
         <p className="text-sm text-ink-500">{t('projectRuns.noMatch')}</p>
       )}
-      {items.length > 0 && (
+      {items.length > 0 && !desktop && (
+        <ul className="space-y-2.5" aria-label={t('projectRuns.columns.run')}>
+          {items.map((r) => (
+            <RunCard
+              key={r.id}
+              run={r}
+              selectable={hasCode}
+              checked={picked.includes(r.id)}
+              onToggle={() => toggle(r.id)}
+              pipelineHref={openInPipelineHref({ ...r, workspace_id: wsId, project_id: projectId })}
+            />
+          ))}
+        </ul>
+      )}
+      {items.length > 0 && desktop && (
         <div className="card overflow-hidden p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -283,5 +299,83 @@ export function RunRow({
           : EMPTY_VALUE}
       </td>
     </tr>
+  );
+}
+
+/**
+ * Phone layout of a run (below `md`): one card with the title, status,
+ * best model and metric. Same data as `RunRow`; the whole card is the tap
+ * target of the run link and every control is at least 44px tall.
+ */
+export function RunCard({
+  run,
+  pipelineHref,
+  projectHref,
+  selectable = false,
+  checked = false,
+  onToggle,
+}: {
+  run: ProjectRunItem;
+  pipelineHref: string | null;
+  projectHref?: string;
+  selectable?: boolean;
+  checked?: boolean;
+  onToggle?: () => void;
+}) {
+  const { t } = useTranslation('runs');
+  const { bestName: bestLabel, metricName } = useRunLabels();
+  const bestName = bestLabel(run.best_model_id, run.best_model_name);
+  const fromCode = run.source === 'code';
+  const title =
+    run.tracking_name ||
+    run.pipeline_name ||
+    (run.experiment_name ? displayExperimentName(run.experiment_name) : run.id.slice(0, 8));
+  return (
+    <li className="card p-3.5" data-testid="run-card">
+      <div className="flex items-start justify-between gap-3">
+        <Link
+          to={pipelineHref ?? `/runs/${run.id}`}
+          className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center font-medium text-accent-600 dark:text-accent-400"
+        >
+          <span className="break-words">{title}</span>
+          <span className="text-xs font-normal text-ink-500 dark:text-ink-400">
+            {formatDateTime(run.started_at ?? run.created_at)}
+            {run.pipeline_spec_version != null && ` · ${t('projectRuns.version', { version: run.pipeline_spec_version })}`}
+          </span>
+        </Link>
+        <div className="flex shrink-0 items-center gap-2 pt-1.5">
+          <RunStatusPill status={run.status} />
+          {selectable && fromCode && (
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => onToggle?.()}
+              aria-label={t('tracking.runsList.select', { name: title })}
+              className="h-5 w-5"
+            />
+          )}
+        </div>
+      </div>
+      <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px]">
+        {projectHref && (
+          <>
+            <dt className="text-ink-500 dark:text-ink-400">{t('workspaceRuns.project')}</dt>
+            <dd className="text-right">
+              <Link to={projectHref} className="text-accent-600 dark:text-accent-400">
+                {run.project_name ?? run.project_id}
+              </Link>
+            </dd>
+          </>
+        )}
+        <dt className="text-ink-500 dark:text-ink-400">{t('projectRuns.columns.bestModel')}</dt>
+        <dd className="break-words text-right">{fromCode ? EMPTY_VALUE : bestName || EMPTY_VALUE}</dd>
+        <dt className="text-ink-500 dark:text-ink-400">{t('projectRuns.columns.metric')}</dt>
+        <dd className="text-right tabular-nums">
+          {run.primary_metric && run.primary_metric_value != null
+            ? `${metricName(run.primary_metric)} ${formatDecimal(run.primary_metric_value, 4)}`
+            : EMPTY_VALUE}
+        </dd>
+      </dl>
+    </li>
   );
 }

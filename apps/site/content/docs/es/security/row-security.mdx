@@ -43,6 +43,10 @@ Los valores nunca se ejecutan como código ni se colocan en el texto de SQL. Los
 
 Las cuentas de evaluación pueden tener un número limitado de reglas; el límite aparece en Uso.
 
+## Cómo me afecta
+
+Cualquier miembro puede abrir **Ajustes > Seguridad** y leer **Cómo me afecta la seguridad por filas**: si su vista está filtrada, sus atributos y las fuentes de datos que lo filtran. Es la misma respuesta que `GET /api/v1/workspaces/{id}/rls/me`.
+
 ## Ver como
 
 **Ver como** muestra, para un miembro y un origen de datos, qué reglas se aplican y cuántas filas recibe el miembro, o por qué se le rechaza. No se guarda nada y no se avisa al miembro. Los administradores también pueden pasar el miembro a los endpoints de consulta con `view_as=<id de usuario>` para ejecutar una consulta real como ese miembro; esas ejecuciones no se guardan en tu historial.

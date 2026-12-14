@@ -1,0 +1,122 @@
+{
+  "groups": {
+    "files": "Files",
+    "databases": "Databases",
+    "aws": "Cloud: AWS",
+    "azure": "Cloud: Azure",
+    "google": "Cloud: Google",
+    "nosql": "NoSQL",
+    "warehouses": "Warehouses",
+    "apis": "APIs"
+  },
+  "gallery": {
+    "title": "Choose a source",
+    "searchLabel": "Search sources",
+    "searchPlaceholder": "Search: mongo, aws, sql, excel...",
+    "noResults": "No source matches \"{{query}}\".",
+    "loading": "Loading sources...",
+    "notInstalled": "Not installed on this server: {{package}}",
+    "connectTo": "Connect to {{label}}",
+    "groupAria": "{{group}} sources",
+    "gapsTitle": "Not available",
+    "gapsAlternative": "Use instead: {{text}}",
+    "docs": "Documentation",
+    "capabilities": {
+      "sql": "SQL",
+      "browse": "Browse",
+      "describe": "Schema",
+      "incremental": "Incremental",
+      "write": "Export"
+    }
+  },
+  "form": {
+    "required": "required",
+    "requiredMark": "Required",
+    "missing": "Fill in: {{fields}}",
+    "advanced": "Advanced settings",
+    "advancedHint": "optional tuning",
+    "yes": "Yes",
+    "no": "No",
+    "choose": "Choose...",
+    "credentials": "Credentials",
+    "secretOptional": "{{label}} (optional)",
+    "secretNone": "This source needs no credentials.",
+    "savedAsSecret": "Saved as an encrypted workspace secret; it is never shown again.",
+    "connectionName": "Connection name",
+    "connectionNamePlaceholder": "e.g. sales-warehouse",
+    "secretPicker": "Use a saved secret",
+    "secretNew": "Type a new credential"
+  },
+  "schema": {
+    "title": "What is in this connection",
+    "loading": "Reading the list...",
+    "empty": "Nothing to read here. Check that this user can see tables or collections.",
+    "show": "Show columns",
+    "hide": "Hide columns",
+    "describing": "Reading columns...",
+    "noColumns": "No columns found.",
+    "column": "Column",
+    "type": "Type",
+    "nullable": "Can be empty",
+    "yes": "Yes",
+    "no": "No",
+    "sampleNote": "Columns are inferred from a sample of documents.",
+    "pick": "Use this {{target}}",
+    "selected": "Selected: {{name}}"
+  },
+  "target": {
+    "table": "table",
+    "collection": "collection",
+    "tableTitle": "Table",
+    "collectionTitle": "Collection",
+    "pickTable": "Pick a table",
+    "pickCollection": "Pick a collection"
+  },
+  "options": {
+    "title": "Import options",
+    "incrementalTitle": "Incremental sync",
+    "incrementalHint": "Bring only new rows on each refresh.",
+    "key": "Incremental key",
+    "uniqueKey": "Unique key for updates",
+    "full": "Full refresh",
+    "limit": "Row limit",
+    "sampleSize": "Sample size",
+    "keyPlaceholder": "e.g. updated_at",
+    "limitPlaceholder": "All rows"
+  },
+  "upload": {
+    "reading": "Reading the file...",
+    "detected": "Detected: delimiter {{delimiter}}, encoding {{encoding}}, decimal {{decimal}}",
+    "auto": "Auto-detect",
+    "delimiters": {
+      "auto": "Auto-detect",
+      "comma": "Comma ,",
+      "semicolon": "Semicolon ;",
+      "tab": "Tab",
+      "pipe": "Pipe |"
+    },
+    "decimals": {
+      "auto": "Auto-detect",
+      "point": "Point (1.5)",
+      "comma": "Comma (1,5)"
+    },
+    "encodings": {
+      "auto": "Auto-detect",
+      "utf-8": "UTF-8",
+      "cp1252": "Windows-1252",
+      "latin-1": "Latin-1",
+      "utf-16": "UTF-16"
+    },
+    "headerRow": "Header row",
+    "headerPlaceholder": "1",
+    "member": "File inside the archive",
+    "recordPath": "Records path",
+    "recordPlaceholder": "e.g. data.items",
+    "previewTitle": "Preview",
+    "previewColumns": "{{count}} columns",
+    "previewEmpty": "No rows to show with these settings.",
+    "inspectFailed": "The file could not be previewed: {{message}}",
+    "formatLabel": "Format: {{format}}",
+    "settings": "Reading settings"
+  }
+}

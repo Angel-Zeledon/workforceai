@@ -1,11 +1,52 @@
 {
+  "id": "/",
   "name": "mymlflow Studio",
   "short_name": "mymlflow",
-  "icons": [
-    { "src": "/brand/favicon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/brand/favicon-512.png", "sizes": "512x512", "type": "image/png" }
-  ],
+  "description": "Build, compare and ship machine-learning models; monitor, approve and review from your phone.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "theme_color": "#0f1e45",
   "background_color": "#0f1e45",
-  "display": "browser"
+  "categories": ["productivity", "developer tools", "business"],
+  "icons": [
+    { "src": "/brand/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/brand/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Home",
+      "short_name": "Home",
+      "description": "Your role home",
+      "url": "/go/home?source=shortcut",
+      "icons": [{ "src": "/brand/favicon-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Inbox",
+      "short_name": "Inbox",
+      "description": "Approvals and requests waiting for you",
+      "url": "/go/inbox?source=shortcut",
+      "icons": [{ "src": "/brand/favicon-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Monitoring",
+      "short_name": "Monitoring",
+      "description": "Deployment health and alerts",
+      "url": "/go/monitoring?source=shortcut",
+      "icons": [{ "src": "/brand/favicon-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Approvals",
+      "short_name": "Approvals",
+      "description": "Model approvals",
+      "url": "/go/approvals?source=shortcut",
+      "icons": [{ "src": "/brand/favicon-96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
 }

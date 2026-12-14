@@ -87,6 +87,9 @@ import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { FairnessDecisionPanel } from '@/components/fairness/FairnessDecisionPanel';
 import { MitigationPanel } from '@/components/fairness/MitigationPanel';
 import { FairnessPanel } from '@/components/fairness/FairnessPanel';
+import { FairnessSummaryCard } from '@/components/fairness/FairnessSummaryCard';
+import { AgentArtifactsCard } from '@/components/agents/AgentArtifactsCard';
+import { TrialExplainCard } from '@/components/explain/TrialExplainCard';
 import { UpliftPanel } from '@/components/uplift/UpliftPanel';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { ResponsibleAIPanel } from '@/components/rai/ResponsibleAIPanel';
@@ -715,6 +718,11 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
             parentTrialIds={td.parent_trial_ids ?? []}
           />
         )}
+        {tab.value === 'overview' && (
+          <div className="mt-4">
+            <TrialExplainCard trialId={trialId} />
+          </div>
+        )}
         {tab.value === 'pipeline' && (
           <>
             <RecipeApplied recipe={td.recipe} />
@@ -752,6 +760,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         {tab.value === 'fairness' && (
           <>
             <FairnessPanel runId={runId} trialId={trialId} />
+            <FairnessSummaryCard runId={runId} trialId={trialId} />
             {task === 'classification' && <MitigationPanel runId={runId} trialId={trialId} />}
             {task === 'classification' && (
               <FairnessDecisionPanel
@@ -770,7 +779,12 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
             canWrite={canEdit}
           />
         )}
-        {tab.value === 'artifact' && <ArtifactTab trial={td} />}
+        {tab.value === 'artifact' && (
+          <>
+            <ArtifactTab trial={td} />
+            <AgentArtifactsCard runId={runId} trialId={trialId} />
+          </>
+        )}
         {tab.value === 'deploy' && (
           <DeployExportPanel
             runId={runId}

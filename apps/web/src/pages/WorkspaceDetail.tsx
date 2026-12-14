@@ -25,6 +25,7 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatRelativeTime } from '@/i18n/format';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type NextStepKind = 'data' | 'train' | 'running' | 'fix' | 'compare';
 
@@ -417,7 +418,7 @@ function NewProjectDialog({
             <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">{t('clients.fieldNote')}</p>
           </div>
         )}
-        {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">
             {t('actions.cancel', { ns: 'common' })}

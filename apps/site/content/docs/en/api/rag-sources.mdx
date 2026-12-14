@@ -1,0 +1,130 @@
+---
+title: "RAG document sources and retrieval upgrades"
+description: "Keep a RAG pipeline in step with files that live elsewhere: storage folders, web sites, sitemaps and REST APIs, synced incrementally on a schedule. Plus HTML documents, more chunking strategies, metadata filters, reranking and advisory query rewriting."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+A [RAG pipeline](/docs/api/rag-pipelines/) starts with the documents you upload. A **source** keeps it fed from somewhere else and in step with it: a folder of an S3, Google Cloud Storage or Azure Blob bucket, a web site, a sitemap, or any REST API. Each pipeline can have several sources. Sync work runs on a worker thread, never inside a request, and is bounded in documents, bytes and time.
+
+## Source kinds
+
+| Kind | Reads | Credentials |
+| --- | --- | --- |
+| `s3`, `gcs`, `azure_blob` | The objects under a `prefix` of a bucket, with the file types you list (`pdf`, `docx`, `html`, `txt`, `md`) | A workspace **connection** of the same kind (`connection_id`); its linked secret holds the keys |
+| `web` | A crawl from up to 10 starting pages, following links on the same hosts | None, or a workspace **secret** (`secret_id`) used as a token |
+| `sitemap` | The URLs of a `sitemap.xml` or sitemap index on one host | As above |
+| `rest` | Any JSON API: a list of records with an id, a title and text fields | A secret sent as bearer token, a header you name, or basic credentials |
+
+Credentials are never typed into a source. The API returns no secret, and a secret is only sent to the host of the source's own address.
+
+### Web crawl and sitemap
+
+* `robots.txt` is read for every host and obeyed, including `Crawl-delay`. A server error on `robots.txt` means the site is left alone, as the standard says. Pages with `noindex` are skipped, and `rel="nofollow"` links are not followed.
+* Only the starting hosts are followed (a link to another host is ignored). `max_pages` (up to the server limit), `max_depth` (up to 10), `include` and `exclude` address fragments bound the crawl. Images, scripts and archives are never fetched.
+* Every request goes through the egress guard: **public addresses only**, checked again when the connection is made, redirects included. The operator's private-network switch does not apply to addresses a user chooses.
+* A sitemap entry is read again only when its `lastmod` moves. Sitemaps that declare a DOCTYPE or entities are refused.
+
+### REST API
+
+A `rest` source says where the list is and how to read it:
+
+```json
+{
+  "name": "wiki",
+  "kind": "rest",
+  "secret_id": "<secret>",
+  "schedule_minutes": 60,
+  "config": {
+    "url": "https://api.example.com/pages?limit=50",
+    "auth": {"type": "bearer"},
+    "items_path": "results",
+    "id_field": "id",
+    "title_field": "title",
+    "text_fields": ["body.text"],
+    "text_format": "plain",
+    "modified_field": "updated",
+    "pagination": {"style": "link", "next_path": "next"}
+  }
+}
+```
+
+`pagination.style` is `none`, `link` (the next address is in the answer) or `cursor` (a token sent back in the query or the body). `GET /workspaces/{ws}/ragops/source-kinds` returns ready-made starting points for **Confluence**, **Notion**, **Google Drive** and **SharePoint (Microsoft Graph)**. They are plain REST: mymlflow ships no vendor client for them, so there is nothing extra to install or license. Replace the placeholders and pick the secret that holds the token. Drive and SharePoint document libraries return file metadata, not file bodies: export those files to a bucket and use an object-storage source.
+
+## Incremental sync
+
+Every document of a source remembers the change token the source gave (an object's size and modified time, a sitemap `lastmod`, a record's modified field) and the hash of its text. A sync:
+
+1. skips a document whose token did not move, without fetching it;
+2. fetches the others and skips them again when the text hash is the same;
+3. replaces a changed document, embedding **only the passages whose text changed**; passages that did not change keep their vectors (a forced rebuild of a pipeline reuses vectors the same way);
+4. removes the documents that disappeared, **only when the listing was complete**. A sync stopped by a cap or a timeout is marked `partial` and deletes nothing.
+
+One bad document (a damaged PDF, a page too large, a robots block) is recorded with its code and does not stop the others. `POST /ragops/sources/{id}/preview` lists what a sync would read without storing anything.
+
+```bash
+curl -X POST "$URL/api/v1/ragops/pipelines/$PIPELINE/sources" -H "Authorization: Bearer $KEY" \
+  -d '{"name":"handbook","kind":"s3","connection_id":"'$CONN'","config":{"prefix":"docs/handbook/"},"schedule_minutes":60}'
+curl -X POST "$URL/api/v1/ragops/sources/$SOURCE/sync" -H "Authorization: Bearer $KEY"   # 202, runs in the background
+curl "$URL/api/v1/ragops/sources/$SOURCE/runs" -H "Authorization: Bearer $KEY"             # added, updated, unchanged, removed, failed
+```
+
+`schedule_minutes` is empty for manual syncs, or at least 15 (more if the plan sets a longer minimum). A scheduler tick every 5 minutes runs the sources that are due, a few at a time.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /workspaces/{ws}/ragops/source-kinds` | Kinds, REST starting points, limits, your connections and secrets |
+| `GET`, `POST /ragops/pipelines/{id}/sources` | List and add sources |
+| `GET`, `PATCH`, `DELETE /ragops/sources/{id}` | Read (with last runs), change, remove (`?documents=true` also removes what it brought) |
+| `POST /ragops/sources/{id}/preview`, `/sync` | Preview and sync now |
+| `GET /ragops/sources/{id}/runs` | History of syncs |
+
+Documents a source brings carry metadata: `source` (its name), `source_kind`, `url` or `path`, `modified` and your `tags`.
+
+## HTML, chunking, filters and reranking
+
+* **HTML documents** (`.html`, `.htm`) can be uploaded and crawled. Text is extracted in the same sandboxed process as PDFs: scripts, styles, forms and page chrome are dropped, headings become Markdown headings.
+* **Chunking** has two new `strategy` values: `recursive` (paragraphs, then lines, sentences, clauses and words until the pieces fit) and `semantic` (sentences grouped until the vocabulary shifts, no model needed).
+* **Metadata filters.** `query` and `ask` accept `filters`: `{"source": "handbook", "kind": ["pdf", "md"], "tags": "hr"}`. Keys are document fields (`name`, `kind`, `source`) or metadata keys; all keys must match and any listed value counts.
+* **Reranking** reorders the best candidates after the BM25 and vector fusion. Set `retrieval.rerank` in the pipeline config, or pass `rerank` to one query:
+
+| `rerank.kind` | What it does |
+| --- | --- |
+| `none` | Keep the fused order |
+| `lexical` | Phrase and proximity of the question's words, blended with the fused score. No model. |
+| `mmr` | Spreads the picks over different passages (maximal marginal relevance) |
+| `endpoint` | A gateway endpoint orders the numbered passages. The passages are quoted data the model must not obey; budgets, caps and usage rows apply. |
+| `cross_encoder` | A local cross-encoder (`sentence-transformers`, Apache-2.0, optional extra, name in `rerank.model`) |
+
+`top_n` (2 to 50) is how many candidates are reordered. If a reranker is unavailable or fails, the lexical order is used and the result says `fallback: "lexical"`: an answer is never lost to a reranker.
+
+* **Query rewriting is advisory.** `POST /ragops/pipelines/{id}/rewrite-query` returns `{original, proposed, changed, advisory: true}` from the generation endpoint. Nothing is searched with the proposal until you send it as the query.
+
+## Knowledge becomes the default pipeline
+
+Files uploaded to Settings > Knowledge are also copied into a pipeline named `knowledge` (created on first use, and for existing workspaces by the migration), so every feature above works on them. `POST /workspaces/{ws}/ragops/knowledge-pipeline` copies any knowledge document the pipeline does not hold yet. The Knowledge page keeps answering with its own retrieval. The `knowledge` pipeline counts toward the pipeline limit.
+
+## Limits
+
+On the hosted evaluation account: 5 sources per workspace and 100 documents (objects, pages, records) per sync, besides the pipeline limits of [RAG pipelines](/docs/api/rag-pipelines/#limits). A licensed install has no plan limits; the server settings (`PYCARET_RAG_SOURCE_MAX_ITEMS`, `..._MAX_ITEM_BYTES`, `..._MAX_DEPTH`, `..._SYNC_SECONDS`) still bound every sync. The Usage page shows `rag_sources`.
+
+## Errors
+
+| Code | Meaning |
+| --- | --- |
+| `ragops_source_invalid` | A setting is wrong; `field` names it |
+| `ragops_source_connection_required`, `ragops_source_connection_kind` | The storage connection is missing or of another kind |
+| `ragops_source_exists`, `ragops_source_not_found`, `ragops_source_running` | Name taken, unknown source, sync already in progress |
+| `ragops_source_limit_reached` | 402: the evaluation's source limit |
+| `ragops_source_unreachable` | Not a public address, or not reachable |
+| `ragops_source_robots_blocked`, `ragops_source_noindex` | Skipped by the site's own rules |
+| `ragops_source_auth_failed`, `ragops_source_http_status`, `ragops_source_invalid_json`, `ragops_source_invalid_xml` | The service answered, but not usefully |
+| `ragops_source_storage_failed` | The bucket could not be listed or read (`reason` has the storage code) |
+| `ragops_source_timeout`, `ragops_source_too_large`, `ragops_source_crashed` | Bounds hit or a sync interrupted |
+
+## Related
+
+* [RAG pipelines](/docs/api/rag-pipelines/)
+* [Gateway cache, routing and costs](/docs/api/gateway-cache-routing/)
+* [LLM endpoints](/docs/api/llm-endpoints/)

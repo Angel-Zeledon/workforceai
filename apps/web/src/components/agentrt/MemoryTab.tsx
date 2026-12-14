@@ -6,8 +6,10 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDate, formatDateTime, formatInteger } from '@/i18n/format';
 import { ErrorLine, Field, Pre, Th } from './shipCommon';
 import { inputCls, prettyJson, rowCls, tableCls, theadCls, useShipT } from './shipHelpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 function Threads({ wsId, agentId, canWrite }: { wsId: string; agentId: string; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const [open, setOpen] = useState<string | null>(null);
@@ -26,6 +28,8 @@ function Threads({ wsId, agentId, canWrite }: { wsId: string; agentId: string; c
   });
   const rows = threads.data ?? [];
   return (
+    <>
+      {dialog}
     <section className="space-y-2">
       <h3 className="flex items-center gap-1 text-sm font-semibold">
         {tt('memory.threads')} <HelpTip id="workspace.agentShipThreads" />
@@ -61,7 +65,7 @@ function Threads({ wsId, agentId, canWrite }: { wsId: string; agentId: string; c
                         type="button"
                         className="btn-ghost text-red-600 dark:text-red-400"
                         onClick={() => {
-                          if (window.confirm(tt('memory.confirmForgetThread'))) remove.mutate(t.id);
+                          ask({ kind: 'delete', title: tt('memory.forget'), body: tt('memory.confirmForgetThread'), confirmLabel: tt('memory.forget'), onConfirm: () => remove.mutate(t.id) });
                         }}
                       >
                         {tt('memory.forget')}
@@ -92,10 +96,12 @@ function Threads({ wsId, agentId, canWrite }: { wsId: string; agentId: string; c
         </div>
       ) : null}
     </section>
+    </>
   );
 }
 
 function LongTerm({ wsId, agent, canWrite }: { wsId: string; agent: Agent; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const tt = useShipT();
   const qc = useQueryClient();
   const [q, setQ] = useState('');
@@ -121,6 +127,8 @@ function LongTerm({ wsId, agent, canWrite }: { wsId: string; agent: Agent; canWr
   const mem = agent.spec?.memory;
   const rows = items.data ?? [];
   return (
+    <>
+      {dialog}
     <section className="space-y-3">
       <h3 className="flex items-center gap-1 text-sm font-semibold">
         {tt('memory.longTerm')} <HelpTip id="workspace.agentShipLongTerm" />
@@ -180,7 +188,7 @@ function LongTerm({ wsId, agent, canWrite }: { wsId: string; agent: Agent; canWr
                     <button
                       type="button"
                       className="btn-ghost text-red-600 dark:text-red-400"
-                      onClick={() => remove.mutate(m.id)}
+                      onClick={() => ask({ kind: 'delete', onConfirm: () => remove.mutate(m.id) })}
                     >
                       {tt('memory.forget')}
                     </button>
@@ -222,6 +230,7 @@ function LongTerm({ wsId, agent, canWrite }: { wsId: string; agent: Agent; canWr
         </div>
       ) : null}
     </section>
+    </>
   );
 }
 

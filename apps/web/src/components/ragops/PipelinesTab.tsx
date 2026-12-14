@@ -12,6 +12,7 @@ import { formatInteger } from '@/i18n/format';
 import { ErrorLine, useT } from './common';
 import { PipelineDetail, statusPill } from './PipelineDetail';
 import { PipelineDialog } from './PipelineDialog';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 export function PipelinesTab({ wsId, summary }: { wsId: string; summary: RagSummary }) {
   const tt = useT();
@@ -50,7 +51,7 @@ export function PipelinesTab({ wsId, summary }: { wsId: string; summary: RagSumm
       </p>
       <ErrorLine error={list.error} />
       {list.isSuccess && list.data.length === 0 ? (
-        <EmptyState icon={Database} title={tt('pipelines.emptyTitle')} description={tt('pipelines.emptyBody')} />
+        <EmptyState icon={Database} title={tt('pipelines.emptyTitle')} description={tt('pipelines.emptyBody')} extra={<EmptyNext wsId={wsId} />} />
       ) : (
         <ul className="divide-y divide-ink-200 rounded-lg border border-ink-200 dark:divide-ink-700 dark:border-ink-700">
           {list.data?.map((p) => (

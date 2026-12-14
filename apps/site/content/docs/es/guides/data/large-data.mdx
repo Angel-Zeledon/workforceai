@@ -54,6 +54,18 @@ En un despliegue, abre **Probar** y usa **Puntuar un conjunto grande**. Elige un
 
 El ranking se calcula dentro de cada partición y el grupo de control no es compatible con los lotes por particiones.
 
+## Mirar dentro, elegir qué copiar, ejecutar recetas
+
+En la tarjeta **Datos grandes** de un conjunto de datos:
+
+- **Ver estadísticas de columnas** muestra, por columna, la proporción de vacíos, los valores distintos, el rango y la media. Se calculan por partes y se guardan; **Recalcular** vuelve a leer las particiones.
+- En una fuente de base de datos, **Elegir columnas, filtros y totales que se calculan en la base de datos** abre un constructor. **Ver el SQL y las primeras filas** muestra lo que ejecutará la base de datos y las primeras filas que devuelve, sin copiar nada. **Preparar para datos grandes** copia entonces solo esa selección.
+- **Obtener la muestra de entrenamiento** prepara en segundo plano la muestra de un conjunto muy grande, para iniciar una ejecución sin esperar.
+
+En **Preparar datos**, cuando cada entrada de una receta tiene una copia grande, **Ejecutar a gran escala** ejecuta la receta sobre las particiones. Al terminar, **Registrar como fuente de datos** convierte el resultado en un conjunto que puedes perfilar, usar para entrenar y puntuar. El mismo botón aparece bajo un trabajo de puntuación por particiones, para registrar su salida.
+
+En la pestaña **Comprobar con datos nuevos** de un modelo, **Qué necesita esta comprobación** lista el mínimo de filas por tipo de modelo, el margen antes de que un resultado cuente como peor y el archivo más grande que se puntúa.
+
 ## Para administradores
 
 El almacenamiento Parquet, las estadísticas, el muestreo y la puntuación por particiones no necesitan nada más que el servidor. Los paquetes opcionales añaden motores. Sin uno, la función que lo necesita responde con un mensaje claro en vez de fallar.

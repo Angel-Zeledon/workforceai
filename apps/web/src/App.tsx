@@ -19,6 +19,7 @@ import { VerifyEmail } from '@/pages/VerifyEmail';
 import { GoogleCallback } from '@/pages/GoogleCallback';
 import { VerifiedGate } from '@/components/VerifiedGate';
 import { CookieNotice } from '@/components/CookieNotice';
+import { PwaPrompts } from '@/pwa/PwaPrompts';
 import { FullPageLoader } from '@/components/FullPageState';
 import type * as WorkplaceModule from '@/pages/workplace/WorkplacePages';
 
@@ -79,6 +80,7 @@ const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then(
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const StartFlow = lazy(() => import('@/pages/StartFlow').then((m) => ({ default: m.StartFlow })));
+const Catalog = lazy(() => import('@/pages/Catalog').then((m) => ({ default: m.Catalog })));
 const Transforms = lazy(() => import('@/pages/Transforms').then((m) => ({ default: m.Transforms })));
 const RagOps = lazy(() => import('@/pages/RagOps').then((m) => ({ default: m.RagOps })));
 const Agents = lazy(() => import('@/pages/Agents').then((m) => ({ default: m.Agents })));
@@ -91,6 +93,7 @@ const NotebookEditor = lazy(() => import('@/pages/NotebookEditor').then((m) => (
 const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m.Analyses })));
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
 const RegisteredModelDetail = lazy(() => import('@/pages/RegisteredModelDetail').then((m) => ({ default: m.RegisteredModelDetail })));
+const Science = lazy(() => import('@/pages/Science').then((m) => ({ default: m.Science })));
 const Explore = lazy(() => import('@/pages/Explore').then((m) => ({ default: m.Explore })));
 const Requests = lazy(() => import('@/pages/Requests').then((m) => ({ default: m.Requests })));
 const Datasets = lazy(() => import('@/pages/Datasets').then((m) => ({ default: m.Datasets })));
@@ -130,6 +133,7 @@ export default function App() {
         <AppRoutes />
       </BootstrapGate>
       <CookieNotice />
+      <PwaPrompts />
     </AppErrorBoundary>
   );
 }
@@ -358,6 +362,7 @@ function AppRoutes() {
         {/* Phase 4 — secrets / connections / git / datasets. */}
         <Route path="/workspaces/:wsId/datasets" element={<AllDatasets />} />
         <Route path="/workspaces/:wsId/explore" element={<Explore />} />
+        <Route path="/workspaces/:wsId/science" element={<Science />} />
         <Route path="/workspaces/:wsId/requests" element={<Requests />} />
         <Route path="/workspaces/:wsId/prepare" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/prepare/:dataSourceId" element={<PrepareData />} />
@@ -367,6 +372,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/feature-store" element={<FeatureStore />} />
         <Route path="/workspaces/:wsId/inbox" element={<Inbox />} />
         <Route path="/workspaces/:wsId/rag" element={<RagOps />} />
+        <Route path="/workspaces/:wsId/catalog" element={<Catalog />} />
         <Route path="/workspaces/:wsId/transforms" element={<Transforms />} />
         <Route path="/workspaces/:wsId/queries" element={<Queries />} />
         <Route

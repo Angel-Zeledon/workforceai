@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/errors';
 import { datavalApi } from '@/api/dataval';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function DataVersionsPanel({ dataSourceId }: { dataSourceId: string }) {
   const { t } = useTranslation('data');
@@ -35,7 +35,7 @@ export function DataVersionsPanel({ dataSourceId }: { dataSourceId: string }) {
       </p>
       {versions.isPending && <p className="text-sm text-ink-500">{t('validation.loading')}</p>}
       {versions.error && (
-        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(versions.error)}</p>
+        <ErrorBanner error={versions.error} />
       )}
       {versions.data && list.length === 0 && <p className="text-sm text-ink-500">{t('versions.empty')}</p>}
       {list.length > 0 && (
@@ -92,7 +92,7 @@ export function DataVersionsPanel({ dataSourceId }: { dataSourceId: string }) {
           <Button variant="primary" disabled={diff.isPending} onClick={() => diff.mutate()}>
             {t('versions.run')}
           </Button>
-          {diff.error && <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(diff.error)}</p>}
+          {diff.error && <ErrorBanner error={diff.error} />}
           {d && (
             <div className="space-y-2 text-sm">
               <p>

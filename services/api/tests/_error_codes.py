@@ -41,10 +41,13 @@ HELPERS = {
     "FormulaError",
     "MetricExprError",
     "StepError",
+    "TargetError",
+    "EdgeError",
     "TransformError",
     "RefError",
     "InteropError",
     "AgentError",
+    "SourceError",
     "sink_error",
     "WriteFrameError",
 }
@@ -58,6 +61,9 @@ EXTRA = {
     "collab_rooms_full": "Too many notebooks are open for co-editing right now. Try again in a few minutes.",
     "collab_room_full": "This notebook already has the most people it allows. Ask someone to leave and try again.",
     "collab_access_revoked": "Your access to this notebook was removed.",
+    # rag-connectors: stored on a source item / run (``ragops_source_items.error_code``), never raised.
+    "ragops_source_noindex": "The page asks not to be indexed and was skipped.",
+    "ragops_source_crashed": "The sync was interrupted. Run it again.",
     # Why a compute agent's job failed: stored on the trial (``params._error``) by
     # ``agents.service.fail_job``, never raised as an ApiError.
     "agent_lost": "The compute agent stopped responding, so this model was not trained.",

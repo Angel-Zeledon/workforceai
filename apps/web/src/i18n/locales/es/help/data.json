@@ -1714,5 +1714,49 @@
   "materializeVersions": {
     "title": "Versiones del conjunto de datos",
     "body": "Una versión nunca cambia una vez escrita. Una ejecución programada cuyas columnas cambiaron queda retenida hasta que una persona la acepta, para que los modelos no se rompan en silencio."
+  },
+  "scaleProfile": {
+    "title": "Estadísticas de columnas",
+    "body": "Recuentos, vacíos, valores distintos, rango y media de cada columna, calculados por partes para no cargar la tabla entera. El resultado se guarda; Recalcular lo lee de nuevo."
+  },
+  "scaleProfileMissing": {
+    "title": "Vacíos",
+    "body": "Proporción de filas donde la columna está vacía."
+  },
+  "scaleProfileDistinct": {
+    "title": "Valores distintos",
+    "body": "Cuántos valores diferentes tiene la columna. Un ~ indica una estimación; solo es exacto con pocos valores."
+  },
+  "scalePushdownColumns": {
+    "title": "Columnas que se conservan",
+    "body": "Nombres separados por comas. Déjalo vacío para copiar todas las columnas. Menos columnas, copia más pequeña."
+  },
+  "scalePushdownFilters": {
+    "title": "Filtros",
+    "body": "La base de datos descarta las filas que no cumplen antes de copiarlas. Deben cumplirse todos los filtros."
+  },
+  "scalePushdownGroup": {
+    "title": "Agrupar por",
+    "body": "Columnas cuyos valores definen cada fila de salida. Necesita al menos un total."
+  },
+  "scalePushdownAgg": {
+    "title": "Totales",
+    "body": "Recuento, suma, media, etc. por grupo, calculados por la base de datos. La copia tiene una fila por grupo."
+  },
+  "scaleDrawSample": {
+    "title": "Muestra de entrenamiento",
+    "body": "En tablas muy grandes, una ejecución necesita que antes se obtenga su muestra. Se obtiene en segundo plano; cuando está lista, se puede iniciar la ejecución."
+  },
+  "scalePrepareRecipe": {
+    "title": "Ejecutar a gran escala",
+    "body": "Ejecuta la receta sobre las copias grandes por partes, sin cargar nunca una tabla entera. Antes, prueba la receta con una muestra."
+  },
+  "scaleRegister": {
+    "title": "Registrar como fuente de datos",
+    "body": "Convierte el resultado grande en una fuente de datos de este espacio, para perfilarla, entrenar y puntuar como cualquier otra."
+  },
+  "backtestLimits": {
+    "title": "Límites de la comprobación",
+    "body": "El mínimo de filas que necesita, el margen antes de que un resultado cuente como peor y el archivo más grande que puntúa."
   }
 }

@@ -32,6 +32,7 @@ import { formatFixed, formatInteger } from '@/i18n/format';
 import { plotTitleKey } from './plotTitles';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { MetricHelp } from '@/components/MetricHelp';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Tab = 'diagnostics' | 'explainability' | 'curves' | 'raw';
 
@@ -252,7 +253,7 @@ function PromoteDialog({
             placeholder={t('modelCard.descriptionPlaceholder')}
           />
         </div>
-        {promote.error && <p className="error">{errorMessage(promote.error)}</p>}
+        {promote.error && <ErrorBanner error={promote.error} />}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">
             {t('actions.cancel', { ns: 'common' })}

@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Download, Play, Save, Table2, Trash2 } from 'lucide-react';
+import { Copy, Download, Play, Save, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi } from '@/api/endpoints';
@@ -16,8 +16,11 @@ import { pivotApi, type PivotKind, type PivotRun, type SavedPivot } from '@/api/
 import { DimList, FilterList, MeasureList } from '@/components/explore/Editors';
 import { columnOptions } from '@/components/explore/columnOptions';
 import { PivotGrid } from '@/components/explore/PivotGrid';
+import { PivotChart } from '@/components/explore/PivotChart';
+import { SavedPivots } from '@/components/explore/SavedPivots';
+import { parseHandoff } from '@/components/explore/exploreHandoff';
+import { CHART_TYPES, chartKindOf, hasChart, isChartType, pivotChartData, type ChartType } from '@/components/explore/pivotChart';
 import { AskDataScienceButton } from '@/components/requests/AskDataScienceButton';
-import { MaterializeButton } from '@/components/requests/MaterializeButton';
 import { gridToCsv } from '@/components/explore/gridFormat';
 import {
   buildSpec,
@@ -36,20 +39,27 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const LABEL = 'text-sm font-semibold';
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
 
 export function Explore() {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('explore');
   // Some keys are built from server lists (units, operators, missing pieces): checked by explore.i18n.test.
   const tx = t as unknown as (key: string, options?: Record<string, unknown>) => string;
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { canWrite } = useWorkspaceAccess(wsId);
   const qc = useQueryClient();
-  const [dataSourceId, setDataSourceId] = useState('');
-  const [state, setState] = useState<ExploreState>(initialState);
+  // Deep link from a dashboard drill: `?dataset=<id>&filter=<column>:<value>` (repeatable).
+  const [search] = useSearchParams();
+  const [handoff] = useState(() => parseHandoff(search));
+  const [dataSourceId, setDataSourceId] = useState(handoff.dataset);
+  const [state, setState] = useState<ExploreState>(() => ({ ...initialState(), filters: handoff.filters }));
+  const [view, setView] = useState<'table' | 'chart'>('table');
+  const [note, setNote] = useState<string | null>(null);
   const [run, setRun] = useState<PivotRun | null>(null);
   const [saveName, setSaveName] = useState('');
   // The saved exploration the grid shows (so a request or a dataset recipe can point at it).
@@ -82,8 +92,17 @@ export function Explore() {
   const save = useMutation({
     mutationFn: () => pivotApi.create(wsId, { name: saveName.trim(), data_source_id: dataSourceId, spec: buildSpec(state, columns) }),
     onSuccess: (p) => {
+      setNote(null);
       setSaveName('');
       setActivePivot(p);
+      void qc.invalidateQueries({ queryKey: ['pivots', wsId] });
+    },
+  });
+  const update = useMutation({
+    mutationFn: () => pivotApi.update(wsId, activePivot!.id, { spec: buildSpec(state, columns) }),
+    onSuccess: (p) => {
+      setActivePivot(p);
+      setNote(t('save.updatedNote', { name: p.name }));
       void qc.invalidateQueries({ queryKey: ['pivots', wsId] });
     },
   });
@@ -95,11 +114,14 @@ export function Explore() {
   const patch = (p: Partial<ExploreState>) => setState((s) => ({ ...s, ...p }));
   const openSaved = (p: SavedPivot) => {
     setActivePivot(p);
-    setState(stateFromSpec(p.spec));
+    setNote(null);
+    update.reset();
+    const next = stateFromSpec(p.spec);
+    setState(next);
+    if (next.chartType) setView('chart');
     exec.mutate(p.spec);
   };
   // Deep link from search / lineage (`?pivot=<id>`): switch to its dataset, then open it once.
-  const [search] = useSearchParams();
   const deepPivot = search.get('pivot');
   const [deepDone, setDeepDone] = useState<string | null>(null);
   useEffect(() => {
@@ -130,6 +152,7 @@ export function Explore() {
   };
 
   const lim = schema.data?.limits;
+  const chartKind = run ? chartKindOf(run.result, state.chartType || null) : ('bar' as ChartType);
   const dates = columnOptions(columns, ['datetime']);
   const numeric = columnOptions(columns, ['numeric']);
   const all = columnOptions(columns);
@@ -159,6 +182,8 @@ export function Explore() {
     ));
 
   return (
+    <>
+      {dialog}
     <div className="space-y-6">
       <PageHeader title={t('title')} meta={<WithHelp id="data.exploreWhat">{t('subtitle')}</WithHelp>} />
 
@@ -396,52 +421,93 @@ export function Explore() {
                   />
                   {canWrite ? (
                     <>
+                      {activePivot ? (
+                        <span className="inline-flex items-center gap-1">
+                          <button type="button" className="btn-secondary inline-flex items-center gap-1.5" disabled={missing !== null || update.isPending} onClick={() => update.mutate()}>
+                            <Save className="h-4 w-4" aria-hidden />
+                            {t('save.update')}
+                          </button>
+                          <HelpTip id="bisem.exploreUpdate" />
+                        </span>
+                      ) : null}
                       <input className={`${INPUT} w-44`} aria-label={t('save.name')} placeholder={t('save.name')} value={saveName} maxLength={80} onChange={(e) => setSaveName(e.target.value)} />
                       <button type="button" className="btn-secondary inline-flex items-center gap-1.5" disabled={!saveName.trim() || save.isPending} onClick={() => save.mutate()}>
-                        <Save className="h-4 w-4" aria-hidden />
-                        {t('save.action')}
+                        {activePivot ? <Copy className="h-4 w-4" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
+                        {activePivot ? t('save.copy') : t('save.action')}
                       </button>
+                      {activePivot ? <HelpTip id="bisem.exploreCopy" /> : null}
                     </>
                   ) : null}
                 </div>
               </div>
-              {save.isError ? (
+              {save.isError || update.isError ? (
                 <p role="alert" className="text-sm text-danger-600 dark:text-danger-400">
-                  {errorMessage(save.error)}
+                  {errorMessage(save.isError ? save.error : update.error)}
                 </p>
               ) : null}
-              <p className="text-sm font-semibold">
-                <WithHelp id="data.exploreResult">{t('grid.help')}</WithHelp>
-              </p>
-              <PivotGrid result={run.result} />
+              {note ? (
+                <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+                  {note}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm font-semibold">
+                  <WithHelp id="data.exploreResult">{t('grid.help')}</WithHelp>
+                </p>
+                <span className="inline-flex items-center gap-1">
+                  <SegmentedControl<'table' | 'chart'>
+                    aria-label={t('view.label')}
+                    value={view}
+                    onChange={setView}
+                    options={[
+                      { value: 'table', label: t('view.table') },
+                      { value: 'chart', label: t('view.chart'), disabled: !hasChart(run.result) },
+                    ]}
+                  />
+                  <HelpTip id="bisem.exploreView" />
+                </span>
+                {view === 'chart' && (run.result.kind === 'pivot' || run.result.kind === 'segment_compare') ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Select
+                      className="w-40"
+                      aria-label={t('chart.typeLabel')}
+                      value={chartKind}
+                      onChange={(v) => {
+                        if (isChartType(v)) patch({ chartType: v });
+                      }}
+                      options={CHART_TYPES.map((c) => ({ value: c, label: t(`chart.types.${c}`) }))}
+                    />
+                    <HelpTip id="bisem.exploreChartType" />
+                  </span>
+                ) : null}
+              </div>
+              {view === 'chart' ? (
+                <PivotChart data={pivotChartData(run.result)} type={chartKind} title={activePivot?.name} />
+              ) : (
+                <PivotGrid result={run.result} />
+              )}
             </section>
           ) : null}
 
           {dataSourceId && (saved.data?.length ?? 0) > 0 ? (
-            <section className="card space-y-2" aria-label={t('saved.title')}>
-              <h2 className="text-sm font-semibold">
-                <WithHelp id="data.exploreSaved">{t('saved.title')}</WithHelp>
-              </h2>
-              <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-                {saved.data!.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-                    <button type="button" className="text-left text-[13px] font-medium text-accent-700 hover:underline dark:text-accent-300" onClick={() => openSaved(p)}>
-                      {p.name}
-                      <span className="ml-2 font-normal text-ink-500">{tx(`kinds.${p.kind}`)}</span>
-                    </button>
-                    <MaterializeButton wsId={wsId} source={{ kind: 'pivot', id: p.id, name: p.name }} />
-                    {canWrite ? (
-                      <button type="button" className="btn-ghost p-1.5" aria-label={t('saved.delete', { name: p.name })} onClick={() => remove.mutate(p.id)}>
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <SavedPivots
+              wsId={wsId}
+              items={saved.data!}
+              canWrite={canWrite}
+              onOpen={openSaved}
+              onRenamed={(p) => setActivePivot((cur) => (cur && cur.id === p.id ? p : cur))}
+              onRemove={(id) =>
+                ask({
+                  kind: 'delete',
+                  name: saved.data!.find((x) => x.id === id)?.name ?? '',
+                  onConfirm: () => remove.mutate(id),
+                })
+              }
+            />
           ) : null}
         </>
       )}
     </div>
+    </>
   );
 }

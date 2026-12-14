@@ -592,6 +592,8 @@ class Comment(UUIDMixin, TimestampMixin, Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     mentions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # bi-depth: where on the target the comment points (a dashboard panel: ``panel:<id>[@<x label>]``).
+    anchor: Mapped[str | None] = mapped_column(String(96), nullable=True)
 
 
 class RecommendationDismissal(UUIDMixin, TimestampMixin, Base):
@@ -3137,6 +3139,9 @@ class ExternalDeployment(UUIDMixin, TimestampMixin, Base):
     url: Mapped[str | None] = mapped_column(String(1024))
     # Snapshot of the trial's input columns: {"columns": [{name, dtype}], "target": ...}.
     input_schema: Mapped[dict | None] = mapped_column(JSON)
+    # A model registered by reference (no platform trial): {name, version, uri, framework, task,
+    # target, columns}. ``None`` when ``trial_id`` identifies the model.
+    model_ref: Mapped[dict | None] = mapped_column(JSON)
     key_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     key_prefix: Mapped[str | None] = mapped_column(String(24))
     key_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

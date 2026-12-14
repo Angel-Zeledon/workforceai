@@ -19,6 +19,7 @@ import { projectsApi } from '@/api/endpoints';
 import { MASK_DETECTORS, genaiApi } from '@/api/genai';
 import type { GenaiSettings, MaskDetector, MaskRule, MaskTestResult } from '@/api/genai';
 import { DEFAULT_REPLACEMENT, maskRuleBody } from './helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 function useServices(wsId: string) {
   return useQuery({ queryKey: ['genai-services', wsId], queryFn: () => genaiApi.services(wsId) });
@@ -594,7 +595,7 @@ export function TraceSettingsPanel({ wsId }: { wsId: string }) {
   if (settings.isError) {
     return (
       <div className="card space-y-3" role="alert">
-        <p className="error">{errorMessage(settings.error)}</p>
+        <ErrorBanner error={settings.error} />
         <button type="button" className="btn-secondary" onClick={() => void settings.refetch()}>
           {t('actions.retry')}
         </button>

@@ -6,6 +6,7 @@ import { runsApi } from '@/api/endpoints';
 import type { TrialExportFormat } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { onnxRefusal, useOnnxSupport } from '@/hooks/useOnnxSupport';
+import { EdgeExportCard } from './EdgeExportCard';
 import { safeStem } from './deployExport.helpers';
 
 interface Format {
@@ -120,6 +121,7 @@ export function DownloadTab({
           );
         })}
       </ul>
+      <EdgeExportCard runId={runId} trialId={trialId} modelId={modelId} />
       {error && (
         <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-400">
           {t('download.failed', { error })}

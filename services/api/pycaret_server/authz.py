@@ -198,7 +198,14 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("DELETE", f"{_API}/workspaces/{{workspace_id}}/embed-tokens/{{token_id}}"): "report.share",
     # INT22b: dashboard share links publish a snapshot.
     ("POST", f"{_API}/dashboards/{{dashboard_id}}/shares"): "report.share",
+    # bi-depth: drill-through rows and exports read (the export is capped per day by PlanLimits).
+    ("POST", f"{_API}/dashboards/{{dashboard_id}}/panels/{{panel_id}}/rows"): "workspace.read",
+    ("POST", f"{_API}/dashboards/{{dashboard_id}}/export"): "workspace.read",
     ("DELETE", f"{_API}/dashboard-shares/{{share_id}}"): "report.share",
+    # onboarding-personas: reading progress and the person's own choices are open to every member;
+    # the sample pack adds data (tag rule: data.write).
+    ("GET", f"{_API}/workspaces/{{workspace_id}}/onboarding/{{persona}}"): "workspace.read",
+    ("PATCH", f"{_API}/workspaces/{{workspace_id}}/onboarding/{{persona}}"): "workspace.read",
     # INT22b: SQL editor runs are reads (connection SQL also needs a SQL-run role in the handler).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/run"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/compile"): "workspace.read",
@@ -208,6 +215,8 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/report-schedules/preview"): "workspace.read",
     # INT22b: a semantic-model query reads (any member; row security applies to the frames).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/query"): "workspace.read",
+    # bi-depth: asking a semantic model is the same as asking a data source (llm.use, like /llm/data-sources/.../ask).
+    ("POST", f"{_API}/llm/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/ask"): "llm.use",
     # Reads disguised as POST.
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",
@@ -409,6 +418,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "compute-agents": "compute.manage",
         "customers": "analysis.write",
         "data-catalog": "connection.manage",
+        "connectors": "connection.manage",  # w1-connectors
+        "catalog": "data.write",  # w2-catalog: notes, tags, certification, glossary (reads need workspace.read)
         "data-doctor": "data.write",
         "data-import": "data.write",
         "data-prep": "data.write",
@@ -457,6 +468,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "retraining": "schedule.manage",
         "runs": "experiment.write",
         "sample-datasets": "data.write",
+        "onboarding": "data.write",
         "schedules": "schedule.manage",
         "Sharing": "report.share",
         "sso": "settings.manage",
@@ -508,6 +520,10 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "finetune": "experiment.write",
         "genai": "experiment.write",
         "guardrails": "llm.manage",
+        # rag-connectors: document sources feed a pipeline (build work); cache / routing / cost
+        # settings of an endpoint are gateway management, the cost dashboard reads.
+        "rag-sources": "experiment.write",
+        "llm-optimizer": "llm.manage",
         "huggingface": "connection.manage",
         "lineage-governance": "model.register",
         "lineage-graph": "data.write",
@@ -528,6 +544,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "queries": "analysis.write",
         # analyst-pivot: saving is a write; running is a read (overrides below).
         "pivot": "analysis.write",
+        # science tools: running a tool, saving a sweep or a report is analysis work; reads fall back to workspace.read.
+        "science": "analysis.write",
         # analyst-reports: schedules send mail to others (report.share); preview reads.
         "analyst-reports": "report.share",
         # byomodel: members import models; pickle/joblib also need models.upload_executable,

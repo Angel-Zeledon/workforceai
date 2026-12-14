@@ -10,6 +10,7 @@ import httpx
 
 from mlflow_es._http import HTTPTransport
 from mlflow_es._version import __version__
+from mlflow_es.connectors import Connectors
 from mlflow_es.credentials import read_credentials
 from mlflow_es.errors import ConfigurationError
 from mlflow_es.breadth import BiasMitigation, CustomEstimators, ModelMetrics, NeuralNetworks, VisionFinetuning
@@ -17,8 +18,10 @@ from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
 from mlflow_es.agents import Agents
 from mlflow_es.queries import Queries
+from mlflow_es.semantic import Semantic
 from mlflow_es.ragops import AgentEval, Guardrails, RagOps
 from mlflow_es.requests import Requests
+from mlflow_es.science import Science
 from mlflow_es.reproducibility import Costs, Repro
 from mlflow_es.resources import (
     Auth,
@@ -46,6 +49,7 @@ from mlflow_es.resources import (
     TrainingRegistry,
     TrainingJobs,
     Serving,
+    DeployTargets,
     Scale,
     Workspaces,
 )
@@ -207,18 +211,25 @@ class Client:
         self.vision_finetuning = VisionFinetuning(self._http)
         self.bias_mitigation = BiasMitigation(self._http)
         self.serving = Serving(self._http)
+        self.deploy_targets = DeployTargets(self._http)
         self.pipelines = Pipelines(self._http)
         self.orchestration = self.pipelines
         self.notebooks = Notebooks(self._http)
         self.scale = Scale(self._http)
         self.integrations = Integrations(self._http)
+        #: Connect to databases, NoSQL stores, cloud services, spreadsheets and APIs.
+        self.connectors = Connectors(self._http)
         self.automl = Automl(self._http)
         self.repro = Repro(self._http)
         self.costs = Costs(self._http)
         #: Saved queries: run them, get a DataFrame, keep a result as a versioned dataset.
         self.queries = Queries(self._http)
+        #: Semantic models: query measures by dimensions, ask a question in words.
+        self.semantic = Semantic(self._http)
         #: Requests to the data-science team (ask, triage, deliver).
         self.requests = Requests(self._http)
+        #: Science tools: statistics, CAS, numerics, units, DOE, chemistry, signals, fitting, sweeps, reports.
+        self.science = Science(self._http, lambda: self.workspace_id)
 
     # ------------------------------------------------------------ construction
 

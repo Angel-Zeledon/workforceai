@@ -23,6 +23,7 @@ import { commentsKey, mentionQuery } from '@/components/comments.helpers';
 import { formatDate, formatDateTime } from '@/i18n/format';
 import { projectAccessQuery } from '@/hooks/useProjectAccess';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface CommentsPanelProps {
   target: CommentTargetType;
@@ -72,7 +73,7 @@ export function CommentsPanel({ target, targetId, projectId, workspaceId, classN
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
 
-  const workspaceLevel = target === 'registered_model' || target === 'deployment';
+  const workspaceLevel = target === 'registered_model' || target === 'deployment' || target === 'dashboard';
   const wsAccess = useWorkspaceAccess(workspaceLevel ? workspaceId : null);
   const canComment = workspaceLevel ? wsAccess.canWrite : access.data?.can_edit === true;
   const items = comments.data?.items ?? [];
@@ -80,7 +81,7 @@ export function CommentsPanel({ target, targetId, projectId, workspaceId, classN
   return (
     <section aria-label={t('comments.aria')} className={`space-y-3 ${className}`}>
       {comments.isLoading && <p className="text-sm text-ink-500">{t('comments.loading')}</p>}
-      {comments.error && <p className="error">{errorMessage(comments.error)}</p>}
+      {comments.error && <ErrorBanner error={comments.error} />}
 
       {comments.data && items.length === 0 && (
         <EmptyState
@@ -247,7 +248,7 @@ function CommentItem({
               </span>
             </div>
           )}
-          {remove.error && <p className="error mt-1">{errorMessage(remove.error)}</p>}
+          {remove.error && <ErrorBanner error={remove.error} className="mt-1" />}
         </div>
       </div>
     </li>

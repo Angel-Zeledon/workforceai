@@ -105,7 +105,7 @@ beforeEach(() => {
 describe('automation pages render no raw literals', () => {
   it('schedules, empty', async () => {
     renderAt(<Schedules />, 'schedules');
-    await screen.findByText(pseudo('No schedules yet — create one above to start monitoring drift or retraining a model on a cadence.'));
+    await screen.findByText(pseudo('No schedules yet'));
     await screen.findByRole('option', { name: 'Churn / baseline' });
     expectNoRawLiterals(document.body, { allow: ['Churn / baseline'] });
   });
@@ -149,7 +149,7 @@ describe('automation pages render no raw literals', () => {
 
   it('webhooks, empty and loaded', async () => {
     const { unmount } = renderAt(<Webhooks />, 'webhooks');
-    await screen.findByText(pseudo('No webhooks yet — subscribe to platform events to integrate Slack, PagerDuty, or your own service.'));
+    await screen.findByText(pseudo('No webhooks yet'));
     expectNoRawLiterals(document.body, { allow: [/[a-z_]+\.[a-z_]+/] });
     unmount();
     m.webhooks.mockResolvedValue({

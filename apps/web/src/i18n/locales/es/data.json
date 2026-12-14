@@ -71,7 +71,7 @@
     "versionsLoading": "Cargando versiones…",
     "versionsEmptyTitle": "Aún no hay versiones",
     "versionsEmptyBody": "Actualiza ahora para capturar la primera versión de esta fuente de datos.",
-    "emptyNextStep": "Crea un pipeline con estos datos",
+    "emptyNextStep": "Crea una receta con estos datos",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} fila",
     "rows_other": "{{n}} filas",
@@ -112,7 +112,7 @@
     "parquetMissing": "Este servidor no tiene instalado el soporte para Parquet. Pídele a un administrador que instale el extra parquet (pycaret-server[parquet]).",
     "pickFileFirst": "Primero elige un archivo.",
     "dropHint": "Arrastra un archivo aquí o elige uno de tu equipo.",
-    "formatsHint": "CSV, Excel (.xlsx), Parquet o JSON. Todo se guarda como tabla, así que todas las funciones se comportan igual.",
+    "formatsHint": "CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC, XML, o un .gz / .zip de ellos. Todo se guarda como tabla, así que todas las funciones trabajan igual.",
     "fileAria": "Archivo de datos",
     "chooseFile": "Elegir archivo",
     "chooseOther": "Elegir otro archivo",
@@ -710,7 +710,7 @@
     },
     "linked": "Lo usan",
     "linkedPipelines": "Pipelines",
-    "linkedDeployments": "Despliegues",
+    "linkedDeployments": "Endpoints",
     "linkedNone": "Nada usa estos datos todavía.",
     "saveError": "No se pudo guardar: {{error}}",
     "reasons": {
@@ -720,6 +720,18 @@
       "link_not_stored": "Ya no se guarda el enlace de este origen. Agrégalo de nuevo desde el enlace.",
       "upload_not_refreshable": "Archivo subido.",
       "customers_orders_missing": "Ya no existen los pedidos con los que se hace esta tabla."
+    },
+    "freshness": {
+      "label": "Límite de frescura (horas, opcional)",
+      "placeholder": "Sin límite",
+      "hint": "Cuántas horas puede pasar una copia sin una actualización correcta antes de marcarse como Obsoleta. Vacío significa sin límite; de 1 a 8760.",
+      "invalid": "Escribe un número entero de horas entre 1 y 8760, o déjalo vacío.",
+      "line": "Última actualización {{when}} (hace {{age}} h), límite {{limit}} h",
+      "lineNoLimit": "Última actualización {{when}} (hace {{age}} h), sin límite fijado",
+      "neverRefreshed": "Aún no se ha actualizado",
+      "stale": "Obsoleto",
+      "failed": "Falló la última actualización ({{code}})",
+      "notifies": "Una actualización fallida o una fuente obsoleta avisa al propietario: en la bandeja de entrada, por e-mail y con los eventos de webhook data_source.refresh_failed y data_source.stale."
     }
   },
   "customers": {
@@ -1061,14 +1073,15 @@
       "usingNoApprover": "Usando la definición: {{name}} (v{{version}})",
       "adhoc": "No se usó ninguna definición aprobada: esta cifra se calculó directamente con las columnas. Compruébala antes de compartirla.",
       "adhocMissed": "Existe una definición para esta palabra pero la respuesta no la usó, así que esta cifra se calculó de forma ad hoc. Vuelve a preguntar o compruébala antes de compartirla."
-    }
+    },
+    "throughModel": "Preguntar a través de un modelo semántico:"
   },
   "prepare": {
     "loading": "Cargando…",
     "title": "Preparar datos",
     "editTitle": "Preparar datos: {{name}}",
     "subtitle": "Combina y reorganiza tus datasets en uno nuevo, paso a paso.",
-    "note": "Estos pasos se ejecutan una sola vez, antes de entrenar, y crean un dataset nuevo. No son los pasos de entrenamiento de un pipeline (esos se aprenden solo con las filas de entrenamiento). Cuida de no usar la respuesta que quieres predecir, ni fechas posteriores a cada fila, para crear columnas nuevas.",
+    "note": "Estos pasos se ejecutan una sola vez, antes de entrenar, y crean un dataset nuevo. No son los pasos de entrenamiento de una receta (esos se aprenden solo con las filas de entrenamiento). Cuida de no usar la respuesta que quieres predecir, ni fechas posteriores a cada fila, para crear columnas nuevas.",
     "stale": "Uno de los datasets con que se construyó este ha cambiado. Reconstrúyelo para ponerlo al día.",
     "warnings": "Avisos",
     "inputs": {
@@ -1874,7 +1887,54 @@
     "refitHint": "Reentrena el mejor modelo con todas las filas",
     "refitQueued": "Reentrenamiento en cola. Un modelo nuevo aparecerá en la clasificación al terminar.",
     "sampleOnly": "Este algoritmo aprende solo de la muestra.",
-    "needsDask": "Este algoritmo necesita un clúster Dask, que no está configurado en este servidor."
+    "needsDask": "Este algoritmo necesita un clúster Dask, que no está configurado en este servidor.",
+    "drawSample": "Obtener la muestra de entrenamiento",
+    "sampleDrawing": "Obteniendo la muestra en segundo plano...",
+    "sampleReady": "La muestra está lista: se puede iniciar una ejecución.",
+    "register": "Registrar como fuente de datos",
+    "profile": {
+      "show": "Ver estadísticas de columnas",
+      "hide": "Ocultar estadísticas de columnas",
+      "refresh": "Recalcular",
+      "loading": "Leyendo las particiones...",
+      "summary": "{{rows}} filas en {{partitions}} particiones.",
+      "cached": "Resultado guardado.",
+      "column": "Columna",
+      "type": "Tipo",
+      "missing": "Vacíos",
+      "distinct": "Distintos",
+      "range": "Mín - máx",
+      "mean": "Media",
+      "types": { "number": "número", "text": "texto", "bool": "sí/no", "date": "fecha" }
+    },
+    "pushdown": {
+      "use": "Elegir columnas, filtros y totales que se calculan en la base de datos",
+      "lead": "Solo se copia lo que elijas aquí. La base de datos hace el filtrado y los totales.",
+      "columns": "Columnas que se conservan",
+      "columnsPlaceholder": "todas, o: a, b, c",
+      "filters": "Filtros",
+      "filterColumn": "Columna del filtro",
+      "filterOp": "Operador del filtro",
+      "filterValue": "Valor del filtro",
+      "addFilter": "Añadir un filtro",
+      "remove": "Quitar",
+      "groupBy": "Agrupar por",
+      "aggs": "Totales",
+      "aggFn": "Total",
+      "aggColumn": "Columna del total",
+      "addAgg": "Añadir un total",
+      "preview": "Ver el SQL y las primeras filas",
+      "ops": { "eq": "es igual a", "ne": "no es", "gt": "mayor que", "gte": "al menos", "lt": "menor que", "lte": "como máximo", "contains": "contiene", "in": "es uno de", "not_in": "no es ninguno de", "is_null": "está vacío", "not_null": "no está vacío" },
+      "fns": { "count": "recuento", "sum": "suma", "mean": "media", "min": "mínimo", "max": "máximo", "nunique": "recuento de distintos" }
+    },
+    "prepareRecipe": {
+      "title": "Ejecutar a gran escala",
+      "lead": "Cada entrada de esta receta tiene una copia grande. Ejecuta los pasos por partes en el servidor; el resultado es un conjunto grande que puedes registrar como fuente de datos.",
+      "name": "Nombre del resultado",
+      "run": "Ejecutar a gran escala",
+      "ready": "Listo: {{rows}} filas.",
+      "open": "Abrir {{name}}"
+    }
   },
   "labeling": {
     "title": "Etiquetado de datos",
@@ -2268,7 +2328,7 @@
         "trainingSets": "Conjuntos de entrenamiento",
         "experiments": "Experimentos y pipelines",
         "models": "Modelos",
-        "deployments": "Despliegues",
+        "deployments": "Endpoints",
         "trainedOn": "entrenado con ella",
         "onlineLookup": "la lee al predecir"
       },

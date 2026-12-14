@@ -56,6 +56,7 @@ import type {
 } from '@/api/types';
 import { AcrossColumns } from '@/components/AcrossColumns';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
+import { RunEstimateCard } from '@/components/estimate/RunEstimateCard';
 import { entriesFromSelection, parseTrainError, trainBlocker } from '@/components/AlgorithmsStep.helpers';
 import { ColumnBoard } from '@/components/ColumnBoard';
 import { RecipeSwitcher } from '@/components/RecipeSwitcher';
@@ -129,6 +130,7 @@ import { useOpText } from '@/components/useOpText';
 import { useProblemText } from '@/components/useProblemText';
 import { useShellTop } from '@/components/useShellTop';
 import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
+import { DesktopHint } from '@/components/ui/DesktopHint';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -1260,6 +1262,7 @@ export function PipelineStudio() {
       style={{ '--shell-top': `${shellTop}px` } as CSSProperties}
       className="flex pb-14 scroll-mt-[calc(var(--shell-top)+16px)] flex-col gap-4 [--pipe-top:calc(var(--shell-top)+45px)] xl:[--pipe-top:var(--shell-top)]"
     >
+      <DesktopHint id="pipeline-studio" />
       <header className="space-y-2">
         <PageHeader
           title={displayExperimentName(spec.data.name)}
@@ -1735,6 +1738,18 @@ export function PipelineStudio() {
                     onChange={setComputeAgentId}
                     disabled={readOnly || trainAction.isPending}
                   />
+                }
+                estimate={
+                  task && wsId ? (
+                    <RunEstimateCard
+                      className="mt-4"
+                      workspaceId={wsId}
+                      task={task}
+                      rows={profile.data?.shape.rows}
+                      cols={profile.data?.shape.cols}
+                      nModels={modelNames.length || undefined}
+                    />
+                  ) : null
                 }
                 onResults={shownRunId ? () => go('results') : null}
               >
