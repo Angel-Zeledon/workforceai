@@ -847,15 +847,26 @@ def get_data_source_usage(
     }
 
 
-def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:
+def _require_profile_access(user: Any, db: Session, ds: DataSource, *, raw: bool = True) -> None:
     """Profiling re-runs a database source's SQL, so it needs the same role as
-    running SQL (refresh / preview); file sources only need membership."""
+    running SQL (refresh / preview); file sources only need membership.
+
+    ``raw`` (the default) is for paths that return unfiltered data (profile, doctor,
+    validation): a viewer under a row-security policy is refused there. Query paths pass
+    ``raw=False`` and apply the policy themselves (``bi_security``).
+    """
     from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
 
     if ds.kind in SQL_SOURCE_KINDS:
         _require_sql_role(user, db, ds.workspace_id)
     else:
         _require_access(user, db, ds.workspace_id)
+    if raw:
+        from pycaret_server import bi_security
+
+        bi_security.guard_raw_access(
+            db, bi_security.viewer_for(db, user, ds.workspace_id), "data_source", ds.id
+        )
 
 
 def read_source_frame(db: Session, ds: DataSource):

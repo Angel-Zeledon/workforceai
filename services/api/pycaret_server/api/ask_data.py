@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from pycaret_server import demo
+from pycaret_server import bi_security, demo
 from pycaret_server.api.llm import _require_llm_caller
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.ask_data import dsl, executor
@@ -66,8 +66,15 @@ def _data_source(db: Session, user: Any, data_source_id: str) -> DataSource:
     # A database source's data came through its connection: the same role that may preview it.
     from pycaret_server.api.data_sources import _require_profile_access
 
-    _require_profile_access(user, db, ds)
+    _require_profile_access(user, db, ds, raw=False)
     return ds
+
+
+def _viewer(db: Session, user: Any, ds: DataSource, view_as: str | None = None) -> bi_security.Viewer:
+    """Who is asking: the signed-in member, or (admins only) the member they preview."""
+    if view_as:
+        return bi_security.viewer_view_as(db, user, ds.workspace_id, view_as)
+    return bi_security.viewer_for(db, user, ds.workspace_id)
 
 
 def _limits(user: Any) -> executor.Limits:
@@ -146,8 +153,14 @@ def _too_large(max_mb: int) -> ApiError:
     )
 
 
-def _prepare(ds: DataSource, user: Any, db: Session) -> executor.Prepared:
-    """Load the frame. Call inside ``_slot()``: it can take hundreds of MB."""
+def _prepare(
+    ds: DataSource, user: Any, db: Session, viewer: bi_security.Viewer
+) -> executor.Prepared:
+    """Load the frame, limited to the rows ``viewer`` may see. Call inside ``_slot()``.
+
+    Every query path loads through here: the executor refuses a frame row security was not
+    applied to (``Prepared.needs_security``), so no route can skip it.
+    """
     limits = _limits(user)
     blob = _source_blob(ds, db)
     try:
@@ -156,6 +169,10 @@ def _prepare(ds: DataSource, user: Any, db: Session) -> executor.Prepared:
         del blob
         prepared = executor.prepare(df, truncated=truncated)
         executor.check_memory(prepared.df, limits)
+        prepared.needs_security = True
+        prepared = executor.restrict(
+            prepared, bi_security.resolve(db, viewer, "data_source", ds.id)
+        )
     except executor.ExecutionError as exc:
         raise _too_large(int(exc.params.get("max_mb", limits.max_memory_mb))) from exc
     except MemoryError as exc:
@@ -246,11 +263,13 @@ def _run_plan(
     db: Session,
     raw_plan: dict,
     catalog: dict[str, Any] | None = None,
+    viewer: bi_security.Viewer | None = None,
 ) -> tuple[dict, dict]:
     """Validate ``raw_plan`` on the real frame and run it; returns ``(plan, result)``."""
     catalog = catalog if catalog is not None else metric_service.load_catalog(db, ds.workspace_id, ds.id)
+    viewer = viewer or _viewer(db, user, ds)
     with _slot():
-        prepared = _prepare(ds, user, db)
+        prepared = _prepare(ds, user, db, viewer)
         try:
             plan = dsl.validate_plan(
                 raw_plan, prepared.columns, {k: v.name for k, v in catalog.items()}
@@ -281,7 +300,7 @@ def _run_plan(
 
 
 # Column summaries per data source, reused for ``ask_schema_cache_seconds``.
-_SCHEMA_CACHE: dict[tuple[str, bool], tuple[tuple, float, dict[str, Any]]] = {}
+_SCHEMA_CACHE: dict[tuple[str, bool, str], tuple[tuple, float, dict[str, Any]]] = {}
 _SCHEMA_LOCK = threading.Lock()
 _SCHEMA_CACHE_MAX = 128
 
@@ -294,10 +313,18 @@ def _version_token(ds: DataSource, db: Session) -> tuple:
     return ("snapshot", snap.id if snap else None, snap.snapshot_uri if snap else None)
 
 
-def _schema(ds: DataSource, user: Any, db: Session) -> dict[str, Any]:
-    """Column facts of the data source, from the cache while its version is unchanged."""
+def _schema(
+    ds: DataSource, user: Any, db: Session, viewer: bi_security.Viewer | None = None
+) -> dict[str, Any]:
+    """Column facts of the data source, from the cache while its version is unchanged.
+
+    Computed on the rows the viewer may see (min / max / samples / counts never leak a hidden
+    row); the cache is keyed by the viewer's filter so two viewers never share an entry.
+    """
+    viewer = viewer or _viewer(db, user, ds)
+    rs = bi_security.resolve(db, viewer, "data_source", ds.id)  # closed: raises when refused
     ttl = get_settings().ask_schema_cache_seconds
-    key = (ds.id, demo.is_demo(user))
+    key = (ds.id, demo.is_demo(user), rs.fingerprint if rs else "")
     token = _version_token(ds, db)
     now = time.monotonic()
     if ttl:
@@ -306,7 +333,7 @@ def _schema(ds: DataSource, user: Any, db: Session) -> dict[str, Any]:
         if hit is not None and hit[0] == token and hit[1] > now:
             return hit[2]
     with _slot():
-        prepared = _prepare(ds, user, db)
+        prepared = _prepare(ds, user, db, viewer)
         payload = {
             "rows": prepared.total_rows,
             "truncated": prepared.truncated,
@@ -388,6 +415,7 @@ def ask_schema(
     request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    view_as: str | None = None,
 ) -> dict[str, Any]:
     """What a plan may use on this data source: columns with kinds, operators, limits.
 
@@ -396,7 +424,8 @@ def ask_schema(
     """
     ds = _data_source(db, user, data_source_id)
     _rate_limit(request, user)
-    facts = _schema(ds, user, db)
+    viewer = _viewer(db, user, ds, view_as)
+    facts = _schema(ds, user, db, viewer)
     return {
         "rows": facts["rows"],
         "truncated": facts["truncated"],
@@ -439,12 +468,28 @@ def ask_run(
     request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    view_as: str | None = None,
 ) -> dict[str, Any]:
-    """Validate and run a plan from the query builder. No model is called."""
+    """Validate and run a plan from the query builder. No model is called.
+
+    Row security applies inside the executor. An admin may pass ``view_as=<user id>`` to see
+    exactly what that member sees; such a preview is not stored in the conversation.
+    """
     ds = _data_source(db, user, data_source_id)
     _rate_limit(request, user)
     catalog = metric_service.load_catalog(db, ds.workspace_id, ds.id)
-    plan, result = _run_plan(ds, user, db, body.plan, catalog)
+    viewer = _viewer(db, user, ds, view_as)
+    plan, result = _run_plan(ds, user, db, body.plan, catalog, viewer)
+    if view_as:
+        return {
+            "id": None,
+            "source": "builder",
+            "plan": plan,
+            "result": result,
+            "metric_info": _metric_info(plan, catalog, [], None),
+            "figure": executor.build_figure(plan, result),
+            "view_as": view_as,
+        }
     turn = _store(
         db,
         ds,
@@ -495,7 +540,8 @@ def ask_question(
         charge_workspace()
 
     charge_workspace()
-    facts = _schema(ds, user, db)
+    viewer = _viewer(db, user, ds)
+    facts = _schema(ds, user, db, viewer)
     columns = [dsl.Column(f["name"], f["kind"]) for f in facts["columns"]]
     language = request_language(request)
     catalog = metric_service.load_catalog(db, ds.workspace_id, ds.id)
@@ -542,7 +588,7 @@ def ask_question(
         raise ApiError(
             status.HTTP_502_BAD_GATEWAY, "ask_llm_failed", "the AI model call failed"
         ) from exc
-    plan, result = _run_plan(ds, user, db, answer.plan, catalog)
+    plan, result = _run_plan(ds, user, db, answer.plan, catalog, viewer)
     summary = ask_llm.ask_for_summary(
         db,
         workspace_id=ds.workspace_id,

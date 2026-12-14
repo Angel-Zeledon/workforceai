@@ -779,6 +779,11 @@ def create_app() -> FastAPI:
     from pycaret_server.api import ask_data as ask_data_api
 
     app.include_router(ask_data_api.router, prefix="/api/v1")
+    # Viewer row security, view-as preview and signed embed tokens for BI.
+    from pycaret_server.api import bi_security as bi_security_api
+
+    app.include_router(bi_security_api.router, prefix="/api/v1")
+    app.include_router(bi_security_api.public_router, prefix="/api/v1")
     # Governed metric definitions used by Ask your data and the key drivers.
     from pycaret_server.api import metrics as metrics_api
 

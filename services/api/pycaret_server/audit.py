@@ -70,6 +70,8 @@ SKIP_PATH_PREFIXES = (
     "/api/v1/public/contact",
     # Public prediction forms: the token is in the path, answers are strangers' data.
     "/api/v1/public/forms",
+    # Embed tokens are bearer secrets in the path; plans are the viewer's own query.
+    "/api/v1/public/embed",
     "/f/",
     # Learning-site accounts are not app users, and exam answers stay out of the log.
     "/api/v1/academy",

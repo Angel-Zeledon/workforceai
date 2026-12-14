@@ -65,6 +65,10 @@ BILLING_ROLES = frozenset({"owner", "admin"})
 Provider = Literal["stripe", "onvo"]
 
 
+from pycaret_server.bi_security.embed import active_count as bi_embed_active  # noqa: E402
+from pycaret_server.bi_security.service import policy_count as bi_policy_count  # noqa: E402
+
+
 class UsageItem(BaseModel):
     key: Literal[
         "datasets",
@@ -661,6 +665,20 @@ def get_billing(
                 label="Cloud connections",
                 current=_integration_connections(db, ws.id),
                 max=cap("max_integration_connections"),
+                unit="count",
+            ),
+            UsageItem(
+                key="rls_policies",
+                label="Row-security policies",
+                current=bi_policy_count(db, ws.id),
+                max=cap("max_rls_policies"),
+                unit="count",
+            ),
+            UsageItem(
+                key="embed_tokens",
+                label="Active embed tokens",
+                current=bi_embed_active(db, ws.id),
+                max=cap("max_embed_tokens"),
                 unit="count",
             ),
         ]
