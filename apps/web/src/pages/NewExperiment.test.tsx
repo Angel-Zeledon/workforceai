@@ -65,7 +65,9 @@ beforeEach(() => {
 });
 
 describe('NewExperiment task suggestion', () => {
-  beforeEach(() => profileMock.mockReset());
+  beforeEach(() => {
+  profileMock.mockReset();
+});
   it('says so when changing the task drops the options a template filled in', async () => {
     mocks.templates.mockResolvedValue({
       items: [{ id: 't1', name: 'Baseline', setup_params: { fold: 3 } }],

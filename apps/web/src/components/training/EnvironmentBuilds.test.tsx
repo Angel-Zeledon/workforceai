@@ -21,7 +21,9 @@ function renderIt() {
   );
 }
 
-beforeEach(() => buildsMock.mockReset());
+beforeEach(() => {
+  buildsMock.mockReset();
+});
 
 describe('<EnvironmentBuilds>', () => {
   it('lists the images with their digest, source and uses', async () => {

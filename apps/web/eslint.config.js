@@ -62,6 +62,16 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'off', // opinionated — escape hatches matter
       'no-undef': 'off', // TS catches this; ESLint's version is noisy with globals
+      // `beforeEach(() => mock.mockReset())` returns the mock, which vitest then runs as a cleanup
+      // hook, so a rejecting mock surfaces as a phantom failure. Use a block body instead.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.name=/^(beforeEach|beforeAll)$/] > ArrowFunctionExpression[expression=true] > CallExpression[callee.property.name=/^mock/]",
+          message: 'Use a block body: a returned value from beforeEach/beforeAll is run as a cleanup hook.',
+        },
+      ],
     },
   },
 ];

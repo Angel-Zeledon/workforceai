@@ -94,7 +94,9 @@ async function openQuality() {
 }
 
 describe('DataProfile quality signals', () => {
-  beforeEach(() => profileMock.mockReset());
+  beforeEach(() => {
+  profileMock.mockReset();
+});
 
   it('shows score, breakdown, leakage statistic, duplicates, balance and sampling note', async () => {
     profileMock.mockResolvedValue(baseProfile({
@@ -137,7 +139,9 @@ describe('DataProfile quality signals', () => {
 });
 
 describe('DataProfile columns table', () => {
-  beforeEach(() => profileMock.mockReset());
+  beforeEach(() => {
+  profileMock.mockReset();
+});
 
   const col = (name: string, missing_pct: number, unique: number) => ({
     name,
