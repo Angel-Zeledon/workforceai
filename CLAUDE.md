@@ -13,6 +13,10 @@ licencia on-premise):
 - Aprendizaje unido en **learning.mymlflow.com** (`apps/learn` del repo mlflow), dividido en Oficinas (`/office`) y
   Laboratorio (`/labs`). Lo que se construye aquí se enseña allí, en cursos `product: office`, por profesión cuando
   aplique (data engineer, data scientist, data analyst) y con «Si vienes de…».
+- **Cómo se presentan (decisión del dueño, 2026-12-14):** Office es el producto principal y completo; una oficina cubre
+  todo lo que un corporativo necesita para dar IA a sus departamentos. Labs es la ampliación para el equipo que necesite
+  ML avanzado (entrenar, desplegar y vigilar modelos propios): allí tiene todo lo que su equipo necesita. En la landing,
+  el learning, el portal y la documentación, Office va primero y Labs como complemento, no como producto par.
 - La marca «AI Workforce OS» / WorkforceAI desaparece de lo que se ve; el módulo Go `aiworkforce/backend` y los
   nombres internos no cambian.
 
