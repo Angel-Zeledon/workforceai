@@ -106,3 +106,27 @@ Not shipped because of license (documented as gaps in the product and the docs):
 - **IBM Db2 (native)**: `ibm_db` is Apache-2.0 but installs IBM's proprietary CLI driver. Reach Db2 through the generic ODBC connector with the driver the operator installed.
 
 Pre-existing, flagged again for the owner: `psycopg` (PostgreSQL, Redshift, RDS/Azure/Cloud SQL PostgreSQL in IP mode) is LGPL-3.0. It is not new, and the new connectors reuse it.
+
+## INT22c (connectors, deploytargets, wave 2, wave 3)
+
+`uv.lock` regenerated in Docker (`uv lock` in the mymlflow-pytest image, commit `9db22010d`): deploytargets' extras had never been locked on their branch, science's were. `apps/web/package-lock.json` comes from w3-collab-notebooks (generated in Docker on that branch). Every Python package below is an optional extra of `pycaret-server`, imported lazily.
+
+| Package | Locked | License | Extra / where | Branch |
+|---|---|---|---|---|
+| connector drivers (pymongo, cassandra-driver, clickhouse-connect, trino, ...) | see "w1-connectors" above | Apache-2.0 / MIT / BSD | `mongodb`, `cassandra`, ... | w1-connectors |
+| kubernetes (+ durationpy MIT, websocket-client Apache-2.0, requests-oauthlib ISC) | 36.0.3 | Apache-2.0 | `deploy-k8s` | deploytargets |
+| boto3 | existing | Apache-2.0 | `deploy-aws` | deploytargets |
+| azure-ai-ml (+ azure-mgmt-core, azure-common, msrest, marshmallow, pydash, strictyaml, azure-monitor-opentelemetry and OpenTelemetry instrumentation) | 1.35.2 | MIT (transitives MIT / Apache-2.0 / BSD) | `deploy-azure` | deploytargets |
+| azure-mgmt-monitor | 7.0.0 | MIT | `deploy-azure` | deploytargets |
+| google-cloud-aiplatform (+ google-genai Apache-2.0, google-cloud-resource-manager) | 2.12.0 | Apache-2.0 | `deploy-gcp` | deploytargets |
+| google-cloud-run | 0.16.3 | Apache-2.0 | `deploy-gcp` | deploytargets |
+| rdkit | 2026.9.3 | BSD-3-Clause | `science` | w3-science-tools |
+| pint (+ flexcache, flexparser BSD) | 0.25.3 | BSD-3-Clause | `science` | w3-science-tools |
+| scipy / statsmodels / sympy | existing / 0.14.6 / 1.14.0 | BSD | `science` | w3-science-tools |
+| yjs | 13.6.33 | MIT | web (notebook co-editing) | w3-collab-notebooks |
+| lib0 | 0.2.121 | MIT | web, via yjs | w3-collab-notebooks |
+| isomorphic.js | 0.2.5 | MIT | web, via lib0 | w3-collab-notebooks |
+
+Resolution side effect: tenacity 9.2.1 -> 9.1.4 (Apache-2.0).
+Google Sheets: one kind. The bi-depth driver (`datasources/gsheets_driver.py`, `httpx` only) is canonical; the `sheets` extra (google-auth) stays declared but nothing requires it now.
+catalog, api-ui-rest, bi-depth, onboarding-personas, ui-review, pwa-mobile, rag-connectors: no new dependency.
