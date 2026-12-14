@@ -4,7 +4,8 @@ import { useT } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { errorText } from "@/lib/errors";
 import { capabilitiesApi } from "@/lib/capabilitiesApi";
-import { filterEntries, needsApproval, worstRisk, type CapEntry } from "@/lib/capabilitiesLogic";
+import { filterEntries, needsApproval, worstRisk, type CapEntry, type CapTool } from "@/lib/capabilitiesLogic";
+import { toolLabel } from "@/lib/toolLabel";
 import { ConceptHelp } from "../concepts/ConceptHelp";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
@@ -60,11 +61,7 @@ export function CatalogView() {
               </div>
               <p className="mt-1.5 text-[12.5px] text-ink2">{e.what}</p>
               <p className="mt-1 text-[11.5px] text-mute"><strong className="font-semibold">{t("capcat.data")}</strong> {e.data}</p>
-              {e.tools.length > 0 && (
-                <ul className="mt-1.5 flex flex-wrap gap-1">
-                  {e.tools.map((tl) => <li key={tl.name} className="rounded bg-panel2 px-1.5 py-0.5 text-[10.5px] text-ink2" title={tl.about}>{tl.name} · {t(`cap.risk.${tl.risk}`)}</li>)}
-                </ul>
-              )}
+              {e.tools.length > 0 && <ToolChips tools={e.tools} showIds={canAdd} />}
               <p className="mt-1.5 text-[11px] text-mute">{t("capcat.for", { list: e.professions.map((p) => t(`cap.profession.${p}`)).join(", ") })}</p>
               <div className="mt-2">
                 {e.addable
@@ -76,6 +73,41 @@ export function CatalogView() {
         </ul>
       )}
       {adding && <AddDialog entry={adding} onClose={() => setAdding(null)} />}
+    </div>
+  );
+}
+
+const RISKS: CapTool["risk"][] = ["READ", "DRAFT", "WRITE", "DESTRUCTIVE"];
+const SHOWN = 6;
+
+/** What the system can do, in words and grouped by how much it can change; at most a few at first, the rest under «Ver todas».
+ * The raw ids of the tools are only for IT, inside «Detalles técnicos». */
+function ToolChips({ tools, showIds }: { tools: CapTool[]; showIds: boolean }) {
+  const { t, locale } = useT();
+  const [all, setAll] = useState(false);
+  const ordered = RISKS.flatMap((r) => tools.filter((x) => x.risk === r));
+  const visible = all ? ordered : ordered.slice(0, SHOWN);
+  return (
+    <div className="mt-1.5 grid gap-1.5" data-testid="catalog-tools">
+      {RISKS.map((r) => {
+        const list = visible.filter((x) => x.risk === r);
+        if (list.length === 0) return null;
+        return (
+          <div key={r}>
+            <div className="text-[10.5px] font-semibold text-mute">{t(`capcat.riskGroup.${r}`)}</div>
+            <ul className="mt-0.5 flex flex-wrap gap-1">
+              {list.map((tl) => <li key={tl.name} className="rounded bg-panel2 px-1.5 py-0.5 text-[10.5px] text-ink2" title={tl.about}>{toolLabel(tl.name, locale)}</li>)}
+            </ul>
+          </div>
+        );
+      })}
+      {ordered.length > SHOWN && <button type="button" onClick={() => setAll(!all)} className="w-fit text-[11px] font-medium text-accent hover:underline">{all ? t("capcat.seeLess") : t("capcat.seeAll", { n: ordered.length })}</button>}
+      {showIds && (
+        <details className="text-[10.5px] text-mute">
+          <summary className="cursor-pointer">{t("capcat.techDetails")}</summary>
+          <p className="mt-1 break-words font-mono">{tools.map((x) => x.name).join(", ")}</p>
+        </details>
+      )}
     </div>
   );
 }

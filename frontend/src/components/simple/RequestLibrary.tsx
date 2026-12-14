@@ -32,13 +32,13 @@ function writeInBox(text: string) {
 
 type View = { kind: "list" } | { kind: "fill"; item: LibItem } | { kind: "new"; text: string };
 
-export function RequestLibraryButton({ agentId, agentIds, onPickAgent }: { agentId: string; agentIds: string[]; onPickAgent: (id: string) => void }) {
+export function RequestLibraryButton({ agentId, agentIds, onPickAgent, menu = false, onOpen }: { agentId: string; agentIds: string[]; onPickAgent: (id: string) => void; menu?: boolean; onOpen?: () => void }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} data-testid="library-open"
-        className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink">
+      <button type="button" onClick={() => { setOpen(true); onOpen?.(); }} data-testid="library-open"
+        className={menu ? "flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2" : "inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink"}>
         <Icon name="clipboard" size={14} />{t("biblio.open")}
       </button>
       {open && <LibraryDialog agentId={agentId} agentIds={agentIds} onPickAgent={onPickAgent} onClose={() => setOpen(false)} />}

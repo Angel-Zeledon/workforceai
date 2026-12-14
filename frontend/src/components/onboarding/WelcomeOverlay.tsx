@@ -21,6 +21,12 @@ export const welcomeSeen = (uid: string) => { try { return localStorage.getItem(
 const read = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
 const write = (k: string) => { try { localStorage.setItem(k, "1"); } catch { /* storage unavailable: it will show again */ } };
 
+/** Once the welcome has opened in this browser session it does not open again (not after closing it, nor after leaving the office without touching it). */
+const SESSION_KEY = "wf.welcome.session";
+const openedThisSession = () => { try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch { return false; } };
+const markOpened = () => { try { sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* no session storage: the in-memory flag covers it */ } sessionFlag = true; };
+let sessionFlag = false;
+
 export function WelcomeOverlay() {
   const { t } = useT();
   const status = useSession((s) => s.status);
@@ -44,11 +50,11 @@ export function WelcomeOverlay() {
   // Open once, after the scene has had a moment to appear. Needs a settled session (signed in, or auth turned off).
   useEffect(() => {
     if (status !== "authenticated" && status !== "disabled") return;
-    if (read(key)) return;
+    if (read(key) || sessionFlag || openedThisSession()) return;
     void useRewards.getState().load();
     let alive = true;
     void teamsApi.welcome().then((w) => { if (alive) setTeam(w); });
-    const id = setTimeout(() => setOpen(true), 900);
+    const id = setTimeout(() => { markOpened(); setOpen(true); }, 900);
     return () => { alive = false; clearTimeout(id); };
   }, [status, key]);
 

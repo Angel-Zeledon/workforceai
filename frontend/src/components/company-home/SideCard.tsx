@@ -1,4 +1,5 @@
 "use client";
+import { countsLine } from "@/lib/counts";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
@@ -63,7 +64,7 @@ function MiniOffice({ rows }: { rows: DirectionRow[] | null }) {
         )}
       {rows && (
         <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-panel/90 px-3 py-1.5 text-[11.5px] font-medium text-ink2">
-          {t("co.side.static", { n: depts, agents })}
+          {countsLine(t, [["departments", depts], ["agents", agents]])}
         </p>
       )}
       <button type="button" data-testid="company-open-office" onClick={() => go("/")} aria-label={t("co.side.open")} className="absolute inset-0 rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent" />

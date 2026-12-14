@@ -114,3 +114,12 @@ test("initials and colour are stable", () => {
   assert.equal(colorFor("u-1"), colorFor("u-1"));
   assert.notEqual(colorFor("u-1"), colorFor("u-2"));
 });
+
+import { selfLabel } from "./logic.ts";
+test("selfLabel uses my name and never an English placeholder outside English", () => {
+  assert.equal(selfLabel("Guest", "Invitado", "es", "Tú"), "Invitado");
+  assert.equal(selfLabel("Guest", "", "es", "Tú"), "Tú");
+  assert.equal(selfLabel("You", undefined, "pt", "Você"), "Você");
+  assert.equal(selfLabel("Guest", "", "en", "You"), "Guest");
+  assert.equal(selfLabel("", "Ana Ruiz", "es", "Tú"), "Ana Ruiz");
+});

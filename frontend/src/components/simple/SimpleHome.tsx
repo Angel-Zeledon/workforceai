@@ -299,7 +299,7 @@ export function SimpleHome() {
   const pinBar = multi && (
     <div className="relative">
       <button type="button" data-testid="simple-pin-toggle" aria-haspopup="menu" aria-expanded={pinMenu} onClick={() => setPinMenu((o) => !o)}
-        className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink">
+        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink">
         <Icon name="bot" size={14} />{pinnedAgent ? `${t("oneentry.pinned")}: ${pinnedAgent}` : `${t("oneentry.auto")}: ${t("oneentry.autoHint")}`}
         <Icon name="down" size={12} className={pinMenu ? "rotate-180" : ""} />
       </button>
@@ -324,7 +324,7 @@ export function SimpleHome() {
   const moreBar = (
     <div className="relative">
       <button type="button" data-testid="simple-more" aria-haspopup="menu" aria-expanded={moreMenu} onClick={() => setMoreMenu((o) => !o)}
-        className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink">
+        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink">
         <Icon name="plus" size={14} />{t("nav.group.more")}
       </button>
       {moreMenu && (
@@ -334,6 +334,8 @@ export function SimpleHome() {
           <Link href="/capacitacion" data-testid="simple-learn" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="doc" size={14} />{t("learn.menu")}</Link>
           <button type="button" data-testid="simple-desk" onClick={() => { setMoreMenu(false); setDeskOpen(true); }}
             className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="office" size={14} />{t("desk.entry")}</button>
+          <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} menu />
+          <AgentChangeButton agentId={agentId} agentName={name} menu />
           <HouseRulesEmployee />
         </div>
       )}
@@ -384,14 +386,11 @@ export function SimpleHome() {
                 </div>
               )}
               {entryErr && <p role="alert" data-testid="simple-entry-err" className="mb-2 text-[12px] text-err">{entryErr}</p>}
-              <div className="mb-1.5 flex flex-wrap gap-2">
+              <div className="mb-1 flex flex-wrap items-center gap-1.5">
                 {pinBar}
-                <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
-                <AgentChangeButton agentId={agentId} agentName={name} />
-                <DictationButton />
                 {moreBar}
               </div>
-              <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={resolveConv}
+              <ChatInput key={agentId} trail={<DictationButton />} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={resolveConv}
                 placeholder={multi && !pinned ? t("oneentry.placeholder") : t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>
             </div>

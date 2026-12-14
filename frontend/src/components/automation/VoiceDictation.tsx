@@ -17,13 +17,14 @@ const MicIcon = () => (
   </svg>
 );
 
-export function VoiceDictation({ office, lang = "es-MX", onText }: { office: string; lang?: string; onText: (text: string) => void }) {
+export function VoiceDictation({ office, lang = "es-MX", onText, compact = false }: { office: string; lang?: string; onText: (text: string) => void; compact?: boolean }) {
   const { t } = useT();
   const [decision, setDecision] = useState<VoiceDecision | null>(null);
   const [onDevice, setOnDevice] = useState<boolean | null>(null);
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [whyOpen, setWhyOpen] = useState(false);
   const rec = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => {
@@ -71,6 +72,24 @@ export function VoiceDictation({ office, lang = "es-MX", onText }: { office: str
   }
 
   const disabled = mode === "blocked" || busy;
+  // compact (the chat row): no mic at all when nothing can dictate (the company has no transcription and the browser has none);
+  // when a rule blocks it, the mic looks off and a click says why, in a small bubble instead of a permanent note
+  if (compact) {
+    if (decision === null || onDevice === null) return null;
+    if (mode === "blocked" && (decision.reason === "no_provider" || !decision.reason)) return null;
+    return (
+      <span className="relative inline-flex">
+        <button type="button" onClick={() => { if (mode === "blocked") setWhyOpen((v) => !v); else void toggle(); }} aria-disabled={disabled} aria-pressed={listening} data-testid="voice-button"
+          aria-label={listening ? t("auto.voice.stop") : t("auto.voice.start")} title={mode === "blocked" ? undefined : listening ? t("auto.voice.stop") : t(mode === "device" ? "auto.voice.onDevice" : "auto.voice.viaPlatform")}
+          className={`inline-flex h-9 w-9 items-center justify-center rounded-full ${listening ? "bg-accent text-white" : "text-ink2 hover:bg-panel2 hover:text-ink"} ${mode === "blocked" || busy ? "opacity-50" : ""}`}>
+          <MicIcon />
+        </button>
+        {mode === "blocked" && whyOpen && <span role="note" data-testid="voice-why" className="absolute bottom-full right-0 z-20 mb-1 w-[260px] max-w-[80vw] rounded-[10px] border border-line bg-panel p-2 text-[11.5px] text-ink2 shadow-float">{why}</span>}
+        {busy && <span className="absolute bottom-full right-0 mb-1 whitespace-nowrap rounded-md bg-panel px-2 py-1 text-[11.5px] text-ink2 shadow-float">{t("auto.voice.working")}</span>}
+        {note && <span role="alert" className="absolute bottom-full right-0 z-20 mb-1 w-[240px] rounded-md bg-panel p-2 text-[11.5px] text-danger shadow-float">{note}</span>}
+      </span>
+    );
+  }
   return (
     <span className="relative inline-flex flex-col">
       <button type="button" onClick={toggle} disabled={disabled} aria-pressed={listening} data-testid="voice-button"
@@ -96,5 +115,5 @@ export function DictationButton({ office = "general" }: { office?: string }) {
     box.dispatchEvent(new Event("input", { bubbles: true }));
     box.focus();
   };
-  return <VoiceDictation office={office} onText={append} />;
+  return <VoiceDictation office={office} onText={append} compact />;
 }

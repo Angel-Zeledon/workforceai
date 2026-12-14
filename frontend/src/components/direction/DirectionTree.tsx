@@ -1,4 +1,5 @@
 "use client";
+import { countsLine } from "@/lib/counts";
 import { useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { fmtUsd } from "@/lib/i18n-core";
@@ -75,7 +76,7 @@ function Line({ n, open, onToggle, onEnter, stop, onTrace, onMove, onArchive, on
       </span>
       {leadsLine(r) && <span className="hidden text-[12px] text-mute md:inline">{t(r.leads.length > 1 ? "dir.leads.many" : "dir.leads.one", { names: leadsLine(r) })}</span>}
       <span data-testid={`direction-node-totals-${r.id}`} className="text-[12.5px] text-mute">
-        {t("branch.tree.totals", { departments: total.departments, people: total.people, agents: total.agents, spent: fmtUsd(total.spent_month_usd) })}
+        {[countsLine(t, [["departments", total.departments], ["people", total.people], ["agents", total.agents]]), t("branch.tree.spent", { spent: fmtUsd(total.spent_month_usd) })].join(" · ")}
       </span>
       <span className="flex gap-2">
         <Btn data-testid={`direction-node-enter-${r.id}`} onClick={onEnter}>{t("dir.enter")}</Btn>

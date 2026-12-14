@@ -47,7 +47,7 @@ export function ClosedBranches({ places, version, onRestored }: { places: Direct
           return (
             <li key={c.id} data-testid={`closed-${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-semibold text-ink">{c.name}{c.departments > 1 && <span className="ml-2 text-[12.5px] font-normal text-mute">{t("branch.cl.size", { n: c.departments })}</span>}</p>
+                <p className="truncate text-[14px] font-semibold text-ink">{c.name}{c.departments > 1 && <span className="ml-2 text-[12.5px] font-normal text-mute">{t("branch.cl.size", { count: c.departments })}</span>}</p>
                 <p className="text-[12.5px] text-mute">
                   {c.reason === "merged" && c.merged_into?.name ? t("branch.cl.merged", { name: c.merged_into.name }) : t("branch.cl.closed", { parent: c.parent_name || t("offices.general") })}
                   {" · "}{t(r.key, r.vars)}

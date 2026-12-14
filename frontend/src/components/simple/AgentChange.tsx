@@ -15,7 +15,7 @@ const btnGhost = "rounded-md border border-line-strong px-3 py-1.5 text-[13px] f
 /** «Pedir un cambio a mi agente» (employee chat): a button next to the chat box that opens the form, with the answers the
  *  person got. The request lands in "Te necesitan" of whoever answers for the agent; this only presents what the server
  *  returns. A dot says there are answers not read yet. */
-export function AgentChangeButton({ agentId, agentName }: { agentId: string; agentName: string }) {
+export function AgentChangeButton({ agentId, agentName, menu = false, onOpen }: { agentId: string; agentName: string; menu?: boolean; onOpen?: () => void }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [unseen, setUnseen] = useState(0);
@@ -28,8 +28,8 @@ export function AgentChangeButton({ agentId, agentName }: { agentId: string; age
   }, [refresh]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} data-testid="agent-change-open"
-        className="relative inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink">
+      <button type="button" onClick={() => { setOpen(true); onOpen?.(); }} data-testid="agent-change-open"
+        className={menu ? "relative flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2" : "relative inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink"}>
         <Icon name="bot" size={14} />{t("empchg.open")}
         {unseen > 0 && <span data-testid="agent-change-new" role="status" aria-label={t("empchg.new")} className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-bg bg-accent" />}
       </button>
