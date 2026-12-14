@@ -74,11 +74,29 @@ the `app` block, and moving it into the module where it belongs.
 
 ## Coming soon (placeholders, fill when each feature lands)
 
-| Feature (in flight) | Placeholder | Where to add the real lesson |
-|---|---|---|
+No placeholders remain: every feature in the tracks has a lesson. A new placeholder goes in its course's `coming-soon` module.
 
-When a placeholder is filled in: remove it from `course.json`, delete both locale files of the placeholder, update the
-tables above, and run `node scripts/i18n.mjs stamp` equivalents (or recompute `sourceHash`) for the Spanish file.
+## Engineering tracks (`ml-engineer`, `agentic-engineer`)
+
+| Feature | Course | Lesson |
+|---|---|---|
+| Import and sandbox check of a trained model | `ml-engineer` | `models/import-and-check-a-model` |
+| Registry versions, approvals and rejections | `ml-engineer` | `registry/registry-and-approvals` |
+| Endpoints, challengers, shadow, canary, blue/green rollouts | `ml-engineer` | `serving/deploy-canary-and-shadow` |
+| Deploy targets (Kubernetes, SageMaker, Azure ML, Vertex AI, Cloud Run) | `ml-engineer` | `targets/deploy-targets-in-the-cloud` |
+| Drift, data quality, real accuracy, monitoring windows | `ml-engineer` | `operations/drift-and-model-monitoring` |
+| SLOs, error budgets, Fleet, autoscaling, GPU pools | `ml-engineer` | `operations/slos-fleet-and-autoscaling` |
+| Compute agents, distributed training, Kubernetes manifests | `ml-engineer` | `compute/compute-agents-and-kubernetes` |
+| Prediction tracing and artifact integrity | `ml-engineer` | `trust/prediction-tracing-and-artifact-integrity` |
+| LLM gateway, endpoints, budgets | `agentic-engineer` | `gateway/llm-endpoints-and-budgets` |
+| Guardrails, answer cache, routing | `agentic-engineer` | `gateway/guardrails-cache-and-routing` |
+| Prompt registry, versions and aliases | `agentic-engineer` | `knowledge/prompt-registry` |
+| RAG sources, pipelines and retrieval | `agentic-engineer` | `knowledge/rag-sources-and-retrieval` |
+| Agent builder, tools, risk classes, approvals | `agentic-engineer` | `agents/build-an-agent` |
+| Publishing agents (endpoint, chat page, MCP) | `agentic-engineer` | `agents/publish-an-agent` |
+| Test sets, judges, red team | `agentic-engineer` | `quality/test-sets-and-red-team` |
+| Traces, sessions and MLflow-protocol clients | `agentic-engineer` | `observe/traces-and-mlflow-clients` |
+| Costs, budgets and caps | `agentic-engineer` | `observe/costs-and-caps` |
 
 ## AI agents for data teams (`ai-agents-for-data-teams`)
 

@@ -1,0 +1,44 @@
+---
+sourceHash: "04644318c892"
+title: "Importa un modelo entrenado fuera y compruébalo antes de servir"
+description: "Sube un archivo ONNX, de scikit-learn, XGBoost, LightGBM o CatBoost, lee el informe de comprobación y sabe qué formatos solo pueden importar los administradores y por qué."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["guides/models/import-models", "security/artifact-integrity"]
+checkpoint: "Deberías ver un informe de comprobación de un archivo subido con su formato, sus columnas de entrada, sus clases y sus versiones de librería, y una versión nueva en staging que puedes desplegar."
+---
+
+En este paso traerás un modelo entrenado fuera de la plataforma al registro y lo comprobarás como la plataforma comprueba cualquier archivo. Importa porque un archivo de modelo se carga antes de responder cualquier petición, y algunos formatos pueden ejecutar código al abrirse.
+
+## La idea
+
+La comprobación se ejecuta en un proceso aparte. Lee el tipo de modelo, las columnas de entrada y las clases, ejecuta `predict` (y `predict_proba` cuando existe) sobre tus filas de muestra, y compara las versiones de librería registradas en el archivo con las instaladas en el servidor. Los formatos difieren en quién puede importarlos. Los archivos ONNX se leen como la descripción de un cálculo y están abiertos a los miembros que pueden escribir. Los pickle, joblib y similares pueden ejecutar código al cargarse, así que solo los administradores del espacio de trabajo los importan, y siempre se abren en el entorno aislado. La plataforma firma los archivos de modelo que guarda y comprueba la firma antes de servir un modelo.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos** y pulsa **Importar modelo**.
+2. Elige el archivo y añade algunas filas de muestra con los nombres reales de las columnas. La muestra es la primera referencia para la deriva.
+3. Si el archivo no guarda sus columnas de entrada, escríbelas. En un modelo de boosting que guarda posiciones de clase, escribe las etiquetas en orden.
+4. Pulsa **Comprobar modelo** y lee el informe: formato, framework, tarea, columnas, clases, predicciones y avisos. Una diferencia de versión es un aviso, y conviene corregirla antes de desplegar.
+5. Corrige lo que esté mal y pulsa **Volver a comprobar con estos datos**.
+6. Registra el modelo con un nombre. Es una versión nueva en **staging**. Despliégala desde ahí, o más tarde desde la página del modelo.
+
+</Steps>
+
+## Errores comunes
+
+- Importar sin muestra. Las filas de ceros prueban que el archivo carga, no que el modelo sea correcto.
+- Ignorar un aviso de versión de librería. Exporta de nuevo con las versiones que usa el servidor.
+- Dar por hecho que los archivos de PyTorch o Keras se cargan. Todavía no se admiten.
+
+## Si vienes de…
+
+- **SageMaker.** Sus artefactos de modelo van a un bucket y luego a un contenedor de inferencia que tú mantienes. Aquí la comprobación y el entorno aislado forman parte de la importación.
+- **Vertex AI.** Subir un modelo crea un recurso de registro a partir de un artefacto. El informe de comprobación es la parte que de otro modo escribirías tú.
+- **Triton o BentoML.** Empaquetas el modelo en una imagen de servicio. Aquí la plataforma sirve el archivo tras su comprobación, sin una imagen aparte para cada modelo.

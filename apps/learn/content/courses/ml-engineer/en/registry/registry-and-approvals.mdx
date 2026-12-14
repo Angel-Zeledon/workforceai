@@ -1,0 +1,43 @@
+---
+title: "Manage registry versions and require approval before go-live"
+description: "Read the statuses of model versions, turn on model approvals, decide requests with a reason, and see who may roll back."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["guides/models/registry", "guides/deployments/model-approvals"]
+checkpoint: "You should see a model with versions and their statuses, the Approvals tab of an endpoint with a pending request, and a rejection that carries a reason."
+---
+
+In this step you will manage the versions that can reach callers and add a second person between a model and production. It matters because a model is an artifact that people depend on, and the registry should show which version is in use and who decided.
+
+## The idea
+
+The **model registry** holds the models your team has decided to keep. Each version is numbered and never changes. A version is in one of three statuses: **staging** (being checked, the status of every new version), **production** (the approved version for real use; a model has at most one) and **archived** (kept for the record and can be restored). Moving a version to production archives the previous one. With **model approvals** on, nothing new reaches callers until an approver says yes. Approvers are workspace admins and the members an admin adds. Nobody approves their own request, unless they are the only person who could.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models**. On the **Registry** tab, open a model and read its **Versions**: number, status, who registered it, the main metric and its id.
+2. To turn on approvals, an admin opens **Settings**, then **General**, then **Model approvals**, and switches on **Require approval before a model goes live**. Add approvers if you want more than the admins.
+3. Deploy a model. The endpoint is created as **Waiting for approval** and refuses predictions until it is approved.
+4. An approver opens **Deployments**, where waiting requests appear at the top, or the endpoint's **Approvals** tab. Approve with an optional reason, or **Reject** with a reason of at least three characters so the requester can fix it.
+5. A rejected endpoint can be sent for approval again with a note.
+6. Use the **Approvals** tab of the registry to see decisions across models. Rolling back to an earlier version is an admin action, and every decision is written to the audit log.
+
+</Steps>
+
+## Common mistakes
+
+- Approving a request you cannot justify from the metrics. The approval log is the evidence later.
+- Expecting a rejected endpoint to change its model. It stays as it was until a new request is approved.
+- Forgetting that an existing endpoint keeps running when you turn approvals on. Only new changes wait.
+
+## If you come from…
+
+- **SageMaker Model Registry.** It has model package groups with approval status. Here the same idea covers each endpoint, and the reason on each decision is required for rejections.
+- **Vertex AI Model Registry.** Versions and aliases work similarly. Here the status of a version is the single source of which one serves.
+- **MLflow Model Registry.** Stages and versions are the same idea. Here the approval is part of the deployment, not a label on a version.

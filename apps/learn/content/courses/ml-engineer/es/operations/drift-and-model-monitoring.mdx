@@ -1,0 +1,46 @@
+---
+sourceHash: "c686b195ffe0"
+title: "Vigila la deriva, la calidad de los datos y la precisión real hora a hora"
+description: "Lee las ventanas de monitorización de un despliegue, define alertas que esperan varias ventanas malas seguidas y devuelve las respuestas reales para medir la precisión."
+kind: app
+minutes: 10
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/model-monitoring", "monitoring/real-results", "monitoring/drift-and-alerts"]
+checkpoint: "Deberías ver una lista de ventanas de monitorización de un endpoint con métricas de deriva y calidad, una regla de alerta con el número de ventanas a esperar y un valor de precisión que aparece tras enviar respuestas reales."
+---
+
+En este paso vigilarás un modelo desplegado con números que cambian con el tiempo, y se te avisará cuando algo vaya mal. Importa porque un modelo rara vez se rompe de golpe: sus entradas derivan, sus datos se ensucian y su precisión baja sin un solo error.
+
+## La idea
+
+La monitorización de modelos convierte el tráfico real de un despliegue en **ventanas**: una por hora, por día o por semana. Solo cuentan las llamadas al endpoint, no las de prueba. Cada ventana guarda métricas por familias. **Volumen** cuenta las predicciones. **Calidad** sigue las llamadas fallidas, las entradas vacías, los números fuera de rango, las categorías no vistas y las violaciones de esquema. La **deriva de predicciones** compara la proporción de cada clase, o la dispersión de un número, con la referencia. La **deriva de entradas** muestra el mayor cambio entre todas las entradas y las cinco principales. El **rendimiento** usa las respuestas reales que devuelves, así que obtienes exactitud, precisión, exhaustividad y F1 para clasificación, o error y R cuadrado para regresión. Una métrica que no se puede calcular queda vacía, no se informa como cero. Por defecto, una ventana necesita al menos 100 filas antes de juzgar la deriva.
+
+Las alertas se construyen sobre las ventanas. Una regla puede esperar varias ventanas malas seguidas antes de avisar, así que una hora ruidosa no despierta a nadie.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el endpoint desde **Endpoints** y busca las ventanas de monitorización en su página. Elige un rango de tiempo y las ventanas que quieres comparar.
+2. Lee las métricas de deriva y calidad de las ventanas más recientes frente a las anteriores. Abre la deriva de entradas para ver qué entrada cambió.
+3. Envía los resultados reales de predicciones pasadas, emparejados por identificador de cliente. Las métricas de rendimiento aparecen cuando una ventana tiene suficientes filas con etiqueta.
+4. Crea una métrica personalizada, una fórmula sobre una ventana, si necesitas un número que la plataforma no calcula, como la proporción de un segmento de riesgo. Las reglas de alerta la usan como `custom:<nombre>`.
+5. Crea una regla de alerta sobre una métrica, fija el umbral y el número de ventanas que deben incumplirlo antes de que se dispare.
+6. Decide qué hace la alerta: una notificación, un webhook o un pipeline que inicia un reentrenamiento.
+
+</Steps>
+
+## Errores comunes
+
+- Juzgar la deriva en una ventana con pocas filas. Espera al mínimo de filas o amplía la ventana.
+- Poner una alerta sobre una sola ventana. Una hora mala suele ser ruido.
+- Olvidar que la precisión necesita respuestas reales. Sin ellas, solo se mueven las métricas de predicción y de entrada.
+
+## Si vienes de…
+
+- **SageMaker Model Monitor.** Compara los datos capturados con una referencia según un calendario. Aquí las ventanas están integradas en el endpoint, y la precisión sale de las respuestas que devuelves.
+- **Evidently.** Genera informes de deriva que ejecutas tú. Aquí los mismos tipos de comprobación se guardan como serie temporal que las alertas pueden usar.
+- **Alertas al estilo de Datadog.** Evalúan una métrica sobre una ventana. Aquí la ventana es una ventana de modelo, así que la regla habla de predicciones y deriva, no solo de latencia.

@@ -1,0 +1,45 @@
+---
+title: "Run training on your own machines with compute agents and deploy on Kubernetes"
+description: "Connect a compute agent that runs your training jobs, size a distributed job across nodes, and choose how a model reaches a Kubernetes cluster."
+kind: app
+minutes: 10
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["training/custom-jobs", "training/distributed", "guides/deployments/serving-runtimes", "self-hosting/kubernetes"]
+checkpoint: "You should see a compute agent listed as online under Compute with its CPU, GPU and memory, a training job placed on it, and a Kubernetes manifest or deploy target that you can apply to a cluster."
+---
+
+In this step you will put training on machines you control and decide how models reach a cluster. It matters because a server should not run your code, and a cluster should only get what you have tested.
+
+## The idea
+
+Training jobs run only on **compute agents**: machines you connect under **Settings**, then **Compute**. The agent connects outward to the platform, so you open no port, and the server never runs your code. A job can name the agents it may use, or let the platform choose online agents with enough CPU, memory and GPUs. A job with several nodes takes one agent per node. For multi-GPU or multi-machine training, the distribution settings start the processes with `torchrun`: the number of nodes (at most 8), the processes per node (usually one per GPU) and a port the first node listens on. Every node receives its rank and the address of node 0.
+
+Kubernetes appears in two places. A **deploy target** of the Kubernetes kind applies your container to a cluster you run, and reads its status back. Serving runtimes can also download manifests (a Deployment, a Service and an autoscaler) to apply yourself. Operators install the platform on Kubernetes with the Helm chart; the chart is a starting point to test in staging first.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings**, then **Compute**, and select **Add machine**. Copy the command shown once and run it on the machine. The agent appears as online with its CPU, GPU and memory.
+2. Create a training job with your command, source, environment and resources. Choose the agents, or leave the choice to the platform.
+3. For several GPUs on one machine, set one node and the number of processes to the number of GPUs, and ask for the same GPU count in the resources.
+4. For several machines, set the number of nodes and keep the machines on one reachable network, so node 0 can be reached on the chosen port.
+5. For a cluster, connect a Kubernetes deploy target, or download the manifests of a serving runtime, and apply them with a staging namespace first.
+6. Remove an agent from the list when a machine is retired; its token stops working.
+
+</Steps>
+
+## Common mistakes
+
+- Starting a multi-node job on machines that cannot reach each other on the master port.
+- Asking for one GPU per node and then running several processes on it.
+- Applying the Helm chart to production before testing sign-in, a training run, a deployment and a backup restore in staging.
+
+## If you come from…
+
+- **SageMaker training jobs.** Jobs run on instances in your account. Here the machines are your own agents, and no cloud instance is created for you.
+- **Kubeflow or Ray.** These schedule training pods on a cluster. Here the cluster is optional; agents on ordinary machines do the work, and Kubernetes is used for serving.
+- **Plain `torchrun` scripts.** The same launcher runs underneath. The platform gives each process its rank and tracks the whole job as one.

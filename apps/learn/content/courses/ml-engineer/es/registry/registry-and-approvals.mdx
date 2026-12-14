@@ -1,0 +1,44 @@
+---
+sourceHash: "6865ba5fe216"
+title: "Gestiona las versiones del registro y exige aprobación antes de publicar"
+description: "Lee los estados de las versiones de un modelo, activa las aprobaciones de modelos, decide las solicitudes con un motivo y sabe quién puede volver a una versión anterior."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["guides/models/registry", "guides/deployments/model-approvals"]
+checkpoint: "Deberías ver un modelo con sus versiones y sus estados, la pestaña Aprobaciones de un endpoint con una solicitud pendiente y un rechazo que incluye un motivo."
+---
+
+En este paso gestionarás las versiones que pueden llegar a quienes usan el modelo, y pondrás a una segunda persona entre el modelo y producción. Importa porque un modelo es un artefacto del que dependen personas, y el registro debe mostrar qué versión está en uso y quién lo decidió.
+
+## La idea
+
+El **registro de modelos** guarda los modelos que tu equipo ha decidido conservar. Cada versión tiene un número y nunca cambia. Una versión está en uno de tres estados: **staging** (en revisión, el estado de cada versión nueva), **production** (la versión aprobada para uso real; un modelo tiene como máximo una) y **archived** (guardada como registro y se puede restaurar). Al pasar una versión a producción, la anterior se archiva. Con las **aprobaciones de modelos** activas, nada nuevo llega a quienes usan el modelo hasta que un aprobador diga que sí. Los aprobadores son los administradores del espacio de trabajo y los miembros que un administrador añade. Nadie aprueba su propia solicitud, salvo que sea la única persona que podría hacerlo.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos**. En la pestaña **Registro**, abre un modelo y lee sus **Versiones**: número, estado, quién la registró, la métrica principal y su identificador.
+2. Para activar las aprobaciones, un administrador abre **Ajustes**, luego **General**, luego **Aprobaciones de modelos**, y activa **Exigir aprobación antes de que un modelo entre en producción**. Añade aprobadores si quieres más que los administradores.
+3. Despliega un modelo. El endpoint se crea como **Esperando aprobación** y no responde predicciones hasta que se aprueba.
+4. Un aprobador abre **Endpoints**, donde las solicitudes pendientes aparecen arriba, o la pestaña **Aprobaciones** del endpoint. Aprueba con un motivo opcional, o **Rechaza** con un motivo de al menos tres caracteres para que quien lo pidió pueda corregirlo.
+5. Un endpoint rechazado puede enviarse otra vez a aprobación con una nota.
+6. Usa la pestaña **Aprobaciones** del registro para ver las decisiones de todos los modelos. Volver a una versión anterior es una acción de administrador, y cada decisión queda en el registro de auditoría.
+
+</Steps>
+
+## Errores comunes
+
+- Aprobar una solicitud que no puedes justificar con las métricas. El registro de aprobaciones es la evidencia después.
+- Esperar que un endpoint rechazado cambie de modelo. Sigue como estaba hasta que se apruebe una solicitud nueva.
+- Olvidar que un endpoint existente sigue funcionando al activar las aprobaciones. Solo esperan los cambios nuevos.
+
+## Si vienes de…
+
+- **SageMaker Model Registry.** Tiene grupos de paquetes de modelo con estado de aprobación. Aquí la misma idea cubre cada endpoint, y el motivo de cada rechazo es obligatorio.
+- **Vertex AI Model Registry.** Las versiones y los alias funcionan de forma parecida. Aquí el estado de una versión es la única fuente de qué versión sirve.
+- **MLflow Model Registry.** Las etapas y las versiones son la misma idea. Aquí la aprobación forma parte del despliegue, no es una etiqueta sobre una versión.
