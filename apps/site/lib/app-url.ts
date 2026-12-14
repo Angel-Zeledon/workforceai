@@ -23,8 +23,10 @@ export type Product = 'office' | 'labs';
 
 /** Learning-site URL for a product (`localePrefix` is '' or '/es'). `path` has no leading slash. */
 export function learnHref(product: Product, localePrefix: string, path = ''): string {
+  // With a path it is a lesson or course: learning.mymlflow.com keeps those at their own routes (/<module>/<lesson>/,
+  // /courses/<id>/...). Without one it is the product area (/office/, /labs/).
   const rest = path.replace(/^\/+|\/+$/g, '');
-  return `${LEARN_URL}${localePrefix}/${product}/${rest ? `${rest}/` : ''}`;
+  return rest ? `${LEARN_URL}${localePrefix}/${rest}/` : `${LEARN_URL}${localePrefix}/${product}/`;
 }
 
 /** Labs: customers and evaluators sign in here. */
