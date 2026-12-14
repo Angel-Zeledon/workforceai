@@ -66,3 +66,5 @@ No Python dependency. `package-lock.json` gained only these three entries (49 li
 **Python, `w3-collab-2`:** 180 passed, 0 failed (`test_collab_notebooks.py`, `test_error_codes`, `test_authz_routes`, `test_leader_lock` incl. single-head check, `test_billing`, `test_notebook_management_api`). An earlier run (`w3-collab-1`) had one failing test (usage rows only exist with billing on); the test was rewritten.
 
 **Web: pending: integrated web build.** Per owner, no node Docker runs. Written but not run: vitest `collab/{textdiff,model,provider,bridgeSync}.test.ts`, `components/collab/collab.test.tsx`, `notebooks/collabBridge.test.ts`; typecheck, eslint and the i18n / help coverage tests (en/es parity, tips <= 320 chars) have not been run either.
+
+Merge: `feat/studio-v2-int22` merged (commit 7cf1a5dbe); conflicts only in append-only files (`errors.json`, `help/workspace.json`, `_error_codes.EXTRA`, release notes) and one line of `Notebooks.tsx`, resolved by keeping both. The Python run above was before this merge; it was not rerun.
