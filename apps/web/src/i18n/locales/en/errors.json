@@ -2315,7 +2315,17 @@
     "registry_event_unknown": "{{event}} is not a registry event.",
     "ci_link_provider_unsupported": "Commit statuses are only sent to GitHub repositories (this one is {{provider}}).",
     "ci_link_not_found": "That commit-status link no longer exists.",
-    "alias_version_required": "Say which version the alias should point at."
+    "alias_version_required": "Say which version the alias should point at.",
+    "inbox_cursor_invalid": "The page marker is not a valid date.",
+    "inbox_nothing_selected": "Choose the items to change, or all of them.",
+    "inbox_category_unknown": "That kind of notification does not exist: {{category}}.",
+    "watch_kind_invalid": "That kind of item cannot be followed.",
+    "watch_entity_not_found": "That item was not found, or you cannot see it.",
+    "inbox_route_destination_invalid": "That destination is not in this workspace.",
+    "inbox_route_not_found": "Route not found.",
+    "inbox_routes_limit_reached": "This workspace already has {{used}} chat or paging routes; the evaluation allows {{cap}}. Delete one you no longer use.",
+    "watches_limit_reached": "This workspace already follows {{used}} items; the evaluation allows {{cap}}. Stop following one you no longer need.",
+    "action_pagerduty_key_invalid": "The PagerDuty integration (routing) key has 32 letters and digits."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

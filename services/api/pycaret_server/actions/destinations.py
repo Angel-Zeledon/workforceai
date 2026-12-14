@@ -20,12 +20,20 @@ from pycaret_server.errors import ApiError
 from pycaret_server.security.destinations import require_public_destination
 
 TOKEN_RE = re.compile(r"^\d{5,12}:[A-Za-z0-9_-]{30,60}$")
+ROUTING_KEY_RE = re.compile(r"^[A-Za-z0-9]{32}$")
+PAGERDUTY_HOST = "events.pagerduty.com"
 CHAT_RE = re.compile(r"^(-?\d{1,20}|@[A-Za-z0-9_]{5,32})$")
 #: kind -> (allowed host test, https only)
 _HOSTS = {
     "slack": (lambda h: h == "hooks.slack.com", True),
     "zapier": (lambda h: h == "hooks.zapier.com", True),
     "make": (lambda h: h.endswith((".make.com", ".integromat.com")) or h == "make.com", True),
+    # inbox-activity: Teams incoming webhooks / Workflows (Power Automate) addresses.
+    "teams": (
+        lambda h: h.endswith((".webhook.office.com", ".logic.azure.com", ".powerplatform.com", ".office.com"))
+        or h in ("outlook.office.com", "outlook.office365.com"),
+        True,
+    ),
     "n8n": (lambda h: True, False),
     "webhook": (lambda h: True, False),
 }
@@ -81,6 +89,7 @@ def build(
     bot_token: Any = None,
     chat_id: Any = None,
     user_ids: Any = None,
+    routing_key: Any = None,
     previous: ActionDestination | None = None,
 ) -> tuple[dict[str, Any], str | None]:
     """Validate the fields of ``kind`` and return the column values to store.
@@ -95,7 +104,20 @@ def build(
     config: dict[str, Any] = dict(previous.config or {}) if previous else {}
     generated: str | None = None
 
-    if kind in catalog.JSON_KINDS or kind == "slack":
+    if kind == "pagerduty":
+        if routing_key is None and previous is not None:
+            cols["secret_encrypted"] = previous.secret_encrypted
+        else:
+            key = routing_key.strip() if isinstance(routing_key, str) else ""
+            if not ROUTING_KEY_RE.match(key):
+                raise _bad(
+                    "action_pagerduty_key_invalid",
+                    "the PagerDuty integration (routing) key has 32 letters and digits",
+                )
+            cols["secret_encrypted"] = encrypt(key)
+        config["url_host"] = PAGERDUTY_HOST
+        cols["url_encrypted"] = None
+    elif kind in catalog.JSON_KINDS or kind in ("slack", "teams"):
         if url is None and previous is not None:
             cols["url_encrypted"] = previous.url_encrypted
         else:

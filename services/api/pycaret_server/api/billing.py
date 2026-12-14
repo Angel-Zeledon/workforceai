@@ -44,6 +44,7 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.billing import onvo as onvo_mod
 from pycaret_server.billing import onvo_api, payment_mode
 from pycaret_server.billing import account_limits
+from pycaret_server.activity import limits as activity_limits
 from pycaret_server.costs import limits as cost_limits
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
@@ -98,6 +99,9 @@ class UsageItem(BaseModel):
         "feature_stream_ingests",
         "feature_transforms",
         "quarantined_rows",
+        "activity_events",
+        "inbox_routes",
+        "watches",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -147,6 +151,11 @@ class PlanLimitsRead(BaseModel):
     max_audit_sinks: int | None = None
     max_catalog_connections: int | None = None
     max_model_transfers_per_day: int | None = None
+    # inbox-activity
+    max_activity_retention_days: int | None = None
+    max_activity_events: int | None = None
+    max_inbox_routes: int | None = None
+    max_watches: int | None = None
 
     # LLM traces accepted per UTC day, and the days one is kept.
     max_traces_per_day: int | None = None
@@ -613,6 +622,28 @@ def get_billing(
                 label="Rows in quarantine",
                 current=account_limits.quarantined_row_count(db, ws.id),
                 max=cap("max_quarantined_rows"),
+                unit="count",
+            ),
+            # inbox-activity
+            UsageItem(
+                key="activity_events",
+                label="Activity events kept",
+                current=activity_limits.event_count(db, ws.id),
+                max=cap("max_activity_events"),
+                unit="count",
+            ),
+            UsageItem(
+                key="inbox_routes",
+                label="Chat and paging routes",
+                current=activity_limits.route_count(db, ws.id),
+                max=cap("max_inbox_routes"),
+                unit="count",
+            ),
+            UsageItem(
+                key="watches",
+                label="Followed items",
+                current=activity_limits.watch_count(db, ws.id),
+                max=cap("max_watches"),
                 unit="count",
             ),
             UsageItem(

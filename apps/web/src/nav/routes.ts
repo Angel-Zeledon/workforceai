@@ -17,6 +17,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Database,
+  Inbox,
   FolderKanban,
   LayoutDashboard,
   Lightbulb,
@@ -181,6 +182,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'workspace.customers', path: `${W}/customers`, level: 'auto', section: 'data', title: 'app.pageTitles.customers', crumb: 'customers', parent: 'workspace.data' },
   { id: 'workspace.labeling', path: `${W}/labeling`, level: 'auto', section: 'data', title: 'app.pageTitles.labeling', crumb: 'labeling', parent: 'workspace.data' },
   { id: 'workspace.labelingProject', path: `${W}/labeling/:projectId`, level: 'auto', section: 'data', title: 'app.pageTitles.labelingProject', crumb: 'labelingProject', parent: 'workspace.labeling' },
+  { id: 'workspace.inbox', path: `${W}/inbox`, level: 'workspace', section: 'start', title: 'app.pageTitles.inbox', crumb: 'inbox' },
   { id: 'workspace.featureStore', path: `${W}/feature-store`, level: 'auto', section: 'data', title: 'app.pageTitles.featureStore', crumb: 'featureStore', parent: 'workspace.data' },
   { id: 'workspace.datasetProfile', path: `${W}/datasets/:dataSourceId/profile`, level: 'auto', section: 'data', title: 'app.pageTitles.dataProfile', crumb: 'profile', parent: 'workspace.dataset' },
 
@@ -335,7 +337,14 @@ export interface NavSubItemDef {
  */
 export const MAIN_NAV: readonly NavItemDef[] = [
   // First on purpose: most buyers start from a business question, not from a project (GTM-4).
-  { section: 'start', label: 'start', icon: Lightbulb, routeId: 'workspace.start', scope: 'workspace' },
+  {
+    section: 'start',
+    label: 'start',
+    icon: Lightbulb,
+    routeId: 'workspace.start',
+    scope: 'workspace',
+    children: [{ key: 'inbox', label: 'inbox', icon: Inbox, routeId: 'workspace.inbox' }],
+  },
   { section: 'projects', label: 'projects', icon: FolderKanban, routeId: 'workspace.projects', scope: 'workspace' },
   { section: 'overview', label: 'overview', icon: LayoutDashboard, routeId: 'project.overview', scope: 'project', workspaceRouteId: 'workspace.projects' },
   {

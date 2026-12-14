@@ -382,7 +382,10 @@
       "poolNodes": "Pool nodes running",
       "featureStreams": "Feature streams",
       "featureTransforms": "Transform sets",
-      "quarantinedRows": "Quarantined rows"
+      "quarantinedRows": "Quarantined rows",
+      "activityEvents": "Activity events kept",
+      "inboxRoutes": "Chat and paging routes",
+      "watches": "Followed items"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

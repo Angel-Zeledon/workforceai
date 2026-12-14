@@ -1010,7 +1010,9 @@
       "n8n": "n8n",
       "slack": "Slack",
       "telegram": "Telegram",
-      "email": "Correo"
+      "email": "Correo",
+      "teams": "Microsoft Teams",
+      "pagerduty": "PagerDuty"
     },
     "op": {
       ">": "es mayor que",
@@ -1127,7 +1129,8 @@
         "zapier": "Dirección del Catch Hook de Zapier",
         "make": "Dirección del webhook de Make",
         "n8n": "Dirección del webhook de n8n",
-        "webhook": "Dirección que recibe el POST"
+        "webhook": "Dirección que recibe el POST",
+        "teams": "Dirección del webhook o de Workflows de Teams"
       },
       "publicOnly": "Solo funcionan direcciones públicas. Las privadas e internas están bloqueadas. La dirección se guarda cifrada y no se vuelve a mostrar.",
       "secret": "Secreto de firma (opcional)",
@@ -1138,7 +1141,9 @@
       "botToken": "Token del bot",
       "chatId": "Id del chat o @canal",
       "members": "Quién recibe el correo (miembros del espacio con dirección verificada)",
-      "save": "Guardar destino"
+      "save": "Guardar destino",
+      "routingKey": "Clave de integración (routing key)",
+      "routingKeyHint": "La clave de 32 caracteres de una integración de Events API v2. Se guarda cifrada y no se vuelve a mostrar."
     },
     "recipe": {
       "verify": "Comprueba la firma en tu servidor: HMAC-SHA256 del cuerpo sin modificar con tu secreto, comparado con la cabecera X-Mlflow-Signature.",

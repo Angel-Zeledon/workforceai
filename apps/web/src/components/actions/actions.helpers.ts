@@ -138,7 +138,10 @@ export function deliveryTone(status: ActionDelivery['status']): ChipTone {
 }
 
 /** Fields the form of a destination kind needs. */
-export function kindFields(kind: ActionKind): Array<'url' | 'secret' | 'bot_token' | 'chat_id' | 'user_ids'> {
+export function kindFields(
+  kind: ActionKind,
+): Array<'url' | 'secret' | 'bot_token' | 'chat_id' | 'user_ids' | 'routing_key'> {
+  if (kind === 'pagerduty') return ['routing_key'];
   if (kind === 'telegram') return ['bot_token', 'chat_id'];
   if (kind === 'email') return ['user_ids'];
   if (kind === 'webhook' || kind === 'n8n') return ['url', 'secret'];
@@ -147,6 +150,7 @@ export function kindFields(kind: ActionKind): Array<'url' | 'secret' | 'bot_toke
 
 export function destinationValid(kind: ActionKind, name: string, f: Partial<ActionDestinationInput>): boolean {
   if (!name.trim()) return false;
+  if (kind === 'pagerduty') return /^[A-Za-z0-9]{32}$/.test(f.routing_key?.trim() ?? '');
   if (kind === 'telegram') return !!f.bot_token?.trim() && !!f.chat_id?.trim();
   if (kind === 'email') return (f.user_ids?.length ?? 0) > 0;
   return !!f.url?.trim();

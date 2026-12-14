@@ -77,6 +77,7 @@ const LabelingProject = lazy(() =>
 );
 const Customers = lazy(() => import('@/pages/Customers').then((m) => ({ default: m.Customers })));
 const FeatureStore = lazy(() => import('@/pages/FeatureStore').then((m) => ({ default: m.FeatureStore })));
+const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const PipelineStudioList = lazy(() => import('@/pages/PipelineStudioList').then((m) => ({ default: m.PipelineStudioList })));
 const PipelineStudio = lazy(() => import('@/pages/PipelineStudio').then((m) => ({ default: m.PipelineStudio })));
 const TrainingJobs = lazy(() => import('@/pages/TrainingJobs').then((m) => ({ default: m.TrainingJobs })));
@@ -299,6 +300,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/labeling" element={<Labeling />} />
         <Route path="/workspaces/:wsId/labeling/:projectId" element={<LabelingProject />} />
         <Route path="/workspaces/:wsId/feature-store" element={<FeatureStore />} />
+        <Route path="/workspaces/:wsId/inbox" element={<Inbox />} />
         <Route path="/workspaces/:wsId/rag" element={<RagOps />} />
         <Route
           path="/workspaces/:wsId/datasets/:dataSourceId"

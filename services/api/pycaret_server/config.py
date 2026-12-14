@@ -177,6 +177,13 @@ class PlanLimits(BaseModel):
     max_catalog_connections: int | None = Field(default=None, ge=0)
     max_model_transfers_per_day: int | None = Field(default=None, ge=0)
 
+    # inbox-activity: days an activity event is kept, events kept per workspace (the oldest go
+    # first), chat / paging routes per workspace and followed entities per workspace.
+    max_activity_retention_days: int | None = Field(default=None, ge=1)
+    max_activity_events: int | None = Field(default=None, ge=0)
+    max_inbox_routes: int | None = Field(default=None, ge=0)
+    max_watches: int | None = Field(default=None, ge=0)
+
     # LLM traces (``genai``): new traces accepted per workspace per UTC day, and the
     # longest time (days) one is kept. ``None`` = the install's settings.
     max_traces_per_day: int | None = Field(default=None, ge=0)
@@ -287,6 +294,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_audit_sinks": 2,
         "max_catalog_connections": 2,
         "max_model_transfers_per_day": 10,
+        "max_activity_retention_days": 30,
+        "max_activity_events": 20_000,
+        "max_inbox_routes": 3,
+        "max_watches": 500,
         "max_traces_per_day": 1_000,
         "max_trace_retention_days": 14,
         "max_online_evals_per_day": 200,

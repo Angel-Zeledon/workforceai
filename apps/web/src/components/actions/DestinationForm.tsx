@@ -16,7 +16,7 @@ import { RecipePanel } from './RecipePanel';
 const FIELD =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
 const LABEL = 'mb-1 block text-[12px] font-medium text-ink-600 dark:text-ink-300';
-const KINDS: ActionKind[] = ['slack', 'telegram', 'zapier', 'make', 'n8n', 'webhook', 'email'];
+const KINDS: ActionKind[] = ['slack', 'teams', 'pagerduty', 'telegram', 'zapier', 'make', 'n8n', 'webhook', 'email'];
 
 export function DestinationForm({
   workspaceId,
@@ -37,6 +37,7 @@ export function DestinationForm({
   const [secret, setSecret] = useState('');
   const [botToken, setBotToken] = useState('');
   const [chatId, setChatId] = useState('');
+  const [routingKey, setRoutingKey] = useState('');
   const [userIds, setUserIds] = useState<string[]>([]);
   const [created, setCreated] = useState<ActionDestination | null>(null);
   const fields = kindFields(kind);
@@ -54,6 +55,7 @@ export function DestinationForm({
         url: fields.includes('url') ? url.trim() : undefined,
         secret: secret.trim() || undefined,
         bot_token: fields.includes('bot_token') ? botToken.trim() : undefined,
+        routing_key: fields.includes('routing_key') ? routingKey.trim() : undefined,
         chat_id: fields.includes('chat_id') ? chatId.trim() : undefined,
         user_ids: fields.includes('user_ids') ? userIds : undefined,
       }),
@@ -81,7 +83,7 @@ export function DestinationForm({
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (destinationValid(kind, name, { url, bot_token: botToken, chat_id: chatId, user_ids: userIds }))
+        if (destinationValid(kind, name, { url, bot_token: botToken, chat_id: chatId, user_ids: userIds, routing_key: routingKey }))
           save.mutate();
       }}
     >
@@ -136,6 +138,22 @@ export function DestinationForm({
             placeholder={t('actions.destination.secretAuto')}
             onChange={(e) => setSecret(e.target.value)}
           />
+        </div>
+      )}
+      {fields.includes('routing_key') && (
+        <div>
+          <label htmlFor="dest-routing-key" className={LABEL}>
+            {t('actions.destination.routingKey')}
+          </label>
+          <input
+            id="dest-routing-key"
+            type="password"
+            className={FIELD}
+            autoComplete="off"
+            value={routingKey}
+            onChange={(e) => setRoutingKey(e.target.value)}
+          />
+          <p className="mt-1 text-[11px] text-ink-500">{t('actions.destination.routingKeyHint')}</p>
         </div>
       )}
       {fields.includes('bot_token') && (
@@ -194,7 +212,7 @@ export function DestinationForm({
           variant="primary"
           disabled={
             save.isPending ||
-            !destinationValid(kind, name, { url, bot_token: botToken, chat_id: chatId, user_ids: userIds })
+            !destinationValid(kind, name, { url, bot_token: botToken, chat_id: chatId, user_ids: userIds, routing_key: routingKey })
           }
         >
           {t('actions.destination.save')}

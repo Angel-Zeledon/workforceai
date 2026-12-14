@@ -1010,7 +1010,9 @@
       "n8n": "n8n",
       "slack": "Slack",
       "telegram": "Telegram",
-      "email": "Email"
+      "email": "Email",
+      "teams": "Microsoft Teams",
+      "pagerduty": "PagerDuty"
     },
     "op": {
       ">": "is greater than",
@@ -1127,7 +1129,8 @@
         "zapier": "Zapier Catch Hook address",
         "make": "Make webhook address",
         "n8n": "n8n webhook address",
-        "webhook": "Address that receives the POST"
+        "webhook": "Address that receives the POST",
+        "teams": "Teams webhook or Workflows address"
       },
       "publicOnly": "Only public addresses work. Private and internal addresses are blocked. The address is stored encrypted and is not shown again.",
       "secret": "Signing secret (optional)",
@@ -1138,7 +1141,9 @@
       "botToken": "Bot token",
       "chatId": "Chat id or @channel",
       "members": "Who gets the email (workspace members with a verified address)",
-      "save": "Save destination"
+      "save": "Save destination",
+      "routingKey": "Integration (routing) key",
+      "routingKeyHint": "The 32-character key of an Events API v2 integration. It is stored encrypted and is not shown again."
     },
     "recipe": {
       "verify": "Check the signature on your server: HMAC-SHA256 of the raw body with your secret, compared with the X-Mlflow-Signature header.",

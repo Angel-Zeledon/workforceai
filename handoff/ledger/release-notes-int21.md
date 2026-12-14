@@ -308,3 +308,17 @@ Seams:
 - ADDED: evaluation caps `max_audit_sinks` 2, `max_catalog_connections` 2, `max_model_transfers_per_day` 10.
 - DOCS: four guides en+es under guides/models (aliases-and-transfers, registry-events-and-ci, lineage-and-catalogs, audit-streams) and the MCP tool table.
 - INTERNAL: migration `e7a1c3b5d9f4` (down `n1b3d5f7a9c2`).
+
+## w1-inbox-activity (persona wave 1)
+
+- ADDED: in-app notifications. Bell (`InboxBell`) and Inbox page (`/workspaces/{ws}/inbox`) with read/unread, kind filter, per-kind switches for the bell and for email, and email digest (never, one per event, one a day) through the existing mailer (`notifications.send_inbox_email`).
+- ADDED: activity feed per workspace, project and entity (`ActivityTimeline`), filtered to the projects the caller can read. Events come from every webhook event through ONE hook in `webhooks.fire_event`, plus comment mentions (`api/comments.py`).
+- ADDED: `pycaret_server.activity.emit(...)`, a stable never-raising signature for other packages (try-import seam documented in the module).
+- ADDED: one approvals list `GET /workspaces/{ws}/approvals-inbox` (model go-live, challenger promotion, pipeline approval step, independent validation, registry promotion, ownership transfer, LLM suggestions, agent tool calls through a seam, plus `register_provider` for later packages). Decisions go through each kind's own route. (`GET /workspaces/{ws}/approvals` was already the registry workflow, so the new route has its own name.)
+- ADDED: follow / unfollow any entity (owners follow by default; levels all, failures, mute), `WatchButton`.
+- ADDED: routes from the inbox to chat and paging (`/workspaces/{ws}/inbox-routes`), and the action destination kinds `teams` (incoming webhook / Workflows adaptive card) and `pagerduty` (Events API v2, dedup key per item). Plain HTTPS through the egress guard, no SDK.
+- ADDED: evaluation caps `max_activity_retention_days` 30, `max_activity_events` 20000, `max_inbox_routes` 3, `max_watches` 500 (PlanLimits, PlanLimitsRead, three Usage rows); scheduler jobs for retention and daily digests.
+- ADDED: errors (en+es), HelpTips (`help/inbox`), namespace `inbox` en+es, OpenAPI tags `inbox`, `activity`, `approvals-inbox`, RBAC rules (`/me/*` exempt, routes need `connection.manage`).
+- DOCS: guide "Inbox, approvals and activity" (en+es).
+- BUILD: migration `b25549feb311` (down `b3d5f7a9c1e2`): `activity_events`, `inbox_items`, `activity_watches`, `inbox_preferences`, `inbox_routes`.
+- INTERNAL: no new dependencies. Shell edits: one `<Route>` in `App.tsx`, one route entry and one `start` sub-item in `nav/routes.ts`; the bell is NOT mounted (nav-personas mounts `<InboxBell/>`).

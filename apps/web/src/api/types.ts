@@ -2217,6 +2217,14 @@ export interface PlanLimits {
   max_catalog_connections?: number | null;
   /** Model versions copied or imported into a workspace per UTC day. */
   max_model_transfers_per_day?: number | null;
+  /** Days an activity event is kept. */
+  max_activity_retention_days?: number | null;
+  /** Activity events kept per workspace (the oldest are dropped first). */
+  max_activity_events?: number | null;
+  /** Chat or paging routes (Slack, Teams, PagerDuty) per workspace. */
+  max_inbox_routes?: number | null;
+  /** Followed items per workspace. */
+  max_watches?: number | null;
   /** LLM traces stored per workspace per UTC day. */
   max_traces_per_day?: number | null;
   /** Days a trace is kept before it is deleted. */
@@ -2316,6 +2324,9 @@ export interface UsageItem {
     | 'feature_stream_ingests'
     | 'feature_transforms'
     | 'quarantined_rows'
+    | 'activity_events'
+    | 'inbox_routes'
+    | 'watches'
     | 'traces'
     | 'training_jobs'
     | 'training_gpu_hours'
@@ -3330,7 +3341,16 @@ export type ActionTrigger =
   | 'drift.alert'
   | 'retrain.finished'
   | 'deployment.error';
-export type ActionKind = 'webhook' | 'zapier' | 'make' | 'n8n' | 'slack' | 'telegram' | 'email';
+export type ActionKind =
+  | 'webhook'
+  | 'zapier'
+  | 'make'
+  | 'n8n'
+  | 'slack'
+  | 'telegram'
+  | 'email'
+  | 'teams'
+  | 'pagerduty';
 
 export interface ActionCatalog {
   triggers: ActionTrigger[];
@@ -3372,6 +3392,8 @@ export interface ActionDestinationInput {
   url?: string | null;
   secret?: string | null;
   bot_token?: string | null;
+  /** PagerDuty: the 32-character integration (routing) key of an Events API v2 service. */
+  routing_key?: string | null;
   chat_id?: string | null;
   user_ids?: string[] | null;
   enabled?: boolean;

@@ -60,6 +60,12 @@ def fire_event(event_type: str, payload: dict, *, actions: bool = True) -> int:
     workspace_id = (payload or {}).get("workspace_id")
     if not workspace_id:
         return 0
+    try:  # inbox-activity: the one hook that makes every event part of the feed and the inbox
+        from pycaret_server.activity.hooks import on_event as _activity_event
+
+        _activity_event(event_type, payload)
+    except Exception:  # noqa: BLE001 - the feed must never break a webhook
+        _log.debug("activity hook for %s failed", event_type, exc_info=True)
 
     notified = 0
     with get_session() as s:
