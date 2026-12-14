@@ -250,13 +250,19 @@ def _load_upload(db: Session, user: Any, ds: DataSource, nrows: int | None = Non
     from pycaret_server.ask_data import executor
     from pycaret_server.datasources.base import DatasourceDriverError
 
+    from pycaret_server import bi_security
+
     lim = ask._limits(user)  # noqa: SLF001
     blob = ask._source_blob(ds, db)  # noqa: SLF001
+    viewer = ask._viewer(db, user, ds)  # noqa: SLF001
     try:
+        # Row security (bi_security): the editor only ever sees the rows the viewer may see.
         if nrows is not None:
-            return pd.read_csv(io.BytesIO(blob), nrows=nrows), False
+            head = pd.read_csv(io.BytesIO(blob), nrows=nrows)
+            return bi_security.secure_frame(db, viewer, "data_source", ds.id, head), False
         cap = executor.rows_allowed(blob, lim)
-        return executor.read_frame(blob, max_rows=cap)
+        frame, cut = executor.read_frame(blob, max_rows=cap)
+        return bi_security.secure_frame(db, viewer, "data_source", ds.id, frame), cut
     except executor.ExecutionError as exc:
         raise ask._too_large(int(exc.params.get("max_mb", lim.max_memory_mb))) from exc  # noqa: SLF001
     except MemoryError as exc:

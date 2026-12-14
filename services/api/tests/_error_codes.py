@@ -42,6 +42,8 @@ HELPERS = {
     "MetricExprError",
     "StepError",
     "InteropError",
+    "sink_error",
+    "WriteFrameError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -89,6 +91,9 @@ EXTRA = {
     "mfa_token_expired": "The sign-in step expired. Sign in again.",
     "webauthn_invalid": "The security key answer could not be verified.",
     "webauthn_unsupported_key": "This security key uses a type of key we do not support.",
+    # Prediction sink: stored on the sink / destination row (``pred_sink.hooks`` / ``writeback``), never raised.
+    "pred_sink_ingest_failed": "The latest predictions could not be added to the published table.",
+    "pred_sink_write_failed": "The predictions could not be written to the database.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     # Why a vision fine-tuning failed: stored on the record (``VisionFinetune.error_code``) from the job's result line.

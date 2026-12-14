@@ -104,6 +104,8 @@ class UsageItem(BaseModel):
         "feature_transforms",
         "quarantined_rows",
         "rls_policies",
+        "pred_sinks",
+        "pred_sink_rows_today",
         "embed_tokens",
     ]
     label: str
@@ -143,6 +145,10 @@ class PlanLimitsRead(BaseModel):
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
     max_rls_policies: int | None = None
+    max_pred_sinks: int | None = None
+    max_pred_sink_rows_per_day: int | None = None
+    max_pred_sink_retention_days: int | None = None
+    max_pred_sink_destinations: int | None = None
     max_embed_tokens: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
@@ -403,6 +409,18 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
+
+
+def _pred_sink_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.pred_sink.limits import sink_count
+
+    return sink_count(db, workspace_id)
+
+
+def _pred_sink_rows_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.pred_sink.limits import rows_today
+
+    return rows_today(db, workspace_id)
 
 
 def _saved_queries(db: Session, workspace_id: str) -> int:
@@ -772,6 +790,20 @@ def get_billing(
                 label="Active embed tokens",
                 current=bi_embed_active(db, ws.id),
                 max=cap("max_embed_tokens"),
+                unit="count",
+            ),
+            UsageItem(
+                key="pred_sinks",
+                label="Prediction sinks",
+                current=_pred_sink_count(db, ws.id),
+                max=cap("max_pred_sinks"),
+                unit="count",
+            ),
+            UsageItem(
+                key="pred_sink_rows_today",
+                label="Prediction rows kept today",
+                current=_pred_sink_rows_today(db, ws.id),
+                max=cap("max_pred_sink_rows_per_day"),
                 unit="count",
             ),
         ]

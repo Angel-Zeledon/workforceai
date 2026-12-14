@@ -127,6 +127,21 @@ def _num(v: Any) -> float | None:
     return f if math.isfinite(f) else None
 
 
+def _secure(db: Session, ds: DataSource, user_id: str | None, df: Any) -> Any:
+    """Limit the frame to the rows the schedule's owner may see (bi_security row security)."""
+    from pycaret_server import bi_security
+    from pycaret_server.db import User
+
+    owner = db.get(User, user_id) if user_id else None
+    if owner is None:
+        raise RunError("the person who created this report is gone", code="report_owner_gone")
+    viewer = bi_security.viewer_for(db, owner, ds.workspace_id)
+    try:
+        return bi_security.secure_frame(db, viewer, "data_source", ds.id, df)
+    except ApiError as exc:
+        raise RunError("row security refused this data", code="report_rls_denied", reason=exc.code) from exc
+
+
 def run_plan(
     db: Session, ds: DataSource, user_id: str | None, raw_plan: dict, catalog: dict[str, Any]
 ) -> tuple[dict, Any, int, bool]:
@@ -137,6 +152,7 @@ def run_plan(
 
     s = get_settings()
     df = pred_runner.read_fresh_source(db, ds, user_id)
+    df = _secure(db, ds, user_id, df)
     cut = len(df) > s.ask_max_rows
     if cut:
         df = df.head(s.ask_max_rows).copy()
@@ -292,7 +308,7 @@ def _validate_plan_now(db: Session, user: Any, ds: DataSource, raw_plan: dict, c
     from pycaret_server.ask_data import dsl
 
     with ask_api._slot():
-        prepared = ask_api._prepare(ds, user, db)
+        prepared = ask_api._prepare(ds, user, db, ask_api._viewer(db, user, ds))
         try:
             return dsl.validate_plan(raw_plan, prepared.columns, {k: v.name for k, v in catalog.items()})
         except dsl.PlanError as exc:
@@ -359,5 +375,66 @@ register_kind(
         QueryPlanSource,
         scalar=lambda s: bool((s.get("plan") or {}).get("aggregations"))
         and not (s.get("plan") or {}).get("group_by"),
+    )
+)
+
+
+# ------------------------------------------------------ deployment KPIs (pred-to-data)
+
+
+class DeploymentKpiSource:
+    """Volume, latency, errors, drift, cost or outcomes of a deployment over the last ``days`` days."""
+
+    kind = "deployment_kpi"
+
+    def __init__(self, db: Session, sched: ReportSchedule) -> None:
+        self.db, self.sched = db, sched
+
+    def render(self) -> ReportContent:
+        from pycaret_server.db import Deployment
+        from pycaret_server.pred_sink import health
+
+        src = self.sched.source
+        d = self.db.get(Deployment, src.get("deployment_id"))
+        if d is None or d.workspace_id != self.sched.workspace_id:
+            raise RunError("the deployment was deleted", code="report_source_gone")
+        k = health.kpi(self.db, d, src["measure"], int(src.get("days", 30)))
+        numeric = src["measure"] != "drift_status"
+        value = _num(k["value"]) if numeric else None
+        rows = [[r["date"], r["value"]] for r in k["series"]]
+        return ReportContent(
+            title=self.sched.name,
+            columns=["date", src["measure"]],
+            rows=rows,
+            kinds={"date": "text", src["measure"]: "numeric" if numeric else "text"},
+            value=value,
+            value_label=src["measure"],
+            definition=f"{d.endpoint_slug}: {src['measure']}, last {k['days']} days",
+            rows_read=len(rows),
+        )
+
+
+def _normalise_deployment_kpi(db: Session, user: Any, workspace_id: str, raw: dict) -> tuple[dict[str, Any], str | None]:
+    from pycaret_server.dashboards.query_seam import KPI_MEASURES
+    from pycaret_server.pred_sink.kpis import deployment_for
+
+    extra = sorted(set(raw) - {"kind", "deployment_id", "measure", "days"})
+    if extra:
+        raise _bad("report_source_invalid", f"unknown source field {extra[0]!r}", field=extra[0][:40])
+    d = deployment_for(db, user, workspace_id, raw.get("deployment_id"))
+    measure, days = raw.get("measure"), raw.get("days", 30)
+    if measure not in KPI_MEASURES:
+        raise _bad("report_source_invalid", "measure must be one of " + ", ".join(KPI_MEASURES), field="measure")
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:
+        raise _bad("report_source_invalid", "days must be from 1 to 365", field="days")
+    return {"kind": "deployment_kpi", "deployment_id": d.id, "measure": measure, "days": days}, None
+
+
+register_kind(
+    SourceKind(
+        "deployment_kpi",
+        _normalise_deployment_kpi,
+        DeploymentKpiSource,
+        scalar=lambda s: s.get("measure") != "drift_status",
     )
 )

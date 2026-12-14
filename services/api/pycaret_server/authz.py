@@ -392,6 +392,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "pipeline-templates": "experiment.write",
         "plots": "experiment.write",
         "prediction-schedules": "schedule.manage",
+        "prediction-sink": "schedule.manage",
         "project-members": "experiment.write",
         "project-state": "comment.write",
         "projects": "experiment.write",
