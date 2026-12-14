@@ -70,7 +70,7 @@ func (h *httpEnv) do(method, path, token string, body any) *httptest.ResponseRec
 
 func (h *httpEnv) signup(t *testing.T, email, org string) *Session {
 	t.Helper()
-	rec := h.do("POST", "/auth/register", "", RegisterInput{Email: email, Password: goodPW, Name: "N", OrgName: org + " Inc"})
+	rec := h.do("POST", "/auth/register", "", RegisterInput{Email: email, Password: goodPW, Name: "N", OrgName: org + " Inc", AcceptTerms: true})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("register %s: %d %s", email, rec.Code, rec.Body)
 	}
@@ -277,13 +277,13 @@ func TestHTTPRBACEnforcement(t *testing.T) {
 
 func TestHTTPInputValidationAndBodyLimits(t *testing.T) {
 	h := newHTTPEnv(t, HandlerConfig{})
-	rec := h.do("POST", "/auth/register", "", `{"email":"bad","password":"x","name":"","org_name":""}`)
+	rec := h.do("POST", "/auth/register", "", `{"email":"bad","password":"x","name":"","org_name":"","accept_terms":true}`)
 	if rec.Code != 422 || !strings.Contains(rec.Body.String(), `"fields"`) {
 		t.Fatalf("validation: %d %s", rec.Code, rec.Body)
 	}
 	for name, body := range map[string]string{
 		"not json":      `nope`,
-		"unknown field": `{"email":"a@example.com","password":"` + goodPW + `","name":"n","org_name":"org","is_admin":true}`,
+		"unknown field": `{"email":"a@example.com","password":"` + goodPW + `","name":"n","org_name":"org","accept_terms":true,"is_admin":true}`,
 		"trailing data": `{"email":"a@example.com"} {"x":1}`,
 		"wrong type":    `{"email":5}`,
 		"empty body":    ``,
@@ -298,7 +298,7 @@ func TestHTTPInputValidationAndBodyLimits(t *testing.T) {
 	}
 	// Duplicate registration -> 409, wrong login -> 401 with a generic body.
 	h.signup(t, "dup@example.com", "D")
-	if rec := h.do("POST", "/auth/register", "", RegisterInput{Email: "dup@example.com", Password: goodPW, Name: "N", OrgName: "D2"}); rec.Code != 409 {
+	if rec := h.do("POST", "/auth/register", "", RegisterInput{Email: "dup@example.com", Password: goodPW, Name: "N", OrgName: "D2", AcceptTerms: true}); rec.Code != 409 {
 		t.Errorf("dup: %d", rec.Code)
 	}
 	rec = h.do("POST", "/auth/login", "", LoginInput{Email: "dup@example.com", Password: "bad-password-1"})
@@ -443,7 +443,7 @@ func TestPrincipalContextHelpers(t *testing.T) {
 
 func TestRefreshCookieAttributes(t *testing.T) {
 	h := newHTTPEnv(t, HandlerConfig{CookieSecure: true})
-	rec := h.do("POST", "/auth/register", "", RegisterInput{Email: "c@example.com", Password: goodPW, Name: "N", OrgName: "C Inc"})
+	rec := h.do("POST", "/auth/register", "", RegisterInput{Email: "c@example.com", Password: goodPW, Name: "N", OrgName: "C Inc", AcceptTerms: true})
 	if rec.Code != 201 {
 		t.Fatalf("register: %d", rec.Code)
 	}
@@ -464,7 +464,7 @@ func TestRefreshCookieAttributes(t *testing.T) {
 	}
 	// Local plain-http development turns Secure off, nothing else.
 	h2 := newHTTPEnv(t, HandlerConfig{})
-	rec = h2.do("POST", "/auth/register", "", RegisterInput{Email: "d@example.com", Password: goodPW, Name: "N", OrgName: "D Inc"})
+	rec = h2.do("POST", "/auth/register", "", RegisterInput{Email: "d@example.com", Password: goodPW, Name: "N", OrgName: "D Inc", AcceptTerms: true})
 	if c := rec.Result().Cookies()[0]; c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
 		t.Fatalf("dev cookie = %+v", c)
 	}

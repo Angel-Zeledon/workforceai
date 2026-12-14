@@ -11,7 +11,8 @@ import { SsoSignIn, ssoErrorKey, useSsoAvailable } from "./SsoSignIn";
 import { SignupTeamFields } from "./SignupTeamFields";
 import { registerBody, signupMissing, type Profession } from "@/lib/teamsLogic";
 import { teamsApi } from "@/lib/teamsApi";
-import { LANDING_URL } from "@/lib/config";
+import { LANDING_URL, LEGAL_VERSION } from "@/lib/config";
+import { ConsentBox, LegalLinks } from "./LegalLinks";
 
 type Mode = "login" | "register" | "invite";
 
@@ -28,6 +29,7 @@ function errorKey(e: unknown): string {
     case "sso_required": return "idn.signin.err.ssoRequired";
     case "mfa_required_by_org": return "idn.mfa.requiredByOrg";
     case "email_taken": return "auth.err.emailTaken";
+    case "consent_required": return "auth.err.consent";
     case "already_member": return "auth.err.alreadyMember";
     case "invalid_token": return "auth.err.invite";
     case "token_expired": return "auth.err.mfaExpired";
@@ -61,6 +63,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
   const [joinOrg, setJoinOrg] = useState("");
   const [join, setJoin] = useState(false);
   const [token, setToken] = useState("");
+  const [accepted, setAccepted] = useState(false); // consent box: never ticked by default
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const flags = useSession((s) => s.flags);
@@ -131,7 +134,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
         if (r.mfaRequired) { setMfa({ token: r.token }); setPassword(""); setBusy(false); return; }
         if (r.enrollToken) { setEnroll({ token: r.enrollToken }); setPassword(""); setBusy(false); return; }
       } else if (mode === "register") {
-        const r = await register(registerBody({ email, password, name, org, profession, join: join && !!joinOrg, locale }));
+        const r = await register(registerBody({ email, password, name, org, profession, join: join && !!joinOrg, locale, accepted, legalVersion: LEGAL_VERSION }));
         if (r.verificationRequired) { setSent({ email: r.email, emailSent: r.emailSent }); setCooldown(60); setBusy(false); return; }
       } else {
         const r = await acceptInvitation({ token, password, ...(name.trim() ? { name } : {}) });
@@ -243,6 +246,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
             className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         {mode !== "login" && <p className="text-[11px] text-mute">{t("auth.passwordHint")}</p>}
+        {mode !== "login" && <ConsentBox checked={accepted} onChange={setAccepted} />}
         {mode === "login" && flags.passwordReset && (
           <div className="text-right text-xs"><a className="inline-block py-2 text-accent hover:underline" href="/forgot" data-testid="auth-to-forgot">{t("auth.forgot.link")}</a></div>
         )}
@@ -256,7 +260,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
           </div>
         )}
         <Btn type="submit" kind="primary" className="w-full min-h-10 py-2" data-testid="auth-submit"
-          disabled={busy || (mode === "invite" && !token) || (mode === "register" && signupMissing({ email, password, name, org, profession, join: join && !!joinOrg }).length > 0)}>
+          disabled={busy || (mode !== "login" && !accepted) || (mode === "invite" && !token) || (mode === "register" && signupMissing({ email, password, name, org, profession, join: join && !!joinOrg, accepted }).length > 0)}>
           {t(`auth.${mode}.submit`)}
         </Btn>
         <div className="flex flex-wrap justify-between gap-x-4 text-xs">
@@ -269,6 +273,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
             <a className="inline-block py-2 font-medium text-accent hover:underline" href="/prueba" data-testid="auth-to-trial">{t("auth.toTrial")}</a>
           </div>
         )}
+        <LegalLinks className="justify-center" />
       </form>
       )}
       </div>

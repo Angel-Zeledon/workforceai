@@ -64,6 +64,9 @@ type Gateway struct {
 	Now      func() time.Time
 	Emit     connections.EmitFunc
 	Audit    connections.AuditFunc
+	// OutboundLabel (optional) returns the «generated with the help of AI» legend the company wants on what an agent
+	// sends out (empty: none). It is added to the body of a send or a draft just before it leaves (outbound_label.go).
+	OutboundLabel func(ctx context.Context, org, lang string) string
 	// HoldSeconds is the send window; values below MinHoldSeconds are raised.
 	HoldSeconds int
 	// OrgIDs lists the organizations visited by background sweeps (provider
@@ -850,6 +853,7 @@ func (g *Gateway) run(ctx context.Context, c application.GatewayCall, t target, 
 	if blockedOut != nil {
 		return *blockedOut
 	}
+	args = g.withOutboundLabel(ctx, c, args)
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	if g.Identity != nil && c.AgentID != "" && (cd.conn.Provider == connections.MCPProvider || cd.conn.Provider == connections.SourceProvider) {

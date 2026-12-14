@@ -162,7 +162,7 @@ func parseExp(v any) int64 {
 
 var msgs = map[string]map[string]string{
 	"es": {
-		"answeredBy": "Respondió %s", "sources": "Fuentes", "trace": "Ver traza", "openApp": "Abrir en la app", "truncated": "La respuesta completa está en la app.",
+		"answeredBy": "Respondió %s (agente de IA)", "sources": "Fuentes", "trace": "Ver traza", "openApp": "Abrir en la app", "truncated": "La respuesta completa está en la app.",
 		"groupNote":     "Respuesta para quien preguntó; la ve quien esté en esta conversación.",
 		"help":          "Soy el asistente de tu empresa. Escríbeme lo que necesitas y lo paso al agente adecuado, con tus permisos. Escribe «pendientes» para ver lo que espera tu aprobación.",
 		"notConnected":  "Esta cuenta de Microsoft 365 no está conectada a mymlflow Oficinas. Pide a quien administra la plataforma que la conecte en Ajustes.",
@@ -186,7 +186,7 @@ var msgs = map[string]map[string]string{
 		"rKill": "El interruptor general está activo: no se aprueba nada ahora.", "rReadOnly": "La empresa está en modo solo lectura.",
 	},
 	"en": {
-		"answeredBy": "Answered by %s", "sources": "Sources", "trace": "View trace", "openApp": "Open in the app", "truncated": "The full answer is in the app.",
+		"answeredBy": "Answered by %s (AI agent)", "sources": "Sources", "trace": "View trace", "openApp": "Open in the app", "truncated": "The full answer is in the app.",
 		"groupNote":     "Answer for the person who asked; everyone in this conversation can read it.",
 		"help":          "I am your company's assistant. Tell me what you need and I will pass it to the right agent, with your permissions. Type \"pending\" to see what awaits your approval.",
 		"notConnected":  "This Microsoft 365 account is not connected to mymlflow Office. Ask the platform administrator to connect it in Settings.",
@@ -210,7 +210,7 @@ var msgs = map[string]map[string]string{
 		"rKill": "The master switch is on: nothing is approved right now.", "rReadOnly": "The company is in read-only mode.",
 	},
 	"pt": {
-		"answeredBy": "Respondeu %s", "sources": "Fontes", "trace": "Ver rastro", "openApp": "Abrir no app", "truncated": "A resposta completa está no app.",
+		"answeredBy": "Respondeu %s (agente de IA)", "sources": "Fontes", "trace": "Ver rastro", "openApp": "Abrir no app", "truncated": "A resposta completa está no app.",
 		"groupNote":     "Resposta para quem perguntou; quem estiver nesta conversa pode lê-la.",
 		"help":          "Sou o assistente da sua empresa. Diga o que precisa e eu encaminho ao agente certo, com as suas permissões. Escreva «pendentes» para ver o que aguarda sua aprovação.",
 		"notConnected":  "Esta conta do Microsoft 365 não está conectada ao mymlflow Escritórios. Peça a quem administra a plataforma que a conecte em Ajustes.",

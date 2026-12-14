@@ -32,7 +32,7 @@ const list = <T>(x: T[] | { items?: T[] } | null): T[] => (Array.isArray(x) ? x 
 /** A fresh organization with the seed office and one pending approval (simulated runtime). */
 async function orgWithPendingApproval(orgName: string) {
   const email = `pwa-${uniq()}@example.com`;
-  const s = await call<Session>("POST", "/auth/register", undefined, { email, password: pw, name: "Approver E2E", org_name: orgName });
+  const s = await call<Session>("POST", "/auth/register", undefined, { email, password: pw, name: "Approver E2E", org_name: orgName, accept_terms: true });
   for (const id of SEED_ROLES) {
     await call("POST", "/agents/from-template", s.access_token, { template_id: id, locale: "es" }).catch(() => undefined);
   }
@@ -80,7 +80,7 @@ test("approve from /approvals/<id> with auth on: login keeps the return path and
 
 test("the login ignores return paths outside the app", async ({ page }) => {
   const email = `next-${uniq()}@example.com`;
-  await call("POST", "/auth/register", undefined, { email, password: pw, name: "Next E2E", org_name: `Org ${uniq()}` });
+  await call("POST", "/auth/register", undefined, { email, password: pw, name: "Next E2E", org_name: `Org ${uniq()}`, accept_terms: true });
   await page.goto(`/login?next=${encodeURIComponent("//evil.example.com/approvals")}`);
   await page.getByTestId("auth-email").fill(email);
   await page.getByTestId("auth-password").fill(pw);

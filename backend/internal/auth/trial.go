@@ -64,6 +64,21 @@ func trialPassword() (string, error) {
 
 // CreateTrial mints a trial account with its own organization.
 func (s *Service) CreateTrial(ctx context.Context, locale string) (*TrialAccount, error) {
+	return s.createTrial(ctx, locale, "", false)
+}
+
+// CreateTrialConsented is the public way in: it refuses without the consent box and keeps the proof of the version accepted.
+func (s *Service) CreateTrialConsented(ctx context.Context, locale string, accepted bool, version string) (*TrialAccount, error) {
+	if !s.cfg.TrialEnabled {
+		return nil, ErrTrialDisabled
+	}
+	if err := s.RequireConsent(accepted); err != nil {
+		return nil, err
+	}
+	return s.createTrial(ctx, locale, version, true)
+}
+
+func (s *Service) createTrial(ctx context.Context, locale, version string, consented bool) (*TrialAccount, error) {
 	if !s.cfg.TrialEnabled {
 		return nil, ErrTrialDisabled
 	}
@@ -110,6 +125,9 @@ func (s *Service) CreateTrial(ctx context.Context, locale string) (*TrialAccount
 		}
 		// The trial is a sample company: the API gives it its departments on the first request (see IsTrialUser).
 		s.writeSignupProfile(ctx, o.ID, u.ID, AudienceCompany, roles.ProfessionOther, "", locale)
+		if consented {
+			s.recordConsent(ctx, o.ID, u.ID, locale, ViaTrial, version)
+		}
 		if err := s.store.MarkOrgSetupDone(ctx, o.ID, now); err != nil {
 			s.cfg.Logf("auth: trial setup not marked done: %v", err)
 		}

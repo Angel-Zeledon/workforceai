@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { MOCK, SWITCH_APP_URL, docsUrl, learningUrl } from "@/lib/config";
+import { MOCK, SWITCH_APP_URL, docsUrl, learningUrl, legalUrl } from "@/lib/config";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { go } from "@/lib/navBridge";
@@ -140,6 +140,8 @@ export function AccountMenu() {
             <Item icon="doc" testid="learn-open" label={t("learn.menu")} onClick={run(() => go("/capacitacion"))} />
             {docsUrl(locale) && <Item icon="external" testid="docs-open" label={t("nav.docs")} onClick={run(() => openExternal(docsUrl(locale)))} />}
             {learningUrl(locale) && <Item icon="external" testid="learning-open" label={t("nav.learning")} onClick={run(() => openExternal(learningUrl(locale)))} />}
+            {legalUrl(locale, "terms") && <Item icon="external" testid="legal-open" label={t("legal.page.terms")} onClick={run(() => openExternal(legalUrl(locale, "terms")))} />}
+            {legalUrl(locale, "privacy") && <Item icon="external" testid="privacy-open" label={t("legal.page.privacy")} onClick={run(() => openExternal(legalUrl(locale, "privacy")))} />}
             {(isAdmin || isLead) && <Item icon="clipboard" testid="library-menu-open" label={t("biblio.menu")} onClick={run(() => go("/biblioteca"))} />}
           </div>
           <div className="py-1">

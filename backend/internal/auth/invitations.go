@@ -179,6 +179,9 @@ type AcceptInput struct {
 	Token    string `json:"token"`
 	Name     string `json:"name,omitempty"`
 	Password string `json:"password"`
+	// Consent (consent.go): required when joining by invitation, as at sign-up.
+	AcceptTerms  bool   `json:"accept_terms"`
+	LegalVersion string `json:"legal_version,omitempty"`
 }
 
 const defaultInvitationTTL = 7 * 24 * time.Hour
@@ -444,6 +447,7 @@ func (s *Service) AcceptInvitation(ctx context.Context, in AcceptInput, meta Cli
 		return nil, err
 	}
 	s.profileFromInvitation(ctx, inv, u.ID)
+	s.recordConsent(ctx, inv.OrgID, u.ID, "", ViaInvitation, in.LegalVersion)
 	s.audit(ctx, inv.OrgID, u.ID, "invitation.accepted", inv.ID, map[string]any{"role": inv.Role, "new_user": newUser != nil, "invited_by": inv.InvitedBy})
 	// Joined either way, but the session follows the same rules as a password login: an organization that enforces
 	// single sign-on or requires a second factor gets them here too (a new account has no factor yet, so it is sent to

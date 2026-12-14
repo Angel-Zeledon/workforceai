@@ -70,5 +70,7 @@ type SignupIntent struct {
 	OrgName    string
 	TeamName   string
 	Locale     string
-	CreatedAt  time.Time
+	// LegalVersion: the version of the terms accepted when registering; the proof is written once the organization is known.
+	LegalVersion string
+	CreatedAt    time.Time
 }

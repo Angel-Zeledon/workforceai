@@ -262,7 +262,7 @@ func TestTeamSignupOverHTTP(t *testing.T) {
 	if w := h.do("POST", "/auth/signup/check", "", map[string]any{"email": "ana@nowhere.com"}); w.Code != http.StatusOK || jsonHas(w.Body.String(), "join_org_name") {
 		t.Fatalf("check other: %d %s", w.Code, w.Body)
 	}
-	w := h.do("POST", "/auth/register", "", map[string]any{"email": "eva@nowhere.com", "password": goodPW, "name": "Eva", "org_name": "Eva SL",
+	w := h.do("POST", "/auth/register", "", map[string]any{"email": "eva@nowhere.com", "password": goodPW, "name": "Eva", "org_name": "Eva SL", "accept_terms": true,
 		"audience": "team", "profession": "accounting", "team_name": "Números", "locale": "es"})
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("register: %d %s", w.Code, w.Body)
@@ -294,7 +294,7 @@ func TestNewSignUpsAreAlwaysCompanies(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHTTPEnv(t, HandlerConfig{})
-			body["email"], body["password"], body["name"] = "ana@acme-co.com", goodPW, "Ana Ruiz"
+			body["email"], body["password"], body["name"], body["accept_terms"] = "ana@acme-co.com", goodPW, "Ana Ruiz", true
 			w := h.do("POST", "/auth/register", "", body)
 			if w.Code != http.StatusCreated {
 				t.Fatalf("register: %d %s", w.Code, w.Body)
@@ -314,7 +314,7 @@ func TestNewSignUpsAreAlwaysCompanies(t *testing.T) {
 
 func TestOldSoloFormWithoutCompanyNameIsNamedAfterThePerson(t *testing.T) {
 	h := newHTTPEnv(t, HandlerConfig{})
-	w := h.do("POST", "/auth/register", "", map[string]any{"email": "luis@x.com", "password": goodPW, "name": "Luis Mora", "audience": "solo"})
+	w := h.do("POST", "/auth/register", "", map[string]any{"email": "luis@x.com", "password": goodPW, "name": "Luis Mora", "audience": "solo", "accept_terms": true})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("register: %d %s", w.Code, w.Body)
 	}
@@ -328,7 +328,7 @@ func TestOldSoloFormWithoutCompanyNameIsNamedAfterThePerson(t *testing.T) {
 
 func TestSignUpWithoutAudienceAndWithoutCompanyNameIsRejected(t *testing.T) {
 	h := newHTTPEnv(t, HandlerConfig{})
-	w := h.do("POST", "/auth/register", "", map[string]any{"email": "z@x.com", "password": goodPW, "name": "Zoe Pino"})
+	w := h.do("POST", "/auth/register", "", map[string]any{"email": "z@x.com", "password": goodPW, "name": "Zoe Pino", "accept_terms": true})
 	if w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
 		t.Fatalf("a company needs its name: %d %s", w.Code, w.Body)
 	}

@@ -149,6 +149,9 @@ var PersonAttribs = map[string][]AttribRule{
 	"xreq_requests":          {{Cols: []string{"requested_by", "requested_by_name"}, Where: "t.requested_by = $1"}},
 	"ext_approval_decisions": {{Cols: []string{"person_id"}, Where: "t.person_id = $1"}},
 	"legal_holds":            {{Cols: []string{"target", "target_label"}, Where: "t.scope = 'person' AND t.target = $1"}},
+	// Proof of consent (migration 1650): the company keeps the evidence that the terms were accepted (version and date),
+	// de-attributed on erasure of the person.
+	"legal_acceptances": {{Cols: []string{"user_id"}, Where: "t.user_id = $1"}},
 }
 
 // NotPersonColumns looks like a reference to a person and is not one of an employee.

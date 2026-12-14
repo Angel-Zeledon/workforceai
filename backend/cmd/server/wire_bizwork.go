@@ -63,6 +63,7 @@ func wireBizWork(deps *api.Deps, pg *postgres.Store, rec *application.Recorder, 
 		return false
 	}
 	deps.Content = contentops.New(core, legal)
+	aiLabel.setOutbound(func(ctx context.Context, org, lang string) string { return deps.Content.OutboundLabel(ctx, org, lang) })
 	aiLabel.set(func(ctx context.Context, org, lang string, agentMade bool) string {
 		if lang == "" {
 			lang = "es"
@@ -159,6 +160,7 @@ func (d driveSources) Read(ctx context.Context, org string, a bizrec.Actor, s di
 var aiLabel aiLabelHook
 
 type aiLabelHook struct {
+	out atomic.Pointer[func(ctx context.Context, org, lang string) string]
 	f atomic.Pointer[func(ctx context.Context, org, lang string, agentMade bool) string]
 }
 
@@ -169,6 +171,16 @@ func (h *aiLabelHook) set(f func(ctx context.Context, org, lang string, agentMad
 func (h *aiLabelHook) Doc(ctx context.Context, org, lang string, agentMade bool) string {
 	if f := h.f.Load(); f != nil {
 		return (*f)(ctx, org, lang, agentMade)
+	}
+	return ""
+}
+
+func (h *aiLabelHook) setOutbound(f func(ctx context.Context, org, lang string) string) { h.out.Store(&f) }
+
+// Outbound is the legend of a message an agent sends out; empty until the service exists or when the company turned it off.
+func (h *aiLabelHook) Outbound(ctx context.Context, org, lang string) string {
+	if f := h.out.Load(); f != nil {
+		return (*f)(ctx, org, lang)
 	}
 	return ""
 }

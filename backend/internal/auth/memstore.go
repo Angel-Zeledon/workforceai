@@ -22,6 +22,7 @@ type MemoryStore struct {
 	setups      map[string]OrgSetup      // by org
 	profiles    map[[2]string]MemberProfile
 	intents     map[string]SignupIntent // by user
+	acceptances []LegalAcceptance       // proof of consent, oldest first
 }
 
 type memVerif struct {

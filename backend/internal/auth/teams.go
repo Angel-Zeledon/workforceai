@@ -115,7 +115,7 @@ func (s *Service) registerToJoin(ctx context.Context, u User, in RegisterInput) 
 		orgName = in.Name
 	}
 	if err := s.store.PutSignupIntent(ctx, SignupIntent{UserID: u.ID, Audience: aud, Profession: in.Profession, OrgName: orgName,
-		TeamName: in.TeamName, Locale: normLocaleTeams(in.Locale), CreatedAt: s.now()}); err != nil {
+		TeamName: in.TeamName, Locale: normLocaleTeams(in.Locale), LegalVersion: in.LegalVersion, CreatedAt: s.now()}); err != nil {
 		return err
 	}
 	sent := true
@@ -139,6 +139,7 @@ func (s *Service) finishSignupIntent(ctx context.Context, u User, joined string)
 	}
 	if joined != "" {
 		s.saveJoinProfile(ctx, joined, u.ID, in.Profession, ViaDomain)
+		s.recordConsent(ctx, joined, u.ID, in.Locale, ViaDomain, in.LegalVersion)
 		return
 	}
 	if ms, err := s.store.MembershipsOf(ctx, u.ID); err == nil && len(ms) > 0 {
@@ -162,6 +163,7 @@ func (s *Service) finishSignupIntent(ctx context.Context, u User, joined string)
 			return
 		}
 		s.writeSignupProfile(ctx, o.ID, u.ID, in.Audience, in.Profession, in.TeamName, in.Locale)
+		s.recordConsent(ctx, o.ID, u.ID, in.Locale, ViaSignup, in.LegalVersion)
 		return
 	}
 }

@@ -153,10 +153,10 @@ func (s *PGStore) ListMemberProfiles(ctx context.Context, orgID string) ([]Membe
 }
 
 func (s *PGStore) PutSignupIntent(ctx context.Context, in SignupIntent) error {
-	_, err := s.db.Exec(ctx, `INSERT INTO signup_intents (user_id, audience, profession, org_name, team_name, locale, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
+	_, err := s.db.Exec(ctx, `INSERT INTO signup_intents (user_id, audience, profession, org_name, team_name, locale, created_at, legal_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 		ON CONFLICT (user_id) DO UPDATE SET audience = EXCLUDED.audience, profession = EXCLUDED.profession, org_name = EXCLUDED.org_name,
-			team_name = EXCLUDED.team_name, locale = EXCLUDED.locale, created_at = EXCLUDED.created_at`,
-		in.UserID, string(in.Audience), in.Profession, in.OrgName, in.TeamName, in.Locale, in.CreatedAt)
+			team_name = EXCLUDED.team_name, locale = EXCLUDED.locale, created_at = EXCLUDED.created_at, legal_version = EXCLUDED.legal_version`,
+		in.UserID, string(in.Audience), in.Profession, in.OrgName, in.TeamName, in.Locale, in.CreatedAt, in.LegalVersion)
 	if isFK(err) {
 		return ErrNotFound
 	}
@@ -167,11 +167,44 @@ func (s *PGStore) TakeSignupIntent(ctx context.Context, userID string) (SignupIn
 	var in SignupIntent
 	var aud string
 	err := s.db.QueryRow(ctx, `DELETE FROM signup_intents WHERE user_id = $1
-		RETURNING user_id, audience, profession, org_name, team_name, locale, created_at`, userID).
-		Scan(&in.UserID, &aud, &in.Profession, &in.OrgName, &in.TeamName, &in.Locale, &in.CreatedAt)
+		RETURNING user_id, audience, profession, org_name, team_name, locale, created_at, legal_version`, userID).
+		Scan(&in.UserID, &aud, &in.Profession, &in.OrgName, &in.TeamName, &in.Locale, &in.CreatedAt, &in.LegalVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SignupIntent{}, ErrNotFound
 	}
 	in.Audience = Audience(aud)
 	return in, err
+}
+
+func (s *PGStore) PutLegalAcceptance(ctx context.Context, a LegalAcceptance) error {
+	err := WithOrgTx(ctx, s.db, a.OrgID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO legal_acceptances (id, org_id, user_id, document, version, locale, via, accepted_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			a.ID, a.OrgID, a.UserID, a.Document, a.Version, a.Locale, a.Via, a.AcceptedAt)
+		return err
+	})
+	if isFK(err) {
+		return ErrNotFound
+	}
+	return err
+}
+
+func (s *PGStore) ListLegalAcceptances(ctx context.Context, orgID, userID string) ([]LegalAcceptance, error) {
+	var out []LegalAcceptance
+	err := WithOrgTx(ctx, s.db, orgID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT id, org_id, user_id, document, version, locale, via, accepted_at FROM legal_acceptances
+			WHERE org_id = $1 AND user_id = $2 ORDER BY accepted_at DESC, document`, orgID, userID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var a LegalAcceptance
+			if err := rows.Scan(&a.ID, &a.OrgID, &a.UserID, &a.Document, &a.Version, &a.Locale, &a.Via, &a.AcceptedAt); err != nil {
+				return err
+			}
+			out = append(out, a)
+		}
+		return rows.Err()
+	})
+	return out, err
 }

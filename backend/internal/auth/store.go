@@ -147,6 +147,9 @@ type Store interface {
 	GetMemberProfile(ctx context.Context, orgID, userID string) (MemberProfile, error)
 	ListMemberProfiles(ctx context.Context, orgID string) ([]MemberProfile, error)
 	PutSignupIntent(ctx context.Context, in SignupIntent) error // upsert by user
+	// Proof of consent (consent.go): append-only; the list is newest first.
+	PutLegalAcceptance(ctx context.Context, a LegalAcceptance) error
+	ListLegalAcceptances(ctx context.Context, orgID, userID string) ([]LegalAcceptance, error)
 	// TakeSignupIntent returns the intent and deletes it (single use).
 	TakeSignupIntent(ctx context.Context, userID string) (SignupIntent, error)
 

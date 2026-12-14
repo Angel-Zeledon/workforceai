@@ -30,6 +30,7 @@ test("register, invite a member, accept the invitation and sign in again", async
   await page.getByTestId("auth-org").fill(`Org ${uniq()}`);
   await page.getByTestId("signup-profession").selectOption("direction");
   await page.getByTestId("auth-password").fill(pw);
+  await page.getByTestId("consent").check();
   await page.getByTestId("auth-submit").click();
   await expect(page).toHaveURL(/\/$/);
 
@@ -52,6 +53,7 @@ test("register, invite a member, accept the invitation and sign in again", async
   await p2.goto(link);
   await p2.getByTestId("auth-name").fill("Member E2E");
   await p2.getByTestId("auth-password").fill(pw);
+  await p2.getByTestId("consent").check();
   await p2.getByTestId("auth-submit").click();
   await expect(p2).toHaveURL(/\/$/);
   await openAdmin(p2);
@@ -64,6 +66,7 @@ test("register, invite a member, accept the invitation and sign in again", async
   await p3.goto(link);
   await p3.getByTestId("auth-name").fill("Again");
   await p3.getByTestId("auth-password").fill(pw);
+  await p3.getByTestId("consent").check();
   await p3.getByTestId("auth-submit").click();
   await expect(p3.getByTestId("conn-error")).toBeVisible();
 
@@ -99,6 +102,7 @@ test("the refresh token is an HttpOnly cookie, the session survives a reload and
   await page.getByTestId("auth-org").fill(`Org ${uniq()}`);
   await page.getByTestId("signup-profession").selectOption("legal");
   await page.getByTestId("auth-password").fill(pw);
+  await page.getByTestId("consent").check();
   await page.getByTestId("auth-submit").click();
   await expect(page).toHaveURL(/\/$/);
 

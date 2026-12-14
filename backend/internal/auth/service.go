@@ -220,6 +220,9 @@ type RegisterInput struct {
 	Profession string   `json:"profession,omitempty"` // roles.Professions(); "" = other
 	TeamName   string   `json:"team_name,omitempty"`  // the team of a "team" sign-up (default: the profession's)
 	Join       bool     `json:"join,omitempty"`       // enter the company that owns the address's verified domain
+	// Consent (consent.go): the box «I accept the terms and have read the privacy notice», unticked by default.
+	AcceptTerms  bool   `json:"accept_terms"`
+	LegalVersion string `json:"legal_version,omitempty"`
 }
 
 type LoginInput struct {
@@ -280,6 +283,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, meta ClientMet
 		}
 		if in.Audience != "" {
 			s.writeSignupProfile(ctx, o.ID, u.ID, in.Audience, in.Profession, in.TeamName, in.Locale)
+		}
+		if in.AcceptTerms {
+			s.recordConsent(ctx, o.ID, u.ID, in.Locale, ViaSignup, in.LegalVersion)
 		}
 		if s.verifyEnabled() {
 			sent := true
