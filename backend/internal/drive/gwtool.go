@@ -52,7 +52,7 @@ func (t *GatewayTool) SideEffect(action string) (bool, bool) {
 	switch action {
 	case ActList, ActRead, ActSearch, ActRecent:
 		return false, true
-	case ActWrite, ActWriteDocument, ActEdit, ActMove, ActDelete, ActIncomeStatement:
+	case ActWrite, ActWriteDocument, ActEdit, ActMove, ActDelete, ActIncomeStatement, ActFinanceReport:
 		return true, true
 	}
 	return false, false
@@ -74,6 +74,7 @@ func Specs() []struct {
 		{ActWrite, "path, content, message?, expected_version?, tags?", "Create a text file or add a version (free in your desk and your projects)", false},
 		{ActWriteDocument, "path (.xlsx|.docx|.pdf|.md|.csv), document, message?, tags?", "Create a real office document from a structured document (sheets for xlsx; title + blocks for docx/pdf); same zones and approvals as write", false},
 		{ActIncomeStatement, "path (.xlsx), company, invoices[], currency?, rates?, locale?", "Build the income statement from invoice rows: the backend adds up, classifies and checks (duplicates, totals that do not match, other currencies, unreadable) and writes an Excel with Detail / Income statement / To review; same zones and approvals as write", false},
+		{ActFinanceReport, "kind (cfdi_register|reconcile|polizas|contabilidad_electronica), sources[] (paths or {path, role}), path (.xlsx, or .csv for polizas in a non-CONTPAQi format), company_rfc?/company_name?/company_regimen?/company_postal_code?, direction? (recibidas|emitidas), tolerance?, date_window_days?, mode? (banco|proveedor|cliente), account?, mappings?, format? (contpaqi|aspel_coi|sap_bapi|netsuite), accounts? {expense, vat_credit, payable, revenue, vat_debit, receivable, withholding_isr, withholding_vat}", "Deterministic finance work on the person's files, computed in code and never typed by the model: cfdi_register reads CFDI 3.3/4.0 and Facturae XML (also in ZIPs) into an invoice register with flags (duplicate UUID, PPD without payment complement, other receiver, currency without exchange rate, cancellation unverified); reconcile matches a bank statement (MT940, CAMT.053, Norma 43, CSV/xlsx; roles bank and ledger) against the ledger in three layers and leaves suggestions for a person to confirm; polizas writes journal entries in an import layout (never posts); contabilidad_electronica pre-validates the SAT catalog and balanza XML. Same zones and approvals as write; sources must be files the person can read", false},
 		{ActEdit, "path | file_id, expected_version, ops, message?", "Precise edit of an existing text, docx or xlsx file: a list of operations applied all-or-nothing as a new version; same zones and approvals as write", false},
 		{ActMove, "path, to", "Move or rename a file (free inside your desk and projects)", false},
 		{ActDelete, "path", "Move a file to the trash (needs approval)", false},
@@ -169,7 +170,7 @@ func (t *GatewayTool) Run(ctx context.Context, c application.GatewayCall, approv
 		if p == "" {
 			p = argStr(c.Args, "path")
 		}
-		if action == ActWriteDocument || action == ActEdit || action == ActIncomeStatement {
+		if action == ActWriteDocument || action == ActEdit || action == ActIncomeStatement || action == ActFinanceReport {
 			if action == ActEdit && t.NotifyEdit != nil {
 				from, _ := rr.Data["previous_version"].(int)
 				to, _ := rr.Data["version"].(int)
@@ -246,6 +247,8 @@ func writeVerb(action string) string {
 		return "Borrar archivo"
 	case ActIncomeStatement:
 		return "Crear estado de resultados"
+	case ActFinanceReport:
+		return "Crear reporte de finanzas"
 	}
 	return "Cambiar archivo"
 }

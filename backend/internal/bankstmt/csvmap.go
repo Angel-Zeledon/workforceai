@@ -36,7 +36,9 @@ type Mapping struct {
 	DateOrder  string         `json:"date_order"` // dmy | mdy | ymd ("" = decide from the data)
 	Decimal    string         `json:"decimal"`    // "." | "," | "" (decide from the data)
 	InvertSign bool           `json:"invert_sign"`
-	Headers    []string       `json:"headers,omitempty"` // headers as seen when it was saved (to notice a changed layout)
+	// DecimalHint is the usual decimal mark of the bank profile, used only when the data cannot tell (every number looks like 1,234).
+	DecimalHint string   `json:"decimal_hint,omitempty"`
+	Headers     []string `json:"headers,omitempty"` // headers as seen when it was saved (to notice a changed layout)
 }
 
 // Profile is a known bank layout, matched by header names. NONE of the profiles was verified against a real file or a
@@ -231,10 +233,10 @@ func GuessMapping(rows [][]string) (Guess, error) {
 	if len(tied) == 1 {
 		g.Profile = tied[0]
 		g.Mapping.Profile = tied[0].ID
-		g.Mapping.DateOrder, g.Mapping.Decimal = tied[0].Default.DateOrder, tied[0].Default.Decimal
+		g.Mapping.DecimalHint = tied[0].Default.Decimal
 	} else if len(tied) > 1 {
 		g.Explanation = "Las columnas encajan con varios bancos (" + tied[0].Bank + ", " + tied[1].Bank + "): elige el tuyo."
-		g.Mapping.DateOrder, g.Mapping.Decimal = tied[0].Default.DateOrder, tied[0].Default.Decimal
+		g.Mapping.DecimalHint = tied[0].Default.Decimal
 	}
 	if !g.Confident {
 		g.Explanation = "Se encontraron algunas columnas pero falta la fecha o el importe (o cargo y abono)."
@@ -468,6 +470,9 @@ func Parse(rows [][]string, m Mapping) (Statement, error) {
 			}
 		}
 		dec = detectDecimal(rows, cs, first)
+		if dec == "" {
+			dec = m.DecimalHint
+		}
 	}
 	type rec struct {
 		e   Entry

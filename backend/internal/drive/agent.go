@@ -75,6 +75,8 @@ type AgentFS struct {
 	Offices AgentOffices
 	// LinkBase (optional) is the app's address (UI_BASE_URL): fs.income_statement links each invoice to its folder.
 	LinkBase string
+	// FinMappings (optional) remembers the column mapping of each bank account (fs.finance_report, finance.go).
+	FinMappings FinMappings
 }
 
 // Plan is the verdict about an agent action BEFORE running it (pure: no writes).
@@ -107,6 +109,8 @@ type Plan struct {
 	// note and noteData describe a computed document (fs.income_statement, pnl.go) for the run summary.
 	note     string
 	noteData map[string]any
+	// fin is the computed fs.finance_report (finance.go): the files to write.
+	fin *finPlan
 }
 
 type scope struct {
@@ -329,7 +333,7 @@ const (
 
 // IsWriteAction reports whether the action changes the drive.
 func IsWriteAction(action string) bool {
-	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement
+	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement || action == ActFinanceReport
 }
 
 // Plan decides what an action needs. It is pure and is evaluated again at
@@ -407,6 +411,8 @@ func (a *AgentFS) Plan(ctx context.Context, agentID, action string, args map[str
 		return Plan{}
 	case ActIncomeStatement:
 		return a.planIncomeStatement(ctx, org, sc, args)
+	case ActFinanceReport:
+		return a.planFinanceReport(ctx, org, sc, args)
 	case ActWrite:
 		return a.planWrite(ctx, org, sc, args)
 	case ActWriteDocument:
@@ -723,6 +729,8 @@ func (a *AgentFS) Run(ctx context.Context, agentID, action string, args map[stri
 		return a.runRecent(ctx, agentID, args)
 	case ActIncomeStatement:
 		return a.runIncomeStatement(ctx, me, pl, args)
+	case ActFinanceReport:
+		return a.runFinanceReport(ctx, me, pl, args)
 	case ActWrite:
 		in := WriteInput{Path: pl.Path, Data: []byte(argStr(args, "content")), Message: argStr(args, "message"), Tags: argTags(args), Source: "agent_tool"}
 		if n, ok := args["expected_version"]; ok && n != nil {
