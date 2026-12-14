@@ -290,7 +290,8 @@ describe('Explore', () => {
     ]);
     const user = userEvent.setup();
     renderPage('/workspaces/w1/explore?dataset=ds1&filter=region:north&filter=date:2026-01-01T10:00');
-    expect(await screen.findByLabelText('Dataset')).toHaveValue('ds1');
+    await screen.findByLabelText('Filters filter 1 field');
+    expect((document.getElementById('explore-ds') as HTMLSelectElement).value).toBe('ds1');
     expect(await screen.findByLabelText('Filters filter 1 field')).toHaveValue('region');
     expect(screen.getByLabelText('Filters filter 1 value')).toHaveValue('north');
     await user.click(await screen.findByRole('button', { name: 'Add a row field' }));

@@ -124,7 +124,7 @@ describe('<SemanticModels>', () => {
         measures: ['revenue'], dimensions: [{ entity: 'orders', column: 'created_at', level: 'month' }], limit: 200,
       }),
     );
-    expect(await screen.findByText('2025-01')).toBeInTheDocument();
+    expect(await screen.findByRole('cell', { name: '2025-01' })).toBeInTheDocument();
     expect(screen.getByText(/300 EUR/)).toBeInTheDocument();
     expect(screen.getByText('Rows: 2')).toBeInTheDocument();
   });
@@ -225,7 +225,7 @@ describe('preview chart', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run' }));
     expect(await screen.findByTestId('semantic-chart')).toBeInTheDocument();
     expect(screen.getByRole('img')).toHaveAccessibleName(/Lines chart/);
-    expect(screen.getByText('2025-02')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '2025-02' })).toBeInTheDocument();
   });
 
   it('shows the table only when there is no grouping', async () => {

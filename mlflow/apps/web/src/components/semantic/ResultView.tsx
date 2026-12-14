@@ -4,19 +4,7 @@ import type { SemanticResult } from '@/api/semantic';
 import { PivotChart } from '@/components/explore/PivotChart';
 import { semanticChart } from '@/components/explore/pivotChart';
 import { HelpTip } from '@/components/ui/HelpTip';
-import { formatDecimal } from '@/i18n/format';
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function formatCell(v: string | number | null, col: SemanticResult['columns'][number]): string {
-  if (v === null || v === undefined) return '—';
-  if (typeof v === 'number') {
-    const d = col.decimals ?? (col.unit === 'percent' ? 1 : Number.isInteger(v) ? 0 : 2);
-    const shown = col.unit === 'percent' ? v * 100 : v;
-    const s = formatDecimal(shown, d);
-    return col.unit === 'percent' ? `${s}%` : col.currency ? `${s} ${col.currency}` : s;
-  }
-  return v;
-}
+import { formatCell } from './formatCell';
 
 export function ResultView({ res }: { res: SemanticResult }) {
   const { t } = useTranslation('settings');
