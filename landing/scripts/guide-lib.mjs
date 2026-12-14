@@ -28,7 +28,7 @@ export const COLLECTIONS = {
     src: "trust-src",
     root: { es: "/confianza/", en: "/en/trust/" },
     order: ["security-overview", "vulnerability-disclosure", "data-protection", "subprocessors"],
-    groups: { security: ["security-overview", "vulnerability-disclosure"], data: ["data-protection", "subprocessors"] },
+    groups: { security: ["security-overview", "vulnerability-disclosure", "compliance-status"], data: ["data-protection", "subprocessors"] },
   },
 };
 

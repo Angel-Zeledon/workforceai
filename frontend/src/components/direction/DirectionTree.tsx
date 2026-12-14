@@ -66,7 +66,7 @@ function Line({ n, open, onToggle, onEnter, stop, onMove, onArchive, onCeiling, 
   const hasKids = n.children.length > 0;
   const name = r.general ? t("offices.general") : r.name;
   return (
-    <li role="treeitem" aria-level={n.level + 1} aria-expanded={hasKids ? open : undefined} data-testid={`direction-node-${r.id}`}
+    <li role="treeitem" aria-selected={false} aria-level={n.level + 1} aria-expanded={hasKids ? open : undefined} data-testid={`direction-node-${r.id}`}
       className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" style={{ paddingLeft: `${12 + Math.min(n.level, 8) * 20}px` }}>
       <button type="button" aria-label={t(open ? "branch.tree.fold" : "branch.tree.unfold", { name })} disabled={!hasKids} onClick={onToggle}
         className={`h-7 w-7 shrink-0 rounded-[8px] text-[13px] ${hasKids ? "text-ink2 hover:bg-panel2" : "invisible"}`}>{open ? "▾" : "▸"}</button>

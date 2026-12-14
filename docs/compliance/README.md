@@ -11,7 +11,8 @@ Ninguna de las tres certificaciones existe hoy. El dueño contrata al auditor; a
 | `gaps.md` | Lista priorizada de lo que falta (procesos y evidencia) y qué decisión del dueño necesita cada punto. |
 | `sla.md` | Borrador de acuerdo de nivel de servicio. |
 | `policies/` | Nueve políticas base en español, en borrador, pendientes de aprobación del dueño. |
-| `vpat.md` | Borrador de ACR/VPAT de accesibilidad (en preparación en esta rama). |
+| `vpat.md` | Borrador de ACR/VPAT de accesibilidad: resultados por criterio y pendientes. |
+| `evidencia-automatica.md` | Qué contiene el paquete de evidencia firmado, cómo exportarlo y verificarlo, y cómo se publican incidentes en `/estado`. |
 
 ## Cómo usarlo
 
