@@ -280,7 +280,7 @@ def test_two_goals_give_a_pareto_front(world: World) -> None:
         assert _tell(world, t["id"], values=vals).status_code == 200
     s = _get(world, sid)
     assert s["best"] is None and s["pareto_size"] == 2  # (0.9, 50) is dominated by (0.95, 40)
-    assert sorted(b["number"] for b in s["best_trials"]) == [1, 3, 0] or sorted(b["number"] for b in s["best_trials"]) == [0, 1, 3]
+    assert sorted(b["number"] for b in s["best_trials"]) == [1, 3]
 
 
 def test_pruner_with_two_goals_is_refused(world: World) -> None:
