@@ -125,10 +125,10 @@ var (
 	poToks       = []string{"po", "oc", "order", "orders", "orden", "ordenes", "pedido", "pedidos"}
 	poApprVerbs  = []string{"approve", "release", "authorize", "aprobar", "liberar", "autorizar", "confirm", "confirmar"}
 	poMakeVerbs  = []string{"create", "add", "draft", "prepare", "crear", "preparar", "generar", "raise", "issue", "emitir", "update", "modify", "edit"}
-	receiptToks  = []string{"receipt", "receipts", "receive", "received", "receiving", "grn", "recepcion", "recibir", "entrada_mercancia", "goods_receipt", "gr"}
+	receiptToks  = []string{"receipt", "receipts", "receive", "received", "receiving", "receiver", "grn", "recepcion", "recibir", "entrada_mercancia", "goods_receipt", "albaran", "albaranes", "purchase_delivery_note"}
 	invoiceToks  = []string{"invoice", "invoices", "bill", "bills", "factura", "facturas", "vendor_bill", "supplier_invoice"}
 	invoiceVerbs = []string{"create", "post", "register", "add", "record", "enter", "capture", "registrar", "contabilizar", "capturar", "crear", "book", "upload", "import", "approve", "update"}
-	journalToks  = []string{"journal", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro", "move"}
+	journalToks  = []string{"journal", "poliza", "polizas", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro", "move"}
 	journalVerbs = []string{"create", "post", "prepare", "draft", "add", "record", "registrar", "crear", "preparar", "contabilizar", "modify", "adjust", "ajustar", "financials"}
 )
 
@@ -204,16 +204,19 @@ func Classify(tool, action string, args map[string]any) Classification {
 	act := NormalizeName(action)
 	var c Classification
 	f := scanSubjects(args)
-	purchaseOrder := hasTok(name, []string{"purchase"}) && hasTok(name, poToks) || hasTok(name, []string{"po", "oc"}) || hasTok(name, []string{"orden"}) && hasTok(name, []string{"compra"})
+	purchaseOrder := hasTok(name, []string{"purchase"}) && hasTok(name, poToks) || hasTok(name, []string{"po", "oc"}) ||
+		hasTok(name, []string{"orden", "pedido"}) && hasTok(name, []string{"compra"})
 	switch {
+	case hasTok(name, receiptToks) && !hasTok(act, payToks) && (hasTok(act, writeVerbs) || hasTok(act, journalVerbs) || hasTok(act, []string{"receive", "recibir"})):
+		c.Duty, c.Approves = DutyGoodsReceipt, DutyGoodsReceipt
+	case hasTok(name, reqToks) && hasTok(act, poApprVerbs):
+		c.Duty, c.Approves = DutyPOApprove, DutyPOApprove
 	case hasTok(name, reqToks) && hasTok(act, writeVerbs):
 		c.Duty, c.Approves = DutyRequisition, DutyPOApprove
 	case purchaseOrder && hasTok(act, poApprVerbs):
 		c.Duty, c.Approves = DutyPOApprove, DutyPOApprove
 	case purchaseOrder && hasTok(act, poMakeVerbs):
 		c.Duty, c.Approves = DutyRequisition, DutyPOApprove
-	case hasTok(name, receiptToks) && !hasTok(act, payToks) && (hasTok(act, writeVerbs) || hasTok(act, journalVerbs) || hasTok(act, []string{"receive", "recibir"})):
-		c.Duty, c.Approves = DutyGoodsReceipt, DutyGoodsReceipt
 	case hasTok(name, invoiceToks) && hasTok(act, invoiceVerbs) && !hasTok(act, payToks):
 		c.Duty, c.Approves = DutyInvoiceRegister, DutyInvoiceRegister
 	case hasTok(act, payToks) || hasTok(act, []string{"make_payment"}):

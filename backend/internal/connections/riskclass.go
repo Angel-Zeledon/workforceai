@@ -97,7 +97,7 @@ var weakDestructive = wordSet(`pay payment payments transfer wire remit remittan
 	publish cancel unsubscribe shutdown writeoff pagar transferir enviar publicar cancelar`)
 
 var leadingReads = wordSet(`get list search find read query fetch describe count lookup select show view check summarize
-	summarise report browse inspect preview verify export`)
+	summarise report browse inspect preview verify export consultar listar buscar obtener leer ver revisar mostrar`)
 
 func wordSet(words string) map[string]bool {
 	m := map[string]bool{}

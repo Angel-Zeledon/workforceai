@@ -231,13 +231,13 @@ type MatchResult struct {
 
 func r2(x float64) float64 { return math.Round(x*100) / 100 }
 
-func norm(s string) string { return strings.ToLower(strings.Join(strings.Fields(Fold(s)), " ")) }
+func fold1(s string) string { return strings.ToLower(strings.Join(strings.Fields(Fold(s)), " ")) }
 
 func lineKey(l MatchLine) string {
 	if k := strings.TrimSpace(l.Key); k != "" {
-		return norm(k)
+		return fold1(k)
 	}
-	return norm(l.Description)
+	return fold1(l.Description)
 }
 
 // Add adds the delta of an invoice to the ledger of the order.
@@ -259,7 +259,7 @@ func Match(in MatchInput) MatchResult {
 	if tol.Default == (Rule{}) && len(tol.ByCategory) == 0 {
 		tol = DefaultTolerances()
 	}
-	res := MatchResult{Currency: strings.ToUpper(strings.TrimSpace(in.PO.Currency)), InvoiceTotal: in.Invoice.Total, Delta: PriorInvoicing{Lines: map[string]PriorLine{}}}
+	res := MatchResult{Status: MatchOK, Currency: strings.ToUpper(strings.TrimSpace(in.PO.Currency)), InvoiceTotal: invoiceTotal(in.Invoice), Delta: PriorInvoicing{Lines: map[string]PriorLine{}}}
 	var hard bool // a reason without an amount blocked the invoice
 	add := func(lm *LineMatch, r Reason) {
 		res.Reasons = append(res.Reasons, r)
@@ -281,12 +281,23 @@ func Match(in MatchInput) MatchResult {
 		res.NeedsApprover = res.Status == MatchBlocked
 		if res.NeedsApprover {
 			if hard {
-				res.ExceptionAmount = in.Invoice.Total
+				res.ExceptionAmount = res.InvoiceTotal
 			} else {
+				// the variances of the lines; the order's total is only their consequence, so it counts alone
+				var lineSum, orderSum float64
 				for _, r := range res.Reasons {
-					if r.Status == MatchBlocked {
-						res.ExceptionAmount += math.Abs(r.Variance)
+					if r.Status != MatchBlocked {
+						continue
 					}
+					if r.Line != "" {
+						lineSum += math.Abs(r.Variance)
+					} else {
+						orderSum += math.Abs(r.Variance)
+					}
+				}
+				res.ExceptionAmount = lineSum
+				if lineSum == 0 {
+					res.ExceptionAmount = orderSum
 				}
 			}
 			res.ExceptionAmount = r2(res.ExceptionAmount)
@@ -307,12 +318,12 @@ func Match(in MatchInput) MatchResult {
 	// duplicates
 	for _, s := range in.Seen {
 		sameRef := strings.TrimSpace(s.Ref) != "" && strings.EqualFold(strings.TrimSpace(s.Ref), strings.TrimSpace(in.Invoice.Ref))
-		sameSup := norm(s.Supplier) == norm(in.Invoice.Supplier) || in.Invoice.Supplier == "" || s.Supplier == ""
+		sameSup := fold1(s.Supplier) == fold1(in.Invoice.Supplier) || in.Invoice.Supplier == "" || s.Supplier == ""
 		if sameRef && sameSup {
 			add(nil, Reason{Code: "duplicate_invoice", Status: MatchBlocked, Text: fmt.Sprintf("La factura %s ya se registró antes.", in.Invoice.Ref)})
 			break
 		}
-		if !sameRef && norm(s.Supplier) == norm(in.Invoice.Supplier) && s.Total != 0 && r2(s.Total) == r2(in.Invoice.Total) &&
+		if !sameRef && fold1(s.Supplier) == fold1(in.Invoice.Supplier) && s.Total != 0 && r2(s.Total) == r2(in.Invoice.Total) &&
 			strings.EqualFold(s.Currency, in.Invoice.Currency) && s.Date != "" && s.Date == in.Invoice.Date {
 			add(nil, Reason{Code: "possible_duplicate", Status: MatchBlocked, Text: "Ya hay una factura de este proveedor con el mismo total y la misma fecha (referencia " + s.Ref + "): parece repetida."})
 			break
@@ -320,7 +331,7 @@ func Match(in MatchInput) MatchResult {
 	}
 
 	// supplier
-	if a, b := norm(in.PO.TaxID), norm(in.Invoice.TaxID); a != "" && b != "" && a != b {
+	if a, b := fold1(in.PO.TaxID), fold1(in.Invoice.TaxID); a != "" && b != "" && a != b {
 		add(nil, Reason{Code: "supplier_mismatch", Status: MatchBlocked, Text: "El RFC del proveedor de la factura no es el del pedido."})
 	}
 
@@ -383,7 +394,7 @@ func Match(in MatchInput) MatchResult {
 		billedNow[lineKey(l)] += l.Qty
 	}
 	seenLine := map[string]bool{}
-	var invTotalPO float64
+	var invTotalPO, explained float64
 	for _, il := range in.Invoice.Lines {
 		k := lineKey(il)
 		name := il.Description
@@ -435,6 +446,9 @@ func Match(in MatchInput) MatchResult {
 		// price, on the cumulative: what was invoiced over the order's price before plus now
 		varNow := r2((invPrice - pl.UnitPrice) * il.Qty)
 		cumVar := prior.Variance + varNow
+		if cumVar > 0 {
+			explained += cumVar * (1 + il.TaxRate) // already judged on its own line
+		}
 		cumBase := prior.Base + pl.UnitPrice*il.Qty
 		if varNow > 0.005 || cumVar > 0.005 {
 			if rl.Price.allows(cumVar, cumBase) {
@@ -484,7 +498,8 @@ func Match(in MatchInput) MatchResult {
 	}
 	if poTotal > 0 {
 		cum := in.Prior.Total + invTotalPO
-		if over := cum - poTotal; over > 0.005 {
+		// what the lines already explain (their accepted or blocked price variances, with tax) is not judged twice
+		if over := cum - poTotal - explained; over > 0.05*float64(len(in.Invoice.Lines))+0.005 {
 			t := tol.Default.Price
 			if t.allows(over, poTotal) {
 				add(nil, Reason{Code: "order_total_tolerated", Status: MatchTolerated, Variance: r2(over), Text: fmt.Sprintf("Lo facturado del pedido (%.2f) supera su total (%.2f), dentro de la tolerancia.", cum, poTotal)})
@@ -494,6 +509,14 @@ func Match(in MatchInput) MatchResult {
 		}
 	}
 	return finish()
+}
+
+// invoiceTotal is what the invoice says it adds up to; the sum of its lines when it does not say.
+func invoiceTotal(d MatchDoc) float64 {
+	if d.Total != 0 {
+		return d.Total
+	}
+	return r2(sumDoc(d))
 }
 
 func sumDoc(d MatchDoc) float64 {
