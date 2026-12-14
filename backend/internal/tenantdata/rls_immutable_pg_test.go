@@ -125,10 +125,12 @@ func TestPGImmutableVersions(t *testing.T) {
 		"agent_profile_versions":     {`INSERT INTO agent_profile_versions (org_id, agent_id, version, author, diff, snapshot) VALUES ($1,'ag1',1,'u1','[]','{}')`, `UPDATE agent_profile_versions SET author = 'zz' WHERE org_id = $1`, `DELETE FROM agent_profile_versions WHERE org_id = $1`},
 		"house_rules_versions":       {`INSERT INTO house_rules_versions (org_id, scope, ref, version, id, body, author_id, author_name) VALUES ($1,'company','',1,'hr1','b','u1','Una Persona')`, `UPDATE house_rules_versions SET body = 'changed' WHERE org_id = $1`, `DELETE FROM house_rules_versions WHERE org_id = $1`},
 		"project_template_versions":  {`INSERT INTO project_template_versions (org_id, template_id, version, saved_by, note, data) VALUES ($1,'tp1',1,'u1','n','{}')`, `UPDATE project_template_versions SET note = 'changed' WHERE org_id = $1`, `DELETE FROM project_template_versions WHERE org_id = $1`},
+		"doc_template_versions":      {`INSERT INTO doc_template_versions (org_id, template_id, version, file_name, created_by) VALUES ($1,'dt1',1,'a.xlsx','u1')`, `UPDATE doc_template_versions SET note = 'changed' WHERE org_id = $1`, `DELETE FROM doc_template_versions WHERE org_id = $1`},
 		"chargeback_log":             {`INSERT INTO chargeback_log (id, org_id, period, action, actor, reason, total, currency, ts) VALUES ('cl1',$1,'2026-01','close','u1','r',1,'USD',now())`, `UPDATE chargeback_log SET reason = 'changed' WHERE org_id = $1`, `DELETE FROM chargeback_log WHERE org_id = $1`},
 		"agent_promotions (decided)": {`INSERT INTO agent_promotions (org_id, id, agent_id, kind, from_env, to_env, version, config_hash, status, requested_by, decided_by, note) VALUES ($1,'pr0','ag1','promote','test','production',1,'h','applied','u1','u2','n')`, `UPDATE agent_promotions SET status = 'rejected' WHERE org_id = $1`, `DELETE FROM agent_promotions WHERE org_id = $1`},
 	}
 	must(t, e.ownerExec(t, org, `INSERT INTO project_templates (id, org_id, key, data) VALUES ('tp1', $1, 'k', '{}')`))
+	must(t, e.ownerExec(t, org, `INSERT INTO doc_templates (org_id, id, scope, owner_ref, name, format) VALUES ($1, 'dt1', 'office', 'o1', 'n', 'xlsx')`))
 	for name, q := range seed {
 		tbl := strings.Fields(name)[0]
 		// the application role inserts and reads, never updates or deletes

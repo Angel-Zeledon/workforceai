@@ -17,6 +17,13 @@ type HouseRules struct {
 	// they never reach the model (the default), "strict" = same and the answer keeps the markers, "allow" = the office
 	// declared its task needs them (payroll). The server decides; the runtime only obeys (agent-runtime/app/pii.py).
 	PIIMode string `json:"pii_mode,omitempty"`
+	// Glossary is the words of the department (internal/glossary): what each term means, the other names to understand as
+	// it and the words not to use. Already rendered by the server for THIS office (its own, the ones above it and the
+	// company's), never another office's.
+	Glossary string `json:"glossary,omitempty"`
+	// Templates lists the model files of the department (internal/doctemplate) the agent fills with fs.fill_template
+	// instead of building a generic document: name, what each serves and the fields it takes.
+	Templates string `json:"templates,omitempty"`
 }
 
 // HouseRulesSource is implemented by cmd/server over internal/houserules.
@@ -41,7 +48,7 @@ func (o *Orchestrator) houseRulesFor(ctx context.Context, agentID string) *House
 		}
 	}
 	h := o.houseRules.ForOffice(ctx, o.org(ctx), office)
-	if h.Company == "" && h.Office == "" && h.PIIMode == "" {
+	if h.Company == "" && h.Office == "" && h.PIIMode == "" && h.Glossary == "" && h.Templates == "" {
 		return nil
 	}
 	return &h
