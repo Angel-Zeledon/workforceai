@@ -9,7 +9,7 @@ lessons: []
 
 Todo lo que puedes hacer con fotos en la app también está disponible por HTTP: subir un conjunto, prepararlo, entrenar un clasificador y enviar fotos al endpoint desplegado. Esta página lista las llamadas. Para el mismo proceso en la app, y para la estructura de carpetas, los límites y los consejos, consulta [Clasificar imágenes](/docs/guides/data/classify-images/).
 
-Envía las credenciales como se explica en [Autenticación](/docs/api/authentication/): un token de sesión en `Authorization: Bearer`, o una clave de API en `X-API-Key`. Las llamadas que escriben requieren el rol de editor o superior en el espacio de trabajo, y las cuentas de demostración no pueden escribir. Una clave limitada al alcance `predict` solo puede llamar a las rutas de predicción. Los ejemplos usan `https://app.mymlflow.com`; en un servidor autoalojado usa tu propia dirección.
+Envía las credenciales como se explica en [Autenticación](/docs/api/authentication/): un token de sesión en `Authorization: Bearer`, o una clave de API en `X-API-Key`. Las llamadas que escriben requieren el rol de editor o superior en el espacio de trabajo, y las cuentas de demostración no pueden escribir. Una clave limitada al alcance `predict` solo puede llamar a las rutas de predicción. Los ejemplos usan `https://labs.mymlflow.com`; en un servidor autoalojado usa tu propia dirección.
 
 ## Fuentes de imágenes
 
@@ -48,7 +48,7 @@ Envía `multipart/form-data` con estos campos:
 <Tab label="curl">
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/workspaces/$WORKSPACE_ID/image-sources \
+curl -s https://labs.mymlflow.com/api/v1/workspaces/$WORKSPACE_ID/image-sources \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -F "name=Pets" \
   -F "file=@pets.zip"
@@ -63,7 +63,7 @@ form.append("name", "Pets");
 form.append("file", zipBlob, "pets.zip");
 
 const resp = await fetch(
-  `https://app.mymlflow.com/api/v1/workspaces/${workspaceId}/image-sources`,
+  `https://labs.mymlflow.com/api/v1/workspaces/${workspaceId}/image-sources`,
   { method: "POST", headers: { "X-API-Key": process.env.MLFLOW_API_KEY }, body: form },
 );
 const source = await resp.json();
@@ -79,7 +79,7 @@ import requests
 
 with open("pets.zip", "rb") as f:
     resp = requests.post(
-        f"https://app.mymlflow.com/api/v1/workspaces/{workspace_id}/image-sources",
+        f"https://labs.mymlflow.com/api/v1/workspaces/{workspace_id}/image-sources",
         headers={"X-API-Key": os.environ["MLFLOW_API_KEY"]},
         data={"name": "Pets"},
         files={"file": ("pets.zip", f, "application/zip")},
@@ -190,7 +190,7 @@ Envía `multipart/form-data` con una parte `file` por foto. La solicitud debe ll
 <Tab label="curl">
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/deployments/pets/predict-image \
+curl -s https://labs.mymlflow.com/api/v1/deployments/pets/predict-image \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -F "file=@a.jpg" \
   -F "file=@b.jpg"
@@ -204,7 +204,7 @@ const form = new FormData();
 form.append("file", fileA, "a.jpg");
 form.append("file", fileB, "b.jpg");
 
-const resp = await fetch("https://app.mymlflow.com/api/v1/deployments/pets/predict-image", {
+const resp = await fetch("https://labs.mymlflow.com/api/v1/deployments/pets/predict-image", {
   method: "POST",
   headers: { "X-API-Key": process.env.MLFLOW_API_KEY },
   body: form,
@@ -224,7 +224,7 @@ import requests
 
 with open("a.jpg", "rb") as a, open("b.jpg", "rb") as b:
     resp = requests.post(
-        "https://app.mymlflow.com/api/v1/deployments/pets/predict-image",
+        "https://labs.mymlflow.com/api/v1/deployments/pets/predict-image",
         headers={"X-API-Key": os.environ["MLFLOW_API_KEY"]},
         files=[("file", ("a.jpg", a, "image/jpeg")), ("file", ("b.jpg", b, "image/jpeg"))],
         timeout=60,
@@ -244,7 +244,7 @@ Envía `Content-Type: application/json` con una lista de fotos, cada una con un 
 <Tab label="curl">
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/deployments/pets/predict-image \
+curl -s https://labs.mymlflow.com/api/v1/deployments/pets/predict-image \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d "{\"images\": [{\"name\": \"a.jpg\", \"base64\": \"$(base64 -w0 a.jpg)\"}]}"
@@ -258,7 +258,7 @@ const bytes = new Uint8Array(await fileA.arrayBuffer());
 let binary = "";
 for (const b of bytes) binary += String.fromCharCode(b);
 
-const resp = await fetch("https://app.mymlflow.com/api/v1/deployments/pets/predict-image", {
+const resp = await fetch("https://labs.mymlflow.com/api/v1/deployments/pets/predict-image", {
   method: "POST",
   headers: { "X-API-Key": process.env.MLFLOW_API_KEY, "Content-Type": "application/json" },
   body: JSON.stringify({ images: [{ name: "a.jpg", base64: btoa(binary) }] }),
@@ -278,7 +278,7 @@ with open("a.jpg", "rb") as f:
     encoded = base64.b64encode(f.read()).decode()
 
 resp = requests.post(
-    "https://app.mymlflow.com/api/v1/deployments/pets/predict-image",
+    "https://labs.mymlflow.com/api/v1/deployments/pets/predict-image",
     headers={"X-API-Key": os.environ["MLFLOW_API_KEY"]},
     json={"images": [{"name": "a.jpg", "base64": encoded}]},
     timeout=60,

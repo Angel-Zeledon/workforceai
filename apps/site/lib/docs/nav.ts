@@ -1,11 +1,18 @@
 /**
- * Docs navigation: sections and page order. Generated from the sitemap in
+ * Docs navigation: sections and page order. The existing sections document
+ * mymlflow Labs (kept at /docs/... so no link breaks); the `office-*` sections
+ * document mymlflow Office (/docs/office/...), the main product, and come first. Generated from the sitemap in
  * docs/superpowers/specs/2026-11-21-docs-learning-design.md;
  * edit by hand from now on. Page titles come from each page's frontmatter
  * (per locale); section titles are translated here.
  */
+/** The two independent products documented here (the site is one brand, two apps). */
+export type DocsProduct = 'labs' | 'office';
+
 export interface DocsNavSection {
   id: string;
+  /** Which product the section documents; the sidebar shows one product at a time. */
+  product: DocsProduct;
   title: { en: string; es: string };
   /** Page slugs relative to /docs ('' is the docs home). */
   items: string[];
@@ -13,7 +20,73 @@ export interface DocsNavSection {
 
 export const DOCS_NAV: DocsNavSection[] = [
   {
+    id: 'office-start',
+    product: 'office',
+    title: { en: 'mymlflow Office', es: 'mymlflow Oficinas' },
+    items: ['office'],
+  },
+  {
+    id: 'office-concepts',
+    product: 'office',
+    title: { en: "Concepts", es: "Conceptos" },
+    items: [
+      'office/architecture',
+      'office/agent-runtime',
+    ],
+  },
+  {
+    id: 'office-govern',
+    product: 'office',
+    title: { en: "Governance and control", es: "Gobierno y control" },
+    items: [
+      'office/governance-and-approvals',
+      'office/red-team',
+      'office/traceability-and-audit',
+      'office/data-controls',
+    ],
+  },
+  {
+    id: 'office-integrate',
+    product: 'office',
+    title: { en: "Integrate", es: "Integración" },
+    items: [
+      'office/models-and-providers',
+      'office/capability-rules',
+      'office/api-reference',
+      'office/public-api',
+      'office/mcp-server',
+      'office/mcp-connector',
+      'office/integrations',
+      'office/external-documents',
+      'office/auth-and-tenancy',
+      'office/skills-format',
+    ],
+  },
+  {
+    id: 'office-operate',
+    product: 'office',
+    title: { en: "Operate", es: "Operación" },
+    items: [
+      'office/deployment',
+      'office/configuration',
+      'office/security-model',
+    ],
+  },
+  {
+    id: 'office-trust',
+    product: 'office',
+    title: { en: "Trust center", es: "Centro de confianza" },
+    items: [
+      'office/trust/security-overview',
+      'office/trust/vulnerability-disclosure',
+      'office/trust/compliance-status',
+      'office/trust/data-protection',
+      'office/trust/subprocessors',
+    ],
+  },
+  {
     id: 'getting-started',
+    product: 'labs',
     title: { en: 'Getting started', es: 'Primeros pasos' },
     items: [
       '',
@@ -27,6 +100,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'concepts',
+    product: 'labs',
     title: { en: 'Concepts', es: 'Conceptos' },
     items: [
       'concepts/workspaces-and-projects',
@@ -40,6 +114,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'guides',
+    product: 'labs',
     title: { en: 'Guides', es: 'Guías' },
     items: [
       'guides/data/add-data',
@@ -139,6 +214,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'tasks',
+    product: 'labs',
     title: { en: 'Machine learning tasks', es: 'Tareas de machine learning' },
     items: [
       'tasks/classification',
@@ -150,6 +226,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'modeling',
+    product: 'labs',
     title: { en: 'Modeling reference', es: 'Referencia de modelado' },
     items: [
       'modeling/preprocessing',
@@ -165,6 +242,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'training',
+    product: 'labs',
     title: { en: 'Training from code', es: 'Entrenamiento desde código' },
     items: [
       'training/cli',
@@ -179,6 +257,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'deploy',
+    product: 'labs',
     title: { en: 'Deploy anywhere', es: 'Despliega donde quieras' },
     items: [
       'deploy/overview',
@@ -192,6 +271,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'monitoring',
+    product: 'labs',
     title: { en: 'Monitoring', es: 'Monitorización' },
     items: [
       'monitoring/drift-and-alerts',
@@ -208,6 +288,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'model-validation',
+    product: 'labs',
     title: { en: 'Model validation', es: 'Validación de modelos' },
     items: [
       'model-validation/validation-report',
@@ -220,6 +301,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'api',
+    product: 'labs',
     title: { en: 'REST API', es: 'API REST' },
     items: [
       'api/overview',
@@ -253,6 +335,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'mcp',
+    product: 'labs',
     title: { en: 'MCP', es: 'MCP' },
     items: [
       'mcp/quickstart',
@@ -261,6 +344,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'self-hosting',
+    product: 'labs',
     title: { en: 'Self-hosting', es: 'Autoalojamiento' },
     items: [
       'self-hosting/install',
@@ -276,6 +360,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'security',
+    product: 'labs',
     title: { en: 'Security', es: 'Seguridad' },
     items: [
       'security/overview',
@@ -293,6 +378,7 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     id: 'resources',
+    product: 'labs',
     title: { en: 'Resources', es: 'Recursos' },
     items: [
       'resources/evaluation-and-license',
@@ -302,3 +388,8 @@ export const DOCS_NAV: DocsNavSection[] = [
     ],
   },
 ];
+
+/** Product a page slug belongs to: Office pages live under `office/`. */
+export function productOfSlug(slug: string): DocsProduct {
+  return slug === 'office' || slug.startsWith('office/') ? 'office' : 'labs';
+}

@@ -1,11 +1,11 @@
 import { ArrowRight, Check, PlayCircle } from 'lucide-react';
 
-import { homeCopy } from '@/lib/home-copy';
+import { labsCopy } from '@/lib/labs-copy';
 import type { Locale } from '@/lib/i18n';
 import { EVAL_URL, LICENSE_PRICE, SALES_EMAIL } from '@/lib/app-url';
 
 export function Pricing({ locale }: { locale: Locale }) {
-  const c = homeCopy(locale).pricing;
+  const c = labsCopy(locale).pricing;
   return (
     <section id="pricing" className="scroll-mt-16 border-t border-ink-100 bg-surface py-16 md:py-20">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">

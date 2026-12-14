@@ -112,7 +112,7 @@ Listar requiere el rol de lector; crear y archivar requiere el rol de editor en 
 <Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-environments" />
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/training-environments" \
+curl -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/training-environments" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{

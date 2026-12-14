@@ -10,7 +10,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, GraduationCap, Languages, PenLine 
 
 import { createMdxComponents, MdxContent } from '@/components/mdx/MdxContent';
 import { Toc } from '@/components/docs/Toc';
-import { LEARN_URL } from '@/lib/app-url';
+import { learnHref } from '@/lib/app-url';
 import {
   allSlugs,
   docHref,
@@ -20,6 +20,7 @@ import {
   prevNext,
   sectionOf,
 } from '@/lib/docs/content';
+import { productOfSlug } from '@/lib/docs/nav';
 import { LOCALES, OG_LOCALE, localePrefix, localizeHref, t, type Locale } from '@/lib/i18n';
 import { SITE_URL } from '@/lib/site-url';
 import catalog from '@/lib/learn-catalog.json';
@@ -42,6 +43,8 @@ export function docsMetadata(locale: Locale, slugParts: string[] | undefined): M
   // Untranslated fallbacks and unfinished stubs stay out of search engines.
   const indexable = !doc.fallback && doc.frontmatter.status !== 'stub';
   const title = slug ? doc.frontmatter.title : t(locale).documentation;
+  const names = locale === 'es' ? { office: 'mymlflow Oficinas', labs: 'mymlflow Laboratorio' } : { office: 'mymlflow Office', labs: 'mymlflow Labs' };
+  const product = names[productOfSlug(slug)];
   return {
     title,
     description: doc.frontmatter.description,
@@ -52,7 +55,7 @@ export function docsMetadata(locale: Locale, slugParts: string[] | undefined): M
     openGraph: {
       type: 'article',
       url: `${SITE_URL}${url}`,
-      title: `${title} · mymlflow docs`,
+      title: `${title} · ${product} docs`,
       description: doc.frontmatter.description,
       siteName: 'mymlflow',
       locale: OG_LOCALE[locale],
@@ -62,7 +65,7 @@ export function docsMetadata(locale: Locale, slugParts: string[] | undefined): M
 }
 
 function lessonHref(locale: Locale, slug: string): string {
-  return `${LEARN_URL}${localePrefix(locale)}/${slug}/`;
+  return learnHref('labs', localePrefix(locale), slug);
 }
 
 export function DocsPage({ locale, slugParts }: { locale: Locale; slugParts: string[] | undefined }) {
@@ -71,6 +74,7 @@ export function DocsPage({ locale, slugParts }: { locale: Locale; slugParts: str
   if (!doc) notFound();
   const d = t(locale);
   const section = sectionOf(slug);
+  const product = productOfSlug(slug);
   const headings = getHeadings(doc.body);
   const { prev, next } = prevNext(locale, slug);
   const components = createMdxComponents((href) => localizeHref(href, locale));
@@ -83,7 +87,15 @@ export function DocsPage({ locale, slugParts }: { locale: Locale; slugParts: str
           <Link href={docHref(locale, '')} className="hover:text-ink-900">
             {d.docs}
           </Link>
-          {section && slug && (
+          {product === 'office' && (
+            <>
+              <ChevronRight className="h-3 w-3" aria-hidden />
+              <Link href={docHref(locale, 'office')} className="hover:text-ink-900">
+                {d.office}
+              </Link>
+            </>
+          )}
+          {section && slug && slug !== 'office' && (
             <>
               <ChevronRight className="h-3 w-3" aria-hidden />
               <span>{section.title[locale] ?? section.title.en}</span>

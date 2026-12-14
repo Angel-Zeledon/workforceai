@@ -3,7 +3,7 @@
  * (the Layout has its own in components/Layout.i18n.test.tsx).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,10 +16,8 @@ import { Setup } from '@/pages/Setup';
 import { AccountSettings } from '@/pages/AccountSettings';
 import { AuthGate } from '@/components/AuthGate';
 import { CookieNotice } from '@/components/CookieNotice';
-import { Terms } from '@/legal/Terms';
-import { LegalPage } from '@/legal/LegalPage';
 import { useAuthStore } from '@/state/auth';
-import { i18n, setLanguage } from '@/i18n';
+import { i18n } from '@/i18n';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
 
 const mocks = vi.hoisted(() => ({
@@ -160,19 +158,6 @@ describe('no raw literals', () => {
     expect(screen.getByText(pseudo('Got it'))).toBeInTheDocument();
     expectNoRawLiterals();
   });
-
-  it('legal page chrome and footer (the legal body itself stays English)', () => {
-    renderPseudo(
-      <LegalPage
-        doc="terms"
-        sections={[{ id: 's1', title: pseudo('Section'), body: <p>{pseudo('Body')}</p> }]}
-      />,
-      { wrapper: at('/legal/terms') },
-    );
-    expect(screen.getByRole('navigation', { name: pseudo('Contents') })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: pseudo('Legal') })).toBeInTheDocument();
-    expectNoRawLiterals();
-  });
 });
 
 describe('Spanish', () => {
@@ -180,19 +165,8 @@ describe('Spanish', () => {
     render(<AccountSettings />, { wrapper: at('/account') });
     await userEvent.click(screen.getByRole('radio', { name: 'Español' }));
     expect(screen.getByRole('heading', { name: 'Cuenta' })).toBeInTheDocument();
-    expect(screen.getByText('Se aplica en este navegador. Los documentos legales siguen en inglés.')).toBeInTheDocument();
+    expect(screen.getByText('Se aplica en este navegador.')).toBeInTheDocument();
     expect(localStorage.getItem('pycaret-lang')).toBe('es');
-  });
-
-  it('legal pages keep the English body and explain why', async () => {
-    await act(() => setLanguage('es'));
-    render(<Terms />, { wrapper: at('/legal/terms') });
-    expect(screen.getByText(/solo está disponible en inglés/)).toBeInTheDocument();
-    expect(screen.getByText(/legalmente vinculante/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Términos de uso' })).toBeInTheDocument();
-    expect(screen.getByText(/These Terms of Use govern/)).toBeInTheDocument();
-    expect(screen.getByText('Contenido')).toBeInTheDocument();
-    await act(() => i18n.changeLanguage('en'));
-    expect(screen.queryByText(/solo está disponible en inglés/)).toBeNull();
+    await i18n.changeLanguage('en');
   });
 });

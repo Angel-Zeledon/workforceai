@@ -95,7 +95,7 @@ describe('Try the demo', () => {
     renderAt('/login');
     await screen.findByRole('button', { name: /try the demo/i });
     expect(screen.queryByText(/try mymlflow with a demo account/i)).toBeNull();
-    expect(screen.getByRole('link', { name: /terms of use/i })).toHaveAttribute('href', '/legal/terms');
+    expect(screen.getByRole('link', { name: /terms of use/i })).toHaveAttribute('href', 'https://mymlflow.com/legal/terms/');
   });
 
   it('explains a used demo with Contact sales and Create account', async () => {

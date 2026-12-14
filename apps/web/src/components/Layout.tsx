@@ -1,4 +1,5 @@
 import { DemoBanner } from '@/components/Demo';
+import { legalUrl } from '@/legal/legalUrl';
 import { TransferBanner } from '@/components/TransferBanner';
 import { OfflineBanner } from '@/components/workspace/OfflineBanner';
 import { MfaRequiredBanner } from '@/components/workspace/MfaRequiredBanner';
@@ -718,9 +719,9 @@ function useSidebarCollapsed(): boolean {
 type MenuUser = { email?: string; display_name?: string | null } | null | undefined;
 
 const LEGAL_LINKS = [
-  { to: '/legal/terms', key: 'terms' },
-  { to: '/legal/privacy', key: 'privacy' },
-  { to: '/legal/cookies', key: 'cookies' },
+  { doc: 'terms', key: 'terms' },
+  { doc: 'privacy', key: 'privacy' },
+  { doc: 'cookies', key: 'cookies' },
 ] as const;
 
 function UserMenuButton({
@@ -916,14 +917,16 @@ function AccountLinks({
           </a>
           <div className="border-t border-ink-100 dark:border-ink-800 px-3 py-2 flex items-center gap-3 text-xs text-ink-500">
             {LEGAL_LINKS.map((l) => (
-              <Link
-                key={l.to}
-                to={l.to}
+              <a
+                key={l.doc}
+                href={legalUrl(l.doc)}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={onClose}
                 className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
               >
                 {t(`legal.${l.key}`, { ns: 'common' })}
-              </Link>
+              </a>
             ))}
           </div>
         </>

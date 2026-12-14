@@ -6,23 +6,30 @@ import { usePathname } from 'next/navigation';
 
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { Wordmark } from '@/components/Wordmark';
-import { APP_URL, LEARN_URL, LOGIN_URL, SALES_EMAIL, SALES_URL } from '@/lib/app-url';
+import { LABS_URL, LEARN_URL, PORTAL_URL, SALES_EMAIL, SALES_URL } from '@/lib/app-url';
 import { localeFromPath, localePrefix, t } from '@/lib/i18n';
 
 export function SiteFooter() {
   const locale = localeFromPath(usePathname());
   const d = t(locale);
+  const prefix = localePrefix(locale);
   const links = [
-    { href: `${localePrefix(locale)}/docs/`, label: d.docs },
-    { href: `${LEARN_URL}${localePrefix(locale)}/`, label: d.learn },
-    { href: `${localePrefix(locale)}/#pricing`, label: d.pricing },
-    { href: `${localePrefix(locale)}/#contact`, label: d.contact },
+    { href: `${prefix}/office/`, label: d.office },
+    { href: `${prefix}/labs/`, label: d.labs },
+    { href: `${prefix}/docs/office/`, label: d.docs },
+    { href: `${prefix}/docs/office/trust/security-overview/`, label: d.trustCenter },
+    { href: `${LEARN_URL}${prefix}/`, label: d.learn },
+    { href: `${prefix}/#contact`, label: d.contact },
     { href: SALES_URL, label: SALES_EMAIL },
-    { href: LOGIN_URL, label: d.signIn },
-    { href: `${APP_URL}/legal/terms`, label: d.terms },
-    { href: `${APP_URL}/legal/privacy`, label: d.privacy },
-    { href: `${APP_URL}/legal/cookies`, label: d.cookies },
-    { href: `${APP_URL}/status`, label: d.status },
+    { href: PORTAL_URL, label: d.enter },
+    // One set of legal pages for both products, served by this site. Service status is the Labs app's.
+    { href: `${prefix}/legal/terms/`, label: d.terms },
+    { href: `${prefix}/legal/privacy/`, label: d.privacy },
+    { href: `${prefix}/legal/cookies/`, label: d.cookies },
+    { href: `${prefix}/legal/imprint/`, label: d.legalNotice },
+    { href: `${prefix}/legal/dpa/`, label: d.dpa },
+    { href: `${prefix}/legal/ai/`, label: d.aiUse },
+    { href: `${LABS_URL}/status`, label: d.status },
   ];
   return (
     <footer className="border-t border-ink-100 bg-ink-50/50">

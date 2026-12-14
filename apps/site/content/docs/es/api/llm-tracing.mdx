@@ -43,14 +43,14 @@ La persona dueña de la clave debe poder escribir en el espacio de trabajo que r
 Sirve cualquier exportador de OpenTelemetry que hable **OTLP sobre HTTP**, con cuerpos JSON o protobuf, sin comprimir o con gzip. OTLP sobre gRPC no se acepta. Con las variables de entorno estándar:
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="https://app.mymlflow.com/api/v1/tracking/otlp"
+export OTEL_EXPORTER_OTLP_ENDPOINT="https://labs.mymlflow.com/api/v1/tracking/otlp"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"   # o http/json
 export OTEL_EXPORTER_OTLP_HEADERS="X-API-Key=pck_...,X-Workspace-Id=<id de tu espacio de trabajo>"
 export OTEL_EXPORTER_OTLP_COMPRESSION="gzip"
 export OTEL_SERVICE_NAME="helpdesk-bot"
 ```
 
-El exportador añade `/v1/traces` al endpoint base, así que la dirección completa es `/api/v1/tracking/otlp/v1/traces`. Si usas `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, dale esa dirección completa. En un servidor autoalojado, sustituye `https://app.mymlflow.com` por la dirección de tu servidor.
+El exportador añade `/v1/traces` al endpoint base, así que la dirección completa es `/api/v1/tracking/otlp/v1/traces`. Si usas `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, dale esa dirección completa. En un servidor autoalojado, sustituye `https://labs.mymlflow.com` por la dirección de tu servidor.
 
 La clave puede ir en `X-API-Key` o en `Authorization: Bearer pck_...`. Define `OTEL_SERVICE_NAME`: se convierte en el servicio de la traza, por el que puedes filtrar y que aparece en el linaje de los prompts que usa la aplicación.
 
@@ -76,7 +76,7 @@ Los spans de una traza pueden llegar en varios lotes. La traza se crea con su pr
 Para comprobar la conexión sin ninguna instrumentación, envía un span en OTLP JSON:
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/tracking/otlp/v1/traces" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/tracking/otlp/v1/traces" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "X-Workspace-Id: $WS" \
   -H "Content-Type: application/json" \
@@ -244,7 +244,7 @@ Las personas que pueden escribir en el espacio de trabajo pueden valorar una tra
 Da al menos uno de `thumb`, `label`, `comment` o `expected`.
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/genai/traces/$TRACE_ID/feedback" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/genai/traces/$TRACE_ID/feedback" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"thumb": -1, "label": "outdated-policy", "expected": "Returns are accepted for 30 days, not 14."}'
@@ -265,7 +265,7 @@ Leer cientos de trazas a mano no escala. Una ejecución de juez pide a uno de tu
 Los veredictos son orientativos. Cada uno se guarda como una valoración con el origen `judge`, junto a las valoraciones de las personas, y no cambia nada más. La puntuación de juez de la traza es la media de la última puntuación de cada nombre de juez.
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/judge-jobs" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/judge-jobs" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"trace_ids": ["'"$TRACE_ID"'"], "endpoint": "judge", "name": "policy", "rubric": "The answer must match the current return policy.", "budget_usd": 0.5}'
@@ -295,7 +295,7 @@ Un espacio de trabajo puede tener hasta 20 reglas (3 en una cuenta de evaluació
 | `enabled` | apaga la regla sin borrarla |
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name": "policy-live", "endpoint": "judge", "rubric": "The answer must match the current return policy.", "service": "helpdesk-bot", "sample_rate": 0.05, "daily_budget_usd": 2, "alert_below": 0.6}'
@@ -316,7 +316,7 @@ Una regla con `kind` `heuristic` no llama a ningún modelo y no cuesta nada. Pon
 | `matches` | la respuesta coincide con la expresión regular | expresión, con los mismos límites que las [reglas de enmascaramiento](#reglas-de-enmascaramiento) |
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name": "fast-enough", "kind": "heuristic", "heuristic": "latency_under_ms", "heuristic_param": "3000", "sample_rate": 1}'
@@ -383,7 +383,7 @@ Los administradores del espacio de trabajo cambian estos ajustes; todos los miem
 Define cuántos días guarda este espacio de trabajo sus trazas:
 
 ```bash
-curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/settings" \
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/settings" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"retention_days": 7}'
@@ -396,7 +396,7 @@ Se acepta cualquier valor desde 1 día hasta el límite del servidor; en la cuen
 Por defecto todos los miembros del espacio de trabajo ven todas las trazas. Cuando las trazas de una aplicación solo deben llegar a algunas personas, por ejemplo un asistente para el equipo de recursos humanos, asocia el nombre de servicio de la aplicación a un proyecto:
 
 ```bash
-curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/app-projects" \
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/app-projects" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"service": "hr-assistant", "project_id": "<id del proyecto>"}'
@@ -438,7 +438,7 @@ Cada regla tiene un nombre y un detector, y puede definir su propio texto de sus
 Prueba tus reglas con un texto de ejemplo antes de que se encuentren con el tráfico real. La prueba no guarda nada:
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/masking-rules/test" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/masking-rules/test" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"text": "Call me on +34 612 345 678 or write to ana@example.com", "service": "helpdesk-bot"}'

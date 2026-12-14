@@ -39,7 +39,7 @@ En clasificación, elige qué clase explicar con `class`; por defecto es la clas
 Explica filas que escribes, o filas de prueba por su posición, desde la página del modelo:
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/explain" \
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/explain" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "class": "yes", "top": 5}'
 ```
@@ -49,7 +49,7 @@ curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/
 La misma llamada existe para un despliegue y no registra nada:
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain" \
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "method": "auto"}'
 ```
@@ -59,7 +59,7 @@ curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain
 Añade `"explain": true` a una petición de predicción (o `?explain=true` en la dirección) y cada respuesta llega con su explicación:
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/deployments/churn-prod/predict \
+curl -s https://labs.mymlflow.com/api/v1/deployments/churn-prod/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "explain": true, "explain_class": "yes"}'
 ```
@@ -83,7 +83,7 @@ La **importancia global** es el tamaño medio de las contribuciones de cada entr
 La **dependencia parcial (PDP)** muestra cómo se mueve la respuesta media cuando una entrada recorre su rango y las demás se dejan como están. Las curvas **ICE** dibujan lo mismo para filas individuales, de modo que ves si el promedio esconde comportamientos muy distintos. Pide una entrada (`feature`), o dos para una cuadrícula de hasta 12 x 12 (`feature2`); elige de 2 a 40 puntos de cuadrícula y hasta 50 filas ICE, y `centered` para que todas las curvas empiecen en cero y compares formas.
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/pdp" \
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/pdp" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"feature": "tenure", "grid_points": 20, "ice_rows": 10, "centered": true}'
 ```
@@ -106,7 +106,7 @@ Un contrafactual responde "¿cuál es el cambio más pequeño que da otra respue
 - regresión: `{"op": "at_least", "value": 100}` (también `at_most` y `about`, con una `tolerance` opcional)
 
 ```bash
-curl -X POST "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/counterfactuals" \
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/counterfactuals" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{
         "row": {"tenure": 14, "contract": "basic", "monthly_charges": 53.5, "sex": "F"},
@@ -151,11 +151,11 @@ La **ficha** reúne el modelo en un documento corto: su rendimiento, la equidad,
 
 ```bash
 # Datos
-curl "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.json" \
+curl "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.json" \
   -H "X-API-Key: $MLFLOW_API_KEY"
 
 # PDF, en español o en inglés
-curl "https://app.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.pdf?lang=es" \
+curl "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.pdf?lang=es" \
   -H "X-API-Key: $MLFLOW_API_KEY" -o scorecard.pdf
 ```
 

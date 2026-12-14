@@ -1,0 +1,86 @@
+---
+sourceHash: "164015536ca3"
+title: "API pública, SDK y webhooks"
+description: "Cómo una aplicación de tu empresa llama a la API pública: claves de aplicación, OAuth con PKCE, alcances, claves de prueba, SDK y webhooks."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Para las empresas que usan una aplicación propia: la API pública permite pedir trabajo, leer entregables y trazas y decidir aprobaciones desde tus sistemas, con los mismos permisos, reglas, presupuestos y auditoría que la web. La especificación completa es OpenAPI 3.1.
+
+## Dónde está todo
+
+- Especificación OpenAPI 3.1, con los webhooks: `/api/public/openapi.json`.
+- Portal para desarrolladores: `/desarrolladores`.
+- SDK de TypeScript (`sdk/ts`) y de Python (`sdk/python`): clientes delgados y tipados.
+- Base de las rutas: `/api/public/v1`.
+
+## Aplicaciones y claves
+
+Las aplicaciones propias se administran en Ajustes › API › «Aplicaciones propias»: se crean (la clave se muestra una sola vez), se les fijan permisos, un límite de departamentos y una velocidad por minuto, y se pueden revocar; allí también se ve su consumo de 30 días. Una clave de producción empieza por `aiwk_live_` y una de prueba por `aiwk_test_`; las de prueba solo tocan datos de ejemplo. Se envían como `Authorization: Bearer`.
+
+```bash title="Una llamada con una clave de aplicación"
+curl https://TU-PLATAFORMA/api/public/v1/agents \
+  -H "Authorization: Bearer aiwk_test_..."
+```
+
+## Actuar por una persona
+
+- Clave de servicio y cabecera `X-On-Behalf-Of: correo`: la aplicación debe tener permitido actuar por personas, nunca por administradores, y cada uso queda auditado.
+- OAuth 2.0 con código de autorización y PKCE (S256, obligatorio; no hay secretos de cliente): la persona consiente en `/oauth/consent` y el intercambio es `/api/public/oauth/token`, con renovación por `refresh`.
+
+<Note>
+
+Lo que la aplicación puede hacer es la intersección de sus alcances, sus departamentos y los permisos de la persona.
+
+</Note>
+
+## Alcances
+
+| Alcance | Permite |
+| --- | --- |
+| `requests:read` / `requests:write` | Leer y enviar pedidos. |
+| `chat:write` | Preguntar al asistente. |
+| `deliverables:read` | Leer entregables. |
+| `files:read` / `files:write` | Leer y subir archivos. |
+| `approvals:decide` | Decidir aprobaciones, siempre por un aprobador válido. |
+| `traces:read` | Leer la traza de un pedido. |
+| `agents:read` | Listar agentes. |
+| `usage:read` | Leer el consumo. |
+
+<Warning>
+
+Ningún alcance llega a la administración.
+
+</Warning>
+
+## Rutas principales
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET`/`POST /requests`, `GET /requests/{id}` | Lista, crea y consulta pedidos. |
+| `GET /requests/{id}/trace` | La traza del pedido. |
+| `POST /chat` | Pregunta al asistente. |
+| `GET /deliverables`, `GET /reports` | Entregables e informes. |
+| `GET`/`POST /files`, `GET /files/{id}/content` | Archivos. |
+| `GET /approvals`, `POST /approvals/{id}/decision` | Aprobaciones y su decisión. |
+| `GET /agents`, `GET /usage`, `GET /metrics` | Agentes, consumo y métricas. |
+
+## Webhooks firmados
+
+Los webhooks entregan eventos de la organización: `request.done`, `approval.requested`, `approval.decided`, `report.created` y `deliverable.ready`. Cada entrega lleva `X-AIWOS-Signature: t=<ts>,v1=<hmac>` y un `X-AIWOS-Delivery`: el receptor debe rechazar firmas de más de 5 minutos y entregas repetidas. Si tu endpoint falla, se reintenta con espera creciente.
+
+## Lo que no está verificado
+
+<Warning>
+
+La API, el flujo OAuth y los SDK se probaron con servidores y clientes simulados. Antes de abrirlos a una aplicación real, haz las pruebas del runbook con una cuenta de prueba.
+
+</Warning>
+
+## Páginas relacionadas
+
+- [Referencia de la API](/docs/office/api-reference/)
+- [Integraciones y canales](/docs/office/integrations/)
+- [Autenticación y multitenencia](/docs/office/auth-and-tenancy/)

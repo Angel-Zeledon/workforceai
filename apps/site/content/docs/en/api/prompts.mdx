@@ -64,7 +64,7 @@ With neither `alias` nor `version` you get the latest version. Loading the lates
 export MLFLOW_API_KEY=pck_...
 export WS=<your workspace id>
 
-curl -s "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/prompts/by-name/support-reply?alias=production&app=helpdesk-bot" \
+curl -s "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/prompts/by-name/support-reply?alias=production&app=helpdesk-bot" \
   -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 
@@ -88,7 +88,7 @@ curl -s "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/prompts/by-name/su
 
 The response also has `id`, `prompt_id`, `template` (for `text` prompts), `created_at`, `created_by` and `created_by_name`. Loading needs only the `read` scope. Cache the result in your application for a short time rather than loading it on every request.
 
-On a self-hosted server, replace `https://app.mymlflow.com` with your server's address.
+On a self-hosted server, replace `https://labs.mymlflow.com` with your server's address.
 
 ## Fill the variables
 
@@ -97,7 +97,7 @@ You can fill the variables yourself, or ask the server to do it. Rendering store
 <Endpoint method="POST" path="/api/v1/genai/prompts/{prompt_id}/render" />
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/render" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/render" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"alias": "production", "variables": {"company": "Acme", "language": "English", "question": "Where is my order?"}}'
@@ -208,7 +208,7 @@ All routes are under `/api/v1`, with the tag `genai` in the OpenAPI document.
 Create a prompt:
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/prompts" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/prompts" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -226,12 +226,12 @@ curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/prompts" \
 Save a new version and point `production` at it:
 
 ```bash
-curl -s -X POST "https://app.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/versions" \
+curl -s -X POST "https://labs.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/versions" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"messages": [{"role": "system", "content": "You answer for {{ company }} in two sentences. Reply in {{ language }}."}, {"role": "user", "content": "{{ question }}"}], "commit_message": "Shorter answers"}'
 
-curl -s -X PUT "https://app.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/aliases/production" \
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/aliases/production" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"version": 2}'

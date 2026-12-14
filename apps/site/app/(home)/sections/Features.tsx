@@ -3,11 +3,11 @@ import Link from 'next/link';
 
 import { CapabilityIcon } from '@/components/CapabilityIcon';
 import { CAPABILITY_GROUPS, pick } from '@/lib/capabilities';
-import { homeCopy } from '@/lib/home-copy';
+import { labsCopy } from '@/lib/labs-copy';
 import { localePrefix, type Locale } from '@/lib/i18n';
 
 export function Features({ locale }: { locale: Locale }) {
-  const c = homeCopy(locale).features;
+  const c = labsCopy(locale).features;
   return (
     <section id="features" className="scroll-mt-16 bg-canvas py-16 md:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">

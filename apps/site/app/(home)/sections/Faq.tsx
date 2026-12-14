@@ -1,10 +1,20 @@
 import { ChevronDown } from 'lucide-react';
 
-import { homeCopy } from '@/lib/home-copy';
+import { labsCopy } from '@/lib/labs-copy';
 import type { Locale } from '@/lib/i18n';
 
-export function Faq({ locale }: { locale: Locale }) {
-  const c = homeCopy(locale).faq;
+/** FAQ list; defaults to the Labs questions, other pages pass their own. */
+export function Faq({
+  locale,
+  items,
+  title,
+}: {
+  locale: Locale;
+  items?: ReadonlyArray<readonly [string, string]>;
+  title?: string;
+}) {
+  const own = labsCopy(locale).faq;
+  const c = { title: title ?? own.title, items: items ?? own.items };
   return (
     <section id="faq" className="scroll-mt-16 border-t border-ink-100 bg-canvas py-16 md:py-20">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">

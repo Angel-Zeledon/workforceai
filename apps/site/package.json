@@ -5,11 +5,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 3021",
-    "build": "next build",
+    "build": "node scripts/check-legal.mjs && next build",
     "start": "next start --port 3021",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "i18n": "node scripts/i18n.mjs status"
+    "i18n": "node scripts/i18n.mjs status",
+    "check:legal": "node scripts/check-legal.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

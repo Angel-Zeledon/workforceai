@@ -49,7 +49,7 @@ Para endpoints que deben devolver datos estructurados, pon en `output.json_schem
 <Endpoint method="PUT" path="/api/v1/llm-endpoints/{endpoint_id}/guardrails" />
 
 ```bash
-curl -s -X PUT "https://app.mymlflow.com/api/v1/llm-endpoints/$ENDPOINT/guardrails" \
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/llm-endpoints/$ENDPOINT/guardrails" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{
     "enabled": true,

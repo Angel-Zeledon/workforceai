@@ -347,7 +347,7 @@ describe('<Layout> user menu', () => {
     expect(menu.getByRole('link', { name: 'API keys' })).toHaveAttribute('href', '/account?tab=api-keys');
     expect(menu.queryByRole('link', { name: 'Platform admin' })).toBeNull();
     for (const name of ['Light', 'Dark', 'System']) expect(menu.getByRole('radio', { name })).toBeInTheDocument();
-    expect(menu.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/legal/terms');
+    expect(menu.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', 'https://mymlflow.com/legal/terms/');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('group', { name: 'Account' })).toBeNull();
     expect(btn).toHaveFocus();

@@ -1,11 +1,13 @@
 /**
- * `/sitemap.xml` for the static export: the landing page plus every docs
+ * `/sitemap.xml` for the static export: the home, the two product pages plus every docs
  * page that is indexable (not a stub), in each locale that has a real
  * translation, with hreflang alternates.
  */
 import type { MetadataRoute } from 'next';
 
 import { allSlugs, docHref, getDoc, hasTranslation } from '@/lib/docs/content';
+import { LEGAL_UPDATED } from '@/lib/legal-entity';
+import { LEGAL_SLUGS } from '@/lib/legal';
 import { LOCALES } from '@/lib/i18n';
 import { SITE_URL as SITE } from '@/lib/site-url';
 
@@ -21,14 +23,28 @@ export default function sitemap(): MetadataRoute.Sitemap {
       alternates: { languages: { en: `${SITE}/`, es: `${SITE}/es/` } },
     })),
   ];
-  for (const p of ['/features', '/es/features']) {
-    out.push({
-      url: `${SITE}${p}/`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.9,
-      alternates: { languages: { en: `${SITE}/features/`, es: `${SITE}/es/features/` } },
-    });
+  // Product pages and the Labs features page, each in both languages.
+  for (const base of ['/office', '/labs', '/features']) {
+    for (const p of [base, `/es${base}`]) {
+      out.push({
+        url: `${SITE}${p}/`,
+        lastModified: new Date(),
+        changeFrequency: 'monthly',
+        priority: base === '/features' ? 0.8 : 0.9,
+        alternates: { languages: { en: `${SITE}${base}/`, es: `${SITE}/es${base}/` } },
+      });
+    }
+  }
+  for (const base of ['/legal', ...LEGAL_SLUGS.map((s) => `/legal/${s}`)]) {
+    for (const p of [base, `/es${base}`]) {
+      out.push({
+        url: `${SITE}${p}/`,
+        lastModified: new Date(LEGAL_UPDATED),
+        changeFrequency: 'yearly',
+        priority: 0.4,
+        alternates: { languages: { en: `${SITE}${base}/`, es: `${SITE}/es${base}/` } },
+      });
+    }
   }
   for (const slug of allSlugs()) {
     const locales = LOCALES.filter((l) => hasTranslation(l, slug) && getDoc(l, slug)?.frontmatter.status !== 'stub');

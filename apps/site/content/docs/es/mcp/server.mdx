@@ -116,12 +116,12 @@ Primero crea una clave de API: abre el menú de usuario en la aplicación, selec
 
 mymlflow aloja el servidor MCP por ti. No hay nada que instalar: solo apuntas tu cliente al endpoint y envías tu clave de API.
 
-- **Dirección:** `https://app.mymlflow.com/mcp` (en una instalación propia: `https://<tu-dominio>/mcp`)
+- **Dirección:** `https://labs.mymlflow.com/mcp` (en una instalación propia: `https://<tu-dominio>/mcp`)
 - **Transporte:** Streamable HTTP
 - **Autenticación:** el encabezado `Authorization: Bearer <clave de API>`
 
 ```bash
-claude mcp add --transport http mlflow https://app.mymlflow.com/mcp   --header "Authorization: Bearer pck_..."
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp   --header "Authorization: Bearer pck_..."
 ```
 
 O sube a tu repositorio un archivo de proyecto `.mcp.json` que lea la clave del entorno de cada persona, para que no se guarde ninguna clave en el repositorio:
@@ -131,7 +131,7 @@ O sube a tu repositorio un archivo de proyecto `.mcp.json` que lea la clave del 
   "mcpServers": {
     "mlflow": {
       "type": "http",
-      "url": "https://app.mymlflow.com/mcp",
+      "url": "https://labs.mymlflow.com/mcp",
       "headers": { "Authorization": "Bearer ${MLFLOW_API_KEY}" }
     }
   }

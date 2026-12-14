@@ -1,11 +1,11 @@
 import { Check } from 'lucide-react';
 
 import { AUDIENCES, pick } from '@/lib/capabilities';
-import { homeCopy } from '@/lib/home-copy';
+import { labsCopy } from '@/lib/labs-copy';
 import type { Locale } from '@/lib/i18n';
 
 export function Audiences({ locale }: { locale: Locale }) {
-  const c = homeCopy(locale).audiences;
+  const c = labsCopy(locale).audiences;
   return (
     <section id="audiences" className="scroll-mt-16 border-t border-ink-100 bg-surface py-16 md:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">

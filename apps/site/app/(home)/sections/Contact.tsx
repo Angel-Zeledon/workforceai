@@ -8,9 +8,9 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 
-import { homeCopy, type HomeCopy } from '@/lib/home-copy';
+import { labsCopy, type LabsCopy } from '@/lib/labs-copy';
 import type { Locale } from '@/lib/i18n';
-import { CONTACT_ENDPOINT, SALES_EMAIL } from '@/lib/app-url';
+import { CONTACT_ENDPOINT, SALES_EMAIL, type Product } from '@/lib/app-url';
 
 const TEAM_SIZES = ['1-5', '6-20', '21-100', '101-500', '500+'] as const;
 
@@ -22,7 +22,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FIELD =
   'mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-200 disabled:opacity-60';
 
-function validate(data: FormData, c: HomeCopy['contact']): Errors {
+function validate(data: FormData, c: LabsCopy['contact']): Errors {
   const get = (k: string) => String(data.get(k) ?? '').trim();
   const errors: Errors = {};
   if (!get('name')) errors.name = c.errName;
@@ -32,13 +32,16 @@ function validate(data: FormData, c: HomeCopy['contact']): Errors {
     errors.team_size = c.errTeam;
   const message = get('message');
   if (!message) errors.message = c.errMessage;
-  else if (message.length > 2000) errors.message = c.errMessageLong;
+  else if (message.length > 1980) errors.message = c.errMessageLong;
   if (data.get('consent') !== 'on') errors.consent = c.errConsent;
   return errors;
 }
 
-export function Contact({ locale }: { locale: Locale }) {
-  const c = homeCopy(locale).contact;
+const PRODUCT_TAG: Record<Product, string> = { office: '[mymlflow Office] ', labs: '[mymlflow Labs] ' };
+
+/** `product` tells sales which app the enquiry is about; the home page leaves it out. */
+export function Contact({ locale, product }: { locale: Locale; product?: Product }) {
+  const c = labsCopy(locale).contact;
   const shownAt = useRef<number>(Date.now());
   const [status, setStatus] = useState<Status>('idle');
   const [errors, setErrors] = useState<Errors>({});
@@ -70,7 +73,7 @@ export function Contact({ locale }: { locale: Locale }) {
           role: text('role') || null,
           team_size: text('team_size'),
           country: text('country') || null,
-          message: text('message'),
+          message: `${product ? PRODUCT_TAG[product] : ''}${text('message')}`,
           consent: true,
           website: text('website'),
           started_at: shownAt.current,
@@ -251,7 +254,7 @@ export function Contact({ locale }: { locale: Locale }) {
                   id="c-message"
                   name="message"
                   rows={4}
-                  maxLength={2000}
+                  maxLength={1980}
                   disabled={sending}
                   className={FIELD}
                   {...a11y('message')}

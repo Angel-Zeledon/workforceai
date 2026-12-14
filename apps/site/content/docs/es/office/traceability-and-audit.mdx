@@ -1,0 +1,77 @@
+---
+sourceHash: "5466ee6956b8"
+title: "Trazabilidad y auditoría"
+description: "Traza de sesión de cada pedido, registro de auditoría encadenado por hashes, un registro por ejecución, traceparent y envío al SIEM."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+La plataforma deja tres niveles de evidencia: la traza de una conversación (qué pasó con un pedido), el registro de auditoría de la empresa (encadenado, verificable) y la exportación a los sistemas de seguridad de la empresa. Esta página explica qué guarda cada uno y cómo consultarlo.
+
+## Traza de sesión
+
+Para un pedido o conversación, la traza reúne quién lo pidió, qué agente lo tomó y por qué, cada llamada al modelo (modelo, tokens, costo, latencia), cada herramienta que el agente pidió con lo que decidió la política y lo que dijo la aprobación, los traspasos entre agentes y el entregable final. Solo lee lo que la plataforma ya guarda y el texto libre pasa por un filtro de datos personales antes de salir. Se guarda `TRACE_RETENTION_DAYS` días (30 por defecto).
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /requests/{id}/trace` | La traza de un pedido, paso a paso. |
+| `GET /requests/{id}/trace/export` | La misma traza para descargar. |
+| `GET /session-traces` | Lista de conversaciones que quien consulta puede ver, según su alcance (las suyas, las de su rama o las de toda la empresa). |
+
+<Note>
+
+Cada traza indica con qué acceso se ve: propia, como responsable del departamento, como cumplimiento u otro. Un departamento privado no se abre por ser administrador (ver acceso excepcional en «Gobierno y aprobaciones»).
+
+</Note>
+
+## Fuentes de cada entregable
+
+Cada entregable registra las fuentes que la tarea realmente vio (archivos con su versión y huella, consultas a conexiones, memoria, informes previos y trabajos previos). Una cifra citada se comprueba contra lo leído: si la tarea nunca leyó esa fuente o el valor no coincide, la cifra se muestra como sin fuente verificable. Un entregable de tipo financiero sin ninguna fuente lleva el aviso «Sin fuentes» y puede ir firmado por quien lo revisó. El paquete de auditoría incluye `sources.json`.
+
+## Registro de auditoría con cadena de hashes
+
+Toda acción relevante (decisiones, cambios de reglas, accesos, creación de agentes) se anota en un registro por organización donde cada entrada incluye el hash de la anterior. Se puede consultar, exportar y verificar:
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /audit` | Consulta con filtros (`actor`, `type`, `entity`, `request_id`, `from`, `to`). |
+| `GET /audit/export` | Exportación con `format` (incluye CSV). |
+| `GET /audit/verify` | Comprueba la cadena: huecos, hashes, encadenamiento y organización. Con `anchor_seq` y `anchor_hash` la contrasta además con un punto que la empresa haya guardado por su cuenta. |
+
+<Warning>
+
+La cadena detecta manipulación, pero no se firma ni se ancla en un tercero. Quien controle la base de datos y el código podría reescribirla entera.
+
+</Warning>
+
+## Un registro completo por ejecución
+
+Cada tarea escribe una entrada `execution.recorded` en la cadena: identificador de traza W3C, fecha, empresa, oficina, persona, agente con su versión de producción y su huella, hash de las entradas, documentos y memoria consultados, llamadas a herramientas (nombre, clase, decisión), aprobadores, hash y titular de la salida, y costo. Se ve en la sesión con su secuencia y hash de cadena y en el paquete de auditoría (`executions.json`).
+
+La cabecera `traceparent` se envía al runtime y a las llamadas salientes de los conectores, de modo que la misma traza aparece en los registros de todos los sistemas que la respetan.
+
+## Envío al SIEM
+
+Cada empresa configura destinos (solo la función de administración de la plataforma, en Ajustes › «Registro de auditoría hacia tu SIEM»): OTLP/HTTP logs, syslog RFC 5424 sobre TLS en formato CEF, o un webhook HTTPS firmado con `X-AIWOS-Signature`.
+
+El emisor lee la cadena en orden y guarda por destino un cursor que solo avanza cuando el destino confirma. Si el destino cae horas, al volver recibe todo lo pendiente sin huecos; la entrega es al menos una vez y cada lote lleva `X-AIWOS-Idempotency-Key` para descartar duplicados. Los reintentos esperan 5 s × 3^n con tope de 15 minutos. Antes de enviar cada página se verifica la cadena; si se detecta manipulación el destino pasa a «detenido: cadena alterada» y solo TI puede reanudarlo tras revisarlo.
+
+Nunca salen secretos. Los datos personales van ocultos por defecto (o solo lo esencial, o el detalle completo), las credenciales del destino se guardan cifradas y no se pueden volver a ver, y se rechazan las direcciones internas. `SIEM_STREAM=off` desactiva el emisor en un despliegue.
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /settings/siem` | Destinos, estado y atraso (entradas y antigüedad). |
+| `POST /settings/siem/sinks` | Crea un destino. |
+| `PATCH`/`DELETE /settings/siem/sinks/{id}` | Cambia o quita un destino. |
+| `POST /settings/siem/sinks/{id}/test`, `/resume` | Envía una prueba o reanuda un destino detenido. |
+
+## Conservación y exportación
+
+Cumplimiento fija la política de conservación y la retención legal (que impide borrar lo afectado), la conservación de documentos por tipo (con vista previa y registro de lo borrado) y la exportación del paquete de auditoría. La exportación de datos de una persona y su borrado se explican en «Protección de datos».
+
+## Páginas relacionadas
+
+- [Gobierno y aprobaciones](/docs/office/governance-and-approvals/)
+- [Modelo de seguridad](/docs/office/security-model/)
+- [Referencia de configuración](/docs/office/configuration/)

@@ -9,6 +9,7 @@
  * - `DemoEnded`: what /login shows after the API answered `demo_expired`.
  */
 
+import { legalUrl } from '@/legal/legalUrl';
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -120,8 +121,8 @@ export function DemoStart({
               t={t}
               i18nKey="demo.terms"
               components={{
-                terms: <Link to="/legal/terms" target="_blank" className={LINK} />,
-                privacy: <Link to="/legal/privacy" target="_blank" className={LINK} />,
+                terms: <a href={legalUrl('terms')} target="_blank" rel="noopener noreferrer" className={LINK} />,
+                privacy: <a href={legalUrl('privacy')} target="_blank" rel="noopener noreferrer" className={LINK} />,
               }}
             />
           </p>

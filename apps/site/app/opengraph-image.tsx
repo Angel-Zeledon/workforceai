@@ -13,7 +13,7 @@ import { ImageResponse } from 'next/og';
 // Static export requires explicit force-static on metadata routes.
 export const dynamic = 'force-static';
 
-export const alt = 'mymlflow — machine learning, built visually';
+export const alt = 'mymlflow — mymlflow Office and mymlflow Labs, two independent products';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -55,7 +55,7 @@ export default async function OgImage() {
               maxWidth: 1000,
             }}
           >
-            Machine learning, built visually.
+            Two independent products. One brand.
           </div>
           <div
             style={{
@@ -65,7 +65,7 @@ export default async function OgImage() {
               maxWidth: 1000,
             }}
           >
-            Connect a dataset, transform every column, train any algorithm, then compare, version and export.
+            mymlflow Office: AI agents for every department. mymlflow Labs: a complete machine learning and data platform.
           </div>
         </div>
 
@@ -91,7 +91,7 @@ export default async function OgImage() {
               fontWeight: 500,
             }}
           >
-            Platform license · Contact sales
+            On-premise license · Contact sales
           </div>
         </div>
       </div>

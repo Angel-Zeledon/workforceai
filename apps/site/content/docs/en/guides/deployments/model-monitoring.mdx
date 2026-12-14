@@ -42,7 +42,7 @@ The baseline is rebuilt on its own when the deployment's model changes (a retrai
 Save the settings of the deployment (`PUT /deployments/{id}/model-monitor`). A minimal example:
 
 ```bash
-curl -X PUT "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/model-monitor" \
+curl -X PUT "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/model-monitor" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{
     "enabled": true,
@@ -83,12 +83,12 @@ Each answer is matched to a prediction by its **prediction id**:
 
 ```bash
 # 1. Predict, with your own ids
-curl -X POST "https://app.mymlflow.com/api/v1/deployments/churn-prod/predict" \
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/churn-prod/predict" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "contract": "basic"}], "prediction_ids": ["order-7731"]}'
 
 # 2. Weeks later, send what really happened
-curl -X POST "https://app.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/ground-truth" \
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/ground-truth" \
   -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
   -d '{"items": [
         {"prediction_id": "order-7731", "value": "yes", "observed_at": "2026-12-20T10:00:00Z"}

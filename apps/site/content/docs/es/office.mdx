@@ -1,0 +1,69 @@
+---
+sourceHash: "c415b394a857"
+title: "Documentación de mymlflow Oficinas"
+description: "Documentación técnica y centro de confianza de mymlflow Oficinas: arquitectura, gobierno, trazabilidad, integraciones, instalación en tu propia infraestructura y seguridad."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+mymlflow Oficinas da a cada departamento y subdepartamento de una empresa grande sus propios agentes de IA, en tu infraestructura, con aprobaciones, topes de gasto y un rastro auditable de cada paso. Es un producto independiente de mymlflow Laboratorio, con sus propias cuentas e instalación, y se vende con licencia. Estas páginas describen lo que el producto hace hoy, tal como está en el código, incluido lo que todavía no se ha probado en uso real.
+
+## Conceptos
+
+Cómo está construida la plataforma y cómo trabaja un agente.
+
+<CardGrid>
+<Card title="Arquitectura de mymlflow Oficinas" href="/docs/office/architecture/">Componentes, flujo de una petición, canal WebSocket, modelo de datos, multi-tenencia con RLS y diferencia entre simulación y modo real.</Card>
+<Card title="Runtime de agentes" href="/docs/office/agent-runtime/">El runtime Python de agentes: contrato HTTP, simulación vs real, proveedores y respaldo, política de datos, herramientas, sandbox y presupu…</Card>
+</CardGrid>
+
+## Gobierno y control
+
+Aprobaciones, autoridad, pruebas de seguridad automáticas, auditoría y protección de datos.
+
+<CardGrid>
+<Card title="Gobierno y aprobaciones" href="/docs/office/governance-and-approvals/">Árbol de departamentos, motor de políticas, clases de riesgo de herramientas, matriz de autoridad, presupuestos, interruptor de parada y en…</Card>
+<Card title="Pruebas de seguridad automáticas (red-team)" href="/docs/office/red-team/">Qué ataques se prueban, cómo se califican, cómo fijar el porcentaje mínimo para pasar a producción y qué rutas de la API existen.</Card>
+<Card title="Trazabilidad y auditoría" href="/docs/office/traceability-and-audit/">Traza de sesión de cada pedido, registro de auditoría encadenado por hashes, un registro por ejecución, traceparent y envío al SIEM.</Card>
+<Card title="Protección de datos" href="/docs/office/data-controls/">Enmascarado de datos personales antes del modelo, reglas DLP, retención cero por proveedor, región, llave propia, RLS y RGPD por persona.</Card>
+</CardGrid>
+
+## Integración
+
+Modelos, capacidades, API, MCP, canales, identidad y skills.
+
+<CardGrid>
+<Card title="Modelos y proveedores: tus claves o un modelo local" href="/docs/office/models-and-providers/">Cómo conectar OpenAI, Anthropic, Gemini, DeepSeek, Kimi o un endpoint compatible con OpenAI, y cómo limitar qué proveedores reciben datos.</Card>
+<Card title="Capacidades: kits, catálogo y reglas" href="/docs/office/capability-rules/">Qué trae cada profesión, el catálogo de perfiles de conexión y cómo la empresa, un departamento y un agente apagan o bloquean capacidades.</Card>
+<Card title="Referencia de la API" href="/docs/office/api-reference/">Autenticación, tokens de API, errores y rutas de /api/v1: peticiones, tareas, aprobaciones, agentes, proyectos, skills, tienda, drive y Web…</Card>
+<Card title="API pública, SDK y webhooks" href="/docs/office/public-api/">Cómo una aplicación de tu empresa llama a la API pública: claves de aplicación, OAuth con PKCE, alcances, claves de prueba, SDK y webhooks.</Card>
+<Card title="Servidor MCP" href="/docs/office/mcp-server/">Conecta Claude Desktop, ChatGPT, Cursor o tus agentes a la plataforma por MCP, con los permisos de cada persona y toda la auditoría.</Card>
+<Card title="Instalar el conector para un servidor MCP de tu red interna" href="/docs/office/mcp-connector/">Guía para el equipo de TI: instala el conector en tu red para que los agentes usen un servidor MCP interno sin abrir puertos de entrada.</Card>
+<Card title="Integraciones y canales" href="/docs/office/integrations/">Chat web, Slack, correo entrante por departamento, widget de intranet, API con tokens, webhooks, SharePoint y Google Drive con permisos por…</Card>
+<Card title="Conectar SharePoint, OneDrive y Google Drive: documentos que se leen donde viven" href="/docs/office/external-documents/">Guía para TI: conecta SharePoint, OneDrive y Google Drive para que los agentes lean los documentos de la empresa con los permisos de cada p…</Card>
+<Card title="Autenticación y multitenencia" href="/docs/office/auth-and-tenancy/">Cuentas, sesiones, doble factor, roles, invitaciones y row-level security de Postgres: cómo mymlflow Oficinas aísla cada organización.</Card>
+<Card title="Formato de habilidades" href="/docs/office/skills-format/">Cómo se escribe una habilidad: carpeta con SKILL.md, frontmatter, límites, ciclo de revisión, importación, exportación y cómo llega al mode…</Card>
+</CardGrid>
+
+## Operación
+
+Instálala, configúrala y protégela en tu propia infraestructura.
+
+<CardGrid>
+<Card title="Despliegue en producción" href="/docs/office/deployment/">Despliega mymlflow Oficinas en tu servidor con Docker Compose: Caddy con TLS automático, Postgres, Redis, copias de seguridad, actualizacio…</Card>
+<Card title="Referencia de configuración" href="/docs/office/configuration/">Todas las variables de entorno de mymlflow Oficinas con su valor por defecto: servidor, autenticación, presupuesto, proveedores de modelo y…</Card>
+<Card title="Modelo de seguridad" href="/docs/office/security-model/">Cómo se limita el daño que puede hacer un agente: bóveda de credenciales, aprobaciones, topes, kill switch, auditoría, RLS y sandbox, con s…</Card>
+</CardGrid>
+
+## Centro de confianza
+
+Resumen de seguridad, divulgación de vulnerabilidades, estado de cumplimiento, protección de datos y subencargados.
+
+<CardGrid>
+<Card title="Seguridad en mymlflow Oficinas" href="/docs/office/trust/security-overview/">Los controles de seguridad que existen hoy en mymlflow Oficinas, verificados en el código, y los que todavía no tenemos. Sin certificacione…</Card>
+<Card title="Divulgación de vulnerabilidades" href="/docs/office/trust/vulnerability-disclosure/">Cómo reportar una vulnerabilidad en mymlflow Oficinas: contacto, alcance, puerto seguro para investigación de buena fe y qué puedes esperar…</Card>
+<Card title="Estado de cumplimiento y preparación para auditoría" href="/docs/office/trust/compliance-status/">En qué punto estamos frente a SOC 2 Tipo II, ISO 27001 e ISO 42001: ninguna certificación obtenida, lo que ya existe, lo que falta y cómo v…</Card>
+<Card title="Protección de datos" href="/docs/office/trust/data-protection/">Qué datos guarda mymlflow Oficinas, dónde, cuánto tiempo, cuándo llegan a proveedores de IA y cómo exportarlos o borrarlos hoy.</Card>
+<Card title="Subprocesadores" href="/docs/office/trust/subprocessors/">Terceros que pueden tratar datos de clientes en mymlflow Oficinas: alojamiento, modelos de IA, correo y servicios opcionales, con qué datos…</Card>
+</CardGrid>

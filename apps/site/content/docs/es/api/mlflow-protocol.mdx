@@ -17,11 +17,11 @@ Si prefieres llamar a mymlflow directamente, consulta [Registra experimentos des
 ## Conecta un cliente
 
 1. Crea una [clave de API](/docs/api/api-keys/) con el alcance `track` (para registrar) o `read` (para solo consultar). Usa una clave limitada a un espacio de trabajo si la cuenta pertenece a varios.
-2. Fija la dirección de seguimiento del cliente a la dirección de tu servidor, sin ruta: `https://app.mymlflow.com` (en un servidor autoalojado, tu propio dominio). Los endpoints del protocolo están bajo `/api/2.0/mlflow` y el servicio de archivos bajo `/api/2.0/mlflow-artifacts`.
+2. Fija la dirección de seguimiento del cliente a la dirección de tu servidor, sin ruta: `https://labs.mymlflow.com` (en un servidor autoalojado, tu propio dominio). Los endpoints del protocolo están bajo `/api/2.0/mlflow` y el servicio de archivos bajo `/api/2.0/mlflow-artifacts`.
 3. Entrega la clave como token de portador. La mayoría de los clientes leen la dirección y el token de variables de entorno:
 
 ```bash
-export MLFLOW_TRACKING_URI=https://app.mymlflow.com
+export MLFLOW_TRACKING_URI=https://labs.mymlflow.com
 export MLFLOW_TRACKING_TOKEN=pck_...
 ```
 

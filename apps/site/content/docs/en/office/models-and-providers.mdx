@@ -1,0 +1,96 @@
+---
+title: "Models and providers: your keys or a local model"
+description: "How to connect OpenAI, Anthropic, Gemini, DeepSeek, Kimi or an OpenAI-compatible endpoint, and how to limit which providers receive data."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The platform ships no model of its own and depends on none: each company connects the one it wants, with its own keys or a local model. This page is for whoever administers the installation: which providers exist, how they are configured and which rules decide where each call goes.
+
+## The two ways to connect a model
+
+- The company's own keys: saved from the application (Settings › AI model) and they win over the environment's. They are sealed with AES-256-GCM under a key wrapped by `CONNECTIONS_KEK`; the API only returns their last four characters.
+- The operator's keys: environment variables of the agent runtime (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`…). They serve every company on the installation, unless a company requires «only my keys».
+
+<Note>
+
+With no key at all, the platform runs in simulation mode: scripted answers, no cost and no call to any model.
+
+</Note>
+
+## Available providers
+
+A provider is «configured» when its key is in the environment (for `custom` the base URL is enough) or when the request carries the company's own key.
+
+| Provider | Environment variables | Default model |
+| --- | --- | --- |
+| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL` | `gemini-3.6-flash` through Google's OpenAI-compatible endpoint |
+| `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `anthropic/claude-sonnet-5-5` |
+| `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, optional `OPENAI_BASE_URL` | `openai/gpt-4.1` |
+| `deepseek` | `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` | `deepseek/deepseek-chat` |
+| `kimi` | `KIMI_API_KEY`, `KIMI_MODEL`, optional `KIMI_BASE_URL` | `openai/kimi-k2-0905-preview` |
+| `custom` | `CUSTOM_LLM_BASE_URL` (required), `CUSTOM_LLM_API_KEY`, `CUSTOM_LLM_MODEL` | The one in `CUSTOM_LLM_MODEL` |
+
+## A local model or your own gateway
+
+`custom` is a single OpenAI-compatible endpoint. It serves a local server (vLLM, Ollama), a regional gateway or your cloud's gateway. Azure OpenAI connects the same way if its endpoint is compatible; we have not tested it against a real service.
+
+```bash title="Agent runtime variables"
+CUSTOM_LLM_BASE_URL=http://local-model:8000/v1
+CUSTOM_LLM_API_KEY=no-key-needed
+CUSTOM_LLM_MODEL=my-model
+# a local model with no cost can be priced at 0
+CUSTOM_PRICE_IN_PER_M=0
+CUSTOM_PRICE_OUT_PER_M=0
+```
+
+<Tip>
+
+With a local model, the runtime's network only needs to reach that endpoint: the task text does not leave your network.
+
+</Tip>
+
+<Warning>
+
+The local-model route is implemented and tested with simulated servers. We have not measured it with a real model in production and there is no GPU sizing guide.
+
+</Warning>
+
+## Which provider each call goes to
+
+For each call the runtime builds a list of attempts: first the order for its role or call type (`MODEL_PROVIDER_ORDER_<ROLE>`), then the company's model policy, then what the request asks for and finally the global order `MODEL_PROVIDER_ORDER` (default `gemini,deepseek,anthropic,openai,kimi,custom`). Every configured and allowed provider ends up as a fallback. On a transient error it retries and moves to the next.
+
+## Which providers may receive data
+
+The data policy is applied before anything is sent. The effective list is the operator's `ALLOWED_PROVIDERS` intersected with the company's (Settings › Data protection): a company can lower the ceiling, never raise it, and an excluded provider is not called even as a fallback.
+
+- «Only my keys» (`byo_only`): only the company's own keys may answer.
+- Zero retention: OpenAI supports it on every request; with the other providers a responsible person must confirm that their contract includes it. Without that confirmation the provider is blocked and nothing goes another way.
+- Region: the company's region, allowed regions and where each provider runs; one outside what is allowed is dropped, also as a fallback.
+- Masking before the model: personal identifiers, salaries, e-mails and phone numbers are replaced with markers.
+
+<Note>
+
+If no allowed provider fits, the call is refused with `no_allowed_provider` and nothing is sent.
+
+</Note>
+
+## Cost and budget
+
+Every call counts against the company, department and agent budgets, with the price of the provider used. With your own keys, the consumption is billed by your provider, not by us; the platform only measures it and charges it back by department.
+
+## What does not exist yet
+
+<Warning>
+
+There is no catalog of local models or GPU calculator, and no complete local stack of embeddings, reranker, OCR and voice. The on-premise installation package with a license is in preparation.
+
+</Warning>
+
+## Related pages
+
+- [Agent runtime](/docs/office/agent-runtime/)
+- [Configuration reference](/docs/office/configuration/)
+- [Data protection](/docs/office/data-controls/)
+- [Security model](/docs/office/security-model/)

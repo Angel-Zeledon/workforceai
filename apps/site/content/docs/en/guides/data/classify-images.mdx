@@ -43,7 +43,7 @@ Select **Deploy best model**, exactly as for any other model. See [Deploy and te
 Send photos to `POST /api/v1/deployments/<slug>/predict-image`:
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/deployments/fabric-classifier/predict-image \
+curl -s https://labs.mymlflow.com/api/v1/deployments/fabric-classifier/predict-image \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -F "file=@sample.jpg"
 ```

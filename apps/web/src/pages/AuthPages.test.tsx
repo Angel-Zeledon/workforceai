@@ -7,9 +7,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Login } from '@/pages/Login';
 import { Signup } from '@/pages/Signup';
-import { Terms } from '@/legal/Terms';
-import { Privacy } from '@/legal/Privacy';
-import { Cookies } from '@/legal/Cookies';
+import { LegalRedirect } from '@/legal/LegalRedirect';
+import { redirectTo } from '@/legal/redirect';
 import { CookieNotice } from '@/components/CookieNotice';
 
 function App() {
@@ -18,14 +17,16 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        <Route path="/legal/terms" element={<Terms />} />
-        <Route path="/legal/privacy" element={<Privacy />} />
-        <Route path="/legal/cookies" element={<Cookies />} />
+        <Route path="/legal/terms" element={<LegalRedirect doc="terms" />} />
+        <Route path="/legal/privacy" element={<LegalRedirect doc="privacy" />} />
+        <Route path="/legal/cookies" element={<LegalRedirect doc="cookies" />} />
       </Routes>
       <CookieNotice />
     </>
   );
 }
+
+vi.mock('@/legal/redirect', () => ({ redirectTo: vi.fn() }));
 
 const mocks = vi.hoisted(() => ({
   config: vi.fn(),
@@ -269,15 +270,10 @@ describe('signup', () => {
 
 describe('legal pages and cookie notice', () => {
   it.each(['terms', 'privacy', 'cookies'])(
-    'renders /legal/%s with the template callout',
+    'sends /legal/%s to the public legal page',
     (p) => {
       renderAt(`/legal/${p}`);
-      expect(
-        screen.getByText(/have this reviewed by legal counsel/i),
-      ).toBeInTheDocument();
-      expect(screen.getAllByText(/\[Operator name\]/).length).toBeGreaterThan(
-        0,
-      );
+      expect(redirectTo).toHaveBeenCalledWith(`https://mymlflow.com/legal/${p}/`);
       expect(
         screen.queryByRole('region', { name: /storage notice/i }),
       ).toBeNull();

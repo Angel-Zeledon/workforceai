@@ -6,7 +6,7 @@ updated: "2026-12-09"
 lessons: []
 ---
 
-Besides the training you start in the app, you can log your own experiments from any script, notebook or job: a run with its params, the metrics it produced over time, files and the models it made. They show next to the other runs of the project, where you can search, compare and put them in [reports](/docs/guides/runs/reports/). This page lists the REST endpoints involved. Paths are relative to `https://app.mymlflow.com/api/v1` (on a self-hosted server, use your own address).
+Besides the training you start in the app, you can log your own experiments from any script, notebook or job: a run with its params, the metrics it produced over time, files and the models it made. They show next to the other runs of the project, where you can search, compare and put them in [reports](/docs/guides/runs/reports/). This page lists the REST endpoints involved. Paths are relative to `https://labs.mymlflow.com/api/v1` (on a self-hosted server, use your own address).
 
 If you already use a client that speaks the MLflow REST protocol, you do not need to call these endpoints yourself: see [Use clients that speak the MLflow REST protocol](/docs/api/mlflow-protocol/).
 
@@ -47,7 +47,7 @@ Body `{"experiment_id": "...", "name": "run 1", "start_time": 1735000000000, "pa
 A metric point is `{"key": "rmse", "value": 0.31, "step": 4, "timestamp": 1735000005000}`. `step` and `timestamp` are whole numbers; the value must be a finite number. Read a series back with `GET /tracking/runs/{id}/metrics?key=rmse&max_points=500`.
 
 ```bash
-BASE=https://app.mymlflow.com/api/v1
+BASE=https://labs.mymlflow.com/api/v1
 H="X-API-Key: $MLFLOW_API_KEY"
 RUN=$(curl -s -X POST "$BASE/tracking/runs" -H "$H" -H 'Content-Type: application/json' \
   -d '{"experiment_id":"EXP_ID","name":"baseline","params":{"lr":"0.1"}}' | jq -r .id)

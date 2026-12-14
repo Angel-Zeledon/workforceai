@@ -12,12 +12,46 @@ import { Menu, X } from 'lucide-react';
 
 import { DocsSearch } from '@/components/docs/DocsSearch';
 import type { Locale } from '@/lib/i18n';
-import { t } from '@/lib/i18n';
+import { localePrefix, t } from '@/lib/i18n';
 import type { NavSection } from '@/lib/docs/content';
+import type { DocsProduct } from '@/lib/docs/nav';
 
 function norm(p: string | null): string {
   if (!p) return '/';
   return p.endsWith('/') ? p : `${p}/`;
+}
+
+/** Product whose docs the current path belongs to (Office lives under /docs/office/). */
+function productOfPath(pathname: string): DocsProduct {
+  return /^(\/es)?\/docs\/office(\/|$)/.test(pathname) ? 'office' : 'labs';
+}
+
+/** Switch between the two products' documentation (Office / Labs). */
+function ProductSwitch({ product, locale }: { product: DocsProduct; locale: Locale }) {
+  const d = t(locale);
+  const tabs: { id: DocsProduct; label: string; href: string }[] = [
+    { id: 'office', label: d.office, href: `${localePrefix(locale)}/docs/office/` },
+    { id: 'labs', label: d.labs, href: `${localePrefix(locale)}/docs/` },
+  ];
+  return (
+    <div role="tablist" aria-label={d.docsProduct} className="grid grid-cols-2 gap-1 rounded-[10px] border border-line bg-canvas p-1">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.id}
+          href={tab.href}
+          role="tab"
+          aria-selected={product === tab.id}
+          className={
+            product === tab.id
+              ? 'rounded-lg bg-surface px-2 py-1.5 text-center text-[13px] font-semibold text-accent-700 shadow-sm'
+              : 'rounded-lg px-2 py-1.5 text-center text-[13px] text-ink-600 transition-colors hover:text-ink-900'
+          }
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 function NavList({ sections, pathname, onNavigate }: { sections: NavSection[]; pathname: string; onNavigate?: () => void }) {
@@ -55,6 +89,8 @@ function NavList({ sections, pathname, onNavigate }: { sections: NavSection[]; p
 
 export function DocsSidebar({ sections, locale }: { sections: NavSection[]; locale: Locale }) {
   const pathname = norm(usePathname());
+  const product = productOfPath(pathname);
+  const visible = sections.filter((s) => s.product === product);
   const [open, setOpen] = useState(false);
   const d = t(locale);
   const asideRef = useRef<HTMLElement>(null);
@@ -105,7 +141,10 @@ export function DocsSidebar({ sections, locale }: { sections: NavSection[]; loca
                 <X className="h-4 w-4" aria-hidden />
               </button>
             </div>
-            <NavList sections={sections} pathname={pathname} onNavigate={() => setOpen(false)} />
+            <div className="mb-4">
+              <ProductSwitch product={product} locale={locale} />
+            </div>
+            <NavList sections={visible} pathname={pathname} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       )}
@@ -115,7 +154,10 @@ export function DocsSidebar({ sections, locale }: { sections: NavSection[]; loca
         <div className="mb-5 print:hidden">
           <DocsSearch locale={locale} />
         </div>
-        <NavList sections={sections} pathname={pathname} />
+        <div className="mb-5 print:hidden">
+          <ProductSwitch product={product} locale={locale} />
+        </div>
+        <NavList sections={visible} pathname={pathname} />
       </aside>
     </>
   );

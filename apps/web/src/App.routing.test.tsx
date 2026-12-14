@@ -5,6 +5,7 @@
  * cross-tab sign-out, sign-up disabled, 404 and the error boundary.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redirectTo } from '@/legal/redirect';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axios, { AxiosError } from 'axios';
@@ -27,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   crash: false,
 }));
 
+vi.mock('@/legal/redirect', () => ({ redirectTo: vi.fn() }));
 vi.mock('@/api/endpoints', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/endpoints')>()),
   setupApi: { status: mocks.status, bootstrap: vi.fn() },
@@ -240,9 +242,11 @@ describe('first run', () => {
     expect(await screen.findByRole('heading', { name: /welcome to mymlflow/i })).toBeInTheDocument();
   });
 
-  it('legal pages stay readable', async () => {
+  it('old legal routes send the reader to the public legal pages, even before setup', async () => {
     renderApp('/legal/terms');
-    expect(await screen.findByRole('heading', { level: 1, name: /terms of use/i })).toBeInTheDocument();
+    const link = await screen.findByRole('link', { name: /terms of use/i });
+    expect(link).toHaveAttribute('href', 'https://mymlflow.com/legal/terms/');
+    expect(redirectTo).toHaveBeenCalledWith('https://mymlflow.com/legal/terms/');
   });
 
   it('once bootstrapped, /setup goes to /login', async () => {
@@ -286,7 +290,7 @@ describe('history', () => {
     await screen.findByText('HOME PAGE');
     await user.click(screen.getByRole('button', { name: 'BROWSER BACK' }));
     // Straight back to the page before the app, not to /login.
-    expect(await screen.findByRole('heading', { level: 1, name: /terms of use/i })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /terms of use/i })).toBeInTheDocument();
   });
 });
 

@@ -111,7 +111,7 @@ Envía un cuerpo JSON con una lista `rows`. Cada solicitud necesita credenciales
 <Tab label="curl">
 
 ```bash
-curl -s https://app.mymlflow.com/api/v1/deployments/churn-prod/predict \
+curl -s https://labs.mymlflow.com/api/v1/deployments/churn-prod/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}]}'

@@ -56,7 +56,7 @@ Si una carpeta de una ejecución contiene un modelo en el formato abierto de mod
 ```python
 from mlflow_es import Client
 
-c = Client("https://app.mymlflow.com", api_key="pck_...")
+c = Client("https://labs.mymlflow.com", api_key="pck_...")
 c.tracking.create_alert_rule("WS", "pérdida sube", "val_loss", "gt", 2.0, consecutive=3)
 c.tracking.create_dashboard("WS", "PROYECTO", "main", [{"type": "markdown", "text": "notas"}])
 page = c.tracking.query_table("RUN", "tables/preds.json", where=["score:gt:0.5"], sort="score", desc=True)

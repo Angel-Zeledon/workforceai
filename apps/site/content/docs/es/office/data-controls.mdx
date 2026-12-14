@@ -1,0 +1,99 @@
+---
+sourceHash: "840f4d358b87"
+title: "Protección de datos"
+description: "Enmascarado de datos personales antes del modelo, reglas DLP, retención cero por proveedor, región, llave propia, RLS y RGPD por persona."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Esta página describe qué datos salen hacia el proveedor del modelo, cuáles no y qué controla cada rol. El detalle para la revisión de seguridad de un comprador está en el documento «Datos personales y retención de datos del proveedor del modelo» del repositorio. No se declaran certificaciones.
+
+## Datos personales enmascarados antes del modelo
+
+Antes de que cualquier texto llegue al modelo (instrucciones, archivos, resultados de herramientas, historial de chat), el runtime cambia cada identificador por un marcador estable de esa solicitud, por ejemplo `[CURP-1]`. Detecta CURP, RFC, DNI y NIE, IBAN, CLABE, número de seguro social, pasaporte y códigos de diagnóstico CIE-10 con validación estricta (dígitos de control, fechas reales y palabra de contexto cuando hace falta), y también sueldos, correos y teléfonos. Lo que se parece pero no valida no se toca.
+
+Cada solicitud tiene su propio mapa marcador-valor, solo en memoria. Al volver la respuesta los marcadores se reemplazan por los valores de esa misma solicitud; un marcador escrito por una persona o plantado en un archivo se neutraliza. Tarjetas y credenciales se redactan y nunca se restauran.
+
+| Modo | Qué hace |
+| --- | --- |
+| `mask` (por defecto) | Enmascara y la respuesta recupera los valores. |
+| `strict` | Enmascara y la respuesta conserva los marcadores. |
+| `allow` | El departamento declaró que su tarea necesita los identificadores tal cual (por ejemplo nómina); no enmascara. |
+
+<Note>
+
+El modo se guarda por departamento. Lo cambia solo TI o cumplimiento (`PUT /offices/{id}/pii-mode`); el líder puede pedir un cambio (`POST /offices/{id}/pii-mode/request`) y la solicitud queda en la auditoría. `PII_DEFAULT_MODE` fija el modo de las solicitudes sin modo.
+
+</Note>
+
+## Reglas DLP del departamento
+
+Un departamento puede añadir reglas de prevención de pérdida de datos (detectores y qué hacer al encontrarlos) que viajan al runtime en cada llamada. También existen reglas por conexión y por agente. Si una regla bloquea un pedido, la persona lo ve en lenguaje llano («los datos de este departamento no lo permiten»).
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /dlp/detectors` | Detectores disponibles. |
+| `GET`/`POST /dlp/rules`, `PATCH`/`DELETE /dlp/rules/{id}` | Reglas de la empresa. |
+| `GET /offices/{id}/dlp` | Las reglas que aplican a un departamento. |
+
+## Retención cero por proveedor
+
+Con la regla activa solo responde un proveedor que garantice retención cero. Con el endpoint oficial de OpenAI se cumple por solicitud (`store: false`); con Azure OpenAI además la empresa confirma su contrato; con Anthropic, Gemini, DeepSeek, Kimi o un endpoint propio la empresa atestigua que su contrato la incluye, y esa atestación queda en la auditoría. Sin atestación el proveedor se bloquea con un motivo claro: nunca se envía por otra vía. La exigencia de un departamento baja por el árbol y gana la más estricta.
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET`/`PUT /settings/data-guard` | Retención cero, región base, regiones permitidas y atestaciones de la empresa. |
+| `GET`/`PUT /offices/{id}/zero-retention` | Exigencia de retención cero de un departamento. |
+
+<Note>
+
+`LLM_ZERO_RETENTION` (activa por defecto) controla `store: false` hacia OpenAI; ponerla en `0` solo sirve para depurar.
+
+</Note>
+
+## Región de los datos
+
+Cada empresa define su región base, las regiones permitidas y la región de cada proveedor. Un proveedor sin región conocida o fuera de las permitidas se descarta, también como respaldo.
+
+## Llave propia (BYOK) y KMS en la nube
+
+La empresa puede cifrar sus archivos y las claves del almacén con una llave propia: una llave de datos por empresa, envuelta por el servicio de llaves de la empresa. Hay adaptadores para AWS KMS, Google Cloud KMS, Azure Key Vault y HashiCorp Vault Transit, y los mismos sirven para la llave de la plataforma que cifra las credenciales de las conexiones (`PLATFORM_KMS_KIND`, `PLATFORM_KMS_KEY`, `PLATFORM_KMS_PREVIOUS` al rotar). Se distingue una llave revocada (los datos dejan de poder abrirse y la plataforma falla cerrada) de una caída del KMS (se reintenta). Una revocación del lado del KMS se respeta al vencer una caché de 30 segundos.
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /settings/byok` | Estado de la llave propia. |
+| `POST /settings/byok/enable`, `/revoke`, `/restore` | Activar, revocar y restaurar la llave. |
+
+<Warning>
+
+La llave propia aún no cubre los blobs de artefactos ni las tablas de Postgres; cubre los archivos del drive y las claves del almacén. El adaptador local (`BYOK_LOCAL_KMS=on`) guarda las llaves en memoria del proceso y es solo para demos y pruebas.
+
+</Warning>
+
+## Aislamiento: seguridad por filas y datos inmutables
+
+Cada tabla con datos de una organización lleva el identificador de su organización y está bajo seguridad por filas forzada de PostgreSQL con un rol de aplicación que no puede saltársela; una prueba de guardia vigila que ninguna tabla nueva quede fuera. Dentro de la empresa cada oficina conserva sus agentes, archivos y memoria. Las tablas de versiones de configuración de los agentes son inmutables. En un grupo de empresas (holding), el grupo puede imponer un mínimo (retención cero, regiones) que cada empresa solo puede endurecer, y solo ve contadores consolidados: no hay ninguna ruta que lea archivos, memoria o conversaciones de una empresa.
+
+## RGPD por persona
+
+Cualquier persona puede descargar lo que la empresa guarda sobre ella; cumplimiento puede exportar y borrar los datos de una persona. El borrado (`confirm` y `reason` obligatorios) deja un registro sin nombres, se frena si hay una retención legal sobre esos datos y la cadena de auditoría sigue siendo válida: lo que se destruye es lo personal, no la estructura de la cadena. Una tarea de limpieza completa el borrado.
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /me/data-export` | Cualquier miembro: ZIP con todo lo que la empresa guarda sobre quien llama. |
+| `GET /compliance/people/{id}/erasure` | Cumplimiento: vista previa (cantidades y si una retención legal lo impide). |
+| `GET /compliance/people/{id}/export` | Cumplimiento: ZIP de todo lo de esa persona. |
+| `POST /compliance/people/{id}/erasure` | Cumplimiento: borra a la persona, con auditoría. |
+| `GET /compliance/erasures` | Registro de borrados pasados (cantidades, nunca nombres). |
+| `GET /org/export`, `/org/deletion` | Exportación de toda la organización y borrado programado con 7 días de gracia (solo el dueño). |
+
+## Caché y costo sin perder control
+
+El gateway del runtime usa niveles de modelo por tipo de llamada y marca puntos de caché de prompt para proveedores que lo permiten (`PROMPT_CACHE`, activo por defecto). Una caché semántica es opcional, con alcance limitado y la activa cada organización (`SEMANTIC_CACHE=0` la prohíbe para todos en un despliegue).
+
+## Páginas relacionadas
+
+- [Trazabilidad y auditoría](/docs/office/traceability-and-audit/)
+- [Modelo de seguridad](/docs/office/security-model/)
+- [Referencia de configuración](/docs/office/configuration/)
