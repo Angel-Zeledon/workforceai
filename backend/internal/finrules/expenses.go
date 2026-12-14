@@ -16,10 +16,10 @@ const AdvisorNote = "revisa con tu asesor"
 // ExpenseRule is the limit of one category (comida, hospedaje, transporte...) in a country.
 type ExpenseRule struct {
 	Category     string  `json:"category"`
-	PerDay       float64 `json:"per_day,omitempty"`        // 0 = no daily limit
-	PerItem      float64 `json:"per_item,omitempty"`       // 0 = no limit per receipt
-	ReceiptAbove float64 `json:"receipt_above"`            // a receipt is required above this amount (0 = always)
-	FiscalAbove  float64 `json:"fiscal_above,omitempty"`   // a fiscal invoice (CFDI, factura) is required above this amount (0 = not required)
+	PerDay       float64 `json:"per_day,omitempty"`      // 0 = no daily limit
+	PerItem      float64 `json:"per_item,omitempty"`     // 0 = no limit per receipt
+	ReceiptAbove float64 `json:"receipt_above"`          // a receipt is required above this amount (0 = always)
+	FiscalAbove  float64 `json:"fiscal_above,omitempty"` // a fiscal invoice (CFDI, factura) is required above this amount (0 = not required)
 	Currency     string  `json:"currency"`
 	Fiscal       string  `json:"fiscal_note,omitempty"` // how the country treats it; always «revisa con tu asesor»
 }
@@ -50,7 +50,7 @@ type ExpenseLine struct {
 type ExpenseFinding struct {
 	Row      int     `json:"row"`
 	Person   string  `json:"person"`
-	Kind     string  `json:"kind"` // over_day, over_item, no_receipt, no_fiscal, unknown_category, currency, duplicate, weekend, round_amount
+	Kind     string  `json:"kind"`     // over_day, over_item, no_receipt, no_fiscal, unknown_category, currency, duplicate, weekend, round_amount
 	Severity string  `json:"severity"` // block | review
 	Amount   float64 `json:"amount"`
 	Limit    float64 `json:"limit,omitempty"`

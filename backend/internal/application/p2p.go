@@ -72,7 +72,7 @@ type MatchRequest struct {
 
 // MatchOutcome is the result of the match and, for a blocked invoice, who decides it.
 type MatchOutcome struct {
-	Result     finrules.MatchResult  `json:"result"`
+	Result     finrules.MatchResult   `json:"result"`
 	Approver   *policy.AuthorityChain `json:"approver,omitempty"`
 	Registered bool                   `json:"registered"`
 }

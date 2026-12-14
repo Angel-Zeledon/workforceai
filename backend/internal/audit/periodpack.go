@@ -3,7 +3,9 @@ package audit
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -61,6 +63,9 @@ type PackManifest struct {
 	HeadSeq     int64             `json:"head_seq"`
 	HeadHash    string            `json:"head_hash"`
 	Counts      map[string]int    `json:"counts"`
+	// KeyFingerprint and PublicKey say which key signed manifest.sig ("" = the pack is not signed with a key).
+	KeyFingerprint string `json:"key_fingerprint,omitempty"`
+	PublicKey      string `json:"public_key,omitempty"`
 }
 
 // PackSum is the digest the chain records for a pack: sha256 of the canonical manifest.
@@ -111,6 +116,9 @@ type PackInput struct {
 	Capped          bool
 	Extra           map[string][]byte
 	Now             time.Time
+	// Sign (optional) signs the exact bytes of manifest.json with the company's evidence key and returns the public key
+	// (base64) and its fingerprint; the signature goes to manifest.sig.
+	Sign func(manifest []byte) (sigB64, pubB64, fingerprint string, err error)
 }
 
 const packReadme = `Paquete para el auditor
@@ -197,9 +205,24 @@ func WritePeriodPack(w io.Writer, in PackInput) (PackManifest, error) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	var sigB64 string
+	if in.Sign != nil {
+		// the key goes into the manifest first: the signature covers it
+		var perr error
+		_, m.PublicKey, m.KeyFingerprint, perr = in.Sign(nil)
+		if perr != nil {
+			return m, perr
+		}
+	}
 	mb, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return m, err
+	}
+	if in.Sign != nil {
+		var perr error
+		if sigB64, _, _, perr = in.Sign(mb); perr != nil {
+			return m, perr
+		}
 	}
 	zw := zip.NewWriter(w)
 	write := func(name string, data []byte) error {
@@ -218,6 +241,11 @@ func WritePeriodPack(w io.Writer, in PackInput) (PackManifest, error) {
 	if err := write("manifest.json", mb); err != nil {
 		return m, err
 	}
+	if sigB64 != "" {
+		if err := write("manifest.sig", []byte(sigB64+"\n")); err != nil {
+			return m, err
+		}
+	}
 	return m, zw.Close()
 }
 
@@ -230,6 +258,7 @@ func VerifyPack(zipBytes []byte) (PackManifest, []string, error) {
 		return m, nil, err
 	}
 	got := map[string]string{}
+	var manifestBytes, sigBytes []byte
 	for _, f := range zr.File {
 		rc, err := f.Open()
 		if err != nil {
@@ -244,6 +273,11 @@ func VerifyPack(zipBytes []byte) (PackManifest, []string, error) {
 			if err := json.Unmarshal(b, &m); err != nil {
 				return m, nil, err
 			}
+			manifestBytes = b
+			continue
+		}
+		if f.Name == "manifest.sig" {
+			sigBytes = b
 			continue
 		}
 		h := sha256.Sum256(b)
@@ -253,6 +287,13 @@ func VerifyPack(zipBytes []byte) (PackManifest, []string, error) {
 		return m, nil, fmt.Errorf("audit: pack without manifest")
 	}
 	var bad []string
+	if m.PublicKey != "" {
+		pub, e1 := base64.StdEncoding.DecodeString(m.PublicKey)
+		sig, e2 := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sigBytes)))
+		if e1 != nil || e2 != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, manifestBytes, sig) {
+			bad = append(bad, "manifest.sig: la firma no es válida")
+		}
+	}
 	for n, h := range m.Files {
 		if got[n] == "" {
 			bad = append(bad, n+": falta")

@@ -28,6 +28,7 @@ import { TracesPanel } from "../direction/TracesPanel";
 import { DirectionTree } from "../direction/DirectionTree";
 import { AdminAudit } from "../admin/AdminAudit";
 import { AdminFinControls } from "../admin/AdminFinControls";
+import { AuditorPackPanel, AuthorityPanel, ExpensesPanel, ThreeWayPanel } from "../finance/FinanceP2P";
 import { AdminMembers } from "../admin/AdminMembers";
 import { AdminNotifyQueue } from "../admin/AdminNotifyQueue";
 import { AdminPolicies } from "../admin/AdminPolicies";
@@ -93,6 +94,10 @@ function Budget({ section }: { section: string }) {
     case "spend": return <Pad><AdminSpend /></Pad>;
     case "contract": return <Pad><ContractPanel /></Pad>;
     case "controls": return <Pad><AdminFinControls /></Pad>;
+    case "authority": return <Pad><AuthorityPanel /></Pad>;
+    case "p2p": return <Pad><ThreeWayPanel /></Pad>;
+    case "expenses": return <Pad><ExpensesPanel /></Pad>;
+    case "pack": return <Pad><AuditorPackPanel /></Pad>;
     default: return <AnnualBudgetPanel />;
   }
 }

@@ -1,11 +1,17 @@
 package api_test
 
 import (
+	"aiworkforce/backend/internal/evidence"
+	"archive/zip"
 	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
+	"io"
 	"mime/multipart"
-	"time"
 	"testing"
+	"time"
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
@@ -194,5 +200,78 @@ func TestAuditorPackAndExpenseReviewPermissions(t *testing.T) {
 	}
 	if !flagged {
 		t.Fatal("the violation goes to the chain for the independent auditor")
+	}
+}
+
+type fakeReceiptOCR struct{ text string }
+
+func (f fakeReceiptOCR) OCR(_ context.Context, in application.OCRRequest) (application.OCRResponse, error) {
+	pages := []application.OCRPage{}
+	for range in.Images {
+		pages = append(pages, application.OCRPage{Page: 1, Lines: []application.OCRLine{{Text: f.text}}})
+	}
+	return application.OCRResponse{Pages: pages}, nil
+}
+
+// A photo of a receipt goes through the same policy as a sheet; what the OCR could not read is a doubt, not a guess.
+// The pack is signed with the evidence key and an edited pack fails verification.
+func TestExpensePhotosAndSignedPack(t *testing.T) {
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	e := newEnv(t, opts{auth: true, v2: true, deps: func(d *api.Deps) {
+		rec := &application.Recorder{OrgID: d.Cfg.OrgID, Store: d.Store, Pub: events.LocalBus{Hub: d.Hub}, Log: d.Log}
+		d.SoD = &application.SoD{Store: d.Profiles.Tones, Rec: rec, OrgID: d.Cfg.OrgID}
+		d.ReceiptOCR = fakeReceiptOCR{text: "Restaurante La Esquina\nFecha 05/12/2026\nTotal 980.00 MXN"}
+		d.Evidence = &evidence.Builder{Key: priv}
+	}})
+	owner := e.register("owner-ph@example.com", "OwnerPh")
+	fin := e.member(owner, "fin-ph@example.com", auth.RoleAdmin)
+	e.json("PUT", api1+"/members/"+e.userID(fin)+"/functions", owner.AccessToken, map[string]any{"functions": []string{"finance"}}, 200)
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	part, _ := mw.CreateFormFile("photos", "ticket.png")
+	_, _ = part.Write(tinyPNG(t))
+	_ = mw.WriteField("country", "MX")
+	_ = mw.WriteField("person", "Ana")
+	_ = mw.Close()
+	resp, raw := e.do("POST", api1+"/finance/expenses/review", fin, buf.Bytes(), map[string]string{"Content-Type": mw.FormDataContentType()})
+	var out struct {
+		Result struct {
+			Findings []struct{ Kind string }
+		}
+	}
+	_ = json.Unmarshal(raw, &out)
+	kinds := map[string]bool{}
+	for _, f := range out.Result.Findings {
+		kinds[f.Kind] = true
+	}
+	// 980 of food in one day is over 750, and the receipt has no CFDI
+	if resp.StatusCode != 200 || !kinds["over_day"] || !kinds["no_fiscal"] {
+		t.Fatalf("%d %s", resp.StatusCode, raw)
+	}
+
+	resp, pack := e.do("GET", api1+"/finance/periods/"+time.Now().UTC().Format("2006-01")+"/auditor-pack", fin, nil, nil)
+	if resp.StatusCode != 200 || resp.Header.Get("X-Pack-Key-Fingerprint") == "" {
+		t.Fatalf("%d signed with the evidence key", resp.StatusCode)
+	}
+	if _, bad, err := audit.VerifyPack(pack); err != nil || len(bad) != 0 {
+		t.Fatalf("%v %v", err, bad)
+	}
+	zr, _ := zip.NewReader(bytes.NewReader(pack), int64(len(pack)))
+	var edited bytes.Buffer
+	zw := zip.NewWriter(&edited)
+	for _, f := range zr.File {
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		if f.Name == "manifest.json" {
+			b = bytes.Replace(b, []byte(`"chain_ok": true`), []byte(`"chain_ok": false`), 1)
+			b = append(b, ' ')
+		}
+		w, _ := zw.Create(f.Name)
+		_, _ = w.Write(b)
+	}
+	_ = zw.Close()
+	if _, bad, _ := audit.VerifyPack(edited.Bytes()); len(bad) == 0 {
+		t.Fatal("an edited manifest breaks the signature")
 	}
 }

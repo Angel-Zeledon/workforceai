@@ -827,6 +827,14 @@ func (a *Approvals) resolveLocked(ctx context.Context, ap domain.Approval, st do
 		}
 	}
 
+	if st != domain.ApprovalApproved {
+		if g, ok := a.dutyGuard().(interface {
+			ApprovalEndedWithout(ctx context.Context, org string, ap domain.Approval)
+		}); ok {
+			g.ApprovalEndedWithout(ctx, a.org(ctx), ap)
+		}
+	}
+
 	a.mu.Lock()
 	ch := a.waiters[id]
 	delete(a.waiters, id)

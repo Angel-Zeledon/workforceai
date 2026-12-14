@@ -125,6 +125,8 @@ type Deps struct {
 	Cfg       application.Config
 	Queries   *application.Queries
 	Orch      *application.Orchestrator
+	// ReceiptOCR reads photos of receipts for the expense review (nil = the orchestrator's OCR).
+	ReceiptOCR application.OCRRuntime
 	Approvals *application.Approvals
 	// Standing serves "always allow this kind of action in this project" (standing.go). Optional.
 	Standing *application.StandingService

@@ -531,3 +531,11 @@ func (s *SoD) Periods(ctx context.Context) []PeriodLock {
 	sort.Slice(out, func(i, j int) bool { return out[i].Period > out[j].Period })
 	return out
 }
+
+// ApprovalEndedWithout is called when an approval ends without being approved: its commitment leaves the window.
+func (s *SoD) ApprovalEndedWithout(ctx context.Context, org string, ap domain.Approval) {
+	if s == nil || s.Policy == nil {
+		return
+	}
+	s.Policy.ForgetCommitments(ctx, org, ap.TaskID)
+}

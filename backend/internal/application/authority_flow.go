@@ -134,7 +134,7 @@ func (p *PolicyService) applyAuthority(ctx context.Context, org string, v *Polic
 		}
 	}
 	if len(chain.Steps) > 1 {
-		v.RequiredApprovals = max(v.RequiredApprovals, 2) // the engine's approvals take two distinct approvers at most
+		v.RequiredApprovals = max(v.RequiredApprovals, min(len(chain.Steps), 9)) // one distinct approver per level of the chain
 		v.NoSelfApproval = true
 	}
 	v.RequiredApprovals = max(v.RequiredApprovals, 1)
@@ -183,4 +183,25 @@ func (p *PolicyService) WhoApproves(ctx context.Context, org string, commitment 
 		}
 	}
 	return m.Resolve(policy.AuthorityQuery{Commitment: kind, Amount: amount, Prior: prior, Currency: cur, DeptPath: deptPath}, orgCur), nil
+}
+
+// ForgetCommitments drops what a task committed when its approval ended without approval (rejected, cancelled or
+// expired): a purchase that was never made must not push the next one into a higher band.
+func (p *PolicyService) ForgetCommitments(ctx context.Context, org, taskID string) {
+	if p == nil || taskID == "" {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	st := p.loadCommitments(ctx, org)
+	kept := make([]commitRecord, 0, len(st.Records))
+	for _, r := range st.Records {
+		if r.Task != taskID {
+			kept = append(kept, r)
+		}
+	}
+	if len(kept) != len(st.Records) {
+		st.Records = kept
+		p.saveCommitments(ctx, org, st)
+	}
 }

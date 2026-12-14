@@ -28,17 +28,17 @@ import (
 
 // AuthorityRow is one line of the sheet.
 type AuthorityRow struct {
-	Commitment string   `json:"commitment"`          // canonical key (purchase, payment, contract, expense...) or "*"
+	Commitment string   `json:"commitment"`            // canonical key (purchase, payment, contract, expense...) or "*"
 	CommitText string   `json:"commit_text,omitempty"` // as the sheet wrote it
-	Dept       string   `json:"dept,omitempty"`      // department id ("" = every department)
-	DeptText   string   `json:"dept_text,omitempty"` // as the sheet wrote it
-	Currency   string   `json:"currency"`            // ISO code
-	Min        float64  `json:"min"`                 // the band starts here (inclusive)
-	Max        float64  `json:"max"`                 // and ends here (inclusive); ignored when Unlimited
-	Unlimited  bool     `json:"unlimited,omitempty"` // no upper limit
-	Level      int      `json:"level"`               // 1 = first approval; a higher level is an additional approval
+	Dept       string   `json:"dept,omitempty"`        // department id ("" = every department)
+	DeptText   string   `json:"dept_text,omitempty"`   // as the sheet wrote it
+	Currency   string   `json:"currency"`              // ISO code
+	Min        float64  `json:"min"`                   // the band starts here (inclusive)
+	Max        float64  `json:"max"`                   // and ends here (inclusive); ignored when Unlimited
+	Unlimited  bool     `json:"unlimited,omitempty"`   // no upper limit
+	Level      int      `json:"level"`                 // 1 = first approval; a higher level is an additional approval
 	Approver   Approver `json:"approver"`
-	Label      string   `json:"label,omitempty"` // the approver as the sheet wrote it (shown in the explanation)
+	Label      string   `json:"label,omitempty"`  // the approver as the sheet wrote it (shown in the explanation)
 	Source     int      `json:"source,omitempty"` // the row number in the sheet (1-based, including the header)
 }
 
@@ -93,14 +93,14 @@ type AuthorityLookup struct {
 
 // Commitment kinds of the matrix. A sheet may name them in many ways; every spelling maps to one of these.
 const (
-	AuthPurchase = "purchase"
-	AuthPayment  = "payment"
-	AuthContract = "contract"
-	AuthExpense  = "expense"
-	AuthHire     = "hire"
-	AuthSupplier = "supplier"
+	AuthPurchase  = "purchase"
+	AuthPayment   = "payment"
+	AuthContract  = "contract"
+	AuthExpense   = "expense"
+	AuthHire      = "hire"
+	AuthSupplier  = "supplier"
 	AuthException = "match_exception"
-	AuthAny      = "*"
+	AuthAny       = "*"
 )
 
 var commitWords = map[string][]string{

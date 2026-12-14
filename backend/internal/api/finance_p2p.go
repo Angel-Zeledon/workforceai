@@ -60,7 +60,9 @@ func (s *server) authLookup(r *http.Request) policy.AuthorityLookup {
 				parent[d.ID] = d.ParentID
 			}
 			names := map[string][]string{}
-			norm := func(x string) string { return strings.ToLower(strings.Join(strings.Fields(policy.NormalizeKey(x)), " ")) }
+			norm := func(x string) string {
+				return strings.ToLower(strings.Join(strings.Fields(policy.NormalizeKey(x)), " "))
+			}
 			for _, d := range deps {
 				names[norm(d.Name)] = append(names[norm(d.Name)], d.ID)
 				// «Finanzas > Cuentas por pagar»: the names from the root down
@@ -89,20 +91,26 @@ func (s *server) authLookup(r *http.Request) policy.AuthorityLookup {
 			}
 		}
 	}
+	var ms []auth.Member
 	if s.Auth != nil && s.AuthEnabled {
 		if p, ok := auth.PrincipalFrom(r.Context()); ok {
-			if ms, err := s.Auth.ListMembers(r.Context(), p); err == nil {
-				lk.Person = func(text string) (policy.Approver, bool) {
-					t := strings.ToLower(strings.TrimSpace(text))
-					for _, m := range ms {
-						if t != "" && (strings.ToLower(m.Email) == t || strings.ToLower(strings.TrimSpace(m.Name)) == t) {
-							return policy.Approver{Kind: policy.ApproverPerson, Ref: m.UserID}, true
-						}
-					}
-					return policy.Approver{}, false
-				}
+			ms, _ = s.Auth.ListMembers(r.Context(), p)
+		}
+	}
+	lk.Person = func(text string) (policy.Approver, bool) {
+		t := strings.ToLower(strings.TrimSpace(text))
+		for _, m := range ms {
+			if t != "" && (strings.ToLower(m.Email) == t || strings.ToLower(strings.TrimSpace(m.Name)) == t) {
+				return policy.Approver{Kind: policy.ApproverPerson, Ref: m.UserID}, true
 			}
 		}
+		// a position of the directory («Gerente de compras»): whoever holds it approves; an ambiguous title is not guessed
+		if s.Positions != nil {
+			if ps := s.Positions.FindByTitle(ctx, s.org(r), text, policy.NormalizeKey); len(ps) == 1 {
+				return policy.Approver{Kind: policy.ApproverPosition, Ref: ps[0].ID}, true
+			}
+		}
+		return policy.Approver{}, false
 	}
 	return lk
 }
