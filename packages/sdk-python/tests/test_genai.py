@@ -256,7 +256,7 @@ def test_agents_processor_groups_spans_by_trace(client):
     spans = _spans(sent)
     assert len(sent) == 1 and len(spans) == 3
     assert len({s["traceId"] for s in spans}) == 1
-    assert sorted(s["name"] for s in spans) == ["generation", "triage", "workflow"]
+    assert sorted(s["name"] for s in spans) == ["llm", "triage", "workflow"]
 
 
 def test_llamaindex_callback_nests_events(client):

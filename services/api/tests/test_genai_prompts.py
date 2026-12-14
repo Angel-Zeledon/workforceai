@@ -278,7 +278,7 @@ def test_migration_is_reversible_and_the_single_head(tmp_path, monkeypatch):
     monkeypatch.setenv("ALEMBIC_URL", url)
     engine = sa.create_engine(url)
     mine = {n for n in Base.metadata.tables if n.startswith("genai_")}
-    assert len(mine) == 13
+    assert len(mine) == 16  # + genai_compat_traces / assessments / tags
     Base.metadata.create_all(
         engine, tables=[t for n, t in Base.metadata.tables.items() if n not in mine]
     )

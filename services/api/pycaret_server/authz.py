@@ -192,6 +192,7 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/ragops/traces/{{trace_id}}/tool-check"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/ragops/guardrails/test"): "llm.use",
     ("POST", f"{_API}/genai/traces/{{trace_pk}}/feedback"): "comment.write",
+    ("POST", f"{_API}/genai/prompts/{{prompt_id}}/render"): "workspace.read",  # fills variables, stores nothing
     ("POST", "/api/3.0/mlflow/traces/search"): "workspace.read",  # genai-compat: a search is a read
     ("POST", f"{_API}/runs/estimate"): "workspace.read",  # enterprise: a time estimate, stores nothing
     # INT22b: bi-rls embed tokens (editors; the creator or an admin revokes).

@@ -439,7 +439,7 @@ def models_search(
     if max_results < 1 or max_results > _MAX_RESULTS:
         raise ApiError(400, "tracking_key_invalid", "max_results must be 1 to 1000", kind="max_results", max=1000)
     pfp = srch._fingerprint(["prompts", ws], filter_, order_by, "active")
-    poff = srch._decode_token(page_token, pfp) if page_token else 0
+    poff = srch._decode_token(page_token, pfp) if page_token and ph.is_prompt_search(filter_) else 0
     if (hit := ph.search_models(db, ws, filter_, max_results, poff)) is not None:
         out_p = dict(hit["_page"])
         if hit["_more"]:
@@ -711,7 +711,7 @@ def versions_search(
     if max_results < 1 or max_results > _MAX_RESULTS:
         raise ApiError(400, "tracking_key_invalid", "max_results must be 1 to 1000", kind="max_results", max=1000)
     pfp = srch._fingerprint(["prompt-versions", ws], filter_, order_by, "active")
-    poff = srch._decode_token(page_token, pfp) if page_token else 0
+    poff = srch._decode_token(page_token, pfp) if page_token and ph.is_prompt_version_search(db, ws, filter_) else 0
     if (hit := ph.search_versions(db, ws, filter_, max_results, poff)) is not None:
         out_p = dict(hit["_page"])
         if hit["_more"]:

@@ -90,6 +90,15 @@ def set_tag(
     return {}
 
 
+def is_prompt_search(filter_text: str | None) -> bool:
+    return bool(filter_text) and pc.IS_PROMPT in filter_text and "!=" not in filter_text.split(pc.IS_PROMPT, 1)[1][:12]
+
+
+def is_prompt_version_search(db: Session, ws: str, filter_text: str | None) -> bool:
+    f = pc.name_filter(filter_text)
+    return f is not None and f[0] == "=" and pc.find(db, ws, f[1]) is not None
+
+
 def search_models(
     db: Session, ws: str, filter_text: str | None, max_results: int, offset: int
 ) -> dict[str, Any] | None:
