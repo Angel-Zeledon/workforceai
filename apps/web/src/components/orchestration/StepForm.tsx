@@ -5,6 +5,7 @@ import { usePt } from './usePt';
 import { localizeCode } from '@/api/errors';
 import type { PipelineStep, StepTypeInfo, ValidationIssue } from '@/api/orchestrationTypes';
 import { paramText, parseParam, wouldCycle } from './graph';
+import { OutputDatasetFields, type OutputDatasetValue } from './OutputDatasetFields';
 
 export interface StepFormProps {
   step: PipelineStep;
@@ -104,7 +105,7 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
           <WithHelp id="studio.orchParams">{t('pipelines.editor.fields.params')}</WithHelp>
         </legend>
         {schema.length > 0 ? (
-          schema.map((p) => (
+          schema.filter((p) => !(step.type === 'python' && p.name === 'output_dataset')).map((p) => (
 <HelpLabel key={p.name} help="studio.orchStepParam" label={<span className="muted small">{p.name}{p.required ? ' *' : ''}</span>} className="field flex flex-col">
               {p.enum?.length ? (
                 <select
@@ -156,6 +157,19 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
           </HelpLabel>
         )}
       </fieldset>
+
+      {step.type === 'python' && (
+        <OutputDatasetFields
+          value={step.params?.output_dataset as OutputDatasetValue | undefined}
+          readOnly={readOnly}
+          onChange={(next) => {
+            const params = { ...step.params };
+            if (next === undefined) delete params.output_dataset;
+            else params.output_dataset = next;
+            onChange({ params });
+          }}
+        />
+      )}
 
 <HelpLabel help="studio.orchWhen" label={<span className="muted small">{t('pipelines.editor.fields.when')}</span>} className="field flex flex-col">
         <input className="input font-mono" placeholder="{{ steps.gate.output.passed }}" disabled={readOnly} value={step.when ?? ''} onChange={(e) => onChange({ when: e.target.value || undefined })} />

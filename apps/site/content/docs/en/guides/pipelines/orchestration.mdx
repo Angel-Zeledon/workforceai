@@ -138,6 +138,12 @@ If a team already orchestrates with another tool, that tool can start and watch 
 
 The foreign tool triggers and waits; the steps still run here, so statuses, logs and lineage stay in one place.
 
+## Keep a Python step's output as a dataset
+
+A **Python function** step can turn a file its code logged into a versioned dataset. In the step form, under **Keep the output as a dataset**, type the path of the file the job logs on its run (`.csv` or `.parquet`). Leave **Add to an existing dataset** empty to create a new dataset, or pick a derived dataset to add a new version to it.
+
+When the job succeeds the file is stored as the next dataset version. The same content twice adds no version; a validation suite that blocks holds the version aside. The step output has a `dataset` block (`data_source_id`, `dataset_id`, `version`, `rows`, `status`: `updated`, `unchanged` or `held`) and the run view links to the dataset. Lineage links the run to the version. The usual dataset caps of the account apply; a file over them stops the step with a coded error.
+
 ## Several copies of the server
 
 When the server runs as several copies (for example two replicas), scheduled jobs are protected by a **leader lock**: only one copy runs a tick, and if it stops another takes over in about a minute. Nothing runs twice. Workspace admins can see the current leader in the **Scheduler** tab. The lock is on by default and can be switched off on a single-server install.

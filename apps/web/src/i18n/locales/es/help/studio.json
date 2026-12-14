@@ -306,6 +306,18 @@
     "title": "Nombre del paso",
     "body": "Una etiqueta amigable que se muestra en el grafo. No cambia cómo corre el paso."
   },
+  "orchOutFile": {
+    "title": "Archivo de salida",
+    "body": "Ruta de un archivo que tu código registró en su ejecución, en .csv o .parquet. Si el trabajo termina bien se guarda como una versión nueva de un dataset. Si el contenido no cambia, no se crea versión."
+  },
+  "orchOutName": {
+    "title": "Nombre del dataset",
+    "body": "Nombre del dataset nuevo. Si lo dejas vacío se usa el nombre del archivo. Se ignora si añades a un dataset existente."
+  },
+  "orchOutTarget": {
+    "title": "Dataset existente",
+    "body": "Elige un dataset derivado para añadirle una versión nueva, o deja un dataset nuevo. Solo reciben salida los datasets creados por pipelines o transformaciones."
+  },
   "orchStepParam": {
     "title": "Opción del paso",
     "body": "Una opción de este paso. Las obligatorias llevan asterisco. Elige de la lista cuando se ofrezca."

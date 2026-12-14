@@ -646,11 +646,23 @@ def _custom_job(ctx: StepContext, kind: str) -> Any:
         ctx.params.get("ref"),
         ctx.params.get("entrypoint"),
         ctx.params.get("args"),
+        ctx.params.get("output_dataset"),
     ],
     cancel=_cancel_train,
 )
 def python_step(ctx: StepContext) -> Any:
-    return _custom_job(ctx, "function")
+    res = _custom_job(ctx, "function")
+    if isinstance(res, Waiting):
+        return res
+    from pycaret_server.pipedag import dataset_output
+
+    spec = dataset_output.spec_of(ctx.params)
+    if spec is not None:
+        out = res.get("output") if isinstance(res, dict) else None
+        run_id = (out or {}).get("tracking_run_id") if isinstance(out, dict) else None
+        res = {**res, "dataset": dataset_output.register(ctx, run_id, spec)}
+        ctx.log(f"output kept as dataset version {res['dataset']['version']} ({res['dataset']['status']})")
+    return res
 
 
 # ----------------------------------------------------------------- notebooks
