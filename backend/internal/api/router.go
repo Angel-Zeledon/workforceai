@@ -7,6 +7,7 @@ import (
 	"aiworkforce/backend/internal/dataguard"
 	"aiworkforce/backend/internal/docassets"
 	"aiworkforce/backend/internal/holding"
+	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
 	"aiworkforce/backend/internal/siem"
 	"cmp"
@@ -416,6 +417,10 @@ type Deps struct {
 	// it gates the Slack channel routes and is reported to the UI in GET /org/settings. nil = every vendor
 	// integration on (package tests); the server always sets it (default off).
 	VendorIntegrations *integrations.Policy
+	// M365 is the Microsoft 365 entry (Teams bot and Office add-ins, internal/m365); M365Config what the deployment registered in
+	// Microsoft. Optional: nil leaves the routes unmounted.
+	M365       *m365.Service
+	M365Config M365Config
 	// AllowedOrigins is the CORS/WebSocket origin allow-list (see originPolicy).
 	AllowedOrigins []string
 	// EnableDemoReset registers POST /api/v1/demo/reset (admin role when auth is on).
@@ -444,6 +449,9 @@ func NewRouter(d Deps) http.Handler {
 		d.MaxBodyBytes = 1 << 20
 	}
 	s := &server{Deps: d, origins: newOriginPolicy(d.AllowedOrigins, d.AuthEnabled)}
+	if d.M365 != nil {
+		d.M365.Assistant = m365Assistant{s} // the router of /asistente run as a person (m365.go)
+	}
 	s.upgrader = websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: s.checkOrigin}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer, s.cors)
@@ -480,6 +488,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountNotifyPublic(r)    // approvals-notify: the public landing page of the signed links
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
+		s.mountM365Public(r)      // Microsoft 365: the Teams bot endpoint and the Office add-ins (m365.go)
 		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
@@ -593,6 +602,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountPush(r)
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
 			s.mountSlack(r)  // Slack channel: settings card and account link
+			s.mountM365(r)   // Microsoft 365: tenant, Teams app and add-in manifests (m365.go)
 			s.mountV2(r)
 			s.mountQuestions(r)     // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r)   // monthly quota per person (person_quota.go)

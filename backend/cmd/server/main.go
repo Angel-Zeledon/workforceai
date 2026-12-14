@@ -19,7 +19,6 @@ import (
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
-	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/counters"
 	"aiworkforce/backend/internal/domain"
@@ -28,7 +27,9 @@ import (
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	redisinfra "aiworkforce/backend/internal/infrastructure/redis"
 	"aiworkforce/backend/internal/infrastructure/runtime"
+	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
+	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
@@ -118,6 +119,10 @@ func run(log *slog.Logger) error {
 	// Two-way Slack channel for humans: posts approval requests with buttons and keeps them up to date (bound later).
 	slackObs := &slackapp.Observer{Inner: pub}
 	pub = slackObs
+
+	// Microsoft 365 (Teams): offers approval requests as cards to the people who decide them (bound later).
+	m365Obs := &m365.Observer{Inner: pub}
+	pub = m365Obs
 
 	// Coins: the observer sees task.completed / project.status_changed after
 	// they were published and pays them in the background (internal/rewards).
@@ -228,6 +233,8 @@ func run(log *slog.Logger) error {
 
 	// Slack channel (bring-your-own app, secrets sealed with the vault; people mapped through the accounts).
 	slackSvc := wireSlack(log, cfg, pg, store, approvals, authStore, cw.ctl, cw.vault, rec, slackObs)
+	// Microsoft 365: Teams bot and Office add-ins (the company binds its own Microsoft tenant in Settings).
+	m365Svc, m365Cfg := wireM365(log, cfg, pg, store, approvals, authStore, cw.ctl, rec, m365Obs)
 
 	// Approval rules and the policy engine (organization rules as data, applied
 	// to every tool request) and the tamper-evident audit trail.
@@ -411,6 +418,7 @@ func run(log *slog.Logger) error {
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
 	deps.Slack = slackSvc
 	deps.DocAssets = docAssets(pg) // playbooks and PowerPoint templates of a department
+	deps.M365, deps.M365Config = m365Svc, m365Cfg
 	deps.Goals = goalsSvc
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
