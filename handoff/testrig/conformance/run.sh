@@ -27,7 +27,7 @@ for i in $(seq 1 180); do
   docker run --rm --network "$NET" --entrypoint python "$TAGC" -c "import urllib.request as u;u.urlopen('http://server:8020/healthz',timeout=2)" >/dev/null 2>&1 && break
   sleep 2
 done
-docker run --rm --network "$NET" -e CONF_URL=http://server:8020 -e "CONF_TARGETS=${CONF_TARGETS:-}" "$TAGC" >> "$LOG" 2>&1
+docker run --rm --network "$NET" -v "$HERE/conformance.py:/conf/conformance.py:ro" -e CONF_URL=http://server:8020 -e "CONF_TARGETS=${CONF_TARGETS:-}" "$TAGC" >> "$LOG" 2>&1
 RC=$?
 docker logs "$SRV" 2>&1 | tail -n ${SERVER_LOG_LINES:-150} > "$HERE/../logs/conf-$LABEL-server.txt"
 echo "EXIT $RC" >> "$LOG"; tail -25 "$LOG"; exit $RC

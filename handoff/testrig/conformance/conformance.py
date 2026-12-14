@@ -511,6 +511,93 @@ def _prompts() -> None:
     must(len(found) == 1, "search_prompts")
 
 
+@check("genai.traces_manage")
+def _traces_manage() -> None:
+    if MAJOR < 3:
+        raise Skip("needs a 3.x client")
+    eid = mlflow.set_experiment(name("tracemanage")).experiment_id
+
+    @mlflow.trace
+    def work(x: int) -> int:
+        return x + 1
+
+    for i in range(3):
+        work(i)
+    try:
+        mlflow.flush_trace_async_logging()
+    except Exception:  # noqa: BLE001
+        pass
+    found = client.search_traces(experiment_ids=[eid], max_results=10)
+    must(len(found) == 3, f"found {len(found)}")
+    tid = found[0].info.trace_id
+    client.set_trace_tag(tid, "team", "alpha")
+    got = client.get_trace(tid)
+    must(got.info.tags.get("team") == "alpha", f"tags {got.info.tags}")
+    must(len(client.search_traces(experiment_ids=[eid], filter_string="tags.team = 'alpha'")) == 1, "filter by tag")
+    must(len(client.search_traces(experiment_ids=[eid], filter_string="trace.status = 'OK'")) == 3, "filter by status")
+    client.delete_trace_tag(tid, "team")
+    must("team" not in client.get_trace(tid).info.tags, "tag removed")
+    page = client.search_traces(experiment_ids=[eid], max_results=2)
+    must(len(page) == 2 and getattr(page, "token", None), "first page has a token")
+    mlflow.log_feedback(trace_id=tid, name="quality", value=0.8, rationale="ok")
+    mlflow.log_expectation(trace_id=tid, name="answer", value="4")
+    names = sorted(a.name for a in client.get_trace(tid).info.assessments)
+    must(names == ["answer", "quality"], f"assessments {names}")
+    n = client.delete_traces(experiment_id=eid, trace_ids=[tid])
+    must(n == 1, f"deleted {n}")
+    must(len(client.search_traces(experiment_ids=[eid])) == 2, "two left")
+
+
+@check("genai.prompts_manage")
+def _prompts_manage() -> None:
+    if MAJOR < 3:
+        raise Skip("needs a 3.x client")
+    n = name("pm")
+    mlflow.genai.register_prompt(
+        name=n,
+        template=[{"role": "system", "content": "You are {{role}}"}, {"role": "user", "content": "{{q}}"}],
+        commit_message="chat v1",
+        tags={"team": "a"},
+    )
+    p = mlflow.genai.load_prompt(f"prompts:/{n}/1")
+    must(isinstance(p.template, list) and p.template[0]["role"] == "system", "chat template")
+    must(p.variables == {"role", "q"}, f"variables {p.variables}")
+    mlflow.genai.set_prompt_version_tag(n, 1, "stage", "draft")
+    must(mlflow.genai.load_prompt(f"prompts:/{n}/1").tags.get("stage") == "draft", "version tag")
+    mlflow.genai.register_prompt(name=n, template="v2 {{x}}", commit_message="v2")
+    mlflow.genai.set_prompt_alias(n, "staging", 2)
+    must(mlflow.genai.load_prompt(f"prompts:/{n}@staging").version == 2, "alias moves")
+    mlflow.genai.delete_prompt_alias(n, "staging")
+    mlflow.genai.delete_prompt_version(n, 2)
+    must(mlflow.genai.load_prompt(f"prompts:/{n}/1").version == 1, "v1 remains")
+    mlflow.genai.delete_prompt(n)
+    must(not mlflow.genai.search_prompts(filter_string=f"name = '{n}'"), "deleted")
+
+
+@check("genai.otlp")
+def _otlp() -> None:
+    import urllib.error
+
+    eid = mlflow.set_experiment(name("otlp")).experiment_id if MAJOR >= 3 else None
+    now = int(time.time() * 1e9)
+    tid, sid = uuid.uuid4().hex, uuid.uuid4().hex[:16]
+    body = {"resourceSpans": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "conf-app"}}]},
+        "scopeSpans": [{"spans": [{"traceId": tid, "spanId": sid, "name": "chat gpt", "kind": 3,
+            "startTimeUnixNano": str(now), "endTimeUnixNano": str(now + 5_000_000),
+            "attributes": [{"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}},
+                           {"key": "gen_ai.request.model", "value": {"stringValue": "gpt-x"}},
+                           {"key": "gen_ai.usage.input_tokens", "value": {"intValue": "11"}},
+                           {"key": "gen_ai.usage.output_tokens", "value": {"intValue": "7"}}]}]}]}]}
+    req = urllib.request.Request(URL + "/v1/traces", data=json.dumps(body).encode(), method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {TOKEN}", **({"x-mlflow-experiment-id": eid} if eid else {})})
+    with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+        must(r.status == 200, f"status {r.status}")
+    if eid:
+        found = client.search_traces(experiment_ids=[eid])
+        must(len(found) == 1, f"otlp trace visible through the protocol: {len(found)}")
+        must(found[0].info.trace_id == f"tr-{tid}", f"id {found[0].info.trace_id}")
+
+
 # ------------------------------------------------------------------ runner
 def main() -> int:
     ok = bad = skipped = 0
