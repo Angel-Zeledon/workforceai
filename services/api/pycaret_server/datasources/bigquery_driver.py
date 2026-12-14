@@ -119,10 +119,11 @@ def _client(config: dict[str, Any], secret_value: str | None) -> Any:
         from google.oauth2 import service_account
 
         credentials = service_account.Credentials.from_service_account_info(info)
+        extra = {"location": _location(config)} if _location(config) else {}
         return bigquery.Client(
             project=project_id or info.get("project_id"),
             credentials=credentials,
-            location=_location(config),
+            **extra,
         )
     # No linked secret. Application Default Credentials would be this
     # server's own Google identity: any member could read (and bill) what
@@ -143,7 +144,8 @@ def _client(config: dict[str, Any], secret_value: str | None) -> Any:
         )
     from google.cloud import bigquery
 
-    return bigquery.Client(project=project_id, location=_location(config))
+    extra = {"location": _location(config)} if _location(config) else {}
+    return bigquery.Client(project=project_id, **extra)
 
 
 def _job_config(**kwargs: Any) -> Any:

@@ -430,7 +430,7 @@ def test_describe_a_table_through_the_driver(world: World, monkeypatch) -> None:
     v = world.client.get(
         f"/api/v1/workspaces/{world.ws}/connections/{cid}/describe",
         params={"table": "x"},
-        headers=world.h("viewer"),
+        headers=world.h("wsviewer"),
     )
     assert v.status_code == 403
 
