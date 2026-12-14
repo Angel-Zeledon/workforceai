@@ -1,0 +1,158 @@
+{
+  "calcFields": {
+    "title": "Campos calculados",
+    "body": "Fórmulas que defines una vez para todo el panel de control. Un panel puede añadir cualquiera como columna numérica extra, calculada fila a fila con sus propias columnas."
+  },
+  "calcLabel": {
+    "title": "Nombre del cálculo",
+    "body": "El nombre que aparece como encabezado de la columna y en la leyenda del gráfico. Que sea corto y claro."
+  },
+  "calcFormula": {
+    "title": "Fórmula",
+    "body": "Escríbela con los identificadores de columna: minúsculas y cualquier otro carácter pasa a guion bajo, así Ventas netas es ventas_netas. Funciones: abs, round, coalesce, min, max, safe_div. Sin funciones de tiempo."
+  },
+  "calcDecimals": {
+    "title": "Decimales",
+    "body": "Cuántos decimales muestra el resultado, de 0 a 6. Déjalo vacío para que lo decida el formato del número."
+  },
+  "calcUnit": {
+    "title": "Unidad",
+    "body": "Indica al panel cómo escribir el resultado: cantidad, dinero, porcentaje u otro número. Cambia solo el formato, nunca el valor."
+  },
+  "panelCalc": {
+    "title": "Añadir campos calculados",
+    "body": "Marca los campos calculados del panel de control que este panel debe añadir como columnas. Aparecen junto a los números propios del panel y se pueden dibujar o colorear igual."
+  },
+  "theme": {
+    "title": "Colores",
+    "body": "La paleta que usan todos los gráficos de este panel de control, también en exportaciones y enlaces compartidos. El color nunca es la única señal: los valores siempre se escriben."
+  },
+  "themeAccent": {
+    "title": "Color de acento",
+    "body": "Sustituye el primer color de la paleta, el que más usan los gráficos. Elige uno con buen contraste sobre fondo blanco y oscuro."
+  },
+  "saveTemplate": {
+    "title": "Plantilla",
+    "body": "Guarda este panel de control como modelo reutilizable. La fuente de datos pasa a ser un marcador: quien parte de la plantilla elige sus datos y asocia cada hueco a una columna."
+  },
+  "templateDescription": {
+    "title": "Descripción de la plantilla",
+    "body": "Una línea que explica a tu equipo para qué sirve esta plantilla. Se muestra en la galería de plantillas."
+  },
+  "templates": {
+    "title": "Plantillas",
+    "body": "Paneles de control ya hechos: los incluidos y los que guardó tu equipo. Elige uno, escoge tus datos y conecta sus columnas; obtienes un panel de control normal que puedes editar."
+  },
+  "templateSource": {
+    "title": "Fuente de datos",
+    "body": "Los datos que leerá el nuevo panel de control. Sus columnas llenan los huecos de la plantilla, así que elige la que tenga los campos que la plantilla necesita."
+  },
+  "templateSlot": {
+    "title": "Hueco de columna",
+    "body": "Un papel dentro de la plantilla, como el importe o la fecha. Elige la columna de tus datos que cumple ese papel; solo se listan columnas de un tipo adecuado."
+  },
+  "templateTitle": {
+    "title": "Título del panel de control",
+    "body": "El nombre del panel de control que vas a crear. Empieza con el nombre de la plantilla; cámbialo por algo que tu equipo reconozca."
+  },
+  "exportMenu": {
+    "title": "Exportar",
+    "body": "Dibuja el panel de control como imagen PNG o PDF con los filtros y selecciones actuales, en el idioma de la página. Las exportaciones cuentan para un límite diario que se muestra si lo alcanzas."
+  },
+  "comments": {
+    "title": "Comentarios y notas",
+    "body": "Habla sobre el panel de control o sobre un panel. Una nota añadida desde una marca de un gráfico queda anclada a ese punto y aparece bajo el gráfico como anotación."
+  },
+  "crossFilter": {
+    "title": "Selecciones",
+    "body": "Al hacer clic en una marca de un panel que filtra a otros se selecciona su valor en todos los paneles con esa misma columna. Vuelve a hacer clic en la marca, o quita la etiqueta, para borrarla."
+  },
+  "formatRules": {
+    "title": "Formato condicional",
+    "body": "Colorea un número cuando cumple una regla, por ejemplo rojo por debajo de una meta. Gana la primera regla que coincide. También se muestran una palabra y un símbolo, así el color nunca es la única señal."
+  },
+  "formatColumn": {
+    "title": "Columna de la regla",
+    "body": "La columna que mira la regla. Déjala vacía para aplicarla a todas las columnas numéricas del panel."
+  },
+  "formatOp": {
+    "title": "Comparación",
+    "body": "Cómo se compara el número con el valor: mayor, menor, igual o entre dos valores (ambos extremos incluidos)."
+  },
+  "formatValue": {
+    "title": "Valor de la regla",
+    "body": "El número con el que se compara. Para un rango, indica el valor más bajo y el más alto."
+  },
+  "formatTone": {
+    "title": "Tono",
+    "body": "Cómo se muestra un número que coincide: bien, atención, mal, nota o neutro. Cada tono tiene su propio color, palabra y símbolo."
+  },
+  "gaugeRange": {
+    "title": "Escala del indicador",
+    "body": "El valor en el extremo izquierdo y en el derecho del indicador. El arco se llena según dónde cae el número entre ambos."
+  },
+  "mapRegion": {
+    "title": "Región del mapa",
+    "body": "Mundo colorea países; Estados Unidos colorea estados. Las filas se asocian a una región por su código ISO o su nombre; las que no coinciden se cuentan bajo el mapa."
+  },
+  "comboLines": {
+    "title": "Líneas en un combinado",
+    "body": "Las series marcadas aquí se dibujan como líneas; las demás, como barras sobre el mismo eje. Útil para comparar un importe con una tasa."
+  },
+  "onClick": {
+    "title": "Al hacer clic",
+    "body": "Qué ocurre cuando alguien hace clic en una marca: filtrar los otros paneles por ese valor, o profundizar hacia un panel de control, hacia Explorar o hacia las filas que hay detrás."
+  },
+  "drillTo": {
+    "title": "Destino al profundizar",
+    "body": "Otro panel de control se abre con el valor como selección; Explorar abre la fuente de datos filtrada por él; la opción de filas lista las filas de origen en una tabla descargable."
+  },
+  "drillDashboard": {
+    "title": "Panel de control a abrir",
+    "body": "El panel de control al que lleva el clic. El valor pulsado llega como selección, que se aplica a los paneles con una columna del mismo nombre."
+  },
+  "staleAfter": {
+    "title": "Desactualizado tras",
+    "body": "Si los datos de este panel son más antiguos que estas horas, una etiqueta visible lo indica con la hora de la última actualización. Vacío usa el límite de la fuente de datos, si lo tiene."
+  },
+  "mobileOrder": {
+    "title": "Orden en el móvil",
+    "body": "En una pantalla estrecha los paneles se apilan en una columna. Los números menores van primero; los paneles sin número siguen el orden de la página."
+  },
+  "mobileHide": {
+    "title": "Ocultar en el móvil",
+    "body": "El panel se pliega tras un botón Mostrar paneles ocultos en una pantalla estrecha. En pantallas grandes sigue visible por completo."
+  },
+  "phonePreview": {
+    "title": "Vista de móvil",
+    "body": "Muestra los paneles como se verán en un móvil: una columna, en el orden de móvil y con los paneles ocultos plegados. Solo es una vista previa; no se guarda nada."
+  },
+  "semanticModel": {
+    "title": "Modelo semántico",
+    "body": "Un modelo gobernado de medidas y dimensiones. El panel le hace una pregunta y los números se calculan igual en todos los sitios donde se usan."
+  },
+  "semanticMeasures": {
+    "title": "Medidas",
+    "body": "Los números que se calculan, como ingresos o pedidos. Marca al menos una; un gráfico dibuja una serie por medida."
+  },
+  "semanticDimensions": {
+    "title": "Dimensiones",
+    "body": "Cómo agrupar las medidas, por ejemplo por región o por mes. En una fecha eliges además el nivel: año, trimestre, mes o día."
+  },
+  "pivotSource": {
+    "title": "Tabla dinámica guardada",
+    "body": "Una tabla dinámica, comparación de segmentos, cohorte o embudo guardada en Explorar. El panel dibuja su resultado. Una matriz de retención necesita una cohorte guardada."
+  },
+  "rowsCsv": {
+    "title": "Descargar CSV",
+    "body": "Guarda las filas mostradas en un archivo CSV que puedes abrir en una hoja de cálculo. Las celdas de texto que empiezan por = + - o @ llevan una comilla inicial para que la hoja no las ejecute."
+  },
+  "stale": {
+    "title": "Datos desactualizados",
+    "body": "Los datos de este panel son más antiguos que su límite, o falló su última actualización programada. Los números mostrados son los últimos disponibles, con la hora de la que son."
+  },
+  "annotation": {
+    "title": "Añadir nota aquí",
+    "body": "Fija un comentario a este punto exacto del gráfico, como un suceso que explica un pico. Se ve bajo el gráfico como una marca con su texto."
+  }
+}

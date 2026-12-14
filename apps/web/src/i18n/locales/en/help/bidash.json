@@ -1,0 +1,158 @@
+{
+  "calcFields": {
+    "title": "Calculated fields",
+    "body": "Formulas you define once for the whole dashboard. A panel can add any of them as an extra numeric column, computed row by row from its own columns."
+  },
+  "calcLabel": {
+    "title": "Calculation name",
+    "body": "The name shown as the column header and in the chart legend. Keep it short and clear."
+  },
+  "calcFormula": {
+    "title": "Formula",
+    "body": "Write it with column slugs: lower case, and every other character becomes an underscore, so Net sales is net_sales. Functions: abs, round, coalesce, min, max, safe_div. No time functions."
+  },
+  "calcDecimals": {
+    "title": "Decimals",
+    "body": "How many decimal places the result shows, from 0 to 6. Leave it empty to let the number format decide."
+  },
+  "calcUnit": {
+    "title": "Unit",
+    "body": "Tells the panel how to write the result: a count, money, a percent or another number. It changes the format only, never the value."
+  },
+  "panelCalc": {
+    "title": "Add calculated fields",
+    "body": "Tick the dashboard's calculated fields this panel should add as columns. They appear next to the panel's own numbers and can be drawn or colour-coded like them."
+  },
+  "theme": {
+    "title": "Colours",
+    "body": "The palette used by every chart of this dashboard, also in exports and shared links. Colours are never the only signal: values are always written too."
+  },
+  "themeAccent": {
+    "title": "Accent colour",
+    "body": "Replaces the first colour of the palette, the one most charts use. Pick one with enough contrast against a white and a dark background."
+  },
+  "saveTemplate": {
+    "title": "Template",
+    "body": "Keeps this dashboard as a reusable model. The data source becomes a placeholder: whoever starts from the template chooses their data and maps each slot to a column."
+  },
+  "templateDescription": {
+    "title": "Template description",
+    "body": "A line that tells your team what this template is for. It shows in the template gallery."
+  },
+  "templates": {
+    "title": "Templates",
+    "body": "Ready-made dashboards: built-in ones and those your team saved. Pick one, choose your data and connect its columns; you get a normal dashboard you can edit."
+  },
+  "templateSource": {
+    "title": "Data source",
+    "body": "The data the new dashboard will read. Its columns fill the slots of the template, so choose the one that has the fields the template needs."
+  },
+  "templateSlot": {
+    "title": "Column slot",
+    "body": "A role in the template, such as the amount or the date. Choose the column of your data that plays that role; only columns of a fitting type are listed."
+  },
+  "templateTitle": {
+    "title": "Dashboard title",
+    "body": "The name of the dashboard you are about to create. It starts as the template's name; change it to something your team will recognise."
+  },
+  "exportMenu": {
+    "title": "Export",
+    "body": "Draws the dashboard as a PNG image or a PDF with the current filters and selections, in the language of the page. Exports count toward a daily limit shown if you reach it."
+  },
+  "comments": {
+    "title": "Comments and notes",
+    "body": "Talk about the dashboard or one panel. A note added from a mark of a chart is anchored to that point and appears under the chart as an annotation."
+  },
+  "crossFilter": {
+    "title": "Selections",
+    "body": "Clicking a mark in a panel that filters others selects its value everywhere the same column exists. Click the mark again, or remove the chip, to clear it."
+  },
+  "formatRules": {
+    "title": "Conditional formatting",
+    "body": "Colour a number when it meets a rule, for example red below a target. The first matching rule wins. A word and a symbol are shown too, so colour is never the only signal."
+  },
+  "formatColumn": {
+    "title": "Rule column",
+    "body": "The column the rule looks at. Leave it empty to apply the rule to every numeric column of the panel."
+  },
+  "formatOp": {
+    "title": "Comparison",
+    "body": "How the number is compared with the value: greater, less, equal, or between two values (both ends included)."
+  },
+  "formatValue": {
+    "title": "Rule value",
+    "body": "The number to compare with. For a range, give the lowest and the highest value."
+  },
+  "formatTone": {
+    "title": "Tone",
+    "body": "How a matching number is shown: good, warning, bad, note or neutral. Each tone has its own colour, word and symbol."
+  },
+  "gaugeRange": {
+    "title": "Gauge scale",
+    "body": "The value at the left end and at the right end of the gauge. The arc fills in proportion to where the number falls between them."
+  },
+  "mapRegion": {
+    "title": "Map region",
+    "body": "World colours countries; United States colours states. Rows match a region by its ISO code or its name; rows that match nothing are counted under the map."
+  },
+  "comboLines": {
+    "title": "Lines in a combo",
+    "body": "Series ticked here are drawn as lines; the other series are drawn as bars on the same axis. Useful to compare an amount with a rate."
+  },
+  "onClick": {
+    "title": "Click behaviour",
+    "body": "What happens when someone clicks a mark: filter the other panels by that value, or drill down to a dashboard, to Explore or to the rows behind it."
+  },
+  "drillTo": {
+    "title": "Drill-down target",
+    "body": "Another dashboard opens with the value as a selection; Explore opens the data source filtered by it; the rows option lists the source rows in a table you can download."
+  },
+  "drillDashboard": {
+    "title": "Dashboard to open",
+    "body": "The dashboard the click leads to. The clicked value arrives as a selection on that dashboard, which applies to panels with a column of the same name."
+  },
+  "staleAfter": {
+    "title": "Stale after",
+    "body": "If the data behind this panel is older than this many hours, a visible badge says so with the time of the last refresh. Empty uses the limit set on the data source, if any."
+  },
+  "mobileOrder": {
+    "title": "Order on a phone",
+    "body": "On a narrow screen the panels stack in one column. Lower numbers come first; panels without a number follow in page order."
+  },
+  "mobileHide": {
+    "title": "Hide on a phone",
+    "body": "The panel collapses behind a Show hidden panels button on a narrow screen. It stays fully visible on larger screens."
+  },
+  "phonePreview": {
+    "title": "Phone view",
+    "body": "Shows the panels as they will look on a phone: one column, in the phone order, with hidden panels folded away. Only a preview; nothing is saved."
+  },
+  "semanticModel": {
+    "title": "Semantic model",
+    "body": "A governed model of measures and dimensions. The panel asks it a question, and numbers are computed the same way everywhere they are used."
+  },
+  "semanticMeasures": {
+    "title": "Measures",
+    "body": "The numbers to compute, such as revenue or orders. Tick at least one; a chart draws one series per measure."
+  },
+  "semanticDimensions": {
+    "title": "Dimensions",
+    "body": "How to group the measures, such as by region or by month. For a date you also choose the level: year, quarter, month or day."
+  },
+  "pivotSource": {
+    "title": "Saved pivot",
+    "body": "A pivot, segment comparison, cohort or funnel saved in Explore. The panel draws its result. A retention matrix needs a saved cohort."
+  },
+  "rowsCsv": {
+    "title": "Download CSV",
+    "body": "Saves the rows shown as a CSV file you can open in a spreadsheet. Text cells that start with = + - or @ get a leading quote so a spreadsheet does not run them."
+  },
+  "stale": {
+    "title": "Stale data",
+    "body": "The data behind this panel is older than its limit, or its last scheduled refresh failed. The numbers shown are the last ones available, with the time they are from."
+  },
+  "annotation": {
+    "title": "Add note here",
+    "body": "Pins a comment to this exact point of the chart, such as an event that explains a spike. It shows under the chart as a marker with its text."
+  }
+}
