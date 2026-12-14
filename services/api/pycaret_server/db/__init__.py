@@ -34,6 +34,8 @@ from pycaret_server.db.platform_models import (
 )
 from pycaret_server.db.models import (
     DataChatTurn,
+    ReportRun,
+    ReportSchedule,
     Dashboard,
     DashboardShare,
     DashboardVersion,
@@ -277,6 +279,8 @@ __all__ = [
     "UserDailyUsage",
     "UserIdentity",
     "DataChatTurn",
+    "ReportRun",
+    "ReportSchedule",
     "Dashboard",
     "DashboardShare",
     "DashboardVersion",

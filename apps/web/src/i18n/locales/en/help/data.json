@@ -831,5 +831,170 @@
   "queryHistory": {
     "title": "Version history",
     "body": "Every change to the query makes a new version. Load an older one to look at it or run it again; older versions are never overwritten."
+  },
+  "scheduledReport": {
+    "title": "Scheduled report",
+    "body": "A metric or saved question sent by email (table plus CSV) and/or to a webhook on a timetable. An alert variant stays silent until a condition holds.",
+    "example": "Example: revenue by region, every Monday 08:00."
+  },
+  "reportSource": {
+    "title": "Report source",
+    "body": "What the report shows. A metric must be approved in Metric definitions, so everyone reads the same number. A saved question reruns its stored plan, never free-form SQL.",
+    "example": "Example: the approved metric monthly_revenue."
+  },
+  "reportAlert": {
+    "title": "Threshold alert",
+    "body": "Sends only when the single number crosses your condition, once per breach. It rearms after the value is back to normal and the quiet period has passed.",
+    "example": "Example: churn_rate greater than 5."
+  },
+  "reportCooldown": {
+    "title": "Quiet period",
+    "body": "Minutes after an alert fires during which it will not fire again, even if the condition still holds. It stops repeated messages about the same problem.",
+    "example": "Example: 1440 means at most one alert a day."
+  },
+  "reportDelivery": {
+    "title": "Delivery",
+    "body": "Email goes to workspace members with a verified email, with the table in the message and a CSV attached. The webhook sends a signed event to the workspace's webhook subscriptions.",
+    "example": "Example: two analysts by email plus a chat webhook."
+  },
+  "reportName": {
+    "title": "Report name",
+    "body": "The name you and your colleagues see in the list, the email subject and the history. Pick something that says what the number is.",
+    "example": "Example: Weekly revenue by region."
+  },
+  "reportKind": {
+    "title": "What to send",
+    "body": "A governed metric (one approved definition, so everyone gets the same number) or a question you saved in Ask your data. Both are read again at each run.",
+    "example": "Example: the metric revenue."
+  },
+  "reportDataSource": {
+    "title": "Data source",
+    "body": "The table or file the report reads. The report only sees this source, and its data is read fresh at every run.",
+    "example": "Example: orders."
+  },
+  "reportMetric": {
+    "title": "Metric",
+    "body": "An approved metric of the chosen data source. If the list is empty, approve one first in Metric definitions.",
+    "example": "Example: monthly_revenue."
+  },
+  "reportGroupBy": {
+    "title": "Group by",
+    "body": "Optional column that splits the metric into one row per value. Leave it empty for one single number. An alert needs a single number, so it cannot be grouped.",
+    "example": "Example: region."
+  },
+  "reportQuestion": {
+    "title": "Saved question",
+    "body": "A question you asked in Ask your data. Its stored plan is rerun at each report; it never runs free-form SQL.",
+    "example": "Example: Top 10 customers by revenue."
+  },
+  "reportMode": {
+    "title": "Report or alert",
+    "body": "A report is sent at every scheduled time. An alert also runs on the schedule but only sends when its condition holds.",
+    "example": "Example: alert when churn is above 5."
+  },
+  "reportLanguage": {
+    "title": "Email language",
+    "body": "Language of the email text. The CSV keeps the original column names.",
+    "example": "Example: Spanish for a team in Madrid."
+  },
+  "reportCondition": {
+    "title": "Alert condition",
+    "body": "How the value is compared with your number. The percent options compare with the value at the previous run, so they need at least two runs.",
+    "example": "Example: is greater than 1000."
+  },
+  "reportThreshold": {
+    "title": "Threshold number",
+    "body": "The number the value is compared with. For percent conditions it is a percentage above 0.",
+    "example": "Example: 5 means 5 percent."
+  },
+  "reportFrequency": {
+    "title": "Frequency",
+    "body": "How often the report runs: every day, every week, every month, or every N minutes. The shortest interval is limited by this workspace.",
+    "example": "Example: every week, Monday 08:00."
+  },
+  "reportInterval": {
+    "title": "Every N minutes",
+    "body": "Minutes between two runs. A report cannot run more often than the shortest interval this workspace allows.",
+    "example": "Example: 60 runs once an hour."
+  },
+  "reportWeekday": {
+    "title": "Day of the week",
+    "body": "The weekday the weekly report runs, in the time zone you choose below.",
+    "example": "Example: Monday."
+  },
+  "reportDayOfMonth": {
+    "title": "Day of the month",
+    "body": "The day of each month the report runs. Months that are shorter use their last day.",
+    "example": "Example: 1 for the first of every month."
+  },
+  "reportHour": {
+    "title": "Hour",
+    "body": "Hour of the day, from 0 to 23, in the chosen time zone.",
+    "example": "Example: 8 for eight in the morning."
+  },
+  "reportMinute": {
+    "title": "Minute",
+    "body": "Minute of the hour, from 0 to 59.",
+    "example": "Example: 30 for half past."
+  },
+  "reportTimezone": {
+    "title": "Time zone",
+    "body": "The time zone the schedule uses, so 08:00 means 08:00 where your readers are. It follows daylight saving time.",
+    "example": "Example: Europe/Madrid."
+  },
+  "reportRecipients": {
+    "title": "Email recipients",
+    "body": "Only members of this workspace with a verified email can receive reports, up to the limit shown. Each gets their own message.",
+    "example": "Example: the two analysts of the team."
+  },
+  "reportWebhook": {
+    "title": "Signed webhook",
+    "body": "Also posts the result as an event to this workspace's webhooks, signed so the receiver can check it came from here. Use it to feed chat or other systems.",
+    "example": "Example: post to a team chat."
+  },
+  "reportStatus": {
+    "title": "Report status",
+    "body": "Active runs on schedule. Paused does not run until you resume it. Failing means recent runs failed: open the history to see why.",
+    "example": "Example: Failing after the data source was deleted."
+  },
+  "reportBreached": {
+    "title": "Condition holds",
+    "body": "The alert's condition is true at the last check. It already sent its message and will not repeat it until the value is back to normal and the quiet period has passed.",
+    "example": "Example: churn stays above 5."
+  },
+  "reportLimits": {
+    "title": "Report limits",
+    "body": "How many scheduled reports this workspace has and may have, and how many runs it used today, scheduled and manual together. Runs reset every day at midnight UTC.",
+    "example": "Example: 2 of 10 reports."
+  },
+  "reportColWhen": {
+    "title": "Run time",
+    "body": "When the run started, and whether the schedule or a person triggered it.",
+    "example": "Example: today 08:00 (schedule)."
+  },
+  "reportColStatus": {
+    "title": "Run status",
+    "body": "Whether the run succeeded or failed. An alert tag means the condition fired and a message was sent.",
+    "example": "Example: Succeeded, alert."
+  },
+  "reportColRows": {
+    "title": "Rows",
+    "body": "How many rows the report contained. The email shows the first rows; the CSV has the rest up to a limit.",
+    "example": "Example: 120."
+  },
+  "reportColValue": {
+    "title": "Value",
+    "body": "The single number of the run, when the source gives one. Percent alerts compare it with the previous run's value.",
+    "example": "Example: 1250.5."
+  },
+  "reportColDelivered": {
+    "title": "Delivered to",
+    "body": "The people who got the email and whether the webhook event was sent. Empty means nothing was delivered, for example because an alert did not fire.",
+    "example": "Example: ana@example.com, webhook."
+  },
+  "reportColError": {
+    "title": "Error",
+    "body": "Why a run failed, in plain words. Fix the cause (for example the data source or the metric) and use Send now to check.",
+    "example": "Example: The report took longer than 60 seconds."
   }
 }

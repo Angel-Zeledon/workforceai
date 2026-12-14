@@ -111,6 +111,7 @@ from pycaret_server.api import (
     actions,
     drivers,
     prediction_schedules,
+    analyst_reports,
     project_state,
     projects,
     public_contact,
@@ -348,6 +349,9 @@ async def _lifespan(app: FastAPI):
         from pycaret_server.pred_schedules.jobs import schedule_purge as schedule_pred_purge
 
         schedule_pred_purge()
+        from pycaret_server.analyst_reports.jobs import schedule_purge as schedule_report_purge
+
+        schedule_report_purge()
     except Exception:  # noqa: BLE001
         import logging
 
@@ -722,6 +726,8 @@ def create_app() -> FastAPI:
         shares.router,
         # Scheduled predictions: a deployment scores a data source on a timetable.
         prediction_schedules.router,
+        # Scheduled reports and threshold alerts on governed metrics / saved queries.
+        analyst_reports.router,
         # Actions after prediction: rules that message Slack, Telegram, Zapier, ...
         actions.router,
         # Key drivers ("why did it change") and saved narrated summaries.

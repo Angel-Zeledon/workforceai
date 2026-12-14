@@ -831,5 +831,170 @@
   "queryHistory": {
     "title": "Historial de versiones",
     "body": "Cada cambio de la consulta crea una versión nueva. Carga una anterior para verla o ejecutarla de nuevo; las versiones anteriores nunca se sobrescriben."
+  },
+  "scheduledReport": {
+    "title": "Informe programado",
+    "body": "Una métrica o pregunta guardada enviada por correo (tabla y CSV) y/o a un webhook en un horario. La variante alerta calla hasta que se cumple una condición.",
+    "example": "Ejemplo: ingresos por región, cada lunes a las 08:00."
+  },
+  "reportSource": {
+    "title": "Origen del informe",
+    "body": "Lo que muestra el informe. Una métrica debe estar aprobada en Definiciones de métricas, así todos leen el mismo número. Una pregunta guardada repite su plan, nunca SQL libre.",
+    "example": "Ejemplo: la métrica aprobada ingresos_mensuales."
+  },
+  "reportAlert": {
+    "title": "Alerta de umbral",
+    "body": "Solo envía cuando el número cruza tu condición, una vez por incumplimiento. Se rearma cuando el valor vuelve a lo normal y pasa el periodo de silencio.",
+    "example": "Ejemplo: tasa_de_baja mayor que 5."
+  },
+  "reportCooldown": {
+    "title": "Periodo de silencio",
+    "body": "Minutos tras disparar una alerta durante los cuales no volverá a dispararse, aunque la condición siga cumpliéndose. Evita mensajes repetidos del mismo problema.",
+    "example": "Ejemplo: 1440 es como máximo una alerta al día."
+  },
+  "reportDelivery": {
+    "title": "Entrega",
+    "body": "El correo llega a miembros con correo verificado, con la tabla en el mensaje y un CSV adjunto. El webhook envía un evento firmado a las suscripciones de webhook del espacio de trabajo.",
+    "example": "Ejemplo: dos analistas por correo y un webhook a un chat."
+  },
+  "reportName": {
+    "title": "Nombre del informe",
+    "body": "El nombre que ves tú y tus compañeros en la lista, el asunto del correo y el historial. Elige algo que diga qué número es.",
+    "example": "Ejemplo: Ingresos semanales por región."
+  },
+  "reportKind": {
+    "title": "Qué enviar",
+    "body": "Una métrica gobernada (una definición aprobada, así todos reciben el mismo número) o una pregunta que guardaste en Pregunta a tus datos. Ambas se leen de nuevo en cada ejecución.",
+    "example": "Ejemplo: la métrica ingresos."
+  },
+  "reportDataSource": {
+    "title": "Fuente de datos",
+    "body": "La tabla o archivo que lee el informe. Solo ve esta fuente y sus datos se leen de nuevo en cada ejecución.",
+    "example": "Ejemplo: pedidos."
+  },
+  "reportMetric": {
+    "title": "Métrica",
+    "body": "Una métrica aprobada de la fuente de datos elegida. Si la lista está vacía, aprueba una primero en Definiciones de métricas.",
+    "example": "Ejemplo: ingresos_mensuales."
+  },
+  "reportGroupBy": {
+    "title": "Agrupar por",
+    "body": "Columna opcional que divide la métrica en una fila por valor. Déjala vacía para un único número. Una alerta necesita un solo número, así que no se puede agrupar.",
+    "example": "Ejemplo: región."
+  },
+  "reportQuestion": {
+    "title": "Pregunta guardada",
+    "body": "Una pregunta que hiciste en Pregunta a tus datos. Su plan guardado se repite en cada informe; nunca ejecuta SQL libre.",
+    "example": "Ejemplo: Los 10 mejores clientes por ingresos."
+  },
+  "reportMode": {
+    "title": "Informe o alerta",
+    "body": "Un informe se envía en cada hora programada. Una alerta también se evalúa en el horario, pero solo envía cuando se cumple su condición.",
+    "example": "Ejemplo: alerta cuando la baja supera 5."
+  },
+  "reportLanguage": {
+    "title": "Idioma del correo",
+    "body": "Idioma del texto del correo. El CSV conserva los nombres de columna originales.",
+    "example": "Ejemplo: español para un equipo en Madrid."
+  },
+  "reportCondition": {
+    "title": "Condición de la alerta",
+    "body": "Cómo se compara el valor con tu número. Las opciones de porcentaje comparan con el valor de la ejecución anterior, así que necesitan al menos dos ejecuciones.",
+    "example": "Ejemplo: es mayor que 1000."
+  },
+  "reportThreshold": {
+    "title": "Número umbral",
+    "body": "El número con el que se compara el valor. En las condiciones de porcentaje es un porcentaje mayor que 0.",
+    "example": "Ejemplo: 5 significa 5 por ciento."
+  },
+  "reportFrequency": {
+    "title": "Frecuencia",
+    "body": "Cada cuánto se ejecuta el informe: cada día, semana, mes o cada N minutos. El intervalo más corto lo limita este espacio de trabajo.",
+    "example": "Ejemplo: cada semana, lunes 08:00."
+  },
+  "reportInterval": {
+    "title": "Cada N minutos",
+    "body": "Minutos entre dos ejecuciones. Un informe no puede ejecutarse con más frecuencia que el intervalo mínimo que permite este espacio de trabajo.",
+    "example": "Ejemplo: 60 se ejecuta una vez por hora."
+  },
+  "reportWeekday": {
+    "title": "Día de la semana",
+    "body": "El día en que se ejecuta el informe semanal, en la zona horaria que elijas abajo.",
+    "example": "Ejemplo: lunes."
+  },
+  "reportDayOfMonth": {
+    "title": "Día del mes",
+    "body": "El día de cada mes en que se ejecuta el informe. Los meses más cortos usan su último día.",
+    "example": "Ejemplo: 1 para el primero de cada mes."
+  },
+  "reportHour": {
+    "title": "Hora",
+    "body": "Hora del día, de 0 a 23, en la zona horaria elegida.",
+    "example": "Ejemplo: 8 para las ocho de la mañana."
+  },
+  "reportMinute": {
+    "title": "Minuto",
+    "body": "Minuto de la hora, de 0 a 59.",
+    "example": "Ejemplo: 30 para y media."
+  },
+  "reportTimezone": {
+    "title": "Zona horaria",
+    "body": "La zona horaria del horario, para que las 08:00 sean las 08:00 de donde están tus lectores. Sigue el cambio de hora.",
+    "example": "Ejemplo: Europe/Madrid."
+  },
+  "reportRecipients": {
+    "title": "Destinatarios del correo",
+    "body": "Solo reciben informes los miembros de este espacio de trabajo con correo verificado, hasta el límite indicado. Cada uno recibe su propio mensaje.",
+    "example": "Ejemplo: los dos analistas del equipo."
+  },
+  "reportWebhook": {
+    "title": "Webhook firmado",
+    "body": "Además publica el resultado como evento en los webhooks de este espacio de trabajo, firmado para que quien lo reciba compruebe que viene de aquí. Úsalo para alimentar un chat u otros sistemas.",
+    "example": "Ejemplo: publicar en un chat del equipo."
+  },
+  "reportStatus": {
+    "title": "Estado del informe",
+    "body": "Activo se ejecuta según el horario. En pausa no se ejecuta hasta que lo reanudes. Con errores significa que las últimas ejecuciones fallaron: abre el historial para ver por qué.",
+    "example": "Ejemplo: con errores tras borrar la fuente de datos."
+  },
+  "reportBreached": {
+    "title": "Condición cumplida",
+    "body": "La condición de la alerta es verdadera en la última comprobación. Ya envió su mensaje y no lo repetirá hasta que el valor vuelva a lo normal y pase el periodo de silencio.",
+    "example": "Ejemplo: la baja sigue por encima de 5."
+  },
+  "reportLimits": {
+    "title": "Límites de informes",
+    "body": "Cuántos informes programados tiene este espacio de trabajo y cuántos puede tener, y cuántas ejecuciones usó hoy, programadas y manuales. Se reinician cada día a medianoche UTC.",
+    "example": "Ejemplo: 2 de 10 informes."
+  },
+  "reportColWhen": {
+    "title": "Hora de ejecución",
+    "body": "Cuándo empezó la ejecución y si la lanzó el horario o una persona.",
+    "example": "Ejemplo: hoy 08:00 (horario)."
+  },
+  "reportColStatus": {
+    "title": "Estado de la ejecución",
+    "body": "Si la ejecución fue correcta o falló. La etiqueta alerta indica que la condición se disparó y se envió un mensaje.",
+    "example": "Ejemplo: correcta, alerta."
+  },
+  "reportColRows": {
+    "title": "Filas",
+    "body": "Cuántas filas tenía el informe. El correo muestra las primeras; el CSV incluye el resto hasta un límite.",
+    "example": "Ejemplo: 120."
+  },
+  "reportColValue": {
+    "title": "Valor",
+    "body": "El número único de la ejecución, cuando el origen da uno. Las alertas de porcentaje lo comparan con el valor de la ejecución anterior.",
+    "example": "Ejemplo: 1250,5."
+  },
+  "reportColDelivered": {
+    "title": "Enviado a",
+    "body": "Las personas que recibieron el correo y si se envió el evento webhook. Vacío significa que no se entregó nada, por ejemplo porque la alerta no se disparó.",
+    "example": "Ejemplo: ana@example.com, webhook."
+  },
+  "reportColError": {
+    "title": "Error",
+    "body": "Por qué falló una ejecución, en palabras sencillas. Corrige la causa (por ejemplo la fuente de datos o la métrica) y usa Enviar ahora para comprobar.",
+    "example": "Ejemplo: El informe tardó más de 60 segundos."
   }
 }

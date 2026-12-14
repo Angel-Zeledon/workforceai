@@ -108,6 +108,12 @@ def register_jobs_from_db() -> int:
     except Exception:  # noqa: BLE001 - the other schedules are already loaded
         _log.exception("failed to load scheduled predictions")
     try:
+        from pycaret_server.analyst_reports.jobs import register_from_db as register_reports
+
+        n += register_reports()
+    except Exception:  # noqa: BLE001
+        _log.exception("failed to load scheduled reports")
+    try:
         from pycaret_server.drivers.digest import register_from_db as register_digests
 
         n += register_digests()

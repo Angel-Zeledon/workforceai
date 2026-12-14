@@ -2907,6 +2907,7 @@ export const askDataApi = {
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
 };
 
+<<<<<<< HEAD
 export const dashboardsApi = {
   list: (workspace_id: string) =>
     api.get<DashboardList>(`/workspaces/${workspace_id}/dashboards`).then((r) => r.data),
@@ -2944,6 +2945,159 @@ export const dashboardsApi = {
   share: (id: string, body: { expires_in_days: number | null; filters?: RenderFilters }) =>
     api.post<DashboardShareCreated>(`/dashboards/${id}/shares`, body).then((r) => r.data),
   unshare: (share_id: string) => api.delete<void>(`/dashboard-shares/${share_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── Scheduled reports and threshold alerts
+export type ReportMode = 'report' | 'alert';
+export type ReportAlertOp = 'gt' | 'gte' | 'lt' | 'lte' | 'rises_pct' | 'falls_pct';
+export type ReportFrequency = 'daily' | 'weekly' | 'monthly' | 'interval';
+
+export interface ReportAlert {
+  op: ReportAlertOp;
+  value: number;
+  cooldown_minutes: number;
+}
+
+export type ReportSource =
+  | {
+      kind: 'metric';
+      data_source_id: string;
+      metric: string;
+      group_by?: Array<{ column: string }>;
+      filters?: unknown[];
+      limit?: number;
+    }
+  | { kind: 'query_plan'; data_source_id?: string; plan?: unknown; turn_id?: string };
+
+export interface ReportTimetable {
+  frequency: ReportFrequency | 'cron';
+  hour?: number;
+  minute?: number;
+  weekday?: number;
+  day?: number;
+  cron?: string;
+  every_minutes?: number;
+}
+
+export interface ReportDelivery {
+  email: { enabled: boolean; user_ids: string[] };
+  webhook: { enabled: boolean };
+}
+
+export interface ReportRunInfo {
+  id: string;
+  schedule_id: string;
+  status: 'running' | 'succeeded' | 'failed';
+  trigger: 'schedule' | 'manual';
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string | null;
+  duration_ms: number | null;
+  rows: number | null;
+  value: number | null;
+  previous_value: number | null;
+  alert_fired: boolean;
+  error: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown>;
+  delivered_to: { email?: string[]; webhook?: number };
+  delivery: Record<string, { status?: string } | undefined>;
+  notes: string[];
+}
+
+export interface ReportSchedule {
+  id: string;
+  workspace_id: string;
+  name: string;
+  language: 'en' | 'es';
+  enabled: boolean;
+  mode: ReportMode;
+  source: ReportSource;
+  source_info: {
+    kind: string | null;
+    metric: string | null;
+    data_source_id: string | null;
+    data_source_name: string | null;
+    grouped: boolean;
+  };
+  timetable: ReportTimetable;
+  timezone: string;
+  delivery: ReportDelivery;
+  alert: ReportAlert | null;
+  alert_state: { breached: boolean; last_fired_at: string | null; last_value: number | null };
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  consecutive_failures: number;
+  last_run: ReportRunInfo | null;
+  created_at: string | null;
+  created_by: string | null;
+}
+
+export interface ReportList {
+  items: ReportSchedule[];
+  can_write: boolean;
+  limits: {
+    max_schedules: number | null;
+    max_recipients: number;
+    max_runs_per_day: number | null;
+    runs_today: number;
+    min_interval_minutes: number;
+    kinds: string[];
+  };
+}
+
+export interface ReportBody {
+  name: string;
+  source: ReportSource;
+  timetable: ReportTimetable;
+  timezone: string;
+  language: 'en' | 'es';
+  mode: ReportMode;
+  alert: ReportAlert | null;
+  delivery: ReportDelivery;
+}
+
+export interface ReportPreview {
+  columns: string[];
+  rows: unknown[][];
+  row_count: number;
+  value: number | null;
+  value_label: string | null;
+  unit: string | null;
+  currency: string | null;
+  definition: string | null;
+  notes: string[];
+  alert_breached_now: boolean | null;
+}
+
+export const reportsApi = {
+  list: (workspace_id: string) =>
+    api.get<ReportList>(`/workspaces/${workspace_id}/report-schedules`).then((r) => r.data),
+  recipients: (workspace_id: string) =>
+    api
+      .get<{ items: Array<{ id: string; name: string; email: string }>; max: number }>(
+        `/workspaces/${workspace_id}/report-recipients`,
+      )
+      .then((r) => r.data),
+  create: (workspace_id: string, body: ReportBody) =>
+    api.post<ReportSchedule>(`/workspaces/${workspace_id}/report-schedules`, body).then((r) => r.data),
+  update: (id: string, body: Partial<ReportBody> & { clear_alert?: boolean }) =>
+    api.patch<ReportSchedule>(`/report-schedules/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/report-schedules/${id}`).then((r) => r.data),
+  preview: (workspace_id: string, source: ReportSource, alert?: ReportAlert | null) =>
+    api
+      .post<ReportPreview>(`/workspaces/${workspace_id}/report-schedules/preview`, { source, alert })
+      .then((r) => r.data),
+  sendNow: (id: string) =>
+    api.post<ReportRunInfo>(`/report-schedules/${id}/send-now`).then((r) => r.data),
+  pause: (id: string) => api.post<ReportSchedule>(`/report-schedules/${id}/pause`).then((r) => r.data),
+  resume: (id: string) => api.post<ReportSchedule>(`/report-schedules/${id}/resume`).then((r) => r.data),
+  runs: (id: string, limit = 30) =>
+    api
+      .get<{ items: ReportRunInfo[] }>(`/report-schedules/${id}/runs`, { params: { limit } })
+      .then((r) => r.data.items),
+>>>>>>> feat/studio-v2-analyst-reports
 };
 
 export const extractApi = {

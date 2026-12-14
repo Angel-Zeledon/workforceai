@@ -39,6 +39,7 @@ const TrustedInstallationsCard = lazy(() => import('@/components/govern2/Trusted
 const AuditStreamsCard = lazy(() => import('@/components/govern2/AuditStreamsCard').then((m) => ({ default: m.AuditStreamsCard })));
 const CatalogConnectionsCard = lazy(() => import('@/components/govern2/CatalogConnectionsCard').then((m) => ({ default: m.CatalogConnectionsCard })));
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
+const ScheduledReports = lazy(() => import('@/pages/ScheduledReports').then((m) => ({ default: m.ScheduledReports })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
 const ComputePools = lazy(() => import('@/pages/ComputePools').then((m) => ({ default: m.ComputePools })));
@@ -136,7 +137,16 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
         </div>
       );
     case 'automation':
-      return <Schedules />;
+      return (
+        <div className="space-y-10">
+          <Area id="schedules">
+            <Schedules />
+          </Area>
+          <Area id="scheduled-reports">
+            <ScheduledReports />
+          </Area>
+        </div>
+      );
     case 'compute':
       return (
         <div className="space-y-10">

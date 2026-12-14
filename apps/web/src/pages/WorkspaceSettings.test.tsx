@@ -21,6 +21,7 @@ vi.mock('@/components/govern2/TrustedInstallationsCard', () => ({ TrustedInstall
 vi.mock('@/components/govern2/AuditStreamsCard', () => ({ AuditStreamsCard: () => <h2>Audit streams</h2> }));
 vi.mock('@/components/govern2/CatalogConnectionsCard', () => ({ CatalogConnectionsCard: () => <h2>Data catalogs</h2> }));
 vi.mock('@/pages/Schedules', () => ({ Schedules: () => <h2>Schedules</h2> }));
+vi.mock('@/pages/ScheduledReports', () => ({ ScheduledReports: () => <h2>Scheduled reports</h2> }));
 vi.mock('@/pages/ExperimentTemplates', () => ({ ExperimentTemplates: () => <h2>Experiment templates</h2> }));
 
 import { WorkspaceSettings } from './WorkspaceSettings';
