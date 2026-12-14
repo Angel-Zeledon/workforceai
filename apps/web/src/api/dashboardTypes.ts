@@ -23,6 +23,8 @@ export interface DashboardPanelSpec {
   /** Text panels only. */
   text?: string;
   data_source_id?: string;
+  /** A saved SQL query (set by the saved-queries module through the server-side seam). */
+  saved_query_id?: string;
   /** Slug of an approved metric (exclusive with `plan`). */
   metric?: string;
   group_by?: { column: string; part?: DatePart };

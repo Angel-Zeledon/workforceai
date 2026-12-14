@@ -113,6 +113,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'modeling/hyperparameters',
       'modeling/cross-validation',
       'modeling/metrics',
+      'modeling/dashboards',
     ],
   },
   {

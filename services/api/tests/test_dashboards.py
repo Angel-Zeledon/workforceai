@@ -652,3 +652,49 @@ def test_openapi_tag_is_documented(client):
     used = {t for p in spec["paths"].values() for op in p.values() for t in op.get("tags", [])}
     assert "dashboards" in used
     assert "/api/v1/dashboards/{dashboard_id}/render" in spec["paths"]
+
+
+# ----------------------------------------------------- saved-query seam
+
+
+class _FakeRunner:
+    def run(self, db, user, workspace_id, query_id, *, limit):
+        return {
+            "columns": ["region", "total"],
+            "kinds": {"region": "text", "total": "numeric"},
+            "rows": [["n", 3], ["s", 5], ["e", 7]],
+        }
+
+
+def _saved_spec() -> dict:
+    return {
+        "title": "Saved",
+        "panels": [{"id": "sq", "kind": "bar", "title": "From a saved query", "saved_query_id": "q1", "limit": 2}],
+    }
+
+
+def test_saved_query_panel_grammar():
+    ok = specmod.validate(_saved_spec())
+    assert ok["panels"][0]["saved_query_id"] == "q1"
+    bad = _saved_spec()
+    bad["panels"][0]["metric"] = "m"
+    with pytest.raises(SpecError):
+        specmod.validate(bad)
+
+
+def test_saved_query_panel_renders_through_the_seam(client):
+    from pycaret_server.dashboards import query_seam
+
+    h, ws, _ds = _world_with_metrics(client)
+    d = _create(client, h, ws, _saved_spec())
+    query_seam.register_runner(None)
+    err = _panel(_render(client, h, d["id"]), "sq")["error"]
+    assert err["code"] == "dashboard_saved_query_unavailable"
+    query_seam.register_runner(_FakeRunner())
+    try:
+        p = _panel(_render(client, h, d["id"]), "sq")
+    finally:
+        query_seam.register_runner(None)
+    assert p["error"] is None
+    assert p["x"] == "region" and p["series"] == ["total"]
+    assert len(p["rows"]) == 2

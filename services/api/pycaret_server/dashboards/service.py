@@ -135,7 +135,7 @@ def deep_validate(db: Session, user: Any, workspace_id: str, spec: dict[str, Any
     """Check every data panel against its real data source (raises :class:`ApiError`)."""
     seen: dict[str, tuple[list[dsl.Column], dict[str, str]]] = {}
     for panel in spec["panels"]:
-        if panel["kind"] == "text":
+        if panel["kind"] == "text" or "saved_query_id" in panel:
             continue
         pid = panel["id"]
         dsid = panel["data_source_id"]

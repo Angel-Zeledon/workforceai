@@ -25,7 +25,7 @@ export function ShareDialog({
   filters: RenderFilters;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation('dashboards');
+  const { t } = useTranslation('dashboards');
   const qc = useQueryClient();
   const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number]>('30');
   const [created, setCreated] = useState<DashboardShareCreated | null>(null);
@@ -103,7 +103,7 @@ export function ShareDialog({
               <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span>
                   {t('shareDialog.version', { version: s.version })} ·{' '}
-                  {s.expires_at ? t('shareDialog.expires', { date: formatDateTime(s.expires_at, i18n.language) }) : t('shareDialog.noExpiry')}
+                  {s.expires_at ? t('shareDialog.expires', { date: formatDateTime(s.expires_at) }) : t('shareDialog.noExpiry')}
                 </span>
                 <Button variant="secondary" onClick={() => off.mutate(s.id)} disabled={off.isPending}>
                   {t('shareDialog.turnOff')}

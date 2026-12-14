@@ -20,7 +20,7 @@ export function VersionsDialog({
   onRestored: (version: number) => void;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation('dashboards');
+  const { t } = useTranslation('dashboards');
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ['dashboard-versions', dashboardId],
@@ -48,7 +48,7 @@ export function VersionsDialog({
               <span className="font-medium">{t('versionLine', { version: v.version })}</span>
               {v.version === q.data?.current_version ? <span className="ml-2 pill pill-neutral">{t('versionCurrent')}</span> : null}
               <span className="block text-xs text-ink-500">
-                {[v.created_by, v.created_at ? formatDateTime(v.created_at, i18n.language) : null, v.note].filter(Boolean).join(' · ')}
+                {[v.created_by, v.created_at ? formatDateTime(v.created_at) : null, v.note].filter(Boolean).join(' · ')}
               </span>
             </span>
             {canWrite && v.version !== q.data?.current_version ? (

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api import ask_data as ask_api
 from pycaret_server.ask_data import dsl, executor
 from pycaret_server.config import get_settings
-from pycaret_server.dashboards import spec as specmod
+from pycaret_server.dashboards import query_seam, spec as specmod
 from pycaret_server.errors import ApiError
 from pycaret_server.metrics import service as metric_service
 
@@ -234,7 +234,7 @@ def render(
     eff = effective_filters(spec, request_values)
     last_use: dict[str, int] = {}
     for i, p in enumerate(spec["panels"]):
-        if p["kind"] != "text":
+        if p["kind"] != "text" and "saved_query_id" not in p:
             last_use[p["data_source_id"]] = i
     cache: dict[str, tuple[Any, executor.Prepared, dict[str, Any]] | ApiError] = {}
     out_panels: list[dict[str, Any]] = []
@@ -250,6 +250,21 @@ def render(
                 remaining = settings.dashboard_render_seconds - (time.monotonic() - started)
                 if remaining <= 0:
                     raise _panel_deadline(settings.dashboard_render_seconds)
+                if "saved_query_id" in panel:
+                    runner = query_seam.get_runner()
+                    if runner is None:
+                        raise ApiError(
+                            status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            "dashboard_saved_query_unavailable",
+                            "saved queries are not available on this server",
+                        )
+                    cap = min(panel["limit"], settings.dashboard_panel_max_rows)
+                    got = runner.run(db, user, workspace_id, panel["saved_query_id"], limit=cap)
+                    res.update(_shape(panel, {"columns": got["columns"], "kinds": got["kinds"], "rows": got["rows"][:cap]}))
+                    # Global filters are Ask-plan filters; a saved query keeps its own parameters.
+                    res["skipped_filters"] = [f["id"] for f in spec["filters"]]
+                    out_panels.append(res)
+                    continue
                 dsid = panel["data_source_id"]
                 if dsid not in cache:
                     if not slot_held:

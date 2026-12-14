@@ -2077,6 +2077,7 @@
     "dashboard_panel_deadline": "El panel de control tardó más de {{seconds}} segundos, así que este panel no se calculó. Prueba con menos paneles o un filtro más estrecho.",
     "dashboard_panel_not_chartable": "Este panel no tiene un resultado numérico que dibujar. Elige un cálculo que devuelva un número.",
     "dashboard_panel_filters_too_many": "Este panel tiene demasiados filtros al añadir los del panel de control (máximo {{max}}).",
+    "dashboard_saved_query_unavailable": "Las consultas guardadas de este servidor no están disponibles, así que este panel no se puede calcular.",
     "dashboard_metric_unavailable": "La métrica {{metric}} no está aprobada en este origen de datos, así que el panel no se puede calcular.",
     "dashboard_source_invalid": "El origen de datos del panel {{panel}} no está disponible en este espacio.",
     "dashboard_metric_unknown": "El panel {{panel}} usa la métrica {{metric}}, que no está aprobada en su origen de datos.",
