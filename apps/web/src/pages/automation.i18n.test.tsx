@@ -36,6 +36,17 @@ vi.mock('@/api/endpoints', () => ({
   secretsApi: { list: vi.fn().mockResolvedValue([{ id: 's1', name: 'gh-pat', kind: 'git_pat' }]) },
 }));
 
+vi.mock('@/api/govern2', async (orig) => {
+  const real = await orig<typeof import('@/api/govern2')>();
+  return {
+    ...real,
+    govern2Api: {
+      ...real.govern2Api,
+      lineage: { ...real.govern2Api.lineage, crossWorkspace: vi.fn().mockResolvedValue({ workspace_id: 'ws-1', edges: [] }) },
+    },
+  };
+});
+
 vi.mock('@/api/entities', async (orig) => ({
   ...(await orig<typeof import('@/api/entities')>()),
   entitiesApi: {
