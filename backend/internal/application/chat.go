@@ -193,6 +193,10 @@ type chatTurn struct {
 	handoff *handoff
 	// helpersFree is the coordinator (agent id) of a "helpers without a position" message; "" = an ordinary turn.
 	helpersFree string
+	// sensitive: the message is a sensitive narrative (chat_sensitive.go). Decided BEFORE it is stored, so that the stored
+	// message is only a placeholder; sensitiveReply is the orientation to the company's own channel.
+	sensitive      bool
+	sensitiveReply string
 }
 
 // handoff is a redirect the user may accept ("yes, pass it on"): the colleague
@@ -409,6 +413,7 @@ func (o *Orchestrator) postChat(ctx context.Context, conversation, text string) 
 		author: PersonFrom(ctx), authorName: ActorNameFrom(ctx), id: newID(), text: text, said: text, userMsgID: newID(), agents: agents,
 		byID: map[string]domain.Agent{}, style: style, hidden: hidden}
 	t.loc = chatLocale(t.style)
+	o.chatDetectSensitive(ctx, t)
 	if helpersFreeFrom(ctx) {
 		id, err := o.helperCoordinator(ctx, t)
 		if err != nil {
@@ -430,6 +435,9 @@ func (o *Orchestrator) postChat(ctx context.Context, conversation, text string) 
 		return ChatTurn{}, err
 	}
 	t.userTS = time.Now().UTC()
+	if t.sensitive {
+		text = chatText(t.loc, "sensitive_placeholder") // the narrative is never stored: not in the chat history compliance can search
+	}
 	m := domain.Message{ID: t.userMsgID, ConversationID: stored, From: "user", To: to, Kind: domain.MsgChat, Text: text,
 		TS: t.userTS, TurnID: t.id, AuthorID: t.author, AuthorName: t.authorName}
 	stampOffice(ctx, &m)
@@ -597,6 +605,9 @@ func (o *Orchestrator) chatHistory(ctx context.Context, t *chatTurn) []ChatHisto
 
 func (o *Orchestrator) runTurn(ctx context.Context, t *chatTurn) {
 	if o.chatRefuseInjection(ctx, t) {
+		return
+	}
+	if o.chatSensitive(ctx, t) { // harassment, health, a report: the company's own channel, nothing stored (chat_sensitive.go)
 		return
 	}
 	if o.chatRemember(ctx, t) { // "recuerda que...": a fact for the memory, not a task

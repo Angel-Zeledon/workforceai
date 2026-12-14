@@ -73,6 +73,7 @@ import (
 	"aiworkforce/backend/internal/glossary"
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
+	"aiworkforce/backend/internal/hrlegal"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/integrations"
@@ -388,6 +389,11 @@ type Deps struct {
 	// Corporate (optional) groups the corporate-purchase features: deployment by waves, invoices and annual budgets,
 	// approval SLAs and the signed external approval (corporate.go); nil leaves their routes off.
 	Corporate *CorporateDeps
+	// HRLegal (optional) is the work of RR. HH. and Legal: contract calendar, transparency pack, payroll pre-review,
+	// confidential cases, e-signature hand-off, records of processing (hr_legal.go); HRRoster lists the people of
+	// departments for the training calendar. nil leaves the routes off.
+	HRLegal  *hrlegal.Service
+	HRRoster hrlegal.Roster
 	// ExtDocs (optional) reads the company's Microsoft 365 and Google Drive where they live, with each person's permissions
 	// (extdocs.go); nil leaves the routes off.
 	ExtDocs *extdocs.Service
@@ -625,6 +631,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountExtDocs(r)       // Microsoft 365 and Google Drive read where they live (extdocs.go)
 			s.mountBudgetCaps(r)    // mode and period of the caps, extra amounts (budget_caps.go)
 			s.mountChargeback(r)    // «Imputación»: allocation by cost centre, close, export (chargeback.go)
+			s.mountHRLegal(r)       // RR. HH. and Legal work: contracts, packs, payroll review, cases, signing (hr_legal.go)
 			s.mountCorporate(r)     // rollout by waves, invoices, annual budgets, approval SLAs (corporate.go)
 			s.mountDirectory(r)     // directory from the IdP: claims, department mapping, review queue (directory.go)
 			s.mountAccessReviews(r) // periodic certification of access (access_reviews.go)

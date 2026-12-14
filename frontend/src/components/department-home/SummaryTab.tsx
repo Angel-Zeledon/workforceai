@@ -16,6 +16,8 @@ import { btnGhost, btnPrimary } from "../org/shared";
 import { ErrorNote } from "../ui/ErrorNote";
 import { DeptScene } from "./DeptScene";
 import { UpcomingCycle } from "./UpcomingCycle";
+import { HrLegalLink } from "../hrlegal/HrLegalLink";
+import { isHrLegalOffice } from "@/lib/hrLegalLogic";
 
 /** «Resumen»: the department's 3D office in a small card, how many agents and people it has, four figures and what waits
  *  for the leader's approval. Everything comes from the same places as the rest of the app (approvals, traces, budget). */
@@ -83,6 +85,8 @@ export function SummaryTab({ office, branch, onGo }: { office: DeptOffice; branc
           </div>
         </div>
       </div>
+
+      {isHrLegalOffice(office.name) && <HrLegalLink testid="dept-hrlegal-link" />}
 
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={t("dh.sum.figures")}>
         {figure("dept-fig-budget", t("dh.fig.budget"), pct === undefined ? "…" : pct === null ? t("dh.fig.noCap") : `${pct}%`, pct === null ? t("dh.fig.noCap.hint") : t("dh.fig.budget.hint"), "budget")}

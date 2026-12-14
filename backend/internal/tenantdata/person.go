@@ -117,6 +117,10 @@ func (p PersonPlan) Total() int64 { return p.Deleted + p.Deattributed + p.Mentio
 type MentionColumn struct {
 	Table, Column string
 	JSON          bool
+	// NoExport: scrubbed on erasure, but its rows are not copied into the access export: they belong to other people's
+	// confidential records (an investigation, a payroll review) and are given, if at all, through the company's legal
+	// route (internal/hrlegal), not by a download.
+	NoExport bool
 }
 
 // PersonMentionColumns are the places where other people's work may quote the person.
@@ -130,6 +134,11 @@ var PersonMentionColumns = []MentionColumn{
 	{Table: "activity", Column: "text"},
 	{Table: "approvals", Column: "title"}, {Table: "approvals", Column: "details"},
 	{Table: "conversation_contexts", Column: "summary"},
+	// RR. HH. and Legal (internal/hrlegal): contracts, rights requests and certificates quote the person (exported and
+	// scrubbed); confidential cases and payroll reviews are scrubbed on erasure but never put in a download. A legal hold
+	// on the person (opened with every case) stops the erasure while a case is open.
+	{Table: "hl_docs", Column: "data", JSON: true},
+	{Table: "hl_private", Column: "data", JSON: true, NoExport: true},
 }
 
 // personTerms are the strings that identify the person in free text and in JSON.

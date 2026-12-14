@@ -1,0 +1,92 @@
+{
+  "schema": "aiw.workflow_template/1",
+  "key": "contract_renewal",
+  "version": 1,
+  "category": "legal",
+  "name_key": "tpl.name",
+  "description_key": "tpl.description",
+  "request_key": "tpl.request",
+  "params": [
+    {
+      "key": "contract",
+      "label_key": "param.contract",
+      "required": true
+    },
+    {
+      "key": "notice_deadline",
+      "label_key": "param.notice_deadline",
+      "required": false,
+      "default_key": "param.notice_deadline.default"
+    }
+  ],
+  "steps": [
+    {
+      "key": "review_terms",
+      "title_key": "step.review_terms.title",
+      "description_key": "step.review_terms.desc",
+      "agent_role": "legal",
+      "depends_on": []
+    },
+    {
+      "key": "performance",
+      "title_key": "step.performance.title",
+      "description_key": "step.performance.desc",
+      "agent_role": "operations",
+      "depends_on": []
+    },
+    {
+      "key": "decide_renewal",
+      "title_key": "step.decide_renewal.title",
+      "description_key": "step.decide_renewal.desc",
+      "agent_role": "legal",
+      "depends_on": [
+        "review_terms",
+        "performance"
+      ],
+      "signoff": true
+    },
+    {
+      "key": "notice_or_amend",
+      "title_key": "step.notice_or_amend.title",
+      "description_key": "step.notice_or_amend.desc",
+      "agent_role": "legal",
+      "depends_on": [
+        "decide_renewal"
+      ]
+    }
+  ],
+  "i18n": {
+    "es": {
+      "tpl.name": "Renovación de contrato",
+      "tpl.description": "Revisa las condiciones y el desempeño antes de la fecha límite de aviso; una persona decide renovar, renegociar o terminar, y solo entonces se prepara el aviso o la adenda. Nada se envía ni se firma sin aprobación.",
+      "tpl.request": "Preparar la decisión de renovación de {{contract}} antes del {{notice_deadline}}",
+      "param.contract": "Contrato",
+      "param.notice_deadline": "Fecha límite de aviso",
+      "param.notice_deadline.default": "fecha límite por confirmar",
+      "step.review_terms.title": "Revisar las condiciones de {{contract}}",
+      "step.review_terms.desc": "Resumir vigencia, renovación automática, preaviso, importe y penalizaciones de {{contract}}, citando la cláusula de cada dato, y señalar lo que conviene renegociar.",
+      "step.performance.title": "Desempeño y uso de {{contract}}",
+      "step.performance.desc": "Reunir con el responsable cómo ha funcionado el contrato: cumplimiento, incidencias y costo frente a lo previsto.",
+      "step.decide_renewal.title": "Decisión: renovar, renegociar o terminar",
+      "step.decide_renewal.desc": "El responsable del contrato, con Legal, decide antes de la fecha límite de aviso ({{notice_deadline}}) y deja el motivo por escrito. La decisión es de una persona.",
+      "step.notice_or_amend.title": "Aviso o adenda de {{contract}}",
+      "step.notice_or_amend.desc": "Según la decisión, redactar el aviso de no renovación o la adenda de renovación. Se envía o se firma solo con aprobación. Revisa con tu asesor las formalidades del aviso."
+    },
+    "en": {
+      "tpl.name": "Contract renewal",
+      "tpl.description": "Reviews the terms and performance before the notice deadline; a person decides to renew, renegotiate or end, and only then is the notice or the amendment prepared. Nothing is sent or signed without approval.",
+      "tpl.request": "Prepare the renewal decision for {{contract}} before {{notice_deadline}}",
+      "param.contract": "Contract",
+      "param.notice_deadline": "Notice deadline",
+      "param.notice_deadline.default": "deadline to be confirmed",
+      "step.review_terms.title": "Review the terms of {{contract}}",
+      "step.review_terms.desc": "Summarize term, automatic renewal, notice period, amount and penalties of {{contract}}, citing the clause of each item, and flag what is worth renegotiating.",
+      "step.performance.title": "Performance and use of {{contract}}",
+      "step.performance.desc": "Gather with the owner how the contract has worked: compliance, incidents and cost against plan.",
+      "step.decide_renewal.title": "Decision: renew, renegotiate or end",
+      "step.decide_renewal.desc": "The contract owner, with Legal, decides before the notice deadline ({{notice_deadline}}) and records the reason in writing. The decision is a person's.",
+      "step.notice_or_amend.title": "Notice or amendment for {{contract}}",
+      "step.notice_or_amend.desc": "According to the decision, draft the non-renewal notice or the renewal amendment. It is sent or signed only with approval. Check the formalities of the notice with your adviser."
+    }
+  }
+}

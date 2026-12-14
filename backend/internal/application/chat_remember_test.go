@@ -13,7 +13,12 @@ import (
 
 func rememberWorld(t *testing.T) (*harness, *chatRT, *memory.Service, *[]string) {
 	t.Helper()
-	rt := newChatRuntime(fixedRoute("question", "general", primary("sales")))
+	h, rt, svc, audits := rememberWorldWith(t, newChatRuntime(fixedRoute("question", "general", primary("sales"))))
+	return h, rt, svc, audits
+}
+
+func rememberWorldWith(t *testing.T, rt *chatRT) (*harness, *chatRT, *memory.Service, *[]string) {
+	t.Helper()
 	h := newChat(t, rt, nil)
 	store := memory.NewMemStore()
 	var mu sync.Mutex

@@ -63,6 +63,8 @@ type Orchestrator struct {
 	citeRes CitationResolver // optional: artifact cells for the evidence chain (evidence.go)
 	// peopleScope (optional) reads the ficha category «decisiones sobre personas» (peopledecision.go).
 	peopleScope PeopleDecisionScope
+	// sensitive (optional) routes a sensitive narrative to the company's own channel before any agent sees it (chat_sensitive.go).
+	sensitive SensitiveGuard
 	wsSrc       WorkspaceSource // optional: the agent's drive folders (workspace_flow.go)
 	files       chatFiles       // files agents wrote per task and the resolver of paths (chat_files.go)
 	skillSrc    SkillSource     // optional: the agent's active skills (skills_flow.go)

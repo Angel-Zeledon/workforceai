@@ -64,6 +64,9 @@ var NoRLSTables = map[string]string{
 var ExcludedFromExport = map[string]string{
 	"durable_jobs": "leases of the shared job queue (which server instance runs a request): operational, no business data; purged with the organization",
 	"oauth_states": "in-flight OAuth handshakes: hashed state and sealed PKCE verifier only",
+	// Cases (investigation, litigation), their notes and access log, and the payroll reviews are readable only by the people
+	// named in them, through internal/hrlegal: an organization export that an administrator downloads must not carry them.
+	"hl_private": "confidential cases and payroll reviews: readable only through hrlegal by the people named in them",
 	// The passage index (migration 690) is derived data: a copy of the text of
 	// the drive files (exported themselves) plus provider embeddings. Purged with
 	// the organization; doc_index_state / doc_index_settings / doc_embed_usage are exported.

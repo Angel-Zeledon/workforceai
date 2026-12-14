@@ -86,6 +86,8 @@ func TestWorkflowsKeepTheirSignOffs(t *testing.T) {
 		"supplier_bank_change": {"call_verification", "approve_change"},
 		"hiring_process":      {"requisition"},
 		"employee_onboarding": {"approve_payroll"},
+		"employee_offboarding": {"verify_settlement"}, // the settlement is calculated by the payroll system and a person verifies it
+		"contract_renewal":     {"decide_renewal"},    // renew, renegotiate or end is a person's decision
 		"expense_audit":       {"approve_findings"},
 	}
 	for key, steps := range want {

@@ -8,6 +8,7 @@ import { companyHref, heldFunctions, resolveTab, traceHref, visibleTabs, COMPANY
 import { PageHeader, PageSkeleton, EmptyState } from "../nav/ui2";
 import { Btn } from "../ui";
 import { CompanySideCard } from "./SideCard";
+import { HrLegalLink } from "../hrlegal/HrLegalLink";
 import { TabBody, useCompanyRows } from "./TabPanels";
 
 function Inner() {
@@ -43,7 +44,10 @@ function Inner() {
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:pr-6">
             <div role="tabpanel" className="min-w-0"><TabBody tab={tab} rows={rows} err={err} onReload={() => void reload()} canTrace={canTrace} /></div>
-            <div className="px-4 pb-6 pt-4 lg:px-0"><CompanySideCard rows={rows} canTrace={canTrace} /></div>
+            <div className="space-y-3 px-4 pb-6 pt-4 lg:px-0">
+              <CompanySideCard rows={rows} canTrace={canTrace} />
+              {heldFunctions(held).includes("compliance") && <HrLegalLink testid="company-hrlegal-link" />}
+            </div>
           </div>
         </>
       )}

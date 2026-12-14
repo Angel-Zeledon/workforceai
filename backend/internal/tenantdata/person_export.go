@@ -75,6 +75,9 @@ func (s *Schema) personExportTables() ([]ExportTable, map[string]string) {
 		if t == nil {
 			continue
 		}
+		if _, skip := ExcludedFromExport[n]; skip && n == "hl_private" {
+			continue // confidential cases and payroll: other people's records, never in a download (they are scrubbed on erasure)
+		}
 		et := ExportTable{Name: n, Kind: t.Kind, Scope: "(" + strings.Join(preds[n], " OR ") + ")"}
 		for _, c := range t.Columns {
 			switch {
@@ -153,7 +156,7 @@ func (s *Service) ExportPerson(ctx context.Context, orgID, userID, actor string,
 	// Notes and records that quote her.
 	pat := termsOf(p).pg()
 	for _, mc := range PersonMentionColumns {
-		if !sc.mentionColumnExists(mc) {
+		if !sc.mentionColumnExists(mc) || mc.NoExport {
 			continue
 		}
 		mt, err := writeMentions(ctx, tx, zw, mc, pat, args)
