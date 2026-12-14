@@ -199,7 +199,8 @@
     "finetune": "Ajuste fino",
     "modelExtensions": "Métricas y estimadores propios",
     "runCharts": "Gráficas de ejecuciones",
-    "runChart": "Gráfica de ejecuciones"
+    "runChart": "Gráfica de ejecuciones",
+    "agent": "Agente"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {
@@ -208,7 +209,8 @@
     "transforms": "Modelos SQL",
     "dashboards": "Paneles de control",
     "queries": "Editor SQL",
-    "explore": "Explorar"
+    "explore": "Explorar",
+    "agents": "Agentes de IA"
   },
   "groups": {
     "home": "Inicio",

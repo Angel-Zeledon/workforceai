@@ -16,6 +16,8 @@ import type { TFunction } from 'i18next';
 import {
   Activity,
   Boxes,
+  Bot,
+  Brain,
   Building2,
   Cpu,
   Network,
@@ -23,11 +25,13 @@ import {
   FileUp,
   FolderKanban,
   Gauge,
+  Globe,
   HardDrive,
   Infinity as InfinityIcon,
   KeyRound,
   Layers,
   Mail,
+  Play,
   Radio,
   RotateCcw,
   Rocket,
@@ -38,6 +42,7 @@ import {
   Users,
   Wallet,
   LayoutDashboard,
+  Zap,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -103,6 +108,11 @@ const USAGE_LABEL_KEYS = {
   manual_links: 'usagePlan.usageLabels.manualLinks',
   rls_policies: 'usagePlan.usageLabels.rlsPolicies',
   embed_tokens: 'usagePlan.usageLabels.embedTokens',
+  ai_agents: 'usagePlan.usageLabels.aiAgents',
+  agent_runs_today: 'usagePlan.usageLabels.agentRunsToday',
+  agent_triggers: 'usagePlan.usageLabels.agentTriggers',
+  agent_publications: 'usagePlan.usageLabels.agentPublications',
+  agent_memory_items: 'usagePlan.usageLabels.agentMemoryItems',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -150,6 +160,11 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   manual_links: Network,
   rls_policies: KeyRound,
   embed_tokens: KeyRound,
+  ai_agents: Bot,
+  agent_runs_today: Play,
+  agent_triggers: Zap,
+  agent_publications: Globe,
+  agent_memory_items: Brain,
 };
 
 const QUOTA_HELP = {
@@ -197,6 +212,11 @@ const QUOTA_HELP = {
   manual_links: 'entities.quotaManualLinks',
   rls_policies: 'workspace.quotaRlsPolicies',
   embed_tokens: 'workspace.quotaEmbedTokens',
+  ai_agents: 'workspace.quotaAiAgents',
+  agent_runs_today: 'workspace.quotaAgentRuns',
+  agent_triggers: 'workspace.quotaAgentTriggers',
+  agent_publications: 'workspace.quotaAgentPublications',
+  agent_memory_items: 'workspace.quotaAgentMemory',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

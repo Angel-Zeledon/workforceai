@@ -304,7 +304,7 @@
       "start": "Hacer una pregunta",
       "labeling": "Etiquetado de datos",
       "labelingProject": "Etiquetado de datos",
-      "explore": "Explorar datos",
+      "explore": "Explorar",
       "featureStore": "Almacén de variables",
       "dashboards": "Paneles",
       "trainingJobs": "Trabajos de entrenamiento",
@@ -323,7 +323,6 @@
       "inbox": "Bandeja",
       "requests": "Solicitudes",
       "queries": "SQL",
-      "explore": "Explorar",
       "metrics": "Métricas",
       "semantic": "Modelos semánticos",
       "subscriptions": "Suscripciones",
@@ -337,7 +336,9 @@
       "agents": "Agentes",
       "finetune": "Ajuste fino",
       "costs": "Costes",
-      "projects": "Proyectos"
+      "projects": "Proyectos",
+      "agent": "Agente de IA",
+      "agentChat": "Chat"
     }
   },
   "access": {

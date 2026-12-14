@@ -304,7 +304,7 @@
       "start": "Ask a question",
       "labeling": "Data labeling",
       "labelingProject": "Data labeling",
-      "explore": "Explore data",
+      "explore": "Explore",
       "featureStore": "Feature store",
       "dashboards": "Dashboards",
       "trainingJobs": "Training jobs",
@@ -323,7 +323,6 @@
       "inbox": "Inbox",
       "requests": "Requests",
       "queries": "SQL",
-      "explore": "Explore",
       "metrics": "Metrics",
       "semantic": "Semantic models",
       "subscriptions": "Subscriptions",
@@ -337,7 +336,9 @@
       "agents": "Agents",
       "finetune": "Fine-tuning",
       "costs": "Costs",
-      "projects": "Projects"
+      "projects": "Projects",
+      "agent": "AI agent",
+      "agentChat": "Chat"
     }
   },
   "access": {

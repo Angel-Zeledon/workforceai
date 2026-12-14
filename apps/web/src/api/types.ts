@@ -2333,6 +2333,11 @@ export interface PlanLimits {
   max_agents?: number | null;
   max_agent_runs_per_day?: number | null;
   max_agent_steps?: number | null;
+  /** agents-ship: triggers, publications and long-term memory items per workspace; tasks per evaluation set. */
+  max_agent_triggers?: number | null;
+  max_agent_publications?: number | null;
+  max_agent_memory_items?: number | null;
+  max_agent_eval_cases?: number | null;
 }
 
 export interface UsageItem {
@@ -2380,7 +2385,12 @@ export interface UsageItem {
     | 'embed_tokens'
     | 'semantic_models'
     | 'dashboards'
-    | 'saved_queries';
+    | 'saved_queries'
+    | 'ai_agents'
+    | 'agent_runs_today'
+    | 'agent_triggers'
+    | 'agent_publications'
+    | 'agent_memory_items';
   label: string;
   current: number;
   /** `null` means unlimited. */

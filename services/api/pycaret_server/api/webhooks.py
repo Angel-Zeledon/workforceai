@@ -66,6 +66,10 @@ VALID_EVENT_TYPES = {
     "registry.alias_removed",
     "registry.approval_requested",
     "registry.approval_decided",
+    # agents-ship: AI agent runs and the tool calls they wait on.
+    "agent.run_finished",
+    "agent.approval_requested",
+    "agent.published",
 }
 
 

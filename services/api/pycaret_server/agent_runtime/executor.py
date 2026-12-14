@@ -34,7 +34,7 @@ from pycaret_server.agent_runtime import jsonschema_lite
 from pycaret_server.agent_runtime import spec as spec_mod
 from pycaret_server.agent_runtime import tools as tools_mod
 from pycaret_server.agent_runtime.errors import AgentError
-from pycaret_server.agent_runtime.model_port import RUNTIME_RULES, port_for
+from pycaret_server.agent_runtime.model_port import RUNTIME_RULES
 from pycaret_server.agent_runtime.models import (
     AgentRtAgent,
     AgentRtApproval,
@@ -135,11 +135,15 @@ def _finish(db: Session, run: AgentRtRun, status: str, *, code: str | None = Non
         )
     ):
         ap.state = "cancelled"
+    from pycaret_server.agent_runtime import ship
+
+    ship.record_reply(db, run)  # the conversation is complete when the run reads as finished
     db.commit()
     from pycaret_server.agent_runtime import tracing
 
     tracing.export_finished(db, run)
     _audit(db, run)
+    ship.after_finish(db, run)
     return status
 
 
@@ -223,15 +227,17 @@ def _prompt(db: Session, run: AgentRtRun, spec: dict[str, Any], lim: dict[str, i
         system += "\nThe final answer must match this JSON schema: " + json.dumps(
             spec["output_schema"]
         )
-    user = json.dumps(
-        {
-            "task_input": run.input,
-            "tools": catalogue,
-            "history": _history(db, run),
-            "steps_left": max(0, lim["max_steps"] - run.steps),
-        },
-        default=str,
-    )
+    body: dict[str, Any] = {
+        "task_input": run.input,
+        "tools": catalogue,
+        "history": _history(db, run),
+        "steps_left": max(0, lim["max_steps"] - run.steps),
+    }
+    from pycaret_server.agent_runtime import ship
+
+    # agents-ship: conversation, recalled memory and retrieved passages (all untrusted data).
+    body.update(ship.prompt_context(db, run, spec))
+    user = json.dumps(body, default=str)
     return system, user
 
 
@@ -254,7 +260,7 @@ def _catalogue(spec: dict[str, Any], client: PlatformClient) -> list[dict[str, A
 
 
 def _run_tool(db: Session, run: AgentRtRun, step: AgentRtStep, tool: tools_mod.Tool,
-              client: PlatformClient) -> None:  # fmt: skip
+              client: PlatformClient, spec: dict[str, Any] | None = None) -> None:  # fmt: skip
     step.status = "running"
     step.started_at = step.started_at or now()
     run.tool_calls += 1
@@ -263,7 +269,8 @@ def _run_tool(db: Session, run: AgentRtRun, step: AgentRtStep, tool: tools_mod.T
     db.commit()
     t0 = time.perf_counter()
     ctx = tools_mod.ToolContext(
-        client=client, workspace_id=run.workspace_id, idem_key=step.idem_key or ""
+        client=client, workspace_id=run.workspace_id, idem_key=step.idem_key or "",
+        run_id=run.id, spec=spec,
     )
     try:
         result = tool.handler(ctx, dict(step.input or {}))
@@ -337,10 +344,21 @@ def _judge(db: Session, run: AgentRtRun, step: AgentRtStep, spec: dict[str, Any]
         return "agent_limit_tool_calls"
     if tool.risk != "read" and run.write_calls >= lim["max_write_calls"]:
         return "agent_limit_write_calls"
+    if mode == "auto" and tool.risk != "read" and (run.trigger or {}).get("channel") == "chat_page":
+        mode = "approve"  # anonymous chat-page visitors never cause a change by themselves
+    if tool.risk != "read" and getattr(run, "eval_run_id", None):
+        # agents-ship: an evaluation never changes anything: the call is recorded (for the
+        # trajectory checks) and shown to the model as simulated.
+        step.status, step.error_code = "denied", "agent_eval_simulated"
+        step.output = {"simulated": True, "note": "evaluation run: actions are not executed"}
+        step.ended_at = now()
+        run.tool_calls += 1
+        db.commit()
+        return None
     if mode == "approve":
         _open_approval(db, run, step, tool, thought)
         return "wait"
-    _run_tool(db, run, step, tool, client)
+    _run_tool(db, run, step, tool, client, spec)
     return None
 
 
@@ -357,14 +375,14 @@ def _resume_step(db: Session, run: AgentRtRun, step: AgentRtStep, spec: dict[str
     if step.status == "approved":
         if tool.risk != "read" and run.write_calls >= lim["max_write_calls"]:
             return "agent_limit_write_calls"
-        _run_tool(db, run, step, tool, client)
+        _run_tool(db, run, step, tool, client, spec)
         return None
     if step.status == "running":
         if tool.risk == "read" or tool.replay_safe:
             run.tool_calls -= 1  # counted again by _run_tool
             if tool.risk != "read":
                 run.write_calls -= 1
-            _run_tool(db, run, step, tool, client)
+            _run_tool(db, run, step, tool, client, spec)
             return None
         step.status, step.error_code, step.ended_at = "error", "agent_tool_outcome_unknown", now()
         db.commit()
@@ -400,7 +418,15 @@ def execute(run_id: str, owner: str | None = None) -> str:
             run.started_at = t
         db.commit()
         slice_start = time.monotonic()
-        client = PlatformClient(user, run_id=run.id)
+        from pycaret_server.agent_runtime import ship
+
+        try:
+            client = ship.client_for(db, run, spec, user)
+            stop = ship.before_first_step(db, run, spec)
+        except AgentError as exc:
+            return _finish(db, run, "failed", code=exc.code, params=exc.params or None)
+        if stop:
+            return _finish(db, run, "failed", code=stop)
         catalogue: list[dict[str, Any]] | None = None
         try:
             while True:
@@ -414,6 +440,9 @@ def execute(run_id: str, owner: str | None = None) -> str:
                 if run.tokens_in + run.tokens_out > lim["max_tokens"]:
                     return _finish(db, run, "failed", code="agent_limit_tokens",
                                    params={"limit": lim["max_tokens"]})  # fmt: skip
+                cost_stop = ship.cost_stop(db, run, spec)
+                if cost_stop:
+                    return _finish(db, run, "failed", code=cost_stop[0], params=cost_stop[1])
                 run.lease_until = now() + timedelta(seconds=LEASE_SECONDS)
                 db.commit()
 
@@ -446,7 +475,7 @@ def execute(run_id: str, owner: str | None = None) -> str:
                                   span_id=new_span_id(), parent_span_id=run.root_span_id,
                                   started_at=started, input_hash=_hash(prompt))  # fmt: skip
                 try:
-                    d = port_for(db, run.workspace_id).decide(system=system, user=prompt)
+                    d = ship.port(db, run, spec).decide(system=system, user=prompt)
                 except AgentError as exc:
                     llm.status, llm.error_code = "error", exc.code
                     llm.output = {"error": exc.code}
@@ -482,9 +511,13 @@ def execute(run_id: str, owner: str | None = None) -> str:
                         db.add(llm)
                         db.commit()
                         continue
+                    blocked, answer = ship.guard_output(db, run, spec, d.answer)
                     db.add(llm)
                     db.commit()
-                    return _finish(db, run, "succeeded", output={"answer": d.answer})
+                    if blocked:
+                        return _finish(db, run, "failed", code="agent_guardrail_blocked",
+                                       params={"direction": "output", "rules": blocked})  # fmt: skip
+                    return _finish(db, run, "succeeded", output={"answer": answer})
 
                 db.add(llm)
                 db.flush()

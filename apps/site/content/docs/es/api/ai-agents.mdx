@@ -1,5 +1,5 @@
 ---
-sourceHash: "b19a5428ca05"
+sourceHash: "6fa659606034"
 title: "Agentes de IA"
 description: "Define agentes con instrucciones, herramientas y límites versionados, ejecútalos por pasos, aprueba las acciones que cambian algo y lee cada paso como una traza. Cada modelo desplegado puede ser una herramienta."
 status: complete
@@ -107,3 +107,8 @@ Cada ejecución es una traza: la ejecución es un span `agent`, cada decisión u
 ## Límites
 
 En la cuenta de evaluación alojada: 5 agentes por espacio de trabajo, 50 ejecuciones por espacio de trabajo y día UTC y 12 pasos por ejecución. Una licencia para tu propio servidor no tiene esos límites; aun así, un administrador del servidor puede fijar techos con `PYCARET_AGENTRT_MAX_STEPS` (por defecto 50) y `PYCARET_AGENTRT_MAX_TIMEOUT_SECONDS` (por defecto 1800). `PYCARET_AGENTRT_WORKERS` fija cuántas ejecuciones avanzan a la vez en el proceso de la API cuando no se usa Redis (por defecto 2) y `PYCARET_AGENTRT_TOOL_OUTPUT_CHARS` cuánto de un resultado de herramienta ve el modelo (por defecto 8000).
+
+## Siguientes pasos
+
+- [Publicar un agente de IA](/docs/api/agent-publishing/): un endpoint compatible con OpenAI, una página de chat alojada y una herramienta MCP detrás de una compuerta de regresión.
+- [Disparadores, memoria y evaluación de agentes](/docs/api/agent-operations/): programaciones, webhooks, eventos y pasos de pipeline; memoria de conversación y a largo plazo; conjuntos de tareas; la identidad propia del agente; presupuestos.

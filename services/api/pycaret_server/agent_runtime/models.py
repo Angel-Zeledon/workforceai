@@ -45,6 +45,8 @@ class AgentRtAgent(UUIDMixin, TimestampMixin, Base):
     #: ``active`` | ``archived`` (an archived agent keeps its runs but starts no new one).
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="active")
     latest_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: agents-ship: spend cap per UTC calendar month in micro-USD (``None``: no cap).
+    monthly_budget_micro: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_by: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -117,6 +119,10 @@ class AgentRtRun(UUIDMixin, TimestampMixin, Base):
     elapsed_s: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # agents-ship: the conversation, the published alias and the evaluation a run belongs to.
+    thread_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    publication_id: Mapped[str | None] = mapped_column(String(36))
+    eval_run_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 class AgentRtStep(UUIDMixin, Base):
@@ -182,3 +188,224 @@ class AgentRtApproval(UUIDMixin, TimestampMixin, Base):
     )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decision_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+# ====================================================================== agents-ship (wave 1)
+# Publishing, triggers, memory, evaluations, identity and budgets (migration ``0d0593f1f307``).
+# Runs gain ``thread_id`` / ``publication_id`` / ``eval_run_id``; agents gain a monthly budget.
+
+
+
+class AgentRtPublication(UUIDMixin, TimestampMixin, Base):
+    """A published agent: a stable alias pinned to one immutable version.
+
+    Served as an OpenAI-compatible chat endpoint (``/llm/v1/agents/{alias}``, or
+    ``model="agent:{alias}"`` on the gateway), an optional hosted chat page / embeddable widget
+    (signed embed token) and an optional MCP tool. Moving the alias to another version passes
+    the regression gate when one is set.
+    """
+
+    __tablename__ = "agentrt_publications"
+    __table_args__ = (UniqueConstraint("workspace_id", "alias", name="uq_agentrt_pub_alias"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    alias: Mapped[str] = mapped_column(String(80), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Hosted chat page and embeddable widget (anonymous visitors holding the embed token).
+    chat_page: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    #: Listed as a tool by the MCP server.
+    mcp: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    allowed_origins: Mapped[list[str] | None] = mapped_column(JSON)
+    #: sha256 of the current embed token (rotating it revokes every copy).
+    embed_hash: Mapped[str | None] = mapped_column(String(64))
+    embed_prefix: Mapped[str | None] = mapped_column(String(12))
+    #: Anonymous chat page messages per UTC day (``None``: the server default).
+    public_daily_cap: Mapped[int | None] = mapped_column(Integer)
+    gate_eval_set_id: Mapped[str | None] = mapped_column(String(36))
+    gate_min_score: Mapped[float | None] = mapped_column(Float)
+    #: Result of the last gate check: ``{version, eval_run_id, score, passed, reason}``.
+    last_gate: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class AgentRtTrigger(UUIDMixin, TimestampMixin, Base):
+    """What starts an agent by itself: a schedule, an inbound webhook, a platform event or a
+    pipeline step (``pipeline`` triggers are informative; the step is the pipeline's)."""
+
+    __tablename__ = "agentrt_triggers"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: ``schedule`` | ``webhook`` | ``event``.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: Run input; a webhook / event payload is added under ``payload``.
+    input: Mapped[Any] = mapped_column(JSON, nullable=True)
+    #: Pinned version (``None``: the latest).
+    version: Mapped[int | None] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    min_interval_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    secret_hash: Mapped[str | None] = mapped_column(String(64))
+    secret_prefix: Mapped[str | None] = mapped_column(String(12))
+    scheduled_job_id: Mapped[str | None] = mapped_column(String(36))
+    last_fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    last_run_id: Mapped[str | None] = mapped_column(String(36))
+    #: The person runs are filed under (tools run as them, or as the agent identity).
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class AgentRtThread(UUIDMixin, TimestampMixin, Base):
+    """A conversation: the messages of every run that named the same thread."""
+
+    __tablename__ = "agentrt_threads"
+    __table_args__ = (UniqueConstraint("agent_id", "key", name="uq_agentrt_thread_key"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: The caller's thread id (``user`` of an OpenAI call, a chat page session, ...).
+    key: Mapped[str] = mapped_column(String(120), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200))
+    messages: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class AgentRtMessage(UUIDMixin, Base):
+    """One message of a thread (``user`` or ``assistant``)."""
+
+    __tablename__ = "agentrt_messages"
+    __table_args__ = (UniqueConstraint("thread_id", "seq", name="uq_agentrt_message_seq"),)
+
+    thread_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_threads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(12), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    run_id: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AgentRtMemory(UUIDMixin, Base):
+    """One long-term memory item of an agent (plain text, retrieved lexically)."""
+
+    __tablename__ = "agentrt_memories"
+    __table_args__ = (Index("ix_agentrt_memories_agent_created", "agent_id", "created_at"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_agents.id", ondelete="CASCADE"), nullable=False
+    )
+    #: ``agent`` (shared by every conversation) or ``thread:<key>``.
+    scope: Mapped[str] = mapped_column(String(140), nullable=False, default="agent")
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    run_id: Mapped[str | None] = mapped_column(String(36))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class AgentRtEvalSet(UUIDMixin, TimestampMixin, Base):
+    """A dataset of tasks for one agent: input, expected outcome or rubric, trajectory checks."""
+
+    __tablename__ = "agentrt_eval_sets"
+    __table_args__ = (UniqueConstraint("agent_id", "name", name="uq_agentrt_evalset_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    cases: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    #: Score (0..1) a version needs on this set to pass the gate.
+    pass_threshold: Mapped[float] = mapped_column(Float, nullable=False, default=0.8)
+    #: LLM endpoint alias that grades rubric tasks (the gateway's budget applies).
+    judge_endpoint: Mapped[str | None] = mapped_column(String(100))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class AgentRtEvalRun(UUIDMixin, TimestampMixin, Base):
+    """One evaluation of one agent version on one task set (one agent run per case)."""
+
+    __tablename__ = "agentrt_eval_runs"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    eval_set_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_eval_sets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: ``running`` | ``passed`` | ``failed`` | ``error``.
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="running")
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    score: Mapped[float | None] = mapped_column(Float)
+    passed_cases: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_cases: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: One entry per case: ``{index, run_id, status, score, checks: [...]}``.
+    results: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+    cost_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class AgentRtIdentity(UUIDMixin, TimestampMixin, Base):
+    """An agent's own identity: a service user, its workspace role and an API key with chosen
+    scopes. A version whose spec says ``run_as: "agent"`` calls tools with this key, so the
+    audit log names the agent and the key's scopes bound what it can do."""
+
+    __tablename__ = "agentrt_identities"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agentrt_agents.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    api_key_id: Mapped[str | None] = mapped_column(String(36))
+    key_encrypted: Mapped[str | None] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )

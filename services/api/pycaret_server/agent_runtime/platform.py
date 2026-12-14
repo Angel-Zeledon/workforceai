@@ -44,9 +44,11 @@ class Response:
 
 
 class PlatformClient:
-    def __init__(self, user: Any, *, run_id: str) -> None:
+    def __init__(self, user: Any, *, run_id: str, api_key: str | None = None) -> None:
         self.user = user
         self.run_id = run_id
+        #: agents-ship: the agent's own API key (``run_as: "agent"``): its scopes apply.
+        self.api_key = api_key
 
     def token_for(self) -> str:
         from pycaret_server.auth import create_access_token
@@ -71,7 +73,10 @@ class PlatformClient:
     ) -> Response:
         import httpx
 
-        headers = {"Authorization": f"Bearer {self.token_for()}", "X-Agent-Run": self.run_id}
+        if self.api_key:
+            headers = {"X-API-Key": self.api_key, "X-Agent-Run": self.run_id}
+        else:
+            headers = {"Authorization": f"Bearer {self.token_for()}", "X-Agent-Run": self.run_id}
         if idem_key:
             headers["Idempotency-Key"] = idem_key
 

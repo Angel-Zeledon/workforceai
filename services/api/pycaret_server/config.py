@@ -260,6 +260,12 @@ class PlanLimits(BaseModel):
     max_agents: int | None = Field(default=None, ge=0)
     max_agent_runs_per_day: int | None = Field(default=None, ge=0)
     max_agent_steps: int | None = Field(default=None, ge=1)
+    # agents-ship: triggers, published aliases, long-term memory items (workspace-wide) and
+    # tasks of one agent evaluation set. ``None`` = unlimited.
+    max_agent_triggers: int | None = Field(default=None, ge=0)
+    max_agent_publications: int | None = Field(default=None, ge=0)
+    max_agent_memory_items: int | None = Field(default=None, ge=0)
+    max_agent_eval_cases: int | None = Field(default=None, ge=1)
     # AutoML run caps: most algorithms one run may try, and the longest wall-clock
     # budget (minutes) of one run. A run that asks for more (or for no budget)
     # is cut to these and the run says so. ``None`` = no plan cap.
@@ -410,6 +416,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_agents": 5,
         "max_agent_runs_per_day": 50,
         "max_agent_steps": 12,
+        "max_agent_triggers": 5,
+        "max_agent_publications": 3,
+        "max_agent_memory_items": 500,
+        "max_agent_eval_cases": 20,
         "max_reproductions_per_day": 10,
         "max_cost_budgets": 5,
         "max_compute_clusters": 1,
@@ -1826,6 +1836,17 @@ class Settings(BaseSettings):
     agentrt_tool_output_chars: int = Field(8000, ge=500, le=200_000)
     agentrt_max_steps: int = Field(50, ge=1, le=500)
     agentrt_max_timeout_seconds: int = Field(1800, ge=10, le=86_400)
+    # agents-ship: messages kept per conversation thread, long-term memory items kept per
+    # agent (oldest dropped first) and their default retention, how long a published-agent
+    # call waits for its run before answering "still working", anonymous chat-page messages
+    # per published agent per UTC day, evaluation cases per set, and the agent-call depth.
+    agentrt_thread_max_messages: int = Field(200, ge=10, le=10_000)
+    agentrt_memory_max_items: int = Field(2000, ge=10, le=100_000)
+    agentrt_memory_retention_days: int = Field(90, ge=1, le=3650)
+    agentrt_publish_wait_seconds: int = Field(60, ge=1, le=600)
+    agentrt_public_daily_cap: int = Field(200, ge=0, le=1_000_000)
+    agentrt_eval_max_cases: int = Field(50, ge=1, le=1000)
+    agentrt_max_depth: int = Field(3, ge=1, le=10)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)

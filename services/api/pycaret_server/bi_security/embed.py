@@ -34,6 +34,10 @@ from pycaret_server.config import get_settings
 from pycaret_server.db import EmbedToken
 from pycaret_server.errors import ApiError
 
+#: What a bi-rls embed token may open. Published agents (agents-ship) deliberately keep their own
+#: revocable ``age_<id>.<secret>`` chat tokens (``agent_runtime.publish``): those run tools as the
+#: publisher with approvals, daily caps and IP limits, while these carry row-security attributes
+#: for read-only BI views. The two never accept each other's tokens (INT22b decision).
 KINDS = frozenset({"data_source", "dashboard"})
 _ORIGIN = re.compile(r"^(https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?|http://(localhost|127\.0\.0\.1)(:\d{1,5})?)$")
 _LABEL = b"embed-v1"

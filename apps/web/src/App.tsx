@@ -40,7 +40,6 @@ const KnowledgePage = workplace('KnowledgePage');
 const MetricsPage = workplace('MetricsPage');
 const SemanticModelsPage = workplace('SemanticModelsPage');
 const SubscriptionsPage = workplace('SubscriptionsPage');
-const AgentsPage = workplace('AgentsPage');
 const CostsPage = workplace('CostsPage');
 const SchedulesPage = workplace('SchedulesPage');
 const TemplatesPage = workplace('TemplatesPage');
@@ -83,6 +82,8 @@ const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) 
 const StartFlow = lazy(() => import('@/pages/StartFlow').then((m) => ({ default: m.StartFlow })));
 const Transforms = lazy(() => import('@/pages/Transforms').then((m) => ({ default: m.Transforms })));
 const RagOps = lazy(() => import('@/pages/RagOps').then((m) => ({ default: m.RagOps })));
+const Agents = lazy(() => import('@/pages/Agents').then((m) => ({ default: m.Agents })));
+const PublicAgentChat = lazy(() => import('@/pages/PublicAgentChat').then((m) => ({ default: m.PublicAgentChat })));
 const NotebookServers = lazy(() => import('@/pages/NotebookServers').then((m) => ({ default: m.NotebookServers })));
 const DeviceApprove = lazy(() => import('@/pages/DeviceApprove').then((m) => ({ default: m.DeviceApprove })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
@@ -182,6 +183,7 @@ function AppRoutes() {
       <Route path="/legal/terms" element={<Terms />} />
       <Route path="/legal/privacy" element={<Privacy />} />
       <Route path="/legal/cookies" element={<Cookies />} />
+      <Route path="/a/:token" element={<PublicAgentChat />} />
       <Route
         element={
           <AuthGate>
@@ -207,7 +209,8 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/requests" element={<AreaPlaceholder area="requests" />} />
         <Route path="/workspaces/:wsId/semantic-models" element={<SemanticModelsPage />} />
         <Route path="/workspaces/:wsId/subscriptions" element={<SubscriptionsPage />} />
-        <Route path="/workspaces/:wsId/agents" element={<AgentsPage />} />
+        <Route path="/workspaces/:wsId/agents" element={<Agents />} />
+        <Route path="/workspaces/:wsId/agents/:agentId" element={<Agents />} />
         {/* nav-personas: daily-work places that left Settings and the Models tabs. */}
         <Route path="/workspaces/:wsId/knowledge" element={<KnowledgePage />} />
         <Route path="/workspaces/:wsId/metrics" element={<MetricsPage />} />

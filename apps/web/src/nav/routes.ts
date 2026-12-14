@@ -220,6 +220,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'public.cookies', path: '/legal/cookies', level: 'public', section: null, title: 'app.pageTitles.cookies', crumb: 'account' },
   { id: 'public.status', path: '/status', level: 'public', section: null, title: 'app.pageTitles.status', crumb: 'account' },
 
+  { id: 'public.agentChat', path: '/a/:token', level: 'public', section: null, title: 'app.pageTitles.agentChat', crumb: 'account' },
   // ── global
   { id: 'global.workspaces', path: '/', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
   // Deep links from docs/learning (`nav/go.ts`): redirects, never rendered.
@@ -300,6 +301,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'workspace.ragOps', path: `${W}/rag`, level: 'auto', section: 'rag', title: 'app.pageTitles.ragOps', crumb: 'ragOps' },
   { id: 'workspace.knowledge', path: `${W}/knowledge`, level: 'workspace', section: 'knowledge', title: 'app.pageTitles.knowledge', crumb: 'knowledge' },
   { id: 'workspace.agents', path: `${W}/agents`, level: 'workspace', section: 'agents', title: 'app.pageTitles.agents', crumb: 'agents' },
+  { id: 'workspace.agent', path: `${W}/agents/:agentId`, level: 'workspace', section: 'agents', title: 'app.pageTitles.agent', crumb: 'agent', parent: 'workspace.agents' },
   { id: 'workspace.finetune', path: `${W}/finetune`, level: 'workspace', section: 'finetune', title: 'app.pageTitles.finetune', crumb: 'finetune' },
 
   // Models trained from code (training jobs) or imported: served on the workspace's machines.

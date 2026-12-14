@@ -717,6 +717,14 @@ def run_validation_monitor(job_id: str) -> None:
     run_scheduled(job_id)
 
 
+@_emits_schedule_failed
+def run_agent_trigger(job_id: str) -> None:
+    """A schedule trigger of an AI agent (``agent_runtime.triggers``)."""
+    from pycaret_server.agent_runtime.triggers import run_schedule_tick
+
+    run_schedule_tick(job_id)
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -732,6 +740,8 @@ JOB_HANDLERS = {
     "model_monitor": run_model_monitor,
     "pipedag_run": run_pipedag,
     "notebook_run": run_notebook_run,
+    # agents-ship: schedule triggers of AI agents.
+    "agent_trigger": run_agent_trigger,
 }
 
 

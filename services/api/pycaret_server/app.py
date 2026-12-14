@@ -1061,6 +1061,13 @@ def create_app() -> FastAPI:
 
     app.include_router(agent_runtime_api.router, prefix="/api/v1")
     app.include_router(agent_tools.manifest_router, prefix="/api/v1")
+    # agents-ship: triggers, publishing (OpenAI-compatible, chat page, MCP), memory, evals.
+    from pycaret_server.api import agent_ship as agent_ship_api
+
+    app.include_router(agent_ship_api.router, prefix="/api/v1")
+    app.include_router(agent_ship_api.hooks_router, prefix="/api/v1")
+    app.include_router(agent_ship_api.public_router, prefix="/api/v1")
+    app.include_router(agent_ship_api.gateway_router)
     _agentrt_set_app(app)
 
     install_openapi(app)

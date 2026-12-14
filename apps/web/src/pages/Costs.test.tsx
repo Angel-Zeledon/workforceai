@@ -18,6 +18,11 @@ const m = vi.hoisted(() => ({
   downloadFile: vi.fn(),
 }));
 
+vi.mock('@/api/agentrt', async (orig) => ({
+  ...(await orig<typeof import('@/api/agentrt')>()),
+  agentShipApi: { costs: () => Promise.resolve({ days: 30, since: '', total_usd: 0, items: [] }) },
+}));
+
 vi.mock('@/api/costs', async (orig) => ({
   ...(await orig<typeof import('@/api/costs')>()),
   downloadFile: m.downloadFile,

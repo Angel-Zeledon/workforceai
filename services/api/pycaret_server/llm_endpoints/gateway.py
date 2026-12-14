@@ -703,6 +703,15 @@ async def _call(request: Request, user: Any, db: Session, workspace: str | None,
     _require_enabled()
     req = await _read_json(request)
     alias = _check_shape(req, kind)
+    if kind == "chat" and alias.startswith("agent:"):
+        # agents-ship: ``model="agent:<alias>"`` runs a published agent (its own route's rules).
+        from pycaret_server.api import agent_ship
+
+        ws = await _thread(agent_ship._gateway_workspace, request, db, user, workspace)  # noqa: SLF001
+        return await _thread(
+            agent_ship.chat_completion, request, db, user, ws, alias.split(":", 1)[1], req,
+            request.headers.get("x-thread-id"),
+        )  # fmt: skip
     stream = kind == "chat" and bool(req.get("stream"))
     api_key_id = getattr(request.state, "api_key_id", None)
     rag_meta = None

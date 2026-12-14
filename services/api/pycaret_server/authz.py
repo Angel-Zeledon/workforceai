@@ -206,8 +206,6 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/datasets/{{data_source_id}}/pivot"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/pivots/{{pivot_id}}/run"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/report-schedules/preview"): "workspace.read",
-    # The handler admits only designated approvers (agent_runtime.approvals.can_decide).
-    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-approvals/{{approval_id}}/decision"): "workspace.read",
     # INT22b: a semantic-model query reads (any member; row security applies to the frames).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/query"): "workspace.read",
     # Reads disguised as POST.
@@ -249,6 +247,24 @@ OVERRIDES: dict[tuple[str, str], str] = {
     # The OpenAI-format gateway: API-key callers (service accounts included);
     # the gateway refuses viewers and key-less service accounts itself.
     ("POST", "/llm/v1/chat/completions"): "model.predict",
+    # agents-ship
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-approvals/{{approval_id}}/decision"): "approval.decide",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/publications"): "deployment.manage",
+    ("PATCH", f"{_API}/workspaces/{{workspace_id}}/agent-publications/{{publication_id}}"): "deployment.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/agent-publications/{{publication_id}}"): "deployment.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-publications/{{publication_id}}/embed-token"): (
+        "deployment.manage"
+    ),
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/triggers"): "schedule.manage",
+    ("PATCH", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}"): "schedule.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}"): "schedule.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}/fire"): "schedule.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}/rotate-secret"): (
+        "schedule.manage"
+    ),
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-chat/{{alias}}"): "llm.use",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/identity"): "apikey.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/identity"): "apikey.manage",
     ("POST", "/llm/v1/embeddings"): "model.predict",
     # Registry: a move to production is re-checked in the handler (body-dependent).
     ("POST", f"{_API}/registered-models/{{model_id}}/versions/{{version_id}}/promote"): (
@@ -496,8 +512,6 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "pivot": "analysis.write",
         # analyst-reports: schedules send mail to others (report.share); preview reads.
         "analyst-reports": "report.share",
-        # agentcore: members build and run agents; the decision route checks the approver itself.
-        "agent-runtime": "experiment.write",
         # byomodel: members import models; pickle/joblib also need models.upload_executable,
         # enforced by model_upload.service.require_executable (admins + operator-listed roles).
         "model-uploads": "model.register",
@@ -518,8 +532,11 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "training": "experiment.write",
         "validation": "experiment.write",
         "vision-finetuning": "experiment.write",
-        # wsowner (int21): the handlers enforce owner / recipient checks themselves.
-        "workspace-ownership": "workspace.read",
+        # agents (agentcore + agents-ship): building, running and evaluating agents is build
+        # work; the decisions, publishing, triggers and identity are pinned in OVERRIDES.
+        "agent-runtime": "experiment.write",
+        "agent-hooks": "workspace.read",  # authenticated by the trigger's secret, not a member
+        "agent-gateway": "model.predict",
     }.items()
 }
 _FALLBACK_READ = "workspace.read"

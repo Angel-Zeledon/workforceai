@@ -199,7 +199,8 @@
     "finetune": "Fine-tuning",
     "modelExtensions": "Custom metrics & estimators",
     "runCharts": "Run charts",
-    "runChart": "Run chart"
+    "runChart": "Run chart",
+    "agent": "Agent"
   },
   "serviceStatus": "Service status",
   "subItems": {
@@ -208,7 +209,8 @@
     "transforms": "SQL models",
     "dashboards": "Dashboards",
     "queries": "SQL editor",
-    "explore": "Explore"
+    "explore": "Explore",
+    "agents": "AI agents"
   },
   "groups": {
     "home": "Home",

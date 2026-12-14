@@ -395,7 +395,12 @@
       "embedTokens": "Tokens de incrustación activos",
       "semanticModels": "Modelos semánticos",
       "dashboards": "Paneles",
-      "savedQueries": "Consultas guardadas"
+      "savedQueries": "Consultas guardadas",
+      "aiAgents": "Agentes de IA",
+      "agentRunsToday": "Ejecuciones de agentes hoy",
+      "agentTriggers": "Disparadores de agentes",
+      "agentPublications": "Agentes de IA publicados",
+      "agentMemoryItems": "Elementos de memoria de agentes"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
