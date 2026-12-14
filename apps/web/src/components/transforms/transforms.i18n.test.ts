@@ -15,10 +15,12 @@ describe('transforms catalogues', () => {
   });
 
   it('help entries exist in both languages and fit 320 characters', () => {
-    const a = flat(en.help.transforms).sort();
-    expect(flat(es.help.transforms).sort()).toEqual(a);
+    // `es` is typed as a generic resource record: read its help areas through a plain map.
+    const help = (lang: unknown) => (lang as { help: Record<string, Record<string, { title: string; body: string }>> }).help;
+    const a = flat(help(en).transforms).sort();
+    expect(flat(help(es).transforms).sort()).toEqual(a);
     for (const lang of [en, es] as const) {
-      for (const [k, e] of Object.entries(lang.help.transforms as Record<string, { title: string; body: string }>)) {
+      for (const [k, e] of Object.entries(help(lang).transforms!)) {
         expect(e.body.length, k).toBeLessThanOrEqual(320);
         expect(e.title.length, k).toBeGreaterThan(0);
       }

@@ -9,6 +9,7 @@ import type {
   DashboardList,
   DashboardRender,
   DashboardShareCreated,
+  DashboardShareRow,
   DashboardSpec,
   DashboardVersionRow,
   RenderFilters,

@@ -236,7 +236,7 @@ export function ImportModelDialog({
                   ? t('importModel.noVersionMismatch')
                   : mismatches.map((w) => (
                       <span key={String(w.params.library)} className="block">
-                        {t('importModel.versionLine', w.params as Record<string, string>)}
+                        {t('importModel.versionLine', { library: String(w.params.library ?? ''), file: String(w.params.file ?? ''), installed: String(w.params.installed ?? '') })}
                       </span>
                     ))}
               </dd>

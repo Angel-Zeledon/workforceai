@@ -171,7 +171,7 @@ export function EmbedTokensCard({ wsId }: { wsId: string }) {
         <div>
           <HelpLabel htmlFor={`${id}-ttl`} help="workspace.embedLifetime">{t('security.embed.lifetime')}</HelpLabel>
           <select id={`${id}-ttl`} className="input" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-            {HOURS.map((h) => (<option key={h} value={h}>{t(`security.embed.hours.${h}`)}</option>))}
+            {HOURS.map((h) => (<option key={h} value={h}>{t(`security.embed.hours.${h}` as 'security.embed.hours.1')}</option>))}
           </select>
         </div>
         <div>
