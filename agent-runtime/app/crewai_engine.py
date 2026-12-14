@@ -719,7 +719,7 @@ class CrewAIEngine(AgentEngine):
             tier = gw_mod.tier_for(kind, estimate_tokens(*self._prompt_texts(order[0], kw)), gw)
         plan_: list[tuple[ProviderConfig, str, bool]] = []  # (provider config, tier served, is the normal-model twin)
         for base in order:
-            swapped = gw_mod.apply_tier(base, tier, gw, policy.role_model) if tier != gw_mod.STANDARD else base
+            swapped = gw_mod.apply_tier(base, tier, gw, policy.role_model)
             if swapped is not base:
                 plan_.append((swapped, tier, False))
                 plan_.append((base, "", True))

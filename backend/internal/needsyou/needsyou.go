@@ -56,6 +56,10 @@ const (
 	// KindMemberEnding: the access of a person the viewer answers for (a contractor, an external, an auditor) ends in
 	// NoticeDays or less, or ended a few days ago, and their sponsor extends it or lets it end (Params: days_left, kind).
 	KindMemberEnding = "member_ending"
+	// KindMCPConfirm: a tool of the person (an MCP app such as Claude Desktop) asked to do something destructive («Tu
+	// herramienta X quiere detener el departamento Y») and only that person confirms or rejects it
+	// (Params: app, tool, tool_title, office_name).
+	KindMCPConfirm = "mcp_confirm"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -134,7 +138,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindDesk, KindAgentChange, KindConnection, KindXreq, KindOverage, KindExceptional:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindDesk, KindAgentChange, KindConnection, KindXreq, KindOverage, KindExceptional, KindMCPConfirm:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}

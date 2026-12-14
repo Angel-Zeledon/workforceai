@@ -73,6 +73,9 @@ var ExcludedFromExport = map[string]string{
 	// the drive files (exported themselves) plus provider embeddings. Purged with
 	// the organization; doc_index_state / doc_index_settings / doc_embed_usage are exported.
 	"doc_chunks": "derived search index of the drive files (rebuilt from them; the files are exported)",
+	// Confirmations on screen of destructive MCP tools (migration 1661): minutes-long handshakes (code hash, the arguments of
+	// a call that has not run). Purged with the organization; what happened is in the audit log, which is exported.
+	"mcp_pending_confirmations": "confirmations waiting for a person for minutes: the hash of a one-time code and the arguments of a call that has not run",
 }
 
 // RedactedColumns is the explicit denylist ("table.column") of secrets that

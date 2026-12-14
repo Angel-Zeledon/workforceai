@@ -166,6 +166,10 @@ func run(log *slog.Logger) error {
 		modelPolicy = &application.ModelPolicyService{Store: ps, Rec: rec, Cfg: cfg.App,
 			Ceiling: application.ParseProviderList(os.Getenv("ALLOWED_PROVIDERS"))}
 		modelPolicy.Providers = rt.Providers
+		modelPolicy.InstallRouting = rt.InstallRouting // the default an organization's own routing replaces
+		if cs, ok := store.(application.DeptTierCapStore); ok {
+			modelPolicy.Caps = cs // tier ceiling per department (migration 1660)
+		}
 		rt.WithPolicy(modelPolicy.Runtime)
 	}
 	approvals := application.NewApprovals(cfg.App, store, rec)
@@ -228,6 +232,17 @@ func run(log *slog.Logger) error {
 	var llmSvc *application.LLMService
 	if ls, ok := store.(application.LLMStore); ok && modelPolicy != nil {
 		llmSvc = &application.LLMService{Store: ls, Sealer: cw.vault, Tester: rt, Policy: modelPolicy, Rec: rec, Cfg: cfg.App, Suspects: cw.sus}
+		modelPolicy.OwnProviders = func(c context.Context) []string { // the providers the organization has its own key for
+			recs, err := ls.ListLLMCredentials(c, application.OrgFrom(c, cfg.App.OrgID))
+			if err != nil {
+				return nil
+			}
+			out := []string{}
+			for _, r := range recs {
+				out = append(out, r.Provider)
+			}
+			return out
+		}
 		rt.WithPolicy(func(c context.Context) application.RuntimePolicy { return llmSvc.Apply(c, modelPolicy.Runtime(c)) })
 	}
 
@@ -436,6 +451,7 @@ func run(log *slog.Logger) error {
 	deps.Gmail = wireGmail(log, cfg, pg, authStore, cw.ctl, rec)          // Gmail add-on (internal/gmailaddon)
 	deps.PublicApps, deps.PublicDirectory = wirePublicApps(pg, authStore) // apps of the public API (internal/publicapi)
 	deps.MCPConfirms = wireMCPConfirms(pg)
+	deps.MCPPending = wireMCPPending(pg) // the same confirmation, on screen in «Te necesitan» (migration 1661)
 	deps.MCPRules = wireMCPRules(pg)                                      // switches of the MCP tools per company and department (internal/mcpserver)
 	deps.Goals = goalsSvc
 	wireBizWork(&deps, pg, rec, officesSvc, ws.drive)                                                   // marketing and direction records (internal/bizrec, contentops, directionops)

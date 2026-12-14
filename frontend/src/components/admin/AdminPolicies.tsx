@@ -7,6 +7,7 @@ import { gov, type RetentionPolicy } from "./governanceApi";
 import { Notice, Panel, useLoad } from "./AdminParts";
 import { AdminPolicyRules } from "./AdminPolicyRules";
 import { AdminEvals } from "./AdminEvals";
+import { AdminModelRouting } from "./AdminModelRouting";
 
 /** Flat key/value rendering of a policy object: primitives and short lists only (nothing is edited here). */
 function Facts({ value }: { value: unknown }) {
@@ -41,6 +42,7 @@ export function AdminPolicies() {
       <AdminPolicyRules />
       <AdminEvals />
       <Panel title={t("adm.pol.model")}><Facts value={data?.model_policy} /></Panel>
+      <AdminModelRouting />
       <Panel title={t("adm.pol.retention")}>
         {ret ? (
           <ul className="space-y-1 text-[12.5px]">

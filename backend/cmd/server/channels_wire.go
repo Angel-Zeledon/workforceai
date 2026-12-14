@@ -97,6 +97,14 @@ func wireMCPConfirms(pg *postgres.Store) mcpserver.ConfirmStore {
 	return nil
 }
 
+// wireMCPPending keeps the confirmations on screen of the destructive tools in Postgres (migration 1661), or in memory.
+func wireMCPPending(pg *postgres.Store) mcpserver.PendingStore {
+	if pg != nil {
+		return &mcpserver.PGPending{DB: pgDB{pg}}
+	}
+	return nil
+}
+
 type publicDirectory struct{ d slackDirectory }
 
 func (p publicDirectory) ByVerifiedEmail(ctx context.Context, org, email string) (publicapi.Member, error) {

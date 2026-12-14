@@ -1216,6 +1216,9 @@ class HealthResponse(_Base):
     # On-premise: which model endpoints are outside the customer's perimeter (host only, never keys), for the offline check.
     offline_mode: bool = False
     external_endpoints: list[dict[str, str]] = []
+    # The installation's model routing (what the environment sets: MODEL_TIER_*, MODEL_PROVIDER_ORDER, ADAPTIVE_ROUTING):
+    # the default an organization's own choice replaces. Names only, never keys.
+    routing: dict[str, Any] | None = None
 
 
 # ---- /v1/provider-test ------------------------------------------------------

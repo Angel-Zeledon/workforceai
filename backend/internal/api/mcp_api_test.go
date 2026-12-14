@@ -32,11 +32,12 @@ type mcpWorld struct {
 	owner, ana, marta, luis         string // tokens
 	org, ventas, soporte            string
 	ownerID, anaID, martaID, luisID string
+	clock                           *clockPending // the confirmations on screen, with a clock the test can move
 }
 
 func newMCPWorld(t *testing.T) *mcpWorld {
 	t.Helper()
-	w := &mcpWorld{}
+	w := &mcpWorld{clock: &clockPending{MemPending: mcpserver.NewMemPending()}}
 	dir := &testPubDir{byEmail: map[string]string{}}
 	tokens := &governance.TokenService{Store: &memTokenStore{rows: map[string]governance.APIToken{}, org: map[string]string{}}}
 	var ownerPtr *auth.Principal
@@ -50,6 +51,7 @@ func newMCPWorld(t *testing.T) *mcpWorld {
 			ownerPtr = &ownerP
 			d.Governance = &api.GovernanceDeps{Tokens: tokens}
 			d.PublicApps = &publicapi.Service{Store: publicapi.NewMemStore()}
+			d.MCPPending = w.clock
 			dir.d = d
 			d.PublicDirectory = dir
 			rec := d.Rec
@@ -61,6 +63,7 @@ func newMCPWorld(t *testing.T) *mcpWorld {
 					id, _ := p["agent_id"].(string)
 					rec.Emit(application.WithOrg(c, org), application.Action{Type: typ, AgentID: id, Payload: p, SkipAudit: true})
 				})
+			d.Controls.Offices = mcpTestTree{d.Offices} // the stop of a department needs the department tree
 		}
 	})
 	w.e, w.owner, w.ana, w.marta, w.luis, w.org, w.ventas, w.soporte = e, owner, ana, marta, luis, org, ventas, soporte

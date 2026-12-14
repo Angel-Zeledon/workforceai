@@ -499,6 +499,8 @@ type Deps struct {
 	MCPRules mcpserver.RuleStore
 	// MCPConfirms keeps the second-confirmation codes of the destructive MCP tools; nil = in memory.
 	MCPConfirms mcpserver.ConfirmStore
+	// MCPPending keeps the confirmations of destructive MCP tools that the person decides on screen; nil = in memory.
+	MCPPending mcpserver.PendingStore
 	// VendorIntegrations is the v1 switch of vendor-specific integrations (VENDOR_INTEGRATIONS, internal/integrations):
 	// it gates the Slack channel routes and is reported to the UI in GET /org/settings. nil = every vendor
 	// integration on (package tests); the server always sets it (default off).
@@ -539,6 +541,20 @@ func NewRouter(d Deps) http.Handler {
 		d.MaxBodyBytes = 1 << 20
 	}
 	s := &server{Deps: d, origins: newOriginPolicy(d.AllowedOrigins, d.AuthEnabled)}
+	if d.ModelPolicy != nil && d.Offices != nil && d.ModelPolicy.OfficeTree == nil {
+		offs := d.Offices // the tree the department ceilings of the model routing go down
+		d.ModelPolicy.OfficeTree = func(ctx context.Context, org string) []application.OfficeNode {
+			m, err := offs.Model(ctx, org)
+			if err != nil {
+				return nil
+			}
+			out := []application.OfficeNode{}
+			for _, o := range m.Offices() {
+				out = append(out, application.OfficeNode{ID: o.ID, Name: o.Name, ParentID: o.ParentID, General: o.General})
+			}
+			return out
+		}
+	}
 	if d.AgentBuilderStore != nil {
 		s.builder = s.newAgentBuilder()
 	}
@@ -556,6 +572,9 @@ func NewRouter(d Deps) http.Handler {
 		s.mcp = mcpserver.New(mcpBackend{s}, d.MCPRules)
 		if d.MCPConfirms != nil {
 			s.mcp.Confirms = d.MCPConfirms
+		}
+		if d.MCPPending != nil {
+			s.mcp.Pending = d.MCPPending
 		}
 	}
 	s.upgrader = websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: s.checkOrigin}
@@ -744,6 +763,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountSales(r)         // Sales and Customer Service: price lists, CRM, cases, knowledge, complaints (sales_service.go)
 			s.mountStructure(r)     // kinds of person, matrix, project teams, shared services (structure.go)
 			s.mountAgentChange(r)   // "Pedir un cambio a mi agente" (agent_change.go)
+			s.mountMCPConfirm(r)    // destructive MCP tools: confirm or reject on screen (mcp_confirm.go)
 			s.mountNeedsYou(r)      // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)
