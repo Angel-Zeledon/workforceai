@@ -46,7 +46,7 @@ const en = {
   chooseArea: 'Choose your area',
   homeTitle: 'Learn mymlflow',
   homeBody:
-    'One learning site for two independent products. Office teaches how to work with AI agents in a company with departments. Labs teaches machine learning and the data craft, on the platform where you build and run models.',
+    'mymlflow Office is the complete product: one office that gives AI to every department of a company. Learn it here, from your first request to management. Labs is the extension for data teams that need advanced ML.',
   homeMetaTitle: 'Learn mymlflow: Office and Labs',
   officeTagline: 'AI agents for companies with departments',
   officeBlurb:
@@ -68,6 +68,9 @@ const en = {
   labsTheoryTitle: 'Theory curriculum',
   officeCoursesTitle: 'Office courses',
   seeAllCourses: 'See all courses',
+  labsUpsellTitle: 'Does your data team need advanced ML?',
+  labsUpsellBody: 'mymlflow Labs is the extension for data and ML teams: everything they need to build, track and deploy models.',
+  labsComplement: 'Labs is the complement of Office for data and ML teams. Start with',
   coursesCount: '{n} courses',
   officeSee: 'See the Office courses',
   labsSee: 'See the Labs courses and theory',
@@ -132,7 +135,7 @@ const es: Dict = {
   chooseArea: 'Elige tu área',
   homeTitle: 'Aprende mymlflow',
   homeBody:
-    'Un solo sitio de aprendizaje para dos productos independientes. Oficinas enseña a trabajar con agentes de IA en una empresa con departamentos. Laboratorio enseña machine learning y el oficio de los datos, en la plataforma donde creas y ejecutas modelos.',
+    'mymlflow Oficinas es el producto completo: una oficina que da IA a cada departamento de una empresa. Aprende aquí desde tu primer pedido hasta la dirección. Laboratorio es la ampliación para equipos de datos que necesitan ML avanzado.',
   homeMetaTitle: 'Aprende mymlflow: Oficinas y Laboratorio',
   officeTagline: 'Agentes de IA para empresas con departamentos',
   officeBlurb:
@@ -154,6 +157,9 @@ const es: Dict = {
   labsTheoryTitle: 'Temario de teoría',
   officeCoursesTitle: 'Cursos de Oficinas',
   seeAllCourses: 'Ver todos los cursos',
+  labsUpsellTitle: '¿Tu equipo de datos necesita ML avanzado?',
+  labsUpsellBody: 'mymlflow Laboratorio es la ampliación para equipos de datos y ML: todo lo que necesitan para crear, seguir y desplegar modelos.',
+  labsComplement: 'Laboratorio es el complemento de Oficinas para equipos de datos y ML. Empieza por',
   coursesCount: '{n} cursos',
   officeSee: 'Ver los cursos de Oficinas',
   labsSee: 'Ver los cursos y la teoría de Laboratorio',

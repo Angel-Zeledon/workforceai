@@ -5,7 +5,7 @@
  */
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Building2, FlaskConical, GraduationCap, Library } from 'lucide-react';
+import { ArrowRight, Building2, FlaskConical, Library } from 'lucide-react';
 
 import { CertificationBand } from '@/components/academy/CertificationBand';
 import { CourseCard } from '@/components/academy/CoursePages';
@@ -43,30 +43,6 @@ export function HomePage({ locale }: { locale: Locale }) {
   const office = getCourseViews(locale, 'office');
   const labs = getCourseViews(locale, 'labs');
   const lessons = getModules(locale).reduce((n, m) => n + m.lessons.length, 0);
-  const areas = [
-    {
-      key: 'office',
-      icon: Building2,
-      name: d.productOfficeFull,
-      tagline: d.officeTagline,
-      blurb: d.officeBlurb,
-      audience: d.officeFor,
-      href: productHref(locale, 'office'),
-      stats: fmt(d.coursesCount, { n: office.length }),
-      cta: d.officeSee,
-    },
-    {
-      key: 'labs',
-      icon: FlaskConical,
-      name: d.productLabsFull,
-      tagline: d.labsTagline,
-      blurb: d.labsBlurb,
-      audience: d.labsFor,
-      href: productHref(locale, 'labs'),
-      stats: `${fmt(d.coursesCount, { n: labs.length })} · ${lessons} ${d.lessons}`,
-      cta: d.labsSee,
-    },
-  ];
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
       <section className="max-w-3xl">
@@ -74,46 +50,54 @@ export function HomePage({ locale }: { locale: Locale }) {
         <p className="mt-4 text-[17px] leading-7 text-ink-600">{d.homeBody}</p>
       </section>
 
-      <h2 className="mt-10 text-xs font-semibold uppercase tracking-wider text-ink-500">{d.chooseArea}</h2>
-      <ul className="mt-3 grid gap-4 md:grid-cols-2">
-        {areas.map((area) => (
-          <li key={area.key} className="flex flex-col rounded-[14px] border border-line bg-surface p-6">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-50 text-accent-600">
-              <area.icon className="h-5 w-5" aria-hidden />
-            </span>
-            <h3 className="mt-4 text-xl font-semibold text-ink-900">
-              <Link href={area.href} className="hover:text-accent-700">
-                {area.name}
+      <section className="mt-10 rounded-[14px] border border-accent-200 bg-accent-50/40 p-6 sm:p-8">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface text-accent-600 shadow-sm">
+          <Building2 className="h-6 w-6" aria-hidden />
+        </span>
+        <h2 className="mt-4 text-2xl font-semibold text-ink-900">
+          <Link href={productHref(locale, 'office')} className="hover:text-accent-700">
+            {d.productOfficeFull}
+          </Link>
+        </h2>
+        <p className="mt-0.5 text-sm font-medium text-accent-700">{d.officeTagline}</p>
+        <p className="mt-3 max-w-3xl text-[15px] leading-7 text-ink-700">{d.officeBlurb}</p>
+        <p className="mt-3 text-xs text-ink-500">
+          {d.officeFor} &middot; {fmt(d.coursesCount, { n: office.length })}
+        </p>
+        <ul className="mt-5 grid gap-3 md:grid-cols-3">
+          {office.map((c) => (
+            <li key={c.id} className="rounded-[10px] border border-line bg-surface p-4">
+              <Link href={c.href} className="text-sm font-semibold text-ink-900 hover:text-accent-700">
+                {c.title}
               </Link>
-            </h3>
-            <p className="mt-0.5 text-sm font-medium text-accent-700">{area.tagline}</p>
-            <p className="mt-3 flex-1 text-sm leading-6 text-ink-600">{area.blurb}</p>
-            <p className="mt-3 text-xs text-ink-500">
-              {area.audience} &middot; {area.stats}
-            </p>
-            <div className="mt-4">
-              <Link href={area.href} className={primaryBtn}>
-                {area.cta}
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <p className="mt-1 line-clamp-3 text-xs leading-5 text-ink-600">{c.summary}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-5">
+          <Link href={productHref(locale, 'office')} className={primaryBtn}>
+            {d.officeSee}
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+      </section>
 
-      <Link
-        href={certificationHref(locale)}
-        className="group mt-4 flex items-start gap-4 rounded-[14px] border border-line bg-surface p-5 transition-colors hover:border-accent-300 sm:items-center"
-      >
+      <section className="mt-6 flex flex-col gap-4 rounded-[14px] border border-line bg-surface p-5 sm:flex-row sm:items-center">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-600">
-          <GraduationCap className="h-5 w-5" aria-hidden />
+          <FlaskConical className="h-5 w-5" aria-hidden />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-base font-semibold text-ink-900">{d.certification}</span>
-          <span className="mt-0.5 block text-sm leading-6 text-ink-600">{d.certificationNote}</span>
-        </span>
-        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-ink-400 group-hover:text-accent-600 sm:mt-0" aria-hidden />
-      </Link>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-ink-900">{d.labsUpsellTitle}</h2>
+          <p className="mt-0.5 text-sm leading-6 text-ink-600">{d.labsUpsellBody}</p>
+          <p className="mt-1 text-xs text-ink-500">
+            {d.labsFor} &middot; {fmt(d.coursesCount, { n: labs.length })} &middot; {lessons} {d.lessons}
+          </p>
+        </div>
+        <Link href={productHref(locale, 'labs')} className={secondaryBtn}>
+          {d.labsSee}
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </section>
     </div>
   );
 }
@@ -153,6 +137,14 @@ export function ProductPage({ locale, product }: { locale: Locale; product: 'off
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl">{d[c.title]}</h1>
         <p className="mt-4 text-[17px] leading-7 text-ink-600">{d[c.lead]}</p>
+        {product === 'labs' && (
+          <p className="mt-3 text-sm leading-6 text-ink-600">
+            {d.labsComplement}{' '}
+            <Link href={productHref(locale, 'office')} className="font-medium text-accent-700 hover:underline">
+              {d.productOfficeFull}
+            </Link>
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <a href={product === 'labs' ? LABS_URL : OFFICE_URL} className={primaryBtn}>
             {product === 'labs' ? d.openLabs : d.openOffice}
@@ -175,6 +167,19 @@ export function ProductPage({ locale, product }: { locale: Locale; product: 'off
           <CourseCard key={course.id} c={course} locale={locale} />
         ))}
       </ul>
+
+      {product === 'office' && (
+        <section className="mt-12 flex flex-col gap-3 rounded-[14px] border border-line bg-canvas p-5 sm:flex-row sm:items-center">
+          <FlaskConical className="h-5 w-5 shrink-0 text-accent-600" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm leading-6 text-ink-700">
+            <span className="font-semibold text-ink-900">{d.labsUpsellTitle}</span> {d.labsUpsellBody}
+          </p>
+          <Link href={productHref(locale, 'labs')} className={secondaryBtn}>
+            {d.labsSee}
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </section>
+      )}
 
       {product === 'labs' && (
         <>
