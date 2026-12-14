@@ -565,6 +565,7 @@ class RunOrchestrator:
                 exp = _build_experiment(spec.task, target or spec.target, effective_setup_params)
                 exp.logger = DBEventLogger(run_id=spec.run_id, experiment_id=spec.experiment_id)
                 exp.fit(df)
+                _breadth_for_run(spec.run_id, exp)
                 _checkpoint()
                 outcome = execute_plan(
                     exp,
@@ -675,6 +676,7 @@ class RunOrchestrator:
         if log_to_run:
             exp.logger = DBEventLogger(run_id=spec.run_id, experiment_id=spec.experiment_id)
         exp.fit(pre.df)
+        _breadth_for_run(spec.run_id, exp)
         return exp
 
     def prepare_action(self, spec: TrialActionSpec, *, log_to_run: bool = False) -> tuple[Any, list[Any]]:
@@ -745,6 +747,7 @@ class RunOrchestrator:
             exp = _build_experiment(spec.task, resolved_target or spec.target, pre.setup_params)
             exp.logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
             exp.fit(df)
+            _breadth_for_run(run_id, exp)
 
             # Load the source pickle(s) and hand them to the engine verb.
             # Phase 2: source URIs may be ``file://`` or ``s3://`` — route
@@ -1576,6 +1579,18 @@ def _panel_trial_values(
     }
 
 
+def _breadth_for_run(run_id: str, exp: Any) -> None:
+    """Custom metrics of a run, for the whole-run path (bring-your-own estimators need an agent)."""
+    from pycaret_server import breadth
+
+    session = get_session()
+    try:
+        run = session.get(Run, run_id)
+        breadth.prepare_experiment(exp, run.snapshot if run else None, on_agent=False, server_actions=True)
+    finally:
+        session.close()
+
+
 def _fit_experiment_from_payload(
     payload: dict[str, Any],
     run: Run,
@@ -1632,6 +1647,10 @@ def _fit_experiment_from_payload(
     exp = _build_experiment(spec.task, target or spec.target, setup_params)
     exp.logger = logger or DBEventLogger(run_id=run.id, experiment_id=spec.experiment_id)
     exp.fit(df)
+    # Custom metrics and bring-your-own estimators of the run (an agent passes its own ``loader``).
+    from pycaret_server import breadth
+
+    breadth.prepare_experiment(exp, run.snapshot, on_agent=loader is not None)
     return exp, spec
 
 

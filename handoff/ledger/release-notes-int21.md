@@ -284,3 +284,12 @@ Seams:
 - Settings: `tracking_max_dashboards_per_project`, `tracking_max_dashboard_panels`, `tracking_max_alert_rules_per_workspace`, `tracking_max_table_preview_rows`, `tracking_max_table_preview_bytes`. No new dependencies.
 - **NaN and infinite metric values are accepted** (stored; NaN as NULL, shown as `NaN` / `Infinity` / `-Infinity` text in the API; left out of charts and aggregates, with a note on line panels). The same migration `5dded72bcf6d` makes the metric value columns nullable.
 - The runs importer now packages MLflow-format models whose files came along, so imported registry versions are servable (best effort; `servable` count in the job).
+
+## dlauto (WAVE14, model breadth)
+
+* ADDED custom model metrics (safe expression, or Python on an agent) usable in AutoML leaderboards, tuning/HPO and monitors.
+* ADDED neural networks in AutoML (hidden when the deep extras are absent) and `Dockerfile.gpu-neural`.
+* ADDED bring-your-own estimators (agent-trained), fine-tuned image classification/detection on agents with checked licences.
+* ADDED bias mitigation (reweighing, threshold optimizer), own implementation, new `mitigated` trial kind.
+* ADDED SDK (`model_metrics`, `custom_estimators`, `neural_networks`, `vision_finetuning`, `bias_mitigation`), MCP read tools, UI en+es, docs en+es.
+* BUILD migration `d4a7c2e9b1f6` (down `n1b3d5f7a9c2`).

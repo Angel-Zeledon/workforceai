@@ -81,7 +81,9 @@ def apply(exp: Any, model: Any, tuning: dict[str, Any], *, optimize: str | None,
     from pycaret.core.hpo.tabular import default_direction
 
     metric = optimize or ("auto" if task == "classification" else "R2")
-    result, info = tune(exp, model, tuning, metric=metric, direction=default_direction(metric))
+    custom = exp._custom_metric(metric) if hasattr(exp, "_custom_metric") else None  # noqa: SLF001
+    direction = ("maximize" if custom.greater_is_better else "minimize") if custom is not None else default_direction(metric)
+    result, info = tune(exp, model, tuning, metric=metric, direction=direction)
     info["best_params"] = {k: (v.item() if hasattr(v, "item") else v) for k, v in info["best_params"].items()}
     tm = getattr(result, "metrics", None)
     metrics = None

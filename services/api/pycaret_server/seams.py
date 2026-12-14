@@ -10,7 +10,9 @@ the seams is used (``install`` is idempotent and cheap):
 * hpo ``external`` studies with ``launcher.kind == "training_job"`` -> one dltrain job per
   trial (:class:`DltrainTrialLauncher`);
 * finetune training jobs -> dltrain jobs on the chosen GPU agent (:class:`DltrainFinetuneSubmitter`);
-  the script's ``@@FT`` lines arrive through the job's logs.
+  the script's ``@@FT`` lines arrive through the job's logs;
+* model breadth (wave 14): ``@@CHK`` lines of Python-metric / estimator checks and ``@@VF`` lines of vision
+  fine-tuning jobs reach their records the same way (log listeners, no new submitter).
 
 INT21c adds:
 
@@ -76,6 +78,13 @@ def install() -> None:
         ft_submit.install_default(DltrainFinetuneSubmitter())
         dl_jobs.add_log_listener(finetune_log_listener)
         dl_jobs.add_finish_listener(finetune_finish_listener)
+        # Model breadth (wave 14): check jobs of Python metrics / estimators, vision fine-tuning.
+        from pycaret_server import agentcheck
+        from pycaret_server.visionft import service as vision
+
+        dl_jobs.add_log_listener(agentcheck.log_listener)
+        dl_jobs.add_log_listener(vision.log_listener)
+        dl_jobs.add_finish_listener(vision.finish_listener)
 
         from pycaret_server.repro import service as repro_service
 

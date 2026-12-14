@@ -38,6 +38,7 @@ HELPERS = {
     "LabelingError",
     "ExplainError",
     "FormulaError",
+    "MetricExprError",
     "StepError",
     "InteropError",
 }
@@ -89,6 +90,12 @@ EXTRA = {
     "webauthn_unsupported_key": "This security key uses a type of key we do not support.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
+    # Why a vision fine-tuning failed: stored on the record (``VisionFinetune.error_code``) from the job's result line.
+    "vision_ft_failed": "The fine-tuning stopped because of an unexpected error.",
+    "vision_ft_oom": "The GPU ran out of memory. Use a smaller batch or image size.",
+    "vision_ft_cancelled": "The fine-tuning was cancelled.",
+    "vision_ft_dependency_missing": "The compute agent lacks a library the fine-tuning needs.",
+    "vision_dataset_invalid": "The image archive does not have the expected folders or annotations.",
     "hpo_no_launcher": "This study has no way to start jobs here.",
     "hpo_data_unavailable": "The data of this model could not be loaded.",
     "hpo_failed": "The study stopped because of an unexpected error.",

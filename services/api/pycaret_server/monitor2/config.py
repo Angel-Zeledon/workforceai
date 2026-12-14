@@ -201,6 +201,10 @@ def validate(body: Any, *, features: list[str] | None, task: str | None) -> dict
                 "a custom metric name is letters, digits and _ (max 40)",
             )
         seen.add(name)
+        if c.get("metric_id"):
+            # Defined once in the workspace's custom metrics; resolved when a window is computed.
+            clean_custom.append({"name": name, "metric_id": str(c["metric_id"])[:36]})
+            continue
         try:
             F.parse(c.get("formula"))
         except F.FormulaError as exc:

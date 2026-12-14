@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1.7
+#
+# Neural networks in AutoML, GPU path: layers the engine's `deep-torch` extra (PyTorch, whose
+# wheels bring their own CUDA libraries) onto an image you already built from
+# infra/docker/Dockerfile.agent-cuda. Use it for the compute agents that train AutoML runs
+# with neural networks, or for a server image you run on a GPU host.
+#
+#   docker build -f infra/docker/Dockerfile.agent-cuda -t <registry>/mymlflow-agent-cuda:<v> .
+#   docker build -f infra/docker/Dockerfile.gpu-neural \
+#     --build-arg BASE=<registry>/mymlflow-agent-cuda:<v> \
+#     -t <registry>/mymlflow-agent-cuda-neural:<v> .
+#
+# PYCARET_NEURAL_GPU=1 tells the server that this image can use the GPU, so the web app says so.
+# Licences: PyTorch is BSD-3-Clause; its bundled NVIDIA libraries ship under NVIDIA's terms,
+# which you accept by building this image (nothing NVIDIA is redistributed by us).
+ARG BASE
+FROM ${BASE}
+
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY packages/engine/pyproject.toml ./packages/engine/pyproject.toml
+COPY packages/engine/README.md ./packages/engine/README.md
+COPY packages/engine/pycaret/__init__.py ./packages/engine/pycaret/__init__.py
+COPY services/api/pyproject.toml ./services/api/pyproject.toml
+COPY services/api/pycaret_server/__init__.py ./services/api/pycaret_server/__init__.py
+COPY packages/sdk-python/pyproject.toml packages/sdk-python/README.md ./packages/sdk-python/
+
+RUN uv sync --inexact --package pycaret --extra deep-torch --no-dev --no-default-groups --frozen --no-install-workspace
+
+ENV PYCARET_NEURAL_GPU=1

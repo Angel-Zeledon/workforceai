@@ -161,6 +161,10 @@ TOOL_SCOPES = {
     "get_training_registry": "read",
     "list_optimization_studies": "read",
     "get_optimization_study": "read",
+    "list_custom_metrics": "read",
+    "list_custom_estimators": "read",
+    "get_neural_networks_status": "read",
+    "list_vision_finetunes": "read",
     "get_serving_status": "read",
     "list_stream_consumers": "read",
     "get_async_prediction": "read",
@@ -252,6 +256,9 @@ get_serving_status shows where a deployment runs, its SLO state and any rollout;
 list_stream_consumers and get_async_prediction read streaming and async predictions.
 list_optimization_studies and get_optimization_study read hyperparameter searches:
 progress, best settings, importance of each setting.
+list_custom_metrics, list_custom_estimators, get_neural_networks_status and
+list_vision_finetunes read model breadth: custom metrics, your own estimators, neural
+networks in AutoML, and fine-tuned image models.
 
 Training from code (jobs your own code runs on the workspace's compute agents):
 list_training_jobs -> get_training_job (status, nodes, error, last log lines,
@@ -2654,6 +2661,32 @@ def build_server(
             out = c.costs.summary(workspace_id, group_by=group_by, start=start, end=end)
             out["items"] = list(out.get("items", []))[:100]
             return out
+
+    @tool(title="List custom metrics", annotations=read_only)
+    def list_custom_metrics(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Custom model metrics of a workspace (an expression, or a Python function that runs
+        on a compute agent), usable in AutoML leaderboards, tuning and monitoring."""
+        with sdk(ctx) as c:
+            return {"workspace_id": workspace_id, "metrics": c.model_metrics.list(workspace_id)}
+
+    @tool(title="List custom estimators", annotations=read_only)
+    def list_custom_estimators(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Bring-your-own estimators of a workspace and the result of their last check."""
+        with sdk(ctx) as c:
+            return {"workspace_id": workspace_id, "estimators": c.custom_estimators.list(workspace_id)}
+
+    @tool(title="Neural networks status", annotations=read_only)
+    def get_neural_networks_status(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Whether neural networks can join an AutoML comparison on this server, and which."""
+        with sdk(ctx) as c:
+            return c.neural_networks.status(workspace_id)
+
+    @tool(title="List vision fine-tunings", annotations=read_only)
+    def list_vision_finetunes(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Image classification and object detection fine-tunings: status, base model with its
+        licence, and metrics."""
+        with sdk(ctx) as c:
+            return {"workspace_id": workspace_id, "finetunes": c.vision_finetuning.list(workspace_id)}
 
     @tool(title="Get drift report", annotations=read_only)
     def get_drift_report(

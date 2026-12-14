@@ -1265,5 +1265,87 @@
     "removeClusterConfirm": "{{name}} will no longer be used. Pools on it must be removed first.",
     "removePoolTitle": "Remove the pool?",
     "removePoolConfirm": "{{name}} and its idle nodes will be removed. Work waiting for it fails."
+  },
+  "breadth": {
+    "title": "Model breadth",
+    "intro": "Metrics, neural networks, your own estimators and image models that plug into AutoML, tuning and monitoring.",
+    "metrics": {
+      "title": "Custom metrics",
+      "help": "Define a metric once with a safe expression over y_true, y_pred and y_score. Use it in leaderboards, tuning and monitors.",
+      "higher": "Higher is better",
+      "lower": "Lower is better",
+      "archive": "Archive",
+      "empty": "No custom metrics yet.",
+      "name": "Name",
+      "expression": "Expression",
+      "expressionPlaceholder": "fp() * 5 + fn()",
+      "direction": "Direction",
+      "add": "Add metric"
+    },
+    "neural": {
+      "title": "Neural networks in AutoML",
+      "ready": "Neural networks can join a comparison.",
+      "readyGpu": "Neural networks can join a comparison, and this server uses the GPU image.",
+      "absent": "Neural networks are not installed on this server, so the option stays hidden in new runs."
+    },
+    "estimators": {
+      "title": "Your own estimators",
+      "help": "A scikit-learn compatible class from a training environment. It trains on a compute agent and joins the leaderboard.",
+      "empty": "No estimators yet."
+    },
+    "vision": {
+      "title": "Image models to fine-tune",
+      "help": "Base models for classification and detection, with the licence of each. Weights without a licence of their own ask you to confirm before use.",
+      "task": {
+        "classification": "Classification",
+        "detection": "Detection"
+      },
+      "conditions": "Check terms",
+      "permissive": "Permissive"
+    },
+    "runOptions": {
+      "title": "More models and metrics",
+      "metrics": "Custom metrics",
+      "neural": "Include neural networks",
+      "estimators": "Your own estimators",
+      "agent": "Compute agent",
+      "agentNone": "Choose an agent",
+      "agentNeeded": "Your own code runs only on a compute agent. Choose one.",
+      "rankBy": "Rank by"
+    },
+    "mitigation": {
+      "title": "Reduce bias",
+      "column": "Group column",
+      "method": "Method",
+      "reweighing": "Reweighing",
+      "threshold": "Threshold optimizer",
+      "criterion": "Goal",
+      "parity": "Demographic parity",
+      "opportunity": "Equal opportunity",
+      "apply": "Apply",
+      "before": "Before",
+      "after": "After",
+      "gap": "Gap in selection rate",
+      "newModel": "A new model was saved: {{id}}",
+      "history": "Earlier attempts",
+      "warn": {
+        "mitigation_uses_protected_attribute": "This method uses the protected attribute when deciding. Review whether that is allowed for your use.",
+        "mitigation_small_holdout": "The held-out data is small, so the result is measured on the rows the cut-offs were fitted on.",
+        "mitigation_column_not_input": "The group column is not a model input, so the new model could not be saved."
+      }
+    },
+    "finetune": {
+      "title": "Fine-tune an image model",
+      "name": "Name",
+      "task": "Task",
+      "model": "Base model",
+      "dataset": "Image archive",
+      "datasetHelp": "An uploaded archive: folders per class for classification, or images plus annotations.json (COCO) for detection.",
+      "epochs": "Epochs",
+      "start": "Start fine-tuning",
+      "status": "Status",
+      "none": "No fine-tunings yet.",
+      "project": "Project"
+    }
   }
 }

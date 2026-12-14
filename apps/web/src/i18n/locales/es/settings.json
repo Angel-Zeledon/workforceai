@@ -1265,5 +1265,87 @@
     "removeClusterConfirm": "{{name}} dejará de usarse. Antes hay que quitar sus pools.",
     "removePoolTitle": "¿Quitar el pool?",
     "removePoolConfirm": "Se quitarán {{name}} y sus nodos inactivos. El trabajo que lo espera fallará."
+  },
+  "breadth": {
+    "title": "Amplitud de modelos",
+    "intro": "Métricas, redes neuronales, tus propios estimadores y modelos de imagen que se integran con AutoML, el ajuste y el monitoreo.",
+    "metrics": {
+      "title": "Métricas personalizadas",
+      "help": "Define una métrica una vez con una expresión segura sobre y_true, y_pred y y_score. Úsala en clasificaciones, ajuste y monitores.",
+      "higher": "Más alto es mejor",
+      "lower": "Más bajo es mejor",
+      "archive": "Archivar",
+      "empty": "Aún no hay métricas personalizadas.",
+      "name": "Nombre",
+      "expression": "Expresión",
+      "expressionPlaceholder": "fp() * 5 + fn()",
+      "direction": "Dirección",
+      "add": "Añadir métrica"
+    },
+    "neural": {
+      "title": "Redes neuronales en AutoML",
+      "ready": "Las redes neuronales pueden entrar en una comparación.",
+      "readyGpu": "Las redes neuronales pueden entrar en una comparación y este servidor usa la imagen con GPU.",
+      "absent": "Las redes neuronales no están instaladas en este servidor, así que la opción queda oculta en las ejecuciones nuevas."
+    },
+    "estimators": {
+      "title": "Tus propios estimadores",
+      "help": "Una clase compatible con scikit-learn de un entorno de entrenamiento. Se entrena en un agente de cómputo y entra en la clasificación.",
+      "empty": "Aún no hay estimadores."
+    },
+    "vision": {
+      "title": "Modelos de imagen para ajustar",
+      "help": "Modelos base de clasificación y detección, con la licencia de cada uno. Los pesos sin licencia propia piden confirmación antes de usarse.",
+      "task": {
+        "classification": "Clasificación",
+        "detection": "Detección"
+      },
+      "conditions": "Revisar términos",
+      "permissive": "Permisiva"
+    },
+    "runOptions": {
+      "title": "Más modelos y métricas",
+      "metrics": "Métricas personalizadas",
+      "neural": "Incluir redes neuronales",
+      "estimators": "Tus propios estimadores",
+      "agent": "Agente de cómputo",
+      "agentNone": "Elige un agente",
+      "agentNeeded": "Tu propio código se ejecuta solo en un agente de cómputo. Elige uno.",
+      "rankBy": "Ordenar por"
+    },
+    "mitigation": {
+      "title": "Reducir el sesgo",
+      "column": "Columna de grupo",
+      "method": "Método",
+      "reweighing": "Reponderado",
+      "threshold": "Optimizador de umbrales",
+      "criterion": "Objetivo",
+      "parity": "Paridad demográfica",
+      "opportunity": "Igualdad de oportunidad",
+      "apply": "Aplicar",
+      "before": "Antes",
+      "after": "Después",
+      "gap": "Brecha en la tasa de selección",
+      "newModel": "Se guardó un modelo nuevo: {{id}}",
+      "history": "Intentos anteriores",
+      "warn": {
+        "mitigation_uses_protected_attribute": "Este método usa el atributo protegido al decidir. Revisa si está permitido para tu uso.",
+        "mitigation_small_holdout": "Los datos de validación son pocos, así que el resultado se mide sobre las filas con las que se ajustaron los umbrales.",
+        "mitigation_column_not_input": "La columna de grupo no es una entrada del modelo, así que no se pudo guardar el modelo nuevo."
+      }
+    },
+    "finetune": {
+      "title": "Ajustar un modelo de imagen",
+      "name": "Nombre",
+      "task": "Tarea",
+      "model": "Modelo base",
+      "dataset": "Archivo de imágenes",
+      "datasetHelp": "Un archivo subido: carpetas por clase para clasificación, o imágenes más annotations.json (COCO) para detección.",
+      "epochs": "Épocas",
+      "start": "Iniciar ajuste",
+      "status": "Estado",
+      "none": "Aún no hay ajustes.",
+      "project": "Proyecto"
+    }
   }
 }

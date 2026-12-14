@@ -404,6 +404,7 @@ __all__ = [
 # with the data model so workers and tests see them without importing the API layer.
 from pycaret_server.dataval import models as _dataval_models  # noqa: E402,F401
 from pycaret_server.dataval import versions as _dataval_versions  # noqa: E402,F401
+from pycaret_server.modelmetrics import models as _modelmetrics_models  # noqa: E402,F401
 
 # Managed compute (clusters, pools, nodes, project quotas): ``compute_agents.pool_id`` points here.
 from pycaret_server.compute import models as _compute_models  # noqa: E402,F401
