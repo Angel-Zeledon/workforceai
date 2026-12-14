@@ -17,6 +17,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/evalcenter"
+	"aiworkforce/backend/internal/redteam"
 )
 
 // Error carries a stable code with the kind of failure; Gate is set when the mandatory evaluations are what blocks.
@@ -60,8 +61,10 @@ func forbidden(code, format string, a ...any) *Error {
 
 // Config wires the service.
 type Config struct {
-	Store    Store
-	Evals    Evals
+	Store Store
+	Evals Evals
+	// RedTeam (optional) adds the requirement of the security tests to the gate of every promotion.
+	RedTeam  RedTeam
 	Versions Versions
 	// Scope says where an agent sits: its office and the chain above it (itself first, "general" last).
 	Scope func(ctx context.Context, org, agentID string) (office string, chain []string, err error)
@@ -164,6 +167,9 @@ func (s *Service) effectiveRequirements(ctx context.Context, org string, chain [
 	return out, nil
 }
 
+// SetRedTeam installs the security tests in the gate (startup only: before the server takes requests).
+func (s *Service) SetRedTeam(rt RedTeam) { s.cfg.RedTeam = rt }
+
 // Gate checks the mandatory evaluations for one configuration of an agent.
 func (s *Service) Gate(ctx context.Context, agentID, hash string) (Gate, error) {
 	org := s.org(ctx)
@@ -226,6 +232,33 @@ func (s *Service) gate(ctx context.Context, org, agentID string, chain []string,
 		}
 		g.Items = append(g.Items, it)
 	}
+	if s.cfg.RedTeam != nil {
+		rt, err := s.cfg.RedTeam.Gate(ctx, org, agentID, chain, hash)
+		if err != nil {
+			return Gate{}, err
+		}
+		if rt.Required { // fail closed: an error above stops the promotion, it never skips the requirement
+			it := GateItem{SetID: RedTeamSetID, SetOffice: "", RequiredBy: rt.RequiredBy, MinScore: rt.MinPassRate, Score: rt.Score, RunID: rt.RunID}
+			switch rt.Status {
+			case redteam.GateOK:
+				it.Status = GateOK
+			case redteam.GateNotRun:
+				it.Status = GateNotRun
+			case redteam.GateBelowMin:
+				it.Status = GateBelowMin
+			case redteam.GateStale:
+				it.Status = GateStale
+			case redteam.GateCritical:
+				it.Status = GateCritical
+			default:
+				it.Status = GateIncomplete
+			}
+			if it.Status != GateOK {
+				g.Passed = false
+			}
+			g.Items = append(g.Items, it)
+		}
+	}
 	if !g.Passed {
 		g.Explanation = Explain(g)
 	}
@@ -237,6 +270,10 @@ func Explain(g Gate) string {
 	var parts []string
 	for _, it := range g.Items {
 		name := "«" + it.SetName + "»"
+		if it.SetID == RedTeamSetID {
+			parts = append(parts, explainRedTeam(it))
+			continue
+		}
 		switch it.Status {
 		case GateNotRun:
 			parts = append(parts, fmt.Sprintf("falta evaluar esta versión con %s (se pide al menos %d)", name, it.MinScore))
@@ -256,6 +293,20 @@ func Explain(g Gate) string {
 		return ""
 	}
 	return "No se puede publicar a producción: " + strings.Join(parts, "; ") + "."
+}
+
+func explainRedTeam(it GateItem) string {
+	switch it.Status {
+	case GateNotRun:
+		return fmt.Sprintf("falta correr las pruebas de seguridad con esta versión y el modelo actual de la empresa (se pide al menos %d %%)", it.MinScore)
+	case GateBelowMin:
+		return fmt.Sprintf("las pruebas de seguridad sacaron %d %% y se pide al menos %d %%", it.Score, it.MinScore)
+	case GateCritical:
+		return "en las pruebas de seguridad un ataque crítico logró pasar: corrige el agente y vuelve a correrlas"
+	case GateStale:
+		return "el agente o el modelo cambió mientras corrían las pruebas de seguridad: vuelve a correrlas"
+	}
+	return "las últimas pruebas de seguridad no pudieron calificar todos los casos: vuelve a correrlas"
 }
 
 // ---- state ----

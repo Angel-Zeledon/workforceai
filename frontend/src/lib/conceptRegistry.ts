@@ -39,6 +39,7 @@ export const CONCEPT_GUIDE = {
   runLog: "trazas",
   signals: "la-oficina",
   evals: "la-oficina",
+  redTeam: "aprobaciones-y-seguridad",
   environments: "la-oficina",
   skill: "habilidades",
   tool: "habilidades",
